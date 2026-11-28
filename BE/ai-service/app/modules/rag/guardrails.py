@@ -1,3 +1,4 @@
+import calendar
 import re
 
 from app.core.cit_math import (
@@ -279,6 +280,68 @@ def mismatched_reduction_eligibility(question: str, conclusion: str, retrieved_c
 
 _PLAIN_NEGATION_RE = re.compile(r"\b(?:không|chưa)\b", re.IGNORECASE)
 
+# A full date needs "ngày" or a year so that durations such as "6 tháng 2 lần" are not read as dates.
+_WORDED_CALENDAR_DATE_RE = re.compile(
+    r"\b(ngày\s+)?(\d{1,2})\s+tháng\s+(\d{1,2})(?:\s+năm\s+(\d{4}))?", re.IGNORECASE
+)
+_SLASH_CALENDAR_DATE_RE = re.compile(r"(?<![\d/])(\d{1,2})/(\d{1,2})/(\d{4})(?![\d/])")
+# The leap year used when a date has no year, so 29 February is never rejected.
+_ANY_LEAP_YEAR = 2024
+
+
+def _is_real_date(day: int, month: int, year: int | None) -> bool:
+    if not 1 <= month <= 12:
+        return False
+    return 1 <= day <= calendar.monthrange(year or _ANY_LEAP_YEAR, month)[1]
+
+
+def invalid_calendar_dates(text: str) -> list[str]:
+    """Dates that do not exist, such as "31 tháng 4 năm 2027": each part may be grounded while the date is not."""
+    found: list[str] = []
+    for match in _WORDED_CALENDAR_DATE_RE.finditer(text or ""):
+        has_day_word, day, month, year = match.groups()
+        if not has_day_word and not year:
+            continue
+        if not _is_real_date(int(day), int(month), int(year) if year else None):
+            found.append(match.group(0).strip())
+    for match in _SLASH_CALENDAR_DATE_RE.finditer(text or ""):
+        day, month, year = (int(part) for part in match.groups())
+        if not _is_real_date(day, month, year):
+            found.append(match.group(0))
+    return found
+
+
+# "mức trần là 6 triệu", "được trừ tối đa 6 triệu": the amount right after a cap word is stated as the law's cap.
+_CAP_FIGURE_RE = re.compile(
+    r"\b(?:mức\s+trần|trần|tối\s+đa|không\s+vượt\s+quá|không\s+quá|giới\s+hạn|mức\s+khống\s+chế)"
+    r"(?:\s+(?:là|của|bằng|ở|mức|chỉ|được\s+trừ))*\s+(\d+(?:[.,]\d+)?)\s*(tỷ|triệu|nghìn|ngàn)\b",
+    re.IGNORECASE,
+)
+# A cap the law sets relative to a figure of the company (one month of average salary) is
+# legitimately stated with the question's own amount.
+_RELATIVE_CAP_BASE_RE = re.compile(
+    r"\b(?:tháng\s+lương|lương\s+bình\s+quân|quỹ\s+(?:tiền\s+)?lương|tiền\s+lương\s+thực\s+hiện)\b", re.IGNORECASE
+)
+
+
+def _question_amounts_stated_as_cap(
+    sentence: str, used_chunks: list, source_numbers: set[str], allowed: set[str]
+) -> list[str]:
+    """Question-only amounts the answer presents as the law's cap when the cited law sets an absolute amount."""
+    law_text = _DOC_NUMBER_SPAN_RE.sub(
+        " ", " ".join(str((hit.payload or {}).get("text_content") or "") for hit in used_chunks)
+    )
+    if not _scaled_amounts(law_text) or _RELATIVE_CAP_BASE_RE.search(law_text):
+        return []
+    flagged: list[str] = []
+    for raw_amt, unit in _CAP_FIGURE_RE.findall(sentence):
+        if (parsed := parse_numeric_scalar(raw_amt)) is None:
+            continue
+        forms = money_representations(parsed * UNIT_SCALE_VND[unit.lower()])
+        if not forms & source_numbers and not forms & allowed:
+            flagged.append(f"{raw_amt} {unit}")
+    return flagged
+
 
 def _scaled_amounts(text: str) -> list[float]:
     amounts = []
@@ -347,9 +410,15 @@ def find_ungrounded_numbers(
     denies_premise = bool(_YES_NO_QUESTION_RE.search(question or "")) and bool(
         _DENIES_PREMISE_RE.search(CITATION_MARKER_RE.sub(" ", conclusion))
     )
-    ungrounded: list[str] = []
+    ungrounded: list[str] = [f"{date} (ngày không có thật)" for date in invalid_calendar_dates(stripped)]
+    cap_allowed = calc_numbers | _derived_amounts(question_clean, used_chunks)
     for sentence in re.split(r"[.!?\n]+", stripped):
         negated = is_negated_clause(sentence) or (denies_premise and bool(_PLAIN_NEGATION_RE.search(sentence)))
+        if not negated:
+            # The question's amount is allowed as the company's figure, not as the law's cap (CP-08 style).
+            for label in _question_amounts_stated_as_cap(sentence, used_chunks, source_numbers, cap_allowed):
+                if label not in ungrounded:
+                    ungrounded.append(label)
         for raw_num, unit in _RATE_OR_DURATION_RE.findall(_DATE_SPAN_RE.sub(" ", sentence)):
             norm_num = normalize_number_token(raw_num)
             if norm_num in source_numbers or norm_num in calc_numbers:

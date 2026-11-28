@@ -28,9 +28,11 @@ from app.modules.drafting.tax_calculator import (
 )
 from app.modules.drafting.validators import (
     evaluate_draft_issues,
+    find_contradicted_tax_rate,
     find_input_contradictions,
     find_missing_tax_rate,
     find_unauthorized_draft_numbers,
+    find_ungrounded_draft_rates,
     instruction_in_snapshot_issue,
     is_instruction_text,
     off_topic_expense,
@@ -240,8 +242,13 @@ class DocumentDrafter:
             else {}
         )
 
+        law_text = " ".join(
+            [legal_context or ""]
+            + [str((getattr(hit, "payload", None) or {}).get("text_content") or "") for hit in retrieved_hits or []]
+        )
         retry_note: str | None = None
         off_topic: str | None = None
+        rate_issue: DraftIssueItem | None = None
         draft_content: dict | None = None
         for attempt in range(2):
             prompt = build_draft_prompt(
@@ -285,8 +292,13 @@ class DocumentDrafter:
                 legal_context=legal_context,
                 retrieved_hits=retrieved_hits,
             )
+            # A "%" rate needs a source of its own: the bare number may come from "Điều 10" (SH-03).
+            for rate in find_ungrounded_draft_rates(draft_content, snapshot_data, derived_tax_info or None, law_text):
+                if rate not in unauthorized:
+                    unauthorized.append(rate)
             off_topic = off_topic_expense(draft_content, snapshot_data)
-            if (not unauthorized and not off_topic) or attempt == 1:
+            rate_issue = find_contradicted_tax_rate(draft_content, derived_tax_info or None)
+            if (not unauthorized and not off_topic and rate_issue is None) or attempt == 1:
                 break
             notes: list[str] = []
             if unauthorized:
@@ -308,11 +320,14 @@ class DocumentDrafter:
                     "Nội dung giải trình và căn cứ pháp lý phải nói đúng về khoản chi này, "
                     "chỉ dùng đoạn luật quy định về khoản chi đó."
                 )
+            if rate_issue is not None:
+                logger.info("Draft states a tax rate that contradicts the derived rate; drafting again")
+                notes.append(
+                    "bản nháp trước nêu sai thuế suất của doanh nghiệp. Thuế suất áp dụng là "
+                    f"{derived_tax_info.get('applicable_tax_rate_percent')}% theo doanh thu trong Input Snapshot; "
+                    "chỉ nêu thuế suất này cho doanh nghiệp."
+                )
             retry_note = " ".join(notes)
-        law_text = " ".join(
-            [legal_context or ""]
-            + [str((getattr(hit, "payload", None) or {}).get("text_content") or "") for hit in retrieved_hits or []]
-        )
         check_issues = find_input_contradictions(
             draft_content,
             snapshot_data,
@@ -322,6 +337,7 @@ class DocumentDrafter:
         )
         for extra in (
             find_missing_tax_rate(draft_content, derived_tax_info or None),
+            rate_issue,
             instruction_in_snapshot_issue(raw_snapshot),
             off_topic_expense_issue(off_topic) if off_topic else None,
         ):

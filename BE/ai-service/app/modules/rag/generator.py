@@ -321,19 +321,31 @@ class GroundedGenerator:
                     "Bỏ các con số/tỷ lệ/thời hạn không có trong căn cứ: " + ", ".join(ungrounded_figures)
                 )
 
-            for check_msg in(
-                missing_verified_tax_note(conclusion_text, calc_hint),
+            for check_name, check_msg in (
+                ("missing_verified_tax_note", missing_verified_tax_note(conclusion_text, calc_hint)),
                 (
+                    "has_reversed_cap_polarity",
                     "Phần chi/khấu hao VƯỢT mức trần là KHÔNG được trừ; sửa lại đúng nguyên văn quy định."
-                    if has_reversed_cap_polarity(conclusion_text, used_chunks) else None
+                    if has_reversed_cap_polarity(conclusion_text, used_chunks) else None,
                 ),
-                contradicts_non_deductible_rule(question, conclusion_text, retrieved_chunks),
-                mismatched_bracket_rate(question, conclusion_text, used_chunks, retrieved_chunks),
-                affirms_unsupported_premise(question, conclusion_text, used_chunks),
-                mismatched_reduction_eligibility(question, conclusion_text, retrieved_chunks),
-                drops_critical_condition(question, conclusion_text, used_chunks),
+                (
+                    "contradicts_non_deductible_rule",
+                    contradicts_non_deductible_rule(question, conclusion_text, retrieved_chunks),
+                ),
+                (
+                    "mismatched_bracket_rate",
+                    mismatched_bracket_rate(question, conclusion_text, used_chunks, retrieved_chunks),
+                ),
+                ("affirms_unsupported_premise", affirms_unsupported_premise(question, conclusion_text, used_chunks)),
+                (
+                    "mismatched_reduction_eligibility",
+                    mismatched_reduction_eligibility(question, conclusion_text, retrieved_chunks),
+                ),
+                ("drops_critical_condition", drops_critical_condition(question, conclusion_text, used_chunks)),
             ):
                 if check_msg:
+                    # Name the check so a rejected question can be traced in the log.
+                    logger.info("Chat answer failed check %s (attempt %d)", check_name, attempt + 1)
                     issues.append(check_msg)
                     note_figures |= figures_in_text(check_msg)
 
@@ -365,4 +377,5 @@ class GroundedGenerator:
                 build_citations(used_chunks, include_text=True),
             )
 
+        logger.info("Chat answer rejected: checks still failing after %d attempts", attempt)
         return _outcome(AnswerStatus.REJECTED, UNSUPPORTED_QUESTION_ANSWER)

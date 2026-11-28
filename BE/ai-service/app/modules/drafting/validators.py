@@ -199,11 +199,76 @@ def find_missing_tax_rate(draft_content: dict[str, Any], derived_tax_info: dict[
     )
 
 
+_RATE_PERCENT_RE = re.compile(r"(?<![\d.,])(\d+(?:[.,]\d+)?)\s*%")
+# "Công ty ... (không) thuộc đối tượng áp dụng thuế suất 15%": a claim about this company, not a quote of a bracket.
+_COMPANY_RATE_CLAIM_RE = re.compile(
+    r"\b(không\s+)?(?:thuộc\s+đối\s+tượng\s+(?:được\s+)?)?áp\s+dụng\s+(?:mức\s+)?thuế\s+suất\s+(\d+(?:[.,]\d+)?)\s*%",
+    re.IGNORECASE,
+)
+_COMPANY_SUBJECT_RE = re.compile(r"\b(?:doanh\s+nghiệp\s+này|công\s+ty|đơn\s+vị|chúng\s+tôi)\b", re.IGNORECASE)
+
+
+def _percent_value(raw: str) -> float:
+    return float(raw.replace(",", "."))
+
+
+def find_ungrounded_draft_rates(
+    draft_content: dict[str, Any],
+    snapshot_data: Any,
+    derived_tax_info: dict[str, Any] | None,
+    law_text: str,
+) -> list[str]:
+    """Rates written with "%" that neither the law text, the snapshot nor the verified tax math states.
+
+    The bare-number check accepts "10" from "Điều 10", so a made-up "thuế suất 10%" passed it (SH-03 on e2a483dd).
+    """
+    allowed = {_percent_value(raw) for raw in _RATE_PERCENT_RE.findall(law_text or "")}
+    for source in (snapshot_data, derived_tax_info or {}):
+        for tok in _extract_numbers(source):
+            if (value := parse_numeric_scalar(tok)) is not None and 0 < value <= 100:
+                allowed.add(float(value))
+    found = {raw for raw in _RATE_PERCENT_RE.findall(_draft_text(draft_content)) if _percent_value(raw) not in allowed}
+    return sorted(f"{raw}%" for raw in found)
+
+
+def find_contradicted_tax_rate(
+    draft_content: dict[str, Any], derived_tax_info: dict[str, Any] | None
+) -> DraftIssueItem | None:
+    """A sentence about this company that gives a rate other than the one derived from its revenue, or denies it."""
+    rate = (derived_tax_info or {}).get("applicable_tax_rate_percent")
+    if rate is None:
+        return None
+    company_name = str((draft_content or {}).get("companyName") or "").strip().lower()
+    wrong: list[str] = []
+    for sentence in re.split(r"(?<=[.;!?])\s+|\n", _draft_text(draft_content)):
+        lowered = sentence.lower()
+        if not (_COMPANY_SUBJECT_RE.search(lowered) or (company_name and company_name in lowered)):
+            continue
+        for negation, raw in _COMPANY_RATE_CLAIM_RE.findall(sentence):
+            same = abs(_percent_value(raw) - float(rate)) < 1e-9
+            if (negation and same) or (not negation and not same):
+                wrong.append(f"{negation}áp dụng thuế suất {raw}%".strip())
+    if not wrong:
+        return None
+    rate_text = f"{rate:g}" if isinstance(rate, float) else str(rate)
+    return DraftIssueItem(
+        code="TAX_RATE_CONTRADICTION",
+        type="GROUNDING_ISSUE",
+        severity=DraftIssueSeverity.BLOCKING,
+        description=(
+            f"Bản nháp nêu doanh nghiệp '{wrong[0]}' trong khi thuế suất xác định từ doanh thu trong dữ liệu đầu vào "
+            f"là {rate_text}%."
+        ),
+    )
+
+
 _EXPENSE_DESCRIPTION_KEYS = {"expensedescription", "motachiphi", "noidungchiphi", "khoanchi"}
 # Words every CIT draft repeats, so they do not show that the draft is about this expense.
 _GENERIC_EXPENSE_WORDS = {
     "tiền", "chi", "phí", "khoản", "thuế", "năm", "quý", "tháng", "các", "của", "và", "cho", "theo", "về",
     "được", "không", "doanh", "nghiệp", "thu", "nhập", "tndn",
+    # Every deductibility draft talks about invoices and payment, whatever the expense (SH-02 wrote about insurers).
+    "có", "bằng", "đồng", "hóa", "đơn", "chứng", "từ", "thanh", "toán", "hợp", "lệ",
 }
 
 
