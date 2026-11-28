@@ -85,6 +85,18 @@ _UNACCENTED_TERM_EXPANSIONS = (
     ("tam nop", "tạm nộp thuế theo quý"),
 )
 
+# Everyday Vietnamese & English CIT synonyms matched accent-insensitively.
+_CONCEPT_SYNONYM_EXPANSIONS = (
+    ("corporate income tax rate", "thuế suất thuế thu nhập doanh nghiệp"),
+    ("cit rate", "thuế suất thuế thu nhập doanh nghiệp"),
+    ("corporate income tax", "thuế thu nhập doanh nghiệp"),
+    ("cong ty con", "doanh nghiệp có quan hệ liên kết không áp dụng thuế suất"),
+    ("nghi mat", "chi có tính chất phúc lợi một tháng lương bình quân"),
+    ("dong phuc", "chi trang phục bằng tiền 05 triệu đồng một người một năm"),
+    ("trang phuc", "chi trang phục bằng tiền 05 triệu đồng một người một năm"),
+    ("giai the", "chấm dứt hoạt động giải thể chậm nhất ngày thứ 45"),
+)
+
 _RERANKER_MAX_LENGTH = 384
 _RERANKER_BATCH_SIZE = 4
 
@@ -220,9 +232,10 @@ def _strip_question_noise(query: str) -> str:
 
 
 def _prepare_search_query(query: str) -> str:
-    """Clean conversational suffixes and append accented CIT concepts for unaccented queries."""
+    """Clean conversational suffixes and append accented CIT concepts for unaccented, everyday, or English queries."""
     cleaned = _strip_question_noise(query)
     lower_cleaned = cleaned.lower()
+    ascii_cleaned = strip_vietnamese_accents(lower_cleaned)
 
     expansions: list[str] = []
     matched_spans: list[str] = []
@@ -232,7 +245,12 @@ def _prepare_search_query(query: str) -> str:
             expansions.append(accented)
             matched_spans.append(ascii_kw)
 
-    if not expansions and strip_vietnamese_accents(lower_cleaned) == lower_cleaned and "tndn" in lower_cleaned:
+    for syn_kw, accented in sorted(_CONCEPT_SYNONYM_EXPANSIONS, key=lambda item: len(item[0]), reverse=True):
+        if syn_kw in ascii_cleaned and not any(syn_kw in prev for prev in matched_spans):
+            expansions.append(accented)
+            matched_spans.append(syn_kw)
+
+    if not expansions and ascii_cleaned == lower_cleaned and "tndn" in ascii_cleaned:
         expansions.append("thuế thu nhập doanh nghiệp")
 
     if expansions:
@@ -241,13 +259,15 @@ def _prepare_search_query(query: str) -> str:
 
 
 def _prepare_rerank_query(query: str) -> str:
-    """Keep a natural Vietnamese sentence while spelling out TNDN inline so PIT clauses are demoted."""
+    """Keep a natural Vietnamese sentence while spelling out TNDN/CIT inline so PIT clauses are demoted."""
     cleaned = _strip_question_noise(query)
     if "thu nhập doanh nghiệp" not in cleaned.lower():
         if _THUE_TNDN_INLINE_RE.search(cleaned):
             cleaned = _THUE_TNDN_INLINE_RE.sub("thuế thu nhập doanh nghiệp", cleaned)
         elif _BARE_TNDN_INLINE_RE.search(cleaned):
             cleaned = _BARE_TNDN_INLINE_RE.sub("thuế thu nhập doanh nghiệp", cleaned)
+        elif "cit rate" in cleaned.lower():
+            cleaned = f"{cleaned} (thuế suất thuế thu nhập doanh nghiệp)"
     return cleaned
 
 
@@ -305,7 +325,27 @@ def _compute_hybrid_rrf(query: str, hits: list, passages: list[str]) -> list[flo
     ]
 
 
-def _rerank_hits(query: str, hits: list, limit: int, *, use_cross_encoder: bool = True) -> list:
+_MID_PERIOD_EXPIRED_PENALTY = 0.65
+
+
+def _is_valid_at_period_end(hit: object, period_end: str | None) -> bool:
+    if not period_end:
+        return True
+    payload = getattr(hit, "payload", None) or {}
+    eff_to = str(payload.get("effective_to") or "").strip()
+    if not eff_to:
+        return True
+    return eff_to[:10] >= period_end[:10]
+
+
+def _rerank_hits(
+    query: str,
+    hits: list,
+    limit: int,
+    *,
+    use_cross_encoder: bool = True,
+    period_end: str | None = None,
+) -> list:
     """Stage-1 Hybrid RRF shortlist followed by Stage-2 Neural Cross-Encoder reranking."""
     if not hits:
         return []
@@ -332,6 +372,10 @@ def _rerank_hits(query: str, hits: list, limit: int, *, use_cross_encoder: bool 
         else None
     )
 
+    has_full_period_candidate = bool(
+        period_end and any(_is_valid_at_period_end(hits[i], period_end) for i in shortlist_indices)
+    )
+
     scored_hits: list[tuple[float, int, object]] = []
     if rerank_probs is not None:
         for pos, orig_idx in enumerate(shortlist_indices):
@@ -342,11 +386,22 @@ def _rerank_hits(query: str, hits: list, limit: int, *, use_cross_encoder: bool 
             if prob < _RERANK_MIN_PROB and dense_score < 0.65:
                 continue
             final_score = 0.80 * prob + 0.20 * rrf_scores[orig_idx]
+            if has_full_period_candidate and not _is_valid_at_period_end(hit, period_end):
+                final_score *= _MID_PERIOD_EXPIRED_PENALTY
             scored_hits.append((final_score, -orig_idx, hit))
 
         if not scored_hits:
             scored_hits = [
-                (0.80 * rerank_probs[pos] + 0.20 * rrf_scores[orig_idx], -orig_idx, hits[orig_idx])
+                (
+                    (0.80 * rerank_probs[pos] + 0.20 * rrf_scores[orig_idx])
+                    * (
+                        _MID_PERIOD_EXPIRED_PENALTY
+                        if has_full_period_candidate and not _is_valid_at_period_end(hits[orig_idx], period_end)
+                        else 1.0
+                    ),
+                    -orig_idx,
+                    hits[orig_idx],
+                )
                 for pos, orig_idx in enumerate(shortlist_indices)
             ]
     else:
@@ -355,6 +410,8 @@ def _rerank_hits(query: str, hits: list, limit: int, *, use_cross_encoder: bool 
             raw_score = getattr(hit, "score", None)
             dense_score = float(raw_score) if raw_score is not None else 0.5
             final_score = 0.70 * rrf_scores[orig_idx] + 0.30 * dense_score
+            if has_full_period_candidate and not _is_valid_at_period_end(hit, period_end):
+                final_score *= _MID_PERIOD_EXPIRED_PENALTY
             scored_hits.append((final_score, -orig_idx, hit))
 
     scored_hits.sort(reverse=True)
@@ -595,7 +652,7 @@ class TemporalRetriever:
         effective_query = _prepare_search_query(query)
         candidate_limit = max(limit * 6, 40)
         hits = TemporalRetriever._search(effective_query, period_start, period_end, candidate_limit)
-        return _rerank_hits(query, hits, limit, use_cross_encoder=True)
+        return _rerank_hits(query, hits, limit, use_cross_encoder=True, period_end=period_end)
 
     @staticmethod
     def retrieve_for_chat(question: str, period_start: str, period_end: str, limit: int = _DEFAULT_LIMIT):
@@ -610,7 +667,7 @@ class TemporalRetriever:
 
         # Rank rate-article candidates via Hybrid RRF to avoid a second Cross-Encoder pass on CPU.
         rate_candidates = TemporalRetriever._search(_RATE_CLAUSE_QUERY, period_start, period_end, 18)
-        ranked_rates = _rerank_hits(_RATE_CLAUSE_QUERY, rate_candidates, 10, use_cross_encoder=False)
+        ranked_rates = _rerank_hits(_RATE_CLAUSE_QUERY, rate_candidates, 10, use_cross_encoder=False, period_end=period_end)
         extra = _select_diverse_rate_clauses(ranked_rates, hits, _MAX_RATE_CLAUSES)
         return hits + extra
 

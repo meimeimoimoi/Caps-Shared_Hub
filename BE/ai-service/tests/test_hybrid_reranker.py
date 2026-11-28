@@ -185,6 +185,56 @@ class HybridRerankerTests(unittest.TestCase):
         picked = _select_diverse_rate_clauses([only_tiered[0], general_clause], only_tiered, max_extra=3)
         self.assertEqual([h.id for h in picked], [2])
 
+    def test_english_and_everyday_query_expansions(self):
+        from app.modules.rag.retriever import _prepare_rerank_query, _prepare_search_query
+
+        en_q = _prepare_search_query("What is the CIT rate in 2026?")
+        self.assertIn("thuế suất thuế thu nhập doanh nghiệp", en_q)
+        self.assertIn("thuế suất thuế thu nhập doanh nghiệp", _prepare_rerank_query("What is the CIT rate in 2026?"))
+
+        self.assertIn("phúc lợi", _prepare_search_query("Chi nghỉ mát cho nhân viên có được trừ không?"))
+        self.assertIn("trang phục", _prepare_search_query("Chi đồng phục 6 triệu có được trừ hết?"))
+        self.assertIn("ngày thứ 45", _prepare_search_query("Công ty giải thể thì hạn nộp quyết toán là khi nào?"))
+
+    def test_mid_period_expired_document_demoted_when_full_period_exists(self):
+        old_hit = _make_hit(
+            "Chi trang phục cho người lao động không vượt quá 5 triệu đồng/năm.",
+            doc="96/2015/TT-BTC",
+            article="Điều 4",
+            clause="Khoản 1",
+            score=0.72,
+            hit_id=1,
+        )
+        old_hit.payload["effective_to"] = "2026-03-10T23:59:59Z"
+
+        new_hit = _make_hit(
+            "Chi trang phục cho người lao động không vượt quá 5 triệu đồng/năm.",
+            doc="20/2026/TT-BTC",
+            article="Điều 4",
+            clause="Khoản 2",
+            score=0.70,
+            hit_id=2,
+        )
+        new_hit.payload["effective_to"] = None
+
+        ranked = _rerank_hits(
+            "Chi trang phục cho người lao động tối đa bao nhiêu?",
+            [old_hit, new_hit],
+            limit=2,
+            use_cross_encoder=False,
+            period_end="2026-12-31",
+        )
+        self.assertEqual(ranked[0].id, 2)
+
+    def test_prompt_includes_true_false_deadline_and_exclusion_rules(self):
+        from app.modules.rag.prompts import build_grounded_answer_prompt
+
+        prompt = build_grounded_answer_prompt("Test?", "[1] Điều 1", "2026-01-01 đến 2026-12-31")
+        self.assertIn('mở đầu "conclusion" bằng "Sai."', prompt)
+        self.assertIn("ĐIỀU KIỆN LOẠI TRỪ", prompt)
+        self.assertIn("cơ chế bù trừ", prompt)
+        self.assertIn("quy đổi và nêu rõ ngày/tháng/năm cụ thể", prompt)
+
 
 if __name__ == "__main__":
     unittest.main()
