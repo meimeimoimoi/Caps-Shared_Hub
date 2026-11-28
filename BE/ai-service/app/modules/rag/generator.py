@@ -33,6 +33,7 @@ from app.schemas.statuses import AnswerStatus
 
 logger = logging.getLogger(__name__)
 
+_RELEVANT_SOURCE_SCORE = 0.6
 _FENCE_RE = re.compile(r"```(?:json)?\s*([\s\S]*?)\s*```", re.IGNORECASE)
 _SECTION_PREFIX_RE = re.compile(
     r"^(?:\*\*|###?\s*)?(?:1\.\s*|2\.\s*|3\.\s*)?"
@@ -228,7 +229,9 @@ class GroundedGenerator:
         # Figures a content check put in its retry note (a summed total, the correct rate) are not ungrounded.
         note_figures: set[str] = set()
 
-        for attempt in range(2):
+        attempt = 0
+        max_attempts = 2
+        while attempt < max_attempts:
             if deadline is not None and time.monotonic() >= deadline:
                 raise TimeoutError("Chat generation deadline exceeded.")
 
@@ -243,6 +246,18 @@ class GroundedGenerator:
             answer = _parse_model_answer(str(res.content or ""))
 
             if answer is None or answer.answerable is False:
+                top = max((s for s in scores if s), default=0.0)
+                if attempt == 0 and answer is not None and top >= _RELEVANT_SOURCE_SCORE:
+                    logger.info("Chat answer not answerable with relevant sources (top=%.3f); asking again", top)
+                    retry_note = (
+                        f"Lần trước bạn đặt answerable = false, nhưng các đoạn căn cứ [1]–[{source_count}] có thể liên quan. "
+                        "Đọc lại từng đoạn: nếu có đoạn quy định trực tiếp về vấn đề được hỏi thì đặt answerable = true và trả lời; "
+                        'với câu hỏi đúng/sai mà con số khác căn cứ thì mở đầu bằng "Sai." và nêu con số đúng trong căn cứ. '
+                        "Chỉ giữ answerable = false khi không đoạn nào nói về vấn đề này."
+                    )
+                    max_attempts = 3
+                    attempt += 1
+                    continue
                 logger.info("Chat answer rejected: not answerable (scores=%s)", scores)
                 return _outcome(AnswerStatus.REJECTED, UNSUPPORTED_QUESTION_ANSWER)
             if answer.plain_text is None and not answer.conclusion:
@@ -262,18 +277,17 @@ class GroundedGenerator:
             used_indexes = sorted(used)
             used_chunks = [retrieved_chunks[idx - 1] for idx in used_indexes]
 
+            issues: list[str] = []
+            note_figures = set(note_figures)
+
             fabricated = sorted(
                 extract_document_numbers(conclusion_text) - allowed_document_numbers_from_chunks(used_chunks)
             )
             if fabricated:
                 logger.info("Chat answer mentions unknown documents %s (attempt %d)", fabricated, attempt + 1)
-                retry_note = (
-                    "Câu trả lời trước nêu số hiệu văn bản không có trong các đoạn căn cứ đã dùng: "
-                    + ", ".join(fabricated)
-                    + ". Chỉ được nêu số hiệu văn bản xuất hiện trong các đoạn Căn cứ pháp lý đã chọn; "
-                    "không gán quy định cho văn bản chỉ xuất hiện trong câu hỏi. Nếu căn cứ không đủ thì đặt answerable = false."
+                issues.append(
+                    "Không nêu số hiệu văn bản ngoài đoạn căn cứ đã chọn: " + ", ".join(fabricated)
                 )
-                continue
 
             ungrounded_figures = find_ungrounded_numbers(
                 question,
@@ -303,52 +317,30 @@ class GroundedGenerator:
                 ungrounded_figures = []
             if ungrounded_figures:
                 logger.info("Chat answer mentions ungrounded figures %s (attempt %d)", ungrounded_figures, attempt + 1)
-                retry_note = (
-                    "Kết luận trước chứa con số, tỷ lệ hoặc thời hạn không có trong các đoạn căn cứ đã dùng: "
-                    + ", ".join(ungrounded_figures)
-                    + ". Hãy bỏ mọi con số/thời hạn không có trong đoạn căn cứ (hoặc đặt answerable = false nếu căn cứ không đủ)."
+                issues.append(
+                    "Bỏ các con số/tỷ lệ/thời hạn không có trong căn cứ: " + ", ".join(ungrounded_figures)
                 )
-                continue
 
-            if tax_note := missing_verified_tax_note(conclusion_text, calc_hint):
-                logger.info("Chat answer omitted verified tax amount (attempt %d)", attempt + 1)
-                retry_note = tax_note
-                continue
+            for check_msg in(
+                missing_verified_tax_note(conclusion_text, calc_hint),
+                (
+                    "Phần chi/khấu hao VƯỢT mức trần là KHÔNG được trừ; sửa lại đúng nguyên văn quy định."
+                    if has_reversed_cap_polarity(conclusion_text, used_chunks) else None
+                ),
+                contradicts_non_deductible_rule(question, conclusion_text, retrieved_chunks),
+                mismatched_bracket_rate(question, conclusion_text, used_chunks, retrieved_chunks),
+                affirms_unsupported_premise(question, conclusion_text, used_chunks),
+                mismatched_reduction_eligibility(question, conclusion_text, retrieved_chunks),
+                drops_critical_condition(question, conclusion_text, used_chunks),
+            ):
+                if check_msg:
+                    issues.append(check_msg)
+                    note_figures |= figures_in_text(check_msg)
 
-            if has_reversed_cap_polarity(conclusion_text, used_chunks):
-                logger.info("Chat answer reversed non-deductible cap polarity (attempt %d)", attempt + 1)
-                retry_note = (
-                    "Kết luận trước đảo ngược nghĩa của quy định mức trần: phần chi hoặc khấu hao VƯỢT mức trần "
-                    "trong đoạn căn cứ là KHÔNG được trừ (không tính vào chi phí được trừ). "
-                    "Hãy viết lại đúng nguyên văn quy định và bỏ câu phụ dư thừa."
-                )
-                continue
-
-            if deduction_note := contradicts_non_deductible_rule(question, conclusion_text, retrieved_chunks):
-                logger.info("Chat answer called a non-deductible expense deductible (attempt %d)", attempt + 1)
-                retry_note = deduction_note
-                note_figures = figures_in_text(deduction_note)
-                continue
-
-            if rate_note := mismatched_bracket_rate(question, conclusion_text, used_chunks, retrieved_chunks):
-                logger.info("Chat answer stated a rate outside the revenue bracket (attempt %d)", attempt + 1)
-                retry_note = rate_note
-                note_figures = figures_in_text(rate_note)
-                continue
-
-            if premise_note := affirms_unsupported_premise(question, conclusion_text, used_chunks):
-                logger.info("Chat answer affirmed a premise the sources do not state (attempt %d)", attempt + 1)
-                retry_note = premise_note
-                continue
-
-            if reduction_note := mismatched_reduction_eligibility(question, conclusion_text, retrieved_chunks):
-                logger.info("Chat answer granted a reduction outside its revenue limit (attempt %d)", attempt + 1)
-                retry_note = reduction_note
-                continue
-
-            if condition_note := drops_critical_condition(question, conclusion_text, used_chunks):
-                logger.info("Chat answer dropped eligibility condition (attempt %d)", attempt + 1)
-                retry_note = condition_note
+            if issues:
+                logger.info("Retry attempt %d with %d issues", attempt + 1, len(issues))
+                retry_note = "\n".join(f"- {msg}" for msg in issues)
+                attempt += 1
                 continue
 
             if completion := missing_correct_rate(question, conclusion_text, used_chunks):

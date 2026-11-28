@@ -62,8 +62,8 @@ _EXCESS_PORTION_RE = re.compile(
     r"(?:"
     r"\b(?:phần|khoản|mức|chi\s+phí|khấu\s+hao)[^.;\n]{0,60}\bvượt\b"
     r"|\bvượt\s+(?:mức|trên|quá)\b"
-    r"|\b(?:từ|trên)\s+1[.,]6\b"
-    r"|\b1[.,]6\s*(?:–|-|đến)\s*\d+"
+    r"|\bphần\s+(?:trên|vượt)\b"
+    r"|\b(?:từ|trên)\s+\d+(?:[.,]\d+)?\s*(?:tỷ|triệu)?\s*(?:–|-|đến)\s*\d+"
     r")",
     re.IGNORECASE,
 )
@@ -175,11 +175,15 @@ def _chunks_text(*chunk_lists: list | None) -> str:
     )
 
 
+_SPECIAL_RATE_CONTEXT_RE = re.compile(
+    r"\b(?:ưu\s+đãi|miễn\s+thuế|khu\s+công\s+nghệ\s+cao|phần\s+mềm|dự\s+án\s+đầu\s+tư|dầu\s+khí|tài\s+nguyên)\b",
+    re.IGNORECASE,
+)
+
 def _expected_rate(question: str, law_text: str) -> float | None:
     """The CIT rate the law gives for the question: by its revenue figure, or the general rate when asked for."""
     q_low = (question or "").lower()
-    if _REVENUE_RANGE_RE.search(q_low):
-        # "từ trên 3 tỷ đến không quá 50 tỷ" names a whole bracket, not one revenue figure (TS-03).
+    if _REVENUE_RANGE_RE.search(q_low) or _SPECIAL_RATE_CONTEXT_RE.search(q_low):
         return None
     revenue = _extract_labeled_vnd(q_low, _REVENUE_LABEL)
     if revenue is not None:
@@ -187,7 +191,6 @@ def _expected_rate(question: str, law_text: str) -> float | None:
     if any(marker in q_low for marker in _GENERAL_RATE_MARKERS) and "20%" in law_text.lower():
         return 20.0
     return None
-
 
 def mismatched_bracket_rate(
     question: str, conclusion: str, used_chunks: list, retrieved_chunks: list | None = None
@@ -491,7 +494,20 @@ _GENERIC_WORDS = frozenset(
     "phải sản xuất kinh hoạt động năm của cho và là với trong đã bị người lao hợp trường quy theo đối tượng".split()
 )
 # The question's wording and the law's wording for the same expense.
-_QUESTION_SYNONYMS = (("đồng phục", "trang phục"),)
+_QUESTION_SYNONYMS = (
+    ("đồng phục", "trang phục"),
+    ("lãi chậm nộp", "tiền chậm nộp"),
+    ("nhà cung cấp", "người bán"),
+    ("bên bán", "người bán"),
+)
+_NON_EXPENSE_AMOUNT_RE = re.compile(
+    r"\b(?:doanh\s+thu|vốn\s+điều\s+lệ|lợi\s+nhuận|thu\s+nhập)\b[^0-9;\n]{0,25}?\d+(?:[.,]\d+)?\s*(?:tỷ|triệu|nghìn|ngàn)\b",
+    re.IGNORECASE,
+)
+_EMPLOYEE_PAYOUT_RE = re.compile(
+    r"\b(?:nhân\s+viên|người\s+lao\s+động|tiền\s+lương|tiền\s+công|phúc\s+lợi|trang\s+phục)\b",
+    re.IGNORECASE,
+)
 _CASH_THRESHOLD_RE = re.compile(r"(?:từ\s+)?(\d+(?:[.,]\d+)?)\s*triệu\s+đồng\s+trở\s+lên", re.IGNORECASE)
 _REPEATED_PAYMENT_RE = re.compile(
     r"(\d+)\s*lần[^.;\n]{0,20}?mỗi\s+lần\s+(\d+(?:[.,]\d+)?)\s*(tỷ|triệu|nghìn|ngàn)", re.IGNORECASE
@@ -501,7 +517,6 @@ _LEADS_WITH_YES_RE = re.compile(r"^\W*(?:có|đúng)\b", re.IGNORECASE)
 _PER_PERSON_CAP_RE = re.compile(
     r"không\s+quá\s+(\d+(?:[.,]\d+)?)\s*triệu\s+đồng\s*/\s*(?:01\s+|1\s+)?người\s*/\s*năm", re.IGNORECASE
 )
-
 
 def _topic_phrases(text: str, size: int) -> set[str]:
     """Word n-grams of the text that contain at least one topic word."""
@@ -567,7 +582,8 @@ def contradicts_non_deductible_rule(question: str, conclusion: str, retrieved_ch
     law_text = _chunks_text(retrieved_chunks)
     law_low = law_text.lower()
 
-    amounts = [_vnd(raw, unit) for raw, unit in _QUESTION_AMOUNT_RE.findall(q_low)]
+    q_expense_text = _NON_EXPENSE_AMOUNT_RE.sub(" ", q_low)
+    amounts = [_vnd(raw, unit) for raw, unit in _QUESTION_AMOUNT_RE.findall(q_expense_text)]
     asked = max((a for a in amounts if a is not None), default=None)
     if asked is not None:
         for cap_match in _PER_PERSON_CAP_RE.finditer(law_text):
@@ -580,13 +596,18 @@ def contradicts_non_deductible_rule(question: str, conclusion: str, retrieved_ch
                     "không được trừ."
                 )
 
-    # Purchases from a seller only; "chi tiền mặt mua đồng phục cho nhân viên" is a per-person cap question (CP-08).
-    buys_from_seller = bool(re.search(r"\bngười\s+bán\b|\bhóa\s+đơn\b", q_low) or _REPEATED_PAYMENT_RE.search(q_low))
+    buys_from_seller = bool(
+        re.search(r"\b(?:người\s+bán|hóa\s+đơn)\b", q_low)
+        or _REPEATED_PAYMENT_RE.search(q_low)
+        or (
+            re.search(r"\b(?:đối\s+tác|mua\s+hàng|mua\s+dịch\s+vụ|hợp\s+đồng)\b", q_low)
+            and not _EMPLOYEE_PAYOUT_RE.search(q_low)
+        )
+    )
     if (
         buys_from_seller
         and "tiền mặt" in q_low
         and "không dùng tiền mặt" in law_low
-        # Naming the condition is enough only when the answer does not open with a plain yes (CP-03).
         and ("không dùng tiền mặt" not in body.lower() or _LEADS_WITH_YES_RE.search(body))
     ):
         threshold_match = _CASH_THRESHOLD_RE.search(law_text)
@@ -595,8 +616,7 @@ def contradicts_non_deductible_rule(question: str, conclusion: str, retrieved_ch
             each = _vnd(repeated.group(2), repeated.group(3))
             total = each * int(repeated.group(1)) if each is not None else None
         else:
-            amounts = [_vnd(raw, unit) for raw, unit in _QUESTION_AMOUNT_RE.findall(q_low)]
-            total = max((a for a in amounts if a is not None), default=None)
+            total = asked
         threshold = _vnd(threshold_match.group(1), "triệu") if threshold_match else None
         if total is not None and threshold is not None and total >= threshold:
             return (
@@ -607,34 +627,41 @@ def contradicts_non_deductible_rule(question: str, conclusion: str, retrieved_ch
     return None
 
 
+_CONDITION_TRIGGER_RE = re.compile(
+    r"\b(chỉ\s+áp\s+dụng(?:\s+đối\s+với)?|với\s+điều\s+kiện|trừ\s+phần|"
+    r"không\s+áp\s+dụng\s+đối\s+với|thành\s+lập\s+mới\s+từ|không\s+được\s+bù\s+trừ\s+với|"
+    r"không\s+có\s+quan\s+hệ\s+liên\s+kết)\b",
+    re.IGNORECASE,
+)
+
+
 def drops_critical_condition(question: str, conclusion: str, used_chunks: list) -> str | None:
-    """Check that mandatory statutory eligibility conditions in cited chunks are not dropped (S02, A22)."""
-    source_text = " ".join(str((hit.payload or {}).get("text_content") or "") for hit in used_chunks).lower()
-    c_low = (conclusion or "").lower()
+    """Check that mandatory statutory eligibility conditions or exclusions in cited chunks are not dropped."""
+    c_low = CITATION_MARKER_RE.sub(" ", (conclusion or "").lower())
     q_low = (question or "").lower()
+    if is_negated_clause(c_low):
+        return None
+    c_bigrams = _topic_phrases(c_low, 2)
+    q_bigrams = _topic_phrases(q_low, 2)
 
-    if (
-        "hộ kinh doanh" in source_text
-        and "miễn thuế" in source_text
-        and "miễn thuế" in c_low
-        and not is_negated_clause(c_low)
-        and "hộ kinh doanh" not in c_low
-        and "hộ kinh doanh" not in q_low
-    ):
-        return (
-            "Kết luận trước làm mất điều kiện áp dụng bắt buộc trong căn cứ ('thành lập mới từ hộ kinh doanh'). "
-            "Hãy nêu đầy đủ điều kiện đối tượng áp dụng theo đúng nguyên văn đoạn căn cứ."
-        )
-
-    if (
-        "bất động sản" in source_text
-        and "bù trừ" in source_text
-        and "ưu đãi" in source_text
-        and "không được bù trừ" in c_low
-        and "ưu đãi" not in c_low
-    ):
-        return (
-            "Kết luận trước nêu thiếu phạm vi hạn chế bù trừ lỗ bất động sản: đoạn căn cứ quy định cụ thể "
-            "về việc không bù trừ với thu nhập của dự án đang hưởng ưu đãi thuế. Hãy nêu chính xác theo căn cứ."
-        )
+    for hit in used_chunks or []:
+        text = str((hit.payload or {}).get("text_content") or "")
+        for sentence in re.split(r"[.;\n]+", text):
+            m = _CONDITION_TRIGGER_RE.search(sentence)
+            if not m:
+                continue
+            sentence_phrases = _topic_phrases(sentence, 2)
+            if not (c_bigrams & sentence_phrases):
+                continue
+            rest = sentence[m.end() :]
+            cond_clause = re.split(r"\s+(?:được|không\s+được|thì)\b|,", rest, maxsplit=1, flags=re.IGNORECASE)[0]
+            cond_phrases = _topic_phrases(cond_clause, 2)
+            if cond_phrases and not (c_bigrams & cond_phrases) and not (q_bigrams & cond_phrases):
+                quote = sentence.strip()
+                if len(quote) > 220:
+                    quote = quote[:220].rsplit(" ", 1)[0] + " ..."
+                return (
+                    f"Kết luận trước làm mất điều kiện/giới hạn bắt buộc trong căn cứ: \"{quote}\". "
+                    "Hãy nêu đầy đủ điều kiện áp dụng hoặc phạm vi loại trừ theo đúng đoạn căn cứ."
+                )
     return None

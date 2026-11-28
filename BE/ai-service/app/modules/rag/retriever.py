@@ -85,16 +85,22 @@ _UNACCENTED_TERM_EXPANSIONS = (
     ("tam nop", "tạm nộp thuế theo quý"),
 )
 
-# Everyday Vietnamese & English CIT synonyms matched accent-insensitively.
+# Everyday Vietnamese & English CIT concepts matched accent-insensitively with word boundaries (no hardcoded numbers).
 _CONCEPT_SYNONYM_EXPANSIONS = (
     ("corporate income tax rate", "thuế suất thuế thu nhập doanh nghiệp"),
     ("cit rate", "thuế suất thuế thu nhập doanh nghiệp"),
     ("corporate income tax", "thuế thu nhập doanh nghiệp"),
-    ("cong ty con", "doanh nghiệp có quan hệ liên kết không áp dụng thuế suất"),
-    ("nghi mat", "chi có tính chất phúc lợi một tháng lương bình quân"),
-    ("dong phuc", "chi trang phục bằng tiền 05 triệu đồng một người một năm"),
-    ("trang phuc", "chi trang phục bằng tiền 05 triệu đồng một người một năm"),
-    ("giai the", "chấm dứt hoạt động giải thể chậm nhất ngày thứ 45"),
+    ("cong ty con", "doanh nghiệp có quan hệ liên kết công ty mẹ công ty con"),
+    ("phat vi pham hop dong", "khoản tiền phạt bồi thường vi phạm hợp đồng kinh tế thu nhập khác"),
+    ("co phai nop", "thu nhập được miễn thuế doanh nghiệp có tổng doanh thu năm không quá"),
+    ("nghi mat", "chi có tính chất phúc lợi chi trực tiếp cho người lao động du lịch nghỉ mát"),
+    ("du lich", "chi có tính chất phúc lợi chi trực tiếp cho người lao động du lịch nghỉ mát"),
+    ("phuc loi", "chi có tính chất phúc lợi trực tiếp cho người lao động quỹ tiền lương thực hiện"),
+    ("dong phuc", "chi trang phục cho người lao động"),
+    ("trang phuc", "chi trang phục cho người lao động"),
+    ("giai the", "chấm dứt hoạt động giải thể thời hạn nộp hồ sơ quyết toán thuế"),
+    ("pha san", "chấm dứt hoạt động phá sản thời hạn nộp hồ sơ quyết toán thuế"),
+    ("mien thue", "thu nhập được miễn thuế"),
 )
 
 _RERANKER_MAX_LENGTH = 384
@@ -246,7 +252,9 @@ def _prepare_search_query(query: str) -> str:
             matched_spans.append(ascii_kw)
 
     for syn_kw, accented in sorted(_CONCEPT_SYNONYM_EXPANSIONS, key=lambda item: len(item[0]), reverse=True):
-        if syn_kw in ascii_cleaned and not any(syn_kw in prev for prev in matched_spans):
+        if re.search(rf"\b{re.escape(syn_kw)}\b", ascii_cleaned) and not any(
+            syn_kw in prev for prev in matched_spans
+        ):
             expansions.append(accented)
             matched_spans.append(syn_kw)
 
@@ -481,22 +489,35 @@ def needs_rate_clauses(question: str, hits: list) -> bool:
     return (asks_rate or asks_amount) and not _has_complete_rate_clauses(hits)
 
 
-def _build_temporal_filter(period_start: str, period_end: str) -> Filter:
+_MIN_STRICT_HITS = 8
+
+
+def _build_temporal_filter(period_start: str, period_end: str, *, valid_at_end: bool = False) -> Filter:
     rfc_start = to_rfc3339(period_start, is_end=False)
     rfc_end = to_rfc3339(period_end, is_end=True)
+    # Annual CIT settlement uses the law in force at the end of the period (e.g. 96/2015 expired 2026-03-10).
+    lower = rfc_end if valid_at_end else rfc_start
     return Filter(
         must=[
             FieldCondition(key="status", match=MatchValue(value=DocumentStatus.APPROVED)),
             FieldCondition(key="effective_from", range=DatetimeRange(lte=rfc_end)),
             Filter(
                 should=[
-                    FieldCondition(key="effective_to", range=DatetimeRange(gte=rfc_start)),
+                    FieldCondition(key="effective_to", range=DatetimeRange(gte=lower)),
                     IsEmptyCondition(is_empty=PayloadField(key="effective_to")),
                     IsNullCondition(is_null=PayloadField(key="effective_to")),
                 ]
             ),
         ],
     )
+
+
+def _rate_source_priority(hit: object) -> tuple[int, str]:
+    """Prefer National Assembly laws (/QH) with the latest effective_from when selecting rate clauses."""
+    p = getattr(hit, "payload", None) or {}
+    doc_no = str(p.get("document_number") or "")
+    is_law = 1 if "/QH" in doc_no.upper() else 0
+    return (is_law, str(p.get("effective_from") or ""))
 
 
 def _select_diverse_rate_clauses(candidates: list, existing_hits: list, max_extra: int) -> list:
@@ -605,7 +626,7 @@ def _fetch_missing_article_siblings(hits: list, period_start: str, period_end: s
     if not target_clauses:
         return []
 
-    base_filter = _build_temporal_filter(period_start, period_end)
+    base_filter = _build_temporal_filter(period_start, period_end, valid_at_end=True)
     seen_ids = {getattr(h, "id", None) for h in hits if getattr(h, "id", None) is not None}
     siblings: list = []
     for clause_label in target_clauses[:_MAX_SIBLING_CLAUSES]:
@@ -665,22 +686,19 @@ class TemporalRetriever:
         if not needs_rate_clauses(question, hits):
             return hits
 
-        # Rank rate-article candidates via Hybrid RRF to avoid a second Cross-Encoder pass on CPU.
+        # Rank rate-article candidates via Hybrid RRF, then prioritize current laws (/QH) before selecting brackets.
         rate_candidates = TemporalRetriever._search(_RATE_CLAUSE_QUERY, period_start, period_end, 18)
         ranked_rates = _rerank_hits(_RATE_CLAUSE_QUERY, rate_candidates, 10, use_cross_encoder=False, period_end=period_end)
+        ranked_rates = sorted(ranked_rates, key=_rate_source_priority, reverse=True)
         extra = _select_diverse_rate_clauses(ranked_rates, hits, _MAX_RATE_CLAUSES)
         return hits + extra
 
     @staticmethod
-    def _search(
-        effective_query: str,
-        period_start: str,
-        period_end: str,
+    def _query(
+        query_vector: list[float],
+        temporal_filter: Filter,
         candidate_limit: int,
     ) -> list:
-        query_vector = embedding_model.embed_query(effective_query)
-        temporal_filter = _build_temporal_filter(period_start, period_end)
-
         if hasattr(qdrant_client, "search"):
             hits = qdrant_client.search(
                 collection_name=settings.QDRANT_COLLECTION,
@@ -699,3 +717,25 @@ class TemporalRetriever:
             score_threshold=_BASE_SCORE_FLOOR,
         )
         return list(response.points)
+
+    @staticmethod
+    def _search(
+        effective_query: str,
+        period_start: str,
+        period_end: str,
+        candidate_limit: int,
+    ) -> list:
+        query_vector = embedding_model.embed_query(effective_query)
+        strict_hits = TemporalRetriever._query(
+            query_vector,
+            _build_temporal_filter(period_start, period_end, valid_at_end=True),
+            candidate_limit,
+        )
+        if len(strict_hits) >= _MIN_STRICT_HITS:
+            return strict_hits
+        # Few clauses survive the strict end-of-period filter: fall back to anything in force during the period.
+        return TemporalRetriever._query(
+            query_vector,
+            _build_temporal_filter(period_start, period_end, valid_at_end=False),
+            candidate_limit,
+        )

@@ -29,6 +29,10 @@ _AMBIGUOUS_CALC_MARKERS = (
     "chi phí không được trừ", "chênh lệch tỷ giá",
     "ebitda", "thu nhập từ nước ngoài", "đã nộp ở nước ngoài",
 )
+_CAR_EXEMPTION_MARKERS = (
+    "vận tải", "du lịch", "khách sạn", "chuyên dùng", "kinh doanh hành khách",
+    "16 chỗ", "24 chỗ", "29 chỗ", "45 chỗ", "trên 9 chỗ", "trên 09 chỗ",
+)
 
 
 @dataclass
@@ -325,7 +329,11 @@ def compute_cap_excess_hint(question: str, retrieved_chunks: list) -> CitCalcHin
 
     cost_m, years_m = _CAR_COST_RE.search(q_norm), _CAR_YEARS_RE.search(q_norm)
     cap_m = _CAR_CAP_RE.search(law_text) if "ô tô" in law_text else None
-    if "ô tô" in q_norm and cost_m and years_m and cap_m:
+    seats_m = re.search(r"\b(\d+)\s*chỗ\b", q_norm)
+    is_car_exempt = any(m in q_norm for m in _CAR_EXEMPTION_MARKERS) or (
+        seats_m is not None and int(seats_m.group(1)) > 9
+    )
+    if "ô tô" in q_norm and not is_car_exempt and cost_m and years_m and cap_m:
         cost = _money(*cost_m.groups())
         cap = _money(cap_m.group(1), "tỷ")
         years = int(years_m.group(1))

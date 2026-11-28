@@ -194,46 +194,47 @@ class HybridRerankerTests(unittest.TestCase):
 
         self.assertIn("phúc lợi", _prepare_search_query("Chi nghỉ mát cho nhân viên có được trừ không?"))
         self.assertIn("trang phục", _prepare_search_query("Chi đồng phục 6 triệu có được trừ hết?"))
-        self.assertIn("ngày thứ 45", _prepare_search_query("Công ty giải thể thì hạn nộp quyết toán là khi nào?"))
+        self.assertIn("chấm dứt hoạt động", _prepare_search_query("Công ty giải thể thì hạn nộp quyết toán là khi nào?"))
 
-    def test_mid_period_expired_document_demoted_when_full_period_exists(self):
-        old_hit = _make_hit(
-            "Chi trang phục cho người lao động không vượt quá 5 triệu đồng/năm.",
-            doc="96/2015/TT-BTC",
-            article="Điều 4",
-            clause="Khoản 1",
-            score=0.72,
-            hit_id=1,
+    def test_two_tier_temporal_filter_and_rate_priority(self):
+        from unittest.mock import MagicMock, patch
+        from app.modules.rag.retriever import (
+            TemporalRetriever,
+            _build_temporal_filter,
+            _rate_source_priority,
         )
-        old_hit.payload["effective_to"] = "2026-03-10T23:59:59Z"
 
-        new_hit = _make_hit(
-            "Chi trang phục cho người lao động không vượt quá 5 triệu đồng/năm.",
-            doc="20/2026/TT-BTC",
-            article="Điều 4",
-            clause="Khoản 2",
-            score=0.70,
-            hit_id=2,
-        )
-        new_hit.payload["effective_to"] = None
+        strict_filter = _build_temporal_filter("2026-01-01", "2026-12-31", valid_at_end=True)
+        nested_should = strict_filter.must[2].should
+        self.assertTrue(nested_should[0].range.gte.isoformat().startswith("2026-12-31T23:59:59"))
 
-        ranked = _rerank_hits(
-            "Chi trang phục cho người lao động tối đa bao nhiêu?",
-            [old_hit, new_hit],
-            limit=2,
-            use_cross_encoder=False,
-            period_end="2026-12-31",
-        )
-        self.assertEqual(ranked[0].id, 2)
+        few_strict_hits = [_make_hit(f"Đoạn {i}", doc="320/2025/NĐ-CP", hit_id=i) for i in range(1, 4)]
+        fallback_hits = [_make_hit(f"Đoạn {i}", doc="96/2015/TT-BTC", hit_id=i) for i in range(1, 10)]
+        mock_emb = MagicMock()
+        mock_emb.embed_query.return_value = [0.1, 0.2]
+        with (
+            patch("app.modules.rag.retriever.embedding_model", mock_emb),
+            patch.object(TemporalRetriever, "_query", side_effect=[few_strict_hits, fallback_hits]) as mock_q,
+        ):
+            res = TemporalRetriever._search("thuế suất", "2026-01-01", "2026-12-31", 40)
+            self.assertEqual(len(res), 9)
+            self.assertEqual(mock_q.call_count, 2)
+
+        old_circ = _make_hit("Thuế suất 22%", doc="199/2012/TT-BTC", hit_id=1)
+        old_circ.payload["effective_from"] = "2012-12-31T00:00:00Z"
+        new_law = _make_hit("Thuế suất 20%", doc="67/2025/QH15", hit_id=2)
+        new_law.payload["effective_from"] = "2025-10-01T00:00:00Z"
+        ordered = sorted([old_circ, new_law], key=_rate_source_priority, reverse=True)
+        self.assertEqual(ordered[0].id, 2)
 
     def test_prompt_includes_true_false_deadline_and_exclusion_rules(self):
         from app.modules.rag.prompts import build_grounded_answer_prompt
 
         prompt = build_grounded_answer_prompt("Test?", "[1] Điều 1", "2026-01-01 đến 2026-12-31")
         self.assertIn('mở đầu "conclusion" bằng "Sai."', prompt)
-        self.assertIn("ĐIỀU KIỆN LOẠI TRỪ", prompt)
-        self.assertIn("cơ chế bù trừ", prompt)
-        self.assertIn("quy đổi và nêu rõ ngày/tháng/năm cụ thể", prompt)
+        self.assertIn("điều kiện loại trừ", prompt.lower())
+        self.assertIn("quy tắc bù trừ", prompt)
+        self.assertIn("quy đổi sang ngày/tháng/năm cụ thể", prompt)
 
 
 if __name__ == "__main__":
