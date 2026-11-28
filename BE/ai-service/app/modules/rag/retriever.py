@@ -571,6 +571,31 @@ def _select_diverse_rate_clauses(candidates: list, existing_hits: list, max_extr
     if not has_tiered:
         _try_pick(require_general=False)
     _try_pick(require_general=None)
+
+    # One revenue bracket alone lets the model read the wrong one (TS-05 cited only the 17% clause for 2 tỷ):
+    # once an article's bracket is in context, its other brackets are added too.
+    tiered_articles = {
+        (
+            str((getattr(h, "payload", None) or {}).get("document_number") or ""),
+            str((getattr(h, "payload", None) or {}).get("article") or ""),
+        )
+        for h in [*existing_hits, *selected]
+        if _is_rate_definition_chunk(h)[1]
+    }
+    for hit in candidates:
+        payload = getattr(hit, "payload", None) or {}
+        article_key = (str(payload.get("document_number") or ""), str(payload.get("article") or ""))
+        clause_key = (*article_key, str(payload.get("clause") or ""))
+        if (
+            article_key in tiered_articles
+            and _is_rate_definition_chunk(hit)[1]
+            and clause_key not in seen_clause_keys
+            and getattr(hit, "id", None) not in seen_ids
+        ):
+            selected.append(hit)
+            seen_clause_keys.add(clause_key)
+            if getattr(hit, "id", None) is not None:
+                seen_ids.add(getattr(hit, "id", None))
     return selected
 
 
@@ -667,6 +692,113 @@ def _fetch_missing_article_siblings(hits: list, period_start: str, period_end: s
     return siblings
 
 
+_MAX_POINT_SIBLINGS = 2
+_POINT_ANCHORS = 2
+_POINT_LETTERS = "abcdđeghiklmnopqrstuvxy"
+_POINT_LABEL_RE = re.compile(r"([a-zđ])(\d*)\s*$", re.IGNORECASE)
+
+
+def _point_order(label: str) -> tuple[int, int]:
+    """Order "Điểm a" < "Điểm b" < "Điểm c1" < "Điểm c2" < "Điểm đ" in Vietnamese alphabet order."""
+    match = _POINT_LABEL_RE.search(label or "")
+    if not match:
+        return (len(_POINT_LETTERS), 0)
+    letter, number = match.group(1).lower(), match.group(2)
+    return (_POINT_LETTERS.find(letter) if letter in _POINT_LETTERS else len(_POINT_LETTERS), int(number or 0))
+
+
+def _fetch_neighbour_points(hits: list, period_start: str, period_end: str) -> list:
+    """Fetch the points next to a top-ranked point of the same clause.
+
+    A clause often splits one rule across points: "tự xác định số thuế được giảm khi tạm nộp" (point a) and
+    "doanh thu thực tế vượt 10 tỷ thì nộp đủ" (point b). Ranking may keep only one of them (MG-08 cited point b
+    for a question answered by point a), so the points just before and after the anchor are added.
+    """
+    if not hits or not hasattr(qdrant_client, "scroll"):
+        return []
+    base_filter = _build_temporal_filter(period_start, period_end, valid_at_end=True)
+    present = {
+        tuple(str((getattr(h, "payload", None) or {}).get(k) or "").strip() for k in ("document_number", "article", "clause", "point"))
+        for h in hits
+    }
+    seen_ids = {getattr(h, "id", None) for h in hits if getattr(h, "id", None) is not None}
+    added: list = []
+    for anchor in hits[:_POINT_ANCHORS]:
+        p = getattr(anchor, "payload", None) or {}
+        doc_no, article, clause, point = (str(p.get(k) or "").strip() for k in ("document_number", "article", "clause", "point"))
+        if not (doc_no and article and clause and point):
+            continue
+        clause_filter = Filter(
+            must=[
+                *(base_filter.must or []),
+                FieldCondition(key="document_number", match=MatchValue(value=doc_no)),
+                FieldCondition(key="article", match=MatchValue(value=article)),
+                FieldCondition(key="clause", match=MatchValue(value=clause)),
+            ]
+        )
+        try:
+            points, _ = qdrant_client.scroll(
+                collection_name=settings.QDRANT_COLLECTION,
+                scroll_filter=clause_filter,
+                limit=_SIBLING_SCROLL_LIMIT * 2,
+                with_payload=True,
+                with_vectors=False,
+            )
+        except Exception:
+            logger.debug("Neighbour point lookup skipped for %s %s", article, clause, exc_info=True)
+            continue
+        by_point: dict[str, object] = {}
+        for pt in points or []:
+            label = str((getattr(pt, "payload", None) or {}).get("point") or "").strip()
+            if label and label not in by_point:
+                by_point[label] = pt
+        if point not in by_point:
+            by_point[point] = anchor
+        ordered = sorted(by_point, key=_point_order)
+        at = ordered.index(point)
+        for label in (ordered[at - 1] if at > 0 else None, ordered[at + 1] if at + 1 < len(ordered) else None):
+            if label is None:
+                continue
+            pick = by_point[label]
+            if (doc_no, article, clause, label) in present or getattr(pick, "id", None) in seen_ids:
+                continue
+            added.append(pick)
+            present.add((doc_no, article, clause, label))
+            seen_ids.add(getattr(pick, "id", None))
+            if len(added) >= _MAX_POINT_SIBLINGS:
+                return added
+    return added
+
+
+# An article whose title is only about personal income tax ("Điều 2. Giảm 30% số thuế thu nhập cá nhân…").
+_ARTICLE_TITLE_RE = re.compile(r"Điều\s+\d+[a-z]?\.\s+([^\n>]+?)(?:\s*->|\n|$)", re.IGNORECASE)
+_PERSONAL_TAX_RE = re.compile(r"\bthu\s+nhập\s+cá\s+nhân\b", re.IGNORECASE)
+_CORPORATE_TAX_RE = re.compile(r"\bdoanh\s+nghiệp\b", re.IGNORECASE)
+_ASKS_ABOUT_INDIVIDUALS_RE = re.compile(r"\b(?:cá\s+nhân|ca\s+nhan|tncn|pit)\b", re.IGNORECASE)
+
+
+def _is_personal_tax_article(hit: object) -> bool:
+    payload = getattr(hit, "payload", None) or {}
+    title_source = " ".join(str(payload.get(k) or "") for k in ("article", "text_content"))
+    match = _ARTICLE_TITLE_RE.search(title_source)
+    if not match:
+        return False
+    title = match.group(1)
+    return bool(_PERSONAL_TAX_RE.search(title)) and not _CORPORATE_TAX_RE.search(title)
+
+
+def drop_personal_tax_articles(question: str, hits: list) -> list:
+    """Remove personal-income-tax articles from a CIT question's context unless it asks about individuals.
+
+    Decrees such as NĐ 398 put the PIT reduction (Điều 2) next to the CIT reduction (Điều 3) with the same
+    wording, and the model then answered a company question with "thuế thu nhập cá nhân" (KK-08).
+    """
+    if _ASKS_ABOUT_INDIVIDUALS_RE.search(question or ""):
+        return hits
+    kept = [hit for hit in hits if not _is_personal_tax_article(hit)]
+    return kept or hits
+
+
 class TemporalRetriever:
     @staticmethod
     def retrieve(query: str, period_start: str, period_end: str, limit: int = _DEFAULT_LIMIT):
@@ -678,10 +810,13 @@ class TemporalRetriever:
     @staticmethod
     def retrieve_for_chat(question: str, period_start: str, period_end: str, limit: int = _DEFAULT_LIMIT):
         """Retrieve ranked clauses for chat, expanding referenced same-article siblings and rate brackets."""
-        hits = TemporalRetriever.retrieve(question, period_start, period_end, limit)
+        hits = drop_personal_tax_articles(question, TemporalRetriever.retrieve(question, period_start, period_end, limit))
         siblings = _fetch_missing_article_siblings(hits, period_start, period_end)
         if siblings:
             hits = hits + siblings
+        neighbours = _fetch_neighbour_points(hits, period_start, period_end)
+        if neighbours:
+            hits = hits + neighbours
 
         if not needs_rate_clauses(question, hits):
             return hits

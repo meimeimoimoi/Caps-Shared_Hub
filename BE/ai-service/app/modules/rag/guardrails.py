@@ -734,3 +734,78 @@ def drops_critical_condition(question: str, conclusion: str, used_chunks: list) 
                     "Hãy nêu đầy đủ điều kiện áp dụng hoặc phạm vi loại trừ theo đúng đoạn căn cứ."
                 )
     return None
+
+
+# Figures a yes/no premise names: "7 năm", "12 tỷ", "30%", "02 tháng". Years ("năm 2026") put the number after the word.
+_PREMISE_FIGURE_RE = re.compile(r"(?<![\d.,/])(\d+(?:[.,]\d+)?)\s*(%|năm|tháng|ngày|tỷ|triệu)(?!\w)", re.IGNORECASE)
+_MAX_PREMISE_HINT_SOURCES = 3
+
+
+def premise_figure_hint(question: str, retrieved_chunks: list) -> str | None:
+    """Point a yes/no question's figures at retrieved sources that state a figure of the same kind.
+
+    A model that declared "not answerable" for "… tối đa 7 năm đúng không?" often had a source saying
+    "05 năm"; naming that source lets it answer "Sai." from the law instead of refusing. The hint only lists
+    what the sources say, so the model still decides whether the source is about the same rule.
+    """
+    if not _YES_NO_QUESTION_RE.search(question or ""):
+        return None
+    asked = [(raw, unit.lower()) for raw, unit in _PREMISE_FIGURE_RE.findall(_DOC_NUMBER_SPAN_RE.sub(" ", question))]
+    if not asked:
+        return None
+    units = {unit for _, unit in asked}
+    ranked = sorted(
+        enumerate(retrieved_chunks, start=1), key=lambda item: float(getattr(item[1], "score", 0) or 0), reverse=True
+    )
+    lines: list[str] = []
+    for index, hit in ranked:
+        text = _DOC_NUMBER_SPAN_RE.sub(" ", str((hit.payload or {}).get("text_content") or ""))
+        stated: list[str] = []
+        for raw, unit in _PREMISE_FIGURE_RE.findall(_DATE_SPAN_RE.sub(" ", text)):
+            label = f"{raw}%" if unit == "%" else f"{raw} {unit.lower()}"
+            if unit.lower() in units and label not in stated:
+                stated.append(label)
+        if stated:
+            lines.append(f"[{index}] nêu {', '.join(stated[:4])}")
+        if len(lines) >= _MAX_PREMISE_HINT_SOURCES:
+            break
+    if not lines:
+        return None
+    asked_text = ", ".join(f"{raw}%" if unit == "%" else f"{raw} {unit}" for raw, unit in asked)
+    return (
+        f"Câu hỏi giả định {asked_text}. Các đoạn căn cứ có con số cùng loại: " + "; ".join(lines) + ". "
+        "Nếu một đoạn trong số này quy định đúng vấn đề được hỏi thì câu hỏi trả lời được: con số khác thì mở đầu "
+        '"Sai." và nêu con số của đoạn đó kèm [n]; con số khớp thì mở đầu "Đúng.".'
+    )
+
+
+def backfill_sources_for_documents(
+    documents: list[str], conclusion: str, used_chunks: list, retrieved_chunks: list
+) -> list | None:
+    """Add retrieved, uncited chunks of the documents an answer names, when they back one of its figures.
+
+    The model may name "Luật 67/2025" while citing only a decree that repeats the rule; the law's own chunk was
+    retrieved but not listed. A chunk is added only when it states a figure of the answer, so naming a document
+    is never enough on its own. Returns None when a named document has no such chunk.
+    """
+    figures = figures_in_text(CITATION_MARKER_RE.sub(" ", conclusion))
+    if not figures:
+        return None
+    used_ids = {id(hit) for hit in used_chunks}
+    added: list = []
+    for document in documents:
+        match = next(
+            (
+                hit
+                for hit in retrieved_chunks
+                if id(hit) not in used_ids
+                and document in allowed_document_numbers_from_chunks([hit])
+                and figures & _source_numeric_values([hit])
+            ),
+            None,
+        )
+        if match is None:
+            return None
+        added.append(match)
+        used_ids.add(id(match))
+    return used_chunks + added

@@ -76,6 +76,8 @@ QUY TẮC BẮT BUỘC:
 2. "conclusion" (Kết luận):
    - Trả lời thẳng câu hỏi bằng câu khẳng định/phủ định rõ ràng kèm ký hiệu [1], [2]... KHÔNG mở đầu bằng "Đúng." hay "Sai." trừ khi câu hỏi là câu xác nhận "... đúng không?" / "có phải ... không?".
    - Chỉ nêu số hiệu văn bản xuất hiện trong "used_sources"; không gán quy định cho văn bản chỉ có trong câu hỏi hoặc ngoài căn cứ.
+   - Mỗi ngưỡng (doanh thu, số tiền, thời hạn) chỉ dùng cho đúng quy định chứa nó: miễn thuế, tạm nộp hằng quý, thuế suất theo quy mô, tỷ lệ % trên doanh thu và giảm thuế là các quy định khác nhau. Không lấy ngưỡng của quy định này làm lý do kết luận cho quy định khác; nếu không đoạn nào quy định đúng vấn đề được hỏi thì đặt answerable = false.
+   - Phân biệt thuế thu nhập doanh nghiệp với thuế thu nhập cá nhân: câu hỏi về doanh nghiệp chỉ dùng quy định về thuế TNDN, không chép quy định về thuế TNCN hay cá nhân kinh doanh vào kết luận.
    - Chỉ trả lời đúng phạm vi câu hỏi (không suy diễn sang chính sách giảm thuế hay trường hợp khác nếu không được hỏi), NHƯNG BẮT BUỘC giữ nguyên các điều kiện áp dụng và điều kiện loại trừ đi kèm trực tiếp với quy định đó (như đối tượng áp dụng, quan hệ liên kết, công ty con, miễn/giảm); không cắt bỏ điều kiện khiến quy định hẹp biến thành đại trà.
    - Giữ chính xác nghĩa khẳng định/phủ định và cơ chế bù trừ:
      * Với mọi khoản chi có mức trần, PHẢI nêu rõ phần chi trong mức trần được trừ và phần chi VƯỢT quá mức trần là KHÔNG được trừ. Mức trần tính theo tháng lương bình quân là tổng chi phúc lợi cả năm cho mỗi người lao động, không phải mỗi tháng.

@@ -15,6 +15,7 @@ from app.modules.rag.guardrails import (
     CITATION_MARKER_RE,
     affirms_unsupported_premise,
     allowed_document_numbers_from_chunks,
+    backfill_sources_for_documents,
     backfill_sources_for_figures,
     citation_indexes,
     contradicts_non_deductible_rule,
@@ -26,6 +27,7 @@ from app.modules.rag.guardrails import (
     missing_correct_rate,
     mismatched_reduction_eligibility,
     missing_verified_tax_note,
+    premise_figure_hint,
 )
 from app.modules.rag.prompts import build_grounded_answer_prompt
 from app.schemas.answers import INSUFFICIENT_KNOWLEDGE_ANSWER, UNSUPPORTED_QUESTION_ANSWER
@@ -255,6 +257,8 @@ class GroundedGenerator:
                         'với câu hỏi đúng/sai mà con số khác căn cứ thì mở đầu bằng "Sai." và nêu con số đúng trong căn cứ. '
                         "Chỉ giữ answerable = false khi không đoạn nào nói về vấn đề này."
                     )
+                    if hint := premise_figure_hint(question, retrieved_chunks):
+                        retry_note += " " + hint
                     max_attempts = 3
                     attempt += 1
                     continue
@@ -283,6 +287,19 @@ class GroundedGenerator:
             fabricated = sorted(
                 extract_document_numbers(conclusion_text) - allowed_document_numbers_from_chunks(used_chunks)
             )
+            if fabricated and (
+                with_documents := backfill_sources_for_documents(
+                    fabricated, conclusion_text, used_chunks, retrieved_chunks
+                )
+            ):
+                # The named document was retrieved but not cited (TS-04 named Luật 67 while citing a decree).
+                logger.info("Chat answer cited other retrieved sources for documents %s", fabricated)
+                used_indexes += [
+                    next(i for i, hit in enumerate(retrieved_chunks, start=1) if hit is extra)
+                    for extra in with_documents[len(used_chunks):]
+                ]
+                used_chunks = with_documents
+                fabricated = []
             if fabricated:
                 logger.info("Chat answer mentions unknown documents %s (attempt %d)", fabricated, attempt + 1)
                 issues.append(
