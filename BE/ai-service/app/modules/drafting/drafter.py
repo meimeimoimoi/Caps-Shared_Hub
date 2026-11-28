@@ -242,6 +242,7 @@ class DocumentDrafter:
 
         retry_note: str | None = None
         off_topic: str | None = None
+        draft_content: dict | None = None
         for attempt in range(2):
             prompt = build_draft_prompt(
                 snapshot_data=snapshot_data,
@@ -254,11 +255,19 @@ class DocumentDrafter:
             try:
                 raw_draft_content = parse_ai_response(res.content, DraftContent).root
             except HTTPException:
-                if attempt == 0:
+                if draft_content is not None:
+                    # An invalid redraft must not fail the request; the first draft keeps its flags (SH-03 rerun 502).
+                    logger.info("Redraft was not valid JSON; keeping the first draft")
+                    break
+                if attempt == 1:
                     raise
-                # An invalid redraft must not fail the request; the first draft keeps its flags (SH-03 rerun 502).
-                logger.info("Redraft was not valid JSON; keeping the first draft")
-                break
+                # A malformed first reply gets one more try instead of a 502 (SH-03, SH-05 on f7ced017).
+                logger.info("Draft was not valid JSON; drafting again")
+                retry_note = (
+                    "bản nháp trước không phải JSON hợp lệ. Chỉ trả về đúng một đối tượng JSON hợp lệ theo Cấu trúc mẫu biểu (Template), "
+                    "không kèm chữ nào ngoài JSON."
+                )
+                continue
 
             draft_content, tax_issues = _enrich_draft_content(
                 draft_content=raw_draft_content,

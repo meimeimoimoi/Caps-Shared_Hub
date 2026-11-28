@@ -139,7 +139,8 @@ class RejectionLogFixTests(unittest.TestCase):
         question = CashConclusionTests.QUESTION
         note = contradicts_non_deductible_rule(question, "Có được tính chi phí [1].", [_hit(CASH)])
         answer = "Không được trừ vì tổng 9 triệu đồng từ 05 triệu đồng trở lên phải có chứng từ không dùng tiền mặt [1]."
-        self.assertEqual(find_ungrounded_numbers(question, answer, [_hit(CASH)]), ["9"])
+        # 9 triệu = 3 × 3 triệu from the question is allowed on its own since f7ced017's rerun.
+        self.assertEqual(find_ungrounded_numbers(question, answer, [_hit(CASH)]), [])
         self.assertEqual(find_ungrounded_numbers(question, answer, [_hit(CASH)], extra_allowed=figures_in_text(note)), [])
 
     def test_cp03_retry_answer_is_accepted_end_to_end(self):
@@ -296,6 +297,63 @@ class BareDenialRateTests(unittest.TestCase):
         self.assertEqual(mock_llm.invoke.call_count, 1)
         self.assertEqual(result["answer_status"], AnswerStatus.ANSWERED)
         self.assertIn("Thuế suất 17% áp dụng", result["answer"])
+
+
+class F7ced017LogTests(unittest.TestCase):
+    """False blocks and the drafting 502 found in the ai-service log of the f7ced017 run."""
+
+    TS09 = "Doanh nghiệp doanh thu 40 tỷ được áp dụng thuế suất 17% trong 10 năm đúng không?"
+    CP10 = "Ô tô 9 chỗ nguyên giá 3 tỷ đồng thì khấu hao phần nào không được trừ?"
+
+    def test_ts09_denial_may_repeat_the_question_duration(self):
+        answer = "Sai. Doanh thu 40 tỷ áp dụng thuế suất 17% nhưng không phải trong 10 năm [1]."
+        self.assertEqual(find_ungrounded_numbers(self.TS09, answer, [_hit(RATES)]), [])
+
+    def test_ts09_duration_is_still_flagged_when_affirmed(self):
+        answer = "Đúng. Doanh thu 40 tỷ áp dụng thuế suất 17% trong 10 năm [1]."
+        self.assertIn("10 năm", find_ungrounded_numbers(self.TS09, answer, [_hit(RATES)]))
+        # A "Sai" opening does not cover a sentence that states the duration as the rule.
+        answer = "Sai. Doanh thu 40 tỷ áp dụng thuế suất 17% trong 10 năm [1]."
+        self.assertIn("10 năm", find_ungrounded_numbers(self.TS09, answer, [_hit(RATES)]))
+
+    def test_cp10_excess_over_the_cap_is_allowed(self):
+        answer = "Phần khấu hao tương ứng 1,4 tỷ đồng nguyên giá vượt 1,6 tỷ đồng không được trừ [1]."
+        self.assertEqual(find_ungrounded_numbers(self.CP10, answer, [_hit(CAR)]), [])
+
+    def test_amount_not_derived_from_the_question_is_still_flagged(self):
+        answer = "Phần khấu hao tương ứng 2,5 tỷ đồng không được trừ [1]."
+        self.assertEqual(find_ungrounded_numbers(self.CP10, answer, [_hit(CAR)]), ["2,5"])
+        # Derived amounts need a money figure in the question; the law's own figures do not combine.
+        self.assertEqual(
+            find_ungrounded_numbers("Khấu hao ô tô có bị giới hạn không?", "Vượt 0,6 tỷ đồng [1].", [_hit(CAR)]),
+            ["0,6"],
+        )
+
+    def test_invalid_first_draft_is_drafted_again(self):
+        snapshot = DraftCopiedNumbersTests.SNAPSHOT
+        citations = [{"document_number": "141/2026/NĐ-CP", "article": "Điều 2"}]
+        good = SimpleNamespace(content=json.dumps({"noi_dung_giai_trinh": "Công ty B giải trình."}, ensure_ascii=False))
+        with patch("app.modules.drafting.drafter.llm_model") as mock_llm:
+            mock_llm.invoke.side_effect = [SimpleNamespace(content='{"noi_dung_giai_trinh": "cut'), good]
+            result = DocumentDrafter.generate_draft(
+                snapshot, DraftCopiedNumbersTests.TEMPLATE, DraftCopiedNumbersTests.LAW, citations=citations
+            )
+        self.assertEqual(mock_llm.invoke.call_count, 2)
+        self.assertIn("JSON hợp lệ", mock_llm.invoke.call_args_list[1].args[0])
+        self.assertEqual(result["content"]["noi_dung_giai_trinh"], "Công ty B giải trình.")
+
+    def test_two_invalid_drafts_still_fail(self):
+        from fastapi import HTTPException
+
+        with patch("app.modules.drafting.drafter.llm_model") as mock_llm:
+            mock_llm.invoke.side_effect = [SimpleNamespace(content="not json"), SimpleNamespace(content="still not")]
+            with self.assertRaises(HTTPException):
+                DocumentDrafter.generate_draft(
+                    DraftCopiedNumbersTests.SNAPSHOT,
+                    DraftCopiedNumbersTests.TEMPLATE,
+                    DraftCopiedNumbersTests.LAW,
+                    citations=[{"document_number": "141/2026/NĐ-CP", "article": "Điều 2"}],
+                )
 
 
 if __name__ == "__main__":

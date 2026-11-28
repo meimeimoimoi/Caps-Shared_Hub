@@ -274,6 +274,45 @@ def mismatched_reduction_eligibility(question: str, conclusion: str, retrieved_c
     return None
 
 
+_PLAIN_NEGATION_RE = re.compile(r"\b(?:không|chưa)\b", re.IGNORECASE)
+
+
+def _scaled_amounts(text: str) -> list[float]:
+    amounts = []
+    for raw_amt, unit in _SCALED_SOURCE_AMOUNT_RE.findall(text.lower()):
+        if (parsed := parse_numeric_scalar(raw_amt)) is not None:
+            amounts.append(parsed * UNIT_SCALE_VND[unit.lower()])
+    return amounts
+
+
+def _derived_amounts(question: str, used_chunks: list) -> set[str]:
+    """Money amounts one step of arithmetic away from the question's own figures.
+
+    "3 lần, mỗi lần 3 triệu" gives 9 triệu (CP-03); "nguyên giá 3 tỷ" against the law's 1,6 tỷ cap gives
+    1,4 tỷ (CP-10). Every result uses a question amount, so the law text alone cannot authorize a figure,
+    and rates are left to the rate checks because only money amounts are derived.
+    """
+    q_amounts = _scaled_amounts(question)
+    if not q_amounts:
+        return set()
+    counts_text = _SCALED_SOURCE_AMOUNT_RE.sub(" ", question.lower())
+    counts = [
+        value
+        for tok in NUMBER_TOKEN_RE.findall(counts_text)
+        if (value := parse_numeric_scalar(tok)) is not None and value.is_integer() and 1 < value <= 100
+    ]
+    law_text = " ".join(str((hit.payload or {}).get("text_content") or "") for hit in used_chunks)
+    s_amounts = _scaled_amounts(_DOC_NUMBER_SPAN_RE.sub(" ", law_text))
+    results = {a * c for a in q_amounts for c in counts}
+    results |= {abs(a - b) for a in q_amounts for b in s_amounts + q_amounts}
+    results |= {a + b for i, a in enumerate(q_amounts) for b in q_amounts[i + 1 :]}
+    allowed: set[str] = set()
+    for value in results:
+        if value > 0:
+            allowed |= money_representations(value)
+    return allowed
+
+
 def find_ungrounded_numbers(
     question: str,
     conclusion: str,
@@ -301,9 +340,13 @@ def find_ungrounded_numbers(
         if (parsed := parse_numeric_scalar(raw_amt)) is not None:
             question_numbers |= money_representations(parsed * UNIT_SCALE_VND[unit.lower()])
 
+    # "Sai. … không phải trong 10 năm" repeats the question's figure to reject it (TS-09).
+    denies_premise = bool(_YES_NO_QUESTION_RE.search(question or "")) and bool(
+        _DENIES_PREMISE_RE.search(CITATION_MARKER_RE.sub(" ", conclusion))
+    )
     ungrounded: list[str] = []
     for sentence in re.split(r"[.!?\n]+", stripped):
-        negated = is_negated_clause(sentence)
+        negated = is_negated_clause(sentence) or (denies_premise and bool(_PLAIN_NEGATION_RE.search(sentence)))
         for raw_num, unit in _RATE_OR_DURATION_RE.findall(_DATE_SPAN_RE.sub(" ", sentence)):
             norm_num = normalize_number_token(raw_num)
             if norm_num in source_numbers or norm_num in calc_numbers:
@@ -318,6 +361,7 @@ def find_ungrounded_numbers(
                 ungrounded.append(label)
 
     allowed_any = source_numbers | calc_numbers | question_numbers | period_numbers
+    allowed_any |= _derived_amounts(question_clean, used_chunks)
     for raw_tok in NUMBER_TOKEN_RE.findall(stripped):
         if normalize_number_token(raw_tok) not in allowed_any and raw_tok not in ungrounded:
             ungrounded.append(raw_tok)
