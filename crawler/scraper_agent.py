@@ -317,6 +317,17 @@ def _retag(collected: Dict[str, LegalDocument], source: str, ids: List[str],
     return touched
 
 
+def expired_before(expiry: Optional[str], cutoff: str) -> bool:
+    """True when `expiry` (DD/MM/YYYY, as vbpl shows it) is earlier than `cutoff` (YYYY-MM-DD)."""
+    if not expiry or not cutoff:
+        return False
+    try:
+        day, month, year = expiry.split("/")
+    except ValueError:
+        return False
+    return f"{year}-{month.zfill(2)}-{day.zfill(2)}" < cutoff
+
+
 def relation_targets(
     sources: List[Tuple[str, Optional[str], List[dict], List[dict]]], known_ids: Set[str]
 ) -> List[Tuple[str, dict]]:
@@ -458,6 +469,9 @@ def follow_relations(
             logger.warning(f"  [LIEN QUAN] Bo id={item.doc_id}: khong lay duoc metadata ({item.download_error}).")
             continue
         doc = ensure_document_text(scrape_document_detail(item))
+        if expired_before(doc.ngay_het_hieu_luc, config.RELATION_EXPIRED_BEFORE):
+            logger.info(f"  [LIEN QUAN] Bo {doc.so_hieu}: het hieu luc {doc.ngay_het_hieu_luc}.")
+            continue
         doc.related_from = origin[item.doc_id]
         related.append(doc)
     return related

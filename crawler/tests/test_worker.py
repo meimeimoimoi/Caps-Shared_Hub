@@ -69,3 +69,22 @@ def test_docx_text_is_split_into_articles():
     assert parsed["parse_status"] == "PARSED"
     articles = [a["number"] for c in parsed["chapters"] for a in c["articles"]]
     assert articles == ["1", "2"]
+
+
+def _payload(related: bool, reasons: list) -> dict:
+    return {
+        "legal_source": {"metadata": {"related_from": {"doc_id": "1"} if related else None}},
+        "knowledge_document": {"ingest": {"pending_reasons": reasons}},
+    }
+
+
+def test_related_document_without_chunks_is_unusable():
+    assert worker.unusable_reasons(_payload(True, ["NO_CHUNKS", "OCR_TEXT"])) == ["NO_CHUNKS"]
+
+
+def test_keyword_match_without_text_is_still_sent_for_review():
+    assert worker.unusable_reasons(_payload(False, ["NO_TEXT"])) == []
+
+
+def test_related_document_needing_review_only_is_sent():
+    assert worker.unusable_reasons(_payload(True, ["OCR_TEXT"])) == []

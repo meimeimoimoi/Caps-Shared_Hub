@@ -37,6 +37,8 @@ from src.logger_setup import setup_logger
 from src.storage import extract_text_from_pdf
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
+# config was imported before .env was loaded
+config.RELATION_EXPIRED_BEFORE = os.environ.get("RELATION_EXPIRED_BEFORE", config.RELATION_EXPIRED_BEFORE)
 
 INGESTION_URL = os.environ.get("INGESTION_URL", "http://localhost:5004").rstrip("/")
 INTERNAL_API_KEY = os.environ.get("INTERNAL_API_KEY", "")
@@ -100,6 +102,17 @@ def progress_reporter(job_id: str, min_interval: float = 2.0):
     return report
 
 
+UNUSABLE_REASONS = {"NO_TEXT", "NO_CHUNKS"}
+
+
+def unusable_reasons(payload: dict) -> list:
+    """Reasons a related document has nothing to index; keyword matches are always sent for manual review."""
+    if payload["legal_source"]["metadata"].get("related_from") is None:
+        return []
+    ingest = payload.get("knowledge_document", {}).get("ingest", {})
+    return [r for r in ingest.get("pending_reasons", []) if r in UNUSABLE_REASONS]
+
+
 def post_export(job_id: str, export_dir: Path, report=None) -> list:
     """Sends every exported document to the job; returns one summary line per document."""
     summary = []
@@ -107,6 +120,12 @@ def post_export(job_id: str, export_dir: Path, report=None) -> list:
     exported = sorted(export_payloads(export_dir),
                       key=lambda e: e[1]["legal_source"]["metadata"].get("related_from") is not None)
     for i, (entry, payload) in enumerate(exported):
+        reasons = unusable_reasons(payload)
+        if reasons:
+            logger.info(f"Crawl job {job_id}: skip related {entry['document_number']} ({', '.join(reasons)})")
+            summary.append({"documentNumber": entry["document_number"],
+                            "parseStatus": entry["parse_status"], "skipped": reasons})
+            continue
         if report:
             report("POSTING", i, len(exported), entry["document_number"])
         result = call("POST", f"/internal/crawl-jobs/{job_id}/documents", json=payload).json()["data"]
@@ -143,7 +162,7 @@ def handle_crawl(message: dict) -> None:
             on_progress=report,
         )
         documents = post_export(job_id, get_export_dir(), report)
-        complete(job_id, "SUCCEEDED", len(documents),
+        complete(job_id, "SUCCEEDED", sum(1 for d in documents if "skipped" not in d),
                  {"runDir": str(config.DATA_DIR), "documents": documents})
         logger.info(f"Crawl job {job_id}: {len(documents)} documents sent")
     except KeyboardInterrupt:
