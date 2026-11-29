@@ -306,7 +306,7 @@ export async function saveUnitText(
 }
 
 /** Duyệt nội dung → chuyển sang bước Index */
-export async function approveDocument(documentId: string, _body: ApproveInput) {
+export async function approveDocument(documentId: string, _body?: ApproveInput) {
   if (isKnowledgeDemo) return leaveReviewDemo(documentId, 'index')
   const result = await indexDocument(documentId, 'approve')
   // The approval is saved even when indexing fails; say so instead of reporting success

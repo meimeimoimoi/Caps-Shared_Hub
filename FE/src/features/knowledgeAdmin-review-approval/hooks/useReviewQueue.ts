@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { foldVietnamese } from '@/lib/utils'
 import {
+  approveDocument,
   getDocuments,
   getPipelineSummary,
   retryDocument,
@@ -9,6 +10,7 @@ import {
 } from '../api/knowledgeApi'
 import { knowledgeKeys } from '../api/queryKeys'
 import type { QueueFilter } from '../constants'
+import { saveCrosscheck, saveReviewReady } from '../utils/crosscheckDraft'
 
 /** stage do trang quyết định (vd. lấy từ URL); 'collect' = mọi văn bản */
 export function useReviewQueue(stage: QueueFilter, initialQuery = '') {
@@ -49,5 +51,14 @@ export function useReviewQueue(stage: QueueFilter, initialQuery = '') {
       await refreshAll()
     },
     retry: (documentId: string) => retryDocument(documentId).then(refreshAll),
+    /** Approve a version already fully reviewed on its review page (same tab) */
+    approve: (documentId: string) =>
+      approveDocument(documentId)
+        .finally(() => {
+          // Decided either way: INDEX_FAILED has already left the queue
+          saveCrosscheck(documentId, [])
+          saveReviewReady(documentId, false)
+        })
+        .finally(refreshAll),
   }
 }
