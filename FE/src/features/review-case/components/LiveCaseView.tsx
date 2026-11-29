@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate } from 'react-router-dom'
-import { ArrowLeft, CircleAlert, SearchX } from 'lucide-react'
+import { ArrowLeft, CircleAlert, Flag, SearchX } from 'lucide-react'
 import { DecisionBar } from '@/components/ui/actions/decision-bar'
 import { Toast } from '@/components/ui/feedback/toast'
 import { CaseHeader } from '@/components/ui/layout/case-header'
@@ -257,6 +257,21 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
           {CHAT_STATUSES.includes(c.status) && (
             <CaseChat caseId={caseId} role="CLIENT" />
           )}
+          {/* Fraud or abuse goes to operations staff, not into the case; the expert is not told */}
+          {!REPORT_HIDDEN.includes(c.status) && (
+            <section className="paper flex flex-wrap items-center justify-between gap-3 p-6 md:p-8">
+              <h2 className="eyebrow font-sans">{t('live.reportTitle')}</h2>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setDialog('reportExpert')}
+                className="btn btn-press btn-secondary text-danger inline-flex items-center gap-2"
+              >
+                <Flag size={16} aria-hidden="true" />
+                {t('live.reportExpert')}
+              </button>
+            </section>
+          )}
         </div>
         <div className="min-w-0 space-y-6">
           <CaseAside c={c} />
@@ -268,16 +283,6 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
             requesterUserId={dto.requesterUserId}
             sourceFileName={dto.sourceContent ? null : (dto.sourceFileName ?? undefined)}
           />
-          {!REPORT_HIDDEN.includes(c.status) && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setDialog('reportExpert')}
-              className="text-fg-muted hover:text-danger text-sm underline underline-offset-2"
-            >
-              {t('live.reportExpert')}
-            </button>
-          )}
         </div>
       </div>
 

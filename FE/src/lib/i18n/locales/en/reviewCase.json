@@ -372,7 +372,7 @@
       "title": "Report the expert",
       "body": "Use this if you suspect the expert of fraud or abuse (for example asking to be paid outside the platform, or faking the result). Operations staff will review it; the expert is not told. One report per case.",
       "description": "What happened",
-      "descriptionHint": "Be specific, 20 to 2,000 characters.",
+      "descriptionHint": "Be specific: say when it happened or which case message it was (20 to 2,000 characters). Administrators check it against the case messages and files.",
       "submit": "Send report"
     },
     "challenge": {
@@ -676,6 +676,7 @@
     "ATTACHMENT_NOT_REMOVABLE": "You can only remove your own file: the expert before delivery, otherwise within 15 minutes of uploading; never during a dispute."
   },
   "live": {
+    "reportTitle": "Suspect the expert of fraud or abuse?",
     "reportExpert": "Report the expert",
     "loading": "Loading the case",
     "theExpert": "The expert",
