@@ -52,4 +52,33 @@ export interface RunInput {
   sources: string[]
   topN?: number
   all?: boolean
+  /** Search every keyword of the saved keyword set; topN and all are ignored */
+  keywordSet?: boolean
+}
+
+/** One group of the crawl keyword set (same fields as a table of crawler/keywords/*.toml) */
+export interface KeywordGroup {
+  name: string
+  enabled: boolean
+  terms: string[]
+  aliases: string[]
+  requireAny: string[]
+  /** Empty = the set's default document types */
+  docTypes: string[]
+}
+
+export interface KeywordSet {
+  docTypes: string[]
+  groups: KeywordGroup[]
+  /** Document numbers fetched for sure */
+  seeds: string[]
+}
+
+/** GET/PUT /crawl-keywords */
+export interface KeywordSetInfo {
+  set: KeywordSet
+  /** True until an admin saves: the built-in default is shown */
+  isDefault: boolean
+  searchCount: number
+  updatedAt: string | null
 }

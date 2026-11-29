@@ -2,7 +2,7 @@ import {
   errorToast,
   type ToastContent,
 } from '@/components/ui/feedback/toast-content'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -31,6 +31,7 @@ import { openOriginal } from '../../features/knowledgeAdmin-review-approval/util
 import {
   loadCrosscheck,
   saveCrosscheck,
+  saveReviewReady,
 } from '../../features/knowledgeAdmin-review-approval/utils/crosscheckDraft'
 
 const queueLink = (
@@ -157,7 +158,10 @@ function ReviewWorkspace({
       return next
     })
   // A decided document needs no saved ticks
-  const done = () => saveCrosscheck(review.documentId, [])
+  const done = () => {
+    saveCrosscheck(review.documentId, [])
+    saveReviewReady(review.documentId, false)
+  }
 
   const total = articles.length
   const metaMissing = Object.values(meta).some((v) => !v?.trim())
@@ -174,6 +178,10 @@ function ReviewWorkspace({
     },
     metaMissing && { text: 'Metadata còn trống' },
   ].filter((b) => !!b)
+  const ready = blockers.length === 0
+  useEffect(() => {
+    saveReviewReady(review.documentId, ready)
+  }, [review.documentId, ready])
 
   return (
     <>

@@ -2,12 +2,14 @@ from datetime import date
 import logging
 import time
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile, status
+from fastapi.responses import JSONResponse
 import httpx
 
-from app.api.dependencies import verify_internal_key
+from app.api.dependencies import is_debug_trace_requested, verify_internal_key
 from app.config import settings
 from app.core.concurrency import run_with_total_timeout
+from app.core.debug_trace import record_chunks, record_refusal, request_trace, stage
 from app.modules.cv_screening.extractor import CvExtractor
 from app.modules.drafting.drafter import (
     DocumentDrafter,
@@ -38,6 +40,13 @@ from app.schemas.statuses import AnswerStatus, OperationStatus, ScopeResult
 
 router = APIRouter(prefix="/api/v1", dependencies=[Depends(verify_internal_key)])
 logger = logging.getLogger(__name__)
+
+
+def _with_debug(response, trace):
+    """Return the model unchanged, or as JSON with the trace appended when the caller asked for one."""
+    if trace is None:
+        return response
+    return JSONResponse(content={**response.model_dump(mode="json"), "debug": trace.to_dict()})
 
 
 def _validate_draft_period(period_start: str, period_end: str) -> tuple[str, str]:
@@ -158,12 +167,25 @@ def update_document_metadata(knowledge_document_id: str, req: UpdateDocumentMeta
 
 # API FLOW 3: Called by rag-query (.NET)
 @router.post("/chat/query", response_model=ChatQueryResponse)
-def chat_query(req: ChatQueryRequest):
+def chat_query(
+    req: ChatQueryRequest,
+    debug_requested: bool = Depends(is_debug_trace_requested),
+    x_run_id: str | None = Header(default=None, alias="X-Run-Id"),
+):
+    with request_trace("chat/query", enabled=debug_requested, run_id=x_run_id) as trace:
+        with stage("total"):
+            response = _chat_query(req)
+        return _with_debug(response, trace)
+
+
+def _chat_query(req: ChatQueryRequest) -> ChatQueryResponse:
     deadline = time.monotonic() + float(settings.REQUEST_TIMEOUT_SECONDS)
 
     def _execute() -> ChatQueryResponse:
-        analysis = ScopeRouter.analyze(req.question, req.user_tax_period)
+        with stage("scope_routing"):
+            analysis = ScopeRouter.analyze(req.question, req.user_tax_period)
         if not analysis.is_cit:
+            record_refusal("out_of_scope")
             return ChatQueryResponse(
                 scope_result=ScopeResult.OUT_OF_SCOPE,
                 answer_status=AnswerStatus.REJECTED,
@@ -173,6 +195,7 @@ def chat_query(req: ChatQueryRequest):
                 citations=[],
             )
         if analysis.needs_clarification or not analysis.period_start or not analysis.period_end:
+            record_refusal("need_clarification_tax_period")
             return ChatQueryResponse(
                 scope_result=ScopeResult.IN_SCOPE,
                 answer_status=AnswerStatus.NEED_CLARIFICATION,
@@ -185,10 +208,13 @@ def chat_query(req: ChatQueryRequest):
             raise TimeoutError("Chat request deadline exceeded after scope routing.")
 
         p_start, p_end = analysis.period_start.isoformat(), analysis.period_end.isoformat()
-        retrieved = TemporalRetriever.retrieve_for_chat(req.question, p_start, p_end)
+        with stage("retrieval"):
+            retrieved = TemporalRetriever.retrieve_for_chat(req.question, p_start, p_end)
+        record_chunks(retrieved)
         if time.monotonic() >= deadline:
             raise TimeoutError("Chat request deadline exceeded after retrieval.")
         if TemporalRetriever.has_unavailable_explicit_document(req.question, retrieved, p_start, p_end):
+            record_refusal("explicit_document_unavailable")
             return ChatQueryResponse(
                 scope_result=ScopeResult.IN_SCOPE,
                 answer_status=AnswerStatus.REJECTED,
@@ -198,9 +224,10 @@ def chat_query(req: ChatQueryRequest):
                 citations=[],
             )
 
-        res = GroundedGenerator.generate_answer(
-            req.question, retrieved, f"{p_start} đến {p_end}", deadline=deadline
-        )
+        with stage("generation"):
+            res = GroundedGenerator.generate_answer(
+                req.question, retrieved, f"{p_start} đến {p_end}", deadline=deadline
+            )
         return ChatQueryResponse(
             scope_result=ScopeResult.IN_SCOPE,
             answer_status=res["answer_status"],
@@ -227,24 +254,38 @@ def chat_query(req: ChatQueryRequest):
 
 # API FLOW 4: Called by workflow (.NET)
 @router.post("/drafting/generate", response_model=GenerateDraftResponse)
-def draft_document(req: GenerateDraftRequest):
+def draft_document(
+    req: GenerateDraftRequest,
+    debug_requested: bool = Depends(is_debug_trace_requested),
+    x_run_id: str | None = Header(default=None, alias="X-Run-Id"),
+):
+    with request_trace("drafting/generate", enabled=debug_requested, run_id=x_run_id) as trace:
+        with stage("total"):
+            response = _draft_document(req)
+        return _with_debug(response, trace)
+
+
+def _draft_document(req: GenerateDraftRequest) -> GenerateDraftResponse:
     def _execute() -> GenerateDraftResponse:
         valid_start, valid_end = _validate_draft_period(req.period_start, req.period_end)
         retrieval_query = build_draft_retrieval_query(req.snapshot_data, req.template_schema)
-        retrieved = TemporalRetriever.retrieve(
-            query=retrieval_query, period_start=valid_start, period_end=valid_end, limit=DRAFT_RETRIEVAL_LIMIT
-        )
-        retrieved = prioritize_draft_hits(retrieved, req.snapshot_data, req.template_schema)
+        with stage("retrieval"):
+            retrieved = TemporalRetriever.retrieve(
+                query=retrieval_query, period_start=valid_start, period_end=valid_end, limit=DRAFT_RETRIEVAL_LIMIT
+            )
+            retrieved = prioritize_draft_hits(retrieved, req.snapshot_data, req.template_schema)
+        record_chunks(retrieved)
         context = format_context_chunks(retrieved)
         citations = build_citations(retrieved, include_text=False)
 
-        result = DocumentDrafter.generate_draft(
-            req.snapshot_data,
-            req.template_schema,
-            context,
-            citations=citations,
-            retrieved_hits=retrieved,
-        )
+        with stage("generation"):
+            result = DocumentDrafter.generate_draft(
+                req.snapshot_data,
+                req.template_schema,
+                context,
+                citations=citations,
+                retrieved_hits=retrieved,
+            )
         return GenerateDraftResponse(
             status=OperationStatus.SUCCESS,
             content=result["content"],

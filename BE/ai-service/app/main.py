@@ -11,6 +11,7 @@ from app.api.dependencies import is_internal_key_required
 from app.api.exception_handlers import register_exception_handlers
 from app.api.routes import router
 from app.config import settings
+from app.core.debug_trace import RunIdLogFilter, TraceLogCaptureHandler
 from app.core.qdrant import init_qdrant, qdrant_client
 from app.modules.rag.retriever import reranker_status, warmup_reranker
 
@@ -20,10 +21,14 @@ logger = logging.getLogger(__name__)
 _app_logger = logging.getLogger("app")
 if not _app_logger.handlers:
     _log_handler = logging.StreamHandler()
-    _log_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    # run_tag is " [run=<id>]" during a request that sent X-Run-Id (or a debug trace), else empty.
+    _log_handler.addFilter(RunIdLogFilter())
+    _log_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s%(run_tag)s: %(message)s"))
     _app_logger.addHandler(_log_handler)
     _app_logger.setLevel(logging.INFO)
     _app_logger.propagate = False
+# Copies log lines into the debug trace of the request that emitted them; a no-op without a trace.
+_app_logger.addHandler(TraceLogCaptureHandler())
 
 _READYZ_CACHE_TTL_SECONDS = 15.0
 _last_ollama_probe_ok_at: float = 0.0

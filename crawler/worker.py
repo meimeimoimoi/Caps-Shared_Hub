@@ -32,6 +32,7 @@ import config
 import scraper_agent
 from src import ocr
 from src.exporter import get_export_dir
+from src.keywords import keyword_plan_from_ingestion
 from src.legal_parser import parse_legal_text
 from src.logger_setup import setup_logger
 from src.storage import extract_text_from_pdf
@@ -157,21 +158,34 @@ def complete(job_id: str, status: str, docs_found: int, detail: dict) -> None:
          json={"status": status, "docsFound": docs_found, "detail": detail})
 
 
+def run_crawl(message: dict, report) -> None:
+    """keywordPlan (the set edited on the web) crawls every result of every keyword; otherwise the single
+    default keyword with topN / all."""
+    sources = message.get("sources") or list(config.DEFAULT_SOURCES)
+    plan = message.get("keywordPlan")
+    if plan:
+        scraper_agent.run_keyword_pipeline(
+            keyword_plan_from_ingestion(plan), sources, headless=config.HEADLESS, export=True, on_progress=report
+        )
+        return
+    scraper_agent.run_pipeline(
+        keyword=config.KEYWORD,
+        doc_types=list(config.DOCUMENT_TYPES),
+        top_n=None if message.get("all") else message.get("topN") or config.TOP_N,
+        headless=config.HEADLESS,
+        export=True,
+        sources=sources,
+        on_progress=report,
+    )
+
+
 def handle_crawl(message: dict) -> None:
     job_id = message["crawlJobId"]
     logger.info(f"Crawl job {job_id}: {message}")
     report = progress_reporter(job_id)
     try:
         config.start_new_run()
-        scraper_agent.run_pipeline(
-            keyword=config.KEYWORD,
-            doc_types=list(config.DOCUMENT_TYPES),
-            top_n=None if message.get("all") else message.get("topN") or config.TOP_N,
-            headless=config.HEADLESS,
-            export=True,
-            sources=message.get("sources") or list(config.DEFAULT_SOURCES),
-            on_progress=report,
-        )
+        run_crawl(message, report)
         documents = post_export(job_id, get_export_dir(), report)
         complete(job_id, "SUCCEEDED", sum(1 for d in documents if "skipped" not in d),
                  {"runDir": str(config.DATA_DIR), "documents": documents})

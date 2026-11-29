@@ -24,3 +24,24 @@ export function saveCrosscheck(documentId: string, checked: CrosscheckKey[]) {
     // Storage unavailable: ticks live only in memory
   }
 }
+
+/* Set by the review page while every approval blocker is cleared, so the queue can offer approval in
+ * one click. Kept per tab like the ticks, because the crosscheck is not stored on the server. */
+const readyKey = (documentId: string) => `knowledge-review-ready:${documentId}`
+
+export function isReviewReady(documentId: string): boolean {
+  try {
+    return sessionStorage.getItem(readyKey(documentId)) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function saveReviewReady(documentId: string, ready: boolean) {
+  try {
+    if (ready) sessionStorage.setItem(readyKey(documentId), '1')
+    else sessionStorage.removeItem(readyKey(documentId))
+  } catch {
+    // Storage unavailable: the queue keeps the normal review button
+  }
+}

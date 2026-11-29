@@ -142,6 +142,31 @@ def load_keyword_plan(path, doc_types_override: Optional[Sequence[str]] = None) 
     """Đọc file TOML -> danh sách lượt tìm (bỏ nhóm `enabled = false`, bỏ từ khoá trùng)."""
     path = Path(path)
     data = tomllib.loads(path.read_text(encoding="utf-8"))
+    return parse_keyword_plan(data, path, doc_types_override)
+
+
+INGESTION_PLAN = Path("ingestion keyword set")
+
+
+def keyword_plan_from_ingestion(payload: dict) -> KeywordPlan:
+    """The keyword set edited on the web (ingestion system_config), sent as CrawlRequested.keywordPlan:
+    {docTypes, groups: [{name, enabled, terms, aliases, requireAny, docTypes}], seeds} -> same plan as the TOML file."""
+    data: dict = {"doc_types": payload.get("docTypes") or []}
+    for group in payload.get("groups") or []:
+        data[group["name"]] = {
+            "enabled": group.get("enabled", True),
+            "terms": group.get("terms") or [],
+            "aliases": group.get("aliases") or [],
+            "require_any": group.get("requireAny") or [],
+            "doc_types": group.get("docTypes") or [],
+        }
+    if payload.get("seeds"):
+        data[SEEDS_GROUP] = {"so_hieu": payload["seeds"]}
+    return parse_keyword_plan(data, INGESTION_PLAN)
+
+
+def parse_keyword_plan(data: dict, path: Path, doc_types_override: Optional[Sequence[str]] = None) -> KeywordPlan:
+    """TOML-shaped dict (doc_types + one table per group) -> searches."""
     default_types = list(doc_types_override or data.get("doc_types") or [])
     if not default_types:
         raise ValueError(f"{path}: thiếu `doc_types` (danh sách loại văn bản)")

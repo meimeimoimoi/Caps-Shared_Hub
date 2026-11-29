@@ -4,6 +4,8 @@ import type { Frequency } from '../constants'
 import type {
   CollectionOverview,
   CollectionSource,
+  KeywordSet,
+  KeywordSetInfo,
   RunInput,
   SourceInput,
 } from '../types'
@@ -76,13 +78,38 @@ export async function getCrawlJob(
 /** Stops a RUNNING crawl; it becomes FAILED at once and the worker stops at its next step */
 export async function cancelCrawlJob(id: string): Promise<CrawlJobDto> {
   try {
-    const res = await api.post<Envelope<CrawlJobDto>>(`${CRAWL_JOBS}/${id}/cancel`)
+    const res = await api.post<Envelope<CrawlJobDto>>(
+      `${CRAWL_JOBS}/${id}/cancel`
+    )
     return res.data
   } catch (e) {
     if (e instanceof ApiError && e.code === 'CRAWL_JOB_NOT_RUNNING')
       throw new ApiError('Lượt thu thập đã kết thúc.', e.status, e.code)
     throw e
   }
+}
+
+const CRAWL_KEYWORDS = '/api/v1/knowledge/crawl-keywords'
+
+export async function getKeywordSet(
+  signal?: AbortSignal
+): Promise<KeywordSetInfo> {
+  if (isKnowledgeDemo) throw new Error('Bộ từ khoá chỉ có khi nối máy chủ.')
+  const res = await api.get<Envelope<KeywordSetInfo>>(CRAWL_KEYWORDS, {
+    signal,
+  })
+  return res.data
+}
+
+export async function saveKeywordSet(set: KeywordSet): Promise<KeywordSetInfo> {
+  const res = await api.put<Envelope<KeywordSetInfo>>(CRAWL_KEYWORDS, set)
+  return res.data
+}
+
+/** Deletes the saved set; returns the built-in default */
+export async function resetKeywordSet(): Promise<KeywordSetInfo> {
+  const res = await api.del<Envelope<KeywordSetInfo>>(CRAWL_KEYWORDS)
+  return res.data
 }
 
 export async function saveSchedule(frequency: Frequency) {
