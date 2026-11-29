@@ -72,7 +72,8 @@ class AnswerGatingTests(unittest.TestCase):
     """BR-C10/BR-C13: refuse when the retrieved sources do not answer the question."""
 
     def test_not_answerable_is_rejected_without_citations(self):
-        result, _ = _generate(_answer(answerable=False, used_sources=[], conclusion=""))
+        unanswerable = _answer(answerable=False, used_sources=[], conclusion="")
+        result, _ = _generate(unanswerable, unanswerable)
         self.assertEqual(result["answer_status"], "REJECTED")
         self.assertEqual(result["answer"], UNSUPPORTED_QUESTION_ANSWER)
         self.assertEqual(result["citations"], [])

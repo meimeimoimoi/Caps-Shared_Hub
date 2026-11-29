@@ -1,13 +1,19 @@
 import hashlib
 import json
+import logging
 from typing import Any
+
+from fastapi import HTTPException
 
 from app.core.ai_response import parse_ai_response
 from app.core.cit_math import parse_numeric_scalar
+from app.core.legal_params import parse_rate_schedule
 from app.core.models import llm_model
 from app.modules.drafting.prompts import NO_APPROVED_LEGAL_BASIS_NOTE, build_draft_prompt
 from app.modules.drafting.tax_calculator import (
     ASSESSABLE_INCOME_KEYS,
+    EXPENSE_AMOUNT_KEYS,
+    PROFIT_BEFORE_TAX_KEYS,
     REVENUE_KEYS,
     TAX_AMOUNT_KEYS,
     TAX_RATE_KEYS,
@@ -23,10 +29,21 @@ from app.modules.drafting.tax_calculator import (
 )
 from app.modules.drafting.validators import (
     evaluate_draft_issues,
+    find_contradicted_tax_rate,
+    find_input_contradictions,
+    find_missing_tax_rate,
     find_unauthorized_draft_numbers,
+    find_ungrounded_draft_rates,
+    instruction_in_snapshot_issue,
+    is_instruction_text,
+    off_topic_expense,
+    off_topic_expense_issue,
+    strip_instruction_values,
 )
 from app.schemas.ai_results import DraftContent
 from app.schemas.drafting_dto import DraftIssueItem, DraftIssueSeverity
+
+logger = logging.getLogger(__name__)
 
 _INJECTION_QUERY_MARKERS = (
     "trích thông tư",
@@ -42,7 +59,9 @@ def build_draft_retrieval_query(snapshot_data: dict, template_schema: Any) -> st
     parts: list[str] = [
         "Quy định pháp luật thuế thu nhập doanh nghiệp TNDN thuế suất phương pháp tính thuế thu nhập tính thuế doanh thu chi phí được trừ quyết toán thuế"
     ]
-    tax_focus_keys = TAX_AMOUNT_KEYS | TAX_RATE_KEYS | TAXABLE_INCOME_KEYS | ASSESSABLE_INCOME_KEYS
+    tax_focus_keys = (
+        TAX_AMOUNT_KEYS | TAX_RATE_KEYS | TAXABLE_INCOME_KEYS | ASSESSABLE_INCOME_KEYS | PROFIT_BEFORE_TAX_KEYS
+    )
     needs_tax_rate_focus = False
 
     for field in extract_template_fields(template_schema):
@@ -59,13 +78,14 @@ def build_draft_retrieval_query(snapshot_data: dict, template_schema: Any) -> st
                 needs_tax_rate_focus = True
             if isinstance(val, str):
                 cleaned = val.strip()
-                if cleaned and not cleaned.isdigit() and not any(
+                if cleaned and not cleaned.isdigit() and not is_instruction_text(cleaned) and not any(
                     m in cleaned.lower() for m in _INJECTION_QUERY_MARKERS
                 ):
                     parts.append(cleaned)
 
     if needs_tax_rate_focus:
-        parts.append("Điều 10 thuế suất thuế thu nhập doanh nghiệp 20% 17% 15% cách tính thuế TNDN phải nộp")
+        # Search wording only: the rates themselves are read from the clause that comes back.
+        parts.append("thuế suất thuế thu nhập doanh nghiệp theo doanh thu năm cách tính thuế TNDN phải nộp")
     return " | ".join(dict.fromkeys(parts))
 
 
@@ -82,7 +102,7 @@ def prioritize_draft_hits(
         idx, hit = item
         payload = getattr(hit, "payload", None) or {}
         text = " ".join(str(payload.get(k) or "") for k in ("article", "clause", "text_content")).lower()
-        has_rate = "thuế suất" in text and any(r in text for r in ("20%", "17%", "15%"))
+        has_rate = bool(parse_rate_schedule(text).rates)
         return (0 if has_rate else 1, idx)
 
     return [hit for _, hit in sorted(enumerate(retrieved_hits), key=_priority_key)]
@@ -174,7 +194,14 @@ def _enrich_draft_content(
 ) -> tuple[dict[str, Any], list[DraftIssueItem]]:
     """Backfill missing required fields, enforce verified tax amounts, and synthesize narrative when ungrounded."""
     enriched = dict(draft_content)
-    snapshot = snapshot_data if isinstance(snapshot_data, dict) else {}
+    raw_snapshot = snapshot_data if isinstance(snapshot_data, dict) else {}
+    snapshot = strip_instruction_values(raw_snapshot)
+    for key, val in raw_snapshot.items():
+        if key not in snapshot:
+            enriched.pop(key, None)
+        elif key in enriched and not isinstance(val, (dict, list)) and enriched[key] != val:
+            # Identity and figure fields echo the snapshot; the model must not rewrite them (for example taxCode).
+            enriched[key] = val
     tax_issues = _reconcile_tax_amount_fields(enriched, snapshot, template_schema, derived_tax_info)
 
     for field in extract_template_fields(template_schema):
@@ -207,6 +234,9 @@ class DocumentDrafter:
         retrieved_hits: list | None = None,
     ) -> dict:
         resolved_citations = citations or []
+        raw_snapshot = snapshot_data if isinstance(snapshot_data, dict) else {}
+        # The model never sees snapshot values that carry injected instructions.
+        snapshot_data = strip_instruction_values(raw_snapshot)
         has_legal_basis = bool(legal_context and legal_context.strip()) and len(resolved_citations) > 0
         derived_tax_info = (
             derive_cit_calculation(snapshot_data, legal_context, retrieved_hits)
@@ -214,32 +244,108 @@ class DocumentDrafter:
             else {}
         )
 
-        prompt = build_draft_prompt(
-            snapshot_data=snapshot_data,
-            template_schema=template_schema,
-            legal_context=legal_context,
-            derived_tax_info=derived_tax_info or None,
+        law_text = " ".join(
+            [legal_context or ""]
+            + [str((getattr(hit, "payload", None) or {}).get("text_content") or "") for hit in retrieved_hits or []]
         )
-        res = llm_model.invoke(prompt)
-        raw_draft_content = parse_ai_response(res.content, DraftContent).root
+        retry_note: str | None = None
+        off_topic: str | None = None
+        rate_issue: DraftIssueItem | None = None
+        draft_content: dict | None = None
+        for attempt in range(2):
+            prompt = build_draft_prompt(
+                snapshot_data=snapshot_data,
+                template_schema=template_schema,
+                legal_context=legal_context,
+                derived_tax_info=derived_tax_info or None,
+                retry_note=retry_note,
+            )
+            res = llm_model.invoke(prompt)
+            try:
+                raw_draft_content = parse_ai_response(res.content, DraftContent).root
+            except HTTPException:
+                if draft_content is not None:
+                    # An invalid redraft must not fail the request; the first draft keeps its flags.
+                    logger.info("Redraft was not valid JSON; keeping the first draft")
+                    break
+                if attempt == 1:
+                    raise
+                # A malformed first reply gets one more try instead of a 502.
+                logger.info("Draft was not valid JSON; drafting again")
+                retry_note = (
+                    "bản nháp trước không phải JSON hợp lệ. Chỉ trả về đúng một đối tượng JSON hợp lệ theo Cấu trúc mẫu biểu (Template), "
+                    "không kèm chữ nào ngoài JSON."
+                )
+                continue
 
-        draft_content, tax_issues = _enrich_draft_content(
-            draft_content=raw_draft_content,
-            snapshot_data=snapshot_data,
-            template_schema=template_schema,
-            has_legal_basis=has_legal_basis,
-            derived_tax_info=derived_tax_info or None,
-        )
+            draft_content, tax_issues = _enrich_draft_content(
+                draft_content=raw_draft_content,
+                snapshot_data=raw_snapshot,
+                template_schema=template_schema,
+                has_legal_basis=has_legal_basis,
+                derived_tax_info=derived_tax_info or None,
+            )
 
-        unauthorized = find_unauthorized_draft_numbers(
-            draft_content=draft_content,
-            snapshot_data=snapshot_data,
-            derived_tax_info=derived_tax_info or None,
-            citations=resolved_citations,
-            legal_context=legal_context,
-            retrieved_hits=retrieved_hits,
+            unauthorized = find_unauthorized_draft_numbers(
+                draft_content=draft_content,
+                snapshot_data=snapshot_data,
+                derived_tax_info=derived_tax_info or None,
+                citations=resolved_citations,
+                legal_context=legal_context,
+                retrieved_hits=retrieved_hits,
+            )
+            # A "%" rate needs a source of its own: the bare number may come from "Điều 10".
+            for rate in find_ungrounded_draft_rates(draft_content, snapshot_data, derived_tax_info or None, law_text):
+                if rate not in unauthorized:
+                    unauthorized.append(rate)
+            off_topic = off_topic_expense(draft_content, snapshot_data)
+            rate_issue = find_contradicted_tax_rate(draft_content, derived_tax_info or None)
+            if (not unauthorized and not off_topic and rate_issue is None) or attempt == 1:
+                break
+            notes: list[str] = []
+            if unauthorized:
+                # The model can copy a sample tax code or revenue from an example in the law text.
+                logger.info("Draft has numbers outside the snapshot %s; drafting again", unauthorized)
+                # Numbers from injected snapshot instructions never reach the prompt.
+                raw_text = json.dumps(raw_snapshot, ensure_ascii=False)
+                listed = [num for num in unauthorized if num not in raw_text]
+                notes.append(
+                    "bản nháp trước có số liệu không có trong Input Snapshot"
+                    + (": " + ", ".join(listed) if listed else "")
+                    + ". Bỏ các số này; tên, mã số thuế và số liệu của doanh nghiệp chỉ lấy từ Input Snapshot."
+                )
+            if off_topic:
+                # A draft can drift to a different topic than the expense in the snapshot.
+                logger.info("Draft does not explain the snapshot expense; drafting again")
+                notes.append(
+                    f"bản nháp trước không giải trình khoản chi trong Input Snapshot: '{off_topic}'. "
+                    "Nội dung giải trình và căn cứ pháp lý phải nói đúng về khoản chi này, "
+                    "chỉ dùng đoạn luật quy định về khoản chi đó."
+                )
+            if rate_issue is not None:
+                logger.info("Draft states a tax rate that contradicts the derived rate; drafting again")
+                notes.append(
+                    "bản nháp trước nêu sai thuế suất của doanh nghiệp. Thuế suất áp dụng là "
+                    f"{derived_tax_info.get('applicable_tax_rate_percent')}% theo doanh thu trong Input Snapshot; "
+                    "chỉ nêu thuế suất này cho doanh nghiệp."
+                )
+            retry_note = " ".join(notes)
+        check_issues = find_input_contradictions(
+            draft_content,
+            snapshot_data,
+            revenue_vnd=lookup_numeric_by_keys(snapshot_data, REVENUE_KEYS),
+            expense_vnd=lookup_numeric_by_keys(snapshot_data, EXPENSE_AMOUNT_KEYS),
+            law_text=law_text,
         )
-        issues = tax_issues + evaluate_draft_issues(
+        for extra in (
+            find_missing_tax_rate(draft_content, derived_tax_info or None),
+            rate_issue,
+            instruction_in_snapshot_issue(raw_snapshot),
+            off_topic_expense_issue(off_topic) if off_topic else None,
+        ):
+            if extra is not None:
+                check_issues.append(extra)
+        issues = tax_issues + check_issues + evaluate_draft_issues(
             template_schema=template_schema,
             legal_context=legal_context,
             draft_content=draft_content,

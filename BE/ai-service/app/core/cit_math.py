@@ -15,6 +15,12 @@ UNIT_SCALE_VND: dict[str, float] = {
     "ngàn": 1_000.0,
     "đồng": 1.0,
     "vnd": 1.0,
+    # Unaccented spellings typed without Vietnamese input ("doanh thu 2 ty").
+    "ty": 1_000_000_000.0,
+    "trieu": 1_000_000.0,
+    "nghin": 1_000.0,
+    "ngan": 1_000.0,
+    "dong": 1.0,
 }
 
 
@@ -100,27 +106,17 @@ def resolve_statutory_cit_rate(
     if explicit_rate is not None and 0 < explicit_rate <= 100:
         return explicit_rate * 100 if explicit_rate < 1 else explicit_rate
 
-    lowered = (law_text or "").lower()
-    if not lowered.strip():
+    # Imported here: legal_params builds on the number helpers of this module.
+    from app.core.legal_params import parse_rate_schedule, rate_for_revenue
+
+    if not (law_text or "").strip():
         return None
-
-    has_sme_15 = "15%" in lowered and ("03 tỷ" in lowered or "3 tỷ" in lowered)
-    has_sme_17 = "17%" in lowered and "50 tỷ" in lowered
-    has_standard_20 = "20%" in lowered
-
+    # Brackets and the general rate come from the retrieved law, never from constants.
+    schedule = parse_rate_schedule(law_text)
     if revenue_vnd is not None:
-        if revenue_vnd <= 3_000_000_000 and has_sme_15:
-            return 15.0
-        if 3_000_000_000 < revenue_vnd <= 50_000_000_000 and has_sme_17:
-            return 17.0
-        if revenue_vnd > 50_000_000_000 and has_standard_20:
-            return 20.0
-        if has_standard_20 and not (has_sme_15 or has_sme_17):
-            return 20.0
-        return None
-
-    if has_standard_20 and (
-        not (has_sme_15 or has_sme_17) or allow_standard_without_revenue_when_sme_present
+        return rate_for_revenue(schedule, revenue_vnd)
+    if schedule.general_rate is not None and (
+        not schedule.brackets or allow_standard_without_revenue_when_sme_present
     ):
-        return 20.0
+        return schedule.general_rate
     return None
