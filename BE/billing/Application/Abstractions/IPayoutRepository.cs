@@ -40,4 +40,7 @@ public interface IPayoutRepository
         Guid recipientUserId,
         CancellationToken ct
     );
+
+    /// <summary>Ids of the recipient's PENDING or FAILED payouts, untracked, so each can then be locked fresh.</summary>
+    Task<IReadOnlyList<Guid>> ListUnsentIdsForAsync(Guid recipientUserId, CancellationToken ct);
 }
