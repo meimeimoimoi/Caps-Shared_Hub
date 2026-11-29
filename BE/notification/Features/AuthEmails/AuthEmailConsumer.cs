@@ -8,7 +8,14 @@ namespace Caps.Notification.Features.AuthEmails;
 public sealed class AuthEmailConsumer(IEmailSender sender, TimeProvider clock)
     : IConsumer<AuthEmailRequestedEvent>
 {
-    private static readonly string[] Purposes = ["VERIFY_EMAIL", "RESET_PASSWORD"];
+    private static readonly string[] Purposes =
+    [
+        "VERIFY_EMAIL",
+        "RESET_PASSWORD",
+        "APPEAL",
+        "APPEAL_ANSWERED",
+        "ACCOUNT_REINSTATED",
+    ];
 
     public async Task Consume(ConsumeContext<AuthEmailRequestedEvent> context)
     {

@@ -372,3 +372,33 @@ export async function markRefunded(caseId: string, ref: string, actor: string) {
   // A billing refund goes back to the payer's credits (refundEscrow); bank refunds are not built yet
   throw notConnected()
 }
+
+/** A client's report about the expert of their case; staff close it with what they did */
+export interface ExpertReport {
+  id: string
+  reviewCaseId: string
+  expertUserId: string
+  reporterUserId: string
+  reason: string
+  createdAt: string
+  closedBy: string | null
+  closedAt: string | null
+  outcome: string | null
+}
+
+/** Open reports newest first, or the closed ones most recently closed first */
+export async function getExpertReports(
+  closed: boolean,
+  signal?: AbortSignal
+): Promise<ExpertReport[]> {
+  if (isExpertDemo) return []
+  const res = await api.get<Envelope<ExpertReport[]>>(`${CASES}/reports`, {
+    params: { closed },
+    signal,
+  })
+  return res.data
+}
+
+export async function closeExpertReport(caseId: string, outcome: string) {
+  await api.post(`${CASES}/${caseId}/report/close`, { outcome })
+}

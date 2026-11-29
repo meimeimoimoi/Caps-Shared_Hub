@@ -4,6 +4,8 @@ namespace Caps.Auth.Application.DTOs.Responses;
 /// <param name="Roles">Role codes, e.g. USER, EXPERT.</param>
 /// <param name="LastSignInAt">When the newest session started; null when the account never signed in.</param>
 /// <param name="SuspendedReason">Why the account is locked; null unless Status is SUSPENDED.</param>
+/// <param name="AppealReply">The admin's answer when they kept the lock; null until answered.</param>
+/// <param name="AppealText">The owner's explanation of the current suspension; null until they send one.</param>
 public sealed record ManagedUserResponse(
     string Id,
     string Email,
@@ -14,7 +16,11 @@ public sealed record ManagedUserResponse(
     DateTimeOffset? LastSignInAt,
     string? SuspendedReason,
     DateTimeOffset? SuspendedAt,
-    string? Phone = null
+    string? Phone = null,
+    string? AppealText = null,
+    DateTimeOffset? AppealedAt = null,
+    string? AppealReply = null,
+    DateTimeOffset? AppealAnsweredAt = null
 );
 
 /// <summary>A page of accounts, newest first.</summary>

@@ -41,6 +41,7 @@ const LoginPage = lazy(() => import('@/pages/LoginPage'))
 const LegalPage = lazy(() => import('@/pages/LegalPage'))
 const RegisterPage = lazy(() => import('@/pages/RegisterPage'))
 const ResetPasswordPage = lazy(() => import('@/pages/ResetPasswordPage'))
+const AppealPage = lazy(() => import('@/pages/AppealPage'))
 const VerifyEmailPage = lazy(() => import('@/pages/VerifyEmailPage'))
 const WelcomePage = lazy(() => import('@/pages/WelcomePage'))
 const ExpertQualificationsPage = lazy(
@@ -121,6 +122,9 @@ const AdminPricingTierPage = lazy(
 )
 const AdminAccountPage = lazy(() => import('@/pages/admin/AdminAccountPage'))
 const AdminUsersPage = lazy(() => import('@/pages/admin/AdminUsersPage'))
+const AdminLockedAccountsPage = lazy(
+  () => import('@/pages/admin/AdminLockedAccountsPage')
+)
 const AdminDashboardPage = lazy(
   () => import('@/pages/admin/AdminDashboardPage')
 )
@@ -257,6 +261,7 @@ const router = createBrowserRouter(
       <Route path="/privacy" element={<LegalPage kind="privacy" />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/appeal" element={<AppealPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
       {/* Experts sign up on the same page as customers (first step: choose the role) */}
       <Route path="/expert/register" element={<Navigate to="/register" replace />} />
@@ -370,6 +375,7 @@ const router = createBrowserRouter(
         <Route path="/admin/pricing" element={<AdminPricingPage />} />
         <Route path="/admin/pricing/:id" element={<AdminPricingTierPage />} />
         <Route path="/admin/users" element={<AdminUsersPage />} />
+        <Route path="/admin/users/locked" element={<AdminLockedAccountsPage />} />
         <Route path="/admin" element={<AdminDashboardPage />} />
       </Route>
       {/* Knowledge base management */}

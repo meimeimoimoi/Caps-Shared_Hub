@@ -52,6 +52,20 @@ public sealed class User
     /// <summary>Emails are compared case-insensitively and without surrounding spaces.</summary>
     public static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 
+    /// <summary>Days the suspension email's appeal link stays usable.</summary>
+    public const int AppealDays = 7;
+    public const int MinAppealLength = 20;
+    public const int MaxAppealLength = 2000;
+
+    /// <summary>The owner's explanation of the current suspension; null until they send one.</summary>
+    public string? AppealText { get; private set; }
+    public DateTimeOffset? AppealedAt { get; private set; }
+
+    /// <summary>The admin's answer when they kept the lock after reading the explanation; null until answered.</summary>
+    public string? AppealReply { get; private set; }
+    public Guid? AppealAnsweredBy { get; private set; }
+    public DateTimeOffset? AppealAnsweredAt { get; private set; }
+
     /// <summary>New account waiting for email verification; the display name falls back to the email's local part.</summary>
     public static User Register(
         string email,
@@ -181,6 +195,11 @@ public sealed class User
         SuspendedReason = trimmed;
         SuspendedAt = now;
         SuspendedBy = adminUserId;
+        AppealText = null;
+        AppealedAt = null;
+        AppealReply = null;
+        AppealAnsweredBy = null;
+        AppealAnsweredAt = null;
         UpdatedAt = now;
     }
 
@@ -197,6 +216,11 @@ public sealed class User
         SuspendedReason = null;
         SuspendedAt = null;
         SuspendedBy = null;
+        AppealText = null;
+        AppealedAt = null;
+        AppealReply = null;
+        AppealAnsweredBy = null;
+        AppealAnsweredAt = null;
         UpdatedAt = now;
     }
 
@@ -208,6 +232,33 @@ public sealed class User
     {
         FullName = displayName.Trim();
         Phone = phone?.Trim();
+        UpdatedAt = now;
+    }
+
+    /// <summary>The suspended owner explains once per suspension; a System Admin reads it before deciding.</summary>
+    public void Appeal(string? text, DateTimeOffset now)
+    {
+        if (!IsSuspended || AppealedAt != null)
+            throw AuthErrors.AppealNotAllowed();
+        var trimmed = text?.Trim();
+        if (trimmed is not { Length: >= MinAppealLength and <= MaxAppealLength })
+            throw AuthErrors.AppealInvalid(MinAppealLength, MaxAppealLength);
+        AppealText = trimmed;
+        AppealedAt = now;
+        UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// A System Admin read the explanation and keeps the lock, with an answer the owner is emailed; the explanation
+    /// then counts as handled. Who decided and when are kept for the audit (advisor 2026-11-28).
+    /// </summary>
+    public void KeepLock(Guid adminUserId, string? reply, DateTimeOffset now)
+    {
+        if (!IsSuspended || AppealedAt == null || AppealAnsweredAt != null)
+            throw AuthErrors.AppealNotWaiting();
+        AppealReply = AdminActionReason.Require(reply);
+        AppealAnsweredBy = adminUserId;
+        AppealAnsweredAt = now;
         UpdatedAt = now;
     }
 }

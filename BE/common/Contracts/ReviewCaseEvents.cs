@@ -170,3 +170,18 @@ public sealed record ReviewCaseStatementDueEvent(
     DateTimeOffset StatementDueBy,
     DateTimeOffset OccurredAt
 );
+
+/// <summary>
+/// A client reported the expert of their case for suspected fraud or abuse. Published by the workflow service;
+/// the notification service emails the operations inbox (Notifications:DisputeEmail). The expert is not told.
+/// </summary>
+/// <param name="Id">The report id, also used to ignore a redelivered message.</param>
+/// <param name="ExpertEmail">The expert's contact email, for staff only; null when unknown.</param>
+public sealed record ExpertReportedEvent(
+    Guid Id,
+    Guid ReviewCaseId,
+    Guid ExpertUserId,
+    string? ExpertEmail,
+    string Reason,
+    DateTimeOffset OccurredAt
+);

@@ -169,6 +169,53 @@ public sealed class UserTests
         Assert.Null(user.SuspendedReason);
     }
 
+    [Fact]
+    public void A_suspended_owner_explains_once_per_suspension()
+    {
+        var user = NewUser();
+        const string text = "  I never asked anyone to pay outside the platform.  ";
+        Assert.Equal(
+            "APPEAL_NOT_ALLOWED",
+            Assert.Throws<AppException>(() => user.Appeal(text, Now)).Code
+        );
+
+        user.Suspend(Guid.NewGuid(), "Repeated spam reports", Now);
+        Assert.Equal(
+            "APPEAL_INVALID",
+            Assert.Throws<AppException>(() => user.Appeal("too short", Now)).Code
+        );
+        user.Appeal(text, Now.AddHours(1));
+
+        Assert.Equal(text.Trim(), user.AppealText);
+        Assert.Equal(Now.AddHours(1), user.AppealedAt);
+        Assert.Equal(
+            "APPEAL_NOT_ALLOWED",
+            Assert.Throws<AppException>(() => user.Appeal(text, Now)).Code
+        );
+
+        // Keeping the lock needs a real answer, once; then the explanation counts as handled
+        var admin = Guid.NewGuid();
+        Assert.Equal(
+            "ADMIN_REASON_TOO_SHORT",
+            Assert.Throws<AppException>(() => user.KeepLock(admin, "no", Now)).Code
+        );
+        user.KeepLock(admin, "  The case messages show the request  ", Now.AddHours(2));
+        Assert.Equal("The case messages show the request", user.AppealReply);
+        Assert.Equal(admin, user.AppealAnsweredBy);
+        Assert.True(user.IsSuspended);
+        Assert.Equal(
+            "APPEAL_NOT_WAITING",
+            Assert.Throws<AppException>(() => user.KeepLock(admin, "Answered twice here", Now)).Code
+        );
+
+        // Reinstating clears it, so a later suspension can be explained again
+        user.Reinstate("Appeal reviewed and accepted", Now.AddDays(1));
+        Assert.Null(user.AppealText);
+        Assert.Null(user.AppealedAt);
+        Assert.Null(user.AppealReply);
+        Assert.Null(user.AppealAnsweredAt);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("   ")]

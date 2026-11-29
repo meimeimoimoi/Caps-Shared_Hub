@@ -14,7 +14,15 @@ public sealed class AccountEventOutboxWriter(AuthDbContext db, TimeProvider cloc
     public void StatusChanged(User user)
     {
         var now = clock.GetUtcNow();
-        var message = new AccountStatusChangedEvent(UuidV7.NewGuid(), user.Id, user.Status, now);
+        var message = new AccountStatusChangedEvent(
+            UuidV7.NewGuid(),
+            user.Id,
+            user.Status,
+            now,
+            user.Email,
+            user.SuspendedReason,
+            user.SuspendedBy
+        );
         db.AccountEventOutbox.Add(
             new AccountEventOutbox
             {
@@ -22,6 +30,27 @@ public sealed class AccountEventOutboxWriter(AuthDbContext db, TimeProvider cloc
                 MessageType = nameof(AccountStatusChangedEvent),
                 Payload = JsonSerializer.Serialize(message),
                 CreatedAt = now,
+            }
+        );
+    }
+
+    public void Appealed(User user)
+    {
+        var message = new AccountAppealedEvent(
+            UuidV7.NewGuid(),
+            user.Id,
+            user.Email,
+            user.SuspendedReason,
+            user.AppealText!,
+            user.AppealedAt!.Value
+        );
+        db.AccountEventOutbox.Add(
+            new AccountEventOutbox
+            {
+                Id = message.Id,
+                MessageType = nameof(AccountAppealedEvent),
+                Payload = JsonSerializer.Serialize(message),
+                CreatedAt = message.OccurredAt,
             }
         );
     }

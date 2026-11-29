@@ -67,6 +67,8 @@ export default function ExpertIncomePage() {
         <EmptyState title={t('incomeUnavailable')}>
           {t('incomeUnavailableMessage')}
         </EmptyState>
+        {/* Bank accounts are live (billing): experts need a verified one to be paid */}
+        <BankAccountsSection />
       </>
     )
   }

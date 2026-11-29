@@ -39,6 +39,11 @@ public sealed class AccountEventPublisher(
                         var audit = JsonSerializer.Deserialize<AuditRecordedEvent>(row.Payload)!;
                         await bus.Publish(audit, ctx => ctx.MessageId = row.Id, stoppingToken);
                     }
+                    else if (row.MessageType == nameof(AccountAppealedEvent))
+                    {
+                        var appeal = JsonSerializer.Deserialize<AccountAppealedEvent>(row.Payload)!;
+                        await bus.Publish(appeal, ctx => ctx.MessageId = row.Id, stoppingToken);
+                    }
                     else
                     {
                         var message = JsonSerializer.Deserialize<AccountStatusChangedEvent>(

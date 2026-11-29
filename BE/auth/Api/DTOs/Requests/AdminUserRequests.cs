@@ -10,3 +10,6 @@ public sealed record ReinstateUserRequest([Required, MaxLength(500)] string Reas
 
 /// <summary>Why a password reset email is being sent; kept in the audit trail.</summary>
 public sealed record SendUserPasswordResetRequest([Required, MaxLength(500)] string Reason);
+
+/// <summary>The admin's answer to the owner's explanation when keeping the lock; emailed to them.</summary>
+public sealed record KeepLockRequest([Required, MaxLength(500)] string Reply);

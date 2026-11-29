@@ -85,6 +85,26 @@ public sealed class AdminUsersController(ICurrentUser currentUser) : ControllerB
         return Ok(ApiResponse<ManagedUserResponse>.Ok(user));
     }
 
+    /// <summary>Keeps the account locked after reading the owner's explanation, answering them by email.</summary>
+    /// <remarks>The answer (at least 10 characters), who gave it and when are kept; the explanation counts as handled.</remarks>
+    /// <response code="200">The account, still SUSPENDED, with the answer.</response>
+    /// <response code="400">ADMIN_REASON_TOO_SHORT or invalid input.</response>
+    /// <response code="403">Missing the UserManage permission.</response>
+    /// <response code="404">USER_NOT_FOUND.</response>
+    /// <response code="409">APPEAL_NOT_WAITING: no explanation, or it was already answered.</response>
+    /// <response code="503">SESSION_CHECK_UNAVAILABLE: the session could not be checked.</response>
+    [HttpPost("{id:guid}/keep-lock"), RequireSessionCheck]
+    public async Task<IActionResult> KeepLock(
+        Guid id,
+        KeepLockRequest r,
+        [FromServices] ICommandHandler<KeepLockCommand, ManagedUserResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var user = await handler.HandleAsync(new(UserId, id, r.Reply), ct);
+        return Ok(ApiResponse<ManagedUserResponse>.Ok(user));
+    }
+
     /// <summary>Sends the account a password reset email, giving the reason.</summary>
     /// <remarks>
     /// The same email as "forgot password"; the admin never sees or sets the password. The reason (at least

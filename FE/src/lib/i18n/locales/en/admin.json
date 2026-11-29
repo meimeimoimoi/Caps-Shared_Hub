@@ -39,7 +39,28 @@
     "feesAndPolicy": "Fees & policy",
     "notConnected": "Not connected yet",
     "soonGroup": "Coming soon",
-    "excuseRequests": "Violation excuse requests"
+    "excuseRequests": "Violation excuse requests",
+    "lockedAccounts": "Locked accounts"
+  },
+  "locked": {
+    "title": "Locked accounts",
+    "help": "Accounts that are locked, with the lock reason and the owner's explanation. Explained ones come first. Unlock with a reason if you agree; to keep the lock, reply to the user by email.",
+    "filter": "Show",
+    "filters": { "all": "All", "waiting": "Waiting for review", "answered": "Answered", "silent": "Not explained" },
+    "loading": "Loading…",
+    "none": "No accounts are locked.",
+    "appealed": "Appeal waiting",
+    "noAppeal": "No explanation yet",
+    "lockedAt": "Locked at",
+    "appealedAt": "Explained at",
+    "answered": "Answered, lock kept",
+    "answeredAt": "Answered at",
+    "answer": "Admin's answer",
+    "message": "Message to the user",
+    "keepLock": "Keep locked and answer",
+    "kept": "Lock kept; the answer was sent to {{email}}.",
+    "unlock": "Unlock",
+    "unlocked": "{{email}} unlocked."
   },
   "dashboard": {
     "title": "Overview",
@@ -131,6 +152,10 @@
     "label": "Notifications",
     "pending": "{{count}} Expert applications awaiting capability review",
     "refundFailed": "{{count}} client refunds failed",
+    "appeals_one": "{{count}} suspension appeal waiting",
+    "appeals_other": "{{count}} suspension appeals waiting",
+    "expertReports_one": "{{count}} expert report waiting",
+    "expertReports_other": "{{count}} expert reports waiting",
     "excuseRequests_one": "{{count}} violation excuse request waiting",
     "excuseRequests_other": "{{count}} violation excuse requests waiting",
     "disputesOverdue_one": "{{count}} dispute is past its decision deadline",
@@ -467,6 +492,29 @@
       "evidence": "Evidence (required)"
     },
     "decisionTitle": "System Admin decision"
+  },
+  "reports": {
+    "title": "Expert reports",
+    "help": "Clients report the expert of their case when they suspect fraud or abuse. Act on the matching page (hold the payout, lock the account), then close the report with what you did, for the audit trail.",
+    "open": "Waiting",
+    "closed": "Closed",
+    "none": "No reports waiting.",
+    "noneClosed": "No reports closed yet.",
+    "expert": "Expert",
+    "at": "Reported at",
+    "reason": "Report",
+    "outcome": "Outcome",
+    "closedAt": "Closed at",
+    "holdPayout": "Hold payout",
+    "lockAccount": "Lock account",
+    "viewExpert": "View expert",
+    "outcomeLabel": "What you did",
+    "outcomeShort": "Write at least {{min}} characters.",
+    "close": "Close report",
+    "errors": {
+      "EXPERT_REPORT_CLOSED": "This report is already closed. Reload the page.",
+      "REPORT_REASON_INVALID": "Use 10 to 2,000 characters."
+    }
   },
   "disputes": {
     "closed": {
@@ -922,6 +970,7 @@
     }
   },
   "users": {
+    "appealWaiting": "Appeal waiting",
     "title": "Users",
     "description": "Every account on the platform. Locking an account blocks sign-in; their data and history are kept.",
     "role": {
@@ -964,6 +1013,7 @@
       "created": "Created",
       "lastLogin": "Last sign-in",
       "lockReason": "Lock reason",
+      "appeal": "Owner's explanation",
       "history": "Account log",
       "expertLink": "View the expert's services",
       "self": "This is your own account and cannot be locked."

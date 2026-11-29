@@ -17,6 +17,11 @@ interface DirectoryUser {
   createdAt: string
   lastSignInAt: string | null
   suspendedReason: string | null
+  suspendedAt?: string | null
+  appealText?: string | null
+  appealedAt?: string | null
+  appealReply?: string | null
+  appealAnsweredAt?: string | null
 }
 
 interface DirectoryPage {
@@ -47,6 +52,11 @@ function toManagedUser(user: DirectoryUser): ManagedUser {
     createdAt: user.createdAt,
     lastLoginAt: user.lastSignInAt,
     lockReason: user.suspendedReason ?? undefined,
+    appeal: user.appealText ?? undefined,
+    appealedAt: user.appealedAt ?? undefined,
+    lockedAt: user.suspendedAt ?? undefined,
+    appealReply: user.appealReply ?? undefined,
+    appealAnsweredAt: user.appealAnsweredAt ?? undefined,
   }
 }
 
@@ -111,6 +121,12 @@ export async function setUserLocked(
   } else {
     await api.post(`${BASE}/${id}/unlock`, { reason })
   }
+}
+
+/** Keep the lock after reading the owner's explanation; the answer is emailed to them and kept for the audit. */
+export async function keepLock(id: string, reply: string) {
+  if (isExpertDemo) return
+  await api.post(`${BASE}/${id}/keep-lock`, { reply })
 }
 
 /** Request a password reset email for the account, with the reason kept in the audit trail. */

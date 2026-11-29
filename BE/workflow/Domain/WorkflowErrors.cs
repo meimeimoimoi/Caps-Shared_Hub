@@ -308,4 +308,20 @@ public static class WorkflowErrors
             "EXTENSION_DAYS_INVALID",
             $"An extension is 1 to {max} working days."
         );
+
+    public static AppException ReportReasonInvalid(int min, int max) =>
+        new(
+            ErrorType.Validation,
+            "REPORT_REASON_INVALID",
+            $"Describe what happened in {min} to {max} characters."
+        );
+
+    public static AppException ExpertAlreadyReported() =>
+        new(ErrorType.Conflict, "EXPERT_ALREADY_REPORTED", "This case was already reported.");
+
+    public static AppException ExpertReportNotFound() =>
+        new(ErrorType.NotFound, "EXPERT_REPORT_NOT_FOUND", "This case has no report.");
+
+    public static AppException ExpertReportClosed() =>
+        new(ErrorType.Conflict, "EXPERT_REPORT_CLOSED", "This report was already closed.");
 }

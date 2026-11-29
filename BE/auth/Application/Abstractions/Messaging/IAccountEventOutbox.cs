@@ -7,4 +7,7 @@ public interface IAccountEventOutbox
 {
     /// <summary>Queues the user's current status as an AccountStatusChangedEvent.</summary>
     void StatusChanged(User user);
+
+    /// <summary>Queues the owner's appeal of their suspension as an AccountAppealedEvent.</summary>
+    void Appealed(User user);
 }
