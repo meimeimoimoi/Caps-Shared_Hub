@@ -5,6 +5,7 @@ import re
 import time
 
 from app.core.cit_math import normalize_number_token
+from app.core.debug_trace import record_attempt, record_refusal, record_verdict
 from app.core.legal_refs import extract_document_numbers
 from app.core.models import llm_model
 from app.modules.rag.cit_calculator import (
@@ -263,12 +264,15 @@ class GroundedGenerator:
         deadline: float | None = None,
     ) -> dict:
         if not retrieved_chunks:
+            record_refusal("no_retrieved_chunks")
             return _outcome(AnswerStatus.REJECTED, INSUFFICIENT_KNOWLEDGE_ANSWER)
 
         if clarification_msg := detect_missing_case_clarification(question, retrieved_chunks):
+            record_refusal("need_clarification_missing_case")
             return _outcome(AnswerStatus.NEED_CLARIFICATION, clarification_msg)
         if missing_facts := detect_missing_formula_facts(question, retrieved_chunks):
             logger.info("Chat question lacks facts for its formula: %s", ", ".join(missing_facts.facts))
+            record_refusal("need_clarification_missing_formula_facts")
             return _outcome(AnswerStatus.NEED_CLARIFICATION, missing_facts.message)
 
         context = format_context_chunks(retrieved_chunks)
@@ -300,10 +304,24 @@ class GroundedGenerator:
                 retry_note=retry_note,
                 calc_hint_block=calc_hint.prompt_block if calc_hint else None,
             )
+            llm_started = time.perf_counter()
             res = llm_model.invoke(prompt)
             answer = _parse_model_answer(str(res.content or ""))
+            record_attempt(
+                attempt + 1,
+                str(res.content or ""),
+                (time.perf_counter() - llm_started) * 1000,
+                retry_note=retry_note,
+                answerable=None if answer is None else answer.answerable,
+                used_sources=None if answer is None else sorted(answer.used_sources),
+            )
 
             if answer is None or answer.answerable is False:
+                record_verdict(
+                    attempt + 1,
+                    "unparseable_output" if answer is None else "not_answerable",
+                    "Model reply was not valid JSON" if answer is None else "Model set answerable=false",
+                )
                 top = max((s for s in scores if s), default=0.0)
                 if attempt == 0 and answer is not None and top >= _RELEVANT_SOURCE_SCORE:
                     logger.info("Chat answer not answerable with relevant sources (top=%.3f); asking again", top)
@@ -321,22 +339,32 @@ class GroundedGenerator:
                 if answer is not None and (
                     quoted := _quote_top_source(question, retrieved_chunks, period_str, "not_answerable")
                 ):
+                    record_verdict(attempt + 1, "quote_top_source", "not_answerable", passed=True)
                     return quoted
                 logger.info("Chat answer rejected: not answerable (scores=%s)", scores)
+                record_refusal("unparseable_output" if answer is None else "not_answerable")
                 return _outcome(AnswerStatus.REJECTED, UNSUPPORTED_QUESTION_ANSWER)
             if answer.plain_text is None and not answer.conclusion:
                 logger.info("Chat answer rejected: empty conclusion (scores=%s)", scores)
+                record_verdict(attempt + 1, "empty_conclusion", "Model reply had no conclusion")
+                record_refusal("empty_conclusion")
                 return _outcome(AnswerStatus.REJECTED, UNSUPPORTED_QUESTION_ANSWER)
 
             conclusion_text = answer.body_text()
             referenced = citation_indexes(conclusion_text)
             if any(not 1 <= idx <= source_count for idx in referenced):
                 logger.info("Chat answer rejected: marker outside sources %s", sorted(referenced))
+                record_verdict(
+                    attempt + 1, "marker_outside_sources", f"Markers {sorted(referenced)} outside [1]-[{source_count}]"
+                )
+                record_refusal("marker_outside_sources")
                 return _outcome(AnswerStatus.REJECTED, UNSUPPORTED_QUESTION_ANSWER)
 
             used = referenced or {idx for idx in answer.used_sources if 1 <= idx <= source_count}
             if not used:
                 logger.info("Chat answer rejected: no used sources (scores=%s)", scores)
+                record_verdict(attempt + 1, "no_used_sources", "Answer cites no source")
+                record_refusal("no_used_sources")
                 return _outcome(AnswerStatus.REJECTED, UNSUPPORTED_QUESTION_ANSWER)
             used_indexes = sorted(used)
             used_chunks = [retrieved_chunks[idx - 1] for idx in used_indexes]
@@ -365,6 +393,7 @@ class GroundedGenerator:
                 issues.append(
                     "Không nêu số hiệu văn bản ngoài đoạn căn cứ đã chọn: " + ", ".join(fabricated)
                 )
+                record_verdict(attempt + 1, "unknown_document_numbers", issues[-1])
 
             ungrounded_figures = find_ungrounded_numbers(
                 question,
@@ -397,6 +426,7 @@ class GroundedGenerator:
                 issues.append(
                     "Bỏ các con số/tỷ lệ/thời hạn không có trong căn cứ: " + ", ".join(ungrounded_figures)
                 )
+                record_verdict(attempt + 1, "ungrounded_figures", issues[-1])
 
             premise_msg = affirms_unsupported_premise(question, conclusion_text, used_chunks, calc_hint=calc_hint)
             if premise_msg:
@@ -436,6 +466,7 @@ class GroundedGenerator:
                 if check_msg:
                     # Name the check so a rejected question can be traced in the log.
                     logger.info("Chat answer failed check %s (attempt %d)", check_name, attempt + 1)
+                    record_verdict(attempt + 1, check_name, check_msg)
                     issues.append(check_msg)
                     note_figures |= figures_in_text(check_msg)
 
@@ -468,6 +499,8 @@ class GroundedGenerator:
             )
 
         if quoted := _quote_top_source(question, retrieved_chunks, period_str, "checks_failing"):
+            record_verdict(attempt, "quote_top_source", "checks_failing", passed=True)
             return quoted
         logger.info("Chat answer rejected: checks still failing after %d attempts", attempt)
+        record_refusal("checks_failing_after_retries")
         return _outcome(AnswerStatus.REJECTED, UNSUPPORTED_QUESTION_ANSWER)
