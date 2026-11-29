@@ -61,6 +61,11 @@ public sealed class User
     public string? AppealText { get; private set; }
     public DateTimeOffset? AppealedAt { get; private set; }
 
+    /// <summary>The admin's answer when they kept the lock after reading the explanation; null until answered.</summary>
+    public string? AppealReply { get; private set; }
+    public Guid? AppealAnsweredBy { get; private set; }
+    public DateTimeOffset? AppealAnsweredAt { get; private set; }
+
     /// <summary>New account waiting for email verification; the display name falls back to the email's local part.</summary>
     public static User Register(
         string email,
@@ -192,6 +197,9 @@ public sealed class User
         SuspendedBy = adminUserId;
         AppealText = null;
         AppealedAt = null;
+        AppealReply = null;
+        AppealAnsweredBy = null;
+        AppealAnsweredAt = null;
         UpdatedAt = now;
     }
 
@@ -210,6 +218,9 @@ public sealed class User
         SuspendedBy = null;
         AppealText = null;
         AppealedAt = null;
+        AppealReply = null;
+        AppealAnsweredBy = null;
+        AppealAnsweredAt = null;
         UpdatedAt = now;
     }
 
@@ -234,6 +245,20 @@ public sealed class User
             throw AuthErrors.AppealInvalid(MinAppealLength, MaxAppealLength);
         AppealText = trimmed;
         AppealedAt = now;
+        UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// A System Admin read the explanation and keeps the lock, with an answer the owner is emailed; the explanation
+    /// then counts as handled. Who decided and when are kept for the audit (advisor 2026-11-28).
+    /// </summary>
+    public void KeepLock(Guid adminUserId, string? reply, DateTimeOffset now)
+    {
+        if (!IsSuspended || AppealedAt == null || AppealAnsweredAt != null)
+            throw AuthErrors.AppealNotWaiting();
+        AppealReply = AdminActionReason.Require(reply);
+        AppealAnsweredBy = adminUserId;
+        AppealAnsweredAt = now;
         UpdatedAt = now;
     }
 }

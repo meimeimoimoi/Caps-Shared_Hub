@@ -161,6 +161,11 @@ export default function AdminUsersPage() {
                   </td>
                   <td>
                     <StatusBadge status={statusMeta(u.status)} />
+                    {u.status === 'LOCKED' && u.appeal && !u.appealAnsweredAt && (
+                      <span className="text-warning mt-1 block text-xs font-semibold">
+                        {t('users.appealWaiting')}
+                      </span>
+                    )}
                   </td>
                   <td className="text-center">
                     <button

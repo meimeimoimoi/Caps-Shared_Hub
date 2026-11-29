@@ -20,7 +20,8 @@ public sealed class AccountEventOutboxWriter(AuthDbContext db, TimeProvider cloc
             user.Status,
             now,
             user.Email,
-            user.SuspendedReason
+            user.SuspendedReason,
+            user.SuspendedBy
         );
         db.AccountEventOutbox.Add(
             new AccountEventOutbox

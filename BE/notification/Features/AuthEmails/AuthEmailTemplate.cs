@@ -59,6 +59,24 @@ public static class AuthEmailTemplate
                 "Không cần giải trình?",
                 "Bạn có thể bỏ qua email này; tài khoản vẫn bị khóa cho tới khi quản trị viên mở lại."
             ),
+            "ACCOUNT_REINSTATED" => new(
+                $"Tài khoản của bạn đã được mở lại – {Brand}",
+                "Bạn có thể đăng nhập lại ngay bây giờ.",
+                "Tài khoản đã được mở lại",
+                $"Quản trị viên đã mở lại tài khoản {Brand} của bạn. Lý do: {m.Reason}.",
+                "Đăng nhập",
+                "Cần hỗ trợ?",
+                "Liên hệ bộ phận hỗ trợ nếu bạn gặp vấn đề khi đăng nhập."
+            ),
+            "APPEAL_ANSWERED" => new(
+                $"Kết quả xem xét giải trình – {Brand}",
+                "Quản trị viên đã xem xét giải trình của bạn.",
+                "Tài khoản vẫn bị khóa",
+                $"Quản trị viên đã xem xét giải trình của bạn và quyết định giữ khóa tài khoản. Trả lời của quản trị viên: {m.Reason}",
+                "Về trang chủ",
+                "Cần hỗ trợ thêm?",
+                "Liên hệ bộ phận hỗ trợ của Shared Hub."
+            ),
             _ => new(
                 $"Đặt lại mật khẩu – {Brand}",
                 "Bấm vào liên kết để tạo mật khẩu mới cho tài khoản của bạn.",
@@ -74,7 +92,10 @@ public static class AuthEmailTemplate
     {
         var copy = For(m);
         var local = m.ExpiresAt.ToOffset(VietnamOffset);
-        var expires = local.ToString("HH:mm 'ngày' dd/MM/yyyy", CultureInfo.InvariantCulture);
+        // Notices without a one-time link carry no expiry line
+        string? expires = m.Purpose is "ACCOUNT_REINSTATED" or "APPEAL_ANSWERED"
+            ? null
+            : local.ToString("HH:mm 'ngày' dd/MM/yyyy", CultureInfo.InvariantCulture);
         // Only verification emails carry a 6-digit code; it expires sooner than the link
         var code =
             m.Code is { Length: > 0 } c && m.CodeExpiresAt is { } at
@@ -96,7 +117,7 @@ public static class AuthEmailTemplate
         Copy c,
         string link,
         string email,
-        string expires,
+        string? expires,
         int year,
         OneTimeCode? code
     ) =>
@@ -112,7 +133,7 @@ public static class AuthEmailTemplate
             )}{c.Button}: {link}
 
             {(
-                code == null
+                code == null && expires != null
                     ? $"Liên kết dùng được một lần, hết hạn lúc {expires} (giờ Việt Nam).\n\n"
                     : ""
             )}{c.IgnoreTitle} {c.Ignore}
@@ -126,7 +147,7 @@ public static class AuthEmailTemplate
         Copy c,
         string link,
         string email,
-        string expires,
+        string? expires,
         int year,
         OneTimeCode? code
     )
@@ -163,7 +184,7 @@ public static class AuthEmailTemplate
         var to = e.Encode(email);
         // With a code the email already shows the code's expiry; a second date reads as a duplicate
         var linkExpiry =
-            code == null
+            code == null && expires != null
                 ? $"""<p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:{Muted};">Liên kết dùng được một lần, hết hạn lúc {e.Encode(
                     expires
                 )} (giờ Việt Nam).</p>"""

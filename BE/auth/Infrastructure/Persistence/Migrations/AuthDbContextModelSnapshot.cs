@@ -289,6 +289,19 @@ namespace auth.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("AppealAnsweredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("appeal_answered_at");
+
+                    b.Property<Guid?>("AppealAnsweredBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("appeal_answered_by");
+
+                    b.Property<string>("AppealReply")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("appeal_reply");
+
                     b.Property<string>("AppealText")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")

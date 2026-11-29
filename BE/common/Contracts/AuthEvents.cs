@@ -8,7 +8,7 @@ namespace Caps.Contracts;
 /// </summary>
 /// <param name="Code">6-digit code entered on the website (verification emails only); null for older messages.</param>
 /// <param name="CodeExpiresAt">Code expiry, shorter than the link expiry.</param>
-/// <param name="Reason">Why the account was suspended (APPEAL emails only).</param>
+/// <param name="Reason">The admin's text shown in the email: why the account was locked (APPEAL), the answer (APPEAL_ANSWERED) or why it was unlocked (ACCOUNT_REINSTATED).</param>
 public sealed record AuthEmailRequestedEvent(
     Guid Id,
     string Email,
@@ -28,13 +28,15 @@ public sealed record AuthEmailRequestedEvent(
 /// <param name="Status">The new account status, same values as the token's account_status claim.</param>
 /// <param name="Email">The account's email, so the owner can be told of a suspension.</param>
 /// <param name="Reason">Why a System Admin suspended the account; null for any other status.</param>
+/// <param name="ChangedBy">The System Admin who suspended the account; null for any other status.</param>
 public sealed record AccountStatusChangedEvent(
     Guid Id,
     Guid UserId,
     string Status,
     DateTimeOffset ChangedAt,
     string? Email = null,
-    string? Reason = null
+    string? Reason = null,
+    Guid? ChangedBy = null
 );
 
 /// <summary>

@@ -122,6 +122,9 @@ const AdminPricingTierPage = lazy(
 )
 const AdminAccountPage = lazy(() => import('@/pages/admin/AdminAccountPage'))
 const AdminUsersPage = lazy(() => import('@/pages/admin/AdminUsersPage'))
+const AdminLockedAccountsPage = lazy(
+  () => import('@/pages/admin/AdminLockedAccountsPage')
+)
 const AdminDashboardPage = lazy(
   () => import('@/pages/admin/AdminDashboardPage')
 )
@@ -369,6 +372,7 @@ const router = createBrowserRouter(
         <Route path="/admin/pricing" element={<AdminPricingPage />} />
         <Route path="/admin/pricing/:id" element={<AdminPricingTierPage />} />
         <Route path="/admin/users" element={<AdminUsersPage />} />
+        <Route path="/admin/users/locked" element={<AdminLockedAccountsPage />} />
         <Route path="/admin" element={<AdminDashboardPage />} />
       </Route>
       {/* Knowledge base management */}

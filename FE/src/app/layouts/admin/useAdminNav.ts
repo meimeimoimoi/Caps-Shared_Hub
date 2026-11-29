@@ -11,6 +11,7 @@ import { isOverdue, useReviewSlaDays } from '@/features/expert-vetting/hooks/use
 import {
   getDisputes,
   getEscrows,
+  getExpertReports,
 } from '@/features/disputes-escrow/api/disputesApi'
 import { disputesKeys } from '@/features/disputes-escrow/api/queryKeys'
 import { disputeHoursLeft } from '@/features/disputes-escrow/utils/disputes'
@@ -75,6 +76,14 @@ export function useAdminNav(enabled = true) {
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,
   })
+  // Clients' reports about experts wait in the same area as disputes (DisputeResolve)
+  const reports = useQuery({
+    queryKey: disputesKeys.reports(false),
+    queryFn: ({ signal }) => getExpertReports(false, signal),
+    enabled: canSeeDisputes,
+    refetchInterval: 60_000,
+  })
+  const openReports = canSeeDisputes ? reports.data?.length ?? 0 : 0
   const escrows = useQuery({
     queryKey: disputesKeys.escrows(),
     queryFn: ({ signal }) => getEscrows(signal),
@@ -86,7 +95,11 @@ export function useAdminNav(enabled = true) {
     queryFn: ({ signal }) => getUsers(signal),
     enabled: enabled && hasAnyPermission(user, [Permission.UserManage]),
     retry: (count, error) => !isMissingEndpoint(error) && count < 2,
+    // A locked owner's explanation arrives from the emailed link, so check now and then
+    refetchInterval: 60_000,
   })
+  // Locked accounts whose owner explained and still wait for a decision
+  const appeals = (users.data ?? []).filter((u) => u.status === 'LOCKED' && u.appeal && !u.appealAnsweredAt).length
   const pricing = usePricing(canViewDemoOperations)
   const tiers = canViewDemoOperations ? pricing.data?.tiers ?? [] : []
 
@@ -124,6 +137,18 @@ export function useAdminNav(enabled = true) {
         hours: nearestHours,
       }),
       to: '/admin/disputes',
+      tone: 'warning' as const,
+    },
+    appeals > 0 && {
+      id: 'appeals',
+      text: t('notifications.appeals', { count: appeals }),
+      to: '/admin/users/locked',
+      tone: 'warning' as const,
+    },
+    openReports > 0 && {
+      id: 'expert-reports',
+      text: t('notifications.expertReports', { count: openReports }),
+      to: '/admin/disputes?tab=reports',
       tone: 'warning' as const,
     },
     excuseRequestCount > 0 && {
@@ -186,12 +211,15 @@ export function useAdminNav(enabled = true) {
     /** undefined while loading or without permission */
     approvalPendingCount: approvalPending,
     excuseRequestCount,
+    /** Locked accounts whose owner explained and wait for a decision */
+    appealCount: appeals,
     // A failed badge query must not read as an empty queue
     queuesFailed:
       (canReview && applications.isError) ||
       (canApprove && approvalCounts.isError) ||
       (canApprove && excuseRequests.isError) ||
       (canSeeDisputes && disputes.isError) ||
+      (canSeeDisputes && reports.isError) ||
       (canSeeEscrows && escrows.isError),
     payoutFailedCount: payoutFailed + refundFailed,
     pricingUnavailable,
