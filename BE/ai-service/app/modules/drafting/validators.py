@@ -411,7 +411,10 @@ def _extract_draft_output_numbers(draft_content: Any, allowed_vnd_amounts: set[i
         return " " if any(int(round(c)) in allowed_vnd_amounts for c in candidates) else match.group(0)
 
     cleaned = SCALED_MONEY_SPAN_RE.sub(_strip_authorized_money_span, without_legal_refs)
-    return set(NUMBER_TOKEN_RE.findall(cleaned)), misscaled
+    # Strip outline section numbers (e.g. "1.1 ", "2.3. ") and allow "0" as a zero/empty form cell value.
+    cleaned = re.sub(r'(?:(?<=^)|(?<=["\n]))\s*\d+(?:\.\d+)+\.?(?=\s+[^\W\d_])', " ", cleaned)
+    tokens = {tok for tok in NUMBER_TOKEN_RE.findall(cleaned) if tok != "0"}
+    return tokens, misscaled
 
 
 def _extract_citation_numbers(

@@ -249,13 +249,14 @@ def compute_chat_cit_hint(question: str, retrieved_chunks: list) -> CitCalcHint 
     if asks_reduction_30:
         steps.append(f"- Thuế TNDN trước giảm = {format_vnd_human(base_tax)}")
         steps.append(f"- Số thuế TNDN phải nộp sau khi giảm 30% = {final_label}")
+    elif mention_reduction:
+        steps.append(f"- Thuế TNDN trước giảm = {format_vnd_human(base_tax)}")
+        steps.append(
+            f"- Nếu doanh thu năm không quá 10 tỷ đồng và đáp ứng điều kiện giảm 30% theo đoạn căn cứ thì số thuế sau giảm = {format_vnd_human(reduced_tax)} "
+            "(trường hợp có điều kiện — BẮT BUỘC nêu đủ cả 3 ý trong kết luận: số thuế trước giảm, số thuế sau giảm 30%, và điều kiện doanh thu năm không quá 10 tỷ đồng)"
+        )
     else:
         steps.append(f"- Số thuế TNDN phải nộp = {final_label}")
-        if mention_reduction:
-            steps.append(
-                f"- Nếu đủ điều kiện giảm 30% theo đoạn căn cứ thì số thuế còn phải nộp = {format_vnd_human(reduced_tax)} "
-                "(chỉ nêu như trường hợp có điều kiện)"
-            )
 
     return CitCalcHint(
         prompt_block=(

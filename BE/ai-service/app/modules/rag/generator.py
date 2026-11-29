@@ -4,6 +4,7 @@ import logging
 import re
 import time
 
+from app.core.cit_math import normalize_number_token
 from app.core.legal_refs import extract_document_numbers
 from app.core.models import llm_model
 from app.modules.rag.cit_calculator import (
@@ -338,6 +339,18 @@ class GroundedGenerator:
                     "Bỏ các con số/tỷ lệ/thời hạn không có trong căn cứ: " + ", ".join(ungrounded_figures)
                 )
 
+            premise_msg = affirms_unsupported_premise(question, conclusion_text, used_chunks)
+            if premise_msg:
+                # When the answer didn't deny the wrong premise yet, drop conflicting ungrounded-figure noise for the same token.
+                premise_nums = figures_in_text(premise_msg)
+                issues = [
+                    msg for msg in issues
+                    if not msg.startswith("Bỏ các con số/tỷ lệ/thời hạn")
+                ]
+                remaining_ungrounded = [f for f in ungrounded_figures if normalize_number_token(f) not in premise_nums and f not in premise_nums]
+                if remaining_ungrounded:
+                    issues.append("Bỏ các con số/tỷ lệ/thời hạn không có trong căn cứ: " + ", ".join(remaining_ungrounded))
+
             for check_name, check_msg in (
                 ("missing_verified_tax_note", missing_verified_tax_note(conclusion_text, calc_hint)),
                 (
@@ -353,7 +366,7 @@ class GroundedGenerator:
                     "mismatched_bracket_rate",
                     mismatched_bracket_rate(question, conclusion_text, used_chunks, retrieved_chunks),
                 ),
-                ("affirms_unsupported_premise", affirms_unsupported_premise(question, conclusion_text, used_chunks)),
+                ("affirms_unsupported_premise", premise_msg),
                 (
                     "mismatched_reduction_eligibility",
                     mismatched_reduction_eligibility(question, conclusion_text, retrieved_chunks),

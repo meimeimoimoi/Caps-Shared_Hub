@@ -23,7 +23,7 @@ from app.modules.rag.generator import (
 )
 from app.modules.rag.retriever import DRAFT_RETRIEVAL_LIMIT, TemporalRetriever
 from app.modules.rag.router import ScopeRouter
-from app.schemas.answers import OUT_OF_SCOPE_ANSWER, TAX_PERIOD_CLARIFICATION_ANSWER
+from app.schemas.answers import OUT_OF_SCOPE_ANSWER, TAX_PERIOD_CLARIFICATION_ANSWER, INSUFFICIENT_KNOWLEDGE_ANSWER
 from app.schemas.chat_dto import ChatQueryRequest, ChatQueryResponse
 from app.schemas.cv_dto import CvExtractResponse
 from app.schemas.drafting_dto import GenerateDraftRequest, GenerateDraftResponse
@@ -188,6 +188,15 @@ def chat_query(req: ChatQueryRequest):
         retrieved = TemporalRetriever.retrieve_for_chat(req.question, p_start, p_end)
         if time.monotonic() >= deadline:
             raise TimeoutError("Chat request deadline exceeded after retrieval.")
+        if TemporalRetriever.has_unavailable_explicit_document(req.question, retrieved, p_start, p_end):
+            return ChatQueryResponse(
+                scope_result=ScopeResult.IN_SCOPE,
+                answer_status=AnswerStatus.REJECTED,
+                period_start=p_start,
+                period_end=p_end,
+                answer=INSUFFICIENT_KNOWLEDGE_ANSWER,
+                citations=[],
+            )
 
         res = GroundedGenerator.generate_answer(
             req.question, retrieved, f"{p_start} đến {p_end}", deadline=deadline

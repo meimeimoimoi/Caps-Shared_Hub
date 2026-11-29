@@ -3,6 +3,7 @@ import math
 import os
 import re
 import threading
+import time
 
 from qdrant_client.models import (
     DatetimeRange,
@@ -16,6 +17,7 @@ from qdrant_client.models import (
 from rank_bm25 import BM25Plus
 
 from app.config import settings
+from app.core.legal_refs import extract_document_numbers
 from app.core.models import embedding_model
 from app.core.qdrant import qdrant_client, to_rfc3339
 from app.core.text_utils import strip_vietnamese_accents
@@ -346,6 +348,21 @@ def _is_valid_at_period_end(hit: object, period_end: str | None) -> bool:
     return eff_to[:10] >= period_end[:10]
 
 
+_APPENDIX_QUERY_RE = re.compile(
+    r"\b(?:mẫu|tờ\s+khai|phụ\s+lục|bảng\s+kê|chỉ\s+tiêu|hồ\s+sơ|biểu\s+mẫu|\d{2}(?:-\d+)?/[a-zđ]+)\b",
+    re.IGNORECASE,
+)
+_FORM_CODE_RE = re.compile(r"\b(\d{2}(?:-\d+)?/[a-zđ]+)\b", re.IGNORECASE)
+_APPENDIX_NON_FORM_PENALTY = 0.25
+
+
+def _is_appendix_chunk(hit: object) -> bool:
+    payload = getattr(hit, "payload", None) or {}
+    article = str(payload.get("article") or "").strip().lower()
+    clause = str(payload.get("clause") or "").strip().lower()
+    return article.startswith("phụ lục") or clause.startswith("mẫu số")
+
+
 def _rerank_hits(
     query: str,
     hits: list,
@@ -357,6 +374,13 @@ def _rerank_hits(
     """Stage-1 Hybrid RRF shortlist followed by Stage-2 Neural Cross-Encoder reranking."""
     if not hits:
         return []
+
+    asks_appendix = bool(_APPENDIX_QUERY_RE.search(query or ""))
+    asked_form_codes = {m.lower() for m in _FORM_CODE_RE.findall(query or "")}
+    if not asks_appendix:
+        non_appendix = [h for h in hits if not _is_appendix_chunk(h)]
+        if len(non_appendix) >= limit:
+            hits = non_appendix
 
     rerank_query = _prepare_rerank_query(query)
     bm25_query = _prepare_search_query(query)
@@ -384,6 +408,18 @@ def _rerank_hits(
         period_end and any(_is_valid_at_period_end(hits[i], period_end) for i in shortlist_indices)
     )
 
+    def _hit_multiplier(hit: object) -> float:
+        mult = 1.0
+        if has_full_period_candidate and not _is_valid_at_period_end(hit, period_end):
+            mult *= _MID_PERIOD_EXPIRED_PENALTY
+        if not asks_appendix and _is_appendix_chunk(hit):
+            mult *= _APPENDIX_NON_FORM_PENALTY
+        elif asked_form_codes:
+            clause = str((getattr(hit, "payload", None) or {}).get("clause") or "").lower()
+            if any(code in clause for code in asked_form_codes):
+                mult *= 2.0
+        return mult
+
     scored_hits: list[tuple[float, int, object]] = []
     if rerank_probs is not None:
         for pos, orig_idx in enumerate(shortlist_indices):
@@ -393,20 +429,13 @@ def _rerank_hits(
             dense_score = float(raw_score) if raw_score is not None else 0.5
             if prob < _RERANK_MIN_PROB and dense_score < 0.65:
                 continue
-            final_score = 0.80 * prob + 0.20 * rrf_scores[orig_idx]
-            if has_full_period_candidate and not _is_valid_at_period_end(hit, period_end):
-                final_score *= _MID_PERIOD_EXPIRED_PENALTY
+            final_score = (0.80 * prob + 0.20 * rrf_scores[orig_idx]) * _hit_multiplier(hit)
             scored_hits.append((final_score, -orig_idx, hit))
 
         if not scored_hits:
             scored_hits = [
                 (
-                    (0.80 * rerank_probs[pos] + 0.20 * rrf_scores[orig_idx])
-                    * (
-                        _MID_PERIOD_EXPIRED_PENALTY
-                        if has_full_period_candidate and not _is_valid_at_period_end(hits[orig_idx], period_end)
-                        else 1.0
-                    ),
+                    (0.80 * rerank_probs[pos] + 0.20 * rrf_scores[orig_idx]) * _hit_multiplier(hits[orig_idx]),
                     -orig_idx,
                     hits[orig_idx],
                 )
@@ -417,9 +446,7 @@ def _rerank_hits(
             hit = hits[orig_idx]
             raw_score = getattr(hit, "score", None)
             dense_score = float(raw_score) if raw_score is not None else 0.5
-            final_score = 0.70 * rrf_scores[orig_idx] + 0.30 * dense_score
-            if has_full_period_candidate and not _is_valid_at_period_end(hit, period_end):
-                final_score *= _MID_PERIOD_EXPIRED_PENALTY
+            final_score = (0.70 * rrf_scores[orig_idx] + 0.30 * dense_score) * _hit_multiplier(hit)
             scored_hits.append((final_score, -orig_idx, hit))
 
     scored_hits.sort(reverse=True)
@@ -458,7 +485,7 @@ def _is_rate_definition_chunk(hit: object) -> tuple[bool, bool]:
     body = text.split("\n", 1)[-1] if "\n" in text else text
     if "giảm" in body and "thuế suất" not in body:
         return False, False
-    if "ưu đãi" in header or "dầu khí" in body:
+    if "ưu đãi" in header or "dầu khí" in body or "tối thiểu toàn cầu" in text or "thu nhập doanh nghiệp bổ sung" in text:
         return False, False
     has_revenue_tier = "doanh thu" in body
     return (not has_revenue_tier), has_revenue_tier
@@ -799,7 +826,109 @@ def drop_personal_tax_articles(question: str, hits: list) -> list:
     return kept or hits
 
 
+_DOC_META_CACHE: tuple[float, dict[str, list[tuple[str, str, str]]]] | None = None
+_DOC_META_TTL_SECONDS = 60.0
+
+
+def _load_doc_metadata_index() -> dict[str, list[tuple[str, str, str]]] | None:
+    """Return {short_doc_no: [(status, effective_from, effective_to), ...]} cached briefly, or None if unavailable."""
+    global _DOC_META_CACHE
+    now = time.monotonic()
+    if _DOC_META_CACHE is not None and now - _DOC_META_CACHE[0] < _DOC_META_TTL_SECONDS:
+        return _DOC_META_CACHE[1]
+    if not hasattr(qdrant_client, "scroll"):
+        return None
+    index: dict[str, list[tuple[str, str, str]]] = {}
+    seen_keys: set[tuple[str, str, str, str]] = set()
+    offset = None
+    try:
+        while True:
+            res = qdrant_client.scroll(
+                collection_name=settings.QDRANT_COLLECTION,
+                limit=1000,
+                offset=offset,
+                with_payload=["document_number", "status", "effective_from", "effective_to"],
+                with_vectors=False,
+            )
+            pts, offset = res
+            for pt in pts or []:
+                p = getattr(pt, "payload", None) or {}
+                doc_no = str(p.get("document_number") or "").strip()
+                if not doc_no:
+                    continue
+                row = (
+                    str(p.get("status") or ""),
+                    str(p.get("effective_from") or "")[:10],
+                    str(p.get("effective_to") or "")[:10],
+                )
+                for short in extract_document_numbers(doc_no):
+                    key = (short, *row)
+                    if key not in seen_keys:
+                        seen_keys.add(key)
+                        index.setdefault(short, []).append(row)
+            if offset is None:
+                break
+    except Exception:
+        return None
+    _DOC_META_CACHE = (now, index)
+    return index
+
+
+_REDUCTION_QUERY = "giảm 30% số thuế thu nhập doanh nghiệp phải nộp doanh thu năm không quá"
+_REVENUE_AMOUNT_RE = re.compile(r"doanh\s+thu(?:\s+năm\s+\d{4})?\s*(?:là|=|:)?\s*(\d+(?:[.,]\d+)?)\s*(tỷ|triệu)\b", re.IGNORECASE)
+
+
+def _fetch_reduction_clauses(question: str, hits: list, period_start: str, period_end: str) -> list:
+    """Attach active 30% CIT reduction clauses when a payable-tax calculation has revenue and lacks them."""
+    if not (CALCULATION_QUESTION_RE.search(question or "") and any(k in (question or "").lower() for k in CALC_INTENT_KEYWORDS)):
+        return []
+    if not _REVENUE_AMOUNT_RE.search(question or ""):
+        return []
+    if any("giảm 30%" in str((getattr(h, "payload", None) or {}).get("text_content") or "").lower() for h in hits):
+        return []
+    seen_ids = {getattr(h, "id", None) for h in hits if getattr(h, "id", None) is not None}
+    candidates = TemporalRetriever._search(_REDUCTION_QUERY, period_start, period_end, 6)
+    ranked = _rerank_hits(_REDUCTION_QUERY, candidates, 2, use_cross_encoder=False, period_end=period_end)
+    return [h for h in ranked if getattr(h, "id", None) not in seen_ids and "giảm 30%" in str((getattr(h, "payload", None) or {}).get("text_content") or "").lower()]
+
+
 class TemporalRetriever:
+    @staticmethod
+    def has_unavailable_explicit_document(
+        question: str,
+        hits: list,
+        period_start: str,
+        period_end: str,
+    ) -> bool:
+        """True when the question names a specific document number that is missing or expired for the period."""
+        asked_refs = extract_document_numbers(question or "")
+        if not asked_refs:
+            return False
+        hit_refs = {
+            ref
+            for h in (hits or [])
+            for ref in extract_document_numbers(str((getattr(h, "payload", None) or {}).get("document_number") or ""))
+        }
+        missing_refs = asked_refs - hit_refs
+        if not missing_refs:
+            return False
+        index = _load_doc_metadata_index()
+        if index is None:
+            return False
+        p_start, p_end = period_start[:10], period_end[:10]
+        for ref in missing_refs:
+            entries = index.get(ref)
+            if not entries:
+                return True
+            has_valid = any(
+                status == DocumentStatus.APPROVED
+                and (not eff_from or eff_from <= p_end)
+                and (not eff_to or eff_to >= p_end)
+                for status, eff_from, eff_to in entries
+            )
+            if not has_valid:
+                return True
+        return False
     @staticmethod
     def retrieve(query: str, period_start: str, period_end: str, limit: int = _DEFAULT_LIMIT):
         effective_query = _prepare_search_query(query)
@@ -819,14 +948,17 @@ class TemporalRetriever:
             hits = hits + neighbours
 
         if not needs_rate_clauses(question, hits):
-            return hits
+            reduction = _fetch_reduction_clauses(question, hits, period_start, period_end)
+            return hits + reduction if reduction else hits
 
         # Rank rate-article candidates via Hybrid RRF, then prioritize current laws (/QH) before selecting brackets.
-        rate_candidates = TemporalRetriever._search(_RATE_CLAUSE_QUERY, period_start, period_end, 18)
-        ranked_rates = _rerank_hits(_RATE_CLAUSE_QUERY, rate_candidates, 10, use_cross_encoder=False, period_end=period_end)
+        rate_candidates = TemporalRetriever._search(_RATE_CLAUSE_QUERY, period_start, period_end, 35)
+        ranked_rates = _rerank_hits(_RATE_CLAUSE_QUERY, rate_candidates, 18, use_cross_encoder=False, period_end=period_end)
         ranked_rates = sorted(ranked_rates, key=_rate_source_priority, reverse=True)
         extra = _select_diverse_rate_clauses(ranked_rates, hits, _MAX_RATE_CLAUSES)
-        return hits + extra
+        combined = hits + extra
+        reduction = _fetch_reduction_clauses(question, combined, period_start, period_end)
+        return combined + reduction if reduction else combined
 
     @staticmethod
     def _query(

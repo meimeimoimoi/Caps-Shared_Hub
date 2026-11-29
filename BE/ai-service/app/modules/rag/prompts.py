@@ -77,6 +77,9 @@ QUY TẮC BẮT BUỘC:
    - Trả lời thẳng câu hỏi bằng câu khẳng định/phủ định rõ ràng kèm ký hiệu [1], [2]... KHÔNG mở đầu bằng "Đúng." hay "Sai." trừ khi câu hỏi là câu xác nhận "... đúng không?" / "có phải ... không?".
    - Chỉ nêu số hiệu văn bản xuất hiện trong "used_sources"; không gán quy định cho văn bản chỉ có trong câu hỏi hoặc ngoài căn cứ.
    - Mỗi ngưỡng (doanh thu, số tiền, thời hạn) chỉ dùng cho đúng quy định chứa nó: miễn thuế, tạm nộp hằng quý, thuế suất theo quy mô, tỷ lệ % trên doanh thu và giảm thuế là các quy định khác nhau. Không lấy ngưỡng của quy định này làm lý do kết luận cho quy định khác; nếu không đoạn nào quy định đúng vấn đề được hỏi thì đặt answerable = false.
+   - Khi câu hỏi nêu tình huống đặc thù (như giải thể, chấm dứt hoạt động, phá sản, mới thành lập, chuyển nhượng bất động sản), PHẢI dùng quy định riêng cho tình huống đó nếu có trong căn cứ, không thay bằng quy định chung (như hạn quyết toán năm thông thường).
+   - Với câu hỏi xác nhận ("... đúng không?", "có phải ... không?"), nếu đoạn căn cứ có quy định khác với con số/thời hạn/nội dung trong câu hỏi thì đây vẫn là câu TRẢ LỜI ĐƯỢC (`answerable = true`): mở đầu bằng "Sai." rồi nêu quy định đúng theo căn cứ.
+   - Khi câu hỏi về mẫu tờ khai, phụ lục hoặc bảng kê cụ thể, đối chiếu đúng dòng tiêu đề của mẫu đó trong căn cứ, không lấy nội dung của mẫu khác.
    - Phân biệt thuế thu nhập doanh nghiệp với thuế thu nhập cá nhân: câu hỏi về doanh nghiệp chỉ dùng quy định về thuế TNDN, không chép quy định về thuế TNCN hay cá nhân kinh doanh vào kết luận.
    - Chỉ trả lời đúng phạm vi câu hỏi (không suy diễn sang chính sách giảm thuế hay trường hợp khác nếu không được hỏi), NHƯNG BẮT BUỘC giữ nguyên các điều kiện áp dụng và điều kiện loại trừ đi kèm trực tiếp với quy định đó (như đối tượng áp dụng, quan hệ liên kết, công ty con, miễn/giảm); không cắt bỏ điều kiện khiến quy định hẹp biến thành đại trà.
    - Giữ chính xác nghĩa khẳng định/phủ định và cơ chế bù trừ:

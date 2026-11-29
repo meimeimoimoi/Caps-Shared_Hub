@@ -458,7 +458,11 @@ def _is_expected_rate(conclusion: str, figure: str, expected_rate: float | None,
 
     A reduction ("giảm 20%") is not a rate, so the answer itself must call the figure "thuế suất".
     """
-    if expected_rate is None or "thuế suất" not in conclusion.lower() or not figure.endswith("%") and not re.fullmatch(r"\d+(?:[.,]\d+)?", figure):
+    if (
+        expected_rate is None
+        or "thuế suất" not in conclusion.lower()
+        or not (figure.endswith("%") or re.fullmatch(r"\d+(?:[.,]\d+)?", figure))
+    ):
         return False
     value = parse_numeric_scalar(figure.rstrip("%").replace(",", "."))
     chunk = str((hit.payload or {}).get("text_content") or "").lower()
@@ -720,7 +724,7 @@ def drops_critical_condition(question: str, conclusion: str, used_chunks: list) 
             if not m:
                 continue
             sentence_phrases = _topic_phrases(sentence, 2)
-            if not (c_bigrams & sentence_phrases):
+            if len(c_bigrams & sentence_phrases) < 2:
                 continue
             rest = sentence[m.end() :]
             cond_clause = re.split(r"\s+(?:được|không\s+được|thì)\b|,", rest, maxsplit=1, flags=re.IGNORECASE)[0]

@@ -164,6 +164,102 @@ class PromptRuleTests(unittest.TestCase):
         prompt = build_grounded_answer_prompt("Câu hỏi?", "[1] Đoạn", "2026-01-01 đến 2026-12-31")
         self.assertIn("Mỗi ngưỡng (doanh thu, số tiền, thời hạn) chỉ dùng cho đúng quy định chứa nó", prompt)
         self.assertIn("Phân biệt thuế thu nhập doanh nghiệp với thuế thu nhập cá nhân", prompt)
+        self.assertIn("tình huống đặc thù", prompt)
+
+
+class AppendixAndExplicitDocTests(unittest.TestCase):
+    def test_non_form_query_demotes_appendix_chunks(self):
+        from app.modules.rag.retriever import _rerank_hits
+
+        appendix_hit = _hit(
+            "Thông tư 77/2030/TT-BTC — Phụ lục I — Mẫu số 09/TNDN — Thuế suất chung kỳ tính thuế",
+            doc="77/2030/TT-BTC",
+            article="Phụ lục I",
+            clause="Mẫu số 09/TNDN",
+            hit_id=10,
+        )
+        appendix_hit.score = 0.80
+        law_hit = _hit(
+            "Luật 88/2030/QH16 Điều 8 Thuế suất thuế thu nhập doanh nghiệp phổ thông là 22%.",
+            doc="88/2030/QH16",
+            article="Điều 8",
+            clause="Khoản 1",
+            hit_id=11,
+        )
+        law_hit.score = 0.72
+        ranked = _rerank_hits("Thuế suất phổ thông năm 2030 là bao nhiêu?", [appendix_hit, law_hit], limit=2, use_cross_encoder=False)
+        self.assertEqual(ranked[0].id, 11)
+
+    def test_form_code_query_boosts_matching_appendix(self):
+        from app.modules.rag.retriever import _rerank_hits
+
+        other_form = _hit("Mẫu số 09/TNDN tờ khai chung", doc="77/2030/TT-BTC", article="Phụ lục I", clause="Mẫu số 09/TNDN", hit_id=20)
+        other_form.score = 0.75
+        target_form = _hit("Mẫu số 09-4/TNDN bảng kê ưu đãi", doc="77/2030/TT-BTC", article="Phụ lục I", clause="Mẫu số 09-4/TNDN", hit_id=21)
+        target_form.score = 0.65
+        ranked = _rerank_hits("Phụ lục 09-4/TNDN dùng cho trường hợp nào?", [other_form, target_form], limit=2, use_cross_encoder=False)
+        self.assertEqual(ranked[0].id, 21)
+
+    def test_explicit_missing_or_expired_doc_is_rejected(self):
+        from unittest import mock
+        from app.modules.rag import retriever as retriever_mod
+
+        fake_index = {
+            "11/2010": [("EXPIRED", "2010-01-01", "2014-01-01")],
+            "25/2026": [("APPROVED", "2026-01-01", "")],
+        }
+        with mock.patch.object(retriever_mod, "_load_doc_metadata_index", return_value=fake_index):
+            self.assertTrue(
+                retriever_mod.TemporalRetriever.has_unavailable_explicit_document(
+                    "Thông tư 888/2027/TT-BTC quy định gì?", [], "2026-01-01", "2026-12-31"
+                )
+            )
+            self.assertTrue(
+                retriever_mod.TemporalRetriever.has_unavailable_explicit_document(
+                    "Thông tư 11/2010/TT-BTC áp dụng năm 2026 thế nào?", [], "2026-01-01", "2026-12-31"
+                )
+            )
+            self.assertFalse(
+                retriever_mod.TemporalRetriever.has_unavailable_explicit_document(
+                    "Tiền chậm nộp theo Nghị định 25/2026/NĐ-CP là bao nhiêu?", [], "2026-01-01", "2026-12-31"
+                )
+            )
+
+
+class ReductionAndDraftOutlineTests(unittest.TestCase):
+    def test_cit_calc_hint_includes_three_parts_when_reduction_applies(self):
+        from app.modules.rag.cit_calculator import compute_chat_cit_hint
+
+        chunks = [
+            _hit("Thuế suất 15% áp dụng đối với doanh nghiệp có tổng doanh thu năm không quá 3 tỷ đồng.", doc="67/2025/QH15"),
+            _hit("Giảm 30% số thuế TNDN phải nộp đối với doanh nghiệp có doanh thu năm không quá 10 tỷ đồng.", doc="398/2026/NĐ-CP"),
+        ]
+        hint = compute_chat_cit_hint("Công ty doanh thu 2,5 tỷ, thu nhập tính thuế 400 triệu phải nộp bao nhiêu?", chunks)
+        self.assertIsNotNone(hint)
+        self.assertIn("60 triệu", hint.prompt_block)
+        self.assertIn("42 triệu", hint.prompt_block)
+        self.assertIn("không quá 10 tỷ", hint.prompt_block)
+
+    def test_draft_outline_numbers_and_zero_are_not_flagged(self):
+        from app.modules.drafting.validators import _extract_draft_output_numbers
+
+        draft = {"muc_1": "1.1 Doanh thu bán hàng\n1.2 Chi phí quản lý", "chi_tieu": "0", "gia_tri": "75000000"}
+        tokens, _ = _extract_draft_output_numbers(draft, set())
+        self.assertNotIn("1.1", tokens)
+        self.assertNotIn("1.2", tokens)
+        self.assertNotIn("0", tokens)
+        self.assertIn("75000000", tokens)
+
+    def test_global_minimum_tax_chunk_not_treated_as_standard_rate(self):
+        from app.modules.rag.retriever import _is_rate_definition_chunk
+
+        gmt_hit = _hit(
+            "Nghị định về thuế thu nhập doanh nghiệp bổ sung theo quy định chống xói mòn cơ sở thuế toàn cầu: thuế suất tối thiểu toàn cầu là 15%.",
+            doc="236/2025/NĐ-CP",
+            article="Điều 5",
+            clause="Khoản 1",
+        )
+        self.assertEqual(_is_rate_definition_chunk(gmt_hit), (False, False))
 
 
 if __name__ == "__main__":
