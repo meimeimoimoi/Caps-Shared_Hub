@@ -55,6 +55,7 @@ _VIETNAMESE_NUMBER_WORDS = {
 _NEGATION_MARKERS = (
     "không đúng", "chưa đúng", "sai", "không phải", "không có quy định",
     "không quy định", "không giới hạn", "không áp dụng", "không bị giới hạn",
+    "không được trừ", "không được tính",
 )
 _CLAUSE_SPLIT_RE = re.compile(
     r"[.;\n]+|\b(?:nhưng|tuy\s+nhiên|mặt\s+khác|còn\s+lại|ngoài\s+ra)\b", re.IGNORECASE
@@ -406,8 +407,9 @@ def find_ungrounded_numbers(
         if (parsed := parse_numeric_scalar(raw_amt)) is not None:
             question_numbers |= money_representations(parsed * UNIT_SCALE_VND[unit.lower()])
 
+    is_yes_no = bool(_YES_NO_QUESTION_RE.search(question or ""))
     # "Sai. … không phải trong 10 năm" repeats the question's figure to reject it (TS-09).
-    denies_premise = bool(_YES_NO_QUESTION_RE.search(question or "")) and bool(
+    denies_premise = is_yes_no and bool(
         _DENIES_PREMISE_RE.search(CITATION_MARKER_RE.sub(" ", conclusion))
     )
     ungrounded: list[str] = [f"{date} (ngày không có thật)" for date in invalid_calendar_dates(stripped)]
@@ -475,12 +477,15 @@ def _same_lead_word(conclusion: str, hit, figure: str) -> bool:
     "là 20%" in the answer matches "là 20%" in the rate clause, but "giảm 20%" does not, so a wrong
     figure is not accepted just because the same number appears elsewhere in the context.
     """
-    chunk = " ".join(str((hit.payload or {}).get("text_content") or "").lower().split())
+    strip_leading_zero = lambda s: re.sub(r"\b0+(\d)", r"\1", s)
+    chunk = strip_leading_zero(" ".join(str((hit.payload or {}).get("text_content") or "").lower().split()))
+    norm_fig = strip_leading_zero(figure.lower())
     # Stop only at a longer number ("20" in "20,5" or "20.5"), not at a sentence-ending period ("là 20%.").
     leads = re.findall(
-        r"(\w+)\s+" + re.escape(figure.lower()) + r"(?!\d|[.,]\d)", " ".join(conclusion.lower().split())
+        r"(\w+)\s+" + re.escape(norm_fig) + r"(?!\d|[.,]\d)",
+        strip_leading_zero(" ".join(conclusion.lower().split())),
     )
-    return any(f"{lead} {figure.lower()}" in chunk for lead in leads)
+    return any(f"{lead} {norm_fig}" in chunk for lead in leads)
 
 
 def backfill_sources_for_figures(

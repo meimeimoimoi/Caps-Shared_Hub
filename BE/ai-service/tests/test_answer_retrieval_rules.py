@@ -261,6 +261,54 @@ class ReductionAndDraftOutlineTests(unittest.TestCase):
         )
         self.assertEqual(_is_rate_definition_chunk(gmt_hit), (False, False))
 
+    def test_explicit_doc_cited_in_implementing_decree_is_not_rejected(self):
+        from unittest import mock
+        from app.modules.rag import retriever as retriever_mod
+
+        fake_index = {"99/2028": [("APPROVED", "2028-01-01", "")]}
+        decree_hit = _hit(
+            "Nghị định hướng dẫn thi hành Nghị quyết số 55/2028/QH16 về miễn thuế.",
+            doc="99/2028/NĐ-CP",
+        )
+        with mock.patch.object(retriever_mod, "_load_doc_metadata_index", return_value=fake_index):
+            self.assertFalse(
+                retriever_mod.TemporalRetriever.has_unavailable_explicit_document(
+                    "Theo Nghị quyết 55/2028/QH16 doanh nghiệp được giảm bao nhiêu?",
+                    [decree_hit],
+                    "2028-01-01",
+                    "2028-12-31",
+                )
+            )
+
+    def test_question_rate_in_non_yes_no_query_and_leading_zero_backfill(self):
+        from app.modules.rag.cit_calculator import compute_cap_excess_hint
+        from app.modules.rag.guardrails import backfill_sources_for_figures, find_ungrounded_numbers
+
+        loan_law = _hit("Phần chi lãi vay vượt quá 150% mức lãi suất cơ bản không được trừ.", doc="10/2028/NĐ-CP", hit_id=1)
+        self.assertEqual(
+            find_ungrounded_numbers(
+                "Công ty vay lãi suất 28%/năm thì phần vượt được trừ thế nào?",
+                "Khoản vay lãi suất 28%/năm vượt quá 150% mức lãi suất cơ bản sẽ không được trừ [1].",
+                [loan_law],
+            ),
+            [],
+        )
+
+        other_hit = _hit("Chi phí không vượt quá 10 triệu đồng.", doc="10/2028/NĐ-CP", hit_id=2)
+        cap_hit = _hit("Tổng chi không quá 02 tháng lương bình quân thực tế.", doc="10/2028/NĐ-CP", hit_id=3)
+        backfilled = backfill_sources_for_figures(
+            "Chi vượt mức bao nhiêu?",
+            "Tổng chi không quá 2 tháng lương bình quân [1].",
+            [other_hit],
+            [other_hit, cap_hit],
+        )
+        self.assertEqual([h.id for h in (backfilled or [])], [2, 3])
+
+        welfare_law = _hit("Chi phúc lợi trực tiếp không quá 01 tháng lương bình quân thực tế.", doc="10/2028/NĐ-CP")
+        cap_hint = compute_cap_excess_hint("Lương bình quân tháng 80 triệu, chi phúc lợi 110 triệu vượt mức bao nhiêu?", [welfare_law])
+        self.assertIsNotNone(cap_hint)
+        self.assertIn("1", cap_hint.authorized_numbers)
+
 
 if __name__ == "__main__":
     unittest.main()

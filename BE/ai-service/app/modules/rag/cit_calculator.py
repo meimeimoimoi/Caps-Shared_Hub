@@ -289,9 +289,15 @@ def _money(raw: str, unit: str) -> float | None:
     return val * UNIT_SCALE_VND[unit.lower()] if val is not None else None
 
 
-def _cap_hint(lines: list[str], numbers: list[float], result: float, result_name: str) -> CitCalcHint:
+def _cap_hint(
+    lines: list[str],
+    numbers: list[float],
+    result: float,
+    result_name: str,
+    extra_authorized: set[str] | None = None,
+) -> CitCalcHint:
     """Build a cap hint whose result, the non-deductible part, the conclusion must state (TT-06)."""
-    authorized: set[str] = set()
+    authorized: set[str] = set(extra_authorized or ())
     for amount in numbers:
         authorized |= money_representations(amount)
     return CitCalcHint(
@@ -326,6 +332,7 @@ def compute_cap_excess_hint(question: str, retrieved_chunks: list) -> CitCalcHin
                 [salary, welfare, excess],
                 excess,
                 "phần chi phúc lợi vượt mức, không được trừ",
+                extra_authorized={"1"},
             )
 
     cost_m, years_m = _CAR_COST_RE.search(q_norm), _CAR_YEARS_RE.search(q_norm)

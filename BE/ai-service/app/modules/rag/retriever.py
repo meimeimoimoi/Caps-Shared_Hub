@@ -166,21 +166,31 @@ class TemporalRetriever:
         asked_refs = extract_document_numbers(question or "")
         if not asked_refs:
             return False
-        hit_refs = {
+        doc_no_refs = {
             ref
             for h in (hits or [])
             for ref in extract_document_numbers(str((getattr(h, "payload", None) or {}).get("document_number") or ""))
         }
-        missing_refs = asked_refs - hit_refs
+        missing_refs = asked_refs - doc_no_refs
         if not missing_refs:
             return False
         index = _load_doc_metadata_index()
         if index is None:
             return False
+        referenced_in_hits = {
+            ref
+            for h in (hits or [])
+            for field in ("document_title", "doc_title", "text_content")
+            for ref in extract_document_numbers(str((getattr(h, "payload", None) or {}).get(field) or ""))
+        }
         p_end = period_end[:10]
         for ref in missing_refs:
             entries = index.get(ref)
             if not entries:
+                # Laws/resolutions may not be stored separately when an implementing decree in hits cites them (MG-06).
+                if ref in referenced_in_hits:
+                    continue
+                logger.info("Chat answer rejected: explicit document %s not found in knowledge base", ref)
                 return True
             has_valid = any(
                 status == DocumentStatus.APPROVED
@@ -189,6 +199,7 @@ class TemporalRetriever:
                 for status, eff_from, eff_to in entries
             )
             if not has_valid:
+                logger.info("Chat answer rejected: explicit document %s expired/inactive for %s", ref, p_end)
                 return True
         return False
 
