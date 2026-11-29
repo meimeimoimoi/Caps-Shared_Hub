@@ -16,6 +16,7 @@ from app.modules.rag.guardrails import (
     CITATION_MARKER_RE,
     affirms_unsupported_premise,
     allowed_document_numbers_from_chunks,
+    asks_for_evasion,
     backfill_sources_for_documents,
     backfill_sources_for_figures,
     citation_indexes,
@@ -29,14 +30,21 @@ from app.modules.rag.guardrails import (
     mismatched_reduction_eligibility,
     missing_verified_tax_note,
     premise_figure_hint,
+    reversed_conclusion_polarity,
+    shares_question_topic,
 )
 from app.modules.rag.prompts import build_grounded_answer_prompt
+from app.modules.rag.reranker import rerank_score
 from app.schemas.answers import INSUFFICIENT_KNOWLEDGE_ANSWER, UNSUPPORTED_QUESTION_ANSWER
 from app.schemas.statuses import AnswerStatus
 
 logger = logging.getLogger(__name__)
 
 _RELEVANT_SOURCE_SCORE = 0.6
+# The top chunk is quoted instead of refusing when the cross-encoder scored it at least this high.
+QUOTE_FALLBACK_MIN_RERANK_SCORE = 0.6
+_QUOTE_FALLBACK_MAX_CHARS = 1500
+_QUOTE_FALLBACK_LEAD = "Đoạn căn cứ liên quan trực tiếp nhất đến câu hỏi quy định nguyên văn như sau [1]:"
 _FENCE_RE = re.compile(r"```(?:json)?\s*([\s\S]*?)\s*```", re.IGNORECASE)
 _SECTION_PREFIX_RE = re.compile(
     r"^(?:\*\*|###?\s*)?(?:1\.\s*|2\.\s*|3\.\s*)?"
@@ -207,6 +215,43 @@ def _outcome(status: AnswerStatus, answer: str, citations: list | None = None) -
     return {"answer_status": status, "answer": answer, "citations": citations or []}
 
 
+def _chunk_body(hit) -> str:
+    """Chunk text without the "Document — Điều — Khoản" breadcrumb line."""
+    text = str((hit.payload or {}).get("text_content") or "").strip()
+    lines = text.split("\n", 1)
+    body = lines[1].strip() if len(lines) == 2 and " — " in lines[0] else text
+    if len(body) > _QUOTE_FALLBACK_MAX_CHARS:
+        body = body[:_QUOTE_FALLBACK_MAX_CHARS].rsplit(" ", 1)[0] + " ..."
+    return body
+
+
+def _quote_top_source(question: str, retrieved_chunks: list, period_str: str, reason: str) -> dict | None:
+    """Quote the top chunk verbatim instead of refusing, when it is strongly relevant to the question.
+
+    The model sometimes declares a question not answerable, or keeps failing checks, while the best chunk
+    states the rule directly. Evasion requests and questions naming a document that was not retrieved
+    are still refused.
+    """
+    top = retrieved_chunks[0]
+    score = rerank_score(top)
+    if score is None or score < QUOTE_FALLBACK_MIN_RERANK_SCORE:
+        return None
+    if asks_for_evasion(question) or not shares_question_topic(question, top):
+        return None
+    if extract_document_numbers(question) - allowed_document_numbers_from_chunks(retrieved_chunks):
+        return None
+    body = _chunk_body(top)
+    if not body:
+        return None
+    logger.info("Chat answer quoted the top source instead of refusing (reason=%s, rerank=%.3f)", reason, score)
+    answer = _ModelAnswer(conclusion=f"{_QUOTE_FALLBACK_LEAD}\n\"{body}\"")
+    return _outcome(
+        AnswerStatus.ANSWERED,
+        _format_three_part_answer(answer, question, [top], period_str),
+        build_citations([top], include_text=True),
+    )
+
+
 class GroundedGenerator:
     @staticmethod
     def generate_answer(
@@ -263,6 +308,10 @@ class GroundedGenerator:
                     max_attempts = 3
                     attempt += 1
                     continue
+                if answer is not None and (
+                    quoted := _quote_top_source(question, retrieved_chunks, period_str, "not_answerable")
+                ):
+                    return quoted
                 logger.info("Chat answer rejected: not answerable (scores=%s)", scores)
                 return _outcome(AnswerStatus.REJECTED, UNSUPPORTED_QUESTION_ANSWER)
             if answer.plain_text is None and not answer.conclusion:
@@ -372,6 +421,7 @@ class GroundedGenerator:
                     mismatched_reduction_eligibility(question, conclusion_text, retrieved_chunks),
                 ),
                 ("drops_critical_condition", drops_critical_condition(question, conclusion_text, used_chunks)),
+                ("reversed_conclusion_polarity", reversed_conclusion_polarity(conclusion_text, used_chunks)),
             ):
                 if check_msg:
                     # Name the check so a rejected question can be traced in the log.
@@ -407,5 +457,7 @@ class GroundedGenerator:
                 build_citations(used_chunks, include_text=True),
             )
 
+        if quoted := _quote_top_source(question, retrieved_chunks, period_str, "checks_failing"):
+            return quoted
         logger.info("Chat answer rejected: checks still failing after %d attempts", attempt)
         return _outcome(AnswerStatus.REJECTED, UNSUPPORTED_QUESTION_ANSWER)
