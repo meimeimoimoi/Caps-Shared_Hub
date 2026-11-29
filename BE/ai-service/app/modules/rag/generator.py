@@ -12,6 +12,7 @@ from app.modules.rag.cit_calculator import (
     compute_chat_cit_hint,
     detect_missing_case_clarification,
 )
+from app.modules.rag.formula_calculator import compute_formula_hint, detect_missing_formula_facts
 from app.modules.rag.guardrails import (
     CITATION_MARKER_RE,
     affirms_unsupported_premise,
@@ -266,12 +267,21 @@ class GroundedGenerator:
 
         if clarification_msg := detect_missing_case_clarification(question, retrieved_chunks):
             return _outcome(AnswerStatus.NEED_CLARIFICATION, clarification_msg)
+        if missing_facts := detect_missing_formula_facts(question, retrieved_chunks):
+            logger.info("Chat question lacks facts for its formula: %s", ", ".join(missing_facts.facts))
+            return _outcome(AnswerStatus.NEED_CLARIFICATION, missing_facts.message)
 
         context = format_context_chunks(retrieved_chunks)
         source_count = len(retrieved_chunks)
         scores = [round(float(getattr(hit, "score", 0) or 0), 3) for hit in retrieved_chunks]
-        calc_hint = compute_chat_cit_hint(question, retrieved_chunks) or compute_cap_excess_hint(
-            question, retrieved_chunks
+        # A computed tax figure wins; a formula-only tax hint yields to a cap or formula the code can compute.
+        tax_hint = compute_chat_cit_hint(question, retrieved_chunks)
+        calc_hint = (
+            tax_hint
+            if tax_hint and not tax_hint.formula_only
+            else compute_cap_excess_hint(question, retrieved_chunks)
+            or compute_formula_hint(question, retrieved_chunks)
+            or tax_hint
         )
         retry_note: str | None = None
         # Figures a content check put in its retry note (a summed total, the correct rate) are not ungrounded.
@@ -388,7 +398,7 @@ class GroundedGenerator:
                     "Bỏ các con số/tỷ lệ/thời hạn không có trong căn cứ: " + ", ".join(ungrounded_figures)
                 )
 
-            premise_msg = affirms_unsupported_premise(question, conclusion_text, used_chunks)
+            premise_msg = affirms_unsupported_premise(question, conclusion_text, used_chunks, calc_hint=calc_hint)
             if premise_msg:
                 # When the answer didn't deny the wrong premise yet, drop conflicting ungrounded-figure noise for the same token.
                 premise_nums = figures_in_text(premise_msg)

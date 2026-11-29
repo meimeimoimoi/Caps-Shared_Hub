@@ -139,7 +139,9 @@ def _dates(text: str) -> set[tuple[int, int]]:
     return {(int(d), int(m)) for d, m in found if 1 <= int(d) <= 31 and 1 <= int(m) <= 12}
 
 
-def affirms_unsupported_premise(question: str, conclusion: str, used_chunks: list) -> str | None:
+def affirms_unsupported_premise(
+    question: str, conclusion: str, used_chunks: list, calc_hint: CitCalcHint | None = None
+) -> str | None:
     """Return a retry note when a yes/no question is not denied though a duration or date in it is not in the cited law.
 
     TS-09 "17% trong 10 năm đúng không?" and KK-10 "hạn nộp là ngày 30/4/2027 đúng không?" were answered "Đúng",
@@ -153,7 +155,8 @@ def affirms_unsupported_premise(question: str, conclusion: str, used_chunks: lis
     q_low = (question or "").lower()
     law_years = {int(n) for n in _DURATION_RE.findall(law_text)}
     missing = [f"{int(n)} năm" for n in _DURATION_RE.findall(q_low) if int(n) not in law_years]
-    law_dates = _dates(law_text)
+    # A date the code computed from the law's formula (a filing deadline) is as grounded as a quoted one.
+    law_dates = _dates(law_text) | (calc_hint.authorized_dates if calc_hint else set())
     missing += [f"ngày {d}/{m}" for d, m in sorted(_dates(q_low)) if (d, m) not in law_dates]
     if not missing:
         return None
