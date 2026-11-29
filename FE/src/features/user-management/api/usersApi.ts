@@ -17,6 +17,8 @@ interface DirectoryUser {
   createdAt: string
   lastSignInAt: string | null
   suspendedReason: string | null
+  appealText?: string | null
+  appealedAt?: string | null
 }
 
 interface DirectoryPage {
@@ -47,6 +49,8 @@ function toManagedUser(user: DirectoryUser): ManagedUser {
     createdAt: user.createdAt,
     lastLoginAt: user.lastSignInAt,
     lockReason: user.suspendedReason ?? undefined,
+    appeal: user.appealText ?? undefined,
+    appealedAt: user.appealedAt ?? undefined,
   }
 }
 

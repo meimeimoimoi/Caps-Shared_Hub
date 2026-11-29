@@ -368,6 +368,13 @@
       "submit": "Submit complaint",
       "bodyHold": "The payment stays on hold until the dispute is decided."
     },
+    "reportExpert": {
+      "title": "Report the expert",
+      "body": "Use this if you suspect the expert of fraud or abuse (for example asking to be paid outside the platform, or faking the result). Operations staff will review it; the expert is not told. One report per case.",
+      "description": "What happened",
+      "descriptionHint": "Be specific, 20 to 2,000 characters.",
+      "submit": "Send report"
+    },
     "challenge": {
       "title": "Challenge the termination",
       "body": "Your challenge is handled as a separate dispute. The case stays terminated; the payment stays on hold until a decision is made.",
@@ -377,6 +384,7 @@
     }
   },
   "toast": {
+    "expertReported": "Report sent. Operations staff will review it.",
     "paid": "Payment received. The funds are on hold.",
     "answered": "Response sent. The case is back in review.",
     "accepted": "Result accepted. Case completed.",
@@ -620,6 +628,8 @@
     "count_other": "{{count}} files selected"
   },
   "errors": {
+    "EXPERT_ALREADY_REPORTED": "You already reported this case.",
+    "REPORT_REASON_INVALID": "Use 20 to 2,000 characters.",
     "failed": "That did not work. Please try again.",
     "INSUFFICIENT_CREDITS": "Your wallet balance is too low. Top up, then pay again.",
     "CASE_STATUS_INVALID": "The case has moved on. Reload to see its current step.",
@@ -666,6 +676,7 @@
     "ATTACHMENT_NOT_REMOVABLE": "You can only remove your own file: the expert before delivery, otherwise within 15 minutes of uploading; never during a dispute."
   },
   "live": {
+    "reportExpert": "Report the expert",
     "loading": "Loading the case",
     "theExpert": "The expert",
     "request": "Your request",

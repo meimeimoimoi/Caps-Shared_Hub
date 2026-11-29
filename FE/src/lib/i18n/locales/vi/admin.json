@@ -461,6 +461,29 @@
     },
     "decisionTitle": "Quyết định của quản trị viên hệ thống"
   },
+  "reports": {
+    "title": "Báo cáo chuyên gia",
+    "help": "Khách hàng báo cáo chuyên gia của case mình khi nghi gian lận hoặc lạm dụng. Xử lý ở trang tương ứng (giữ payout, khóa tài khoản), rồi đóng báo cáo kèm kết quả để lưu vết đối soát.",
+    "open": "Đang chờ xử lý",
+    "closed": "Đã đóng",
+    "none": "Không có báo cáo nào đang chờ.",
+    "noneClosed": "Chưa có báo cáo nào được đóng.",
+    "expert": "Chuyên gia",
+    "at": "Thời điểm báo cáo",
+    "reason": "Nội dung",
+    "outcome": "Kết quả xử lý",
+    "closedAt": "Đóng lúc",
+    "holdPayout": "Giữ payout",
+    "lockAccount": "Khóa tài khoản",
+    "viewExpert": "Xem chuyên gia",
+    "outcomeLabel": "Đã xử lý thế nào",
+    "outcomeShort": "Ghi ít nhất {{min}} ký tự.",
+    "close": "Đóng báo cáo",
+    "errors": {
+      "EXPERT_REPORT_CLOSED": "Báo cáo này đã được đóng. Tải lại trang.",
+      "REPORT_REASON_INVALID": "Ghi từ 10 đến 2.000 ký tự."
+    }
+  },
   "disputes": {
     "closed": {
       "admin": "Quản trị viên",
@@ -955,6 +978,7 @@
       "created": "Ngày tạo",
       "lastLogin": "Đăng nhập gần nhất",
       "lockReason": "Lý do khóa",
+      "appeal": "Giải trình của người dùng",
       "history": "Nhật ký tài khoản",
       "expertLink": "Xem dịch vụ của chuyên gia",
       "self": "Đây là tài khoản của bạn, không tự khóa được."
