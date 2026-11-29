@@ -47,4 +47,21 @@ public sealed class KnowledgeCrawlKeywordsController(ICurrentUser currentUser) :
         var saved = await handler.HandleAsync(new SaveKeywordSetCommand(UserId, set), ct);
         return Ok(ApiResponse<KeywordSetResponse>.Ok(saved));
     }
+
+    /// <summary>Restores the built-in keyword set.</summary>
+    /// <remarks>
+    /// Deletes the saved set; the default (crawler thue_tndn.toml) is used again and returned with
+    /// isDefault = true. A running crawl keeps the set it started with.
+    /// </remarks>
+    /// <response code="200">The default set.</response>
+    /// <response code="403">Missing the KnowledgeManage permission.</response>
+    [HttpDelete]
+    public async Task<IActionResult> Reset(
+        [FromServices] ICommandHandler<ResetKeywordSetCommand, KeywordSetResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var set = await handler.HandleAsync(new ResetKeywordSetCommand(), ct);
+        return Ok(ApiResponse<KeywordSetResponse>.Ok(set));
+    }
 }

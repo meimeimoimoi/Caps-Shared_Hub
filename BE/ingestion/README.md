@@ -30,6 +30,7 @@ active account. Request/response shapes, error codes and the worker endpoints: [
 | POST | `/crawl-jobs/{id}/cancel` | KnowledgeManage | RUNNING → FAILED (`result.cancelledBy`); the worker stops at its next progress report |
 | GET | `/crawl-keywords` | KnowledgeManage | keyword set of a full crawl (`isDefault` until saved; default = crawler `thue_tndn.toml`) |
 | PUT | `/crawl-keywords` | KnowledgeManage | replace the keyword set (stored in `system_config` `CRAWL_KEYWORD_SET`) |
+| DELETE | `/crawl-keywords` | KnowledgeManage | back to the default set (deletes the saved one) |
 | POST | `/documents/upload` | KnowledgeManage | multipart PDF/DOCX (20 MB) + source metadata → new PENDING version |
 | GET | `/documents?status&page&pageSize` | KnowledgeManage | versions by status (repeatable, empty = all), newest first |
 | GET | `/documents/pending?page&pageSize` | KnowledgeManage | review queue, oldest first |
