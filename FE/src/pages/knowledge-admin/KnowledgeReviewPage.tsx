@@ -16,6 +16,7 @@ import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
 import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
 import { ArticleContent } from '../../features/knowledgeAdmin-review-approval/components/ArticleContent'
 import { CrosscheckPanel } from '../../features/knowledgeAdmin-review-approval/components/CrosscheckPanel'
+import { useFitViewport } from '../../features/knowledgeAdmin-review-approval/hooks/useFitViewport'
 import { MetaFields } from '../../features/knowledgeAdmin-review-approval/components/MetaFields'
 import { RejectDialog } from '../../features/knowledgeAdmin-review-approval/components/RejectDialog'
 import { StructureTree } from '../../features/knowledgeAdmin-review-approval/components/StructureTree'
@@ -101,6 +102,8 @@ function ReviewWorkspace({
 }) {
   const navigate = useNavigate()
   const { articles, reviewedArticles, warnings } = state
+  const outlineRef = useFitViewport<HTMLDivElement>()
+  const sideRef = useFitViewport<HTMLDivElement>()
   const [selectedId, setSelectedId] = useState(
     () =>
       articles.find((a) => articleStatus(a) !== 'REVIEWED')?.id ??
@@ -181,7 +184,10 @@ function ReviewWorkspace({
       />
 
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[220px_minmax(0,1fr)_300px] lg:gap-6">
-        <div className="lg:sticky lg:top-20 lg:max-h-[calc(100svh-5rem)] lg:overflow-y-auto lg:pb-36">
+        <div
+          ref={outlineRef}
+          className="lg:sticky lg:top-20 lg:overflow-y-auto lg:overscroll-y-contain"
+        >
           <StructureTree
             chapters={review.chapters}
             selectedId={selectedId}
@@ -308,7 +314,10 @@ function ReviewWorkspace({
           )}
         </section>
 
-        <div className="space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100svh-5rem)] lg:overflow-y-auto lg:pb-36">
+        <div
+          ref={sideRef}
+          className="space-y-4 lg:sticky lg:top-20 lg:overflow-y-auto lg:overscroll-y-contain"
+        >
           <section className="paper p-5">
             <CrosscheckPanel checked={checked} onToggle={toggleCheck} />
           </section>
