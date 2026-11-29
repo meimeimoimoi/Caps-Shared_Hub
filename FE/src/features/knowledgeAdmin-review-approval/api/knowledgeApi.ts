@@ -255,6 +255,25 @@ async function findUnitDemo(documentId: string, unitId: string) {
     .find((u) => u.id === unitId)
 }
 
+/** Ticks many units in one call (a whole Điều or document); all or nothing on the server */
+export async function markUnitsReviewed(documentId: string, unitIds: string[]) {
+  if (isKnowledgeDemo) {
+    for (const id of unitIds) {
+      const u = await findUnitDemo(documentId, id)
+      if (u) u.status = 'REVIEWED'
+    }
+    return
+  }
+  try {
+    await api.post(
+      `${DOCUMENTS}/${encodeURIComponent(documentId)}/reviewed-units/batch`,
+      { unitIds }
+    )
+  } catch (e) {
+    throw explain(e)
+  }
+}
+
 export async function markUnitReviewed(documentId: string, unitId: string) {
   if (isKnowledgeDemo) {
     const u = await findUnitDemo(documentId, unitId)

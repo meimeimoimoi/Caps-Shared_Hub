@@ -6,7 +6,7 @@ import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ExternalLink, Eye, Info } from 'lucide-react'
+import { CheckCheck, ExternalLink, Eye, Info } from 'lucide-react'
 import { RAIL_DOCUMENT } from '@/lib/constants'
 import { DecisionBar } from '@/components/ui/actions/decision-bar'
 import { Modal } from '@/components/ui/feedback/modal'
@@ -209,6 +209,18 @@ function ReviewWorkspace({
             </p>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
+            {!editing && (
+              <MarkUnitsButton
+                units={articles.flatMap((a) => a.units)}
+                label="Đánh dấu cả văn bản đã rà soát"
+                onMark={(ids) =>
+                  state
+                    .markManyReviewed(ids)
+                    .then(() => setToast('Đã đánh dấu cả văn bản'))
+                    .catch(fail)
+                }
+              />
+            )}
             <button
               type="button"
               onClick={goNext}
@@ -296,6 +308,12 @@ function ReviewWorkspace({
 
           {chapter && (
             <p className="text-fg-muted mt-5 text-sm">{chapter.title}</p>
+          )}
+          {article && !editing && (
+            <MarkArticleReviewed
+              article={article}
+              onMark={(ids) => state.markManyReviewed(ids).catch(fail)}
+            />
           )}
           {article && (
             <div className="mt-3">
@@ -439,5 +457,59 @@ function ReviewWorkspace({
       )}
       {toast && <Toast message={toast} onDone={clearToast} />}
     </>
+  )
+}
+
+/* Ticks every AUTO unit in one call; WARNING units still need their own check */
+function MarkUnitsButton({
+  units,
+  label,
+  onMark,
+}: {
+  units: DocumentReview['chapters'][number]['articles'][number]['units']
+  label: string
+  onMark: (unitIds: string[]) => Promise<unknown>
+}) {
+  const [busy, setBusy] = useState(false)
+  const auto = units.filter((u) => u.status === 'AUTO')
+  if (auto.length === 0) return null
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => {
+        setBusy(true)
+        onMark(auto.map((u) => u.id)).finally(() => setBusy(false))
+      }}
+      className="btn btn-press btn-secondary"
+    >
+      <CheckCheck size={16} aria-hidden="true" />
+      {busy ? 'Đang đánh dấu…' : `${label} (${auto.length} đoạn)`}
+    </button>
+  )
+}
+
+function MarkArticleReviewed({
+  article,
+  onMark,
+}: {
+  article: DocumentReview['chapters'][number]['articles'][number]
+  onMark: (unitIds: string[]) => Promise<unknown>
+}) {
+  const warnings = article.units.filter((u) => u.status === 'WARNING').length
+  if (!article.units.some((u) => u.status === 'AUTO')) return null
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3">
+      <MarkUnitsButton
+        units={article.units}
+        label="Đánh dấu cả Điều đã rà soát"
+        onMark={onMark}
+      />
+      {warnings > 0 && (
+        <span className="text-warning text-sm">
+          {warnings} đoạn cần kiểm tra phải xác nhận riêng
+        </span>
+      )}
+    </div>
   )
 }
