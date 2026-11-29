@@ -54,10 +54,12 @@ public sealed class CrawlJobProgressTests
         var job = new CrawlJob { TriggerType = "MANUAL" };
 
         for (var i = 0; i < CrawlJob.MaxProgressLog + 5; i++)
+        {
             job.ReportProgress(
                 Milestone(i % 2 == 0 ? "DETAILS" : "RELATIONS", i),
                 At.AddSeconds(i)
             );
+        }
 
         var log = Log(job);
         Assert.Equal(CrawlJob.MaxProgressLog, log.Count);
