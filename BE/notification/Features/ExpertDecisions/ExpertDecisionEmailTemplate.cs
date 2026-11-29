@@ -414,6 +414,7 @@ public static class ExpertDecisionEmailTemplate
         {
             "LATE" => "giao trễ",
             "WITHDREW" => "nhận rồi tự hủy",
+            "DISPUTE_UPHELD" => "khiếu nại được chấp nhận",
             _ => "không bàn giao",
         };
         var copy = new Copy(

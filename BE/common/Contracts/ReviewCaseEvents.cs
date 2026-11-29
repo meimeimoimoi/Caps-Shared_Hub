@@ -150,7 +150,7 @@ public sealed record ReviewCaseExtensionDecidedEvent(
 /// </summary>
 /// <param name="Id">Event id, also used to ignore a redelivered message.</param>
 /// <param name="ExpertUserId">The expert's account id (identity service).</param>
-/// <param name="Kind">LATE, WITHDREW or NO_DELIVERY.</param>
+/// <param name="Kind">LATE, WITHDREW, DISPUTE_UPHELD or NO_DELIVERY.</param>
 public sealed record ExpertViolationRecordedEvent(
     Guid Id,
     Guid ReviewCaseId,

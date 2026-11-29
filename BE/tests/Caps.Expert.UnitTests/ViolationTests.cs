@@ -24,6 +24,17 @@ public class ViolationTests
         Assert.Null(violation.ExcuseRequestedAt);
     }
 
+    [Theory]
+    [InlineData("LATE", 1)]
+    [InlineData("WITHDREW", 2)]
+    [InlineData("DISPUTE_UPHELD", 2)]
+    [InlineData("NO_DELIVERY", 3)]
+    public void Each_kind_counts_its_points(string kind, short points) =>
+        Assert.Equal(
+            points,
+            ExpertViolation.Record(Guid.NewGuid(), Guid.NewGuid(), kind, Now).Points
+        );
+
     private static ExpertViolation Late() =>
         ExpertViolation.Record(Guid.NewGuid(), Guid.NewGuid(), "LATE", Now.AddDays(-1));
 

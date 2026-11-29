@@ -12,12 +12,13 @@ public static class ViolationRules
     /// <summary>The expert asks for an excuse within this many days of the violation.</summary>
     public const int RequestWithinDays = 2;
 
-    /// <summary>LATE 1, WITHDREW 2, NO_DELIVERY 3 (workflow's ExpertViolationRecordedEvent kinds).</summary>
+    /// <summary>LATE 1, WITHDREW 2, DISPUTE_UPHELD 2, NO_DELIVERY 3 (workflow's ExpertViolationRecordedEvent kinds).</summary>
     public static short PointsOf(string kind) =>
         kind switch
         {
             "LATE" => 1,
             "WITHDREW" => 2,
+            "DISPUTE_UPHELD" => 2,
             "NO_DELIVERY" => 3,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(kind),
