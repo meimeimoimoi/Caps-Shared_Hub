@@ -1,11 +1,12 @@
 import { useCallback, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, Trash2 } from 'lucide-react'
+import { Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
 import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Toast } from '@/components/ui/feedback/toast'
 import { useKeywordSet } from '../../features/knowledgeAdmin-sources/hooks/useKeywordSet'
+import { ResetKeywordSetDialog } from '../../features/knowledgeAdmin-sources/components/ResetKeywordSetDialog'
 import type {
   KeywordSet,
   KeywordSetInfo,
@@ -51,6 +52,7 @@ const lines = (text: string) =>
 export default function KnowledgeCrawlKeywordsPage() {
   const nav = useKnowledgeNav()
   const keywords = useKeywordSet()
+  const [resets, setResets] = useState(0)
 
   return (
     <KnowledgeLayout
@@ -73,10 +75,11 @@ export default function KnowledgeCrawlKeywordsPage() {
     >
       {keywords.data ? (
         <Editor
-          // Saving returns the stored set: start again from it
-          key={keywords.data.updatedAt ?? 'default'}
+          // Saving or resetting returns the stored set: start again from it
+          key={`${keywords.data.updatedAt ?? 'default'}-${resets}`}
           info={keywords.data}
           onSave={keywords.save}
+          onReset={() => keywords.reset().then(() => setResets((n) => n + 1))}
         />
       ) : (
         <h1 className="text-h1-tool">
@@ -92,10 +95,13 @@ export default function KnowledgeCrawlKeywordsPage() {
 function Editor({
   info,
   onSave,
+  onReset,
 }: {
   info: KeywordSetInfo
   onSave: (set: KeywordSet) => Promise<unknown>
+  onReset: () => Promise<unknown>
 }) {
+  const [confirmReset, setConfirmReset] = useState(false)
   const [docTypes, setDocTypes] = useState(info.set.docTypes)
   const [groups, setGroups] = useState<GroupDraft[]>(() =>
     info.set.groups.map((g, i) => ({
@@ -307,6 +313,15 @@ function Editor({
             {error}
           </p>
         )}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => setConfirmReset(true)}
+          className="btn btn-press btn-ghost"
+        >
+          <RotateCcw size={16} aria-hidden="true" />
+          Khôi phục mặc định
+        </button>
         <Link
           to="/knowledge/sources"
           className="btn btn-press btn-secondary no-underline"
@@ -322,6 +337,12 @@ function Editor({
           {busy ? 'Đang lưu…' : 'Lưu bộ từ khoá'}
         </button>
       </div>
+      {confirmReset && (
+        <ResetKeywordSetDialog
+          onConfirm={onReset}
+          onClose={() => setConfirmReset(false)}
+        />
+      )}
       {toast && <Toast message={toast} onDone={clearToast} />}
     </>
   )

@@ -1,5 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { getKeywordSet, saveKeywordSet } from '../api/sourcesApi'
+import {
+  getKeywordSet,
+  resetKeywordSet,
+  saveKeywordSet,
+} from '../api/sourcesApi'
 import { sourcesKeys } from '../api/queryKeys'
 import type { KeywordSet } from '../types'
 
@@ -14,5 +18,10 @@ export function useKeywordSet() {
       qc.setQueryData(sourcesKeys.keywords, saved)
       return saved
     })
-  return { ...query, save }
+  const reset = () =>
+    resetKeywordSet().then((set) => {
+      qc.setQueryData(sourcesKeys.keywords, set)
+      return set
+    })
+  return { ...query, save, reset }
 }

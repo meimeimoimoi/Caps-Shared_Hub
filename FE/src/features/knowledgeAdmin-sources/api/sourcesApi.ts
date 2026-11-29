@@ -106,6 +106,12 @@ export async function saveKeywordSet(set: KeywordSet): Promise<KeywordSetInfo> {
   return res.data
 }
 
+/** Deletes the saved set; returns the built-in default */
+export async function resetKeywordSet(): Promise<KeywordSetInfo> {
+  const res = await api.del<Envelope<KeywordSetInfo>>(CRAWL_KEYWORDS)
+  return res.data
+}
+
 export async function saveSchedule(frequency: Frequency) {
   if (isKnowledgeDemo) {
     const { schedule } = (await fixtures()).mockOverview
