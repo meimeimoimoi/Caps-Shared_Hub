@@ -56,6 +56,15 @@ W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 logger = setup_logger("worker", config.LOG_DIR)
 
 
+class CrawlCancelled(BaseException):
+    """The job is no longer RUNNING (an admin cancelled it). BaseException so the scraper's
+    `except Exception` blocks do not swallow it and the pipeline stops."""
+
+
+def is_not_running(exc: requests.HTTPError) -> bool:
+    return exc.response is not None and exc.response.status_code == 409
+
+
 def call(method: str, path: str, **kwargs) -> requests.Response:
     response = requests.request(
         method, INGESTION_URL + path, headers={"X-Internal-Key": INTERNAL_API_KEY}, timeout=60, **kwargs
@@ -92,6 +101,8 @@ def progress_reporter(job_id: str, min_interval: float = 2.0):
                 call("POST", f"/internal/crawl-jobs/{job_id}/progress", json=body)
                 return
             except requests.HTTPError as exc:
+                if is_not_running(exc):
+                    raise CrawlCancelled() from exc
                 if exc.response.status_code != 404 or attempt == 2:
                     break
                 time.sleep(1)
@@ -165,9 +176,17 @@ def handle_crawl(message: dict) -> None:
         complete(job_id, "SUCCEEDED", sum(1 for d in documents if "skipped" not in d),
                  {"runDir": str(config.DATA_DIR), "documents": documents})
         logger.info(f"Crawl job {job_id}: {len(documents)} documents sent")
+    except CrawlCancelled:
+        logger.info(f"Crawl job {job_id}: cancelled in ingestion, stopped")
     except KeyboardInterrupt:
         complete(job_id, "FAILED", 0, {"error": "The worker was stopped during the crawl."})
         raise
+    except requests.HTTPError as exc:
+        if not is_not_running(exc):
+            logger.exception(f"Crawl job {job_id} failed")
+            complete(job_id, "FAILED", 0, {"error": str(exc)[:2000]})
+        else:
+            logger.info(f"Crawl job {job_id}: cancelled in ingestion, stopped")
     except Exception as exc:
         logger.exception(f"Crawl job {job_id} failed")
         complete(job_id, "FAILED", 0, {"error": str(exc)[:2000]})

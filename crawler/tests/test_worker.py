@@ -88,3 +88,34 @@ def test_keyword_match_without_text_is_still_sent_for_review():
 
 def test_related_document_needing_review_only_is_sent():
     assert worker.unusable_reasons(_payload(True, ["OCR_TEXT"])) == []
+
+
+def _http_error(status: int):
+    import requests
+
+    response = requests.Response()
+    response.status_code = status
+    return requests.HTTPError(response=response)
+
+
+def test_progress_report_stops_the_crawl_when_the_job_was_cancelled(monkeypatch):
+    def rejected(*_args, **_kwargs):
+        raise _http_error(409)
+
+    monkeypatch.setattr(worker, "call", rejected)
+    report = worker.progress_reporter("job-1")
+
+    try:
+        report("DETAILS", 1, 3)
+    except worker.CrawlCancelled:
+        return
+    raise AssertionError("CrawlCancelled was not raised")
+
+
+def test_progress_report_failure_does_not_stop_the_crawl(monkeypatch):
+    def broken(*_args, **_kwargs):
+        raise _http_error(500)
+
+    monkeypatch.setattr(worker, "call", broken)
+
+    worker.progress_reporter("job-1")("DETAILS", 1, 3)
