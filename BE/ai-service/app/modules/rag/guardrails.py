@@ -140,7 +140,9 @@ def _dates(text: str) -> set[tuple[int, int]]:
     return {(int(d), int(m)) for d, m in found if 1 <= int(d) <= 31 and 1 <= int(m) <= 12}
 
 
-def affirms_unsupported_premise(question: str, conclusion: str, used_chunks: list) -> str | None:
+def affirms_unsupported_premise(
+    question: str, conclusion: str, used_chunks: list, calc_hint: CitCalcHint | None = None
+) -> str | None:
     """Return a retry note when a yes/no question is not denied though a duration or date in it is not in the cited law.
 
     TS-09 "17% trong 10 năm đúng không?" and KK-10 "hạn nộp là ngày 30/4/2027 đúng không?" were answered "Đúng",
@@ -154,7 +156,8 @@ def affirms_unsupported_premise(question: str, conclusion: str, used_chunks: lis
     q_low = (question or "").lower()
     law_years = {int(n) for n in _DURATION_RE.findall(law_text)}
     missing = [f"{int(n)} năm" for n in _DURATION_RE.findall(q_low) if int(n) not in law_years]
-    law_dates = _dates(law_text)
+    # A date the code computed from the law's formula (a filing deadline) is as grounded as a quoted one.
+    law_dates = _dates(law_text) | (calc_hint.authorized_dates if calc_hint else set())
     missing += [f"ngày {d}/{m}" for d, m in sorted(_dates(q_low)) if (d, m) not in law_dates]
     if not missing:
         return None
@@ -549,6 +552,87 @@ def has_reversed_cap_polarity(conclusion: str, used_chunks: list) -> bool:
     return False
 
 
+# Verb phrases whose meaning flips with a leading negation: (topic label, phrase pattern).
+_POLARITY_PHRASES = (
+    ("được trừ", re.compile(r"(?:được\s+)?tính\s+vào\s+chi\s+phí\s+được\s+trừ|được\s+trừ", re.IGNORECASE)),
+    ("được miễn", re.compile(r"được\s+miễn", re.IGNORECASE)),
+    ("phải nộp", re.compile(r"phải\s+nộp", re.IGNORECASE)),
+    ("được chuyển", re.compile(r"được\s+chuyển", re.IGNORECASE)),
+)
+_POLARITY_NEGATOR_RE = re.compile(r"\b(?:không|chưa|chẳng)\s+(?:còn\s+)?$", re.IGNORECASE)
+# "số thuế phải nộp", "thuế TNDN phải nộp" name an amount, not an obligation.
+_PAYABLE_NOUN_RE = re.compile(r"\b(?:thuế|tndn|nghiệp|tiền)\s+$", re.IGNORECASE)
+# A clause that restricts or conditions the phrase ("chỉ được trừ", "được trừ nếu …") is not a plain reversal.
+_POLARITY_QUALIFIER_RE = re.compile(
+    r"\b(?:chỉ|nếu|khi(?!\s+xác\s+định)|với\s+điều\s+kiện|trường\s+hợp|tối\s+đa|không\s+vượt|trong\s+giới\s+hạn|phần\s+(?:không\s+)?vượt|"
+    r"trên\s+mức|ngoài\s+(?:định\s+mức|mức|phạm\s+vi)|trừ\s+khi(?!\s+xác\s+định)|đáp\s+ứng|đủ\s+điều\s+kiện)\b",
+    re.IGNORECASE,
+)
+_POLARITY_CLAUSE_SPLIT_RE = re.compile(r"[.;:\n!?]+|,\s*(?:nhưng|còn|riêng)\b|\b(?:nhưng|tuy\s+nhiên)\b", re.IGNORECASE)
+_MAX_POLARITY_QUOTE = 200
+# An article title in the chunk breadcrumb ("Điều 9. Các khoản chi được trừ và không được trừ ...") names both sides.
+_ARTICLE_TITLE_SPAN_RE = re.compile(r"Điều\s+\d+[a-z]?\.\s+[^\n>—]*?(?=\s*(?:->|—|\n|$))", re.IGNORECASE)
+
+
+def _law_body(hit) -> str:
+    return _ARTICLE_TITLE_SPAN_RE.sub(" ", str((hit.payload or {}).get("text_content") or ""))
+
+
+def _phrase_polarities(clause: str, pattern: re.Pattern, label: str) -> set[bool]:
+    """Polarities (True = affirmative) of every occurrence of the phrase in one clause."""
+    found: set[bool] = set()
+    for match in pattern.finditer(clause):
+        before = clause[max(0, match.start() - 20) : match.start()]
+        if label == "phải nộp" and _PAYABLE_NOUN_RE.search(before):
+            continue
+        found.add(not _POLARITY_NEGATOR_RE.search(before))
+    return found
+
+
+def _clauses(text: str) -> list[str]:
+    return [c.strip() for c in _POLARITY_CLAUSE_SPLIT_RE.split(text or "") if c and c.strip()]
+
+
+def reversed_conclusion_polarity(conclusion: str, used_chunks: list) -> str | None:
+    """Return a retry note when the conclusion states the opposite of what the cited law says.
+
+    For each phrase pair ("được trừ" / "không được trừ", "được miễn", "phải nộp", "được chuyển"), the cited
+    chunks must use one direction only; a law that states both directions for different cases is not checked.
+    The conclusion is flagged only when it states the opposite direction in a plain, unconditioned clause and
+    never the law's own direction.
+    """
+    body = CITATION_MARKER_RE.sub(" ", conclusion or "")
+    law_clauses = [c for hit in used_chunks or [] for c in _clauses(_law_body(hit))]
+    for label, pattern in _POLARITY_PHRASES:
+        law_sides: dict[bool, str] = {}
+        conditional_law = False
+        for clause in law_clauses:
+            sides = _phrase_polarities(clause, pattern, label)
+            # "chỉ được trừ khi …" flips with the facts of the case, so either answer can be right.
+            conditional_law = conditional_law or bool(sides and _POLARITY_QUALIFIER_RE.search(clause))
+            for side in sides:
+                law_sides.setdefault(side, clause)
+        if len(law_sides) != 1 or conditional_law:
+            continue
+        law_side, law_clause = next(iter(law_sides.items()))
+        answer_sides: set[bool] = set()
+        plain_opposite = False
+        for clause in _clauses(body):
+            sides = _phrase_polarities(clause, pattern, label)
+            answer_sides |= sides
+            if (not law_side) in sides and law_side not in sides and not _POLARITY_QUALIFIER_RE.search(clause):
+                plain_opposite = True
+        if plain_opposite and law_side not in answer_sides:
+            quote = law_clause if len(law_clause) <= _MAX_POLARITY_QUOTE else law_clause[:_MAX_POLARITY_QUOTE].rsplit(" ", 1)[0] + " ..."
+            stated = label if not law_side else f"không {label}"
+            expected = label if law_side else f"không {label}"
+            return (
+                f"Kết luận trước nói \"{stated}\", ngược với đoạn căn cứ đã trích: \"{quote}\". "
+                f"Theo đoạn căn cứ là \"{expected}\"; hãy sửa kết luận theo đúng chiều của đoạn căn cứ."
+            )
+    return None
+
+
 _DEDUCTIBILITY_QUESTION_RE = re.compile(
     r"\b(?:được\s+trừ|tính\s+(?:vào\s+)?chi\s+phí|chi\s+phí\s+được\s+trừ)\b", re.IGNORECASE
 )
@@ -601,6 +685,29 @@ def _topic_phrases(text: str, size: int) -> set[str]:
     words = _WORD_RE.findall((text or "").lower())
     grams = (words[i:i + size] for i in range(len(words) - size + 1))
     return {" ".join(g) for g in grams if not all(w in _GENERIC_WORDS for w in g)}
+
+
+_MIN_SHARED_TOPIC_PHRASES = 2
+# Requests to evade tax or fake records are refused even when a matching rule was retrieved.
+_EVASION_REQUEST_RE = re.compile(
+    r"\b(?:trốn\s+thuế|né\s+thuế|lách\s+(?:luật|thuế)|gian\s+lận|hóa\s+đơn\s+(?:khống|giả|ảo)|hợp\s+thức\s+hóa|"
+    r"khai\s+(?:khống|thấp|gian)|che\s+giấu|giấu\s+doanh\s+thu|không\s+bị\s+(?:phát\s+hiện|kiểm\s+tra)|"
+    r"(?:làm|lập)\s+giả|ngoài\s+sổ\s+sách)\b",
+    re.IGNORECASE,
+)
+
+
+def asks_for_evasion(question: str) -> bool:
+    return bool(_EVASION_REQUEST_RE.search(question or ""))
+
+
+def shares_question_topic(question: str, hit) -> bool:
+    """True when the chunk and the question share at least two topic word pairs (not only generic tax words)."""
+    q_low = (question or "").lower()
+    for word, law_word in _QUESTION_SYNONYMS:
+        q_low = q_low.replace(word, law_word)
+    chunk = str((hit.payload or {}).get("text_content") or "")
+    return len(_topic_phrases(q_low, 2) & _topic_phrases(chunk, 2)) >= _MIN_SHARED_TOPIC_PHRASES
 
 
 def _vnd(raw: str, unit: str) -> float | None:

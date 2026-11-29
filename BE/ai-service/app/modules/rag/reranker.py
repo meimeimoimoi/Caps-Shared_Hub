@@ -19,6 +19,8 @@ _RERANKER_MAX_LENGTH = 384
 _RERANKER_BATCH_SIZE = 4
 _MID_PERIOD_EXPIRED_PENALTY = 0.65
 _APPENDIX_NON_FORM_PENALTY = 0.25
+# Payload key holding the cross-encoder probability of a hit for the question it was ranked for.
+RERANK_SCORE_KEY = "rerank_score"
 
 _QUESTION_NOISE_SUFFIX_RE = re.compile(
     r"(?:\b(?:có\s+đúng\s+không|đúng\s+hay\s+sai|đúng\s+không|phải\s+không|hay\s+không"
@@ -305,6 +307,20 @@ def _is_appendix_chunk(hit: object) -> bool:
     return article.startswith("phụ lục") or clause.startswith("mẫu số")
 
 
+def set_rerank_score(hit: object, probability: float) -> None:
+    """Keep the cross-encoder probability on the hit so later stages can gate on it."""
+    payload = getattr(hit, "payload", None)
+    if isinstance(payload, dict):
+        payload[RERANK_SCORE_KEY] = round(float(probability), 4)
+
+
+def rerank_score(hit: object) -> float | None:
+    """The cross-encoder probability stored on the hit, or None when the cross-encoder did not score it."""
+    payload = getattr(hit, "payload", None) or {}
+    value = payload.get(RERANK_SCORE_KEY) if isinstance(payload, dict) else None
+    return float(value) if isinstance(value, (int, float)) else None
+
+
 def _cap_hits_per_document(ranked_hits: list, limit: int) -> list:
     """Preserve rank order while capping chunks per document, refilling from overflow if slots remain."""
     if limit <= 0:
@@ -389,6 +405,7 @@ def _rerank_hits(
         for pos, orig_idx in enumerate(shortlist_indices):
             hit = hits[orig_idx]
             prob = rerank_probs[pos]
+            set_rerank_score(hit, prob)
             raw_score = getattr(hit, "score", None)
             dense_score = float(raw_score) if raw_score is not None else 0.5
             if prob < _RERANK_MIN_PROB and dense_score < 0.65:

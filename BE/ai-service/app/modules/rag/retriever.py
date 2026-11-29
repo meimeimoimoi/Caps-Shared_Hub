@@ -27,6 +27,7 @@ from app.modules.rag.context_expander import (
     fetch_neighbour_points,
     fetch_reduction_clauses,
     needs_rate_clauses,
+    select_prompt_chunks,
 )
 from app.modules.rag.reranker import (
     _CrossEncoderReranker,
@@ -213,29 +214,21 @@ class TemporalRetriever:
     @staticmethod
     def retrieve_for_chat(question: str, period_start: str, period_end: str, limit: int = _DEFAULT_LIMIT):
         """Retrieve ranked clauses for chat, expanding referenced same-article siblings and rate brackets."""
-        hits = drop_personal_tax_articles(question, TemporalRetriever.retrieve(question, period_start, period_end, limit))
-        siblings = _fetch_missing_article_siblings(hits, period_start, period_end)
-        if siblings:
-            hits = hits + siblings
-        neighbours = _fetch_neighbour_points(hits, period_start, period_end)
-        if neighbours:
-            hits = hits + neighbours
+        ranked = drop_personal_tax_articles(question, TemporalRetriever.retrieve(question, period_start, period_end, limit))
+        hits = ranked + _fetch_missing_article_siblings(ranked, period_start, period_end)
+        hits = hits + _fetch_neighbour_points(hits, period_start, period_end)
 
-        if not needs_rate_clauses(question, hits):
-            reduction = fetch_reduction_clauses(
-                question, hits, period_start, period_end, search_fn=TemporalRetriever._search
+        if needs_rate_clauses(question, hits):
+            rate_candidates = TemporalRetriever._search(_RATE_CLAUSE_QUERY, period_start, period_end, 35)
+            ranked_rates = _rerank_hits(
+                _RATE_CLAUSE_QUERY, rate_candidates, 18, use_cross_encoder=False, period_end=period_end
             )
-            return hits + reduction if reduction else hits
-
-        rate_candidates = TemporalRetriever._search(_RATE_CLAUSE_QUERY, period_start, period_end, 35)
-        ranked_rates = _rerank_hits(_RATE_CLAUSE_QUERY, rate_candidates, 18, use_cross_encoder=False, period_end=period_end)
-        ranked_rates = sorted(ranked_rates, key=_rate_source_priority, reverse=True)
-        extra = _select_diverse_rate_clauses(ranked_rates, hits, _MAX_RATE_CLAUSES)
-        combined = hits + extra
-        reduction = fetch_reduction_clauses(
-            question, combined, period_start, period_end, search_fn=TemporalRetriever._search
+            ranked_rates = sorted(ranked_rates, key=_rate_source_priority, reverse=True)
+            hits = hits + _select_diverse_rate_clauses(ranked_rates, hits, _MAX_RATE_CLAUSES)
+        hits = hits + fetch_reduction_clauses(
+            question, hits, period_start, period_end, search_fn=TemporalRetriever._search
         )
-        return combined + reduction if reduction else combined
+        return select_prompt_chunks(question, ranked, hits[len(ranked) :], scorer=_reranker)
 
     @staticmethod
     def _query(

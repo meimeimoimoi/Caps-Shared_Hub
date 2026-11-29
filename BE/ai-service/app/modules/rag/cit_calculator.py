@@ -44,6 +44,29 @@ class CitCalcHint:
     # What the expected figure is, named in the retry note when the conclusion omits it.
     expected_result_name: str = "số thuế TNDN phải nộp"
     formula_only: bool = False
+    # (day, month) pairs the code computed, so a yes/no premise check does not reject a correct date.
+    authorized_dates: set[tuple[int, int]] = field(default_factory=set)
+
+
+# NĐ 398/2026 Điều 3: the 2026 CIT payable is reduced by 30% when 2026 revenue is at most 10 tỷ đồng.
+REDUCTION_2026_REVENUE_LIMIT_VND = 10_000_000_000
+REDUCTION_2026_RATE = 0.30
+REDUCTION_2026_TAX_YEAR = 2026
+
+
+@dataclass(frozen=True)
+class CitReduction:
+    eligible: bool
+    tax_before: float
+    reduction: float
+    tax_after: float
+
+
+def reduce_cit_2026(tax_before: float, revenue: float, tax_year: int = REDUCTION_2026_TAX_YEAR) -> CitReduction:
+    """Apply the 2026 30% reduction; revenue exactly at the limit still qualifies ("không quá")."""
+    eligible = tax_year == REDUCTION_2026_TAX_YEAR and revenue <= REDUCTION_2026_REVENUE_LIMIT_VND
+    reduction = round(tax_before * REDUCTION_2026_RATE) if eligible else 0.0
+    return CitReduction(eligible, tax_before, reduction, tax_before - reduction)
 
 
 _PERIOD_YEAR_RE = re.compile(r"\b((?:năm|kỳ)(?:\s+tính\s+thuế)?)\s+(?:19|20)\d{2}\b", re.IGNORECASE)
@@ -222,10 +245,16 @@ def compute_chat_cit_hint(question: str, retrieved_chunks: list) -> CitCalcHint 
 
     base_tax = net_taxable * (rate / 100.0)
     asks_reduction_30 = any(k in q_norm for k in ("giảm 30%", "nghị quyết 43", "nghị định 398")) and "30%" in law_text
+    # The reduction needs revenue within the limit: above it, the payable figure stays the pre-reduction amount;
+    # without a revenue figure, both amounts are given and the reduction stays conditional.
+    reduction_denied = asks_reduction_30 and revenue is not None and not reduce_cit_2026(base_tax, revenue).eligible
+    reduction_unknown = asks_reduction_30 and revenue is None
+    asks_reduction_30 = asks_reduction_30 and not reduction_denied and not reduction_unknown
     # When the user does not ask about it, the reduction is only mentioned as conditional: the payable figure
     # stays the pre-reduction amount (TT-02 expects 45 triệu, "chưa tính giảm 30% nếu đủ điều kiện").
-    mention_reduction = (
+    mention_reduction = reduction_unknown or (
         not asks_reduction_30
+        and not reduction_denied
         and revenue is not None
         and revenue <= 10_000_000_000
         and "giảm 30%" in law_text
@@ -240,6 +269,8 @@ def compute_chat_cit_hint(question: str, retrieved_chunks: list) -> CitCalcHint 
         | money_representations(final_tax)
         | {normalize_number_token(str(rate))}
     )
+    if reduction_denied:
+        authorized |= {"30", "10"}
     if asks_reduction_30 or mention_reduction:
         authorized |= money_representations(base_tax * 0.30) | money_representations(reduced_tax) | {"30", "70"}
 
@@ -254,6 +285,11 @@ def compute_chat_cit_hint(question: str, retrieved_chunks: list) -> CitCalcHint 
         steps.append(
             f"- Nếu doanh thu năm không quá 10 tỷ đồng và đáp ứng điều kiện giảm 30% theo đoạn căn cứ thì số thuế sau giảm = {format_vnd_human(reduced_tax)} "
             "(trường hợp có điều kiện — BẮT BUỘC nêu đủ cả 3 ý trong kết luận: số thuế trước giảm, số thuế sau giảm 30%, và điều kiện doanh thu năm không quá 10 tỷ đồng)"
+        )
+    elif reduction_denied:
+        steps.append(
+            f"- Doanh thu năm {format_vnd_human(revenue)} vượt 10 tỷ đồng: KHÔNG được giảm 30%; "
+            f"số thuế TNDN phải nộp = {final_label}"
         )
     else:
         steps.append(f"- Số thuế TNDN phải nộp = {final_label}")

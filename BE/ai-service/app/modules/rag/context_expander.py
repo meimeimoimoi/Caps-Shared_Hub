@@ -6,7 +6,13 @@ from qdrant_client.models import FieldCondition, Filter, MatchValue
 
 from app.config import settings
 from app.modules.rag.cit_calculator import CALC_INTENT_KEYWORDS, CALCULATION_QUESTION_RE
-from app.modules.rag.reranker import _rerank_hits
+from app.modules.rag.reranker import (
+    _format_hit_for_rerank,
+    _prepare_rerank_query,
+    _rerank_hits,
+    rerank_score,
+    set_rerank_score,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -389,3 +395,55 @@ def fetch_reduction_clauses(
         if getattr(h, "id", None) not in seen_ids
         and "giảm 30%" in str((getattr(h, "payload", None) or {}).get("text_content") or "").lower()
     ]
+
+
+# A 7B model mixes up rules when the prompt holds many chunks, so the prompt keeps at most this many.
+MAX_PROMPT_CHUNKS = 5
+# An expansion chunk (neighbour point, sibling clause, rate bracket, reduction clause) joins the prompt only
+# when the cross-encoder scores it at least this high for the question itself.
+EXPANSION_MIN_RERANK_SCORE = 0.5
+
+
+def _hit_key(hit: object) -> object:
+    hit_id = getattr(hit, "id", None)
+    return hit_id if hit_id is not None else id(hit)
+
+
+def select_prompt_chunks(question: str, ranked_hits: list, expansions: list, *, scorer: object) -> list:
+    """Keep the best ranked hits and only strongly relevant expansions, at most MAX_PROMPT_CHUNKS in all.
+
+    Expansions are scored against the question with the cross-encoder. When it is unavailable, no score
+    can be compared, so the ranked hits come first and expansions fill the remaining slots in order.
+    """
+    seen = {_hit_key(hit) for hit in ranked_hits}
+    fresh: list = []
+    for hit in expansions:
+        if _hit_key(hit) not in seen:
+            seen.add(_hit_key(hit))
+            fresh.append(hit)
+
+    probabilities = (
+        scorer.score(_prepare_rerank_query(question), [_format_hit_for_rerank(hit) for hit in fresh])
+        if fresh
+        else []
+    )
+    if probabilities is None:
+        return (ranked_hits + fresh)[:MAX_PROMPT_CHUNKS]
+
+    kept: list = []
+    for hit, probability in zip(fresh, probabilities):
+        set_rerank_score(hit, probability)
+        if probability >= EXPANSION_MIN_RERANK_SCORE:
+            kept.append(hit)
+        else:
+            logger.debug("Expansion chunk dropped (rerank=%.3f)", probability)
+
+    pool = ranked_hits + kept
+    if len(pool) <= MAX_PROMPT_CHUNKS:
+        return pool
+    if any(rerank_score(hit) is None for hit in ranked_hits):
+        # Ranked hits without a cross-encoder score keep their order ahead of expansions.
+        return pool[:MAX_PROMPT_CHUNKS]
+    best = sorted(range(len(pool)), key=lambda i: (rerank_score(pool[i]) or 0.0, -i), reverse=True)
+    chosen = set(best[:MAX_PROMPT_CHUNKS])
+    return [hit for i, hit in enumerate(pool) if i in chosen]
