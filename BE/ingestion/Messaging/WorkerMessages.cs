@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Caps.Ingestion.Messaging;
 
 // Read by the Python crawler worker (crawler/worker.py) from the "message" field of the MassTransit envelope,
@@ -6,11 +8,16 @@ namespace Caps.Ingestion.Messaging;
 /// <summary>Asks the crawler worker to run one crawl job and post what it finds back to ingestion.</summary>
 /// <param name="TopN">Newest documents per document type; null uses the crawler default.</param>
 /// <param name="All">Crawl every matching result; TopN is then ignored.</param>
+/// <param name="KeywordPlan">
+/// The keyword set (Features/CrawlKeywords/KeywordSet, camelCase) for a full keyword crawl; TopN and All are
+/// then ignored. Null = the crawler's single default keyword.
+/// </param>
 public sealed record CrawlRequested(
     Guid CrawlJobId,
     IReadOnlyList<string> Sources,
     int? TopN,
-    bool All
+    bool All,
+    JsonElement? KeywordPlan = null
 );
 
 /// <summary>Asks the crawler worker to split an uploaded file into articles and post the content back.</summary>

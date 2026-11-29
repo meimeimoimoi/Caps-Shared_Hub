@@ -118,7 +118,8 @@ function DocumentView({
         meta={[
           ['Phiên bản', `v${doc.currentVersion}`],
           ['Cơ quan', doc.issuer],
-          ['Index lúc', doc.rag ? formatDateTime(doc.rag.indexedAt) : 'Chưa index'],
+          ['Index lúc', doc.rag ? formatDateTime(doc.rag.indexedAt) : doc.indexError ? 'Index lỗi' : 'Chưa index'],
+          ...(doc.rag ? [['Số đoạn', String(doc.rag.chunkCount)] as [string, string]] : []),
         ]}
       />
       {doc.legalSourceId && (
@@ -221,8 +222,12 @@ function DocumentView({
               (doc.rag ? (
                 <section className="paper">
                   <p className="text-fg-muted px-4 py-3 text-sm">
-                    Hiển thị <span className="num">{doc.chunks.length}</span> trên{' '}
-                    <span className="num">{doc.rag.chunkCount}</span> đoạn
+                    {doc.chunks.length > 0 && (
+                      <>
+                        Hiển thị <span className="num">{doc.chunks.length}</span> trên{' '}
+                      </>
+                    )}
+                    <span className="num">{doc.rag.chunkCount}</span> đoạn đã index
                   </p>
                   <ul className="divide-border-subtle border-border-subtle divide-y border-t">
                     {doc.chunks.map((c) => (
@@ -245,7 +250,7 @@ function DocumentView({
         </div>
 
         <div className="space-y-4">
-          <RagStatus rag={doc.rag} />
+          <RagStatus rag={doc.rag} indexError={doc.indexError} />
           {current?.status === 'INDEXED' && (
             <section className="paper p-5">
               <h2 className="text-h2">Ngừng sử dụng</h2>
@@ -303,7 +308,13 @@ function DocumentView({
 }
 
 /* Các bước đưa văn bản vào AI/RAG sau khi duyệt */
-function RagStatus({ rag }: { rag: DocumentDetail['rag'] }) {
+function RagStatus({
+  rag,
+  indexError,
+}: {
+  rag: DocumentDetail['rag']
+  indexError?: DocumentDetail['indexError']
+}) {
   const steps = rag && [
     { label: 'Duyệt', detail: `${rag.approvedBy} · ${formatDateTime(rag.approvedAt)}` },
     { label: 'Chia đoạn', detail: `${rag.chunkCount} đoạn theo Điều, Khoản, Điểm` },
@@ -328,6 +339,19 @@ function RagStatus({ rag }: { rag: DocumentDetail['rag'] }) {
             </li>
           ))}
         </ul>
+      ) : indexError ? (
+        <div role="alert" className="mt-3 space-y-1 text-sm">
+          <p className="text-danger font-semibold">Index lỗi</p>
+          {indexError.approvedAt && (
+            <p className="text-fg-muted num text-caption">
+              Duyệt lúc {formatDateTime(indexError.approvedAt)} · đã thử lại{' '}
+              {indexError.retries} lần
+            </p>
+          )}
+          <p className="text-fg-strong break-words">
+            {indexError.message || 'Không rõ nguyên nhân'}
+          </p>
+        </div>
       ) : (
         <p className="text-fg-muted mt-3 text-sm">
           Chưa được AI/RAG dùng. Văn bản phải được duyệt và index xong.

@@ -12,27 +12,22 @@ import {
   CircleX,
   Hand,
   LoaderCircle,
-  Plus,
   TriangleAlert,
 } from 'lucide-react'
 import { formatDateTime } from '@/lib/utils'
-import { StatusBadge } from '@/components/ui/display/status-badge'
 import { Toast } from '@/components/ui/feedback/toast'
 import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
 import { ScheduleCard } from '../../features/knowledgeAdmin-sources/components/ScheduleCard'
-import { SourceDialog } from '../../features/knowledgeAdmin-sources/components/SourceDialog'
 import { RunDialog } from '../../features/knowledgeAdmin-sources/components/RunDialog'
+import { KeywordSetCard } from '../../features/knowledgeAdmin-sources/components/KeywordSetCard'
+import { useKeywordSet } from '../../features/knowledgeAdmin-sources/hooks/useKeywordSet'
 import type {
   CollectionRun,
-  CollectionSource,
   RunInput,
 } from '../../features/knowledgeAdmin-sources/types'
-import {
-  RUN_TRIGGER,
-  SOURCE_STATUS,
-} from '../../features/knowledgeAdmin-sources/constants'
+import { RUN_TRIGGER } from '../../features/knowledgeAdmin-sources/constants'
 import { useCollection } from '../../features/knowledgeAdmin-sources/hooks/useCollection'
 import { runResult } from '../../features/knowledgeAdmin-sources/api/mappers'
 
@@ -57,10 +52,9 @@ export default function KnowledgeSourcesPage() {
   const { t } = useTranslation('knowledge')
   const nav = useKnowledgeNav()
   const collection = useCollection()
+  const keywords = useKeywordSet()
   const { data } = collection
   const [running, setRunning] = useState(false)
-  /** 'new' = thêm nguồn; một nguồn = đang sửa nguồn đó */
-  const [editing, setEditing] = useState<CollectionSource | 'new' | null>(null)
   const [toast, setToast] = useState<ToastContent | null>(null)
   const clearToast = useCallback(() => setToast(null), [])
   const canRun =
@@ -122,78 +116,47 @@ export default function KnowledgeSourcesPage() {
           )}
 
           <section className="paper overflow-x-auto">
-            <div className="flex items-center justify-between px-4 py-3">
+            <div className="flex items-center gap-2 px-4 py-3">
               <h2 className="text-h2">Nguồn</h2>
-              <button
-                type="button"
-                onClick={() => setEditing('new')}
-                className="btn btn-press btn-secondary"
-              >
-                <Plus size={16} aria-hidden="true" />
-                Thêm nguồn
-              </button>
+              <HelpTip label="Về danh sách nguồn">
+                Mỗi trang có cách tìm kiếm và trình bày văn bản riêng nên cần
+                bộ thu thập riêng. Danh sách nguồn cố định; muốn thêm trang mới
+                cần bổ sung crawler. Văn bản lấy về theo bộ từ khoá bên dưới.
+              </HelpTip>
             </div>
-            <table
-              className={`w-full text-sm ${data.sources.length ? 'min-w-200' : ''}`}
-            >
-              <thead className={data.sources.length ? undefined : 'hidden'}>
+            <table className="w-full min-w-200 text-sm">
+              <thead>
                 <tr className={headCls}>
                   <th className="text-left">Nguồn</th>
-                  <th className="text-left">Phạm vi thu thập</th>
-                  <th className="text-left">Trạng thái</th>
-                  <th>
-                    <span className="sr-only">Thao tác</span>
-                  </th>
+                  <th className="text-left">Địa chỉ</th>
                 </tr>
               </thead>
               <tbody>
-                {data.sources.length === 0 && (
-                  <tr className={rowCls}>
-                    <td colSpan={4}>
-                      <EmptyState
-                        title={t('empty.sources')}
-                        actions={
-                          <button
-                            type="button"
-                            onClick={() => setEditing('new')}
-                            className="btn btn-primary"
-                          >
-                            {t('actions.addSource')}
-                          </button>
-                        }
-                      />
-                    </td>
-                  </tr>
-                )}
                 {data.sources.map((s) => (
                   <tr key={s.id} className={rowCls}>
+                    <td className="text-fg-strong">{s.name}</td>
                     <td>
-                      <p className="text-fg-strong">{s.name}</p>
                       {s.url && (
-                        <p className="text-fg-muted text-caption break-all">
+                        <a
+                          href={s.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-fg-strong break-all underline underline-offset-4"
+                        >
                           {s.url}
-                        </p>
+                        </a>
                       )}
-                    </td>
-                    <td className="text-fg-muted">{s.scope ?? '—'}</td>
-                    <td>
-                      <StatusBadge status={SOURCE_STATUS[s.status]} />
-                    </td>
-                    <td className="text-right">
-                      <button
-                        type="button"
-                        onClick={() => setEditing(s)}
-                        aria-label={`Sửa nguồn ${s.name}`}
-                        className="text-fg-strong underline underline-offset-4"
-                      >
-                        Sửa
-                      </button>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </section>
+
+          <KeywordSetCard
+            info={keywords.data}
+            error={keywords.error?.message}
+          />
 
           <section className="paper overflow-x-auto">
             <h2 className="text-h2 px-4 py-3">Lịch sử thu thập</h2>
@@ -218,24 +181,14 @@ export default function KnowledgeSourcesPage() {
                       <EmptyState
                         title={t('empty.runs')}
                         actions={
-                          data.sources.length === 0 ? (
-                            <button
-                              type="button"
-                              onClick={() => setEditing('new')}
-                              className="btn btn-primary"
-                            >
-                              {t('actions.addSource')}
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={runNow}
-                              disabled={!canRun}
-                              className="btn btn-primary"
-                            >
-                              {t('actions.run')}
-                            </button>
-                          )
+                          <button
+                            type="button"
+                            onClick={runNow}
+                            disabled={!canRun}
+                            className="btn btn-primary"
+                          >
+                            {t('actions.run')}
+                          </button>
                         }
                       />
                     </td>
@@ -284,24 +237,12 @@ export default function KnowledgeSourcesPage() {
       {runOpen && data && (
         <RunDialog
           sources={data.sources}
+          searchCount={keywords.data?.searchCount}
           onRun={startRun}
           onClose={() => setRunOpen(false)}
         />
       )}
 
-      {editing && (
-        <SourceDialog
-          source={editing === 'new' ? undefined : editing}
-          onClose={() => setEditing(null)}
-          onSave={(input) =>
-            collection
-              .saveSource(input, editing === 'new' ? undefined : editing.id)
-              .then(() =>
-                setToast(editing === 'new' ? 'Đã thêm nguồn' : 'Đã lưu nguồn')
-              )
-          }
-        />
-      )}
       {toast && <Toast message={toast} onDone={clearToast} />}
     </KnowledgeLayout>
   )

@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom'
-import type { ReactNode } from 'react'
-import { TriangleAlert } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { CheckCheck, TriangleAlert } from 'lucide-react'
 import { formatDate } from '@/lib/utils'
 import { DOCUMENT_STATUS } from '@/lib/constants'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
 import { PIPELINE, SOURCE_LABEL } from '../constants'
 import type { KnowledgeDocument } from '../types'
+import { isReviewReady } from '../utils/crosscheckDraft'
 import { useMotion } from '@/components/ui/motion'
 
 /** Mặc định: Chờ duyệt → so sánh phiên bản / rà soát nội dung; bước khác → chi tiết */
@@ -27,6 +28,8 @@ interface DocumentsTableProps {
   onOpen?: (d: KnowledgeDocument) => void
   /** Thêm cột trạng thái: bước quy trình hoặc badge lỗi */
   showStage?: boolean
+  /** Given: a version fully reviewed in this tab shows "Duyệt và index" instead of opening the review */
+  onApprove?: (d: KnowledgeDocument) => Promise<unknown>
 }
 
 const linkCls = 'text-accent-text underline underline-offset-4'
@@ -38,7 +41,9 @@ export function DocumentsTable({
   linkTo = queueLink,
   onOpen,
   showStage = false,
+  onApprove,
 }: DocumentsTableProps) {
+  const [approving, setApproving] = useState<string | null>(null)
   const motion = useMotion<HTMLTableSectionElement>({
     preset: 'fade',
     replayKey: rows.map((row) => row.id).join(','),
@@ -132,7 +137,23 @@ export function DocumentsTable({
               <td className="num text-right">{formatDate(d.queuedAt)}</td>
               <td className="text-right whitespace-nowrap">
                 {/* Nút rõ ràng thay cho việc phải biết bấm vào số hiệu; văn bản chờ duyệt dùng nút chính */}
-                {onOpen ? (
+                {onApprove &&
+                linkTo === queueLink &&
+                d.stage === 'review' &&
+                isReviewReady(d.id) ? (
+                  <button
+                    type="button"
+                    disabled={approving !== null}
+                    onClick={() => {
+                      setApproving(d.id)
+                      onApprove(d).finally(() => setApproving(null))
+                    }}
+                    className="btn btn-press bg-success text-paper"
+                  >
+                    <CheckCheck size={16} aria-hidden="true" />
+                    {approving === d.id ? 'Đang duyệt…' : 'Duyệt và index'}
+                  </button>
+                ) : onOpen ? (
                   <button
                     type="button"
                     onClick={() => onOpen(d)}

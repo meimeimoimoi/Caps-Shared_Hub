@@ -41,6 +41,7 @@ function renderPage(name, overrides = {}) {
       data: { sources: [], runs: [], schedule: null },
       isLoading: false,
     }),
+    useKeywordSet: () => ({ data: undefined, error: null }),
     useDocumentReview: () => ({ review: null, isLoading: false }),
     useDocumentDetail: () => ({ data: null, isLoading: false }),
     useVersionReview: () => ({ comparison: null, isLoading: false }),
@@ -126,12 +127,11 @@ test('empty document storage offers upload; unmatched search offers clearing the
   assert.doesNotMatch(search, /Chưa có văn bản trong kho/)
 })
 
-test('empty sources and history explain the next step and disable collection', () => {
+test('empty history explains the next step; the fixed source list cannot be edited', () => {
   const html = renderPage('KnowledgeSourcesPage')
-  assert.match(html, /Chưa có nguồn thu thập/)
   assert.match(html, /Chưa có lịch sử thu thập/)
   assert.match(html, /disabled=""[^>]*>Chạy thu thập ngay/)
-  assert.match(html, /Thêm nguồn/)
+  assert.doesNotMatch(html, /Thêm nguồn/)
 })
 
 test('missing review, document and comparison include a route back', () => {

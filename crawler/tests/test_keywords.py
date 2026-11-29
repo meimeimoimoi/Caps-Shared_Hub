@@ -11,7 +11,12 @@ sys.path.insert(0, str(ROOT))
 
 import config  # noqa: E402
 from src import storage  # noqa: E402
-from src.keywords import infer_doc_type, load_keyword_plan, title_matches  # noqa: E402
+from src.keywords import (  # noqa: E402
+    infer_doc_type,
+    keyword_plan_from_ingestion,
+    load_keyword_plan,
+    title_matches,
+)
 from src.models import LegalDocument  # noqa: E402
 
 PLAN_TOML = """
@@ -155,3 +160,36 @@ def test_topic_requires_cit_mention_in_text(tmp_path):
     assert s.on_topic("Ưu đãi thuế nhập khẩu ASEAN", "Điều 1. Thuế suất nhập khẩu...") is False
     assert s.on_topic("Ưu đãi thuế", "Điều 1. Miễn thuế TNDN cho dự án...") is True
     assert s.on_topic("Ưu đãi thuế", None) is True  # no text: cannot decide, keep
+
+
+INGESTION_TOML = """
+doc_types = ["Luật", "Thông tư"]
+
+[core]
+terms = ["thuế TNDN"]
+aliases = ["thuế thu nhập doanh nghiệp"]
+require_any = ["TNDN"]
+
+[off]
+enabled = false
+terms = ["bỏ qua"]
+
+[seeds]
+so_hieu = ["80/2021/TT-BTC"]
+"""
+
+
+def test_ingestion_plan_matches_the_toml_plan(tmp_path):
+    path = tmp_path / "k.toml"
+    path.write_text(INGESTION_TOML, encoding="utf-8")
+    payload = {
+        "docTypes": ["Luật", "Thông tư"],
+        "groups": [
+            {"name": "core", "enabled": True, "terms": ["thuế TNDN"], "aliases": ["thuế thu nhập doanh nghiệp"],
+             "requireAny": ["TNDN"], "docTypes": []},
+            {"name": "off", "enabled": False, "terms": ["bỏ qua"]},
+        ],
+        "seeds": ["80/2021/TT-BTC"],
+    }
+
+    assert keyword_plan_from_ingestion(payload).searches == load_keyword_plan(path).searches

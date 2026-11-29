@@ -164,9 +164,11 @@ export default function KnowledgeCrawlRunPage() {
                 <div>
                   <dt className="inline">Số văn bản: </dt>
                   <dd className="text-fg num inline">
-                    {request.all
-                      ? 'Toàn bộ kết quả'
-                      : `${request.topN ?? 3} mới nhất mỗi loại`}
+                    {request.keywordSet
+                      ? `Bộ từ khoá đầy đủ (${request.searchCount ?? '?'} lượt tìm, toàn bộ kết quả)`
+                      : request.all
+                        ? 'Toàn bộ kết quả'
+                        : `${request.topN ?? 3} mới nhất mỗi loại`}
                   </dd>
                 </div>
               </>

@@ -13,6 +13,8 @@ export interface CrawlJobDto {
       sources?: string[]
       topN?: number | null
       all?: boolean
+      keywordSet?: boolean
+      searchCount?: number | null
     }
     progress?: {
       stage?: string

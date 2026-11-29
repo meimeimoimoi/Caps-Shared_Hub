@@ -1,0 +1,84 @@
+{
+  "docTypes": [
+    "Luật",
+    "Nghị định",
+    "Thông tư",
+    "Thông tư liên tịch",
+    "Quyết định",
+    "Văn bản hợp nhất"
+  ],
+  "groups": [
+    {
+      "name": "core",
+      "enabled": true,
+      "terms": [
+        "thuế thu nhập doanh nghiệp",
+        "Luật Thuế thu nhập doanh nghiệp",
+        "quy định chi tiết thi hành Luật Thuế thu nhập doanh nghiệp",
+        "hướng dẫn thi hành Luật Thuế thu nhập doanh nghiệp",
+        "thuế TNDN"
+      ],
+      "aliases": [
+        "thuế thu nhập doanh nghiệp",
+        "thuế TNDN"
+      ],
+      "requireAny": [],
+      "docTypes": []
+    },
+    {
+      "name": "topic",
+      "enabled": true,
+      "terms": [
+        "chi phí được trừ",
+        "chi phí không được trừ",
+        "thu nhập chịu thuế",
+        "thu nhập miễn thuế",
+        "thuế suất thuế thu nhập doanh nghiệp",
+        "ưu đãi thuế",
+        "chuyển lỗ",
+        "quyết toán thuế",
+        "tạm nộp thuế",
+        "giao dịch liên kết",
+        "chuyển giá",
+        "khấu hao tài sản cố định",
+        "trích lập dự phòng",
+        "doanh thu tính thuế"
+      ],
+      "aliases": [],
+      "requireAny": [
+        "thu nhập doanh nghiệp",
+        "TNDN"
+      ],
+      "docTypes": []
+    },
+    {
+      "name": "contractor",
+      "enabled": false,
+      "terms": [
+        "nhà thầu nước ngoài"
+      ],
+      "aliases": [],
+      "requireAny": [],
+      "docTypes": []
+    }
+  ],
+  "seeds": [
+    "45/2013/TT-BTC",
+    "147/2016/TT-BTC",
+    "28/2017/TT-BTC",
+    "30/2025/TT-BTC",
+    "67/2025/QH15",
+    "09/2026/QH16",
+    "113/VBHN-VPQH",
+    "320/2025/NĐ-CP",
+    "141/2026/NĐ-CP",
+    "20/2026/TT-BTC",
+    "398/2026/NĐ-CP",
+    "108/2025/QH15",
+    "252/2026/NĐ-CP",
+    "89/2026/TT-BTC",
+    "255/2026/NĐ-CP",
+    "132/2020/NĐ-CP",
+    "20/2025/NĐ-CP"
+  ]
+}

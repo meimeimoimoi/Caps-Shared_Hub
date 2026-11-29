@@ -136,6 +136,12 @@ export default function KnowledgeQueuePage() {
         showStage={failed || stage === 'collect'}
         // Văn bản lỗi: mở ngăn kéo chi tiết lỗi thay vì chuyển trang
         onOpen={failed ? (d) => setOpenId(d.id) : undefined}
+        onApprove={(d) =>
+          queue
+            .approve(d.id)
+            .then(() => setToast(`Đã duyệt và index ${d.number}`))
+            .catch((e: Error) => setToast(e.message))
+        }
         loading={queue.isLoading}
         empty={
           queue.error?.message ?? (

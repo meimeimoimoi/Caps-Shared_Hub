@@ -119,3 +119,25 @@ def test_progress_report_failure_does_not_stop_the_crawl(monkeypatch):
     monkeypatch.setattr(worker, "call", broken)
 
     worker.progress_reporter("job-1")("DETAILS", 1, 3)
+
+
+def test_keyword_plan_message_runs_the_keyword_pipeline(monkeypatch):
+    calls = {}
+    monkeypatch.setattr(worker.scraper_agent, "run_keyword_pipeline",
+                        lambda plan, sources, **kw: calls.update(plan=plan, sources=sources))
+    monkeypatch.setattr(worker.scraper_agent, "run_pipeline", lambda **kw: calls.update(single=True))
+    plan = {"docTypes": ["Thông tư"], "groups": [{"name": "core", "terms": ["thuế TNDN"]}], "seeds": ["80/2021/TT-BTC"]}
+
+    worker.run_crawl({"sources": ["vbpl"], "keywordPlan": plan}, lambda *a: None)
+
+    assert "single" not in calls and calls["sources"] == ["vbpl"]
+    assert [s.term for s in calls["plan"].searches] == ["thuế TNDN", "80/2021/TT-BTC"]
+
+
+def test_message_without_keyword_plan_runs_the_single_keyword(monkeypatch):
+    calls = {}
+    monkeypatch.setattr(worker.scraper_agent, "run_pipeline", lambda **kw: calls.update(kw))
+
+    worker.run_crawl({"sources": ["mof"], "topN": 2}, lambda *a: None)
+
+    assert calls["top_n"] == 2 and calls["sources"] == ["mof"]
