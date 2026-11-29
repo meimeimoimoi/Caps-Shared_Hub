@@ -144,6 +144,28 @@ public sealed class KnowledgeDocumentsController(ICurrentUser currentUser) : Con
         return Ok(ApiResponse.Message("Unit marked reviewed."));
     }
 
+    /// <summary>Ticks several parsed units off the review checklist in one call.</summary>
+    /// <remarks>
+    /// Used by "mark the whole article / document reviewed". All or nothing: when one unitId is not in
+    /// contentJson nothing is marked. At most 2000 ids. Only PENDING documents are reviewed.
+    /// </remarks>
+    /// <response code="200">All units marked reviewed.</response>
+    /// <response code="400">unitIds is empty or has more than 2000 items.</response>
+    /// <response code="403">Missing the KnowledgeManage permission.</response>
+    /// <response code="404">DOCUMENT_NOT_FOUND or UNIT_NOT_FOUND.</response>
+    /// <response code="409">DOCUMENT_NOT_PENDING.</response>
+    [HttpPost("{id:guid}/reviewed-units/batch")]
+    public async Task<IActionResult> MarkUnitsReviewed(
+        Guid id,
+        MarkUnitsReviewedRequest r,
+        [FromServices] ICommandHandler<MarkUnitsReviewedCommand> handler,
+        CancellationToken ct
+    )
+    {
+        await handler.HandleAsync(r.ToCommand(id), ct);
+        return Ok(ApiResponse.Message("Units marked reviewed."));
+    }
+
     /// <summary>Sends a pending upload back to the crawler worker to be split again (REPROCESS_REQUIRED).</summary>
     /// <remarks>
     /// The parsed content and last error are cleared and the stored file is parsed again; the version stays

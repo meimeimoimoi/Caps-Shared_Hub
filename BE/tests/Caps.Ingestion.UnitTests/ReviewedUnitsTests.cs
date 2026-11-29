@@ -50,4 +50,25 @@ public sealed class ReviewedUnitsTests
     [Fact]
     public void Document_without_content_returns_null() =>
         Assert.Null(ReviewedUnits.Mark(null, "d1-0"));
+
+    [Fact]
+    public void Units_across_chapters_are_marked_together()
+    {
+        var marked = ReviewedUnits.MarkAll(Content, ["d1-0", "d2-0"])!;
+
+        Assert.True(Unit(marked, 0, 0)["reviewed"]!.GetValue<bool>());
+        Assert.True(Unit(marked, 1, 0)["reviewed"]!.GetValue<bool>());
+        Assert.Null(Unit(marked, 0, 1)["reviewed"]);
+    }
+
+    [Fact]
+    public void One_unknown_unit_marks_nothing() =>
+        Assert.Null(ReviewedUnits.MarkAll(Content, ["d1-0", "missing"]));
+
+    [Fact]
+    public void Repeated_ids_are_accepted() =>
+        Assert.NotNull(ReviewedUnits.MarkAll(Content, ["d1-0", "d1-0"]));
+
+    [Fact]
+    public void Empty_list_returns_null() => Assert.Null(ReviewedUnits.MarkAll(Content, []));
 }

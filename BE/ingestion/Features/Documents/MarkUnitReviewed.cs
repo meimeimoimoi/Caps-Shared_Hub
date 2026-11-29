@@ -32,22 +32,59 @@ public sealed class MarkUnitReviewedHandler(IngestionDbContext db, IUnitOfWork u
     }
 }
 
-/// <summary>Finds a unit in content_json (chapters → articles → units) by id.</summary>
+/// <summary>A Knowledge Admin ticks several units at once (a whole article or document).</summary>
+public sealed record MarkUnitsReviewedCommand(Guid DocumentId, IReadOnlyList<string> UnitIds);
+
+/// <summary>
+/// Same as <see cref="MarkUnitReviewedHandler"/> for a list, in one read and one save, so a long document
+/// is ticked off without one request per unit. All or nothing: one unknown id rejects the whole list.
+/// </summary>
+public sealed class MarkUnitsReviewedHandler(IngestionDbContext db, IUnitOfWork unitOfWork)
+    : ICommandHandler<MarkUnitsReviewedCommand>
+{
+    public async Task HandleAsync(MarkUnitsReviewedCommand command, CancellationToken ct)
+    {
+        var document =
+            await db.KnowledgeDocuments.FirstOrDefaultAsync(x => x.Id == command.DocumentId, ct)
+            ?? throw IngestionErrors.DocumentNotFound();
+        if (document.Status != DocumentStatuses.Pending)
+            throw IngestionErrors.DocumentNotPending();
+        document.ContentJson =
+            ReviewedUnits.MarkAll(document.ContentJson, command.UnitIds)
+            ?? throw IngestionErrors.UnitNotFound();
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+}
+
+/// <summary>Finds units in content_json (chapters → articles → units) by id.</summary>
 public static class ReviewedUnits
 {
     /// <summary>The content with the unit marked reviewed, or null when there is no such unit.</summary>
-    public static string? Mark(string? contentJson, string unitId)
+    public static string? Mark(string? contentJson, string unitId) =>
+        MarkAll(contentJson, [unitId]);
+
+    /// <summary>The content with every listed unit marked reviewed, or null when any id is unknown.</summary>
+    public static string? MarkAll(string? contentJson, IReadOnlyCollection<string> unitIds)
     {
-        if (contentJson is null || JsonNode.Parse(contentJson) is not JsonObject root)
+        if (
+            unitIds.Count == 0
+            || contentJson is null
+            || JsonNode.Parse(contentJson) is not JsonObject root
+        )
+        {
             return null;
-        var unit = (root["chapters"] as JsonArray ?? [])
+        }
+        var wanted = unitIds.ToHashSet();
+        var units = (root["chapters"] as JsonArray ?? [])
             .SelectMany(c => c?["articles"] as JsonArray ?? [])
             .SelectMany(a => a?["units"] as JsonArray ?? [])
             .OfType<JsonObject>()
-            .FirstOrDefault(u => u["id"]?.ToString() == unitId);
-        if (unit is null)
+            .Where(u => wanted.Contains(u["id"]?.ToString() ?? ""))
+            .ToList();
+        if (units.Select(u => u["id"]!.ToString()).Distinct().Count() != wanted.Count)
             return null;
-        unit["reviewed"] = true;
+        foreach (var unit in units)
+            unit["reviewed"] = true;
         return root.ToJsonString();
     }
 }
