@@ -95,6 +95,19 @@ public sealed class PayoutRepository(BillingDbContext db) : IPayoutRepository
             )
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<Guid>> ListUnsentIdsForAsync(
+        Guid recipientUserId,
+        CancellationToken ct
+    ) =>
+        await db
+            .PayoutTransactions.AsNoTracking()
+            .Where(x =>
+                x.RecipientUserId == recipientUserId
+                && (x.Status == PayoutStatus.Pending || x.Status == PayoutStatus.Failed)
+            )
+            .Select(x => x.Id)
+            .ToListAsync(ct);
+
     private IQueryable<PayoutTransaction> Filter(PayoutFilter f)
     {
         var q = db.PayoutTransactions.AsNoTracking();

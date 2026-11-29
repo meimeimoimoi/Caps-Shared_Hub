@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { formatDateTime } from '@/lib/utils'
 import { formatVnd } from '@/lib/format-money'
@@ -64,6 +64,12 @@ const stageOf = (p: Payout, now: number): Stage | null => {
 export function PayoutsTable() {
   const { t } = useTranslation(['admin', 'common'])
   const payouts = usePayouts()
+  // Opened for one expert from another page: scroll past the escrows to the payouts
+  const [params] = useSearchParams()
+  const sectionRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (params.get('recipient')) sectionRef.current?.scrollIntoView({ block: 'start' })
+  }, [params])
   const items = payouts.data?.items ?? []
   const total = payouts.data?.total ?? 0
   const [confirmId, setConfirmId] = useState<string | null>(null)
@@ -422,7 +428,7 @@ export function PayoutsTable() {
   }
 
   return (
-    <section className="mt-6" aria-labelledby="payouts-title">
+    <section ref={sectionRef} className="mt-6" aria-labelledby="payouts-title">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h2 id="payouts-title" className="text-h2">
           {t('payouts.title')}

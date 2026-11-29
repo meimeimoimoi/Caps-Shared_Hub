@@ -94,6 +94,11 @@ public sealed class ReviewBankAccountTests
             CancellationToken ct
         ) => Task.FromResult<IReadOnlyList<PayoutTransaction>>(payouts);
 
+        public Task<IReadOnlyList<Guid>> ListUnsentIdsForAsync(
+            Guid recipientUserId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
         public string Reveal(string encrypted) => encrypted["enc:".Length..];
 
         public Task AcquireAsync(Guid userId, CancellationToken ct) => Task.CompletedTask;

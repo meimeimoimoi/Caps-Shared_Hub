@@ -182,6 +182,11 @@ public sealed class SendPayoutRemindersTests
             CancellationToken ct
         ) => throw new NotSupportedException();
 
+        public Task<IReadOnlyList<Guid>> ListUnsentIdsForAsync(
+            Guid recipientUserId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
         public Task<IReadOnlyList<PayoutTransaction>> ListAsync(
             PayoutFilter filter,
             int skip,

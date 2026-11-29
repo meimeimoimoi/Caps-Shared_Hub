@@ -27,7 +27,7 @@ public sealed class ExpertReportedConsumer(
         var content = ExpertDecisionEmailTemplate.BuildExpertReported(
             m,
             inbox,
-            links.Value.Link("/admin/disputes?tab=reports")
+            links.Value.Link("/admin/expert-reports")
         );
         await sender.SendAsync(
             new EmailMessage(

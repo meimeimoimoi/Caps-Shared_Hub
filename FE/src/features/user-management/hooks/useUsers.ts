@@ -1,5 +1,6 @@
 import { useTableSort } from '@/hooks/useTableSort'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { foldVietnamese, paginate } from '@/lib/utils'
 import { useAccount } from '@/features/auth'
@@ -28,7 +29,9 @@ export function useUsers() {
   const [query, setQueryState] = useState('')
   const [page, setPage] = useState(0)
   const [pageSize, setPageSize] = useState(10)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  // Links from other pages open one account directly: ?user=<id>
+  const [params] = useSearchParams()
+  const [selectedId, setSelectedId] = useState<string | null>(params.get('user'))
   const {
     data: users = [],
     isLoading,

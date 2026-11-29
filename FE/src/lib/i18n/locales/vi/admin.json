@@ -40,7 +40,8 @@
     "notConnected": "Chưa kết nối",
     "soonGroup": "Sắp có",
     "excuseRequests": "Đơn xin miễn vi phạm",
-    "lockedAccounts": "Tài khoản bị khóa"
+    "lockedAccounts": "Tài khoản bị khóa",
+    "expertReports": "Báo cáo chuyên gia"
   },
   "locked": {
     "title": "Tài khoản bị khóa",
@@ -500,6 +501,8 @@
     "closedAt": "Đóng lúc",
     "holdPayout": "Giữ payout",
     "lockAccount": "Khóa tài khoản",
+    "showChat": "Xem tin nhắn trong case",
+    "hideChat": "Ẩn tin nhắn",
     "viewExpert": "Xem chuyên gia",
     "outcomeLabel": "Đã xử lý thế nào",
     "outcomeShort": "Ghi ít nhất {{min}} ký tự.",

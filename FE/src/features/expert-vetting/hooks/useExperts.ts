@@ -1,5 +1,6 @@
 import { useTableSort } from '@/hooks/useTableSort'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { paginate } from '@/lib/utils'
 import { getExperts, setExpertServiceStatus } from '../api/adminApi'
@@ -15,7 +16,9 @@ export function useExperts() {
     Expert['serviceStatus'] | typeof ALL
   >(ALL)
   const [field, setFieldState] = useState<string>(ALL)
-  const [query, setQueryState] = useState('')
+  // Links from other pages search one expert: ?q=<email>
+  const [params] = useSearchParams()
+  const [query, setQueryState] = useState(params.get('q') ?? '')
   const [page, setPage] = useState(0)
   const [pageSize, setPageSize] = useState(10)
 

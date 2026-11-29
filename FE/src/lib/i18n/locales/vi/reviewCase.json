@@ -372,7 +372,7 @@
       "title": "Báo cáo chuyên gia",
       "body": "Dùng khi bạn nghi chuyên gia gian lận hoặc lạm dụng (ví dụ đòi thanh toán ngoài nền tảng, giả mạo kết quả). Bộ phận vận hành sẽ xem xét; chuyên gia không được thông báo. Mỗi hồ sơ báo cáo một lần.",
       "description": "Điều gì đã xảy ra",
-      "descriptionHint": "Mô tả cụ thể, từ 20 đến 2.000 ký tự.",
+      "descriptionHint": "Mô tả cụ thể, nêu thời điểm hoặc tin nhắn liên quan trong case (20 đến 2.000 ký tự). Quản trị viên sẽ đối chiếu với tin nhắn và tệp của case.",
       "submit": "Gửi báo cáo"
     },
     "challenge": {
@@ -676,6 +676,7 @@
     "ATTACHMENT_NOT_REMOVABLE": "Chỉ gỡ được tệp của chính bạn: chuyên gia gỡ được trước khi bàn giao, còn lại trong 15 phút sau khi tải lên; không gỡ được khi đang có khiếu nại."
   },
   "live": {
+    "reportTitle": "Nghi chuyên gia gian lận hoặc lạm dụng?",
     "reportExpert": "Báo cáo chuyên gia",
     "loading": "Đang tải hồ sơ",
     "theExpert": "Chuyên gia",
