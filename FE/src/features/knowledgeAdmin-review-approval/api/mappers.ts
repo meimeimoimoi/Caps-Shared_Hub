@@ -188,6 +188,7 @@ export function toDocumentReview(p: DocumentPreviewDto): DocumentReview | null {
     documentId: p.id,
     sourceUrl: p.fileUrl ?? p.sourceUrl ?? '',
     webUrl: /^https?:\/\//i.test(p.sourceUrl ?? '') ? p.sourceUrl! : undefined,
+    crawled: p.source !== UPLOAD,
     meta: {
       number: p.documentNumber,
       docType: p.docType,

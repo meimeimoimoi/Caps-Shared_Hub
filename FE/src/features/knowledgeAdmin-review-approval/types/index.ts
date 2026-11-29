@@ -92,6 +92,8 @@ export interface DocumentReview {
   sourceUrl: string
   /** Page of a crawled document on its site (vbpl.vn, mof); absent for uploads */
   webUrl?: string
+  /** Crawled versions keep no original file, so they cannot be parsed again; absent in mock data */
+  crawled?: boolean
   meta: UploadMeta
   title: string
   chapters: { title: string; articles: ReviewArticle[] }[]

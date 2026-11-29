@@ -333,13 +333,16 @@ function ReviewWorkspace({
           </button>
         }
         secondary={
-          <button
-            type="button"
-            onClick={() => setReprocessing(true)}
-            className="btn btn-press btn-secondary"
-          >
-            Yêu cầu bóc tách lại
-          </button>
+          // Ingestion re-parses uploads only (REPROCESS_UPLOAD_ONLY)
+          !review.crawled && (
+            <button
+              type="button"
+              onClick={() => setReprocessing(true)}
+              className="btn btn-press btn-secondary"
+            >
+              Yêu cầu bóc tách lại
+            </button>
+          )
         }
         primary={{
           label: busy ? 'Đang duyệt…' : 'Duyệt và index',
