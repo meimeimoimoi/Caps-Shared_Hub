@@ -24,6 +24,8 @@ import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
 import { ScheduleCard } from '../../features/knowledgeAdmin-sources/components/ScheduleCard'
 import { SourceDialog } from '../../features/knowledgeAdmin-sources/components/SourceDialog'
 import { RunDialog } from '../../features/knowledgeAdmin-sources/components/RunDialog'
+import { KeywordSetCard } from '../../features/knowledgeAdmin-sources/components/KeywordSetCard'
+import { useKeywordSet } from '../../features/knowledgeAdmin-sources/hooks/useKeywordSet'
 import type {
   CollectionRun,
   CollectionSource,
@@ -57,6 +59,7 @@ export default function KnowledgeSourcesPage() {
   const { t } = useTranslation('knowledge')
   const nav = useKnowledgeNav()
   const collection = useCollection()
+  const keywords = useKeywordSet()
   const { data } = collection
   const [running, setRunning] = useState(false)
   /** 'new' = thêm nguồn; một nguồn = đang sửa nguồn đó */
@@ -195,6 +198,11 @@ export default function KnowledgeSourcesPage() {
             </table>
           </section>
 
+          <KeywordSetCard
+            info={keywords.data}
+            error={keywords.error?.message}
+          />
+
           <section className="paper overflow-x-auto">
             <h2 className="text-h2 px-4 py-3">Lịch sử thu thập</h2>
             <table
@@ -284,6 +292,7 @@ export default function KnowledgeSourcesPage() {
       {runOpen && data && (
         <RunDialog
           sources={data.sources}
+          searchCount={keywords.data?.searchCount}
           onRun={startRun}
           onClose={() => setRunOpen(false)}
         />

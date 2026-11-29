@@ -13,16 +13,20 @@ const MAX_TOP = 50
 /* Picks the sources and how many documents a manual crawl takes before it starts */
 export function RunDialog({
   sources,
+  searchCount,
   onRun,
   onClose,
 }: {
   sources: CollectionSource[]
+  /** Searches of the saved keyword set; undefined while it loads or when it cannot be read */
+  searchCount?: number
   onRun: (input: RunInput) => Promise<void>
   onClose: () => void
 }) {
   const active = sources.filter((s) => s.status === 'ACTIVE')
   const [picked, setPicked] = useState<string[]>(active.map((s) => s.id))
-  const [all, setAll] = useState(false)
+  const [scope, setScope] = useState<'top' | 'all' | 'keywords'>('top')
+  const all = scope !== 'top'
   const [topN, setTopN] = useState('3')
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -45,7 +49,14 @@ export function RunDialog({
         if (topError || sourceError) return
         setBusy(true)
         setError(null)
-        onRun({ sources: picked, ...(all ? { all: true } : { topN: top }) })
+        onRun({
+          sources: picked,
+          ...(scope === 'keywords'
+            ? { keywordSet: true }
+            : scope === 'all'
+              ? { all: true }
+              : { topN: top }),
+        })
           .then(onClose)
           .catch((e: Error) => setError(e.message))
           .finally(() => setBusy(false))
@@ -110,9 +121,11 @@ export function RunDialog({
           <div className="flex items-center gap-1.5 font-semibold">
             <span aria-hidden="true">Số văn bản</span>
             <HelpTip label="Giải thích: Số văn bản">
-              Tính riêng cho mỗi loại (Luật, Nghị định, Thông tư, Quyết định),
-              chưa kể văn bản liên quan. Lấy toàn bộ rất lâu, chỉ dùng cho lần
-              nạp đầu.
+              Hai lựa chọn đầu tìm một từ khoá "thuế thu nhập doanh nghiệp",
+              tính riêng cho mỗi loại (Luật, Nghị định, Thông tư, Quyết định),
+              chưa kể văn bản liên quan. Bộ từ khoá đầy đủ tìm hết kết quả của
+              mọi từ khoá và số hiệu trong Bộ từ khoá, bỏ qua văn bản đã cào
+              trước đó; rất lâu, dùng cho lần nạp đầu.
             </HelpTip>
           </div>
           <div className="mt-2 space-y-2">
@@ -121,8 +134,8 @@ export function RunDialog({
                 id="run-scope-top"
                 type="radio"
                 name="run-scope"
-                checked={!all}
-                onChange={() => setAll(false)}
+                checked={scope === 'top'}
+                onChange={() => setScope('top')}
                 className="accent-ink size-4"
               />
               <label htmlFor="run-scope-top" className="cursor-pointer">
@@ -145,11 +158,27 @@ export function RunDialog({
               <input
                 type="radio"
                 name="run-scope"
-                checked={all}
-                onChange={() => setAll(true)}
+                checked={scope === 'all'}
+                onChange={() => setScope('all')}
                 className="accent-ink size-4"
               />
               Toàn bộ kết quả
+            </label>
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="radio"
+                name="run-scope"
+                checked={scope === 'keywords'}
+                disabled={!searchCount}
+                onChange={() => setScope('keywords')}
+                className="accent-ink size-4"
+              />
+              <span>
+                Bộ từ khoá đầy đủ
+                {searchCount ? (
+                  <span className="num"> ({searchCount} lượt tìm)</span>
+                ) : null}
+              </span>
             </label>
           </div>
           {tried && topError && (
