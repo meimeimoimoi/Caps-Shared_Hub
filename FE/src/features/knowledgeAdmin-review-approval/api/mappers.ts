@@ -48,6 +48,9 @@ export interface DocumentPreviewDto {
   fileUrl: string | null
   /** Page of a crawled document on its site */
   sourceUrl: string | null
+  indexedAt: string | null
+  retryCount: number
+  chunkCount: number
   /** retire / reprocess: the reason an admin gave, with who and when */
   metadata?: { retire?: AdminNote; reprocess?: AdminNote } | null
 }
@@ -214,7 +217,7 @@ const STATUS: Record<string, keyof typeof DOCUMENT_STATUS> = {
 
 /** shortcut: one version and no per-step times; the upload time stands in for the steps before review */
 export function toDocumentDetail(p: DocumentPreviewDto): DocumentDetail {
-  const indexed = p.status === 'INDEXED' ? p.approvedAt : null
+  const indexed = p.status === 'INDEXED' ? (p.indexedAt ?? p.approvedAt) : null
   return {
     id: p.id,
     legalSourceId: p.legalSourceId,
@@ -230,7 +233,21 @@ export function toDocumentDetail(p: DocumentPreviewDto): DocumentDetail {
       p.approvedAt,
       indexed,
     ],
-    rag: null,
+    rag:
+      indexed && p.approvedAt
+        ? {
+            approvedBy: p.approvedBy ?? '',
+            approvedAt: p.approvedAt,
+            chunkCount: p.chunkCount,
+            // One vector per chunk in Qdrant
+            vectorCount: p.chunkCount,
+            indexedAt: indexed,
+          }
+        : null,
+    indexError:
+      p.status === 'INDEX_FAILED'
+        ? { message: p.lastError ?? '', retries: p.retryCount, approvedAt: p.approvedAt }
+        : null,
     versions: [
       {
         no: p.versionNo,
