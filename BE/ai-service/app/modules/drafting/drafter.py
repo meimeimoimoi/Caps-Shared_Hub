@@ -10,7 +10,7 @@ from app.core.ai_response import parse_ai_response
 from app.core.cit_math import parse_numeric_scalar
 from app.core.debug_trace import record_attempt, record_verdict
 from app.core.legal_params import parse_rate_schedule
-from app.core.models import llm_model
+from app.core.models import draft_llm_model as llm_model
 from app.modules.drafting.prompts import NO_APPROVED_LEGAL_BASIS_NOTE, build_draft_prompt
 from app.modules.drafting.tax_calculator import (
     ASSESSABLE_INCOME_KEYS,

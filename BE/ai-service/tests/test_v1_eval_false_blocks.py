@@ -216,6 +216,14 @@ class GeneralRetrievalAndGuardrailRulesTests(unittest.TestCase):
         )
         self.assertIn("Mẫu số 09-4/TNDN", [h.payload.get("clause") for h in ranked])
 
+    def test_chat_and_draft_llm_use_separate_token_budgets(self):
+        from app.core.models import draft_llm_model, llm_model
+
+        self.assertEqual(llm_model.bound.num_predict, settings.OLLAMA_NUM_PREDICT)
+        self.assertEqual(draft_llm_model.bound.num_predict, settings.OLLAMA_DRAFT_NUM_PREDICT)
+        self.assertGreater(settings.OLLAMA_DRAFT_NUM_PREDICT, settings.OLLAMA_NUM_PREDICT)
+        self.assertGreater(settings.DRAFT_REQUEST_TIMEOUT_SECONDS, settings.REQUEST_TIMEOUT_SECONDS)
+
 
 if __name__ == "__main__":
     unittest.main()
