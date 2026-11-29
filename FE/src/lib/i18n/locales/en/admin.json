@@ -40,7 +40,8 @@
     "notConnected": "Not connected yet",
     "soonGroup": "Coming soon",
     "excuseRequests": "Violation excuse requests",
-    "lockedAccounts": "Locked accounts"
+    "lockedAccounts": "Locked accounts",
+    "expertReports": "Expert reports"
   },
   "locked": {
     "title": "Locked accounts",
@@ -507,6 +508,8 @@
     "closedAt": "Closed at",
     "holdPayout": "Hold payout",
     "lockAccount": "Lock account",
+    "showChat": "Show case messages",
+    "hideChat": "Hide messages",
     "viewExpert": "View expert",
     "outcomeLabel": "What you did",
     "outcomeShort": "Write at least {{min}} characters.",
