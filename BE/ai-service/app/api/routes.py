@@ -21,9 +21,9 @@ from app.modules.rag.generator import (
     build_citations,
     format_context_chunks,
 )
-from app.modules.rag.retriever import TemporalRetriever
+from app.modules.rag.retriever import DRAFT_RETRIEVAL_LIMIT, TemporalRetriever
 from app.modules.rag.router import ScopeRouter
-from app.schemas.answers import OUT_OF_SCOPE_ANSWER, TAX_PERIOD_CLARIFICATION_ANSWER
+from app.schemas.answers import OUT_OF_SCOPE_ANSWER, TAX_PERIOD_CLARIFICATION_ANSWER, INSUFFICIENT_KNOWLEDGE_ANSWER
 from app.schemas.chat_dto import ChatQueryRequest, ChatQueryResponse
 from app.schemas.cv_dto import CvExtractResponse
 from app.schemas.drafting_dto import GenerateDraftRequest, GenerateDraftResponse
@@ -60,6 +60,13 @@ def _validate_draft_period(period_start: str, period_end: str) -> tuple[str, str
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="period_start must be on or before period_end.",
+        )
+    supported = {y.strip() for y in settings.DRAFT_SUPPORTED_TAX_YEARS.split(",") if y.strip()}
+    if supported and not {str(start_date.year), str(end_date.year)} <= supported:
+        # Workflow already limits drafts to the template's tax year; a direct call must not bypass it.
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"No drafting template for tax period {start_date.year}; supported years: {', '.join(sorted(supported))}.",
         )
     return start_date.isoformat(), end_date.isoformat()
 
@@ -181,6 +188,15 @@ def chat_query(req: ChatQueryRequest):
         retrieved = TemporalRetriever.retrieve_for_chat(req.question, p_start, p_end)
         if time.monotonic() >= deadline:
             raise TimeoutError("Chat request deadline exceeded after retrieval.")
+        if TemporalRetriever.has_unavailable_explicit_document(req.question, retrieved, p_start, p_end):
+            return ChatQueryResponse(
+                scope_result=ScopeResult.IN_SCOPE,
+                answer_status=AnswerStatus.REJECTED,
+                period_start=p_start,
+                period_end=p_end,
+                answer=INSUFFICIENT_KNOWLEDGE_ANSWER,
+                citations=[],
+            )
 
         res = GroundedGenerator.generate_answer(
             req.question, retrieved, f"{p_start} đến {p_end}", deadline=deadline
@@ -216,7 +232,7 @@ def draft_document(req: GenerateDraftRequest):
         valid_start, valid_end = _validate_draft_period(req.period_start, req.period_end)
         retrieval_query = build_draft_retrieval_query(req.snapshot_data, req.template_schema)
         retrieved = TemporalRetriever.retrieve(
-            query=retrieval_query, period_start=valid_start, period_end=valid_end
+            query=retrieval_query, period_start=valid_start, period_end=valid_end, limit=DRAFT_RETRIEVAL_LIMIT
         )
         retrieved = prioritize_draft_hits(retrieved, req.snapshot_data, req.template_schema)
         context = format_context_chunks(retrieved)
