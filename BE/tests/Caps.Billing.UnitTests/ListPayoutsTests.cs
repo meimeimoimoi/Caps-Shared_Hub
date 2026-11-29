@@ -89,6 +89,11 @@ public sealed class ListPayoutsTests
             CancellationToken ct
         ) => throw new NotSupportedException();
 
+        public Task<IReadOnlyList<Guid>> ListUnsentIdsForAsync(
+            Guid recipientUserId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
         public Task<int> CountAsync(PayoutFilter filter, CancellationToken ct) =>
             Task.FromResult(25);
 
