@@ -8,6 +8,7 @@ public sealed partial class ReviewCase
     public const string LateViolation = "LATE";
     public const string WithdrewViolation = "WITHDREW";
     public const string NoDeliveryViolation = "NO_DELIVERY";
+    public const string DisputeUpheldViolation = "DISPUTE_UPHELD";
 
     /// <summary>
     /// The violation a step records against the expert (2026-11-20), or null. Lateness is measured against the
@@ -20,6 +21,8 @@ public sealed partial class ReviewCase
             ReviewCaseStatus.ExpertDeclined when change.Note == ExpertWithdrew => WithdrewViolation,
             ReviewCaseStatus.AwaitingAcceptance when DeliveredAt > DeliveryDeadline =>
                 LateViolation,
+            // An upheld dispute counts like Amazon's lost A-to-z claims; a rejected or withdrawn one does not
+            ReviewCaseStatus.Resolved when DisputeRefundPct > 0 => DisputeUpheldViolation,
             _ => null,
         };
 
