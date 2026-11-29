@@ -1,12 +1,14 @@
 import hashlib
 import json
 import logging
+import time
 from typing import Any
 
 from fastapi import HTTPException
 
 from app.core.ai_response import parse_ai_response
 from app.core.cit_math import parse_numeric_scalar
+from app.core.debug_trace import record_attempt, record_verdict
 from app.core.legal_params import parse_rate_schedule
 from app.core.models import llm_model
 from app.modules.drafting.prompts import NO_APPROVED_LEGAL_BASIS_NOTE, build_draft_prompt
@@ -260,10 +262,15 @@ class DocumentDrafter:
                 derived_tax_info=derived_tax_info or None,
                 retry_note=retry_note,
             )
+            llm_started = time.perf_counter()
             res = llm_model.invoke(prompt)
+            record_attempt(
+                attempt + 1, str(res.content or ""), (time.perf_counter() - llm_started) * 1000, retry_note=retry_note
+            )
             try:
                 raw_draft_content = parse_ai_response(res.content, DraftContent).root
             except HTTPException:
+                record_verdict(attempt + 1, "invalid_json", "Draft was not valid JSON")
                 if draft_content is not None:
                     # An invalid redraft must not fail the request; the first draft keeps its flags.
                     logger.info("Redraft was not valid JSON; keeping the first draft")
@@ -300,6 +307,12 @@ class DocumentDrafter:
                     unauthorized.append(rate)
             off_topic = off_topic_expense(draft_content, snapshot_data)
             rate_issue = find_contradicted_tax_rate(draft_content, derived_tax_info or None)
+            for code, reason in (
+                ("unauthorized_numbers", ", ".join(unauthorized) if unauthorized else None),
+                ("off_topic_expense", off_topic),
+                ("contradicted_tax_rate", rate_issue.description if rate_issue is not None else None),
+            ):
+                record_verdict(attempt + 1, code, reason, passed=not reason)
             if (not unauthorized and not off_topic and rate_issue is None) or attempt == 1:
                 break
             notes: list[str] = []
