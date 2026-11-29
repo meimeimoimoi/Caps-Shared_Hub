@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   CreditCard,
   FileText,
+  Lock,
   LayoutDashboard,
   Flag,
   ShieldQuestion,
@@ -77,6 +78,7 @@ interface AdminLayoutProps extends ShellPageProps {
     | 'escrow'
     | 'pricing'
     | 'users'
+    | 'lockedAccounts'
     | 'account'
   pendingCount: number
   disputeCount?: number
@@ -86,6 +88,8 @@ interface AdminLayoutProps extends ShellPageProps {
   approvalPendingCount?: number
   /** Expert excuse requests waiting for a decision */
   excuseRequestCount?: number
+  /** Locked accounts whose owner sent an explanation */
+  appealCount?: number
   /** The users endpoint is not on the server yet */
   usersUnavailable?: boolean
   /** Payouts and refunds that failed and need a retry */
@@ -103,6 +107,7 @@ export function AdminLayout({
   approvalOverdueCount,
   approvalPendingCount,
   excuseRequestCount,
+  appealCount,
   usersUnavailable,
   payoutFailedCount,
   pricingUnavailable,
@@ -235,6 +240,16 @@ export function AdminLayout({
           active: section === 'users',
         },
         {
+          label: t('navigation.lockedAccounts'),
+          icon: Lock,
+          to: '/admin/users/locked',
+          lockedHint: usersUnavailable
+            ? t('navigation.notConnected')
+            : undefined,
+          active: section === 'lockedAccounts',
+          badge: appealCount,
+        },
+        {
           label: t('navigation.accounts'),
           icon: UserRound,
           to: '/admin/account',
@@ -258,6 +273,7 @@ export function AdminLayout({
     '/admin/escrow',
     '/admin/pricing',
     '/admin/users',
+    '/admin/users/locked',
   ]
   const allowed = allGroups
     .map((g) => ({

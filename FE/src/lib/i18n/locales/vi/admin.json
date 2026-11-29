@@ -39,7 +39,28 @@
     "feesAndPolicy": "Cấu hình & phí",
     "notConnected": "Chưa kết nối",
     "soonGroup": "Sắp có",
-    "excuseRequests": "Đơn xin miễn vi phạm"
+    "excuseRequests": "Đơn xin miễn vi phạm",
+    "lockedAccounts": "Tài khoản bị khóa"
+  },
+  "locked": {
+    "title": "Tài khoản bị khóa",
+    "help": "Các tài khoản đang bị khóa, kèm lý do khóa và giải trình của chủ tài khoản. Tài khoản đã gửi giải trình được xếp lên đầu. Đồng ý thì mở khóa kèm lý do; giữ khóa thì trả lời người dùng qua email.",
+    "filter": "Hiển thị",
+    "filters": { "all": "Tất cả", "waiting": "Giải trình chờ xem", "answered": "Đã trả lời", "silent": "Chưa gửi giải trình" },
+    "loading": "Đang tải…",
+    "none": "Không có tài khoản nào đang bị khóa.",
+    "appealed": "Có giải trình chờ xem",
+    "noAppeal": "Chưa gửi giải trình",
+    "lockedAt": "Khóa lúc",
+    "appealedAt": "Giải trình lúc",
+    "answered": "Đã trả lời, giữ khóa",
+    "answeredAt": "Trả lời lúc",
+    "answer": "Trả lời của quản trị viên",
+    "message": "Nội dung gửi người dùng",
+    "keepLock": "Giữ khóa và trả lời",
+    "kept": "Đã giữ khóa và gửi trả lời cho {{email}}.",
+    "unlock": "Mở khóa",
+    "unlocked": "Đã mở khóa {{email}}."
   },
   "dashboard": {
     "title": "Tổng quan",
@@ -126,6 +147,10 @@
     "label": "Thông báo",
     "pending": "{{count}} hồ sơ chuyên gia chờ đánh giá năng lực",
     "refundFailed": "{{count}} khoản hoàn tiền cho khách bị lỗi",
+    "appeals_one": "{{count}} giải trình khóa tài khoản đang chờ xem",
+    "appeals_other": "{{count}} giải trình khóa tài khoản đang chờ xem",
+    "expertReports_one": "{{count}} báo cáo chuyên gia đang chờ xử lý",
+    "expertReports_other": "{{count}} báo cáo chuyên gia đang chờ xử lý",
     "excuseRequests_one": "{{count}} đơn xin miễn vi phạm đang chờ xét",
     "excuseRequests_other": "{{count}} đơn xin miễn vi phạm đang chờ xét",
     "disputesOverdue_one": "{{count}} khiếu nại đã quá hạn quyết định",
@@ -936,6 +961,7 @@
     }
   },
   "users": {
+    "appealWaiting": "Có giải trình chờ xem",
     "title": "Người dùng",
     "description": "Mọi tài khoản trên nền tảng. Khóa tài khoản để chặn đăng nhập; dữ liệu và lịch sử của họ vẫn được giữ.",
     "role": {

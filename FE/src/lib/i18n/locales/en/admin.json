@@ -39,7 +39,28 @@
     "feesAndPolicy": "Fees & policy",
     "notConnected": "Not connected yet",
     "soonGroup": "Coming soon",
-    "excuseRequests": "Violation excuse requests"
+    "excuseRequests": "Violation excuse requests",
+    "lockedAccounts": "Locked accounts"
+  },
+  "locked": {
+    "title": "Locked accounts",
+    "help": "Accounts that are locked, with the lock reason and the owner's explanation. Explained ones come first. Unlock with a reason if you agree; to keep the lock, reply to the user by email.",
+    "filter": "Show",
+    "filters": { "all": "All", "waiting": "Waiting for review", "answered": "Answered", "silent": "Not explained" },
+    "loading": "Loading…",
+    "none": "No accounts are locked.",
+    "appealed": "Appeal waiting",
+    "noAppeal": "No explanation yet",
+    "lockedAt": "Locked at",
+    "appealedAt": "Explained at",
+    "answered": "Answered, lock kept",
+    "answeredAt": "Answered at",
+    "answer": "Admin's answer",
+    "message": "Message to the user",
+    "keepLock": "Keep locked and answer",
+    "kept": "Lock kept; the answer was sent to {{email}}.",
+    "unlock": "Unlock",
+    "unlocked": "{{email}} unlocked."
   },
   "dashboard": {
     "title": "Overview",
@@ -131,6 +152,10 @@
     "label": "Notifications",
     "pending": "{{count}} Expert applications awaiting capability review",
     "refundFailed": "{{count}} client refunds failed",
+    "appeals_one": "{{count}} suspension appeal waiting",
+    "appeals_other": "{{count}} suspension appeals waiting",
+    "expertReports_one": "{{count}} expert report waiting",
+    "expertReports_other": "{{count}} expert reports waiting",
     "excuseRequests_one": "{{count}} violation excuse request waiting",
     "excuseRequests_other": "{{count}} violation excuse requests waiting",
     "disputesOverdue_one": "{{count}} dispute is past its decision deadline",
@@ -945,6 +970,7 @@
     }
   },
   "users": {
+    "appealWaiting": "Appeal waiting",
     "title": "Users",
     "description": "Every account on the platform. Locking an account blocks sign-in; their data and history are kept.",
     "role": {
