@@ -813,6 +813,7 @@
       "kind": {
         "LATE": "Giao trễ",
         "WITHDREW": "Nhận rồi tự hủy",
+        "DISPUTE_UPHELD": "Khiếu nại được chấp nhận",
         "NO_DELIVERY": "Không bàn giao"
       },
       "plus_one": "+{{count}} điểm",
