@@ -46,3 +46,10 @@ export interface CollectionOverview {
   sources: CollectionSource[]
   runs: CollectionRun[]
 }
+
+/** Body of POST /crawl-jobs: topN newest per document type, or every result with all */
+export interface RunInput {
+  sources: string[]
+  topN?: number
+  all?: boolean
+}

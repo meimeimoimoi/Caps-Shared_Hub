@@ -7,7 +7,7 @@ import {
 } from '../api/sourcesApi'
 import { sourcesKeys } from '../api/queryKeys'
 import type { Frequency } from '../constants'
-import type { SourceInput } from '../types'
+import type { RunInput, SourceInput } from '../types'
 
 export function useCollection() {
   const qc = useQueryClient()
@@ -25,7 +25,7 @@ export function useCollection() {
     isLoading: query.isLoading,
     error: query.error,
     saveSchedule: (f: Frequency) => saveSchedule(f).then(refresh),
-    runNow: () => runCollectionNow().then(refresh),
+    runNow: (input: RunInput) => runCollectionNow(input).then(refresh),
     saveSource: (input: SourceInput, id?: string) =>
       saveSource(input, id).then(refresh),
   }
