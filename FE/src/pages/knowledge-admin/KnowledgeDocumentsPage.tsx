@@ -1,6 +1,6 @@
 import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
@@ -13,20 +13,21 @@ export default function KnowledgeDocumentsPage() {
   const { t } = useTranslation('knowledge')
   const [uploadOpen, setUploadOpen] = useState(false)
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const nav = useKnowledgeNav()
-  const docs = useReviewQueue('collect') // 'collect' includes every document.
+  const docs = useReviewQueue('collect', searchParams.get('q') ?? '') // 'collect' includes every document.
 
   return (
     <KnowledgeLayout
       {...nav}
       section="documents"
-      breadcrumb="Tất cả văn bản"
+      breadcrumb="Phiên bản trong kho"
       search={docs.query}
       onSearchChange={docs.setQuery}
     >
       <PageHeader
-        title="Tất cả văn bản"
-        help="Mọi văn bản trong kho tri thức, ở bất kỳ bước nào. Bấm số hiệu để xem phiên bản, đoạn đã index và trạng thái AI/RAG."
+        title="Phiên bản trong kho"
+        help="Mỗi lần cào hoặc upload tạo một phiên bản. Theo dõi phiên bản đang ở bước nào (chờ duyệt, đã index, lỗi index). Hiệu lực và quan hệ sửa đổi xem ở Văn bản pháp luật."
       />
 
       <div className="mt-8">

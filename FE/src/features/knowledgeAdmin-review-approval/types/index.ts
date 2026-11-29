@@ -121,6 +121,8 @@ export interface IndexedChunk {
 
 export interface DocumentDetail {
   id: string
+  /** Absent in mock data */
+  legalSourceId?: string
   number: string
   title: string
   docType: string

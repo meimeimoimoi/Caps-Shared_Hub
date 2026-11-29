@@ -43,7 +43,7 @@ export default function KnowledgeDocumentPage() {
       section="documents"
       breadcrumb={
         <>
-          Tất cả văn bản
+          Phiên bản trong kho
           {doc && (
             <>
               {' '}
@@ -121,6 +121,14 @@ function DocumentView({
           ['Index lúc', doc.rag ? formatDateTime(doc.rag.indexedAt) : 'Chưa index'],
         ]}
       />
+      {doc.legalSourceId && (
+        <Link
+          to={`/knowledge/legal-sources/${doc.legalSourceId}`}
+          className="mt-3 inline-block"
+        >
+          Xem hiệu lực và quan hệ sửa đổi
+        </Link>
+      )}
       <div className="mt-8">
         <DocumentTimeline timeline={doc.timeline} />
       </div>

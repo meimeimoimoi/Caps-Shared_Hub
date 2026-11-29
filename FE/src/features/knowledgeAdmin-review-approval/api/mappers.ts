@@ -11,6 +11,7 @@ import type {
 /** A document version in ingestion's review queue (DocumentSummaryResponse) */
 export interface DocumentSummaryDto {
   id: string
+  legalSourceId: string
   documentNumber: string
   docType: string
   title: string
@@ -27,6 +28,7 @@ export interface DocumentSummaryDto {
 /** One version for the split-screen review (DocumentPreviewResponse) */
 export interface DocumentPreviewDto {
   id: string
+  legalSourceId: string
   documentNumber: string
   docType: string
   issuingAuthority: string | null
@@ -214,6 +216,7 @@ export function toDocumentDetail(p: DocumentPreviewDto): DocumentDetail {
   const indexed = p.status === 'INDEXED' ? p.approvedAt : null
   return {
     id: p.id,
+    legalSourceId: p.legalSourceId,
     number: p.documentNumber,
     title: p.title,
     docType: p.docType,

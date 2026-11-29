@@ -11,9 +11,9 @@ import { knowledgeKeys } from '../api/queryKeys'
 import type { QueueFilter } from '../constants'
 
 /** stage do trang quyết định (vd. lấy từ URL); 'collect' = mọi văn bản */
-export function useReviewQueue(stage: QueueFilter) {
+export function useReviewQueue(stage: QueueFilter, initialQuery = '') {
   const qc = useQueryClient()
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initialQuery)
 
   const summary = useQuery({
     queryKey: knowledgeKeys.summary(),
