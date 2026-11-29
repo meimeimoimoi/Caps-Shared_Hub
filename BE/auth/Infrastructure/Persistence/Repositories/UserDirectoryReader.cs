@@ -61,7 +61,9 @@ public sealed class UserDirectoryReader(AuthDbContext db) : IUserDirectoryReader
             x.RefreshTokens.Max(t => (DateTimeOffset?)t.IssuedAt),
             x.SuspendedReason,
             x.SuspendedAt,
-            x.Phone
+            x.Phone,
+            x.AppealText,
+            x.AppealedAt
         ));
 
     private static ManagedUserResponse ToResponse(Row x) =>
@@ -75,7 +77,9 @@ public sealed class UserDirectoryReader(AuthDbContext db) : IUserDirectoryReader
             x.LastSignInAt,
             x.SuspendedReason,
             x.SuspendedAt,
-            x.Phone
+            x.Phone,
+            x.AppealText,
+            x.AppealedAt
         );
 
     private sealed record Row(
@@ -88,6 +92,8 @@ public sealed class UserDirectoryReader(AuthDbContext db) : IUserDirectoryReader
         DateTimeOffset? LastSignInAt,
         string? SuspendedReason,
         DateTimeOffset? SuspendedAt,
-        string? Phone
+        string? Phone,
+        string? AppealText,
+        DateTimeOffset? AppealedAt
     );
 }

@@ -8,6 +8,7 @@ namespace Caps.Contracts;
 /// </summary>
 /// <param name="Code">6-digit code entered on the website (verification emails only); null for older messages.</param>
 /// <param name="CodeExpiresAt">Code expiry, shorter than the link expiry.</param>
+/// <param name="Reason">Why the account was suspended (APPEAL emails only).</param>
 public sealed record AuthEmailRequestedEvent(
     Guid Id,
     string Email,
@@ -15,7 +16,8 @@ public sealed record AuthEmailRequestedEvent(
     string Link,
     DateTimeOffset ExpiresAt,
     string? Code = null,
-    DateTimeOffset? CodeExpiresAt = null
+    DateTimeOffset? CodeExpiresAt = null,
+    string? Reason = null
 );
 
 /// <summary>
@@ -24,9 +26,26 @@ public sealed record AuthEmailRequestedEvent(
 /// </summary>
 /// <param name="Id">Event id, also used to ignore a redelivered message.</param>
 /// <param name="Status">The new account status, same values as the token's account_status claim.</param>
+/// <param name="Email">The account's email, so the owner can be told of a suspension.</param>
+/// <param name="Reason">Why a System Admin suspended the account; null for any other status.</param>
 public sealed record AccountStatusChangedEvent(
     Guid Id,
     Guid UserId,
     string Status,
-    DateTimeOffset ChangedAt
+    DateTimeOffset ChangedAt,
+    string? Email = null,
+    string? Reason = null
+);
+
+/// <summary>
+/// A suspended account's owner sent their explanation. Published by auth through its outbox; the notification
+/// service emails the operations inbox (Notifications:DisputeEmail).
+/// </summary>
+public sealed record AccountAppealedEvent(
+    Guid Id,
+    Guid UserId,
+    string Email,
+    string? Reason,
+    string Appeal,
+    DateTimeOffset OccurredAt
 );

@@ -1,9 +1,13 @@
+using Caps.Auth.Application.Abstractions.Email;
 using Caps.Auth.Application.Abstractions.Messaging;
 using Caps.Auth.Application.Abstractions.Persistence;
 using Caps.Auth.Application.Common;
 using Caps.Auth.Application.DTOs.Responses;
 using Caps.Auth.Domain;
+using Caps.Auth.Domain.Users;
+using Caps.Auth.Domain.Verification;
 using Caps.Common.Application;
+using Caps.Contracts;
 
 namespace Caps.Auth.Application.Features.Users;
 
@@ -22,7 +26,10 @@ public sealed class SuspendUserHandler(
     IAccountEventOutbox accountEvents,
     IAuditTrail audit,
     IUnitOfWork unitOfWork,
-    TimeProvider clock
+    TimeProvider clock,
+    IVerificationTokenRepository tokens,
+    IAuthEmailOutbox emails,
+    AuthOptions options
 ) : ICommandHandler<SuspendUserCommand, ManagedUserResponse>
 {
     public async Task<ManagedUserResponse> HandleAsync(
@@ -32,7 +39,31 @@ public sealed class SuspendUserHandler(
     {
         await using var tx = await unitOfWork.BeginTransactionAsync(ct);
         var user = await users.LockAsync(command.UserId, ct) ?? throw AuthErrors.UserNotFound();
-        user.Suspend(command.AdminUserId, command.Reason, clock.GetUtcNow());
+        var now = clock.GetUtcNow();
+        user.Suspend(command.AdminUserId, command.Reason, now);
+        // A one-time link lets the locked-out owner explain without signing in
+        await tokens.InvalidateUnusedAsync(user.Id, VerificationPurpose.Appeal, now, ct);
+        var raw = OpaqueTokens.NewSecret();
+        var expires = now.AddDays(User.AppealDays);
+        tokens.Add(
+            VerificationToken.Create(
+                user.Id,
+                VerificationPurpose.Appeal,
+                OpaqueTokens.Hash(raw),
+                now,
+                expires
+            )
+        );
+        emails.Enqueue(
+            new AuthEmailRequestedEvent(
+                Guid.NewGuid(),
+                user.Email,
+                VerificationPurpose.Appeal,
+                options.FrontendUrl.TrimEnd('/') + "/appeal#token=" + raw,
+                expires,
+                Reason: user.SuspendedReason
+            )
+        );
         await sessions.RevokeAllAsync(user, ct);
         accountEvents.StatusChanged(user);
         audit.Record(

@@ -169,6 +169,36 @@ public sealed class UserTests
         Assert.Null(user.SuspendedReason);
     }
 
+    [Fact]
+    public void A_suspended_owner_explains_once_per_suspension()
+    {
+        var user = NewUser();
+        const string text = "  I never asked anyone to pay outside the platform.  ";
+        Assert.Equal(
+            "APPEAL_NOT_ALLOWED",
+            Assert.Throws<AppException>(() => user.Appeal(text, Now)).Code
+        );
+
+        user.Suspend(Guid.NewGuid(), "Repeated spam reports", Now);
+        Assert.Equal(
+            "APPEAL_INVALID",
+            Assert.Throws<AppException>(() => user.Appeal("too short", Now)).Code
+        );
+        user.Appeal(text, Now.AddHours(1));
+
+        Assert.Equal(text.Trim(), user.AppealText);
+        Assert.Equal(Now.AddHours(1), user.AppealedAt);
+        Assert.Equal(
+            "APPEAL_NOT_ALLOWED",
+            Assert.Throws<AppException>(() => user.Appeal(text, Now)).Code
+        );
+
+        // Reinstating clears it, so a later suspension can be explained again
+        user.Reinstate("Appeal reviewed and accepted", Now.AddDays(1));
+        Assert.Null(user.AppealText);
+        Assert.Null(user.AppealedAt);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("   ")]
