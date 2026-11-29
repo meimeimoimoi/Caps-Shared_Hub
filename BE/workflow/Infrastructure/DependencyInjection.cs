@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<IInputSnapshotRepository, InputSnapshotRepository>();
         services.AddScoped<IInfoRequestRepository, InfoRequestRepository>();
         services.AddScoped<IReviewDisputeRepository, ReviewDisputeRepository>();
+        services.AddScoped<IExpertReportRepository, ExpertReportRepository>();
         services.AddScoped<IReviewAttachmentRepository, ReviewAttachmentRepository>();
         services.AddSingleton<IObjectStorage, S3ObjectStorage>();
         services.AddSingleton<IDocumentFileExporter, DocumentFileExporter>();

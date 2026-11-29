@@ -368,6 +368,13 @@
       "submit": "Gửi khiếu nại",
       "bodyHold": "Khoản thanh toán được giữ nguyên cho tới khi có quyết định giải quyết tranh chấp."
     },
+    "reportExpert": {
+      "title": "Báo cáo chuyên gia",
+      "body": "Dùng khi bạn nghi chuyên gia gian lận hoặc lạm dụng (ví dụ đòi thanh toán ngoài nền tảng, giả mạo kết quả). Bộ phận vận hành sẽ xem xét; chuyên gia không được thông báo. Mỗi hồ sơ báo cáo một lần.",
+      "description": "Điều gì đã xảy ra",
+      "descriptionHint": "Mô tả cụ thể, từ 20 đến 2.000 ký tự.",
+      "submit": "Gửi báo cáo"
+    },
     "challenge": {
       "title": "Khiếu nại quyết định chấm dứt",
       "body": "Khiếu nại được xử lý như một tranh chấp riêng. Hồ sơ vẫn ở trạng thái chấm dứt; khoản thanh toán được giữ nguyên tới khi có quyết định.",
@@ -377,6 +384,7 @@
     }
   },
   "toast": {
+    "expertReported": "Đã gửi báo cáo. Bộ phận vận hành sẽ xem xét.",
     "paid": "Thanh toán thành công. Khoản tiền đang được giữ hộ.",
     "answered": "Đã gửi phản hồi. Hồ sơ quay lại trạng thái đang thẩm định.",
     "accepted": "Đã nghiệm thu. Hồ sơ hoàn tất.",
@@ -620,6 +628,8 @@
     "count_other": "{{count}} tệp đã chọn"
   },
   "errors": {
+    "EXPERT_ALREADY_REPORTED": "Bạn đã báo cáo hồ sơ này rồi.",
+    "REPORT_REASON_INVALID": "Mô tả từ 20 đến 2.000 ký tự.",
     "failed": "Không thực hiện được. Vui lòng thử lại.",
     "INSUFFICIENT_CREDITS": "Số dư ví không đủ. Hãy nạp thêm credit rồi thanh toán lại.",
     "CASE_STATUS_INVALID": "Hồ sơ đã chuyển sang bước khác. Tải lại trang để xem trạng thái mới.",
@@ -666,6 +676,7 @@
     "ATTACHMENT_NOT_REMOVABLE": "Chỉ gỡ được tệp của chính bạn: chuyên gia gỡ được trước khi bàn giao, còn lại trong 15 phút sau khi tải lên; không gỡ được khi đang có khiếu nại."
   },
   "live": {
+    "reportExpert": "Báo cáo chuyên gia",
     "loading": "Đang tải hồ sơ",
     "theExpert": "Chuyên gia",
     "request": "Yêu cầu của bạn",

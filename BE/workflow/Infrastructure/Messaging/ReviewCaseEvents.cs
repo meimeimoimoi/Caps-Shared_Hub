@@ -214,6 +214,24 @@ public sealed class OutboxReviewCaseEvents(WorkflowDbContext db, TimeProvider cl
             ct
         );
 
+    public Task ExpertReportedAsync(
+        ReviewCase reviewCase,
+        ExpertReport report,
+        CancellationToken ct
+    ) =>
+        PublishAsync(
+            new ExpertReportedEvent(
+                report.Id,
+                reviewCase.Id,
+                reviewCase.ExpertUserId,
+                reviewCase.ExpertEmail,
+                report.Reason,
+                report.CreatedAt
+            ),
+            reviewCase.Id,
+            ct
+        );
+
     // Saved with the step by the caller's SaveChanges; the event id doubles as the row id
     private Task PublishAsync<T>(T message, Guid caseId, CancellationToken ct)
         where T : class

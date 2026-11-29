@@ -26,6 +26,7 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
     public DbSet<ReviewTask> ReviewTasks => Set<ReviewTask>();
     public DbSet<InfoRequest> InfoRequests => Set<InfoRequest>();
     public DbSet<ReviewDispute> ReviewDisputes => Set<ReviewDispute>();
+    public DbSet<ExpertReport> ExpertReports => Set<ExpertReport>();
     public DbSet<ReviewAttachment> ReviewAttachments => Set<ReviewAttachment>();
     public DbSet<ReviewStatusHistory> ReviewStatusHistories => Set<ReviewStatusHistory>();
     public DbSet<CaseMessage> CaseMessages => Set<CaseMessage>();
@@ -553,6 +554,34 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
                 .WithMany()
                 .HasForeignKey(x => x.ReviewCaseId)
                 .HasConstraintName("fk_review_dispute_case");
+        });
+
+        // ExpertReport: a client's report about the expert of their case, one per case
+        modelBuilder.Entity<ExpertReport>(e =>
+        {
+            e.ToTable("expert_report", "review");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.ReviewCaseId).HasColumnName("review_case_id");
+            e.Property(x => x.ExpertUserId).HasColumnName("expert_user_id");
+            e.Property(x => x.ReporterUserId).HasColumnName("reporter_user_id");
+            e.Property(x => x.Reason)
+                .HasColumnName("reason")
+                .HasMaxLength(ExpertReport.MaxReasonLength)
+                .IsRequired();
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.ClosedBy).HasColumnName("closed_by");
+            e.Property(x => x.ClosedAt).HasColumnName("closed_at");
+            e.Property(x => x.Outcome)
+                .HasColumnName("outcome")
+                .HasMaxLength(ExpertReport.MaxReasonLength);
+            e.Ignore(x => x.IsOpen);
+
+            e.HasIndex(x => x.ReviewCaseId).IsUnique().HasDatabaseName("ux_expert_report_case");
+            e.HasOne<ReviewCase>()
+                .WithMany()
+                .HasForeignKey(x => x.ReviewCaseId)
+                .HasConstraintName("fk_expert_report_case");
         });
 
         // ReviewAttachment

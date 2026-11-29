@@ -250,6 +250,11 @@ export function UserDrawer({
       {user.lockReason && (
         <dl className="bg-danger-soft text-sm mt-4 rounded-xl px-5">
           <Row label={t('users.drawer.lockReason')}>{user.lockReason}</Row>
+          {user.appeal && (
+            <Row label={t('users.drawer.appeal')}>
+              <span className="whitespace-pre-wrap">{user.appeal}</span>
+            </Row>
+          )}
         </dl>
       )}
       {isSelf && (

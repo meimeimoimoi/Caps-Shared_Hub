@@ -99,6 +99,10 @@ export const openCaseDispute = (
     })
   )
 
+/** The client reports the case's expert for suspected fraud or abuse; staff review it, the expert is not told */
+export const reportCaseExpert = (id: string, reason: string) =>
+  api.post(`${base}/${id}/report`, { reason })
+
 export const addDisputeStatement = (id: string, message: string) =>
   unwrap(
     api.post<Envelope<DisputeDto>>(`${base}/${id}/dispute/statement`, {

@@ -155,11 +155,16 @@ export function EarlyCancelDialog({
   )
 }
 
-/** Challenge a USER_NON_RESPONSE termination; opens a separate dispute and the case stays TERMINATED */
+/**
+ * Challenge a USER_NON_RESPONSE termination (a separate dispute; the case stays TERMINATED), or report the
+ * expert for suspected fraud or abuse: both are one free-text reason of 20 to 2000 characters.
+ */
 export function ChallengeDialog({
+  kind = 'challenge',
   onSubmit,
   onClose,
 }: {
+  kind?: 'challenge' | 'reportExpert'
   onSubmit: (description: string) => void
   onClose: () => void
 }) {
@@ -171,8 +176,8 @@ export function ChallengeDialog({
 
   return (
     <Modal
-      title={t('dialogs.challenge.title')}
-      description={t('dialogs.challenge.body')}
+      title={t(`dialogs.${kind}.title`)}
+      description={t(`dialogs.${kind}.body`)}
       onClose={onClose}
       onSubmit={() => {
         setSubmitted(true)
@@ -184,15 +189,15 @@ export function ChallengeDialog({
             {t('common:actions.cancel')}
           </button>
           <button type="submit" className="btn btn-press btn-primary">
-            {t('dialogs.challenge.submit')}
+            {t(`dialogs.${kind}.submit`)}
           </button>
         </>
       }
     >
       <FormField
-        label={t('dialogs.challenge.description')}
+        label={t(`dialogs.${kind}.description`)}
         htmlFor={`${id}-desc`}
-        help={t('dialogs.challenge.descriptionHint')}
+        help={t(`dialogs.${kind}.descriptionHint`)}
         error={textError ? t('dialogs.report.descriptionRequired') : undefined}
         errorId={`${id}-error`}
         className="mt-5 mb-0"

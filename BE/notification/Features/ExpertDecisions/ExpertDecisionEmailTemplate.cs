@@ -312,6 +312,39 @@ public static class ExpertDecisionEmailTemplate
         return Render(copy, "Quản trị viên", email, m.OccurredAt, link, []);
     }
 
+    public static Content BuildExpertReported(ExpertReportedEvent m, string email, string link)
+    {
+        var copy = new Copy(
+            $"Khách hàng báo cáo chuyên gia – {Brand}",
+            "Có báo cáo về chuyên gia",
+            $"Khách hàng của case {m.ReviewCaseId.ToString()[..8]} báo cáo chuyên gia {m.ExpertEmail ?? m.ExpertUserId.ToString()} có dấu hiệu gian lận hoặc lạm dụng. Vui lòng xem xét: giữ payout của chuyên gia nếu cần, và báo System Admin nếu phải khóa tài khoản.",
+            "Mở báo cáo"
+        );
+        return Render(
+            copy,
+            "Quản trị viên",
+            email,
+            m.OccurredAt,
+            link,
+            [new Issue("Nội dung báo cáo", "", m.Reason)]
+        );
+    }
+
+    public static Content BuildAccountAppealed(AccountAppealedEvent m, string email, string link)
+    {
+        var copy = new Copy(
+            $"Giải trình khóa tài khoản – {Brand}",
+            "Có giải trình mới",
+            $"Tài khoản {m.Email} đã gửi giải trình cho quyết định khóa. Vui lòng xem xét, mở khóa hoặc giữ nguyên, rồi trả lời người dùng qua email.",
+            "Mở trang người dùng"
+        );
+        var lines = new List<Issue>();
+        if (!string.IsNullOrWhiteSpace(m.Reason))
+            lines.Add(new Issue("Lý do khóa", "", m.Reason));
+        lines.Add(new Issue("Giải trình", "", m.Appeal));
+        return Render(copy, "Quản trị viên", email, m.OccurredAt, link, lines);
+    }
+
     public static Content BuildPayoutDigest(PayoutDigestEvent m, string email, string link)
     {
         var lines = new List<Issue>();

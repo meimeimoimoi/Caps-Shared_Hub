@@ -11,3 +11,9 @@ public sealed record ResolveDisputeRequest(short RefundPct, string? Note);
 
 /// <summary>Why the admin needs one more decision window (at least 10 characters).</summary>
 public sealed record ExtendDisputeRequest(string? Reason);
+
+/// <summary>Why the client suspects the expert of fraud or abuse (20 to 2000 characters).</summary>
+public sealed record ReportExpertRequest(string? Reason);
+
+/// <summary>What staff did about the report (at least 10 characters).</summary>
+public sealed record CloseExpertReportRequest(string? Outcome);

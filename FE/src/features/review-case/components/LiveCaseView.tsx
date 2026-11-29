@@ -6,7 +6,11 @@ import { DecisionBar } from '@/components/ui/actions/decision-bar'
 import { Toast } from '@/components/ui/feedback/toast'
 import { CaseHeader } from '@/components/ui/layout/case-header'
 import { useAuthStore } from '@/features/auth'
-import { openCaseDispute, reviewCaseActions } from '../api/reviewCaseApi'
+import {
+  openCaseDispute,
+  reportCaseExpert,
+  reviewCaseActions,
+} from '../api/reviewCaseApi'
 import { useCaseError, useCaseRun, useLiveCase } from '../hooks/useReviewCases'
 import { ExtensionStatus } from './CaseExtension'
 import type { CaseStatus } from '../types'
@@ -15,7 +19,12 @@ import { CaseAside } from './CaseAside'
 import { CaseAttachments } from './CaseAttachments'
 import { RevisedContentView } from './RevisedContentView'
 import { CaseChat } from './CaseChat'
-import { AcceptDialog, EarlyCancelDialog, ReportDialog } from './CaseDialogs'
+import {
+  AcceptDialog,
+  ChallengeDialog,
+  EarlyCancelDialog,
+  ReportDialog,
+} from './CaseDialogs'
 import { CasePanel, type PanelActions } from './CasePanel'
 import { ReviewResultView } from './ReviewResultView'
 import { SettlementReceipt } from './SettlementReceipt'
@@ -43,6 +52,8 @@ const CHAT_STATUSES: CaseStatus[] = [
   'AWAITING_ACCEPTANCE',
 ]
 const UPLOAD_STATUSES: CaseStatus[] = [...CHAT_STATUSES, 'DISPUTED']
+// Before payment no expert has worked on the case, so there is nobody to report
+const REPORT_HIDDEN: CaseStatus[] = ['AWAITING_PAYMENT', 'CANCELLED_UNPAID']
 
 /** The client's page of a real case: every action goes to the workflow API. */
 export function LiveCaseView({ caseId }: { caseId: string }) {
@@ -60,7 +71,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
   const { run, busy } = useCaseRun()
   const toMessage = useCaseError()
   const [dialog, setDialog] = useState<
-    'accept' | 'earlyCancel' | 'report' | null
+    'accept' | 'earlyCancel' | 'report' | 'reportExpert' | null
   >(null)
   const [toast, setToast] = useState<string | null>(null)
   const expire = useCallback(() => void refetch(), [refetch])
@@ -131,6 +142,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
       | 'disputeWithdrawn'
       | 'extensionAccepted'
       | 'extensionDeclined'
+      | 'expertReported'
   ) =>
     run(action, {
       onSuccess: () => {
@@ -256,6 +268,16 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
             requesterUserId={dto.requesterUserId}
             sourceFileName={dto.sourceContent ? null : (dto.sourceFileName ?? undefined)}
           />
+          {!REPORT_HIDDEN.includes(c.status) && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setDialog('reportExpert')}
+              className="text-fg-muted hover:text-danger text-sm underline underline-offset-2"
+            >
+              {t('live.reportExpert')}
+            </button>
+          )}
         </div>
       </div>
 
@@ -313,6 +335,15 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
               () => openCaseDispute(caseId, issue, description),
               'disputed'
             )
+          }
+        />
+      )}
+      {dialog === 'reportExpert' && (
+        <ChallengeDialog
+          kind="reportExpert"
+          onClose={() => setDialog(null)}
+          onSubmit={(reason) =>
+            perform(() => reportCaseExpert(caseId, reason), 'expertReported')
           }
         />
       )}

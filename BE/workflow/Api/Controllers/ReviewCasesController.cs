@@ -341,6 +341,24 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
         return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
     }
 
+    /// <summary>The client reports the expert of the case for suspected fraud or abuse.</summary>
+    /// <remarks>Once per case. Staff review it outside the case (hold the payout, lock the account); the expert is not told.</remarks>
+    /// <response code="204">Reported.</response>
+    /// <response code="400">REPORT_REASON_INVALID.</response>
+    /// <response code="404">REVIEW_CASE_NOT_FOUND (also for the expert).</response>
+    /// <response code="409">EXPERT_ALREADY_REPORTED.</response>
+    [HttpPost("{caseId:guid}/report")]
+    public async Task<IActionResult> ReportExpert(
+        Guid caseId,
+        ReportExpertRequest request,
+        [FromServices] ICommandHandler<ReportExpertCommand> handler,
+        CancellationToken ct
+    )
+    {
+        await handler.HandleAsync(new(UserId, caseId, request.Reason), ct);
+        return NoContent();
+    }
+
     /// <summary>Downloads the uploaded file the case reviews.</summary>
     /// <remarks>Client always; expert once the case is paid. Versions built in the app have no file.</remarks>
     /// <response code="200">The file bytes.</response>

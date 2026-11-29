@@ -67,4 +67,8 @@ public interface IReviewCaseEvents
     /// <summary>An admin extended an open dispute's decision deadline; the client and the expert are told.</summary>
     Task DisputeExtendedAsync(ReviewCase reviewCase, ReviewDispute dispute, CancellationToken ct) =>
         Task.CompletedTask;
+
+    /// <summary>The client reported the expert; the operations inbox is emailed.</summary>
+    Task ExpertReportedAsync(ReviewCase reviewCase, ExpertReport report, CancellationToken ct) =>
+        Task.CompletedTask;
 }
