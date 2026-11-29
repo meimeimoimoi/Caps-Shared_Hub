@@ -73,4 +73,24 @@ public sealed class KnowledgeCrawlJobsController(ICurrentUser currentUser) : Con
         var job = await handler.HandleAsync(r.ToCommand(UserId), ct);
         return Accepted(ApiResponse<CrawlJobResponse>.Ok(job));
     }
+
+    /// <summary>Cancels a running crawl.</summary>
+    /// <remarks>
+    /// The job becomes FAILED with result.error "Đã hủy bởi quản trị viên." at once; the worker stops at
+    /// its next progress report. Documents it already sent stay in the pending queue.
+    /// </remarks>
+    /// <response code="200">The job, now FAILED.</response>
+    /// <response code="403">Missing the KnowledgeManage permission.</response>
+    /// <response code="404">CRAWL_JOB_NOT_FOUND.</response>
+    /// <response code="409">CRAWL_JOB_NOT_RUNNING: the job has already finished.</response>
+    [HttpPost("{id:guid}/cancel")]
+    public async Task<IActionResult> Cancel(
+        Guid id,
+        [FromServices] ICommandHandler<CancelCrawlJobCommand, CrawlJobResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var job = await handler.HandleAsync(new(id, UserId), ct);
+        return Ok(ApiResponse<CrawlJobResponse>.Ok(job));
+    }
 }

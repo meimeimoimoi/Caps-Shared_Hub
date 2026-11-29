@@ -80,3 +80,11 @@ public sealed record UpdateDocumentMetadataRequest
     [MaxLength(32)]
     public string? Status { get; init; }
 }
+
+/// <summary>Body of POST /documents/{id}/reviewed-units/batch: the units to tick, at most 2000.</summary>
+public sealed record MarkUnitsReviewedRequest(
+    [Required, MinLength(1), MaxLength(2000)] string[] UnitIds
+)
+{
+    public MarkUnitsReviewedCommand ToCommand(Guid documentId) => new(documentId, UnitIds);
+}

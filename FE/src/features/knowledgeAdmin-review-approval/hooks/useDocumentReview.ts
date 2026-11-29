@@ -3,6 +3,7 @@ import {
   approveDocument,
   getDocumentReview,
   markUnitReviewed,
+  markUnitsReviewed,
   rejectDocument,
   reprocessDocument,
   saveUnitText,
@@ -36,6 +37,8 @@ export function useDocumentReview(documentId: string) {
     warnings: units.filter((u) => u.status === 'WARNING').length,
     markReviewed: (unitId: string) =>
       markUnitReviewed(documentId, unitId).then(refreshReview),
+    markManyReviewed: (unitIds: string[]) =>
+      markUnitsReviewed(documentId, unitIds).then(refreshReview),
     /** edits: unitId → nội dung mới */
     saveEdits: (edits: Record<string, string>) =>
       Promise.all(

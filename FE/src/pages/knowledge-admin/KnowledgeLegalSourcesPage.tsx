@@ -51,7 +51,7 @@ export default function KnowledgeLegalSourcesPage() {
     <KnowledgeLayout
       {...nav}
       section="legalSources"
-      breadcrumb="Tra cứu văn bản"
+      breadcrumb="Văn bản pháp luật"
       search={q}
       onSearchChange={(value) => {
         setQ(value)
@@ -59,7 +59,7 @@ export default function KnowledgeLegalSourcesPage() {
       }}
     >
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-h1">Tra cứu văn bản</h1>
+        <h1 className="text-h1">Văn bản pháp luật</h1>
         <label className="flex flex-col gap-1.5 text-sm font-semibold">
           Loại văn bản
           <select

@@ -4,6 +4,7 @@ import type { Frequency } from '../constants'
 import type {
   CollectionOverview,
   CollectionSource,
+  RunInput,
   SourceInput,
 } from '../types'
 import { toCollectionRun, type CrawlJobDto } from './mappers'
@@ -59,6 +60,31 @@ export async function getCollectionOverview(
   }
 }
 
+/** One crawl run with the worker's latest milestone and, once finished, the documents it sent */
+export async function getCrawlJob(
+  id: string,
+  signal?: AbortSignal
+): Promise<CrawlJobDto> {
+  if (isKnowledgeDemo)
+    throw new Error('Chi tiết lượt thu thập chỉ có khi nối máy chủ.')
+  const res = await api.get<Envelope<CrawlJobDto>>(`${CRAWL_JOBS}/${id}`, {
+    signal,
+  })
+  return res.data
+}
+
+/** Stops a RUNNING crawl; it becomes FAILED at once and the worker stops at its next step */
+export async function cancelCrawlJob(id: string): Promise<CrawlJobDto> {
+  try {
+    const res = await api.post<Envelope<CrawlJobDto>>(`${CRAWL_JOBS}/${id}/cancel`)
+    return res.data
+  } catch (e) {
+    if (e instanceof ApiError && e.code === 'CRAWL_JOB_NOT_RUNNING')
+      throw new ApiError('Lượt thu thập đã kết thúc.', e.status, e.code)
+    throw e
+  }
+}
+
 export async function saveSchedule(frequency: Frequency) {
   if (isKnowledgeDemo) {
     const { schedule } = (await fixtures()).mockOverview
@@ -69,7 +95,7 @@ export async function saveSchedule(frequency: Frequency) {
 }
 
 /** Chạy thu thập ngay; kết quả về sau, xem ở Lịch sử thu thập */
-export async function runCollectionNow() {
+export async function runCollectionNow(input: RunInput) {
   if (isKnowledgeDemo) {
     // MOCK: TODO(auth) actor lấy từ tài khoản đang đăng nhập
     ;(await fixtures()).mockOverview.runs.unshift({
@@ -84,9 +110,7 @@ export async function runCollectionNow() {
     return
   }
   try {
-    await api.post(CRAWL_JOBS, {
-      sources: KNOWN_SOURCES.map((s) => s.id),
-    })
+    await api.post(CRAWL_JOBS, input)
   } catch (e) {
     if (e instanceof ApiError && e.code === 'CRAWL_ALREADY_RUNNING')
       throw new ApiError(

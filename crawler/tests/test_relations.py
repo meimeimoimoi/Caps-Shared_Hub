@@ -182,3 +182,13 @@ def test_reference_targets_skip_known_ids(monkeypatch, tmp_path):
     sources = [("me", "9/2024/TT-BTC", _ref_text("2/2020/TT-BTC"), "Thông tư", relations)]
 
     assert scraper_agent.reference_targets(sources, set(), known_ids={"already"}, headless=False) == []
+
+
+def test_expired_before_compares_vbpl_dates_with_cutoff():
+    from scraper_agent import expired_before
+
+    assert expired_before("31/12/2013", "2014-01-01")
+    assert not expired_before("1/1/2014", "2014-01-01")
+    assert not expired_before(None, "2014-01-01")
+    assert not expired_before("31/12/2013", "")
+    assert not expired_before("không rõ", "2014-01-01")

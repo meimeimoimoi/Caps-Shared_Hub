@@ -37,6 +37,8 @@ from src.logger_setup import setup_logger
 from src.storage import extract_text_from_pdf
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
+# config was imported before .env was loaded
+config.RELATION_EXPIRED_BEFORE = os.environ.get("RELATION_EXPIRED_BEFORE", config.RELATION_EXPIRED_BEFORE)
 
 INGESTION_URL = os.environ.get("INGESTION_URL", "http://localhost:5004").rstrip("/")
 INTERNAL_API_KEY = os.environ.get("INTERNAL_API_KEY", "")
@@ -52,6 +54,15 @@ DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.docu
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 logger = setup_logger("worker", config.LOG_DIR)
+
+
+class CrawlCancelled(BaseException):
+    """The job is no longer RUNNING (an admin cancelled it). BaseException so the scraper's
+    `except Exception` blocks do not swallow it and the pipeline stops."""
+
+
+def is_not_running(exc: requests.HTTPError) -> bool:
+    return exc.response is not None and exc.response.status_code == 409
 
 
 def call(method: str, path: str, **kwargs) -> requests.Response:
@@ -90,6 +101,8 @@ def progress_reporter(job_id: str, min_interval: float = 2.0):
                 call("POST", f"/internal/crawl-jobs/{job_id}/progress", json=body)
                 return
             except requests.HTTPError as exc:
+                if is_not_running(exc):
+                    raise CrawlCancelled() from exc
                 if exc.response.status_code != 404 or attempt == 2:
                     break
                 time.sleep(1)
@@ -100,6 +113,17 @@ def progress_reporter(job_id: str, min_interval: float = 2.0):
     return report
 
 
+UNUSABLE_REASONS = {"NO_TEXT", "NO_CHUNKS"}
+
+
+def unusable_reasons(payload: dict) -> list:
+    """Reasons a related document has nothing to index; keyword matches are always sent for manual review."""
+    if payload["legal_source"]["metadata"].get("related_from") is None:
+        return []
+    ingest = payload.get("knowledge_document", {}).get("ingest", {})
+    return [r for r in ingest.get("pending_reasons", []) if r in UNUSABLE_REASONS]
+
+
 def post_export(job_id: str, export_dir: Path, report=None) -> list:
     """Sends every exported document to the job; returns one summary line per document."""
     summary = []
@@ -107,6 +131,12 @@ def post_export(job_id: str, export_dir: Path, report=None) -> list:
     exported = sorted(export_payloads(export_dir),
                       key=lambda e: e[1]["legal_source"]["metadata"].get("related_from") is not None)
     for i, (entry, payload) in enumerate(exported):
+        reasons = unusable_reasons(payload)
+        if reasons:
+            logger.info(f"Crawl job {job_id}: skip related {entry['document_number']} ({', '.join(reasons)})")
+            summary.append({"documentNumber": entry["document_number"],
+                            "parseStatus": entry["parse_status"], "skipped": reasons})
+            continue
         if report:
             report("POSTING", i, len(exported), entry["document_number"])
         result = call("POST", f"/internal/crawl-jobs/{job_id}/documents", json=payload).json()["data"]
@@ -143,12 +173,20 @@ def handle_crawl(message: dict) -> None:
             on_progress=report,
         )
         documents = post_export(job_id, get_export_dir(), report)
-        complete(job_id, "SUCCEEDED", len(documents),
+        complete(job_id, "SUCCEEDED", sum(1 for d in documents if "skipped" not in d),
                  {"runDir": str(config.DATA_DIR), "documents": documents})
         logger.info(f"Crawl job {job_id}: {len(documents)} documents sent")
+    except CrawlCancelled:
+        logger.info(f"Crawl job {job_id}: cancelled in ingestion, stopped")
     except KeyboardInterrupt:
         complete(job_id, "FAILED", 0, {"error": "The worker was stopped during the crawl."})
         raise
+    except requests.HTTPError as exc:
+        if not is_not_running(exc):
+            logger.exception(f"Crawl job {job_id} failed")
+            complete(job_id, "FAILED", 0, {"error": str(exc)[:2000]})
+        else:
+            logger.info(f"Crawl job {job_id}: cancelled in ingestion, stopped")
     except Exception as exc:
         logger.exception(f"Crawl job {job_id} failed")
         complete(job_id, "FAILED", 0, {"error": str(exc)[:2000]})

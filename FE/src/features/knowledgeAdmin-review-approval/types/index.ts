@@ -90,6 +90,10 @@ export interface DocumentReview {
   documentId: string
   /** Link bản gốc (PDF/DOCX hoặc trang vbpl.vn) */
   sourceUrl: string
+  /** Page of a crawled document on its site (vbpl.vn, mof); absent for uploads */
+  webUrl?: string
+  /** Crawled versions keep no original file, so they cannot be parsed again; absent in mock data */
+  crawled?: boolean
   meta: UploadMeta
   title: string
   chapters: { title: string; articles: ReviewArticle[] }[]
@@ -119,6 +123,8 @@ export interface IndexedChunk {
 
 export interface DocumentDetail {
   id: string
+  /** Absent in mock data */
+  legalSourceId?: string
   number: string
   title: string
   docType: string

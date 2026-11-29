@@ -32,7 +32,7 @@ export default function KnowledgeLegalSourcePage() {
             to="/knowledge/legal-sources"
             className="text-fg-muted hover:text-fg-strong"
           >
-            Tra cứu văn bản
+            Văn bản pháp luật
           </Link>
           {current && (
             <>
@@ -50,6 +50,14 @@ export default function KnowledgeLegalSourcePage() {
         <>
           <h1 className="text-h1 num">{current?.documentNumber}</h1>
           <p className="text-fg-strong mt-2 max-w-[65ch]">{current?.title}</p>
+          {current && (
+            <Link
+              to={`/knowledge/documents?q=${encodeURIComponent(current.documentNumber)}`}
+              className="mt-3 inline-block"
+            >
+              Xem các phiên bản trong kho
+            </Link>
+          )}
           <section className="paper mt-8 p-5" aria-labelledby="amendment-tree">
             <h2 id="amendment-tree" className="text-h2">
               Cây sửa đổi

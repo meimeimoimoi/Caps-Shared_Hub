@@ -28,6 +28,7 @@ export interface DocumentSummaryDto {
 /** One version for the split-screen review (DocumentPreviewResponse) */
 export interface DocumentPreviewDto {
   id: string
+  legalSourceId: string
   documentNumber: string
   docType: string
   issuingAuthority: string | null
@@ -95,8 +96,7 @@ const failure = (
   kind: DocumentFailure['kind']
 ): DocumentFailure => ({
   kind,
-  title:
-    kind === 'INDEX_FAILED' ? 'Không index được' : 'Không bóc tách được',
+  title: kind === 'INDEX_FAILED' ? 'Không index được' : 'Không bóc tách được',
   message: d.lastError ?? '',
   ref: d.id,
   attempts: 1,
@@ -187,6 +187,8 @@ export function toDocumentReview(p: DocumentPreviewDto): DocumentReview | null {
   return {
     documentId: p.id,
     sourceUrl: p.fileUrl ?? p.sourceUrl ?? '',
+    webUrl: /^https?:\/\//i.test(p.sourceUrl ?? '') ? p.sourceUrl! : undefined,
+    crawled: p.source !== UPLOAD,
     meta: {
       number: p.documentNumber,
       docType: p.docType,
@@ -215,6 +217,7 @@ export function toDocumentDetail(p: DocumentPreviewDto): DocumentDetail {
   const indexed = p.status === 'INDEXED' ? p.approvedAt : null
   return {
     id: p.id,
+    legalSourceId: p.legalSourceId,
     number: p.documentNumber,
     title: p.title,
     docType: p.docType,

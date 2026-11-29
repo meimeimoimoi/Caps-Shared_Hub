@@ -6,7 +6,7 @@ import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Eye, Info } from 'lucide-react'
+import { CheckCheck, ExternalLink, Eye, Info } from 'lucide-react'
 import { RAIL_DOCUMENT } from '@/lib/constants'
 import { DecisionBar } from '@/components/ui/actions/decision-bar'
 import { Modal } from '@/components/ui/feedback/modal'
@@ -16,6 +16,7 @@ import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
 import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
 import { ArticleContent } from '../../features/knowledgeAdmin-review-approval/components/ArticleContent'
 import { CrosscheckPanel } from '../../features/knowledgeAdmin-review-approval/components/CrosscheckPanel'
+import { useFitViewport } from '../../features/knowledgeAdmin-review-approval/hooks/useFitViewport'
 import { MetaFields } from '../../features/knowledgeAdmin-review-approval/components/MetaFields'
 import { RejectDialog } from '../../features/knowledgeAdmin-review-approval/components/RejectDialog'
 import { StructureTree } from '../../features/knowledgeAdmin-review-approval/components/StructureTree'
@@ -101,6 +102,8 @@ function ReviewWorkspace({
 }) {
   const navigate = useNavigate()
   const { articles, reviewedArticles, warnings } = state
+  const outlineRef = useFitViewport<HTMLDivElement>()
+  const sideRef = useFitViewport<HTMLDivElement>()
   const [selectedId, setSelectedId] = useState(
     () =>
       articles.find((a) => articleStatus(a) !== 'REVIEWED')?.id ??
@@ -181,7 +184,10 @@ function ReviewWorkspace({
       />
 
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[220px_minmax(0,1fr)_300px] lg:gap-6">
-        <div className="lg:sticky lg:top-20 lg:max-h-[calc(100vh-180px)] lg:overflow-y-auto">
+        <div
+          ref={outlineRef}
+          className="lg:sticky lg:top-20 lg:overflow-y-auto lg:overscroll-y-contain"
+        >
           <StructureTree
             chapters={review.chapters}
             selectedId={selectedId}
@@ -203,6 +209,18 @@ function ReviewWorkspace({
             </p>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
+            {!editing && (
+              <MarkUnitsButton
+                units={articles.flatMap((a) => a.units)}
+                label="Đánh dấu cả văn bản đã rà soát"
+                onMark={(ids) =>
+                  state
+                    .markManyReviewed(ids)
+                    .then(() => setToast('Đã đánh dấu cả văn bản'))
+                    .catch(fail)
+                }
+              />
+            )}
             <button
               type="button"
               onClick={goNext}
@@ -210,15 +228,28 @@ function ReviewWorkspace({
             >
               Mục chưa rà soát tiếp theo
             </button>
-            <button
-              type="button"
-              disabled={!review.sourceUrl}
-              onClick={() => openOriginal(review.sourceUrl).catch(fail)}
-              className="btn btn-ghost"
-            >
-              <Eye size={16} aria-hidden="true" />
-              Bản gốc
-            </button>
+            {/* Crawled documents have no stored file: sourceUrl falls back to the web page */}
+            {review.sourceUrl && review.sourceUrl !== review.webUrl && (
+              <button
+                type="button"
+                onClick={() => openOriginal(review.sourceUrl).catch(fail)}
+                className="btn btn-ghost"
+              >
+                <Eye size={16} aria-hidden="true" />
+                Bản gốc
+              </button>
+            )}
+            {review.webUrl && (
+              <a
+                href={review.webUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-ghost"
+              >
+                <ExternalLink size={16} aria-hidden="true" />
+                Xem trên trang web
+              </a>
+            )}
             {editing ? (
               <>
                 <button
@@ -278,6 +309,12 @@ function ReviewWorkspace({
           {chapter && (
             <p className="text-fg-muted mt-5 text-sm">{chapter.title}</p>
           )}
+          {article && !editing && (
+            <MarkArticleReviewed
+              article={article}
+              onMark={(ids) => state.markManyReviewed(ids).catch(fail)}
+            />
+          )}
           {article && (
             <div className="mt-3">
               <ArticleContent
@@ -295,7 +332,10 @@ function ReviewWorkspace({
           )}
         </section>
 
-        <div className="space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-180px)] lg:overflow-y-auto">
+        <div
+          ref={sideRef}
+          className="space-y-4 lg:sticky lg:top-20 lg:overflow-y-auto lg:overscroll-y-contain"
+        >
           <section className="paper p-5">
             <CrosscheckPanel checked={checked} onToggle={toggleCheck} />
           </section>
@@ -320,13 +360,16 @@ function ReviewWorkspace({
           </button>
         }
         secondary={
-          <button
-            type="button"
-            onClick={() => setReprocessing(true)}
-            className="btn btn-press btn-secondary"
-          >
-            Yêu cầu bóc tách lại
-          </button>
+          // Ingestion re-parses uploads only (REPROCESS_UPLOAD_ONLY)
+          !review.crawled && (
+            <button
+              type="button"
+              onClick={() => setReprocessing(true)}
+              className="btn btn-press btn-secondary"
+            >
+              Yêu cầu bóc tách lại
+            </button>
+          )
         }
         primary={{
           label: busy ? 'Đang duyệt…' : 'Duyệt và index',
@@ -414,5 +457,59 @@ function ReviewWorkspace({
       )}
       {toast && <Toast message={toast} onDone={clearToast} />}
     </>
+  )
+}
+
+/* Ticks every AUTO unit in one call; WARNING units still need their own check */
+function MarkUnitsButton({
+  units,
+  label,
+  onMark,
+}: {
+  units: DocumentReview['chapters'][number]['articles'][number]['units']
+  label: string
+  onMark: (unitIds: string[]) => Promise<unknown>
+}) {
+  const [busy, setBusy] = useState(false)
+  const auto = units.filter((u) => u.status === 'AUTO')
+  if (auto.length === 0) return null
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => {
+        setBusy(true)
+        onMark(auto.map((u) => u.id)).finally(() => setBusy(false))
+      }}
+      className="btn btn-press btn-secondary"
+    >
+      <CheckCheck size={16} aria-hidden="true" />
+      {busy ? 'Đang đánh dấu…' : `${label} (${auto.length} đoạn)`}
+    </button>
+  )
+}
+
+function MarkArticleReviewed({
+  article,
+  onMark,
+}: {
+  article: DocumentReview['chapters'][number]['articles'][number]
+  onMark: (unitIds: string[]) => Promise<unknown>
+}) {
+  const warnings = article.units.filter((u) => u.status === 'WARNING').length
+  if (!article.units.some((u) => u.status === 'AUTO')) return null
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3">
+      <MarkUnitsButton
+        units={article.units}
+        label="Đánh dấu cả Điều đã rà soát"
+        onMark={onMark}
+      />
+      {warnings > 0 && (
+        <span className="text-warning text-sm">
+          {warnings} đoạn cần kiểm tra phải xác nhận riêng
+        </span>
+      )}
+    </div>
   )
 }

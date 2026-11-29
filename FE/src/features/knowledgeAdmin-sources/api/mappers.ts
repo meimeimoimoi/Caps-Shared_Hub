@@ -8,18 +8,39 @@ export interface CrawlJobDto {
   status: 'RUNNING' | 'SUCCEEDED' | 'FAILED'
   docsFound: number
   detail: {
+    /** What the admin asked for (TriggerCrawlHandler) */
+    request?: {
+      sources?: string[]
+      topN?: number | null
+      all?: boolean
+    }
     progress?: {
       stage?: string
       done?: number
       total?: number | null
       message?: string | null
+      updatedAt?: string
     }
+    /** One entry per stage run, oldest first (ingestion keeps the newest 50) */
+    progressLog?: {
+      stage: string
+      done?: number
+      total?: number | null
+      message?: string | null
+      startedAt: string
+      updatedAt: string
+    }[]
     result?: {
       error?: string
+      /** Set when an admin cancelled the run */
+      cancelledBy?: string
       documents?: {
         documentNumber: string
         parseStatus: string
-        imported: boolean
+        imported?: boolean
+        documentId?: string
+        /** Related document the worker did not send (NO_TEXT, NO_CHUNKS) */
+        skipped?: string[]
       }[]
     } | null
   } | null
@@ -28,7 +49,7 @@ export interface CrawlJobDto {
 }
 
 // Milestones the crawler worker reports (ReportCrawlProgressRequest.Stage)
-const STAGE: Record<string, string> = {
+export const STAGE: Record<string, string> = {
   SEARCHING: 'Đang tìm văn bản',
   DETAILS: 'Đang lấy chi tiết',
   RELATIONS: 'Đang lấy quan hệ sửa đổi',
@@ -57,7 +78,7 @@ export function toCollectionRun(job: CrawlJobDto): CollectionRun {
     status: job.status,
     note,
     newDocs: docs.filter((d) => d.imported).length,
-    unchanged: docs.filter((d) => !d.imported).length,
+    unchanged: docs.filter((d) => !d.imported && !d.skipped).length,
     errors: docs.filter((d) => d.parseStatus !== 'PARSED').length,
   }
 }

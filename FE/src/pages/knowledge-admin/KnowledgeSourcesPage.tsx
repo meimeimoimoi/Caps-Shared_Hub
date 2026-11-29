@@ -4,8 +4,17 @@ import {
 } from '@/components/ui/feedback/toast-content'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
-import { Plus, TriangleAlert } from 'lucide-react'
+import {
+  CalendarClock,
+  CircleCheck,
+  CircleX,
+  Hand,
+  LoaderCircle,
+  Plus,
+  TriangleAlert,
+} from 'lucide-react'
 import { formatDateTime } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { Toast } from '@/components/ui/feedback/toast'
@@ -14,7 +23,12 @@ import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
 import { ScheduleCard } from '../../features/knowledgeAdmin-sources/components/ScheduleCard'
 import { SourceDialog } from '../../features/knowledgeAdmin-sources/components/SourceDialog'
-import type { CollectionSource } from '../../features/knowledgeAdmin-sources/types'
+import { RunDialog } from '../../features/knowledgeAdmin-sources/components/RunDialog'
+import type {
+  CollectionRun,
+  CollectionSource,
+  RunInput,
+} from '../../features/knowledgeAdmin-sources/types'
 import {
   RUN_TRIGGER,
   SOURCE_STATUS,
@@ -25,6 +39,19 @@ import { runResult } from '../../features/knowledgeAdmin-sources/api/mappers'
 const headCls =
   'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold'
 const rowCls = 'border-border-subtle border-t [&>td]:px-4 [&>td]:py-3'
+
+const triggerIcon = { MANUAL: Hand, SCHEDULED: CalendarClock } as const
+
+// Runs from the mock have no status: they are finished runs
+const resultStyle = {
+  RUNNING: {
+    icon: LoaderCircle,
+    cls: 'text-accent-text',
+    iconCls: 'animate-spin motion-reduce:animate-none',
+  },
+  SUCCEEDED: { icon: CircleCheck, cls: 'text-success', iconCls: '' },
+  FAILED: { icon: CircleX, cls: 'text-danger', iconCls: '' },
+} as const
 
 export default function KnowledgeSourcesPage() {
   const { t } = useTranslation('knowledge')
@@ -42,13 +69,16 @@ export default function KnowledgeSourcesPage() {
     !collection.isLoading &&
     !running
 
+  const [runOpen, setRunOpen] = useState(false)
   const runNow = () => {
-    if (!canRun) return
+    if (canRun) setRunOpen(true)
+  }
+  // Errors stay in the dialog; it closes only once the crawl has started
+  const startRun = (input: RunInput) => {
     setRunning(true)
-    collection
-      .runNow()
+    return collection
+      .runNow(input)
       .then(() => setToast('Đã bắt đầu thu thập, kết quả hiện ở Lịch sử'))
-      .catch((e: Error) => setToast(errorToast(e.message)))
       .finally(() => setRunning(false))
   }
 
@@ -176,12 +206,15 @@ export default function KnowledgeSourcesPage() {
                   <th className="text-left">Kiểu chạy</th>
                   <th className="text-left">Kết quả</th>
                   <th className="text-left">Lỗi</th>
+                  <th>
+                    <span className="sr-only">Thao tác</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {data.runs.length === 0 && (
                   <tr className={rowCls}>
-                    <td colSpan={4}>
+                    <td colSpan={5}>
                       <EmptyState
                         title={t('empty.runs')}
                         actions={
@@ -212,10 +245,11 @@ export default function KnowledgeSourcesPage() {
                   <tr key={r.id ?? r.at} className={rowCls}>
                     <td className="num">{formatDateTime(r.at)}</td>
                     <td>
-                      {RUN_TRIGGER[r.trigger]}
-                      {r.actor && ` · ${r.actor}`}
+                      <RunTrigger trigger={r.trigger} actor={r.actor} />
                     </td>
-                    <td className="num">{runResult(r)}</td>
+                    <td className="num">
+                      <RunResult run={r} />
+                    </td>
                     <td>
                       {r.status === 'FAILED' ? (
                         <span className="text-danger">{r.note}</span>
@@ -228,12 +262,31 @@ export default function KnowledgeSourcesPage() {
                         '—'
                       )}
                     </td>
+                    <td className="text-right">
+                      {r.id && (
+                        <Link
+                          to={`/knowledge/sources/runs/${r.id}`}
+                          aria-label={`Xem chi tiết lượt thu thập lúc ${formatDateTime(r.at)}`}
+                          className="text-fg-strong whitespace-nowrap underline underline-offset-4"
+                        >
+                          Xem chi tiết
+                        </Link>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </section>
         </div>
+      )}
+
+      {runOpen && data && (
+        <RunDialog
+          sources={data.sources}
+          onRun={startRun}
+          onClose={() => setRunOpen(false)}
+        />
       )}
 
       {editing && (
@@ -251,5 +304,39 @@ export default function KnowledgeSourcesPage() {
       )}
       {toast && <Toast message={toast} onDone={clearToast} />}
     </KnowledgeLayout>
+  )
+}
+
+function RunTrigger({
+  trigger,
+  actor,
+}: {
+  trigger: CollectionRun['trigger']
+  actor?: string
+}) {
+  const Icon = triggerIcon[trigger]
+  return (
+    <span className="text-fg-muted inline-flex items-center gap-1.5">
+      <Icon size={14} aria-hidden="true" className="shrink-0" />
+      <span className="text-fg">
+        {RUN_TRIGGER[trigger]}
+        {actor && ` · ${actor}`}
+      </span>
+    </span>
+  )
+}
+
+function RunResult({ run }: { run: CollectionRun }) {
+  const style = resultStyle[run.status ?? 'SUCCEEDED']
+  const Icon = style.icon
+  return (
+    <span className={`inline-flex items-start gap-1.5 ${style.cls}`}>
+      <Icon
+        size={14}
+        aria-hidden="true"
+        className={`mt-0.5 shrink-0 ${style.iconCls}`}
+      />
+      <span>{runResult(run)}</span>
+    </span>
   )
 }

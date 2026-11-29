@@ -89,14 +89,14 @@ export function KnowledgeLayout({
         {
           id: 'documents',
           to: '/knowledge/documents',
-          label: 'Tất cả văn bản',
+          label: 'Phiên bản trong kho',
           icon: <BookOpen size={18} />,
           active: section === 'documents',
         },
         {
           id: 'legalSources',
           to: '/knowledge/legal-sources',
-          label: 'Tra cứu văn bản',
+          label: 'Văn bản pháp luật',
           icon: <Scale size={18} />,
           active: section === 'legalSources',
         },

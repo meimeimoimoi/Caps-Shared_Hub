@@ -70,6 +70,9 @@ RELATION_TYPES = {
 }
 # Followed one hop; 3 (legal basis) and 4 (citations) are too broad, stored only.
 FOLLOW_RELATION_CODES = {"8", "9", "10", "12"}
+# Related documents that expired before this date (YYYY-MM-DD) are dropped; empty keeps them all.
+# Expired documents still answer earlier tax periods, so keep the cutoff far back.
+RELATION_EXPIRED_BEFORE = os.environ.get("RELATION_EXPIRED_BEFORE", "2014-01-01")
 
 
 # ============================================================
