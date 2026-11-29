@@ -38,9 +38,10 @@ public static class AuthEmailTemplate
         string Ignore
     );
 
-    private static Copy For(string purpose) =>
-        purpose == "VERIFY_EMAIL"
-            ? new(
+    private static Copy For(AuthEmailRequestedEvent m) =>
+        m.Purpose switch
+        {
+            "VERIFY_EMAIL" => new(
                 $"Xác nhận địa chỉ email của bạn – {Brand}",
                 "Chỉ còn một bước để kích hoạt tài khoản của bạn.",
                 "Xác nhận địa chỉ email",
@@ -48,8 +49,17 @@ public static class AuthEmailTemplate
                 "Xác nhận email",
                 "Không phải bạn đăng ký?",
                 "Hãy bỏ qua email này, tài khoản sẽ không được kích hoạt."
-            )
-            : new(
+            ),
+            "APPEAL" => new(
+                $"Tài khoản của bạn đã bị tạm khóa – {Brand}",
+                "Bạn có thể gửi giải trình để quản trị viên xem xét lại.",
+                "Tài khoản đã bị tạm khóa",
+                $"Quản trị viên đã tạm khóa tài khoản {Brand} của bạn. Lý do: {m.Reason ?? "không được ghi"}. Nếu bạn cho rằng quyết định chưa đúng, hãy gửi giải trình; quản trị viên sẽ xem xét và trả lời bạn qua email.",
+                "Gửi giải trình",
+                "Không cần giải trình?",
+                "Bạn có thể bỏ qua email này; tài khoản vẫn bị khóa cho tới khi quản trị viên mở lại."
+            ),
+            _ => new(
                 $"Đặt lại mật khẩu – {Brand}",
                 "Bấm vào liên kết để tạo mật khẩu mới cho tài khoản của bạn.",
                 "Đặt lại mật khẩu",
@@ -57,11 +67,12 @@ public static class AuthEmailTemplate
                 "Đặt mật khẩu mới",
                 "Không phải bạn yêu cầu?",
                 "Hãy bỏ qua email này, mật khẩu của bạn vẫn giữ nguyên."
-            );
+            ),
+        };
 
     public static Content Build(AuthEmailRequestedEvent m)
     {
-        var copy = For(m.Purpose);
+        var copy = For(m);
         var local = m.ExpiresAt.ToOffset(VietnamOffset);
         var expires = local.ToString("HH:mm 'ngày' dd/MM/yyyy", CultureInfo.InvariantCulture);
         // Only verification emails carry a 6-digit code; it expires sooner than the link

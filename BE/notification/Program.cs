@@ -3,6 +3,7 @@ using Caps.Common.Messaging;
 using Caps.Common.Persistence;
 using Caps.Notification;
 using Caps.Notification.Data;
+using Caps.Notification.Features.Accounts;
 using Caps.Notification.Features.AuditLogs;
 using Caps.Notification.Features.AuthEmails;
 using Caps.Notification.Features.ExpertDecisions;
@@ -36,6 +37,8 @@ builder.Services.AddCapsMessaging(
         x.AddConsumer<ReviewCaseResponseDueConsumer>();
         x.AddConsumer<ReviewCaseStatementDueConsumer>();
         x.AddConsumer<ReviewCaseDisputeOverdueConsumer>();
+        x.AddConsumer<ExpertReportedConsumer>();
+        x.AddConsumer<AccountAppealedConsumer>();
         x.AddConsumer<ReviewCaseDisputeExtendedConsumer>();
         x.AddConsumer<ReviewCaseExtensionRequestedConsumer>();
         x.AddConsumer<ReviewCaseExtensionDecidedConsumer>();
