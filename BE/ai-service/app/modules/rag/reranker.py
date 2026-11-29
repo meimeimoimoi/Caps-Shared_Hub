@@ -376,6 +376,15 @@ def _rerank_hits(
         key=lambda i: (rrf_scores[i], -i),
         reverse=True,
     )[:shortlist_size]
+    if asked_form_codes:
+        seen = set(shortlist_indices)
+        for idx, hit in enumerate(hits):
+            if idx in seen:
+                continue
+            clause = str((getattr(hit, "payload", None) or {}).get("clause") or "").lower()
+            if any(code in clause for code in asked_form_codes):
+                shortlist_indices.append(idx)
+                seen.add(idx)
 
     active_reranker = reranker if reranker is not None else _reranker
     rerank_probs = (

@@ -298,7 +298,7 @@ def _draft_document(req: GenerateDraftRequest) -> GenerateDraftResponse:
         )
 
     try:
-        return run_with_total_timeout(_execute, float(settings.REQUEST_TIMEOUT_SECONDS))
+        return run_with_total_timeout(_execute, float(settings.DRAFT_REQUEST_TIMEOUT_SECONDS))
     except HTTPException:
         raise
     except (httpx.TimeoutException, TimeoutError) as e:

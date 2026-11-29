@@ -8,16 +8,18 @@ class Settings(BaseSettings):
     APP_HOST: str = "0.0.0.0"
     APP_PORT: int = 8000
     OLLAMA_BASE_URL: str = "http://localhost:11434"
-    LLM_MODEL: str = "qwen2.5:7b"
+    LLM_MODEL: str = "qwen3:8b"
     EMBEDDING_MODEL: str = "bge-m3:latest"
     OLLAMA_TIMEOUT_SECONDS: int = 60
     OLLAMA_NUM_PREDICT: int = 768
+    OLLAMA_DRAFT_NUM_PREDICT: int = 1536
     OLLAMA_KEEP_ALIVE: str = "30m"
     OLLAMA_MAX_CONCURRENCY: int = 2
     # Fixed sampling seed so the same request gives the same answer across runs (eval comparability).
     OLLAMA_SEED: int = 42
     WARMUP_ON_STARTUP: bool = True
     REQUEST_TIMEOUT_SECONDS: int = 75
+    DRAFT_REQUEST_TIMEOUT_SECONDS: int = 110
     READYZ_PROBE_TIMEOUT_SECONDS: float = 8.0
     CV_EXTRACTION_TIMEOUT_SECONDS: int = 120
     CV_MIN_TEXT_CHARS: int = 40

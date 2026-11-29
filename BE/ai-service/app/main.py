@@ -61,14 +61,17 @@ def _probe_ollama_inference() -> bool:
         return True
 
     gen_url = f"{settings.OLLAMA_BASE_URL.rstrip('/')}/api/generate"
+    gen_payload = {
+        "model": settings.LLM_MODEL,
+        "prompt": "ok",
+        "stream": False,
+        "options": {"num_predict": 1, "temperature": 0},
+    }
+    if settings.LLM_MODEL.strip().lower().startswith("qwen3"):
+        gen_payload["think"] = False
     resp = httpx.post(
         gen_url,
-        json={
-            "model": settings.LLM_MODEL,
-            "prompt": "ok",
-            "stream": False,
-            "options": {"num_predict": 1, "temperature": 0},
-        },
+        json=gen_payload,
         timeout=float(settings.READYZ_PROBE_TIMEOUT_SECONDS),
     )
     if resp.status_code != status.HTTP_200_OK:

@@ -4,6 +4,7 @@ import logging
 import re
 import time
 
+from app.core.ai_response import strip_think_blocks
 from app.core.cit_math import normalize_number_token
 from app.core.debug_trace import record_attempt, record_refusal, record_verdict
 from app.core.legal_refs import extract_document_numbers
@@ -162,7 +163,7 @@ def _coerce_text(value) -> str:
 
 def _parse_model_answer(raw_content: str) -> _ModelAnswer | None:
     """Parse the LLM reply; return None for malformed JSON that must not be shown verbatim."""
-    text = (raw_content or "").strip()
+    text = strip_think_blocks(raw_content)
     fenced = _FENCE_RE.fullmatch(text)
     candidate = fenced.group(1).strip() if fenced else text
     if not candidate.startswith("{"):
@@ -323,7 +324,11 @@ class GroundedGenerator:
                     "Model reply was not valid JSON" if answer is None else "Model set answerable=false",
                 )
                 top = max((s for s in scores if s), default=0.0)
-                if attempt == 0 and answer is not None and top >= _RELEVANT_SOURCE_SCORE:
+                question_docs = extract_document_numbers(question)
+                missing_named_doc = bool(
+                    question_docs and not (question_docs & allowed_document_numbers_from_chunks(retrieved_chunks))
+                )
+                if attempt == 0 and answer is not None and top >= _RELEVANT_SOURCE_SCORE and not missing_named_doc:
                     logger.info("Chat answer not answerable with relevant sources (top=%.3f); asking again", top)
                     retry_note = (
                         f"Lần trước bạn đặt answerable = false, nhưng các đoạn căn cứ [1]–[{source_count}] có thể liên quan. "
@@ -375,6 +380,20 @@ class GroundedGenerator:
             fabricated = sorted(
                 extract_document_numbers(conclusion_text) - allowed_document_numbers_from_chunks(used_chunks)
             )
+            if fabricated:
+                # Allow naming a document from the question when the answer explicitly refutes/disclaims it.
+                q_docs = extract_document_numbers(question)
+                negated_docs = {
+                    doc
+                    for doc in fabricated
+                    if doc in q_docs
+                    and re.search(
+                        rf"(?:không\s+(?:phải|thuộc|quy\s+định|nằm)\s+(?:theo|tại|ở|trong)[^.\n]{{0,40}}{re.escape(doc)}|thay\s+vì[^.\n]{{0,40}}{re.escape(doc)})",
+                        conclusion_text,
+                        re.IGNORECASE,
+                    )
+                }
+                fabricated = [doc for doc in fabricated if doc not in negated_docs]
             if fabricated and (
                 with_documents := backfill_sources_for_documents(
                     fabricated, conclusion_text, used_chunks, retrieved_chunks
