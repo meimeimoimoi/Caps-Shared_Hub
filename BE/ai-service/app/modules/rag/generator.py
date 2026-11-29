@@ -4,6 +4,7 @@ import logging
 import re
 import time
 
+from app.core.ai_response import strip_think_blocks
 from app.core.cit_math import normalize_number_token
 from app.core.legal_refs import extract_document_numbers
 from app.core.models import llm_model
@@ -161,7 +162,7 @@ def _coerce_text(value) -> str:
 
 def _parse_model_answer(raw_content: str) -> _ModelAnswer | None:
     """Parse the LLM reply; return None for malformed JSON that must not be shown verbatim."""
-    text = (raw_content or "").strip()
+    text = strip_think_blocks(raw_content)
     fenced = _FENCE_RE.fullmatch(text)
     candidate = fenced.group(1).strip() if fenced else text
     if not candidate.startswith("{"):

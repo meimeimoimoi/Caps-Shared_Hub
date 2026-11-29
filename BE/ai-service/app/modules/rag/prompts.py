@@ -1,10 +1,14 @@
+from app.core.models import apply_model_prompt_suffix
+
+
 def build_scope_prompt(question: str, user_tax_period: str | None = None) -> str:
     period_line = (
         f'\nKỳ thuế đi kèm trong yêu cầu: "{user_tax_period.strip()}"'
         if user_tax_period and user_tax_period.strip()
         else ""
     )
-    return f"""Bạn là chuyên gia phân loại câu hỏi pháp lý Thuế Thu nhập doanh nghiệp (TNDN / CIT) Việt Nam.
+    return apply_model_prompt_suffix(
+        f"""Bạn là chuyên gia phân loại câu hỏi pháp lý Thuế Thu nhập doanh nghiệp (TNDN / CIT) Việt Nam.
 Hãy phân tích câu hỏi sau: "{question}"{period_line}
 
 YÊU CẦU TRẢ VỀ DUY NHẤT ĐỊNH DẠNG JSON (không giải thích thêm):
@@ -37,6 +41,7 @@ Ví dụ mẫu:
 - Câu hỏi: "Tháng 3/2026 hộ kinh doanh nộp thuế khoán thế nào?" -> {{"is_cit": false, "period_start": null, "period_end": null, "needs_clarification": false, "clarification_msg": null}}
 - Câu hỏi: "Năm 2026 chi phí nào được trừ khi tính thuế TNDN?" -> {{"is_cit": true, "period_start": "2026-01-01", "period_end": "2026-12-31", "needs_clarification": false, "clarification_msg": null}}
 - Câu hỏi: "Thuế suất TNDN phổ thông là bao nhiêu?" -> {{"is_cit": true, "period_start": null, "period_end": null, "needs_clarification": true, "clarification_msg": "Vui lòng cho biết bạn muốn tra cứu thuế suất TNDN cho năm hoặc kỳ tính thuế nào?"}}"""
+    )
 
 
 def build_grounded_answer_prompt(
@@ -48,7 +53,8 @@ def build_grounded_answer_prompt(
 ) -> str:
     retry_block = f"\n\nLƯU Ý SỬA LẠI: {retry_note}" if retry_note else ""
     calc_block = f"\n\n{calc_hint_block}" if calc_hint_block else ""
-    return f"""Bạn là Trợ lý AI Pháp lý Thuế Thu nhập doanh nghiệp (TNDN). Chỉ trả lời dựa trên Căn cứ pháp lý truy xuất dưới đây.
+    return apply_model_prompt_suffix(
+        f"""Bạn là Trợ lý AI Pháp lý Thuế Thu nhập doanh nghiệp (TNDN). Chỉ trả lời dựa trên Căn cứ pháp lý truy xuất dưới đây.
 TUYỆT ĐỐI KHÔNG SUY DIỄN HOẶC BỊA THÊM QUY ĐỊNH NGOÀI CĂN CỨ.
 
 Căn cứ pháp lý truy xuất:
@@ -89,3 +95,4 @@ QUY TẮC BẮT BUỘC:
      * Chuyển lỗ: năm cuối được chuyển = năm phát sinh lỗ + số năm tối đa theo quy định; nếu nhỏ hơn năm của kỳ tính thuế thì kết luận KHÔNG được chuyển.
      * Hạn nộp hồ sơ: nếu căn cứ quy định mốc tương đối theo ngày kết thúc năm dương lịch, hãy quy đổi sang ngày/tháng/năm cụ thể theo kỳ thuế đang hỏi.
    - Không ghép nhầm thời hạn ưu đãi dự án đầu tư sang mức thuế suất theo quy mô doanh thu.{retry_block}"""
+    )

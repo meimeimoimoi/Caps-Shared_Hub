@@ -93,5 +93,62 @@ class OllamaSeedTests(unittest.TestCase):
         self.assertEqual(llm_model.kwargs.get("seed"), settings.OLLAMA_SEED)
 
 
+class Qwen3CompatibilityTests(unittest.TestCase):
+    def test_apply_model_prompt_suffix_only_adds_no_think_for_qwen3(self):
+        from unittest.mock import patch
+
+        from app.core.models import apply_model_prompt_suffix
+
+        with patch("app.core.models.settings.LLM_MODEL", "qwen2.5:7b"):
+            self.assertEqual(apply_model_prompt_suffix("hello"), "hello")
+
+        with patch("app.core.models.settings.LLM_MODEL", "qwen3:8b"):
+            suffixed = apply_model_prompt_suffix("hello")
+            self.assertEqual(suffixed, "hello\n/no_think")
+            self.assertEqual(apply_model_prompt_suffix(suffixed), "hello\n/no_think")
+
+    def test_configured_chat_ollama_sets_think_false_only_for_qwen3(self):
+        from app.core.models import _ConfiguredChatOllama
+
+        qwen3_client = _ConfiguredChatOllama(model="qwen3:8b", base_url="http://localhost:11434")
+        self.assertIs(qwen3_client._default_params.get("think"), False)
+
+        qwen25_client = _ConfiguredChatOllama(model="qwen2.5:7b", base_url="http://localhost:11434")
+        self.assertNotIn("think", qwen25_client._default_params)
+
+    def test_prompt_builders_append_no_think_for_qwen3(self):
+        from unittest.mock import patch
+
+        from app.modules.drafting.prompts import build_draft_prompt
+        from app.modules.rag.prompts import build_grounded_answer_prompt, build_scope_prompt
+
+        with patch("app.core.models.settings.LLM_MODEL", "qwen3:8b"):
+            self.assertTrue(build_scope_prompt("Thuế suất 2026?").endswith("\n/no_think"))
+            self.assertTrue(
+                build_grounded_answer_prompt("Q", "Context", "2026").endswith("\n/no_think")
+            )
+            self.assertTrue(build_draft_prompt({"a": 1}, {"b": 2}, "Căn cứ").endswith("\n/no_think"))
+            self.assertTrue(build_draft_prompt({"a": 1}, {"b": 2}, "").endswith("\n/no_think"))
+
+    def test_think_blocks_are_stripped_before_parsing(self):
+        from pydantic import BaseModel
+
+        from app.core.ai_response import parse_ai_response
+        from app.modules.rag.generator import _parse_model_answer
+
+        class _Sample(BaseModel):
+            ok: bool
+
+        parsed = parse_ai_response('<think>\nreasoning\n</think>\n{"ok": true}', _Sample)
+        self.assertTrue(parsed.ok)
+
+        rag_parsed = _parse_model_answer(
+            '<think>internal</think>\n{"answerable": true, "used_sources": [1], "conclusion": "Đúng [1]."}'
+        )
+        self.assertIsNotNone(rag_parsed)
+        self.assertTrue(rag_parsed.answerable)
+        self.assertEqual(rag_parsed.conclusion, "Đúng [1].")
+
+
 if __name__ == "__main__":
     unittest.main()
