@@ -24,9 +24,12 @@ active account. Request/response shapes, error codes and the worker endpoints: [
 
 | Method | Route | Who | Purpose |
 |---|---|---|---|
-| POST | `/crawl-jobs` | KnowledgeManage | start a crawl (`sources`: vbpl/mof, `topN` or `all`); 409 while one runs |
+| POST | `/crawl-jobs` | KnowledgeManage | start a crawl (`sources`: vbpl/mof, `topN` or `all`, or `keywordSet: true` for every keyword of the set); 409 while one runs |
 | GET | `/crawl-jobs?page&pageSize` | KnowledgeManage | crawl runs, newest first |
-| GET | `/crawl-jobs/{id}` | KnowledgeManage | one run; poll while RUNNING, `detail.progress` = worker's latest milestone |
+| GET | `/crawl-jobs/{id}` | KnowledgeManage | one run; poll while RUNNING, `detail.progress` = worker's latest milestone, `detail.progressLog` = one entry per stage |
+| POST | `/crawl-jobs/{id}/cancel` | KnowledgeManage | RUNNING → FAILED (`result.cancelledBy`); the worker stops at its next progress report |
+| GET | `/crawl-keywords` | KnowledgeManage | keyword set of a full crawl (`isDefault` until saved; default = crawler `thue_tndn.toml`) |
+| PUT | `/crawl-keywords` | KnowledgeManage | replace the keyword set (stored in `system_config` `CRAWL_KEYWORD_SET`) |
 | POST | `/documents/upload` | KnowledgeManage | multipart PDF/DOCX (20 MB) + source metadata → new PENDING version |
 | GET | `/documents?status&page&pageSize` | KnowledgeManage | versions by status (repeatable, empty = all), newest first |
 | GET | `/documents/pending?page&pageSize` | KnowledgeManage | review queue, oldest first |
@@ -34,6 +37,7 @@ active account. Request/response shapes, error codes and the worker endpoints: [
 | GET | `/documents/{id}/file` | KnowledgeManage | original of an upload (crawled originals are not stored) |
 | POST | `/documents/{id}/reject` | KnowledgeManage | `{reason}`; PENDING → REJECTED, 409 otherwise |
 | POST | `/documents/{id}/reviewed-units` | KnowledgeManage | `{ unitId }` → `reviewed: true` on that unit in `contentJson`; a new parse starts the checklist over |
+| POST | `/documents/{id}/reviewed-units/batch` | KnowledgeManage | `{ unitIds }` (≤ 2000), all or nothing |
 | POST | `/documents/{id}/reprocess` | KnowledgeManage | `{ reason }` → PENDING upload parsed again (crawled versions: 409 REPROCESS_UPLOAD_ONLY) |
 | POST | `/documents/{id}/retire` | KnowledgeManage | `{ reason }` → INDEXED becomes ARCHIVED, vectors marked ARCHIVED so RAG skips them |
 | GET | `/sources?q&docType&page&pageSize` | active account | search by number/title, with amendment links |

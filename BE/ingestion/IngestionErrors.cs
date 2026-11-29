@@ -19,6 +19,9 @@ public static class IngestionErrors
             $"Unknown crawl source: {source}. Use vbpl or mof."
         );
 
+    public static AppException InvalidKeywordSet(string reason) =>
+        new(ErrorType.Validation, "INVALID_KEYWORD_SET", reason);
+
     public static AppException CrawlAlreadyRunning() =>
         new(ErrorType.Conflict, "CRAWL_ALREADY_RUNNING", "A crawl job is already running.");
 

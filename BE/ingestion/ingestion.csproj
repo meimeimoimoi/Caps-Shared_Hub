@@ -18,4 +18,8 @@
     <ProjectReference Include="..\common\Messaging\Messaging.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Features\CrawlKeywords\default-keyword-set.json" LogicalName="Caps.Ingestion.Features.CrawlKeywords.default-keyword-set.json" />
+  </ItemGroup>
+
 </Project>
