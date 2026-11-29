@@ -7,6 +7,7 @@ Run from `BE/`. Infrastructure, databases, service roles and passwords must be p
 | `run-all-services.ps1` | Builds and starts all ten backend services in the background. `-NoBuild` skips build; `-CoreOnly` starts the five database services and gateway. Logs: `.tmp/services/` at repository root. Check `/readyz` for readiness. |
 | `stop-all-services.ps1` | Stops backend processes belonging to this repository; leaves infrastructure and unrelated processes running. |
 | `set-connections.ps1` | Updates development connection strings and shared internal keys in each project's user-secrets. Prompts securely; does not create databases, roles or change server passwords. |
+| `link-docs.ps1` | Links the repository's `docs/` to the team Google Drive folder with a directory junction (no admin rights). `-DrivePath` is the project folder on this machine. Refuses to touch a real `docs/` folder. |
 
 ```powershell
 # Enter the existing connection for each service's own PostgreSQL role.
