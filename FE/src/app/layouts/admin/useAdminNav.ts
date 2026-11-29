@@ -148,7 +148,7 @@ export function useAdminNav(enabled = true) {
     openReports > 0 && {
       id: 'expert-reports',
       text: t('notifications.expertReports', { count: openReports }),
-      to: '/admin/disputes?tab=reports',
+      to: '/admin/expert-reports',
       tone: 'warning' as const,
     },
     excuseRequestCount > 0 && {
@@ -213,6 +213,8 @@ export function useAdminNav(enabled = true) {
     excuseRequestCount,
     /** Locked accounts whose owner explained and wait for a decision */
     appealCount: appeals,
+    /** Clients' reports about experts that are not closed yet */
+    reportCount: openReports,
     // A failed badge query must not read as an empty queue
     queuesFailed:
       (canReview && applications.isError) ||

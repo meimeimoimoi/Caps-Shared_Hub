@@ -1,14 +1,14 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useId, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { LoadError } from '@/components/ui/feedback/load-error'
-import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { useFormatters } from '@/hooks/useFormatters'
 import { ApiError } from '@/lib/api-client'
-import { getExpertNames } from '../api/bankReviewApi'
+import { AdminCaseChat } from '@/features/review-case/components/CaseChat'
+import { getExpertNames, type ExpertInfo } from '../api/bankReviewApi'
 import {
   closeExpertReport,
   getExpertReports,
@@ -35,14 +35,6 @@ export function ExpertReports() {
     queryKey: [...disputesKeys.all, 'expert-names'],
     queryFn: ({ signal }) => getExpertNames(signal),
   })
-  // The operations email links here with ?tab=reports
-  const [params] = useSearchParams()
-  const ref = useRef<HTMLElement>(null)
-  useEffect(() => {
-    if (params.get('tab') === 'reports' && !reports.isLoading)
-      ref.current?.scrollIntoView({ block: 'start' })
-  }, [params, reports.isLoading])
-
   const at = (iso: string) =>
     format.timestamp(iso, 'Asia/Ho_Chi_Minh', {
       dateStyle: 'medium',
@@ -50,20 +42,8 @@ export function ExpertReports() {
     })
 
   return (
-    <section
-      ref={ref}
-      id="reports"
-      className="mt-12"
-      aria-labelledby="reports-title"
-    >
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2
-          id="reports-title"
-          className="text-h2 text-fg-strong flex items-center gap-2 font-serif"
-        >
-          {t('reports.title')}
-          <HelpTip label={t('reports.title')}>{t('reports.help')}</HelpTip>
-        </h2>
+    <section className="mt-8" aria-label={t('reports.title')}>
+      <div className="flex flex-wrap items-end gap-3">
         <CustomSelect
           label={t('disputes.col.status')}
           value={closed ? 'closed' : 'open'}
@@ -84,12 +64,12 @@ export function ExpertReports() {
       ) : !reports.data?.length ? (
         <EmptyState title={t(closed ? 'reports.noneClosed' : 'reports.none')} />
       ) : (
-        <ul className="mt-6 space-y-4" aria-labelledby="reports-title">
+        <ul className="mt-6 space-y-4" aria-label={t('reports.title')}>
           {reports.data.map((r) => (
             <ReportItem
               key={r.id}
               report={r}
-              expert={names.data?.get(r.expertUserId)?.name ?? null}
+              expert={names.data?.get(r.expertUserId) ?? null}
               at={at}
               onClosed={() =>
                 client.invalidateQueries({
@@ -111,7 +91,7 @@ function ReportItem({
   onClosed,
 }: {
   report: ExpertReport
-  expert: string | null
+  expert: ExpertInfo | null
   at: (iso: string) => string
   onClosed: () => void
 }) {
@@ -119,6 +99,7 @@ function ReportItem({
   const id = useId()
   const [outcome, setOutcome] = useState('')
   const [submitted, setSubmitted] = useState(false)
+  const [showChat, setShowChat] = useState(false)
   const close = useMutation({
     mutationFn: () => closeExpertReport(r.reviewCaseId, outcome.trim()),
     onSuccess: onClosed,
@@ -139,7 +120,7 @@ function ReportItem({
     <li className="paper min-w-0 space-y-4 p-4 [overflow-wrap:anywhere]">
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
         <dt className="text-fg-muted">{t('reports.expert')}</dt>
-        <dd>{expert ?? <span className="num">{r.expertUserId}</span>}</dd>
+        <dd>{expert?.name ?? <span className="num">{r.expertUserId}</span>}</dd>
         <dt className="text-fg-muted">{t('disputes.col.caseId')}</dt>
         <dd className="num">{r.reviewCaseId.slice(0, 8)}</dd>
         <dt className="text-fg-muted">{t('reports.at')}</dt>
@@ -155,6 +136,22 @@ function ReportItem({
           </>
         )}
       </dl>
+      {/* The evidence is usually already in the case: what the two parties wrote to each other */}
+      <div>
+        <button
+          type="button"
+          aria-expanded={showChat}
+          onClick={() => setShowChat((v) => !v)}
+          className="btn btn-secondary text-sm"
+        >
+          {t(showChat ? 'reports.hideChat' : 'reports.showChat')}
+        </button>
+        {showChat && (
+          <div className="mt-3">
+            <AdminCaseChat caseId={r.reviewCaseId} />
+          </div>
+        )}
+      </div>
       {!r.closedAt && (
         <form
           noValidate
@@ -167,14 +164,14 @@ function ReportItem({
           }}
         >
           <div className="flex flex-wrap gap-2 text-sm">
-            <Link to="/admin/escrow" className="btn btn-secondary no-underline">
+            <Link to={`/admin/escrow?recipient=${r.expertUserId}`} className="btn btn-secondary no-underline">
               {t('reports.holdPayout')}
             </Link>
-            <Link to="/admin/users" className="btn btn-secondary no-underline">
+            <Link to={`/admin/users?user=${r.expertUserId}`} className="btn btn-secondary no-underline">
               {t('reports.lockAccount')}
             </Link>
             <Link
-              to="/admin/experts"
+              to={`/admin/experts?q=${encodeURIComponent(expert?.email ?? '')}`}
               className="btn btn-secondary no-underline"
             >
               {t('reports.viewExpert')}

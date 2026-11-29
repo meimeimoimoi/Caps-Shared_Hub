@@ -317,7 +317,8 @@ public static class ExpertDecisionEmailTemplate
         var copy = new Copy(
             $"Khách hàng báo cáo chuyên gia – {Brand}",
             "Có báo cáo về chuyên gia",
-            $"Khách hàng của case {m.ReviewCaseId.ToString()[..8]} báo cáo chuyên gia {m.ExpertEmail ?? m.ExpertUserId.ToString()} có dấu hiệu gian lận hoặc lạm dụng. Vui lòng xem xét: giữ payout của chuyên gia nếu cần, và báo System Admin nếu phải khóa tài khoản.",
+            // Older cases have no expert email; the report page shows the expert's name, never a raw id here
+            $"Khách hàng của case {m.ReviewCaseId.ToString()[..8]} báo cáo chuyên gia{(m.ExpertEmail is { Length: > 0 } expert ? $" {expert}" : " phụ trách case")} có dấu hiệu gian lận hoặc lạm dụng. Mở báo cáo để xem tên chuyên gia và tin nhắn trong case; giữ payout của chuyên gia nếu cần, và báo System Admin nếu phải khóa tài khoản.",
             "Mở báo cáo"
         );
         return Render(

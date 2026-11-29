@@ -32,7 +32,6 @@ import type { Dispute } from '@/features/disputes-escrow/types'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { LoadError } from '@/components/ui/feedback/load-error'
 import { OperationsUnavailable } from '@/features/disputes-escrow/components/OperationsUnavailable'
-import { ExpertReports } from '@/features/disputes-escrow/components/ExpertReports'
 
 type DisputeRow = Dispute & { hoursLeft: number | null }
 const statuses: DisputeStatusFilter[] = ['all', 'open', 'escalated', 'resolved']
@@ -372,7 +371,6 @@ export default function AdminDisputesPage() {
               onPageSizeChange={paged.setPageSize}
             />
           )}
-          <ExpertReports />
         </>
       )}
       {toast && <Toast message={toast} onDone={clearToast} />}

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   keepPreviousData,
   useQuery,
@@ -24,7 +25,12 @@ const all = ['private', 'admin', 'disputes-escrow', 'payouts'] as const
 /** Payout list filtered on the server, one page at a time, with the deadline banner */
 export function usePayouts() {
   const qc = useQueryClient()
-  const [filters, setFiltersState] = useState<PayoutFilters>({ status: null })
+  // Links from other pages (an expert report) open the table on one expert: ?recipient=<user id>
+  const [params] = useSearchParams()
+  const [filters, setFiltersState] = useState<PayoutFilters>({
+    status: null,
+    recipientUserId: params.get('recipient') || undefined,
+  })
   const [page, setPage] = useState(1)
   const query = useQuery({
     queryKey: [...all, filters, page],
