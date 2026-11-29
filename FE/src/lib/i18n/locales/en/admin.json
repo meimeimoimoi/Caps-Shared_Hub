@@ -242,6 +242,7 @@
       "kind": {
         "LATE": "Late delivery",
         "WITHDREW": "Withdrew after accepting",
+        "DISPUTE_UPHELD": "Dispute upheld",
         "NO_DELIVERY": "Never delivered"
       },
       "plus_one": "+{{count}} point",

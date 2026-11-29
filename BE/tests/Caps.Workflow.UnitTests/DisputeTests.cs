@@ -265,6 +265,11 @@ public sealed class DisputeTests
         Assert.Equal(ReviewDispute.Resolved, dispute.Status);
         Assert.Equal(pct, dispute.RefundPct);
         Assert.Equal(new ReviewSettlement(refund, platform, expert), reviewCase.Settle());
+        // Only an upheld dispute counts against the expert (2 points); a rejected one does not
+        Assert.Equal(
+            pct > 0 ? ReviewCase.DisputeUpheldViolation : null,
+            reviewCase.ViolationOf(history)
+        );
     }
 
     [Theory]
