@@ -1,8 +1,8 @@
 """Formulas the code computes so the model only phrases the result (filing deadline, loss carry-forward,
 late-payment interest, loan interest on unpaid charter capital, the 2026 30% reduction).
 
-Every amount, date and question below is made up for these tests; none comes from the 91-question
-evaluation set. Edge cases: fiscal years that do not follow the calendar year, February of a leap year,
+Every amount, date and question below is made up for these tests; none comes from the evaluation
+set. Edge cases: fiscal years that do not follow the calendar year, February of a leap year,
 and revenue exactly at the 10 tỷ limit.
 """
 
@@ -18,7 +18,8 @@ AI_SERVICE_ROOT = Path(__file__).resolve().parents[1]
 if str(AI_SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_ROOT))
 
-from app.modules.rag.cit_calculator import compute_chat_cit_hint, reduce_cit_2026  # noqa: E402
+from app.core.legal_params import RevenueReduction  # noqa: E402
+from app.modules.rag.cit_calculator import compute_chat_cit_hint  # noqa: E402
 from app.modules.rag.formula_calculator import (  # noqa: E402
     MISSING_FACTS,
     carry_forward_loss,
@@ -74,22 +75,27 @@ RATES = (
 )
 
 
+# The periods the paraphrased rules above state; the parser tests below prove they come from the text.
+MONTHS, DAYS, LOSS_YEARS, DAILY = 3, 45, 5, 0.0003
+REDUCTION = RevenueReduction(30, 10e9, frozenset({2026}))
+
+
 class FilingDeadlineRuleTests(unittest.TestCase):
     def test_calendar_year_end(self):
-        self.assertEqual(filing_deadline(date(2027, 12, 31)), date(2028, 3, 31))
+        self.assertEqual(filing_deadline(date(2027, 12, 31), months_after_year_end=MONTHS), date(2028, 3, 31))
 
     def test_fiscal_year_not_following_calendar_year(self):
-        self.assertEqual(filing_deadline(date(2027, 6, 30)), date(2027, 9, 30))
-        self.assertEqual(filing_deadline(date(2025, 10, 31)), date(2026, 1, 31))  # crosses the year
+        self.assertEqual(filing_deadline(date(2027, 6, 30), months_after_year_end=MONTHS), date(2027, 9, 30))
+        self.assertEqual(filing_deadline(date(2025, 10, 31), months_after_year_end=MONTHS), date(2026, 1, 31))  # crosses the year
 
     def test_deadline_in_february_of_leap_and_common_years(self):
-        self.assertEqual(filing_deadline(date(2027, 11, 30)), date(2028, 2, 29))
-        self.assertEqual(filing_deadline(date(2026, 11, 30)), date(2027, 2, 28))
+        self.assertEqual(filing_deadline(date(2027, 11, 30), months_after_year_end=MONTHS), date(2028, 2, 29))
+        self.assertEqual(filing_deadline(date(2026, 11, 30), months_after_year_end=MONTHS), date(2027, 2, 28))
 
     def test_45th_day_after_a_decision(self):
-        self.assertEqual(filing_deadline(decision_date=date(2027, 1, 20)), date(2027, 3, 6))
+        self.assertEqual(filing_deadline(decision_date=date(2027, 1, 20), days_after_decision=DAYS), date(2027, 3, 6))
         # Leap February adds a day: 25/01/2028 + 45 days = 10/03/2028.
-        self.assertEqual(filing_deadline(decision_date=date(2028, 1, 25)), date(2028, 3, 10))
+        self.assertEqual(filing_deadline(decision_date=date(2028, 1, 25), days_after_decision=DAYS), date(2028, 3, 10))
 
     def test_needs_a_date(self):
         with self.assertRaises(ValueError):
@@ -147,26 +153,26 @@ class FilingDeadlineHintTests(unittest.TestCase):
 
 class LossCarryRuleTests(unittest.TestCase):
     def test_used_part_and_current_year(self):
-        result = carry_forward_loss(2023, 700e6, already_used=250e6, current_year=2025, current_income=300e6)
+        result = carry_forward_loss(2023, 700e6, already_used=250e6, current_year=2025, current_income=300e6, max_years=LOSS_YEARS)
         self.assertEqual((result.first_year, result.last_year), (2024, 2028))
         self.assertEqual(result.deductible_now, 300e6)
         self.assertEqual(result.remaining_after, 150e6)
         self.assertFalse(result.expired)
 
     def test_window_closed(self):
-        result = carry_forward_loss(2020, 500e6, current_year=2026, current_income=900e6)
+        result = carry_forward_loss(2020, 500e6, current_year=2026, current_income=900e6, max_years=LOSS_YEARS)
         self.assertTrue(result.expired)
         self.assertEqual((result.deductible_now, result.forfeited), (0.0, 500e6))
 
     def test_last_year_forfeits_the_rest(self):
-        result = carry_forward_loss(2021, 400e6, current_year=2026, current_income=100e6)
+        result = carry_forward_loss(2021, 400e6, current_year=2026, current_income=100e6, max_years=LOSS_YEARS)
         self.assertEqual((result.deductible_now, result.forfeited), (100e6, 300e6))
 
     def test_invalid_inputs(self):
         with self.assertRaises(ValueError):
-            carry_forward_loss(2024, 0)
+            carry_forward_loss(2024, 0, max_years=LOSS_YEARS)
         with self.assertRaises(ValueError):
-            carry_forward_loss(2024, 100e6, current_year=2024)
+            carry_forward_loss(2024, 100e6, current_year=2024, max_years=LOSS_YEARS)
 
 
 class LossCarryHintTests(unittest.TestCase):
@@ -197,8 +203,8 @@ class LossCarryHintTests(unittest.TestCase):
 
 class LatePaymentTests(unittest.TestCase):
     def test_rule(self):
-        self.assertEqual(late_payment_interest(180e6, 17), 918_000)
-        self.assertEqual(late_payment_interest(50e6, 0), 0)
+        self.assertEqual(late_payment_interest(180e6, 17, DAILY), 918_000)
+        self.assertEqual(late_payment_interest(50e6, 0, DAILY), 0)
 
     def test_days_between_dates(self):
         self.assertEqual(late_payment_days(date(2027, 3, 31), date(2027, 4, 12)), 11)
@@ -278,15 +284,15 @@ class CharterInterestTests(unittest.TestCase):
         self.assertIn("lãi vay", detect_missing_formula_facts(q, self.CHUNKS).message)
 
 
-class Reduction2026Tests(unittest.TestCase):
+class RevenueReductionTests(unittest.TestCase):
     CHUNKS = [_hit(REDUCTION_RULE, "398/2026/NĐ-CP")]
 
     def test_rule_with_revenue_exactly_at_the_limit(self):
-        at_limit = reduce_cit_2026(96e6, 10e9)
+        at_limit = REDUCTION.reduce(96e6, 10e9)
         self.assertTrue(at_limit.eligible)
         self.assertEqual((at_limit.reduction, at_limit.tax_after), (28.8e6, 67.2e6))
-        self.assertFalse(reduce_cit_2026(96e6, 10_000_000_001).eligible)
-        self.assertFalse(reduce_cit_2026(96e6, 6e9, tax_year=2027).eligible)
+        self.assertFalse(REDUCTION.reduce(96e6, 10_000_000_001).eligible)
+        self.assertFalse(REDUCTION.reduce(96e6, 6e9, tax_year=2027).eligible)
 
     def test_stated_tax_hint_gives_before_and_after(self):
         q = "Doanh thu năm 2026 là 10 tỷ, số thuế TNDN phải nộp 96 triệu, được giảm 30% thì còn nộp bao nhiêu?"

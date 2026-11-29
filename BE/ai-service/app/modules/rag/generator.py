@@ -352,7 +352,7 @@ class GroundedGenerator:
                     fabricated, conclusion_text, used_chunks, retrieved_chunks
                 )
             ):
-                # The named document was retrieved but not cited (TS-04 named Luật 67 while citing a decree).
+                # The named document was retrieved but not cited (the answer named a law while citing a decree).
                 logger.info("Chat answer cited other retrieved sources for documents %s", fabricated)
                 used_indexes += [
                     next(i for i, hit in enumerate(retrieved_chunks, start=1) if hit is extra)
@@ -446,7 +446,7 @@ class GroundedGenerator:
                 continue
 
             if completion := missing_correct_rate(question, conclusion_text, used_chunks):
-                # TS-11: a bare "Sai" is completed with the rate sentence quoted from the cited chunk.
+                # A bare "Sai" is completed with the rate sentence quoted from the cited chunk.
                 index, sentence = completion
                 logger.info("Chat answer denied the premise without the correct rate; appending it")
                 addition = f" {sentence} [{used_indexes[index]}]"

@@ -19,24 +19,24 @@ from app.core.cit_math import (
     normalize_number_token,
     parse_numeric_scalar,
 )
+from app.core.legal_params import (
+    REDUCTION_PERCENT_RE,
+    RevenueReduction,
+    parse_filing_periods,
+    parse_late_payment_daily_rate,
+    parse_loss_carry_years,
+    parse_revenue_reduction,
+)
 from app.modules.rag.cit_calculator import (
-    REDUCTION_2026_REVENUE_LIMIT_VND,
     CitCalcHint,
     _extract_labeled_vnd,
-    reduce_cit_2026,
 )
 
 MISSING_FACTS = "thiếu dữ kiện"
 VERIFIED_HEADER = "KẾT QUẢ TÍNH ĐÃ KIỂM TOÁN BẰNG CODE (BẮT BUỘC DÙNG ĐÚNG KẾT QUẢ NÀY, KHÔNG TỰ TÍNH KHÁC):"
 
-# NĐ 252/2026 Điều 10 Khoản 5: annual return by the last day of the 3rd month after the fiscal year end (a);
-# 45th day after a dissolution, division, split or termination decision (b).
-FILING_MONTHS_AFTER_YEAR_END = 3
-FILING_DAYS_AFTER_DECISION = 45
-# NĐ 320/2025 Điều 7: a loss is carried forward for at most 5 consecutive years from the year after it arose.
-MAX_LOSS_CARRY_YEARS = 5
-# Luật Quản lý thuế 108/2025 Điều 16: 0.03% of the late amount per late day.
-LATE_PAYMENT_DAILY_RATE = 0.0003
+# No statutory figure lives in this module: filing periods, loss carry years, late-payment rates and
+# reduction rules are read from the retrieved law by `app.core.legal_params` and passed in.
 
 
 @dataclass(frozen=True)
@@ -59,17 +59,27 @@ def _last_day_of_month_after(start: date, months: int) -> date:
     return date(year, month, calendar.monthrange(year, month)[1])
 
 
-def filing_deadline(fiscal_year_end: date | None = None, decision_date: date | None = None) -> date:
-    """Deadline of the annual CIT finalization return.
+def filing_deadline(
+    fiscal_year_end: date | None = None,
+    decision_date: date | None = None,
+    *,
+    months_after_year_end: int | None = None,
+    days_after_decision: int | None = None,
+) -> date:
+    """Deadline of the annual CIT finalization return, with the periods the law states.
 
-    With a dissolution/division/split/termination decision, the 45th day counted from the day after the
-    decision (Civil Code day counting); otherwise the last day of the 3rd month after the fiscal year end.
+    With a dissolution/division/split/termination decision, the Nth day counted from the day after the
+    decision (Civil Code day counting); otherwise the last day of the Nth month after the fiscal year end.
     """
     if decision_date is not None:
-        return decision_date + timedelta(days=FILING_DAYS_AFTER_DECISION)
+        if not days_after_decision:
+            raise ValueError("days_after_decision is required with a decision date")
+        return decision_date + timedelta(days=days_after_decision)
     if fiscal_year_end is None:
         raise ValueError("fiscal_year_end or decision_date is required")
-    return _last_day_of_month_after(fiscal_year_end, FILING_MONTHS_AFTER_YEAR_END)
+    if not months_after_year_end:
+        raise ValueError("months_after_year_end is required with a fiscal year end")
+    return _last_day_of_month_after(fiscal_year_end, months_after_year_end)
 
 
 @dataclass(frozen=True)
@@ -92,11 +102,15 @@ def carry_forward_loss(
     already_used: float = 0.0,
     current_year: int | None = None,
     current_income: float | None = None,
+    *,
+    max_years: int,
 ) -> LossCarryForward:
-    """Last year a loss may be carried to and, when the current year's income is known, the part used now."""
+    """Last year a loss may be carried to (`max_years` from the law) and, with this year's income, the part used now."""
     if loss_amount <= 0:
         raise ValueError("loss_amount must be positive")
-    first, last = loss_year + 1, loss_year + MAX_LOSS_CARRY_YEARS
+    if max_years <= 0:
+        raise ValueError("max_years must be positive")
+    first, last = loss_year + 1, loss_year + max_years
     remaining = max(loss_amount - max(already_used, 0.0), 0.0)
     if current_year is None:
         return LossCarryForward(loss_year, first, last, remaining)
@@ -119,8 +133,9 @@ def late_payment_days(due_date: date, paid_date: date) -> int:
     return max((paid_date - due_date).days - 1, 0)
 
 
-def late_payment_interest(amount: float, days: int, daily_rate: float = LATE_PAYMENT_DAILY_RATE) -> float:
-    if amount < 0 or days < 0:
+def late_payment_interest(amount: float, days: int, daily_rate: float) -> float:
+    """Late-payment interest at the daily rate the law states (a fraction: 0,03%/ngày is 0.0003)."""
+    if amount < 0 or days < 0 or daily_rate <= 0:
         raise ValueError("amount and days must not be negative")
     return round(amount * daily_rate * days)
 
@@ -277,29 +292,31 @@ def compute_filing_deadline_hint(question: str, retrieved_chunks: list) -> CitCa
     if not _DEADLINE_INTENT_RE.search(q) or _QUARTERLY_RE.search(q):
         return None
     law = _law_text(retrieved_chunks)
+    periods = parse_filing_periods(law)
     dated = _dates_with_pos(q)
     has_event = bool(_DECISION_EVENT_RE.search(q)) and bool(_DECISION_DATE_RE.search(q))
 
-    if has_event and re.search(r"ngày\s+thứ\s+45", law):
+    if has_event and (days := periods.days_after_decision):
         decision = _date_after(q, _DECISION_DATE_RE, dated)
         if decision is None:
             return None
-        result = filing_deadline(decision_date=decision)
+        result = filing_deadline(decision_date=decision, days_after_decision=days)
         asked = [value for _, value in dated if value > decision]
         lines = [
             f"- Ngày có quyết định = {_fmt_date(decision)}",
-            f"- Hạn nộp hồ sơ quyết toán = ngày thứ 45 kể từ ngày có quyết định = {_fmt_date(result)}",
+            f"- Hạn nộp hồ sơ quyết toán = ngày thứ {days:02d} kể từ ngày có quyết định = {_fmt_date(result)}",
         ] + _premise_line(asked, result)
         return _hint(
             lines,
-            _date_numbers(decision, result) | {"45"},
+            _date_numbers(decision, result) | {str(days)},
             expected={str(result.day)},
             expected_label=_fmt_date(result),
             expected_name="hạn nộp hồ sơ quyết toán",
             dates={(result.day, result.month), (decision.day, decision.month)},
         )
 
-    if "quyết toán" not in q or not re.search(r"tháng\s+thứ\s+(?:0?3|ba)\b", law):
+    months = periods.months_after_year_end
+    if "quyết toán" not in q or not months:
         return None
     year_end: date | None = None
     if (range_m := _RANGE_RE.search(q)) and (in_range := [v for p, v in dated if range_m.start() <= p <= range_m.end() + 25]):
@@ -309,16 +326,16 @@ def compute_filing_deadline_hint(question: str, retrieved_chunks: list) -> CitCa
         year_end = date(int(year_m.group(1)), 12, 31)
     if year_end is None:
         return None
-    result = filing_deadline(fiscal_year_end=year_end)
+    result = filing_deadline(fiscal_year_end=year_end, months_after_year_end=months)
     asked = [value for _, value in dated if value > year_end]
     lines = [
         f"- Ngày kết thúc năm tài chính = {_fmt_date(year_end)}",
-        "- Hạn nộp hồ sơ quyết toán = ngày cuối cùng của tháng thứ 03 kể từ ngày kết thúc năm tài chính "
+        f"- Hạn nộp hồ sơ quyết toán = ngày cuối cùng của tháng thứ {months:02d} kể từ ngày kết thúc năm tài chính "
         f"= {_fmt_date(result)}",
     ] + _premise_line(asked, result)
     return _hint(
         lines,
-        _date_numbers(year_end, result) | {"3"},
+        _date_numbers(year_end, result) | {str(months)},
         expected={str(result.day)},
         expected_label=_fmt_date(result),
         expected_name="hạn nộp hồ sơ quyết toán",
@@ -355,7 +372,6 @@ _INCOME_RE = re.compile(
 _ASKS_YEAR_RE = re.compile(
     r"\bnăm\s+((?:19|20)\d{2})\b(?=[^.;?\d]{0,30}?\b(?:còn\s+được|có\s+được|được)\s+(?:chuyển|trừ))", re.IGNORECASE
 )
-_LOSS_RULE_RE = re.compile(r"không\s+quá\s+(?:0?5|năm)\s+năm")
 
 
 def _loss_year(q: str) -> int | None:
@@ -370,15 +386,18 @@ def _loss_facts(q: str) -> tuple[int | None, float | None]:
 
 
 def _is_loss_question(q: str, law: str) -> bool:
-    return bool(re.search(r"\blỗ\b", q)) and bool(_LOSS_INTENT_RE.search(q)) and "lỗ" in law and bool(
-        _LOSS_RULE_RE.search(law)
+    return (
+        bool(re.search(r"\blỗ\b", q))
+        and bool(_LOSS_INTENT_RE.search(q))
+        and parse_loss_carry_years(law) is not None
     )
 
 
 def compute_loss_carry_hint(question: str, retrieved_chunks: list) -> CitCalcHint | None:
-    q = _norm(question)
-    if not _is_loss_question(q, _law_text(retrieved_chunks)):
+    q, law = _norm(question), _law_text(retrieved_chunks)
+    if not _is_loss_question(q, law):
         return None
+    max_years = parse_loss_carry_years(law)
     loss_year, loss_amount = _loss_facts(q)
     if loss_year is None:
         return None
@@ -392,12 +411,13 @@ def compute_loss_carry_hint(question: str, retrieved_chunks: list) -> CitCalcHin
     if current_year is not None and current_year <= loss_year:
         current_year = None
 
-    first, last = loss_year + 1, loss_year + MAX_LOSS_CARRY_YEARS
+    first, last = loss_year + 1, loss_year + max_years
     lines = [
         f"- Năm phát sinh lỗ = {loss_year}",
-        f"- Thời gian chuyển lỗ tối đa 05 năm liên tục: từ năm {first} đến hết năm {last} (năm cuối cùng được chuyển = {last})",
+        f"- Thời gian chuyển lỗ tối đa {max_years:02d} năm liên tục: từ năm {first} đến hết năm {last} "
+        f"(năm cuối cùng được chuyển = {last})",
     ]
-    authorized = {str(loss_year), str(first), str(last), "5"}
+    authorized = {str(loss_year), str(first), str(last), str(max_years)}
     if loss_amount is None:
         if current_year is not None:
             authorized.add(str(current_year))
@@ -410,7 +430,9 @@ def compute_loss_carry_hint(question: str, retrieved_chunks: list) -> CitCalcHin
             lines, authorized, expected={str(last)}, expected_label=str(last), expected_name="năm cuối cùng được chuyển lỗ"
         )
 
-    result = carry_forward_loss(loss_year, loss_amount, already_used, current_year, current_income)
+    result = carry_forward_loss(
+        loss_year, loss_amount, already_used, current_year, current_income, max_years=max_years
+    )
     authorized |= _money_numbers(loss_amount, already_used, result.remaining_before)
     lines.append(f"- Số lỗ phát sinh = {format_vnd_human(loss_amount)}")
     if already_used:
@@ -452,7 +474,6 @@ _LATE_DAYS_RE = re.compile(
     re.IGNORECASE,
 )
 _ANY_DAYS_RE = re.compile(r"(?<!thứ\s)\b(\d{1,4})\s+ngày\b", re.IGNORECASE)
-_LAW_DAILY_RATE_RE =re.compile(r"(\d+,\d+|\d+\.\d+)\s*%\s*/\s*(?:01\s+|1\s+|một\s+)?ngày")
 _LATE_AMOUNT_LABEL = (
     r"\b(?:số\s+)?(?:tiền\s+)?thuế(?:\s+tndn)?(?:\s+(?:phải\s+nộp|còn\s+nợ|nợ|chậm\s+nộp|nộp\s+chậm|nộp\s+trễ))?"
 )
@@ -478,17 +499,14 @@ def _late_facts(q: str, law: str) -> tuple[float | None, int | None, date | None
 
 def compute_late_payment_hint(question: str, retrieved_chunks: list) -> CitCalcHint | None:
     q, law = _norm(question), _law_text(retrieved_chunks)
-    rate_m = _LAW_DAILY_RATE_RE.search(law)
-    if not _LATE_INTENT_RE.search(q) or rate_m is None:
+    daily_rate = parse_late_payment_daily_rate(law)
+    if not _LATE_INTENT_RE.search(q) or daily_rate is None:
         return None
     amount, days, due, paid = _late_facts(q, law)
     if amount is None or days is None:
         return None
-    rate_pct = parse_numeric_scalar(rate_m.group(1))
-    if rate_pct is None or not 0 < rate_pct < 1:
-        return None
-    interest = late_payment_interest(amount, days, rate_pct / 100)
-    rate_label = rate_m.group(1).replace(".", ",")
+    interest = late_payment_interest(amount, days, daily_rate)
+    rate_label = f"{daily_rate * 100:g}".replace(".", ",")
     lines = [f"- Số tiền thuế chậm nộp = {format_vnd_human(amount)}"]
     authorized = _money_numbers(amount, interest) | {str(days), normalize_number_token(rate_label)}
     if due and paid:
@@ -608,54 +626,71 @@ def compute_charter_interest_hint(question: str, retrieved_chunks: list) -> CitC
 
 
 # ---------------------------------------------------------------------------
-# 5. 30% reduction of the 2026 CIT (stated tax amount)
+# 5. Revenue-based reduction of the CIT payable (stated tax amount)
 # ---------------------------------------------------------------------------
 
-_REDUCTION_INTENT_RE = re.compile(r"\b(?:giảm\s+30\s*%|được\s+giảm|giảm\s+thuế)\b", re.IGNORECASE)
+_REDUCTION_INTENT_RE = re.compile(r"\b(?:được\s+giảm|giảm\s+thuế)\b", re.IGNORECASE)
 _TAX_AMOUNT_LABEL = r"\b(?:số\s+)?thuế\s+(?:tndn|thu\s+nhập\s+doanh\s+nghiệp)(?:\s+(?:phải\s+nộp|tính\s+được|phát\s+sinh))?"
 _REVENUE_LABEL = r"\b(?:tổng\s+)?doanh\s+thu(?:\s+năm\s+\d{4})?"
 
 
-def _is_reduction_question(q: str, law: str) -> bool:
-    return bool(_REDUCTION_INTENT_RE.search(q)) and "30%" in law and "10 tỷ" in law
+def _reduction_rule(q: str, law: str) -> RevenueReduction | None:
+    """The reduction clause in the retrieved law, when the question asks about a reduction."""
+    rule = parse_revenue_reduction(law)
+    if rule is None:
+        return None
+    asks = bool(_REDUCTION_INTENT_RE.search(q)) or any(
+        parse_numeric_scalar(m.group(1).replace(",", ".")) == rule.rate_pct for m in REDUCTION_PERCENT_RE.finditer(q)
+    )
+    return rule if asks else None
 
 
-def _tax_year(q: str) -> int | None:
+def _tax_year(q: str, rule: RevenueReduction) -> int | None:
+    """The tax year asked about: one the rule covers when the question names it, else the earliest named."""
     years = {int(y) for y in _YEAR_RE.findall(q)}
     if not years:
         return None
-    return 2026 if 2026 in years else min(years)
+    covered = years & rule.tax_years
+    return min(covered) if covered else min(years)
+
+
+def _years_label(rule: RevenueReduction) -> str:
+    return ", ".join(str(y) for y in sorted(rule.tax_years))
 
 
 def compute_reduction_hint(question: str, retrieved_chunks: list) -> CitCalcHint | None:
     q = _norm(question)
-    if not _is_reduction_question(q, _law_text(retrieved_chunks)):
+    rule = _reduction_rule(q, _law_text(retrieved_chunks))
+    if rule is None:
         return None
     revenue = _extract_labeled_vnd(q, _REVENUE_LABEL)
     tax_before = _extract_labeled_vnd(q, _TAX_AMOUNT_LABEL)
     if revenue is None:
         return None
-    tax_year = _tax_year(q) or 2026
-    limit_label = format_vnd_human(REDUCTION_2026_REVENUE_LIMIT_VND)
+    tax_year = _tax_year(q, rule)
+    pct, limit_label, years_label = f"{rule.rate_pct:g}", format_vnd_human(rule.revenue_limit), _years_label(rule)
+    not_eligible = f"doanh thu vượt {limit_label} hoặc kỳ tính thuế không thuộc năm {years_label}"
     lines = [f"- Tổng doanh thu năm = {format_vnd_human(revenue)} (điều kiện: không quá {limit_label})"]
-    authorized = _money_numbers(revenue, REDUCTION_2026_REVENUE_LIMIT_VND) | {"30", str(tax_year)}
+    authorized = _money_numbers(revenue, rule.revenue_limit) | {pct} | {str(y) for y in rule.tax_years}
+    if tax_year is not None:
+        authorized.add(str(tax_year))
     if tax_before is None:
-        eligible = reduce_cit_2026(0.0, revenue, tax_year).eligible
+        eligible = rule.applies(revenue, tax_year)
         lines.append(
-            "- Kết quả: ĐỦ điều kiện về doanh thu để được giảm 30% số thuế TNDN phải nộp năm 2026"
+            f"- Kết quả: ĐỦ điều kiện về doanh thu để được giảm {pct}% số thuế TNDN phải nộp kỳ tính thuế năm {years_label}"
             if eligible
-            else "- Kết quả: KHÔNG đủ điều kiện giảm 30% (doanh thu vượt 10 tỷ đồng hoặc không phải năm 2026)"
+            else f"- Kết quả: KHÔNG đủ điều kiện giảm {pct}% ({not_eligible})"
         )
         return _hint(lines, authorized)
-    result = reduce_cit_2026(tax_before, revenue, tax_year)
-    authorized |= _money_numbers(tax_before, result.reduction, result.tax_after) | {"70"}
+    result = rule.reduce(tax_before, revenue, tax_year)
+    authorized |= _money_numbers(tax_before, result.reduction, result.tax_after) | {f"{100 - rule.rate_pct:g}"}
     lines.append(f"- Số thuế TNDN trước giảm = {format_vnd_human(tax_before)}")
     if result.eligible:
-        lines.append(f"- Số thuế được giảm 30% = {format_vnd_human(result.reduction)}")
+        lines.append(f"- Số thuế được giảm {pct}% = {format_vnd_human(result.reduction)}")
         lines.append(f"- Số thuế TNDN phải nộp sau giảm = {format_vnd_human(result.tax_after)}")
     else:
         lines.append(
-            "- KHÔNG đủ điều kiện giảm 30% (doanh thu vượt 10 tỷ đồng hoặc không phải năm 2026): "
+            f"- KHÔNG đủ điều kiện giảm {pct}% ({not_eligible}): "
             f"số thuế phải nộp giữ nguyên {format_vnd_human(result.tax_after)}"
         )
     return _hint(
@@ -704,7 +739,7 @@ def detect_missing_formula_facts(question: str, retrieved_chunks: list) -> Missi
     if not _ASKS_FIGURE_RE.search(q):
         return None
 
-    if _LATE_INTENT_RE.search(q) and _LAW_DAILY_RATE_RE.search(law) and "tiền chậm nộp" in q:
+    if _LATE_INTENT_RE.search(q) and parse_late_payment_daily_rate(law) is not None and "tiền chậm nộp" in q:
         amount, days, due, paid = _late_facts(q, law)
         if (amount is not None) != (days is not None or due is not None):
             missing = []
@@ -726,9 +761,12 @@ def detect_missing_formula_facts(question: str, retrieved_chunks: list) -> Missi
         if missing:
             return _ask(missing, "phần lãi vay không được trừ")
 
-    if _is_reduction_question(q, law) and _extract_labeled_vnd(q, _TAX_AMOUNT_LABEL) is not None:
+    if (rule := _reduction_rule(q, law)) and _extract_labeled_vnd(q, _TAX_AMOUNT_LABEL) is not None:
         if _extract_labeled_vnd(q, _REVENUE_LABEL) is None:
-            return _ask(["tổng doanh thu năm 2026"], "số thuế TNDN được giảm 30%")
+            return _ask(
+                [f"tổng doanh thu năm của kỳ tính thuế (năm {_years_label(rule)})"],
+                f"số thuế TNDN được giảm {rule.rate_pct:g}%",
+            )
 
     if _is_loss_question(q, law):
         loss_year, loss_amount = _loss_facts(q)

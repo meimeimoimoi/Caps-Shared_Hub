@@ -10,7 +10,7 @@ NO_APPROVED_LEGAL_BASIS_NOTE = (
 
 
 def _money_format_block(snapshot_data: dict) -> str:
-    """List snapshot amounts in Vietnamese notation so the model does not write "2,800 tỷ" for 2.8 billion (SH-03)."""
+    """List snapshot amounts in Vietnamese notation so the model does not write "2,800 tỷ" for 2.8 billion."""
     if not isinstance(snapshot_data, dict):
         return ""
     lines = []

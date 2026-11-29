@@ -232,7 +232,12 @@ class ReductionAndDraftOutlineTests(unittest.TestCase):
 
         chunks = [
             _hit("Thuế suất 15% áp dụng đối với doanh nghiệp có tổng doanh thu năm không quá 3 tỷ đồng.", doc="67/2025/QH15"),
-            _hit("Giảm 30% số thuế TNDN phải nộp đối với doanh nghiệp có doanh thu năm không quá 10 tỷ đồng.", doc="398/2026/NĐ-CP"),
+            # The reduction period is part of the rule; a clause without it is not applied.
+            _hit(
+                "Giảm 30% số thuế TNDN phải nộp của kỳ tính thuế năm 2026 và năm 2027 đối với doanh nghiệp có "
+                "doanh thu năm không quá 10 tỷ đồng.",
+                doc="398/2026/NĐ-CP",
+            ),
         ]
         hint = compute_chat_cit_hint("Công ty doanh thu 2,5 tỷ, thu nhập tính thuế 400 triệu phải nộp bao nhiêu?", chunks)
         self.assertIsNotNone(hint)

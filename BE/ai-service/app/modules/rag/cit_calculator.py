@@ -9,6 +9,12 @@ from app.core.cit_math import (
     parse_numeric_scalar,
     resolve_statutory_cit_rate,
 )
+from app.core.legal_params import (
+    REDUCTION_PERCENT_RE,
+    RevenueReduction,
+    parse_rate_schedule,
+    parse_revenue_reduction,
+)
 
 CALCULATION_QUESTION_RE = re.compile(
     r"\b\d+(?:[.,]\d+)?\s*(?:tỷ|triệu|nghìn|ngàn|đồng|vnd|ty|trieu|nghin|ngan)\b", re.IGNORECASE
@@ -48,27 +54,6 @@ class CitCalcHint:
     authorized_dates: set[tuple[int, int]] = field(default_factory=set)
 
 
-# NĐ 398/2026 Điều 3: the 2026 CIT payable is reduced by 30% when 2026 revenue is at most 10 tỷ đồng.
-REDUCTION_2026_REVENUE_LIMIT_VND = 10_000_000_000
-REDUCTION_2026_RATE = 0.30
-REDUCTION_2026_TAX_YEAR = 2026
-
-
-@dataclass(frozen=True)
-class CitReduction:
-    eligible: bool
-    tax_before: float
-    reduction: float
-    tax_after: float
-
-
-def reduce_cit_2026(tax_before: float, revenue: float, tax_year: int = REDUCTION_2026_TAX_YEAR) -> CitReduction:
-    """Apply the 2026 30% reduction; revenue exactly at the limit still qualifies ("không quá")."""
-    eligible = tax_year == REDUCTION_2026_TAX_YEAR and revenue <= REDUCTION_2026_REVENUE_LIMIT_VND
-    reduction = round(tax_before * REDUCTION_2026_RATE) if eligible else 0.0
-    return CitReduction(eligible, tax_before, reduction, tax_before - reduction)
-
-
 _PERIOD_YEAR_RE = re.compile(r"\b((?:năm|kỳ)(?:\s+tính\s+thuế)?)\s+(?:19|20)\d{2}\b", re.IGNORECASE)
 
 
@@ -86,8 +71,29 @@ def _extract_labeled_vnd(text: str, label_regex: str) -> float | None:
     return val * UNIT_SCALE_VND.get(match.group(2).lower(), 1.0) if val is not None else None
 
 
+_NAMED_DOCUMENT_RE = re.compile(r"\b(?:nghị\s+định|nghị\s+quyết|thông\s+tư|luật)\s+(?:số\s+)?(\d{1,4})\b", re.IGNORECASE)
+
+
+def asks_about_reduction(q_norm: str, rule: RevenueReduction, retrieved_chunks: list) -> bool:
+    """True when the question names the reduction: its percentage, or a document the reduction clause cites."""
+    for m in REDUCTION_PERCENT_RE.finditer(q_norm):
+        if parse_numeric_scalar(m.group(1).replace(",", ".")) == rule.rate_pct:
+            return True
+    named = {m.group(1) for m in _NAMED_DOCUMENT_RE.finditer(q_norm)}
+    if not named:
+        return False
+    for hit in retrieved_chunks:
+        payload = hit.payload or {}
+        text = f"{payload.get('document_number') or ''} {payload.get('text_content') or ''}"
+        if parse_revenue_reduction(text) is not None and any(
+            re.search(rf"(?<!\d){num}/(?:19|20)\d{{2}}", text) for num in named
+        ):
+            return True
+    return False
+
+
 def detect_missing_case_clarification(question: str, retrieved_chunks: list) -> str | None:
-    """Return a clarification prompt when a case-specific CIT question omits mandatory revenue or sector (Task #11)."""
+    """Return a clarification prompt when a case-specific CIT question omits mandatory revenue or sector."""
     q_norm = " ".join((question or "").lower().split())
     law_text = " ".join(
         str((hit.payload or {}).get("text_content") or "") for hit in retrieved_chunks
@@ -112,10 +118,12 @@ def detect_missing_case_clarification(question: str, retrieved_chunks: list) -> 
             "Vui lòng cho biết doanh nghiệp hoạt động trong ngành nghề/lĩnh vực nào?"
         )
 
-    has_multiple_brackets = ("15%" in law_text or "17%" in law_text) and "20%" in law_text
+    schedule = parse_rate_schedule(law_text)
+    has_multiple_brackets = bool(schedule.brackets) and schedule.general_rate is not None
     if has_income_figure and asks_concrete_tax and not has_revenue and not has_explicit_rate and has_multiple_brackets:
+        rates = ", ".join(f"{r:g}%" for r in sorted(schedule.rates))
         return (
-            "Để xác định mức thuế suất TNDN áp dụng (15%, 17% hay 20%) và tính chính xác số thuế phải nộp, "
+            f"Để xác định mức thuế suất TNDN áp dụng ({rates}) và tính chính xác số thuế phải nộp, "
             "vui lòng cho biết tổng doanh thu năm của doanh nghiệp là bao nhiêu?"
         )
 
@@ -129,7 +137,7 @@ def detect_missing_case_clarification(question: str, retrieved_chunks: list) -> 
         and not asks_general_rule
         and (
             ("thuế suất" in q_norm and has_multiple_brackets)
-            or ("giảm 30%" in q_norm and ("tỷ" in law_text or "doanh thu" in law_text))
+            or (REDUCTION_PERCENT_RE.search(q_norm) and ("tỷ" in law_text or "doanh thu" in law_text))
         )
     ):
         return (
@@ -148,11 +156,10 @@ _YEAR_RE = re.compile(r"\b(?:19|20)\d{2}\b")
 
 
 def _missing_own_case_facts(q_norm: str) -> str | None:
-    """Ask for the facts when a question about the user's own case gives no figure or description (task 21).
+    """Ask for the facts when a question about the user's own case gives no figure or description.
 
-    CP-18 "Khoản chi này của công ty tôi có được trừ không?", LO-07 "Công ty tôi lỗ năm trước thì năm nay được trừ
-    bao nhiêu?", MG-12 "Công ty tôi có được giảm thuế TNDN năm 2026 không?", TT-08 "Tính giúp tôi số thuế TNDN phải
-    nộp năm 2026."
+    For example "Khoản chi này của công ty tôi có được trừ không?" names no expense and no amount, so any
+    answer would assume facts the user never gave.
     """
     if not _OWN_CASE_RE.search(q_norm) or re.search(r"\d", _YEAR_RE.sub(" ", q_norm)):
         return None
@@ -180,7 +187,7 @@ def _missing_own_case_facts(q_norm: str) -> str | None:
 
 
 def compute_chat_cit_hint(question: str, retrieved_chunks: list) -> CitCalcHint | None:
-    """Deterministically compute CIT payable in Python for calculation queries (Task #10)."""
+    """Deterministically compute CIT payable in Python for calculation queries."""
     q_norm = " ".join((question or "").lower().split())
     if not CALCULATION_QUESTION_RE.search(q_norm) or not any(kw in q_norm for kw in CALC_INTENT_KEYWORDS):
         return None
@@ -244,24 +251,26 @@ def compute_chat_cit_hint(question: str, retrieved_chunks: list) -> CitCalcHint 
         )
 
     base_tax = net_taxable * (rate / 100.0)
-    asks_reduction_30 = any(k in q_norm for k in ("giảm 30%", "nghị quyết 43", "nghị định 398")) and "30%" in law_text
+    # The reduction rate, revenue limit and tax years are read from the retrieved reduction clause.
+    rule = parse_revenue_reduction(law_text)
+    asks_reduction = rule is not None and asks_about_reduction(q_norm, rule, retrieved_chunks)
     # The reduction needs revenue within the limit: above it, the payable figure stays the pre-reduction amount;
     # without a revenue figure, both amounts are given and the reduction stays conditional.
-    reduction_denied = asks_reduction_30 and revenue is not None and not reduce_cit_2026(base_tax, revenue).eligible
-    reduction_unknown = asks_reduction_30 and revenue is None
-    asks_reduction_30 = asks_reduction_30 and not reduction_denied and not reduction_unknown
+    reduction_denied = asks_reduction and revenue is not None and not rule.applies(revenue)
+    reduction_unknown = asks_reduction and revenue is None
+    asks_reduction = asks_reduction and not reduction_denied and not reduction_unknown
     # When the user does not ask about it, the reduction is only mentioned as conditional: the payable figure
-    # stays the pre-reduction amount (TT-02 expects 45 triệu, "chưa tính giảm 30% nếu đủ điều kiện").
+    # stays the pre-reduction amount and the reduced amount is given with the revenue condition.
     mention_reduction = reduction_unknown or (
-        not asks_reduction_30
+        rule is not None
+        and not asks_reduction
         and not reduction_denied
         and revenue is not None
-        and revenue <= 10_000_000_000
-        and "giảm 30%" in law_text
-        and "10 tỷ" in law_text
+        and rule.applies(revenue)
     )
-    final_tax = base_tax * 0.70 if asks_reduction_30 else base_tax
-    reduced_tax = base_tax * 0.70
+    keep_share = 1 - rule.rate_pct / 100 if rule is not None else 1.0
+    final_tax = base_tax * keep_share if asks_reduction else base_tax
+    reduced_tax = base_tax * keep_share
 
     authorized = (
         money_representations(net_taxable)
@@ -269,26 +278,33 @@ def compute_chat_cit_hint(question: str, retrieved_chunks: list) -> CitCalcHint 
         | money_representations(final_tax)
         | {normalize_number_token(str(rate))}
     )
-    if reduction_denied:
-        authorized |= {"30", "10"}
-    if asks_reduction_30 or mention_reduction:
-        authorized |= money_representations(base_tax * 0.30) | money_representations(reduced_tax) | {"30", "70"}
+    if rule is not None:
+        pct, limit_label = f"{rule.rate_pct:g}", format_vnd_human(rule.revenue_limit)
+        if reduction_denied:
+            authorized |= {pct} | money_representations(rule.revenue_limit)
+        if asks_reduction or mention_reduction:
+            authorized |= (
+                money_representations(base_tax - reduced_tax)
+                | money_representations(reduced_tax)
+                | {pct, f"{100 - rule.rate_pct:g}"}
+                | money_representations(rule.revenue_limit)
+            )
 
     rate_str = str(int(rate)) if float(rate).is_integer() else str(rate).replace(".", ",")
     final_label = format_vnd_human(final_tax)
     steps = [f"- Thu nhập tính thuế = {format_vnd_human(net_taxable)}", f"- Thuế suất áp dụng = {rate_str}%"]
-    if asks_reduction_30:
+    if asks_reduction:
         steps.append(f"- Thuế TNDN trước giảm = {format_vnd_human(base_tax)}")
-        steps.append(f"- Số thuế TNDN phải nộp sau khi giảm 30% = {final_label}")
+        steps.append(f"- Số thuế TNDN phải nộp sau khi giảm {pct}% = {final_label}")
     elif mention_reduction:
         steps.append(f"- Thuế TNDN trước giảm = {format_vnd_human(base_tax)}")
         steps.append(
-            f"- Nếu doanh thu năm không quá 10 tỷ đồng và đáp ứng điều kiện giảm 30% theo đoạn căn cứ thì số thuế sau giảm = {format_vnd_human(reduced_tax)} "
-            "(trường hợp có điều kiện — BẮT BUỘC nêu đủ cả 3 ý trong kết luận: số thuế trước giảm, số thuế sau giảm 30%, và điều kiện doanh thu năm không quá 10 tỷ đồng)"
+            f"- Nếu doanh thu năm không quá {limit_label} và đáp ứng điều kiện giảm {pct}% theo đoạn căn cứ thì số thuế sau giảm = {format_vnd_human(reduced_tax)} "
+            f"(trường hợp có điều kiện — BẮT BUỘC nêu đủ cả 3 ý trong kết luận: số thuế trước giảm, số thuế sau giảm {pct}%, và điều kiện doanh thu năm không quá {limit_label})"
         )
     elif reduction_denied:
         steps.append(
-            f"- Doanh thu năm {format_vnd_human(revenue)} vượt 10 tỷ đồng: KHÔNG được giảm 30%; "
+            f"- Doanh thu năm {format_vnd_human(revenue)} vượt {limit_label}: KHÔNG được giảm {pct}%; "
             f"số thuế TNDN phải nộp = {final_label}"
         )
     else:
@@ -300,7 +316,7 @@ def compute_chat_cit_hint(question: str, retrieved_chunks: list) -> CitCalcHint 
             + "\n".join(steps)
         ),
         authorized_numbers=authorized,
-        # TT-01 (expert-confirmed 31.5) and TT-02 (45, reduction left conditional) accept either figure.
+        # A conditional reduction accepts either the pre-reduction or the reduced figure.
         expected_tax_numbers=money_representations(final_tax)
         | (money_representations(reduced_tax) if mention_reduction else set()),
         expected_tax_label=final_label,
@@ -326,7 +342,7 @@ def _money(raw: str, unit: str) -> float | None:
 
 
 def _cap_hint(lines: list[str], numbers: list[float], result: float, result_name: str) -> CitCalcHint:
-    """Build a cap hint whose result, the non-deductible part, the conclusion must state (TT-06)."""
+    """Build a cap hint whose result, the non-deductible part, the conclusion must state."""
     authorized: set[str] = set()
     for amount in numbers:
         authorized |= money_representations(amount)
@@ -341,7 +357,7 @@ def _cap_hint(lines: list[str], numbers: list[float], result: float, result_name
 
 
 def compute_cap_excess_hint(question: str, retrieved_chunks: list) -> CitCalcHint | None:
-    """Compute the non-deductible part above a statutory cap (welfare TT-05, passenger-car depreciation TT-06).
+    """Compute the non-deductible part above a statutory cap (for example welfare spending or passenger-car depreciation).
 
     The cap must be stated in a retrieved chunk; otherwise no figure is produced.
     """

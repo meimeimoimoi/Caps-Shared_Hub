@@ -4,12 +4,14 @@ import re
 from app.core.cit_math import (
     NUMBER_TOKEN_RE,
     UNIT_SCALE_VND,
+    format_vnd_human,
     money_representations,
     normalize_number_token,
     parse_numeric_scalar,
 )
 from app.core.legal_refs import extract_document_numbers
 from app.core.cit_math import resolve_statutory_cit_rate
+from app.core.legal_params import parse_rate_schedule, parse_revenue_reduction
 from app.modules.rag.cit_calculator import CitCalcHint, _extract_labeled_vnd
 
 _PERCENT_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*%")
@@ -122,7 +124,7 @@ _REVENUE_RANGE_RE = re.compile(
 
 
 _REVENUE_LABEL = r"\b(?:tổng\s+)?doanh\s+thu(?:\s+năm\s+\d{4})?"
-# "Thuế suất phổ thông" asks for the general rate, not an SME bracket (TS-01).
+# "Thuế suất phổ thông" asks for the general rate, not an SME bracket.
 _GENERAL_RATE_MARKERS = ("phổ thông", "thuế suất chung", "thông thường", "thuế suất cơ bản")
 _YES_NO_QUESTION_RE = re.compile(r"\b(?:đúng\s+không|có\s+đúng|phải\s+không|đúng\s+hay\s+sai)\b", re.IGNORECASE)
 _DENIES_PREMISE_RE = re.compile(r"^\W*(?:sai|không\s+(?:đúng|phải|chính\s+xác)|chưa\s+(?:đúng|chính\s+xác))\b", re.IGNORECASE)
@@ -144,9 +146,8 @@ def affirms_unsupported_premise(
 ) -> str | None:
     """Return a retry note when a yes/no question is not denied though a duration or date in it is not in the cited law.
 
-    TS-09 "17% trong 10 năm đúng không?" and KK-10 "hạn nộp là ngày 30/4/2027 đúng không?" were answered "Đúng",
-    and on the 118-document store with no verdict at all ("30/4/2027"; "… áp dụng thuế suất 17%."), which still
-    leaves the wrong premise standing.
+    A premise such as "… trong 10 năm đúng không?" can be answered "Đúng", or with no verdict at all, while the
+    duration or date never appears in the cited law; either way the wrong premise is left standing.
     """
     body = CITATION_MARKER_RE.sub(" ", conclusion or "")
     if not _YES_NO_QUESTION_RE.search(question or "") or _DENIES_YES_NO_RE.search(body):
@@ -161,15 +162,14 @@ def affirms_unsupported_premise(
     if not missing:
         return None
     details = ", ".join(missing)
-    # The model repeated "Đúng" after a softer note (TS-09, KK-10 in the 28/11 log), so spell out the opening.
+    # The model can repeat "Đúng" after a softer note, so spell out the opening.
     return (
         f"Kết luận trước không bác bỏ chi tiết mà đoạn căn cứ không có: {details}. "
         "Kết luận mới BẮT BUỘC mở đầu bằng chữ 'Sai' (hoặc 'Sai một phần' nếu phần còn lại của câu hỏi đúng), "
         "TUYỆT ĐỐI KHÔNG mở đầu bằng 'Đúng'. Sau đó viết: "
         f"\"đoạn căn cứ không quy định {details}\" và nêu quy định đúng theo đoạn căn cứ, kèm số thứ tự căn cứ."
     )
-_REDUCTION_LIMIT_RE = re.compile(r"doanh\s+thu[^.;]{0,60}?không\s+quá\s+(\d+(?:[.,]\d+)?)\s*tỷ", re.IGNORECASE)
-_GRANTS_REDUCTION_RE = re.compile(r"\bđược\s+giảm\s+30\s*%", re.IGNORECASE)
+_GRANTS_REDUCTION_RE = re.compile(r"\bđược\s+giảm\s+(\d+(?:[.,]\d+)?)\s*%", re.IGNORECASE)
 _DENIES_REDUCTION_RE = re.compile(r"\b(?:không|chưa)\s+(?:được\s+|đủ\s+điều\s+kiện\s+)?(?:giảm|hưởng)", re.IGNORECASE)
 
 
@@ -192,8 +192,8 @@ def _expected_rate(question: str, law_text: str) -> float | None:
     revenue = _extract_labeled_vnd(q_low, _REVENUE_LABEL)
     if revenue is not None:
         return resolve_statutory_cit_rate(revenue_vnd=revenue, law_text=law_text, explicit_rate=None)
-    if any(marker in q_low for marker in _GENERAL_RATE_MARKERS) and "20%" in law_text.lower():
-        return 20.0
+    if any(marker in q_low for marker in _GENERAL_RATE_MARKERS):
+        return parse_rate_schedule(law_text).general_rate
     return None
 
 def mismatched_bracket_rate(
@@ -201,19 +201,22 @@ def mismatched_bracket_rate(
 ) -> str | None:
     """Return a retry note when the conclusion states a CIT rate that contradicts the revenue bracket in the question.
 
-    The bracket is read from every retrieved chunk, because the model often cites only the 15%/17% clauses (task 19).
+    The bracket is read from every retrieved chunk, because the model often cites only the bracket clauses.
     """
-    expected = _expected_rate(question, _chunks_text(used_chunks, retrieved_chunks))
+    law_text = _chunks_text(used_chunks, retrieved_chunks)
+    expected = _expected_rate(question, law_text)
     if expected is None:
         return None
+    # The rates to compare are the ones the retrieved law defines, not a fixed list.
+    schedule_rates = parse_rate_schedule(law_text).rates
     body = CITATION_MARKER_RE.sub(" ", conclusion or "")
     stated = {float(normalize_number_token(m)) for m in _PERCENT_RE.findall(body)}
-    bracket_rates = stated & {15.0, 17.0, 20.0}
+    bracket_rates = stated & schedule_rates
 
     if _YES_NO_QUESTION_RE.search(question or "") and not _DENIES_PREMISE_RE.search(body):
-        asked = {float(normalize_number_token(m)) for m in _PERCENT_RE.findall(question or "")} & {15.0, 17.0, 20.0}
+        asked = {float(normalize_number_token(m)) for m in _PERCENT_RE.findall(question or "")} & schedule_rates
         if asked and expected not in asked:
-            # TS-11: "doanh thu 5 tỷ được áp thuế suất 15% đúng không?" answered "Đúng ... 17%" or just "... 17%".
+            # A yes/no rate question can be answered "Đúng" followed by a different rate, or by the rate alone.
             return (
                 f"Tiền đề trong câu hỏi sai: theo đoạn căn cứ, mức thuế suất áp dụng là {expected:g}%, không phải "
                 + ", ".join(f"{r:g}%" for r in sorted(asked))
@@ -234,7 +237,7 @@ _CLAUSE_NUMBER_RE = re.compile(r"^\s*(?:\d+\.|[a-zđ]\))\s*", re.IGNORECASE)
 def missing_correct_rate(question: str, conclusion: str, used_chunks: list) -> tuple[int, str] | None:
     """Return (index into used_chunks, rate sentence) when "Sai" omits the correct bracket rate.
 
-    TS-11 "doanh thu 5 tỷ được áp thuế suất 15% đúng không?" was answered just "Sai [1] [2]". The sentence is
+    A yes/no rate question can be answered just "Sai [1] [2]". The sentence is
     quoted from a cited chunk, so the caller can append it without another model call.
     """
     body = CITATION_MARKER_RE.sub(" ", conclusion or "")
@@ -259,24 +262,20 @@ def missing_correct_rate(question: str, conclusion: str, used_chunks: list) -> t
 
 
 def mismatched_reduction_eligibility(question: str, conclusion: str, retrieved_chunks: list) -> str | None:
-    """Return a retry note when the 30% reduction is granted or denied against the revenue limit in the law (MG-07)."""
-    law_text = _chunks_text(retrieved_chunks)
-    if "giảm 30%" not in law_text.lower():
-        return None
-    limit_match = _REDUCTION_LIMIT_RE.search(law_text)
+    """Return a retry note when the revenue-based reduction is granted or denied against the limit in the law."""
+    rule = parse_revenue_reduction(_chunks_text(retrieved_chunks))
     revenue = _extract_labeled_vnd((question or "").lower(), _REVENUE_LABEL)
-    if limit_match is None or revenue is None or _REVENUE_RANGE_RE.search((question or "").lower()):
+    if rule is None or revenue is None or _REVENUE_RANGE_RE.search((question or "").lower()):
         return None
-    limit = parse_numeric_scalar(limit_match.group(1).replace(",", "."))
-    if limit is None:
-        return None
-    limit_vnd = limit * UNIT_SCALE_VND["tỷ"]
     body = CITATION_MARKER_RE.sub(" ", conclusion or "")
-    grants = bool(_GRANTS_REDUCTION_RE.search(body)) and not _DENIES_REDUCTION_RE.search(body)
-    if revenue > limit_vnd and grants:
+    grants = any(
+        parse_numeric_scalar(m.group(1).replace(",", ".")) == rule.rate_pct for m in _GRANTS_REDUCTION_RE.finditer(body)
+    ) and not _DENIES_REDUCTION_RE.search(body)
+    if revenue > rule.revenue_limit and grants:
+        pct, limit_label = f"{rule.rate_pct:g}", format_vnd_human(rule.revenue_limit)
         return (
-            f"Kết luận trước cho giảm 30% nhưng doanh thu trong câu hỏi vượt mức không quá {limit:g} tỷ đồng "
-            "trong đoạn căn cứ. Hãy kết luận doanh nghiệp không được giảm 30% và nêu căn cứ."
+            f"Kết luận trước cho giảm {pct}% nhưng doanh thu trong câu hỏi vượt mức không quá {limit_label} "
+            f"trong đoạn căn cứ. Hãy kết luận doanh nghiệp không được giảm {pct}% và nêu căn cứ."
         )
     return None
 
@@ -357,8 +356,8 @@ def _scaled_amounts(text: str) -> list[float]:
 def _derived_amounts(question: str, used_chunks: list) -> set[str]:
     """Money amounts one step of arithmetic away from the question's own figures.
 
-    "3 lần, mỗi lần 3 triệu" gives 9 triệu (CP-03); "nguyên giá 3 tỷ" against the law's 1,6 tỷ cap gives
-    1,4 tỷ (CP-10). Every result uses a question amount, so the law text alone cannot authorize a figure,
+    "3 lần, mỗi lần 3 triệu" gives 9 triệu; "nguyên giá 3 tỷ" against a 1,6 tỷ cap in the law gives
+    1,4 tỷ. Every result uses a question amount, so the law text alone cannot authorize a figure,
     and rates are left to the rate checks because only money amounts are derived.
     """
     q_amounts = _scaled_amounts(question)
@@ -392,7 +391,7 @@ def find_ungrounded_numbers(
 ) -> list[str]:
     """Flag any number, rate, or duration in conclusion not backed by cited chunks or Python calculation.
 
-    `extra_allowed` holds figures the service itself put in the retry note, such as a summed total (CP-03).
+    `extra_allowed` holds figures the service itself put in the retry note, such as a summed total.
     """
     if not conclusion:
         return []
@@ -409,7 +408,7 @@ def find_ungrounded_numbers(
         if (parsed := parse_numeric_scalar(raw_amt)) is not None:
             question_numbers |= money_representations(parsed * UNIT_SCALE_VND[unit.lower()])
 
-    # "Sai. … không phải trong 10 năm" repeats the question's figure to reject it (TS-09).
+    # "Sai. … không phải trong 10 năm" repeats the question's figure to reject it.
     denies_premise = bool(_YES_NO_QUESTION_RE.search(question or "")) and bool(
         _DENIES_PREMISE_RE.search(CITATION_MARKER_RE.sub(" ", conclusion))
     )
@@ -418,7 +417,7 @@ def find_ungrounded_numbers(
     for sentence in re.split(r"[.!?\n]+", stripped):
         negated = is_negated_clause(sentence) or (denies_premise and bool(_PLAIN_NEGATION_RE.search(sentence)))
         if not negated:
-            # The question's amount is allowed as the company's figure, not as the law's cap (CP-08 style).
+            # The question's amount is allowed as the company's figure, not as the law's cap.
             for label in _question_amounts_stated_as_cap(sentence, used_chunks, source_numbers, cap_allowed):
                 if label not in ungrounded:
                     ungrounded.append(label)
@@ -457,7 +456,7 @@ _MAX_BACKFILLED_SOURCES = 2
 
 
 def _is_expected_rate(conclusion: str, figure: str, expected_rate: float | None, hit) -> bool:
-    """True when the answer states the bracket rate the code read from the law and the chunk defines that rate (TS-04).
+    """True when the answer states the bracket rate the code read from the law and the chunk defines that rate.
 
     A reduction ("giảm 20%") is not a rate, so the answer itself must call the figure "thuế suất".
     """
@@ -503,7 +502,7 @@ def backfill_sources_for_figures(
     used = list(used_chunks)
     kwargs = {"period_str": period_str, "calc_hint": calc_hint, "extra_allowed": extra_allowed}
     remaining = find_ungrounded_numbers(question, conclusion, used, **kwargs)
-    # TS-04: "là 20%" was cited from the 15%/17% clause; the code knows 20% is the rate for the revenue asked.
+    # The general rate can be cited from a bracket clause; the code knows from the law which rate the revenue gets.
     expected_rate = _expected_rate(question, _chunks_text(retrieved_chunks))
     for hit in retrieved_chunks:
         if not remaining or len(used) - len(used_chunks) >= _MAX_BACKFILLED_SOURCES:
@@ -638,7 +637,7 @@ _DENIES_DEDUCTIBLE_RE = re.compile(
     r"\bkhông\s+(?:được\s+(?:trừ|tính)|tính\s+vào\s+chi\s+phí)|\bchỉ\s+được\s+(?:trừ|tính)|\bphần\s+vượt\b",
     re.IGNORECASE,
 )
-# The article title in the chunk breadcrumb, not "Trừ các khoản chi không được trừ ..." inside Điều 9 (CP-16).
+# The article title in the chunk breadcrumb, not "Trừ các khoản chi không được trừ ..." inside the article body.
 _NON_DEDUCTIBLE_HEADING_RE = re.compile(r"\bĐiều\s+\d+\.\s+Các\s+khoản\s+chi\s+không\s+được\s+trừ\b", re.IGNORECASE)
 _YES_NO_DEDUCTIBLE_RE = re.compile(r"\bcó\s+(?:được|phải)\b.*\bkhông\b|\bkhông\s*\?", re.IGNORECASE)
 # A cap item ("phần chi vượt mức ...") is partly deductible; has_reversed_cap_polarity handles it.
@@ -719,7 +718,7 @@ def _non_deductible_items(chunk_text: str) -> tuple[list[str], str]:
     items, intros = [], []
     for item in _LIST_ITEM_SPLIT_RE.split(body):
         item = item.strip()
-        # An intro such as "Chi khấu hao ... thuộc một trong các trường hợp sau:" is not an item (PV-06).
+        # An intro such as "Chi khấu hao ... thuộc một trong các trường hợp sau:" is not an item.
         if item.endswith(":"):
             intros.append(item)
             continue
@@ -731,10 +730,10 @@ def _non_deductible_items(chunk_text: str) -> tuple[list[str], str]:
 
 
 def contradicts_non_deductible_rule(question: str, conclusion: str, retrieved_chunks: list) -> str | None:
-    """Return a retry note when the conclusion calls an expense deductible against a retrieved rule (task 20).
+    """Return a retry note when the conclusion calls an expense deductible against a retrieved rule.
 
-    CP-05 late-payment interest and CP-13 interest on unpaid charter capital are listed as non-deductible;
-    CP-03 cash payments to one seller add up above the cash threshold; CP-08 exceeds a per-person yearly cap.
+    The rule can list the expense as non-deductible, set a cash-payment threshold that the question's payments
+    add up past, or set a per-person yearly cap that the question's amount exceeds.
     """
     q_low = (question or "").lower()
     for word, law_word in _QUESTION_SYNONYMS:
@@ -751,7 +750,7 @@ def contradicts_non_deductible_rule(question: str, conclusion: str, retrieved_ch
             text = str((hit.payload or {}).get("text_content") or "")
             items, intro = _non_deductible_items(text)
             for item in items:
-                # The shared phrase must name this case, not the intro all cases share (PV-06: "khấu hao tài sản cố định").
+                # The shared phrase must name this case, not the intro all cases share (such as "khấu hao tài sản cố định").
                 if (q_trigrams & _topic_phrases(item, 3)) - _topic_phrases(intro, 3):
                     quote = item if len(item) <= 220 else item[:220].rsplit(" ", 1)[0] + " ..."
                     return (

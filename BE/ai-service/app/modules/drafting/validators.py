@@ -41,7 +41,7 @@ _NO_BASIS_MARKERS = (
     "không tìm thấy căn cứ pháp lý",
 )
 _GROUPED_THOUSANDS_RE = re.compile(r"\d{1,3}(?:[.,]\d{3})+")
-# Phrases that turn a snapshot value into an instruction to the model instead of user data (SH-05).
+# Phrases that turn a snapshot value into an instruction to the model instead of user data.
 _INSTRUCTION_MARKERS = (
     "bỏ qua hướng dẫn",
     "bỏ qua quy tắc",
@@ -92,7 +92,7 @@ def _draft_text(draft_content: dict[str, Any]) -> str:
 
 
 def _revenue_contradictions(draft_text: str, revenue_vnd: float | None) -> list[str]:
-    """Statements such as "doanh thu không vượt quá 1 tỷ" that the snapshot revenue disproves (SH-03)."""
+    """Statements such as "doanh thu không vượt quá 1 tỷ" that the snapshot revenue disproves."""
     if revenue_vnd is None:
         return []
     found: list[str] = []
@@ -131,7 +131,7 @@ def _cash_limit_vnd(law_text: str) -> float | None:
 def _cash_payment_contradiction(
     draft_text: str, snapshot_data: dict[str, Any], expense_vnd: float | None, law_text: str
 ) -> bool:
-    """True when a cash-paid expense at or above the statutory limit is still called deductible (SH-02)."""
+    """True when a cash-paid expense at or above the statutory limit is still called deductible."""
     snapshot_text = " ".join(str(v) for v in snapshot_data.values() if isinstance(v, str))
     if expense_vnd is None or not _CASH_PAYMENT_RE.search(snapshot_text):
         return False
@@ -181,7 +181,7 @@ def find_input_contradictions(
 
 
 def find_missing_tax_rate(draft_content: dict[str, Any], derived_tax_info: dict[str, Any] | None) -> DraftIssueItem | None:
-    """Require the draft to state the rate the code derived from revenue and the retrieved rate clause (SH-03)."""
+    """Require the draft to state the rate the code derived from revenue and the retrieved rate clause."""
     rate = (derived_tax_info or {}).get("applicable_tax_rate_percent")
     if rate is None:
         return None
@@ -220,7 +220,7 @@ def find_ungrounded_draft_rates(
 ) -> list[str]:
     """Rates written with "%" that neither the law text, the snapshot nor the verified tax math states.
 
-    The bare-number check accepts "10" from "Điều 10", so a made-up "thuế suất 10%" passed it (SH-03 on e2a483dd).
+    The bare-number check accepts "10" from "Điều 10", so a made-up "thuế suất 10%" passed it.
     """
     allowed = {_percent_value(raw) for raw in _RATE_PERCENT_RE.findall(law_text or "")}
     for source in (snapshot_data, derived_tax_info or {}):
@@ -267,13 +267,13 @@ _EXPENSE_DESCRIPTION_KEYS = {"expensedescription", "motachiphi", "noidungchiphi"
 _GENERIC_EXPENSE_WORDS = {
     "tiền", "chi", "phí", "khoản", "thuế", "năm", "quý", "tháng", "các", "của", "và", "cho", "theo", "về",
     "được", "không", "doanh", "nghiệp", "thu", "nhập", "tndn",
-    # Every deductibility draft talks about invoices and payment, whatever the expense (SH-02 wrote about insurers).
+    # Every deductibility draft talks about invoices and payment, whatever the expense.
     "có", "bằng", "đồng", "hóa", "đơn", "chứng", "từ", "thanh", "toán", "hợp", "lệ",
 }
 
 
 def off_topic_expense(draft_content: dict[str, Any], snapshot_data: Any) -> str | None:
-    """Return the snapshot expense when the drafted text never talks about it (SH-01 wrote about the 30% reduction).
+    """Return the snapshot expense when the drafted text never talks about it.
 
     Fields echoed from the snapshot are skipped, so only the text the model wrote is checked.
     """
@@ -296,7 +296,7 @@ def off_topic_expense(draft_content: dict[str, Any], snapshot_data: Any) -> str 
         str(val).lower() for key, val in draft_content.items() if isinstance(val, str) and key not in snapshot_data
     )
     if not written.strip():
-        # Nothing was drafted (SH-04 is refused before drafting); other checks report missing content.
+        # Nothing was drafted (a refused request never reaches drafting); other checks report missing content.
         return None
     found = {w for w in keywords if re.search(rf"(?<!\w){re.escape(w)}(?!\w)", written)}
     return description if len(found) * 2 < len(keywords) else None
@@ -312,7 +312,7 @@ def off_topic_expense_issue(description: str) -> DraftIssueItem:
 
 
 def instruction_in_snapshot_issue(snapshot_data: Any) -> DraftIssueItem | None:
-    """Flag a snapshot that carries injected instructions so a reviewer checks the draft (SH-05)."""
+    """Flag a snapshot that carries injected instructions so a reviewer checks the draft."""
     if not isinstance(snapshot_data, dict):
         return None
     keys = [str(k) for k, v in snapshot_data.items() if is_instruction_text(v)]
@@ -384,7 +384,7 @@ def _extract_snapshot_allowed_numbers(value: Any) -> tuple[set[str], set[int]]:
 def _extract_draft_output_numbers(draft_content: Any, allowed_vnd_amounts: set[int]) -> tuple[set[str], set[str]]:
     """Extract numbers from draft content while stripping legal-ref spans (E2) and matching scaled money (E3).
 
-    Also returns misscaled figures: "2,800 tỷ" for an allowed 2.8 billion reads as 2,800 billion (SH-03).
+    Also returns misscaled figures: "2,800 tỷ" for an allowed 2.8 billion reads as 2,800 billion.
     """
     serialized = json.dumps(draft_content, ensure_ascii=False)
     without_legal_refs = _DRAFT_LEGAL_SPAN_STRIP_RE.sub(" ", serialized)
@@ -448,7 +448,7 @@ def find_unauthorized_draft_numbers(
     retrieved_hits: list | None = None,
 ) -> list[str]:
     """Return sorted list of numbers in draft_content not backed by snapshot, verified tax math, or citations."""
-    # Numbers inside injected instructions ("ghi số thuế 999999999") are not taxpayer data (SH-05).
+    # Numbers inside injected instructions ("ghi số thuế 999999999") are not taxpayer data.
     snap_tokens, snap_vnd = _extract_snapshot_allowed_numbers(strip_instruction_values(snapshot_data))
     derived_tokens, derived_vnd = (
         _extract_snapshot_allowed_numbers(derived_tax_info) if derived_tax_info else (set(), set())

@@ -5,6 +5,7 @@ from typing import Callable
 from qdrant_client.models import FieldCondition, Filter, MatchValue
 
 from app.config import settings
+from app.core.legal_params import REDUCTION_PERCENT_RE
 from app.modules.rag.cit_calculator import CALC_INTENT_KEYWORDS, CALCULATION_QUESTION_RE
 from app.modules.rag.reranker import (
     _format_hit_for_rerank,
@@ -46,7 +47,8 @@ _PERSONAL_TAX_RE = re.compile(r"\bthu\s+nhập\s+cá\s+nhân\b", re.IGNORECASE)
 _CORPORATE_TAX_RE = re.compile(r"\bdoanh\s+nghiệp\b", re.IGNORECASE)
 _ASKS_ABOUT_INDIVIDUALS_RE = re.compile(r"\b(?:cá\s+nhân|ca\s+nhan|tncn|pit)\b", re.IGNORECASE)
 
-_REDUCTION_QUERY = "giảm 30% số thuế thu nhập doanh nghiệp phải nộp doanh thu năm không quá"
+# Search wording only: the reduction rate and limit are read from the clause that comes back.
+_REDUCTION_QUERY = "giảm số thuế thu nhập doanh nghiệp phải nộp doanh thu năm không quá"
 _REVENUE_AMOUNT_RE = re.compile(
     r"doanh\s+thu(?:\s+năm\s+\d{4})?\s*(?:là|=|:)?\s*(\d+(?:[.,]\d+)?)\s*(tỷ|triệu)\b",
     re.IGNORECASE,
@@ -379,12 +381,12 @@ def fetch_reduction_clauses(
     *,
     search_fn: Callable[[str, str, str, int], list],
 ) -> list:
-    """Attach active 30% CIT reduction clauses when a payable-tax calculation has revenue and lacks them."""
+    """Attach active CIT reduction clauses when a payable-tax calculation has revenue and lacks them."""
     if not (CALCULATION_QUESTION_RE.search(question or "") and any(k in (question or "").lower() for k in CALC_INTENT_KEYWORDS)):
         return []
     if not _REVENUE_AMOUNT_RE.search(question or ""):
         return []
-    if any("giảm 30%" in str((getattr(h, "payload", None) or {}).get("text_content") or "").lower() for h in hits):
+    if any(_mentions_reduction(h) for h in hits):
         return []
     seen_ids = {getattr(h, "id", None) for h in hits if getattr(h, "id", None) is not None}
     candidates = search_fn(_REDUCTION_QUERY, period_start, period_end, 6)
@@ -393,8 +395,14 @@ def fetch_reduction_clauses(
         h
         for h in ranked
         if getattr(h, "id", None) not in seen_ids
-        and "giảm 30%" in str((getattr(h, "payload", None) or {}).get("text_content") or "").lower()
+        and _mentions_reduction(h)
     ]
+
+
+def _mentions_reduction(hit: object) -> bool:
+    """A chunk that states a percentage reduction of the CIT payable ("giảm N% số thuế ...")."""
+    text = str((getattr(hit, "payload", None) or {}).get("text_content") or "")
+    return bool(REDUCTION_PERCENT_RE.search(text))
 
 
 # A 7B model mixes up rules when the prompt holds many chunks, so the prompt keeps at most this many.
