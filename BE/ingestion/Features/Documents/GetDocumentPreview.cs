@@ -23,6 +23,10 @@ public sealed class GetDocumentPreviewHandler(IngestionDbContext db)
                 .Include(x => x.LegalSource)
                 .FirstOrDefaultAsync(x => x.Id == query.DocumentId, ct)
             ?? throw IngestionErrors.DocumentNotFound();
-        return DocumentPreviewResponse.From(document);
+        var chunkCount = await db.KbChunks.CountAsync(
+            x => x.KnowledgeDocumentId == document.Id,
+            ct
+        );
+        return DocumentPreviewResponse.From(document, chunkCount);
     }
 }

@@ -17,6 +17,9 @@ public sealed record DocumentFile(Stream Content, string ContentType, string Fil
 /// <param name="FileUrl">API path that streams the stored original (uploads only).</param>
 /// <param name="SourceUrl">Page of the document on the crawled site; crawled originals are not stored.</param>
 /// <param name="ApprovedBy">Admin who approved or rejected this version.</param>
+/// <param name="IndexedAt">When the chunks reached Qdrant; null until indexed.</param>
+/// <param name="RetryCount">Index retries so far.</param>
+/// <param name="ChunkCount">Chunks stored for this version (kb_chunks).</param>
 public sealed record DocumentPreviewResponse(
     Guid Id,
     Guid LegalSourceId,
@@ -40,10 +43,13 @@ public sealed record DocumentPreviewResponse(
     JsonElement? Metadata,
     JsonElement? ContentJson,
     string? FileUrl,
-    string? SourceUrl
+    string? SourceUrl,
+    DateTimeOffset? IndexedAt,
+    int RetryCount,
+    int ChunkCount
 )
 {
-    public static DocumentPreviewResponse From(KnowledgeDocument x)
+    public static DocumentPreviewResponse From(KnowledgeDocument x, int chunkCount)
     {
         var uploaded = x.Source == DocumentSources.ManualUpload;
         return new(
@@ -70,7 +76,10 @@ public sealed record DocumentPreviewResponse(
             JsonColumn.Read(x.ContentJson),
             // Same path through the gateway as KnowledgeDocumentsController.OpenFile
             uploaded ? $"/api/v1/knowledge/documents/{x.Id}/file" : null,
-            uploaded || x.FileUrl.Length == 0 ? null : x.FileUrl
+            uploaded || x.FileUrl.Length == 0 ? null : x.FileUrl,
+            x.IndexedAt,
+            x.RetryCount,
+            chunkCount
         );
     }
 }
