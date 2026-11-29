@@ -5,7 +5,15 @@ import {
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
-import { Plus, TriangleAlert } from 'lucide-react'
+import {
+  CalendarClock,
+  CircleCheck,
+  CircleX,
+  Hand,
+  LoaderCircle,
+  Plus,
+  TriangleAlert,
+} from 'lucide-react'
 import { formatDateTime } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { Toast } from '@/components/ui/feedback/toast'
@@ -14,7 +22,10 @@ import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
 import { ScheduleCard } from '../../features/knowledgeAdmin-sources/components/ScheduleCard'
 import { SourceDialog } from '../../features/knowledgeAdmin-sources/components/SourceDialog'
-import type { CollectionSource } from '../../features/knowledgeAdmin-sources/types'
+import type {
+  CollectionRun,
+  CollectionSource,
+} from '../../features/knowledgeAdmin-sources/types'
 import {
   RUN_TRIGGER,
   SOURCE_STATUS,
@@ -25,6 +36,19 @@ import { runResult } from '../../features/knowledgeAdmin-sources/api/mappers'
 const headCls =
   'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold'
 const rowCls = 'border-border-subtle border-t [&>td]:px-4 [&>td]:py-3'
+
+const triggerIcon = { MANUAL: Hand, SCHEDULED: CalendarClock } as const
+
+// Runs from the mock have no status: they are finished runs
+const resultStyle = {
+  RUNNING: {
+    icon: LoaderCircle,
+    cls: 'text-accent-text',
+    iconCls: 'animate-spin motion-reduce:animate-none',
+  },
+  SUCCEEDED: { icon: CircleCheck, cls: 'text-success', iconCls: '' },
+  FAILED: { icon: CircleX, cls: 'text-danger', iconCls: '' },
+} as const
 
 export default function KnowledgeSourcesPage() {
   const { t } = useTranslation('knowledge')
@@ -212,10 +236,11 @@ export default function KnowledgeSourcesPage() {
                   <tr key={r.id ?? r.at} className={rowCls}>
                     <td className="num">{formatDateTime(r.at)}</td>
                     <td>
-                      {RUN_TRIGGER[r.trigger]}
-                      {r.actor && ` · ${r.actor}`}
+                      <RunTrigger trigger={r.trigger} actor={r.actor} />
                     </td>
-                    <td className="num">{runResult(r)}</td>
+                    <td className="num">
+                      <RunResult run={r} />
+                    </td>
                     <td>
                       {r.status === 'FAILED' ? (
                         <span className="text-danger">{r.note}</span>
@@ -251,5 +276,39 @@ export default function KnowledgeSourcesPage() {
       )}
       {toast && <Toast message={toast} onDone={clearToast} />}
     </KnowledgeLayout>
+  )
+}
+
+function RunTrigger({
+  trigger,
+  actor,
+}: {
+  trigger: CollectionRun['trigger']
+  actor?: string
+}) {
+  const Icon = triggerIcon[trigger]
+  return (
+    <span className="text-fg-muted inline-flex items-center gap-1.5">
+      <Icon size={14} aria-hidden="true" className="shrink-0" />
+      <span className="text-fg">
+        {RUN_TRIGGER[trigger]}
+        {actor && ` · ${actor}`}
+      </span>
+    </span>
+  )
+}
+
+function RunResult({ run }: { run: CollectionRun }) {
+  const style = resultStyle[run.status ?? 'SUCCEEDED']
+  const Icon = style.icon
+  return (
+    <span className={`inline-flex items-start gap-1.5 ${style.cls}`}>
+      <Icon
+        size={14}
+        aria-hidden="true"
+        className={`mt-0.5 shrink-0 ${style.iconCls}`}
+      />
+      <span>{runResult(run)}</span>
+    </span>
   )
 }
