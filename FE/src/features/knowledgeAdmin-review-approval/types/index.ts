@@ -90,6 +90,8 @@ export interface DocumentReview {
   documentId: string
   /** Link bản gốc (PDF/DOCX hoặc trang vbpl.vn) */
   sourceUrl: string
+  /** Page of a crawled document on its site (vbpl.vn, mof); absent for uploads */
+  webUrl?: string
   meta: UploadMeta
   title: string
   chapters: { title: string; articles: ReviewArticle[] }[]

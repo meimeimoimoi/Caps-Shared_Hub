@@ -11,7 +11,6 @@ import type {
 /** A document version in ingestion's review queue (DocumentSummaryResponse) */
 export interface DocumentSummaryDto {
   id: string
-  legalSourceId: string
   documentNumber: string
   docType: string
   title: string
@@ -95,8 +94,7 @@ const failure = (
   kind: DocumentFailure['kind']
 ): DocumentFailure => ({
   kind,
-  title:
-    kind === 'INDEX_FAILED' ? 'Không index được' : 'Không bóc tách được',
+  title: kind === 'INDEX_FAILED' ? 'Không index được' : 'Không bóc tách được',
   message: d.lastError ?? '',
   ref: d.id,
   attempts: 1,
@@ -187,6 +185,7 @@ export function toDocumentReview(p: DocumentPreviewDto): DocumentReview | null {
   return {
     documentId: p.id,
     sourceUrl: p.fileUrl ?? p.sourceUrl ?? '',
+    webUrl: /^https?:\/\//i.test(p.sourceUrl ?? '') ? p.sourceUrl! : undefined,
     meta: {
       number: p.documentNumber,
       docType: p.docType,

@@ -6,7 +6,7 @@ import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Eye, Info } from 'lucide-react'
+import { ExternalLink, Eye, Info } from 'lucide-react'
 import { RAIL_DOCUMENT } from '@/lib/constants'
 import { DecisionBar } from '@/components/ui/actions/decision-bar'
 import { Modal } from '@/components/ui/feedback/modal'
@@ -210,15 +210,28 @@ function ReviewWorkspace({
             >
               Mục chưa rà soát tiếp theo
             </button>
-            <button
-              type="button"
-              disabled={!review.sourceUrl}
-              onClick={() => openOriginal(review.sourceUrl).catch(fail)}
-              className="btn btn-ghost"
-            >
-              <Eye size={16} aria-hidden="true" />
-              Bản gốc
-            </button>
+            {/* Crawled documents have no stored file: sourceUrl falls back to the web page */}
+            {review.sourceUrl && review.sourceUrl !== review.webUrl && (
+              <button
+                type="button"
+                onClick={() => openOriginal(review.sourceUrl).catch(fail)}
+                className="btn btn-ghost"
+              >
+                <Eye size={16} aria-hidden="true" />
+                Bản gốc
+              </button>
+            )}
+            {review.webUrl && (
+              <a
+                href={review.webUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-ghost"
+              >
+                <ExternalLink size={16} aria-hidden="true" />
+                Xem trên trang web
+              </a>
+            )}
             {editing ? (
               <>
                 <button
