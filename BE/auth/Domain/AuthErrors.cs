@@ -127,4 +127,11 @@ public static class AuthErrors
 
     public static AppException AppealInvalid(int min, int max) =>
         new(ErrorType.Validation, "APPEAL_INVALID", $"Explain in {min} to {max} characters.");
+
+    public static AppException AppealNotWaiting() =>
+        new(
+            ErrorType.Conflict,
+            "APPEAL_NOT_WAITING",
+            "There is no explanation waiting for an answer."
+        );
 }

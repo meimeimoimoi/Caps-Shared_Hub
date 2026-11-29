@@ -1,9 +1,13 @@
+using Caps.Auth.Application.Abstractions.Email;
 using Caps.Auth.Application.Abstractions.Messaging;
 using Caps.Auth.Application.Abstractions.Persistence;
 using Caps.Auth.Application.Common;
 using Caps.Auth.Application.DTOs.Responses;
 using Caps.Auth.Domain;
+using Caps.Auth.Domain.Users;
+using Caps.Auth.Domain.Verification;
 using Caps.Common.Application;
+using Caps.Contracts;
 
 namespace Caps.Auth.Application.Features.Users;
 
@@ -17,7 +21,9 @@ public sealed class ReinstateUserHandler(
     IAccountEventOutbox accountEvents,
     IAuditTrail audit,
     IUnitOfWork unitOfWork,
-    TimeProvider clock
+    TimeProvider clock,
+    IAuthEmailOutbox emails,
+    AuthOptions options
 ) : ICommandHandler<ReinstateUserCommand, ManagedUserResponse>
 {
     public async Task<ManagedUserResponse> HandleAsync(
@@ -27,7 +33,18 @@ public sealed class ReinstateUserHandler(
     {
         await using var tx = await unitOfWork.BeginTransactionAsync(ct);
         var user = await users.LockAsync(command.UserId, ct) ?? throw AuthErrors.UserNotFound();
-        user.Reinstate(command.Reason, clock.GetUtcNow());
+        var now = clock.GetUtcNow();
+        user.Reinstate(command.Reason, now);
+        emails.Enqueue(
+            new AuthEmailRequestedEvent(
+                Guid.NewGuid(),
+                user.Email,
+                VerificationPurpose.AccountReinstated,
+                options.FrontendUrl.TrimEnd('/') + "/login",
+                now.AddDays(User.AppealDays),
+                Reason: command.Reason?.Trim()
+            )
+        );
         accountEvents.StatusChanged(user);
         audit.Record(
             AuditActions.User,
