@@ -729,6 +729,12 @@ def _non_deductible_items(chunk_text: str) -> tuple[list[str], str]:
             continue
         if len(item) < 20 or _PARTIAL_CAP_ITEM_RE.search(item):
             continue
+        # Skip explicit exceptions inside a non-deductible clause (e.g. "... vẫn được tính vào chi phí được trừ").
+        item_low = item.lower()
+        if "vẫn được tính vào chi phí được trừ" in item_low or (
+            item_low.startswith("trừ trường hợp") and "được tính vào chi phí được trừ" in item_low
+        ):
+            continue
         if under_heading or _NON_DEDUCTIBLE_RE.search(item):
             items.append(item)
     return items, " ".join(intros)

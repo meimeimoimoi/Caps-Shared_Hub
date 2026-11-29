@@ -150,5 +150,72 @@ class Qwen3CompatibilityTests(unittest.TestCase):
         self.assertEqual(rag_parsed.conclusion, "Đúng [1].")
 
 
+class GeneralRetrievalAndGuardrailRulesTests(unittest.TestCase):
+    """General rules tested with synthetic examples outside the 91-case eval set."""
+
+    def test_tax_payable_with_prior_loss_does_not_ask_for_loss_year(self):
+        from app.modules.rag.formula_calculator import detect_missing_formula_facts
+
+        hits = [_hit("Doanh nghiệp được chuyển lỗ liên tục không quá 05 năm.", doc="67/2025/QH15")]
+        q = "Doanh thu 4 tỷ, thu nhập chịu thuế 700 triệu, lỗ năm trước chuyển sang 150 triệu. Thuế TNDN phải nộp là bao nhiêu?"
+        self.assertIsNone(detect_missing_formula_facts(q, hits))
+
+    def test_non_deductible_exception_clause_is_not_flagged_as_prohibited(self):
+        from app.modules.rag.guardrails import contradicts_non_deductible_rule
+
+        hits = [
+            _hit(
+                "Chi khấu hao không được trừ: - Máy móc ngừng hoạt động. "
+                "Trừ trường hợp máy móc tạm thời dừng để bảo trì dưới 06 tháng thì trong thời gian tạm dừng vẫn được tính vào chi phí được trừ.",
+                doc="320/2025/NĐ-CP",
+            )
+        ]
+        q = "Máy móc tạm thời dừng để bảo trì 03 tháng có được tính vào chi phí được trừ không?"
+        self.assertIsNone(
+            contradicts_non_deductible_rule(q, "Được tính vào chi phí được trừ theo quy định [1].", hits)
+        )
+
+    def test_missing_named_document_does_not_force_retry_when_not_answerable(self):
+        from unittest.mock import MagicMock, patch
+
+        from app.modules.rag.generator import GroundedGenerator
+        from app.schemas.statuses import AnswerStatus
+
+        hits = [_hit("Chi phí quảng cáo hợp lý được trừ theo quy định.", doc="320/2025/NĐ-CP")]
+        reply = MagicMock(content='{"answerable": false, "used_sources": [], "conclusion": ""}')
+        with patch("app.modules.rag.generator.llm_model") as mock_llm:
+            mock_llm.invoke.return_value = reply
+            outcome = GroundedGenerator.generate_answer(
+                "Công văn số 999/2030/TCT hướng dẫn về chi phí quảng cáo quy định thế nào?",
+                hits,
+                PERIOD,
+            )
+        self.assertEqual(outcome["answer_status"], AnswerStatus.REJECTED)
+        self.assertEqual(mock_llm.invoke.call_count, 1)
+
+    def test_form_code_clause_is_included_in_rerank_shortlist(self):
+        from app.modules.rag.reranker import _rerank_hits
+
+        hits = [
+            _hit(f"Nội dung chung số {i} về kê khai thuế TNDN.", doc="89/2026/TT-BTC")
+            for i in range(15)
+        ]
+        target = _hit(
+            "Thông tư 89/2026/TT-BTC — Phụ lục I — Mẫu số 09-4/TNDN — Bảng kê mẫu giả định.",
+            doc="89/2026/TT-BTC",
+        )
+        target.payload["article"] = "Phụ lục I"
+        target.payload["clause"] = "Mẫu số 09-4/TNDN"
+        hits.append(target)
+
+        ranked = _rerank_hits(
+            "Khi nào lập phụ lục 09-4/TNDN?",
+            hits,
+            limit=5,
+            use_cross_encoder=False,
+        )
+        self.assertIn("Mẫu số 09-4/TNDN", [h.payload.get("clause") for h in ranked])
+
+
 if __name__ == "__main__":
     unittest.main()

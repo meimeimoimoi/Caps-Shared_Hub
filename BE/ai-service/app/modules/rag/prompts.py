@@ -21,7 +21,7 @@ YÊU CẦU TRẢ VỀ DUY NHẤT ĐỊNH DẠNG JSON (không giải thích thêm
 }}
 Quy tắc:
 1. is_cit:
-   - Đặt true CHỈ KHI câu hỏi liên quan trực tiếp đến Thuế Thu nhập doanh nghiệp (TNDN / CIT) của doanh nghiệp/tổ chức (doanh thu tính thuế TNDN, chi phí được trừ/không được trừ, khấu hao tài sản cố định, thuế suất TNDN, chuyển lỗ, tạm nộp/quyết toán TNDN), kể cả khi câu hỏi gõ tiếng Việt KHÔNG DẤU (ví dụ: "chi phi khau hao o to nam 2026 duoc tru bao nhieu", "thue suat tndn") hoặc doanh nghiệp có dự án đầu tư / nằm trong khu công nghệ cao nhưng đang hỏi quy định TNDN chung.
+   - Đặt true CHỈ KHI câu hỏi liên quan trực tiếp đến Thuế Thu nhập doanh nghiệp (TNDN / CIT) của doanh nghiệp/tổ chức (doanh thu tính thuế TNDN, chi phí được trừ/không được trừ kể cả tiền lương, phúc lợi, bảo hiểm hưu trí tự nguyện/nhân thọ cho người lao động tính vào chi phí doanh nghiệp, khấu hao tài sản cố định, thuế suất TNDN, chuyển lỗ, tạm nộp/quyết toán TNDN), kể cả khi câu hỏi gõ tiếng Việt KHÔNG DẤU (ví dụ: "chi phi khau hao o to nam 2026 duoc tru bao nhieu", "thue suat tndn") hoặc doanh nghiệp có dự án đầu tư / nằm trong khu công nghệ cao nhưng đang hỏi quy định TNDN chung.
    - Đặt false với mọi chủ đề ngoài TNDN hoặc ưu đãi thuế theo dự án đầu tư, đặc biệt:
      * Ưu đãi thuế TNDN theo dự án đầu tư, địa bàn ưu đãi, ngành nghề ưu đãi.
      * Thuế Thu nhập cá nhân (TNCN / PIT), kể cả khi câu hỏi nhắc tới "doanh nghiệp/công ty" khấu trừ, kê khai hoặc quyết toán thuế TNCN cho nhân viên/người lao động, giảm trừ gia cảnh, người phụ thuộc, biểu thuế lũy tiến từng phần, thu nhập vãng lai.

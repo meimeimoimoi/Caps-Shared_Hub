@@ -770,9 +770,11 @@ def detect_missing_formula_facts(question: str, retrieved_chunks: list) -> Missi
 
     if _is_loss_question(q, law):
         loss_year, loss_amount = _loss_facts(q)
-        asks_amount = bool(re.search(r"\b(?:bao\s+nhiêu|còn\s+lại|số\s+lỗ\s+được)\b", q))
-        if loss_year is None and (loss_amount is not None or _amounts(q)):
-            return _ask(["năm phát sinh lỗ"], "số lỗ được chuyển")
-        if loss_year is not None and loss_amount is None and asks_amount and _amounts(q):
-            return _ask(["số lỗ phát sinh"], "số lỗ được chuyển")
+        asks_loss_carry = bool(re.search(r"\b(?:được\s+chuyển|chuyển\s+lỗ|còn\s+lại|tối\s+đa|đến\s+năm)\b", q))
+        asks_tax_payable = bool(re.search(r"\bthuế\s+(?:tndn\s+)?phải\s+nộp\b", q))
+        if asks_loss_carry and not asks_tax_payable:
+            if loss_year is None and (loss_amount is not None or _amounts(q)):
+                return _ask(["năm phát sinh lỗ"], "số lỗ được chuyển")
+            if loss_year is not None and loss_amount is None and re.search(r"\b(?:bao\s+nhiêu|còn\s+lại|số\s+lỗ\s+được)\b", q) and _amounts(q):
+                return _ask(["số lỗ phát sinh"], "số lỗ được chuyển")
     return None
