@@ -181,7 +181,7 @@ function ReviewWorkspace({
       />
 
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[220px_minmax(0,1fr)_300px] lg:gap-6">
-        <div className="lg:sticky lg:top-20 lg:max-h-[calc(100vh-180px)] lg:overflow-y-auto">
+        <div className="lg:sticky lg:top-20 lg:max-h-[calc(100svh-5rem)] lg:overflow-y-auto lg:pb-36">
           <StructureTree
             chapters={review.chapters}
             selectedId={selectedId}
@@ -308,7 +308,7 @@ function ReviewWorkspace({
           )}
         </section>
 
-        <div className="space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-180px)] lg:overflow-y-auto">
+        <div className="space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100svh-5rem)] lg:overflow-y-auto lg:pb-36">
           <section className="paper p-5">
             <CrosscheckPanel checked={checked} onToggle={toggleCheck} />
           </section>
