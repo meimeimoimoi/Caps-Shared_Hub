@@ -40,6 +40,42 @@ public sealed class AdminDisputesController(ICurrentUser currentUser) : Controll
         return Ok(ApiResponse<AdminDisputeResponse[]>.Ok(queue));
     }
 
+    /// <summary>Returns the clients' reports about experts: open ones newest first, or the closed ones.</summary>
+    /// <param name="closed">True for the closed reports; false (default) for the open queue.</param>
+    /// <param name="handler">Query handler listing the reports.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <response code="200">The reports (may be empty, at most 200).</response>
+    /// <response code="403">Missing the DisputeResolve permission.</response>
+    [HttpGet("reports")]
+    public async Task<IActionResult> ListReports(
+        [FromQuery] bool closed,
+        [FromServices] IQueryHandler<ListExpertReportsQuery, ExpertReportResponse[]> handler,
+        CancellationToken ct
+    )
+    {
+        var reports = await handler.HandleAsync(new(closed), ct);
+        return Ok(ApiResponse<ExpertReportResponse[]>.Ok(reports));
+    }
+
+    /// <summary>Closes the case's report with what staff did.</summary>
+    /// <remarks>Holding the payout and locking the account are done on their own pages; this records the outcome.</remarks>
+    /// <response code="200">The closed report.</response>
+    /// <response code="400">REPORT_REASON_INVALID.</response>
+    /// <response code="403">Missing the DisputeResolve permission.</response>
+    /// <response code="404">EXPERT_REPORT_NOT_FOUND.</response>
+    /// <response code="409">EXPERT_REPORT_CLOSED.</response>
+    [HttpPost("{caseId:guid}/report/close")]
+    public async Task<IActionResult> CloseReport(
+        Guid caseId,
+        CloseExpertReportRequest r,
+        [FromServices] ICommandHandler<CloseExpertReportCommand, ExpertReportResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var report = await handler.HandleAsync(new(UserId, caseId, r.Outcome), ct);
+        return Ok(ApiResponse<ExpertReportResponse>.Ok(report));
+    }
+
     /// <summary>Decides the dispute and settles the case.</summary>
     /// <remarks>The client gets refundPct of the fee; the rest splits by the platform fee frozen at booking.</remarks>
     /// <response code="200">The dispute, RESOLVED; the case is RESOLVED.</response>

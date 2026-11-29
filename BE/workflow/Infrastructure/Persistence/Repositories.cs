@@ -112,6 +112,25 @@ public sealed class ReviewDisputeRepository(WorkflowDbContext db) : IReviewDispu
     }
 }
 
+/// <summary>EF Core store for client reports about experts.</summary>
+public sealed class ExpertReportRepository(WorkflowDbContext db) : IExpertReportRepository
+{
+    public Task<ExpertReport?> FindByCaseAsync(Guid reviewCaseId, CancellationToken ct) =>
+        db.ExpertReports.SingleOrDefaultAsync(x => x.ReviewCaseId == reviewCaseId, ct);
+
+    // ponytail: 200 rows, no paging; add a cursor when the queue grows
+    public async Task<IReadOnlyList<ExpertReport>> ListAsync(bool open, CancellationToken ct)
+    {
+        var query = db.ExpertReports.AsNoTracking();
+        query = open
+            ? query.Where(x => x.ClosedAt == null).OrderByDescending(x => x.CreatedAt)
+            : query.Where(x => x.ClosedAt != null).OrderByDescending(x => x.ClosedAt);
+        return await query.Take(200).ToListAsync(ct);
+    }
+
+    public void Add(ExpertReport report) => db.ExpertReports.Add(report);
+}
+
 /// <summary>EF Core store for the expert's questions to the client.</summary>
 public sealed class InfoRequestRepository(WorkflowDbContext db) : IInfoRequestRepository
 {
