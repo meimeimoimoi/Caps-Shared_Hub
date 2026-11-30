@@ -85,3 +85,46 @@ public sealed record PayoutHistoryResponse(
     string? Note,
     DateTimeOffset At
 );
+
+/// <summary>
+/// A payout as its recipient sees it: no staff notes, provider errors or hold reason, only that it is held.
+/// </summary>
+public sealed record MyPayoutResponse(
+    string Id,
+    string? ReviewCaseId,
+    long Amount,
+    string? BankName,
+    string? AccountLast4,
+    string Status,
+    bool IsHeld,
+    bool AttemptsExhausted,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset TransferableFrom,
+    DateTimeOffset? CompletedAt
+)
+{
+    public static MyPayoutResponse From(PayoutTransaction x) =>
+        new(
+            x.Id.ToString(),
+            x.Settlement?.ReviewCaseId.ToString(),
+            x.Amount,
+            x.SnapBankName,
+            x.SnapAccountLast4,
+            x.Status,
+            x.IsHeld,
+            x.AttemptsExhausted,
+            x.CreatedAt,
+            x.TransferableFrom,
+            x.CompletedAt
+        );
+}
+
+/// <summary>A page of the recipient's payouts with their totals: paid (SUCCEEDED) and not paid yet (the rest).</summary>
+public sealed record MyPayoutPageResponse(
+    MyPayoutResponse[] Items,
+    int Page,
+    int PageSize,
+    int Total,
+    long PaidAmount,
+    long UnsentAmount
+);

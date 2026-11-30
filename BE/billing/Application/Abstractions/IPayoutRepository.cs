@@ -16,6 +16,12 @@ public interface IPayoutRepository
 
     Task<int> CountAsync(PayoutFilter filter, CancellationToken ct);
 
+    /// <summary>The recipient's payout amounts summed per status; a status without payouts is absent.</summary>
+    Task<IReadOnlyDictionary<string, long>> SumByStatusForAsync(
+        Guid recipientUserId,
+        CancellationToken ct
+    );
+
     /// <summary>Tracked and locked (FOR UPDATE) until the transaction ends; null when it does not exist.</summary>
     Task<PayoutTransaction?> LockAsync(Guid id, CancellationToken ct);
 

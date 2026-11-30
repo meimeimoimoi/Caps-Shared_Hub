@@ -1,0 +1,43 @@
+using Caps.Billing.Application.Abstractions;
+using Caps.Billing.Application.DTOs.Responses;
+using Caps.Billing.Domain;
+using Caps.Common.Application;
+
+namespace Caps.Billing.Application.Features.Payouts;
+
+/// <summary>Lists the signed-in user's own payouts, newest first.</summary>
+public sealed record ListMyPayoutsQuery(Guid UserId, int Page, int PageSize);
+
+/// <summary>The expert's payout page: their transfers plus what was paid and what still waits.</summary>
+public sealed class ListMyPayoutsHandler(IPayoutRepository payouts)
+    : IQueryHandler<ListMyPayoutsQuery, MyPayoutPageResponse>
+{
+    public async Task<MyPayoutPageResponse> HandleAsync(
+        ListMyPayoutsQuery query,
+        CancellationToken ct
+    )
+    {
+        if (query.Page < 1 || query.PageSize < 1 || query.PageSize > ListPayoutsHandler.MaxPageSize)
+            throw BillingErrors.InvalidPaging(ListPayoutsHandler.MaxPageSize);
+        var filter = new PayoutFilter(null, query.UserId);
+        var total = await payouts.CountAsync(filter, ct);
+        var page = await payouts.ListAsync(
+            filter,
+            (query.Page - 1) * query.PageSize,
+            query.PageSize,
+            ct,
+            "createdAt"
+        );
+        var sums = await payouts.SumByStatusForAsync(query.UserId, ct);
+        var paid = sums.GetValueOrDefault(PayoutStatus.Succeeded);
+        var unsent = sums.Values.Sum() - paid;
+        return new MyPayoutPageResponse(
+            [.. page.Select(MyPayoutResponse.From)],
+            query.Page,
+            query.PageSize,
+            total,
+            paid,
+            unsent
+        );
+    }
+}
