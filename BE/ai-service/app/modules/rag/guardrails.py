@@ -935,8 +935,9 @@ def backfill_sources_for_documents(
 # An article reference with its lead-in and points/clauses: "theo quy định tại khoản 2 Điều 6".
 _ARTICLE_REF_SPAN_RE = re.compile(
     r"(?:(?:theo|tại|căn\s+cứ)\s+(?:(?:quy\s+định\s+)?tại\s+|quy\s+định\s+)?)?"
-    r"(?:điểm\s+[a-zđ]\d?\s*(?:,\s*|\s+và\s+|\s+)(?:của\s+)?)*"
-    r"(?:khoản\s+\d+\s*(?:,\s*|\s+và\s+|\s+)(?:của\s+)?)*"
+    # Each separator is one unambiguous alternative, so a long run of points cannot backtrack exponentially.
+    r"(?:điểm\s+[a-zđ]\d?(?:\s*,\s*|\s+và\s+|\s+)(?:của\s+)?)*"
+    r"(?:khoản\s+\d+(?:\s*,\s*|\s+và\s+|\s+)(?:của\s+)?)*"
     r"điều\s+(\d+[a-z]?)\b",
     re.IGNORECASE,
 )

@@ -1,3 +1,4 @@
+import time
 import unittest
 from types import SimpleNamespace
 
@@ -41,6 +42,11 @@ class StripUnknownArticleRefsTests(unittest.TestCase):
     def test_article_named_in_the_question_is_kept(self):
         text = "Điều 35 không có trong căn cứ được cung cấp [1]."
         self.assertEqual(strip_unknown_article_refs(text, "Theo Điều 35 thì chi này được trừ không?", CHUNKS), (text, []))
+
+    def test_long_runs_of_points_do_not_backtrack(self):
+        started = time.perf_counter()
+        strip_unknown_article_refs("điểm a  " * 200 + "x", "Hỏi?", CHUNKS)
+        self.assertLess(time.perf_counter() - started, 0.5)
 
     def test_document_outside_the_sources_is_left_to_the_document_check(self):
         text = "Theo Điều 4 Thông tư 96/2015/TT-BTC, khoản chi được trừ [1]."
