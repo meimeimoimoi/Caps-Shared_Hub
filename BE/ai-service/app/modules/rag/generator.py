@@ -35,6 +35,7 @@ from app.modules.rag.guardrails import (
     premise_figure_hint,
     reversed_conclusion_polarity,
     shares_question_topic,
+    strip_unknown_article_refs,
 )
 from app.modules.rag.prompts import build_grounded_answer_prompt
 from app.modules.rag.reranker import rerank_score
@@ -356,6 +357,16 @@ class GroundedGenerator:
                 return _outcome(AnswerStatus.REJECTED, UNSUPPORTED_QUESTION_ANSWER)
 
             conclusion_text = answer.body_text()
+            # An article no source holds is removed here instead of asking again, which could end in a refusal.
+            cleaned_text, unknown_refs = strip_unknown_article_refs(conclusion_text, question, retrieved_chunks)
+            if unknown_refs:
+                logger.info("Chat answer named articles outside the sources %s; removed", unknown_refs)
+                record_verdict(attempt + 1, "unknown_article_refs", "Removed: " + "; ".join(unknown_refs), passed=True)
+                if answer.plain_text is not None:
+                    answer.plain_text = cleaned_text
+                else:
+                    answer.conclusion = cleaned_text
+                conclusion_text = cleaned_text
             referenced = citation_indexes(conclusion_text)
             if any(not 1 <= idx <= source_count for idx in referenced):
                 logger.info("Chat answer rejected: marker outside sources %s", sorted(referenced))

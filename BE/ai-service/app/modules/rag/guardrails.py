@@ -930,3 +930,80 @@ def backfill_sources_for_documents(
         added.append(match)
         used_ids.add(id(match))
     return used_chunks + added
+
+
+# An article reference with its lead-in and points/clauses: "theo quy định tại khoản 2 Điều 6".
+_ARTICLE_REF_SPAN_RE = re.compile(
+    r"(?:(?:theo|tại|căn\s+cứ)\s+(?:(?:quy\s+định\s+)?tại\s+|quy\s+định\s+)?)?"
+    r"(?:điểm\s+[a-zđ]\d?\s*(?:,\s*|\s+và\s+|\s+)(?:của\s+)?)*"
+    r"(?:khoản\s+\d+\s*(?:,\s*|\s+và\s+|\s+)(?:của\s+)?)*"
+    r"điều\s+(\d+[a-z]?)\b",
+    re.IGNORECASE,
+)
+# The document named right after the article: "Nghị định 320/2025/NĐ-CP", "của Luật Thuế TNDN số 67/2025/QH15".
+_FOLLOWING_DOCUMENT_RE = re.compile(
+    r"\s*(?:,\s*)?(?:của\s+)?(?:luật|nghị\s+định|thông\s+tư|nghị\s+quyết)\b[^.;\[\]\n]{0,80}?"
+    r"(?<![\d/])\d{1,4}/(?:19|20)\d{2}(?:/[\w\-]+)?",
+    re.IGNORECASE,
+)
+_ARTICLE_NUMBER_RE = re.compile(r"\bđiều\s+(\d+[a-z]?)\b", re.IGNORECASE)
+
+
+def _source_articles(question: str, chunks: list) -> tuple[set[tuple[str, str]], set[str]]:
+    """(document, article) pairs of the sources, and every article a source or the question names."""
+    pairs: set[tuple[str, str]] = set()
+    named = {m.lower() for m in _ARTICLE_NUMBER_RE.findall(question or "")}
+    for hit in chunks:
+        payload = getattr(hit, "payload", None) or {}
+        article_m = _ARTICLE_NUMBER_RE.search(str(payload.get("article") or ""))
+        if article_m:
+            article = article_m.group(1).lower()
+            named.add(article)
+            for doc in extract_document_numbers(str(payload.get("document_number") or "")):
+                pairs.add((doc, article))
+        named |= {m.lower() for m in _ARTICLE_NUMBER_RE.findall(str(payload.get("text_content") or ""))}
+    return pairs, named
+
+
+def _tidy_after_removal(text: str) -> str:
+    text = re.sub(r"[ \t]{2,}", " ", text)
+    text = re.sub(r"[ \t]+([,.;:)\]])", r"\1", text)
+    text = re.sub(r"\(\s*\)", "", text)
+    text = re.sub(r",\s*([.;])", r"\1", text)
+    # A sentence that started with the removed reference ("Theo Điều 35, doanh nghiệp ...").
+    text = re.sub(r"(^|[.!?]\s+|\n)[ \t]*,[ \t]*", r"\1", text)
+    return re.sub(r"(^|[.!?]\s+|\n)([a-zà-ỹđ])", lambda m: m.group(1) + m.group(2).upper(), text).strip()
+
+
+def strip_unknown_article_refs(text: str, question: str, chunks: list) -> tuple[str, list[str]]:
+    """Remove article references that no retrieved source holds ("khoản 2 Điều 6 Nghị định 320").
+
+    The conclusion and its [n] markers stay; only the invented reference goes. An article named in the
+    question is kept, so a reply that refutes it still reads correctly. A reference to a document that is
+    not a source at all is left to the unknown-document check.
+    """
+    if not text:
+        return text, []
+    pairs, named = _source_articles(question, chunks)
+    source_docs = {doc for doc, _ in pairs}
+    removed: list[str] = []
+    pieces: list[str] = []
+    pos = 0
+    for match in _ARTICLE_REF_SPAN_RE.finditer(text):
+        article = match.group(1).lower()
+        doc_match = _FOLLOWING_DOCUMENT_RE.match(text, match.end())
+        docs = extract_document_numbers(doc_match.group(0)) if doc_match else set()
+        if docs and not docs & source_docs:
+            continue
+        # An article named only inside a source text ("Điều 13 của Luật này") has no known document,
+        # so it is kept whichever document the answer pairs it with.
+        if any((doc, article) in pairs for doc in docs) or article in named:
+            continue
+        end = doc_match.end() if doc_match else match.end()
+        removed.append(text[match.start():end].strip())
+        pieces.append(text[pos:match.start()])
+        pos = end
+    if not removed:
+        return text, []
+    pieces.append(text[pos:])
+    return _tidy_after_removal("".join(pieces)), removed
