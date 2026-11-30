@@ -1,31 +1,31 @@
 using Microsoft.Extensions.Options;
 
-namespace Caps.Cronjob.Jobs.MonthlyCrawl;
+namespace Caps.Cronjob.Jobs.WeeklyCrawl;
 
-public static class MonthlyCrawlSetup
+public static class WeeklyCrawlSetup
 {
-    /// <summary>Registers the monthly crawl job and the HTTP client it uses to call ingestion's /internal API.</summary>
-    public static IServiceCollection AddMonthlyCrawl(this IServiceCollection services)
+    /// <summary>Registers the weekly crawl job and the HTTP client it uses to call ingestion's /internal API.</summary>
+    public static IServiceCollection AddWeeklyCrawl(this IServiceCollection services)
     {
         services
-            .AddOptions<MonthlyCrawlOptions>()
-            .BindConfiguration(MonthlyCrawlOptions.Section)
+            .AddOptions<WeeklyCrawlOptions>()
+            .BindConfiguration(WeeklyCrawlOptions.Section)
             .Validate(
                 o => o.IsValid(),
-                "Jobs:MonthlyCrawl needs DayOfMonth 1-28, Hour 0-23, Sources, CheckEvery, IngestionUrl and InternalKey when Enabled."
+                "Jobs:WeeklyCrawl needs DayOfWeek, Hour 0-23, Sources, CheckEvery, IngestionUrl and InternalKey when Enabled."
             )
             .ValidateOnStart();
         services.AddHttpClient(
-            MonthlyCrawlJob.HttpClientName,
+            WeeklyCrawlJob.HttpClientName,
             (sp, client) =>
             {
-                var o = sp.GetRequiredService<IOptions<MonthlyCrawlOptions>>().Value;
+                var o = sp.GetRequiredService<IOptions<WeeklyCrawlOptions>>().Value;
                 client.BaseAddress = new Uri(o.IngestionUrl);
                 client.DefaultRequestHeaders.Add("X-Internal-Key", o.InternalKey);
                 client.Timeout = TimeSpan.FromSeconds(30);
             }
         );
-        services.AddHostedService<MonthlyCrawlJob>();
+        services.AddHostedService<WeeklyCrawlJob>();
         return services;
     }
 }

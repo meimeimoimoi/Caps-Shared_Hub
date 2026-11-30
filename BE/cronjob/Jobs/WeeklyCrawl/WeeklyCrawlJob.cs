@@ -1,18 +1,18 @@
 using System.Net;
 using Microsoft.Extensions.Options;
 
-namespace Caps.Cronjob.Jobs.MonthlyCrawl;
+namespace Caps.Cronjob.Jobs.WeeklyCrawl;
 
 /// <summary>
-/// Once the configured day and hour of the month have passed, asks ingestion for the month's scheduled crawl on
+/// Once the configured day and hour of the week have passed, asks ingestion for the week's scheduled crawl on
 /// every check. Ingestion decides whether a run is still needed (and lets one crawl run at a time), so a
 /// restart, a missed day or a second instance never starts a second crawl.
 /// </summary>
-public sealed class MonthlyCrawlJob(
+public sealed class WeeklyCrawlJob(
     IHttpClientFactory httpClients,
-    IOptions<MonthlyCrawlOptions> options,
+    IOptions<WeeklyCrawlOptions> options,
     TimeProvider clock,
-    ILogger<MonthlyCrawlJob> logger
+    ILogger<WeeklyCrawlJob> logger
 ) : BackgroundService
 {
     public const string HttpClientName = "ingestion";
@@ -25,7 +25,7 @@ public sealed class MonthlyCrawlJob(
         var o = options.Value;
         if (!o.Enabled)
         {
-            logger.LogInformation("Monthly crawl is off (Jobs:MonthlyCrawl:Enabled = false).");
+            logger.LogInformation("Weekly crawl is off (Jobs:WeeklyCrawl:Enabled = false).");
             return;
         }
 
@@ -36,13 +36,16 @@ public sealed class MonthlyCrawlJob(
         } while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 
-    /// <summary>True once the configured day and hour of this month have passed.</summary>
-    public static bool IsDue(DateTimeOffset vietnamNow, int dayOfMonth, int hour) =>
-        vietnamNow.Day > dayOfMonth || (vietnamNow.Day == dayOfMonth && vietnamNow.Hour >= hour);
+    /// <summary>True once the configured day and hour of this week (Monday to Sunday) have passed.</summary>
+    public static bool IsDue(DateTimeOffset vietnamNow, DayOfWeek day, int hour) =>
+        (DayIndex(vietnamNow.DayOfWeek), vietnamNow.Hour).CompareTo((DayIndex(day), hour)) >= 0;
 
-    private async Task CheckAsync(MonthlyCrawlOptions o, CancellationToken ct)
+    // Monday = 0 ... Sunday = 6: weeks start on Monday, as in ingestion's TriggerScheduledCrawlHandler.WeekStart.
+    private static int DayIndex(DayOfWeek day) => ((int)day + 6) % 7;
+
+    private async Task CheckAsync(WeeklyCrawlOptions o, CancellationToken ct)
     {
-        if (!IsDue(clock.GetUtcNow().ToOffset(VietnamOffset), o.DayOfMonth, o.Hour))
+        if (!IsDue(clock.GetUtcNow().ToOffset(VietnamOffset), o.DayOfWeek, o.Hour))
             return;
         try
         {
@@ -55,7 +58,7 @@ public sealed class MonthlyCrawlJob(
             switch (response.StatusCode)
             {
                 case HttpStatusCode.Accepted:
-                    logger.LogInformation("Monthly crawl started.");
+                    logger.LogInformation("Weekly crawl started.");
                     break;
                 case HttpStatusCode.NoContent:
                     break;
@@ -66,7 +69,7 @@ public sealed class MonthlyCrawlJob(
                     break;
                 default:
                     logger.LogWarning(
-                        "Ingestion refused the monthly crawl: {Status} {Body}",
+                        "Ingestion refused the weekly crawl: {Status} {Body}",
                         (int)response.StatusCode,
                         await response.Content.ReadAsStringAsync(ct)
                     );
@@ -76,7 +79,7 @@ public sealed class MonthlyCrawlJob(
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             // An unhandled exception would stop the host; try again at the next check instead.
-            logger.LogWarning(ex, "Could not reach ingestion for the monthly crawl.");
+            logger.LogWarning(ex, "Could not reach ingestion for the weekly crawl.");
         }
     }
 }

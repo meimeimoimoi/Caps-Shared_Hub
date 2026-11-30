@@ -26,7 +26,7 @@ public sealed record CompleteCrawlJobRequest(
         );
 }
 
-/// <summary>The cronjob's monthly crawl request.</summary>
+/// <summary>The cronjob's weekly crawl request.</summary>
 /// <param name="Sources">vbpl and/or mof.</param>
 /// <param name="TopN">Newest documents per document type; the crawler default (3) when omitted.</param>
 public sealed record ScheduledCrawlRequest(

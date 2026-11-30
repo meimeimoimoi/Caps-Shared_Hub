@@ -16,13 +16,13 @@ namespace Caps.Ingestion.Controllers;
 [ApiController, RequireInternalKey, Route("internal")]
 public sealed class InternalIngestController : ControllerBase
 {
-    /// <summary>Starts this month's scheduled crawl; called by the cronjob service.</summary>
+    /// <summary>Starts this week's scheduled crawl; called by the cronjob service.</summary>
     /// <remarks>
-    /// Safe to call repeatedly: once a scheduled run this month is RUNNING or SUCCEEDED, nothing starts. A FAILED
-    /// run is retried, at most 3 scheduled runs a month. Months follow Vietnam time (UTC+7).
+    /// Safe to call repeatedly: once a scheduled run this week is RUNNING or SUCCEEDED, nothing starts. A FAILED
+    /// run is retried, at most 3 scheduled runs a week. Weeks start on Monday, Vietnam time (UTC+7).
     /// </remarks>
     /// <response code="202">The new job, RUNNING (trigger_type SCHEDULED).</response>
-    /// <response code="204">This month's scheduled crawl already ran or is running.</response>
+    /// <response code="204">This week's scheduled crawl already ran or is running.</response>
     /// <response code="400">Invalid body or INVALID_CRAWL_SOURCE.</response>
     /// <response code="401">INTERNAL_KEY_INVALID.</response>
     /// <response code="409">CRAWL_ALREADY_RUNNING: a manual crawl is running; call again later.</response>

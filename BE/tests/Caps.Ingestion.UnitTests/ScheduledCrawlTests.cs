@@ -11,19 +11,27 @@ public sealed class ScheduledCrawlTests
         new(status, Now.AddHours(-hoursAgo));
 
     [Fact]
-    public void Month_follows_vietnam_time()
+    public void Week_starts_on_monday_in_vietnam_time()
     {
-        // 18:00 UTC on 31 Oct is already 1 Nov 01:00 in Vietnam
-        var start = TriggerScheduledCrawlHandler.MonthStart(
-            new DateTimeOffset(2026, 10, 31, 18, 0, 0, TimeSpan.Zero)
+        // 18:00 UTC on Sunday 29 Nov is already Monday 30 Nov 01:00 in Vietnam
+        var monday = new DateTimeOffset(2026, 11, 29, 17, 0, 0, TimeSpan.Zero);
+        var start = TriggerScheduledCrawlHandler.WeekStart(
+            new DateTimeOffset(2026, 11, 29, 18, 0, 0, TimeSpan.Zero)
         );
 
-        Assert.Equal(new DateTimeOffset(2026, 10, 31, 17, 0, 0, TimeSpan.Zero), start);
+        Assert.Equal(monday, start);
         Assert.Equal(TimeSpan.Zero, start.Offset);
+        // Sunday 6 Dec 23:00 in Vietnam is still the same week
+        Assert.Equal(
+            monday,
+            TriggerScheduledCrawlHandler.WeekStart(
+                new DateTimeOffset(2026, 12, 6, 16, 0, 0, TimeSpan.Zero)
+            )
+        );
     }
 
     [Fact]
-    public void Starts_when_nothing_ran_this_month() =>
+    public void Starts_when_nothing_ran_this_week() =>
         Assert.True(TriggerScheduledCrawlHandler.ShouldStart([], Now));
 
     [Theory]
@@ -38,7 +46,7 @@ public sealed class ScheduledCrawlTests
         );
 
     [Fact]
-    public void Retries_failed_and_lost_runs_up_to_the_monthly_limit()
+    public void Retries_failed_and_lost_runs_up_to_the_weekly_limit()
     {
         Assert.True(
             TriggerScheduledCrawlHandler.ShouldStart(

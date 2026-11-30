@@ -5,6 +5,6 @@ public static class CrawlTriggerTypes
 {
     public const string Manual = "MANUAL";
 
-    /// <summary>Started by the monthly schedule in the cronjob service; triggered_by is null.</summary>
+    /// <summary>Started by the weekly schedule in the cronjob service; triggered_by is null.</summary>
     public const string Scheduled = "SCHEDULED";
 }
