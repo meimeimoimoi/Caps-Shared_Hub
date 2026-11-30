@@ -103,6 +103,13 @@ def build_draft_retrieval_query(snapshot_data: dict, template_schema: Any, templ
     return " | ".join(dict.fromkeys(parts))
 
 
+def draft_rate_revenue(snapshot_data: dict, template_schema: Any) -> float | None:
+    """Annual revenue that selects the tax rate, when the draft states a tax amount or rate."""
+    if not isinstance(snapshot_data, dict) or not draft_involves_tax_rate(snapshot_data, template_schema):
+        return None
+    return lookup_numeric_by_keys(snapshot_data, REVENUE_KEYS)
+
+
 def prioritize_draft_hits(
     retrieved_hits: list,
     snapshot_data: dict,

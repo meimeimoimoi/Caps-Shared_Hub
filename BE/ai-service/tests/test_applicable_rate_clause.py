@@ -97,5 +97,41 @@ class EnsureApplicableRateClauseTests(unittest.TestCase):
         self.assertNotIn(1, self._ids(result))
 
 
+class DraftRateClauseTests(unittest.TestCase):
+    RETURN_SCHEMA = [
+        {"key": "annualRevenue", "label": "Tổng doanh thu năm", "required": True},
+        {"key": "A1", "label": "Tổng lợi nhuận kế toán trước thuế TNDN", "required": True},
+    ]
+    LETTER_SCHEMA = [{"key": "expenseDescription", "label": "Diễn giải", "required": True}]
+
+    def test_revenue_is_read_only_for_drafts_with_tax_figures(self):
+        from app.modules.drafting.drafter import draft_rate_revenue
+
+        snap = {"annualRevenue": 2_800_000_000, "A1": 400_000_000}
+        self.assertEqual(draft_rate_revenue(snap, self.RETURN_SCHEMA), 2_800_000_000)
+        self.assertIsNone(draft_rate_revenue({"expenseDescription": "x", "amount": 1}, self.LETTER_SCHEMA))
+
+    def test_missing_rate_clause_is_fetched_for_the_return(self):
+        from unittest.mock import patch
+
+        from app.modules.rag.retriever import TemporalRetriever
+
+        forms = [_hit(20 + i, "Mẫu số 03/TNDN chỉ tiêu A1", doc="89/2026/TT-BTC", article="Phụ lục I") for i in range(3)]
+        rates = [_hit(1, K1), _hit(2, K2), _hit(3, K3)]
+        with (
+            patch.object(TemporalRetriever, "_search", return_value=rates),
+            patch("app.modules.rag.retriever._rerank_hits", side_effect=lambda q, hits, n, **kw: hits[:n]),
+        ):
+            result = TemporalRetriever.add_applicable_rate_clause(forms, 2_800_000_000, "2026-01-01", "2026-12-31")
+        self.assertEqual([h.id for h in result], [20, 21, 22, 2])
+
+    def test_hits_with_the_rate_clause_are_unchanged(self):
+        from app.modules.rag.retriever import TemporalRetriever
+
+        hits = [_hit(2, K2)]
+        self.assertIs(TemporalRetriever.add_applicable_rate_clause(hits, 2_000_000_000, "2026-01-01", "2026-12-31"), hits)
+        self.assertIs(TemporalRetriever.add_applicable_rate_clause(hits, None, "2026-01-01", "2026-12-31"), hits)
+
+
 if __name__ == "__main__":
     unittest.main()

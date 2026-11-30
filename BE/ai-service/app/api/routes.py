@@ -14,6 +14,7 @@ from app.modules.cv_screening.extractor import CvExtractor
 from app.modules.drafting.drafter import (
     DocumentDrafter,
     build_draft_retrieval_query,
+    draft_rate_revenue,
     prioritize_draft_hits,
 )
 from app.modules.ingestion.chunker import ChunkValidationError, LegalChunker
@@ -299,6 +300,10 @@ def _draft_document(req: GenerateDraftRequest) -> GenerateDraftResponse:
         with stage("retrieval"):
             retrieved = TemporalRetriever.retrieve(
                 query=retrieval_query, period_start=valid_start, period_end=valid_end, limit=DRAFT_RETRIEVAL_LIMIT
+            )
+            # A tax return needs the rate clause for its revenue, or the tax amount cannot be computed.
+            retrieved = TemporalRetriever.add_applicable_rate_clause(
+                retrieved, draft_rate_revenue(req.snapshot_data, req.template_schema), valid_start, valid_end
             )
             retrieved = prioritize_draft_hits(
                 retrieved,

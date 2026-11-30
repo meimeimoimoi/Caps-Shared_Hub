@@ -821,3 +821,35 @@ def ensure_applicable_reduction_clause(
         result.pop(weakest)
     result.append(reduction_hits[0])
     return result
+
+def applicable_rate_clauses(revenue: float, pool: list) -> list:
+    """Rate clauses in the pool that state the rate for this revenue, laws first.
+
+    The rate is resolved from every rate clause in the pool together, so a bracket clause is chosen only
+    when no other bracket covers the revenue better, and the general rate only above every bracket.
+    """
+    rate_chunks = [hit for hit in pool if any(_is_rate_definition_chunk(hit))]
+    if not rate_chunks:
+        return []
+    rate = rate_for_revenue(parse_rate_schedule(" ".join(_chunk_text(h) for h in rate_chunks)), revenue)
+    if rate is None:
+        return []
+    return sorted(
+        (h for h in rate_chunks if _defines_rate_for(h, rate, revenue)), key=_rate_source_priority, reverse=True
+    )
+
+
+def _keep_chunk(selected: list, candidates: list, *, protected: Callable[[object], bool]) -> list:
+    """Make sure one of the candidates is in the prompt, replacing the weakest unprotected chunk if full."""
+    selected_keys = {_hit_key(hit) for hit in selected}
+    if any(_hit_key(c) in selected_keys for c in candidates):
+        return selected
+    result = list(selected)
+    if len(result) >= MAX_PROMPT_CHUNKS:
+        replaceable = [i for i, hit in enumerate(result) if not protected(hit)]
+        if not replaceable:
+            return selected
+        weakest = min(replaceable, key=lambda i: (rerank_score(result[i]) or 0.0, -i))
+        result.pop(weakest)
+    result.append(candidates[0])
+    return result
