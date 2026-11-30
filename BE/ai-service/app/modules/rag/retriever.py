@@ -23,6 +23,7 @@ from app.modules.rag.context_expander import (
     _rate_source_priority,
     _select_diverse_rate_clauses,
     drop_personal_tax_articles,
+    ensure_applicable_rate_clause,
     fetch_missing_article_siblings,
     fetch_neighbour_points,
     fetch_reduction_clauses,
@@ -228,7 +229,8 @@ class TemporalRetriever:
         hits = hits + fetch_reduction_clauses(
             question, hits, period_start, period_end, search_fn=TemporalRetriever._search
         )
-        return select_prompt_chunks(question, ranked, hits[len(ranked) :], scorer=_reranker)
+        selected = select_prompt_chunks(question, ranked, hits[len(ranked) :], scorer=_reranker)
+        return ensure_applicable_rate_clause(question, selected, hits)
 
     @staticmethod
     def _query(
