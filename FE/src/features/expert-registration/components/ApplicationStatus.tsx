@@ -84,9 +84,7 @@ function IssueList({
       <ul className="mt-2 mb-3 list-disc space-y-1 pl-5">
         {issues.map((i) => (
           <li key={i.code}>
-            <span className="font-semibold">
-              {i.code} · {i.label}
-            </span>
+            <span className="font-semibold">{i.label}</span>
             {i.note && <span className="whitespace-pre-line">: {i.note}</span>}
           </li>
         ))}
