@@ -209,6 +209,56 @@ def affirms_unsupported_premise(
         "TUYỆT ĐỐI KHÔNG mở đầu bằng 'Đúng'. Sau đó viết: "
         f"\"đoạn căn cứ không quy định {details}\" và nêu quy định đúng theo đoạn căn cứ, kèm số thứ tự căn cứ."
     )
+
+
+_AFFIRMS_YES_NO_RE = re.compile(r"^\W*(?:đúng|có)\b", re.IGNORECASE)
+
+
+def _duration_spans(text: str) -> list[tuple[str, str, tuple[str, str]]]:
+    return [(raw, "năm", (normalize_number_token(raw), "năm")) for raw in _DURATION_RE.findall(text)]
+
+
+def deny_contradicted_premise(
+    question: str, conclusion: str, used_chunks: list, calc_hint: CitCalcHint | None = None
+) -> str | None:
+    """Return the conclusion opened with "Sai, không phải X." when it already states the law's figure instead.
+
+    A yes/no question "… tối đa 02 tháng lương đúng không?" is often answered with the law's "01 tháng" but no
+    verdict. A small model asked again to open with "Sai" can keep ignoring it until the answer is refused, so
+    the verdict is added here. It is added only when, for every asked figure the cited law lacks, the conclusion
+    states a different figure of the same kind that the law holds. Dates and answers that open with "Đúng" or
+    "Có" are left to affirms_unsupported_premise.
+    """
+    body = CITATION_MARKER_RE.sub(" ", conclusion or "")
+    if not _YES_NO_QUESTION_RE.search(question or ""):
+        return None
+    if _DENIES_YES_NO_RE.search(body) or _AFFIRMS_YES_NO_RE.search(body):
+        return None
+    law_text = _chunks_text(used_chunks)
+    q_low = (question or "").lower()
+    law_dates = _dates(law_text) | (calc_hint.authorized_dates if calc_hint else set())
+    if any(date not in law_dates for date in _dates(q_low)):
+        return None
+    law_figures = (
+        _unit_figures(law_text)
+        | {key for _, _, key in _duration_spans(law_text.lower())}
+        | {(num, "%") for num in (calc_hint.authorized_numbers if calc_hint else set())}
+    )
+    body_low = body.lower()
+    stated = {key for _, _, key in _unit_figure_spans(body_low) + _duration_spans(body_low)}
+    denied = {key for _, _, key in _unit_figure_spans(" ".join(_NOT_FIGURE_RE.findall(body_low)))}
+    wrong: list[str] = []
+    for raw, unit, key in _unit_figure_spans(q_low) + _duration_spans(q_low):
+        if key in law_figures or key in denied:
+            continue
+        if not any(k[1] == unit and k != key and k in law_figures for k in stated):
+            return None
+        wrong.append(f"{raw}%" if unit == "%" else f"{raw} {unit}")
+    if not wrong:
+        return None
+    return f"Sai, không phải {', '.join(wrong)}. {(conclusion or '').lstrip()}"
+
+
 _GRANTS_REDUCTION_RE = re.compile(r"\bđược\s+giảm\s+(\d+(?:[.,]\d+)?)\s*%", re.IGNORECASE)
 _DENIES_REDUCTION_RE = re.compile(r"\b(?:không|chưa)\s+(?:được\s+|đủ\s+điều\s+kiện\s+)?(?:giảm|hưởng)", re.IGNORECASE)
 

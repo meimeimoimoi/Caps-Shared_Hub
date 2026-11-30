@@ -18,6 +18,7 @@ from app.modules.rag.formula_calculator import compute_formula_hint, detect_miss
 from app.modules.rag.guardrails import (
     CITATION_MARKER_RE,
     affirms_unsupported_premise,
+    deny_contradicted_premise,
     allowed_document_numbers_from_chunks,
     asks_for_evasion,
     backfill_sources_for_documents,
@@ -458,6 +459,15 @@ class GroundedGenerator:
                 )
                 record_verdict(attempt + 1, "ungrounded_figures", issues[-1])
 
+            # An answer that already states the law's figure gets its "Sai" here instead of another model call.
+            if denied_text := deny_contradicted_premise(question, conclusion_text, used_chunks, calc_hint=calc_hint):
+                logger.info("Chat answer stated the law's figure without denying the premise; adding the verdict")
+                record_verdict(attempt + 1, "premise_denied_in_code", denied_text[:120], passed=True)
+                if answer.plain_text is not None:
+                    answer.plain_text = denied_text
+                else:
+                    answer.conclusion = denied_text
+                conclusion_text = denied_text
             premise_msg = affirms_unsupported_premise(question, conclusion_text, used_chunks, calc_hint=calc_hint)
             if premise_msg:
                 # When the answer didn't deny the wrong premise yet, drop conflicting ungrounded-figure noise for the same token.

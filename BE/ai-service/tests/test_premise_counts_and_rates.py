@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 
 from app.modules.rag.cit_calculator import CitCalcHint
-from app.modules.rag.guardrails import affirms_unsupported_premise
+from app.modules.rag.guardrails import affirms_unsupported_premise, deny_contradicted_premise
 
 WELFARE = (
     "Khoản chi có tính chất phúc lợi chi trực tiếp cho người lao động, tổng số chi không quá 01 tháng lương "
@@ -68,6 +68,42 @@ class PremiseCountsAndRatesTests(unittest.TestCase):
         q = "Được trừ tối đa 1 tháng lương đúng không?"
         law = "Tổng số chi không quá một tháng lương bình quân."
         self.assertIsNone(affirms_unsupported_premise(q, "Đúng [1].", [_hit(law)]))
+
+
+class DenyContradictedPremiseTests(unittest.TestCase):
+    def test_answer_with_the_law_figure_gets_the_verdict(self):
+        q = "Chi phúc lợi cho người lao động được trừ tối đa 02 tháng lương bình quân đúng không?"
+        concl = "Chi phúc lợi không được trừ phần vượt quá 01 tháng lương bình quân [1]."
+        denied = deny_contradicted_premise(q, concl, [_hit(WELFARE)])
+        self.assertEqual(denied, "Sai, không phải 02 tháng. " + concl)
+        self.assertIsNone(affirms_unsupported_premise(q, denied, [_hit(WELFARE)]))
+
+    def test_year_durations_are_handled_too(self):
+        q = "Doanh nghiệp được chuyển lỗ tối đa 7 năm đúng không?"
+        law = "Thời gian chuyển lỗ tính liên tục không quá 05 năm, kể từ năm tiếp theo năm phát sinh lỗ."
+        concl = "Thời gian chuyển lỗ không quá 05 năm [1]."
+        self.assertEqual(deny_contradicted_premise(q, concl, [_hit(law)]), "Sai, không phải 7 năm. " + concl)
+
+    def test_left_to_the_retry_when_the_answer_has_no_law_figure(self):
+        q = "Chi phúc lợi được trừ tối đa 02 tháng lương đúng không?"
+        for concl in (
+            "Chi phúc lợi được trừ theo quy định [1].",
+            "Đúng, chi phúc lợi không vượt quá 01 tháng lương [1].",
+            "Chi phúc lợi được trừ tối đa 02 tháng lương [1].",
+        ):
+            with self.subTest(concl=concl):
+                self.assertIsNone(deny_contradicted_premise(q, concl, [_hit(WELFARE)]))
+
+    def test_already_denied_or_supported_premise_is_unchanged(self):
+        q = "Chi phúc lợi được trừ tối đa 1 tháng lương đúng không?"
+        self.assertIsNone(deny_contradicted_premise(q, "Tối đa 01 tháng lương [1].", [_hit(WELFARE)]))
+        q2 = "Chi phúc lợi được trừ tối đa 02 tháng lương đúng không?"
+        self.assertIsNone(deny_contradicted_premise(q2, "Sai, tối đa 01 tháng lương [1].", [_hit(WELFARE)]))
+        self.assertIsNone(deny_contradicted_premise(q2, "Tối đa 01 tháng lương [1], không phải 02 tháng.", [_hit(WELFARE)]))
+
+    def test_not_a_yes_no_question(self):
+        q = "Chi phúc lợi được trừ tối đa mấy tháng lương?"
+        self.assertIsNone(deny_contradicted_premise(q, "Tối đa 01 tháng lương [1].", [_hit(WELFARE)]))
 
 
 if __name__ == "__main__":
