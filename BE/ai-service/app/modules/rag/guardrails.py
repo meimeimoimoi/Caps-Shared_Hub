@@ -142,10 +142,38 @@ def _dates(text: str) -> set[tuple[int, int]]:
     return {(int(d), int(m)) for d, m in found if 1 <= int(d) <= 31 and 1 <= int(m) <= 12}
 
 
+# "02 tháng", "90 ngày", "0,03%": counts and rates a premise can state. Money is left out: a yes/no question
+# often states its own case figures ("doanh thu 2 tỷ"), which no law text holds.
+_UNIT_FIGURE_RE = re.compile(r"(?<![\d.,/])(\d+(?:[.,]\d+)?)\s*(%|tháng|ngày)(?!\w)", re.IGNORECASE)
+_NOT_FIGURE_RE = re.compile(r"\bkhông\s+phải\s+(?:là\s+)?(\d+(?:[.,]\d+)?\s*(?:%|tháng|ngày))")
+
+
+def _unit_figure_spans(text: str) -> list[tuple[str, str, tuple[str, str]]]:
+    """(raw number, unit, normalized key) for each count or rate, with dates such as "ngày 31 tháng 3" removed."""
+    clean = _DOC_NUMBER_SPAN_RE.sub(" ", _DATE_SPAN_RE.sub(" ", text))
+    spans = []
+    for raw, unit in _UNIT_FIGURE_RE.findall(clean):
+        unit = unit.lower()
+        spans.append((raw, unit, (normalize_number_token(raw), unit)))
+    return spans
+
+
+def _unit_figures(text: str) -> set[tuple[str, str]]:
+    figures = {key for _, _, key in _unit_figure_spans(text.lower())}
+    for word, unit in re.findall(r"\b(một|hai|ba|bốn|sáu|bảy|tám|chín|mười)\s+(tháng|ngày)\b", text.lower()):
+        figures.add((_VIETNAMESE_NUMBER_WORDS[word], unit))
+    # A deadline "ngày thứ 45 kể từ …" is a count of 45 days.
+    for unit, raw in re.findall(r"\b(tháng|ngày)\s+thứ\s+(\d{1,3})\b", text.lower()):
+        figures.add((normalize_number_token(raw), unit))
+    return figures
+
+
 def affirms_unsupported_premise(
     question: str, conclusion: str, used_chunks: list, calc_hint: CitCalcHint | None = None
 ) -> str | None:
-    """Return a retry note when a yes/no question is not denied though a duration or date in it is not in the cited law.
+    """Return a retry note when a yes/no question is not denied though a figure in it is not in the cited law.
+
+    The figures checked are durations in years, dates, month and day counts, and percentages.
 
     A premise such as "… trong 10 năm đúng không?" can be answered "Đúng", or with no verdict at all, while the
     duration or date never appears in the cited law; either way the wrong premise is left standing.
@@ -160,6 +188,17 @@ def affirms_unsupported_premise(
     # A date the code computed from the law's formula (a filing deadline) is as grounded as a quoted one.
     law_dates = _dates(law_text) | (calc_hint.authorized_dates if calc_hint else set())
     missing += [f"ngày {d}/{m}" for d, m in sorted(_dates(q_low)) if (d, m) not in law_dates]
+    # Month and day counts ("02 tháng lương", "90 ngày") and percentages are checked the same way.
+    law_figures = _unit_figures(law_text) | {
+        (num, "%") for num in (calc_hint.authorized_numbers if calc_hint else set())
+    }
+    # "là 20%, không phải 22%" already denies the figure.
+    denied = {key for _, _, key in _unit_figure_spans(" ".join(_NOT_FIGURE_RE.findall(body.lower())))}
+    missing += [
+        f"{raw}%" if unit == "%" else f"{raw} {unit}"
+        for raw, unit, key in _unit_figure_spans(q_low)
+        if key not in law_figures and key not in denied
+    ]
     if not missing:
         return None
     details = ", ".join(missing)
