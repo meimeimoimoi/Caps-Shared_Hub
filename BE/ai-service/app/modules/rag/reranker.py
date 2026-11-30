@@ -100,6 +100,9 @@ _SECTOR_SCOPED_TITLE_RES = tuple(
     (re.compile(title_pattern), tuple(re.compile(q) for q in question_patterns))
     for title_pattern, question_patterns in _SECTOR_SCOPED_TITLES
 )
+# A title that names the general CIT decree or law (e.g. a decree amending both a household-business decree
+# and Decree 320/2025) carries general CIT rules, so it is never treated as sector-scoped.
+_GENERAL_FRAMEWORK_TITLE_RE = re.compile(r"\b320/2025\b|\b67/2025\b")
 
 
 def _sector_scoped_questions(hit: object) -> tuple[re.Pattern[str], ...] | None:
@@ -107,7 +110,7 @@ def _sector_scoped_questions(hit: object) -> tuple[re.Pattern[str], ...] | None:
     payload = getattr(hit, "payload", None) or {}
     title = str(payload.get("document_title") or payload.get("doc_title") or "")
     ascii_title = strip_vietnamese_accents(title.lower())
-    if not ascii_title:
+    if not ascii_title or _GENERAL_FRAMEWORK_TITLE_RE.search(ascii_title):
         return None
     for title_re, question_res in _SECTOR_SCOPED_TITLE_RES:
         if title_re.search(ascii_title):
