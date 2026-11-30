@@ -6,13 +6,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Caps.Ingestion.Features.CrawlJobs;
 
-/// <summary>The cronjob service asks for this month's scheduled crawl.</summary>
+/// <summary>The cronjob service asks for this week's scheduled crawl.</summary>
 public sealed record TriggerScheduledCrawlCommand(IReadOnlyList<string> Sources, int? TopN);
 
 /// <summary>
-/// Starts the month's scheduled crawl unless it already ran or is running, so the cronjob can call as often
+/// Starts the week's scheduled crawl unless it already ran or is running, so the cronjob can call as often
 /// as it likes (after a restart, or from two instances). A FAILED run is tried again, at most
-/// <see cref="MaxAttemptsPerMonth"/> times a month, so a broken crawler does not start a run every hour.
+/// <see cref="MaxAttemptsPerWeek"/> times a week, so a broken crawler does not start a run every hour.
 /// </summary>
 public sealed class TriggerScheduledCrawlHandler(
     IngestionDbContext db,
@@ -20,9 +20,9 @@ public sealed class TriggerScheduledCrawlHandler(
     TimeProvider clock
 ) : ICommandHandler<TriggerScheduledCrawlCommand, CrawlJobResponse?>
 {
-    public const int MaxAttemptsPerMonth = 3;
+    public const int MaxAttemptsPerWeek = 3;
 
-    // Months follow Vietnam time (UTC+7, no daylight saving), the admins' calendar.
+    // Weeks follow Vietnam time (UTC+7, no daylight saving), the admins' calendar, and start on Monday.
     private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
 
     public async Task<CrawlJobResponse?> HandleAsync(
@@ -31,10 +31,10 @@ public sealed class TriggerScheduledCrawlHandler(
     )
     {
         var now = clock.GetUtcNow();
-        var monthStart = MonthStart(now);
+        var weekStart = WeekStart(now);
         var runs = await db
             .CrawlJobs.Where(x =>
-                x.TriggerType == CrawlTriggerTypes.Scheduled && x.StartedAt >= monthStart
+                x.TriggerType == CrawlTriggerTypes.Scheduled && x.StartedAt >= weekStart
             )
             .Select(x => new ScheduledRun(x.Status, x.StartedAt))
             .ToListAsync(ct);
@@ -44,32 +44,26 @@ public sealed class TriggerScheduledCrawlHandler(
         return await trigger.HandleAsync(new(null, command.Sources, command.TopN, false), ct);
     }
 
-    /// <summary>Start of the month containing <paramref name="now"/>, in Vietnam time.</summary>
-    public static DateTimeOffset MonthStart(DateTimeOffset now)
+    /// <summary>Monday 00:00 of the week containing <paramref name="now"/>, in Vietnam time.</summary>
+    public static DateTimeOffset WeekStart(DateTimeOffset now)
     {
         var local = now.ToOffset(VietnamOffset);
+        // DayOfWeek counts from Sunday = 0, so Monday is 0 days back and Sunday 6
+        var monday = local.Date.AddDays(-(((int)local.DayOfWeek + 6) % 7));
         // Npgsql only accepts UTC offsets for timestamptz parameters
-        return new DateTimeOffset(
-            local.Year,
-            local.Month,
-            1,
-            0,
-            0,
-            0,
-            VietnamOffset
-        ).ToUniversalTime();
+        return new DateTimeOffset(monday, VietnamOffset).ToUniversalTime();
     }
 
     /// <summary>
-    /// True while every scheduled run this month failed (or was lost: still RUNNING after
+    /// True while every scheduled run this week failed (or was lost: still RUNNING after
     /// <see cref="TriggerCrawlHandler.LostAfter"/>, which TriggerCrawl then marks FAILED) and attempts are left.
     /// </summary>
     public static bool ShouldStart(
-        IReadOnlyCollection<ScheduledRun> monthRuns,
+        IReadOnlyCollection<ScheduledRun> weekRuns,
         DateTimeOffset now
     ) =>
-        monthRuns.Count < MaxAttemptsPerMonth
-        && monthRuns.All(r =>
+        weekRuns.Count < MaxAttemptsPerWeek
+        && weekRuns.All(r =>
             r.Status == CrawlJobStatuses.Failed
             || (
                 r.Status == CrawlJobStatuses.Running
@@ -78,5 +72,5 @@ public sealed class TriggerScheduledCrawlHandler(
         );
 }
 
-/// <summary>A scheduled crawl run started this month.</summary>
+/// <summary>A scheduled crawl run started this week.</summary>
 public sealed record ScheduledRun(string Status, DateTimeOffset StartedAt);

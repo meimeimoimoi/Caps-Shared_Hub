@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Caps.Ingestion.Features.CrawlJobs;
 
-/// <summary>An admin (or the monthly schedule, with no user) starts a crawl of the given sources.</summary>
+/// <summary>An admin (or the weekly schedule, with no user) starts a crawl of the given sources.</summary>
 /// <param name="KeywordSet">Search every keyword of the saved keyword set instead of the single default keyword.</param>
 public sealed record TriggerCrawlCommand(
     Guid? UserId,
