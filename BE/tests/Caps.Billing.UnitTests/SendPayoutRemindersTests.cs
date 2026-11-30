@@ -208,6 +208,11 @@ public sealed class SendPayoutRemindersTests
         public Task<bool> ProviderRefExistsAsync(string providerRef, CancellationToken ct) =>
             throw new NotSupportedException();
 
+        public Task<IReadOnlyDictionary<string, long>> SumByStatusForAsync(
+            Guid recipientUserId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
         public Task<IReadOnlyList<PayoutTransaction>> ListPaidAsync(
             DateTimeOffset from,
             DateTimeOffset to,

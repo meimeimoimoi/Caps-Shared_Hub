@@ -22,7 +22,7 @@ public sealed class PayoutRepository(BillingDbContext db) : IPayoutRepository
             "amount" => descending
                 ? source.OrderByDescending(x => x.Amount)
                 : source.OrderBy(x => x.Amount),
-            "createAt" => descending
+            "createdAt" => descending
                 ? source.OrderByDescending(x => x.CreatedAt)
                 : source.OrderBy(x => x.CreatedAt),
             // Unsent first, oldest first: an older payout always reaches its hold end and deadline sooner
@@ -44,6 +44,17 @@ public sealed class PayoutRepository(BillingDbContext db) : IPayoutRepository
 
     public Task<int> CountAsync(PayoutFilter filter, CancellationToken ct) =>
         Filter(filter).CountAsync(ct);
+
+    public async Task<IReadOnlyDictionary<string, long>> SumByStatusForAsync(
+        Guid recipientUserId,
+        CancellationToken ct
+    ) =>
+        await db
+            .PayoutTransactions.AsNoTracking()
+            .Where(x => x.RecipientUserId == recipientUserId)
+            .GroupBy(x => x.Status)
+            .Select(g => new { Status = g.Key, Amount = g.Sum(x => x.Amount) })
+            .ToDictionaryAsync(x => x.Status, x => x.Amount, ct);
 
     public Task<PayoutTransaction?> LockAsync(Guid id, CancellationToken ct) =>
         db

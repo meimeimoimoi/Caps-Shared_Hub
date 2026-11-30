@@ -163,6 +163,11 @@ public sealed class HoldPayoutsOfSuspendedAccountTests
         public Task<bool> ProviderRefExistsAsync(string providerRef, CancellationToken ct) =>
             throw new NotSupportedException();
 
+        public Task<IReadOnlyDictionary<string, long>> SumByStatusForAsync(
+            Guid recipientUserId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
         public Task<IReadOnlyList<PayoutTransaction>> ListPaidAsync(
             DateTimeOffset paidFrom,
             DateTimeOffset paidTo,

@@ -1,6 +1,26 @@
 {
-  "incomeUnavailable": "Chưa có dữ liệu thu nhập",
-  "incomeUnavailableMessage": "Số dư và giao dịch sẽ xuất hiện khi dữ liệu thu nhập được kết nối.",
+  "payouts": {
+    "title": "Các khoản chi trả",
+    "paid": "Đã nhận",
+    "unsent": "Chờ chuyển",
+    "recordedOn": "Ngày ghi nhận",
+    "case": "Hồ sơ",
+    "account": "Tài khoản nhận",
+    "paidOn": "Ngày nhận",
+    "noAccount": "Chưa có tài khoản",
+    "loading": "Đang tải các khoản chi trả…",
+    "loadFailed": "Không tải được các khoản chi trả. Vui lòng thử lại sau.",
+    "empty": "Chưa có khoản chi trả nào. Khoản chi trả được tạo khi hồ sơ của bạn được quyết toán.",
+    "state": {
+      "paid": "Đã chuyển",
+      "processing": "Đang chuyển",
+      "failed": "Chuyển lỗi, sẽ thử lại",
+      "accountNeeded": "Cần tài khoản khác",
+      "held": "Tạm giữ để rà soát",
+      "holding": "Chuyển được từ {{date}}",
+      "waiting": "Chờ chuyển khoản"
+    }
+  },
   "incomeDemoNotice": "Số liệu minh họa dành cho chế độ demo.",
   "refreshingOverview": "Đang làm mới…",
   "overviewMetricUnavailable": "Chưa có dữ liệu",
