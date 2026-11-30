@@ -1,13 +1,14 @@
 import hashlib
 import json
 import logging
+import re
 import time
 from typing import Any
 
 from fastapi import HTTPException
 
 from app.core.ai_response import parse_ai_response
-from app.core.cit_math import parse_numeric_scalar
+from app.core.cit_math import NUMBER_TOKEN_RE, normalize_number_token, parse_numeric_scalar
 from app.core.debug_trace import record_attempt, record_verdict
 from app.core.legal_params import parse_rate_schedule
 from app.core.models import draft_llm_model as llm_model
@@ -187,6 +188,55 @@ def _reconcile_tax_amount_fields(
     return issues
 
 
+_NARRATIVE_KEYS = ("noi_dung_giai_trinh", "can_cu_phap_ly")
+_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.;!?])\s+")
+
+
+def drop_fields_outside_template(
+    draft_content: dict[str, Any],
+    snapshot_data: dict,
+    template_schema: Any,
+    keep_tax_amount: bool,
+) -> dict[str, Any]:
+    """Keep only template fields, snapshot echoes and the two narrative fields.
+
+    The model can invent fields such as a second tax code or company name copied from a form in the
+    law text; those values are never shown to the user.
+    """
+    allowed = {canonical_key(k) for k in (snapshot_data or {})}
+    allowed.update(canonical_key(k) for k in _NARRATIVE_KEYS)
+    allowed.add("sections")
+    for field in extract_template_fields(template_schema):
+        allowed.update(canonical_key(field.get(k)) for k in ("id", "name", "key") if field.get(k))
+    if keep_tax_amount:
+        allowed.update(TAX_AMOUNT_KEYS)
+    return {k: v for k, v in draft_content.items() if canonical_key(k) in allowed}
+
+
+def remove_sentences_with_numbers(
+    draft_content: dict[str, Any], snapshot_data: dict, numbers: list[str]
+) -> tuple[dict[str, Any], bool]:
+    """Remove sentences that state a number nobody can trace, from fields the model wrote itself."""
+    if not numbers:
+        return draft_content, False
+    banned = {normalize_number_token(num.rstrip("%")) for num in numbers}
+
+    def _states_banned_number(sentence: str) -> bool:
+        return any(normalize_number_token(tok) in banned for tok in NUMBER_TOKEN_RE.findall(sentence))
+
+    cleaned = dict(draft_content)
+    changed = False
+    for key, val in draft_content.items():
+        if key in (snapshot_data or {}) or not isinstance(val, str):
+            continue
+        sentences = _SENTENCE_SPLIT_RE.split(val)
+        kept = [s for s in sentences if not _states_banned_number(s)]
+        if len(kept) != len(sentences):
+            cleaned[key] = " ".join(kept).strip()
+            changed = True
+    return cleaned, changed
+
+
 def _enrich_draft_content(
     draft_content: dict[str, Any],
     snapshot_data: dict,
@@ -195,8 +245,13 @@ def _enrich_draft_content(
     derived_tax_info: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], list[DraftIssueItem]]:
     """Backfill missing required fields, enforce verified tax amounts, and synthesize narrative when ungrounded."""
-    enriched = dict(draft_content)
     raw_snapshot = snapshot_data if isinstance(snapshot_data, dict) else {}
+    enriched = drop_fields_outside_template(
+        dict(draft_content),
+        raw_snapshot,
+        template_schema,
+        keep_tax_amount=(derived_tax_info or {}).get("calculated_tax_amount") is not None,
+    )
     snapshot = strip_instruction_values(raw_snapshot)
     for key, val in raw_snapshot.items():
         if key not in snapshot:
@@ -293,8 +348,12 @@ class DocumentDrafter:
                 derived_tax_info=derived_tax_info or None,
             )
 
+            # Fields dropped as outside the template still count: an invented figure keeps the draft flagged.
+            dropped = {
+                k: v for k, v in raw_draft_content.items() if k not in draft_content and k not in raw_snapshot
+            }
             unauthorized = find_unauthorized_draft_numbers(
-                draft_content=draft_content,
+                draft_content={**dropped, **draft_content},
                 snapshot_data=snapshot_data,
                 derived_tax_info=derived_tax_info or None,
                 citations=resolved_citations,
@@ -343,6 +402,18 @@ class DocumentDrafter:
                     "chỉ nêu thuế suất này cho doanh nghiệp."
                 )
             retry_note = " ".join(notes)
+        if unauthorized:
+            # Redrafting did not remove them: drop the sentences rather than show invented figures.
+            # The numbers stay reported, so the draft remains blocked until a reviewer checks it.
+            draft_content, removed = remove_sentences_with_numbers(draft_content, raw_snapshot, unauthorized)
+            if removed:
+                for key in _NARRATIVE_KEYS:
+                    if key in draft_content and not str(draft_content[key] or "").strip():
+                        draft_content[key] = (
+                            _synthesize_snapshot_narrative(snapshot_data, template_schema)
+                            if key == "noi_dung_giai_trinh"
+                            else NO_APPROVED_LEGAL_BASIS_NOTE
+                        )
         check_issues = find_input_contradictions(
             draft_content,
             snapshot_data,
