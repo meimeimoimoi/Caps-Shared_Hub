@@ -19,6 +19,7 @@ _RERANKER_MAX_LENGTH = 384
 _RERANKER_BATCH_SIZE = 4
 _MID_PERIOD_EXPIRED_PENALTY = 0.65
 _APPENDIX_NON_FORM_PENALTY = 0.25
+_SECTOR_MISMATCH_PENALTY = 0.5
 # Payload key holding the cross-encoder probability of a hit for the question it was ranked for.
 RERANK_SCORE_KEY = "rerank_score"
 
@@ -69,6 +70,57 @@ _CONCEPT_SYNONYM_EXPANSIONS = (
     ("pha san", "chấm dứt hoạt động phá sản thời hạn nộp hồ sơ quyết toán thuế"),
     ("mien thue", "thu nhập được miễn thuế"),
 )
+
+
+# Documents that only govern one sector or topic, keyed by an unaccented phrase in the document title.
+# A general question (one that names none of the paired question phrases) should rest on the general
+# CIT framework, so chunks of these documents are demoted for it.
+_SECTOR_SCOPED_TITLES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (r"kinh doanh bao hiem", (r"bao hiem",)),
+    (r"tai san ma hoa", (r"tai san ma hoa", r"tien ma hoa", r"tien ao", r"tien so", r"crypto")),
+    (r"san gon", (r"san gon", r"golf")),
+    (r"thuy dien", (r"thuy dien",)),
+    (r"dau khi", (r"dau khi",)),
+    (r"xo so", (r"xo so",)),
+    (r"y te cong lap", (r"y te", r"benh vien")),
+    (r"truyen hinh|phat thanh", (r"truyen hinh", r"phat thanh")),
+    (r"khoa hoc va cong nghe", (r"khoa hoc", r"cong nghe")),
+    (r"thiet bi dien tu", (r"dien tu",)),
+    (r"\boda\b|ho tro phat trien chinh thuc", (r"\boda\b", r"ho tro phat trien chinh thuc", r"vay uu dai")),
+    (r"xa hoi hoa", (r"xa hoi hoa",)),
+    (r"nha thau phu", (r"nha thau",)),
+    (r"hop dong bt\b", (r"\bbt\b",)),
+    (r"khau hao", (r"khau hao", r"tai san co dinh", r"\btscd\b")),
+    (r"giao dich lien ket", (r"lien ket", r"\bapa\b", r"chuyen gia", r"lai vay", r"cong ty (?:me|con)")),
+    (r"tranh danh thue hai lan", (r"hiep dinh", r"hai lan", r"nuoc ngoai")),
+    (r"ho kinh doanh|ca nhan kinh doanh", (r"ho kinh doanh", r"ca nhan kinh doanh")),
+    (r"toan cau", (r"toan cau", r"globe", r"thue bo sung", r"toi thieu")),
+)
+_SECTOR_SCOPED_TITLE_RES = tuple(
+    (re.compile(title_pattern), tuple(re.compile(q) for q in question_patterns))
+    for title_pattern, question_patterns in _SECTOR_SCOPED_TITLES
+)
+
+
+def _sector_scoped_questions(hit: object) -> tuple[re.Pattern[str], ...] | None:
+    """Question patterns that make this hit's sector-scoped document relevant, or None for a general document."""
+    payload = getattr(hit, "payload", None) or {}
+    title = str(payload.get("document_title") or payload.get("doc_title") or "")
+    ascii_title = strip_vietnamese_accents(title.lower())
+    if not ascii_title:
+        return None
+    for title_re, question_res in _SECTOR_SCOPED_TITLE_RES:
+        if title_re.search(ascii_title):
+            return question_res
+    return None
+
+
+def _is_sector_mismatch(hit: object, ascii_query: str) -> bool:
+    """True when the hit comes from a sector-scoped document and the question does not name that sector."""
+    question_res = _sector_scoped_questions(hit)
+    if question_res is None:
+        return False
+    return not any(q.search(ascii_query) for q in question_res)
 
 
 def _reranker_cpu_threads() -> int:
@@ -361,6 +413,11 @@ def _rerank_hits(
         if len(non_appendix) >= limit:
             hits = non_appendix
 
+    ascii_query = strip_vietnamese_accents((query or "").lower())
+    general_hits = [h for h in hits if not _is_sector_mismatch(h, ascii_query)]
+    if len(general_hits) >= limit:
+        hits = general_hits
+
     rerank_query = _prepare_rerank_query(query)
     bm25_query = _prepare_search_query(query)
     bm25_passages = [
@@ -401,6 +458,8 @@ def _rerank_hits(
         mult = 1.0
         if has_full_period_candidate and not _is_valid_at_period_end(hit, period_end):
             mult *= _MID_PERIOD_EXPIRED_PENALTY
+        if _is_sector_mismatch(hit, ascii_query):
+            mult *= _SECTOR_MISMATCH_PENALTY
         if not asks_appendix and _is_appendix_chunk(hit):
             mult *= _APPENDIX_NON_FORM_PENALTY
         elif asked_form_codes:
