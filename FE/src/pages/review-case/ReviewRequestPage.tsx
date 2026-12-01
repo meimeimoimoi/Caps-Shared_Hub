@@ -101,9 +101,27 @@ export default function ReviewRequestPage() {
       .filter((c) => OPEN_CASE_STATUSES.has(c.status))
       .map((c) => c.documentId)
   )
+  // The handed-off version is named by its document title and number, so the client knows which one goes out
+  const handedVersion = useQuery({
+    queryKey: ['private', 'document-versions', documentId],
+    queryFn: ({ signal }) => getDocumentVersions(documentId!, signal),
+    enabled: !isExpertDemo && Boolean(documentId && versionId),
+  }).data?.find((v) => v.id === versionId)
   const picked = [
     ...(documentId && versionId
-      ? [{ id: versionId, documentId, name: t('live.chosenVersion') }]
+      ? [
+          {
+            id: versionId,
+            documentId,
+            name: handedVersion
+              ? t('live.chosenVersion', {
+                  // shortcut: title comes from the first 50 documents only, same limit as getMyDocuments
+                  title: myDocuments?.find((d) => d.id === documentId)?.title ?? '',
+                  no: handedVersion.versionNo,
+                })
+              : t('live.loading'),
+          },
+        ]
       : []),
     ...(uploaded ? [uploaded] : []),
   ]

@@ -67,7 +67,7 @@
     "left": "còn lại",
     "until": "Hạn {{date}}",
     "expired": "Đã hết hạn",
-    "soon": "Sắp trễ"
+    "soon": "Sắp đến hạn"
   },
   "next": {
     "you": "Việc của bạn",
@@ -682,7 +682,7 @@
     "theExpert": "Chuyên gia",
     "request": "Yêu cầu của bạn",
     "expected": "Kết quả mong muốn",
-    "chosenVersion": "Phiên bản hồ sơ đã chọn",
+    "chosenVersion": "{{title}} · Phiên bản {{no}}",
     "scopeRequired": "Vui lòng mô tả nội dung cần thẩm định.",
     "answerRequired": "Vui lòng nhập nội dung phản hồi.",
     "declineReason": "Lý do: {{reason}}",
