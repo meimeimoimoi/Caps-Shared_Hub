@@ -134,7 +134,11 @@ function Preview({
               scroll={false}
             />
           ) : (
-            <DocumentPreview draft={draft} onCitation={openCitation} />
+            <DocumentPreview
+              draft={draft}
+              fields={template.fields}
+              onCitation={openCitation}
+            />
           )}
         </div>
         <aside className="min-w-0 space-y-5">

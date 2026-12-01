@@ -1,4 +1,5 @@
 import { api, ApiError } from '@/lib/api-client'
+import { useAuthStore } from '@/features/auth/store/authStore'
 import { isKnowledgeDemo } from '@/lib/knowledge-data-source'
 import {
   rejectedResult,
@@ -83,6 +84,17 @@ interface DocumentActionDto {
   lastError: string | null
 }
 
+/** ai-service rejects chunks without an effective date (400), so save it before indexing */
+async function saveEffectiveFrom(documentId: string, effectiveFrom: string) {
+  try {
+    await api.patch(`${DOCUMENTS}/${encodeURIComponent(documentId)}/metadata`, {
+      effectiveFrom,
+    })
+  } catch (e) {
+    throw explain(e)
+  }
+}
+
 /** approve / retry-index: ingestion chunks and embeds in ai-service before it answers */
 async function indexDocument(
   documentId: string,
@@ -164,8 +176,11 @@ export async function getDocuments(
   return docs.filter((d) => d.stage === stage)
 }
 
-/** Thử lại ngay bước bị lỗi (index hoặc bóc tách) */
-export async function retryDocument(documentId: string) {
+/** Retry the failed step now; effectiveFrom fills a missing effective date first */
+export async function retryDocument(
+  documentId: string,
+  effectiveFrom?: string
+) {
   if (isKnowledgeDemo) {
     const f = await fixtures()
     const d = f.mockDocuments.find((x) => x.id === documentId)
@@ -176,6 +191,7 @@ export async function retryDocument(documentId: string) {
     delete d.failure
     return
   }
+  if (effectiveFrom) await saveEffectiveFrom(documentId, effectiveFrom)
   const result = await indexDocument(documentId, 'retry-index')
   if (result.status === 'INDEX_FAILED')
     throw new Error(
@@ -231,7 +247,10 @@ export async function getDocumentDetail(
     })
     return d
   }
-  return toDocumentDetail(await preview(documentId, signal))
+  return toDocumentDetail(
+    await preview(documentId, signal),
+    useAuthStore.getState().user?.id
+  )
 }
 
 /* ── Rà soát nội dung bóc tách ── */
@@ -306,8 +325,11 @@ export async function saveUnitText(
 }
 
 /** Duyệt nội dung → chuyển sang bước Index */
-export async function approveDocument(documentId: string, _body?: ApproveInput) {
+export async function approveDocument(documentId: string, body?: ApproveInput) {
   if (isKnowledgeDemo) return leaveReviewDemo(documentId, 'index')
+  // The review form edits the effective date, but approve takes no body
+  if (body?.meta.effectiveAt)
+    await saveEffectiveFrom(documentId, body.meta.effectiveAt)
   const result = await indexDocument(documentId, 'approve')
   // The approval is saved even when indexing fails; say so instead of reporting success
   if (result.status === 'INDEX_FAILED')

@@ -18,13 +18,6 @@ import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
 import type { StatusMeta } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 
-type RateId =
-  | 'ai-question'
-  | 'ai-out-of-scope'
-  | 'ai-system-error'
-  | 'draft-export'
-  | 'draft-preview'
-
 const PAYMENT_TONE = {
   PENDING: 'warning',
   SUCCEEDED: 'success',
@@ -42,7 +35,7 @@ export default function WalletPage() {
   const payments = useCreditOverview()
   const wallet = payments.data?.wallet
   const ledger = payments.data?.ledger ?? []
-  const { creditPackages, creditRates } = mockPricing
+  const { creditPackages } = mockPricing
   // null = closed; 0 = opened without a package, the user types the amount
   const [topupAmount, setTopupAmount] = useState<number | null>(null)
   const clientCases = useClientCases()
@@ -375,30 +368,8 @@ export default function WalletPage() {
             <h2 id="w-rates" className="eyebrow font-sans">
               {t('wallet.rates')}
             </h2>
-            <dl className="mt-3">
-              {creditRates.map((r) => (
-                <div
-                  key={r.id}
-                  className="border-border-subtle flex items-start justify-between gap-4 border-b py-3 text-sm"
-                >
-                  <dt>
-                    <span className="text-fg-strong block">
-                      {t(`wallet.rateItems.${r.id as RateId}.action`)}
-                    </span>
-                    <span className="text-fg-muted block">
-                      {t(`wallet.rateItems.${r.id as RateId}.when`)}
-                    </span>
-                  </dt>
-                  <dd className="num text-fg-strong shrink-0 font-semibold">
-                    {r.credits == null
-                      ? t('wallet.tbd')
-                      : r.credits === 0
-                        ? t('wallet.free')
-                        : t('wallet.unit', { count: r.credits })}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            {/* AI use is free and unlimited (agreed 2026-11-11), same as AdminPricingPage */}
+            <p className="text-fg-strong mt-3 text-sm">{t('wallet.aiFree')}</p>
           </section>
 
           <section

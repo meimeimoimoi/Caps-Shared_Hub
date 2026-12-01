@@ -1,6 +1,26 @@
 {
-  "incomeUnavailable": "Income data unavailable",
-  "incomeUnavailableMessage": "Balances and transactions will appear when income data is connected.",
+  "payouts": {
+    "title": "Payouts",
+    "paid": "Received",
+    "unsent": "Awaiting transfer",
+    "recordedOn": "Recorded on",
+    "case": "Case",
+    "account": "Receiving account",
+    "paidOn": "Received on",
+    "noAccount": "No account yet",
+    "loading": "Loading payouts…",
+    "loadFailed": "Could not load payouts. Please try again later.",
+    "empty": "No payouts yet. A payout is created when one of your cases is settled.",
+    "state": {
+      "paid": "Transferred",
+      "processing": "Transferring",
+      "failed": "Transfer failed, will retry",
+      "accountNeeded": "Another account needed",
+      "held": "Held for review",
+      "holding": "Transferable from {{date}}",
+      "waiting": "Awaiting transfer"
+    }
+  },
   "incomeDemoNotice": "Sample figures for demo mode.",
   "refreshingOverview": "Refreshing…",
   "overviewMetricUnavailable": "Data unavailable",

@@ -67,7 +67,7 @@
     "left": "còn lại",
     "until": "Hạn {{date}}",
     "expired": "Đã hết hạn",
-    "soon": "Sắp trễ"
+    "soon": "Sắp đến hạn"
   },
   "next": {
     "you": "Việc của bạn",
@@ -555,6 +555,7 @@
       }
     },
     "rates": "Bảng giá credit",
+    "aiFree": "Hỏi trợ lý AI, soạn và xuất bản nháp miễn phí, không giới hạn số lần. Credit chỉ dùng để trả phí thuê chuyên gia.",
     "free": "Miễn phí",
     "tbd": "Chưa chốt",
     "rateCols": {
@@ -682,7 +683,7 @@
     "theExpert": "Chuyên gia",
     "request": "Yêu cầu của bạn",
     "expected": "Kết quả mong muốn",
-    "chosenVersion": "Phiên bản hồ sơ đã chọn",
+    "chosenVersion": "{{title}} · Phiên bản {{no}}",
     "scopeRequired": "Vui lòng mô tả nội dung cần thẩm định.",
     "answerRequired": "Vui lòng nhập nội dung phản hồi.",
     "declineReason": "Lý do: {{reason}}",

@@ -17,6 +17,7 @@ public sealed record DocumentFile(Stream Content, string ContentType, string Fil
 /// <param name="FileUrl">API path that streams the stored original (uploads only).</param>
 /// <param name="SourceUrl">Page of the document on the crawled site; crawled originals are not stored.</param>
 /// <param name="ApprovedBy">Admin who approved or rejected this version.</param>
+/// <param name="ApprovedByEmail">That admin's email, shown instead of the id; null for decisions made before it was stored.</param>
 /// <param name="IndexedAt">When the chunks reached Qdrant; null until indexed.</param>
 /// <param name="RetryCount">Index retries so far.</param>
 /// <param name="ChunkCount">Chunks stored for this version (kb_chunks).</param>
@@ -37,6 +38,7 @@ public sealed record DocumentPreviewResponse(
     Guid? UploadedBy,
     string? RejectionReason,
     Guid? ApprovedBy,
+    string? ApprovedByEmail,
     DateTimeOffset? ApprovedAt,
     string? LastError,
     DateTimeOffset CreatedAt,
@@ -69,6 +71,7 @@ public sealed record DocumentPreviewResponse(
             x.UploadedBy,
             x.RejectionReason,
             x.ApprovedBy,
+            x.ApprovedByEmail,
             x.ApprovedAt,
             x.LastError,
             x.CreatedAt,

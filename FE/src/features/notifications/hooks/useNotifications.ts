@@ -8,6 +8,7 @@ import {
   markNotificationsRead,
 } from '../api/notificationApi'
 import type { AppNotification } from '../types'
+import { caseCode } from '@/features/review-case/mapper'
 
 const notificationsKey = (scope: string) =>
   ['private', scope, 'notifications'] as const
@@ -353,7 +354,14 @@ export function useNotifications() {
   }
 
   return {
-    notifications: (query.data?.items ?? []).flatMap((n) => toShell(n) ?? []),
+    notifications: (query.data?.items ?? []).flatMap((n) => {
+      const item = toShell(n)
+      if (!item) return []
+      // Case notices name their case, so several open cases can be told apart in the bell
+      return typeof n.data.reviewCaseId === 'string'
+        ? { ...item, text: `${caseCode(n.data.reviewCaseId)} · ${item.text}` }
+        : item
+    }),
     onMarkRead: (ids: string[]) => markRead.mutate(ids),
     onMarkAllRead: () => markAllRead.mutate(),
   }

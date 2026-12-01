@@ -56,6 +56,38 @@ public sealed class ListPayoutsTests
         Assert.Equal(TimeSpan.Zero, repository.Filter.To!.Value.Offset);
     }
 
+    [Fact]
+    public async Task An_expert_sees_only_their_own_payouts_newest_first_with_totals()
+    {
+        var repository = new Payouts();
+        var expert = Guid.NewGuid();
+
+        var page = await new ListMyPayoutsHandler(repository).HandleAsync(
+            new(expert, 2, 10),
+            CancellationToken.None
+        );
+
+        Assert.Equal(new PayoutFilter(null, expert), repository.Filter);
+        Assert.Equal(10, repository.Skip);
+        Assert.Equal("createdAt", repository.SortBy);
+        Assert.True(repository.Descending);
+        Assert.Equal(25, page.Total);
+        Assert.Equal(3_000_000, page.PaidAmount);
+        // PENDING, PROCESSING and FAILED are all money the expert has not received yet
+        Assert.Equal(1_700_000, page.UnsentAmount);
+    }
+
+    [Fact]
+    public async Task An_oversized_page_is_rejected()
+    {
+        await Assert.ThrowsAnyAsync<Exception>(() =>
+            new ListMyPayoutsHandler(new Payouts()).HandleAsync(
+                new(Guid.NewGuid(), 1, 101),
+                CancellationToken.None
+            )
+        );
+    }
+
     private sealed class Payouts : IPayoutRepository
     {
         public PayoutFilter? Filter { get; private set; }
@@ -96,6 +128,20 @@ public sealed class ListPayoutsTests
 
         public Task<int> CountAsync(PayoutFilter filter, CancellationToken ct) =>
             Task.FromResult(25);
+
+        public Task<IReadOnlyDictionary<string, long>> SumByStatusForAsync(
+            Guid recipientUserId,
+            CancellationToken ct
+        ) =>
+            Task.FromResult<IReadOnlyDictionary<string, long>>(
+                new Dictionary<string, long>
+                {
+                    ["SUCCEEDED"] = 3_000_000,
+                    ["PENDING"] = 1_000_000,
+                    ["PROCESSING"] = 500_000,
+                    ["FAILED"] = 200_000,
+                }
+            );
 
         public Task<PayoutTransaction?> LockAsync(Guid id, CancellationToken ct) =>
             throw new NotSupportedException();

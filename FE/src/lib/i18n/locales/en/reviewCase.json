@@ -555,6 +555,7 @@
       }
     },
     "rates": "Credit pricing",
+    "aiFree": "The AI assistant, drafting and draft export are free with no usage limit. Credits only pay for hiring experts.",
     "free": "Free",
     "tbd": "Not set",
     "rateCols": {
@@ -682,7 +683,7 @@
     "theExpert": "The expert",
     "request": "Your request",
     "expected": "Expected outcome",
-    "chosenVersion": "Selected document version",
+    "chosenVersion": "{{title}} · Version {{no}}",
     "scopeRequired": "Please describe what should be reviewed.",
     "answerRequired": "Please enter your answer.",
     "declineReason": "Reason: {{reason}}",

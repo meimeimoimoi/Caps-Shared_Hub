@@ -138,6 +138,8 @@ export const api = {
     apiClient.post<T>(url, body, config).then((r) => r.data),
   put: <T, B = unknown>(url: string, body?: B, config?: AxiosRequestConfig) =>
     apiClient.put<T>(url, body, config).then((r) => r.data),
+  patch: <T, B = unknown>(url: string, body?: B, config?: AxiosRequestConfig) =>
+    apiClient.patch<T>(url, body, config).then((r) => r.data),
   del: <T>(url: string, config?: AxiosRequestConfig) =>
     apiClient.delete<T>(url, config).then((r) => r.data),
 }

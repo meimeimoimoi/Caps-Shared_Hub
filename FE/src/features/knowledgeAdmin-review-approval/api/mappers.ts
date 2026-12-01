@@ -39,6 +39,7 @@ export interface DocumentPreviewDto {
   issuedDate: string | null
   effectiveFrom: string | null
   approvedBy: string | null
+  approvedByEmail?: string | null
   approvedAt: string | null
   rejectionReason: string | null
   lastError: string | null
@@ -216,7 +217,16 @@ const STATUS: Record<string, keyof typeof DOCUMENT_STATUS> = {
 }
 
 /** shortcut: one version and no per-step times; the upload time stands in for the steps before review */
-export function toDocumentDetail(p: DocumentPreviewDto): DocumentDetail {
+export function toDocumentDetail(
+  p: DocumentPreviewDto,
+  meId?: string
+): DocumentDetail {
+  // Decisions made before the email was stored only carry the approver's id
+  const approver = !p.approvedBy
+    ? ''
+    : p.approvedBy === meId
+      ? 'Bạn'
+      : (p.approvedByEmail ?? 'Quản trị tri thức')
   const indexed = p.status === 'INDEXED' ? (p.indexedAt ?? p.approvedAt) : null
   return {
     id: p.id,
@@ -236,7 +246,7 @@ export function toDocumentDetail(p: DocumentPreviewDto): DocumentDetail {
     rag:
       indexed && p.approvedAt
         ? {
-            approvedBy: p.approvedBy ?? '',
+            approvedBy: approver,
             approvedAt: p.approvedAt,
             chunkCount: p.chunkCount,
             // One vector per chunk in Qdrant
@@ -246,14 +256,19 @@ export function toDocumentDetail(p: DocumentPreviewDto): DocumentDetail {
         : null,
     indexError:
       p.status === 'INDEX_FAILED'
-        ? { message: p.lastError ?? '', retries: p.retryCount, approvedAt: p.approvedAt }
+        ? {
+            message: p.lastError ?? '',
+            retries: p.retryCount,
+            approvedAt: p.approvedAt,
+            effectiveFrom: p.effectiveFrom,
+          }
         : null,
     versions: [
       {
         no: p.versionNo,
         collectedAt: p.createdAt,
         source: p.source === UPLOAD ? 'UPLOAD' : 'CRAWL',
-        reviewer: p.approvedBy,
+        reviewer: approver || null,
         reviewedAt: p.approvedAt,
         status:
           p.status === 'PENDING' && p.lastError
@@ -268,7 +283,7 @@ export function toDocumentDetail(p: DocumentPreviewDto): DocumentDetail {
         ? [
             {
               at: p.approvedAt ?? p.createdAt,
-              actor: p.approvedBy ?? '',
+              actor: approver,
               text: `Từ chối: ${p.rejectionReason}`,
             },
           ]
