@@ -5,13 +5,11 @@ import re
 import time
 from typing import Any
 
-from fastapi import HTTPException
-
-from app.core.ai_response import parse_ai_response
 from app.core.cit_math import NUMBER_TOKEN_RE, normalize_number_token, parse_numeric_scalar
 from app.core.debug_trace import record_attempt, record_verdict
 from app.core.legal_params import parse_rate_schedule
 from app.core.models import draft_llm_model as llm_model
+from app.modules.drafting.draft_json import parse_draft_reply
 from app.modules.drafting.prompts import NO_APPROVED_LEGAL_BASIS_NOTE, build_draft_prompt
 from app.modules.drafting.tax_calculator import (
     ASSESSABLE_INCOME_KEYS,
@@ -49,7 +47,6 @@ from app.modules.drafting.validators import (
     off_topic_expense_issue,
     strip_instruction_values,
 )
-from app.schemas.ai_results import DraftContent
 from app.schemas.drafting_dto import DraftIssueItem, DraftIssueSeverity
 
 logger = logging.getLogger(__name__)
@@ -213,6 +210,29 @@ def normalize_document_number(value: Any) -> str:
 
 
 _NARRATIVE_KEYS = ("noi_dung_giai_trinh", "can_cu_phap_ly")
+_INVALID_JSON_NOTE = (
+    "bản nháp trước không phải JSON hợp lệ. Chỉ trả về đúng một đối tượng JSON hợp lệ theo Cấu trúc mẫu biểu (Template), "
+    "không kèm chữ nào ngoài JSON."
+)
+_TRUNCATED_JSON_NOTE = (
+    "bản nháp trước quá dài nên bị cắt giữa chừng. Trả về JSON ngắn gọn: chỉ các trường có trong Cấu trúc mẫu biểu (Template) "
+    "và Input Snapshot, không chép lại các dòng chỉ tiêu của mẫu tờ khai, nội dung giải trình tối đa 5 câu."
+)
+_AI_DRAFT_UNAVAILABLE = DraftIssueItem(
+    code="AI_DRAFT_UNAVAILABLE",
+    type="GROUNDING_ISSUE",
+    severity=DraftIssueSeverity.BLOCKING,
+    description=(
+        "AI không tạo được nội dung bản nháp hợp lệ sau khi thử lại; bản nháp chỉ gồm dữ liệu đầu vào. "
+        "Vui lòng tạo lại bản nháp hoặc chuyển Chuyên gia soạn."
+    ),
+)
+_AI_DRAFT_TRUNCATED = DraftIssueItem(
+    code="AI_DRAFT_TRUNCATED",
+    type="TEMPLATE_COMPLETENESS",
+    severity=DraftIssueSeverity.WARNING,
+    description="Bản nháp của AI bị cắt giữa chừng; chỉ giữ các trường đã viết đầy đủ. Kiểm tra các trường còn trống.",
+)
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.;!?])\s+")
 
 
@@ -378,6 +398,10 @@ class DocumentDrafter:
         off_topic: str | None = None
         rate_issue: DraftIssueItem | None = None
         draft_content: dict | None = None
+        unauthorized: list[str] = []
+        tax_issues: list[DraftIssueItem] = []
+        output_issue: DraftIssueItem | None = None
+        truncated_reply: dict | None = None
         for attempt in range(2):
             prompt = build_draft_prompt(
                 snapshot_data=snapshot_data,
@@ -392,23 +416,33 @@ class DocumentDrafter:
             record_attempt(
                 attempt + 1, str(res.content or ""), (time.perf_counter() - llm_started) * 1000, retry_note=retry_note
             )
-            try:
-                raw_draft_content = parse_ai_response(res.content, DraftContent).root
-            except HTTPException:
-                record_verdict(attempt + 1, "invalid_json", "Draft was not valid JSON")
+            reply = parse_draft_reply(res.content)
+            raw_draft_content = reply.content
+            if raw_draft_content is None or reply.truncated:
+                record_verdict(
+                    attempt + 1,
+                    "truncated_json" if reply.truncated else "invalid_json",
+                    "Draft was cut off" if reply.truncated else "Draft was not valid JSON",
+                )
+                if reply.truncated:
+                    truncated_reply = raw_draft_content
                 if draft_content is not None:
                     # An invalid redraft must not fail the request; the first draft keeps its flags.
                     logger.info("Redraft was not valid JSON; keeping the first draft")
                     break
-                if attempt == 1:
-                    raise
-                # A malformed first reply gets one more try instead of a 502.
-                logger.info("Draft was not valid JSON; drafting again")
-                retry_note = (
-                    "bản nháp trước không phải JSON hợp lệ. Chỉ trả về đúng một đối tượng JSON hợp lệ theo Cấu trúc mẫu biểu (Template), "
-                    "không kèm chữ nào ngoài JSON."
-                )
-                continue
+                if attempt == 0:
+                    # A malformed or cut-off first reply gets one more try instead of a 502.
+                    logger.info("Draft was not valid JSON (truncated=%s); drafting again", reply.truncated)
+                    retry_note = _TRUNCATED_JSON_NOTE if reply.truncated else _INVALID_JSON_NOTE
+                    continue
+                if truncated_reply is None:
+                    # The model repeats itself at temperature 0: flag the draft rather than fail with 502.
+                    logger.warning("Draft was not valid JSON after retrying; returning the snapshot only")
+                    output_issue = _AI_DRAFT_UNAVAILABLE
+                    break
+                logger.info("Draft was cut off after retrying; keeping its complete fields")
+                raw_draft_content = truncated_reply
+                output_issue = _AI_DRAFT_TRUNCATED
 
             draft_content, tax_issues = _enrich_draft_content(
                 draft_content=raw_draft_content,
@@ -473,6 +507,12 @@ class DocumentDrafter:
                     "chỉ nêu thuế suất này cho doanh nghiệp."
                 )
             retry_note = " ".join(notes)
+        if draft_content is None:
+            draft_content = {
+                **snapshot_data,
+                "noi_dung_giai_trinh": _synthesize_snapshot_narrative(snapshot_data, template_schema),
+                "can_cu_phap_ly": NO_APPROVED_LEGAL_BASIS_NOTE,
+            }
         if unauthorized:
             # Redrafting did not remove them: drop the sentences rather than show invented figures.
             # The numbers stay reported, so the draft remains blocked until a reviewer checks it.
@@ -496,6 +536,7 @@ class DocumentDrafter:
             find_missing_tax_rate(draft_content, derived_tax_info or None),
             rate_issue,
             instruction_in_snapshot_issue(raw_snapshot),
+            output_issue,
             off_topic_expense_issue(off_topic) if off_topic else None,
         ):
             if extra is not None:
