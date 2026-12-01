@@ -246,7 +246,12 @@ export function toDocumentDetail(p: DocumentPreviewDto): DocumentDetail {
         : null,
     indexError:
       p.status === 'INDEX_FAILED'
-        ? { message: p.lastError ?? '', retries: p.retryCount, approvedAt: p.approvedAt }
+        ? {
+            message: p.lastError ?? '',
+            retries: p.retryCount,
+            approvedAt: p.approvedAt,
+            effectiveFrom: p.effectiveFrom,
+          }
         : null,
     versions: [
       {

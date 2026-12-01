@@ -141,7 +141,13 @@ export interface DocumentDetail {
     indexedAt: string
   } | null
   /** Set while the last index attempt failed; absent in mock data */
-  indexError?: { message: string; retries: number; approvedAt: string | null } | null
+  indexError?: {
+    message: string
+    retries: number
+    approvedAt: string | null
+    /** null = indexing cannot succeed until the admin enters one */
+    effectiveFrom?: string | null
+  } | null
   versions: DocumentVersion[]
   /** Mẫu vài đoạn đầu; tổng số ở rag.chunkCount */
   chunks: IndexedChunk[]

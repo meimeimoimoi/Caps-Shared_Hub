@@ -35,7 +35,7 @@ export default function KnowledgeDocumentPage() {
   const { t } = useTranslation(['knowledge', 'common'])
   const { id = '' } = useParams()
   const nav = useKnowledgeNav()
-  const { data: doc, isLoading, error, retire } = useDocumentDetail(id)
+  const { data: doc, isLoading, error, retire, retry } = useDocumentDetail(id)
 
   return (
     <KnowledgeLayout
@@ -57,7 +57,7 @@ export default function KnowledgeDocumentPage() {
       }
     >
       {doc ? (
-        <DocumentView doc={doc} onRetire={retire} />
+        <DocumentView doc={doc} onRetire={retire} onRetry={retry} />
       ) : isLoading ? (
         <p role="status">{t('common:loading')}</p>
       ) : (
@@ -84,9 +84,11 @@ export default function KnowledgeDocumentPage() {
 function DocumentView({
   doc,
   onRetire,
+  onRetry,
 }: {
   doc: DocumentDetail
   onRetire: (reason: string) => Promise<unknown>
+  onRetry: (effectiveFrom?: string) => Promise<unknown>
 }) {
   const [tab, setTab] = useState<Tab>('versions')
   // The review page navigates here after approval with a toast.
@@ -250,7 +252,7 @@ function DocumentView({
         </div>
 
         <div className="space-y-4">
-          <RagStatus rag={doc.rag} indexError={doc.indexError} />
+          <RagStatus rag={doc.rag} indexError={doc.indexError} onRetry={onRetry} />
           {current?.status === 'INDEXED' && (
             <section className="paper p-5">
               <h2 className="text-h2">Ngừng sử dụng</h2>
@@ -311,10 +313,24 @@ function DocumentView({
 function RagStatus({
   rag,
   indexError,
+  onRetry,
 }: {
   rag: DocumentDetail['rag']
   indexError?: DocumentDetail['indexError']
+  onRetry: (effectiveFrom?: string) => Promise<unknown>
 }) {
+  const [effectiveFrom, setEffectiveFrom] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [retryError, setRetryError] = useState<string | null>(null)
+  // Indexing fails on a missing effective date, so ask for one before retrying
+  const needsDate = !!indexError && !indexError.effectiveFrom
+  const retry = () => {
+    setBusy(true)
+    setRetryError(null)
+    onRetry(needsDate ? effectiveFrom : undefined)
+      .catch((e: Error) => setRetryError(e.message))
+      .finally(() => setBusy(false))
+  }
   const steps = rag && [
     { label: 'Duyệt', detail: `${rag.approvedBy} · ${formatDateTime(rag.approvedAt)}` },
     { label: 'Chia đoạn', detail: `${rag.chunkCount} đoạn theo Điều, Khoản, Điểm` },
@@ -351,6 +367,27 @@ function RagStatus({
           <p className="text-fg-strong break-words">
             {indexError.message || 'Không rõ nguyên nhân'}
           </p>
+          {needsDate && (
+            <label className="flex flex-col gap-1.5 pt-2 font-semibold">
+              Ngày hiệu lực (bắt buộc)
+              <input
+                type="date"
+                required
+                value={effectiveFrom}
+                onChange={(e) => setEffectiveFrom(e.target.value)}
+                className="border-border-control rounded-control shadow-control bg-paper h-control w-full border px-3 text-base font-normal"
+              />
+            </label>
+          )}
+          {retryError && <p className="text-danger break-words">{retryError}</p>}
+          <button
+            type="button"
+            disabled={busy || (needsDate && !effectiveFrom)}
+            onClick={retry}
+            className="btn btn-press btn-primary mt-2 w-full"
+          >
+            {busy ? 'Đang index lại…' : 'Thử lại index'}
+          </button>
         </div>
       ) : (
         <p className="text-fg-muted mt-3 text-sm">
