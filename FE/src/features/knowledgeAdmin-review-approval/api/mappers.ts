@@ -216,7 +216,16 @@ const STATUS: Record<string, keyof typeof DOCUMENT_STATUS> = {
 }
 
 /** shortcut: one version and no per-step times; the upload time stands in for the steps before review */
-export function toDocumentDetail(p: DocumentPreviewDto): DocumentDetail {
+export function toDocumentDetail(
+  p: DocumentPreviewDto,
+  meId?: string
+): DocumentDetail {
+  // shortcut: ingestion stores only the approver's id and has no name lookup; store the name when the API returns it
+  const approver = !p.approvedBy
+    ? ''
+    : p.approvedBy === meId
+      ? 'Bạn'
+      : 'Quản trị tri thức'
   const indexed = p.status === 'INDEXED' ? (p.indexedAt ?? p.approvedAt) : null
   return {
     id: p.id,
@@ -236,7 +245,7 @@ export function toDocumentDetail(p: DocumentPreviewDto): DocumentDetail {
     rag:
       indexed && p.approvedAt
         ? {
-            approvedBy: p.approvedBy ?? '',
+            approvedBy: approver,
             approvedAt: p.approvedAt,
             chunkCount: p.chunkCount,
             // One vector per chunk in Qdrant
@@ -258,7 +267,7 @@ export function toDocumentDetail(p: DocumentPreviewDto): DocumentDetail {
         no: p.versionNo,
         collectedAt: p.createdAt,
         source: p.source === UPLOAD ? 'UPLOAD' : 'CRAWL',
-        reviewer: p.approvedBy,
+        reviewer: approver || null,
         reviewedAt: p.approvedAt,
         status:
           p.status === 'PENDING' && p.lastError
@@ -273,7 +282,7 @@ export function toDocumentDetail(p: DocumentPreviewDto): DocumentDetail {
         ? [
             {
               at: p.approvedAt ?? p.createdAt,
-              actor: p.approvedBy ?? '',
+              actor: approver,
               text: `Từ chối: ${p.rejectionReason}`,
             },
           ]
