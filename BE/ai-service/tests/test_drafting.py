@@ -14,6 +14,7 @@ if str(AI_SERVICE_ROOT) not in sys.path:
 from app.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
 from app.modules.drafting.drafter import (  # noqa: E402
+    _enrich_draft_content,
     build_draft_retrieval_query,
     prioritize_draft_hits,
 )
@@ -512,6 +513,24 @@ class DraftingGroundingTests(unittest.TestCase):
         body = resp.json()
         self.assertFalse(body["has_unauthorized_numbers"], body["unauthorized_numbers"])
         self.assertEqual(body["issues"], [])
+
+
+class InventedFieldTests(unittest.TestCase):
+    def test_keys_outside_template_and_snapshot_are_dropped(self):
+        schema = {"fields": [{"id": "taxCode", "required": True}, {"id": "totalAmount"}]}
+        snapshot = {"taxCode": "0312345678", "totalAmount": "15000000"}
+        draft = {
+            "taxCode": "0312345678",
+            "totalAmount": "15000000",
+            "ma_so_thue": "0123456789",
+            "ten_doanh_nghiep": "Công ty Cổ phần ABC",
+            "noi_dung_giai_trinh": "Nội dung",
+            "can_cu_phap_ly": "Căn cứ",
+        }
+        enriched, _ = _enrich_draft_content(draft, snapshot, schema, has_legal_basis=True)
+        self.assertEqual(
+            set(enriched), {"taxCode", "totalAmount", "noi_dung_giai_trinh", "can_cu_phap_ly"}
+        )
 
 
 if __name__ == "__main__":
