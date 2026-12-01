@@ -51,6 +51,35 @@ test('blanks of a tax form become fields with groups and guessed types', () => {
   )
 })
 
+test('an indicator table names each row by its code and indicator, grouped by section', () => {
+  const table = [
+    [['STT'], ['Chỉ tiêu'], ['Mã chỉ tiêu'], ['Số tiền']],
+    [['(1)'], ['(2)'], ['(3)'], ['(4)']],
+    [['A'], ['Kết quả kinh doanh'], ['A'], ['']],
+    [['1'], ['Tổng lợi nhuận kế toán trước thuế'], ['A1'], ['']],
+    [['C'], ['Thuế TNDN phải nộp'], ['C'], ['']],
+    [[''], ['Trong đó:'], [''], ['']],
+    [['3.1'], ['+ Lỗ được chuyển trong kỳ'], ['C3a'], ['']],
+    [['1'], ['Thuế TNDN còn phải nộp'], ['I1=E1+E5-G1-G2'], ['']],
+  ]
+  const fields = fieldsFromDocx([
+    '[04] Ngành nghề có tỷ lệ doanh thu cao nhất:.....',
+    table,
+  ])
+  assert.deepEqual(
+    fields.map((f) => [f.group, f.label, f.type]),
+    [
+      ['Thông tin chung', '[04] Ngành nghề có tỷ lệ doanh thu cao nhất', 'text'],
+      ['A. Kết quả kinh doanh', '[A] Kết quả kinh doanh', 'money'],
+      ['A. Kết quả kinh doanh', '[A1] Tổng lợi nhuận kế toán trước thuế', 'money'],
+      ['C. Thuế TNDN phải nộp', '[C] Thuế TNDN phải nộp', 'money'],
+      ['C. Thuế TNDN phải nộp', '[C3a] + Lỗ được chuyển trong kỳ', 'money'],
+      ['C. Thuế TNDN phải nộp', '[I1] Thuế TNDN còn phải nộp', 'money'],
+    ]
+  )
+  assert.deepEqual(fields[2].anchor, { block: 1, cell: [3, 3] })
+})
+
 test('found fields survive the round trip through the quick-entry text', () => {
   const fields = fieldsFromDocx(form).map(({ anchor: _anchor, ...f }) => f)
   assert.deepEqual(parseQuickFields(toQuickText(fields)), fields)
