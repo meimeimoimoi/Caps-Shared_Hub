@@ -154,6 +154,11 @@ namespace Caps.Ingestion.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("approved_by");
 
+                    b.Property<string>("ApprovedByEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("approved_by_email");
+
                     b.Property<string>("ContentJson")
                         .HasColumnType("jsonb")
                         .HasColumnName("content_json");

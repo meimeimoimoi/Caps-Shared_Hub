@@ -39,6 +39,7 @@ export interface DocumentPreviewDto {
   issuedDate: string | null
   effectiveFrom: string | null
   approvedBy: string | null
+  approvedByEmail?: string | null
   approvedAt: string | null
   rejectionReason: string | null
   lastError: string | null
@@ -220,12 +221,12 @@ export function toDocumentDetail(
   p: DocumentPreviewDto,
   meId?: string
 ): DocumentDetail {
-  // shortcut: ingestion stores only the approver's id and has no name lookup; store the name when the API returns it
+  // Decisions made before the email was stored only carry the approver's id
   const approver = !p.approvedBy
     ? ''
     : p.approvedBy === meId
       ? 'Bạn'
-      : 'Quản trị tri thức'
+      : (p.approvedByEmail ?? 'Quản trị tri thức')
   const indexed = p.status === 'INDEXED' ? (p.indexedAt ?? p.approvedAt) : null
   return {
     id: p.id,

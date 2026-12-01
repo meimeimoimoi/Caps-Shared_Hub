@@ -46,11 +46,12 @@ public sealed class KnowledgeDocumentServiceTests
             new FixedTimeProvider(Now)
         );
 
-        var result = await service.ApproveAsync(doc.Id, AdminId);
+        var result = await service.ApproveAsync(doc.Id, AdminId, "ka@caps.test");
 
         Assert.Equal(DocumentStatuses.Indexed, result.Status);
         Assert.Equal(1, result.TotalChunksIndexed);
         Assert.Equal(AdminId, doc.ApprovedBy);
+        Assert.Equal("ka@caps.test", doc.ApprovedByEmail);
         Assert.Equal(Now, doc.ApprovedAt);
         Assert.Equal(Now, doc.IndexedAt);
         Assert.Single(store.Chunks);
@@ -76,7 +77,7 @@ public sealed class KnowledgeDocumentServiceTests
             new FixedTimeProvider(Now)
         );
 
-        var result = await service.ApproveAsync(doc.Id, AdminId);
+        var result = await service.ApproveAsync(doc.Id, AdminId, "ka@caps.test");
 
         Assert.Equal(DocumentStatuses.IndexFailed, result.Status);
         Assert.Equal("Upstream down", doc.LastError);
