@@ -13,7 +13,8 @@ public sealed class ReportExpertHandler(
     IExpertReportRepository reports,
     IReviewCaseEvents events,
     IUnitOfWork unitOfWork,
-    TimeProvider clock
+    TimeProvider clock,
+    IExpertContacts experts
 ) : ICommandHandler<ReportExpertCommand>
 {
     public async Task HandleAsync(ReportExpertCommand command, CancellationToken ct)
@@ -28,7 +29,8 @@ public sealed class ReportExpertHandler(
             throw WorkflowErrors.ExpertAlreadyReported();
         }
         reports.Add(report);
-        await events.ExpertReportedAsync(reviewCase, report, ct);
+        var (name, email) = await experts.FindAsync(reviewCase.ExpertProfileId, ct);
+        await events.ExpertReportedAsync(reviewCase, report, name, email, ct);
         await unitOfWork.SaveChangesAsync(ct);
     }
 }

@@ -217,6 +217,8 @@ public sealed class OutboxReviewCaseEvents(WorkflowDbContext db, TimeProvider cl
     public Task ExpertReportedAsync(
         ReviewCase reviewCase,
         ExpertReport report,
+        string? expertName,
+        string? expertEmail,
         CancellationToken ct
     ) =>
         PublishAsync(
@@ -224,9 +226,10 @@ public sealed class OutboxReviewCaseEvents(WorkflowDbContext db, TimeProvider cl
                 report.Id,
                 reviewCase.Id,
                 reviewCase.ExpertUserId,
-                reviewCase.ExpertEmail,
+                reviewCase.ExpertEmail ?? expertEmail,
                 report.Reason,
-                report.CreatedAt
+                report.CreatedAt,
+                expertName
             ),
             reviewCase.Id,
             ct

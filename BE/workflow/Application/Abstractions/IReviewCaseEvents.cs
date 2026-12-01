@@ -69,6 +69,11 @@ public interface IReviewCaseEvents
         Task.CompletedTask;
 
     /// <summary>The client reported the expert; the operations inbox is emailed.</summary>
-    Task ExpertReportedAsync(ReviewCase reviewCase, ExpertReport report, CancellationToken ct) =>
-        Task.CompletedTask;
+    Task ExpertReportedAsync(
+        ReviewCase reviewCase,
+        ExpertReport report,
+        string? expertName,
+        string? expertEmail,
+        CancellationToken ct
+    ) => Task.CompletedTask;
 }

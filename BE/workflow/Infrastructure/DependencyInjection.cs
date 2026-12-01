@@ -101,6 +101,7 @@ public static class DependencyInjection
         services.AddScoped<IExpertOfferings>(sp => sp.GetRequiredService<ExpertServiceClient>());
         services.AddScoped<IExpertSlots>(sp => sp.GetRequiredService<ExpertServiceClient>());
         services.AddScoped<IExpertRatings>(sp => sp.GetRequiredService<ExpertServiceClient>());
+        services.AddScoped<IExpertContacts>(sp => sp.GetRequiredService<ExpertServiceClient>());
         services.AddHttpClient<BillingServiceClient>(http => Link(http, config, "Billing"));
         services.AddScoped<IEscrows>(sp => sp.GetRequiredService<BillingServiceClient>());
         services.AddScoped<IAiCredits>(sp => sp.GetRequiredService<BillingServiceClient>());
