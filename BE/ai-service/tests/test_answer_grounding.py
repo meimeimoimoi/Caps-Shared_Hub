@@ -79,17 +79,18 @@ class AnswerGatingTests(unittest.TestCase):
         self.assertEqual(result["citations"], [])
 
     def test_answer_without_any_used_source_is_rejected(self):
-        result, _ = _generate(
-            _answer(used_sources=[], conclusion="Là 20%.")
-        )
+        bad = _answer(used_sources=[], conclusion="Là 20%.")
+        result, _ = _generate(bad, bad)
         self.assertEqual(result["answer_status"], "REJECTED")
 
     def test_marker_outside_retrieved_sources_is_rejected(self):
-        result, _ = _generate(_answer(conclusion="Thuế suất là 20% [9]."))
+        bad = _answer(conclusion="Thuế suất là 20% [9].")
+        result, _ = _generate(bad, bad)
         self.assertEqual(result["answer_status"], "REJECTED")
 
     def test_malformed_json_is_rejected_instead_of_leaking(self):
-        result, _ = _generate('{"answerable": true, "conclusion": "Thuế suất là 20% [3]')
+        bad = '{"answerable": true, "conclusion": "Thuế suất là 20% [3]'
+        result, _ = _generate(bad, bad)
         self.assertEqual(result["answer_status"], "REJECTED")
         self.assertNotIn("{", result["answer"])
 

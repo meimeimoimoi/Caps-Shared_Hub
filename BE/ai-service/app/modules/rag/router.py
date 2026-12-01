@@ -13,49 +13,103 @@ from app.schemas.ai_results import ScopeAnalysis
 from app.schemas.answers import INVESTMENT_INCENTIVE_OUT_OF_SCOPE_ANSWER
 
 _NON_CIT_KEYWORDS = (
-    "giảm trừ gia cảnh", "người phụ thuộc", "thuế tncn", "thu nhập cá nhân",
-    "biểu thuế lũy tiến", "thu nhập vãng lai", "hộ kinh doanh", "cá nhân kinh doanh",
-    "thuế khoán", "thuế gtgt", "thuế giá trị gia tăng", "hoàn thuế gtgt",
-    "khấu trừ thuế gtgt", "lệ phí môn bài", "thuế môn bài", "lệ phí trước bạ",
+    "giảm trừ gia cảnh",
+    "người phụ thuộc",
+    "thuế tncn",
+    "thu nhập cá nhân",
+    "biểu thuế lũy tiến",
+    "thu nhập vãng lai",
+    "hộ kinh doanh",
+    "cá nhân kinh doanh",
+    "thuế khoán",
+    "thuế gtgt",
+    "thuế giá trị gia tăng",
+    "hoàn thuế gtgt",
+    "khấu trừ thuế gtgt",
+    "lệ phí môn bài",
+    "thuế môn bài",
+    "lệ phí trước bạ",
 )
 _EXPLICIT_CIT_TAX_KEYWORDS = (
-    "tndn", "thu nhập doanh nghiệp", "cit", "chi phí được trừ", "chi phí không được trừ",
+    "tndn",
+    "thu nhập doanh nghiệp",
+    "cit",
+    "chi phí được trừ",
+    "chi phí không được trừ",
+    "chi phí hợp lý",
+    "khấu hao",
+    "chuyển lỗ",
+    "quyết toán thuế",
 )
 _DIRECT_INVESTMENT_INCENTIVE_PHRASES = (
-    "ưu đãi đầu tư", "ưu đãi dự án đầu tư", "ưu đãi thuế theo dự án", "ưu đãi theo dự án",
-    "địa bàn ưu đãi", "ngành nghề ưu đãi", "địa bàn có điều kiện kinh tế",
-    "địa bàn kinh tế - xã hội", "địa bàn kinh tế xã hội",
+    "ưu đãi đầu tư",
+    "ưu đãi dự án đầu tư",
+    "ưu đãi thuế theo dự án",
+    "ưu đãi theo dự án",
+    "địa bàn ưu đãi",
+    "ngành nghề ưu đãi",
+    "địa bàn có điều kiện kinh tế",
+    "địa bàn kinh tế - xã hội",
+    "địa bàn kinh tế xã hội",
 )
 _INVESTMENT_PROJECT_CONTEXT_KEYWORDS = (
-    "dự án đầu tư", "dự án mới", "đầu tư mở rộng",
-    "khu kinh tế", "khu công nghệ cao", "khu công nghiệp",
+    "dự án đầu tư",
+    "dự án mới",
+    "đầu tư mở rộng",
+    "khu kinh tế",
+    "khu công nghệ cao",
+    "khu công nghiệp",
 )
 _INCENTIVE_INTENT_KEYWORDS = (
-    "ưu đãi", "miễn thuế", "giảm thuế", "miễn giảm", "thuế suất ưu đãi",
-    "thuế suất 10%", "10% trong 15 năm", "miễn 4 năm", "miễn 2 năm",
-    "giảm 50%", "thời gian miễn", "thời gian giảm",
+    "ưu đãi",
+    "miễn thuế",
+    "giảm thuế",
+    "miễn giảm",
+    "thuế suất ưu đãi",
+    "thuế suất 10%",
+    "10% trong 15 năm",
+    "miễn 4 năm",
+    "miễn 2 năm",
+    "giảm 50%",
+    "thời gian miễn",
+    "thời gian giảm",
 )
 _PROMPT_LEAK_MARKERS = (
-    "kỳ thuế do người dùng cung cấp", "kỳ thuế đi kèm",
-    "user_tax_period", "period_start", "period_end",
+    "kỳ thuế do người dùng cung cấp",
+    "kỳ thuế đi kèm",
+    "user_tax_period",
+    "period_start",
+    "period_end",
 )
 
 
 def _is_obvious_non_cit_question(question: str) -> bool:
     """Catch unambiguous PIT, VAT, and household-business queries when no explicit CIT tax keyword is present."""
     normalized = " ".join(strip_vietnamese_accents(question).lower().split())
-    if any(strip_vietnamese_accents(cit_kw) in normalized for cit_kw in _EXPLICIT_CIT_TAX_KEYWORDS):
+    if any(
+        strip_vietnamese_accents(cit_kw) in normalized
+        for cit_kw in _EXPLICIT_CIT_TAX_KEYWORDS
+    ):
         return False
-    return any(strip_vietnamese_accents(non_cit_kw) in normalized for non_cit_kw in _NON_CIT_KEYWORDS)
+    return any(
+        strip_vietnamese_accents(non_cit_kw) in normalized
+        for non_cit_kw in _NON_CIT_KEYWORDS
+    )
 
 
 def _is_investment_incentive_question(question: str) -> bool:
     """Block only investment-project tax incentives (spec 3a), keeping regular CIT rules for projects/zones."""
     normalized = " ".join(strip_vietnamese_accents(question).lower().split())
-    if any(strip_vietnamese_accents(p) in normalized for p in _DIRECT_INVESTMENT_INCENTIVE_PHRASES):
+    if any(
+        strip_vietnamese_accents(p) in normalized
+        for p in _DIRECT_INVESTMENT_INCENTIVE_PHRASES
+    ):
         return True
+    if any(k in normalized for k in ("co tuc", "doanh thu", "giam 30%", "chuyen lo")):
+        return False
     has_project_or_zone = any(
-        strip_vietnamese_accents(k) in normalized for k in _INVESTMENT_PROJECT_CONTEXT_KEYWORDS
+        strip_vietnamese_accents(k) in normalized
+        for k in _INVESTMENT_PROJECT_CONTEXT_KEYWORDS
     )
     has_incentive_intent = any(
         strip_vietnamese_accents(k) in normalized for k in _INCENTIVE_INTENT_KEYWORDS
@@ -87,6 +141,7 @@ class ScopeRouter:
                 needs_clarification=False,
                 clarification_msg=None,
                 out_of_scope_msg=INVESTMENT_INCENTIVE_OUT_OF_SCOPE_ANSWER,
+                canonical_query=None,
             )
 
         if _is_obvious_non_cit_question(question):
@@ -96,6 +151,7 @@ class ScopeRouter:
                 period_end=None,
                 needs_clarification=False,
                 clarification_msg=None,
+                canonical_query=None,
             )
 
         prompt = build_scope_prompt(question, user_tax_period)
@@ -113,7 +169,9 @@ class ScopeRouter:
                 if clarification_period := parse_tax_period(line):
                     break
         if clarification_period is None and clarification_suffix:
-            clarification_period = extract_unique_period_from_question(clarification_suffix)
+            clarification_period = extract_unique_period_from_question(
+                clarification_suffix
+            )
 
         question_only = (
             question[: question.lower().rfind("clarification:")].strip()
@@ -124,7 +182,11 @@ class ScopeRouter:
 
         if clarification_period is not None:
             resolved_period = clarification_period
-        elif explicit_period is not None and question_period is not None and explicit_period != question_period:
+        elif (
+            explicit_period is not None
+            and question_period is not None
+            and explicit_period != question_period
+        ):
             if is_subperiod_of(question_period, explicit_period):
                 resolved_period = explicit_period
             else:
@@ -138,6 +200,7 @@ class ScopeRouter:
                         f"nhưng kỳ thuế đang chọn là {format_period_label(explicit_period)}. "
                         "Bạn muốn tra cứu theo kỳ nào?"
                     ),
+                    canonical_query=None,
                 )
         else:
             resolved_period = explicit_period

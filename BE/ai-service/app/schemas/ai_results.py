@@ -12,10 +12,15 @@ class ScopeAnalysis(BaseModel):
     clarification_msg: str | None = None
     # Set by deterministic guardrails when a specific out-of-scope message applies.
     out_of_scope_msg: str | None = None
+    canonical_query: str | None = None
 
     @model_validator(mode="after")
     def validate_period(self):
-        if self.period_start and self.period_end and self.period_start > self.period_end:
+        if (
+            self.period_start
+            and self.period_end
+            and self.period_start > self.period_end
+        ):
             raise ValueError("period_start must not exceed period_end")
         return self
 

@@ -208,7 +208,7 @@ class HybridRerankerTests(unittest.TestCase):
         nested_should = strict_filter.must[2].should
         self.assertTrue(nested_should[0].range.gte.isoformat().startswith("2026-12-31T23:59:59"))
 
-        few_strict_hits = [_make_hit(f"Đoạn {i}", doc="320/2025/NĐ-CP", hit_id=i) for i in range(1, 4)]
+        few_strict_hits = [_make_hit(f"Đoạn {i}", doc="320/2025/NĐ-CP", score=0.4, hit_id=i) for i in range(1, 4)]
         fallback_hits = [_make_hit(f"Đoạn {i}", doc="96/2015/TT-BTC", hit_id=i) for i in range(1, 10)]
         mock_emb = MagicMock()
         mock_emb.embed_query.return_value = [0.1, 0.2]

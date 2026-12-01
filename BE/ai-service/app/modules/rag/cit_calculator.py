@@ -17,27 +17,65 @@ from app.core.legal_params import (
 )
 
 CALCULATION_QUESTION_RE = re.compile(
-    r"\b\d+(?:[.,]\d+)?\s*(?:tỷ|triệu|nghìn|ngàn|đồng|vnd|ty|trieu|nghin|ngan)\b", re.IGNORECASE
+    r"\b\d+(?:[.,]\d+)?\s*(?:tỷ|triệu|nghìn|ngàn|đồng|vnd|ty|trieu|nghin|ngan)\b",
+    re.IGNORECASE,
 )
 CALC_INTENT_KEYWORDS = (
-    "tính thuế", "thuế phải nộp", "thuế tndn phải nộp", "số thuế phải nộp",
-    "số thuế tndn", "nộp bao nhiêu", "phải nộp là bao nhiêu", "thuế tndn là bao nhiêu",
+    "tính thuế",
+    "thuế phải nộp",
+    "thuế tndn phải nộp",
+    "số thuế phải nộp",
+    "số thuế tndn",
+    "nộp bao nhiêu",
+    "phải nộp là bao nhiêu",
+    "thuế tndn là bao nhiêu",
 )
 _SECTOR_KEYWORDS = (
-    "dịch vụ", "hàng hóa", "phân phối", "cung cấp hàng", "sản xuất", "vận tải",
-    "xây dựng", "giáo dục", "y tế", "nghệ thuật", "chứng khoán", "tài chính", "bất động sản",
+    "dịch vụ",
+    "hàng hóa",
+    "phân phối",
+    "cung cấp hàng",
+    "sản xuất",
+    "vận tải",
+    "xây dựng",
+    "giáo dục",
+    "y tế",
+    "nghệ thuật",
+    "chứng khoán",
+    "tài chính",
+    "bất động sản",
 )
 _SPECIFIC_CASE_SUBJECT_RE = re.compile(
     r"\b(?:công\s+ty\s+(?:tôi|em|mình|[a-z]{1,8})\b|doanh\s+nghiệp\s+(?:tôi|em|mình|[a-z]{1,8})\b)",
     re.IGNORECASE,
 )
 _AMBIGUOUS_CALC_MARKERS = (
-    "chi phí không được trừ", "chênh lệch tỷ giá",
-    "ebitda", "thu nhập từ nước ngoài", "đã nộp ở nước ngoài",
+    "chi phí không được trừ",
+    "chênh lệch tỷ giá",
+    "ebitda",
+    "thu nhập từ nước ngoài",
+    "đã nộp ở nước ngoài",
+    "thu nhập khác",
+    "không có hóa đơn",
+    "không đủ chứng từ",
+    "tiền phạt",
+    "lãi vay",
+    "tài trợ",
+    "dự phòng",
+    "trong đó",
 )
 _CAR_EXEMPTION_MARKERS = (
-    "vận tải", "du lịch", "khách sạn", "chuyên dùng", "kinh doanh hành khách",
-    "16 chỗ", "24 chỗ", "29 chỗ", "45 chỗ", "trên 9 chỗ", "trên 09 chỗ",
+    "vận tải",
+    "du lịch",
+    "khách sạn",
+    "chuyên dùng",
+    "kinh doanh hành khách",
+    "16 chỗ",
+    "24 chỗ",
+    "29 chỗ",
+    "45 chỗ",
+    "trên 9 chỗ",
+    "trên 09 chỗ",
 )
 
 
@@ -54,27 +92,38 @@ class CitCalcHint:
     authorized_dates: set[tuple[int, int]] = field(default_factory=set)
 
 
-_PERIOD_YEAR_RE = re.compile(r"\b((?:năm|kỳ)(?:\s+tính\s+thuế)?)\s+(?:19|20)\d{2}\b", re.IGNORECASE)
+_PERIOD_YEAR_RE = re.compile(
+    r"\b((?:năm|kỳ)(?:\s+tính\s+thuế)?)\s+(?:19|20)\d{2}\b", re.IGNORECASE
+)
 
 
 def _extract_labeled_vnd(text: str, label_regex: str) -> float | None:
     # Drop period years ("năm 2026") so they do not block the label-to-amount match.
     text = _PERIOD_YEAR_RE.sub(r"\1", text)
     pattern = re.compile(
-        rf"(?:{label_regex})[^0-9;\n]{{0,35}}?(\d{{1,3}}(?:[.,]\d{{3}})+|\d+(?:[.,]\d+)?)\s*(tỷ|triệu|nghìn|ngàn|đồng|vnd|ty|trieu|nghin|ngan|dong)\b",
+        rf"(?:{label_regex})[^0-9;\n]{{0,65}}?(\d{{1,3}}(?:[.,]\d{{3}})+|\d+(?:[.,]\d+)?)\s*(tỷ|triệu|nghìn|ngàn|đồng|vnd|ty|trieu|nghin|ngan|dong)\b",
         re.IGNORECASE,
     )
     match = pattern.search(text)
     if not match:
         return None
     val = parse_numeric_scalar(match.group(1))
-    return val * UNIT_SCALE_VND.get(match.group(2).lower(), 1.0) if val is not None else None
+    return (
+        val * UNIT_SCALE_VND.get(match.group(2).lower(), 1.0)
+        if val is not None
+        else None
+    )
 
 
-_NAMED_DOCUMENT_RE = re.compile(r"\b(?:nghị\s+định|nghị\s+quyết|thông\s+tư|luật)\s+(?:số\s+)?(\d{1,4})\b", re.IGNORECASE)
+_NAMED_DOCUMENT_RE = re.compile(
+    r"\b(?:nghị\s+định|nghị\s+quyết|thông\s+tư|luật)\s+(?:số\s+)?(\d{1,4})\b",
+    re.IGNORECASE,
+)
 
 
-def asks_about_reduction(q_norm: str, rule: RevenueReduction, retrieved_chunks: list) -> bool:
+def asks_about_reduction(
+    q_norm: str, rule: RevenueReduction, retrieved_chunks: list
+) -> bool:
     """True when the question names the reduction: its percentage, or a document the reduction clause cites."""
     for m in REDUCTION_PERCENT_RE.finditer(q_norm):
         if parse_numeric_scalar(m.group(1).replace(",", ".")) == rule.rate_pct:
@@ -92,19 +141,25 @@ def asks_about_reduction(q_norm: str, rule: RevenueReduction, retrieved_chunks: 
     return False
 
 
-def detect_missing_case_clarification(question: str, retrieved_chunks: list) -> str | None:
+def detect_missing_case_clarification(
+    question: str, retrieved_chunks: list
+) -> str | None:
     """Return a clarification prompt when a case-specific CIT question omits mandatory revenue or sector."""
     q_norm = " ".join((question or "").lower().split())
     law_text = " ".join(
         str((hit.payload or {}).get("text_content") or "") for hit in retrieved_chunks
     ).lower()
 
-    has_revenue = _extract_labeled_vnd(q_norm, r"\b(?:tổng\s+)?doanh\s+thu") is not None or (
+    has_revenue = _extract_labeled_vnd(
+        q_norm, r"\b(?:tổng\s+)?doanh\s+thu"
+    ) is not None or (
         "doanh thu" in q_norm and bool(CALCULATION_QUESTION_RE.search(q_norm))
     )
     has_explicit_rate = bool(re.search(r"\bthuế\s+suất\s+\d+(?:[.,]\d+)?\s*%", q_norm))
     asks_concrete_tax = any(kw in q_norm for kw in CALC_INTENT_KEYWORDS)
-    has_income_figure = _extract_labeled_vnd(q_norm, r"\bthu\s+nhập\s+(?:tính|chịu)\s+thuế") is not None
+    has_income_figure = (
+        _extract_labeled_vnd(q_norm, r"\bthu\s+nhập\s+(?:tính|chịu)\s+thuế") is not None
+    )
 
     if (
         "không xác định được chi phí" in q_norm
@@ -119,8 +174,17 @@ def detect_missing_case_clarification(question: str, retrieved_chunks: list) -> 
         )
 
     schedule = parse_rate_schedule(law_text)
-    has_multiple_brackets = bool(schedule.brackets) and schedule.general_rate is not None
-    if has_income_figure and asks_concrete_tax and not has_revenue and not has_explicit_rate and has_multiple_brackets:
+    has_multiple_brackets = bool(schedule.brackets)
+    has_tiered_rates = has_multiple_brackets or (
+        "15%" in law_text and "17%" in law_text
+    )
+    if (
+        has_income_figure
+        and asks_concrete_tax
+        and not has_revenue
+        and not has_explicit_rate
+        and has_multiple_brackets
+    ):
         rates = ", ".join(f"{r:g}%" for r in sorted(schedule.rates))
         return (
             f"Để xác định mức thuế suất TNDN áp dụng ({rates}) và tính chính xác số thuế phải nộp, "
@@ -128,7 +192,14 @@ def detect_missing_case_clarification(question: str, retrieved_chunks: list) -> 
         )
 
     asks_general_rule = any(
-        p in q_norm for p in ("phổ thông", "điều kiện", "quy định thế nào", "những mức nào")
+        p in q_norm
+        for p in (
+            "phổ thông",
+            "thuế suất chung",
+            "điều kiện",
+            "quy định thế nào",
+            "những mức nào",
+        )
     )
     if (
         _SPECIFIC_CASE_SUBJECT_RE.search(q_norm)
@@ -136,15 +207,18 @@ def detect_missing_case_clarification(question: str, retrieved_chunks: list) -> 
         and not has_explicit_rate
         and not asks_general_rule
         and (
-            ("thuế suất" in q_norm and has_multiple_brackets)
-            or (REDUCTION_PERCENT_RE.search(q_norm) and ("tỷ" in law_text or "doanh thu" in law_text))
+            ("thuế suất" in q_norm and has_tiered_rates)
+            or (
+                REDUCTION_PERCENT_RE.search(q_norm)
+                and ("tỷ" in law_text or "doanh thu" in law_text)
+            )
         )
     ):
         return (
-            "Mức thuế suất / ưu đãi giảm thuế TNDN áp dụng phụ thuộc vào quy mô tổng doanh thu của doanh nghiệp. "
-            "Vui lòng cho biết tổng doanh thu của công ty bạn là bao nhiêu?"
+            "Mức thuế suất / ưu đãi giảm thuế TNDN áp dụng phụ thuộc vào quy mô tổng doanh thu năm trước liền kề của doanh nghiệp. "
+            "Vui lòng cho biết tổng doanh thu năm trước liền kề của công ty bạn là bao nhiêu?"
         )
-    return _missing_own_case_facts(q_norm)
+    return _missing_own_case_facts(q_norm, has_rate_brackets=has_tiered_rates)
 
 
 _OWN_CASE_RE = re.compile(
@@ -155,7 +229,9 @@ _OWN_CASE_RE = re.compile(
 _YEAR_RE = re.compile(r"\b(?:19|20)\d{2}\b")
 
 
-def _missing_own_case_facts(q_norm: str) -> str | None:
+def _missing_own_case_facts(
+    q_norm: str, *, has_rate_brackets: bool = True
+) -> str | None:
     """Ask for the facts when a question about the user's own case gives no figure or description.
 
     For example "Khoản chi này của công ty tôi có được trừ không?" names no expense and no amount, so any
@@ -163,17 +239,20 @@ def _missing_own_case_facts(q_norm: str) -> str | None:
     """
     if not _OWN_CASE_RE.search(q_norm) or re.search(r"\d", _YEAR_RE.sub(" ", q_norm)):
         return None
-    if re.search(r"\b(?:khoản\s+chi|chi\s+phí)\s+(?:này|đó|trên)\b", q_norm) and "trừ" in q_norm:
+    if (
+        re.search(r"\b(?:khoản\s+chi|chi\s+phí)\s+(?:này|đó|trên)\b", q_norm)
+        and "trừ" in q_norm
+    ):
         return (
             "Để xác định khoản chi có được trừ hay không, vui lòng cho biết nội dung khoản chi, số tiền, "
             "chứng từ (hóa đơn) và cách thanh toán (tiền mặt hay chuyển khoản)."
         )
     if re.search(r"\blỗ\b", q_norm):
-        return (
-            "Để xác định số lỗ được chuyển, vui lòng cho biết số lỗ, năm phát sinh lỗ và thu nhập tính thuế của năm nay."
-        )
+        return "Để xác định số lỗ được chuyển, vui lòng cho biết số lỗ, năm phát sinh lỗ và thu nhập tính thuế của năm nay."
     # Short questions only: a longer one usually names the project or sector the incentive depends on.
-    if len(q_norm) <= 90 and re.search(r"\b(?:được\s+giảm|giảm\s+thuế|ưu\s+đãi|miễn\s+thuế)\b", q_norm):
+    if len(q_norm) <= 90 and re.search(
+        r"\b(?:được\s+giảm|giảm\s+thuế|ưu\s+đãi|miễn\s+thuế)\b", q_norm
+    ):
         return (
             "Việc giảm hoặc ưu đãi thuế TNDN phụ thuộc vào doanh thu, ngành nghề và loại ưu đãi. "
             "Vui lòng cho biết tổng doanh thu năm, ngành nghề kinh doanh và loại ưu đãi bạn muốn hỏi."
@@ -183,13 +262,30 @@ def _missing_own_case_facts(q_norm: str) -> str | None:
             "Để tính số thuế TNDN phải nộp, vui lòng cho biết tổng doanh thu năm và thu nhập tính thuế "
             "(hoặc doanh thu và chi phí được trừ, số lỗ được chuyển nếu có)."
         )
+    asks_general_rate = any(
+        p in q_norm
+        for p in (
+            "phổ thông",
+            "thuế suất chung",
+            "điều kiện",
+            "quy định thế nào",
+            "những mức nào",
+        )
+    )
+    if has_rate_brackets and "thuế suất" in q_norm and not asks_general_rate:
+        return (
+            "Thuế suất thuế TNDN áp dụng phụ thuộc vào tổng doanh thu năm trước liền kề của doanh nghiệp. "
+            "Vui lòng cho biết tổng doanh thu năm trước liền kề của doanh nghiệp bạn là bao nhiêu?"
+        )
     return None
 
 
 def compute_chat_cit_hint(question: str, retrieved_chunks: list) -> CitCalcHint | None:
     """Deterministically compute CIT payable in Python for calculation queries."""
     q_norm = " ".join((question or "").lower().split())
-    if not CALCULATION_QUESTION_RE.search(q_norm) or not any(kw in q_norm for kw in CALC_INTENT_KEYWORDS):
+    if not CALCULATION_QUESTION_RE.search(q_norm) or not any(
+        kw in q_norm for kw in CALC_INTENT_KEYWORDS
+    ):
         return None
     if "không xác định được chi phí" in q_norm:
         return None
@@ -202,14 +298,22 @@ def compute_chat_cit_hint(question: str, retrieved_chunks: list) -> CitCalcHint 
             formula_only=True,
         )
 
-    revenue = _extract_labeled_vnd(q_norm, r"\b(?:tổng\s+)?doanh\s+thu(?:\s+năm\s+\d{4})?")
-    deductible_exp = _extract_labeled_vnd(q_norm, r"\b(?:tổng\s+)?chi\s+phí(?:\s+được\s+trừ|\s+hợp\s+lệ)?")
+    revenue = _extract_labeled_vnd(
+        q_norm, r"\b(?:tổng\s+)?doanh\s+thu(?:\s+năm\s+\d{4})?"
+    )
+    deductible_exp = _extract_labeled_vnd(
+        q_norm, r"\b(?:tổng\s+)?chi\s+phí(?:\s+được\s+trừ|\s+hợp\s+lệ)?"
+    )
     assessable_inc = _extract_labeled_vnd(q_norm, r"\bthu\s+nhập\s+chịu\s+thuế")
     taxable_inc = _extract_labeled_vnd(q_norm, r"\bthu\s+nhập\s+tính\s+thuế")
     exempt_inc = _extract_labeled_vnd(q_norm, r"\bthu\s+nhập\s+miễn\s+thuế") or 0.0
-    loss_carry = _extract_labeled_vnd(
-        q_norm, r"\b(?:chuyển\s+lỗ|lỗ\s+kết\s+chuyển|khoản\s+lỗ|số\s+lỗ|lỗ(?:\s+năm\s+(?:trước|\d{4}))?)"
-    ) or 0.0
+    loss_carry = (
+        _extract_labeled_vnd(
+            q_norm,
+            r"\b(?:chuyển\s+lỗ|lỗ\s+kết\s+chuyển|khoản\s+lỗ|số\s+lỗ|lỗ(?:\s+năm\s+(?:trước|\d{4}))?)",
+        )
+        or 0.0
+    )
 
     net_taxable: float | None = None
     if taxable_inc is not None:
@@ -232,9 +336,13 @@ def compute_chat_cit_hint(question: str, retrieved_chunks: list) -> CitCalcHint 
             formula_only=True,
         )
 
-    law_text = " ".join(str((hit.payload or {}).get("text_content") or "") for hit in retrieved_chunks).lower()
+    law_text = " ".join(
+        str((hit.payload or {}).get("text_content") or "") for hit in retrieved_chunks
+    ).lower()
     explicit_rate_m = re.search(r"\bthuế\s+suất\s+(\d+(?:[.,]\d+)?)\s*%", q_norm)
-    explicit_rate = parse_numeric_scalar(explicit_rate_m.group(1)) if explicit_rate_m else None
+    explicit_rate = (
+        parse_numeric_scalar(explicit_rate_m.group(1)) if explicit_rate_m else None
+    )
     rate = resolve_statutory_cit_rate(
         revenue_vnd=revenue,
         law_text=law_text,
@@ -253,10 +361,14 @@ def compute_chat_cit_hint(question: str, retrieved_chunks: list) -> CitCalcHint 
     base_tax = net_taxable * (rate / 100.0)
     # The reduction rate, revenue limit and tax years are read from the retrieved reduction clause.
     rule = parse_revenue_reduction(law_text)
-    asks_reduction = rule is not None and asks_about_reduction(q_norm, rule, retrieved_chunks)
+    asks_reduction = rule is not None and asks_about_reduction(
+        q_norm, rule, retrieved_chunks
+    )
     # The reduction needs revenue within the limit: above it, the payable figure stays the pre-reduction amount;
     # without a revenue figure, both amounts are given and the reduction stays conditional.
-    reduction_denied = asks_reduction and revenue is not None and not rule.applies(revenue)
+    reduction_denied = (
+        asks_reduction and revenue is not None and not rule.applies(revenue)
+    )
     reduction_unknown = asks_reduction and revenue is None
     asks_reduction = asks_reduction and not reduction_denied and not reduction_unknown
     # When the user does not ask about it, the reduction is only mentioned as conditional: the payable figure
@@ -290,9 +402,14 @@ def compute_chat_cit_hint(question: str, retrieved_chunks: list) -> CitCalcHint 
                 | money_representations(rule.revenue_limit)
             )
 
-    rate_str = str(int(rate)) if float(rate).is_integer() else str(rate).replace(".", ",")
+    rate_str = (
+        str(int(rate)) if float(rate).is_integer() else str(rate).replace(".", ",")
+    )
     final_label = format_vnd_human(final_tax)
-    steps = [f"- Thu nhập tính thuế = {format_vnd_human(net_taxable)}", f"- Thuế suất áp dụng = {rate_str}%"]
+    steps = [
+        f"- Thu nhập tính thuế = {format_vnd_human(net_taxable)}",
+        f"- Thuế suất áp dụng = {rate_str}%",
+    ]
     if asks_reduction:
         steps.append(f"- Thuế TNDN trước giảm = {format_vnd_human(base_tax)}")
         steps.append(f"- Số thuế TNDN phải nộp sau khi giảm {pct}% = {final_label}")
@@ -309,6 +426,36 @@ def compute_chat_cit_hint(question: str, retrieved_chunks: list) -> CitCalcHint 
         )
     else:
         steps.append(f"- Số thuế TNDN phải nộp = {final_label}")
+
+    all_money_vals = [
+        val * UNIT_SCALE_VND.get(u.lower(), 1.0)
+        for raw, u in re.findall(
+            r"(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(tỷ|triệu|nghìn|ngàn|đồng|vnd|ty|trieu|nghin|ngan|dong)\b",
+            q_norm,
+            re.IGNORECASE,
+        )
+        if (val := parse_numeric_scalar(raw)) is not None
+    ]
+    captured_vals = [
+        v
+        for v in (
+            revenue,
+            deductible_exp,
+            assessable_inc,
+            taxable_inc,
+            exempt_inc,
+            loss_carry,
+        )
+        if v
+    ]
+    if any(not any(abs(m - c) < 1.0 for c in captured_vals) for m in all_money_vals):
+        return CitCalcHint(
+            prompt_block=(
+                "HƯỚNG DẪN TÍNH THUẾ: Bài toán có nhiều khoản số liệu chi tiết; "
+                "chỉ nêu công thức pháp lý và mức thuế suất áp dụng theo căn cứ, KHÔNG tự tính nhẩm ra số tiền cuối cùng."
+            ),
+            formula_only=True,
+        )
 
     return CitCalcHint(
         prompt_block=(
@@ -328,16 +475,23 @@ _WELFARE_SALARY_RE = re.compile(
     re.IGNORECASE,
 )
 _WELFARE_SPEND_RE = re.compile(
-    r"(?:chi\s+)?phúc\s+lợi[^0-9;\n]{0,30}?(\d+(?:[.,]\d+)?)\s*(tỷ|triệu|nghìn|ngàn|đồng)", re.IGNORECASE
+    r"(?:chi\s+)?phúc\s+lợi[^0-9;\n]{0,30}?(\d+(?:[.,]\d+)?)\s*(tỷ|triệu|nghìn|ngàn|đồng)",
+    re.IGNORECASE,
 )
-_CAR_COST_RE = re.compile(r"nguyên\s+giá[^0-9;\n]{0,10}?(\d+(?:[.,]\d+)?)\s*(tỷ|triệu)", re.IGNORECASE)
+_CAR_COST_RE = re.compile(
+    r"nguyên\s+giá[^0-9;\n]{0,10}?(\d+(?:[.,]\d+)?)\s*(tỷ|triệu)", re.IGNORECASE
+)
 _CAR_YEARS_RE = re.compile(r"khấu\s+hao[^0-9;\n]{0,20}?(\d+)\s*năm", re.IGNORECASE)
 # "phần trích khấu hao tương ứng với nguyên giá vượt trên 1,6 tỷ đồng/xe" (passenger cars up to 9 seats).
-_CAR_CAP_RE = re.compile(r"nguyên\s+giá\s+vượt\s+(?:trên\s+|quá\s+)?(\d+(?:[.,]\d+)?)\s*tỷ", re.IGNORECASE)
+_CAR_CAP_RE = re.compile(
+    r"nguyên\s+giá\s+vượt\s+(?:trên\s+|quá\s+)?(\d+(?:[.,]\d+)?)\s*tỷ", re.IGNORECASE
+)
 
 
 def _money(raw: str, unit: str) -> float | None:
-    val = parse_numeric_scalar(raw.replace(",", ".") if re.fullmatch(r"\d+,\d+", raw) else raw)
+    val = parse_numeric_scalar(
+        raw.replace(",", ".") if re.fullmatch(r"\d+,\d+", raw) else raw
+    )
     return val * UNIT_SCALE_VND[unit.lower()] if val is not None else None
 
 
@@ -362,16 +516,28 @@ def _cap_hint(
     )
 
 
-def compute_cap_excess_hint(question: str, retrieved_chunks: list) -> CitCalcHint | None:
+def compute_cap_excess_hint(
+    question: str, retrieved_chunks: list
+) -> CitCalcHint | None:
     """Compute the non-deductible part above a statutory cap (for example welfare spending or passenger-car depreciation).
 
     The cap must be stated in a retrieved chunk; otherwise no figure is produced.
     """
     q_norm = " ".join((question or "").lower().split())
-    law_text = " ".join(str((hit.payload or {}).get("text_content") or "") for hit in retrieved_chunks).lower()
+    law_text = " ".join(
+        str((hit.payload or {}).get("text_content") or "") for hit in retrieved_chunks
+    ).lower()
 
-    salary_m, welfare_m = _WELFARE_SALARY_RE.search(q_norm), _WELFARE_SPEND_RE.search(q_norm)
-    if salary_m and welfare_m and "phúc lợi" in law_text and re.search(r"\b0?1\s+tháng\s+lương", law_text):
+    salary_m, welfare_m = (
+        _WELFARE_SALARY_RE.search(q_norm),
+        _WELFARE_SPEND_RE.search(q_norm),
+    )
+    if (
+        salary_m
+        and welfare_m
+        and "phúc lợi" in law_text
+        and re.search(r"\b0?1\s+tháng\s+lương", law_text)
+    ):
         salary, welfare = _money(*salary_m.groups()), _money(*welfare_m.groups())
         if salary is not None and welfare is not None:
             excess = max(welfare - salary, 0.0)
