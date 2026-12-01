@@ -382,6 +382,9 @@ public sealed class ExpertServiceQualification
             case ServiceAccessAction.Reinstate:
                 if (Status != QualificationStatus.Suspended)
                     throw ExpertErrors.ServiceNotSuspended(Status);
+                // Reopening, like suspending, keeps its reason for the audit trail (advisor 2026-11-28)
+                if (note == null)
+                    throw ExpertErrors.ReinstateNoteRequired();
                 return MoveTo(QualificationStatus.ApprovedForService, adminUserId, note, now);
             default:
                 throw ExpertErrors.InvalidServiceAccessAction();

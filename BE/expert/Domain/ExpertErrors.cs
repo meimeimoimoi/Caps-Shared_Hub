@@ -237,6 +237,13 @@ public static class ExpertErrors
             "Give the reason for the suspension."
         );
 
+    public static AppException ReinstateNoteRequired() =>
+        new(
+            ErrorType.Validation,
+            "REINSTATE_NOTE_REQUIRED",
+            "Give the reason for reopening the service."
+        );
+
     public static AppException InvalidServiceAccessAction() =>
         new(
             ErrorType.Validation,
