@@ -79,6 +79,12 @@ jobs:
         shell: pwsh
         run: ./tests/run-auth-integration.ps1
 
+      # The expiry job's raw SQL (reminders) against the same test Postgres, in the workflow schemas
+      - name: Integration tests (workflow expiry job)
+        run: dotnet run --project tests/Workflow.IntegrationTests
+        env:
+          WORKFLOW_TEST_CONNECTION: Host=127.0.0.1;Port=55432;Database=caps_auth_test;Username=caps_auth_test
+
       - name: Upload service logs
         if: failure()
         uses: actions/upload-artifact@v4

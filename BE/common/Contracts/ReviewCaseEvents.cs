@@ -177,11 +177,13 @@ public sealed record ReviewCaseStatementDueEvent(
 /// </summary>
 /// <param name="Id">The report id, also used to ignore a redelivered message.</param>
 /// <param name="ExpertEmail">The expert's contact email, for staff only; null when unknown.</param>
+/// <param name="ExpertName">The expert's display name at report time, for staff only; null when unknown.</param>
 public sealed record ExpertReportedEvent(
     Guid Id,
     Guid ReviewCaseId,
     Guid ExpertUserId,
     string? ExpertEmail,
     string Reason,
-    DateTimeOffset OccurredAt
+    DateTimeOffset OccurredAt,
+    string? ExpertName = null
 );

@@ -8,6 +8,9 @@ import { LoadError } from '@/components/ui/feedback/load-error'
 import { useFormatters } from '@/hooks/useFormatters'
 import { ApiError } from '@/lib/api-client'
 import { AdminCaseChat } from '@/features/review-case/components/CaseChat'
+import { getUsers } from '@/features/user-management/api/usersApi'
+import { usersKeys } from '@/features/user-management/api/queryKeys'
+import type { ManagedUser } from '@/features/user-management/types'
 import { getExpertNames, type ExpertInfo } from '../api/bankReviewApi'
 import {
   closeExpertReport,
@@ -34,6 +37,11 @@ export function ExpertReports() {
   const names = useQuery({
     queryKey: [...disputesKeys.all, 'expert-names'],
     queryFn: ({ signal }) => getExpertNames(signal),
+  })
+  // Who reported, so staff can ask the client for more evidence; same cache as the users page
+  const users = useQuery({
+    queryKey: usersKeys.all,
+    queryFn: ({ signal }) => getUsers(signal),
   })
   const at = (iso: string) =>
     format.timestamp(iso, 'Asia/Ho_Chi_Minh', {
@@ -70,6 +78,7 @@ export function ExpertReports() {
               key={r.id}
               report={r}
               expert={names.data?.get(r.expertUserId) ?? null}
+              reporter={users.data?.find((u) => u.id === r.reporterUserId) ?? null}
               at={at}
               onClosed={() =>
                 client.invalidateQueries({
@@ -87,11 +96,13 @@ export function ExpertReports() {
 function ReportItem({
   report: r,
   expert,
+  reporter,
   at,
   onClosed,
 }: {
   report: ExpertReport
   expert: ExpertInfo | null
+  reporter: ManagedUser | null
   at: (iso: string) => string
   onClosed: () => void
 }) {
@@ -121,6 +132,16 @@ function ReportItem({
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
         <dt className="text-fg-muted">{t('reports.expert')}</dt>
         <dd>{expert?.name ?? <span className="num">{r.expertUserId}</span>}</dd>
+        {/* Only staff see this; the expert is never told who reported them */}
+        <dt className="text-fg-muted">{t('reports.reporter')}</dt>
+        <dd>
+          <Link
+            to={`/admin/users?user=${r.reporterUserId}`}
+            className="underline-offset-2 hover:underline"
+          >
+            {reporter ? `${reporter.name} · ${reporter.email}` : r.reporterUserId}
+          </Link>
+        </dd>
         <dt className="text-fg-muted">{t('disputes.col.caseId')}</dt>
         <dd className="num">{r.reviewCaseId.slice(0, 8)}</dd>
         <dt className="text-fg-muted">{t('reports.at')}</dt>

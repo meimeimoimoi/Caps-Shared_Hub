@@ -25,19 +25,25 @@ public sealed class ReviewCaseExpiryJob(
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), clock);
         do
         {
-            // Each run tries every overdue case once, so a case billing keeps refusing cannot starve the others
-            await RemindAsync(stoppingToken);
-            await AlertOverdueDisputesAsync(stoppingToken);
-            var tried = new List<Guid>();
-            while (await FindOverdueAsync(tried, stoppingToken) is { Count: > 0 } batch)
-            {
-                foreach (var id in batch)
-                {
-                    await ExpireAsync(id, stoppingToken);
-                    tried.Add(id);
-                }
-            }
+            await RunOnceAsync(stoppingToken);
         } while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+
+    /// <summary>One pass: reminders, overdue dispute alerts, then expiry. Public so the integration test can drive it.</summary>
+    public async Task RunOnceAsync(CancellationToken ct)
+    {
+        // Each run tries every overdue case once, so a case billing keeps refusing cannot starve the others
+        await RemindAsync(ct);
+        await AlertOverdueDisputesAsync(ct);
+        var tried = new List<Guid>();
+        while (await FindOverdueAsync(tried, ct) is { Count: > 0 } batch)
+        {
+            foreach (var id in batch)
+            {
+                await ExpireAsync(id, ct);
+                tried.Add(id);
+            }
+        }
     }
 
     // Two instances may pick the same case: the handler locks the row, so the second finds nothing overdue

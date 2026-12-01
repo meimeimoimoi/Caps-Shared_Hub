@@ -134,4 +134,12 @@ public static class AuthErrors
             "APPEAL_NOT_WAITING",
             "There is no explanation waiting for an answer."
         );
+
+    /// <summary>Only after the right password: the owner learns the lock and gets the appeal link by email.</summary>
+    public static AppException AccountSuspended() =>
+        new(
+            ErrorType.Forbidden,
+            "ACCOUNT_SUSPENDED",
+            "This account is locked. Check your email to send an explanation."
+        );
 }

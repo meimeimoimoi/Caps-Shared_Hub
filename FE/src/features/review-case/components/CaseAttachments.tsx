@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 import { useFileDrop } from '../hooks/useFileDrop'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
-import { Download, FileText, Paperclip, Trash2 } from 'lucide-react'
+import { Download, Eye, FileText, Paperclip, Trash2 } from 'lucide-react'
 import { ApiError } from '@/lib/api-client'
 import { useAuthStore } from '@/features/auth'
 import {
@@ -21,6 +21,7 @@ import {
 } from '../hooks/useReviewCases'
 import type { AttachmentDto } from '../types'
 import { useCaseFormat } from '../ui'
+import { FilePreview, type PreviewFile } from './FilePreview'
 
 export const MAX_BYTES = 50 * 1024 * 1024
 export const ACCEPT = '.pdf,.jpg,.jpeg,.png,.webp,.docx'
@@ -30,7 +31,7 @@ const sizeLabel = (bytes: number) =>
     ? `${Math.max(1, Math.round(bytes / 1024))} KB`
     : `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 
-// Always saved, never opened in this origin: the file comes from the other party
+// Files can be saved or viewed in the page: the server keeps only PDF, JPEG, PNG, WebP and .docx, checked by their bytes
 // Same window as the server (ReviewCase.AttachmentRemoveMinutes)
 const REMOVE_MINUTES = 15
 
@@ -106,6 +107,38 @@ export function CaseAttachments({
     (a) => (!since || a.uploadedAt >= since) && (!until || a.uploadedAt < until)
   )
 
+  // The source document (when there is one) then the listed files, for previous and next in the viewer
+  const previewable: PreviewFile[] = [
+    ...(!bare && sourceFileName !== null
+      ? [
+          {
+            key: 'source',
+            name: sourceFileName ?? t('live.files.sourceName'),
+            load: () => downloadSourceFile(caseId, scope),
+          },
+        ]
+      : []),
+    ...(shown ?? []).map((a) => ({
+      key: a.id,
+      name: a.fileName,
+      contentType: a.contentType,
+      load: () => downloadCaseAttachment(caseId, a.id, scope),
+    })),
+  ]
+  const [viewing, setViewing] = useState<string | null>(null)
+  const viewAt = previewable.findIndex((x) => x.key === viewing)
+  const viewButton = (key: string, name: string) => (
+    <button
+      type="button"
+      onClick={() => setViewing(key)}
+      aria-label={t('live.files.preview', { name })}
+      title={t('live.files.preview', { name })}
+      className="btn btn-ghost !min-h-0 shrink-0 !p-1.5"
+    >
+      <Eye size={15} aria-hidden="true" />
+    </button>
+  )
+
   const download = (a: AttachmentDto) => {
     setError(null)
     downloadCaseAttachment(caseId, a.id, scope)
@@ -168,6 +201,19 @@ export function CaseAttachments({
           {error}
         </p>
       )}
+      {viewAt >= 0 && (
+        <FilePreview
+          files={previewable}
+          index={viewAt}
+          onIndex={(i) => setViewing(previewable[i].key)}
+          onDownload={(x) => {
+            const a = shown?.find((s) => s.id === x.key)
+            if (a) download(a)
+            else downloadSource()
+          }}
+          onClose={() => setViewing(null)}
+        />
+      )}
     </>
   )
   if (bare) return <div>{body}</div>
@@ -179,22 +225,25 @@ export function CaseAttachments({
       </h2>
       {/* null: a draft written in the app, so there is no file to offer */}
       {sourceFileName !== null && (
-        <button
-          type="button"
-          onClick={downloadSource}
-          title={sourceFileName}
-          aria-label={
-            sourceFileName
-              ? `${t('live.files.source')}: ${sourceFileName}`
-              : undefined
-          }
-          className="btn btn-secondary mt-3 w-full min-w-0"
-        >
-          <Download size={16} aria-hidden="true" className="shrink-0" />
-          <span className="truncate">
-            {sourceFileName ?? t('live.files.source')}
-          </span>
-        </button>
+        <div className="mt-3 flex items-center gap-1">
+          <button
+            type="button"
+            onClick={downloadSource}
+            title={sourceFileName}
+            aria-label={
+              sourceFileName
+                ? `${t('live.files.source')}: ${sourceFileName}`
+                : undefined
+            }
+            className="btn btn-secondary w-full min-w-0"
+          >
+            <Download size={16} aria-hidden="true" className="shrink-0" />
+            <span className="truncate">
+              {sourceFileName ?? t('live.files.source')}
+            </span>
+          </button>
+          {viewButton('source', sourceFileName ?? t('live.files.source'))}
+        </div>
       )}
       {body}
     </section>
@@ -223,6 +272,7 @@ export function CaseAttachments({
                   {sizeLabel(a.sizeBytes)} · {f.at(a.uploadedAt)}
                 </span>
               </span>
+              {viewButton(a.id, a.fileName)}
               <button
                 type="button"
                 onClick={() => download(a)}

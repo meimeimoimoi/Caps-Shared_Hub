@@ -178,7 +178,15 @@ public sealed class FinalApprovalTests
 
         q.ChangeServiceAccess(Admin, ServiceAccessAction.Suspend, "Complaint under review", Now);
         Assert.Equal(QualificationStatus.Suspended, q.Status);
-        q.ChangeServiceAccess(Admin, ServiceAccessAction.Reinstate, null, Now);
+        // Reopening needs its reason too, kept for the audit trail
+        Assert.Equal(
+            "REINSTATE_NOTE_REQUIRED",
+            Errors.CodeOf(() =>
+                q.ChangeServiceAccess(Admin, ServiceAccessAction.Reinstate, "  ", Now)
+            )
+        );
+        Assert.Equal(QualificationStatus.Suspended, q.Status);
+        q.ChangeServiceAccess(Admin, ServiceAccessAction.Reinstate, "Complaint resolved", Now);
 
         Assert.Equal(QualificationStatus.ApprovedForService, q.Status);
     }

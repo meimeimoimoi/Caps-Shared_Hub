@@ -318,7 +318,13 @@ public static class ExpertDecisionEmailTemplate
             $"Khách hàng báo cáo chuyên gia – {Brand}",
             "Có báo cáo về chuyên gia",
             // Older cases have no expert email; the report page shows the expert's name, never a raw id here
-            $"Khách hàng của case {m.ReviewCaseId.ToString()[..8]} báo cáo chuyên gia{(m.ExpertEmail is { Length: > 0 } expert ? $" {expert}" : " phụ trách case")} có dấu hiệu gian lận hoặc lạm dụng. Mở báo cáo để xem tên chuyên gia và tin nhắn trong case; giữ payout của chuyên gia nếu cần, và báo System Admin nếu phải khóa tài khoản.",
+            $"Khách hàng của case {m.ReviewCaseId.ToString()[..8]} báo cáo chuyên gia{(m.ExpertName, m.ExpertEmail) switch
+            {
+                ({ Length: > 0 } name, { Length: > 0 } mail) => $" {name} ({mail})",
+                ({ Length: > 0 } name, _) => $" {name}",
+                (_, { Length: > 0 } mail) => $" {mail}",
+                _ => " phụ trách case",
+            }} có dấu hiệu gian lận hoặc lạm dụng. Mở báo cáo để xem tên chuyên gia và tin nhắn trong case; giữ payout của chuyên gia nếu cần, và báo System Admin nếu phải khóa tài khoản.",
             "Mở báo cáo"
         );
         return Render(
