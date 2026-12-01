@@ -496,6 +496,7 @@
     "none": "Không có báo cáo nào đang chờ.",
     "noneClosed": "Chưa có báo cáo nào được đóng.",
     "expert": "Chuyên gia",
+    "reporter": "Người báo cáo",
     "at": "Thời điểm báo cáo",
     "reason": "Nội dung",
     "outcome": "Kết quả xử lý",
@@ -1719,6 +1720,8 @@
     "noteRequired": "Lý do tạm ngưng (bắt buộc)",
     "noteOptional": "Ghi chú (không bắt buộc)",
     "noteMissing": "Nhập lý do tạm ngưng.",
+    "reinstateNoteRequired": "Lý do mở lại (bắt buộc)",
+    "reinstateNoteMissing": "Nhập lý do mở lại dịch vụ.",
     "confirmSuspend": "Tạm ngưng dịch vụ",
     "confirmReinstate": "Mở lại dịch vụ"
   },

@@ -31,7 +31,8 @@ export function ServiceAccessDialog({
   const [pending, setPending] = useState(false)
   const suspend = action === 'SUSPEND'
   const askNote = givenNote === undefined
-  const noteMissing = suspend && !note.trim()
+  // Both suspending and reopening keep the reason for the audit trail
+  const noteMissing = !note.trim()
   const service = serviceName ?? t('serviceAccess.thisService')
 
   const confirm = async () => {
@@ -88,7 +89,7 @@ export function ServiceAccessDialog({
         <label className="mt-4 flex flex-col gap-2 text-sm font-semibold">
           {suspend
             ? t('serviceAccess.noteRequired')
-            : t('serviceAccess.noteOptional')}
+            : t('serviceAccess.reinstateNoteRequired')}
           <textarea
             rows={3}
             maxLength={2000}
@@ -101,7 +102,9 @@ export function ServiceAccessDialog({
           />
           {tried && noteMissing && (
             <span id="access-note-error" className="text-danger font-normal">
-              {t('serviceAccess.noteMissing')}
+              {suspend
+                ? t('serviceAccess.noteMissing')
+                : t('serviceAccess.reinstateNoteMissing')}
             </span>
           )}
         </label>

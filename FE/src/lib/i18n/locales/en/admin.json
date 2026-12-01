@@ -503,6 +503,7 @@
     "none": "No reports waiting.",
     "noneClosed": "No reports closed yet.",
     "expert": "Expert",
+    "reporter": "Reported by",
     "at": "Reported at",
     "reason": "Report",
     "outcome": "Outcome",
@@ -1729,6 +1730,8 @@
     "noteRequired": "Reason for suspension (required)",
     "noteOptional": "Note (optional)",
     "noteMissing": "Enter a reason for the suspension.",
+    "reinstateNoteRequired": "Reason to resume (required)",
+    "reinstateNoteMissing": "Enter why the service resumes.",
     "confirmSuspend": "Suspend service",
     "confirmReinstate": "Reinstate service"
   },
