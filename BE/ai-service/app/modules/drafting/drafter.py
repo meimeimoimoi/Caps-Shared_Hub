@@ -268,15 +268,32 @@ def remove_sentences_with_numbers(
     def _states_banned_number(sentence: str) -> bool:
         return any(normalize_number_token(tok) in banned for tok in NUMBER_TOKEN_RE.findall(sentence))
 
+    def _clean(val: Any) -> tuple[Any, bool]:
+        if isinstance(val, str):
+            sentences = _SENTENCE_SPLIT_RE.split(val)
+            kept = [s for s in sentences if not _states_banned_number(s)]
+            return (" ".join(kept).strip(), True) if len(kept) != len(sentences) else (val, False)
+        if isinstance(val, bool):
+            return val, False
+        if isinstance(val, (int, float)):
+            # A bare figure the model filled in (a tax amount, a form line) is left empty instead.
+            return (None, True) if normalize_number_token(str(val)) in banned else (val, False)
+        if isinstance(val, list):
+            items = [_clean(item) for item in val]
+            return [item for item, _ in items], any(changed for _, changed in items)
+        if isinstance(val, dict):
+            items = {k: _clean(v) for k, v in val.items()}
+            return {k: item for k, (item, _) in items.items()}, any(changed for _, changed in items.values())
+        return val, False
+
     cleaned = dict(draft_content)
     changed = False
     for key, val in draft_content.items():
-        if key in (snapshot_data or {}) or not isinstance(val, str):
+        if key in (snapshot_data or {}):
             continue
-        sentences = _SENTENCE_SPLIT_RE.split(val)
-        kept = [s for s in sentences if not _states_banned_number(s)]
-        if len(kept) != len(sentences):
-            cleaned[key] = " ".join(kept).strip()
+        new_val, val_changed = _clean(val)
+        if val_changed:
+            cleaned[key] = new_val
             changed = True
     return cleaned, changed
 

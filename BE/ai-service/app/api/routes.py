@@ -28,7 +28,7 @@ from app.modules.rag.router import ScopeRouter
 from app.schemas.answers import OUT_OF_SCOPE_ANSWER, TAX_PERIOD_CLARIFICATION_ANSWER, INSUFFICIENT_KNOWLEDGE_ANSWER
 from app.schemas.chat_dto import ChatQueryRequest, ChatQueryResponse
 from app.schemas.cv_dto import CvExtractResponse
-from app.schemas.drafting_dto import GenerateDraftRequest, GenerateDraftResponse
+from app.schemas.drafting_dto import DraftIssueSeverity, GenerateDraftRequest, GenerateDraftResponse
 from app.schemas.ingestion_dto import (
     DeleteDocumentVectorsResponse,
     IngestDocRequest,
@@ -297,15 +297,19 @@ def _draft_document(req: GenerateDraftRequest) -> GenerateDraftResponse:
                 retrieved_hits=retrieved,
                 template_context=req.template_context,
             )
+        issues = result.get("issues", [])
+        blocked = result["has_unauthorized_numbers"] or any(
+            issue.severity == DraftIssueSeverity.BLOCKING for issue in issues
+        )
         return GenerateDraftResponse(
-            status=OperationStatus.SUCCESS,
+            status=OperationStatus.NEEDS_REVIEW if blocked else OperationStatus.SUCCESS,
             content=result["content"],
             content_hash=result["content_hash"],
             has_unauthorized_numbers=result["has_unauthorized_numbers"],
             unauthorized_numbers=result["unauthorized_numbers"],
             citations=citations,
             has_grounding_issues=result.get("has_grounding_issues", False),
-            issues=result.get("issues", []),
+            issues=issues,
         )
 
     try:
