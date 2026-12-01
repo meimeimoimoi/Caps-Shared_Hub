@@ -1,0 +1,225 @@
+"""Unit tests for RAG regression fixes (canonical_query, cap polarity, mixed payment, quote fallback, rate clarification)."""
+
+from pathlib import Path
+import sys
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+AI_SERVICE_ROOT = Path(__file__).resolve().parents[1]
+if str(AI_SERVICE_ROOT) not in sys.path:
+    sys.path.insert(0, str(AI_SERVICE_ROOT))
+
+from app.modules.rag.cit_calculator import detect_missing_case_clarification  # noqa: E402
+from app.modules.rag.generator import _quote_top_source, format_context_chunks  # noqa: E402
+from app.modules.rag.guardrails import (  # noqa: E402
+    contradicts_non_deductible_rule,
+    has_reversed_cap_polarity,
+)
+from app.modules.rag.reranker import RERANK_SCORE_KEY  # noqa: E402
+from app.modules.rag.retriever import TemporalRetriever  # noqa: E402
+
+
+def _chunk(
+    text: str,
+    *,
+    doc: str = "320/2025/NĐ-CP",
+    article: str = "Điều 10",
+    clause: str = "Khoản 4",
+    point: str | None = None,
+    score: float = 0.85,
+    rerank: float | None = None,
+    effective_from: str = "2025-12-15T00:00:00Z",
+    effective_to: str | None = None,
+    hit_id: int = 1,
+):
+    hit = SimpleNamespace(
+        id=hit_id,
+        score=score,
+        payload={
+            "legal_source_id": f"src-{doc}-{article}-{hit_id}",
+            "document_number": doc,
+            "document_title": f"Văn bản {doc}",
+            "article": article,
+            "clause": clause,
+            "point": point,
+            "effective_from": effective_from,
+            "effective_to": effective_to,
+            "text_content": text,
+        },
+    )
+    if rerank is not None:
+        hit.payload[RERANK_SCORE_KEY] = rerank
+    return hit
+
+
+class RetrieverCanonicalQueryTests(unittest.TestCase):
+    def test_accented_vietnamese_question_keeps_original_question(self):
+        captured: dict[str, str] = {}
+        sample_hit = _chunk("Quy định chi phí đồng phục 5 triệu đồng/người/năm.")
+
+        def _fake_retrieve(query, p_start, p_end, limit=6):
+            captured["retrieve"] = query
+            return [sample_hit]
+
+        with (
+            patch.object(TemporalRetriever, "retrieve", side_effect=_fake_retrieve),
+            patch("app.modules.rag.retriever._fetch_missing_article_siblings", return_value=[]),
+            patch("app.modules.rag.retriever._fetch_neighbour_points", return_value=[]),
+            patch("app.modules.rag.retriever.needs_rate_clauses", return_value=False),
+            patch("app.modules.rag.retriever.fetch_reduction_clauses", return_value=[]),
+            patch("app.modules.rag.retriever.select_prompt_chunks", side_effect=lambda q, r, e, scorer=None: (captured.setdefault("select", q), r)[1]),
+            patch("app.modules.rag.retriever.ensure_applicable_rate_clause", side_effect=lambda q, s, h: s),
+        ):
+            original = "Công ty chi tiền mặt mua đồng phục cho mỗi nhân viên 6 triệu/năm thì có được trừ hết không?"
+            TemporalRetriever.retrieve_for_chat(
+                original,
+                "2026-01-01",
+                "2026-12-31",
+                canonical_query="chi phí trang phục bằng tiền mặt được trừ tối đa",
+            )
+
+        self.assertEqual(captured["retrieve"], original)
+        self.assertEqual(captured["select"], original)
+
+    def test_unaccented_or_english_question_uses_canonical_query(self):
+        for raw_question, canonical in (
+            ("thue suat tndn cty doanh thu 2 ty nam 2026 la bao nhieu", "Thuế suất thuế TNDN doanh nghiệp doanh thu 2 tỷ năm 2026"),
+            ("What is the CIT rate in 2026?", "Thuế suất thuế TNDN phổ thông năm 2026"),
+        ):
+            with self.subTest(question=raw_question):
+                captured: dict[str, str] = {}
+                sample_hit = _chunk("Thuế suất thuế thu nhập doanh nghiệp là 20%.")
+
+                def _fake_retrieve(query, p_start, p_end, limit=6):
+                    captured["retrieve"] = query
+                    return [sample_hit]
+
+                with (
+                    patch.object(TemporalRetriever, "retrieve", side_effect=_fake_retrieve),
+                    patch("app.modules.rag.retriever._fetch_missing_article_siblings", return_value=[]),
+                    patch("app.modules.rag.retriever._fetch_neighbour_points", return_value=[]),
+                    patch("app.modules.rag.retriever.needs_rate_clauses", return_value=False),
+                    patch("app.modules.rag.retriever.fetch_reduction_clauses", return_value=[]),
+                    patch("app.modules.rag.retriever.select_prompt_chunks", side_effect=lambda q, r, e, scorer=None: (captured.setdefault("select", q), r)[1]),
+                    patch("app.modules.rag.retriever.ensure_applicable_rate_clause", side_effect=lambda q, s, h: s),
+                ):
+                    TemporalRetriever.retrieve_for_chat(
+                        raw_question,
+                        "2026-01-01",
+                        "2026-12-31",
+                        canonical_query=canonical,
+                    )
+
+                self.assertEqual(captured["retrieve"], canonical)
+                self.assertEqual(captured["select"], canonical)
+
+
+class GuardrailRegressionTests(unittest.TestCase):
+    def test_has_reversed_cap_polarity_allows_not_exceeding_phrase(self):
+        chunks = [
+            _chunk(
+                "Phần chi vượt mức 05 triệu đồng/tháng/người để đóng quỹ hưu trí bổ sung, bảo hiểm hưu trí tự nguyện không được trừ khi xác định thu nhập chịu thuế."
+            )
+        ]
+        self.assertFalse(
+            has_reversed_cap_polarity(
+                "Chi đóng bảo hiểm hưu trí tự nguyện được trừ tối đa phần chi không vượt mức 05 triệu đồng/tháng/người [1].",
+                chunks,
+            )
+        )
+        self.assertTrue(
+            has_reversed_cap_polarity(
+                "Phần chi vượt mức 05 triệu đồng được trừ khi xác định thu nhập chịu thuế [1].",
+                chunks,
+            )
+        )
+
+    def test_contradicts_non_deductible_rule_allows_mixed_payment_question(self):
+        chunks = [
+            _chunk(
+                "Đối với hóa đơn mua hàng hóa, dịch vụ từng lần có giá trị từ 05 triệu đồng trở lên khi thanh toán phải có chứng từ thanh toán không dùng tiền mặt.",
+                article="Điều 9",
+                clause="Khoản 1",
+                point="Điểm c",
+            )
+        ]
+        question = (
+            "Công ty mua hàng hóa đơn 10 triệu đồng, thanh toán 6 triệu bằng chuyển khoản và 4 triệu bằng tiền mặt. "
+            "Có được trừ phần thanh toán chuyển khoản không?"
+        )
+        conclusion = "Phần thanh toán 6 triệu đồng bằng chuyển khoản được tính vào chi phí được trừ [1]."
+        self.assertIsNone(contradicts_non_deductible_rule(question, conclusion, chunks))
+
+
+class GeneratorQuoteFallbackTests(unittest.TestCase):
+    def test_quote_top_source_prefers_qualified_preferred_chunk(self):
+        chunk_b = _chunk(
+            "Chậm nhất là ngày thứ 45 kể từ ngày người nộp thuế có quyết định giải thể nộp hồ sơ quyết toán thuế TNDN.",
+            doc="252/2026/NĐ-CP",
+            article="Điều 10",
+            clause="Khoản 5",
+            point="Điểm b",
+            rerank=0.92,
+            hit_id=1,
+        )
+        chunk_a = _chunk(
+            "Chậm nhất là ngày cuối cùng của tháng thứ 3 kể từ ngày kết thúc năm dương lịch nộp hồ sơ quyết toán thuế TNDN.",
+            doc="252/2026/NĐ-CP",
+            article="Điều 10",
+            clause="Khoản 5",
+            point="Điểm a",
+            rerank=0.90,
+            hit_id=2,
+        )
+        res = _quote_top_source(
+            "Hạn nộp hồ sơ quyết toán thuế TNDN kỳ tính thuế năm 2026 là ngày nào?",
+            [chunk_b, chunk_a],
+            "2026-01-01 đến 2026-12-31",
+            "checks_failing",
+            preferred_chunks=[chunk_a],
+        )
+        self.assertIsNotNone(res)
+        self.assertEqual(res["answer_status"], "ANSWERED")
+        self.assertIn("tháng thứ 3", res["answer"])
+        self.assertEqual(res["citations"][0]["point"], "Điểm a")
+
+    def test_format_context_chunks_includes_effective_from_date(self):
+        chunk = _chunk(
+            "Thuế suất thuế thu nhập doanh nghiệp là 20%.",
+            doc="67/2025/QH15",
+            article="Điều 10",
+            clause="Khoản 1",
+            effective_from="2025-10-01T00:00:00Z",
+        )
+        formatted = format_context_chunks([chunk])
+        self.assertIn("Hiệu lực: 2025-10-01 đến hiện tại", formatted)
+
+
+class CitCalculatorClarificationTests(unittest.TestCase):
+    def test_own_company_tax_rate_asks_for_revenue_while_general_rate_does_not(self):
+        rate_chunks = [
+            _chunk(
+                "Thuế suất 15% áp dụng đối với doanh nghiệp có tổng doanh thu năm không quá 03 tỷ đồng. "
+                "Thuế suất 17% áp dụng đối với doanh nghiệp có tổng doanh thu năm từ trên 03 tỷ đồng đến không quá 50 tỷ đồng.",
+                doc="67/2025/QH15",
+                article="Điều 10",
+                clause="Khoản 2",
+            )
+        ]
+        msg = detect_missing_case_clarification(
+            "Thuế suất TNDN cho doanh nghiệp tôi là bao nhiêu?",
+            rate_chunks,
+        )
+        self.assertIsNotNone(msg)
+        self.assertIn("doanh thu", msg.lower())
+
+        general_msg = detect_missing_case_clarification(
+            "Thuế suất TNDN phổ thông cho doanh nghiệp tôi là bao nhiêu?",
+            rate_chunks,
+        )
+        self.assertIsNone(general_msg)
+
+
+if __name__ == "__main__":
+    unittest.main()

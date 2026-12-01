@@ -17,7 +17,8 @@ YÊU CẦU TRẢ VỀ DUY NHẤT ĐỊNH DẠNG JSON (không giải thích thêm
   "period_start": "YYYY-MM-DD" hoặc null,
   "period_end": "YYYY-MM-DD" hoặc null,
   "needs_clarification": true/false,
-  "clarification_msg": "..." hoặc null
+  "clarification_msg": "..." hoặc null,
+  "canonical_query": "..." hoặc null
 }}
 Quy tắc:
 1. is_cit:
@@ -34,6 +35,8 @@ Quy tắc:
    - Chỉ đặt needs_clarification = true khi is_cit = true nhưng chưa xác định được năm hoặc kỳ tính thuế áp dụng.
    - Khi needs_clarification = true, clarification_msg PHẢI là một câu hỏi tiếng Việt lịch sự gửi người dùng cuối để hỏi dữ kiện thiếu (ví dụ: "Vui lòng cho biết bạn muốn tra cứu cho năm hoặc kỳ tính thuế nào?"). KHÔNG viết các nhãn kỹ thuật như "Kỳ thuế đi kèm", "Kỳ thuế do người dùng cung cấp" hay "user_tax_period".
    - Khi đã xác định được period_start và period_end (hoặc is_cit = false), đặt needs_clarification = false và clarification_msg = null.
+4. canonical_query:
+   - Khi is_cit = true và needs_clarification = false, viết lại câu hỏi ngắn gọn bằng tiếng Việt có dấu, rõ thuật ngữ pháp lý thuế TNDN (giữ nguyên số liệu, số hiệu văn bản/phụ lục nếu có) để tìm kiếm trong kho văn bản. Khi is_cit = false hoặc needs_clarification = true, đặt null.
 
 Ví dụ mẫu:
 - Câu hỏi: "Mức giảm trừ gia cảnh cho bản thân là bao nhiêu?" -> {{"is_cit": false, "period_start": null, "period_end": null, "needs_clarification": false, "clarification_msg": null}}
@@ -50,7 +53,13 @@ def build_grounded_answer_prompt(
     period_str: str,
     retry_note: str | None = None,
     calc_hint_block: str | None = None,
+    previous_conclusion: str | None = None,
 ) -> str:
+    prev_block = (
+        f"\n\nKẾT LUẬN LẦN TRƯỚC (CẦN SỬA LẠI):\n{previous_conclusion}"
+        if retry_note and previous_conclusion
+        else ""
+    )
     retry_block = f"\n\nLƯU Ý SỬA LẠI: {retry_note}" if retry_note else ""
     calc_block = f"\n\n{calc_hint_block}" if calc_hint_block else ""
     return apply_model_prompt_suffix(
@@ -94,5 +103,5 @@ QUY TẮC BẮT BUỘC:
    - Tính toán thời hạn theo kỳ thuế áp dụng:
      * Chuyển lỗ: năm cuối được chuyển = năm phát sinh lỗ + số năm tối đa theo quy định; nếu nhỏ hơn năm của kỳ tính thuế thì kết luận KHÔNG được chuyển.
      * Hạn nộp hồ sơ: nếu căn cứ quy định mốc tương đối theo ngày kết thúc năm dương lịch, hãy quy đổi sang ngày/tháng/năm cụ thể theo kỳ thuế đang hỏi.
-   - Không ghép nhầm thời hạn ưu đãi dự án đầu tư sang mức thuế suất theo quy mô doanh thu.{retry_block}"""
+   - Không ghép nhầm thời hạn ưu đãi dự án đầu tư sang mức thuế suất theo quy mô doanh thu.{retry_block}{prev_block}"""
     )

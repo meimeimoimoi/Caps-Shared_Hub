@@ -5,8 +5,8 @@ from typing import Callable
 from qdrant_client.models import FieldCondition, Filter, MatchValue
 
 from app.config import settings
-from app.core.legal_params import REDUCTION_PERCENT_RE
-from app.modules.rag.cit_calculator import CALC_INTENT_KEYWORDS, CALCULATION_QUESTION_RE
+from app.core.legal_params import REDUCTION_PERCENT_RE, parse_rate_schedule, rate_for_revenue
+from app.modules.rag.cit_calculator import CALC_INTENT_KEYWORDS, CALCULATION_QUESTION_RE, _extract_labeled_vnd
 from app.modules.rag.reranker import (
     _format_hit_for_rerank,
     _prepare_rerank_query,
@@ -455,3 +455,58 @@ def select_prompt_chunks(question: str, ranked_hits: list, expansions: list, *, 
     best = sorted(range(len(pool)), key=lambda i: (rerank_score(pool[i]) or 0.0, -i), reverse=True)
     chosen = set(best[:MAX_PROMPT_CHUNKS])
     return [hit for i, hit in enumerate(pool) if i in chosen]
+
+
+_REVENUE_LABEL = r"\b(?:tổng\s+)?doanh\s+thu(?:\s+năm\s+\d{4})?"
+
+
+def _chunk_text(hit: object) -> str:
+    return str((getattr(hit, "payload", None) or {}).get("text_content") or "").lower()
+
+
+def _defines_rate_for(hit: object, rate: float, revenue: float) -> bool:
+    """The chunk itself states this rate: as the bracket covering the revenue, or as the general rate."""
+    schedule = parse_rate_schedule(_chunk_text(hit))
+    if any(b.rate == rate and b.covers(revenue) for b in schedule.brackets):
+        return True
+    return schedule.general_rate == rate and not any(b.covers(revenue) for b in schedule.brackets)
+
+
+def ensure_applicable_rate_clause(question: str, selected: list, pool: list) -> list:
+    """Keep the rate clause that applies to the stated revenue in a payable-tax calculation.
+
+    The cross-encoder scores a rate clause low against "phải nộp bao nhiêu", so the prompt cap could drop it;
+    without it the calculator has no rate and the model guesses one. The rate is read from the retrieved law.
+    """
+    q_norm = " ".join((question or "").lower().split())
+    if not CALCULATION_QUESTION_RE.search(q_norm) or not any(kw in q_norm for kw in CALC_INTENT_KEYWORDS):
+        return selected
+    if _PREFERENTIAL_RATE_RE.search(q_norm):
+        return selected
+    revenue = _extract_labeled_vnd(q_norm, _REVENUE_LABEL)
+    if revenue is None:
+        return selected
+    rate_chunks = [hit for hit in pool if any(_is_rate_definition_chunk(hit))]
+    if not rate_chunks:
+        return selected
+    rate = rate_for_revenue(parse_rate_schedule(" ".join(_chunk_text(h) for h in rate_chunks)), revenue)
+    if rate is None:
+        return selected
+    selected_keys = {_hit_key(hit) for hit in selected}
+    if any(_hit_key(h) in selected_keys and _defines_rate_for(h, rate, revenue) for h in rate_chunks):
+        return selected
+    candidates = sorted(
+        (h for h in rate_chunks if _defines_rate_for(h, rate, revenue)), key=_rate_source_priority, reverse=True
+    )
+    if not candidates:
+        return selected
+    result = list(selected)
+    if len(result) >= MAX_PROMPT_CHUNKS:
+        # Replace the weakest chunk that is not itself a rate clause.
+        replaceable = [i for i, hit in enumerate(result) if not any(_is_rate_definition_chunk(hit))]
+        if not replaceable:
+            return selected
+        weakest = min(replaceable, key=lambda i: (rerank_score(result[i]) or 0.0, -i))
+        result.pop(weakest)
+    result.append(candidates[0])
+    return result

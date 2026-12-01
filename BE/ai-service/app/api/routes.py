@@ -209,7 +209,12 @@ def _chat_query(req: ChatQueryRequest) -> ChatQueryResponse:
 
         p_start, p_end = analysis.period_start.isoformat(), analysis.period_end.isoformat()
         with stage("retrieval"):
-            retrieved = TemporalRetriever.retrieve_for_chat(req.question, p_start, p_end)
+            retrieved = TemporalRetriever.retrieve_for_chat(
+                req.question,
+                p_start,
+                p_end,
+                canonical_query=getattr(analysis, "canonical_query", None),
+            )
         record_chunks(retrieved)
         if time.monotonic() >= deadline:
             raise TimeoutError("Chat request deadline exceeded after retrieval.")
