@@ -178,8 +178,6 @@
   "noSourceReferencesAvailable": "No source references available",
   "thisBoundaryDoesNotBookAnExpertSendNotificationsOrTakePaymentNoSupportingDocumentsAreRequiredByTheCurrentDemoSchema": "This boundary does not book an expert, send notifications or take payment. No supporting documents are required by the current demo schema.",
   "expertReviewIntegrationHasNotBeenConnectedThisPackageCannotBeSubmittedYet": "Expert review integration has not been connected. This package cannot be submitted yet.",
-  "requiredForThisTemplate": "Required for this template.",
-  "optionalForThisTemplate": "Optional for this template.",
   "closeSnapshotDetails": "Close snapshot details",
   "reviseThisSnapshot": "Revise this snapshot",
   "draftsFromThisSnapshot": "Drafts from this snapshot",
