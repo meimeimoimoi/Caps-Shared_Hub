@@ -21,6 +21,7 @@ export function useAuth() {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<
     | 'errors.credentials'
+    | 'errors.suspended'
     | 'errors.google'
     | 'errors.googleEmail'
     | 'errors.emailTaken'
@@ -91,10 +92,13 @@ export function useAuth() {
     } catch (e) {
       // BE trả chung 401 INVALID_CREDENTIALS cho email chưa đăng ký, sai mật khẩu và tài khoản
       // đang bị khoá tạm, để không lộ email nào đã có tài khoản.
+      // ACCOUNT_SUSPENDED only comes after the right password; the appeal link went to the account's email
       setError(
-        e instanceof ApiError && (e.status === 400 || e.status === 401)
-          ? 'errors.credentials'
-          : throttled(e)
+        e instanceof ApiError && e.code === 'ACCOUNT_SUSPENDED'
+          ? 'errors.suspended'
+          : e instanceof ApiError && (e.status === 400 || e.status === 401)
+            ? 'errors.credentials'
+            : throttled(e)
             ? 'errors.tooManyRequests'
             : unavailable(e)
               ? 'errors.unavailable'
@@ -116,9 +120,11 @@ export function useAuth() {
       return u
     } catch (e) {
       setError(
-        e instanceof ApiError && e.code === 'GOOGLE_EMAIL_UNVERIFIED'
-          ? 'errors.googleEmail'
-          : e instanceof ApiError && (e.status === 400 || e.status === 401)
+        e instanceof ApiError && e.code === 'ACCOUNT_SUSPENDED'
+          ? 'errors.suspended'
+          : e instanceof ApiError && e.code === 'GOOGLE_EMAIL_UNVERIFIED'
+            ? 'errors.googleEmail'
+            : e instanceof ApiError && (e.status === 400 || e.status === 401)
             ? 'errors.google'
             : throttled(e)
               ? 'errors.tooManyRequests'
