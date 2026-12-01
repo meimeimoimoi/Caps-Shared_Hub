@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useDraftPresentation } from '../hooks/useDraftPresentation'
-import { parseMoneyInput } from '../utils/moneyInput'
+import { caretAfterDigits, parseMoneyInput } from '../utils/moneyInput'
 import { Input } from '@/components/ui/forms/input'
 import type { InputValues, SchemaField } from '../types'
 
@@ -93,17 +93,28 @@ export function SchemaForm({
                         maxLength={field.maxLength}
                         aria-invalid={Boolean(errors[field.id])}
                         aria-describedby={`${helpId}${errors[field.id] ? ` ${errorId}` : ''}`}
-                        onChange={(event) =>
+                        onChange={(event) => {
+                          const input = event.target
+                          if (field.type !== 'money') {
+                            setValue(field.id, input.value)
+                            return
+                          }
+                          const digits = input.value
+                            .slice(
+                              0,
+                              input.selectionStart ?? input.value.length
+                            )
+                            .replace(/\D/g, '').length
                           setValue(
                             field.id,
-                            field.type === 'money'
-                              ? parseMoneyInput(
-                                  event.target.value,
-                                  display.language
-                                )
-                              : event.target.value
+                            parseMoneyInput(input.value, display.language)
                           )
-                        }
+                          // Runs after React re-renders the regrouped value
+                          requestAnimationFrame(() => {
+                            const caret = caretAfterDigits(input.value, digits)
+                            input.setSelectionRange(caret, caret)
+                          })
+                        }}
                       />
                     )}
                     <p id={helpId} className="text-caption text-fg-muted mt-2">

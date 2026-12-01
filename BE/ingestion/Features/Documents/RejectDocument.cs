@@ -6,7 +6,12 @@ using Microsoft.EntityFrameworkCore;
 namespace Caps.Ingestion.Features.Documents;
 
 /// <summary>A Knowledge Admin rejects a pending document with a reason.</summary>
-public sealed record RejectDocumentCommand(Guid ReviewerUserId, Guid DocumentId, string Reason);
+public sealed record RejectDocumentCommand(
+    Guid ReviewerUserId,
+    string? ReviewerEmail,
+    Guid DocumentId,
+    string Reason
+);
 
 /// <summary>
 /// PENDING → REJECTED in one conditional update, so two admins deciding at once cannot both win.
@@ -28,6 +33,7 @@ public sealed class RejectDocumentHandler(IngestionDbContext db, TimeProvider cl
                     s.SetProperty(x => x.Status, DocumentStatuses.Rejected)
                         .SetProperty(x => x.RejectionReason, reason)
                         .SetProperty(x => x.ApprovedBy, command.ReviewerUserId)
+                        .SetProperty(x => x.ApprovedByEmail, command.ReviewerEmail)
                         .SetProperty(x => x.ApprovedAt, now),
                 ct
             );

@@ -234,6 +234,8 @@
   "schemaFieldsCount": "Số trường dữ liệu: {{total}}",
   "schemaUnavailable": "Chưa có cấu trúc dữ liệu",
   "sourceNumber": "Nguồn [{{number}}]",
+  "draftSection_noi_dung_giai_trinh": "Nội dung giải trình",
+  "draftSection_can_cu_phap_ly": "Căn cứ pháp lý",
   "documentLabel": "Tài liệu bản nháp phiên bản {{version}}",
   "documentFooter": "Bản nháp v{{version}} · {{template}} · Snapshot {{snapshot}}",
   "snapshotDialogTitle": "Snapshot đã xác nhận v{{version}}",

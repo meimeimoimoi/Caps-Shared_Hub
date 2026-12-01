@@ -9,6 +9,7 @@ public interface IKnowledgeDocumentService
     Task<DocumentActionResponseDto> ApproveAsync(
         Guid documentId,
         Guid adminUserId,
+        string? adminEmail,
         CancellationToken cancellationToken = default
     );
 

@@ -1,4 +1,5 @@
 import { api, ApiError } from '@/lib/api-client'
+import { useAuthStore } from '@/features/auth/store/authStore'
 import { isKnowledgeDemo } from '@/lib/knowledge-data-source'
 import {
   rejectedResult,
@@ -246,7 +247,10 @@ export async function getDocumentDetail(
     })
     return d
   }
-  return toDocumentDetail(await preview(documentId, signal))
+  return toDocumentDetail(
+    await preview(documentId, signal),
+    useAuthStore.getState().user?.id
+  )
 }
 
 /* ── Rà soát nội dung bóc tách ── */

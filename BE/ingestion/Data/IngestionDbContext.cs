@@ -97,6 +97,7 @@ public sealed class IngestionDbContext(DbContextOptions<IngestionDbContext> opti
                 .IsRequired();
             e.Property(x => x.RejectionReason).HasColumnName("rejection_reason");
             e.Property(x => x.ApprovedBy).HasColumnName("approved_by");
+            e.Property(x => x.ApprovedByEmail).HasColumnName("approved_by_email").HasMaxLength(256);
             e.Property(x => x.ApprovedAt).HasColumnName("approved_at");
             e.Property(x => x.IndexedAt).HasColumnName("indexed_at");
             e.Property(x => x.RetryCount).HasColumnName("retry_count").HasDefaultValue(0);

@@ -1,3 +1,5 @@
+import re
+
 from app.core.ai_response import parse_ai_response
 from app.core.models import llm_model
 from app.core.text_utils import strip_vietnamese_accents
@@ -114,6 +116,11 @@ class ScopeRouter:
                     break
         if clarification_period is None and clarification_suffix:
             clarification_period = extract_unique_period_from_question(clarification_suffix)
+        if clarification_period is None and clarification_suffix:
+            # The user is answering the period question, so one lone year is the period ("kỳ thuế 2025", "2025 ạ").
+            years = set(re.findall(r"\b(\d{4})\b", clarification_suffix))
+            if len(years) == 1:
+                clarification_period = parse_tax_period(years.pop())
 
         question_only = (
             question[: question.lower().rfind("clarification:")].strip()
