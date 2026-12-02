@@ -145,6 +145,7 @@ public sealed record ExpertExcuseRequestedEvent(
 /// <summary>
 /// The applicant answered a Gate 1 request for more information. Published by the expert service; the
 /// notification service tells the reviewer who asked (the claim holder) in the app.
+/// The applicant answered a request for more information (Gate 1, or Gate 2 when QualificationId is set).
 /// </summary>
 public sealed record ExpertApplicationSupplementedEvent(
     Guid Id,
@@ -152,5 +153,6 @@ public sealed record ExpertApplicationSupplementedEvent(
     Guid ApplicationId,
     string? ExpertName,
     DateTimeOffset OccurredAt,
-    string? ReviewerEmail
+    string? ReviewerEmail,
+    Guid? QualificationId = null
 );

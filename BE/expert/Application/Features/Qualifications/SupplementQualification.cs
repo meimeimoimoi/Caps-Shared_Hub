@@ -1,4 +1,5 @@
 using Caps.Common.Application;
+using Caps.Contracts;
 using Caps.Expert.Application.Abstractions;
 using Caps.Expert.Application.Common;
 using Caps.Expert.Application.DTOs.Responses;
@@ -21,6 +22,9 @@ public sealed class SupplementQualificationHandler(
     IQualificationEvidenceRepository evidences,
     ICompetencyEvidenceRepository competencyEvidence,
     ICompetencyAssessmentRepository assessments,
+    IExpertProfileRepository profiles,
+    IKnownReviewerRepository reviewers,
+    IExpertNotificationOutbox outbox,
     IQualificationDescriber describer,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
@@ -68,6 +72,23 @@ public sealed class SupplementQualificationHandler(
         if (note == null && !addedFiles)
             throw ExpertErrors.SupplementEmpty();
         qualifications.AddEvent(qualification.Resubmit(applicant.UserId, note, clock.GetUtcNow()));
+        // The reviewer who asked keeps the qualification (Resubmit), so tell them  it is back
+        if (qualification.ClaimedByUserId is { } reviewer)
+        {
+            var now = clock.GetUtcNow();
+            outbox.Enqueue(
+                new ExpertApplicationSupplementedEvent(
+                    Guid.NewGuid(),
+                    reviewer,
+                    qualification.ApplicationId,
+                    (await profiles.FindByUserAsync(applicant.UserId, ct))?.DisplayName,
+                    now,
+                    (await reviewers.FindAsync(reviewer, ct))?.Email,
+                    qualification.Id
+                ),
+                now
+            );
+        }
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         await realtime.ChangedAsync(

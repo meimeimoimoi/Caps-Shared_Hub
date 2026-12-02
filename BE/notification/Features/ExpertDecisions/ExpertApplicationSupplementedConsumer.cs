@@ -29,7 +29,9 @@ public sealed class ExpertApplicationSupplementedConsumer(
     {
         var m = context.Message;
         var ct = context.CancellationToken;
-        var path = $"/reviewer/gate-1/{m.ApplicationId}";
+        var path = m.QualificationId is { } qualificationId
+            ? $"/reviewer/gate-2/{qualificationId}"
+            : $"/reviewer/gate-1/{m.ApplicationId}";
         var notification = await db.Notifications.FirstOrDefaultAsync(
             x => x.SourceEventId == m.Id,
             ct
