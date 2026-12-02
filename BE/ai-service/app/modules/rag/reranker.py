@@ -40,6 +40,13 @@ _APPENDIX_QUERY_RE = re.compile(
     re.IGNORECASE,
 )
 _FORM_CODE_RE = re.compile(r"\b(\d{2}(?:-\d+[a-zđ]?)?[/.][a-zđ]+)\b", re.IGNORECASE)
+_LINE_ITEM_CODE_RE = re.compile(r"\bchỉ\s+tiêu\s+([A-Z]\d+[a-z]?)\b", re.IGNORECASE)
+_PRIMARY_FORM_CODE_RE = re.compile(r"\b\d{2}[/.][a-zđ]+\b", re.IGNORECASE)
+_SUB_SCHEDULE_CODE_RE = re.compile(r"\b\d{2}-\d+[a-zđ]?[/.][a-zđ]+\b", re.IGNORECASE)
+_PRIMARY_RETURN_QUERY_RE = re.compile(
+    r"\b(?:mẫu\s+tờ\s+khai|tờ\s+khai\s+quyết\s+toán)\b", re.IGNORECASE
+)
+_ASKS_SUB_SCHEDULE_RE = re.compile(r"\bphụ\s+lục\b", re.IGNORECASE)
 
 
 def _normalize_form_code(code: str) -> str:
@@ -56,6 +63,33 @@ def _hit_matches_form_codes(hit: object, asked_form_codes: set[str]) -> bool:
     )
     found = {_normalize_form_code(m) for m in _FORM_CODE_RE.findall(haystack)}
     return bool(asked_form_codes & found)
+
+
+def _hit_matches_line_items(hit: object, asked_line_items: set[str]) -> bool:
+    if not asked_line_items:
+        return False
+    payload = getattr(hit, "payload", None) or {}
+    text = str(payload.get("text_content") or "")
+    for code in asked_line_items:
+        if re.search(rf"(?<![A-Za-z0-9]){re.escape(code)}(?![A-Za-z0-9])", text, re.IGNORECASE):
+            return True
+    return False
+
+
+def _is_primary_return_appendix(hit: object) -> bool:
+    """True when an appendix chunk belongs to a primary return form (e.g. 03.TNDN) rather than a sub-schedule (e.g. 03-8B.TNDN)."""
+    if not _is_appendix_chunk(hit):
+        return False
+    article = str((getattr(hit, "payload", None) or {}).get("article") or "")
+    return bool(_PRIMARY_FORM_CODE_RE.search(article)) and not _SUB_SCHEDULE_CODE_RE.search(article)
+
+
+def _is_sub_schedule_appendix(hit: object) -> bool:
+    """True when an appendix chunk belongs to a sub-schedule (e.g. 03-2.TNDN, 03-8B.TNDN)."""
+    if not _is_appendix_chunk(hit):
+        return False
+    article = str((getattr(hit, "payload", None) or {}).get("article") or "")
+    return bool(_SUB_SCHEDULE_CODE_RE.search(article))
 
 _UNACCENTED_TERM_EXPANSIONS = (
     ("khong duoc tru", "khoản chi không được trừ"),
@@ -502,6 +536,14 @@ def _rerank_hits(
     asked_form_codes = {
         _normalize_form_code(m) for m in _FORM_CODE_RE.findall(query or "")
     }
+    asked_line_items = {
+        m.upper() for m in _LINE_ITEM_CODE_RE.findall(query or "")
+    }
+    asks_primary_return = bool(
+        _PRIMARY_RETURN_QUERY_RE.search(query or "")
+        and not asked_form_codes
+        and not _ASKS_SUB_SCHEDULE_RE.search(query or "")
+    )
 
     # Không loại bỏ văn bản mà người dùng gọi đích danh số hiệu
     if not asks_appendix:
@@ -540,16 +582,17 @@ def _rerank_hits(
     )[:shortlist_size]
     seen = set(shortlist_indices)
 
-    if asked_form_codes or asked_doc_refs:
+    if asked_form_codes or asked_doc_refs or asked_line_items:
         explicit_added = 0
         for idx, hit in enumerate(hits):
             if idx in seen:
                 continue
             is_form_hit = _hit_matches_form_codes(hit, asked_form_codes)
+            is_line_item_hit = _hit_matches_line_items(hit, asked_line_items)
             is_doc_hit = (
                 _hit_matches_explicit_doc(hit, asked_doc_refs) and explicit_added < 6
             )
-            if is_form_hit or is_doc_hit:
+            if is_form_hit or is_line_item_hit or is_doc_hit:
                 shortlist_indices.append(idx)
                 seen.add(idx)
                 if is_doc_hit:
@@ -588,6 +631,17 @@ def _rerank_hits(
                 # Prefer part 1 of a multi-part form appendix (contains title & applicability scope)
                 if int((getattr(hit, "payload", None) or {}).get("part_index") or 1) == 1:
                     mult *= 1.25
+        elif asks_primary_return:
+            if _is_primary_return_appendix(hit):
+                mult *= 1.35
+                if int((getattr(hit, "payload", None) or {}).get("part_index") or 1) == 1:
+                    mult *= 1.15
+            elif _is_sub_schedule_appendix(hit):
+                mult *= 0.75
+        if asked_line_items and _hit_matches_line_items(hit, asked_line_items):
+            mult *= 1.8
+            if _is_primary_return_appendix(hit):
+                mult *= 1.2
         return mult
 
     scored_hits: list[tuple[float, int, object]] = []
@@ -598,10 +652,15 @@ def _rerank_hits(
             set_rerank_score(hit, prob)
             raw_score = getattr(hit, "score", None)
             dense_score = float(raw_score) if raw_score is not None else 0.5
+            is_protected_explicit = (
+                _hit_matches_explicit_doc(hit, asked_doc_refs)
+                or _hit_matches_form_codes(hit, asked_form_codes)
+                or _hit_matches_line_items(hit, asked_line_items)
+            )
             if (
                 prob < _RERANK_MIN_PROB
                 and dense_score < 0.65
-                and not _hit_matches_explicit_doc(hit, asked_doc_refs)
+                and not is_protected_explicit
             ):
                 continue
             final_score = (0.80 * prob + 0.20 * rrf_scores[orig_idx]) * _hit_multiplier(

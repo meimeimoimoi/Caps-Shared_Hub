@@ -90,6 +90,12 @@ class EnsureApplicableRateClauseTests(unittest.TestCase):
         q = "Công ty doanh thu 2 tỷ, thu nhập tính thuế 300 triệu. Phải nộp bao nhiêu thuế TNDN?"
         self.assertIs(ensure_applicable_rate_clause(q, self.others, self.others), self.others)
 
+    def test_explicitly_stated_rate_without_revenue_keeps_matching_clause(self):
+        q = "Doanh nghiệp vừa được thuế suất 15% vừa được giảm 30% thì kê khai trên tờ khai quyết toán thế nào?"
+        result = ensure_applicable_rate_clause(q, self.others, self.pool)
+        self.assertIn(2, self._ids(result))
+        self.assertNotIn(1, self._ids(result))
+
 
 if __name__ == "__main__":
     unittest.main()

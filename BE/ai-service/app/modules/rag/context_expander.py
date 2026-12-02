@@ -462,12 +462,17 @@ def fetch_neighbour_points(
             by_point[point] = anchor
         ordered = sorted(by_point, key=_point_order)
         at = ordered.index(point)
+        # Include the leading point (e.g. "Điểm a", usually the general rule) when the hit is
+        # a later point (e.g. "Điểm c"), alongside immediate neighbours.
+        candidate_labels: list[str] = []
         for label in (
+            ordered[0] if at > 1 else None,
             ordered[at - 1] if at > 0 else None,
             ordered[at + 1] if at + 1 < len(ordered) else None,
         ):
-            if label is None:
-                continue
+            if label is not None and label not in candidate_labels:
+                candidate_labels.append(label)
+        for label in candidate_labels:
             pick = by_point[label]
             pick_part = int(
                 (getattr(pick, "payload", None) or {}).get("part_index") or 1
@@ -684,10 +689,22 @@ def select_prompt_chunks(
 
 
 _REVENUE_LABEL = r"\b(?:tổng\s+)?doanh\s+thu(?:\s+năm\s+\d{4})?"
+_STATED_RATE_RE = re.compile(
+    r"\b(?:thuế\s+suất|tax\s+rate)\s*(?:là\s+|ở\s+mức\s+)?(\d+(?:[.,]\d+)?)\s*%",
+    re.IGNORECASE,
+)
 
 
 def _chunk_text(hit: object) -> str:
     return str((getattr(hit, "payload", None) or {}).get("text_content") or "").lower()
+
+
+def _defines_stated_rate(hit: object, rate: float) -> bool:
+    """True when the chunk itself defines the explicitly stated rate (bracket or general)."""
+    schedule = parse_rate_schedule(_chunk_text(hit))
+    if any(b.rate == rate for b in schedule.brackets):
+        return True
+    return schedule.general_rate == rate
 
 
 def _defines_rate_for(hit: object, rate: float, revenue: float) -> bool:
@@ -701,7 +718,7 @@ def _defines_rate_for(hit: object, rate: float, revenue: float) -> bool:
 
 
 def ensure_applicable_rate_clause(question: str, selected: list, pool: list) -> list:
-    """Keep the rate clause that applies to the stated revenue (or general rate) in tax-rate and payable-tax questions."""
+    """Keep the rate clause that applies to the stated revenue, stated rate, or general rate."""
     q_norm = " ".join((question or "").lower().split())
     is_calc = bool(
         CALCULATION_QUESTION_RE.search(q_norm)
@@ -718,6 +735,7 @@ def ensure_applicable_rate_clause(question: str, selected: list, pool: list) -> 
         return selected
 
     revenue = _extract_labeled_vnd(q_norm, _REVENUE_LABEL)
+    stated_match = _STATED_RATE_RE.search(q_norm)
     selected_keys = {_hit_key(hit) for hit in selected}
 
     if revenue is not None:
@@ -727,8 +745,13 @@ def ensure_applicable_rate_clause(question: str, selected: list, pool: list) -> 
         if rate is None:
             return selected
         matches = lambda h: _defines_rate_for(h, rate, revenue)
+    elif stated_match is not None:
+        # Question already specifies a concrete rate (e.g. "thuế suất 15%") without revenue:
+        # match the clause defining that rate dynamically rather than forcing the general rate.
+        stated_rate = float(stated_match.group(1).replace(",", "."))
+        matches = lambda h: _defines_stated_rate(h, stated_rate)
     elif is_rate_q:
-        # General tax-rate question without revenue (e.g. "Thuế suất TNDN phổ thông là bao nhiêu?"):
+        # General tax-rate question without revenue or stated rate:
         # ensure the general rate definition clause is present in selected.
         matches = lambda h: _is_rate_definition_chunk(h)[0]
     else:

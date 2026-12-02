@@ -35,8 +35,12 @@ from app.modules.rag.context_expander import (
 )
 from app.modules.rag.reranker import (
     _FORM_CODE_RE,
+    _LINE_ITEM_CODE_RE,
     _cap_hits_per_document,
     _CrossEncoderReranker,
+    _hit_matches_form_codes,
+    _hit_matches_line_items,
+    _normalize_form_code,
     _prepare_rerank_query,
     _prepare_search_query,
     _reranker,
@@ -297,14 +301,15 @@ def _fetch_explicit_reference_hits(
 ) -> list:
     """
     Làn truy vấn đích danh: khi người dùng nêu rõ số hiệu văn bản (VD: 320/2025/NĐ-CP)
-    và/hoặc Điều, Khoản cụ thể -> tìm trực tiếp bằng filter metadata để không bị dense search làm trượt.
+    và/hoặc Điều, Khoản, mã mẫu biểu, mã chỉ tiêu cụ thể -> tìm trực tiếp bằng filter metadata để không bị dense search làm trượt.
     """
     asked_refs = extract_document_numbers(query or "")
     art_match = _EXPLICIT_ARTICLE_RE.search(query or "")
     clause_match = _EXPLICIT_CLAUSE_RE.search(query or "")
     form_codes = _FORM_CODE_RE.findall(query or "")
+    line_item_codes = {m.upper() for m in _LINE_ITEM_CODE_RE.findall(query or "")}
 
-    if not asked_refs and not art_match and not form_codes:
+    if not asked_refs and not art_match and not form_codes and not line_item_codes:
         return []
 
     base_filter = _build_temporal_filter(period_start, period_end, valid_at_end=False)
@@ -326,6 +331,8 @@ def _fetch_explicit_reference_hits(
                 )
             )
 
+    fetch_limit = _EXPLICIT_REF_LIMIT
+    asked_form_codes: set[str] = set()
     if art_match:
         art_num = art_match.group(1)
         must_conditions.append(
@@ -333,6 +340,7 @@ def _fetch_explicit_reference_hits(
         )
     elif form_codes:
         # Match both slash ("03-5/TNDN") and dot ("03-5.TNDN") appendix naming styles.
+        asked_form_codes = {_normalize_form_code(fc) for fc in form_codes}
         variants = []
         for fc in form_codes:
             slash_form = fc.replace(".", "/")
@@ -348,6 +356,16 @@ def _fetch_explicit_reference_hits(
                 ]
             )
         )
+        # Qdrant MatchText splits "03-5.TNDN" into tokens ["03", "5", "tndn"], which can match
+        # unrelated numbered items (e.g. "5. 03-3C.TNDN"). Fetch wider then post-filter exactly.
+        fetch_limit = _EXPLICIT_REF_LIMIT * 3
+    elif line_item_codes and not asked_refs:
+        # Line-item queries (e.g. "chỉ tiêu A1") live inside appendix form chunks.
+        must_conditions.append(
+            FieldCondition(key="article", match=MatchText(text="Phụ lục"))
+        )
+        fetch_limit = _EXPLICIT_REF_LIMIT * 3
+
     if clause_match:
         clause_num = clause_match.group(1)
         must_conditions.append(
@@ -357,15 +375,33 @@ def _fetch_explicit_reference_hits(
     explicit_filter = Filter(must=must_conditions)
     try:
         # Hạ ngưỡng score xuống 0.0 vì đã khớp cứng số hiệu văn bản / điều khoản
-        return TemporalRetriever._query(
+        hits = TemporalRetriever._query(
             query_vector,
             explicit_filter,
-            _EXPLICIT_REF_LIMIT,
+            fetch_limit,
             score_threshold=0.0,
         )
     except Exception:
         logger.debug("Explicit reference search failed", exc_info=True)
         return []
+
+    if asked_form_codes:
+        exact_hits = [h for h in hits if _hit_matches_form_codes(h, asked_form_codes)]
+        if exact_hits:
+            exact_hits.sort(
+                key=lambda h: (
+                    int((getattr(h, "payload", None) or {}).get("part_index") or 1) != 1,
+                    -(float(getattr(h, "score", 0.0) or 0.0)),
+                )
+            )
+            return exact_hits[:_EXPLICIT_REF_LIMIT]
+        return []
+
+    if line_item_codes and not asked_refs and not art_match:
+        matched_items = [h for h in hits if _hit_matches_line_items(h, line_item_codes)]
+        return matched_items[:_EXPLICIT_REF_LIMIT]
+
+    return hits[:_EXPLICIT_REF_LIMIT]
 
 
 class TemporalRetriever:

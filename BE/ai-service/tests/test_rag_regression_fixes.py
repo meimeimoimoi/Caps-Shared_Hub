@@ -278,5 +278,152 @@ class OfficialLetterAndInjectionTests(unittest.TestCase):
         )
 
 
+class FilingAndAppendixRegressionTests(unittest.TestCase):
+    def test_explicit_form_code_post_filter_rejects_list_index_collision(self):
+        from types import SimpleNamespace
+        from app.modules.rag.retriever import _fetch_explicit_reference_hits
+
+        wrong_hit = SimpleNamespace(
+            id="wrong",
+            score=0.72,
+            payload={
+                "document_number": "89/2026/TT-BTC",
+                "article": "Phụ lục I. Khai thuế mẫu 1-6 / 6. Mẫu biểu khai TNDN / 5. 03-3C.TNDN",
+                "part_index": 1,
+                "text_content": "Phụ lục 03-3C/TNDN ưu đãi khác tỉnh",
+            },
+        )
+        right_hit_p2 = SimpleNamespace(
+            id="right-p2",
+            score=0.60,
+            payload={
+                "document_number": "89/2026/TT-BTC",
+                "article": "Phụ lục I. Khai thuế mẫu 1-6 / 6. Mẫu biểu khai TNDN / 8. 03-5.TNDN",
+                "part_index": 2,
+                "text_content": "Bảng chỉ tiêu chi tiết phụ lục 03-5/TNDN",
+            },
+        )
+        right_hit_p1 = SimpleNamespace(
+            id="right-p1",
+            score=0.58,
+            payload={
+                "document_number": "89/2026/TT-BTC",
+                "article": "Phụ lục I. Khai thuế mẫu 1-6 / 6. Mẫu biểu khai TNDN / 8. 03-5.TNDN",
+                "part_index": 1,
+                "text_content": "Phụ lục 03-5/TNDN thu nhập từ chuyển nhượng bất động sản",
+            },
+        )
+        with patch(
+            "app.modules.rag.retriever.TemporalRetriever._query",
+            return_value=[wrong_hit, right_hit_p2, right_hit_p1],
+        ):
+            hits = _fetch_explicit_reference_hits(
+                "Khi nào doanh nghiệp phải lập phụ lục 03-5/TNDN?",
+                [0.1] * 4,
+                "2026-01-01",
+                "2026-12-31",
+            )
+        self.assertEqual([h.id for h in hits], ["right-p1", "right-p2"])
+
+    def test_reranker_prefers_primary_return_over_sub_schedule_and_keeps_line_items(self):
+        from types import SimpleNamespace
+        from app.modules.rag.reranker import _rerank_hits
+
+        sub_schedule = SimpleNamespace(
+            id="sub",
+            score=0.62,
+            payload={
+                "document_number": "89/2026/TT-BTC",
+                "article": "Phụ lục I. Khai thuế mẫu 1-6 / 6. Mẫu biểu khai TNDN / 12. 03-8B.TNDN",
+                "part_index": 1,
+                "text_content": "Bảng phân bổ số thuế TNDN phải nộp cho cơ sở sản xuất",
+            },
+        )
+        primary_form = SimpleNamespace(
+            id="primary",
+            score=0.60,
+            payload={
+                "document_number": "89/2026/TT-BTC",
+                "article": "Phụ lục I. Khai thuế mẫu 1-6 / 6. Mẫu biểu khai TNDN / 2. 03.TNDN",
+                "part_index": 1,
+                "text_content": "Tờ khai quyết toán thuế thu nhập doanh nghiệp mẫu 03/TNDN. Chỉ tiêu [A1] Tổng lợi nhuận kế toán trước thuế",
+            },
+        )
+        ranked_return = _rerank_hits(
+            "Quyết toán thuế TNDN năm 2026 dùng mẫu tờ khai nào?",
+            [sub_schedule, primary_form],
+            limit=2,
+            use_cross_encoder=False,
+        )
+        self.assertEqual(ranked_return[0].id, "primary")
+
+        ranked_line_item = _rerank_hits(
+            "Chỉ tiêu A1 trên tờ khai quyết toán thuế TNDN lấy từ đâu?",
+            [sub_schedule, primary_form],
+            limit=2,
+            use_cross_encoder=False,
+        )
+        self.assertEqual(ranked_line_item[0].id, "primary")
+
+    def test_fetch_neighbour_points_includes_leading_point_a_for_later_points(self):
+        from types import SimpleNamespace
+        from app.modules.rag.context_expander import fetch_neighbour_points
+
+        pt_a = SimpleNamespace(
+            id="a",
+            payload={
+                "document_number": "252/2026/NĐ-CP",
+                "article": "Điều 10",
+                "clause": "Khoản 5",
+                "point": "Điểm a",
+                "part_index": 1,
+                "text_content": "Chậm nhất là ngày cuối cùng của tháng thứ 03...",
+            },
+        )
+        pt_b = SimpleNamespace(
+            id="b",
+            payload={
+                "document_number": "252/2026/NĐ-CP",
+                "article": "Điều 10",
+                "clause": "Khoản 5",
+                "point": "Điểm b",
+                "part_index": 1,
+                "text_content": "Ngày thứ 45 kể từ ngày có quyết định giải thể...",
+            },
+        )
+        pt_c = SimpleNamespace(
+            id="c",
+            payload={
+                "document_number": "252/2026/NĐ-CP",
+                "article": "Điều 10",
+                "clause": "Khoản 5",
+                "point": "Điểm c",
+                "part_index": 1,
+                "text_content": "Chậm nhất là ngày cuối cùng của tháng thứ 04 đối với cá nhân...",
+            },
+        )
+        pt_d = SimpleNamespace(
+            id="d",
+            payload={
+                "document_number": "252/2026/NĐ-CP",
+                "article": "Điều 10",
+                "clause": "Khoản 5",
+                "point": "Điểm d",
+                "part_index": 1,
+                "text_content": "Trường hợp khác...",
+            },
+        )
+        fake_qdrant = SimpleNamespace(scroll=lambda **kwargs: ([pt_a, pt_b, pt_c, pt_d], None))
+        fake_filter_fn = lambda s, e, valid_at_end=False: SimpleNamespace(must=[])
+        added = fetch_neighbour_points(
+            [pt_c],
+            "2026-01-01",
+            "2026-12-31",
+            qdrant=fake_qdrant,
+            temporal_filter_fn=fake_filter_fn,
+        )
+        self.assertIn("a", [h.id for h in added])
+
+
 if __name__ == "__main__":
     unittest.main()
