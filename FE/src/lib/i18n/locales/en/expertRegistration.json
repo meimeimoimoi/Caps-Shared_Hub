@@ -192,6 +192,8 @@
     "send": "Send additional information",
     "sending": "Sending…",
     "saveAndReview": "Save and back to review",
+    "done": "Done",
+    "doneSection": "Finish editing {{section}}",
     "editShort": "Edit",
     "editSection": "Edit {{section}}"
   },

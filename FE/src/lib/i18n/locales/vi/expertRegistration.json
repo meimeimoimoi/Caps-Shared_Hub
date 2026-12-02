@@ -190,6 +190,8 @@
     "send": "Gửi thông tin bổ sung",
     "sending": "Đang gửi…",
     "saveAndReview": "Lưu và quay lại kiểm tra",
+    "done": "Xong",
+    "doneSection": "Xong phần {{section}}",
     "editShort": "Sửa",
     "editSection": "Sửa {{section}}"
   },

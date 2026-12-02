@@ -423,6 +423,8 @@ export default function ExpertApplicationPage() {
                       formErrors={formErrors}
                       onAgreedChange={toggleAgreed}
                       onEditStep={move}
+                      onUpdate={update}
+                      onToggleField={toggleField}
                       supplement={
                         supplementing
                           ? {
