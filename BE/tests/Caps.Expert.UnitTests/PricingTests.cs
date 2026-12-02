@@ -484,5 +484,7 @@ public sealed class PricingTests
         public void Enqueue(ExpertServiceAccessChangedEvent message, DateTimeOffset now) { }
 
         public void Enqueue(ExpertExcuseRequestedEvent message, DateTimeOffset now) { }
+
+        public void Enqueue(ExpertApplicationSupplementedEvent message, DateTimeOffset now) { }
     }
 }

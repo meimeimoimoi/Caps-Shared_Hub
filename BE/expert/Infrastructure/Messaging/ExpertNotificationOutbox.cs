@@ -35,6 +35,14 @@ public sealed class ExpertNotificationOutbox(ExpertDbContext db) : IExpertNotifi
     public void Enqueue(ExpertExcuseRequestedEvent message, DateTimeOffset now) =>
         Add(message.Id, nameof(ExpertExcuseRequestedEvent), JsonSerializer.Serialize(message), now);
 
+    public void Enqueue(ExpertApplicationSupplementedEvent message, DateTimeOffset now) =>
+        Add(
+            message.Id,
+            nameof(ExpertApplicationSupplementedEvent),
+            JsonSerializer.Serialize(message),
+            now
+        );
+
     public void Enqueue(PlatformFeeChangeAnnouncedEvent message, DateTimeOffset now) =>
         Add(
             message.Id,

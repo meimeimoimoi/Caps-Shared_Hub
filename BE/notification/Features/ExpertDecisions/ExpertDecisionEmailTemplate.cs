@@ -432,6 +432,36 @@ public static class ExpertDecisionEmailTemplate
         return Render(copy, "Quản trị viên", email, m.OccurredAt, link, []);
     }
 
+    public static Content BuildSupplementAlert(
+        ExpertApplicationSupplementedEvent m,
+        string email,
+        string link
+    )
+    {
+        var copy = new Copy(
+            $"Hồ sơ chuyên gia đã được bổ sung – {Brand}",
+            "Hồ sơ bạn yêu cầu đã được bổ sung",
+            $"{m.ExpertName ?? "Chuyên gia"} đã gửi thông tin bổ sung theo yêu cầu của bạn. Hồ sơ vẫn do bạn giữ, mời bạn mở để đánh giá tiếp.",
+            "Mở hồ sơ"
+        );
+        return Render(copy, "Người đánh giá", email, m.OccurredAt, link, []);
+    }
+
+    public static Content BuildFinalApprovalAlert(
+        ExpertCompetencyDecidedEvent m,
+        string email,
+        string link
+    )
+    {
+        var copy = new Copy(
+            $"Hồ sơ chờ phê duyệt cuối – {Brand}",
+            "Có hồ sơ năng lực chờ phê duyệt cuối",
+            $"{m.DisplayName} đã đạt đánh giá năng lực cho dịch vụ {m.ServiceName}. Hồ sơ đang chờ System Admin phê duyệt cuối để mở dịch vụ.",
+            "Mở hàng đợi phê duyệt"
+        );
+        return Render(copy, "Quản trị viên", email, m.DecidedAt, link, []);
+    }
+
     private static (Copy Copy, string Label) ForAccess(string change, string service) =>
         change switch
         {
