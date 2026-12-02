@@ -33,6 +33,28 @@ LEGAL_FIELD_KEYWORDS = (
 )
 
 
+# A template field may declare what it means (semanticRole); each role reads through one key of its group above.
+ROLE_LOOKUP_KEY = {
+    "revenue": "revenue",
+    "profit_before_tax": "profitbeforetax",
+    "deductible_expense": "deductibleexpense",
+    "non_deductible_expense": "nondeductible",
+    "expense_amount": "expenseamount",
+    "assessable_income": "assessableincome",
+    "exempt_income": "exemptincome",
+    "loss_carryforward": "losscarriedforward",
+    "taxable_income": "taxableincome",
+    "tax_rate": "taxrate",
+    "tax_amount": "taxamount",
+}
+
+# Who fills a field (fillMode); a field without one keeps the older guessing.
+USER_INPUT = "user_input"
+COMPUTED = "computed"
+LEGAL_BASIS = "legal_basis"
+AI_NARRATIVE = "ai_narrative"
+
+
 def canonical_key(name: Any) -> str:
     return re.sub(r"[^a-z0-9]", "", str(name or "").strip().lower())
 
@@ -64,6 +86,28 @@ def extract_template_fields(template_schema: Any) -> list[dict[str, Any]]:
                 fields.append(field_obj)
             return fields
     return []
+
+
+def field_lookup_key(field: dict[str, Any]) -> str:
+    """The key a field is matched by: its declared role's key, otherwise its id as written."""
+    return ROLE_LOOKUP_KEY.get(str(field.get("semanticRole") or "")) or canonical_key(
+        field.get("id") or field.get("name") or field.get("key")
+    )
+
+
+def with_role_keys(snapshot: dict[str, Any], template_schema: Any) -> dict[str, Any]:
+    """The snapshot with each role-tagged value also under its role's key, first so a declared role beats id guessing.
+
+    Only for figure lookups: the result must not reach the prompt or the draft.
+    """
+    aliased: dict[str, Any] = {}
+    for field in extract_template_fields(template_schema):
+        key = ROLE_LOOKUP_KEY.get(str(field.get("semanticRole") or ""))
+        value = (snapshot or {}).get(str(field.get("id") or ""))
+        # Several expense lines share a role; the first one with a value is read
+        if key and key not in aliased and is_non_empty_value(value):
+            aliased[key] = value
+    return {**aliased, **{k: v for k, v in (snapshot or {}).items() if k not in aliased}}
 
 
 def is_legal_basis_field(field: dict[str, Any]) -> bool:
@@ -104,10 +148,7 @@ def lookup_numeric_by_keys(snapshot: dict[str, Any], target_keys: set[str]) -> f
 
 def draft_involves_tax_rate(snapshot_data: dict, template_schema: Any) -> bool:
     target_keys = TAX_AMOUNT_KEYS | TAX_RATE_KEYS | TAXABLE_INCOME_KEYS | ASSESSABLE_INCOME_KEYS | PROFIT_BEFORE_TAX_KEYS
-    if any(
-        canonical_key(f.get("id") or f.get("name") or f.get("key")) in target_keys
-        for f in extract_template_fields(template_schema)
-    ):
+    if any(field_lookup_key(f) in target_keys for f in extract_template_fields(template_schema)):
         return True
     return isinstance(snapshot_data, dict) and any(
         canonical_key(k) in target_keys for k in snapshot_data.keys()
