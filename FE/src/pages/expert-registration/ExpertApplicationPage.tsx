@@ -24,6 +24,7 @@ import { useRegistrationForm } from '../../features/expert-registration/hooks/us
 import { useApplicationLifecycle } from '../../features/expert-registration/hooks/useApplicationLifecycle'
 import { useExpertApplication } from '../../features/expert-registration/hooks/useExpertApplication'
 import { useQualificationOverview } from '@/features/expert-qualifications/hooks/useQualifications'
+import { criterionOf } from '../../features/expert-registration/api/applicationApi'
 import type { Stage } from '../../features/expert-registration/types'
 import { ApplicationProgressRail } from '../../features/expert-registration/components/ApplicationProgressRail'
 import { expertPageCls } from './expertPageClass'
@@ -133,6 +134,15 @@ export default function ExpertApplicationPage() {
   useEffect(() => {
     if (supplement && application && !supplementing) cancelSupplement()
   }, [supplement, application, supplementing, cancelSupplement])
+  // Evidence groups the reviewer asked to supplement, with their note; the other groups are locked
+  const requested: Record<string, string> | undefined = supplementing
+    ? Object.fromEntries(
+        eligibilityIssues.flatMap((i) => {
+          const c = criterionOf(i.code)
+          return c ? [[c, i.note]] : []
+        })
+      )
+    : undefined
   const wizardBodyRef = useWizardMotion(step, showWizard)
   const visibleNotice =
     [notice, lifecycleNotice].find(Boolean) ?? ''
@@ -270,7 +280,13 @@ export default function ExpertApplicationPage() {
                   onBack: cancelSupplement,
                   onSubmit: submitSupplement,
                 }}
-                onRequestSupplement={requestSupplement}
+                // The reviewer asks for evidence: open on the documents step, the details stay one step back
+                onRequestSupplement={() => {
+                  requestSupplement()
+                  move(DOCUMENTS_STEP)
+                  const first = Object.keys(requested ?? {})[0]
+                  if (first) setActiveCriterion(first)
+                }}
               />
               <aside className="expert-status-profile">
                 <div className="expert-status-profile-heading">
@@ -383,6 +399,7 @@ export default function ExpertApplicationPage() {
                       agreed={agreed}
                       onAgreedChange={toggleAgreed}
                       requiredEvidence={application?.requiredEvidence ?? []}
+                      requested={requested}
                       formErrors={formErrors}
                       activeCriterion={activeCriterion}
                       files={files}

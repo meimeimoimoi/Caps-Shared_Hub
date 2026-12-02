@@ -44,6 +44,8 @@ builder.Services.AddCapsMessaging(
         x.AddConsumer<ReviewCaseExtensionDecidedConsumer>();
         x.AddConsumer<ExpertExcuseRequestedConsumer>();
         x.AddConsumer<ExpertViolationRecordedConsumer>();
+        x.AddConsumer<ExpertApplicationSupplementedConsumer>();
+        x.AddConsumer<FinalApprovalAlertConsumer>();
         x.AddConsumer<AuditRecordedConsumer>();
     }
 );

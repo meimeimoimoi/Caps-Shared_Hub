@@ -22,6 +22,7 @@ public sealed class AddEvidenceHandler(
     IApplicantLock locks,
     IApplicationLoader loader,
     IExpertEvidenceRepository evidences,
+    IEligibilityCheckRepository eligibility,
     IObjectStorage storage,
     IApplicationDescriber describer,
     IScreeningWakeup wakeup,
@@ -44,27 +45,29 @@ public sealed class AddEvidenceHandler(
         await locks.AcquireAsync(command.Applicant.UserId, ct);
         var (profile, application) = await loader.OpenOrCreateAsync(command.Applicant, ct);
         application.EnsureAcceptsFile(supplement);
-        if (command.Code == ApplicationRules.CvCode)
+        if (application.NeedsInformation)
         {
-            // Check stored bytes, not names, under the applicant lock to serialize repeated uploads.
-            var contentHash = SHA256.HashData(command.Content);
-            var existingFiles = await evidences.ListAsync(application.Id, ct);
-            foreach (
-                var existing in existingFiles.Where(x =>
-                    x.EvidenceType == ApplicationRules.CvCode
-                    && !x.IsLink
-                    && x.SizeBytes == command.Content.Length
-                )
+            ApplicationRules.EnsureGroupRequested(
+                command.Code,
+                await eligibility.ListLatestAsync(application.Id, ct)
+            );
+        }
+        // Check stored bytes, not names, under the applicant lock to serialize repeated uploads.
+        // Any group: the same file is never evidence twice in one application
+        var contentHash = SHA256.HashData(command.Content);
+        var existingFiles = await evidences.ListAsync(application.Id, ct);
+        foreach (
+            var existing in existingFiles.Where(x =>
+                !x.IsLink && x.SizeBytes == command.Content.Length
             )
-            {
-                await using var stream = await storage.OpenAsync(existing.FileUrl, ct);
-                var existingHash = await SHA256.HashDataAsync(stream, ct);
-                if (contentHash.AsSpan().SequenceEqual(existingHash))
-                    throw ExpertErrors.EvidenceDuplicate();
-            }
+        )
+        {
+            await using var stream = await storage.OpenAsync(existing.FileUrl, ct);
+            var existingHash = await SHA256.HashDataAsync(stream, ct);
+            if (contentHash.AsSpan().SequenceEqual(existingHash))
+                throw ExpertErrors.EvidenceDuplicate();
         }
         ApplicationRules.EnsureRoomForFile(await evidences.CountAsync(application.Id, ct));
-
         var now = clock.GetUtcNow();
         var evidence = ExpertEvidence.Create(
             application,

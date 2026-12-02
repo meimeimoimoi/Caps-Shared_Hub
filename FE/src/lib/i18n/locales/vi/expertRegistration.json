@@ -29,7 +29,7 @@
     "phoneInvalid": "Sử dụng số điện thoại Việt Nam.",
     "expertise": "Chọn ít nhất một lĩnh vực chuyên môn.",
     "cv": "Tải CV hoặc thêm liên kết CV công khai để tiếp tục.",
-    "duplicateCv": "CV này đã có trong hồ sơ. Vui lòng chọn file có nội dung khác.",
+    "duplicateCv": "File hoặc liên kết này đã có trong hồ sơ. Vui lòng chọn tài liệu có nội dung khác.",
     "file": "Không thể thêm các file đã chọn. Chọn file PDF, JPG hoặc PNG, mỗi file không quá 10 MB.",
     "confirmed": "Xác nhận thông tin hồ sơ là chính xác trước khi tiếp tục.",
     "supplement": "Thêm tài liệu hoặc nội dung giải thích."
@@ -289,6 +289,9 @@
     "cvHelp": "CV là thông tin tự khai, giúp người đánh giá đối chiếu kinh nghiệm của bạn. Bằng chứng chuyên môn được nộp ở bước tiếp theo."
   },
   "documents": {
+    "supplementRequested": "Cần bổ sung",
+    "supplementNote": "Người đánh giá yêu cầu bổ sung: {{note}}",
+    "lockedGroup": "Nhóm này không được yêu cầu bổ sung nên đã khóa.",
     "sectionTitle": "Tài liệu chứng minh năng lực",
     "navigationTitle": "Chọn nhóm tài liệu",
     "navigationHint": "Hai nhóm bắt buộc, một nhóm tùy chọn.",

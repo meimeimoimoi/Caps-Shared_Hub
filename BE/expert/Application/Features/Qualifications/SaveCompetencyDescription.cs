@@ -20,6 +20,7 @@ public sealed class SaveCompetencyDescriptionHandler(
     IApplicantLock locks,
     IQualificationRepository qualifications,
     ICompetencyEvidenceRepository competencyEvidence,
+    ICompetencyAssessmentRepository assessments,
     IQualificationDescriber describer,
     IUnitOfWork unitOfWork,
     TimeProvider clock
@@ -40,6 +41,15 @@ public sealed class SaveCompetencyDescriptionHandler(
             ?? throw ExpertErrors.QualificationNotFound();
         if (!qualification.AcceptsEvidence)
             throw ExpertErrors.QualificationLocked(qualification.Status);
+        if (!qualification.AcceptsEvidence)
+            throw ExpertErrors.QualificationLocked(qualification.Status);
+        if (qualification.NeedsInformation)
+        {
+            CompetencyEvidenceRules.EnsureRequested(
+                [code],
+                await assessments.ListLatestAsync(qualification.Id, ct)
+            );
+        }
         var now = clock.GetUtcNow();
         var existing = await competencyEvidence.FindDescriptionAsync(qualification.Id, code, ct);
         if (existing != null && text == null)

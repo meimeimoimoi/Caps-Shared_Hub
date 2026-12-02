@@ -55,6 +55,20 @@ public static class ExpertErrors
             "Supplementary files are only accepted when more information is requested."
         );
 
+    public static AppException EvidenceGroupNotRequested() =>
+        new(
+            ErrorType.Validation,
+            "EVIDENCE_GROUP_NOT_REQUESTED",
+            "This evidence group was not asked for more information."
+        );
+
+    public static AppException CompetencyNotRequested() =>
+        new(
+            ErrorType.Validation,
+            "COMPETENCY_NOT_REQUESTED",
+            "This competency was not asked for more information."
+        );
+
     public static AppException EvidenceRequired() =>
         new(ErrorType.Validation, "EVIDENCE_REQUIRED", "File is required.");
 
@@ -82,7 +96,7 @@ public static class ExpertErrors
         new(ErrorType.NotFound, "EVIDENCE_NOT_FOUND", "File not found.");
 
     public static AppException EvidenceDuplicate() =>
-        new(ErrorType.Conflict, "EVIDENCE_DUPLICATE", "This CV has already been uploaded.");
+        new(ErrorType.Conflict, "EVIDENCE_DUPLICATE", "This file or link has already been added.");
 
     public static AppException EvidenceLocked() =>
         new(ErrorType.Conflict, "EVIDENCE_LOCKED", "Submitted files cannot be removed.");

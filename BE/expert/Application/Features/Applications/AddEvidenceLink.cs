@@ -15,6 +15,7 @@ public sealed class AddEvidenceLinkHandler(
     IApplicantLock locks,
     IApplicationLoader loader,
     IExpertEvidenceRepository evidences,
+    IEligibilityCheckRepository eligibility,
     IApplicationDescriber describer,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
@@ -40,8 +41,15 @@ public sealed class AddEvidenceLinkHandler(
         await locks.AcquireAsync(command.Applicant.UserId, ct);
         var (profile, application) = await loader.OpenOrCreateAsync(command.Applicant, ct);
         application.EnsureAcceptsFile(command.Code == ApplicationRules.SupplementCode);
+        if (application.NeedsInformation)
+        {
+            ApplicationRules.EnsureGroupRequested(
+                command.Code,
+                await eligibility.ListLatestAsync(application.Id, ct)
+            );
+        }
         var existing = await evidences.ListAsync(application.Id, ct);
-        if (existing.Any(x => x.EvidenceType == command.Code && x.SourceUrl == url))
+        if (existing.Any(x => x.SourceUrl == url))
             throw ExpertErrors.EvidenceDuplicate();
         ApplicationRules.EnsureRoomForFile(existing.Count);
 

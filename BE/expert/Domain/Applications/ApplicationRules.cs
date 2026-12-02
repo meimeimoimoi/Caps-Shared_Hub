@@ -92,6 +92,19 @@ public static class ApplicationRules
             throw ExpertErrors.EvidenceLimit(MaxFilesPerApplication);
     }
 
+    /// <summary>While supplementing, an EV group takes new evidence only when Gate 1 raised it (FAIL or
+    /// NEED_MORE_INFORMATION); CV and SUPPLEMENT stay open.</summary>
+    public static void EnsureGroupRequested(string code, IEnumerable<EligibilityCheck> latest)
+    {
+        if (
+            EligibilityCriteria.Codes.Contains(code)
+            && !latest.Any(c => c.Criterion == code && EligibilityCriteria.IsIssue(c.Result))
+        )
+        {
+            throw ExpertErrors.EvidenceGroupNotRequested();
+        }
+    }
+
     /// <summary>Validates an uploaded file; returns the content type detected from its bytes.</summary>
     public static string ValidateFile(string code, byte[] content)
     {

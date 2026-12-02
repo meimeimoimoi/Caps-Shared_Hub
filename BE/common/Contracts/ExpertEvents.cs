@@ -141,3 +141,16 @@ public sealed record ExpertExcuseRequestedEvent(
     int FileCount,
     DateTimeOffset OccurredAt
 );
+
+/// <summary>
+/// The applicant answered a Gate 1 request for more information. Published by the expert service; the
+/// notification service tells the reviewer who asked (the claim holder) in the app.
+/// </summary>
+public sealed record ExpertApplicationSupplementedEvent(
+    Guid Id,
+    Guid ReviewerUserId,
+    Guid ApplicationId,
+    string? ExpertName,
+    DateTimeOffset OccurredAt,
+    string? ReviewerEmail
+);

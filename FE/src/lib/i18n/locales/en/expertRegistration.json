@@ -29,7 +29,7 @@
     "phoneInvalid": "Use a Vietnamese number.",
     "expertise": "Select at least one area of expertise.",
     "cv": "Upload your CV or add a public CV link to continue.",
-    "duplicateCv": "This CV is already in your application. Please choose a file with different content.",
+    "duplicateCv": "This file or link is already in your application. Please choose a document with different content.",
     "file": "This file selection could not be added. Choose PDF, JPG or PNG files, each no larger than 10 MB.",
     "confirmed": "Confirm that your application is accurate before continuing.",
     "supplement": "Add a document or an explanation."
@@ -291,6 +291,9 @@
     "cvHelp": "Your CV is self-declared and helps the reviewer check your experience. Professional evidence is uploaded in the next step."
   },
   "documents": {
+    "supplementRequested": "Needs more information",
+    "supplementNote": "The reviewer asked for more: {{note}}",
+    "lockedGroup": "This group was not asked for more information, so it is locked.",
     "sectionTitle": "Evidence of eligibility and expertise",
     "navigationTitle": "Choose an evidence group",
     "navigationHint": "Two required groups and one optional group.",

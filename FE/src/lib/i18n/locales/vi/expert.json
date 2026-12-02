@@ -708,6 +708,8 @@
       "EVIDENCE_REQUIRED": "Chọn một tệp để tải lên.",
       "EVIDENCE_TOO_LARGE": "Tệp phải nhỏ hơn 10 MB.",
       "EVIDENCE_INVALID_TYPE": "Chỉ nhận tệp PDF, PNG hoặc JPG.",
+      "EVIDENCE_DUPLICATE": "Tệp này đã được tải lên cho dịch vụ; dùng \"Gắn thêm năng lực\" ở tệp đã có thay vì tải lại.",
+      "COMPETENCY_NOT_REQUESTED": "Năng lực này không được yêu cầu bổ sung.",
       "EVIDENCE_LIMIT": "Đã đạt số tài liệu tối đa cho dịch vụ này.",
       "EVIDENCE_LOCKED": "Minh chứng đã nộp không thể xóa hoặc bỏ năng lực đã gắn.",
       "QUALIFICATION_LOCKED": "Hồ sơ không ở bước nhận minh chứng; tải lại trang.",
@@ -758,6 +760,9 @@
       }
     },
     "evidence": {
+      "supplementRequested": "Cần bổ sung",
+      "supplementNote": "Người đánh giá yêu cầu bổ sung: {{note}}",
+      "lockedCompetency": "Năng lực này không được yêu cầu bổ sung nên đã khóa.",
       "title": "Minh chứng năng lực",
       "help": "Mỗi tài liệu gắn với một hoặc nhiều năng lực; một tài liệu dùng được cho nhiều năng lực. Nhận PDF, JPG, PNG (tối đa 10 MB) hoặc đường dẫn công khai. Không bắt buộc đủ 5 năng lực; người đánh giá có thể yêu cầu bổ sung.",
       "mask": "Che thông tin khách hàng (tên, mã số thuế, số tiền nếu cần) trước khi tải lên.",

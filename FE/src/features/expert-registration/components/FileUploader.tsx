@@ -292,7 +292,7 @@ export function FileUploader({
                   )}
                 </span>
               </span>
-              {f.canRemove && !f.uploading && (
+              {!disabled && f.canRemove && !f.uploading && (
                 <button
                   type="button"
                   className="expert-file-item-remove"
