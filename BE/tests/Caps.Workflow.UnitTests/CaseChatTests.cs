@@ -94,6 +94,17 @@ public sealed class CaseChatTests
         Assert.Equal(reviewCase.Id, fromExpert.ReviewCaseId);
     }
 
+    [Theory]
+    [InlineData("Mail me at chau.test@gmail.com please", "Mail me at [đã ẩn liên hệ] please")]
+    [InlineData("Call 0912345678 or 091 234 5678", "Call [đã ẩn liên hệ] or [đã ẩn liên hệ]")]
+    [InlineData("Zalo +84912345678", "Zalo [đã ẩn liên hệ]")]
+    [InlineData(
+        "Fee 2.000.000 for 2026, code 0101234567",
+        "Fee 2.000.000 for 2026, code 0101234567"
+    )]
+    public void Contact_details_are_hidden(string sent, string stored) =>
+        Assert.Equal(stored, CaseMessage.Post(Case(), Client, sent, Now).Content);
+
     [Fact]
     public void Someone_outside_the_case_is_told_it_does_not_exist() =>
         Assert.Equal(
