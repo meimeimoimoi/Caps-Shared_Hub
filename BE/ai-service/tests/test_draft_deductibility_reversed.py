@@ -1,4 +1,4 @@
-"""A letter explaining a non-deductible expense must not ask for it to be deducted (SH-01)."""
+"""A letter explaining a non-deductible expense must not ask for it to be deducted."""
 
 from pathlib import Path
 import sys
