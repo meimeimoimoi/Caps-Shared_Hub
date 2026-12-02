@@ -756,6 +756,15 @@ _REF_POINT_RE = re.compile(r"\bđiểm\s+([a-zđ]\d*)\b", re.IGNORECASE)
 _REF_MONTH_RE = re.compile(r"\b(?:tháng|quý)\s*$", re.IGNORECASE)
 # A reference belongs to the sentence it is written in.
 _REF_SENTENCE_BREAK_RE = re.compile(r"(?:[.;!?]\s|\n)")
+# Article, clause and point written right after the document number: "89/2026/TT-BTC, Điều 12, Khoản 3".
+_REF_TRAILING_PARTS_RE = re.compile(
+    r"(?:\s*,?\s*(?:điều\s+\d+|khoản\s+\d+|điểm\s+[a-zđ]\d*)\b)+", re.IGNORECASE
+)
+_REF_NEXT_DOCUMENT_RE = re.compile(
+    r"\s*,?\s*(?:của|tại)\s+(?:luật|nghị\s+định|thông\s+tư|quyết\s+định|nghị\s+quyết)\b", re.IGNORECASE
+)
+# Sentences are cut at their end only: a ";" inside one separates items of the same sentence.
+_SENTENCE_END_SPLIT_RE = re.compile(r"(?<=[.!?])\s+|\n+")
 
 # (document "number/year", article, clause or None, point or None)
 ArticleRef = tuple[str, str, str | None, str | None]
@@ -767,7 +776,10 @@ def _last_number(pattern: re.Pattern[str], text: str) -> str | None:
 
 
 def _article_refs(text: str) -> list[tuple[ArticleRef, str]]:
-    """References that name an article and a document number, such as "Điều 9, Khoản 2, Điểm b ... 67/2025/QH15"."""
+    """References that name an article and a document number.
+
+    Either order: "Điều 9, Khoản 2, Điểm b ... 67/2025/QH15" or "89/2026/TT-BTC, Điều 12, Khoản 3".
+    """
     refs: list[tuple[ArticleRef, str]] = []
     previous_end = 0
     for match in _REF_DOCUMENT_RE.finditer(text or ""):
@@ -777,6 +789,13 @@ def _article_refs(text: str) -> list[tuple[ArticleRef, str]]:
             continue
         breaks = list(_REF_SENTENCE_BREAK_RE.finditer(before))
         segment = before[breaks[-1].end() :] if breaks else before
+        if _REF_ARTICLE_RE.search(segment) is None:
+            after = _REF_TRAILING_PARTS_RE.match(text, match.end())
+            # "…, Điều 5 của Luật …" names the article of the document written next, not of this one.
+            if after is None or _REF_NEXT_DOCUMENT_RE.match(text, after.end()):
+                continue
+            segment = after.group(0)
+            previous_end = after.end()
         article = _last_number(_REF_ARTICLE_RE, segment)
         if article is None:
             continue
@@ -900,7 +919,7 @@ def remove_ungrounded_article_refs(
     cleaned = dict(draft_content)
     changed = False
     for key in _model_written_fields(draft_content, snapshot_data, template_schema):
-        sentences = re.split(r"(?<=[.;!?])\s+", draft_content[key])
+        sentences = _SENTENCE_END_SPLIT_RE.split(draft_content[key])
         kept = [
             s for s in sentences if not any(_is_invented_article(ref, grounded, documents) for ref, _ in _article_refs(s))
         ]

@@ -17,7 +17,10 @@ from app.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
 from app.modules.drafting.calculation_note import build_calculation_note  # noqa: E402
 from app.modules.drafting.tax_calculator import derive_cit_calculation  # noqa: E402
-from app.modules.drafting.validators import find_ungrounded_article_refs  # noqa: E402
+from app.modules.drafting.validators import (  # noqa: E402
+    find_ungrounded_article_refs,
+    remove_ungrounded_article_refs,
+)
 
 RATE_LAW = (
     "Thuế suất thuế thu nhập doanh nghiệp là 20%, trừ trường hợp quy định tại khoản 2, khoản 3 Điều này. "
@@ -194,6 +197,30 @@ class UngroundedArticleRefTests(unittest.TestCase):
 
     def test_unretrieved_document_is_left_to_the_fabricated_basis_check(self):
         self.assertEqual(self._refs([_hit("Khác", "320/2025/NĐ-CP", "Điều 9")]), [])
+
+    def test_article_written_after_the_document_number_is_checked(self):
+        refs = find_ungrounded_article_refs(
+            {"can_cu_phap_ly": "Căn cứ Thông tư số 89/2026/TT-BTC, Điều 12, Khoản 3 quy định về việc kê khai."},
+            {},
+            [],
+            [],
+            [FORM_HIT],
+        )
+        self.assertEqual(refs, ["Khoản 3, Điều 12 89/2026/TT-BTC"])
+
+    def test_article_followed_by_of_the_next_law_belongs_to_that_law(self):
+        text = "Theo Luật 67/2025/QH15, Điều 5, Khoản 2 của Luật Quản lý thuế số 108/2025/QH15, tiền phạt do cơ quan thuế quản lý."
+        hits = [_hit("Phạm vi", "108/2025/QH15", "Điều 5", "Khoản 2"), _hit("Chi phí", "67/2025/QH15", "Điều 9")]
+        self.assertEqual(find_ungrounded_article_refs({"can_cu_phap_ly": text}, {}, [], [], hits), [])
+
+    def test_removal_drops_the_whole_sentence_across_semicolons(self):
+        text = (
+            "Theo Điều 10, Khoản 1 Thông tư số 89/2026/TT-BTC, các khoản chi không được trừ gồm: thuế A; thuế B; thuế C. "
+            "Thuế suất áp dụng theo dữ liệu đầu vào."
+        )
+        cleaned, changed = remove_ungrounded_article_refs({"can_cu_phap_ly": text}, {}, [], [], [FORM_HIT])
+        self.assertTrue(changed)
+        self.assertEqual(cleaned["can_cu_phap_ly"], "Thuế suất áp dụng theo dữ liệu đầu vào.")
 
     def test_month_is_not_a_document_number(self):
         refs = find_ungrounded_article_refs(
