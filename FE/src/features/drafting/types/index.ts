@@ -132,6 +132,7 @@ export interface ExportResult {
   status: 'SUCCEEDED' | 'PENDING_RECONCILIATION'
   draftVersionId: string
   filename?: string
+  blob?: Blob
   text?: string
   downloadUrl?: string
   message: string
