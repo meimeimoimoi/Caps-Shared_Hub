@@ -303,6 +303,8 @@ public sealed class CompetencyDecisionTests
         );
 
         CompetencyEvidenceRules.EnsureRequested(["C3"], decision.Assessments);
+        // A re-registration after FAIL has no decision of its own: nothing is locked
+        CompetencyEvidenceRules.EnsureRequested(["C1"], []);
         Assert.Equal(
             "COMPETENCY_NOT_REQUESTED",
             Errors.CodeOf(() =>

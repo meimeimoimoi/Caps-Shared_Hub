@@ -91,12 +91,17 @@ public static class CompetencyEvidenceRules
     }
 
     /// <summary>While more information is requested, only competencies the latest decision did not pass take
-    /// new evidence, ties or descriptions.</summary>
+    /// new evidence, ties or descriptions. A re-registration after FAIL has no decision of its own yet, so every
+    /// competency stays open (BR-E22).</summary>
     public static void EnsureRequested(
         IEnumerable<string> codes,
-        IEnumerable<CompetencyAssessment> latest
+        IReadOnlyCollection<CompetencyAssessment> latest
     )
     {
+        if (latest.Count == 0)
+        {
+            return;
+        }
         var open = latest
             .Where(x => x.Result != CompetencyCriteria.Pass)
             .Select(x => x.Competency)
