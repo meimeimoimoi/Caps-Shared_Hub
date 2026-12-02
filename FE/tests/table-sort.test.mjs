@@ -172,6 +172,7 @@ test('escrow retrieval includes every server page before sorting', async () => {
     '@/lib/i18n': {},
     '../constants': {},
     '@/features/marketplace/api/marketplaceApi': {},
+    '@/features/review-case/mapper': { caseCode: (id) => id },
     './escrowMappers': { toEscrow: (row) => row },
   })
   const rows = await getEscrows()

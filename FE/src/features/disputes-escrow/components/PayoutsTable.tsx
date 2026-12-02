@@ -20,6 +20,7 @@ import {
 } from '../api/payoutsApi'
 import { usePayouts } from '../hooks/usePayouts'
 import { ManualPayoutPanel, type ManualMode } from './ManualPayoutPanel'
+import { caseCode } from '@/features/review-case/mapper'
 
 const headCls =
   'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold'
@@ -143,7 +144,7 @@ export function PayoutsTable() {
         )}
         {p.reviewCaseId && (
           <span className="num text-fg-muted mt-1 block text-xs">
-            {t('payouts.signals.case', { id: p.reviewCaseId.slice(0, 8) })}
+            {t('payouts.signals.case', { id: caseCode(p.reviewCaseId) })}
           </span>
         )}
       </>

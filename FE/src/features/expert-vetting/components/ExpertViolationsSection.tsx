@@ -10,6 +10,7 @@ import { adminKeys } from '../api/queryKeys'
 import type { ExpertViolation } from '../types'
 import { formatDateTime } from '../utils/applications'
 import { ExcuseFiles } from './ExcuseFiles'
+import { caseCode } from '@/features/review-case/mapper'
 
 /* Rules of 2026-11-20: points count 90 days; 6 hide the expert, 9 suspend every approved service */
 export function ExpertViolationsSection({ expertId }: { expertId: string }) {
@@ -61,7 +62,7 @@ export function ExpertViolationsSection({ expertId }: { expertId: string }) {
                   </span>
                 </p>
                 <p className="text-fg-muted num mt-0.5 text-xs">
-                  {t('experts.violations.case', { id: v.reviewCaseId.slice(0, 8).toUpperCase() })}
+                  {t('experts.violations.case', { id: caseCode(v.reviewCaseId) })}
                   {' · '}
                   {v.excusedAt
                     ? t('experts.violations.excused', { reason: v.excusedReason })
@@ -168,7 +169,7 @@ export function ExcuseDialog({
       title={t('experts.violations.excuseTitle')}
       description={t('experts.violations.excuseBody', {
         kind: t(`experts.violations.kind.${violation.kind}`),
-        id: violation.reviewCaseId.slice(0, 8).toUpperCase(),
+        id: caseCode(violation.reviewCaseId),
       })}
       onClose={onClose}
       preventClose={pending}

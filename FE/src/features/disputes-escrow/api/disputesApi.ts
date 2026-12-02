@@ -6,6 +6,7 @@ import { DISPUTE_OUTCOME } from '../constants'
 import { getPublicExpert } from '@/features/marketplace/api/marketplaceApi'
 import type { Dispute, DisputeDecisionInput, Escrow } from '../types'
 import { toEscrow, type EscrowDto } from './escrowMappers'
+import { caseCode } from '@/features/review-case/mapper'
 
 /* The demo reads fixtures (cloned so React Query sees new data) and its mutations edit them in place.
  * Disputes use the workflow service, escrows the billing service. */
@@ -102,7 +103,7 @@ function toDispute(x: AdminDisputeDto, expert: string): Dispute {
       : d.reason
   return {
     id: x.reviewCaseId,
-    code: x.reviewCaseId.slice(0, 8).toUpperCase(),
+    code: caseCode(x.reviewCaseId),
     kind: 'DELIVERY_ISSUE',
     client: x.requesterEmail ?? undefined,
     clientUserId: x.requesterUserId,

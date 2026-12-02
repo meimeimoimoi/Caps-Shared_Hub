@@ -18,6 +18,7 @@ import {
   type ExpertReport,
 } from '../api/disputesApi'
 import { disputesKeys } from '../api/queryKeys'
+import { caseCode } from '@/features/review-case/mapper'
 
 const MIN_OUTCOME = 10
 
@@ -143,7 +144,7 @@ function ReportItem({
           </Link>
         </dd>
         <dt className="text-fg-muted">{t('disputes.col.caseId')}</dt>
-        <dd className="num">{r.reviewCaseId.slice(0, 8)}</dd>
+        <dd className="num">{caseCode(r.reviewCaseId)}</dd>
         <dt className="text-fg-muted">{t('reports.at')}</dt>
         <dd className="num">{at(r.createdAt)}</dd>
         <dt className="text-fg-muted">{t('reports.reason')}</dt>

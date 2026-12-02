@@ -5,6 +5,7 @@ import { useExpertPresentation } from '@/features/expert-dashboard/hooks/useExpe
 import { Pagination } from '@/components/ui/navigation/pagination'
 import { useMyPayouts } from '../hooks/useMyPayouts'
 import type { MyPayout } from '../types'
+import { caseCode } from '@/features/review-case/mapper'
 
 type PayoutState =
   | 'paid'
@@ -126,7 +127,7 @@ export function MyPayoutsSection() {
                     </td>
                     <td>
                       <span className="ep-resource-id font-mono text-xs">
-                        {row.payout.reviewCaseId?.slice(0, 8) ?? '—'}
+                        {row.payout.reviewCaseId ? caseCode(row.payout.reviewCaseId) : '—'}
                       </span>
                     </td>
                     <td className="text-xs">{row.account}</td>
