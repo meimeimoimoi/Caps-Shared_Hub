@@ -18,6 +18,7 @@ from app.modules.drafting.tax_calculator import (
     is_non_empty_value,
     lookup_field_value,
 )
+from app.modules.rag.guardrails.common import CITATION_MARKER_RE
 from app.schemas.drafting_dto import DraftIssueItem, DraftIssueSeverity
 
 _DRAFT_LEGAL_SPAN_STRIP_RE = re.compile(
@@ -334,6 +335,47 @@ def off_topic_expense(draft_content: dict[str, Any], snapshot_data: Any) -> str 
         return None
     found = {w for w in keywords if re.search(rf"(?<!\w){re.escape(w)}(?!\w)", written)}
     return description if len(found) * 2 < len(keywords) else None
+
+
+# A letter asking the tax office to accept the expense ("đề nghị ... được trừ") argues the opposite of its purpose.
+_REQUESTS_DEDUCTION_RE = re.compile(
+    r"\b(?:đề\s+nghị|xin|kiến\s+nghị)\b[^.;\n]{0,80}?(?<!không\s)(?<!chưa\s)\bđược\s+(?:trừ|tính\s+vào\s+chi\s+phí)\b",
+    re.IGNORECASE,
+)
+
+
+def _declares_non_deductible_expense(template_schema: Any) -> bool:
+    """True when the template's expense field is the non-deductible amount, as in the explanation letter."""
+    fields = template_schema if isinstance(template_schema, list) else (template_schema or {}).get("fields") or []
+    return any(
+        isinstance(f, dict)
+        and f.get("semanticRole") == "expense_amount"
+        and "không được trừ" in str(f.get("label") or "").lower()
+        for f in fields
+    )
+
+
+def deductibility_reversed(draft_content: dict[str, Any], template_schema: Any) -> bool:
+    """True when a letter about a non-deductible expense asks for it to be deducted, or calls it deductible
+    without ever saying it is not."""
+    if not isinstance(draft_content, dict) or not _declares_non_deductible_expense(template_schema):
+        return False
+    text = CITATION_MARKER_RE.sub(" ", _draft_text(draft_content))
+    if _REQUESTS_DEDUCTION_RE.search(text):
+        return True
+    return bool(_DEDUCTIBLE_CLAIM_RE.search(text)) and not _NOT_DEDUCTIBLE_RE.search(text)
+
+
+def deductibility_reversed_issue() -> DraftIssueItem:
+    return DraftIssueItem(
+        code="DEDUCTIBILITY_REVERSED",
+        type="GROUNDING_ISSUE",
+        severity=DraftIssueSeverity.BLOCKING,
+        description=(
+            "Khoản chi trong dữ liệu đầu vào là chi phí không được trừ, nhưng bản nháp đề nghị hoặc kết luận "
+            "khoản này được trừ."
+        ),
+    )
 
 
 def off_topic_expense_issue(description: str) -> DraftIssueItem:

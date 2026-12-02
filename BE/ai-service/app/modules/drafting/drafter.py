@@ -35,6 +35,8 @@ from app.modules.drafting.tax_calculator import (
     with_role_keys,
 )
 from app.modules.drafting.validators import (
+    deductibility_reversed,
+    deductibility_reversed_issue,
     evaluate_draft_issues,
     find_contradicted_tax_rate,
     find_injected_values_in_draft,
@@ -489,13 +491,15 @@ class DocumentDrafter:
                     unauthorized.append(rate)
             off_topic = off_topic_expense(draft_content, snapshot_data)
             rate_issue = find_contradicted_tax_rate(draft_content, derived_tax_info or None)
+            reversed_claim = deductibility_reversed(draft_content, template_schema)
             for code, reason in (
                 ("unauthorized_numbers", ", ".join(unauthorized) if unauthorized else None),
                 ("off_topic_expense", off_topic),
                 ("contradicted_tax_rate", rate_issue.description if rate_issue is not None else None),
+                ("deductibility_reversed", "asks for a non-deductible expense to be deducted" if reversed_claim else None),
             ):
                 record_verdict(attempt + 1, code, reason, passed=not reason)
-            if (not unauthorized and not off_topic and rate_issue is None) or attempt == 1:
+            if (not unauthorized and not off_topic and rate_issue is None and not reversed_claim) or attempt == 1:
                 break
             notes: list[str] = []
             if unauthorized:
@@ -523,6 +527,12 @@ class DocumentDrafter:
                     "bản nháp trước nêu sai thuế suất của doanh nghiệp. Thuế suất áp dụng là "
                     f"{derived_tax_info.get('applicable_tax_rate_percent')}% theo doanh thu trong Input Snapshot; "
                     "chỉ nêu thuế suất này cho doanh nghiệp."
+                )
+            if reversed_claim:
+                logger.info("Draft asks for a non-deductible expense to be deducted; drafting again")
+                notes.append(
+                    "bản nháp trước đề nghị hoặc kết luận khoản chi được trừ. Khoản chi trong Input Snapshot là "
+                    "chi phí KHÔNG được trừ: công văn giải trình vì sao khoản này không được trừ, không xin được trừ."
                 )
             retry_note = " ".join(notes)
         if draft_content is None:
@@ -561,6 +571,7 @@ class DocumentDrafter:
             injected_issue,
             output_issue,
             off_topic_expense_issue(off_topic) if off_topic else None,
+            deductibility_reversed_issue() if deductibility_reversed(draft_content, template_schema) else None,
         ):
             if extra is not None:
                 check_issues.append(extra)
