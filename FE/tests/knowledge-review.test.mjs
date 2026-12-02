@@ -85,7 +85,8 @@ test('a split upload waits for review; a file still parsing or failed is not rev
     summary({ hasContent: false, lastError: 'Scan unreadable' })
   )
   assert.equal(failed.failure?.kind, 'PARSE_FAILED')
-  assert.equal(failed.failure?.message, 'Scan unreadable')
+  // The raw English exception text is shown as a Vietnamese reason
+  assert.match(failed.failure?.message, /Không đọc được nội dung tệp/)
 })
 
 test('a second version is flagged as a new version', () => {
@@ -106,7 +107,7 @@ test('approved and indexed versions leave review; a failed index stays reachable
   )
   assert.equal(failed.stage, 'index')
   assert.equal(failed.failure?.kind, 'INDEX_FAILED')
-  assert.equal(failed.failure?.message, 'Qdrant down')
+  assert.match(failed.failure?.message, /chưa sẵn sàng/)
 })
 
 test('the pipeline counts come from the stats endpoint', () => {

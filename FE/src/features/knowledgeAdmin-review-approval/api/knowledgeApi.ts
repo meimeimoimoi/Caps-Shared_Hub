@@ -7,6 +7,7 @@ import {
   type UploadedDocumentDto,
 } from './uploadMappers'
 import {
+  errorText,
   toDocumentDetail,
   toDocumentReview,
   toKnowledgeDocument,
@@ -195,7 +196,7 @@ export async function retryDocument(
   const result = await indexDocument(documentId, 'retry-index')
   if (result.status === 'INDEX_FAILED')
     throw new Error(
-      `Index vẫn lỗi: ${result.lastError ?? 'không rõ nguyên nhân'}`
+      `Index vẫn lỗi: ${errorText(result.lastError)}`
     )
 }
 
@@ -334,7 +335,7 @@ export async function approveDocument(documentId: string, body?: ApproveInput) {
   // The approval is saved even when indexing fails; say so instead of reporting success
   if (result.status === 'INDEX_FAILED')
     throw new Error(
-      `Đã duyệt nhưng index lỗi: ${result.lastError ?? 'không rõ nguyên nhân'}`
+      `Đã duyệt nhưng index lỗi: ${errorText(result.lastError)}`
     )
 }
 
