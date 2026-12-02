@@ -240,7 +240,9 @@ function ReviewWorkspace({
             {review.sourceUrl && review.sourceUrl !== review.webUrl && (
               <button
                 type="button"
-                onClick={() => openOriginal(review.sourceUrl).catch(fail)}
+                onClick={() =>
+                  openOriginal(review.sourceUrl, review.meta.number).catch(fail)
+                }
                 className="btn btn-ghost"
               >
                 <Eye size={16} aria-hidden="true" />

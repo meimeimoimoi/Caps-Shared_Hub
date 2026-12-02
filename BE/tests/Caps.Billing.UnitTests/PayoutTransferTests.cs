@@ -765,6 +765,11 @@ public sealed class PayoutTransferTests
         public Task<bool> ProviderRefExistsAsync(string providerRef, CancellationToken ct) =>
             Task.FromResult(UsedRefs.Contains(providerRef));
 
+        public Task<IReadOnlyDictionary<string, long>> SumByStatusForAsync(
+            Guid recipientUserId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
         public Task<IReadOnlyList<PayoutTransaction>> ListPaidAsync(
             DateTimeOffset from,
             DateTimeOffset to,

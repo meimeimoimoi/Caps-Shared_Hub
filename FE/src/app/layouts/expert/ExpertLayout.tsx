@@ -114,11 +114,15 @@ export function ExpertLayout() {
         </main>
         <footer className="ep-footer">
           {t('demo.footer')}
-          <span>
-            {t(
-              interactivePricing ? 'demo.interactive' : 'demo.overviewReadOnly'
-            )}
-          </span>
+          {isExpertDemo && !realDataPage && (
+            <span>
+              {t(
+                interactivePricing
+                  ? 'demo.interactive'
+                  : 'demo.overviewReadOnly'
+              )}
+            </span>
+          )}
         </footer>
       </div>
     </div>

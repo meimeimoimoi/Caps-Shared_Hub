@@ -26,6 +26,7 @@ public sealed class KnowledgeDocumentService(
     public async Task<DocumentActionResponseDto> ApproveAsync(
         Guid documentId,
         Guid adminUserId,
+        string? adminEmail,
         CancellationToken cancellationToken = default
     )
     {
@@ -44,6 +45,7 @@ public sealed class KnowledgeDocumentService(
         }
 
         doc.ApprovedBy = adminUserId;
+        doc.ApprovedByEmail = adminEmail;
         doc.ApprovedAt = _timeProvider.GetUtcNow();
         doc.Status = DocumentStatuses.Approved;
         await store.SaveChangesAsync(cancellationToken);

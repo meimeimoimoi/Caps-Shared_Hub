@@ -259,6 +259,14 @@ def _enrich_draft_content(
         elif key in enriched and not isinstance(val, (dict, list)) and enriched[key] != val:
             # Identity and figure fields echo the snapshot; the model must not rewrite them (for example taxCode).
             enriched[key] = val
+    template_keys = {
+        str(f.get(k)).strip() for f in extract_template_fields(template_schema) for k in ("id", "name", "key") if f.get(k)
+    }
+    if template_keys:
+        # Keys outside the template and snapshot are values the model invented (e.g. a made-up ma_so_thue).
+        allowed = template_keys | set(snapshot) | {"noi_dung_giai_trinh", "can_cu_phap_ly"}
+        for key in [k for k in enriched if k not in allowed]:
+            enriched.pop(key)
     tax_issues = _reconcile_tax_amount_fields(enriched, snapshot, template_schema, derived_tax_info)
 
     for field in extract_template_fields(template_schema):

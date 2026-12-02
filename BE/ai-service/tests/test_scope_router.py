@@ -99,6 +99,14 @@ class ScopeRouterTests(unittest.TestCase):
                 (date(2026, 1, 1), date(2026, 12, 31)),
             ),
             (
+                "Chi phí tiếp khách có được trừ thuế TNDN?\nClarification: kỳ thuế 2025",
+                (date(2025, 1, 1), date(2025, 12, 31)),
+            ),
+            (
+                "Chi phí tiếp khách có được trừ thuế TNDN?\nClarification: 2025 ạ",
+                (date(2025, 1, 1), date(2025, 12, 31)),
+            ),
+            (
                 "Thue suat TNDN nam 2026 la bao nhieu?",
                 (date(2026, 1, 1), date(2026, 12, 31)),
             ),

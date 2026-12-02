@@ -31,7 +31,12 @@ public sealed class KnowledgeDocumentController(
     [HttpPost("{id:guid}/approve"), RequireSessionCheck]
     public async Task<IActionResult> ApproveDocument(Guid id, CancellationToken cancellationToken)
     {
-        var result = await docService.ApproveAsync(id, UserId, cancellationToken);
+        var result = await docService.ApproveAsync(
+            id,
+            UserId,
+            currentUser.Email,
+            cancellationToken
+        );
         return Ok(ApiResponse<DocumentActionResponseDto>.Ok(result));
     }
 

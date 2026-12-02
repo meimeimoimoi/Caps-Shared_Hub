@@ -234,6 +234,8 @@
   "schemaFieldsCount": "Fields in schema: {{total}}",
   "schemaUnavailable": "Schema not available",
   "sourceNumber": "Source [{{number}}]",
+  "draftSection_noi_dung_giai_trinh": "Explanation",
+  "draftSection_can_cu_phap_ly": "Legal basis",
   "documentLabel": "Draft version {{version}} document",
   "documentFooter": "Draft v{{version}} · {{template}} · Snapshot {{snapshot}}",
   "snapshotDialogTitle": "Confirmed Snapshot v{{version}}",

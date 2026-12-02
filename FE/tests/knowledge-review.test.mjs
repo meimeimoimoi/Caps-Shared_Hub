@@ -182,6 +182,15 @@ test('the detail shows the one version with its decision', () => {
   assert.equal(detail.timeline.length, 5)
 })
 
+test('the approver shows as an email or "Bạn", never as a raw id', () => {
+  const decided = { status: 'REJECTED', approvedBy: 'admin-1', approvedAt: '2026-11-07T00:00:00Z' }
+  const other = toDocumentDetail(preview({ ...decided, approvedByEmail: 'ka@caps.test' }), 'me')
+  assert.equal(other.versions[0].reviewer, 'ka@caps.test')
+  assert.equal(toDocumentDetail(preview(decided), 'admin-1').versions[0].reviewer, 'Bạn')
+  // Decisions stored before the email column only carry the id
+  assert.equal(toDocumentDetail(preview(decided), 'me').versions[0].reviewer, 'Quản trị tri thức')
+})
+
 test('a retired version shows as no longer used, with the reasons newest first', () => {
   const detail = toDocumentDetail(
     preview({

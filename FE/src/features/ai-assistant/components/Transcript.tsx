@@ -30,7 +30,7 @@ function AnswerText({ message }: { message: ChatMessage }) {
   const parts = message.content.split(/\[(\d+)\]/)
   const known = message.citations?.length ?? 0
   return (
-    <p className="text-text-strong text-[0.9375rem] leading-7 text-pretty">
+    <p className="text-text-strong text-[0.9375rem] leading-7 text-pretty whitespace-pre-line">
       {parts.map((part, index) => {
         if (index % 2 === 0) return <Fragment key={index}>{part}</Fragment>
         const number = Number(part)

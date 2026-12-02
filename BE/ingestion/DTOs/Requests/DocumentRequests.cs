@@ -6,8 +6,11 @@ namespace Caps.Ingestion.DTOs.Requests;
 /// <summary>Rejects a pending document; the reason is kept with it.</summary>
 public sealed record RejectDocumentRequest([Required, MaxLength(1000)] string Reason)
 {
-    public RejectDocumentCommand ToCommand(Guid reviewerUserId, Guid documentId) =>
-        new(reviewerUserId, documentId, Reason);
+    public RejectDocumentCommand ToCommand(
+        Guid reviewerUserId,
+        string? reviewerEmail,
+        Guid documentId
+    ) => new(reviewerUserId, reviewerEmail, documentId, Reason);
 }
 
 /// <summary>Ticks one parsed unit off the review checklist; unitId is units[].id in contentJson.</summary>

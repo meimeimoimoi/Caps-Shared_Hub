@@ -117,7 +117,7 @@ public sealed class KnowledgeDocumentsController(ICurrentUser currentUser) : Con
         CancellationToken ct
     )
     {
-        await handler.HandleAsync(r.ToCommand(UserId, id), ct);
+        await handler.HandleAsync(r.ToCommand(UserId, currentUser.Email, id), ct);
         return Ok(ApiResponse.Message("Document rejected."));
     }
 

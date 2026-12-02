@@ -4,7 +4,7 @@ import { useExpertPresentation } from '@/features/expert-dashboard/hooks/useExpe
 import { BankAccountsSection } from '@/features/bank-accounts/components/BankAccountsSection'
 import { useTranslation } from 'react-i18next'
 import { PageHeader } from '@/components/ui/layout/page-header'
-import { EmptyState } from '@/components/ui/feedback/empty-state'
+import { MyPayoutsSection } from '@/features/payouts/components/MyPayoutsSection'
 import { DemoBanner } from '@/components/ui/feedback/demo-banner'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { TablePager } from '@/components/ui/navigation/table-pager'
@@ -64,10 +64,8 @@ export default function ExpertIncomePage() {
     return (
       <>
         <PageHeader title={t('income')} className="mb-6" />
-        <EmptyState title={t('incomeUnavailable')}>
-          {t('incomeUnavailableMessage')}
-        </EmptyState>
-        {/* Bank accounts are live (billing): experts need a verified one to be paid */}
+        <MyPayoutsSection />
+        {/* Experts need a verified bank account to be paid */}
         <BankAccountsSection />
       </>
     )

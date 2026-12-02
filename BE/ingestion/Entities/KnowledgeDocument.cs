@@ -23,6 +23,7 @@ public sealed class KnowledgeDocument
     public string Status { get; set; } = "PENDING";
     public string? RejectionReason { get; set; }
     public Guid? ApprovedBy { get; set; }
+    public string? ApprovedByEmail { get; set; }
     public DateTimeOffset? ApprovedAt { get; set; }
     public DateTimeOffset? IndexedAt { get; set; }
     public int RetryCount { get; set; }

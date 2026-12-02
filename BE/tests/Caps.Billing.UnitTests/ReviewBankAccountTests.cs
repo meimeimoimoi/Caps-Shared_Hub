@@ -159,6 +159,11 @@ public sealed class ReviewBankAccountTests
             DateTimeOffset to,
             CancellationToken ct
         ) => throw new NotSupportedException();
+
+        public Task<IReadOnlyDictionary<string, long>> SumByStatusForAsync(
+            Guid recipientUserId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
     }
 
     private sealed class Clock : TimeProvider
