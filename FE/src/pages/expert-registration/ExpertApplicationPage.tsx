@@ -172,11 +172,10 @@ export default function ExpertApplicationPage() {
     'screening',
     'eligibility',
     'additional',
-    'eligible',
     'ineligible',
   ].includes(stage)
     ? 1
-    : ['competency', 'failed', 'returned'].includes(stage)
+    : ['eligible', 'competency', 'failed', 'returned'].includes(stage)
       ? 2
       : 3
 
@@ -453,7 +452,16 @@ export default function ExpertApplicationPage() {
               step={step}
               furthest={furthest}
               onMove={move}
-              missing={application?.missingRequirements ?? []}
+              missing={
+                application
+                  ? [
+                      ...application.missingRequirements,
+                      ...(declarations.every((d) => agreed.includes(d.code))
+                        ? []
+                        : ['commitments']),
+                    ]
+                  : null
+              }
             />
           </div>
         )}

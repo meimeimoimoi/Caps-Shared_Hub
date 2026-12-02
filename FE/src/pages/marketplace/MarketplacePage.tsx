@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Award, Info, RotateCw, Search, SearchX, Star } from 'lucide-react'
@@ -170,7 +170,8 @@ export default function MarketplacePage() {
   // Delivery SLA is hidden until the service catalog carries it (none in API mode yet)
   const showSla = useMemo(() => hasDeliverySla(data.experts), [data])
 
-  const search = params.get('q') ?? ''
+  // The input owns its text: deriving it from the URL inside a view transition dropped fast keystrokes.
+  const [search, setSearch] = useState(() => params.get('q') ?? '')
   const openOnly = params.get('open') === '1'
   const slaMax =
     SLA_LIMITS.find((limit) => limit === Number(params.get('sla'))) ?? 0
@@ -263,6 +264,7 @@ export default function MarketplacePage() {
   const filtered = search.trim() !== '' || openOnly || slaMax !== 0
   const reset = () =>
     withViewTransition(() => {
+      setSearch('')
       setFilters({ q: '', open: '', sla: '' })
     })
 
@@ -381,7 +383,8 @@ export default function MarketplacePage() {
                 placeholder={t('filters.searchPlaceholder')}
                 onChange={(event) => {
                   const value = event.target.value
-                  withViewTransition(() => setFilters({ q: value }))
+                  setSearch(value)
+                  setFilters({ q: value })
                 }}
               />
             </label>

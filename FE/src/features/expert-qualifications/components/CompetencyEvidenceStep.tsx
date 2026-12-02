@@ -43,9 +43,10 @@ export function CompetencyEvidenceStep({
   onError: (error: unknown) => void
 }) {
   const { t } = useTranslation('expert')
-  // More information requested: only the competencies the reviewer did not pass are open, with their note
+  // More information requested: only the competencies the reviewer did not pass are open, with their note.
+  // A re-registration after FAIL has no decision of its own yet, so nothing is locked there
   const requested =
-    data.status === 'NEED_MORE_INFORMATION'
+    data.status === 'NEED_MORE_INFORMATION' && data.competencies.length > 0
       ? new Map(data.competencies.filter((c) => c.result !== 'PASS').map((c) => [c.code, c.note]))
       : null
   const isLocked = (c: string) => !!requested && !requested.has(c)

@@ -431,7 +431,8 @@
       "fields": "Ít nhất một lĩnh vực chuyên môn",
       "cv": "File CV",
       "legalEligibility": "Minh chứng năng lực pháp lý",
-      "professionalQualification": "Chứng chỉ chuyên môn thuế"
+      "professionalQualification": "Chứng chỉ chuyên môn thuế",
+      "commitments": "Đồng ý cam kết đạo đức và bảo mật"
     },
     "stepCount": "Bước {{current}}/{{total}}",
     "stepCurrent": "Đang điền",
