@@ -14,6 +14,8 @@ import { CaseAttachments } from './CaseAttachments'
 import { CaseChat } from './CaseChat'
 import { Deadline } from './CaseUi'
 import { RevisedContentView } from './RevisedContentView'
+import { SettlementStatement } from './SettlementStatement'
+import { useSettlementReason } from '../hooks/useSettlementReason'
 import { fieldText } from './fieldText'
 import { cn } from '@/lib/utils'
 
@@ -468,6 +470,7 @@ export function ExpertLiveCase({
   const { t } = useTranslation(['reviewCase', 'common'])
   const tr = t as unknown as (key: string, options?: object) => string
   const f = useCaseFormat()
+  const settlementReason = useSettlementReason()
   const { dto, dispute, view, isPending, isFetching, notFound, refetch } =
     useLiveCase(caseId)
   // A decided dispute: rejected keeps the expert's share (green), upheld refunded the client from it (red)
@@ -954,6 +957,7 @@ export function ExpertLiveCase({
                   </dd>
                 </div>
               </dl>
+              <p className="text-fg-muted mt-2 text-xs">{settlementReason(dto.settlement.refundReason)}</p>
               {/* The colour alone does not say why; one line names the decision */}
               {disputeOutcome && (
                 <p
@@ -965,6 +969,14 @@ export function ExpertLiveCase({
                   {t(`settlement.dispute.${disputeOutcome}`)}
                 </p>
               )}
+              <SettlementStatement
+                role="EXPERT"
+                code={caseCode(dto.id)}
+                serviceName={view.serviceName}
+                fee={dto.fee}
+                paidAt={dto.paidAt}
+                settlement={dto.settlement}
+              />
             </section>
           )}
           <CaseAttachments

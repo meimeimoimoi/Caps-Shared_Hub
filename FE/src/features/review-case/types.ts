@@ -149,6 +149,10 @@ export interface ReviewCase {
 export interface SettlementAmounts {
   clientRefund: number | null
   expertAmount: number | null
+  /** Rule behind the split (ReviewCase.RefundReason); null for a normal completion */
+  refundReason?: string | null
+  /** When the case reached its last status; only the case detail fills it */
+  settledAt?: string | null
 }
 
 /** A question the expert asked and the client's answer (GET /review-cases/{id} → infoRequests). */

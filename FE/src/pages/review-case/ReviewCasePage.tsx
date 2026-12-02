@@ -286,7 +286,12 @@ function CaseView({ initial }: { initial: ReviewCase }) {
         <div className="min-w-0 space-y-8">
           <CasePanel c={c} actions={actions} />
           {c.settlement && (
-            <SettlementReceipt amount={c.amount} settlement={c.settlement} />
+            <SettlementReceipt
+              amount={c.amount}
+              settlement={c.settlement}
+              code={c.code ?? c.id}
+              serviceName={c.serviceName}
+            />
           )}
           {c.result && (
             <ReviewResultView

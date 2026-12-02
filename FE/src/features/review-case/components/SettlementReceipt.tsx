@@ -2,18 +2,27 @@ import { useTranslation } from 'react-i18next'
 import { SETTLEMENT_POLICY, settle } from '../settlement'
 import type { ReviewCase } from '../types'
 import { useCaseFormat } from '../ui'
+import { SettlementStatement } from './SettlementStatement'
+import { useSettlementReason } from '../hooks/useSettlementReason'
 
 /* The client's settlement receipt: what came back to them out of what they paid. The expert's and the
    platform's shares are internal and never shown here. */
 export function SettlementReceipt({
   amount,
   settlement,
+  code,
+  serviceName,
+  paidAt,
 }: {
   amount: number
   settlement: NonNullable<ReviewCase['settlement']>
+  code: string
+  serviceName: string
+  paidAt?: string | null
 }) {
   const { t } = useTranslation('reviewCase')
   const f = useCaseFormat()
+  const reason = useSettlementReason()
   const { type } = SETTLEMENT_POLICY[settlement.rule]
   // The backend's settled refund wins; the policy split is only an estimate for fixture cases
   const refund = settlement.amounts
@@ -51,7 +60,10 @@ export function SettlementReceipt({
         <div>
           <dt className="text-fg-muted">{t('settlement.policy')}</dt>
           <dd className="text-fg-strong mt-0.5">
-            {t(`settlement.rules.${settlement.rule}`)}
+            {/* The backend names the rule; the estimate only stands in for fixture cases */}
+            {settlement.amounts
+              ? reason(settlement.amounts.refundReason)
+              : t(`settlement.rules.${settlement.rule}`)}
           </dd>
         </div>
         <div>
@@ -62,6 +74,16 @@ export function SettlementReceipt({
         </div>
       </dl>
       <p className="text-fg-muted text-caption mt-5">{t('settlement.once')}</p>
+      {settlement.amounts && (
+        <SettlementStatement
+          role="CLIENT"
+          code={code}
+          serviceName={serviceName}
+          fee={amount}
+          paidAt={paidAt}
+          settlement={settlement.amounts}
+        />
+      )}
     </section>
   )
 }
