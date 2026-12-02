@@ -229,7 +229,7 @@ class KbLifecycleAndProbesTests(unittest.TestCase):
             result = LegalIndexer.index_to_qdrant(chunks)
 
         self.assertEqual(len(result), 1)
-        self.assertEqual(call_order, ["delete", "upsert"])
+        self.assertEqual(call_order, ["upsert", "delete"])
 
     def test_chat_query_returns_503_when_backend_fails(self):
         fake_analysis = SimpleNamespace(

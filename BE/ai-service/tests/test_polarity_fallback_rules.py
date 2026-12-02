@@ -190,13 +190,13 @@ class PromptChunkCapTests(unittest.TestCase):
         return [_hit(f"Quy định số {i}.", hit_id=i, rerank=s) for i, s in enumerate(scores, start=1)]
 
     def test_at_most_five_chunks_and_weak_expansions_are_dropped(self):
-        ranked = self._ranked([0.95, 0.9, 0.8, 0.7, 0.4, 0.3])
+        ranked = self._ranked([0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.4, 0.3])
         expansions = [_hit("Điểm liền kề.", hit_id=101), _hit("Bậc thuế suất khác.", hit_id=102)]
-        scorer = _FakeScorer([0.85, EXPANSION_MIN_RERANK_SCORE - 0.1])
+        scorer = _FakeScorer([0.82, EXPANSION_MIN_RERANK_SCORE - 0.1])
         picked = select_prompt_chunks("Câu hỏi?", ranked, expansions, scorer=scorer)
         self.assertEqual(len(picked), MAX_PROMPT_CHUNKS)
-        self.assertEqual([h.id for h in picked], [1, 2, 3, 4, 101])
-        self.assertAlmostEqual(rerank_score(expansions[0]), 0.85)
+        self.assertEqual([h.id for h in picked], list(range(1, MAX_PROMPT_CHUNKS)) + [101])
+        self.assertAlmostEqual(rerank_score(expansions[0]), 0.82)
 
     def test_short_context_keeps_every_strong_expansion(self):
         ranked = self._ranked([0.9, 0.7])
@@ -205,16 +205,17 @@ class PromptChunkCapTests(unittest.TestCase):
         self.assertEqual([h.id for h in picked], [1, 2, 201])
 
     def test_without_cross_encoder_ranked_hits_come_first(self):
-        ranked = [_hit(f"Quy định số {i}.", hit_id=i) for i in range(1, 5)]
+        ranked = [_hit(f"Quy định số {i}.", hit_id=i) for i in range(1, MAX_PROMPT_CHUNKS)]
         expansions = [_hit("A.", hit_id=301), _hit("B.", hit_id=302)]
         picked = select_prompt_chunks("Câu hỏi?", ranked, expansions, scorer=_FakeScorer(None))
-        self.assertEqual([h.id for h in picked], [1, 2, 3, 4, 301])
+        self.assertEqual([h.id for h in picked], list(range(1, MAX_PROMPT_CHUNKS)) + [301])
 
     def test_retrieve_for_chat_applies_the_cap(self):
-        ranked = self._ranked([0.9, 0.85, 0.8, 0.75, 0.7, 0.65])
+        ranked = self._ranked([0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6])
         sibling = _hit("Khoản 1 cùng điều.", hit_id=401)
         with (
             patch.object(retriever_mod.TemporalRetriever, "retrieve", return_value=ranked),
+            patch.object(retriever_mod, "_fetch_split_part_siblings", return_value=[]),
             patch.object(retriever_mod, "_fetch_missing_article_siblings", return_value=[sibling]),
             patch.object(retriever_mod, "_fetch_neighbour_points", return_value=[]),
             patch.object(retriever_mod, "needs_rate_clauses", return_value=False),
@@ -222,7 +223,7 @@ class PromptChunkCapTests(unittest.TestCase):
             patch.object(retriever_mod, "_reranker", _FakeScorer([0.2])),
         ):
             hits = retriever_mod.TemporalRetriever.retrieve_for_chat("Câu hỏi?", "2031-01-01", "2031-12-31")
-        self.assertEqual([h.id for h in hits], [1, 2, 3, 4, 5])
+        self.assertEqual([h.id for h in hits], list(range(1, MAX_PROMPT_CHUNKS + 1)))
 
     def test_rerank_stores_the_cross_encoder_probability(self):
         hits = [_hit("Thu nhập được miễn thuế.", hit_id=1), _hit("Chi phí không được trừ.", hit_id=2)]

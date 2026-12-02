@@ -208,7 +208,11 @@ class AppendixAndExplicitDocTests(unittest.TestCase):
             "11/2010": [("EXPIRED", "2010-01-01", "2014-01-01")],
             "25/2026": [("APPROVED", "2026-01-01", "")],
         }
-        with mock.patch.object(retriever_mod, "_load_doc_metadata_index", return_value=fake_index):
+        with mock.patch.object(
+            retriever_mod,
+            "_lookup_doc_metadata_for_ref",
+            side_effect=lambda ref: fake_index.get(ref, []),
+        ):
             self.assertTrue(
                 retriever_mod.TemporalRetriever.has_unavailable_explicit_document(
                     "Thông tư 888/2027/TT-BTC quy định gì?", [], "2026-01-01", "2026-12-31"
@@ -275,7 +279,11 @@ class ReductionAndDraftOutlineTests(unittest.TestCase):
             "Nghị định hướng dẫn thi hành Nghị quyết số 55/2028/QH16 về miễn thuế.",
             doc="99/2028/NĐ-CP",
         )
-        with mock.patch.object(retriever_mod, "_load_doc_metadata_index", return_value=fake_index):
+        with mock.patch.object(
+            retriever_mod,
+            "_lookup_doc_metadata_for_ref",
+            side_effect=lambda ref: fake_index.get(ref, []),
+        ):
             self.assertFalse(
                 retriever_mod.TemporalRetriever.has_unavailable_explicit_document(
                     "Theo Nghị quyết 55/2028/QH16 doanh nghiệp được giảm bao nhiêu?",
@@ -286,7 +294,7 @@ class ReductionAndDraftOutlineTests(unittest.TestCase):
             )
 
     def test_question_rate_in_non_yes_no_query_and_leading_zero_backfill(self):
-        from app.modules.rag.cit_calculator import compute_cap_excess_hint
+        from app.modules.rag.cap_calculator import compute_cap_excess_hint
         from app.modules.rag.guardrails import backfill_sources_for_figures, find_ungrounded_numbers
 
         loan_law = _hit("Phần chi lãi vay vượt quá 150% mức lãi suất cơ bản không được trừ.", doc="10/2028/NĐ-CP", hit_id=1)

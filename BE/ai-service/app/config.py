@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     LLM_MODEL: str = "qwen3:8b"
     EMBEDDING_MODEL: str = "bge-m3:latest"
     OLLAMA_TIMEOUT_SECONDS: int = 60
+    OLLAMA_NUM_CTX: int = 6144
     OLLAMA_NUM_PREDICT: int = 768
     OLLAMA_DRAFT_NUM_PREDICT: int = 1536
     OLLAMA_KEEP_ALIVE: str = "30m"
