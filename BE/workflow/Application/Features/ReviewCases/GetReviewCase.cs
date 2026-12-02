@@ -33,7 +33,7 @@ public sealed class GetReviewCaseHandler(
             reviewCase,
             query.UserId,
             questions,
-            uploaded ? null : source?.Content,
+            source?.DraftContent(),
             uploaded ? OpenSourceFileHandler.FileNameOf(source!.Content) : null
         );
     }
