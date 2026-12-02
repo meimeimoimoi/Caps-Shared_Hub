@@ -104,6 +104,7 @@ public static class DependencyInjection
         services.AddScoped<IExpertContacts>(sp => sp.GetRequiredService<ExpertServiceClient>());
         services.AddHttpClient<BillingServiceClient>(http => Link(http, config, "Billing"));
         services.AddScoped<IEscrows>(sp => sp.GetRequiredService<BillingServiceClient>());
+        services.AddScoped<ICaseFeePayments>(sp => sp.GetRequiredService<BillingServiceClient>());
         services.AddScoped<IAiCredits>(sp => sp.GetRequiredService<BillingServiceClient>());
         // The expiry jobs refund and settle through these links
         services.AddHostedService<ReviewCaseExpiryJob>();

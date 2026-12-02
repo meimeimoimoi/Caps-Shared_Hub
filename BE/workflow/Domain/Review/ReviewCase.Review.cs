@@ -88,6 +88,10 @@ public sealed partial class ReviewCase
         return MoveTo(ReviewCaseStatus.ExpertDeclined, null, reason, now);
     }
 
+    /// <summary>Throws unless the case still waits for payment and its payment deadline has not passed.</summary>
+    public void EnsureCanPay(DateTimeOffset now) =>
+        EnsureStep(ReviewCaseStatus.AwaitingPayment, PaymentDeadline, now);
+
     /// <summary>
     /// Billing confirmed the money; the expert now has the response window to accept. A late payment
     /// throws, so the caller refunds it.

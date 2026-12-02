@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Caps.Billing.Application.Features.Escrows;
+using Caps.Billing.Application.Features.Payments;
 
 namespace Caps.Billing.Api.DTOs.Requests;
 
@@ -13,6 +14,16 @@ public sealed record HoldCaseEscrowRequest(
 {
     public HoldCaseEscrowCommand ToCommand(Guid reviewCaseId) =>
         new(UserId!.Value, reviewCaseId, Amount);
+}
+
+/// <summary>Starts paying the case fee through PayOS instead of from credits.</summary>
+public sealed record CreateCaseFeePaymentRequest(
+    [Required] Guid? UserId,
+    [Range(1, long.MaxValue)] long Amount
+)
+{
+    public CreateTopupCommand ToCommand(Guid reviewCaseId) =>
+        new(UserId!.Value, Amount, reviewCaseId);
 }
 
 /// <summary>The split of a completed case; the three amounts must add up to the held fee.</summary>

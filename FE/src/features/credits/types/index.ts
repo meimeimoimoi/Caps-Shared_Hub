@@ -43,6 +43,8 @@ export interface Topup {
   orderCode: number
   amount: number
   checkoutUrl: string
+  /** VietQR payload, rendered as a QR code */
+  qrCode: string
   expiresAt: string
   /** Receiving account; null when PayOS did not return it (then use checkoutUrl) */
   accountNumber: string | null

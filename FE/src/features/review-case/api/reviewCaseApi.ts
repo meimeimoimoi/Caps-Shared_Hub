@@ -1,4 +1,5 @@
 import { api, apiClient } from '@/lib/api-client'
+import type { Topup } from '@/features/credits/types'
 import type {
   AttachmentDto,
   ClientTerms,
@@ -48,6 +49,10 @@ export const getBookingTerms = (
 
 export const createReviewCase = (body: NewReviewCase) =>
   unwrap(api.post<Envelope<ReviewCaseDto>>(base, body))
+
+/** Starts a PayOS bank-transfer payment (QR) for the case fee; the fee is held once PayOS confirms */
+export const createCasePayment = (id: string) =>
+  unwrap(api.post<Envelope<Topup>>(`${base}/${encodeURIComponent(id)}/payment`))
 
 export const reviewCaseActions = {
   pay: (id: string) => act(id, 'pay'),

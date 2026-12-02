@@ -586,6 +586,7 @@
     "topup": {
       "open": "Nạp credit",
       "title": "Nạp credit qua PayOS",
+      "caseTitle": "Thanh toán qua PayOS",
       "amount": "Số tiền (VND)",
       "range": "Nhập số tiền từ {{min}} đến {{max}}.",
       "invalid": "Số tiền nạp không hợp lệ.",

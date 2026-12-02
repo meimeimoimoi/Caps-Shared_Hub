@@ -14,6 +14,7 @@ public static class PaymentRules
     /// accounts not linked through PayOS.
     /// </summary>
     public const string TopupDescription = "CAPS NAP";
+    public const string CaseFeeDescription = "CAPS CASE";
 
     public static void EnsureTopupAmount(long amount)
     {
