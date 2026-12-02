@@ -28,13 +28,14 @@ embedding_model = OllamaEmbeddings(
     base_url=settings.OLLAMA_BASE_URL,
 )
 
-def create_chat_ollama(num_predict: int):
+
+def create_chat_ollama(num_predict: int, *, num_ctx: int | None = None):
     """Build a deterministic ChatOllama client with the requested output token budget."""
     # ChatOllama 0.3.1 has no `seed` field; bound kwargs that are not known params are sent as Ollama options.
     return _ConfiguredChatOllama(
         model=settings.LLM_MODEL,
         temperature=0.0,
-        num_ctx=settings.OLLAMA_NUM_CTX,
+        num_ctx=settings.OLLAMA_NUM_CTX if num_ctx is None else num_ctx,
         num_predict=num_predict,
         keep_alive=settings.OLLAMA_KEEP_ALIVE,
         base_url=settings.OLLAMA_BASE_URL,
@@ -44,6 +45,7 @@ def create_chat_ollama(num_predict: int):
 
 llm_model = create_chat_ollama(settings.OLLAMA_NUM_PREDICT)
 draft_llm_model = create_chat_ollama(settings.OLLAMA_DRAFT_NUM_PREDICT)
+extractor_llm_model = create_chat_ollama(512, num_ctx=2048)
 
 
 def apply_model_prompt_suffix(prompt: str) -> str:
