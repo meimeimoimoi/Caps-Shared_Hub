@@ -51,6 +51,7 @@
     "emailDisposable": "Temporary email addresses aren't accepted. Review results are sent by email, so use one you check regularly.",
     "emailDomain": "This email domain can't receive email. Check the address.",
     "alreadyEligible": "Your eligibility has already been confirmed; no new application is needed.",
+    "experienceBelowMinimum": "Your years of experience are below the minimum to submit. See the requirement in the expert profile step.",
     "materialChange": "A new application needs updated information or new evidence first. See what to update at the top of the page."
   },
   "consent": "I agree to the <terms>terms and conditions</terms> and <privacy>privacy policy</privacy>.",
@@ -271,7 +272,7 @@
     "taxYears": "Years of tax and accounting experience *",
     "highlights": "Experience highlights",
     "placeholder": "Describe relevant responsibilities and experience.",
-    "minimum": "The current eligibility policy requires at least {{min}} years. You can still submit; an authorized reviewer makes the eligibility decision.",
+    "minimum": "You need at least {{min}} years of experience to submit (current eligibility policy).",
     "expertise": "Areas of expertise",
     "expertiseRequired": "Areas of expertise *",
     "required": "Required",

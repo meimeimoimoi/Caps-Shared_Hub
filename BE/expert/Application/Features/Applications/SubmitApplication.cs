@@ -27,6 +27,7 @@ public sealed class SubmitApplicationHandler(
     IScreeningCoordinator screening,
     IScreeningWakeup wakeup,
     ExpertPolicyOptions policy,
+    IExpertPolicyProvider policies,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     IRealtimeNotifier realtime
@@ -49,6 +50,11 @@ public sealed class SubmitApplicationHandler(
         var missing = profile.MissingRequirements(evidenceCodes, submission);
         if (missing.Length > 0)
             throw ExpertErrors.ApplicationIncomplete(missing);
+        // Declared years below the minimum can never pass EV-06 at Gate 1 (EligibilityRules), so refuse
+        // now instead of after a review and a 30-day wait
+        var eligibility = await policies.GetEligibilityAsync(ct);
+        if ((profile.YearsExperience ?? 0) < eligibility.MinYearsExperience)
+            throw ExpertErrors.ExperienceBelowMinimum(eligibility.MinYearsExperience);
         // After NOT_ELIGIBLE, waiting is not enough: each failed criterion needs a change (POL-EXP-REAPP)
         var unchanged = await reapplication.MissingChangesAsync(
             application,
