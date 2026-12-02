@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 
 export const LOGIN_INTRO_VIDEO_URL =
-  'https://res.cloudinary.com/ddxqug5ad/video/upload/v1790954828/loginIntro.mp4'
+  'https://ik.imagekit.io/iiz8ndad7/loginIntro.mp4'
 
 export type VideoBackgroundProps = {
   className?: string
