@@ -202,8 +202,12 @@ export async function templateFile(versionId: string, signal?: AbortSignal) {
 }
 
 export const httpDraftApi: DraftApi = {
+  // The list carries no fields, so each card reads its version's schema; otherwise every card said it had no
+  // input form. ponytail: one request per template, fine for a small catalog; add a field count to the list API if it grows
   templates: async (ctx) =>
-    (await listTemplates(ctx)).map((item) => mapTemplate(item)),
+    Promise.all(
+      (await listTemplates(ctx)).map((item) => httpDraftApi.template(item.versionId, ctx))
+    ),
   template: async (id, ctx) => {
     const { template, schema } = await get<{
       template: TemplateDto
