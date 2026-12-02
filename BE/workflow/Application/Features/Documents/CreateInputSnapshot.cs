@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Caps.Common.Application;
 using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions.Documents;
@@ -43,6 +44,19 @@ public static class CreateInputSnapshot
             }
 
             var data = JsonInput.OrEmptyObject(command.Data, "data");
+            // shortcut: only documents pinned to a template version are checked (the app always pins); look up the published version if other clients create unpinned ones
+            if (DocumentSummaryDto.ReadPinnedTemplateVersion(document.Metadata) is { } versionId)
+            {
+                var schema = await documentRepository.GetTemplateFieldSchemaAsync(versionId, ct);
+                if (TemplateFields.TryParse(schema) is { } fields)
+                {
+                    using var input = JsonDocument.Parse(data);
+                    if (TemplateFields.FindInvalidInput(fields, input.RootElement) is { } reason)
+                    {
+                        throw Domain.WorkflowErrors.InputInvalid(reason);
+                    }
+                }
+            }
             var nextVersionNo = await inputSnapshotRepository.GetNextVersionNoAsync(
                 command.DocumentId,
                 ct

@@ -19,4 +19,27 @@ export const FIELD_TYPE: Record<SchemaField['type'], string> = {
   money: 'Số tiền',
   date: 'Ngày',
   year: 'Năm',
+  select: 'Lựa chọn',
+}
+
+export const FILL_MODE: Record<NonNullable<SchemaField['fillMode']>, string> = {
+  user_input: 'Người dùng nhập',
+  computed: 'Tính theo công thức',
+  legal_basis: 'Căn cứ pháp lý đã kiểm định',
+  ai_narrative: 'AI viết lời',
+}
+
+/** The roles workflow accepts (FieldSemanticRole); each may tag one field, except expense lines */
+export const SEMANTIC_ROLE: Record<string, string> = {
+  revenue: 'Doanh thu',
+  profit_before_tax: 'Lợi nhuận kế toán trước thuế',
+  deductible_expense: 'Chi phí được trừ',
+  non_deductible_expense: 'Chi phí không được trừ',
+  expense_amount: 'Số tiền một khoản chi',
+  assessable_income: 'Thu nhập chịu thuế',
+  exempt_income: 'Thu nhập miễn thuế',
+  loss_carryforward: 'Lỗ được chuyển',
+  taxable_income: 'Thu nhập tính thuế',
+  tax_rate: 'Thuế suất (%)',
+  tax_amount: 'Thuế TNDN phải nộp',
 }

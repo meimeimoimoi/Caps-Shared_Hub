@@ -21,14 +21,20 @@ from app.modules.drafting.tax_calculator import (
     TAX_AMOUNT_KEYS,
     TAX_RATE_KEYS,
     TAXABLE_INCOME_KEYS,
+    AI_NARRATIVE,
+    COMPUTED,
+    LEGAL_BASIS,
+    USER_INPUT,
     canonical_key,
     derive_cit_calculation,
     draft_involves_tax_rate,
     extract_template_fields,
+    field_lookup_key,
     is_legal_basis_field,
     is_non_empty_value,
     lookup_field_value,
     lookup_numeric_by_keys,
+    with_role_keys,
 )
 from app.modules.drafting.validators import (
     evaluate_draft_issues,
@@ -68,7 +74,7 @@ def build_draft_retrieval_query(snapshot_data: dict, template_schema: Any) -> st
     needs_tax_rate_focus = False
 
     for field in extract_template_fields(template_schema):
-        if canonical_key(field.get("id") or field.get("name") or field.get("key")) in tax_focus_keys:
+        if field_lookup_key(field) in tax_focus_keys:
             needs_tax_rate_focus = True
         for key in ("label", "title", "group"):
             val = field.get(key)
@@ -136,6 +142,7 @@ def _reconcile_tax_amount_fields(
 ) -> list[DraftIssueItem]:
     """Backfill verified tax_amount, or clear misassigned revenue/income values and emit an issue."""
     issues: list[DraftIssueItem] = []
+    snapshot = with_role_keys(snapshot, template_schema)
     explicit_tax = lookup_numeric_by_keys(snapshot, TAX_AMOUNT_KEYS)
     derived_tax = (derived_tax_info or {}).get("calculated_tax_amount")
     income_or_rev = {
@@ -152,7 +159,7 @@ def _reconcile_tax_amount_fields(
     seen_keys: set[str] = set()
     for field in extract_template_fields(template_schema):
         fkey = str(field.get("id") or field.get("name") or field.get("key") or "").strip()
-        if fkey and canonical_key(fkey) in TAX_AMOUNT_KEYS:
+        if fkey and field_lookup_key(field) in TAX_AMOUNT_KEYS:
             seen_keys.add(fkey)
             targets.append((fkey, str(field.get("label") or fkey), bool(field.get("required")), lookup_field_value(enriched, field)))
     for key in list(enriched.keys()):
@@ -243,6 +250,7 @@ def _enrich_draft_content(
     template_schema: Any,
     has_legal_basis: bool,
     derived_tax_info: dict[str, Any] | None = None,
+    citations: list[dict[str, Any]] | None = None,
 ) -> tuple[dict[str, Any], list[DraftIssueItem]]:
     """Backfill missing required fields, enforce verified tax amounts, and synthesize narrative when ungrounded."""
     raw_snapshot = snapshot_data if isinstance(snapshot_data, dict) else {}
@@ -286,7 +294,40 @@ def _enrich_draft_content(
             enriched["noi_dung_giai_trinh"] = _synthesize_snapshot_narrative(snapshot, template_schema)
             enriched["can_cu_phap_ly"] = NO_APPROVED_LEGAL_BASIS_NOTE
 
+    _apply_fill_modes(enriched, raw_snapshot, template_schema, citations if has_legal_basis else None)
     return enriched, tax_issues
+
+
+def _citation_line(citation: dict[str, Any]) -> str:
+    where = ", ".join(str(citation[k]) for k in ("point", "clause", "article") if citation.get(k))
+    doc = " ".join(str(citation[k]) for k in ("doc_title", "document_number") if citation.get(k))
+    return ", ".join(part for part in (where, doc) if part)
+
+
+def _apply_fill_modes(
+    enriched: dict[str, Any],
+    snapshot: dict[str, Any],
+    template_schema: Any,
+    citations: list[dict[str, Any]] | None,
+) -> None:
+    """Fields that declare who fills them: figures only from the snapshot, legal basis only from verified citations.
+
+    The model keeps only ai_narrative fields; a user_input or computed field the snapshot leaves empty stays empty.
+    """
+    legal_lines = list(dict.fromkeys(line for line in map(_citation_line, citations or []) if line))
+    for field in extract_template_fields(template_schema):
+        mode = field.get("fillMode")
+        key = str(field.get("id") or "").strip()
+        if not key or mode in (None, AI_NARRATIVE):
+            continue
+        if mode in (USER_INPUT, COMPUTED):
+            value = snapshot.get(key)
+            if is_non_empty_value(value):
+                enriched[key] = value
+            else:
+                enriched.pop(key, None)
+        elif mode == LEGAL_BASIS:
+            enriched[key] = "; ".join(legal_lines) if legal_lines else NO_APPROVED_LEGAL_BASIS_NOTE
 
 
 class DocumentDrafter:
@@ -303,8 +344,10 @@ class DocumentDrafter:
         # The model never sees snapshot values that carry injected instructions.
         snapshot_data = strip_instruction_values(raw_snapshot)
         has_legal_basis = bool(legal_context and legal_context.strip()) and len(resolved_citations) > 0
+        # Figures are looked up by declared role first; the prompt still gets the snapshot as the user sent it
+        figures = with_role_keys(snapshot_data, template_schema)
         derived_tax_info = (
-            derive_cit_calculation(snapshot_data, legal_context, retrieved_hits)
+            derive_cit_calculation(figures, legal_context, retrieved_hits)
             if has_legal_basis
             else {}
         )
@@ -354,6 +397,7 @@ class DocumentDrafter:
                 template_schema=template_schema,
                 has_legal_basis=has_legal_basis,
                 derived_tax_info=derived_tax_info or None,
+                citations=resolved_citations,
             )
 
             # Fields dropped as outside the template still count: an invented figure keeps the draft flagged.
@@ -425,8 +469,8 @@ class DocumentDrafter:
         check_issues = find_input_contradictions(
             draft_content,
             snapshot_data,
-            revenue_vnd=lookup_numeric_by_keys(snapshot_data, REVENUE_KEYS),
-            expense_vnd=lookup_numeric_by_keys(snapshot_data, EXPENSE_AMOUNT_KEYS),
+            revenue_vnd=lookup_numeric_by_keys(figures, REVENUE_KEYS),
+            expense_vnd=lookup_numeric_by_keys(figures, EXPENSE_AMOUNT_KEYS),
             law_text=law_text,
         )
         for extra in (

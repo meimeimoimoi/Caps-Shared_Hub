@@ -6,7 +6,9 @@ const TYPES: readonly SchemaField['type'][] = [
   'money',
   'date',
   'year',
+  'select',
 ]
+const FILL_MODES = ['user_input', 'computed', 'legal_basis', 'ai_narrative']
 
 const isIndex = (n: unknown) => Number.isInteger(n) && (n as number) >= 0
 
@@ -48,6 +50,18 @@ export function toSchemaFields(json: unknown): SchemaField[] {
         ...(typeof f.pattern === 'string' ? { pattern: f.pattern } : {}),
         ...(typeof f.maxLength === 'number' ? { maxLength: f.maxLength } : {}),
         ...(isAnchor(f.anchor) ? { anchor: f.anchor } : {}),
+        ...(FILL_MODES.includes(f.fillMode as string)
+          ? { fillMode: f.fillMode as SchemaField['fillMode'] }
+          : {}),
+        ...(typeof f.semanticRole === 'string'
+          ? { semanticRole: f.semanticRole }
+          : {}),
+        ...(typeof f.formula === 'string' ? { formula: f.formula } : {}),
+        ...(Array.isArray(f.options)
+          ? { options: f.options.filter((o) => typeof o === 'string') }
+          : {}),
+        ...(typeof f.min === 'number' ? { min: f.min } : {}),
+        ...(typeof f.max === 'number' ? { max: f.max } : {}),
       }
     })
 }

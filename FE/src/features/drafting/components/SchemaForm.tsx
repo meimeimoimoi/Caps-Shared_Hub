@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useDraftPresentation } from '../hooks/useDraftPresentation'
 import { caretAfterDigits, parseMoneyInput } from '../utils/moneyInput'
 import { Input } from '@/components/ui/forms/input'
@@ -19,6 +20,7 @@ export function SchemaForm({
   disabled: boolean
 }) {
   const display = useDraftPresentation()
+  const { t } = useTranslation('drafting')
 
   return (
     <fieldset
@@ -62,7 +64,26 @@ export function SchemaForm({
                         </span>
                       )}
                     </label>
-                    {field.type === 'textarea' ? (
+                    {field.type === 'select' ? (
+                      <select
+                        id={`draft-field-${field.id}`}
+                        className={control}
+                        value={value}
+                        required={field.required}
+                        aria-invalid={Boolean(errors[field.id])}
+                        aria-describedby={`${helpId}${errors[field.id] ? ` ${errorId}` : ''}`}
+                        onChange={(event) =>
+                          setValue(field.id, event.target.value)
+                        }
+                      >
+                        <option value="">{t('chooseOption')}</option>
+                        {field.options?.map((option) => (
+                          <option key={option} value={option}>
+                            {option}
+                          </option>
+                        ))}
+                      </select>
+                    ) : field.type === 'textarea' ? (
                       <textarea
                         id={`draft-field-${field.id}`}
                         className={`${control} min-h-32 resize-y`}

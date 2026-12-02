@@ -193,3 +193,37 @@ test('save is blocked with a pointer to each control to fix', async () => {
   assert.equal(issues[2].message, 'Đặt tên nhóm cho trường 2, 3.')
   assert.equal(issues[3].message, 'Trường 3 trùng vị trí trên file với trường 1.')
 })
+
+test('a field keeps who fills it and what it means; an unknown fill mode is dropped', async () => {
+  const [computed, choice, odd] = toSchemaFields([
+    { id: 'c4', type: 'money', fillMode: 'computed', semanticRole: 'taxable_income', formula: 'c1 - c2', min: 0 },
+    { id: 'kind', type: 'select', options: ['Nhỏ', 3, 'Khác'] },
+    { id: 'x', fillMode: 'guess' },
+  ])
+  assert.equal(computed.fillMode, 'computed')
+  assert.equal(computed.semanticRole, 'taxable_income')
+  assert.equal(computed.formula, 'c1 - c2')
+  assert.equal(computed.min, 0)
+  assert.deepEqual(choice.options, ['Nhỏ', 'Khác'])
+  assert.equal(choice.type, 'select')
+  assert.equal(odd.fillMode, undefined)
+})
+
+test('user input is checked against options and min/max', async () => {
+  const { validateInputIssues } = await import('../src/features/drafting/utils/validation.ts')
+  const fields = [
+    { id: 'rate', label: 'Thuế suất', group: '', type: 'money', required: false, min: 0, max: 100 },
+    { id: 'kind', label: 'Loại', group: '', type: 'select', required: false, options: ['Nhỏ', 'Khác'] },
+  ]
+  assert.equal(validateInputIssues({ rate: '150' }, fields).rate.code, 'max')
+  assert.equal(validateInputIssues({ kind: 'Lớn' }, fields).kind.code, 'option')
+  assert.deepEqual(validateInputIssues({ rate: '20', kind: 'Khác' }, fields), {})
+})
+
+test('a letter-coded indicator takes its code as the field id, so formulas read like the form', async () => {
+  const { toFieldId } = await import('../src/features/knowledgeAdmin-templates/utils/validation.ts')
+  assert.equal(toFieldId('[A1] Tổng lợi nhuận kế toán trước thuế'), 'a1')
+  assert.equal(toFieldId('[C3a] + Lỗ được chuyển'), 'c3a')
+  assert.equal(toFieldId('[01] Kỳ tính thuế'), '01_ky_tinh_thue')
+  assert.equal(toFieldId('Mã số thuế'), 'ma_so_thue')
+})

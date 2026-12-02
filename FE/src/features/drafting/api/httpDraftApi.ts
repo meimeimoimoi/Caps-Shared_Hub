@@ -81,7 +81,8 @@ const mapTemplate = (item: TemplateDto, fields: SchemaField[] = []) => ({
   category: item.code,
   status: 'ACTIVE' as const,
   updatedAt: item.updatedAt,
-  fields,
+  // Computed, legal-basis and narrative fields are filled by workflow and the AI, never typed by the user
+  fields: fields.filter((f) => !f.fillMode || f.fillMode === 'user_input'),
 })
 const mapSnapshot = (
   item: SnapshotDto,

@@ -288,6 +288,14 @@ public static class WorkflowErrors
             "Field schema must be a non-empty JSON array of field objects."
         );
 
+    /// <summary>The field schema breaks a rule of its fields (fillMode, semanticRole, formula, options, min/max).</summary>
+    public static AppException FieldSchemaInvalid(string reason) =>
+        new(ErrorType.Validation, "FIELD_SCHEMA_INVALID", $"Field schema is invalid: {reason}.");
+
+    /// <summary>A form value is outside its field's options or min/max.</summary>
+    public static AppException InputInvalid(string reason) =>
+        new(ErrorType.Validation, "INPUT_INVALID", $"Input is invalid: {reason}.");
+
     public static AppException ExtensionAlreadyRequested() =>
         new(
             ErrorType.Conflict,
