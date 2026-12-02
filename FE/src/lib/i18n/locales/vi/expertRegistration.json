@@ -51,6 +51,7 @@
     "emailDisposable": "Không nhận email dùng một lần. Kết quả xét duyệt sẽ gửi qua email, hãy dùng email bạn kiểm tra thường xuyên.",
     "emailDomain": "Tên miền email này không nhận được thư. Kiểm tra lại địa chỉ email.",
     "alreadyEligible": "Điều kiện tham gia của bạn đã được xác nhận; không cần nộp hồ sơ mới.",
+    "experienceBelowMinimum": "Số năm kinh nghiệm chưa đạt mức tối thiểu để nộp hồ sơ. Xem yêu cầu ở bước Hồ sơ chuyên gia.",
     "materialChange": "Hồ sơ nộp lại cần cập nhật thông tin hoặc bổ sung minh chứng mới. Xem mục cần cập nhật ở đầu trang."
   },
   "consent": "Tôi đồng ý với <terms>điều khoản và điều kiện</terms> cùng <privacy>chính sách quyền riêng tư</privacy>.",
@@ -269,7 +270,7 @@
     "taxYears": "Số năm kinh nghiệm thuế và kế toán *",
     "highlights": "Kinh nghiệm nổi bật",
     "placeholder": "Mô tả trách nhiệm và kinh nghiệm liên quan.",
-    "minimum": "Chính sách điều kiện tham gia hiện tại yêu cầu ít nhất {{min}} năm kinh nghiệm. Bạn vẫn có thể nộp hồ sơ; người đánh giá được ủy quyền sẽ quyết định điều kiện tham gia.",
+    "minimum": "Cần ít nhất {{min}} năm kinh nghiệm để nộp hồ sơ (chính sách điều kiện tham gia hiện tại).",
     "expertise": "Lĩnh vực chuyên môn",
     "expertiseRequired": "Lĩnh vực chuyên môn *",
     "required": "Bắt buộc",
