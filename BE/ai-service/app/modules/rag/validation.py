@@ -19,6 +19,7 @@ from app.modules.rag.guardrails import (
     figures_in_text,
     find_ungrounded_numbers,
     has_reversed_cap_polarity,
+    is_negated_clause,
     mismatched_bracket_rate,
     mismatched_reduction_eligibility,
     missing_verified_tax_note,
@@ -61,16 +62,19 @@ def validate_and_backfill_attempt(
     if fabricated:
         # Allow naming a document from the question when the answer explicitly refutes/disclaims it.
         q_docs = extract_document_numbers(question)
-        negated_docs = {
-            doc
-            for doc in fabricated
-            if doc in q_docs
-            and re.search(
-                rf"(?:không\s+(?:phải|thuộc|quy\s+định|nằm)\s+(?:theo|tại|ở|trong)[^.\n]{{0,40}}{re.escape(doc)}|thay\s+vì[^.\n]{{0,40}}{re.escape(doc)})",
-                conclusion_text,
-                re.IGNORECASE,
-            )
-        }
+        sentences = [s for s in re.split(r"[.!?\n]+", conclusion_text or "") if s.strip()]
+        negated_docs: set[str] = set()
+        for doc in fabricated:
+            if doc not in q_docs:
+                continue
+            doc_sentences = [
+                s for s in sentences if doc in extract_document_numbers(s)
+            ]
+            if doc_sentences and all(
+                is_negated_clause(s) or bool(re.search(r"\bthay\s+vì\b", s, re.IGNORECASE))
+                for s in doc_sentences
+            ):
+                negated_docs.add(doc)
         fabricated = [doc for doc in fabricated if doc not in negated_docs]
     if fabricated and (
         with_documents := backfill_sources_for_documents(

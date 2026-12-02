@@ -14,7 +14,12 @@ from app.modules.rag.guardrails import (
     asks_for_evasion,
     shares_question_topic,
 )
-from app.modules.rag.reranker import rerank_score
+from app.modules.rag.reranker import (
+    _FORM_CODE_RE,
+    _hit_matches_form_codes,
+    _normalize_form_code,
+    rerank_score,
+)
 from app.schemas.statuses import AnswerStatus
 
 logger = logging.getLogger(__name__)
@@ -50,19 +55,44 @@ def _quote_top_source(
     states the rule directly. Evasion requests and questions naming a document that was not retrieved
     are still refused.
     """
+    asked_form_codes = {
+        _normalize_form_code(m) for m in _FORM_CODE_RE.findall(question or "")
+    }
+    form_match = None
+    if asked_form_codes:
+        form_candidates = [
+            c
+            for c in ((preferred_chunks or []) + (retrieved_chunks or []))
+            if _hit_matches_form_codes(c, asked_form_codes)
+        ]
+        if form_candidates:
+            form_match = min(
+                form_candidates,
+                key=lambda c: int((getattr(c, "payload", None) or {}).get("part_index") or 1) != 1,
+            )
+
     preferred_candidates = [
         (chunk, rerank_score(chunk))
         for chunk in (preferred_chunks or [])
         if (rerank_score(chunk) or -1.0) >= QUOTE_FALLBACK_MIN_RERANK_SCORE
     ]
+    is_exact_form_fallback = False
     if preferred_candidates:
         top, score = max(preferred_candidates, key=lambda pair: pair[1])
+    elif form_match is not None:
+        top = form_match
+        score = rerank_score(top) or 0.0
+        is_exact_form_fallback = True
     else:
         top = retrieved_chunks[0]
         score = rerank_score(top)
-    if score is None or score < QUOTE_FALLBACK_MIN_RERANK_SCORE:
+    if not is_exact_form_fallback and (
+        score is None or score < QUOTE_FALLBACK_MIN_RERANK_SCORE
+    ):
         return None
-    if asks_for_evasion(question) or not shares_question_topic(question, top):
+    if asks_for_evasion(question) or (
+        not is_exact_form_fallback and not shares_question_topic(question, top)
+    ):
         return None
     if extract_document_numbers(question) - allowed_document_numbers_from_chunks(
         retrieved_chunks

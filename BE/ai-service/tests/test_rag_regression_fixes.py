@@ -424,6 +424,105 @@ class FilingAndAppendixRegressionTests(unittest.TestCase):
         )
         self.assertIn("a", [h.id for h in added])
 
+    def test_drop_personal_tax_articles_filters_individual_only_point_in_shared_article(self):
+        from types import SimpleNamespace
+        from app.modules.rag.context_expander import drop_personal_tax_articles
+
+        pt_c = SimpleNamespace(
+            id="c",
+            payload={
+                "article": "Điều 10",
+                "clause": "Khoản 5",
+                "point": "Điểm c",
+                "text_content": (
+                    "Điều 10. Thời hạn nộp hồ sơ khai thuế -> Khoản 5 -> Điểm c\n"
+                    "Nội dung: c) Chậm nhất là ngày cuối cùng của tháng thứ 04 đối với hồ sơ quyết toán "
+                    "thuế thu nhập cá nhân của cá nhân có thu nhập từ tiền lương, tiền công."
+                ),
+            },
+        )
+        pt_a = SimpleNamespace(
+            id="a",
+            payload={
+                "article": "Điều 10",
+                "clause": "Khoản 5",
+                "point": "Điểm a",
+                "text_content": (
+                    "Điều 10. Thời hạn nộp hồ sơ khai thuế -> Khoản 5 -> Điểm a\n"
+                    "Nội dung: a) Chậm nhất là ngày cuối cùng của tháng thứ 03 kể từ ngày kết thúc năm dương lịch."
+                ),
+            },
+        )
+        shared_doc = SimpleNamespace(
+            id="shared",
+            payload={
+                "article": "Điều 3",
+                "text_content": (
+                    "Nghị định về giảm thuế thu nhập cá nhân, thuế thu nhập doanh nghiệp\n"
+                    "Nội dung: Giảm 30% số thuế thu nhập doanh nghiệp phải nộp cho doanh nghiệp."
+                ),
+            },
+        )
+        kept = drop_personal_tax_articles(
+            "Hạn nộp hồ sơ quyết toán thuế TNDN năm 2026 là ngày nào?",
+            [pt_c, pt_a, shared_doc],
+        )
+        self.assertEqual([h.id for h in kept], ["a", "shared"])
+
+    def test_quote_top_source_allows_exact_form_code_fallback_with_low_rerank(self):
+        from types import SimpleNamespace
+        from app.modules.rag.fallback import _quote_top_source
+        from app.schemas.statuses import AnswerStatus
+
+        form_hit = SimpleNamespace(
+            id="form-p1",
+            payload={
+                "document_number": "89/2026/TT-BTC",
+                "doc_title": "Thông tư 89/2026/TT-BTC",
+                "article": "Phụ lục I. Khai thuế mẫu 1-6 / 6. Mẫu biểu khai TNDN / 3. 03-2.TNDN",
+                "part_index": 1,
+                "rerank_score": 0.12,
+                "text_content": "Mẫu số: 03-2/TNDN\nPhụ lục CHUYỂN LỖ TỪ HOẠT ĐỘNG SẢN XUẤT KINH DOANH",
+            },
+        )
+        result = _quote_top_source(
+            "Phụ lục 03-2/TNDN dùng để kê khai nội dung gì khi quyết toán năm 2026?",
+            [form_hit],
+            "2026-01-01 đến 2026-12-31",
+            "checks_failing",
+        )
+        self.assertIsNotNone(result)
+        self.assertEqual(result["answer_status"], AnswerStatus.ANSWERED)
+        self.assertIn("03-2/TNDN", result["answer"])
+
+    def test_validation_allows_refuted_question_document_with_trailing_negation(self):
+        import logging
+        from types import SimpleNamespace
+        from app.modules.rag.validation import validate_and_backfill_attempt
+
+        used_chunk = SimpleNamespace(
+            id="u1",
+            payload={
+                "document_number": "252/2026/NĐ-CP",
+                "article": "Điều 10",
+                "text_content": "Thời hạn nộp hồ sơ quyết toán thuế năm chậm nhất là ngày cuối cùng của tháng thứ 03.",
+            },
+        )
+        res = validate_and_backfill_attempt(
+            question="Theo Nghị định 320/2025/NĐ-CP, hạn nộp hồ sơ quyết toán thuế là ngày nào?",
+            answer=SimpleNamespace(),
+            conclusion_text="Nghị định 320/2025/NĐ-CP không quy định thời hạn nộp hồ sơ quyết toán thuế; quy định này nằm tại Nghị định 252/2026/NĐ-CP [1].",
+            used_indexes=[1],
+            used_chunks=[used_chunk],
+            retrieved_chunks=[used_chunk],
+            period_str="2026-01-01 đến 2026-12-31",
+            calc_hint=None,
+            note_figures=set(),
+            attempt_num=1,
+            log=logging.getLogger(__name__),
+        )
+        self.assertEqual(res.issues, [])
+
 
 if __name__ == "__main__":
     unittest.main()

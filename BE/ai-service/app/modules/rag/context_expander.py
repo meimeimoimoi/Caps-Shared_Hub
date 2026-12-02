@@ -61,6 +61,9 @@ _ARTICLE_TITLE_RE = re.compile(
 )
 _PERSONAL_TAX_RE = re.compile(r"\bthu\s+nhập\s+cá\s+nhân\b", re.IGNORECASE)
 _CORPORATE_TAX_RE = re.compile(r"\bdoanh\s+nghiệp\b", re.IGNORECASE)
+_CORPORATE_OR_ORG_RE = re.compile(
+    r"\b(?:doanh\s+nghiệp|tổ\s+chức|tndn)\b", re.IGNORECASE
+)
 _ASKS_ABOUT_INDIVIDUALS_RE = re.compile(
     r"\b(?:cá\s+nhân|ca\s+nhan|tncn|pit)\b", re.IGNORECASE
 )
@@ -490,14 +493,17 @@ def fetch_neighbour_points(
 
 def _is_personal_tax_article(hit: object) -> bool:
     payload = getattr(hit, "payload", None) or {}
-    title_source = " ".join(
-        str(payload.get(k) or "") for k in ("article", "text_content")
-    )
+    text = str(payload.get("text_content") or "")
+    title_source = " ".join(str(payload.get(k) or "") for k in ("article", "text_content"))
     match = _ARTICLE_TITLE_RE.search(title_source)
-    if not match:
-        return False
-    title = match.group(1)
-    return bool(_PERSONAL_TAX_RE.search(title)) and not _CORPORATE_TAX_RE.search(title)
+    if match:
+        title = match.group(1)
+        if _PERSONAL_TAX_RE.search(title) and not _CORPORATE_TAX_RE.search(title):
+            return True
+
+    # Also filter individual-only clauses/points inside a shared article (e.g. PIT filing deadline).
+    body = text.split("Nội dung:", 1)[-1] if "Nội dung:" in text else text
+    return bool(_PERSONAL_TAX_RE.search(body)) and not _CORPORATE_OR_ORG_RE.search(body)
 
 
 def drop_personal_tax_articles(question: str, hits: list) -> list:

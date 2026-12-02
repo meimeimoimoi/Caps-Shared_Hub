@@ -34,6 +34,7 @@ def create_chat_ollama(num_predict: int):
     return _ConfiguredChatOllama(
         model=settings.LLM_MODEL,
         temperature=0.0,
+        num_ctx=settings.OLLAMA_NUM_CTX,
         num_predict=num_predict,
         keep_alive=settings.OLLAMA_KEEP_ALIVE,
         base_url=settings.OLLAMA_BASE_URL,
