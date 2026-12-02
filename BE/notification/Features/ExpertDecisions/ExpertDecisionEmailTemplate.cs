@@ -462,6 +462,21 @@ public static class ExpertDecisionEmailTemplate
         return Render(copy, "Quản trị viên", email, m.DecidedAt, link, []);
     }
 
+    public static Content BuildSuspensionAlert(
+        ExpertServiceAccessChangedEvent m,
+        string email,
+        string link
+    )
+    {
+        var copy = new Copy(
+            $"Dịch vụ của chuyên gia bị tạm ngưng – {Brand}",
+            "Một dịch vụ vừa bị tạm ngưng",
+            $"Dịch vụ {m.ServiceName} của {m.DisplayName} đã bị tạm ngưng. Lý do: {m.Note ?? "không ghi"}. Chỉ System Admin mở lại được, sau khi xem xét.",
+            "Mở danh sách chuyên gia"
+        );
+        return Render(copy, "Quản trị viên", email, m.ChangedAt, link, []);
+    }
+
     private static (Copy Copy, string Label) ForAccess(string change, string service) =>
         change switch
         {
@@ -487,7 +502,7 @@ public static class ExpertDecisionEmailTemplate
                 new(
                     $"Dịch vụ {service} tạm ngưng – {Brand}",
                     "Dịch vụ của bạn đang tạm ngưng",
-                    $"Dịch vụ {service} tạm thời không hiển thị trên Marketplace. Các hồ sơ đang thực hiện vẫn tiếp tục.",
+                    $"Dịch vụ {service} tạm thời không hiển thị trên Marketplace. Các hồ sơ đang thực hiện vẫn tiếp tục. Quản trị viên sẽ xem xét lịch sử vi phạm trước khi mở lại; nếu vi phạm do bất khả kháng, hãy gửi đơn xin miễn ở trang Vi phạm.",
                     "Xem chi tiết"
                 ),
                 "Tạm ngưng"
