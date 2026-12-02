@@ -38,6 +38,8 @@ const ACTION_ERRORS = [
   'COMPETENCY_DESCRIPTION_TOO_LONG',
   'COMPETENCY_EVIDENCE_MISSING',
   'COMPETENCY_NEW_EVIDENCE_REQUIRED',
+  'EVIDENCE_DUPLICATE',
+  'COMPETENCY_NOT_REQUESTED',
 ] as const
 type ActionError = (typeof ACTION_ERRORS)[number]
 const isActionError = (code?: string): code is ActionError =>

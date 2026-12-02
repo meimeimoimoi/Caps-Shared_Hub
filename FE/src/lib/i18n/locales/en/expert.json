@@ -710,6 +710,8 @@
       "EVIDENCE_REQUIRED": "Choose a file to upload.",
       "EVIDENCE_TOO_LARGE": "Files must be 10 MB or smaller.",
       "EVIDENCE_INVALID_TYPE": "Only PDF, PNG or JPG files are allowed.",
+      "EVIDENCE_DUPLICATE": "This file is already uploaded for the service; use \"Tie to more competencies\" on it instead of uploading it again.",
+      "COMPETENCY_NOT_REQUESTED": "This competency was not asked for more information.",
       "EVIDENCE_LIMIT": "This service already has the maximum number of files.",
       "EVIDENCE_LOCKED": "Submitted evidence cannot be removed or lose a competency.",
       "QUALIFICATION_LOCKED": "The assessment is not accepting evidence; reload the page.",
@@ -760,6 +762,9 @@
       }
     },
     "evidence": {
+      "supplementRequested": "Needs more information",
+      "supplementNote": "The reviewer asked for more: {{note}}",
+      "lockedCompetency": "This competency was not asked for more information, so it is locked.",
       "title": "Competency evidence",
       "help": "Each file supports one or more competencies; one file can serve several. PDF, JPG, PNG (up to 10 MB) or a public link. You do not need all five; the reviewer may ask for more.",
       "mask": "Mask client details (names, tax codes, amounts where needed) before uploading.",

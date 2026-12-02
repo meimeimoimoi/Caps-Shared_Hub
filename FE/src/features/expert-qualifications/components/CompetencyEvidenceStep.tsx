@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, CircleAlert, FileText, Link2, ShieldAlert, Trash2 } from 'lucide-react'
+import { Check, CircleAlert, FileText, Link2, LockKeyhole, ShieldAlert, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/actions/button'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { FileUploader } from '@/features/expert-registration/components/FileUploader'
@@ -43,8 +43,17 @@ export function CompetencyEvidenceStep({
   onError: (error: unknown) => void
 }) {
   const { t } = useTranslation('expert')
+  // More information requested: only the competencies the reviewer did not pass are open, with their note
+  const requested =
+    data.status === 'NEED_MORE_INFORMATION'
+      ? new Map(data.competencies.filter((c) => c.result !== 'PASS').map((c) => [c.code, c.note]))
+      : null
+  const isLocked = (c: string) => !!requested && !requested.has(c)
   const [code, setCode] = useState<CompetencyCode>(
-    () => (data.newEvidenceRequiredFor[0] as CompetencyCode | undefined) ?? 'C1'
+    () =>
+      ((requested ? [...requested.keys()][0] : data.newEvidenceRequiredFor[0]) as
+        | CompetencyCode
+        | undefined) ?? 'C1'
   )
   const [drafts, setDrafts] = useState<Partial<Record<CompetencyCode, string>>>({})
   const name = (c: string) => t(`qualifications.competencies.${c as CompetencyCode}`)
@@ -87,7 +96,7 @@ export function CompetencyEvidenceStep({
             <span className="truncate">{file.sourceUrl || file.fileName}</span>
             {isLink && <span className="shrink-0 rounded bg-[var(--ep-bg)] px-1.5 py-0.5 text-xs text-[var(--ep-muted)]">{t('qualifications.evidence.linkLabel')}</span>}
           </button>
-          {inOthers && (
+          {inOthers && !isLocked(code) && (
             <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => toggle(file, code, true)}>
               {t('qualifications.evidence.tieHere')}
             </Button>
@@ -117,7 +126,7 @@ export function CompetencyEvidenceStep({
               {COMPETENCY_CODES.map((c) => {
                 const on = tags.includes(c)
                 // A submitted file keeps the competencies it was reviewed under
-                const locked = on && (!file.canRemove || tags.length === 1)
+                const locked = (on && (!file.canRemove || tags.length === 1)) || isLocked(c)
                 return (
                   <label key={c} className="flex min-h-9 items-center gap-2">
                     <input type="checkbox" checked={on} disabled={locked} onChange={(e) => toggle(file, c, e.target.checked)} className="size-4" />
@@ -167,7 +176,11 @@ export function CompetencyEvidenceStep({
                       onClick={() => setCode(c)}
                       className={`flex min-h-14 w-full items-center gap-3 px-5 py-2.5 text-left text-sm ${active ? 'bg-[var(--ep-bg)] font-medium text-[var(--ep-ink)]' : 'text-[var(--ep-muted)]'}`}
                     >
-                      {count > 0 ? (
+                      {isLocked(c) ? (
+                        <LockKeyhole size={16} aria-hidden="true" className="shrink-0" />
+                      ) : requested ? (
+                        <CircleAlert size={16} aria-hidden="true" className="shrink-0 text-[var(--ep-warning)]" />
+                      ) : count > 0 ? (
                         <Check size={16} aria-hidden="true" className="shrink-0 text-[var(--ep-success)]" />
                       ) : required ? (
                         <CircleAlert size={16} aria-hidden="true" className="shrink-0 text-[var(--ep-danger)]" />
@@ -176,7 +189,11 @@ export function CompetencyEvidenceStep({
                       )}
                       <span className="min-w-0 flex-1">
                         <span className="block text-[var(--ep-ink)]">{name(c)}</span>
-                        <span className="block text-xs">{t('qualifications.evidence.fileCount', { count })}</span>
+                        <span className="block text-xs">
+                          {requested && !isLocked(c)
+                            ? t('qualifications.evidence.supplementRequested')
+                            : t('qualifications.evidence.fileCount', { count })}
+                        </span>
                       </span>
                     </button>
                   </li>
@@ -209,7 +226,15 @@ export function CompetencyEvidenceStep({
             </HelpTip>
           </div>
 
-          {data.canUpload && (
+          {requested?.has(code) && (
+            <p role="note" className="rounded-lg border border-[var(--ep-warning)] p-3 text-sm text-[var(--ep-ink)]">
+              {t('qualifications.evidence.supplementNote', { note: requested.get(code) })}
+            </p>
+          )}
+          {isLocked(code) && (
+            <p className="text-sm text-[var(--ep-muted)]">{t('qualifications.evidence.lockedCompetency')}</p>
+          )}
+          {data.canUpload && !isLocked(code) && (
             <FileUploader
               id={`competency-${code}`}
               categoryLabel={name(code)}
@@ -254,7 +279,7 @@ run(addLink, { url, competencies: [code] })
               rows={4}
               maxLength={1000}
               value={text}
-              disabled={busy}
+              disabled={busy || isLocked(code)}
               onChange={(e) => setDrafts((d) => ({ ...d, [code]: e.target.value }))}
               placeholder={t('qualifications.evidence.descriptionPlaceholder')}
               className="mt-1.5 w-full resize-y rounded-lg border border-[var(--ep-border)] bg-[var(--ep-bg)] px-3 py-2 text-sm"
@@ -264,7 +289,7 @@ run(addLink, { url, competencies: [code] })
               <Button
                 variant="outline"
                 className="min-h-11"
-                disabled={busy || text === savedText}
+                disabled={busy || text === savedText || isLocked(code)}
                 onClick={() =>
                   void run(describe, { code, text }).then(
                     (saved) => saved && setDrafts(({ [code]: _, ...rest }) => rest)
