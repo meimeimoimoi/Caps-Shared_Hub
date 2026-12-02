@@ -59,7 +59,8 @@ public sealed record ReviewCaseResponse(
         Guid viewerId,
         IReadOnlyList<InfoRequest>? questions = null,
         string? sourceContent = null,
-        string? sourceFileName = null
+        string? sourceFileName = null,
+        DateTimeOffset? settledAt = null
     )
     {
         var forExpert = viewerId == c.ExpertUserId;
@@ -100,8 +101,13 @@ public sealed record ReviewCaseResponse(
             c.Outcome() switch
             {
                 null => null,
-                { } s when forExpert => new SettlementResponse(null, s.ExpertAmount),
-                { } s => new SettlementResponse(s.ClientRefund, null),
+                { } s when forExpert => new SettlementResponse(
+                    null,
+                    s.ExpertAmount,
+                    c.RefundReason(),
+                    settledAt
+                ),
+                { } s => new SettlementResponse(s.ClientRefund, null, c.RefundReason(), settledAt),
             },
             questions?.Select(InfoRequestResponse.From).ToArray(),
             c.ExtensionRequestedAt is { } asked
@@ -141,8 +147,16 @@ public sealed record ReviewCaseResponse(
         );
     }
 
-    /// <summary>The viewer's own part of the final split, in VND: the client's refund or the expert's payout.</summary>
-    public sealed record SettlementResponse(long? ClientRefund, long? ExpertAmount);
+    /// <summary>
+    /// The viewer's own part of the final split, in VND (the client's refund or the expert's payout), why the
+    /// client was refunded and when the case was settled.
+    /// </summary>
+    public sealed record SettlementResponse(
+        long? ClientRefund,
+        long? ExpertAmount,
+        string? RefundReason = null,
+        DateTimeOffset? SettledAt = null
+    );
 
     /// <summary>The expert's extension request; Decision is null while the client has not answered.</summary>
     public sealed record ExtensionResponse(
