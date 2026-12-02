@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useDraftPresentation } from '../hooks/useDraftPresentation'
 import { caretAfterDigits, parseMoneyInput } from '../utils/moneyInput'
 import { Input } from '@/components/ui/forms/input'
@@ -19,6 +20,7 @@ export function SchemaForm({
   disabled: boolean
 }) {
   const display = useDraftPresentation()
+  const { t } = useTranslation('drafting')
 
   return (
     <fieldset
