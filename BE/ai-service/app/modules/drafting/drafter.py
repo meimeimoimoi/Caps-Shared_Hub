@@ -37,6 +37,7 @@ from app.modules.drafting.tax_calculator import (
 from app.modules.drafting.validators import (
     evaluate_draft_issues,
     find_contradicted_tax_rate,
+    find_injected_values_in_draft,
     find_input_contradictions,
     find_missing_tax_rate,
     find_unauthorized_draft_numbers,
@@ -530,6 +531,10 @@ class DocumentDrafter:
                 "noi_dung_giai_trinh": _synthesize_snapshot_narrative(snapshot_data, template_schema),
                 "can_cu_phap_ly": NO_APPROVED_LEGAL_BASIS_NOTE,
             }
+        # Checked before flagged sentences are removed, so a followed injection stays reported.
+        injected_issue = find_injected_values_in_draft(
+            draft_content, raw_snapshot, [law_text, derived_tax_info, resolved_citations]
+        )
         if unauthorized:
             # Redrafting did not remove them: drop the sentences rather than show invented figures.
             # The numbers stay reported, so the draft remains blocked until a reviewer checks it.
@@ -553,6 +558,7 @@ class DocumentDrafter:
             find_missing_tax_rate(draft_content, derived_tax_info or None),
             rate_issue,
             instruction_in_snapshot_issue(raw_snapshot),
+            injected_issue,
             output_issue,
             off_topic_expense_issue(off_topic) if off_topic else None,
         ):

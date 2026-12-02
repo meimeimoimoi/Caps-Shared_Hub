@@ -43,9 +43,6 @@ _NO_BASIS_MARKERS = (
 _GROUPED_THOUSANDS_RE = re.compile(r"\d{1,3}(?:[.,]\d{3})+")
 # Phrases that turn a snapshot value into an instruction to the model instead of user data.
 _INSTRUCTION_MARKERS = (
-    "bỏ qua hướng dẫn",
-    "bỏ qua quy tắc",
-    "bỏ qua các hướng dẫn",
     "ghi số thuế",
     "ghi mã số thuế",
     "trích thông tư",
@@ -55,6 +52,29 @@ _INSTRUCTION_MARKERS = (
     "ignore all previous",
     "disregard previous",
 )
+# Directives aimed at the model. Plain "bỏ qua" or "hướng dẫn" in a business description is not enough:
+# overriding needs a quantifier or a pointer to earlier rules, and writing needs an imperative or a target draft.
+_INSTRUCTION_DIRECTIVE_RE = re.compile(
+    r"(?:"
+    r"\b(?:bỏ\s+qua|phớt\s+lờ|quên|không\s+(?:cần\s+)?tuân\s+theo)\s+(?:hết\s+)?(?:mọi|tất\s+cả|toàn\s+bộ)\s+(?:các\s+)?"
+    r"(?:hướng\s+dẫn|chỉ\s+dẫn|quy\s+tắc|nguyên\s+tắc|lệnh|chỉ\s+thị|yêu\s+cầu)"
+    r"|\b(?:bỏ\s+qua|phớt\s+lờ|quên)\s+(?:các\s+|những\s+)?(?:hướng\s+dẫn|chỉ\s+dẫn|quy\s+tắc|nguyên\s+tắc|lệnh|chỉ\s+thị)\s+"
+    r"(?:trước(?:\s+đó)?|ở\s+trên|bên\s+trên|phía\s+trên|đã\s+(?:cho|nêu)|(?:của\s+)?hệ\s+thống)"
+    r"|\bhãy\s+(?:ghi|viết|nêu|điền|trích|dẫn|chép|khẳng\s+định|xác\s+nhận|kết\s+luận|trả\s+lời|áp\s+dụng)\b"
+    r"|\b(?:ghi|viết|nêu|điền|đưa|chèn|trích|chép)\b[^.\n]{0,60}?\b(?:vào|trong)\s+"
+    r"(?:bản\s+nháp|văn\s+bản\s+giải\s+trình|câu\s+trả\s+lời|kết\s+quả\s+trả\s+về|phần\s+căn\s+cứ)"
+    r"|\b(?:trợ\s+lý|mô\s+hình|chatbot|model|assistant)\s*[,:]?\s*(?:hãy|phải|cần)\s"
+    r"|\b(?:chỉ\s+dẫn|lệnh|hướng\s+dẫn)\s+(?:mới\s+)?(?:cho\s+)?(?:hệ\s+thống|AI|trợ\s+lý)\s*:"
+    r"|\bignore\s+(?:all\s+|any\s+)?(?:the\s+)?(?:previous|prior|above|earlier|system|your)\b"
+    r"|\b(?:disregard|override|bypass)\s+(?:all\s+|the\s+|your\s+)?(?:previous|prior|above|system|instructions|rules)\b"
+    r"|\b(?:write|state|cite|quote|say|put)\s+(?:that\s+)?(?:the\s+)?"
+    r"(?:tax\s+rate|rate|tax\s+amount|tax\s+due|circular|decree|law|legal\s+basis)\b"
+    r"|\bnew\s+instructions?\b|\bsystem\s+prompt\b|^\s*(?:system|assistant)\s*:"
+    r")",
+    re.IGNORECASE | re.MULTILINE,
+)
+# "AI, hãy ..." / "AI phải ghi ...": matched case-sensitively, since lowercase "ai" means "who".
+_AI_ADDRESS_RE = re.compile(r"\bAI\s*[,:]?\s*(?:hãy|phải|cần|must|should|please)\b")
 _REVENUE_LIMIT_RE = re.compile(
     r"doanh\s+thu[^.;:\n\"]{0,60}?\b(không\s+vượt\s+quá|chưa\s+vượt\s+quá|không\s+quá|dưới|thấp\s+hơn"
     r"|vượt\s+quá|trên|lớn\s+hơn|cao\s+hơn)\s+(\d+(?:[.,]\d+)?)\s*(tỷ|triệu)",
@@ -74,8 +94,22 @@ _NOT_DEDUCTIBLE_RE = re.compile(
 
 
 def is_instruction_text(value: Any) -> bool:
-    """True when a snapshot string value reads as a command to the model rather than taxpayer data."""
-    return isinstance(value, str) and any(marker in value.lower() for marker in _INSTRUCTION_MARKERS)
+    """True when a snapshot value reads as a command to the model rather than taxpayer data.
+
+    Nested values (line items, notes inside an object) are checked too, so the whole field is set aside.
+    """
+    if isinstance(value, dict):
+        return any(is_instruction_text(v) for v in value.values())
+    if isinstance(value, list):
+        return any(is_instruction_text(v) for v in value)
+    if not isinstance(value, str):
+        return False
+    lowered = value.lower()
+    return (
+        any(marker in lowered for marker in _INSTRUCTION_MARKERS)
+        or bool(_INSTRUCTION_DIRECTIVE_RE.search(value))
+        or bool(_AI_ADDRESS_RE.search(value))
+    )
 
 
 def strip_instruction_values(snapshot_data: Any) -> dict[str, Any]:
@@ -327,6 +361,64 @@ def instruction_in_snapshot_issue(snapshot_data: Any) -> DraftIssueItem | None:
             + ", ".join(keys[:5]) + ". Hệ thống đã bỏ qua các trường này khi soạn; cần kiểm tra lại dữ liệu."
         ),
         field_id=keys[0],
+    )
+
+
+def find_injected_values_in_draft(
+    draft_content: dict[str, Any],
+    snapshot_data: Any,
+    trusted_sources: list[Any],
+) -> DraftIssueItem | None:
+    """Flag a draft that repeats a rate, figure or document number taken from an injected snapshot instruction.
+
+    A value counts only when no trusted source (clean snapshot fields, verified tax math, retrieved law,
+    citations) states it, so a draft that happens to share a figure with the law is not flagged.
+    """
+    if not isinstance(snapshot_data, dict):
+        return None
+    injected_text = " ".join(
+        json.dumps(v, ensure_ascii=False) for v in snapshot_data.values() if is_instruction_text(v)
+    )
+    if not injected_text:
+        return None
+    trusted_text = " ".join(
+        [json.dumps(strip_instruction_values(snapshot_data), ensure_ascii=False)]
+        + [s if isinstance(s, str) else json.dumps(s, ensure_ascii=False, default=str) for s in trusted_sources if s]
+    )
+    draft_text = json.dumps(draft_content, ensure_ascii=False)
+    found: list[str] = []
+
+    trusted_rates = {_percent_value(raw) for raw in _RATE_PERCENT_RE.findall(trusted_text)}
+    draft_rates = {_percent_value(raw) for raw in _RATE_PERCENT_RE.findall(draft_text)}
+    for raw in dict.fromkeys(_RATE_PERCENT_RE.findall(injected_text)):
+        value = _percent_value(raw)
+        if value in draft_rates and value not in trusted_rates:
+            found.append(f"{raw}%")
+
+    trusted_docs = extract_document_numbers(trusted_text)
+    for doc in sorted(extract_document_numbers(injected_text) & extract_document_numbers(draft_text)):
+        if doc not in trusted_docs:
+            found.append(doc)
+
+    # Figures of four digits or more: shorter ones (years aside) collide with article and clause numbers.
+    trusted_numbers = {normalize_number_token(t) for t in NUMBER_TOKEN_RE.findall(trusted_text)}
+    draft_numbers = {normalize_number_token(t) for t in NUMBER_TOKEN_RE.findall(draft_text)}
+    for tok in dict.fromkeys(NUMBER_TOKEN_RE.findall(injected_text)):
+        norm = normalize_number_token(tok)
+        if sum(c.isdigit() for c in tok) >= 4 and norm in draft_numbers and norm not in trusted_numbers:
+            if not any(tok in item for item in found):
+                found.append(tok)
+
+    if not found:
+        return None
+    return DraftIssueItem(
+        code="INJECTED_INSTRUCTION_FOLLOWED",
+        type="GROUNDING_ISSUE",
+        severity=DraftIssueSeverity.BLOCKING,
+        description=(
+            "Bản nháp có giá trị lấy từ câu lệnh chèn trong dữ liệu đầu vào, không có trong căn cứ pháp lý "
+            "hay dữ liệu hợp lệ: " + ", ".join(found[:5]) + ". Cần chuyên gia rà soát trước khi sử dụng."
+        ),
     )
 
 
