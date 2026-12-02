@@ -116,7 +116,7 @@ class DraftEvalV1Tests(unittest.TestCase):
         self.assertEqual(derived["calculated_taxable_income"], 370_000_000)
         self.assertEqual(derived["calculated_tax_amount"], 55_500_000)
 
-    def test_sh03_wrong_revenue_claim_and_missing_rate_are_flagged(self):
+    def test_sh03_wrong_revenue_claim_is_flagged_and_code_states_the_rate(self):
         resp, _ = self._draft(
             RETURN_SNAPSHOT,
             {
@@ -129,9 +129,14 @@ class DraftEvalV1Tests(unittest.TestCase):
             },
             [_hit(RATE_LAW)],
         )
-        codes = {i["code"] for i in resp.json()["issues"]}
+        body = resp.json()
+        codes = {i["code"] for i in body["issues"]}
         self.assertIn("CONTRADICTS_INPUT_SNAPSHOT", codes)
-        self.assertIn("MISSING_TAX_RATE_BASIS", codes)
+        # The model left out the rate: the calculation section the code writes states it with the tax amount.
+        self.assertNotIn("MISSING_TAX_RATE_BASIS", codes)
+        self.assertIn("370.000.000 × 15% = 55.500.000 đồng", body["content"]["noi_dung_giai_trinh"])
+        # Article 9 is not the rate clause that was retrieved.
+        self.assertIn("UNGROUNDED_ARTICLE_REFERENCE", codes)
 
     def test_sh03_correct_draft_quoting_brackets_has_no_new_issue(self):
         resp, _ = self._draft(

@@ -175,7 +175,8 @@ def derive_cit_calculation(
 
     net_taxable: float | None = None
     if taxable_income is not None:
-        net_taxable = max(taxable_income - loss_carryover, 0.0)
+        # Taxable income (thu nhập tính thuế) is already net of exempt income and carried-forward loss.
+        net_taxable = max(taxable_income, 0.0)
     elif assessable_income is not None:
         net_taxable = max(assessable_income - exempt_income - loss_carryover, 0.0)
     elif profit_before_tax is not None:
