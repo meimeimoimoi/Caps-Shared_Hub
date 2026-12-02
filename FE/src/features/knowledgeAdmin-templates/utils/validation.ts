@@ -28,6 +28,7 @@ export type TemplateIssue = {
     | 'anchor'
     | 'formula'
     | 'options'
+    | 'triggers'
   field?: number
 }
 
@@ -91,6 +92,13 @@ export function templateIssues(input: NewTemplateInput): TemplateIssue[] {
         message: `Trường ${i + 1}: nhập các lựa chọn (mở Chi tiết trường).`,
         target: 'options',
         field: i,
+      })
+  })
+  input.legalMetadata?.expertReviewTriggers?.forEach((t, i) => {
+    if (!t.when || !t.message)
+      issues.push({
+        message: `Điều kiện cần chuyên gia, dòng ${i + 1}: viết dạng "c3a > 0 | Thông báo".`,
+        target: 'triggers',
       })
   })
   // Two fields on one blank would write over each other in the file

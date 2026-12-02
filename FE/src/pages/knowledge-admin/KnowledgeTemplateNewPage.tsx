@@ -61,6 +61,11 @@ const fieldCls =
   'border-border-control rounded-control shadow-control bg-paper w-full border px-3 text-base font-normal placeholder:text-fg-muted aria-invalid:border-danger'
 const inputCls = `${fieldCls} h-control`
 const areaCls = `${fieldCls} py-2`
+const lines = (text: string) =>
+  text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
 const numberOrUnset = (text: string) =>
   text.trim() === '' ? undefined : Number(text)
 const iconBtn = 'btn btn-ghost px-2'
@@ -155,6 +160,10 @@ export default function KnowledgeTemplateNewPage() {
   const [category, setCategory] = useState('')
   const [description, setDescription] = useState('')
   const [changelog, setChangelog] = useState('')
+  const [purpose, setPurpose] = useState('')
+  const [topics, setTopics] = useState('')
+  const [anchorDocs, setAnchorDocs] = useState('')
+  const [triggers, setTriggers] = useState('')
   const [fields, setFields] = useState<Draft[]>([emptyField(1)])
   const [open, setOpen] = useState<number | null>(null)
   const [focusKey, setFocusKey] = useState<number>()
@@ -171,6 +180,21 @@ export default function KnowledgeTemplateNewPage() {
     category,
     changelog: changelog.trim() || 'Phiên bản đầu tiên.',
     taxYear: Number(taxYear),
+    legalMetadata: {
+      ...(purpose.trim() ? { purpose: purpose.trim() } : {}),
+      topics: lines(topics),
+      anchorDocuments: lines(anchorDocs),
+      // One trigger per line: "condition | message"
+      expertReviewTriggers: lines(triggers).map((line) => {
+        const at = line.indexOf('|')
+        return at < 0
+          ? { when: line, message: '' }
+          : {
+              when: line.slice(0, at).trim(),
+              message: line.slice(at + 1).trim(),
+            }
+      }),
+    },
     fields: fields.map(
       ({
         key: _key,
@@ -1027,6 +1051,70 @@ export default function KnowledgeTemplateNewPage() {
                 </div>
               </div>
             )}
+          </section>
+
+          <section className="paper p-5 md:p-6" aria-labelledby="new-legal">
+            <h2 id="new-legal" className="text-h2 flex items-center gap-2">
+              Ngữ cảnh pháp lý cho AI
+              <HelpTip label="Ngữ cảnh pháp lý cho AI">
+                AI đọc phần này để hiểu mẫu dùng làm gì và tìm đúng điều khoản,
+                kể cả khi người dùng chỉ nhập số. Không điền số liệu của doanh
+                nghiệp ở đây.
+              </HelpTip>
+            </h2>
+            <div className="mt-4 grid gap-4 md:grid-cols-2">
+              <div className="md:col-span-2">
+                <Field
+                  label="Mục đích, phạm vi áp dụng"
+                  hint="Ví dụ: tờ khai quyết toán thuế TNDN năm cho doanh nghiệp kê khai theo phương pháp khấu trừ."
+                >
+                  <textarea
+                    rows={3}
+                    maxLength={4000}
+                    value={purpose}
+                    onChange={(e) => setPurpose(e.target.value)}
+                    className={areaCls}
+                  />
+                </Field>
+              </div>
+              <Field
+                label="Chủ đề pháp lý"
+                hint="Mỗi dòng một chủ đề, ví dụ: quyết toán thuế TNDN, chi phí được trừ."
+              >
+                <textarea
+                  rows={3}
+                  value={topics}
+                  onChange={(e) => setTopics(e.target.value)}
+                  className={areaCls}
+                />
+              </Field>
+              <Field
+                label="Văn bản ban hành mẫu"
+                hint="Mỗi dòng một số hiệu, ví dụ: 80/2021/TT-BTC. Điều khoản của văn bản này được ưu tiên nếu đã duyệt và còn hiệu lực."
+              >
+                <textarea
+                  rows={3}
+                  value={anchorDocs}
+                  onChange={(e) => setAnchorDocs(e.target.value)}
+                  className={areaCls}
+                />
+              </Field>
+              <div className="md:col-span-2">
+                <Field
+                  label="Điều kiện cần chuyên gia"
+                  hint="Mỗi dòng: điều kiện | thông báo. Ví dụ: c3a > 0 | Có chuyển lỗ, nên để chuyên gia rà soát. Chữ so sánh đặt trong nháy đơn: lien_ket == 'Có'."
+                >
+                  <textarea
+                    id="tpl-triggers"
+                    rows={3}
+                    aria-invalid={bad('tpl-triggers')}
+                    value={triggers}
+                    onChange={(e) => setTriggers(e.target.value)}
+                    className={cn(areaCls, 'font-mono')}
+                  />
+                </Field>
+              </div>
+            </div>
           </section>
 
           {/* The server keeps no release notes yet, so only demo data asks for them */}
