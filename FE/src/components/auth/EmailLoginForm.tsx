@@ -52,7 +52,7 @@ export const INPUT_CLASS =
   'peer w-full h-11 pl-11 pr-[14px] rounded-xl border border-white/12 bg-white/[0.04] text-[14.5px] font-medium text-white outline-none backdrop-blur-[10px] [-webkit-backdrop-filter:blur(10px)] placeholder:font-normal placeholder:text-white/30 motion-interactive hover:border-white/20 focus:border-white/35 focus:bg-white/[0.06] read-only:opacity-70'
 
 export const INPUT_ERROR_CLASS =
-  'border-[var(--err)]/70 bg-[var(--err)]/[0.05] hover:border-[var(--err)] focus:border-[var(--err)]'
+  'border-[var(--err)] bg-[var(--err)]/[0.06] shadow-[0_0_0_1px_var(--err)] hover:border-[var(--err)] focus:border-[var(--err)]'
 
 export const FIELD_ICON_CLASS =
   'pointer-events-none absolute left-[14px] h-[18px] w-[18px] text-white/35 transition-colors peer-focus:text-white/70'

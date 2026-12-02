@@ -141,6 +141,7 @@ export function useAuth() {
   /** role: picked in the first sign-up step; it only decides the page after verification. */
   const register = async (
     values: {
+      name: string
       email: string
       password: string
     },
@@ -150,7 +151,7 @@ export function useAuth() {
     setError(null)
     try {
       const { user: u, token } = await authApi.register({
-        // No name at sign-up: the server shows the email's local part until the user sets one
+        displayName: values.name,
         email: values.email,
         password: values.password,
       })
