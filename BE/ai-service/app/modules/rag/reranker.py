@@ -7,6 +7,7 @@ import threading
 from rank_bm25 import BM25Plus
 
 from app.config import settings
+from app.core.legal_refs import extract_document_numbers
 from app.core.text_utils import strip_vietnamese_accents
 
 logger = logging.getLogger(__name__)
@@ -30,13 +31,31 @@ _QUESTION_NOISE_SUFFIX_RE = re.compile(
 )
 _THUE_TNDN_INLINE_RE = re.compile(r"\bthuế\s+tndn\b", re.IGNORECASE)
 _BARE_TNDN_INLINE_RE = re.compile(r"\btndn\b", re.IGNORECASE)
-_LEADING_DOC_NUMBER_LINE_RE = re.compile(r"^[^\n]{0,80}?\d{1,4}/(?:19|20)\d{2}[^\n]*?—\s*")
+_LEADING_DOC_NUMBER_LINE_RE = re.compile(
+    r"^[^\n]{0,80}?\d{1,4}/(?:19|20)\d{2}[^\n]*?—\s*"
+)
 _BM25_TOKEN_RE = re.compile(r"[0-9a-zà-ỹ]+(?:[-/][0-9a-zà-ỹ]+)*", re.IGNORECASE)
 _APPENDIX_QUERY_RE = re.compile(
-    r"\b(?:mẫu|tờ\s+khai|phụ\s+lục|bảng\s+kê|chỉ\s+tiêu|hồ\s+sơ|biểu\s+mẫu|\d{2}(?:-\d+)?/[a-zđ]+)\b",
+    r"\b(?:mẫu|tờ\s+khai|phụ\s+lục|bảng\s+kê|chỉ\s+tiêu|hồ\s+sơ|biểu\s+mẫu|\d{2}(?:-\d+[a-zđ]?)?[/.][a-zđ]+)\b",
     re.IGNORECASE,
 )
-_FORM_CODE_RE = re.compile(r"\b(\d{2}(?:-\d+)?/[a-zđ]+)\b", re.IGNORECASE)
+_FORM_CODE_RE = re.compile(r"\b(\d{2}(?:-\d+[a-zđ]?)?[/.][a-zđ]+)\b", re.IGNORECASE)
+
+
+def _normalize_form_code(code: str) -> str:
+    return code.lower().replace(".", "/")
+
+
+def _hit_matches_form_codes(hit: object, asked_form_codes: set[str]) -> bool:
+    if not asked_form_codes:
+        return False
+    payload = getattr(hit, "payload", None) or {}
+    haystack = (
+        f"{payload.get('article') or ''} {payload.get('clause') or ''} "
+        f"{str(payload.get('text_content') or '')[:400]}"
+    )
+    found = {_normalize_form_code(m) for m in _FORM_CODE_RE.findall(haystack)}
+    return bool(asked_form_codes & found)
 
 _UNACCENTED_TERM_EXPANSIONS = (
     ("khong duoc tru", "khoản chi không được trừ"),
@@ -59,11 +78,26 @@ _CONCEPT_SYNONYM_EXPANSIONS = (
     ("cit rate", "thuế suất thuế thu nhập doanh nghiệp"),
     ("corporate income tax", "thuế thu nhập doanh nghiệp"),
     ("cong ty con", "doanh nghiệp có quan hệ liên kết công ty mẹ công ty con"),
-    ("phat vi pham hop dong", "khoản tiền phạt bồi thường vi phạm hợp đồng kinh tế thu nhập khác"),
-    ("co phai nop", "thu nhập được miễn thuế doanh nghiệp có tổng doanh thu năm không quá"),
-    ("nghi mat", "chi có tính chất phúc lợi chi trực tiếp cho người lao động du lịch nghỉ mát"),
-    ("du lich", "chi có tính chất phúc lợi chi trực tiếp cho người lao động du lịch nghỉ mát"),
-    ("phuc loi", "chi có tính chất phúc lợi trực tiếp cho người lao động quỹ tiền lương thực hiện"),
+    (
+        "phat vi pham hop dong",
+        "khoản tiền phạt bồi thường vi phạm hợp đồng kinh tế thu nhập khác",
+    ),
+    (
+        "co phai nop",
+        "thu nhập được miễn thuế doanh nghiệp có tổng doanh thu năm không quá",
+    ),
+    (
+        "nghi mat",
+        "chi có tính chất phúc lợi chi trực tiếp cho người lao động du lịch nghỉ mát",
+    ),
+    (
+        "du lich",
+        "chi có tính chất phúc lợi chi trực tiếp cho người lao động du lịch nghỉ mát",
+    ),
+    (
+        "phuc loi",
+        "chi có tính chất phúc lợi trực tiếp cho người lao động quỹ tiền lương thực hiện",
+    ),
     ("dong phuc", "chi trang phục cho người lao động"),
     ("trang phuc", "chi trang phục cho người lao động"),
     ("giai the", "chấm dứt hoạt động giải thể thời hạn nộp hồ sơ quyết toán thuế"),
@@ -71,13 +105,12 @@ _CONCEPT_SYNONYM_EXPANSIONS = (
     ("mien thue", "thu nhập được miễn thuế"),
 )
 
-
-# Documents that only govern one sector or topic, keyed by an unaccented phrase in the document title.
-# A general question (one that names none of the paired question phrases) should rest on the general
-# CIT framework, so chunks of these documents are demoted for it.
 _SECTOR_SCOPED_TITLES: tuple[tuple[str, tuple[str, ...]], ...] = (
     (r"kinh doanh bao hiem", (r"bao hiem",)),
-    (r"tai san ma hoa", (r"tai san ma hoa", r"tien ma hoa", r"tien ao", r"tien so", r"crypto")),
+    (
+        r"tai san ma hoa",
+        (r"tai san ma hoa", r"tien ma hoa", r"tien ao", r"tien so", r"crypto"),
+    ),
     (r"san gon", (r"san gon", r"golf")),
     (r"thuy dien", (r"thuy dien",)),
     (r"dau khi", (r"dau khi",)),
@@ -86,12 +119,18 @@ _SECTOR_SCOPED_TITLES: tuple[tuple[str, tuple[str, ...]], ...] = (
     (r"truyen hinh|phat thanh", (r"truyen hinh", r"phat thanh")),
     (r"khoa hoc va cong nghe", (r"khoa hoc", r"cong nghe")),
     (r"thiet bi dien tu", (r"dien tu",)),
-    (r"\boda\b|ho tro phat trien chinh thuc", (r"\boda\b", r"ho tro phat trien chinh thuc", r"vay uu dai")),
+    (
+        r"\boda\b|ho tro phat trien chinh thuc",
+        (r"\boda\b", r"ho tro phat trien chinh thuc", r"vay uu dai"),
+    ),
     (r"xa hoi hoa", (r"xa hoi hoa",)),
     (r"nha thau phu", (r"nha thau",)),
     (r"hop dong bt\b", (r"\bbt\b",)),
     (r"khau hao", (r"khau hao", r"tai san co dinh", r"\btscd\b")),
-    (r"giao dich lien ket", (r"lien ket", r"\bapa\b", r"chuyen gia", r"lai vay", r"cong ty (?:me|con)")),
+    (
+        r"giao dich lien ket",
+        (r"lien ket", r"\bapa\b", r"chuyen gia", r"lai vay", r"cong ty (?:me|con)"),
+    ),
     (r"tranh danh thue hai lan", (r"hiep dinh", r"hai lan", r"nuoc ngoai")),
     (r"ho kinh doanh|ca nhan kinh doanh", (r"ho kinh doanh", r"ca nhan kinh doanh")),
     (r"toan cau", (r"toan cau", r"globe", r"thue bo sung", r"toi thieu")),
@@ -100,9 +139,9 @@ _SECTOR_SCOPED_TITLE_RES = tuple(
     (re.compile(title_pattern), tuple(re.compile(q) for q in question_patterns))
     for title_pattern, question_patterns in _SECTOR_SCOPED_TITLES
 )
-# A title that names the general CIT decree or law (e.g. a decree amending both a household-business decree
-# and Decree 320/2025) carries general CIT rules, so it is never treated as sector-scoped.
-_GENERAL_FRAMEWORK_TITLE_RE = re.compile(r"\b320/2025\b|\b67/2025\b")
+_GENERAL_FRAMEWORK_TITLE_RE = re.compile(
+    r"\bluat\s+thue\s+thu\s+nhap\s+doanh\s+nghiep\b"
+)
 
 
 def _sector_scoped_questions(hit: object) -> tuple[re.Pattern[str], ...] | None:
@@ -179,7 +218,9 @@ class _CrossEncoderReranker:
 
         model_name = settings.RAG_RERANKER_MODEL
         tokenizer = AutoTokenizer.from_pretrained(model_name)
-        model_kwargs = {"torch_dtype": torch.float16} if self._device.startswith("cuda") else {}
+        model_kwargs = (
+            {"torch_dtype": torch.float16} if self._device.startswith("cuda") else {}
+        )
         model = AutoModelForSequenceClassification.from_pretrained(
             model_name, **model_kwargs
         ).to(self._device)
@@ -192,12 +233,16 @@ class _CrossEncoderReranker:
 
         self._tokenizer = tokenizer
         self._model = model
-        logger.info("Loaded Cross-Encoder reranker '%s' on %s", model_name, self._device)
+        logger.info(
+            "Loaded Cross-Encoder reranker '%s' on %s", model_name, self._device
+        )
 
     def warmup(self) -> None:
         if not settings.RAG_RERANKER_ENABLED:
             return
-        self.score("thuế thu nhập doanh nghiệp", ["Quy định về thuế thu nhập doanh nghiệp."])
+        self.score(
+            "thuế thu nhập doanh nghiệp", ["Quy định về thuế thu nhập doanh nghiệp."]
+        )
 
     def score(self, query: str, passages: list[str]) -> list[float] | None:
         if not passages or not settings.RAG_RERANKER_ENABLED or self._load_failed:
@@ -224,13 +269,18 @@ class _CrossEncoderReranker:
                         k: (v.to(self._device) if hasattr(v, "to") else v)
                         for k, v in raw_inputs.items()
                     }
-                    logits = self._model(**inputs, return_dict=True).logits.view(-1).float()
+                    logits = (
+                        self._model(**inputs, return_dict=True).logits.view(-1).float()
+                    )
                     for idx, logit in zip(batch_idx, logits.tolist()):
                         clamped = max(-20.0, min(20.0, logit))
                         ordered_scores[idx] = 1.0 / (1.0 + math.exp(-clamped))
             return ordered_scores
         except Exception:
-            logger.warning("Cross-Encoder reranker unavailable; falling back to hybrid RRF", exc_info=True)
+            logger.warning(
+                "Cross-Encoder reranker unavailable; falling back to hybrid RRF",
+                exc_info=True,
+            )
             return None
 
 
@@ -260,12 +310,18 @@ def _prepare_search_query(query: str) -> str:
 
     expansions: list[str] = []
     matched_spans: list[str] = []
-    for ascii_kw, accented in sorted(_UNACCENTED_TERM_EXPANSIONS, key=lambda item: len(item[0]), reverse=True):
-        if ascii_kw in lower_cleaned and not any(ascii_kw in prev for prev in matched_spans):
+    for ascii_kw, accented in sorted(
+        _UNACCENTED_TERM_EXPANSIONS, key=lambda item: len(item[0]), reverse=True
+    ):
+        if ascii_kw in lower_cleaned and not any(
+            ascii_kw in prev for prev in matched_spans
+        ):
             expansions.append(accented)
             matched_spans.append(ascii_kw)
 
-    for syn_kw, accented in sorted(_CONCEPT_SYNONYM_EXPANSIONS, key=lambda item: len(item[0]), reverse=True):
+    for syn_kw, accented in sorted(
+        _CONCEPT_SYNONYM_EXPANSIONS, key=lambda item: len(item[0]), reverse=True
+    ):
         if re.search(rf"\b{re.escape(syn_kw)}\b", ascii_cleaned) and not any(
             syn_kw in prev for prev in matched_spans
         ):
@@ -293,17 +349,43 @@ def _prepare_rerank_query(query: str) -> str:
     return cleaned
 
 
+def _extract_body_only(raw_text: str) -> str:
+    """Loại bỏ header breadcrumb dài để Cross-Encoder 384-token tập trung 100% vào nội dung điều luật."""
+    text = (raw_text or "").strip()
+    if "Nội dung:" in text:
+        return text.split("Nội dung:", 1)[-1].strip()
+    return _LEADING_DOC_NUMBER_LINE_RE.sub("", text).strip()
+
+
 def _format_hit_for_rerank(hit: object) -> str:
     payload = getattr(hit, "payload", None) or {}
-    meta_parts = [
-        str(payload.get("article") or "").strip(),
-        str(payload.get("clause") or "").strip(),
-        str(payload.get("point") or "").strip(),
-    ]
-    header = " | ".join(part for part in meta_parts if part)
-    raw_body = str(payload.get("text_content") or "").strip()
-    body = _LEADING_DOC_NUMBER_LINE_RE.sub("", raw_body).strip()
+    article = str(payload.get("article") or "").strip()
+    clause = str(payload.get("clause") or "").strip()
+    point = str(payload.get("point") or "").strip()
+
+    if not point:
+        contained = payload.get("contained_points") or []
+        if len(contained) == 1:
+            point = str(contained[0]).strip()
+        elif len(contained) > 1:
+            point = f"{contained[0]}..{contained[-1]}"
+
+    part_tag = ""
+    total_parts = int(payload.get("total_parts") or 1)
+    if total_parts > 1:
+        part_tag = f"Phần {payload.get('part_index', 1)}/{total_parts}"
+
+    meta_parts = [p for p in (article, clause, point, part_tag) if p]
+    header = " | ".join(meta_parts)
+    body = _extract_body_only(str(payload.get("text_content") or ""))
     return f"[{header}] {body}" if header else body
+
+
+def _hit_matches_explicit_doc(hit: object, asked_doc_refs: set[str]) -> bool:
+    if not asked_doc_refs:
+        return False
+    doc_no = str((getattr(hit, "payload", None) or {}).get("document_number") or "")
+    return bool(asked_doc_refs & extract_document_numbers(doc_no))
 
 
 def _tokenize_bm25(text: str) -> list[str]:
@@ -339,7 +421,11 @@ def _compute_hybrid_rrf(query: str, hits: list, passages: list[str]) -> list[flo
 
     max_rrf = 2.0 / (_RRF_K + 1)
     return [
-        0.50 * (((1.0 / (_RRF_K + dense_rank[i])) + (1.0 / (_RRF_K + bm25_rank[i]))) / max_rrf)
+        0.50
+        * (
+            ((1.0 / (_RRF_K + dense_rank[i])) + (1.0 / (_RRF_K + bm25_rank[i])))
+            / max_rrf
+        )
         + 0.50 * bm25_norm[i]
         for i in range(n)
     ]
@@ -385,7 +471,9 @@ def _cap_hits_per_document(ranked_hits: list, limit: int) -> list:
     overflow: list = []
     per_doc: dict[str, int] = {}
     for hit in ranked_hits:
-        doc_no = str((getattr(hit, "payload", None) or {}).get("document_number") or "").lower()
+        doc_no = str(
+            (getattr(hit, "payload", None) or {}).get("document_number") or ""
+        ).lower()
         if doc_no and per_doc.get(doc_no, 0) >= doc_cap:
             overflow.append(hit)
             continue
@@ -409,15 +497,29 @@ def _rerank_hits(
     if not hits:
         return []
 
+    asked_doc_refs = extract_document_numbers(query or "")
     asks_appendix = bool(_APPENDIX_QUERY_RE.search(query or ""))
-    asked_form_codes = {m.lower() for m in _FORM_CODE_RE.findall(query or "")}
+    asked_form_codes = {
+        _normalize_form_code(m) for m in _FORM_CODE_RE.findall(query or "")
+    }
+
+    # Không loại bỏ văn bản mà người dùng gọi đích danh số hiệu
     if not asks_appendix:
-        non_appendix = [h for h in hits if not _is_appendix_chunk(h)]
+        non_appendix = [
+            h
+            for h in hits
+            if not _is_appendix_chunk(h) or _hit_matches_explicit_doc(h, asked_doc_refs)
+        ]
         if len(non_appendix) >= limit:
             hits = non_appendix
 
     ascii_query = strip_vietnamese_accents((query or "").lower())
-    general_hits = [h for h in hits if not _is_sector_mismatch(h, ascii_query)]
+    general_hits = [
+        h
+        for h in hits
+        if not _is_sector_mismatch(h, ascii_query)
+        or _hit_matches_explicit_doc(h, asked_doc_refs)
+    ]
     if len(general_hits) >= limit:
         hits = general_hits
 
@@ -436,15 +538,22 @@ def _rerank_hits(
         key=lambda i: (rrf_scores[i], -i),
         reverse=True,
     )[:shortlist_size]
-    if asked_form_codes:
-        seen = set(shortlist_indices)
+    seen = set(shortlist_indices)
+
+    if asked_form_codes or asked_doc_refs:
+        explicit_added = 0
         for idx, hit in enumerate(hits):
             if idx in seen:
                 continue
-            clause = str((getattr(hit, "payload", None) or {}).get("clause") or "").lower()
-            if any(code in clause for code in asked_form_codes):
+            is_form_hit = _hit_matches_form_codes(hit, asked_form_codes)
+            is_doc_hit = (
+                _hit_matches_explicit_doc(hit, asked_doc_refs) and explicit_added < 6
+            )
+            if is_form_hit or is_doc_hit:
                 shortlist_indices.append(idx)
                 seen.add(idx)
+                if is_doc_hit:
+                    explicit_added += 1
 
     active_reranker = reranker if reranker is not None else _reranker
     rerank_probs = (
@@ -454,20 +563,27 @@ def _rerank_hits(
     )
 
     has_full_period_candidate = bool(
-        period_end and any(_is_valid_at_period_end(hits[i], period_end) for i in shortlist_indices)
+        period_end
+        and any(_is_valid_at_period_end(hits[i], period_end) for i in shortlist_indices)
     )
 
     def _hit_multiplier(hit: object) -> float:
         mult = 1.0
-        if has_full_period_candidate and not _is_valid_at_period_end(hit, period_end):
+        is_explicit_doc = _hit_matches_explicit_doc(hit, asked_doc_refs)
+        if (
+            has_full_period_candidate
+            and not _is_valid_at_period_end(hit, period_end)
+            and not is_explicit_doc
+        ):
             mult *= _MID_PERIOD_EXPIRED_PENALTY
-        if _is_sector_mismatch(hit, ascii_query):
+        if _is_sector_mismatch(hit, ascii_query) and not is_explicit_doc:
             mult *= _SECTOR_MISMATCH_PENALTY
-        if not asks_appendix and _is_appendix_chunk(hit):
+        if is_explicit_doc:
+            mult *= 1.25
+        if not asks_appendix and _is_appendix_chunk(hit) and not is_explicit_doc:
             mult *= _APPENDIX_NON_FORM_PENALTY
         elif asked_form_codes:
-            clause = str((getattr(hit, "payload", None) or {}).get("clause") or "").lower()
-            if any(code in clause for code in asked_form_codes):
+            if _hit_matches_form_codes(hit, asked_form_codes):
                 mult *= 2.0
         return mult
 
@@ -479,15 +595,22 @@ def _rerank_hits(
             set_rerank_score(hit, prob)
             raw_score = getattr(hit, "score", None)
             dense_score = float(raw_score) if raw_score is not None else 0.5
-            if prob < _RERANK_MIN_PROB and dense_score < 0.65:
+            if (
+                prob < _RERANK_MIN_PROB
+                and dense_score < 0.65
+                and not _hit_matches_explicit_doc(hit, asked_doc_refs)
+            ):
                 continue
-            final_score = (0.80 * prob + 0.20 * rrf_scores[orig_idx]) * _hit_multiplier(hit)
+            final_score = (0.80 * prob + 0.20 * rrf_scores[orig_idx]) * _hit_multiplier(
+                hit
+            )
             scored_hits.append((final_score, -orig_idx, hit))
 
         if not scored_hits:
             scored_hits = [
                 (
-                    (0.80 * rerank_probs[pos] + 0.20 * rrf_scores[orig_idx]) * _hit_multiplier(hits[orig_idx]),
+                    (0.80 * rerank_probs[pos] + 0.20 * rrf_scores[orig_idx])
+                    * _hit_multiplier(hits[orig_idx]),
                     -orig_idx,
                     hits[orig_idx],
                 )
@@ -498,8 +621,12 @@ def _rerank_hits(
             hit = hits[orig_idx]
             raw_score = getattr(hit, "score", None)
             dense_score = float(raw_score) if raw_score is not None else 0.5
-            final_score = (0.70 * rrf_scores[orig_idx] + 0.30 * dense_score) * _hit_multiplier(hit)
+            final_score = (
+                0.70 * rrf_scores[orig_idx] + 0.30 * dense_score
+            ) * _hit_multiplier(hit)
             scored_hits.append((final_score, -orig_idx, hit))
 
     scored_hits.sort(reverse=True)
+    if len(asked_doc_refs) == 1:
+        return [hit for _, _, hit in scored_hits[:limit]]
     return _cap_hits_per_document([hit for _, _, hit in scored_hits], limit)

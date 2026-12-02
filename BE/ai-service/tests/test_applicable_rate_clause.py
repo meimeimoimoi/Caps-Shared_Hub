@@ -30,7 +30,10 @@ def _hit(hit_id: int, text: str, doc: str = "67/2025/QH15", article: str = "Đi�
 class EnsureApplicableRateClauseTests(unittest.TestCase):
     def setUp(self):
         self.k1, self.k2, self.k3 = _hit(1, K1, score=0.1), _hit(2, K2, score=0.1), _hit(3, K3, score=0.1)
-        self.others = [_hit(10 + i, REDUCTION, doc="398/2026/NĐ-CP", article="Điều 3", score=0.9 - i / 10) for i in range(5)]
+        self.others = [
+            _hit(10 + i, REDUCTION, doc="398/2026/NĐ-CP", article="Điều 3", score=0.9 - i / 10)
+            for i in range(MAX_PROMPT_CHUNKS)
+        ]
         self.pool = self.others + [self.k1, self.k2, self.k3]
 
     def _ids(self, hits):
@@ -42,7 +45,7 @@ class EnsureApplicableRateClauseTests(unittest.TestCase):
         self.assertIn(2, self._ids(result))
         self.assertEqual(len(result), MAX_PROMPT_CHUNKS)
         # The weakest chunk gave way.
-        self.assertNotIn(14, self._ids(result))
+        self.assertNotIn(10 + MAX_PROMPT_CHUNKS - 1, self._ids(result))
 
     def test_large_revenue_keeps_the_general_20_percent_clause(self):
         q = "Doanh nghiệp doanh thu năm 100 tỷ, thu nhập tính thuế 5 tỷ thì thuế TNDN phải nộp là bao nhiêu?"
@@ -64,11 +67,24 @@ class EnsureApplicableRateClauseTests(unittest.TestCase):
         self.assertIs(ensure_applicable_rate_clause(q, selected, self.pool), selected)
 
     def test_questions_without_calculation_or_revenue_are_unchanged(self):
-        for q in (
-            "Thuế suất thuế TNDN năm 2026 là bao nhiêu?",
-            "Thu nhập tính thuế 300 triệu thì phải nộp bao nhiêu thuế TNDN?",
-        ):
-            self.assertIs(ensure_applicable_rate_clause(q, self.others, self.pool), self.others)
+        # General tax-rate question without revenue keeps the general 20% clause.
+        self.assertIn(
+            1,
+            self._ids(
+                ensure_applicable_rate_clause(
+                    "Thuế suất thuế TNDN năm 2026 là bao nhiêu?", self.others, self.pool
+                )
+            ),
+        )
+        # Payable-tax question without revenue leaves selection unchanged.
+        self.assertIs(
+            ensure_applicable_rate_clause(
+                "Thu nhập tính thuế 300 triệu thì phải nộp bao nhiêu thuế TNDN?",
+                self.others,
+                self.pool,
+            ),
+            self.others,
+        )
 
     def test_no_rate_clause_retrieved_leaves_selection_unchanged(self):
         q = "Công ty doanh thu 2 tỷ, thu nhập tính thuế 300 triệu. Phải nộp bao nhiêu thuế TNDN?"
