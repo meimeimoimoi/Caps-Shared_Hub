@@ -26,6 +26,9 @@ public sealed class TemplateVersion
     /// <summary>Object storage key of the sample .docx users see their values written into; null when none was uploaded.</summary>
     public string? FileKey { get; private set; }
 
+    /// <summary>The form's legal setting for the AI (purpose, topics, issuing documents, expert-review triggers); jsonb.</summary>
+    public string LegalMetadata { get; private set; } = TemplateLegalMetadata.Empty;
+
     /// <summary>
     /// Sets the draft's sample Word file and returns the key it replaces, so the caller can delete that file.
     /// Published versions keep theirs, like their fields.
@@ -51,6 +54,7 @@ public sealed class TemplateVersion
     /// Saves an admin's field schema: rewrites <paramref name="latest"/> while it is a draft, otherwise
     /// starts the next version as a draft, so published versions never change. A missing
     /// <paramref name="taxYear"/> keeps the latest version's year; the first version must name one.
+    /// A missing <paramref name="legalMetadata"/> keeps the latest version's, checked again against the new fields.
     /// </summary>
     public static TemplateVersion SaveDraft(
         Template template,
@@ -58,15 +62,22 @@ public sealed class TemplateVersion
         string? fieldSchema,
         Guid createdBy,
         DateTimeOffset now,
-        int? taxYear = null
+        int? taxYear = null,
+        string? legalMetadata = null
     )
     {
-        var schema = ValidSchema(fieldSchema);
+        var fields = TemplateFields.Parse(fieldSchema);
+        var schema = fieldSchema!;
         var year = ValidTaxYear(taxYear ?? latest?.TaxYear);
+        var metadata = TemplateLegalMetadata.Normalize(
+            legalMetadata ?? latest?.LegalMetadata,
+            fields
+        );
         if (latest is { Status: TemplateVersionStatus.Draft })
         {
             latest.FieldSchema = schema;
             latest.TaxYear = year;
+            latest.LegalMetadata = metadata;
             return latest;
         }
         return new TemplateVersion
@@ -75,6 +86,7 @@ public sealed class TemplateVersion
             VersionNo = (latest?.VersionNo ?? 0) + 1,
             FieldSchema = schema,
             TaxYear = year,
+            LegalMetadata = metadata,
             CreatedBy = createdBy,
             CreatedAt = now,
         };
@@ -97,11 +109,4 @@ public sealed class TemplateVersion
         year is >= MinTaxYear and <= MaxTaxYear
             ? year.Value
             : throw WorkflowErrors.TemplateTaxYearInvalid();
-
-    // The form and the drafting rules are built from this list, so every field rule is checked here
-    private static string ValidSchema(string? json)
-    {
-        TemplateFields.Parse(json);
-        return json!;
-    }
 }

@@ -86,6 +86,14 @@ Nhánh `feature/template-legal-metadata` (từ nhánh PR1).
    prompt như ngữ cảnh do admin khai báo.
 6. FE admin: khối "Ngữ cảnh pháp lý" (mục đích, chủ đề, văn bản gốc, điều kiện cần chuyên gia).
 
+## Trạng thái (2026-12-02)
+
+- PR1 xong trên `feature/template-field-roles`; PR2 xong trên `feature/template-legal-metadata` (migration
+  `TemplateLegalMetadata`). Chưa push, chưa chạy 76 integration test.
+- Khác plan: `min`/`max` backend nhận cho mọi kiểu (form admin chỉ hiện cho money/year); id field từ mã chỉ lấy mã bắt
+  đầu bằng chữ (`[A1]` → `a1`, `[01] ...` giữ tên vì công thức đọc số đầu là hằng số); snapshot chỉ được kiểm tra khi
+  tài liệu đã ghim version (app luôn ghim).
+
 ## Kiểm tra
 
 - `dotnet csharpier format .`, `dotnet build Caps.sln -warnaserror`, `dotnet test Caps.sln` (BE).

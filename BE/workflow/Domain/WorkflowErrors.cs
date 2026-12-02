@@ -292,6 +292,14 @@ public static class WorkflowErrors
     public static AppException FieldSchemaInvalid(string reason) =>
         new(ErrorType.Validation, "FIELD_SCHEMA_INVALID", $"Field schema is invalid: {reason}.");
 
+    /// <summary>The template version's legal metadata breaks a rule (unknown key, bad list, trigger not a valid comparison).</summary>
+    public static AppException LegalMetadataInvalid(string reason) =>
+        new(
+            ErrorType.Validation,
+            "LEGAL_METADATA_INVALID",
+            $"Legal metadata is invalid: {reason}."
+        );
+
     /// <summary>A form value is outside its field's options or min/max.</summary>
     public static AppException InputInvalid(string reason) =>
         new(ErrorType.Validation, "INPUT_INVALID", $"Input is invalid: {reason}.");

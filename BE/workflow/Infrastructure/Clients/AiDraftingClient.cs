@@ -70,6 +70,17 @@ public sealed class AiDraftingClient(HttpClient httpClient, ILogger<AiDraftingCl
             template_schema = templateElement,
             period_start = request.PeriodStart.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             period_end = request.PeriodEnd.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            template_context = request.TemplateContext is { } c
+                ? new
+                {
+                    name = c.Name,
+                    description = c.Description,
+                    tax_year = c.TaxYear,
+                    purpose = c.Purpose,
+                    topics = c.Topics,
+                    anchor_documents = c.AnchorDocuments,
+                }
+                : null,
         };
 
         HttpResponseMessage response;
