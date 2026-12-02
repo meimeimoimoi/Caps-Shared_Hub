@@ -12,7 +12,7 @@ if str(AI_SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_ROOT))
 
 from app.modules.drafting.drafter import DocumentDrafter  # noqa: E402
-from app.modules.rag.cit_calculator import compute_cap_excess_hint  # noqa: E402
+from app.modules.rag.cap_calculator import compute_cap_excess_hint  # noqa: E402
 from app.modules.rag.generator import GroundedGenerator  # noqa: E402
 from app.modules.rag.guardrails import (  # noqa: E402
     affirms_unsupported_premise,
