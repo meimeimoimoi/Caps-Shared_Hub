@@ -24,6 +24,7 @@ public sealed class SetEvidenceCompetenciesHandler(
     IQualificationRepository qualifications,
     IQualificationEvidenceRepository qualificationEvidence,
     ICompetencyEvidenceRepository competencyEvidence,
+    ICompetencyAssessmentRepository assessments,
     IQualificationDescriber describer,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
@@ -48,6 +49,14 @@ public sealed class SetEvidenceCompetenciesHandler(
         var current = await competencyEvidence.ListLinksForEvidenceAsync(evidence.Id, ct);
         var currentCodes = current.Select(x => x.Competency).ToArray();
         qualification.EnsureCanTie(evidence, currentCodes, codes);
+        // Only the competencies being added or removed must be open; a file may stay tied to a passed one
+        if (qualification.NeedsInformation)
+        {
+            CompetencyEvidenceRules.EnsureRequested(
+                codes.Except(currentCodes).Concat(currentCodes.Except(codes)),
+                await assessments.ListLatestAsync(qualification.Id, ct)
+            );
+        }
         var now = clock.GetUtcNow();
         competencyEvidence.RemoveLinks(current.Where(x => !codes.Contains(x.Competency)));
         competencyEvidence.AddLinks(

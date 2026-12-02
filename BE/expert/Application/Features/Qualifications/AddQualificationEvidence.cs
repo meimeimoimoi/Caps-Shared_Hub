@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Caps.Common.Application;
 using Caps.Expert.Application.Abstractions;
 using Caps.Expert.Application.Common;
@@ -28,6 +29,7 @@ public sealed class AddQualificationEvidenceHandler(
     IQualificationDescriber describer,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
+    ICompetencyAssessmentRepository assessments,
     IRealtimeNotifier realtime
 ) : ICommandHandler<AddQualificationEvidenceCommand, ExpertQualificationResponse>
 {
@@ -46,12 +48,36 @@ public sealed class AddQualificationEvidenceHandler(
             await qualifications.FindOwnedAsync(command.QualificationId, applicant.UserId, ct)
             ?? throw ExpertErrors.QualificationNotFound();
         qualification.EnsureAcceptsFile();
+        if (qualification.NeedsInformation)
+        {
+            CompetencyEvidenceRules.EnsureRequested(
+                codes,
+                await assessments.ListLatestAsync(qualification.Id, ct)
+            );
+        }
         if (
             await qualificationEvidence.CountAddedAsync(qualification.Id, ct)
             >= ApplicationRules.MaxFilesPerApplication
         )
         {
             throw ExpertErrors.EvidenceLimit(ApplicationRules.MaxFilesPerApplication);
+        }
+        // Same bytes as one of this service's files: tie that file to more competencies instead of a copy
+        var contentHash = SHA256.HashData(command.Content);
+        foreach (
+            var existing in (await qualificationEvidence.ListAsync(qualification, ct)).Where(x =>
+                x.QualificationId == qualification.Id
+                && !x.IsLink
+                && x.SizeBytes == command.Content.Length
+            )
+        )
+        {
+            await using var stream = await storage.OpenAsync(existing.FileUrl, ct);
+            var existingHash = await SHA256.HashDataAsync(stream, ct);
+            if (contentHash.AsSpan().SequenceEqual(existingHash))
+            {
+                throw ExpertErrors.EvidenceDuplicate();
+            }
         }
         var now = clock.GetUtcNow();
         var evidence = ExpertEvidence.CreateForQualification(

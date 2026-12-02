@@ -90,6 +90,21 @@ public static class CompetencyEvidenceRules
         return cleaned;
     }
 
+    /// <summary>While more information is requested, only competencies the latest decision did not pass take
+    /// new evidence, ties or descriptions.</summary>
+    public static void EnsureRequested(
+        IEnumerable<string> codes,
+        IEnumerable<CompetencyAssessment> latest
+    )
+    {
+        var open = latest
+            .Where(x => x.Result != CompetencyCriteria.Pass)
+            .Select(x => x.Competency)
+            .ToHashSet();
+        if (codes.Any(c => !open.Contains(c)))
+            throw ExpertErrors.CompetencyNotRequested();
+    }
+
     /// <summary>The trimmed description, or null to clear it.</summary>
     public static string? CleanDescription(string? text)
     {
