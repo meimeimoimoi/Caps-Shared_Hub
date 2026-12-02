@@ -178,8 +178,6 @@
   "noSourceReferencesAvailable": "Chưa có tham chiếu nguồn",
   "thisBoundaryDoesNotBookAnExpertSendNotificationsOrTakePaymentNoSupportingDocumentsAreRequiredByTheCurrentDemoSchema": "Thao tác này không đặt chuyên gia, gửi thông báo hoặc thu tiền. Cấu trúc dữ liệu demo hiện tại không yêu cầu tài liệu minh chứng.",
   "expertReviewIntegrationHasNotBeenConnectedThisPackageCannotBeSubmittedYet": "Chưa kết nối chức năng chuyên gia rà soát. Chưa thể gửi gói này.",
-  "requiredForThisTemplate": "Bắt buộc cho mẫu này.",
-  "optionalForThisTemplate": "Không bắt buộc cho mẫu này.",
   "closeSnapshotDetails": "Đóng chi tiết snapshot",
   "reviseThisSnapshot": "Chỉnh sửa từ snapshot này",
   "draftsFromThisSnapshot": "Bản nháp từ snapshot này",

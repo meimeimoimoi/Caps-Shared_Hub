@@ -20,7 +20,10 @@ const NUMBERING = /^\(\d+\)$/
 
 /** Guesses the input type from a Vietnamese tax-form label */
 export const typeOf = (label: string): SchemaField['type'] =>
-  /ngày/i.test(label)
+  // Names a business line, not an amount, though it mentions "doanh thu"
+  /ngành nghề/i.test(label)
+    ? 'text'
+    : /ngày/i.test(label)
     ? 'date'
     : /^(\[\w+\]\s*)?(năm|kỳ tính thuế)/i.test(label)
       ? 'year'
@@ -42,11 +45,16 @@ const isCaps = (s: string) => s === s.toUpperCase() && s !== s.toLowerCase()
 export function fieldsFromDocx(blocks: DocxBlock[]): FoundField[] {
   const out: FoundField[] = []
   const seen = new Set<string>()
-  const add = (group: string, label: string, anchor: Anchor) => {
+  const add = (
+    group: string,
+    label: string,
+    anchor: Anchor,
+    type = typeOf(label)
+  ) => {
     const key = label.toLowerCase()
     if (!label || seen.has(key)) return
     seen.add(key)
-    out.push({ group, label, type: typeOf(label), required: false, anchor })
+    out.push({ group, label, type, required: false, anchor })
   }
   const fromText = (group: string, text: string, at: Anchor) => {
     for (const [find, label] of text.matchAll(PLACEHOLDER))
@@ -79,10 +87,26 @@ export function fieldsFromDocx(blocks: DocxBlock[]): FoundField[] {
     let group = base
     let section = ''
     let n = 0
+    // An indicator table ("Chỉ tiêu | Mã chỉ tiêu | Số tiền"): each coded row is one field named by its code and indicator
+    const codeCol = header.findIndex((c) => /^mã/i.test(c))
     rows.forEach((r, ri) => {
       if (ri === 0) return
       const filled = r.filter(Boolean)
       if (r.some((c) => NUMBERING.test(c))) return
+      if (codeCol > 0) {
+        // "I1=E1+E5-G1-G2": the code is before the formula; rows without a code are notes ("Trong đó:")
+        const code = (r[codeCol] ?? '').split('=')[0].trim()
+        if (!code) return
+        const name = r[codeCol - 1]
+        if (/^[A-Z]$/.test(code)) group = `${code}. ${name}`
+        const ci = r.findIndex((c, i) => i > codeCol && (!c || DOTS.test(c)))
+        if (ci < 0) return
+        const label = `[${code}] ${name}`
+        // Most indicator names carry no money word; the column header ("Số tiền") says what goes in
+        const type = typeOf(label) === 'text' ? typeOf(header[ci]) : typeOf(label)
+        add(group, label, { block: b, cell: [ri, ci] }, type)
+        return
+      }
       if (ROMAN.test(r[0]) && filled.length === 2) {
         section = r[0].replace('.', '')
         group = `${section}. ${r[1]}`

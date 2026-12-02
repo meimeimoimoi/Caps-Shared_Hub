@@ -37,6 +37,10 @@ export function SchemaForm({
                 const value = input[field.id] ?? ''
                 const helpId = `${field.id}-help`
                 const errorId = `${field.id}-error`
+                const describedBy =
+                  [field.hint && helpId, errors[field.id] && errorId]
+                    .filter(Boolean)
+                    .join(' ') || undefined
                 return (
                   <div
                     key={field.id}
@@ -87,7 +91,7 @@ export function SchemaForm({
                         required={field.required}
                         maxLength={field.maxLength}
                         aria-invalid={Boolean(errors[field.id])}
-                        aria-describedby={`${helpId}${errors[field.id] ? ` ${errorId}` : ''}`}
+                        aria-describedby={describedBy}
                         onChange={(event) =>
                           setValue(field.id, event.target.value)
                         }
@@ -111,7 +115,7 @@ export function SchemaForm({
                         required={field.required}
                         maxLength={field.maxLength}
                         aria-invalid={Boolean(errors[field.id])}
-                        aria-describedby={`${helpId}${errors[field.id] ? ` ${errorId}` : ''}`}
+                        aria-describedby={describedBy}
                         onChange={(event) => {
                           const input = event.target
                           if (field.type !== 'money') {
@@ -136,12 +140,11 @@ export function SchemaForm({
                         }}
                       />
                     )}
-                    <p id={helpId} className="text-caption text-fg-muted mt-2">
-                      {field.hint ??
-                        (field.required
-                          ? t('requiredForThisTemplate')
-                          : t('optionalForThisTemplate'))}
-                    </p>
+                    {field.hint && (
+                      <p id={helpId} className="text-caption text-fg-muted mt-2">
+                        {field.hint}
+                      </p>
+                    )}
                     {errors[field.id] && (
                       <p
                         id={errorId}
