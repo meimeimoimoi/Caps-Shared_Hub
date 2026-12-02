@@ -738,7 +738,8 @@
       "empty": "Chưa có tệp trao đổi.",
       "add": "Thêm tệp",
       "uploading": "Đang tải lên…",
-      "hint": "Kéo thả tệp vào nút trên hoặc bấm để chọn. PDF, JPEG, PNG, WebP hoặc Word (.docx), tối đa 50 MB mỗi tệp.",
+      "hint": "PDF, JPEG, PNG, WebP hoặc Word (.docx) · tối đa 50 MB mỗi tệp",
+      "orDrop": "hoặc kéo và thả tại đây",
       "dropHere": "Thả tệp vào đây",
       "download": "Tải về {{name}}",
       "preview": "Xem {{name}}",
@@ -893,5 +894,36 @@
     "accept": "Đồng ý gia hạn",
     "decline": "Không đồng ý",
     "requestedFeedback": "Đã gửi yêu cầu gia hạn cho khách."
+  },
+  "statement": {
+    "title": "Bảng quyết toán dịch vụ",
+    "export": "Xuất bảng quyết toán",
+    "number": "Số chứng từ",
+    "case": "Mã hồ sơ",
+    "service": "Dịch vụ",
+    "paidAt": "Thanh toán lúc",
+    "settledAt": "Quyết toán lúc",
+    "reason": "Căn cứ quyết toán",
+    "fee": "Phí dịch vụ đã thanh toán",
+    "refund": "Hoàn lại cho khách",
+    "net": "Số tiền thực trả",
+    "expertAmount": "Chuyên gia nhận",
+    "issuedAt": "Xuất lúc",
+    "note": "Chứng từ quyết toán do Shared Hub cấp theo các quy tắc đã chốt khi đặt dịch vụ; không thay thế hóa đơn giá trị gia tăng (GTGT).",
+    "popupBlocked": "Trình duyệt đã chặn cửa sổ in. Cho phép cửa sổ bật lên rồi thử lại.",
+    "reasons": {
+      "NONE": "Hoàn tất bình thường, không phát sinh hoàn tiền",
+      "CLIENT_WITHDREW": "Khách rút yêu cầu trước khi chuyên gia nhận: hoàn toàn bộ phí",
+      "EXPERT_DECLINED": "Chuyên gia từ chối yêu cầu: hoàn toàn bộ phí",
+      "EXPERT_TIMEOUT": "Chuyên gia không phản hồi trong 1 ngày làm việc: hoàn toàn bộ phí",
+      "EXPERT_FULL": "Chuyên gia đã nhận đủ số việc, yêu cầu được đóng: hoàn toàn bộ phí",
+      "SERVICE_SUSPENDED": "Dịch vụ của chuyên gia bị tạm ngưng khi yêu cầu còn chờ: hoàn toàn bộ phí",
+      "EXPERT_WITHDREW": "Chuyên gia bỏ hồ sơ đã nhận: hoàn toàn bộ phí",
+      "LATE_DELIVERY": "Giao trễ trong khung phạt: hoàn theo tỷ lệ phạt trễ đã chốt khi đặt",
+      "LATE_FULL_REFUND": "Giao trễ quá khung phạt: hoàn toàn bộ phí",
+      "NO_DELIVERY": "Chuyên gia không giao kết quả trước mốc tự hủy: hoàn theo tỷ lệ đã chốt khi đặt, chuyên gia không nhận tiền",
+      "DISPUTE_UPHELD": "Khiếu nại được chấp thuận: hoàn theo quyết định của quản trị viên",
+      "CLIENT_NO_RESPONSE": "Khách không trả lời câu hỏi của chuyên gia đúng hạn: chia theo tỷ lệ đã chốt khi đặt"
+    }
   }
 }

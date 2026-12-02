@@ -170,6 +170,11 @@ public sealed class RequestReviewTests
 
     private sealed class FakeCases : IReviewCaseRepository
     {
+        public Task<DateTimeOffset?> FindLastStatusAtAsync(
+            Guid reviewCaseId,
+            CancellationToken ct
+        ) => Task.FromResult<DateTimeOffset?>(null);
+
         public List<ReviewCase> Added { get; } = [];
 
         public void Add(ReviewCase reviewCase) => Added.Add(reviewCase);

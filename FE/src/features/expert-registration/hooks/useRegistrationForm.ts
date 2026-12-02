@@ -209,6 +209,13 @@ export function useRegistrationForm({
     if (errors.confirmed) errors.confirmed = { key: 'validation.confirmed' }
     if (step === PROFILE_STEP) {
       if (!fields.length) errors.expertise = { key: 'validation.expertise' }
+      // Below the policy minimum the application can never be submitted, so the next steps stay closed
+      const min = application?.minYearsExperience
+      const yearsInput = form.querySelector<HTMLInputElement>('input[name="years"]')
+      if (min != null && yearsInput?.value && Number(yearsInput.value) < min) {
+        errors.years ??= { key: 'experience.minimum', params: { min } }
+        firstInvalid ??= yearsInput
+      }
       if (!files.CV?.some((f) => !f.uploading))
         errors.CV = { key: 'validation.cv' }
     }

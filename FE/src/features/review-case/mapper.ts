@@ -212,7 +212,8 @@ export function toReviewCase(
     settlement: d.settlement
       ? {
           rule: ruleOf(d, extras.dispute),
-          settledAt: d.updatedAt,
+          // The backend's settlement time; updatedAt also moves when the client rates later
+          settledAt: d.settlement.settledAt ?? d.updatedAt,
           ref: code,
           amounts: d.settlement,
         }

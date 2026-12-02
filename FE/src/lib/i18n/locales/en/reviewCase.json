@@ -738,7 +738,8 @@
       "empty": "No shared files yet.",
       "add": "Add a file",
       "uploading": "Uploading…",
-      "hint": "Drag files onto the button above or click to choose. PDF, JPEG, PNG, WebP or Word (.docx), up to 50 MB each.",
+      "hint": "PDF, JPEG, PNG, WebP or Word (.docx) · up to 50 MB each",
+      "orDrop": "or drag and drop here",
       "dropHere": "Drop files here",
       "download": "Download {{name}}",
       "preview": "View {{name}}",
@@ -893,5 +894,36 @@
     "accept": "Agree to extend",
     "decline": "Decline",
     "requestedFeedback": "Extension request sent to the client."
+  },
+  "statement": {
+    "title": "Service settlement statement",
+    "export": "Export settlement statement",
+    "number": "Statement no.",
+    "case": "Case",
+    "service": "Service",
+    "paidAt": "Paid at",
+    "settledAt": "Settled at",
+    "reason": "Settlement basis",
+    "fee": "Service fee paid",
+    "refund": "Refunded to the client",
+    "net": "Net amount paid",
+    "expertAmount": "Expert receives",
+    "issuedAt": "Issued at",
+    "note": "Settlement statement issued by Shared Hub under the rules fixed at booking; it does not replace a VAT invoice.",
+    "popupBlocked": "The browser blocked the print window. Allow pop-ups and try again.",
+    "reasons": {
+      "NONE": "Completed normally, nothing refunded",
+      "CLIENT_WITHDREW": "The client withdrew before the expert accepted: full refund",
+      "EXPERT_DECLINED": "The expert declined: full refund",
+      "EXPERT_TIMEOUT": "The expert did not answer within 1 working day: full refund",
+      "EXPERT_FULL": "The expert reached their capacity and the request was closed: full refund",
+      "SERVICE_SUSPENDED": "The expert's service was suspended while the request waited: full refund",
+      "EXPERT_WITHDREW": "The expert gave up an accepted case: full refund",
+      "LATE_DELIVERY": "Delivered late within the penalty window: refund at the late rate fixed at booking",
+      "LATE_FULL_REFUND": "Delivered after the penalty window: full refund",
+      "NO_DELIVERY": "The expert never delivered before the auto-cancel time: refund at the rate fixed at booking, the expert receives nothing",
+      "DISPUTE_UPHELD": "Complaint upheld: refund as decided by the administrator",
+      "CLIENT_NO_RESPONSE": "The client did not answer the expert's question in time: split at the rates fixed at booking"
+    }
   }
 }

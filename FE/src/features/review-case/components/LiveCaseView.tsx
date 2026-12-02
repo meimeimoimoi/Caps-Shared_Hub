@@ -225,7 +225,13 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
           )}
           <CasePanel c={c} actions={actions} />
           {c.settlement && (
-            <SettlementReceipt amount={c.amount} settlement={c.settlement} />
+            <SettlementReceipt
+              amount={c.amount}
+              settlement={c.settlement}
+              code={c.code ?? c.id}
+              serviceName={c.serviceName}
+              paidAt={dto.paidAt}
+            />
           )}
           {c.result && (
             <ReviewResultView
