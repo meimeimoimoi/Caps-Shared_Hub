@@ -97,6 +97,7 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
     /// <param name="handler">Command handler for creating snapshot.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="200">The persisted input snapshot.</response>
+    /// <response code="400">INPUT_INVALID: a value is outside its field's options or min/max (pinned template version).</response>
     [HttpPost("{id:guid}/snapshots")]
     [RequirePermission(Permission.BusinessWrite)]
     [ProducesResponseType(typeof(ApiResponse<InputSnapshotDto>), StatusCodes.Status200OK)]

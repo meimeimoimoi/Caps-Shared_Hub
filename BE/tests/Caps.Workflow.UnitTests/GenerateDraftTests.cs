@@ -301,6 +301,48 @@ public sealed class GenerateDraftTests
     }
 
     [Fact]
+    public async Task Formula_fields_are_computed_before_the_ai_sees_the_snapshot()
+    {
+        var template = Template.Create("CIT_FORMULA", "CIT Declaration", null, Now);
+        var publishedVersion = TemplateVersion.SaveDraft(
+            template,
+            null,
+            """
+            [
+              {"id":"c1","label":"Thu nhập chịu thuế","type":"money"},
+              {"id":"c2","label":"Thu nhập miễn thuế","type":"money"},
+              {"id":"c4","label":"Thu nhập tính thuế","type":"money","fillMode":"computed","formula":"c1 - c2"}
+            ]
+            """,
+            Owner,
+            Now,
+            2026
+        );
+        publishedVersion.Publish(null);
+        var store = new Store(publishedVersion)
+        {
+            NextResponse = new AiDraftResponse(
+                JsonSerializer.SerializeToElement(new { c4 = 700 }),
+                "ai-hash",
+                false,
+                [],
+                JsonSerializer.SerializeToElement(Array.Empty<object>())
+            ),
+        };
+        var doc = store.AddDocument(Owner, template.Id);
+        // The user's own "c4" is ignored: computed fields are code's job
+        var snapshot = store.AddSnapshot(doc, """{"c1":"1000","c2":"300","c4":"5"}""");
+
+        await CreateHandler(store)
+            .HandleAsync(new(doc.Id, Owner, snapshot.Id, null, null), default);
+
+        using var sent = JsonDocument.Parse(store.LastRequest!.SnapshotDataJson);
+        Assert.Equal(700m, sent.RootElement.GetProperty("c4").GetDecimal());
+        Assert.Equal("1000", sent.RootElement.GetProperty("c1").GetString());
+        Assert.Equal("""{"c1":"1000","c2":"300","c4":"5"}""", snapshot.Data);
+    }
+
+    [Fact]
     public async Task Readiness_is_not_ready_when_grounding_issue_or_empty_citations_occur()
     {
         var template = Template.Create("CIT_GROUND", "CIT Declaration", null, Now);

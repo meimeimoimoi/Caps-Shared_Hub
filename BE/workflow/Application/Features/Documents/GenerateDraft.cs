@@ -133,6 +133,17 @@ public static class GenerateDraft
                     templateSchema = null;
                 }
 
+                // Formula fields are computed here, not by the model, so their figures are exact and count as input
+                var snapshotData = snapshot.Data;
+                if (TemplateFields.TryParse(templateSchema) is { } fields)
+                {
+                    using var input = JsonDocument.Parse(snapshot.Data);
+                    snapshotData = TemplateFields.WithComputed(
+                        snapshot.Data,
+                        TemplateFields.Compute(fields, input.RootElement)
+                    );
+                }
+
                 // 4. Reserve billing credits (no-op when AiBilling:Enabled is false) before invoking AI service
                 var billingNote = $"AI draft for document {document.Id}";
                 var reservation = await aiCreditChargeService.ReserveAsync(
@@ -149,7 +160,7 @@ public static class GenerateDraft
                     var draftResponse = await aiDraftingClient.GenerateDraftAsync(
                         new AiDraftRequest(
                             document.Id,
-                            snapshot.Data,
+                            snapshotData,
                             templateSchema,
                             document.PeriodStart,
                             document.PeriodEnd
@@ -185,7 +196,7 @@ public static class GenerateDraft
                         .ToList();
                     var readiness = DraftReadinessEvaluator.Evaluate(
                         canonicalContent,
-                        snapshot.Data,
+                        snapshotData,
                         templateSchema,
                         normalizedCitations,
                         draftResponse.HasUnauthorizedNumbers,

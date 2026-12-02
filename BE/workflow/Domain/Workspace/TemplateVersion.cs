@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Caps.Common.Domain;
 
 namespace Caps.Workflow.Domain.Workspace;
@@ -99,23 +98,10 @@ public sealed class TemplateVersion
             ? year.Value
             : throw WorkflowErrors.TemplateTaxYearInvalid();
 
-    // The form is built from this list, so it must be a non-empty array of field objects
+    // The form and the drafting rules are built from this list, so every field rule is checked here
     private static string ValidSchema(string? json)
     {
-        try
-        {
-            using var doc = JsonDocument.Parse(json ?? "");
-            var root = doc.RootElement;
-            if (
-                root.ValueKind == JsonValueKind.Array
-                && root.GetArrayLength() > 0
-                && root.EnumerateArray().All(f => f.ValueKind == JsonValueKind.Object)
-            )
-            {
-                return json!;
-            }
-        }
-        catch (JsonException) { }
-        throw WorkflowErrors.FieldSchemaInvalid();
+        TemplateFields.Parse(json);
+        return json!;
     }
 }
