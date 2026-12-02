@@ -21,8 +21,8 @@ from app.modules.rag.formatting import (
     iso_date_only,
 )
 from app.modules.rag.formula_calculator import (
-    compute_formula_hint,
-    detect_missing_formula_facts,
+    MissingFacts,
+    evaluate_formula,
 )
 from app.modules.rag.guardrails import (
     allowed_document_numbers_from_chunks,
@@ -64,27 +64,38 @@ class GroundedGenerator:
         ):
             record_refusal("need_clarification_missing_case")
             return _outcome(AnswerStatus.NEED_CLARIFICATION, clarification_msg)
-        if missing_facts := detect_missing_formula_facts(question, retrieved_chunks):
-            logger.info(
-                "Chat question lacks facts for its formula: %s",
-                ", ".join(missing_facts.facts),
-            )
-            record_refusal("need_clarification_missing_formula_facts")
-            return _outcome(AnswerStatus.NEED_CLARIFICATION, missing_facts.message)
+
+        # Chạy các calculator thuần Python trước (0 tốn LLM)
+        tax_hint = compute_chat_cit_hint(question, retrieved_chunks)
+        has_computed_tax = bool(tax_hint and not tax_hint.formula_only)
+        cap_hint = (
+            None
+            if has_computed_tax
+            else compute_cap_excess_hint(question, retrieved_chunks)
+        )
+
+        # Chỉ chạy evaluate_formula (có thể gọi qwen3:8b) khi 2 calculator trên chưa ra kết quả
+        formula_hint = None
+        if not has_computed_tax and cap_hint is None:
+            if deadline is not None and time.monotonic() >= deadline:
+                raise TimeoutError("Chat generation deadline exceeded.")
+            formula_result = evaluate_formula(question, retrieved_chunks)
+            if isinstance(formula_result, MissingFacts):
+                logger.info(
+                    "Chat question lacks facts for its formula: %s",
+                    ", ".join(formula_result.facts),
+                )
+                record_refusal("need_clarification_missing_formula_facts")
+                return _outcome(AnswerStatus.NEED_CLARIFICATION, formula_result.message)
+            formula_hint = formula_result
 
         context = format_context_chunks(retrieved_chunks)
         source_count = len(retrieved_chunks)
         scores = [
             round(float(getattr(hit, "score", 0) or 0), 3) for hit in retrieved_chunks
         ]
-        # A computed tax figure wins; a formula-only tax hint yields to a cap or formula the code can compute.
-        tax_hint = compute_chat_cit_hint(question, retrieved_chunks)
         calc_hint = (
-            tax_hint
-            if tax_hint and not tax_hint.formula_only
-            else compute_cap_excess_hint(question, retrieved_chunks)
-            or compute_formula_hint(question, retrieved_chunks)
-            or tax_hint
+            tax_hint if has_computed_tax else cap_hint or formula_hint or tax_hint
         )
         retry_note: str | None = None
         # Figures a content check put in its retry note (a summed total, the correct rate) are not ungrounded.
