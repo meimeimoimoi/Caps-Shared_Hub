@@ -28,7 +28,12 @@ from app.modules.rag.router import ScopeRouter
 from app.schemas.answers import OUT_OF_SCOPE_ANSWER, TAX_PERIOD_CLARIFICATION_ANSWER, INSUFFICIENT_KNOWLEDGE_ANSWER
 from app.schemas.chat_dto import ChatQueryRequest, ChatQueryResponse
 from app.schemas.cv_dto import CvExtractResponse
-from app.schemas.drafting_dto import DraftIssueSeverity, GenerateDraftRequest, GenerateDraftResponse
+from app.schemas.drafting_dto import (
+    DraftIssueSeverity,
+    GenerateDraftRequest,
+    GenerateDraftResponse,
+    TemplateContext,
+)
 from app.schemas.ingestion_dto import (
     DeleteDocumentVectorsResponse,
     IngestDocRequest,
@@ -78,6 +83,22 @@ def _validate_draft_period(period_start: str, period_end: str) -> tuple[str, str
             detail=f"No drafting template for tax period {start_date.year}; supported years: {', '.join(sorted(supported))}.",
         )
     return start_date.isoformat(), end_date.isoformat()
+
+
+def _check_template_year(template_context: TemplateContext | None, period_start: str, period_end: str) -> None:
+    """Refuse a template made for another tax year: its fields and legal basis belong to that year's law."""
+    template_year = template_context.tax_year if template_context else None
+    if not template_year:
+        return
+    period_years = {date.fromisoformat(period_start).year, date.fromisoformat(period_end).year}
+    if period_years != {template_year}:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                f"The template is for tax year {template_year}; the tax period "
+                f"{period_start}..{period_end} is not. Use the template of that year."
+            ),
+        )
 
 
 # API FLOW 2: Called by ingestion (.NET).
@@ -273,6 +294,7 @@ def draft_document(
 def _draft_document(req: GenerateDraftRequest) -> GenerateDraftResponse:
     def _execute() -> GenerateDraftResponse:
         valid_start, valid_end = _validate_draft_period(req.period_start, req.period_end)
+        _check_template_year(req.template_context, valid_start, valid_end)
         retrieval_query = build_draft_retrieval_query(req.snapshot_data, req.template_schema, req.template_context)
         with stage("retrieval"):
             retrieved = TemporalRetriever.retrieve(

@@ -91,3 +91,52 @@ class DraftStatusTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+
+
+class TemplateYearTests(unittest.TestCase):
+    """A template carries the law of its tax year, so a draft for another period is refused before generation."""
+
+    def setUp(self):
+        app.dependency_overrides[verify_internal_key] = lambda: None
+        self.client = TestClient(app)
+
+    def tearDown(self):
+        app.dependency_overrides.pop(verify_internal_key, None)
+
+    def _post(self, template_year, period_year="2026"):
+        body = {
+            "document_id": "doc-1",
+            "snapshot_data": SNAPSHOT,
+            "template_schema": TEMPLATE,
+            "period_start": f"{period_year}-01-01",
+            "period_end": f"{period_year}-12-31",
+            "template_context": {"name": "Mẫu", "tax_year": template_year},
+        }
+        result = {
+            "content": {},
+            "content_hash": "x",
+            "has_unauthorized_numbers": False,
+            "unauthorized_numbers": [],
+            "issues": [],
+        }
+        with (
+            patch("app.api.routes.settings.DRAFT_SUPPORTED_TAX_YEARS", "2025,2026"),
+            patch("app.api.routes.TemporalRetriever.retrieve", return_value=[]),
+            patch("app.api.routes.DocumentDrafter.generate_draft", return_value=result) as generate,
+        ):
+            return self.client.post("/api/v1/drafting/generate", json=body), generate
+
+    def test_template_of_another_year_is_refused_without_generating(self):
+        response, generate = self._post(template_year=2026, period_year="2025")
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("2026", response.json()["detail"])
+        generate.assert_not_called()
+
+    def test_template_of_the_period_year_is_drafted(self):
+        response, generate = self._post(template_year=2026)
+        self.assertEqual(response.status_code, 200)
+        generate.assert_called_once()
+
+    def test_template_without_a_year_is_not_checked(self):
+        response, _ = self._post(template_year=None)
+        self.assertEqual(response.status_code, 200)
