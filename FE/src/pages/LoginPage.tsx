@@ -9,6 +9,7 @@ import { LanguageToggle as AuthLanguageToggle } from '@/components/ui/layout/lan
 import { useTranslation } from 'react-i18next'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { useLocation } from 'react-router-dom'
+import { AuthHomeLink } from '@/components/auth/AuthHomeLink'
 
 export default function LoginPage() {
   const { t } = useTranslation('auth')
@@ -46,6 +47,7 @@ export default function LoginPage() {
   return (
     <main className="login-material relative isolate flex min-h-svh flex-col items-center justify-center overflow-hidden bg-[var(--ui-login-canvas)] px-6 py-12 text-[var(--ui-login-text)] max-sm:pt-20">
       <VideoBackground />
+      <AuthHomeLink />
       <div className="fixed top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-50">
         <AuthLanguageToggle />
       </div>
