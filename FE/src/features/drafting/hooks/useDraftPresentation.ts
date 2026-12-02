@@ -34,6 +34,7 @@ const fieldKeys = {
   money: 'money',
   year: 'year',
   date: 'date',
+  select: 'select',
 } as const
 const issueKeys = {
   required: 'validationRequired',
@@ -42,6 +43,9 @@ const issueKeys = {
   money: 'validationMoney',
   year: 'validationYear',
   date: 'validationDate',
+  option: 'validationOption',
+  min: 'validationMin',
+  max: 'validationMax',
 } as const
 const demoKeys = [
   'demoGenerationFree',
@@ -123,6 +127,8 @@ export function useDraftPresentation() {
         ? issue.hint
         : t(issueKeys[issue.code], {
             label: issue.label,
+            minimum:
+              issue.minimum === undefined ? '' : format.number(issue.minimum),
             maximum:
               issue.maximum === undefined ? '' : format.number(issue.maximum),
           }),

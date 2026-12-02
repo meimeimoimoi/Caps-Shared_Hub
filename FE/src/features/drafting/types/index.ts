@@ -4,8 +4,18 @@ export interface SchemaField {
   id: string
   label: string
   group: string
-  type: 'text' | 'textarea' | 'money' | 'date' | 'year'
+  type: 'text' | 'textarea' | 'money' | 'date' | 'year' | 'select'
   required: boolean
+  /** Who fills the field; unset means the user. Only user fields reach the input form */
+  fillMode?: 'user_input' | 'computed' | 'legal_basis' | 'ai_narrative'
+  /** What the figure means for tax drafting (workflow keeps the list), so the AI does not guess from the id */
+  semanticRole?: string
+  /** For computed fields: field ids, numbers, + - * / and brackets, worked out by workflow */
+  formula?: string
+  /** The choices of a select field */
+  options?: string[]
+  min?: number
+  max?: number
   hint?: string
   pattern?: string
   maxLength?: number

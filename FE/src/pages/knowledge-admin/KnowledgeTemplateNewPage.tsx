@@ -20,6 +20,8 @@ import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
 import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
 import {
   FIELD_TYPE,
+  FILL_MODE,
+  SEMANTIC_ROLE,
   TEMPLATE_CATEGORY,
 } from '../../features/knowledgeAdmin-templates/constants'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
@@ -59,6 +61,8 @@ const fieldCls =
   'border-border-control rounded-control shadow-control bg-paper w-full border px-3 text-base font-normal placeholder:text-fg-muted aria-invalid:border-danger'
 const inputCls = `${fieldCls} h-control`
 const areaCls = `${fieldCls} py-2`
+const numberOrUnset = (text: string) =>
+  text.trim() === '' ? undefined : Number(text)
 const iconBtn = 'btn btn-ghost px-2'
 
 function Field({
@@ -167,18 +171,42 @@ export default function KnowledgeTemplateNewPage() {
     category,
     changelog: changelog.trim() || 'Phiên bản đầu tiên.',
     taxYear: Number(taxYear),
-    fields: fields.map(({ key: _key, hint, anchor: chosen, ...f }) => {
-      // An anchor only means something next to its file, so a removed file takes the anchors with it
-      const anchor = file ? fieldAnchor(blanks, f.label, chosen) : undefined
-      return {
-        ...f,
-        id: toFieldId(f.label),
-        label: f.label.trim(),
-        group: f.group.trim(),
-        ...(hint?.trim() ? { hint: hint.trim() } : {}),
-        ...(anchor ? { anchor } : {}),
+    fields: fields.map(
+      ({
+        key: _key,
+        hint,
+        anchor: chosen,
+        formula,
+        options,
+        min,
+        max,
+        ...f
+      }) => {
+        // An anchor only means something next to its file, so a removed file takes the anchors with it
+        const anchor = file ? fieldAnchor(blanks, f.label, chosen) : undefined
+        return {
+          ...f,
+          id: toFieldId(f.label),
+          label: f.label.trim(),
+          group: f.group.trim(),
+          ...(hint?.trim() ? { hint: hint.trim() } : {}),
+          ...(anchor ? { anchor } : {}),
+          // Keys only go out with the field type or fill mode they belong to
+          ...(f.fillMode === 'computed'
+            ? { formula: formula?.trim() ?? '' }
+            : {}),
+          ...(f.type === 'select'
+            ? { options: (options ?? []).map((o) => o.trim()).filter(Boolean) }
+            : {}),
+          ...((f.type === 'money' || f.type === 'year') && min !== undefined
+            ? { min }
+            : {}),
+          ...((f.type === 'money' || f.type === 'year') && max !== undefined
+            ? { max }
+            : {}),
+        }
       }
-    }),
+    ),
   }
   const issues = templateIssues(input)
   const groups = [...new Set(fields.map((f) => f.group.trim()).filter(Boolean))]
@@ -807,6 +835,117 @@ export default function KnowledgeTemplateNewPage() {
                                   className={inputCls}
                                 />
                               </Field>
+                              <Field
+                                label="Ai điền"
+                                hint="Chỉ trường “Người dùng nhập” hiện trên form. Số tính theo công thức do hệ thống tính; căn cứ pháp lý lấy từ điều khoản đã kiểm định; AI chỉ viết lời cho trường “AI viết lời”."
+                              >
+                                <select
+                                  value={f.fillMode ?? 'user_input'}
+                                  onChange={(e) =>
+                                    update(f.key, {
+                                      fillMode: e.target
+                                        .value as SchemaField['fillMode'],
+                                    })
+                                  }
+                                  className={inputCls}
+                                >
+                                  {Object.entries(FILL_MODE).map(
+                                    ([value, label]) => (
+                                      <option key={value} value={value}>
+                                        {label}
+                                      </option>
+                                    )
+                                  )}
+                                </select>
+                              </Field>
+                              <Field
+                                label="Ý nghĩa số liệu"
+                                hint="Cho AI biết số này là gì, thay vì đoán theo tên trường. Mỗi ý nghĩa chỉ gán cho một trường (trừ số tiền từng khoản chi)."
+                              >
+                                <select
+                                  value={f.semanticRole ?? ''}
+                                  onChange={(e) =>
+                                    update(f.key, {
+                                      semanticRole: e.target.value || undefined,
+                                    })
+                                  }
+                                  className={inputCls}
+                                >
+                                  <option value="">Không gán</option>
+                                  {Object.entries(SEMANTIC_ROLE).map(
+                                    ([value, label]) => (
+                                      <option key={value} value={value}>
+                                        {label}
+                                      </option>
+                                    )
+                                  )}
+                                </select>
+                              </Field>
+                              {f.fillMode === 'computed' && (
+                                <Field
+                                  label="Công thức"
+                                  required
+                                  hint="Dùng mã trường, số, + - * / và ngoặc, ví dụ: c1 - c2 - c3. Mã trường [A1] là a1."
+                                >
+                                  <input
+                                    id={`field-${f.key}-formula`}
+                                    aria-invalid={bad(`field-${f.key}-formula`)}
+                                    value={f.formula ?? ''}
+                                    onChange={(e) =>
+                                      update(f.key, { formula: e.target.value })
+                                    }
+                                    className={cn(inputCls, 'font-mono')}
+                                  />
+                                </Field>
+                              )}
+                              {f.type === 'select' && (
+                                <Field
+                                  label="Các lựa chọn"
+                                  required
+                                  hint="Mỗi dòng một lựa chọn."
+                                >
+                                  <textarea
+                                    id={`field-${f.key}-options`}
+                                    aria-invalid={bad(`field-${f.key}-options`)}
+                                    rows={3}
+                                    value={(f.options ?? []).join('\n')}
+                                    onChange={(e) =>
+                                      update(f.key, {
+                                        options: e.target.value.split('\n'),
+                                      })
+                                    }
+                                    className={areaCls}
+                                  />
+                                </Field>
+                              )}
+                              {(f.type === 'money' || f.type === 'year') && (
+                                <>
+                                  <Field label="Nhỏ nhất">
+                                    <input
+                                      type="number"
+                                      value={f.min ?? ''}
+                                      onChange={(e) =>
+                                        update(f.key, {
+                                          min: numberOrUnset(e.target.value),
+                                        })
+                                      }
+                                      className={inputCls}
+                                    />
+                                  </Field>
+                                  <Field label="Lớn nhất">
+                                    <input
+                                      type="number"
+                                      value={f.max ?? ''}
+                                      onChange={(e) =>
+                                        update(f.key, {
+                                          max: numberOrUnset(e.target.value),
+                                        })
+                                      }
+                                      className={inputCls}
+                                    />
+                                  </Field>
+                                </>
+                              )}
                             </div>
                           )}
                         </li>
