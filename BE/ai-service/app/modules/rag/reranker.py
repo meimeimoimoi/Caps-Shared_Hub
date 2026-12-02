@@ -36,7 +36,7 @@ _LEADING_DOC_NUMBER_LINE_RE = re.compile(
 )
 _BM25_TOKEN_RE = re.compile(r"[0-9a-zà-ỹ]+(?:[-/][0-9a-zà-ỹ]+)*", re.IGNORECASE)
 _APPENDIX_QUERY_RE = re.compile(
-    r"\b(?:mẫu|tờ\s+khai|phụ\s+lục|bảng\s+kê|chỉ\s+tiêu|hồ\s+sơ|biểu\s+mẫu|\d{2}(?:-\d+[a-zđ]?)?[/.][a-zđ]+)\b",
+    r"\b(?:mẫu|phụ\s+lục|bảng\s+kê|chỉ\s+tiêu|biểu\s+mẫu|\d{2}(?:-\d+[a-zđ]?)?[/.][a-zđ]+)\b",
     re.IGNORECASE,
 )
 _FORM_CODE_RE = re.compile(r"\b(\d{2}(?:-\d+[a-zđ]?)?[/.][a-zđ]+)\b", re.IGNORECASE)
@@ -585,6 +585,9 @@ def _rerank_hits(
         elif asked_form_codes:
             if _hit_matches_form_codes(hit, asked_form_codes):
                 mult *= 2.0
+                # Prefer part 1 of a multi-part form appendix (contains title & applicability scope)
+                if int((getattr(hit, "payload", None) or {}).get("part_index") or 1) == 1:
+                    mult *= 1.25
         return mult
 
     scored_hits: list[tuple[float, int, object]] = []

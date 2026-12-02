@@ -354,12 +354,20 @@ def fetch_missing_article_siblings(
                     (getattr(pt, "payload", None) or {}).get("point") or ""
                 ).strip()
                 else 1,
+                _point_order(
+                    str((getattr(pt, "payload", None) or {}).get("point") or "")
+                ),
                 int((getattr(pt, "payload", None) or {}).get("part_index") or 1),
             )
         )
-        pick = candidates[0]
-        siblings.append(pick)
-        seen_ids.add(getattr(pick, "id", None))
+        # When Clause 1 is split into points (e.g. a, b, c for general conditions), keep up to 3 points.
+        has_whole_clause = not str(
+            (getattr(candidates[0], "payload", None) or {}).get("point") or ""
+        ).strip()
+        take_n = 1 if (has_whole_clause or clause_label != "Khoản 1") else 3
+        for pick in candidates[:take_n]:
+            siblings.append(pick)
+            seen_ids.add(getattr(pick, "id", None))
     return siblings
 
 
@@ -634,6 +642,9 @@ def select_prompt_chunks(
     if probabilities is None:
         return _apply_prompt_budget(ranked_hits + fresh)
 
+    is_general_principle_q = bool(
+        re.search(r"\b(?:điều\s+kiện|nguyên\s+tắc|quy\s+định\s+chung)\b", question or "", re.IGNORECASE)
+    )
     kept: list = []
     for hit, probability in zip(fresh, probabilities):
         set_rerank_score(hit, probability)
@@ -642,9 +653,12 @@ def select_prompt_chunks(
             int(p.get("total_parts") or 1) > 1
             and str(p.get("clause_group_id") or "") in ranked_groups
         )
+        is_clause1_principle = (
+            is_general_principle_q and str(p.get("clause") or "").strip() == "Khoản 1"
+        )
         min_gate = (
             SPLIT_PART_MIN_RERANK_SCORE
-            if is_split_continuation
+            if (is_split_continuation or is_clause1_principle)
             else EXPANSION_MIN_RERANK_SCORE
         )
         if probability >= min_gate:

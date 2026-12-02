@@ -34,6 +34,7 @@ from app.modules.rag.context_expander import (
     select_prompt_chunks,
 )
 from app.modules.rag.reranker import (
+    _FORM_CODE_RE,
     _cap_hits_per_document,
     _CrossEncoderReranker,
     _prepare_rerank_query,
@@ -301,8 +302,9 @@ def _fetch_explicit_reference_hits(
     asked_refs = extract_document_numbers(query or "")
     art_match = _EXPLICIT_ARTICLE_RE.search(query or "")
     clause_match = _EXPLICIT_CLAUSE_RE.search(query or "")
+    form_codes = _FORM_CODE_RE.findall(query or "")
 
-    if not asked_refs and not art_match:
+    if not asked_refs and not art_match and not form_codes:
         return []
 
     base_filter = _build_temporal_filter(period_start, period_end, valid_at_end=False)
@@ -328,6 +330,23 @@ def _fetch_explicit_reference_hits(
         art_num = art_match.group(1)
         must_conditions.append(
             FieldCondition(key="article", match=MatchText(text=f"Điều {art_num}"))
+        )
+    elif form_codes:
+        # Match both slash ("03-5/TNDN") and dot ("03-5.TNDN") appendix naming styles.
+        variants = []
+        for fc in form_codes:
+            slash_form = fc.replace(".", "/")
+            dot_form = fc.replace("/", ".")
+            for v in (slash_form, dot_form):
+                if v not in variants:
+                    variants.append(v)
+        must_conditions.append(
+            Filter(
+                should=[
+                    FieldCondition(key="article", match=MatchText(text=v))
+                    for v in variants
+                ]
+            )
         )
     if clause_match:
         clause_num = clause_match.group(1)
