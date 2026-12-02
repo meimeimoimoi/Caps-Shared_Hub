@@ -229,7 +229,7 @@ export default function ReviewRequestPage() {
       expectedOutcome: null,
       expectedFee: service.price == null ? null : Number(service.price),
     })
-      .then((c) => navigate(`/cases/${c.id}`))
+      .then((c) => navigate(`/cases/${c.id}`, { state: { pay: true } }))
       .catch((err: unknown) => {
         // The expert changed the price meanwhile: show the new one so the client can send again
         if (err instanceof ApiError && err.code === 'PRICE_CHANGED')

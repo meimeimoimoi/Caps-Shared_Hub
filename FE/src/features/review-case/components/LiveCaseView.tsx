@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { ArrowLeft, CircleAlert, Flag, SearchX } from 'lucide-react'
 import { DecisionBar } from '@/components/ui/actions/decision-bar'
 import { Toast } from '@/components/ui/feedback/toast'
 import { CaseHeader } from '@/components/ui/layout/case-header'
 import { useAuthStore } from '@/features/auth'
 import {
+  createCasePayment,
   openCaseDispute,
   reportCaseExpert,
   reviewCaseActions,
 } from '../api/reviewCaseApi'
+import { TopupDialog } from '@/features/credits/components/TopupDialog'
 import { useCaseError, useCaseRun, useLiveCase } from '../hooks/useReviewCases'
 import { ExtensionStatus } from './CaseExtension'
 import type { CaseStatus } from '../types'
@@ -70,9 +72,11 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
   } = useLiveCase(caseId)
   const { run, busy } = useCaseRun()
   const toMessage = useCaseError()
+  // Booking sends the client here with state.pay to show the payment QR straight away
+  const openPay = Boolean((useLocation().state as { pay?: boolean } | null)?.pay)
   const [dialog, setDialog] = useState<
-    'accept' | 'earlyCancel' | 'report' | 'reportExpert' | null
-  >(null)
+    'accept' | 'earlyCancel' | 'report' | 'reportExpert' | 'pay' | null
+  >(openPay ? 'pay' : null)
   const [toast, setToast] = useState<string | null>(null)
   const expire = useCallback(() => void refetch(), [refetch])
 
@@ -157,7 +161,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
 
   const actions: PanelActions = {
     busy,
-    pay: () => perform(() => reviewCaseActions.pay(caseId), 'paid'),
+    pay: () => setDialog('pay'),
     answer: (text) =>
       perform(
         () => reviewCaseActions.provideInformation(caseId, text),
@@ -313,6 +317,16 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
         />
       )}
 
+      {dialog === 'pay' && c.status === 'AWAITING_PAYMENT' && (
+        <TopupDialog
+          onClose={() => setDialog(null)}
+          casePayment={{
+            create: () => createCasePayment(caseId),
+            // The fee is already held in escrow; pay only moves the case to the expert
+            onPaid: () => perform(() => reviewCaseActions.pay(caseId), 'paid'),
+          }}
+        />
+      )}
       {dialog === 'accept' && (
         <AcceptDialog
           refund={c.clientTerms?.acceptRefund}

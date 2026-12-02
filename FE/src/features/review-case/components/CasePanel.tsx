@@ -17,7 +17,6 @@ import type { ReviewCase, TaskCode } from '../types'
 import { Countdown, Deadline, FilePicker } from './CaseUi'
 import { CaseAttachments, EvidenceUpload } from './CaseAttachments'
 import { useAuthStore } from '@/features/auth'
-import { useCreditOverview } from '@/features/credits/hooks/useCreditOverview'
 import { caseText, evidenceOpen, fieldClass, useCaseFormat } from '../ui'
 
 const TASKS: TaskCode[] = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6']
@@ -197,7 +196,6 @@ export function CasePanel({
               <p className="text-fg-muted text-sm">
                 {copy('AWAITING_PAYMENT.method')}
               </p>
-              {c.live && <WalletBalance amount={c.amount} />}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -618,27 +616,6 @@ export function CasePanel({
       )
     }
   }
-}
-
-/** The wallet balance the payment comes from, with a top-up link when it does not cover the fee. */
-function WalletBalance({ amount }: { amount: number }) {
-  const { t } = useTranslation('reviewCase')
-  const f = useCaseFormat()
-  const balance = useCreditOverview().data?.wallet.balance
-  if (balance == null) return null
-  return (
-    <p className={cn('mt-2 text-sm', balance < amount ? 'text-warning' : 'text-fg')}>
-      {t('panel.AWAITING_PAYMENT.balance', { amount: f.money(balance) })}
-      {balance < amount && (
-        <>
-          {' '}
-          <Link to="/wallet" className="font-semibold underline">
-            {t('panel.AWAITING_PAYMENT.topUp')}
-          </Link>
-        </>
-      )}
-    </p>
-  )
 }
 
 function InfoResponseForm({

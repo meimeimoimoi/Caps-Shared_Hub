@@ -1,6 +1,7 @@
-import { useCallback, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CircleCheck } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
 import { Modal } from '@/components/ui/feedback/modal'
 import { useFormatters } from '@/hooks/useFormatters'
 import { Countdown } from '@/features/review-case/components/CaseUi'
@@ -24,9 +25,12 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
  * Credits arrive when PayOS confirms the transfer; the dialog keeps asking billing until then. */
 export function TopupDialog({
   initialAmount,
+  casePayment,
   onClose,
 }: {
   initialAmount?: number
+  /** Pays a review case fee instead of topping up: the link is created on open, onPaid runs once PayOS confirms */
+  casePayment?: { create: () => Promise<Topup>; onPaid: () => void }
   onClose: () => void
 }) {
   const { t } = useTranslation('reviewCase')
@@ -43,6 +47,26 @@ export function TopupDialog({
   const value = Number(amount)
   const paid = status === 'SUCCEEDED'
   const ended = !paid && (expired || status === 'FAILED')
+
+  const startCase = useCallback(() => {
+    if (!casePayment) return
+    setBusy(true)
+    setError(null)
+    casePayment
+      .create()
+      .then((created) => {
+        setExpired(false)
+        setTopup(created)
+      })
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setBusy(false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the link is created once per open
+  }, [])
+  useEffect(startCase, [startCase])
+  useEffect(() => {
+    if (paid) casePayment?.onPaid()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fires once when the payment succeeds
+  }, [paid])
 
   const start = () => {
     if (!Number.isInteger(value) || value < TOPUP_MIN || value > TOPUP_MAX)
@@ -62,6 +86,44 @@ export function TopupDialog({
       .catch((e: Error) => setError(e.message))
       .finally(() => setBusy(false))
   }
+
+  if (!topup && casePayment)
+    return (
+      <Modal
+        title={t('wallet.topup.caseTitle')}
+        onClose={onClose}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={onClose}
+              className="btn btn-press btn-secondary"
+            >
+              {t('wallet.topup.cancel')}
+            </button>
+            {error && (
+              <button
+                type="button"
+                onClick={startCase}
+                className="btn btn-press btn-primary"
+              >
+                {t('wallet.topup.again')}
+              </button>
+            )}
+          </>
+        }
+      >
+        {error ? (
+          <p role="alert" className="text-danger text-sm">
+            {error}
+          </p>
+        ) : (
+          <p className="text-fg-muted text-sm" aria-live="polite">
+            {busy && t('wallet.topup.creating')}
+          </p>
+        )}
+      </Modal>
+    )
 
   if (!topup)
     return (
@@ -116,7 +178,10 @@ export function TopupDialog({
           {ended && (
             <button
               type="button"
-              onClick={() => setTopup(null)}
+              onClick={() => {
+                setTopup(null)
+                startCase()
+              }}
               className="btn btn-press btn-secondary"
             >
               {t('wallet.topup.again')}
@@ -145,6 +210,14 @@ export function TopupDialog({
         </p>
       ) : (
         <div className="space-y-5">
+          <QRCodeSVG
+            value={topup.qrCode}
+            size={224}
+            marginSize={2}
+            className="mx-auto rounded-control border-border border"
+            role="img"
+            aria-label={t('wallet.topup.openPayos')}
+          />
           <a
             href={topup.checkoutUrl}
             target="_blank"

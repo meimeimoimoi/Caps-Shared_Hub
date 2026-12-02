@@ -586,6 +586,7 @@
     "topup": {
       "open": "Top up credits",
       "title": "Top up credits with PayOS",
+      "caseTitle": "Pay with PayOS",
       "amount": "Amount (VND)",
       "range": "Enter an amount from {{min}} to {{max}}.",
       "invalid": "The top-up amount is not valid.",
