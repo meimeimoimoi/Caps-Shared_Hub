@@ -56,3 +56,44 @@ def test_prompt_names_only_the_narrative_fields_when_roles_are_declared():
     prompt = build_draft_prompt({"c1": "1"}, SCHEMA, "Điều 10 ...")
     assert "chỉ viết lời cho các trường giai_trinh, noi_dung_giai_trinh, can_cu_phap_ly" in prompt
     assert "PHÂN VAI TRƯỜNG" not in build_draft_prompt({"c1": "1"}, [{"id": "c1"}], "Điều 10 ...")
+
+
+def _context(**kw):
+    from app.schemas.drafting_dto import TemplateContext
+
+    return TemplateContext(name="Tờ khai 03/TNDN", **kw)
+
+
+def test_declared_topics_lead_the_retrieval_query():
+    from app.modules.drafting.drafter import build_draft_retrieval_query
+
+    query = build_draft_retrieval_query({"c1": "1000"}, SCHEMA, _context(topics=["chuyển lỗ"]))
+    assert "chuyển lỗ" in query and "Tờ khai 03/TNDN" in query
+
+
+def test_issuing_documents_come_first_among_retrieved_hits():
+    from types import SimpleNamespace
+
+    from app.modules.drafting.drafter import prioritize_draft_hits
+
+    other = SimpleNamespace(payload={"document_number": "67/2025/QH15", "article": "Điều 9"})
+    anchor = SimpleNamespace(payload={"document_number": "80/2021/TT-BTC ", "article": "Điều 18"})
+    ordered = prioritize_draft_hits([other, anchor], {}, [{"id": "x"}], ["80/2021/tt-btc"])
+    assert ordered == [anchor, other]
+    assert prioritize_draft_hits([other, anchor], {}, [{"id": "x"}], None) == [other, anchor]
+
+
+def test_prompt_carries_the_declared_purpose_as_context_only():
+    prompt = build_draft_prompt({"c1": "1"}, SCHEMA, "Điều 10 ...", template_context=_context(purpose="Quyết toán năm"))
+    assert "Mục đích, phạm vi áp dụng: Quyết toán năm" in prompt
+    assert "KHÔNG phải dữ liệu doanh nghiệp" in prompt
+    assert "Thông tin mẫu biểu" not in build_draft_prompt({"c1": "1"}, SCHEMA, "Điều 10 ...")
+
+
+def test_a_request_without_template_context_is_still_accepted():
+    from app.schemas.drafting_dto import GenerateDraftRequest
+
+    base = {"document_id": "d", "snapshot_data": {}, "template_schema": [], "period_start": "2026-01-01", "period_end": "2026-12-31"}
+    assert GenerateDraftRequest(**base).template_context is None
+    req = GenerateDraftRequest(**base, template_context={"name": "x", "topics": ["a"], "anchor_documents": ["b"], "tax_year": 2026})
+    assert req.template_context.anchor_documents == ["b"]

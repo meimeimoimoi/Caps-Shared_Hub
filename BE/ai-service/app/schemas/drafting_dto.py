@@ -20,12 +20,24 @@ class DraftIssueItem(BaseModel):
     citation_id: str | None = None
 
 
+class TemplateContext(BaseModel):
+    """What the admin declared about the template; context for the model, never company data."""
+
+    name: str = ""
+    description: str | None = None
+    tax_year: int | None = None
+    purpose: str | None = None
+    topics: List[str] = Field(default_factory=list)
+    anchor_documents: List[str] = Field(default_factory=list)
+
+
 class GenerateDraftRequest(BaseModel):
     document_id: str
     snapshot_data: Dict[str, Any]
     template_schema: Dict[str, Any] | List[Dict[str, Any]]
     period_start: str
     period_end: str
+    template_context: TemplateContext | None = None
 
 
 class GenerateDraftResponse(BaseModel):

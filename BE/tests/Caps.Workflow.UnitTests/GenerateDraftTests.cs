@@ -343,6 +343,53 @@ public sealed class GenerateDraftTests
     }
 
     [Fact]
+    public async Task Legal_context_goes_to_the_ai_and_a_met_trigger_recommends_an_expert()
+    {
+        var template = Template.Create("CIT_LEGAL", "Tờ khai 03/TNDN", "Quyết toán năm", Now);
+        var publishedVersion = TemplateVersion.SaveDraft(
+            template,
+            null,
+            """[{"id":"c3a","label":"Lỗ được chuyển","type":"money"}]""",
+            Owner,
+            Now,
+            2026,
+            """
+            {"purpose":"Quyết toán thuế TNDN.","topics":["chuyển lỗ"],"anchorDocuments":["80/2021/TT-BTC"],
+             "expertReviewTriggers":[{"when":"c3a > 0","message":"Có chuyển lỗ: nên để chuyên gia rà soát."}]}
+            """
+        );
+        publishedVersion.Publish(null);
+        var store = new Store(publishedVersion)
+        {
+            NextResponse = new AiDraftResponse(
+                JsonSerializer.SerializeToElement(new { c3a = "5" }),
+                "ai-hash",
+                false,
+                [],
+                JsonSerializer.SerializeToElement(Array.Empty<object>())
+            ),
+        };
+        var doc = store.AddDocument(Owner, template.Id);
+        var snapshot = store.AddSnapshot(doc, """{"c3a":"5"}""");
+
+        var result = await CreateHandler(store)
+            .HandleAsync(new(doc.Id, Owner, snapshot.Id, null, null), default);
+
+        var context = store.LastRequest!.TemplateContext!;
+        Assert.Equal("Quyết toán thuế TNDN.", context.Purpose);
+        Assert.Equal(["chuyển lỗ"], context.Topics);
+        Assert.Equal(["80/2021/TT-BTC"], context.AnchorDocuments);
+        Assert.Equal(2026, context.TaxYear);
+        Assert.Contains(
+            result.DraftIssues!,
+            i =>
+                i.Code == DraftIssueCode.ExpertReviewRecommended
+                && i.Severity == DraftIssueSeverity.Warning
+                && i.Description.StartsWith("Có chuyển lỗ")
+        );
+    }
+
+    [Fact]
     public async Task Readiness_is_not_ready_when_grounding_issue_or_empty_citations_occur()
     {
         var template = Template.Create("CIT_GROUND", "CIT Declaration", null, Now);
@@ -657,7 +704,7 @@ public sealed class GenerateDraftTests
         public Task<TemplateVersion?> FindReleasedVersionAsync(
             Guid versionId,
             CancellationToken ct
-        ) => throw new NotSupportedException();
+        ) => Task.FromResult(publishedTemplate?.Id == versionId ? publishedTemplate : null);
 
         public Task<TemplateVersion?> FindPublishedVersionAsync(
             Guid templateId,

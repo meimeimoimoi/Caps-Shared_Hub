@@ -286,7 +286,7 @@ public static class TemplateFields
         return ordered;
     }
 
-    private static decimal? NumberOf(JsonElement input, string id) =>
+    internal static decimal? NumberOf(JsonElement input, string id) =>
         input.ValueKind == JsonValueKind.Object && input.TryGetProperty(id, out var raw)
             ? ToNumber(raw)
             : null;

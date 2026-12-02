@@ -52,4 +52,15 @@ export interface NewTemplateInput {
   /** Tax year the form applies to; documents drafted from this version cover that year */
   taxYear: number
   fields: SchemaField[]
+  /** What the AI is told about the form; workflow checks each trigger against the fields */
+  legalMetadata?: TemplateLegalMetadata
+}
+
+/** A template version's legal setting for AI drafting (workflow `legal_metadata`) */
+export interface TemplateLegalMetadata {
+  purpose?: string
+  topics?: string[]
+  anchorDocuments?: string[]
+  /** `when` compares fields, e.g. `c3a > 0` or `lien_ket == 'Có'`; a met one warns that an expert should review */
+  expertReviewTriggers?: { when: string; message: string }[]
 }

@@ -227,3 +227,15 @@ test('a letter-coded indicator takes its code as the field id, so formulas read 
   assert.equal(toFieldId('[01] Kỳ tính thuế'), '01_ky_tinh_thue')
   assert.equal(toFieldId('Mã số thuế'), 'ma_so_thue')
 })
+
+test('an expert-review trigger without "condition | message" blocks saving', async () => {
+  const { templateIssues } = await import('../src/features/knowledgeAdmin-templates/utils/validation.ts')
+  const base = {
+    fileName: '', code: 'CIT', title: 'Tờ khai', description: '', category: 'Finalization', changelog: '',
+    taxYear: 2026, fields: [{ id: 'c3a', label: 'C3a', group: 'C', type: 'money', required: false }],
+  }
+  const blocked = templateIssues({ ...base, legalMetadata: { expertReviewTriggers: [{ when: 'c3a > 0', message: '' }] } })
+  assert.deepEqual(blocked.map((i) => i.target), ['triggers'])
+  const ok = templateIssues({ ...base, legalMetadata: { expertReviewTriggers: [{ when: 'c3a > 0', message: 'Có chuyển lỗ.' }] } })
+  assert.deepEqual(ok, [])
+})

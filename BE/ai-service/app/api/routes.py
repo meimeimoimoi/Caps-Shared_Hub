@@ -273,12 +273,17 @@ def draft_document(
 def _draft_document(req: GenerateDraftRequest) -> GenerateDraftResponse:
     def _execute() -> GenerateDraftResponse:
         valid_start, valid_end = _validate_draft_period(req.period_start, req.period_end)
-        retrieval_query = build_draft_retrieval_query(req.snapshot_data, req.template_schema)
+        retrieval_query = build_draft_retrieval_query(req.snapshot_data, req.template_schema, req.template_context)
         with stage("retrieval"):
             retrieved = TemporalRetriever.retrieve(
                 query=retrieval_query, period_start=valid_start, period_end=valid_end, limit=DRAFT_RETRIEVAL_LIMIT
             )
-            retrieved = prioritize_draft_hits(retrieved, req.snapshot_data, req.template_schema)
+            retrieved = prioritize_draft_hits(
+                retrieved,
+                req.snapshot_data,
+                req.template_schema,
+                req.template_context.anchor_documents if req.template_context else None,
+            )
         record_chunks(retrieved)
         context = format_context_chunks(retrieved)
         citations = build_citations(retrieved, include_text=False)
@@ -290,6 +295,7 @@ def _draft_document(req: GenerateDraftRequest) -> GenerateDraftResponse:
                 context,
                 citations=citations,
                 retrieved_hits=retrieved,
+                template_context=req.template_context,
             )
         return GenerateDraftResponse(
             status=OperationStatus.SUCCESS,

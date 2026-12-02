@@ -79,6 +79,11 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
                 .HasDefaultValueSql("now()")
                 .IsRequired();
             e.Property(x => x.FileKey).HasColumnName("file_key");
+            e.Property(x => x.LegalMetadata)
+                .HasColumnName("legal_metadata")
+                .HasColumnType("jsonb")
+                .HasDefaultValueSql("'{}'::jsonb")
+                .IsRequired();
 
             e.HasIndex(x => new { x.TemplateId, x.VersionNo }).IsUnique();
 

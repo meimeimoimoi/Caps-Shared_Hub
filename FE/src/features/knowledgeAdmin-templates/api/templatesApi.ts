@@ -141,6 +141,7 @@ export async function createTemplate(
     description: input.description,
     fieldSchema: input.fields,
     taxYear: input.taxYear,
+    legalMetadata: input.legalMetadata,
   })
   const id = res.data.templateId
   if (file) {

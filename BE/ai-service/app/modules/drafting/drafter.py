@@ -63,11 +63,16 @@ _INJECTION_QUERY_MARKERS = (
 )
 
 
-def build_draft_retrieval_query(snapshot_data: dict, template_schema: Any) -> str:
-    """Build a Vietnamese semantic query from template labels and clean descriptive snapshot fields."""
+def build_draft_retrieval_query(snapshot_data: dict, template_schema: Any, template_context: Any = None) -> str:
+    """Build a Vietnamese semantic query from the template's declared topics, its labels and clean descriptive snapshot fields."""
     parts: list[str] = [
         "Quy định pháp luật thuế thu nhập doanh nghiệp TNDN thuế suất phương pháp tính thuế thu nhập tính thuế doanh thu chi phí được trừ quyết toán thuế"
     ]
+    # Declared topics lead, so the governing clauses come back even when the user typed only figures
+    if template_context is not None:
+        parts.extend(t.strip() for t in template_context.topics if t and t.strip())
+        if template_context.name and template_context.name.strip():
+            parts.append(template_context.name.strip())
     tax_focus_keys = (
         TAX_AMOUNT_KEYS | TAX_RATE_KEYS | TAXABLE_INCOME_KEYS | ASSESSABLE_INCOME_KEYS | PROFIT_BEFORE_TAX_KEYS
     )
@@ -102,17 +107,24 @@ def prioritize_draft_hits(
     retrieved_hits: list,
     snapshot_data: dict,
     template_schema: Any,
+    anchor_documents: list[str] | None = None,
 ) -> list:
-    """Place tax-rate and tax-calculation articles ahead of generic expense articles when drafting tax payable."""
-    if not retrieved_hits or not draft_involves_tax_rate(snapshot_data, template_schema):
+    """Place the template's issuing documents first, then tax-rate articles ahead of generic expense articles.
+
+    Only reorders hits retrieval already returned, so an anchor still has to be approved and in force.
+    """
+    anchors = {normalize_document_number(d) for d in anchor_documents or [] if d}
+    involves_rate = draft_involves_tax_rate(snapshot_data, template_schema)
+    if not retrieved_hits or (not anchors and not involves_rate):
         return retrieved_hits
 
-    def _priority_key(item: tuple[int, Any]) -> tuple[int, int]:
+    def _priority_key(item: tuple[int, Any]) -> tuple[int, int, int]:
         idx, hit = item
         payload = getattr(hit, "payload", None) or {}
+        is_anchor = normalize_document_number(payload.get("document_number")) in anchors
         text = " ".join(str(payload.get(k) or "") for k in ("article", "clause", "text_content")).lower()
-        has_rate = bool(parse_rate_schedule(text).rates)
-        return (0 if has_rate else 1, idx)
+        has_rate = involves_rate and bool(parse_rate_schedule(text).rates)
+        return (0 if is_anchor else 1, 0 if has_rate else 1, idx)
 
     return [hit for _, hit in sorted(enumerate(retrieved_hits), key=_priority_key)]
 
@@ -193,6 +205,11 @@ def _reconcile_tax_amount_fields(
                     )
                 )
     return issues
+
+
+def normalize_document_number(value: Any) -> str:
+    """Document numbers compared without case or spaces ("80/2021/TT-BTC" == "80/2021/tt-btc ")."""
+    return re.sub(r"\s+", "", str(value or "")).lower()
 
 
 _NARRATIVE_KEYS = ("noi_dung_giai_trinh", "can_cu_phap_ly")
@@ -338,6 +355,7 @@ class DocumentDrafter:
         legal_context: str,
         citations: list[dict[str, Any]] | None = None,
         retrieved_hits: list | None = None,
+        template_context: Any = None,
     ) -> dict:
         resolved_citations = citations or []
         raw_snapshot = snapshot_data if isinstance(snapshot_data, dict) else {}
@@ -367,6 +385,7 @@ class DocumentDrafter:
                 legal_context=legal_context,
                 derived_tax_info=derived_tax_info or None,
                 retry_note=retry_note,
+                template_context=template_context,
             )
             llm_started = time.perf_counter()
             res = llm_model.invoke(prompt)
