@@ -239,3 +239,53 @@ test('an expert-review trigger without "condition | message" blocks saving', asy
   const ok = templateIssues({ ...base, legalMetadata: { expertReviewTriggers: [{ when: 'c3a > 0', message: 'Có chuyển lỗ.' }] } })
   assert.deepEqual(ok, [])
 })
+
+test('a template JSON file keeps its field ids, formulas and limits as written', async () => {
+  const { parseTemplateJson } = await import('../src/features/knowledgeAdmin-templates/utils/templateJson.ts')
+  const triggers = [{ when: 'nonDeductible * 10 > A1', message: 'Nhờ chuyên gia rà soát.' }]
+  const fieldSchema = [
+    { id: 'taxYear', label: 'Kỳ tính thuế', type: 'number', required: true, fillMode: 'user_input', min: 2000, max: 2100 },
+    { id: 'A1', label: '[A1] Tổng lợi nhuận kế toán trước thuế TNDN', type: 'money', required: true, fillMode: 'user_input', semanticRole: 'profit_before_tax' },
+    { id: 'nonDeductible', label: '[B4] Chi phí không được trừ', type: 'money', required: true, fillMode: 'user_input', min: 0 },
+    { id: 'taxRate', label: 'Thuế suất (%)', type: 'select', required: true, options: ['20', '17', '15'] },
+    { id: 'assessableIncome', label: '[B12] Thu nhập chịu thuế', type: 'money', required: false, fillMode: 'computed', formula: 'A1 + nonDeductible' },
+  ]
+  const body = {
+    code: 'TK_QT_TNDN_03',
+    name: 'Tờ khai quyết toán thuế TNDN (Mẫu 03/TNDN)',
+    description: 'Lập tờ khai.',
+    taxYear: 2026,
+    fieldSchema,
+    legalMetadata: { purpose: 'Tờ khai 03/TNDN', anchorDocuments: ['67/2025/QH15'], expertReviewTriggers: triggers },
+  }
+  const result = parseTemplateJson('\uFEFF' + JSON.stringify(body))
+  assert.equal(result.ok, true)
+  assert.equal(result.input.code, 'TK_QT_TNDN_03')
+  assert.equal(result.input.title, body.name)
+  assert.equal(result.input.taxYear, 2026)
+  assert.deepEqual(result.input.fields, fieldSchema)
+  assert.deepEqual(result.input.legalMetadata, body.legalMetadata)
+  assert.notEqual(result.input.fields, fieldSchema, 'fields are copied, not shared')
+
+  // No taxYear falls back to the given year; no legalMetadata sends none
+  const { taxYear: _y, legalMetadata: _m, ...bare } = body
+  const fallback = parseTemplateJson(JSON.stringify(bare), 2027)
+  assert.equal(fallback.input.taxYear, 2027)
+  assert.equal('legalMetadata' in fallback.input, false)
+})
+
+test('a template JSON file that cannot be saved names the problem', async () => {
+  const { parseTemplateJson } = await import('../src/features/knowledgeAdmin-templates/utils/templateJson.ts')
+  const field = { id: 'A1', label: 'A1', type: 'money' }
+  const ok = { code: 'X', name: 'Mẫu', taxYear: 2026, fieldSchema: [field] }
+  const error = (body) => parseTemplateJson(typeof body === 'string' ? body : JSON.stringify(body)).error
+  assert.deepEqual(error('{ not json'), { key: 'invalidJson' })
+  assert.deepEqual(error([ok]), { key: 'notObject' })
+  assert.deepEqual(error({ ...ok, code: ' ' }), { key: 'code' })
+  assert.deepEqual(error({ ...ok, name: undefined }), { key: 'name' })
+  assert.deepEqual(error({ ...ok, taxYear: '2026' }), { key: 'taxYear' })
+  assert.deepEqual(error({ ...ok, fieldSchema: [] }), { key: 'fields' })
+  assert.deepEqual(error({ ...ok, fieldSchema: [field, { id: 'b', label: 'B' }] }), { key: 'field', field: 2 })
+  assert.deepEqual(error({ ...ok, fieldSchema: [field, { ...field, label: 'Khác' }] }), { key: 'duplicateId', field: 2, id: 'A1' })
+  assert.deepEqual(error({ ...ok, legalMetadata: ['x'] }), { key: 'legalMetadata' })
+})
