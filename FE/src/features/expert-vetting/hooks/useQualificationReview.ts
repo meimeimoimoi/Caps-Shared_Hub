@@ -35,17 +35,23 @@ export function useQualificationReview(
   })
   const detail = detailQuery.data ?? undefined
 
-  // Only the reviewer's edits; every competency starts empty (no auto-pass, BR-E08)
+  // Only the reviewer's edits. A first review starts empty (no auto-pass, BR-E08); a re-review after more
+  // information keeps what a reviewer already passed (result, note, cited files), like Gate 1, so only the
+  // competencies sent back are judged again
   const [edits, setEdits] = useState<
     Record<string, Partial<CompetencyAssessment>>
   >({})
-  const assessments: CompetencyAssessment[] = COMPETENCY_CODES.map((code) => ({
-    code,
-    result: '',
-    note: '',
-    evidenceIds: [],
-    ...edits[code],
-  }))
+  const assessments: CompetencyAssessment[] = COMPETENCY_CODES.map((code) => {
+    const previous = detail?.competencies.find((c) => c.code === code)
+    const passed = previous?.result === 'PASS'
+    return {
+      code,
+      result: passed ? previous.result : '',
+      note: passed ? previous.note : '',
+      evidenceIds: passed ? previous.evidenceIds : [],
+      ...edits[code],
+    }
+  })
   const remaining = assessments.filter((a) => !isComplete(a)).length
   const outcome = competencyOutcome(assessments.map((a) => a.result))
 

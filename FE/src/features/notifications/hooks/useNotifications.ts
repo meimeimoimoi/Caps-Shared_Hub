@@ -201,6 +201,16 @@ export function useNotifications() {
         read: n.readAt != null,
       }
     }
+    // The expert answered this reviewer's Gate 1 request for more information
+    if (n.type === 'EXPERT_APPLICATION_SUPPLEMENTED')
+      return {
+        id: n.id,
+        text: t('notifications.applicationSupplemented', {
+          name: typeof n.data.expertName === 'string' ? n.data.expertName : '',
+        }),
+        to: typeof n.data.link === 'string' ? n.data.link : '/reviewer/gate-1',
+        read: n.readAt != null,
+      }
     // The expert's dispute statement window ends in a few hours
     if (n.type === 'REVIEW_CASE_STATEMENT_DUE')
       return {
