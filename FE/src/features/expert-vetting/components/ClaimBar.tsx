@@ -56,10 +56,10 @@ export function ClaimBar({
     return (
       <div className="border-border bg-surface flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3">
         <Hand size={16} aria-hidden="true" className="text-text-muted shrink-0" />
-        <p className="text-text-strong flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium">
+        <div className="text-text-strong flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium">
           {t('claim.free')}
           {help}
-        </p>
+        </div>
         {canClaim && (
           <Button size="sm" disabled={pending} onClick={onClaim}>
             {t('claim.take')}
@@ -73,7 +73,7 @@ export function ClaimBar({
     return (
       <div className="border-success/30 bg-success-soft flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3">
         <UserRound size={16} aria-hidden="true" className="text-success shrink-0" />
-        <p className="text-text-strong flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 text-sm font-medium">
+        <div className="text-text-strong flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 text-sm font-medium">
           {t('claim.mine')}
           <span className="text-text-muted font-normal">
             ·{' '}
@@ -82,7 +82,7 @@ export function ClaimBar({
               : t('claim.waitingForExpert')}
           </span>
           {help}
-        </p>
+        </div>
         {confirmRelease ? (
           <div role="group" aria-label={t('claim.releaseConfirm')} className="flex flex-wrap items-center gap-2">
             <span className="text-text-strong text-sm">{t('claim.releaseConfirm')}</span>
@@ -113,10 +113,10 @@ export function ClaimBar({
   return (
     <div className="border-border bg-surface-muted flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3">
       <LockKeyhole size={16} aria-hidden="true" className="text-text-muted shrink-0" />
-      <p className="text-text-strong flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium">
+      <div className="text-text-strong flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium">
         {t('claim.heldBy', { holder: current.holderEmail ?? t('claim.someone') })}
         {help}
-      </p>
+      </div>
     </div>
   )
 }
