@@ -10,11 +10,9 @@ import type { KnowledgeDocument } from '../types'
 import { isReviewReady } from '../utils/crosscheckDraft'
 import { useMotion } from '@/components/ui/motion'
 
-/** Mặc định: Chờ duyệt → so sánh phiên bản / rà soát nội dung; bước khác → chi tiết */
+/** Waiting for review → review page (ingestion has no version comparison yet, like the uploads page); otherwise → detail */
 const queueLink = (d: KnowledgeDocument) =>
-  d.stage === 'review'
-    ? `/knowledge/documents/${d.id}/${d.version?.changed ? 'compare' : 'review'}`
-    : `/knowledge/documents/${d.id}`
+  d.stage === 'review' ? `/knowledge/documents/${d.id}/review` : `/knowledge/documents/${d.id}`
 
 interface DocumentsTableProps {
   rows: KnowledgeDocument[]
