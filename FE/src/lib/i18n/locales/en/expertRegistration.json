@@ -433,7 +433,8 @@
       "fields": "At least one field of expertise",
       "cv": "CV file",
       "legalEligibility": "Legal eligibility evidence",
-      "professionalQualification": "Tax professional certificate"
+      "professionalQualification": "Tax professional certificate",
+      "commitments": "Accept the ethics and confidentiality commitment"
     },
     "stepCount": "Step {{current}} of {{total}}",
     "stepCurrent": "In progress",
