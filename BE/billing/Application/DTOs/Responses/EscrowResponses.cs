@@ -4,6 +4,10 @@ namespace Caps.Billing.Application.DTOs.Responses;
 
 /// <summary>Credits held for a review case.</summary>
 /// <param name="CreatedAt">When the client paid and the credits were held.</param>
+/// <param name="RefundStatus">
+/// A refunded escrow's transfer back to the client (PENDING, PROCESSING, SUCCEEDED, FAILED): the escrow is closed
+/// at once, the money leaves when staff send it. Null without a refund transfer.
+/// </param>
 public sealed record EscrowResponse(
     string Id,
     string ReviewCaseId,
@@ -11,10 +15,11 @@ public sealed record EscrowResponse(
     long Amount,
     string Status,
     DateTimeOffset UpdatedAt,
-    DateTimeOffset CreatedAt
+    DateTimeOffset CreatedAt,
+    string? RefundStatus = null
 )
 {
-    public static EscrowResponse From(Escrow x) =>
+    public static EscrowResponse From(Escrow x, string? refundStatus = null) =>
         new(
             x.Id.ToString(),
             x.ReviewCaseId.ToString(),
@@ -22,7 +27,8 @@ public sealed record EscrowResponse(
             x.Amount,
             x.Status,
             x.UpdatedAt,
-            x.CreatedAt
+            x.CreatedAt,
+            refundStatus
         );
 }
 

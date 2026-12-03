@@ -1,20 +1,22 @@
 using Caps.Billing.Application.Abstractions;
+using Caps.Billing.Application.Common;
 using Caps.Billing.Application.DTOs.Responses;
 using Caps.Billing.Domain;
 using Caps.Common.Application;
 
 namespace Caps.Billing.Application.Features.Escrows;
 
-/// <summary>Returns a held escrow to the payer's credits.</summary>
+/// <summary>Returns a held case fee to the client by bank transfer (staff send it from the payout queue).</summary>
 public sealed record RefundEscrowCommand(Guid ReviewCaseId);
 
-/// <summary>Closes the escrow, moves the held credits back to the balance and records the settlement.</summary>
+/// <summary>Closes the escrow, takes the fee out of the wallet hold and records a refund transfer to the client.</summary>
 public sealed class RefundEscrowHandler(
     IEscrowRepository escrows,
     ICreditWalletRepository wallets,
     ICreditLedgerRepository ledger,
     ISettlementRepository settlements,
     IBankAccountRepository bankAccounts,
+    IBillingNotificationOutbox outbox,
     IBillingUserLock userLock,
     IUnitOfWork unitOfWork,
     TimeProvider clock
@@ -42,14 +44,15 @@ public sealed class RefundEscrowHandler(
         ledger.Add(CreditLedger.EscrowRelease(wallet, escrow, now));
         var settlement = Settlement.ForRefund(escrow, now);
         var accounts = await bankAccounts.ListAsync(escrow.UserId, ct);
-        settlement.PayoutTransactions.Add(
-            PayoutTransaction.ToClient(
-                settlement,
-                escrow.UserId,
-                accounts.FirstOrDefault(x => x.IsDefault),
-                now
-            )
+        var refund = PayoutTransaction.ToClient(
+            settlement,
+            escrow.UserId,
+            accounts.FirstOrDefault(x => x.IsDefault),
+            now
         );
+        settlement.PayoutTransactions.Add(refund);
+        // The client hears it is recorded, and to add an account on the wallet page if they have none
+        PayoutNotices.Enqueue(outbox, refund, now);
         settlements.Add(settlement);
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

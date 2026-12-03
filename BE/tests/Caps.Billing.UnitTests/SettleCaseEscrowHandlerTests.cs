@@ -98,8 +98,10 @@ public sealed class SettleCaseEscrowHandlerTests
                 .Single(settlement.PayoutTransactions, x => x.PayoutType == PayoutType.ExpertPayout)
                 .Amount
         );
-        // Expert notices only: the client's refund sends none of them
-        Assert.All(run.Outbox.Sent, x => Assert.Equal(run.Expert, x.ExpertUserId));
+        // The client hears the refund is recorded (with its kind, so the notice points at their wallet)
+        var notice = Assert.Single(run.Outbox.Sent, x => x.PayoutType == PayoutType.UserRefund);
+        Assert.Equal(run.Escrow.UserId, notice.ExpertUserId);
+        Assert.Equal("RECORDED", notice.Change);
     }
 
     [Fact]
@@ -240,6 +242,11 @@ public sealed class SettleCaseEscrowHandlerTests
 
         public Task<IReadOnlyList<Escrow>> ListAsync(int skip, int take, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<Escrow>>(skip == 0 && take > 0 ? [escrow] : []);
+
+        public Task<IReadOnlyDictionary<Guid, string>> RefundStatusesAsync(
+            IReadOnlyCollection<Guid> reviewCaseIds,
+            CancellationToken ct
+        ) => Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>());
     }
 
     private sealed class Wallets(CreditWallet wallet) : ICreditWalletRepository

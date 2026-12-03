@@ -23,8 +23,17 @@ public static class PayoutNotices
             _ => null,
         };
         // These notices speak to experts; a client's refund is not one
-        if (change == null || payout.PayoutType != PayoutType.ExpertPayout)
+        // A client's refund only tells them it is recorded (add an account if none) and that it was sent
+        if (
+            change == null
+            || (
+                payout.PayoutType == PayoutType.UserRefund
+                && change is not ("RECORDED" or "SUCCEEDED")
+            )
+        )
+        {
             return;
+        }
         outbox.Enqueue(
             new ExpertPayoutNoticeEvent(
                 Guid.NewGuid(),
@@ -34,7 +43,8 @@ public static class PayoutNotices
                 payout.Amount,
                 change,
                 payout.TransferableFrom,
-                now
+                now,
+                payout.PayoutType
             ),
             now
         );
