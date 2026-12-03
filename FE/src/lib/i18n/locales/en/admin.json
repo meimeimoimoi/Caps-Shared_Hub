@@ -804,6 +804,38 @@
   },
   "pricing": {
     "title": "Service pricing",
+    "overview": {
+      "intro": "One place for the shared range set on the expert policy page, the platform's percent per service, and the experts pricing outside the range.",
+      "rangeTitle": "Shared price range",
+      "rangeUpdated": "Updated {{at}}",
+      "rangeDefault": "Using the policy's default values",
+      "rangeManage": "Edit in Expert policy",
+      "servicesTitle": "By service",
+      "servicesHelp": "Every catalog service with its platform fee and how many experts are accepting. Open Platform fees to change the platform's cut.",
+      "col": {
+        "service": "Service",
+        "platform": "Platform fee",
+        "range": "Shared range",
+        "accepting": "Experts accepting",
+        "outside": "Outside range"
+      },
+      "platformNotSet": "Not set",
+      "empty": "No service in the catalog yet. Set a platform fee for a service to open it for expert pricing.",
+      "outsideTitle": "Experts pricing outside the range",
+      "outsideHelp": "Experts priced below the minimum or above the maximum of the shared range; their current price still applies until they change it.",
+      "outsideEmpty": "No expert is pricing outside the range.",
+      "outsideBelow": "Below the minimum",
+      "outsideAbove": "Above the maximum",
+      "outsideCol": {
+        "expert": "Expert",
+        "service": "Service",
+        "fee": "Price",
+        "position": "Position"
+      },
+      "platformManage": "Open Platform fees",
+      "expertsManage": "Open Manage experts",
+      "noAccess": "This account does not have access to expert pricing yet."
+    },
     "aiBilling": {
       "title": "Charge credits for AI",
       "help": "On: AI chat and AI drafting charge credits from the wallet; with free uses enabled, each person uses their free quota first. Off: everyone uses AI free, without limit. Applies from the next use.",

@@ -27,7 +27,6 @@ import { EscrowDrawer } from '../../features/disputes-escrow/components/EscrowDr
 import { PayoutsTable } from '../../features/disputes-escrow/components/PayoutsTable'
 import { BankAccountReviewTable } from '../../features/disputes-escrow/components/BankAccountReviewTable'
 import { escrowSplit } from '../../features/disputes-escrow/utils/escrow'
-import { usePricing } from '../../features/service-pricing/hooks/usePricing'
 import type { Escrow } from '../../features/disputes-escrow/types'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { LoadError } from '@/components/ui/feedback/load-error'
@@ -53,10 +52,8 @@ export default function AdminEscrowPage() {
   const { t } = useTranslation(['admin', 'common'])
   const escrows = useEscrows()
   const { paged, selected } = escrows
-  // Share comes from the pricing config; 40 (agreed 2026-11-11) is the fallback while it loads and
-  // while that config has no backend
-  const platformShare =
-    usePricing(!nav.pricingUnavailable).data?.platformShare ?? 40
+  // Agreed platform share (2026-11-11); the per-service fee is set on the platform fees page
+  const platformShare = 40
   const [retrying, setRetrying] = useState<string | null>(null)
   const [toast, setToast] = useState<ToastContent | null>(null)
   const clearToast = useCallback(() => setToast(null), [])

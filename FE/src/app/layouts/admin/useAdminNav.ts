@@ -15,7 +15,7 @@ import {
 } from '@/features/disputes-escrow/api/disputesApi'
 import { disputesKeys } from '@/features/disputes-escrow/api/queryKeys'
 import { disputeHoursLeft } from '@/features/disputes-escrow/utils/disputes'
-import { usePricing } from '@/features/service-pricing/hooks/usePricing'
+import { usePricingOverview } from '@/features/service-pricing/hooks/usePricingOverview'
 import { hasAnyPermission, Permission, useAuthStore } from '@/features/auth'
 import { isExpertDemo } from '@/lib/expert-data-source'
 import { isMissingEndpoint } from '@/lib/api-client'
@@ -29,10 +29,6 @@ export function useAdminNav(enabled = true) {
   const user = useAuthStore((s) => s.user)
   const canReview = enabled && hasAnyPermission(user, [Permission.ExpertReview])
   const canApprove = enabled && hasAnyPermission(user, [Permission.ExpertApprove])
-  const canViewDemoOperations = enabled && isExpertDemo && hasAnyPermission(user, [Permission.UserManage])
-  // Review-fee ranges have no backend yet outside the demo; say so instead of showing fixtures.
-  // Escrows and payouts are served by billing, so that page stays open.
-  const pricingUnavailable = enabled && !isExpertDemo && hasAnyPermission(user, [Permission.UserManage])
   // Disputes come from the workflow service, which checks DisputeResolve; the demo keeps its fixtures
   const canSeeDisputes =
     enabled &&
@@ -100,8 +96,12 @@ export function useAdminNav(enabled = true) {
   })
   // Locked accounts whose owner explained and still wait for a decision
   const appeals = (users.data ?? []).filter((u) => u.status === 'LOCKED' && u.appeal && !u.appealAnsweredAt).length
-  const pricing = usePricing(canViewDemoOperations)
-  const tiers = canViewDemoOperations ? pricing.data?.tiers ?? [] : []
+  // Pricing overview joins the expert policy range, platform fees and expert rows; same cache as the pricing page
+  const pricingOverview = usePricingOverview(
+    enabled &&
+      hasAnyPermission(user, [Permission.ExpertApprove]) &&
+      hasAnyPermission(user, [Permission.PricingManage])
+  )
 
   const pending = (canReview ? applications.data ?? [] : []).filter(
     (a) => a.status === PENDING_STATUS
@@ -120,7 +120,10 @@ export function useAdminNav(enabled = true) {
   const refundFailed = (canSeeEscrows ? escrows.data ?? [] : []).filter(
     (e) => e.status === 'REFUND_FAILED'
   ).length
-  const outsideRange = tiers.reduce((s, tier) => s + tier.outsideRange, 0)
+  const outsideRange = (pricingOverview.data?.services ?? []).reduce(
+    (s, service) => s + service.outsideRange,
+    0
+  )
 
   // Derive notifications from accessible queues, ordered by urgency.
   const notifications: ShellNotification[] = [
@@ -224,9 +227,8 @@ export function useAdminNav(enabled = true) {
       (canSeeDisputes && reports.isError) ||
       (canSeeEscrows && escrows.isError),
     payoutFailedCount: payoutFailed + refundFailed,
-    pricingUnavailable,
     // Without access to escrows the failed payout and refund alerts are not counted; never read as all-clear
-    payoutAlertsUnchecked: pricingUnavailable && !canSeeEscrows,
+    payoutAlertsUnchecked: enabled && !canSeeEscrows,
     // An account without the permission sees the area as not open to it rather than an error
     disputesUnavailable: enabled && !canSeeDisputes,
     usersUnavailable: isMissingEndpoint(users.error),
