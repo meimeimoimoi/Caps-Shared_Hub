@@ -12,6 +12,13 @@ public enum AiChargeMode
     Credit,
 }
 
+/// <summary>The AI operation that decides which configured credit cost applies.</summary>
+public enum AiChargeKind
+{
+    Chat,
+    Draft,
+}
+
 /// <summary>Tracks any held billing credit or free quota reserved for a single AI operation.</summary>
 public sealed class AiCreditReservation
 {
@@ -45,39 +52,40 @@ public sealed class AiCreditChargeService(
     TimeProvider clock
 )
 {
-    // The admin switch wins; the setting only applies until an admin first sets it
+    // The admin switch wins; the setting only applies until an admin first saves the singleton row
+    public async Task<AiBillingValues> ResolveAsync(CancellationToken ct) =>
+        AiBillingValues.From(await billingSwitch.FindAsync(ct), settings);
+
     private async Task<bool> IsBillingEnabledAsync(CancellationToken ct) =>
-        (await billingSwitch.FindAsync(ct))?.Enabled ?? settings.Enabled;
+        (await ResolveAsync(ct)).Enabled;
 
     public async Task<AiCreditReservation> ReserveAsync(
         Guid userId,
-        long creditCost,
+        AiChargeKind kind,
         string holdNote,
         DateTimeOffset now,
         CancellationToken ct,
         bool allowFreeQuota = false
     )
     {
-        if (!await IsBillingEnabledAsync(ct))
+        var billing = await ResolveAsync(ct);
+        if (!billing.Enabled)
         {
             return new AiCreditReservation(AiChargeMode.Free, userId, Guid.Empty, 0);
         }
 
         if (
             allowFreeQuota
-            && settings.FreeQuotaEnabled
-            && settings.InitialFreeQuota > 0
-            && await aiQuotaRepository.TryReserveOneAsync(
-                userId,
-                settings.InitialFreeQuota,
-                now,
-                ct
-            )
+            && billing.FreeQuotaEnabled
+            && billing.InitialFreeQuota > 0
+            && await aiQuotaRepository.TryReserveOneAsync(userId, billing.InitialFreeQuota, now, ct)
         )
         {
             return new AiCreditReservation(AiChargeMode.Quota, userId, Guid.Empty, 0);
         }
 
+        var creditCost =
+            kind == AiChargeKind.Chat ? billing.ChatCreditCost : billing.DraftCreditCost;
         if (creditCost <= 0)
         {
             return new AiCreditReservation(AiChargeMode.Free, userId, Guid.Empty, 0);

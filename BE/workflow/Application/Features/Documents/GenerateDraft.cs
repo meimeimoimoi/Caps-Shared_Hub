@@ -42,7 +42,6 @@ public static class GenerateDraft
         Abstractions.ITemplateRepository templateRepository,
         IAiDraftingClient aiDraftingClient,
         AiCreditChargeService aiCreditChargeService,
-        AiBillingSettings aiBillingSettings,
         IUnitOfWork unitOfWork,
         TimeProvider timeProvider
     ) : ICommandHandler<GenerateDraftCommand, DocumentVersionDetailDto>
@@ -171,11 +170,11 @@ public static class GenerateDraft
                         legal.AnchorDocuments
                     );
 
-                // 4. Reserve billing credits (no-op when AiBilling:Enabled is false) before invoking AI service
+                // 4. Reserve billing credits (no-op when paid AI is off) before invoking AI service
                 var billingNote = $"AI draft for document {document.Id}";
                 var reservation = await aiCreditChargeService.ReserveAsync(
                     command.UserId,
-                    aiBillingSettings.DraftCreditCost,
+                    AiChargeKind.Draft,
                     billingNote,
                     now,
                     ct

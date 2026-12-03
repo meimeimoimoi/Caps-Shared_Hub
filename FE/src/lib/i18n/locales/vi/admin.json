@@ -797,14 +797,28 @@
     "title": "Khung giá dịch vụ",
     "aiBilling": {
       "title": "Tính phí AI bằng credit",
-      "help": "Bật: chat với AI và soạn nháp AI dùng lượt miễn phí của mỗi người, hết lượt thì trừ credit trong ví. Tắt: mọi người dùng AI miễn phí, không giới hạn. Áp dụng ngay cho lượt dùng tiếp theo.",
+      "help": "Bật: chat và soạn nháp AI trừ credit trong ví; nếu bật lượt miễn phí, mỗi người dùng lượt miễn phí trước. Tắt: mọi người dùng AI miễn phí, không giới hạn. Áp dụng ngay cho lượt dùng tiếp theo.",
       "on": "Đang bật",
       "off": "Đang tắt",
       "default": "Đang theo cấu hình máy chủ",
       "updated": "Cập nhật {{at}}",
       "saved": "Đã bật tính phí AI.",
       "savedOff": "Đã tắt tính phí AI, mọi người dùng AI miễn phí.",
-      "failed": "Không lưu được công tắc, vui lòng thử lại."
+      "failed": "Không lưu được công tắc, vui lòng thử lại.",
+      "freeQuotaEnabled": "Dùng lượt miễn phí",
+      "freeQuotaEnabledHelp": "Chỉ áp dụng cho chat AI. Mỗi tài khoản nhận lượt hỏi miễn phí một lần trước khi trừ credit.",
+      "initialFreeQuota": "Số lượt miễn phí",
+      "initialFreeQuotaHelp": "Tổng số lượt hỏi miễn phí cấp một lần cho mỗi tài khoản, không tự đặt lại.",
+      "chatCreditCost": "Giá mỗi câu trả lời",
+      "chatCreditCostHelp": "Credit trừ khi AI trả lời xong. Câu hỏi cần làm rõ hoặc lỗi được hoàn lại.",
+      "draftCreditCost": "Giá mỗi bản nháp",
+      "draftCreditCostHelp": "Credit trừ khi tạo bản nháp AI thành công. Bản nháp lỗi được hoàn lại.",
+      "quotaSuffix": "lượt",
+      "creditSuffix": "credit",
+      "save": "Lưu cấu hình",
+      "saving": "Đang lưu...",
+      "savedConfig": "Đã lưu quota và giá AI.",
+      "invalid": "Quota và giá phải là số nguyên không âm."
     },
     "tabsLabel": "Cấu hình giá",
     "tabs": {
@@ -870,7 +884,7 @@
       "offSale": "Ngừng bán",
       "recommended": " · gợi ý",
       "note": "Đổi giá gói chỉ áp dụng cho lần nạp mới; điểm đã nạp giữ nguyên.",
-      "aiFree": "Dùng trợ lý AI, soạn và xuất bản nháp miễn phí, không giới hạn số lần. Điểm chỉ dùng để trả phí thuê chuyên gia."
+      "aiNote": "Tính phí AI do thẻ \"Tính phí AI bằng credit\" phía trên quyết định. Credit dùng để trả phí thuê chuyên gia và các lượt AI khi bật tính phí."
     },
     "package": {
       "edit": "Sửa {{name}}",
