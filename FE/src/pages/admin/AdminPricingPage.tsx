@@ -404,10 +404,9 @@ function CreditTab({
   const [editing, setEditing] = useState<CreditPackage | null>()
   return (
     <>
-      {/* AI use is free and unlimited (agreed 2026-11-11): no per-question credit rates here.
-          Credits only pay experts, so this tab keeps the top-up packages alone. */}
+      {/* AI charging is configured in the paid-AI card above; this tab keeps the top-up packages alone. */}
       <p className="bg-sunken rounded-surface text-fg-strong p-4 text-sm">
-        {t('pricing.credit.aiFree')}
+        {t('pricing.credit.aiNote')}
       </p>
 
       <div className="mt-10 flex items-center justify-between gap-4">

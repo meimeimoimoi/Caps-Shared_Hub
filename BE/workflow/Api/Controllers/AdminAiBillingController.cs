@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Caps.Workflow.Api.Controllers;
 
-/// <summary>The paid-AI switch for pricing managers: charge AI chat and drafting, or let everyone use them free.</summary>
+/// <summary>The paid-AI switch for pricing managers: charge AI chat and drafting, or let everyone use them free, with the free quota and credit costs.</summary>
 [ApiController, RequirePermission(Permission.PricingManage)]
 [Route("api/v1/admin/ai-billing")]
 public sealed class AdminAiBillingController(ICurrentUser currentUser) : ControllerBase

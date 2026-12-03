@@ -806,14 +806,28 @@
     "title": "Service pricing",
     "aiBilling": {
       "title": "Charge credits for AI",
-      "help": "On: AI chat and AI drafting use each person's free uses, then credits from their wallet. Off: everyone uses AI free, without limit. Applies from the next use.",
+      "help": "On: AI chat and AI drafting charge credits from the wallet; with free uses enabled, each person uses their free quota first. Off: everyone uses AI free, without limit. Applies from the next use.",
       "on": "On",
       "off": "Off",
       "default": "Following the server setting",
       "updated": "Updated {{at}}",
       "saved": "AI charging is on.",
       "savedOff": "AI charging is off; everyone uses AI free.",
-      "failed": "The switch could not be saved. Please try again."
+      "failed": "The switch could not be saved. Please try again.",
+      "freeQuotaEnabled": "Use free quota",
+      "freeQuotaEnabledHelp": "AI chat only. Each account gets free questions once before credits are charged.",
+      "initialFreeQuota": "Free questions",
+      "initialFreeQuotaHelp": "Total free AI chat questions granted once per account; it does not reset.",
+      "chatCreditCost": "Cost per answer",
+      "chatCreditCostHelp": "Credits are captured when the AI finishes answering. Clarification questions and errors are refunded.",
+      "draftCreditCost": "Cost per draft",
+      "draftCreditCostHelp": "Credits are captured when AI draft generation succeeds. Failed drafts are refunded.",
+      "quotaSuffix": "questions",
+      "creditSuffix": "credits",
+      "save": "Save settings",
+      "saving": "Saving...",
+      "savedConfig": "AI quota and costs saved.",
+      "invalid": "Quota and costs must be non-negative whole numbers."
     },
     "tabsLabel": "Pricing settings",
     "tabs": {
@@ -879,7 +893,7 @@
       "offSale": "Off sale",
       "recommended": " · recommended",
       "note": "Price changes apply to new top-ups only; purchased credits stay as they are.",
-      "aiFree": "The AI assistant, drafting and draft export are free with no usage limit. Credits only pay for hiring experts."
+      "aiNote": "The \"Charge credits for AI\" card above controls AI charging. Credits pay for hiring experts and, when enabled, AI usage."
     },
     "package": {
       "edit": "Edit {{name}}",

@@ -1,6 +1,7 @@
 import { api } from '@/lib/api-client'
 import { isExpertDemo } from '@/lib/expert-data-source'
 import type {
+  AiBillingInput,
   AiBillingSwitch,
   NewTierInput,
   PackageInput,
@@ -96,7 +97,7 @@ export async function getAiBilling(signal?: AbortSignal) {
   return res.data
 }
 
-export async function setAiBilling(enabled: boolean) {
-  const res = await api.put<{ data: AiBillingSwitch }>(AI_BILLING, { enabled })
+export async function setAiBilling(input: AiBillingInput) {
+  const res = await api.put<{ data: AiBillingSwitch }>(AI_BILLING, input)
   return res.data
 }

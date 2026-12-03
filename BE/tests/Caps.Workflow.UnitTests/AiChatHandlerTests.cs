@@ -159,6 +159,41 @@ public sealed class AiChatHandlerTests
     }
 
     [Fact]
+    public async Task The_admin_switch_values_override_settings_for_chat_cost_and_free_quota()
+    {
+        var store = new Store
+        {
+            WalletBalance = 5_000,
+            BillingSwitch = AiBillingSwitch.Create(
+                true,
+                Guid.NewGuid(),
+                Now,
+                freeQuotaEnabled: false,
+                initialFreeQuota: 0,
+                chatCreditCost: 2_500,
+                draftCreditCost: 4_000
+            ),
+        };
+        var conversation = store.AddConversation(Owner, "Tax question");
+        var settings = new AiBillingSettings
+        {
+            Enabled = false,
+            FreeQuotaEnabled = true,
+            InitialFreeQuota = 10,
+            ChatCreditCost = 1_000,
+        };
+
+        await SendHandler(store, settings)
+            .HandleAsync(new(conversation.Id, Owner, "Question", Jan1, Dec31), default);
+
+        Assert.Empty(store.Quotas);
+        Assert.Equal(2_500, store.WalletBalance);
+        Assert.Single(store.HoldCalls);
+        Assert.Equal(2_500, Assert.Single(store.Usages).CreditHold);
+        Assert.Equal(AiUsagePaidWith.Credit, Assert.Single(store.Usages).PaidWith);
+    }
+
+    [Fact]
     public async Task Send_rejects_when_wallet_credits_are_exhausted()
     {
         var store = new Store { WalletBalance = 500 };
@@ -827,7 +862,7 @@ public sealed class AiChatHandlerTests
         var billing = settings ?? FreeBillingSettings;
         var time = clock ?? new FixedClock();
         var chargeService = new AiCreditChargeService(store, store, store, store, billing, time);
-        return new(store, store, store, chargeService, billing, store, time);
+        return new(store, store, store, chargeService, store, time);
     }
 
     private static ClarifyChatMessage.ClarifyChatMessageHandler ClarifyHandler(
@@ -839,7 +874,7 @@ public sealed class AiChatHandlerTests
         var billing = settings ?? FreeBillingSettings;
         var time = clock ?? new FixedClock();
         var chargeService = new AiCreditChargeService(store, store, store, store, billing, time);
-        return new(store, store, store, chargeService, billing, store, time);
+        return new(store, store, store, chargeService, store, time);
     }
 
     private static ExpireChatClarificationHandler ExpireHandler(

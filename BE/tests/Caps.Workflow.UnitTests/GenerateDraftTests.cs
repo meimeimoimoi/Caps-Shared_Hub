@@ -235,6 +235,33 @@ public sealed class GenerateDraftTests
     }
 
     [Fact]
+    public async Task Charges_the_admin_switch_draft_cost_over_the_setting()
+    {
+        var store = new Store(publishedTemplate: null)
+        {
+            WalletBalance = 5_000,
+            BillingSwitch = AiBillingSwitch.Create(
+                true,
+                Guid.NewGuid(),
+                Now,
+                freeQuotaEnabled: true,
+                initialFreeQuota: 10,
+                chatCreditCost: 1_000,
+                draftCreditCost: 3_500
+            ),
+        };
+        var doc = store.AddDocument(Owner, templateId: null);
+        store.AddSnapshot(doc, "{}");
+
+        await CreateHandler(store, EnabledBillingSettings)
+            .HandleAsync(new(doc.Id, Owner, null, null, null), default);
+
+        Assert.Empty(store.Quotas);
+        Assert.Equal(1_500, store.WalletBalance);
+        Assert.Equal(3_500, Assert.Single(store.Usages).CreditHold);
+    }
+
+    [Fact]
     public async Task Readiness_is_ready_with_warnings_when_only_warnings_exist()
     {
         var template = Template.Create("CIT_WARN", "CIT Declaration", null, Now);
@@ -526,7 +553,7 @@ public sealed class GenerateDraftTests
         var billing = settings ?? FreeBillingSettings;
         var clock = new FixedClock();
         var chargeService = new AiCreditChargeService(store, store, store, store, billing, clock);
-        return new(store, store, store, store, store, chargeService, billing, store, clock);
+        return new(store, store, store, store, store, chargeService, store, clock);
     }
 
     private sealed class FixedClock : TimeProvider
