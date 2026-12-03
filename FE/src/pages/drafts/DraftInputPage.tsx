@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Modal } from '@/components/ui/feedback/modal'
+import { LoaderCircle } from 'lucide-react'
 import { ApiError } from '@/lib/api-client'
 import { isDraftMock } from '@/features/drafting/api/dataSource'
 import {
@@ -312,24 +313,33 @@ function InputEditor({
             </>
           }
         >
-          <InputSummary
-            input={editor.confirmed?.input ?? editor.input}
-            fields={template.fields}
-          />
-          <label className="rounded-control bg-sunken mt-5 flex items-start gap-3 p-4 text-sm">
-            <input
-              type="checkbox"
-              className="accent-accent mt-1 size-5 shrink-0"
-              checked={editor.acknowledged}
-              disabled={editor.confirm.isPending}
-              onChange={(event) => editor.setAcknowledged(event.target.checked)}
-            />
-            <span>
-              {t(
-                'iHaveCheckedThisInputItRepresentsTheDataIAmProvidingNotProfessionalVerification'
-              )}
-            </span>
-          </label>
+          {/* The AI answers within about two minutes; meanwhile show that it works instead of a frozen form */}
+          {editor.confirm.isPending ? (
+            <DraftGeneratingWait />
+          ) : (
+            <>
+              <InputSummary
+                input={editor.confirmed?.input ?? editor.input}
+                fields={template.fields}
+              />
+              <label className="rounded-control bg-sunken mt-5 flex items-start gap-3 p-4 text-sm">
+                <input
+                  type="checkbox"
+                  className="accent-accent mt-1 size-5 shrink-0"
+                  checked={editor.acknowledged}
+                  disabled={editor.confirm.isPending}
+                  onChange={(event) =>
+                    editor.setAcknowledged(event.target.checked)
+                  }
+                />
+                <span>
+                  {t(
+                    'iHaveCheckedThisInputItRepresentsTheDataIAmProvidingNotProfessionalVerification'
+                  )}
+                </span>
+              </label>
+            </>
+          )}
           {editor.confirm.isError && (
             <div className="mt-4">
               <DraftError error={editor.confirm.error} />
@@ -425,5 +435,37 @@ export default function DraftInputPage() {
       source={source}
       fromVersion={fromVersion}
     />
+  )
+}
+
+/** Shown while the draft is generated: the request waits for the AI service (up to about two minutes). */
+function DraftGeneratingWait() {
+  const { t } = useTranslation('drafting')
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    const timer = window.setInterval(() => setSeconds((s) => s + 1), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex min-h-72 flex-col items-center justify-center gap-4 text-center"
+    >
+      <LoaderCircle
+        size={32}
+        aria-hidden="true"
+        className="text-accent motion-safe:animate-spin"
+      />
+      <h2 className="text-h2">{t('creatingYourDraft')}</h2>
+      <p className="text-fg-muted max-w-md text-sm">{t('draftWaitBody')}</p>
+      <p className="num text-fg-strong text-sm font-semibold">
+        {t('draftWaitElapsed', { time: clock })}
+      </p>
+      {seconds >= 90 && (
+        <p className="text-warning max-w-md text-sm">{t('draftWaitSlow')}</p>
+      )}
+    </div>
   )
 }

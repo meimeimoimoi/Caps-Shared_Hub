@@ -348,5 +348,8 @@
   "templateFilePreviewHelp": "Highlighted blanks are where your input goes; the text in each is the field that fills it. You enter data after choosing Use this template.",
   "templateLayoutUnavailable": "The form file could not be loaded. You can still enter your data.",
   "draftContent": "Draft content",
-  "draftView": "Draft view"
+  "draftView": "Draft view",
+  "draftWaitBody": "The AI is reading your confirmed input, looking up the legal basis and writing each section. It usually takes under 2 minutes; please keep this page open.",
+  "draftWaitElapsed": "Waiting {{time}}",
+  "draftWaitSlow": "This is taking longer than usual. If it is not done after 2 minutes, your confirmed input is kept and you can generate again."
 }

@@ -77,7 +77,9 @@ public static class DependencyInjection
         services.AddHttpClient<IAiDraftingClient, AiDraftingClient>(client =>
         {
             client.BaseAddress = new Uri(aiServiceBaseUrl);
-            client.Timeout = TimeSpan.FromSeconds(85);
+            // Longer than the AI service's own draft limit (DRAFT_REQUEST_TIMEOUT_SECONDS, 110 s), so its answer or
+            // its timeout reaches the user instead of this client giving up first
+            client.Timeout = TimeSpan.FromSeconds(120);
             if (!string.IsNullOrWhiteSpace(aiInternalKey))
             {
                 client.DefaultRequestHeaders.Add(ServiceCalls.KeyHeader, aiInternalKey);
