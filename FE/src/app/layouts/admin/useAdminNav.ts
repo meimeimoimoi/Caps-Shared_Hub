@@ -189,13 +189,13 @@ export function useAdminNav(enabled = true) {
         count: overdue,
         days: slaDays,
       }),
-      to: '/reviewer/gate-1',
+      to: '/admin/experts/assignments',
       tone: 'warning' as const,
     },
     pending.length > 0 && {
       id: 'pending',
       text: t('notifications.pending', { count: pending.length }),
-      to: '/reviewer/gate-1',
+      to: '/admin/experts/assignments',
     },
     outsideRange > 0 && {
       id: 'outside-range',
