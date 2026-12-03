@@ -1,6 +1,15 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CircleCheck } from 'lucide-react'
+import {
+  Check,
+  CircleAlert,
+  CircleCheck,
+  Clock,
+  Copy,
+  ExternalLink,
+  Loader2,
+  ScanLine,
+} from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { Modal } from '@/components/ui/feedback/modal'
 import { useFormatters } from '@/hooks/useFormatters'
@@ -12,11 +21,83 @@ import type { Topup } from '../types'
 const inputCls =
   'border-border-control rounded-control shadow-control bg-paper h-control num w-full border px-3 text-base font-normal'
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+/* One transfer detail; copyable values get a copy button that confirms for a moment */
+function Row({
+  label,
+  copy,
+  children,
+}: {
+  label: string
+  copy?: string
+  children: ReactNode
+}) {
+  const { t } = useTranslation('reviewCase')
+  const [copied, setCopied] = useState(false)
+  const timer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  const onCopy = () => {
+    if (!copy) return
+    void navigator.clipboard.writeText(copy).then(() => {
+      setCopied(true)
+      window.clearTimeout(timer.current)
+      timer.current = window.setTimeout(() => setCopied(false), 1500)
+    })
+  }
+
   return (
-    <div>
-      <dt className="text-fg-muted">{label}</dt>
-      <dd className="text-fg-strong num font-semibold break-all">{children}</dd>
+    <div className="flex items-center justify-between gap-3 px-4 py-3">
+      <div className="min-w-0">
+        <dt className="text-fg-muted text-xs">{label}</dt>
+        <dd className="text-fg-strong num mt-0.5 font-semibold break-all">
+          {children}
+        </dd>
+      </div>
+      {copy && (
+        <button
+          type="button"
+          onClick={onCopy}
+          aria-label={t('wallet.topup.copy', { field: label })}
+          className="btn btn-press btn-ghost h-8 flex-none gap-1.5 px-2.5 text-xs"
+        >
+          {copied ? (
+            <Check size={14} aria-hidden="true" className="text-success" />
+          ) : (
+            <Copy size={14} aria-hidden="true" />
+          )}
+          <span aria-live="polite">
+            {copied ? t('wallet.topup.copied') : t('wallet.topup.copyShort')}
+          </span>
+        </button>
+      )}
+    </div>
+  )
+}
+
+/* Final state of a payment: a large icon above one sentence */
+function Outcome({
+  tone,
+  children,
+}: {
+  tone: 'success' | 'danger'
+  children: ReactNode
+}) {
+  const Icon = tone === 'success' ? CircleCheck : CircleAlert
+  return (
+    <div
+      role={tone === 'danger' ? 'alert' : 'status'}
+      className="flex flex-col items-center gap-3 py-6 text-center"
+    >
+      <span
+        className={
+          tone === 'success'
+            ? 'bg-success-soft text-success grid size-14 place-items-center rounded-full'
+            : 'bg-danger-soft text-danger grid size-14 place-items-center rounded-full'
+        }
+      >
+        <Icon size={28} aria-hidden="true" />
+      </span>
+      <p className="text-fg-strong max-w-sm font-semibold">{children}</p>
     </div>
   )
 }
@@ -173,6 +254,7 @@ export function TopupDialog({
     <Modal
       title={t('wallet.topup.payTitle', { amount: format.money(topup.amount) })}
       onClose={onClose}
+      size={paid || ended ? 'md' : 'lg'}
       footer={
         <>
           {ended && (
@@ -187,10 +269,11 @@ export function TopupDialog({
               {t('wallet.topup.again')}
             </button>
           )}
+          {/* Closing is not the main action while waiting for the transfer */}
           <button
             type="button"
             onClick={onClose}
-            className="btn btn-press btn-primary"
+            className={`btn btn-press ${paid ? 'btn-primary' : 'btn-secondary'}`}
           >
             {paid ? t('wallet.topup.done') : t('wallet.topup.close')}
           </button>
@@ -198,53 +281,91 @@ export function TopupDialog({
       }
     >
       {paid ? (
-        <p className="text-success flex items-center gap-2 font-semibold">
-          <CircleCheck size={18} aria-hidden="true" />
-          {t('wallet.topup.paid')}
-        </p>
+        <Outcome tone="success">{t('wallet.topup.paid')}</Outcome>
       ) : ended ? (
-        <p role="alert" className="text-danger font-semibold">
+        <Outcome tone="danger">
           {status === 'FAILED'
             ? t('wallet.topup.failed')
             : t('wallet.topup.expired')}
-        </p>
+        </Outcome>
       ) : (
-        <div className="space-y-5">
-          <QRCodeSVG
-            value={topup.qrCode}
-            size={224}
-            marginSize={2}
-            className="mx-auto rounded-control border-border border"
-            role="img"
-            aria-label={t('wallet.topup.openPayos')}
-          />
-          <a
-            href={topup.checkoutUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="btn btn-primary w-full no-underline"
+        <div className="mt-1 space-y-5">
+          {/* QR on the left, the same details for a manual transfer on the right; stacked on phones */}
+          <div className="grid gap-5 md:grid-cols-[auto_minmax(0,1fr)] md:items-start">
+            <div className="flex flex-col items-center gap-3">
+              <div className="rounded-control border-border bg-paper border p-3 shadow-sm">
+                <QRCodeSVG
+                  value={topup.qrCode}
+                  size={200}
+                  marginSize={1}
+                  role="img"
+                  aria-label={t('wallet.topup.scanHint')}
+                />
+              </div>
+              <p className="text-fg-muted flex items-center gap-1.5 text-xs">
+                <ScanLine size={14} aria-hidden="true" />
+                {t('wallet.topup.scanHint')}
+              </p>
+            </div>
+
+            <div className="flex min-w-0 flex-col gap-3">
+              <p className="bg-surface-muted text-fg-strong inline-flex items-center gap-2 self-start rounded-full px-3 py-1.5 text-sm">
+                <Clock size={15} aria-hidden="true" className="text-fg-muted" />
+                {t('wallet.topup.expiresIn')}
+                <Countdown
+                  dueAt={topup.expiresAt}
+                  onExpire={expire}
+                  soonMs={120_000}
+                  className="font-semibold"
+                />
+              </p>
+              <dl className="rounded-control border-border divide-border divide-y border text-sm">
+                <Row
+                  label={t('wallet.topup.amountLabel')}
+                  copy={String(topup.amount)}
+                >
+                  {format.money(topup.amount)}
+                </Row>
+                {topup.accountName && (
+                  <Row label={t('wallet.topup.accountName')}>
+                    {topup.accountName}
+                  </Row>
+                )}
+                {topup.accountNumber && (
+                  <Row
+                    label={t('wallet.topup.accountNumber')}
+                    copy={topup.accountNumber}
+                  >
+                    {topup.accountNumber}
+                  </Row>
+                )}
+                {topup.transferNote && (
+                  <Row label={t('wallet.topup.note')} copy={topup.transferNote}>
+                    {topup.transferNote}
+                  </Row>
+                )}
+              </dl>
+              <a
+                href={topup.checkoutUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-press btn-secondary w-full gap-2 no-underline"
+              >
+                {t('wallet.topup.openPayos')}
+                <ExternalLink size={15} aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+
+          <p
+            className="bg-accent-soft text-fg-strong rounded-control flex items-start gap-2.5 px-4 py-3 text-sm"
+            aria-live="polite"
           >
-            {t('wallet.topup.openPayos')}
-          </a>
-          <dl className="space-y-3 text-sm">
-            {topup.accountName && (
-              <Row label={t('wallet.topup.accountName')}>
-                {topup.accountName}
-              </Row>
-            )}
-            {topup.accountNumber && (
-              <Row label={t('wallet.topup.accountNumber')}>
-                {topup.accountNumber}
-              </Row>
-            )}
-            {topup.transferNote && (
-              <Row label={t('wallet.topup.note')}>{topup.transferNote}</Row>
-            )}
-            <Row label={t('wallet.topup.expiresIn')}>
-              <Countdown dueAt={topup.expiresAt} onExpire={expire} />
-            </Row>
-          </dl>
-          <p className="text-fg-muted text-sm" aria-live="polite">
+            <Loader2
+              size={16}
+              aria-hidden="true"
+              className="text-accent-text mt-0.5 flex-none animate-spin motion-reduce:animate-none"
+            />
             {t('wallet.topup.waiting')}
           </p>
         </div>
