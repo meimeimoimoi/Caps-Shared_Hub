@@ -106,9 +106,7 @@
       "cta": "Pay {{amount}}",
       "escrow": "Shared Hub holds your payment until you accept the result.",
       "link": "Each PayOS payment link is valid for 15 minutes. If a link expires, create a new one while the payment deadline is still open.",
-      "cancel": "Cancel request",
-      "balance": "Wallet balance: {{amount}}.",
-      "topUp": "Top up your wallet"
+      "cancel": "Cancel request"
     },
     "CANCELLED_UNPAID": {
       "title": "Request cancelled: payment not received",
@@ -613,7 +611,16 @@
       "close": "Close",
       "done": "Done"
     },
-    "ledgerEmpty": "No movements yet."
+    "ledgerEmpty": "No movements yet.",
+    "refunds": {
+      "title": "Refunds",
+      "case": "Case",
+      "needAccount": "Waiting for you to add a payout account below",
+      "processing": "In progress: Shared Hub sends it within 2 working days once your account is verified",
+      "sent": "Transferred {{date}}",
+      "failed": "The transfer did not go through; Shared Hub is checking it",
+      "bankRef": "Bank reference: {{ref}}"
+    }
   },
   "rating": {
     "title": "Rate the expert",

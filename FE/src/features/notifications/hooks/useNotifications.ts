@@ -291,6 +291,18 @@ export function useNotifications() {
         tone: 'warning',
         read: n.readAt != null,
       }
+    // A client's case fee coming back by transfer: recorded (add an account if none) or sent
+    if (n.type === 'EXPERT_PAYOUT_NOTICE' && n.data.payoutType === 'USER_REFUND') {
+      const change = n.data.change === 'SUCCEEDED' ? 'SUCCEEDED' : 'RECORDED'
+      return {
+        id: n.id,
+        text: t(`notifications.refund.${change}`, {
+          amount: Number(n.data.amount).toLocaleString('vi-VN'),
+        }),
+        to: typeof n.data.link === 'string' ? n.data.link : '/wallet',
+        read: n.readAt != null,
+      }
+    }
     if (n.type === 'EXPERT_PAYOUT_NOTICE') {
       const change = n.data.change as keyof typeof payoutChanges
       if (!(change in payoutChanges)) return null
