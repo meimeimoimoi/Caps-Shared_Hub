@@ -151,7 +151,8 @@
       "step2": "The expert accepts within 1 working day, or you get a 100% refund",
       "step3": "The expert delivers within 1 working day",
       "step4": "You accept within 1 working day before the money is released",
-      "ctaSignIn": "Sign in to send a request"
+      "ctaSignIn": "Sign in to send a request",
+      "ctaOwnProfile": "This is your own service"
     },
     "verifiedSince": "Eligibility verified since {{date}}",
     "casesLabel": "Files done",

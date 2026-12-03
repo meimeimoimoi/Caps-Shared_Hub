@@ -1,5 +1,5 @@
 import type { ExpertBio } from '@/features/expert-bio/types'
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Link,
@@ -23,6 +23,8 @@ import {
 import { ApiError } from '@/lib/api-client'
 import { isExpertDemo } from '@/lib/expert-data-source'
 import { useAuthStore } from '@/features/auth/store/authStore'
+import { hasAnyPermission, Permission } from '@/features/auth/utils/permissions'
+import { useExpertContext } from '@/features/expert-context/hooks/useExpertContext'
 import { useFormatters } from '@/hooks/useFormatters'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { MarketplaceFrame } from '@/features/marketplace/components/MarketplaceFrame'
@@ -222,6 +224,24 @@ function ServiceList({
   )
 }
 
+/** An expert cannot book their own service (the backend refuses it with CASE_SELF_REVIEW). */
+function OwnProfileGate({
+  expertId,
+  children,
+}: {
+  expertId: string
+  children: ReactNode
+}) {
+  const { t } = useTranslation('marketplace')
+  const own = useExpertContext().data?.expertId === expertId
+  if (!own) return children
+  return (
+    <button type="button" className="mk-btn mk-btn-accent mk-wide mk-btn-lg" disabled>
+      {t('profile.book.ctaOwnProfile')}
+    </button>
+  )
+}
+
 function RequestPanel({
   bio,
   picked,
@@ -241,6 +261,28 @@ function RequestPanel({
   const selected = bio.services.find((s) => s.serviceId === picked)
   const availability = bio.listing?.availability
   const open = !availability || availability.state === 'open'
+  const isExpert = useAuthStore((s) =>
+    hasAnyPermission(s.user, [Permission.ServiceManage, Permission.CaseWork])
+  )
+  const bookButton = selected && (
+    <button
+      type="button"
+      className="mk-btn mk-btn-accent mk-wide mk-btn-lg"
+      disabled={!open}
+      onClick={() => {
+        const request = new URLSearchParams(params)
+        request.set('expert', bio.expertId)
+        request.set('service', selected.serviceId)
+        navigate(`/cases/new?${request}`)
+      }}
+    >
+      {!open
+        ? t('profile.book.ctaUnavailable')
+        : signedIn
+          ? t('profile.book.cta')
+          : t('profile.book.ctaSignIn')}
+    </button>
+  )
 
   return (
     <aside
@@ -289,23 +331,11 @@ function RequestPanel({
             </dl>
           </div>
 
-          <button
-            type="button"
-            className="mk-btn mk-btn-accent mk-wide mk-btn-lg"
-            disabled={!open}
-            onClick={() => {
-              const request = new URLSearchParams(params)
-              request.set('expert', bio.expertId)
-              request.set('service', selected.serviceId)
-              navigate(`/cases/new?${request}`)
-            }}
-          >
-            {!open
-              ? t('profile.book.ctaUnavailable')
-              : signedIn
-                ? t('profile.book.cta')
-                : t('profile.book.ctaSignIn')}
-          </button>
+          {isExpert ? (
+            <OwnProfileGate expertId={bio.expertId}>{bookButton}</OwnProfileGate>
+          ) : (
+            bookButton
+          )}
           <p className="mk-lock">
             <Lock size={14} aria-hidden="true" />
             {t('profile.book.lock')}

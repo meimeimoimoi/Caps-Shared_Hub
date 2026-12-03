@@ -144,7 +144,8 @@
       "step2": "Chuyên gia nhận việc trong 1 ngày làm việc, không nhận thì bạn được hoàn 100%",
       "step3": "Chuyên gia bàn giao trong 1 ngày làm việc",
       "step4": "Bạn nghiệm thu trong 1 ngày làm việc, sau đó tiền mới được chuyển",
-      "ctaSignIn": "Đăng nhập để gửi yêu cầu"
+      "ctaSignIn": "Đăng nhập để gửi yêu cầu",
+      "ctaOwnProfile": "Đây là dịch vụ của bạn"
     },
     "verifiedSince": "Đã xác minh tư cách từ {{date}}",
     "casesLabel": "Hồ sơ đã làm",
