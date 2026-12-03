@@ -1,54 +1,26 @@
 import * as React from 'react'
-import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { Outlet } from 'react-router-dom'
 import {
   hasAnyPermission,
   useAuthStore,
   type PermissionName,
 } from '@/features/auth'
 import ForbiddenPage from '@/pages/ForbiddenPage'
+import { useAuthGate } from './useAuthGate'
 
 export function ProtectedRoute({
   children,
 }: {
   children: React.ReactNode
 }) {
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
-  const pending = useAuthStore(
-    (s) => s.user?.status === 'PENDING_VERIFICATION'
-  )
-  const location = useLocation()
-  if (!isAuthenticated) {
-    // Preserve the requested page and its state across sign-in.
-    return (
-      <Navigate
-        to="/login"
-        replace
-        state={{
-          from: location.pathname + location.search + location.hash,
-          fromState: location.state,
-        }}
-      />
-    )
-  }
-  // Every signed-in area needs a verified email; the requested page opens after verifying
-  if (pending)
-    return <PendingVerificationRedirect />
-  return <>{children}</>
+  const gate = useAuthGate()
+  return gate ?? <>{children}</>
 }
 
-/** Sends an account that has not verified its email to /verify-email, keeping the requested page. */
-export function PendingVerificationRedirect() {
-  const location = useLocation()
-  return (
-    <Navigate
-      to="/verify-email"
-      replace
-      state={{
-        from: location.pathname + location.search + location.hash,
-        fromState: location.state,
-      }}
-    />
-  )
+/** Layout-route form of ProtectedRoute. */
+export function RequireAuth() {
+  const gate = useAuthGate()
+  return gate ?? <Outlet />
 }
 
 /** Staff areas (Admin, Knowledge, Reviewer), in every environment: signed out goes to /login,
@@ -58,18 +30,9 @@ export function PermissionRoute({
 }: {
   anyOf: readonly PermissionName[]
 }) {
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const gate = useAuthGate()
   const user = useAuthStore((s) => s.user)
-  const location = useLocation()
-  if (!isAuthenticated) {
-    return (
-      <Navigate
-        to="/login"
-        replace
-        state={{ from: location.pathname + location.search }}
-      />
-    )
-  }
+  if (gate) return gate
   if (!hasAnyPermission(user, anyOf)) return <ForbiddenPage />
   return <Outlet />
 }
