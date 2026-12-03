@@ -59,13 +59,18 @@ export function CompetencyEvidenceStep({
   const [drafts, setDrafts] = useState<Partial<Record<CompetencyCode, string>>>({})
   const name = (c: string) => t(`qualifications.competencies.${c as CompetencyCode}`)
   const own = data.evidence.filter((e) => e.code === 'COMPETENCY')
+  // Gate 1 application files can be reused as competency evidence instead of uploading them again
+  const fromApplication = data.evidence.filter((e) => e.code !== 'COMPETENCY')
+  const isGate1File = (file: QualificationFile) => file.code !== 'COMPETENCY'
+  const preparing = !!submit
   const tiedTo = (c: string) => data.submitted.find((s) => s.code === c)?.evidenceIds ?? []
   const competenciesOf = (evidenceId: string) =>
     data.submitted.filter((s) => s.evidenceIds.includes(evidenceId)).map((s) => s.code)
   const covered = COMPETENCY_CODES.filter((c) => tiedTo(c).length > 0).length
   const busy =
     upload.isPending || addLink.isPending || tie.isPending || describe.isPending || remove.isPending || !!submit?.isPending
-  const files = own.filter((e) => tiedTo(code).includes(e.id))
+  const files = data.evidence.filter((e) => tiedTo(code).includes(e.id))
+  const reusable = fromApplication.filter((e) => !tiedTo(code).includes(e.id))
   const others = own.filter((e) => !tiedTo(code).includes(e.id))
   const savedText = data.submitted.find((s) => s.code === code)?.description ?? ''
   const text = drafts[code] ?? savedText
@@ -82,7 +87,8 @@ export function CompetencyEvidenceStep({
   const toggle = (file: QualificationFile, c: string, on: boolean) => {
     const current = competenciesOf(file.id)
     const next = on ? [...current, c] : current.filter((x) => x !== c)
-    if (next.length === 0) return
+    // Only a reused Gate 1 file can be untied from every competency; the expert's own files keep one
+    if (next.length === 0 && !isGate1File(file)) return
     void run(tie, { evidenceId: file.id, competencies: next })
   }
 
@@ -126,8 +132,10 @@ export function CompetencyEvidenceStep({
               <legend className="sr-only">{t('qualifications.evidence.tieMore')}</legend>
               {COMPETENCY_CODES.map((c) => {
                 const on = tags.includes(c)
-                // A submitted file keeps the competencies it was reviewed under
-                const locked = (on && (!file.canRemove || tags.length === 1)) || isLocked(c)
+                // A submitted file keeps the competencies it was reviewed under; a reused Gate 1 file can be
+                // untied freely until the first submission
+                const untieable = isGate1File(file) ? preparing : file.canRemove && tags.length > 1
+                const locked = (on && !untieable) || isLocked(c)
                 return (
                   <label key={c} className="flex min-h-9 items-center gap-2">
                     <input type="checkbox" checked={on} disabled={locked} onChange={(e) => toggle(file, c, e.target.checked)} className="size-4" />
@@ -267,6 +275,14 @@ run(addLink, { url, competencies: [code] })
                   {t('qualifications.evidence.others', { count: others.length })}
                 </summary>
                 <ul className="mt-1 divide-y divide-[var(--ep-line)]">{others.map((f) => fileRow(f, true))}</ul>
+              </details>
+            )}
+            {reusable.length > 0 && (
+              <details className="mt-3 text-sm">
+                <summary className="cursor-pointer text-[var(--ep-accent-text)]">
+                  {t('qualifications.evidence.fromApplication', { count: reusable.length })}
+                </summary>
+                <ul className="mt-1 divide-y divide-[var(--ep-line)]">{reusable.map((f) => fileRow(f, true))}</ul>
               </details>
             )}
           </div>
