@@ -618,7 +618,7 @@
       "needAccount": "Chờ bạn thêm tài khoản nhận tiền bên dưới",
       "processing": "Đang xử lý: Shared Hub chuyển trong 2 ngày làm việc sau khi tài khoản được xác minh",
       "sent": "Đã chuyển khoản {{date}}",
-      "failed": "Chuyển chưa thành công, Shared Hub đang kiểm tra lại",
+      "failed": "Chuyển chưa thành công. Vui lòng kiểm tra và thêm lại số tài khoản đúng bên dưới.",
       "bankRef": "Mã giao dịch ngân hàng: {{ref}}"
     }
   },

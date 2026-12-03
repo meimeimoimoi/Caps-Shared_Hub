@@ -241,7 +241,7 @@
   "awaitingResponse": "Chờ phản hồi",
   "overdue": "Quá hạn",
   "declineEffect": "Case sẽ đóng ở trạng thái chuyên gia từ chối và khách hàng được hoàn toàn bộ phí. Từ chối trước khi nhận case không bị ghi nhận vi phạm.",
-  "dueSoon": "Sắp đến hạn",
+  "dueSoon": "Sắp hết hạn",
   "filterLoadedCases": "Lọc hồ sơ đã tải",
   "anOverdueCaseNeedsYourAttention": "Một hồ sơ quá hạn cần bạn xử lý",
   "openOverdueCase": "Mở hồ sơ quá hạn",
@@ -526,7 +526,6 @@
   "detailsFor": "Xem chi tiết: {{title}}",
   "overdueStatus": "Quá hạn · {{status}}",
   "overdueDeadline": "Quá hạn: {{kind}}",
-  "dueSoon": "Sắp hết hạn",
   "urgentCases_one": "{{count}} hồ sơ cần bàn giao gấp",
   "urgentCases_other": "{{count}} hồ sơ cần bàn giao gấp",
   "filteredBy": "Lọc theo {{status}}",
@@ -920,6 +919,10 @@
       "UNVERIFIED": "Chờ xác minh",
       "VERIFIED": "Đã xác minh",
       "REJECTED": "Bị từ chối"
-    }
+    },
+    "checkTitle": "Kiểm tra lại số tài khoản",
+    "checkBody": "Tiền sẽ được chuyển vào đúng tài khoản này. Vui lòng kiểm tra từng chữ số và tên chủ tài khoản trước khi lưu.",
+    "edit": "Sửa lại",
+    "confirmSave": "Đúng, lưu tài khoản"
   }
 }

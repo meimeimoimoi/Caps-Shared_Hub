@@ -618,7 +618,7 @@
       "needAccount": "Waiting for you to add a payout account below",
       "processing": "In progress: Shared Hub sends it within 2 working days once your account is verified",
       "sent": "Transferred {{date}}",
-      "failed": "The transfer did not go through; Shared Hub is checking it",
+      "failed": "The transfer did not go through. Please check and add the correct account below.",
       "bankRef": "Bank reference: {{ref}}"
     }
   },
