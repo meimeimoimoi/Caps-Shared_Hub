@@ -99,7 +99,7 @@ export default function AdminQualificationsPage({
           )
         }
         linkBase={
-          review ? '/admin/experts/qualifications' : '/admin/experts/approvals'
+          review ? '/reviewer/gate-2' : '/admin/experts/approvals'
         }
       />
     </AdminLayout>
