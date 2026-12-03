@@ -11,6 +11,7 @@ import {
   Loader2,
   Lock,
   Mail,
+  User,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { mergeRefs } from '@/lib/merge-refs'
@@ -37,8 +38,10 @@ import {
 } from './EmailLoginForm'
 
 export type RegisterFormValues = {
+  name: string
   email: string
   password: string
+  confirmPassword: string
 }
 
 export type RegisterFormProps = {
@@ -59,11 +62,16 @@ export type RegisterFormProps = {
 const LEGAL_LINK_CLASS =
   'rounded-sm text-white/80 underline decoration-white/30 underline-offset-2 transition-colors hover:text-white hover:decoration-white/70'
 
-const order: SignupField[] = ['email', 'password', 'terms']
+const order: SignupField[] = [
+  'name',
+  'email',
+  'password',
+  'confirmPassword',
+  'terms',
+]
 
-/* Second sign-up step, the same for customers and experts: email, password and terms, or Google.
- * The name is filled in later (expert profile or account page); until then the server uses the email's
- * local part. The step before it picked the role. */
+/* Second sign-up step, the same for customers and experts: name, email, password typed twice and
+ * terms, or Google. The step before it picked the role. */
 export function RegisterForm({
   role,
   initialValues,
@@ -80,8 +88,10 @@ export function RegisterForm({
   const returnState = useLocation().state
 
   const [values, setValues] = useState({
+    name: initialValues?.name ?? '',
     email: initialValues?.email ?? '',
     password: initialValues?.password ?? '',
+    confirmPassword: initialValues?.confirmPassword ?? '',
     terms: false,
   })
   const [errors, setErrors] = useState<ReturnType<typeof validateSignupIssues>>(
@@ -92,8 +102,10 @@ export function RegisterForm({
   const [pwFocused, setPwFocused] = useState(false)
   const [googleUnavailable, setGoogleUnavailable] = useState(false)
 
+  const nameRef = useRef<HTMLInputElement>(null)
   const emailRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
+  const confirmRef = useRef<HTMLInputElement>(null)
   const termsRef = useRef<HTMLInputElement>(null)
   const id = useId()
   const fieldId = (field: SignupField) => `${id}-${field}`
@@ -113,7 +125,7 @@ export function RegisterForm({
   }
 
   // An empty field is only reported after the first submit; before that only the format is checked
-  function blur(field: 'email') {
+  function blur(field: 'name' | 'email' | 'confirmPassword') {
     if (!values[field].trim() && !submitted) return
     setErrors((prev) => ({
       ...prev,
@@ -130,15 +142,19 @@ export function RegisterForm({
     const first = order.find((field) => next[field])
     if (first) {
       const target = {
+        name: nameRef,
         email: emailRef,
         password: passwordRef,
+        confirmPassword: confirmRef,
         terms: termsRef,
       }[first]
       return target.current?.focus()
     }
     onSubmit({
+      name: values.name.trim(),
       email: values.email.trim(),
       password: values.password,
+      confirmPassword: values.confirmPassword,
     })
   }
 
@@ -147,7 +163,7 @@ export function RegisterForm({
     undefined
 
   return (
-    <div ref={motion} className="relative z-2 w-full max-w-[440px]">
+    <div ref={motion} className="relative z-2 w-full max-w-[440px] md:max-w-[680px]">
       {/* Tighter than the sign-in card so the whole form fits a laptop screen without scrolling */}
       <div className={cn(CARD_CLASS, 'pt-6 pb-6')}>
         <div className="relative mb-5 px-10 text-center">
@@ -156,8 +172,10 @@ export function RegisterForm({
             type="button"
             onClick={() =>
               onChangeRole({
+                name: values.name,
                 email: values.email,
                 password: values.password,
+                confirmPassword: values.confirmPassword,
               })
             }
             aria-label={t('actions.back')}
@@ -189,137 +207,210 @@ export function RegisterForm({
         )}
 
         <form onSubmit={handleSubmit} noValidate aria-busy={isLoading}>
-          <div className="mb-3">
-            <label htmlFor={fieldId('email')} className={LABEL_CLASS}>
-              {t('email.label')}
-            </label>
-            <div className="relative flex items-center">
-              <input
-                ref={mergeRefs(emailRef, emailInputRef)}
-                id={fieldId('email')}
-                name="email"
-                type="email"
-                inputMode="email"
-                autoCapitalize="none"
-                spellCheck={false}
-                value={values.email}
-                onChange={(e) => change('email', e.target.value)}
-                onBlur={() => blur('email')}
-                readOnly={isLoading}
-                placeholder={t('email.placeholder')}
-                autoComplete="email"
-                aria-invalid={errors.email ? true : undefined}
-                aria-describedby={describe('email')}
-                className={cn(
-                  INPUT_CLASS,
-                  'font-sans',
-                  errors.email && INPUT_ERROR_CLASS
-                )}
-              />
-              <Mail aria-hidden="true" className={FIELD_ICON_CLASS} />
+          {/* Two columns from tablet width up, so errors do not push the form below the fold */}
+          <div className="md:grid md:grid-cols-2 md:gap-x-3">
+            <div className="mb-3">
+              <label htmlFor={fieldId('name')} className={LABEL_CLASS}>
+                {t('register.nameLabel')}
+              </label>
+              <div className="relative flex items-center">
+                <input
+                  ref={nameRef}
+                  id={fieldId('name')}
+                  name="name"
+                  type="text"
+                  value={values.name}
+                  onChange={(e) => change('name', e.target.value)}
+                  onBlur={() => blur('name')}
+                  readOnly={isLoading}
+                  placeholder={t('register.namePlaceholder')}
+                  autoComplete="name"
+                  aria-invalid={errors.name ? true : undefined}
+                  aria-describedby={describe('name')}
+                  className={cn(
+                    INPUT_CLASS,
+                    'font-sans',
+                    errors.name && INPUT_ERROR_CLASS
+                  )}
+                />
+                <User aria-hidden="true" className={FIELD_ICON_CLASS} />
+              </div>
+              {errors.name && (
+                <FieldMessage id={errorId('name')}>
+                  {t(`validation.${errors.name}`)}
+                </FieldMessage>
+              )}
             </div>
-            {errors.email && (
-              <FieldMessage id={errorId('email')}>
-                {t(`validation.${errors.email}`)}
-              </FieldMessage>
-            )}
-            <EmailSuggestion
-              email={values.email}
-              onApply={(email) => change('email', email)}
-            />
+
+            <div className="mb-3">
+              <label htmlFor={fieldId('email')} className={LABEL_CLASS}>
+                {t('email.label')}
+              </label>
+              <div className="relative flex items-center">
+                <input
+                  ref={mergeRefs(emailRef, emailInputRef)}
+                  id={fieldId('email')}
+                  name="email"
+                  type="email"
+                  inputMode="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={values.email}
+                  onChange={(e) => change('email', e.target.value)}
+                  onBlur={() => blur('email')}
+                  readOnly={isLoading}
+                  placeholder={t('email.placeholder')}
+                  autoComplete="email"
+                  aria-invalid={errors.email ? true : undefined}
+                  aria-describedby={describe('email')}
+                  className={cn(
+                    INPUT_CLASS,
+                    'font-sans',
+                    errors.email && INPUT_ERROR_CLASS
+                  )}
+                />
+                <Mail aria-hidden="true" className={FIELD_ICON_CLASS} />
+              </div>
+              {errors.email && (
+                <FieldMessage id={errorId('email')}>
+                  {t(`validation.${errors.email}`)}
+                </FieldMessage>
+              )}
+              <EmailSuggestion
+                email={values.email}
+                onApply={(email) => change('email', email)}
+              />
+            </div>
           </div>
 
-          <div className="mb-3">
-            <label htmlFor={fieldId('password')} className={LABEL_CLASS}>
-              {t('password.label')}
-            </label>
-            <div className="relative flex items-center">
-              <input
-                ref={passwordRef}
-                id={fieldId('password')}
-                name="new-password"
-                type={showPw ? 'text' : 'password'}
-                value={values.password}
-                onChange={(e) => change('password', e.target.value)}
-                onFocus={() => setPwFocused(true)}
-                onBlur={() => setPwFocused(false)}
-                readOnly={isLoading}
-                placeholder={t('register.passwordPlaceholder')}
-                autoComplete="new-password"
-                aria-invalid={errors.password ? true : undefined}
-                aria-describedby={describe('password', showRules && rulesId)}
-                className={cn(
-                  INPUT_CLASS,
-                  'pr-12 font-sans',
-                  errors.password && INPUT_ERROR_CLASS
-                )}
-              />
-              <Lock aria-hidden="true" className={FIELD_ICON_CLASS} />
-              <button
-                type="button"
-                onClick={() => setShowPw((prev) => !prev)}
-                aria-label={
-                  showPw ? t('password.hideLabel') : t('password.showLabel')
-                }
-                aria-pressed={showPw}
-                aria-controls={fieldId('password')}
-                className="motion-interactive absolute top-1/2 right-1.5 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-white/45 hover:bg-white/8 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--accent)]"
-              >
-                {showPw ? (
-                  <EyeOff aria-hidden="true" size={18} />
-                ) : (
-                  <Eye aria-hidden="true" size={18} />
-                )}
-              </button>
+          <div className="md:grid md:grid-cols-2 md:gap-x-3">
+            <div className="mb-3">
+              <label htmlFor={fieldId('password')} className={LABEL_CLASS}>
+                {t('password.label')}
+              </label>
+              <div className="relative flex items-center">
+                <input
+                  ref={passwordRef}
+                  id={fieldId('password')}
+                  name="new-password"
+                  type={showPw ? 'text' : 'password'}
+                  value={values.password}
+                  onChange={(e) => change('password', e.target.value)}
+                  onFocus={() => setPwFocused(true)}
+                  onBlur={() => setPwFocused(false)}
+                  readOnly={isLoading}
+                  placeholder={t('register.passwordPlaceholder')}
+                  autoComplete="new-password"
+                  aria-invalid={errors.password ? true : undefined}
+                  aria-describedby={describe('password', showRules && rulesId)}
+                  className={cn(
+                    INPUT_CLASS,
+                    'pr-12 font-sans',
+                    errors.password && INPUT_ERROR_CLASS
+                  )}
+                />
+                <Lock aria-hidden="true" className={FIELD_ICON_CLASS} />
+                <button
+                  type="button"
+                  onClick={() => setShowPw((prev) => !prev)}
+                  aria-label={
+                    showPw ? t('password.hideLabel') : t('password.showLabel')
+                  }
+                  aria-pressed={showPw}
+                  aria-controls={fieldId('password')}
+                  className="motion-interactive absolute top-1/2 right-1.5 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-white/45 hover:bg-white/8 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--accent)]"
+                >
+                  {showPw ? (
+                    <EyeOff aria-hidden="true" size={18} />
+                  ) : (
+                    <Eye aria-hidden="true" size={18} />
+                  )}
+                </button>
+              </div>
+              {errors.password && (
+                <FieldMessage id={errorId('password')}>
+                  {t(`validation.${errors.password}`)}
+                </FieldMessage>
+              )}
             </div>
-            {errors.password && (
-              <FieldMessage id={errorId('password')}>
-                {t(`validation.${errors.password}`)}
-              </FieldMessage>
-            )}
-            {showRules && (
-              <ul
-                id={rulesId}
-                aria-label={t('changePassword.rulesLabel')}
-                className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[12px] leading-[1.4] max-[420px]:grid-cols-1"
-              >
-                {rules.map((rule) => (
-                  <li
-                    key={rule.key}
+
+            <div className="mb-3">
+              <label htmlFor={fieldId('confirmPassword')} className={LABEL_CLASS}>
+                {t('register.confirmLabel')}
+              </label>
+              <div className="relative flex items-center">
+                {/* Shares the show/hide toggle of the password field above */}
+                <input
+                  ref={confirmRef}
+                  id={fieldId('confirmPassword')}
+                  name="confirm-password"
+                  type={showPw ? 'text' : 'password'}
+                  value={values.confirmPassword}
+                  onChange={(e) => change('confirmPassword', e.target.value)}
+                  onBlur={() => blur('confirmPassword')}
+                  readOnly={isLoading}
+                  placeholder={t('register.confirmPlaceholder')}
+                  autoComplete="new-password"
+                  aria-invalid={errors.confirmPassword ? true : undefined}
+                  aria-describedby={describe('confirmPassword')}
+                  className={cn(
+                    INPUT_CLASS,
+                    'font-sans',
+                    errors.confirmPassword && INPUT_ERROR_CLASS
+                  )}
+                />
+                <Lock aria-hidden="true" className={FIELD_ICON_CLASS} />
+              </div>
+              {errors.confirmPassword && (
+                <FieldMessage id={errorId('confirmPassword')}>
+                  {t(`validation.${errors.confirmPassword}`)}
+                </FieldMessage>
+              )}
+            </div>
+          </div>
+
+          {showRules && (
+            <ul
+              id={rulesId}
+              aria-label={t('changePassword.rulesLabel')}
+              className="-mt-1 mb-3 grid grid-cols-2 md:grid-cols-3 gap-x-3 gap-y-1 text-[12px] leading-[1.4] max-[420px]:grid-cols-1"
+            >
+              {rules.map((rule) => (
+                <li
+                  key={rule.key}
+                  className={cn(
+                    'flex items-center gap-1.5 transition-colors',
+                    rule.met ? 'text-white/80' : 'text-white/40'
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
                     className={cn(
-                      'flex items-center gap-1.5 transition-colors',
-                      rule.met ? 'text-white/80' : 'text-white/40'
+                      'grid h-3.5 w-3.5 flex-none place-items-center rounded-full border transition-colors',
+                      rule.met
+                        ? 'border-[var(--link)] bg-[var(--link)] text-black'
+                        : 'border-white/25'
                     )}
                   >
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        'grid h-3.5 w-3.5 flex-none place-items-center rounded-full border transition-colors',
+                    {rule.met && <Check size={10} strokeWidth={3.5} />}
+                  </span>
+                  <span>
+                    {t(rule.key)}
+                    <span className="sr-only">
+                      {' '}
+                      (
+                      {t(
                         rule.met
-                          ? 'border-[var(--link)] bg-[var(--link)] text-black'
-                          : 'border-white/25'
+                          ? 'changePassword.met'
+                          : 'changePassword.notMet'
                       )}
-                    >
-                      {rule.met && <Check size={10} strokeWidth={3.5} />}
+                      )
                     </span>
-                    <span>
-                      {t(rule.key)}
-                      <span className="sr-only">
-                        {' '}
-                        (
-                        {t(
-                          rule.met
-                            ? 'changePassword.met'
-                            : 'changePassword.notMet'
-                        )}
-                        )
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
 
           <div className="mb-3.5">
             <div className="flex items-start">
@@ -331,7 +422,11 @@ export function RegisterForm({
                 onChange={(e) => change('terms', e.target.checked)}
                 aria-invalid={errors.terms ? true : undefined}
                 aria-describedby={describe('terms')}
-                className="app-custom-checkbox mt-[2px] flex-none"
+                className={cn(
+                  'app-custom-checkbox mt-[2px] flex-none',
+                  errors.terms &&
+                    '!border-[var(--err)] shadow-[0_0_0_1px_var(--err)]'
+                )}
               />
               <label
                 htmlFor={fieldId('terms')}
@@ -347,10 +442,11 @@ export function RegisterForm({
                 />
               </label>
             </div>
+            {/* The red checkbox is the visible cue; the sentence is kept for screen readers */}
             {errors.terms && (
-              <FieldMessage id={errorId('terms')}>
+              <span id={errorId('terms')} className="sr-only">
                 {t(`validation.${errors.terms}`)}
-              </FieldMessage>
+              </span>
             )}
           </div>
 

@@ -82,6 +82,11 @@ function passwordIssue(password: string): Issue | undefined {
     return 'passwordRules'
 }
 
+function confirmIssue(password: string, confirmation: string): Issue | undefined {
+  if (!confirmation) return 'confirmationRequired'
+  if (confirmation !== password) return 'passwordMismatch'
+}
+
 function compact<T extends string>(
   issues: Record<T, Issue | undefined>
 ): Partial<Record<T, Issue>> {
@@ -102,26 +107,27 @@ export function validateAccountIssues(
         ? 'phoneInvalid'
         : undefined,
     password: passwordIssue(values.password),
-    confirmPassword: !values.confirmPassword
-      ? 'confirmationRequired'
-      : values.confirmPassword !== values.password
-        ? 'passwordMismatch'
-        : undefined,
+    confirmPassword: confirmIssue(values.password, values.confirmPassword),
     terms: values.terms ? undefined : 'terms',
   } satisfies Record<AccountField, Issue | undefined>)
 }
 
-export type SignupField = 'email' | 'password' | 'terms'
+export type SignupField =
+  'name' | 'email' | 'password' | 'confirmPassword' | 'terms'
 
-/** Sign-up for customers and experts: email, password and terms only; the name comes later. */
+/** Sign-up for customers and experts: name, email, password typed twice and terms; the phone comes later. */
 export function validateSignupIssues(values: {
+  name: string
   email: string
   password: string
+  confirmPassword: string
   terms: boolean
 }): Partial<Record<SignupField, Issue>> {
   return compact({
+    name: nameIssue(values.name),
     email: emailIssue(values.email),
     password: passwordIssue(values.password),
+    confirmPassword: confirmIssue(values.password, values.confirmPassword),
     terms: values.terms ? undefined : 'terms',
   } satisfies Record<SignupField, Issue | undefined>)
 }

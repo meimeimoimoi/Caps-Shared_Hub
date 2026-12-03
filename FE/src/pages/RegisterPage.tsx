@@ -7,6 +7,7 @@ import {
   type RegisterFormValues,
 } from '@/components/auth/RegisterForm'
 import { VideoBackground } from '@/components/auth/VideoBackground'
+import { AuthHomeLink } from '@/components/auth/AuthHomeLink'
 import { LINK_CLASS } from '@/components/auth/EmailLoginForm'
 import { LanguageToggle as AuthLanguageToggle } from '@/components/ui/layout/language-toggle'
 import { useAuth } from '../features/auth/hooks/useAuth'
@@ -59,6 +60,7 @@ export default function RegisterPage() {
   return (
     <main className="login-material relative isolate flex min-h-svh flex-col items-center justify-center overflow-hidden bg-[var(--ui-login-canvas)] px-6 py-6 text-[var(--ui-login-text)] max-sm:pt-20">
       <VideoBackground />
+      <AuthHomeLink />
       <div className="fixed top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-50">
         <AuthLanguageToggle />
       </div>

@@ -173,6 +173,12 @@
 
 @layer base {
 
+  /* Every password field has its own show/hide button; hide Edge's built-in eye so there are not two */
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
+  }
+
   :root {
     --background: var(--ui-canvas);
     --foreground: var(--ui-text);
