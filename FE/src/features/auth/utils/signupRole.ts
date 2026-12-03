@@ -1,3 +1,4 @@
+import { PATHS } from '../../../lib/paths.ts'
 import { safeReturnPath } from './returnPath'
 
 /**
@@ -6,11 +7,9 @@ import { safeReturnPath } from './returnPath'
  */
 export type SignupRole = 'client' | 'expert'
 
-export const EXPERT_APPLICATION_PATH = '/expert/application'
-
 /** Where a new account goes once it may enter the app; customers keep the page they were heading to. */
 export function signupDestination(role: SignupRole, from?: unknown): string {
-  return role === 'expert' ? EXPERT_APPLICATION_PATH : safeReturnPath(from)
+  return role === 'expert' ? PATHS.expertApplication : safeReturnPath(from)
 }
 
 export function isSignupRole(value: unknown): value is SignupRole {

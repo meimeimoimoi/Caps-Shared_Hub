@@ -106,7 +106,12 @@ function ReviewerShell() {
       ],
     },
   ]
-  const sidebarProps = { groups, navigationLabel: t('workspace'), badgeVariant: 'muted' as const }
+  const sidebarProps = {
+    groups,
+    navigationLabel: t('workspace'),
+    homeHref: '/reviewer',
+    badgeVariant: 'muted' as const,
+  }
   const close = () => drawer.current?.close()
   return (
     <div className="bg-canvas text-text min-h-svh">

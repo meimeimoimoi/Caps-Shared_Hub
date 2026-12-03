@@ -82,7 +82,7 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
   const [confirming, setConfirming] = useState(false)
   const [toast, setToast] = useState<ToastContent | null>(null)
   const clearToast = useCallback(() => setToast(null), [])
-  const listPath = embedded ? '/reviewer/gate-1' : '/admin/experts/pending'
+  const listPath = '/reviewer/gate-1'
 
   const listLink = (
     <Link

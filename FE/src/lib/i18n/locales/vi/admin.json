@@ -181,7 +181,6 @@
     },
     "noResults": "Không có chuyên gia nào khớp bộ lọc.",
     "drawer": {
-      "viewApplication": "Xem đơn đăng ký",
       "suspend": "Tạm ngưng dịch vụ",
       "resume": "Mở lại dịch vụ",
       "info": "Thông tin",

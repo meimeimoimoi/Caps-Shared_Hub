@@ -186,7 +186,6 @@
     },
     "noResults": "No Expert matches the filter.",
     "drawer": {
-      "viewApplication": "View application",
       "suspend": "Suspend service",
       "resume": "Resume service",
       "info": "Details",

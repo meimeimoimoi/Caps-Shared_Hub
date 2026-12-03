@@ -398,6 +398,7 @@ export function RoleShell({
         <AppSidebar
           groups={groups}
           navigationLabel={t('common:navigation.admin')}
+          homeHref="/admin"
           navigationRef={desktopNavigation}
           onNavigationScroll={({ currentTarget }) => {
             if (currentTarget.clientHeight) sidebarScroll.desktop = currentTarget.scrollTop
@@ -415,6 +416,7 @@ export function RoleShell({
         <AppSidebar
           groups={groups}
           navigationLabel={t('common:navigation.admin')}
+          homeHref="/admin"
           navigationRef={drawerNavigation}
           onNavigationScroll={({ currentTarget }) => {
             if (currentTarget.clientHeight) sidebarScroll.drawer = currentTarget.scrollTop

@@ -93,7 +93,7 @@ export default function AdminQualificationDetailPage({
   const section = isApproval ? 'approvals' : 'competency'
   const listPath = isApproval
     ? '/admin/experts/approvals'
-    : embedded ? '/reviewer/gate-2' : '/admin/experts/qualifications'
+    : '/reviewer/gate-2'
   const { detail } = review
   const [tab, setTab] = useState<TabKey>('profile')
   const [docKey, setDocKey] = useState<string>()
