@@ -794,6 +794,38 @@
   },
   "pricing": {
     "title": "Khung giá dịch vụ",
+    "overview": {
+      "intro": "Trang tổng hợp: khung giá chung do Chính sách chuyên gia đặt, phí nền tảng theo từng dịch vụ, và các chuyên gia đang đặt giá ngoài khung.",
+      "rangeTitle": "Khung giá chung",
+      "rangeUpdated": "Cập nhật {{at}}",
+      "rangeDefault": "Đang dùng giá trị mặc định của chính sách",
+      "rangeManage": "Chỉnh ở Chính sách chuyên gia",
+      "servicesTitle": "Theo dịch vụ",
+      "servicesHelp": "Mỗi dịch vụ trong danh mục, kèm phí nền tảng và số chuyên gia đang nhận. Mở Phí nền tảng để đổi tỷ lệ giữ lại của nền tảng.",
+      "col": {
+        "service": "Dịch vụ",
+        "platform": "Phí nền tảng",
+        "range": "Khung chung",
+        "accepting": "Chuyên gia đang nhận",
+        "outside": "Ngoài khung"
+      },
+      "platformNotSet": "Chưa đặt",
+      "empty": "Chưa có dịch vụ nào trong danh mục. Đặt phí nền tảng cho một dịch vụ để mở dịch vụ đó cho chuyên gia đặt giá.",
+      "outsideTitle": "Chuyên gia đặt giá ngoài khung",
+      "outsideHelp": "Các chuyên gia có giá dưới mức tối thiểu hoặc trên mức tối đa của khung chung; giá hiện tại của họ vẫn áp dụng cho tới khi họ tự sửa.",
+      "outsideEmpty": "Không có chuyên gia nào đặt giá ngoài khung.",
+      "outsideBelow": "Dưới mức tối thiểu",
+      "outsideAbove": "Trên mức tối đa",
+      "outsideCol": {
+        "expert": "Chuyên gia",
+        "service": "Dịch vụ",
+        "fee": "Mức giá",
+        "position": "Vị trí"
+      },
+      "platformManage": "Mở Phí nền tảng",
+      "expertsManage": "Mở Quản lý chuyên gia",
+      "noAccess": "Tài khoản này chưa có quyền xem khung giá chuyên gia."
+    },
     "aiBilling": {
       "title": "Tính phí AI bằng credit",
       "help": "Bật: chat và soạn nháp AI trừ credit trong ví; nếu bật lượt miễn phí, mỗi người dùng lượt miễn phí trước. Tắt: mọi người dùng AI miễn phí, không giới hạn. Áp dụng ngay cho lượt dùng tiếp theo.",

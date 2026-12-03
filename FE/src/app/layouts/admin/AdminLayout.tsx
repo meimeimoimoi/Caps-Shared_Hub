@@ -98,8 +98,6 @@ interface AdminLayoutProps extends ShellPageProps {
   usersUnavailable?: boolean
   /** Payouts and refunds that failed and need a retry */
   payoutFailedCount?: number
-  /** Review-fee ranges have no backend yet */
-  pricingUnavailable?: boolean
   /** The disputes queue is not open to this account */
   disputesUnavailable?: boolean
 }
@@ -115,7 +113,6 @@ export function AdminLayout({
   reportCount,
   usersUnavailable,
   payoutFailedCount,
-  pricingUnavailable,
   disputesUnavailable,
   ...page
 }: AdminLayoutProps) {
@@ -229,9 +226,6 @@ export function AdminLayout({
           label: t('navigation.pricing'),
           icon: Tag,
           to: '/admin/pricing',
-          lockedHint: pricingUnavailable
-            ? t('navigation.notConnected')
-            : undefined,
           active: section === 'pricing',
         },
         {
