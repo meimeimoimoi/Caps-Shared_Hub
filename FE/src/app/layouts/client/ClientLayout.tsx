@@ -23,7 +23,7 @@ const SECTIONS: [string, UserNavId][] = [
 /** Customer workspace with authentication required in every environment. */
 export function ClientLayout() {
   const { t } = useTranslation('reviewCase')
-  const gate = useAuthGate()
+  const gate = useAuthGate({ customerArea: true })
   const account = useAccount('client')
   // Case updates (questions, delivery, decisions) reach the client here too, not only by email
   const bell = useNotifications()

@@ -1,1 +1,1 @@
-export { RequireAuth as DraftRoute } from './ProtectedRoute'
+export { CustomerRoute as DraftRoute } from './ProtectedRoute'

@@ -17,9 +17,9 @@ export function ProtectedRoute({
   return gate ?? <>{children}</>
 }
 
-/** Layout-route form of ProtectedRoute. */
-export function RequireAuth() {
-  const gate = useAuthGate()
+/** Customer-only areas (AI assistant, drafts, welcome): staff accounts go back to their workspace. */
+export function CustomerRoute() {
+  const gate = useAuthGate({ customerArea: true })
   return gate ?? <Outlet />
 }
 
