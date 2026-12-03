@@ -1655,6 +1655,7 @@
       "claim": "Nhận hồ sơ",
       "claimAfterExpiry": "Nhận hồ sơ sau khi {{previous}} quá thời hạn giữ",
       "release": "Trả hồ sơ về hàng chờ",
+      "assign": "Tự giao cho {{holder}}, người đã duyệt Gate 1",
       "reassign": "Chuyển hồ sơ cho {{holder}}: {{reason}}"
     },
     "errors": {

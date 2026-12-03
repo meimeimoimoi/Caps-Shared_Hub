@@ -166,6 +166,40 @@ public sealed class ExpertServiceQualification
         return MoveTo(QualificationStatus.CompetencyReview, actorUserId, null, now);
     }
 
+    /// <summary>
+    /// Gives a review that just entered the queue to the reviewer who passed the expert's Gate 1, so one person
+    /// follows the expert. It is a normal claim: when the hold runs out, the review returns to the shared queue.
+    /// </summary>
+    /// <param name="gate1ReviewerUserId">Who decided ELIGIBLE on the Gate 1 application, if known.</param>
+    public ReviewClaimEvent? AssignToGate1Reviewer(
+        Guid? gate1ReviewerUserId,
+        Guid applicantUserId,
+        DateTimeOffset now
+    )
+    {
+        if (
+            !IsClaimable
+            || ClaimedByUserId != null
+            || gate1ReviewerUserId is not { } reviewerUserId
+            || reviewerUserId == applicantUserId
+        )
+        {
+            return null;
+        }
+        ClaimedByUserId = reviewerUserId;
+        ClaimedAt = now;
+        return ReviewClaimEvent.Record(
+            ReviewGate.Competency,
+            Id,
+            ReviewClaimAction.Assign,
+            applicantUserId,
+            reviewerUserId,
+            null,
+            null,
+            now
+        );
+    }
+
     public void Touch(DateTimeOffset now) => UpdatedAt = now;
 
     /// <summary>
