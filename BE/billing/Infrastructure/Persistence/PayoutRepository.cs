@@ -96,6 +96,7 @@ public sealed class PayoutRepository(BillingDbContext db) : IPayoutRepository
         await db
             .PayoutTransactions.AsNoTracking()
             .Include(x => x.BankAccount)
+            .Include(x => x.Settlement)
             .Where(x => x.Status == PayoutStatus.Pending || x.Status == PayoutStatus.Failed)
             .ToListAsync(ct);
 
