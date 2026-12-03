@@ -60,6 +60,14 @@ public sealed class AiUsage
         };
     }
 
+    /// <summary>Keeps the billing record when its chat is deleted, dropping only the links to it.</summary>
+    public void DetachFromConversation(DateTimeOffset now)
+    {
+        ConversationId = null;
+        QuestionId = null;
+        UpdatedAt = now;
+    }
+
     public void TransitionState(string newState, DateTimeOffset now)
     {
         State = newState;

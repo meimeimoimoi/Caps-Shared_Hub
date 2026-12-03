@@ -89,5 +89,12 @@ public sealed class TransferDraftTests
 
         public Task AddAsync(Conversation conversation, CancellationToken ct = default) =>
             throw new NotSupportedException();
+
+        public Task<IReadOnlyList<Conversation>> FindAllByUserForUpdateAsync(
+            Guid userId,
+            CancellationToken ct = default
+        ) => throw new NotSupportedException();
+
+        public void Remove(Conversation conversation) => throw new NotSupportedException();
     }
 }
