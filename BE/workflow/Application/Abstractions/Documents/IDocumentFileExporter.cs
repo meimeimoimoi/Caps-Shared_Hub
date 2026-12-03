@@ -6,5 +6,10 @@ namespace Caps.Workflow.Application.Abstractions.Documents;
 public interface IDocumentFileExporter
 {
     /// <summary>Exports the document and version content in the requested format (<c>pdf</c> or <c>docx</c>).</summary>
-    byte[] Export(Document document, DocumentVersion version, string format);
+    byte[] Export(
+        Document document,
+        DocumentVersion version,
+        string format,
+        string? templateFieldSchemaJson = null
+    );
 }

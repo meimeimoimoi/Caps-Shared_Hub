@@ -110,7 +110,10 @@ export function ExportDraftDialog({
       }
       const link = document.createElement('a')
       let objectUrl: string | undefined
-      if (currentResult.text !== undefined) {
+      if (currentResult.blob !== undefined) {
+        objectUrl = URL.createObjectURL(currentResult.blob)
+        link.href = objectUrl
+      } else if (currentResult.text !== undefined) {
         objectUrl = URL.createObjectURL(
           new Blob([currentResult.text], { type: 'text/plain;charset=utf-8' })
         )
@@ -123,7 +126,7 @@ export function ExportDraftDialog({
           )
         link.href = url
       }
-      link.download = currentResult.filename ?? 'shared-hub-draft.txt'
+      link.download = currentResult.filename ?? 'shared-hub-draft.pdf'
       link.rel = 'noopener noreferrer'
       document.body.append(link)
       link.click()

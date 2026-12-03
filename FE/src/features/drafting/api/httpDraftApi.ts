@@ -338,31 +338,42 @@ export const httpDraftApi: DraftApi = {
   quote: async (id) => ({
     id,
     draftVersionId: id,
-    formats: ['txt'],
+    formats: ['pdf', 'docx'],
     description: 'freeDraftExport',
     eligibility: { allowed: true },
   }),
   export: async (id, quoteId, format, _key, ctx) => {
-    if (quoteId !== id || format !== 'txt')
+    if (quoteId !== id || (format !== 'pdf' && format !== 'docx'))
       throw new ApiError('Invalid export format.', 400)
-    const draft = await readDraft(id, ctx)
-    const text = [
-      draft.title,
-      ...draft.sections.map(
-        (section) => `${section.title}\n${section.content}`
-      ),
-      ...draft.citations.map((item) => `${item.sourceTitle} · ${item.excerpt}`),
-    ].join('\n\n')
+    if (!ctx.workspaceId) throw new ApiError('Document is required.', 400)
+    const descriptor = (
+      await api.post<{
+        data: { fileName: string; format: string }
+      }>(
+        `${versionPath(ctx.workspaceId, id)}/download`,
+        { format },
+        { signal: ctx.signal }
+      )
+    ).data
+    const blob = await api.get<Blob>(
+      `${versionPath(ctx.workspaceId, id)}/file`,
+      {
+        params: { format: descriptor.format || format },
+        responseType: 'blob',
+        signal: ctx.signal,
+        timeout: 60_000,
+      }
+    )
     return {
       id,
       draftVersionId: id,
       status: 'SUCCEEDED',
-      filename: `draft-v${draft.version}.txt`,
-      text,
+      filename: descriptor.fileName || `draft.${format}`,
+      blob,
       message: 'freeDraftExport',
     }
   },
-  exportResult: (id, ctx) => httpDraftApi.export(id, id, 'txt', '', ctx),
+  exportResult: (id, ctx) => httpDraftApi.export(id, id, 'pdf', '', ctx),
   review: async () => {
     throw new ApiError(
       'Choose an expert on the marketplace to request review.',

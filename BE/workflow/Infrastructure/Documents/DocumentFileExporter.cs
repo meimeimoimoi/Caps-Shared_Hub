@@ -23,23 +23,33 @@ public sealed class DocumentFileExporter : IDocumentFileExporter
         QuestPDF.Settings.License = LicenseType.Community;
     }
 
-    public byte[] Export(DomainDocument document, DocumentVersion version, string format)
+    public byte[] Export(
+        DomainDocument document,
+        DocumentVersion version,
+        string format,
+        string? templateFieldSchemaJson = null
+    )
     {
-        var model = BuildExportModel(document, version);
+        var model = BuildExportModel(document, version, templateFieldSchemaJson);
         return string.Equals(format, "docx", StringComparison.OrdinalIgnoreCase)
             ? RenderDocx(model)
             : RenderPdf(model);
     }
 
-    private static ExportModel BuildExportModel(DomainDocument document, DocumentVersion version)
+    private static ExportModel BuildExportModel(
+        DomainDocument document,
+        DocumentVersion version,
+        string? templateFieldSchemaJson
+    )
     {
         var entries = new List<ExportEntry>();
-        AppendJsonEntries(version.Content, entries);
+        var schemaFields = ParseSchemaFields(templateFieldSchemaJson);
+        AppendJsonEntries(version.Content, schemaFields, entries);
         var citations = ParseCitations(version.Citations);
 
         return new ExportModel(
             Title: document.Title,
-            Period: $"{document.PeriodStart:yyyy-MM-dd} to {document.PeriodEnd:yyyy-MM-dd}",
+            Period: $"{document.PeriodStart:dd/MM/yyyy} – {document.PeriodEnd:dd/MM/yyyy}",
             VersionLabel: $"v{version.VersionNo} ({version.VersionType})",
             Assessment: version.DraftAssessment,
             ContentHash: version.ContentHash,
@@ -52,7 +62,55 @@ public sealed class DocumentFileExporter : IDocumentFileExporter
         );
     }
 
-    private static void AppendJsonEntries(string rawJson, List<ExportEntry> entries)
+    private static List<SchemaFieldMeta> ParseSchemaFields(string? schemaJson)
+    {
+        var result = new List<SchemaFieldMeta>();
+        if (string.IsNullOrWhiteSpace(schemaJson))
+        {
+            return result;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(schemaJson);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array)
+            {
+                return result;
+            }
+
+            foreach (var item in doc.RootElement.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
+                var id = ReadString(item, "id");
+                if (string.IsNullOrWhiteSpace(id))
+                {
+                    continue;
+                }
+
+                var label = ReadString(item, "label") ?? id;
+                var group = ReadString(item, "group");
+                var type = ReadString(item, "type") ?? "text";
+                var semanticRole = ReadString(item, "semanticRole");
+                result.Add(new SchemaFieldMeta(id, label, group, type, semanticRole));
+            }
+        }
+        catch (JsonException)
+        {
+            // Fall back to raw keys if template schema JSON cannot be parsed
+        }
+
+        return result;
+    }
+
+    private static void AppendJsonEntries(
+        string rawJson,
+        IReadOnlyList<SchemaFieldMeta> schemaFields,
+        List<ExportEntry> entries
+    )
     {
         if (string.IsNullOrWhiteSpace(rawJson))
         {
@@ -62,11 +120,84 @@ public sealed class DocumentFileExporter : IDocumentFileExporter
         try
         {
             using var jsonDoc = JsonDocument.Parse(rawJson);
-            WalkElement(jsonDoc.RootElement, null, entries, depth: 0);
+            var root = jsonDoc.RootElement;
+            if (root.ValueKind == JsonValueKind.Object && schemaFields.Count > 0)
+            {
+                AppendSchemaOrderedEntries(root, schemaFields, entries);
+                return;
+            }
+
+            WalkElement(root, null, entries, depth: 0);
         }
         catch (JsonException)
         {
             entries.Add(new ExportEntry(0, null, rawJson));
+        }
+    }
+
+    private static void AppendSchemaOrderedEntries(
+        JsonElement root,
+        IReadOnlyList<SchemaFieldMeta> schemaFields,
+        List<ExportEntry> entries
+    )
+    {
+        var props = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
+        foreach (var prop in root.EnumerateObject())
+        {
+            props[prop.Name] = prop.Value;
+        }
+
+        var emitted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string? currentGroup = null;
+
+        foreach (var field in schemaFields)
+        {
+            if (!props.TryGetValue(field.Id, out var value))
+            {
+                continue;
+            }
+
+            emitted.Add(field.Id);
+            if (
+                !string.IsNullOrWhiteSpace(field.Group)
+                && !string.Equals(currentGroup, field.Group, StringComparison.Ordinal)
+            )
+            {
+                currentGroup = field.Group;
+                entries.Add(new ExportEntry(0, currentGroup, null));
+            }
+
+            if (value.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
+            {
+                WalkElement(value, field.Label, entries, depth: 1);
+            }
+            else
+            {
+                entries.Add(
+                    new ExportEntry(
+                        1,
+                        field.Label,
+                        FormatScalar(value, field.Type, field.SemanticRole)
+                    )
+                );
+            }
+        }
+
+        var hasExtra = false;
+        foreach (var prop in root.EnumerateObject())
+        {
+            if (emitted.Contains(prop.Name))
+            {
+                continue;
+            }
+
+            if (!hasExtra)
+            {
+                entries.Add(new ExportEntry(0, "Thông tin bổ sung", null));
+                hasExtra = true;
+            }
+
+            WalkElement(prop.Value, prop.Name, entries, depth: 1);
         }
     }
 
@@ -148,8 +279,15 @@ public sealed class DocumentFileExporter : IDocumentFileExporter
                     continue;
                 }
 
-                var docNo = ReadString(item, "document_number") ?? ReadString(item, "doc_number");
-                var title = ReadString(item, "doc_title") ?? ReadString(item, "document_title");
+                var docNo =
+                    ReadString(item, "document_number")
+                    ?? ReadString(item, "doc_number")
+                    ?? ReadString(item, "documentNumber");
+                var title =
+                    ReadString(item, "doc_title")
+                    ?? ReadString(item, "document_title")
+                    ?? ReadString(item, "title")
+                    ?? ReadString(item, "sourceTitle");
                 var article = ReadString(item, "article");
                 var clause = ReadString(item, "clause");
                 var point = ReadString(item, "point");
@@ -393,14 +531,49 @@ public sealed class DocumentFileExporter : IDocumentFileExporter
 
     private static string FormatLabel(string raw) => raw.Replace('_', ' ').Trim();
 
-    private static string FormatScalar(JsonElement element) =>
-        element.ValueKind switch
+    private static string FormatScalar(
+        JsonElement element,
+        string? fieldType = null,
+        string? semanticRole = null
+    )
+    {
+        if (element.ValueKind == JsonValueKind.Null)
         {
-            JsonValueKind.Null => "-",
-            JsonValueKind.True => "true",
-            JsonValueKind.False => "false",
-            _ => element.ToString(),
-        };
+            return "-";
+        }
+
+        if (element.ValueKind == JsonValueKind.True)
+        {
+            return "Có";
+        }
+
+        if (element.ValueKind == JsonValueKind.False)
+        {
+            return "Không";
+        }
+
+        var raw = element.ToString();
+        if (
+            string.Equals(fieldType, "money", StringComparison.OrdinalIgnoreCase)
+            && decimal.TryParse(
+                raw,
+                NumberStyles.Number,
+                CultureInfo.InvariantCulture,
+                out var amount
+            )
+        )
+        {
+            if (string.Equals(semanticRole, "tax_rate", StringComparison.OrdinalIgnoreCase))
+            {
+                return $"{amount.ToString("0.##", CultureInfo.InvariantCulture)}%";
+            }
+
+            var vi = CultureInfo.GetCultureInfo("vi-VN");
+            return $"{amount.ToString("#,##0.##", vi)} VND";
+        }
+
+        return raw;
+    }
 
     private static string? ReadString(JsonElement element, string property)
     {
@@ -414,6 +587,14 @@ public sealed class DocumentFileExporter : IDocumentFileExporter
 
         return null;
     }
+
+    private sealed record SchemaFieldMeta(
+        string Id,
+        string Label,
+        string? Group,
+        string Type,
+        string? SemanticRole
+    );
 
     private sealed record ExportEntry(int Depth, string? Label, string? Value);
 

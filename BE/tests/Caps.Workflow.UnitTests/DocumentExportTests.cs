@@ -173,7 +173,12 @@ public sealed class DocumentExportTests
     {
         public string? LastFormat { get; private set; }
 
-        public byte[] Export(Document document, DocumentVersion version, string format)
+        public byte[] Export(
+            Document document,
+            DocumentVersion version,
+            string format,
+            string? templateFieldSchemaJson = null
+        )
         {
             LastFormat = format;
             return "stub-bytes"u8.ToArray();

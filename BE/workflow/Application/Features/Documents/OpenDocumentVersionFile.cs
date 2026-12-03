@@ -22,7 +22,8 @@ public static class OpenDocumentVersionFile
         IDocumentRepository documentRepository,
         IDocumentVersionRepository versionRepository,
         IObjectStorage objectStorage,
-        IDocumentFileExporter fileExporter
+        IDocumentFileExporter fileExporter,
+        ITemplateRepository? templateRepository = null
     ) : IQueryHandler<OpenDocumentVersionFileQuery, AttachmentFile>
     {
         public async Task<AttachmentFile> HandleAsync(
@@ -52,8 +53,23 @@ public static class OpenDocumentVersionFile
                 return new AttachmentFile(stream, storedContentType, storedFileName);
             }
 
+            string? fieldSchema = null;
+            if (templateRepository is not null)
+            {
+                TemplateVersion? templateVersion = null;
+                if (version.TemplateVersionId is { } tvId)
+                {
+                    templateVersion = await templateRepository.FindReleasedVersionAsync(tvId, ct);
+                }
+                else if (document.TemplateId is { } templateId)
+                {
+                    templateVersion = await templateRepository.FindPublishedAsync(templateId, ct);
+                }
+                fieldSchema = templateVersion?.FieldSchema;
+            }
+
             var format = DocumentExportHelper.NormalizeFormat(query.Format);
-            var bytes = fileExporter.Export(document, version, format);
+            var bytes = fileExporter.Export(document, version, format, fieldSchema);
             var fileName = DocumentExportHelper.BuildExportFileName(
                 document.Title,
                 version.VersionNo,
