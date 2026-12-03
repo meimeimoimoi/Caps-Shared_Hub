@@ -40,7 +40,7 @@ export function HomeLanding() {
         {t('skip')}
       </a>
       <div className="env" aria-hidden="true"></div>
-      <PublicNavigation appHref={workspace.appHref} customerLinks={!workspace.staff} />
+      <PublicNavigation appHref={workspace.appHref} customerLinks={workspace.customer} />
       <HomeHero onAskAi={askAi} />
 
       <main id="main" tabIndex={-1}>

@@ -10,7 +10,7 @@ export function PublicNavigation({
   customerLinks = true,
 }: {
   appHref?: string
-  /** False for staff accounts, which do not use the AI assistant or drafts */
+  /** False for staff and expert accounts, which do not use the AI assistant or drafts */
   customerLinks?: boolean
 }) {
   const { t } = useTranslation('publicSite')

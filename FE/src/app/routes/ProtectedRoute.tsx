@@ -17,7 +17,7 @@ export function ProtectedRoute({
   return gate ?? <>{children}</>
 }
 
-/** Customer-only areas (AI assistant, drafts, welcome): staff accounts go back to their workspace. */
+/** Customer-only areas (AI assistant, drafts, welcome): staff and expert accounts go back to their workspace. */
 export function CustomerRoute() {
   const gate = useAuthGate({ customerArea: true })
   return gate ?? <Outlet />

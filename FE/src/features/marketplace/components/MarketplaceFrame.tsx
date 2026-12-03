@@ -23,7 +23,7 @@ export function MarketplaceFrame({
         {t('skip')}
       </a>
       <div className="env" aria-hidden="true" />
-      <PublicNavigation appHref={workspace.appHref} customerLinks={!workspace.staff} />
+      <PublicNavigation appHref={workspace.appHref} customerLinks={workspace.customer} />
       {children}
       <PublicFooter anchorBase="/" />
     </div>

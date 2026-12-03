@@ -1,15 +1,16 @@
 import { DEFAULT_HOME } from '../utils/returnPath'
-import { staffHomePath } from '../utils/permissions'
+import { roleHomePath } from '../utils/permissions'
 import { useAuthStore } from '../store/authStore'
 
 /**
- * Where "open the app" leads for the signed-in account: staff go to their own workspace,
- * everyone else to the customer home. `staff` hides customer-only links.
+ * Where "open the app" leads for the signed-in account: staff and experts go to their own
+ * workspace, customers to the customer home. `customer` is false for accounts that must not see
+ * customer-only links.
  */
-export function useWorkspaceHome(): { appHref?: string; staff: boolean } {
+export function useWorkspaceHome(): { appHref?: string; customer: boolean } {
   const token = useAuthStore((s) => s.token)
   const user = useAuthStore((s) => s.user)
-  if (!token) return { staff: false }
-  const staffHome = user ? staffHomePath(user) : undefined
-  return { appHref: staffHome ?? DEFAULT_HOME, staff: Boolean(staffHome) }
+  if (!token) return { customer: true }
+  const roleHome = user ? roleHomePath(user) : undefined
+  return { appHref: roleHome ?? DEFAULT_HOME, customer: !roleHome }
 }

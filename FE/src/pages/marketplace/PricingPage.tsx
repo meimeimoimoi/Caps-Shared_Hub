@@ -19,7 +19,7 @@ export default function PricingPage() {
         {t('skip')}
       </a>
       <div className="env" aria-hidden="true" />
-      <PublicNavigation appHref={workspace.appHref} customerLinks={!workspace.staff} />
+      <PublicNavigation appHref={workspace.appHref} customerLinks={workspace.customer} />
       <main id="main">
         <section className="ai-hero" aria-labelledby="ai-price-title">
           <VideoBackground className="absolute motion-reduce:hidden" />

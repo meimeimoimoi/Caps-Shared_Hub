@@ -135,6 +135,7 @@ export function ExpertSidebar({
     <AppSidebar
       groups={groups}
       navigationLabel={t('expertPortal')}
+      homeHref="/expert"
       collapsed={isCollapsed}
       onToggleCollapse={toggleCollapse}
       onNavigate={close}
