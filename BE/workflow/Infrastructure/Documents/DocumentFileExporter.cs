@@ -174,7 +174,11 @@ public sealed class DocumentFileExporter : IDocumentFileExporter
             else
             {
                 entries.Add(
-                    new ExportEntry(1, field.Label, FormatScalar(value, field.Type, field.SemanticRole))
+                    new ExportEntry(
+                        1,
+                        field.Label,
+                        FormatScalar(value, field.Type, field.SemanticRole)
+                    )
                 );
             }
         }
