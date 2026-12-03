@@ -348,5 +348,8 @@
   "templateFilePreviewHelp": "Ô tô màu là chỗ bạn sẽ nhập, chữ trong ô là tên trường tương ứng. Bạn nhập dữ liệu sau khi bấm Dùng mẫu này.",
   "templateLayoutUnavailable": "Không tải được file mẫu. Bạn vẫn nhập dữ liệu bình thường.",
   "draftContent": "Nội dung bản nháp",
-  "draftView": "Kiểu xem bản nháp"
+  "draftView": "Kiểu xem bản nháp",
+  "draftWaitBody": "AI đang đọc dữ liệu bạn đã xác nhận, tra căn cứ pháp lý và soạn từng mục. Thường mất dưới 2 phút; vui lòng giữ trang này mở.",
+  "draftWaitElapsed": "Đã chờ {{time}}",
+  "draftWaitSlow": "Lâu hơn bình thường. Nếu quá 2 phút chưa xong, dữ liệu đã xác nhận vẫn được giữ và bạn có thể tạo lại."
 }
