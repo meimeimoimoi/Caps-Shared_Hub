@@ -47,7 +47,12 @@
     "title": "Locked accounts",
     "help": "Accounts that are locked, with the lock reason and the owner's explanation. Explained ones come first. Unlock with a reason if you agree; to keep the lock, reply to the user by email.",
     "filter": "Show",
-    "filters": { "all": "All", "waiting": "Waiting for review", "answered": "Answered", "silent": "Not explained" },
+    "filters": {
+      "all": "All",
+      "waiting": "Waiting for review",
+      "answered": "Answered",
+      "silent": "Not explained"
+    },
     "loading": "Loading…",
     "none": "No accounts are locked.",
     "appealed": "Appeal waiting",
@@ -660,7 +665,7 @@
       "expertIdInvalid": "Enter the expert's account ID (a GUID).",
       "fee": "Platform fee (%)",
       "releaseSummary": "The expert gets {{expert}}, the platform fee is {{fee}} (rounded down). A payout is created, waiting for the transfer.",
-      "refundSummary": "{{amount}} goes back to the client's credit wallet. No bank transfer is made.",
+      "refundSummary": "{{amount}} goes back to the client by bank transfer: the refund joins the payout queue to be sent by hand.",
       "confirmRelease": "Confirm payout",
       "confirmRefund": "Confirm refund",
       "cancel": "Cancel",
@@ -1823,7 +1828,7 @@
     "limitReachedHint": "This expert has used both excuses for the last 90 days; this request can only be declined."
   },
   "payouts": {
-    "title": "Payouts to experts",
+    "title": "Payouts to experts and refunds to clients",
     "filter": "Status",
     "all": "All",
     "empty": "No payouts yet.",
@@ -1870,11 +1875,24 @@
       "historyReleased": "Released"
     },
     "filters": {
-      "expert": "Expert",
       "from": "From",
       "to": "To",
       "minAmount": "Min amount",
-      "maxAmount": "Max amount"
+      "maxAmount": "Max amount",
+      "created": "Created",
+      "amount": "Amount",
+      "minShort": "From",
+      "maxShort": "To",
+      "clear": "Clear filters",
+      "kind": "Order type",
+      "recipient": "Recipient",
+      "anyRecipient": "Any recipient",
+      "client": "client",
+      "clientNoAccount": "No account added yet",
+      "unsent_one": "{{count}} waiting",
+      "unsent_other": "{{count}} waiting",
+      "orders_one": "{{count}} order",
+      "orders_other": "{{count}} orders"
     },
     "banner": {
       "overdue": "{{count}} past the deadline ({{amount}})",
@@ -1892,7 +1910,8 @@
       "dueSoon": "Deadline {{date}} is near",
       "ready": "Ready to send, deadline {{date}}",
       "holding": "In the 7-day hold",
-      "waitingAccount": "Waiting for a verified expert account; the deadline starts once it is verified"
+      "waitingAccount": "Waiting for a verified expert account; the deadline starts once it is verified",
+      "waitingAccountClient": "Waiting for the client's verified account; the deadline counts from the check"
     },
     "history": {
       "title": "History ({{count}})",
@@ -1947,7 +1966,15 @@
     "export": {
       "from": "Paid from",
       "to": "Paid to",
-      "button": "Export paid CSV"
+      "button": "Export paid CSV",
+      "title": "Export transferred payouts",
+      "body": "Pick the transfer days to reconcile with the bank statement.",
+      "download": "Download CSV"
+    },
+    "noAccountClient": "The client has no default account yet",
+    "kind": {
+      "expertPayout": "Expert payout",
+      "clientRefund": "Client refund"
     }
   },
   "bankReview": {

@@ -9,6 +9,7 @@ import { Modal } from '@/components/ui/feedback/modal'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { TERMINATION_MATRIX } from '../constants'
 import { escrowSplit } from '../utils/escrow'
+import { caseCode } from '@/features/review-case/mapper'
 import type { Escrow } from '../types'
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -61,7 +62,7 @@ export function EscrowDrawer({
 
   return (
     <Drawer
-      title={t('escrow.drawer.title', { id: e.caseId })}
+      title={t('escrow.drawer.title', { id: caseCode(e.caseId) })}
       onClose={onClose}
       footer={
         e.status === 'PAYOUT_FAILED' ? (
@@ -195,7 +196,7 @@ export function EscrowDrawer({
           title={t('escrow.retryConfirm.title', {
             amount: formatVnd(split.expert),
           })}
-          description={t('escrow.retryConfirm.body', { id: e.caseId })}
+          description={t('escrow.retryConfirm.body', { id: caseCode(e.caseId) })}
           onClose={() => setRetryConfirm(false)}
           footer={
             <>

@@ -1,9 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { formatDateTime } from '@/lib/utils'
 import { formatVnd } from '@/lib/format-money'
 import { Button } from '@/components/ui/actions/button'
+import { CustomSelect } from '@/components/ui/forms/custom-select'
+import { DatePicker } from '@/components/ui/forms/date-picker'
+import { Modal } from '@/components/ui/feedback/modal'
+import { formControlClassName } from '@/components/ui/forms/form-control'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
 import { Toast } from '@/components/ui/feedback/toast'
@@ -25,6 +29,9 @@ import { caseCode } from '@/features/review-case/mapper'
 const headCls =
   'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold'
 const rowCls = 'border-border-subtle border-t align-top [&>td]:px-4 [&>td]:py-3'
+// Filter labels sit above their control, like the app's selects
+const filterCls = 'flex min-w-0 flex-col gap-1.5 text-sm font-semibold'
+const legendCls = 'text-text-strong mb-1.5 text-sm font-semibold'
 const inputCls =
   'border-border-control rounded-control shadow-control bg-paper h-control border px-3 text-sm font-normal'
 
@@ -94,6 +101,7 @@ export function PayoutsTable() {
     }
   })
   const [exporting, setExporting] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
   const exportCsv = () => {
     setExporting(true)
     downloadPaidPayoutsCsv(exportRange.from, exportRange.to)
@@ -119,6 +127,14 @@ export function PayoutsTable() {
     const badge = 'mt-1 block text-xs font-semibold underline-offset-2 hover:underline'
     return (
       <>
+        {/* Experts and clients share the queue: say which this is (a client's refund has no 7-day hold) */}
+        <span
+          className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${
+            isRefund(p) ? 'bg-accent-soft text-accent-text' : 'bg-sunken text-fg-muted'
+          }`}
+        >
+          {t(isRefund(p) ? 'payouts.kind.clientRefund' : 'payouts.kind.expertPayout')}
+        </span>
         {expert?.accountStatus && expert.accountStatus !== 'ACTIVE' && (
           <Link to="/admin/users" className={`${badge} text-danger`}>
             {t('payouts.signals.account', { status: expert.accountStatus })}
@@ -143,7 +159,7 @@ export function PayoutsTable() {
           </Link>
         )}
         {p.reviewCaseId && (
-          <span className="num text-fg-muted mt-1 block text-xs">
+          <span className="num text-fg-muted mt-1 block text-xs whitespace-nowrap">
             {t('payouts.signals.case', { id: caseCode(p.reviewCaseId) })}
           </span>
         )}
@@ -151,12 +167,33 @@ export function PayoutsTable() {
     )
   }
 
+  const isRefund = (p: Payout) => p.payoutType === 'USER_REFUND'
+  const seen = new Set<string>()
+  const recipientOptions = (payouts.recipients ?? [])
+    .filter((r) => !payouts.filters.payoutType || r.payoutType === payouts.filters.payoutType)
+    .sort((a, b) => b.unsent - a.unsent)
+    .flatMap((r) => {
+      if (seen.has(r.recipientUserId)) return []
+      seen.add(r.recipientUserId)
+      const client = r.payoutType === 'USER_REFUND'
+      const who = client
+        ? (r.holderName
+            ? `${r.holderName} (${t('payouts.filters.client')})`
+            : t('payouts.filters.clientNoAccount'))
+        : (payouts.names?.get(r.recipientUserId)?.name ?? r.holderName ?? r.recipientUserId)
+      const count = r.unsent
+        ? t('payouts.filters.unsent', { count: r.unsent })
+        : t('payouts.filters.orders', { count: r.total })
+      return [{ value: r.recipientUserId, label: `${who} · ${count}` }]
+    })
+  const f = payouts.filters
+  const filtered = !!(f.status || f.payoutType || f.recipientUserId || f.fromDay || f.toDay || f.minAmount != null || f.maxAmount != null)
   const stageLine = (p: Payout) => {
     const stage = stageOf(p, now)
     return (
       stage && (
         <p className={`mt-1 ${STAGE_TONES[stage]}`}>
-          {t(`payouts.stage.${stage}`, {
+          {t(`payouts.stage.${stage === 'waitingAccount' && isRefund(p) ? 'waitingAccountClient' : stage}`, {
             date: p.dueAt ? formatDateTime(p.dueAt) : '',
           })}
         </p>
@@ -434,135 +471,183 @@ export function PayoutsTable() {
         <h2 id="payouts-title" className="text-h2">
           {t('payouts.title')}
         </h2>
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="flex flex-col gap-1.5 text-sm font-semibold">
-            {t('payouts.export.from')}
-            <input
-              type="date"
-              value={exportRange.from}
-              max={exportRange.to}
-              onChange={(e) =>
-                setExportRange((r) => ({ ...r, from: e.target.value }))
-              }
-              className={inputCls}
-            />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm font-semibold">
-            {t('payouts.export.to')}
-            <input
-              type="date"
-              value={exportRange.to}
-              min={exportRange.from}
-              onChange={(e) =>
-                setExportRange((r) => ({ ...r, to: e.target.value }))
-              }
-              className={inputCls}
-            />
-          </label>
-          <Button
-            variant="outline"
-            disabled={
-              exporting ||
-              !exportRange.from ||
-              !exportRange.to ||
-              exportRange.from > exportRange.to
-            }
-            onClick={exportCsv}
-          >
-            {t('payouts.export.button')}
-          </Button>
-        </div>
+        {/* Export is for reconciling with the bank statement, by transfer day: its own small dialog, so the
+            page shows one date range only (the list filter, by creation day) */}
+        <Button variant="outline" onClick={() => setExportOpen(true)}>
+          {t('payouts.export.button')}
+        </Button>
       </div>
+      {exportOpen && (
+        <Modal
+          title={t('payouts.export.title')}
+          description={t('payouts.export.body')}
+          onClose={() => setExportOpen(false)}
+          preventClose={exporting}
+          footer={
+            <>
+              <Button variant="outline" disabled={exporting} onClick={() => setExportOpen(false)}>
+                {t('common:actions.cancel')}
+              </Button>
+              <Button
+                disabled={
+                  exporting ||
+                  !exportRange.from ||
+                  !exportRange.to ||
+                  exportRange.from > exportRange.to
+                }
+                onClick={exportCsv}
+              >
+                {t('payouts.export.download')}
+              </Button>
+            </>
+          }
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5 text-sm font-semibold">
+              <label htmlFor="payouts-export-from">{t('payouts.export.from')}</label>
+              <DatePicker
+                id="payouts-export-from"
+                name="exportFrom"
+                errorId="payouts-export-from-error"
+                max={exportRange.to || undefined}
+                value={exportRange.from}
+                onChange={(from) => setExportRange((r) => ({ ...r, from }))}
+                inline
+              />
+            </div>
+            <div className="flex flex-col gap-1.5 text-sm font-semibold">
+              <label htmlFor="payouts-export-to">{t('payouts.export.to')}</label>
+              <DatePicker
+                id="payouts-export-to"
+                name="exportTo"
+                errorId="payouts-export-to-error"
+                min={exportRange.from || undefined}
+                value={exportRange.to}
+                onChange={(to) => setExportRange((r) => ({ ...r, to }))}
+                inline
+              />
+            </div>
+          </div>
+        </Modal>
+      )}
       {banner()}
-      <div className="mt-3 flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          {t('payouts.filter')}
-          <select
-            value={payouts.filters.status ?? ''}
-            onChange={(e) =>
-              payouts.setFilters({ status: e.target.value || null })
-            }
-            className={inputCls}
-          >
-            <option value="">{t('payouts.all')}</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {statusLabel(s)}
-              </option>
+      {/* Filters in two rows: what and whom, then the ranges as paired fields */}
+      <div className="border-border-subtle mt-4 grid gap-x-4 gap-y-3 border-t pt-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,10rem)_minmax(0,12rem)_minmax(0,1fr)]">
+        <CustomSelect
+          label={t('payouts.filter')}
+          value={payouts.filters.status ?? ''}
+          onChange={(value) => payouts.setFilters({ status: value || null })}
+          options={[
+            { value: '', label: t('payouts.all') },
+            ...STATUSES.map((s) => ({ value: s, label: statusLabel(s) })),
+          ]}
+          className={filterCls}
+        />
+        <CustomSelect
+          label={t('payouts.filters.kind')}
+          value={payouts.filters.payoutType ?? ''}
+          onChange={(value) =>
+            payouts.setFilters({ payoutType: value || undefined, recipientUserId: undefined })
+          }
+          options={[
+            { value: '', label: t('payouts.all') },
+            { value: 'EXPERT_PAYOUT', label: t('payouts.kind.expertPayout') },
+            { value: 'USER_REFUND', label: t('payouts.kind.clientRefund') },
+          ]}
+          className={filterCls}
+        />
+        {/* Only people the table holds orders for, those still waiting first; experts by name, clients by
+            their account holder */}
+        <CustomSelect
+          label={t('payouts.filters.recipient')}
+          value={payouts.filters.recipientUserId ?? ''}
+          onChange={(value) =>
+            payouts.setFilters({ recipientUserId: value || undefined })
+          }
+          options={[
+            { value: '', label: t('payouts.filters.anyRecipient') },
+            ...recipientOptions,
+          ]}
+          className={`${filterCls} sm:col-span-2 lg:col-span-1`}
+        />
+      </div>
+      <div className="mt-3 grid items-end gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-[minmax(22rem,1.4fr)_minmax(13rem,1fr)_auto]">
+        <fieldset className="min-w-0">
+          <legend className={legendCls}>{t('payouts.filters.created')}</legend>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 [&_button]:whitespace-nowrap">
+            <DatePicker
+              id="payouts-from"
+              name="payoutsFrom"
+              errorId="payouts-from-error"
+              max={payouts.filters.toDay || undefined}
+              value={payouts.filters.fromDay ?? ''}
+              onChange={(fromDay) =>
+                payouts.setFilters({ fromDay: fromDay || undefined })
+              }
+            />
+            <span aria-hidden="true" className="text-fg-muted">–</span>
+            <DatePicker
+              id="payouts-to"
+              name="payoutsTo"
+              errorId="payouts-to-error"
+              min={payouts.filters.fromDay || undefined}
+              value={payouts.filters.toDay ?? ''}
+              onChange={(toDay) =>
+                payouts.setFilters({ toDay: toDay || undefined })
+              }
+            />
+          </div>
+          <label htmlFor="payouts-from" className="sr-only">{t('payouts.filters.from')}</label>
+          <label htmlFor="payouts-to" className="sr-only">{t('payouts.filters.to')}</label>
+        </fieldset>
+        <fieldset className="min-w-0">
+          <legend className={legendCls}>{t('payouts.filters.amount')}</legend>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+            {(['minAmount', 'maxAmount'] as const).map((key, i) => (
+              <Fragment key={key}>
+                {i === 1 && <span aria-hidden="true" className="text-fg-muted">–</span>}
+                <div className="relative">
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    step={10000}
+                    aria-label={t(`payouts.filters.${key}`)}
+                    placeholder={t(key === 'minAmount' ? 'payouts.filters.minShort' : 'payouts.filters.maxShort')}
+                    value={payouts.filters[key] ?? ''}
+                    onChange={(e) =>
+                      payouts.setFilters({
+                        [key]: e.target.value ? Number(e.target.value) : undefined,
+                      })
+                    }
+                    className={`${formControlClassName} num pr-7 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
+                  />
+                  <span aria-hidden="true" className="text-fg-muted pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm">
+                    ₫
+                  </span>
+                </div>
+              </Fragment>
             ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          {t('payouts.filters.expert')}
-          <select
-            value={payouts.filters.recipientUserId ?? ''}
-            onChange={(e) =>
-              payouts.setFilters({
-                recipientUserId: e.target.value || undefined,
-              })
-            }
-            className={inputCls}
-          >
-            <option value="">{t('payouts.all')}</option>
-            {[...(payouts.names ?? new Map()).entries()].map(([id, e]) => (
-              <option key={id} value={id}>
-                {e.name ?? e.email ?? id}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          {t('payouts.filters.from')}
-          <input
-            type="date"
-            value={payouts.filters.fromDay ?? ''}
-            onChange={(e) =>
-              payouts.setFilters({ fromDay: e.target.value || undefined })
-            }
-            className={inputCls}
-          />
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          {t('payouts.filters.to')}
-          <input
-            type="date"
-            value={payouts.filters.toDay ?? ''}
-            onChange={(e) =>
-              payouts.setFilters({ toDay: e.target.value || undefined })
-            }
-            className={inputCls}
-          />
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          {t('payouts.filters.minAmount')}
-          <input
-            type="number"
-            min={0}
-            step={10000}
-            value={payouts.filters.minAmount ?? ''}
-            onChange={(e) =>
-              payouts.setFilters({
-                minAmount: e.target.value ? Number(e.target.value) : undefined,
-              })
-            }
-            className={`${inputCls} w-36`}
-          />
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          {t('payouts.filters.maxAmount')}
-          <input
-            type="number"
-            min={0}
-            step={10000}
-            value={payouts.filters.maxAmount ?? ''}
-            onChange={(e) =>
-              payouts.setFilters({
-                maxAmount: e.target.value ? Number(e.target.value) : undefined,
-              })
-            }
-            className={`${inputCls} w-36`}
-          />
-        </label>
+          </div>
+        </fieldset>
+        <Button
+          variant="ghost"
+          disabled={!filtered}
+          onClick={() =>
+            payouts.setFilters({
+              status: null,
+              payoutType: undefined,
+              recipientUserId: undefined,
+              fromDay: undefined,
+              toDay: undefined,
+              minAmount: undefined,
+              maxAmount: undefined,
+            })
+          }
+          className="min-h-11 justify-self-start"
+        >
+          {t('payouts.filters.clear')}
+        </Button>
       </div>
       <div className="paper mt-3 overflow-x-auto">
         <table className="w-full min-w-200 text-sm">
@@ -586,11 +671,13 @@ export function PayoutsTable() {
                   {formatDateTime(p.createdAt)}
                 </td>
                 <td className="break-all">
-                  {payouts.names?.get(p.recipientUserId)?.name ?? (
-                    <span className="num text-fg-muted">
-                      {p.recipientUserId}
-                    </span>
-                  )}
+                  {/* Names come from the expert list; a client's refund shows the account holder instead */}
+                  {payouts.names?.get(p.recipientUserId)?.name ??
+                    p.holderName ?? (
+                      <span className="num text-fg-muted">
+                        {p.recipientUserId}
+                      </span>
+                    )}
                   {signals(p)}
                 </td>
                 <td>
@@ -604,7 +691,7 @@ export function PayoutsTable() {
                     </>
                   ) : (
                     <span className="text-warning">
-                      {t('payouts.noAccount')}
+                      {t(isRefund(p) ? 'payouts.noAccountClient' : 'payouts.noAccount')}
                     </span>
                   )}
                 </td>

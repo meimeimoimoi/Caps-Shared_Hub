@@ -47,7 +47,12 @@
     "title": "Tài khoản bị khóa",
     "help": "Các tài khoản đang bị khóa, kèm lý do khóa và giải trình của chủ tài khoản. Tài khoản đã gửi giải trình được xếp lên đầu. Đồng ý thì mở khóa kèm lý do; giữ khóa thì trả lời người dùng qua email.",
     "filter": "Hiển thị",
-    "filters": { "all": "Tất cả", "waiting": "Giải trình chờ xem", "answered": "Đã trả lời", "silent": "Chưa gửi giải trình" },
+    "filters": {
+      "all": "Tất cả",
+      "waiting": "Giải trình chờ xem",
+      "answered": "Đã trả lời",
+      "silent": "Chưa gửi giải trình"
+    },
     "loading": "Đang tải…",
     "none": "Không có tài khoản nào đang bị khóa.",
     "appealed": "Có giải trình chờ xem",
@@ -651,7 +656,7 @@
       "expertIdInvalid": "Nhập đúng ID tài khoản (dạng GUID) của chuyên gia nhận tiền.",
       "fee": "Phí nền tảng (%)",
       "releaseSummary": "Chuyên gia nhận {{expert}}, phí nền tảng {{fee}} (làm tròn xuống). Lệnh chi được tạo ở trạng thái chờ chuyển khoản.",
-      "refundSummary": "Hoàn {{amount}} vào ví credit của khách hàng. Không có chuyển khoản ngân hàng.",
+      "refundSummary": "Hoàn {{amount}} cho khách hàng bằng chuyển khoản: khoản hoàn vào hàng đợi chi trả để chuyển tay.",
       "confirmRelease": "Xác nhận chi trả",
       "confirmRefund": "Xác nhận hoàn tiền",
       "cancel": "Hủy",
@@ -1813,7 +1818,7 @@
     "limitReachedHint": "Chuyên gia đã dùng hết 2 lượt miễn trong 90 ngày, chỉ có thể từ chối đơn này."
   },
   "payouts": {
-    "title": "Lệnh chi trả cho chuyên gia",
+    "title": "Lệnh chi trả cho chuyên gia và hoàn tiền cho khách",
     "filter": "Trạng thái",
     "all": "Tất cả",
     "empty": "Chưa có lệnh chi nào.",
@@ -1860,11 +1865,24 @@
       "historyReleased": "Bỏ tạm giữ"
     },
     "filters": {
-      "expert": "Chuyên gia",
       "from": "Từ ngày",
       "to": "Đến ngày",
       "minAmount": "Từ số tiền",
-      "maxAmount": "Đến số tiền"
+      "maxAmount": "Đến số tiền",
+      "created": "Ngày tạo lệnh",
+      "amount": "Số tiền",
+      "minShort": "Từ",
+      "maxShort": "Đến",
+      "clear": "Xóa bộ lọc",
+      "kind": "Loại lệnh",
+      "recipient": "Người nhận",
+      "anyRecipient": "Mọi người nhận",
+      "client": "khách hàng",
+      "clientNoAccount": "Khách chưa thêm tài khoản",
+      "unsent_one": "{{count}} lệnh chờ",
+      "unsent_other": "{{count}} lệnh chờ",
+      "orders_one": "{{count}} lệnh",
+      "orders_other": "{{count}} lệnh"
     },
     "banner": {
       "overdue": "{{count}} lệnh quá hạn chót ({{amount}})",
@@ -1882,7 +1900,8 @@
       "dueSoon": "Sắp đến hạn chót {{date}}",
       "ready": "Sẵn sàng chuyển, hạn chót {{date}}",
       "holding": "Đang giữ 7 ngày",
-      "waitingAccount": "Chờ chuyên gia có tài khoản đã xác minh; hạn chót tính từ lúc xác minh"
+      "waitingAccount": "Chờ chuyên gia có tài khoản đã xác minh; hạn chót tính từ lúc xác minh",
+      "waitingAccountClient": "Chờ khách hàng có tài khoản đã xác minh; hạn chót tính từ lúc xác minh"
     },
     "history": {
       "title": "Lịch sử ({{count}})",
@@ -1937,7 +1956,15 @@
     "export": {
       "from": "Chuyển từ ngày",
       "to": "Đến ngày",
-      "button": "Xuất CSV đã chuyển"
+      "button": "Xuất CSV đã chuyển",
+      "title": "Xuất CSV các lệnh đã chuyển",
+      "body": "Chọn khoảng ngày chuyển khoản để đối soát với sao kê ngân hàng.",
+      "download": "Tải CSV"
+    },
+    "noAccountClient": "Khách hàng chưa có tài khoản mặc định",
+    "kind": {
+      "expertPayout": "Chi trả chuyên gia",
+      "clientRefund": "Hoàn phí khách hàng"
     }
   },
   "bankReview": {
