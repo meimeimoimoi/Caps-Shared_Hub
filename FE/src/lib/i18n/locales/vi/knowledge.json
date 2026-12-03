@@ -6,10 +6,10 @@
     "search": "Không có văn bản khớp với tìm kiếm",
     "sources": "Chưa có nguồn thu thập",
     "runs": "Chưa có lịch sử thu thập",
-    "templates": "Chưa có template",
-    "category": "Chưa có template trong nhóm này",
-    "versions": "Template chưa có phiên bản",
-    "versionHint": "Chưa thể xem trước hoặc phát hành template này."
+    "templates": "Chưa có mẫu",
+    "category": "Chưa có mẫu trong nhóm này",
+    "versions": "Mẫu chưa có phiên bản",
+    "versionHint": "Chưa thể xem trước hoặc phát hành mẫu này."
   },
   "actions": {
     "upload": "Tải tài liệu lên",
@@ -18,11 +18,11 @@
     "allDocuments": "Xem tất cả văn bản",
     "addSource": "Thêm nguồn",
     "run": "Chạy thu thập ngay",
-    "createTemplate": "Tạo template",
-    "allTemplates": "Xem tất cả template",
+    "createTemplate": "Tạo mẫu",
+    "allTemplates": "Xem tất cả mẫu",
     "backQueue": "Quay lại hàng đợi duyệt",
     "backDocuments": "Quay lại danh sách văn bản",
-    "backTemplates": "Quay lại danh sách template"
+    "backTemplates": "Quay lại danh sách mẫu"
   },
   "errors": {
     "review": "Chưa thể mở nội dung rà soát",
@@ -31,12 +31,14 @@
     "documentMissing": "Không tìm thấy văn bản này.",
     "comparison": "Chưa thể so sánh phiên bản",
     "comparisonMissing": "Văn bản không có phiên bản cần so sánh.",
-    "templates": "Không tải được template"
+    "templates": "Không tải được mẫu"
   },
   "noVersion": "Chưa có phiên bản",
   "templateImport": {
     "title": "Nhập từ file JSON",
-    "help": "Dùng khi mẫu có mã trường, công thức hoặc giới hạn số đã định sẵn (ví dụ mẫu 03/TNDN). File có dạng body của API lưu template: code, name, description, taxYear, fieldSchema, legalMetadata. Các trường được lưu nguyên như trong file; máy chủ kiểm tra lại khi lưu. File mẫu .docx tải lên sau ở trang chi tiết.",
+    "help": "Dùng khi mẫu có mã trường, công thức hoặc giới hạn số đã định sẵn (ví dụ mẫu 03/TNDN). File có dạng body của API lưu mẫu: code, name, description, taxYear, fieldSchema, legalMetadata. Các trường được lưu nguyên như trong file; máy chủ kiểm tra lại khi lưu. File mẫu .docx tải lên sau ở trang chi tiết.",
+    "drop": "Kéo thả tệp JSON vào đây",
+    "readError": "Không đọc được tệp. Hãy chọn lại tệp JSON.",
     "choose": "Chọn file JSON",
     "remove": "Bỏ file {{name}}",
     "code": "Mã",
@@ -52,8 +54,8 @@
       "notJsonFile": "Chỉ nhận file .json.",
       "invalidJson": "File không phải JSON hợp lệ.",
       "notObject": "File phải là một đối tượng JSON có code, name và fieldSchema.",
-      "code": "Thiếu mã template (code).",
-      "name": "Thiếu tên template (name).",
+      "code": "Thiếu mã mẫu (code).",
+      "name": "Thiếu tên mẫu (name).",
       "taxYear": "taxYear phải là số năm từ 2000 đến 2100.",
       "fields": "fieldSchema phải là danh sách có ít nhất một trường.",
       "field": "Trường thứ {{field}} cần có id, label và type.",

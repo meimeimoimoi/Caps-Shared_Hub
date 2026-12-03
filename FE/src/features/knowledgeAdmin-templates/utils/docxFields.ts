@@ -10,7 +10,8 @@ export type FoundField = QuickField & { anchor: Anchor }
 
 const DOTS = /\.{3,}|…/
 // A coded item opens a line or stands apart; "chỉ tiêu [04] được..." inside a sentence is a note, not a blank
-const CODE = /(?:^|\s{2,})\[(\d+[a-z]?)\]\s*([^:[\]…]*?)\s*(?=:|\.{2,}|…|\s{2,}\[|$)/gi
+const CODE =
+  /(?:^|\s{2,})\[(\d+[a-z]?)\]\s*([^:[\]…]*?)\s*(?=:|\.{2,}|…|\s{2,}\[|$)/gi
 const PLACEHOLDER = /\{\{\s*([^{}]+?)\s*\}\}/g
 const LABEL_DOTS = /(?:^|[,;]\s*)([^:[\]…,;.]{2,60}?)\s*:\s*(?:\.{3,}|…)/g
 const DATE_LINE = /ngày\s*(?:\.{2,}|…)+\s*tháng/i
@@ -24,14 +25,14 @@ export const typeOf = (label: string): SchemaField['type'] =>
   /ngành nghề/i.test(label)
     ? 'text'
     : /ngày/i.test(label)
-    ? 'date'
-    : /^(\[\w+\]\s*)?(năm|kỳ tính thuế)/i.test(label)
-      ? 'year'
-      : /số tiền|s[ốỗ] lỗ|doanh thu|thu nhập|chi phí|tiền thuế|thuế phải nộp|tổng cộng/i.test(
-            label
-          )
-        ? 'money'
-        : 'text'
+      ? 'date'
+      : /^(\[\w+\]\s*)?(năm|kỳ tính thuế)/i.test(label)
+        ? 'year'
+        : /số tiền|s[ốỗ] lỗ|doanh thu|thu nhập|chi phí|tiền thuế|thuế phải nộp|tổng cộng/i.test(
+              label
+            )
+          ? 'money'
+          : 'text'
 
 const sentence = (s: string) => s.charAt(0) + s.slice(1).toLowerCase()
 const isCaps = (s: string) => s === s.toUpperCase() && s !== s.toLowerCase()
@@ -103,7 +104,8 @@ export function fieldsFromDocx(blocks: DocxBlock[]): FoundField[] {
         if (ci < 0) return
         const label = `[${code}] ${name}`
         // Most indicator names carry no money word; the column header ("Số tiền") says what goes in
-        const type = typeOf(label) === 'text' ? typeOf(header[ci]) : typeOf(label)
+        const type =
+          typeOf(label) === 'text' ? typeOf(header[ci]) : typeOf(label)
         add(group, label, { block: b, cell: [ri, ci] }, type)
         return
       }
@@ -170,6 +172,9 @@ export function fillRanges(
   const from = at + find.length
   const runs = [...text.slice(from).matchAll(RUN)]
     .slice(0, parts)
-    .map((m): [number, number] => [from + m.index, from + m.index + m[0].length])
+    .map((m): [number, number] => [
+      from + m.index,
+      from + m.index + m[0].length,
+    ])
   return runs.length ? runs : [[text.length, text.length]]
 }

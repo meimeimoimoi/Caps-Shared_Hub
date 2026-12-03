@@ -7,7 +7,11 @@ export default function KnowledgeAccountPage() {
   const nav = useKnowledgeNav()
   const { t } = useTranslation('auth')
   return (
-    <KnowledgeLayout {...nav} section="account" breadcrumb={t('accountSettings.title')}>
+    <KnowledgeLayout
+      {...nav}
+      section="account"
+      breadcrumb={t('accountSettings.title')}
+    >
       <AccountSettings role="knowledge" />
     </KnowledgeLayout>
   )

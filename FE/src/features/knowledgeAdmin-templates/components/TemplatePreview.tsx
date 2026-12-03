@@ -158,7 +158,7 @@ export function TemplatePreview({
   )
   const notice =
     template.status !== 'ACTIVE'
-      ? 'Template đang tạm ngưng: người dùng chưa chọn được mẫu này.'
+      ? 'Mẫu đang tạm ngưng: người dùng chưa chọn được mẫu này.'
       : version !== template.versions[0]
         ? `Đây là phiên bản cũ v${version.version}: chỉ bản nháp đã tạo trước đó còn dùng.`
         : null

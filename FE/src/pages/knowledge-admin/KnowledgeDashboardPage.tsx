@@ -29,7 +29,9 @@ export default function KnowledgeDashboardPage() {
   const runs = data?.recentRuns ?? []
   const lastRun = runs[0]
   const waiting = (min: number, max: number) =>
-    ages.filter((a) => a.days >= min && a.days <= max).reduce((sum, a) => sum + a.count, 0)
+    ages
+      .filter((a) => a.days >= min && a.days <= max)
+      .reduce((sum, a) => sum + a.count, 0)
 
   return (
     <KnowledgeLayout {...nav} section="overview" breadcrumb="Tổng quan">
@@ -68,7 +70,9 @@ export default function KnowledgeDashboardPage() {
           label="Đã index"
           value={s?.indexed}
           note={
-            s ? `${s.approved} chờ index · ${s.awaitingContent} đang bóc tách` : ''
+            s
+              ? `${s.approved} chờ index · ${s.awaitingContent} đang bóc tách`
+              : ''
           }
           to="/knowledge/documents"
         />
@@ -130,7 +134,9 @@ export default function KnowledgeDashboardPage() {
         <BarList
           id="kn-waiting"
           title="Văn bản chờ rà soát theo thời gian chờ"
-          empty={stats.isLoading ? 'Đang tải…' : 'Không có văn bản chờ rà soát.'}
+          empty={
+            stats.isLoading ? 'Đang tải…' : 'Không có văn bản chờ rà soát.'
+          }
           rows={(ages.length
             ? [
                 { key: 'fresh', label: 'Dưới 3 ngày', min: 0, max: 2 },
@@ -187,14 +193,15 @@ export default function KnowledgeDashboardPage() {
                   {formatDayMonth(r.startedAt)}
                 </span>
                 <span className="text-fg-muted w-20 shrink-0">
-                  {RUN_TRIGGER[r.triggerType as keyof typeof RUN_TRIGGER] ?? r.triggerType}
+                  {RUN_TRIGGER[r.triggerType as keyof typeof RUN_TRIGGER] ??
+                    r.triggerType}
                 </span>
                 {r.status === 'RUNNING' ? (
                   <span className="text-fg-strong">Đang chạy</span>
                 ) : (
                   <span className="text-fg-strong">
-                    {r.documentsFound} văn bản tìm thấy · {r.newDocuments} văn bản mới ·{' '}
-                    {r.newVersions} phiên bản mới
+                    {r.documentsFound} văn bản tìm thấy · {r.newDocuments} văn
+                    bản mới · {r.newVersions} phiên bản mới
                   </span>
                 )}
                 {r.status === 'FAILED' && (
