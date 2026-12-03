@@ -14,6 +14,7 @@ public sealed class RefundEscrowHandler(
     ICreditWalletRepository wallets,
     ICreditLedgerRepository ledger,
     ISettlementRepository settlements,
+    IBankAccountRepository bankAccounts,
     IBillingUserLock userLock,
     IUnitOfWork unitOfWork,
     TimeProvider clock
@@ -36,9 +37,19 @@ public sealed class RefundEscrowHandler(
         var wallet =
             await wallets.FindForUpdateAsync(escrow.UserId, ct)
             ?? throw new InvalidOperationException($"Escrow {escrow.Id} has no wallet.");
-        wallet.RefundHeld(escrow.Amount, now);
-        ledger.Add(CreditLedger.EscrowRefund(wallet, escrow, now));
+        // The fee was paid by bank: it leaves the wallet and goes back by transfer, never as credits
+        wallet.ReleaseHeld(escrow.Amount, now);
+        ledger.Add(CreditLedger.EscrowRelease(wallet, escrow, now));
         var settlement = Settlement.ForRefund(escrow, now);
+        var accounts = await bankAccounts.ListAsync(escrow.UserId, ct);
+        settlement.PayoutTransactions.Add(
+            PayoutTransaction.ToClient(
+                settlement,
+                escrow.UserId,
+                accounts.FirstOrDefault(x => x.IsDefault),
+                now
+            )
+        );
         settlements.Add(settlement);
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

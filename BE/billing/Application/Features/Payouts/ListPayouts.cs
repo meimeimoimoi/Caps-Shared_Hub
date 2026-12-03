@@ -17,7 +17,8 @@ public sealed record ListPayoutsQuery(
     DateTimeOffset? From = null,
     DateTimeOffset? To = null,
     long? MinAmount = null,
-    long? MaxAmount = null
+    long? MaxAmount = null,
+    string? PayoutType = null
 );
 
 /// <summary>Newest first; released escrows create the expert payouts.</summary>
@@ -37,7 +38,10 @@ public sealed class ListPayoutsHandler(IPayoutRepository payouts, WorkCalendar c
             query.From?.ToUniversalTime(),
             query.To?.ToUniversalTime(),
             query.MinAmount,
-            query.MaxAmount
+            query.MaxAmount,
+            string.IsNullOrWhiteSpace(query.PayoutType)
+                ? null
+                : query.PayoutType.Trim().ToUpperInvariant()
         );
         var total = await payouts.CountAsync(filter, ct);
         var page = await payouts.ListAsync(

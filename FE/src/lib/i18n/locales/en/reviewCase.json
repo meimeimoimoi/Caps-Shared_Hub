@@ -420,12 +420,7 @@
     "consentRequired": "Confirm the terms to send the request.",
     "submit": "Send review request",
     "sending": "Sending…",
-    "submitHold": "Send review request and hold {{amount}}",
-    "balance": "Wallet balance",
-    "hold": "To be held",
-    "remaining": "Left after the hold",
-    "shortfall": "Your wallet is {{amount}} short of the review fee.",
-    "toWallet": "Go to wallet",
+    "submitHold": "Send review request and pay {{amount}}",
     "summary": "Request summary",
     "priceOnRequest": "Quoted later",
     "nextTitle": "What happens next",
@@ -446,6 +441,7 @@
       "dispute": "The administrator upholds your dispute: you get {{amount}} back."
     },
     "upload": {
+      "remove": "Take {{name}} off this request",
       "title": "Or upload a document you already have",
       "periodStart": "Tax period from",
       "periodEnd": "To",
@@ -555,7 +551,7 @@
       }
     },
     "rates": "Credit pricing",
-    "aiFree": "The AI assistant, drafting and draft export are free with no usage limit. Credits only pay for hiring experts.",
+    "aiFree": "The AI assistant, drafting and draft export are free with no usage limit. Expert fees are paid by bank transfer for each case.",
     "free": "Free",
     "tbd": "Not set",
     "rateCols": {
@@ -609,6 +605,8 @@
       "copy": "Copy {{field}}",
       "waiting": "Waiting for PayOS to confirm. Credits arrive as soon as the money is received; for a manual transfer keep the transfer note exactly.",
       "paid": "Payment received, the credits are in your wallet.",
+      "casePaid": "Payment received. Shared Hub holds the fee until you accept the result.",
+      "caseWaiting": "Waiting for PayOS to confirm. The case goes to the expert as soon as the money arrives; for a manual transfer keep the exact transfer note.",
       "failed": "The payment could not be started. Create a new one.",
       "expired": "The payment has expired. If you already transferred, the credits still arrive when PayOS confirms.",
       "again": "Create a new payment",
@@ -639,6 +637,7 @@
     "REPORT_REASON_INVALID": "Use 20 to 2,000 characters.",
     "failed": "That did not work. Please try again.",
     "INSUFFICIENT_CREDITS": "Your wallet balance is too low. Top up, then pay again.",
+    "CASE_PAYMENT_PENDING": "The case fee has not been received yet. Pay with the PayOS QR code, then try again.",
     "CASE_STATUS_INVALID": "The case has moved on. Reload to see its current step.",
     "CASE_DEADLINE_PASSED": "The deadline for this action has passed.",
     "REVIEW_CASE_NOT_FOUND": "Case not found.",
@@ -701,21 +700,21 @@
         "body": "The fee is held. The expert has 1 working day to accept or decline; if they do not accept, you get a 100% refund."
       },
       "DECLINED_BY_EXPERT": {
-        "body": "The whole fee is back in your wallet. You can send this document to another expert."
+        "body": "The whole fee will be refunded by bank transfer to the account you added on the Wallet page. You can send this document to another expert."
       },
       "EXPERT_RESPONSE_TIMEOUT": {
-        "body": "The request closed and the whole fee is back in your wallet."
+        "body": "The request closed and the whole fee will be refunded by bank transfer to the account you added on the Wallet page."
       },
       "WITHDRAWN": {
-        "body": "The request closed before the expert accepted and the whole fee is back in your wallet."
+        "body": "The request closed before the expert accepted and the whole fee will be refunded by bank transfer to the account you added on the Wallet page."
       },
       "EXPERT_WITHDREW": {
         "title": "{{name}} stopped reviewing this case",
-        "body": "The expert stopped before delivering. The whole fee is back in your wallet."
+        "body": "The expert stopped before delivering. The whole fee will be refunded by bank transfer to the account you added on the Wallet page."
       },
       "AWAITING_PAYMENT": {
         "body": "Pay within 15 minutes to send the request to {{name}}. After that it cancels and you are not charged.",
-        "method": "Paid from your wallet balance"
+        "method": "Bank transfer via PayOS"
       },
       "CANCELLED_UNPAID": {
         "body": "The 15-minute payment window ended and you were not charged."

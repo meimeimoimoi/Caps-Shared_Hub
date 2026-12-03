@@ -22,7 +22,8 @@ public static class PayoutNotices
             PayoutStatus.Failed => "FAILED",
             _ => null,
         };
-        if (change == null)
+        // These notices speak to experts; a client's refund is not one
+        if (change == null || payout.PayoutType != PayoutType.ExpertPayout)
             return;
         outbox.Enqueue(
             new ExpertPayoutNoticeEvent(

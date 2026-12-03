@@ -7,5 +7,6 @@ public sealed record PayoutFilter(
     DateTimeOffset? From = null,
     DateTimeOffset? To = null,
     long? MinAmount = null,
-    long? MaxAmount = null
+    long? MaxAmount = null,
+    string? PayoutType = null
 );

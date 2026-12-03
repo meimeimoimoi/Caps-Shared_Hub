@@ -78,6 +78,13 @@ public static class BillingErrors
     public static AppException InsufficientCredits() =>
         new(ErrorType.Conflict, "INSUFFICIENT_CREDITS", "The wallet balance is not enough.");
 
+    public static AppException CasePaymentPending() =>
+        new(
+            ErrorType.Conflict,
+            "CASE_PAYMENT_PENDING",
+            "The case fee has not been received from PayOS yet."
+        );
+
     public static AppException EscrowNotFound() =>
         new(ErrorType.NotFound, "ESCROW_NOT_FOUND", "No escrow exists for this review case.");
 

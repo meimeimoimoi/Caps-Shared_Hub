@@ -138,10 +138,12 @@ test('payouts send the status filter only when one is chosen', async () => {
       fromDay: '2026-11-01',
       toDay: '2026-11-30',
       minAmount: 100000,
+      payoutType: 'USER_REFUND',
     },
     2
   )
   const none = {
+    payoutType: undefined,
     recipientUserId: undefined,
     from: undefined,
     to: undefined,
@@ -156,6 +158,7 @@ test('payouts send the status filter only when one is chosen', async () => {
       pageSize: 20,
       ...none,
       recipientUserId: 'u1',
+      payoutType: 'USER_REFUND',
       // Vietnam days: the "to" day is included up to its midnight
       from: '2026-11-01T00:00:00+07:00',
       to: '2026-12-01T00:00:00+07:00',

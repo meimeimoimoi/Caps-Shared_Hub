@@ -211,19 +211,19 @@ public static class ExpertDecisionEmailTemplate
             "EXPERT_DECLINED" when note == ExpertWithdrew => new(
                 $"Chuyên gia dừng rà soát hồ sơ của bạn – {Brand}",
                 "Chuyên gia không thể tiếp tục hồ sơ",
-                "Chuyên gia đã dừng rà soát hồ sơ này trước khi giao kết quả. Toàn bộ phí đã được hoàn vào ví của bạn; bạn có thể chọn chuyên gia khác.",
+                "Chuyên gia đã dừng rà soát hồ sơ này trước khi giao kết quả. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Ví; bạn có thể chọn chuyên gia khác.",
                 "Xem hồ sơ"
             ),
             "EXPERT_DECLINED" => new(
                 $"Chuyên gia chưa nhận hồ sơ của bạn – {Brand}",
                 "Chuyên gia chưa nhận hồ sơ",
-                "Chuyên gia không thể nhận hồ sơ này. Toàn bộ phí đã được hoàn vào ví của bạn; bạn có thể chọn chuyên gia khác.",
+                "Chuyên gia không thể nhận hồ sơ này. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Ví; bạn có thể chọn chuyên gia khác.",
                 "Xem hồ sơ"
             ),
             "EXPERT_TIMEOUT" => new(
                 $"Chuyên gia chưa phản hồi kịp – {Brand}",
                 "Chuyên gia chưa phản hồi kịp",
-                "Chuyên gia không phản hồi trong thời hạn. Toàn bộ phí đã được hoàn vào ví của bạn; bạn có thể chọn chuyên gia khác.",
+                "Chuyên gia không phản hồi trong thời hạn. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Ví; bạn có thể chọn chuyên gia khác.",
                 "Xem hồ sơ"
             ),
             "AWAITING_ACCEPTANCE" => new(
@@ -235,25 +235,25 @@ public static class ExpertDecisionEmailTemplate
             "DELIVERY_OVERDUE" => new(
                 $"Hồ sơ quá hạn giao kết quả – {Brand}",
                 "Chuyên gia không giao kết quả đúng hạn",
-                "Chuyên gia không giao kết quả trong thời hạn cho phép. Phần phí được hoàn theo quy định đã chốt lúc đặt đã vào ví của bạn.",
+                "Chuyên gia không giao kết quả trong thời hạn cho phép. Phần phí được hoàn theo quy định đã chốt lúc đặt sẽ được chuyển khoản vào tài khoản ngân hàng bạn khai báo.",
                 "Xem hồ sơ"
             ),
             "RESOLVED" => new(
                 $"Khiếu nại của bạn đã có kết quả – {Brand}",
                 "Khiếu nại đã được giải quyết",
-                "Quản trị hệ thống đã xem xét khiếu nại của bạn. Số tiền hoàn (nếu có) đã vào ví; chi tiết ở trong hồ sơ.",
+                "Quản trị hệ thống đã xem xét khiếu nại của bạn. Số tiền hoàn (nếu có) sẽ được chuyển khoản hoàn lại; chi tiết ở trong hồ sơ.",
                 "Xem kết quả"
             ),
             "WITHDRAWN" => new(
                 $"Bạn đã rút yêu cầu rà soát – {Brand}",
                 "Yêu cầu đã được rút",
-                "Bạn đã rút yêu cầu trước khi chuyên gia nhận. Toàn bộ phí đã được hoàn vào ví của bạn.",
+                "Bạn đã rút yêu cầu trước khi chuyên gia nhận. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Ví.",
                 "Xem hồ sơ"
             ),
             "AUTO_CONFIRMED" => new(
                 $"Hồ sơ rà soát đã tự xác nhận hoàn tất – {Brand}",
                 "Hồ sơ đã hoàn tất",
-                "Hết hạn nghiệm thu nên hệ thống đã tự xác nhận kết quả. Phí được quyết toán theo tỉ lệ đã chốt lúc đặt; khoản hoàn (nếu có) đã vào ví của bạn.",
+                "Hết hạn nghiệm thu nên hệ thống đã tự xác nhận kết quả. Phí được quyết toán theo tỉ lệ đã chốt lúc đặt; khoản hoàn (nếu có) sẽ được chuyển khoản vào tài khoản ngân hàng bạn khai báo.",
                 "Xem kết quả"
             ),
             _ => new(
