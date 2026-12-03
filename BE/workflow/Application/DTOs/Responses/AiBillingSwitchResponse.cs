@@ -15,10 +15,7 @@ public sealed record AiBillingSwitchResponse(
     string? UpdatedBy
 )
 {
-    public static AiBillingSwitchResponse From(
-        AiBillingSwitch? stored,
-        AiBillingSettings settings
-    )
+    public static AiBillingSwitchResponse From(AiBillingSwitch? stored, AiBillingSettings settings)
     {
         var values = AiBillingValues.From(stored, settings);
         return new(

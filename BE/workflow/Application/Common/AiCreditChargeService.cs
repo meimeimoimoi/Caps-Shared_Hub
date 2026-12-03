@@ -78,18 +78,14 @@ public sealed class AiCreditChargeService(
             allowFreeQuota
             && billing.FreeQuotaEnabled
             && billing.InitialFreeQuota > 0
-            && await aiQuotaRepository.TryReserveOneAsync(
-                userId,
-                billing.InitialFreeQuota,
-                now,
-                ct
-            )
+            && await aiQuotaRepository.TryReserveOneAsync(userId, billing.InitialFreeQuota, now, ct)
         )
         {
             return new AiCreditReservation(AiChargeMode.Quota, userId, Guid.Empty, 0);
         }
 
-        var creditCost = kind == AiChargeKind.Chat ? billing.ChatCreditCost : billing.DraftCreditCost;
+        var creditCost =
+            kind == AiChargeKind.Chat ? billing.ChatCreditCost : billing.DraftCreditCost;
         if (creditCost <= 0)
         {
             return new AiCreditReservation(AiChargeMode.Free, userId, Guid.Empty, 0);
