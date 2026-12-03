@@ -72,29 +72,47 @@ public sealed class SettleCaseEscrowHandlerTests
     }
 
     [Fact]
-    public async Task A_late_delivery_returns_the_refund_to_the_client_balance()
+    public async Task A_late_delivery_refunds_the_client_by_bank_not_as_credits()
     {
         var run = new Run();
 
         await run.SettleAsync(refund: 500_000, fee: 400_000, payout: 100_000);
 
-        Assert.Equal(500_000, run.Wallet.Balance);
+        // The fee was paid by bank: nothing comes back to the wallet
+        Assert.Equal(0, run.Wallet.Balance);
         Assert.Equal(0, run.Wallet.Held);
-        Assert.Equal(2, run.Ledger.Added.Count);
+        Assert.Single(run.Ledger.Added);
         var settlement = Assert.Single(run.Settlements.Added);
         Assert.Equal(500_000, settlement.UserRefundAmount);
-        Assert.Equal(100_000, Assert.Single(settlement.PayoutTransactions).Amount);
+        var refund = Assert.Single(
+            settlement.PayoutTransactions,
+            x => x.PayoutType == PayoutType.UserRefund
+        );
+        Assert.Equal(500_000, refund.Amount);
+        Assert.Equal(run.Escrow.UserId, refund.RecipientUserId);
+        // Owed at once: no 7-day hold like an expert's share
+        Assert.Equal(refund.CreatedAt, refund.TransferableFrom);
+        Assert.Equal(
+            100_000,
+            Assert
+                .Single(settlement.PayoutTransactions, x => x.PayoutType == PayoutType.ExpertPayout)
+                .Amount
+        );
+        // Expert notices only: the client's refund sends none of them
+        Assert.All(run.Outbox.Sent, x => Assert.Equal(run.Expert, x.ExpertUserId));
     }
 
     [Fact]
-    public async Task A_full_refund_creates_no_payout()
+    public async Task A_full_refund_creates_only_the_client_refund()
     {
         var run = new Run();
 
         await run.SettleAsync(refund: Price, fee: 0, payout: 0);
 
-        Assert.Equal(Price, run.Wallet.Balance);
-        Assert.Empty(Assert.Single(run.Settlements.Added).PayoutTransactions);
+        Assert.Equal(0, run.Wallet.Balance);
+        var payout = Assert.Single(Assert.Single(run.Settlements.Added).PayoutTransactions);
+        Assert.Equal(PayoutType.UserRefund, payout.PayoutType);
+        Assert.Equal(Price, payout.Amount);
         Assert.Single(run.Ledger.Added);
     }
 

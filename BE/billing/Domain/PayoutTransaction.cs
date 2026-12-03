@@ -60,8 +60,9 @@ public sealed class PayoutTransaction
     /// <summary>The first send and up to three retries; after that staff sort it out with the expert.</summary>
     public const int MaxAttempts = 4;
 
-    /// <summary>The payout is created at settlement, so the hold runs from then, weekends and holidays included.</summary>
-    public DateTimeOffset TransferableFrom => CreatedAt.AddDays(HoldDays);
+    // A client's refund is owed at once; only an expert's share waits out the hold
+    public DateTimeOffset TransferableFrom =>
+        PayoutType == Domain.PayoutType.UserRefund ? CreatedAt : CreatedAt.AddDays(HoldDays);
 
     /// <summary>Every allowed attempt failed: no more retries to the same account.</summary>
     public bool AttemptsExhausted => Status == PayoutStatus.Failed && AttemptCount >= MaxAttempts;
@@ -127,6 +128,33 @@ public sealed class PayoutTransaction
             RecipientUserId = expertUserId,
             RecipientEmail = recipientEmail,
             Amount = settlement.ExpertPayoutAmount,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+        if (account != null)
+            payout.Snapshot(account);
+        payout.Record(null, now);
+        return payout;
+    }
+
+    /// <summary>
+    /// The client's share of a settlement: the case fee was paid by bank, so staff transfer it back by hand.
+    /// Without a bank account the snapshot stays empty until the client adds one.
+    /// </summary>
+    public static PayoutTransaction ToClient(
+        Settlement settlement,
+        Guid clientUserId,
+        BankAccount? account,
+        DateTimeOffset now
+    )
+    {
+        var payout = new PayoutTransaction
+        {
+            SettlementId = settlement.Id,
+            Settlement = settlement,
+            PayoutType = Domain.PayoutType.UserRefund,
+            RecipientUserId = clientUserId,
+            Amount = settlement.UserRefundAmount,
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -305,6 +333,9 @@ public sealed class PayoutTransaction
 public static class PayoutType
 {
     public const string ExpertPayout = "EXPERT_PAYOUT";
+
+    /// <summary>A client's refund of a case fee paid by bank, transferred back by staff.</summary>
+    public const string UserRefund = "USER_REFUND";
 }
 
 /// <summary>Payout states: PENDING, then PROCESSING, then SUCCEEDED or FAILED (FAILED may be retried).</summary>
