@@ -65,14 +65,14 @@ public sealed class SettleCaseEscrowHandler(
         if (settlement.UserRefundAmount > 0)
         {
             var clientAccounts = await bankAccounts.ListAsync(escrow.UserId, ct);
-            settlement.PayoutTransactions.Add(
-                PayoutTransaction.ToClient(
-                    settlement,
-                    escrow.UserId,
-                    clientAccounts.FirstOrDefault(x => x.IsDefault),
-                    now
-                )
+            var refund = PayoutTransaction.ToClient(
+                settlement,
+                escrow.UserId,
+                clientAccounts.FirstOrDefault(x => x.IsDefault),
+                now
             );
+            settlement.PayoutTransactions.Add(refund);
+            PayoutNotices.Enqueue(outbox, refund, now);
         }
         if (settlement.ExpertPayoutAmount > 0)
         {

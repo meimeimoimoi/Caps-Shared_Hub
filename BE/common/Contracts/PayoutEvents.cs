@@ -18,7 +18,8 @@ public sealed record ExpertPayoutNoticeEvent(
     long Amount,
     string Change,
     DateTimeOffset TransferableFrom,
-    DateTimeOffset OccurredAt
+    DateTimeOffset OccurredAt,
+    string? PayoutType = null
 );
 
 /// <summary>

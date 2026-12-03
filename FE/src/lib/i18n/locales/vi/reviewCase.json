@@ -106,9 +106,7 @@
       "cta": "Thanh toán {{amount}}",
       "escrow": "Khoản thanh toán được Shared Hub giữ hộ tới khi bạn nghiệm thu.",
       "link": "Mỗi link thanh toán PayOS có hiệu lực 15 phút. Link hết hạn thì bạn tạo link mới, miễn còn trong hạn thanh toán.",
-      "cancel": "Hủy yêu cầu",
-      "balance": "Số dư ví: {{amount}}.",
-      "topUp": "Nạp thêm vào ví"
+      "cancel": "Hủy yêu cầu"
     },
     "CANCELLED_UNPAID": {
       "title": "Yêu cầu đã hủy do chưa thanh toán",
@@ -613,7 +611,16 @@
       "close": "Đóng",
       "done": "Xong"
     },
-    "ledgerEmpty": "Chưa có giao dịch nào."
+    "ledgerEmpty": "Chưa có giao dịch nào.",
+    "refunds": {
+      "title": "Khoản hoàn tiền",
+      "case": "Hồ sơ",
+      "needAccount": "Chờ bạn thêm tài khoản nhận tiền bên dưới",
+      "processing": "Đang xử lý: Shared Hub chuyển trong 2 ngày làm việc sau khi tài khoản được xác minh",
+      "sent": "Đã chuyển khoản {{date}}",
+      "failed": "Chuyển chưa thành công, Shared Hub đang kiểm tra lại",
+      "bankRef": "Mã giao dịch ngân hàng: {{ref}}"
+    }
   },
   "rating": {
     "title": "Đánh giá chuyên gia",

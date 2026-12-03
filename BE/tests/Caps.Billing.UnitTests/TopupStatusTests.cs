@@ -184,6 +184,11 @@ public sealed class TopupStatusTests
         public Task<IReadOnlyList<Escrow>> ListAsync(int skip, int take, CancellationToken ct) =>
             throw new NotSupportedException();
 
+        public Task<IReadOnlyDictionary<Guid, string>> RefundStatusesAsync(
+            IReadOnlyCollection<Guid> reviewCaseIds,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
         public Task AcquireAsync(Guid userId, CancellationToken ct) => Task.CompletedTask;
 
         public Task<ITransaction> BeginTransactionAsync(CancellationToken ct) =>

@@ -100,7 +100,8 @@ public sealed record MyPayoutResponse(
     bool AttemptsExhausted,
     DateTimeOffset CreatedAt,
     DateTimeOffset TransferableFrom,
-    DateTimeOffset? CompletedAt
+    DateTimeOffset? CompletedAt,
+    string? BankRef = null
 )
 {
     public static MyPayoutResponse From(PayoutTransaction x) =>
@@ -115,7 +116,11 @@ public sealed record MyPayoutResponse(
             x.AttemptsExhausted,
             x.CreatedAt,
             x.TransferableFrom,
-            x.CompletedAt
+            x.CompletedAt,
+            // What the client gives their bank to trace a sent transfer
+            x.Status == PayoutStatus.Succeeded
+                ? x.ProviderRef
+                : null
         );
 }
 

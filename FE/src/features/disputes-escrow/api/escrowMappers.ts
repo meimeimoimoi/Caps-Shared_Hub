@@ -9,6 +9,8 @@ export interface EscrowDto {
   status: string
   createdAt: string
   updatedAt: string
+  /** The refund transfer to the client (payout status); null without one */
+  refundStatus?: string | null
 }
 
 // Released credits wait in a PENDING payout, so they read as a scheduled payout here.
@@ -26,7 +28,13 @@ export function toEscrow(e: EscrowDto): Escrow {
     client: e.userId,
     expert: '—',
     amount: e.amount,
-    status: STATUS[e.status] ?? 'PAYOUT_SCHEDULED',
+    // A refunded escrow is closed at once, but the money leaves only when staff send the transfer
+    status:
+      e.status === 'REFUNDED' && e.refundStatus && e.refundStatus !== 'SUCCEEDED'
+        ? e.refundStatus === 'FAILED'
+          ? 'REFUND_FAILED'
+          : 'REFUND_PENDING'
+        : (STATUS[e.status] ?? 'PAYOUT_SCHEDULED'),
     nextAt: e.updatedAt,
     paidAt: e.createdAt,
     payosRef: '—',
