@@ -1,10 +1,7 @@
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import {
-  EXPERT_APPLICATION_PATH,
-  useCapabilities,
-  type Capability,
-} from '@/features/expert-context'
+import { useCapabilities, type Capability } from '@/features/expert-context'
+import { PATHS } from '@/lib/paths'
 
 /**
  * Expert Portal page that needs a capability. ExpertRoute has already loaded the context; an account
@@ -22,7 +19,7 @@ export function RequireCapability({
   // Keep the query string: demo scenarios (?scenario=) live there
   const { search } = useLocation()
   if (!has(capability))
-    return <Navigate to={EXPERT_APPLICATION_PATH + search} replace />
+    return <Navigate to={PATHS.expertApplication + search} replace />
   return <>{children}</>
 }
 
@@ -33,7 +30,7 @@ export function ExpertHome() {
   return (
     <Navigate
       to={
-        (has('cases.work') ? '/expert/overview' : EXPERT_APPLICATION_PATH) +
+        (has('cases.work') ? PATHS.expertOverview : PATHS.expertApplication) +
         search
       }
       replace

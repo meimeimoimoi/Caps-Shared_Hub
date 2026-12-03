@@ -1,3 +1,4 @@
+import { PATHS } from '../../../lib/paths.ts'
 import type { User } from '../types'
 
 /** Permission names issued by the auth service (BE PermissionMatrix, put in the token and /users/me).
@@ -18,9 +19,9 @@ export type PermissionName = (typeof Permission)[keyof typeof Permission]
 
 /** Staff landing pages use the same permissions as their route guards. */
 export function staffHomePath(user: User): string | undefined {
-  if (hasAnyPermission(user, [Permission.UserManage])) return '/admin'
-  if (hasAnyPermission(user, [Permission.KnowledgeManage])) return '/knowledge'
-  if (hasAnyPermission(user, [Permission.ExpertReview])) return '/reviewer'
+  if (hasAnyPermission(user, [Permission.UserManage])) return PATHS.admin
+  if (hasAnyPermission(user, [Permission.KnowledgeManage])) return PATHS.knowledge
+  if (hasAnyPermission(user, [Permission.ExpertReview])) return PATHS.reviewer
   return undefined
 }
 

@@ -14,10 +14,8 @@ import { LanguageToggle as AuthLanguageToggle } from '@/components/ui/layout/lan
 import { hasExpertApplication } from '@/features/expert-context/api/expertContextApi'
 import { RoleChoice } from '@/features/auth/components/RoleChoice'
 import { SignedInRedirect } from '@/features/auth/components/SignedInRedirect'
-import {
-  EXPERT_APPLICATION_PATH,
-  signupDestination,
-} from '@/features/auth/utils/signupRole'
+import { signupDestination } from '@/features/auth/utils/signupRole'
+import { PATHS } from '@/lib/paths'
 
 type WelcomeState = { welcome?: boolean; from?: unknown; fromState?: unknown } | null
 
@@ -46,7 +44,7 @@ export default function WelcomePage() {
   }, [state?.welcome, attempt])
 
   if (!state?.welcome) return <SignedInRedirect />
-  if (check === 'expert') return <Navigate to={EXPERT_APPLICATION_PATH} replace />
+  if (check === 'expert') return <Navigate to={PATHS.expertApplication} replace />
 
   return (
     <main className="login-material relative isolate flex min-h-svh flex-col items-center justify-center overflow-hidden bg-[var(--ui-login-canvas)] px-6 py-12 text-[var(--ui-login-text)] max-sm:pt-20">

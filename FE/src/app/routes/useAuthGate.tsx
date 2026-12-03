@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '@/features/auth'
+import { PATHS } from '@/lib/paths'
 
 /**
  * Shared sign-in gate for every signed-in area: signed out goes to /login and an unverified email
@@ -16,7 +17,7 @@ export function useAuthGate(): ReactElement | null {
   if (isAuthenticated && !pending) return null
   return (
     <Navigate
-      to={isAuthenticated ? '/verify-email' : '/login'}
+      to={isAuthenticated ? PATHS.verifyEmail : PATHS.login}
       replace
       state={{
         from: location.pathname + location.search + location.hash,
