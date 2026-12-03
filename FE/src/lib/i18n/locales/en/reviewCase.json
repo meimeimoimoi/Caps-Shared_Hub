@@ -491,6 +491,23 @@
       "AWAITING_PAYMENT": "Pay",
       "AWAITING_USER_INFORMATION": "Send information",
       "AWAITING_ACCEPTANCE": "Review result"
+    },
+    "charts": {
+      "creditTitle": "Credits by month",
+      "creditHelp": "Credits topped up and used over the last 6 months, from the wallet's 50 most recent movements. Holds that were released or refunded do not count as used.",
+      "topUp": "Topped up",
+      "used": "Used",
+      "creditEmpty": "No credit movements in the last 6 months.",
+      "showTable": "Show data table",
+      "month": "Month",
+      "casesTitle": "Cases by status",
+      "casesEmpty": "You have no review cases yet.",
+      "bucket": {
+        "action": "Needs your action",
+        "inProgress": "In progress",
+        "completed": "Completed",
+        "closed": "Cancelled or closed"
+      }
     }
   },
   "cases": {
@@ -511,13 +528,15 @@
       "fee": "Fee"
     },
     "empty": "No cases in this view.",
-    "emptyAll": "You haven't sent a review request yet."
+    "emptyAll": "You haven't sent a review request yet.",
+    "pagination": "Review case pages"
   },
   "wallet": {
-    "lead": "Credits pay for the AI assistant and draft downloads. Expert review fees are paid separately per case.",
+    "lead": "Credits are the unit you pay with in your Shared Hub wallet, topped up by bank transfer through PayOS. Expert review fees are paid separately per case.",
     "available": "Available credits",
     "held": "On hold",
     "heldHint": "Held when you ask; charged once the question goes to retrieval, released if it is out of scope.",
+    "unitLabel": "credits",
     "unit_one": "{{count, number}} credit",
     "unit_other": "{{count, number}} credits",
     "packages": "Credit packages",
@@ -548,7 +567,7 @@
         "when": "Free, including regeneration"
       }
     },
-    "rates": "Credit pricing",
+    "rates": "Pricing",
     "aiFree": "The AI assistant, drafting and draft export are free with no usage limit. Expert fees are paid by bank transfer for each case.",
     "free": "Free",
     "tbd": "Not set",
@@ -620,7 +639,9 @@
       "sent": "Transferred {{date}}",
       "failed": "The transfer did not go through; Shared Hub is checking it",
       "bankRef": "Bank reference: {{ref}}"
-    }
+    },
+    "packageName_one": "{{count, number}}-credit pack",
+    "packageName_other": "{{count, number}}-credit pack"
   },
   "rating": {
     "title": "Rate the expert",
