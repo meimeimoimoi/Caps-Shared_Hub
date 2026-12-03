@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { BankAccountsSection } from '@/features/bank-accounts/components/BankAccountsSection'
+import '@/app/layouts/expert/expert-theme.css'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { Link } from 'react-router-dom'
 import { ShieldCheck } from 'lucide-react'
@@ -99,6 +101,14 @@ export default function WalletPage() {
           </p>
         </div>
       </section>
+
+      {/* Case fees are paid by bank, so refunds go back by transfer to the client's default account.
+          The section is the experts' one: it takes its look from the expert theme, without its page layout */}
+      {!isExpertDemo && (
+        <div className="expert-portal !block !min-h-0 !bg-transparent">
+          <BankAccountsSection />
+        </div>
+      )}
 
       <div className="mt-10 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-10">

@@ -173,9 +173,9 @@
       "status": {
         "accepted": "The expert accepted your case and started the review.",
         "answered": "The client answered your question; the case goes on.",
-        "EXPERT_DECLINED": "The expert did not take your case. The fee is back in your wallet.",
-        "expertWithdrew": "The expert stopped reviewing your case before delivering. The fee is back in your wallet.",
-        "EXPERT_TIMEOUT": "The expert did not answer in time. The fee is back in your wallet.",
+        "EXPERT_DECLINED": "The expert did not take your case. The fee will be refunded by bank transfer.",
+        "expertWithdrew": "The expert stopped reviewing your case before delivering. The fee will be refunded by bank transfer.",
+        "EXPERT_TIMEOUT": "The expert did not answer in time. The fee will be refunded by bank transfer.",
         "AWAITING_ACCEPTANCE": "The expert delivered the result. Accept it or raise a dispute before the deadline.",
         "COMPLETED": "The client accepted the review result.",
         "AUTO_CONFIRMED": "The review result was accepted automatically.",
@@ -184,7 +184,7 @@
         "RESOLVED": "An admin decided the dispute.",
         "TERMINATED": "The case ended because the requested information did not arrive in time.",
         "WITHDRAWN": "The client withdrew the review request; the fee was refunded to the client.",
-        "withdrawnClient": "You withdrew your review request. The full fee was refunded to your wallet."
+        "withdrawnClient": "You withdrew your review request. The full fee will be refunded by bank transfer."
       },
       "acceptanceDue": "Your review result confirms itself soon. Accept it or report a problem before the deadline.",
       "extensionRequested": "The expert asks for {{days}} more working days to deliver. Accept or decline before the deadline; if you do not answer, the deadline stays.",

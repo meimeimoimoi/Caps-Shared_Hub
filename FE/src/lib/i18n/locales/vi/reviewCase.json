@@ -420,12 +420,7 @@
     "consentRequired": "Xác nhận điều khoản để gửi yêu cầu.",
     "submit": "Gửi yêu cầu thẩm định",
     "sending": "Đang gửi…",
-    "submitHold": "Gửi yêu cầu thẩm định và giữ {{amount}}",
-    "balance": "Số dư ví",
-    "hold": "Sẽ giữ hộ",
-    "remaining": "Còn lại sau khi giữ",
-    "shortfall": "Ví còn thiếu {{amount}} để giữ phí thẩm định.",
-    "toWallet": "Đến Ví",
+    "submitHold": "Gửi yêu cầu và thanh toán {{amount}}",
     "summary": "Tóm tắt yêu cầu",
     "priceOnRequest": "Báo giá sau",
     "nextTitle": "Điều gì xảy ra tiếp theo",
@@ -446,6 +441,7 @@
       "dispute": "Khiếu nại được quản trị viên chấp thuận: bạn được hoàn {{amount}}."
     },
     "upload": {
+      "remove": "Gỡ {{name}} khỏi yêu cầu",
       "title": "Hoặc tải lên tài liệu bạn có sẵn",
       "periodStart": "Kỳ tính thuế từ ngày",
       "periodEnd": "Đến ngày",
@@ -555,7 +551,7 @@
       }
     },
     "rates": "Bảng giá credit",
-    "aiFree": "Hỏi trợ lý AI, soạn và xuất bản nháp miễn phí, không giới hạn số lần. Credit chỉ dùng để trả phí thuê chuyên gia.",
+    "aiFree": "Hỏi trợ lý AI, soạn và xuất bản nháp miễn phí, không giới hạn số lần. Phí thuê chuyên gia thanh toán bằng chuyển khoản cho từng hồ sơ.",
     "free": "Miễn phí",
     "tbd": "Chưa chốt",
     "rateCols": {
@@ -609,6 +605,8 @@
       "copy": "Sao chép {{field}}",
       "waiting": "Đang chờ PayOS xác nhận. Credit được cộng ngay khi nhận được tiền; chuyển khoản tay thì giữ đúng nội dung chuyển khoản.",
       "paid": "Đã nhận thanh toán, credit đã được cộng vào ví.",
+      "casePaid": "Đã nhận thanh toán. Phí được Shared Hub giữ hộ tới khi bạn nghiệm thu.",
+      "caseWaiting": "Đang chờ PayOS xác nhận. Hồ sơ được gửi tới chuyên gia ngay khi nhận được tiền; chuyển khoản tay thì giữ đúng nội dung chuyển khoản.",
       "failed": "Không tạo được giao dịch. Vui lòng tạo thanh toán mới.",
       "expired": "Thanh toán đã hết hạn. Nếu bạn đã chuyển khoản, credit vẫn được cộng khi PayOS xác nhận.",
       "again": "Tạo thanh toán mới",
@@ -639,6 +637,7 @@
     "REPORT_REASON_INVALID": "Mô tả từ 20 đến 2.000 ký tự.",
     "failed": "Không thực hiện được. Vui lòng thử lại.",
     "INSUFFICIENT_CREDITS": "Số dư ví không đủ. Hãy nạp thêm credit rồi thanh toán lại.",
+    "CASE_PAYMENT_PENDING": "Chưa nhận được tiền thanh toán của hồ sơ. Hãy thanh toán qua mã QR PayOS rồi thử lại.",
     "CASE_STATUS_INVALID": "Hồ sơ đã chuyển sang bước khác. Tải lại trang để xem trạng thái mới.",
     "CASE_DEADLINE_PASSED": "Đã quá hạn cho thao tác này.",
     "REVIEW_CASE_NOT_FOUND": "Không tìm thấy hồ sơ.",
@@ -701,21 +700,21 @@
         "body": "Khoản phí đã được giữ hộ. Chuyên gia có 1 ngày làm việc để nhận hoặc từ chối; nếu không nhận, bạn được hoàn 100%."
       },
       "DECLINED_BY_EXPERT": {
-        "body": "Toàn bộ phí đã được hoàn vào ví của bạn. Bạn có thể gửi hồ sơ này cho chuyên gia khác trên Sàn."
+        "body": "Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Ví. Bạn có thể gửi hồ sơ này cho chuyên gia khác trên Sàn."
       },
       "EXPERT_RESPONSE_TIMEOUT": {
-        "body": "Yêu cầu đã tự đóng và toàn bộ phí đã được hoàn vào ví của bạn."
+        "body": "Yêu cầu đã tự đóng và toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Ví."
       },
       "WITHDRAWN": {
-        "body": "Yêu cầu đã đóng trước khi chuyên gia nhận và toàn bộ phí đã được hoàn vào ví của bạn."
+        "body": "Yêu cầu đã đóng trước khi chuyên gia nhận và toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Ví."
       },
       "EXPERT_WITHDREW": {
         "title": "{{name}} đã dừng thẩm định hồ sơ",
-        "body": "Chuyên gia dừng trước khi giao kết quả. Toàn bộ phí đã được hoàn vào ví của bạn."
+        "body": "Chuyên gia dừng trước khi giao kết quả. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Ví."
       },
       "AWAITING_PAYMENT": {
         "body": "Thanh toán trong 15 phút để gửi yêu cầu tới {{name}}. Quá hạn, yêu cầu tự hủy và bạn không bị trừ tiền.",
-        "method": "Trừ từ số dư ví"
+        "method": "Chuyển khoản qua PayOS"
       },
       "CANCELLED_UNPAID": {
         "body": "Hạn thanh toán 15 phút đã hết và bạn không bị trừ tiền."

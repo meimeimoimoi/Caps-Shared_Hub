@@ -281,7 +281,7 @@ export function TopupDialog({
       }
     >
       {paid ? (
-        <Outcome tone="success">{t('wallet.topup.paid')}</Outcome>
+        <Outcome tone="success">{t(casePayment ? 'wallet.topup.casePaid' : 'wallet.topup.paid')}</Outcome>
       ) : ended ? (
         <Outcome tone="danger">
           {status === 'FAILED'
@@ -366,7 +366,7 @@ export function TopupDialog({
               aria-hidden="true"
               className="text-accent-text mt-0.5 flex-none animate-spin motion-reduce:animate-none"
             />
-            {t('wallet.topup.waiting')}
+            {t(casePayment ? 'wallet.topup.caseWaiting' : 'wallet.topup.waiting')}
           </p>
         </div>
       )}

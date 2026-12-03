@@ -9,8 +9,10 @@ import {
   FilePlus2,
   ShieldCheck,
   Upload,
+  X,
 } from 'lucide-react'
 import { FormField } from '@/components/ui/forms/form-field'
+import { DatePicker } from '@/components/ui/forms/date-picker'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { usePublicExpert } from '@/features/marketplace/hooks/useMarketplace'
 import { FilePicker, Initials } from '@/features/review-case/components/CaseUi'
@@ -30,11 +32,10 @@ import {
 import { reviewCaseKeys, useCaseError } from '@/features/review-case/hooks/useReviewCases'
 import { ApiError } from '@/lib/api-client'
 import { isExpertDemo } from '@/lib/expert-data-source'
-import { useCreditOverview } from '@/features/credits/hooks/useCreditOverview'
 import { cn } from '@/lib/utils'
 
 /* Flow 5, step 1: sends a review request to the expert chosen on the marketplace.
- * The case starts AWAITING_PAYMENT and the client pays right away from the wallet. */
+ * The case starts AWAITING_PAYMENT and the client pays its fee by bank transfer (PayOS QR) on the case page. */
 
 // The backend's open statuses (ReviewCase.OpenStatuses): a document with such a case cannot be booked again
 const OPEN_CASE_STATUSES = new Set([
@@ -173,12 +174,7 @@ export default function ReviewRequestPage() {
   const draftError = submitted && !draftId
   const consentError = submitted && !consent
   const scopeError = !isExpertDemo && submitted && !scope.trim()
-  // Billing holds the fee from this wallet balance, so the client sees it before sending
-  const credits = useCreditOverview()
   const fee = service?.price == null ? null : Number(service.price)
-  const balance = isExpertDemo ? undefined : credits.data?.wallet.balance
-  const remaining = balance != null && fee != null ? balance - fee : null
-  const shortfall = remaining != null && remaining < 0
 
   usePageTitle(t('request.title'))
 
@@ -207,7 +203,7 @@ export default function ReviewRequestPage() {
   const submit = (e: FormEvent) => {
     e.preventDefault()
     setSubmitted(true)
-    if (!draftId || !consent || shortfall) return
+    if (!draftId || !consent) return
     if (isExpertDemo) return navigate(`/cases/${DEMO_CASES[0].id}`)
     const chosen = drafts.find((d) => d.id === draftId)
     const chosenDocument =
@@ -375,6 +371,23 @@ export default function ReviewRequestPage() {
                             </>
                           )}
                         </span>
+                        {/* A file picked by mistake: take it off this request before sending. It stays among the
+                            client's documents, since there is no document delete yet */}
+                        {uploaded?.id === d.id && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault()
+                              setUploaded(null)
+                              setDraftId('')
+                            }}
+                            aria-label={t('request.upload.remove', { name: d.name })}
+                            title={t('request.upload.remove', { name: d.name })}
+                            className="btn btn-ghost !min-h-0 ml-auto shrink-0 !p-1.5"
+                          >
+                            <X size={16} aria-hidden="true" />
+                          </button>
+                        )}
                       </label>
                     ))}
                     {listed.length > 0 && (
@@ -498,25 +511,30 @@ export default function ReviewRequestPage() {
                       {t('request.upload.title')}
                     </p>
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <label className="text-fg text-sm">
-                        {t('request.upload.periodStart')}
-                        <input
-                          type="date"
+                      {/* The app's own calendar (Vietnamese, dd/mm/yyyy), not the browser's; a tax period may end in the future */}
+                      <div className="text-fg space-y-1 text-sm">
+                        <label htmlFor={`${id}-period-start`}>{t('request.upload.periodStart')}</label>
+                        <DatePicker
+                          id={`${id}-period-start`}
+                          name="periodStart"
+                          errorId={`${id}-period-start-error`}
+                          max={periodEnd || null}
                           value={periodStart}
-                          onChange={(e) => setPeriodStart(e.target.value)}
-                          className={cn(fieldClass, 'mt-1')}
+                          onChange={setPeriodStart}
                         />
-                      </label>
-                      <label className="text-fg text-sm">
-                        {t('request.upload.periodEnd')}
-                        <input
-                          type="date"
+                      </div>
+                      <div className="text-fg space-y-1 text-sm">
+                        <label htmlFor={`${id}-period-end`}>{t('request.upload.periodEnd')}</label>
+                        <DatePicker
+                          id={`${id}-period-end`}
+                          name="periodEnd"
+                          errorId={`${id}-period-end-error`}
+                          min={periodStart || undefined}
+                          max={null}
                           value={periodEnd}
-                          min={periodStart}
-                          onChange={(e) => setPeriodEnd(e.target.value)}
-                          className={cn(fieldClass, 'mt-1')}
+                          onChange={setPeriodEnd}
                         />
-                      </label>
+                      </div>
                     </div>
                     <label
                       {...drop.props}
@@ -671,23 +689,10 @@ export default function ReviewRequestPage() {
                   {sendError}
                 </p>
               )}
-              {shortfall && remaining != null && (
-                <p
-                  id={`${id}-shortfall`}
-                  role="alert"
-                  className="text-danger mt-8 text-sm"
-                >
-                  {t('request.shortfall', { amount: f.money(-remaining) })}{' '}
-                  <Link to="/wallet" className="font-semibold underline">
-                    {t('request.toWallet')}
-                  </Link>
-                </p>
-              )}
               <button
                 type="submit"
-                disabled={sending || shortfall}
+                disabled={sending}
                 aria-busy={sending}
-                aria-describedby={shortfall ? `${id}-shortfall` : undefined}
                 className="btn btn-press btn-primary mt-8 disabled:opacity-60 max-sm:w-full"
               >
                 {sending
@@ -732,38 +737,6 @@ export default function ReviewRequestPage() {
                         : f.money(Number(service.price))}
                     </dd>
                   </div>
-                  {balance != null && fee != null && remaining != null && (
-                    <>
-                      <div className="flex items-baseline justify-between gap-4">
-                        <dt className="text-fg-muted">
-                          {t('request.balance')}
-                        </dt>
-                        <dd className="num text-fg-strong">
-                          {f.money(balance)}
-                        </dd>
-                      </div>
-                      <div className="flex items-baseline justify-between gap-4">
-                        <dt className="text-fg-muted">{t('request.hold')}</dt>
-                        <dd className="num text-fg-strong">
-                          {'\u2212'}
-                          {f.money(fee)}
-                        </dd>
-                      </div>
-                      <div className="border-border-subtle flex items-baseline justify-between gap-4 border-t pt-3">
-                        <dt className="text-fg-strong font-semibold">
-                          {t('request.remaining')}
-                        </dt>
-                        <dd
-                          className={cn(
-                            'num font-semibold',
-                            shortfall ? 'text-danger' : 'text-fg-strong'
-                          )}
-                        >
-                          {f.money(remaining)}
-                        </dd>
-                      </div>
-                    </>
-                  )}
                 </dl>
               </section>
 
