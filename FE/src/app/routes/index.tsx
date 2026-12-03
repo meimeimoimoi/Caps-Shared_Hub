@@ -463,14 +463,7 @@ const router = createBrowserRouter(
         <Route path="/expert" element={<ExpertLayout />}>
           <Route index element={<ExpertHome />} />
           {/* The applicant's own application and review progress; signing up happens at /register */}
-          <Route
-            path="application"
-            element={
-              <ProtectedRoute>
-                <ExpertApplicationPage />
-              </ProtectedRoute>
-            }
-          />
+          <Route path="application" element={<ExpertApplicationPage />} />
           {/* Gate 2: service registration and competency evidence, open to every applicant */}
           <Route path="qualifications" element={<ExpertQualificationsPage />} />
           <Route
