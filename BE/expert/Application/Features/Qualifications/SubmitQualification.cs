@@ -3,6 +3,7 @@ using Caps.Expert.Application.Abstractions;
 using Caps.Expert.Application.Common;
 using Caps.Expert.Application.DTOs.Responses;
 using Caps.Expert.Domain;
+using Caps.Expert.Domain.Applications;
 
 namespace Caps.Expert.Application.Features.Qualifications;
 
@@ -13,6 +14,8 @@ public sealed record SubmitQualificationCommand(Applicant Applicant, Guid Qualif
 public sealed class SubmitQualificationHandler(
     IApplicantLock locks,
     IQualificationRepository qualifications,
+    IExpertApplicationRepository applications,
+    IReviewClaimEventRepository claimEvents,
     ICompetencyEvidenceRepository competencyEvidence,
     IQualificationDescriber describer,
     IUnitOfWork unitOfWork,
@@ -34,9 +37,19 @@ public sealed class SubmitQualificationHandler(
             ?? throw ExpertErrors.QualificationNotFound();
         var links = await competencyEvidence.ListLinksAsync(qualification.Id, ct);
         var tiedFiles = links.Select(x => x.EvidenceId).Distinct().Count();
-        qualifications.AddEvent(
-            qualification.Submit(applicant.UserId, tiedFiles, clock.GetUtcNow())
+        var now = clock.GetUtcNow();
+        qualifications.AddEvent(qualification.Submit(applicant.UserId, tiedFiles, now));
+        // The reviewer who passed Gate 1 gets Gate 2 first, so one person follows the expert
+        var gate1Decision = (
+            await applications.ListEventsAsync(qualification.ApplicationId, ct)
+        ).LastOrDefault(x => x.ToStatus == ExpertApplicationStatus.Eligible);
+        var assigned = qualification.AssignToGate1Reviewer(
+            gate1Decision?.ActorUserId,
+            applicant.UserId,
+            now
         );
+        if (assigned != null)
+            claimEvents.Add(assigned);
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         // The qualification joins the Gate 2 queue

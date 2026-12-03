@@ -1697,6 +1697,7 @@
       "claim": "Claimed the review",
       "claimAfterExpiry": "Claimed the review after {{previous}}'s hold expired",
       "release": "Returned the review to the queue",
+      "assign": "Assigned to {{holder}}, who reviewed Gate 1",
       "reassign": "Handed the review to {{holder}}: {{reason}}"
     },
     "errors": {

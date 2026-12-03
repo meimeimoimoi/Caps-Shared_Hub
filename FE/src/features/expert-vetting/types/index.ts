@@ -212,7 +212,7 @@ export interface ReviewClaim {
 
 /** One change of a review's claim: CLAIM with a previous holder means that holder's claim had expired */
 export interface ReviewClaimEvent {
-  action: 'CLAIM' | 'RELEASE' | 'REASSIGN'
+  action: 'CLAIM' | 'ASSIGN' | 'RELEASE' | 'REASSIGN'
   actorUserId: string
   actorEmail: string | null
   holderUserId: string | null
