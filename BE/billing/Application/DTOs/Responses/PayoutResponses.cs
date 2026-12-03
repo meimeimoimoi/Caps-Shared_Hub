@@ -128,3 +128,14 @@ public sealed record MyPayoutPageResponse(
     long PaidAmount,
     long UnsentAmount
 );
+
+/// <summary>Someone the payout table holds orders for: an expert's payouts or a client's refunds.</summary>
+/// <param name="HolderName">Account holder of their latest bank snapshot; null before they added an account.</param>
+/// <param name="Unsent">Orders still to send (PENDING or FAILED).</param>
+public sealed record PayoutRecipientResponse(
+    Guid RecipientUserId,
+    string PayoutType,
+    string? HolderName,
+    int Total,
+    int Unsent
+);

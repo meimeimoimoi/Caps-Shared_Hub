@@ -806,6 +806,10 @@ public sealed class PayoutTransferTests
             CancellationToken ct
         ) => throw new NotSupportedException();
 
+        public Task<IReadOnlyList<PayoutRecipientResponse>> ListRecipientsAsync(
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
         public Task<IReadOnlyList<Guid>> ListUnsentIdsForAsync(
             Guid recipientUserId,
             CancellationToken ct

@@ -1,3 +1,4 @@
+using Caps.Billing.Application.DTOs.Responses;
 using Caps.Billing.Domain;
 
 namespace Caps.Billing.Application.Abstractions;
@@ -49,4 +50,7 @@ public interface IPayoutRepository
 
     /// <summary>Ids of the recipient's PENDING or FAILED payouts, untracked, so each can then be locked fresh.</summary>
     Task<IReadOnlyList<Guid>> ListUnsentIdsForAsync(Guid recipientUserId, CancellationToken ct);
+
+    /// <summary>Everyone with at least one payout, per kind, for the staff filter.</summary>
+    Task<IReadOnlyList<PayoutRecipientResponse>> ListRecipientsAsync(CancellationToken ct);
 }

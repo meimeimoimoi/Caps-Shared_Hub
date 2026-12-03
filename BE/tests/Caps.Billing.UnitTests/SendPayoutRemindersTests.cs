@@ -1,4 +1,5 @@
 using Caps.Billing.Application.Abstractions;
+using Caps.Billing.Application.DTOs.Responses;
 using Caps.Billing.Application.Features.Payouts;
 using Caps.Billing.Domain;
 using Caps.Common.Application;
@@ -179,6 +180,10 @@ public sealed class SendPayoutRemindersTests
 
         public Task<IReadOnlyList<PayoutTransaction>> ListUnsentForAsync(
             Guid recipientUserId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<PayoutRecipientResponse>> ListRecipientsAsync(
             CancellationToken ct
         ) => throw new NotSupportedException();
 
