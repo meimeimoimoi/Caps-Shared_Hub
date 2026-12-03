@@ -1,9 +1,8 @@
 import { HomeBackToTop } from './HomeBackToTop'
 import { PublicFooter } from '@/components/ui/layout/public-footer'
 import { HomeHero } from './HomeHero'
+import { useWorkspaceHome } from '@/features/auth/hooks/useWorkspaceHome'
 import { PublicNavigation } from '@/components/ui/layout/public-navigation'
-import { useAuthStore } from '@/features/auth/store/authStore'
-import { DEFAULT_HOME } from '@/features/auth/utils/returnPath'
 import { FinalSection } from './FinalSection'
 import { FaqSection } from './FaqSection'
 import { EscrowSection } from './EscrowSection'
@@ -17,6 +16,7 @@ import { useHomeMotion } from '../hooks/useHomeMotion'
 import '@/styles/public-site.css'
 export function HomeLanding() {
   const { t } = useTranslation('home')
+  const workspace = useWorkspaceHome()
   const root = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
   useEffect(() => {
@@ -40,9 +40,7 @@ export function HomeLanding() {
         {t('skip')}
       </a>
       <div className="env" aria-hidden="true"></div>
-      <PublicNavigation
-        appHref={useAuthStore((s) => s.token) ? DEFAULT_HOME : undefined}
-      />
+      <PublicNavigation appHref={workspace.appHref} customerLinks={!workspace.staff} />
       <HomeHero onAskAi={askAi} />
 
       <main id="main" tabIndex={-1}>

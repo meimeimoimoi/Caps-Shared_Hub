@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PublicFooter } from '@/components/ui/layout/public-footer'
+import { useWorkspaceHome } from '@/features/auth/hooks/useWorkspaceHome'
 import { PublicNavigation } from '@/components/ui/layout/public-navigation'
-import { useAuthStore } from '@/features/auth/store/authStore'
-import { DEFAULT_HOME } from '@/features/auth/utils/returnPath'
 import '@/styles/public-site.css'
 import '../styles/marketplace.css'
 
@@ -17,15 +16,14 @@ export function MarketplaceFrame({
   children: ReactNode
 }) {
   const { t } = useTranslation('marketplace')
+  const workspace = useWorkspaceHome()
   return (
     <div id="shub-home" className="mk">
       <a className="skip" href={`#${skipTarget}`}>
         {t('skip')}
       </a>
       <div className="env" aria-hidden="true" />
-      <PublicNavigation
-        appHref={useAuthStore((s) => s.token) ? DEFAULT_HOME : undefined}
-      />
+      <PublicNavigation appHref={workspace.appHref} customerLinks={!workspace.staff} />
       {children}
       <PublicFooter anchorBase="/" />
     </div>
