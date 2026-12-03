@@ -16,6 +16,12 @@
   background: var(--ui-public-selection);
   color: inherit;
 }
+/* On the dark header, `inherit` resolves to the default dark text, so selected text sank into the
+   background; keep it light on a stronger accent tint there */
+#shub-home.mk .mk-head ::selection {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--text-primary);
+}
 #shub-home.mk .wrap {
   max-width: var(--maxw);
   margin: 0 auto;
@@ -102,7 +108,7 @@
   border-left: 0;
 }
 #shub-home.mk .mk-proof dt {
-  font-family: var(--f-mono);
+  font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 600;
   color: var(--accent);
@@ -226,9 +232,9 @@
   outline-offset: -4px;
 }
 #shub-home.mk .mk-service-name {
-  font-family: var(--f-display);
+  font-family: var(--font-serif);
   font-size: 23px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.2;
 }
 #shub-home.mk .mk-service-desc {
@@ -261,7 +267,7 @@
   transition: color 0.45s var(--ease-out);
 }
 #shub-home.mk .mk-service-facts b {
-  font-family: var(--f-mono);
+  font-family: var(--font-sans);
   font-size: 18px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -450,10 +456,16 @@
   font-weight: 500;
   cursor: pointer;
 }
+/* The input covers the whole label: a mouse click lands on the input itself, so the browser does not
+   treat it as keyboard focus and the focus ring only appears when tabbing */
 #shub-home.mk .mk-switch input {
   position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
   opacity: 0;
-  pointer-events: none;
+  cursor: pointer;
 }
 #shub-home.mk .mk-switch-track {
   position: relative;
@@ -483,12 +495,27 @@
   transform: translateX(16px);
 }
 
+/* Shared pager at the foot of the expert list: map its app-theme tokens onto the marketplace paper */
+#shub-home.mk .mk-sheet .shared-pagination {
+  --pager-surface: var(--sheet);
+  --pager-ink: var(--ink);
+  --pager-muted: var(--ink-2);
+  --pager-line: var(--rule-soft);
+  --pager-hover: var(--paper);
+  --ui-accent: var(--accent-ink);
+  --ui-on-accent: var(--ui-public-surface);
+  border-radius: 0 0 18px 18px;
+}
+/* Space between the toolbar and the list; the summary line only shows while filtering */
+#shub-home.mk .mk-tools {
+  margin-bottom: 20px;
+}
 #shub-home.mk .mk-summary {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 18px;
-  margin: 28px 2px 14px;
+  margin: -6px 2px 14px;
   font-size: 15px;
   color: var(--ink-2);
 }
@@ -586,9 +613,9 @@
   border-radius: 50%;
   background: var(--canvas);
   color: var(--accent);
-  font-family: var(--f-display);
+  font-family: var(--font-serif);
   font-size: 19px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.02em;
   object-fit: cover;
 }
@@ -641,7 +668,7 @@
   fill: var(--accent);
 }
 #shub-home.mk .mk-rating b {
-  font-family: var(--f-mono);
+  font-family: var(--font-sans);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -763,7 +790,7 @@
   margin: 0;
 }
 #shub-home.mk .mk-num-lg {
-  font-family: var(--f-mono);
+  font-family: var(--font-sans);
   font-size: 20px;
   font-weight: 600;
   line-height: 1.25;
@@ -991,8 +1018,10 @@
 
 /* Dải chỉ số: số trước, nhãn sau */
 #shub-home.mk .mk-stats {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  max-width: 880px;
   gap: 20px 0;
   margin: 40px 0 0;
   padding-top: 28px;
@@ -1019,17 +1048,19 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 34px;
+  /* Same height for numbers and text values so every label lines up */
+  min-height: 40px;
   margin: 0;
-  font-family: var(--f-mono);
+  font-family: var(--font-sans);
   font-size: 28px;
+  line-height: 1.15;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
   color: var(--text-primary);
 }
 #shub-home.mk .mk-stats .mk-stat-text dd {
-  font-family: var(--f-body);
+  font-family: var(--font-sans);
   font-size: 17px;
   letter-spacing: 0;
 }
@@ -1038,42 +1069,75 @@
   fill: var(--accent);
 }
 
-/* Thân trang */
+/* Page body: both columns stretch to one height so the last cards end on the same line.
+   The About sheet and the request panel absorb any difference in height. */
 #shub-home.mk .mk-profile {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
-  /* Hàng 1: cột chính + khung gửi yêu cầu (kéo bằng nhau nên đáy trùng nhau); hàng 2: thẻ chủ đề */
-  grid-template-areas:
-    'main request'
-    '. topics';
   align-items: stretch;
-  gap: 20px clamp(32px, 5vw, 72px);
+  gap: 32px clamp(32px, 5vw, 64px);
   padding-top: clamp(28px, 4vw, 48px);
-}
-#shub-home.mk .mk-profile-body {
-  grid-area: main;
-}
-#shub-home.mk .mk-request {
-  grid-area: request;
-}
-#shub-home.mk .mk-side-card {
-  grid-area: topics;
-  align-self: start;
 }
 #shub-home.mk .mk-profile-body {
   display: flex;
   flex-direction: column;
-  gap: clamp(48px, 5vw, 64px);
+  gap: clamp(36px, 4vw, 48px);
   min-width: 0;
 }
-/* Cột chính ngắn hơn khung gửi yêu cầu: phần dư dồn lên trên mục cuối,
-   để thẻ dịch vụ cuối luôn chạm đúng đáy khung bên cạnh */
-#shub-home.mk .mk-profile-body > section + section:last-child {
-  margin-top: auto;
+#shub-home.mk .mk-profile-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+#shub-home.mk .mk-profile-side > .mk-request {
+  flex: 1 1 auto;
 }
 #shub-home.mk .mk-profile-body h2 {
   margin-bottom: 14px;
   font-size: 30px;
+}
+#shub-home.mk .mk-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+#shub-home.mk .mk-section-title h2 {
+  margin-bottom: 0;
+}
+/* About: one sheet holding bio, highlights and topics */
+#shub-home.mk .mk-about {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  padding: clamp(22px, 3vw, 32px);
+  border-radius: 20px;
+  background: var(--sheet);
+  box-shadow:
+    0 1px 2px var(--ui-public-shadow-contact),
+    0 16px 36px -28px var(--ui-public-shadow-panel-hover);
+}
+/* Topics sit at the foot of the sheet, so extra height opens up above them, not below */
+#shub-home.mk .mk-about-topics {
+  margin-top: auto;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule-soft);
+}
+#shub-home.mk .mk-about > :has(+ .mk-about-topics) {
+  margin-bottom: 24px;
+}
+#shub-home.mk .mk-about-topics h3 {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+#shub-home.mk .mk-about-topics .mk-topics {
+  margin-top: 10px;
+}
+#shub-home.mk .mk-about-topics .mk-topics li {
+  padding: 6px 12px;
+  font-size: 14px;
 }
 #shub-home.mk .mk-prose {
   max-width: 66ch;
@@ -1108,7 +1172,7 @@
   display: grid;
   gap: 12px;
   min-width: 0;
-  margin: 20px 0 0;
+  margin: 0;
   padding: 0;
   border: 0;
 }
@@ -1137,7 +1201,8 @@
     inset 0 0 0 1px var(--ui-public-shadow-soft),
     0 12px 28px -20px var(--ui-public-shadow-strong);
 }
-#shub-home.mk .mk-offer[data-on='true'] {
+#shub-home.mk .mk-offer[data-on='true'],
+#shub-home.mk .mk-offer[data-on='true']:hover {
   box-shadow:
     inset 0 0 0 2px var(--accent-ink),
     0 16px 32px -22px var(--ui-public-accent-line);
@@ -1165,9 +1230,9 @@
   min-width: 0;
 }
 #shub-home.mk .mk-offer-name {
-  font-family: var(--f-display);
+  font-family: var(--font-serif);
   font-size: 21px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.25;
   color: var(--ink);
 }
@@ -1193,7 +1258,7 @@
   text-align: right;
 }
 #shub-home.mk .mk-offer-price b {
-  font-family: var(--f-mono);
+  font-family: var(--font-sans);
   font-size: 22px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1213,23 +1278,6 @@
 #shub-home.mk .mk-offer[data-approved='false'] .mk-offer-name,
 #shub-home.mk .mk-offer[data-approved='false'] .mk-offer-desc {
   color: var(--ui-public-text-subtle);
-}
-
-/* Cột phụ */
-#shub-home.mk .mk-side-card {
-  padding: 24px 28px 26px;
-  border-radius: 20px;
-  background: var(--sheet);
-  box-shadow:
-    0 1px 2px var(--ui-public-shadow-contact),
-    0 16px 36px -28px var(--ui-public-shadow-panel-hover);
-}
-#shub-home.mk .mk-side-card h2 {
-  font-size: 19px;
-}
-#shub-home.mk .mk-side-card .mk-topics li {
-  padding: 6px 12px;
-  font-size: 14px;
 }
 
 /* Khung gửi yêu cầu */
@@ -1260,10 +1308,12 @@
   right: 0;
   width: auto;
 }
+/* Fee on top, then delivery and status as small labelled cells side by side */
 #shub-home.mk .mk-quote {
   display: grid;
-  gap: 2px;
+  gap: 4px;
   padding: 20px;
+  border: 1px solid var(--rule-soft);
   border-radius: 14px;
   background: var(--paper);
 }
@@ -1273,41 +1323,42 @@
   color: var(--ink-2);
 }
 #shub-home.mk .mk-quote-fee {
-  font-family: var(--f-mono);
+  font-family: var(--font-sans);
   font-size: 34px;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
   color: var(--ink);
 }
 #shub-home.mk .mk-quote dl {
   display: grid;
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 14px 20px;
   margin: 14px 0 0;
   padding-top: 14px;
   border-top: 1px solid var(--rule);
 }
 #shub-home.mk .mk-quote dl > div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
+  display: grid;
+  align-content: start;
+  gap: 6px;
 }
 #shub-home.mk .mk-quote dt {
-  flex: none;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 #shub-home.mk .mk-quote dd {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
-  text-align: right;
+  color: var(--ink);
 }
 #shub-home.mk .mk-quote dd .mk-avail {
-  text-align: left;
   font-weight: 400;
+}
+#shub-home.mk .mk-quote dd .mk-avail-text small {
+  font-size: 13px;
 }
 #shub-home.mk .mk-btn-lg {
   min-height: 52px;
@@ -1316,7 +1367,9 @@
 #shub-home.mk .mk-lock {
   display: flex;
   gap: 8px;
-  margin-top: -6px;
+  /* Even line lengths instead of leaving one or two words alone on the last line */
+  text-wrap: balance;
+  margin-top: -8px;
   font-size: 13px;
   line-height: 1.5;
   color: var(--ink-2);
@@ -1331,14 +1384,13 @@
   border-top: 1px solid var(--rule-soft);
 }
 #shub-home.mk .mk-next h3 {
-  font-family: var(--f-body);
+  font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 600;
   color: var(--ink);
 }
 #shub-home.mk .mk-next ol {
   display: grid;
-  gap: 12px;
   margin: 14px 0 0;
   padding: 0;
   list-style: none;
@@ -1347,33 +1399,40 @@
   line-height: 1.5;
   color: var(--ink-2);
 }
+/* Vertical timeline: numbered dots joined by one continuous line */
 #shub-home.mk .mk-next li {
   position: relative;
-  padding-left: 34px;
+  min-height: 24px;
+  padding: 1px 0 16px 36px;
   counter-increment: step;
+}
+#shub-home.mk .mk-next li:last-child {
+  padding-bottom: 0;
 }
 #shub-home.mk .mk-next li::before {
   content: counter(step);
   position: absolute;
   left: 0;
-  top: -1px;
+  top: 0;
+  z-index: 1;
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--rule);
   border-radius: 50%;
-  background: var(--paper);
+  background: var(--sheet);
   color: var(--ink);
-  font-family: var(--f-mono);
+  font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 600;
 }
-#shub-home.mk .mk-next li + li::after {
+#shub-home.mk .mk-next li:not(:last-child)::after {
   content: '';
   position: absolute;
-  left: 10.5px;
-  top: -12px;
-  height: 11px;
+  left: 11.5px;
+  top: 24px;
+  bottom: 0;
   border-left: 1px solid var(--rule);
 }
 
@@ -1425,7 +1484,7 @@
   padding: 4px 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  font-family: var(--f-mono);
+  font-family: var(--font-sans);
   font-size: 13px;
   color: var(--text-secondary);
 }
@@ -1545,11 +1604,10 @@
   }
   #shub-home.mk .mk-profile {
     grid-template-columns: 1fr;
-    grid-template-areas:
-      'main'
-      'request'
-      'topics';
     row-gap: 32px;
+  }
+  #shub-home.mk .mk-profile-side {
+    position: static;
   }
 }
 @media (max-width: 860px) {
@@ -1697,6 +1755,7 @@
 @media (max-width: 600px) {
   #shub-home.mk .mk-stats {
     display: grid;
+    grid-auto-flow: row;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 20px 12px;
     margin-top: 28px;
@@ -1774,15 +1833,16 @@
 ::view-transition-new(root) {
   animation: none;
 }
+/* Kept short: the page does not take clicks while a view transition runs */
 ::view-transition-group(*) {
-  animation-duration: 0.5s;
+  animation-duration: 0.28s;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 ::view-transition-new(*):only-child {
-  animation: mk-vtIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: mk-vtIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 ::view-transition-old(*):only-child {
-  animation: mk-vtOut 0.22s ease-in both;
+  animation: mk-vtOut 0.14s ease-in both;
 }
 @keyframes mk-vtIn {
   from {

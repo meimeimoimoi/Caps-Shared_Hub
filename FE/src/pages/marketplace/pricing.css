@@ -7,7 +7,6 @@
   color: var(--text-primary);
   background: radial-gradient(120% 90% at 85% 10%, #6b2606 0%, var(--canvas-deep) 55%, var(--canvas) 100%);
 }
-#shub-home .ai-hero video { z-index: -2; }
 #shub-home .ai-hero-shade {
   position: absolute;
   inset: 0;
@@ -19,7 +18,7 @@
 #shub-home .ai-hero-copy { max-width: 720px; }
 #shub-home .ai-hero-copy h1 {
   margin-top: 18px;
-  font-family: var(--f-display);
+  font-family: var(--font-serif);
   font-size: clamp(40px, 5vw, 64px);
   line-height: 1.04;
   font-weight: 600;

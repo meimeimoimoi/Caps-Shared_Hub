@@ -187,9 +187,11 @@ export function RegisterForm({
           <h1 className="font-sans text-[22px] leading-[1.25] font-bold tracking-[-0.025em] text-white max-[420px]:text-[20px]">
             {t(role === 'expert' ? 'register.titleExpert' : 'register.title')}
           </h1>
-          <p className="mt-1 text-[13px] leading-[1.45] text-[var(--body)]">
-            {t(role === 'expert' ? 'register.expertIntro' : 'register.description')}
-          </p>
+          {role === 'expert' && (
+            <p className="mt-1 text-[13px] leading-[1.45] text-[var(--body)]">
+              {t('register.expertIntro')}
+            </p>
+          )}
         </div>
 
         {error && !isLoading && (
