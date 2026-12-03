@@ -1,4 +1,4 @@
-using Caps.Common.Application;
+﻿using Caps.Common.Application;
 using Caps.Expert.Application.Abstractions;
 using Caps.Expert.Application.Common;
 using Caps.Expert.Application.DTOs.Responses;
@@ -37,7 +37,6 @@ public sealed class SetEvidenceCompetenciesHandler(
     )
     {
         var applicant = command.Applicant;
-        var codes = CompetencyEvidenceRules.CleanCodes(command.Competencies);
         await using var tx = await unitOfWork.BeginTransactionAsync(ct);
         await locks.AcquireAsync(applicant.UserId, ct);
         var qualification =
@@ -46,6 +45,11 @@ public sealed class SetEvidenceCompetenciesHandler(
         var evidence =
             await qualificationEvidence.FindAsync(command.EvidenceId, qualification, ct)
             ?? throw ExpertErrors.EvidenceNotFound();
+        // A reused Gate 1 file may be untied from every competency; the expert's own files keep at least one
+        var codes =
+            qualification.IsGate1File(evidence) && command.Competencies is not { Count: > 0 }
+                ? []
+                : CompetencyEvidenceRules.CleanCodes(command.Competencies);
         var current = await competencyEvidence.ListLinksForEvidenceAsync(evidence.Id, ct);
         var currentCodes = current.Select(x => x.Competency).ToArray();
         qualification.EnsureCanTie(evidence, currentCodes, codes);

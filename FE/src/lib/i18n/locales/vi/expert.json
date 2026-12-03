@@ -764,7 +764,7 @@
       "supplementNote": "Người đánh giá yêu cầu bổ sung: {{note}}",
       "lockedCompetency": "Năng lực này không được yêu cầu bổ sung nên đã khóa.",
       "title": "Minh chứng năng lực",
-      "help": "Mỗi tài liệu gắn với một hoặc nhiều năng lực; một tài liệu dùng được cho nhiều năng lực. Nhận PDF, JPG, PNG (tối đa 10 MB) hoặc đường dẫn công khai. Không bắt buộc đủ 5 năng lực; người đánh giá có thể yêu cầu bổ sung.",
+      "help": "Gate 1 đã xác nhận bạn đủ điều kiện làm chuyên gia; bước này chứng minh bạn làm tốt dịch vụ này qua sản phẩm thực tế. Tài liệu đã nộp ở hồ sơ đăng ký có thể gắn lại ở đây, không cần tải lên lần nữa. Mỗi tài liệu gắn với một hoặc nhiều năng lực; một tài liệu dùng được cho nhiều năng lực. Nhận PDF, JPG, PNG (tối đa 10 MB) hoặc đường dẫn công khai. Không bắt buộc đủ 5 năng lực; người đánh giá có thể yêu cầu bổ sung.",
       "mask": "Che thông tin khách hàng (tên, mã số thuế, số tiền nếu cần) trước khi tải lên.",
       "newRequired": "Lần đăng ký lại sau khi chưa đạt: cần ít nhất một minh chứng mới cho: {{names}}.",
       "competencies": "Các năng lực",
@@ -783,6 +783,7 @@
       "tiedTitle": "Minh chứng của năng lực này",
       "none": "Chưa có minh chứng cho năng lực này.",
       "others": "Minh chứng đã gửi cho năng lực khác ({{count}})",
+      "fromApplication": "Dùng tài liệu từ hồ sơ đăng ký ({{count}})",
       "description": "Mô tả ngắn (không bắt buộc)",
       "descriptionPlaceholder": "Minh chứng trên cho thấy bạn đã làm gì cho năng lực này",
       "saveDescription": "Lưu mô tả"

@@ -766,7 +766,7 @@
       "supplementNote": "The reviewer asked for more: {{note}}",
       "lockedCompetency": "This competency was not asked for more information, so it is locked.",
       "title": "Competency evidence",
-      "help": "Each file supports one or more competencies; one file can serve several. PDF, JPG, PNG (up to 10 MB) or a public link. You do not need all five; the reviewer may ask for more.",
+      "help": "Gate 1 confirmed you are eligible as an expert; this step shows you do this service well, through real work. Files from your application can be tied here without uploading them again. Each file supports one or more competencies; one file can serve several. PDF, JPG, PNG (up to 10 MB) or a public link. You do not need all five; the reviewer may ask for more.",
       "mask": "Mask client details (names, tax codes, amounts where needed) before uploading.",
       "newRequired": "Re-registration after not passing: add at least one new piece of evidence for: {{names}}.",
       "competencies": "Competencies",
@@ -785,6 +785,7 @@
       "tiedTitle": "Evidence for this competency",
       "none": "No evidence for this competency yet.",
       "others": "Evidence sent for other competencies ({{count}})",
+      "fromApplication": "Use files from your application ({{count}})",
       "description": "Short description (optional)",
       "descriptionPlaceholder": "What the evidence shows you did for this competency",
       "saveDescription": "Save description"
