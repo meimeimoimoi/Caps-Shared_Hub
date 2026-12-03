@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@/lib/api-client'
@@ -6,6 +6,8 @@ import { useAuthStore } from '@/features/auth/store/authStore'
 import {
   clarifyChatMessage,
   createConversation,
+  deleteAllConversations,
+  deleteConversation,
   getConversationMessages,
   listConversations,
   sendChatMessage,
@@ -71,6 +73,7 @@ export type AssistantError =
   | 'errors.sendFailed'
   | 'errors.insufficientCredits'
   | 'errors.transferFailed'
+  | 'errors.deleteFailed'
 
 export function useAiAssistant() {
   const location = useLocation()
@@ -97,6 +100,9 @@ export function useAiAssistant() {
   const [optimisticUserMsg, setOptimisticUserMsg] = useState<ChatMessage | null>(
     null
   )
+  // A chat created for a first question whose send failed; reused on retry so
+  // failed sends do not leave one empty chat each in the history.
+  const unsentConversationId = useRef<string | null>(null)
 
   const conversationsQuery = useQuery({
     queryKey: aiAssistantKeys.conversations(scope),
@@ -118,10 +124,12 @@ export function useAiAssistant() {
       periodStart: string | null
       periodEnd: string | null
     }) => {
-      let targetConversationId = input.conversationId
+      let targetConversationId =
+        input.conversationId ?? unsentConversationId.current
       if (!targetConversationId) {
         const created = await createConversation(null)
         targetConversationId = created.id
+        unsentConversationId.current = created.id
       }
 
       const result = input.clarifyTargetId
@@ -139,11 +147,40 @@ export function useAiAssistant() {
       return { conversationId: targetConversationId, ...result }
     },
     onSuccess: async (data) => {
+      unsentConversationId.current = null
       setActiveConversationId(data.conversationId)
       qc.setQueryData<ChatMessage[]>(
         aiAssistantKeys.messages(scope, data.conversationId),
         (prev = []) => [...prev, data.userMessage, data.aiMessage]
       )
+      await qc.invalidateQueries({
+        queryKey: aiAssistantKeys.conversations(scope),
+      })
+    },
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: (conversationId: string) => deleteConversation(conversationId),
+    onSuccess: async (_, conversationId) => {
+      if (unsentConversationId.current === conversationId) {
+        unsentConversationId.current = null
+      }
+      qc.removeQueries({
+        queryKey: aiAssistantKeys.messages(scope, conversationId),
+      })
+      await qc.invalidateQueries({
+        queryKey: aiAssistantKeys.conversations(scope),
+      })
+    },
+  })
+
+  const deleteAllMutation = useMutation({
+    mutationFn: deleteAllConversations,
+    onSuccess: async () => {
+      unsentConversationId.current = null
+      qc.removeQueries({
+        queryKey: [...aiAssistantKeys.all(scope), 'messages'],
+      })
       await qc.invalidateQueries({
         queryKey: aiAssistantKeys.conversations(scope),
       })
@@ -171,9 +208,10 @@ export function useAiAssistant() {
 
   const isSending = isAiAssistantDemo ? demoSending : sendMutation.isPending
 
+  // Empty titles (not yet named by the server) fall through to the first question.
   const conversationTitle =
-    conversations.find((c) => c.id === activeConversationId)?.title ??
-    messages.find((message) => message.role === 'user')?.content ??
+    conversations.find((c) => c.id === activeConversationId)?.title ||
+    messages.find((message) => message.role === 'user')?.content ||
     null
 
   function handleSelectConversation(id: string) {
@@ -285,6 +323,29 @@ export function useAiAssistant() {
     setError(null)
   }
 
+  /** Throws when the server refuses, so the caller can report it. */
+  async function handleDeleteConversation(id: string) {
+    if (isSending) return
+    if (isAiAssistantDemo) {
+      setDemoConversationList((current) => current.filter((c) => c.id !== id))
+    } else {
+      await deleteMutation.mutateAsync(id)
+    }
+    // Deleting the open chat returns to the empty new-question screen.
+    if (id === activeConversationId) handleNewConversation()
+  }
+
+  /** Throws when the server refuses, so the caller can report it. */
+  async function handleDeleteAllConversations() {
+    if (isSending) return
+    if (isAiAssistantDemo) {
+      setDemoConversationList([])
+    } else {
+      await deleteAllMutation.mutateAsync()
+    }
+    handleNewConversation()
+  }
+
   async function handleTransferDraft(
     messageId: string
   ): Promise<TransferDraftContext | null> {
@@ -308,6 +369,9 @@ export function useAiAssistant() {
     error,
     conversations,
     handleSelectConversation,
+    handleDeleteConversation,
+    handleDeleteAllConversations,
+    isDeleting: deleteMutation.isPending || deleteAllMutation.isPending,
     activeConversationId,
   }
 }
