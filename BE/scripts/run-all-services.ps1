@@ -86,6 +86,19 @@ foreach ($svc in $servicesToRun) {
         $env:ASPNETCORE_ENVIRONMENT = $previousEnvironment
     }
 }
+
+# The crawler worker consumes crawl jobs from RabbitMQ and calls ingestion's internal API.
+$crawlerRoot = [IO.Path]::GetFullPath((Join-Path $beRoot "..\crawler"))
+$crawlerPython = Join-Path $crawlerRoot ".venv\Scripts\python.exe"
+if (-not (Test-Path -LiteralPath $crawlerPython -PathType Leaf) -or -not (Test-Path -LiteralPath (Join-Path $crawlerRoot ".env") -PathType Leaf)) {
+    Write-Host "Skipping crawler worker: create crawler\.venv and crawler\.env first (see crawler\README.md)." -ForegroundColor Yellow
+} elseif (Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains("worker.py") -and $_.ExecutablePath -and $_.ExecutablePath.StartsWith($crawlerRoot, [StringComparison]::OrdinalIgnoreCase) }) {
+    Write-Host "Crawler worker is already running." -ForegroundColor Cyan
+} else {
+    Write-Host "Starting crawler worker" -ForegroundColor Cyan
+    $process = Start-Process -FilePath $crawlerPython -ArgumentList @("-u", "worker.py") -WorkingDirectory $crawlerRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $logDir "crawler-worker.log") -RedirectStandardError (Join-Path $logDir "crawler-worker.error.log")
+    Write-Host "  PID $($process.Id); logs: $logDir"
+}
 Write-Host "`n[3/3] Start commands sent. Check the logs and /readyz to confirm readiness." -ForegroundColor Green
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "Swagger UI endpoints (Development only):" -ForegroundColor White
