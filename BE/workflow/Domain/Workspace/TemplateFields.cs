@@ -53,7 +53,8 @@ public sealed record TemplateField(
     FieldFormula? Formula,
     IReadOnlyList<string>? Options,
     decimal? Min,
-    decimal? Max
+    decimal? Max,
+    bool Required = true
 );
 
 /// <summary>Reads and checks a template's field schema, computes its formula fields and checks user input against it.</summary>
@@ -120,6 +121,7 @@ public static class TemplateFields
 
     /// <summary>
     /// The values of the computed fields from the user's input, in field order; a field whose inputs are missing is left out.
+    /// An optional user field left blank counts as 0, so a missing loss carried forward does not block the totals.
     /// Money is rounded to whole dong.
     /// </summary>
     public static IReadOnlyDictionary<string, decimal> Compute(
@@ -127,13 +129,20 @@ public static class TemplateFields
         JsonElement input
     )
     {
+        var optional = fields
+            .Where(f => !f.Required && f.FillMode == FieldFillMode.UserInput)
+            .Select(f => f.Id)
+            .ToHashSet(StringComparer.Ordinal);
         var computed = new Dictionary<string, decimal>(StringComparer.Ordinal);
         foreach (var field in fields)
         {
             if (field.Formula is null)
                 continue;
             var value = field.Formula.Evaluate(id =>
-                computed.TryGetValue(id, out var known) ? known : NumberOf(input, id)
+                computed.TryGetValue(id, out var known) ? known
+                : NumberOf(input, id) is { } number ? number
+                : optional.Contains(id) && IsBlankOrMissing(input, id) ? 0m
+                : null
             );
             if (value is { } v)
             {
@@ -225,8 +234,29 @@ public static class TemplateFields
         if (min > max)
             throw WorkflowErrors.FieldSchemaInvalid($"{label}: min is greater than max");
 
-        return new TemplateField(id, label, type, fillMode, role, formula, options, min, max);
+        // Only an explicit "required": false makes a field optional; older schemas without the key keep every input needed
+        var required = !(
+            item.TryGetProperty("required", out var requiredRaw)
+            && requiredRaw.ValueKind == JsonValueKind.False
+        );
+
+        return new TemplateField(
+            id,
+            label,
+            type,
+            fillMode,
+            role,
+            formula,
+            options,
+            min,
+            max,
+            required
+        );
     }
+
+    private static bool IsBlankOrMissing(JsonElement input, string id) =>
+        input.ValueKind == JsonValueKind.Object
+        && (!input.TryGetProperty(id, out var raw) || IsBlank(raw));
 
     private static List<string>? ReadOptions(JsonElement item, string label)
     {

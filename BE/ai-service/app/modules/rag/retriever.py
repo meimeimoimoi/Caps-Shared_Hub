@@ -24,6 +24,7 @@ from app.modules.rag.context_expander import (
     _point_order,
     _rate_source_priority,
     _select_diverse_rate_clauses,
+    applicable_rate_clauses,
     drop_personal_tax_articles,
     ensure_applicable_rate_clause,
     ensure_applicable_reduction_clause,
@@ -558,6 +559,20 @@ class TemporalRetriever:
         )
         selected = ensure_applicable_rate_clause(search_query, selected, hits)
         return ensure_applicable_reduction_clause(search_query, selected, hits)
+
+    @staticmethod
+    def add_applicable_rate_clause(hits: list, revenue_vnd: float | None, period_start: str, period_end: str) -> list:
+        """Append the rate clause that applies to this revenue when the hits do not hold it (drafting)."""
+        if revenue_vnd is None or applicable_rate_clauses(revenue_vnd, hits):
+            return hits
+        rate_candidates = TemporalRetriever._search(_RATE_CLAUSE_QUERY, period_start, period_end, 35)
+        ranked_rates = _rerank_hits(
+            _RATE_CLAUSE_QUERY, rate_candidates, 18, use_cross_encoder=False, period_end=period_end
+        )
+        picked = applicable_rate_clauses(revenue_vnd, hits + ranked_rates)
+        known = {getattr(h, "id", None) for h in hits}
+        extra = next((h for h in picked if getattr(h, "id", None) not in known), None)
+        return hits + [extra] if extra is not None else hits
 
     @staticmethod
     def _query(

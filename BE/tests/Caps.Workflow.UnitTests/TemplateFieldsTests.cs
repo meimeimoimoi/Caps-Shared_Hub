@@ -79,6 +79,44 @@ public sealed class TemplateFieldsTests
         Assert.Empty(computed);
     }
 
+    private const string WithOptionalLoss = """
+        [
+          {"id":"a1","label":"Lợi nhuận","type":"money","required":true},
+          {"id":"loss","label":"Lỗ chuyển sang","type":"money","required":false,"min":0},
+          {"id":"taxable","label":"Thu nhập tính thuế","type":"money","fillMode":"computed","formula":"a1 - loss"}
+        ]
+        """;
+
+    [Theory]
+    [InlineData("""{"a1":"100"}""")]
+    [InlineData("""{"a1":"100","loss":""}""")]
+    [InlineData("""{"a1":"100","loss":null}""")]
+    public void A_blank_optional_input_counts_as_zero(string json)
+    {
+        var computed = TemplateFields.Compute(TemplateFields.Parse(WithOptionalLoss), Input(json));
+        Assert.Equal(100m, computed["taxable"]);
+    }
+
+    [Fact]
+    public void A_blank_required_input_still_leaves_the_formula_out()
+    {
+        var computed = TemplateFields.Compute(
+            TemplateFields.Parse(WithOptionalLoss),
+            Input("""{"loss":"10"}""")
+        );
+        Assert.Empty(computed);
+    }
+
+    [Fact]
+    public void An_optional_input_that_is_not_a_number_is_not_taken_as_zero()
+    {
+        var computed = TemplateFields.Compute(
+            TemplateFields.Parse(WithOptionalLoss),
+            Input("""{"a1":"100","loss":"abc"}""")
+        );
+        Assert.Empty(computed);
+    }
+
     [Fact]
     public void Computed_values_replace_what_the_user_sent()
     {

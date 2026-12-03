@@ -3,6 +3,8 @@ from enum import StrEnum
 
 class OperationStatus(StrEnum):
     SUCCESS = "SUCCESS"
+    # A draft was produced but carries a blocking flag (unauthorized numbers, no valid AI content).
+    NEEDS_REVIEW = "NEEDS_REVIEW"
 
 
 class DocumentStatus(StrEnum):

@@ -14,6 +14,7 @@ from app.modules.cv_screening.extractor import CvExtractor
 from app.modules.drafting.drafter import (
     DocumentDrafter,
     build_draft_retrieval_query,
+    draft_rate_revenue,
     prioritize_draft_hits,
 )
 from app.modules.ingestion.chunker import ChunkValidationError, LegalChunker
@@ -28,7 +29,12 @@ from app.modules.rag.router import ScopeRouter
 from app.schemas.answers import OUT_OF_SCOPE_ANSWER, TAX_PERIOD_CLARIFICATION_ANSWER, INSUFFICIENT_KNOWLEDGE_ANSWER
 from app.schemas.chat_dto import ChatQueryRequest, ChatQueryResponse
 from app.schemas.cv_dto import CvExtractResponse
-from app.schemas.drafting_dto import GenerateDraftRequest, GenerateDraftResponse
+from app.schemas.drafting_dto import (
+    DraftIssueSeverity,
+    GenerateDraftRequest,
+    GenerateDraftResponse,
+    TemplateContext,
+)
 from app.schemas.ingestion_dto import (
     DeleteDocumentVectorsResponse,
     IngestDocRequest,
@@ -78,6 +84,22 @@ def _validate_draft_period(period_start: str, period_end: str) -> tuple[str, str
             detail=f"No drafting template for tax period {start_date.year}; supported years: {', '.join(sorted(supported))}.",
         )
     return start_date.isoformat(), end_date.isoformat()
+
+
+def _check_template_year(template_context: TemplateContext | None, period_start: str, period_end: str) -> None:
+    """Refuse a template made for another tax year: its fields and legal basis belong to that year's law."""
+    template_year = template_context.tax_year if template_context else None
+    if not template_year:
+        return
+    period_years = {date.fromisoformat(period_start).year, date.fromisoformat(period_end).year}
+    if period_years != {template_year}:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                f"The template is for tax year {template_year}; the tax period "
+                f"{period_start}..{period_end} is not. Use the template of that year."
+            ),
+        )
 
 
 # API FLOW 2: Called by ingestion (.NET).
@@ -273,10 +295,15 @@ def draft_document(
 def _draft_document(req: GenerateDraftRequest) -> GenerateDraftResponse:
     def _execute() -> GenerateDraftResponse:
         valid_start, valid_end = _validate_draft_period(req.period_start, req.period_end)
+        _check_template_year(req.template_context, valid_start, valid_end)
         retrieval_query = build_draft_retrieval_query(req.snapshot_data, req.template_schema, req.template_context)
         with stage("retrieval"):
             retrieved = TemporalRetriever.retrieve(
                 query=retrieval_query, period_start=valid_start, period_end=valid_end, limit=DRAFT_RETRIEVAL_LIMIT
+            )
+            # A tax return needs the rate clause for its revenue, or the tax amount cannot be computed.
+            retrieved = TemporalRetriever.add_applicable_rate_clause(
+                retrieved, draft_rate_revenue(req.snapshot_data, req.template_schema), valid_start, valid_end
             )
             retrieved = prioritize_draft_hits(
                 retrieved,
@@ -297,15 +324,19 @@ def _draft_document(req: GenerateDraftRequest) -> GenerateDraftResponse:
                 retrieved_hits=retrieved,
                 template_context=req.template_context,
             )
+        issues = result.get("issues", [])
+        blocked = result["has_unauthorized_numbers"] or any(
+            issue.severity == DraftIssueSeverity.BLOCKING for issue in issues
+        )
         return GenerateDraftResponse(
-            status=OperationStatus.SUCCESS,
+            status=OperationStatus.NEEDS_REVIEW if blocked else OperationStatus.SUCCESS,
             content=result["content"],
             content_hash=result["content_hash"],
             has_unauthorized_numbers=result["has_unauthorized_numbers"],
             unauthorized_numbers=result["unauthorized_numbers"],
             citations=citations,
             has_grounding_issues=result.get("has_grounding_issues", False),
-            issues=result.get("issues", []),
+            issues=issues,
         )
 
     try:

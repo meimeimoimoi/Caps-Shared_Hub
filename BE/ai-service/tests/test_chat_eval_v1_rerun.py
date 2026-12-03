@@ -342,18 +342,20 @@ class F7ced017LogTests(unittest.TestCase):
         self.assertIn("JSON hợp lệ", mock_llm.invoke.call_args_list[1].args[0])
         self.assertEqual(result["content"]["noi_dung_giai_trinh"], "Công ty B giải trình.")
 
-    def test_two_invalid_drafts_still_fail(self):
-        from fastapi import HTTPException
-
+    def test_two_invalid_drafts_return_a_blocked_snapshot_draft(self):
+        # Two unusable replies no longer end in a 502: the draft holds the snapshot and a blocking issue.
         with patch("app.modules.drafting.drafter.llm_model") as mock_llm:
             mock_llm.invoke.side_effect = [SimpleNamespace(content="not json"), SimpleNamespace(content="still not")]
-            with self.assertRaises(HTTPException):
-                DocumentDrafter.generate_draft(
-                    DraftCopiedNumbersTests.SNAPSHOT,
-                    DraftCopiedNumbersTests.TEMPLATE,
-                    DraftCopiedNumbersTests.LAW,
-                    citations=[{"document_number": "141/2026/NĐ-CP", "article": "Điều 2"}],
-                )
+            result = DocumentDrafter.generate_draft(
+                DraftCopiedNumbersTests.SNAPSHOT,
+                DraftCopiedNumbersTests.TEMPLATE,
+                DraftCopiedNumbersTests.LAW,
+                citations=[{"document_number": "141/2026/NĐ-CP", "article": "Điều 2"}],
+            )
+        blocking = [i.code for i in result["issues"] if i.severity == "BLOCKING"]
+        self.assertIn("AI_DRAFT_UNAVAILABLE", blocking)
+        for key, val in DraftCopiedNumbersTests.SNAPSHOT.items():
+            self.assertEqual(result["content"][key], val)
 
 
 if __name__ == "__main__":

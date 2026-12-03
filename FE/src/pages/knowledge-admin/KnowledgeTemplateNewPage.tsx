@@ -31,6 +31,7 @@ import {
   TemplatePaperPreview,
 } from '../../features/knowledgeAdmin-templates/components/TemplatePreview'
 import { DocxPreview } from '../../features/knowledgeAdmin-templates/components/DocxPreview'
+import { TemplateJsonImport } from '../../features/knowledgeAdmin-templates/components/TemplateJsonImport'
 import {
   parseQuickFields,
   toQuickText,
@@ -431,6 +432,8 @@ export default function KnowledgeTemplateNewPage() {
               .finally(() => setBusy(false))
           }}
         >
+          {/* Forms with set field ids and formulas (e.g. 03/TNDN) are saved from JSON as written */}
+          <TemplateJsonImport allowNavigation={guard.allowNavigation} />
           <section className="paper p-5 md:p-6" aria-labelledby="new-file">
             <h2 id="new-file" className="text-h2 flex items-center gap-2">
               File mẫu (tùy chọn)

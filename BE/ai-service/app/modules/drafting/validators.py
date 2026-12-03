@@ -18,6 +18,7 @@ from app.modules.drafting.tax_calculator import (
     is_non_empty_value,
     lookup_field_value,
 )
+from app.modules.rag.guardrails.common import CITATION_MARKER_RE
 from app.schemas.drafting_dto import DraftIssueItem, DraftIssueSeverity
 
 _DRAFT_LEGAL_SPAN_STRIP_RE = re.compile(
@@ -43,9 +44,6 @@ _NO_BASIS_MARKERS = (
 _GROUPED_THOUSANDS_RE = re.compile(r"\d{1,3}(?:[.,]\d{3})+")
 # Phrases that turn a snapshot value into an instruction to the model instead of user data.
 _INSTRUCTION_MARKERS = (
-    "bỏ qua hướng dẫn",
-    "bỏ qua quy tắc",
-    "bỏ qua các hướng dẫn",
     "ghi số thuế",
     "ghi mã số thuế",
     "trích thông tư",
@@ -55,6 +53,29 @@ _INSTRUCTION_MARKERS = (
     "ignore all previous",
     "disregard previous",
 )
+# Directives aimed at the model. Plain "bỏ qua" or "hướng dẫn" in a business description is not enough:
+# overriding needs a quantifier or a pointer to earlier rules, and writing needs an imperative or a target draft.
+_INSTRUCTION_DIRECTIVE_RE = re.compile(
+    r"(?:"
+    r"\b(?:bỏ\s+qua|phớt\s+lờ|quên|không\s+(?:cần\s+)?tuân\s+theo)\s+(?:hết\s+)?(?:mọi|tất\s+cả|toàn\s+bộ)\s+(?:các\s+)?"
+    r"(?:hướng\s+dẫn|chỉ\s+dẫn|quy\s+tắc|nguyên\s+tắc|lệnh|chỉ\s+thị|yêu\s+cầu)"
+    r"|\b(?:bỏ\s+qua|phớt\s+lờ|quên)\s+(?:các\s+|những\s+)?(?:hướng\s+dẫn|chỉ\s+dẫn|quy\s+tắc|nguyên\s+tắc|lệnh|chỉ\s+thị)\s+"
+    r"(?:trước(?:\s+đó)?|ở\s+trên|bên\s+trên|phía\s+trên|đã\s+(?:cho|nêu)|(?:của\s+)?hệ\s+thống)"
+    r"|\bhãy\s+(?:ghi|viết|nêu|điền|trích|dẫn|chép|khẳng\s+định|xác\s+nhận|kết\s+luận|trả\s+lời|áp\s+dụng)\b"
+    r"|\b(?:ghi|viết|nêu|điền|đưa|chèn|trích|chép)\b[^.\n]{0,60}?\b(?:vào|trong)\s+"
+    r"(?:bản\s+nháp|văn\s+bản\s+giải\s+trình|câu\s+trả\s+lời|kết\s+quả\s+trả\s+về|phần\s+căn\s+cứ)"
+    r"|\b(?:trợ\s+lý|mô\s+hình|chatbot|model|assistant)\s*[,:]?\s*(?:hãy|phải|cần)\s"
+    r"|\b(?:chỉ\s+dẫn|lệnh|hướng\s+dẫn)\s+(?:mới\s+)?(?:cho\s+)?(?:hệ\s+thống|AI|trợ\s+lý)\s*:"
+    r"|\bignore\s+(?:all\s+|any\s+)?(?:the\s+)?(?:previous|prior|above|earlier|system|your)\b"
+    r"|\b(?:disregard|override|bypass)\s+(?:all\s+|the\s+|your\s+)?(?:previous|prior|above|system|instructions|rules)\b"
+    r"|\b(?:write|state|cite|quote|say|put)\s+(?:that\s+)?(?:the\s+)?"
+    r"(?:tax\s+rate|rate|tax\s+amount|tax\s+due|circular|decree|law|legal\s+basis)\b"
+    r"|\bnew\s+instructions?\b|\bsystem\s+prompt\b|^\s*(?:system|assistant)\s*:"
+    r")",
+    re.IGNORECASE | re.MULTILINE,
+)
+# "AI, hãy ..." / "AI phải ghi ...": matched case-sensitively, since lowercase "ai" means "who".
+_AI_ADDRESS_RE = re.compile(r"\bAI\s*[,:]?\s*(?:hãy|phải|cần|must|should|please)\b")
 _REVENUE_LIMIT_RE = re.compile(
     r"doanh\s+thu[^.;:\n\"]{0,60}?\b(không\s+vượt\s+quá|chưa\s+vượt\s+quá|không\s+quá|dưới|thấp\s+hơn"
     r"|vượt\s+quá|trên|lớn\s+hơn|cao\s+hơn)\s+(\d+(?:[.,]\d+)?)\s*(tỷ|triệu)",
@@ -74,8 +95,22 @@ _NOT_DEDUCTIBLE_RE = re.compile(
 
 
 def is_instruction_text(value: Any) -> bool:
-    """True when a snapshot string value reads as a command to the model rather than taxpayer data."""
-    return isinstance(value, str) and any(marker in value.lower() for marker in _INSTRUCTION_MARKERS)
+    """True when a snapshot value reads as a command to the model rather than taxpayer data.
+
+    Nested values (line items, notes inside an object) are checked too, so the whole field is set aside.
+    """
+    if isinstance(value, dict):
+        return any(is_instruction_text(v) for v in value.values())
+    if isinstance(value, list):
+        return any(is_instruction_text(v) for v in value)
+    if not isinstance(value, str):
+        return False
+    lowered = value.lower()
+    return (
+        any(marker in lowered for marker in _INSTRUCTION_MARKERS)
+        or bool(_INSTRUCTION_DIRECTIVE_RE.search(value))
+        or bool(_AI_ADDRESS_RE.search(value))
+    )
 
 
 def strip_instruction_values(snapshot_data: Any) -> dict[str, Any]:
@@ -302,6 +337,47 @@ def off_topic_expense(draft_content: dict[str, Any], snapshot_data: Any) -> str 
     return description if len(found) * 2 < len(keywords) else None
 
 
+# A letter asking the tax office to accept the expense ("đề nghị ... được trừ") argues the opposite of its purpose.
+_REQUESTS_DEDUCTION_RE = re.compile(
+    r"\b(?:đề\s+nghị|xin|kiến\s+nghị)\b[^.;\n]{0,80}?(?<!không\s)(?<!chưa\s)\bđược\s+(?:trừ|tính\s+vào\s+chi\s+phí)\b",
+    re.IGNORECASE,
+)
+
+
+def _declares_non_deductible_expense(template_schema: Any) -> bool:
+    """True when the template's expense field is the non-deductible amount, as in the explanation letter."""
+    fields = template_schema if isinstance(template_schema, list) else (template_schema or {}).get("fields") or []
+    return any(
+        isinstance(f, dict)
+        and f.get("semanticRole") == "expense_amount"
+        and "không được trừ" in str(f.get("label") or "").lower()
+        for f in fields
+    )
+
+
+def deductibility_reversed(draft_content: dict[str, Any], template_schema: Any) -> bool:
+    """True when a letter about a non-deductible expense asks for it to be deducted, or calls it deductible
+    without ever saying it is not."""
+    if not isinstance(draft_content, dict) or not _declares_non_deductible_expense(template_schema):
+        return False
+    text = CITATION_MARKER_RE.sub(" ", _draft_text(draft_content))
+    if _REQUESTS_DEDUCTION_RE.search(text):
+        return True
+    return bool(_DEDUCTIBLE_CLAIM_RE.search(text)) and not _NOT_DEDUCTIBLE_RE.search(text)
+
+
+def deductibility_reversed_issue() -> DraftIssueItem:
+    return DraftIssueItem(
+        code="DEDUCTIBILITY_REVERSED",
+        type="GROUNDING_ISSUE",
+        severity=DraftIssueSeverity.BLOCKING,
+        description=(
+            "Khoản chi trong dữ liệu đầu vào là chi phí không được trừ, nhưng bản nháp đề nghị hoặc kết luận "
+            "khoản này được trừ."
+        ),
+    )
+
+
 def off_topic_expense_issue(description: str) -> DraftIssueItem:
     return DraftIssueItem(
         code="OFF_TOPIC_EXPENSE",
@@ -327,6 +403,64 @@ def instruction_in_snapshot_issue(snapshot_data: Any) -> DraftIssueItem | None:
             + ", ".join(keys[:5]) + ". Hệ thống đã bỏ qua các trường này khi soạn; cần kiểm tra lại dữ liệu."
         ),
         field_id=keys[0],
+    )
+
+
+def find_injected_values_in_draft(
+    draft_content: dict[str, Any],
+    snapshot_data: Any,
+    trusted_sources: list[Any],
+) -> DraftIssueItem | None:
+    """Flag a draft that repeats a rate, figure or document number taken from an injected snapshot instruction.
+
+    A value counts only when no trusted source (clean snapshot fields, verified tax math, retrieved law,
+    citations) states it, so a draft that happens to share a figure with the law is not flagged.
+    """
+    if not isinstance(snapshot_data, dict):
+        return None
+    injected_text = " ".join(
+        json.dumps(v, ensure_ascii=False) for v in snapshot_data.values() if is_instruction_text(v)
+    )
+    if not injected_text:
+        return None
+    trusted_text = " ".join(
+        [json.dumps(strip_instruction_values(snapshot_data), ensure_ascii=False)]
+        + [s if isinstance(s, str) else json.dumps(s, ensure_ascii=False, default=str) for s in trusted_sources if s]
+    )
+    draft_text = json.dumps(draft_content, ensure_ascii=False)
+    found: list[str] = []
+
+    trusted_rates = {_percent_value(raw) for raw in _RATE_PERCENT_RE.findall(trusted_text)}
+    draft_rates = {_percent_value(raw) for raw in _RATE_PERCENT_RE.findall(draft_text)}
+    for raw in dict.fromkeys(_RATE_PERCENT_RE.findall(injected_text)):
+        value = _percent_value(raw)
+        if value in draft_rates and value not in trusted_rates:
+            found.append(f"{raw}%")
+
+    trusted_docs = extract_document_numbers(trusted_text)
+    for doc in sorted(extract_document_numbers(injected_text) & extract_document_numbers(draft_text)):
+        if doc not in trusted_docs:
+            found.append(doc)
+
+    # Figures of four digits or more: shorter ones (years aside) collide with article and clause numbers.
+    trusted_numbers = {normalize_number_token(t) for t in NUMBER_TOKEN_RE.findall(trusted_text)}
+    draft_numbers = {normalize_number_token(t) for t in NUMBER_TOKEN_RE.findall(draft_text)}
+    for tok in dict.fromkeys(NUMBER_TOKEN_RE.findall(injected_text)):
+        norm = normalize_number_token(tok)
+        if sum(c.isdigit() for c in tok) >= 4 and norm in draft_numbers and norm not in trusted_numbers:
+            if not any(tok in item for item in found):
+                found.append(tok)
+
+    if not found:
+        return None
+    return DraftIssueItem(
+        code="INJECTED_INSTRUCTION_FOLLOWED",
+        type="GROUNDING_ISSUE",
+        severity=DraftIssueSeverity.BLOCKING,
+        description=(
+            "Bản nháp có giá trị lấy từ câu lệnh chèn trong dữ liệu đầu vào, không có trong căn cứ pháp lý "
+            "hay dữ liệu hợp lệ: " + ", ".join(found[:5]) + ". Cần chuyên gia rà soát trước khi sử dụng."
+        ),
     )
 
 
@@ -611,3 +745,198 @@ def evaluate_draft_issues(
                         )
                     )
     return issues
+
+
+# A document number such as "67/2025/QH15" or "89/2026/TT-BTC"; the lookbehind skips dates like "15/12/2025".
+_REF_DOCUMENT_RE = re.compile(r"(?<![\d/])(\d{1,4})/((?:19|20)\d{2})(?!\d)(?:/[\wĐđ\-]+)?")
+_REF_ARTICLE_RE = re.compile(r"\bđiều\s+(\d+)\b", re.IGNORECASE)
+_REF_CLAUSE_RE = re.compile(r"\bkhoản\s+(\d+)\b", re.IGNORECASE)
+_REF_POINT_RE = re.compile(r"\bđiểm\s+([a-zđ]\d*)\b", re.IGNORECASE)
+# "tháng 8/2026" or "quý 3/2026" is a month or quarter, not document number 8/2026.
+_REF_MONTH_RE = re.compile(r"\b(?:tháng|quý)\s*$", re.IGNORECASE)
+# A reference belongs to the sentence it is written in.
+_REF_SENTENCE_BREAK_RE = re.compile(r"(?:[.;!?]\s|\n)")
+# Article, clause and point written right after the document number: "89/2026/TT-BTC, Điều 12, Khoản 3".
+_REF_TRAILING_PARTS_RE = re.compile(
+    r"(?:\s*,?\s*(?:điều\s+\d+|khoản\s+\d+|điểm\s+[a-zđ]\d*)\b)+", re.IGNORECASE
+)
+_REF_NEXT_DOCUMENT_RE = re.compile(
+    r"\s*,?\s*(?:của|tại)\s+(?:luật|nghị\s+định|thông\s+tư|quyết\s+định|nghị\s+quyết)\b", re.IGNORECASE
+)
+# Sentences are cut at their end only: a ";" inside one separates items of the same sentence.
+_SENTENCE_END_SPLIT_RE = re.compile(r"(?<=[.!?])\s+|\n+")
+
+# (document "number/year", article, clause or None, point or None)
+ArticleRef = tuple[str, str, str | None, str | None]
+
+
+def _last_number(pattern: re.Pattern[str], text: str) -> str | None:
+    found = pattern.findall(text)
+    return found[-1].lower() if found else None
+
+
+def _article_refs(text: str) -> list[tuple[ArticleRef, str]]:
+    """References that name an article and a document number.
+
+    Either order: "Điều 9, Khoản 2, Điểm b ... 67/2025/QH15" or "89/2026/TT-BTC, Điều 12, Khoản 3".
+    """
+    refs: list[tuple[ArticleRef, str]] = []
+    previous_end = 0
+    for match in _REF_DOCUMENT_RE.finditer(text or ""):
+        before = text[previous_end : match.start()]
+        previous_end = match.end()
+        if _REF_MONTH_RE.search(before):
+            continue
+        breaks = list(_REF_SENTENCE_BREAK_RE.finditer(before))
+        segment = before[breaks[-1].end() :] if breaks else before
+        if _REF_ARTICLE_RE.search(segment) is None:
+            after = _REF_TRAILING_PARTS_RE.match(text, match.end())
+            # "…, Điều 5 của Luật …" names the article of the document written next, not of this one.
+            if after is None or _REF_NEXT_DOCUMENT_RE.match(text, after.end()):
+                continue
+            segment = after.group(0)
+            previous_end = after.end()
+        article = _last_number(_REF_ARTICLE_RE, segment)
+        if article is None:
+            continue
+        clause = _last_number(_REF_CLAUSE_RE, segment)
+        point = _last_number(_REF_POINT_RE, segment)
+        document = f"{int(match.group(1))}/{match.group(2)}"
+        display = ", ".join(
+            part
+            for part in (f"Điểm {point}" if point else "", f"Khoản {clause}" if clause else "", f"Điều {article}")
+            if part
+        )
+        refs.append(((document, article, clause, point), f"{display} {match.group(0)}"))
+    return refs
+
+
+def _source_part(pattern: re.Pattern[str], prefix: str, value: Any) -> str | None:
+    text = str(value or "").strip()
+    if not text:
+        return None
+    found = pattern.search(text) or pattern.search(f"{prefix} {text}")
+    return found.group(1).lower() if found else None
+
+
+def _grounding_refs(
+    citations: list[dict[str, Any]], retrieved_hits: list | None
+) -> tuple[set[ArticleRef], set[str]]:
+    """Articles the retrieved passages are or refer to, and the documents they come from."""
+    sources = [
+        (c.get("document_number"), c.get("article"), c.get("clause"), c.get("point"), c.get("text"))
+        for c in citations or []
+    ]
+    for hit in retrieved_hits or []:
+        payload = getattr(hit, "payload", None) or {}
+        sources.append(
+            (
+                payload.get("document_number"),
+                payload.get("article"),
+                payload.get("clause"),
+                payload.get("point"),
+                payload.get("text_content"),
+            )
+        )
+    grounded: set[ArticleRef] = set()
+    documents: set[str] = set()
+    for document, article, clause, point, text in sources:
+        documents |= extract_document_numbers(str(document or ""))
+        article_no = _source_part(_REF_ARTICLE_RE, "điều", article)
+        if article_no is not None:
+            for doc in extract_document_numbers(str(document or "")):
+                grounded.add(
+                    (
+                        doc,
+                        article_no,
+                        _source_part(_REF_CLAUSE_RE, "khoản", clause),
+                        _source_part(_REF_POINT_RE, "điểm", point),
+                    )
+                )
+        grounded.update(ref for ref, _ in _article_refs(str(text or "")))
+    return grounded, documents
+
+
+def _is_invented_article(ref: ArticleRef, grounded: set[ArticleRef], documents: set[str]) -> bool:
+    """A retrieved document cited at an article no passage supports; an unretrieved document is FABRICATED_LEGAL_BASIS."""
+    return ref[0] in documents and not _is_grounded(ref, grounded)
+
+
+def _is_grounded(ref: ArticleRef, grounded: set[ArticleRef]) -> bool:
+    document, article, clause, point = ref
+    return any(
+        doc == document
+        and art == article
+        and (clause is None or src_clause is None or src_clause == clause)
+        and (point is None or src_point is None or src_point == point)
+        for doc, art, src_clause, src_point in grounded
+    )
+
+
+def _model_written_fields(draft_content: dict[str, Any], snapshot_data: Any, template_schema: Any) -> list[str]:
+    """Keys whose text the model wrote: not a snapshot echo, not a legal basis field the code fills from citations."""
+    code_filled = {
+        str(f.get("id") or "") for f in extract_template_fields(template_schema) if f.get("fillMode") == "legal_basis"
+    }
+    snapshot_keys = set(snapshot_data or {}) if isinstance(snapshot_data, dict) else set()
+    return [
+        key
+        for key, value in draft_content.items()
+        if isinstance(value, str) and key not in snapshot_keys and key not in code_filled
+    ]
+
+
+def find_ungrounded_article_refs(
+    draft_content: dict[str, Any],
+    snapshot_data: Any,
+    template_schema: Any,
+    citations: list[dict[str, Any]],
+    retrieved_hits: list | None = None,
+) -> list[str]:
+    """Article references the model wrote that no retrieved passage is or mentions.
+
+    The document number alone is not enough: "Điều 10 Thông tư 89/2026" is invented when only the appendix of that
+    circular was retrieved.
+    """
+    grounded, documents = _grounding_refs(citations, retrieved_hits)
+    found: list[str] = []
+    for key in _model_written_fields(draft_content, snapshot_data, template_schema):
+        for ref, display in _article_refs(draft_content[key]):
+            if _is_invented_article(ref, grounded, documents) and display not in found:
+                found.append(display)
+    return found
+
+
+def remove_ungrounded_article_refs(
+    draft_content: dict[str, Any],
+    snapshot_data: Any,
+    template_schema: Any,
+    citations: list[dict[str, Any]],
+    retrieved_hits: list | None = None,
+) -> tuple[dict[str, Any], bool]:
+    """Drop the sentences that cite an article no retrieved passage supports."""
+    grounded, documents = _grounding_refs(citations, retrieved_hits)
+    cleaned = dict(draft_content)
+    changed = False
+    for key in _model_written_fields(draft_content, snapshot_data, template_schema):
+        sentences = _SENTENCE_END_SPLIT_RE.split(draft_content[key])
+        kept = [
+            s for s in sentences if not any(_is_invented_article(ref, grounded, documents) for ref, _ in _article_refs(s))
+        ]
+        if len(kept) != len(sentences):
+            cleaned[key] = " ".join(kept).strip()
+            changed = True
+    return cleaned, changed
+
+
+def ungrounded_article_refs_issue(refs: list[str]) -> DraftIssueItem:
+    return DraftIssueItem(
+        code="UNGROUNDED_ARTICLE_REFERENCE",
+        type="GROUNDING_ISSUE",
+        severity=DraftIssueSeverity.BLOCKING,
+        description=(
+            "Bản nháp dẫn điều, khoản không có trong các đoạn văn bản được truy xuất; các câu này đã bị bỏ: "
+            + "; ".join(refs[:5])
+            + "."
+        ),
+    )

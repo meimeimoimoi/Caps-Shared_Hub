@@ -33,5 +33,32 @@
     "comparisonMissing": "Văn bản không có phiên bản cần so sánh.",
     "templates": "Không tải được template"
   },
-  "noVersion": "Chưa có phiên bản"
+  "noVersion": "Chưa có phiên bản",
+  "templateImport": {
+    "title": "Nhập từ file JSON",
+    "help": "Dùng khi mẫu có mã trường, công thức hoặc giới hạn số đã định sẵn (ví dụ mẫu 03/TNDN). File có dạng body của API lưu template: code, name, description, taxYear, fieldSchema, legalMetadata. Các trường được lưu nguyên như trong file; máy chủ kiểm tra lại khi lưu. File mẫu .docx tải lên sau ở trang chi tiết.",
+    "choose": "Chọn file JSON",
+    "remove": "Bỏ file {{name}}",
+    "code": "Mã",
+    "name": "Tên",
+    "taxYear": "Năm tính thuế",
+    "fields": "Trường",
+    "fieldCount": "{{count}} trường, {{computed}} trường tự tính",
+    "triggers": "Cảnh báo cần chuyên gia",
+    "save": "Lưu bản nháp từ JSON",
+    "saveVersion": "Lưu bản nháp v{{version}} từ JSON",
+    "saving": "Đang lưu…",
+    "errors": {
+      "notJsonFile": "Chỉ nhận file .json.",
+      "invalidJson": "File không phải JSON hợp lệ.",
+      "notObject": "File phải là một đối tượng JSON có code, name và fieldSchema.",
+      "code": "Thiếu mã template (code).",
+      "name": "Thiếu tên template (name).",
+      "taxYear": "taxYear phải là số năm từ 2000 đến 2100.",
+      "fields": "fieldSchema phải là danh sách có ít nhất một trường.",
+      "field": "Trường thứ {{field}} cần có id, label và type.",
+      "duplicateId": "Trường thứ {{field}} trùng id \"{{id}}\".",
+      "legalMetadata": "legalMetadata phải là một đối tượng JSON."
+    }
+  }
 }
