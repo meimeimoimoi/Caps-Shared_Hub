@@ -42,6 +42,7 @@ export function SchemaForm({
   // A group holding an error is always shown, so the error links can focus its field
   const isOpen = (group: string) =>
     openGroups.has(group) ||
+    Boolean(focusField && groupOf(focusField) === group) ||
     Object.keys(errors).some((id) => groupOf(id) === group)
   const allOpen = groups.every(isOpen)
   const toggle = (group: string) => {

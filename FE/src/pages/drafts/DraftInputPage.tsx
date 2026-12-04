@@ -1,6 +1,7 @@
 import { DraftUiError } from '@/features/drafting/utils/DraftUiError'
 import { useDraftPresentation } from '@/features/drafting/hooks/useDraftPresentation'
 import { Trans, useTranslation } from 'react-i18next'
+import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -36,6 +37,7 @@ import {
 } from '@/features/drafting/components/DraftUi'
 
 import type {
+  DraftIssue,
   Snapshot,
   TemplateVersion,
   Workspace,
@@ -47,11 +49,13 @@ function InputEditor({
   template,
   source,
   fromVersion,
+  issues = [],
 }: {
   workspace: Workspace
   template: TemplateVersion
   source?: Snapshot
   fromVersion?: string
+  issues?: DraftIssue[]
 }) {
   const display = useDraftPresentation()
 
@@ -64,10 +68,30 @@ function InputEditor({
   const href = useDraftHref()
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const fieldToFocus = params.get('field')
+  const [activeField, setActiveField] = useState(params.get('field'))
+  const fieldToFocus = activeField
+  const issueFieldIds = new Set(
+    issues.map((issue) => issue.fieldId).filter(Boolean)
+  )
+  const fieldsToReview = template.fields.filter((field) =>
+    issueFieldIds.has(field.id)
+  )
+  const activeIndex = fieldsToReview.findIndex(
+    (field) => field.id === fieldToFocus
+  )
+  const editedCount = fieldsToReview.filter(
+    (field) =>
+      (editor.input[field.id] ?? '').trim() !==
+      (source?.input[field.id] ?? '').trim()
+  ).length
   useEffect(() => {
-    if (fieldToFocus)
-      document.getElementById(`draft-field-${fieldToFocus}`)?.focus()
+    if (!fieldToFocus) return
+    const frame = requestAnimationFrame(() => {
+      const field = document.getElementById(`draft-field-${fieldToFocus}`)
+      field?.focus()
+      field?.scrollIntoView({ block: 'center' })
+    })
+    return () => cancelAnimationFrame(frame)
   }, [fieldToFocus])
   const conflict =
     (editor.save.error instanceof ApiError &&
@@ -116,6 +140,56 @@ function InputEditor({
                 : t('workingInputNotConfirmed')}
             </span>
           </div>
+          {fieldsToReview.length > 0 && (
+            <section
+              aria-label={t('batchReviewFields')}
+              className="border-border bg-paper [&_button:focus-visible]:bg-accent-soft sticky top-24 z-10 mb-5 space-y-3 rounded-xl border p-4 shadow-sm [&_:focus-visible]:!ring-0 [&_:focus-visible]:!outline-none"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold">
+                  {t('batchReviewFields')}
+                </h2>
+                <HelpTip label={t('batchReviewFields')}>
+                  {t('batchReviewHelp')}
+                </HelpTip>
+              </div>
+              <CustomSelect
+                label={t('batchChooseField')}
+                placeholder={t('batchChooseField')}
+                value={activeIndex >= 0 ? (fieldToFocus ?? '') : ''}
+                disabled={editor.busy}
+                onChange={setActiveField}
+                options={fieldsToReview.map((field) => ({
+                  value: field.id,
+                  label: field.label,
+                }))}
+                className="text-sm [&>span]:sr-only"
+                triggerClassName="shadow-none focus-visible:ring-0 focus-visible:!outline-none"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-fg-muted text-xs">
+                  {t('batchEditedCount', {
+                    edited: editedCount,
+                    total: fieldsToReview.length,
+                  })}
+                </span>
+                <DraftButton
+                  secondary
+                  disabled={
+                    editor.busy || activeIndex === fieldsToReview.length - 1
+                  }
+                  onClick={() =>
+                    setActiveField(
+                      fieldsToReview[activeIndex + 1]?.id ??
+                        fieldsToReview[0].id
+                    )
+                  }
+                >
+                  {t('batchNextField')}
+                </DraftButton>
+              </div>
+            </section>
+          )}
           {isDraftMock && template.schemaNote && (
             <p className="rounded-control bg-warning-soft text-caption text-warning mb-6 p-4">
               {template.schemaNote}
@@ -456,6 +530,7 @@ export default function DraftInputPage() {
       template={template.data}
       source={source}
       fromVersion={fromVersion}
+      issues={version.data?.assessment.issues}
     />
   )
 }

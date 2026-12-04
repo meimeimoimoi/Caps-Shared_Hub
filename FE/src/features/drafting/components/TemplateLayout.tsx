@@ -11,7 +11,7 @@ import { DraftLoading, Paper } from './DraftUi'
 
 const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2]
 const iconButton =
-  'motion-interactive text-text-muted hover:bg-sunken hover:text-text-strong focus-visible:ring-accent inline-flex size-8 items-center justify-center rounded-lg focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40'
+  'motion-interactive text-text-muted hover:bg-sunken hover:text-text-strong focus-visible:ring-accent inline-flex size-11 items-center justify-center rounded-lg focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40'
 
 /** The template's own Word layout with the values written into its blanks; only for versions that have a file.
  * With `setValue`, the blanks are inputs the user types into, kept in step with the form. */
@@ -21,6 +21,7 @@ export function TemplateLayout({
   scroll = true,
   setValue,
   disabled = false,
+  embedded = false,
 }: {
   template: TemplateVersion
   input: InputValues
@@ -28,6 +29,7 @@ export function TemplateLayout({
   scroll?: boolean
   setValue?: (id: string, value: string) => void
   disabled?: boolean
+  embedded?: boolean
 }) {
   const { t } = useTranslation('drafting')
   const display = useDraftPresentation()
@@ -47,13 +49,20 @@ export function TemplateLayout({
     if (document.fullscreenElement) void document.exitFullscreen()
     else void frame.current?.requestFullscreen()
   }
+  const Container = embedded ? 'div' : Paper
   return (
-    <Paper>
+    <Container
+      className={
+        embedded
+          ? 'relative min-h-[75vh] min-w-0 flex-1 xl:min-h-0 print:min-h-0'
+          : undefined
+      }
+    >
       <div
         ref={frame}
-        className="[&:fullscreen]:bg-paper [&:fullscreen]:overflow-auto [&:fullscreen]:p-6 md:[&:fullscreen]:px-10"
+        className={`${embedded ? 'absolute inset-0 flex min-h-0 flex-col print:static print:block' : ''} [&:fullscreen]:bg-paper [&:fullscreen]:flex [&:fullscreen]:h-dvh [&:fullscreen]:min-h-0 [&:fullscreen]:flex-col [&:fullscreen]:overflow-hidden [&:fullscreen]:p-6 md:[&:fullscreen]:px-10`}
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
           <h2 className="text-h2 flex items-center gap-2">
             {t('templateLayout')}
             <HelpTip label={t('templateLayout')}>
@@ -78,7 +87,7 @@ export function TemplateLayout({
             {/* The percentage doubles as "back to 100%" */}
             <button
               type="button"
-              className="motion-interactive font-num text-text-strong hover:bg-sunken focus-visible:ring-accent h-8 min-w-12 rounded-lg px-1.5 text-xs font-semibold tabular-nums focus-visible:ring-2 focus-visible:outline-none disabled:opacity-40"
+              className="motion-interactive font-num text-text-strong hover:bg-sunken focus-visible:ring-accent h-11 min-w-12 rounded-lg px-1.5 text-xs font-semibold tabular-nums focus-visible:ring-2 focus-visible:outline-none disabled:opacity-40"
               disabled={!file.data}
               onClick={() => setZoomIndex(ZOOM_STEPS.indexOf(1))}
               aria-label={t('zoomReset')}
@@ -132,7 +141,10 @@ export function TemplateLayout({
         ) : file.data ? (
           // .print-sheet: printing the page prints this layout alone (globals.css)
           <div
-            className={`print-sheet mt-4 ${scroll ? 'max-h-[75vh] overflow-auto [:fullscreen_&]:max-h-none' : ''}`}
+            role="region"
+            aria-label={t('templateLayout')}
+            tabIndex={scroll || fullscreen ? 0 : undefined}
+            className={`print-sheet focus-visible:outline-accent mt-4 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 [:fullscreen_&]:min-h-0 [:fullscreen_&]:flex-1 [:fullscreen_&]:overflow-auto [:fullscreen_&]:overscroll-contain ${embedded ? 'min-h-0 flex-1 overflow-auto overscroll-contain print:overflow-visible' : scroll ? 'max-h-[75vh] overflow-auto overscroll-contain print:max-h-none print:overflow-visible [:fullscreen_&]:max-h-none' : ''}`}
           >
             {/* A disabled fieldset also locks the inputs placed inside the rendered file */}
             {/* Screen-only zoom: printing always uses the real page size */}
@@ -165,6 +177,6 @@ export function TemplateLayout({
           <DraftLoading message={t('templateLayout')} />
         )}
       </div>
-    </Paper>
+    </Container>
   )
 }
