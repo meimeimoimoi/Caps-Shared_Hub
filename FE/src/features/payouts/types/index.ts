@@ -19,6 +19,8 @@ export interface MyPayout {
   completedAt: string | null
   /** The bank's transaction reference once sent, to trace it with the bank */
   bankRef?: string | null
+  /** When staff must have sent it: 2 working days after it became ready; null until a verified account exists */
+  dueAt?: string | null
 }
 
 export interface MyPayoutPage {

@@ -420,6 +420,11 @@
     "consentRequired": "Confirm the terms to send the request.",
     "submit": "Send review request",
     "sending": "Sending…",
+    "pendingRefund": {
+      "oneBy": "The fee for case {{code}} ({{amount}}) is still refunded separately to your bank account, expected by {{date}}. This request is paid separately through PayOS and does not use that refund.",
+      "one": "The fee for case {{code}} ({{amount}}) is still refunded separately to your bank account once your payout account on the Wallet page is verified. This request is paid separately through PayOS and does not use that refund.",
+      "many": "You have {{count}} refunds ({{amount}}) on their way to your bank account; see the Wallet page. This request is paid separately through PayOS and does not use them."
+    },
     "submitHold": "Send review request and pay {{amount}}",
     "summary": "Request summary",
     "priceOnRequest": "Quoted later",
@@ -621,7 +626,7 @@
       "when": "Charged when",
       "credits": "Credits"
     },
-    "ledger": "Credit history",
+    "ledger": "Transaction history",
     "ledgerCols": {
       "date": "Time",
       "entry": "Transaction",
@@ -681,6 +686,9 @@
       "case": "Case",
       "needAccount": "Waiting for you to add a payout account below",
       "processing": "In progress: Shared Hub sends it within 2 working days once your account is verified",
+      "processingBy": "In progress: Shared Hub transfers it by {{date}}",
+      "forCase": "Refund for this case: {{amount}}",
+      "open": "See it on the Wallet page",
       "sent": "Transferred {{date}}",
       "failed": "The transfer did not go through. Please check and add the correct account below.",
       "bankRef": "Bank reference: {{ref}}"

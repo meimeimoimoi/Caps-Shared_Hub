@@ -15,6 +15,7 @@ import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
+import { Pagination } from '@/components/ui/navigation/pagination'
 import type { StatusMeta } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 
@@ -35,6 +36,13 @@ export default function WalletPage() {
   const payments = useCreditOverview()
   const wallet = payments.data?.wallet
   const ledger = payments.data?.ledger ?? []
+  // The API returns the latest movements in one go; show them a page at a time
+  const [ledgerPage, setLedgerPage] = useState(1)
+  const [ledgerSize, setLedgerSize] = useState(10)
+  const ledgerRows = ledger.slice(
+    (ledgerPage - 1) * ledgerSize,
+    ledgerPage * ledgerSize
+  )
   const { creditPackages } = mockPricing
   // null = closed; 0 = opened without a package, the user types the amount
   const [topupAmount, setTopupAmount] = useState<number | null>(null)
@@ -204,7 +212,7 @@ export default function WalletPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {ledger.map((e) => (
+                  {ledgerRows.map((e) => (
                     <tr
                       key={e.id}
                       className="border-border-subtle border-t [&>td]:px-4 [&>td]:py-3"
@@ -295,6 +303,22 @@ export default function WalletPage() {
                 </li>
               )}
             </ul>
+            {ledger.length > ledgerSize && (
+              <div className="mt-3">
+                <Pagination
+                  page={ledgerPage}
+                  pageSize={ledgerSize}
+                  total={ledger.length}
+                  onPageChange={setLedgerPage}
+                  onPageSizeChange={(size) => {
+                    setLedgerSize(size)
+                    setLedgerPage(1)
+                  }}
+                  pageSizeOptions={[10, 20, 50]}
+                  label={t('wallet.ledger')}
+                />
+              </div>
+            )}
           </section>
 
           <section aria-labelledby="w-payments">

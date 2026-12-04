@@ -62,3 +62,16 @@ public sealed record ExpertBankAccountRejectedEvent(
     string? Reason,
     DateTimeOffset OccurredAt
 );
+
+/// <summary>Staff rejected the bank account a client gave for a refund: they must give another one.</summary>
+/// <param name="Email">The client's sign-in email when they gave the account; null tells them in-app only.</param>
+/// <param name="Reason">The staff reason, shown to the client.</param>
+public sealed record ClientRefundAccountRejectedEvent(
+    Guid Id,
+    Guid ClientUserId,
+    string? Email,
+    string BankName,
+    string AccountLast4,
+    string? Reason,
+    DateTimeOffset OccurredAt
+);

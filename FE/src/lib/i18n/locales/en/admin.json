@@ -29,6 +29,7 @@
     "operations": "Operations",
     "complaints": "Complaints",
     "payouts": "Payouts",
+    "refundAccounts": "Refund accounts",
     "pricing": "Pricing Framework",
     "system": "System",
     "accounts": "Accounts",
@@ -181,7 +182,7 @@
     "field": "Field",
     "allFields": "All fields",
     "table": {
-      "expert": "Expert",
+      "owner": "Expert",
       "field": "Field",
       "serviceStatus": "Service Status",
       "reviewFee": "Price per request",
@@ -1996,6 +1997,15 @@
       "VERIFIED": "Verified",
       "REJECTED": "Rejected"
     },
+    "client": {
+      "title": "Verify refund accounts",
+      "help": "Accounts clients gave to get their case fee back. Enter the bank and account number in a banking app to see the real holder name; the account must be in the client's name. Verify when it matches, otherwise reject with a reason so the client gives another one.",
+      "empty": "No refund accounts.",
+      "col": {
+        "owner": "Client",
+        "holder": "Holder (as the client entered)"
+      }
+    },
     "verify": "Verify",
     "reject": "Reject",
     "reason": "Rejection reason",
@@ -2006,7 +2016,7 @@
     "errors": {
       "alreadyReviewed": "This account has already been verified or rejected.",
       "selfReview": "You cannot review your own account.",
-      "notFound": "Account not found; the expert may have removed it.",
+      "notFound": "Account not found; the owner may have removed it.",
       "reason": "Enter a rejection reason (up to 500 characters).",
       "sessionCheck": "Your session could not be checked; try again later."
     }

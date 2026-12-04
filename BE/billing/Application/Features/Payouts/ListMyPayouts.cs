@@ -2,6 +2,7 @@ using Caps.Billing.Application.Abstractions;
 using Caps.Billing.Application.DTOs.Responses;
 using Caps.Billing.Domain;
 using Caps.Common.Application;
+using Caps.Common.Domain;
 
 namespace Caps.Billing.Application.Features.Payouts;
 
@@ -9,7 +10,7 @@ namespace Caps.Billing.Application.Features.Payouts;
 public sealed record ListMyPayoutsQuery(Guid UserId, int Page, int PageSize);
 
 /// <summary>The expert's payout page: their transfers plus what was paid and what still waits.</summary>
-public sealed class ListMyPayoutsHandler(IPayoutRepository payouts)
+public sealed class ListMyPayoutsHandler(IPayoutRepository payouts, WorkCalendar calendar)
     : IQueryHandler<ListMyPayoutsQuery, MyPayoutPageResponse>
 {
     public async Task<MyPayoutPageResponse> HandleAsync(
@@ -32,7 +33,7 @@ public sealed class ListMyPayoutsHandler(IPayoutRepository payouts)
         var paid = sums.GetValueOrDefault(PayoutStatus.Succeeded);
         var unsent = sums.Values.Sum() - paid;
         return new MyPayoutPageResponse(
-            [.. page.Select(MyPayoutResponse.From)],
+            [.. page.Select(x => MyPayoutResponse.From(x, calendar))],
             query.Page,
             query.PageSize,
             total,
