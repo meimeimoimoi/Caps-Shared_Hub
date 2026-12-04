@@ -14,7 +14,10 @@ interface Envelope<T> {
 
 export type BankReviewStatus = 'UNVERIFIED' | 'VERIFIED' | 'REJECTED'
 
-/** An expert's bank account as staff review it (billing ReviewBankAccountResponse), with the full number */
+/** Experts link payout accounts; clients give one only to receive a refund */
+export type BankAccountOwner = 'EXPERT' | 'CLIENT'
+
+/** A bank account as staff review it (billing ReviewBankAccountResponse), with the full number */
 export interface ReviewBankAccount {
   id: string
   userId: string
@@ -28,6 +31,8 @@ export interface ReviewBankAccount {
   reviewedBy: string | null
   reviewedAt: string | null
   createdAt: string
+  /** Sign-in email when the account was linked */
+  ownerEmail: string | null
 }
 
 export interface ReviewBankAccountPage {
@@ -40,6 +45,7 @@ export interface ReviewBankAccountPage {
 /** Newest first; status null lists every status */
 export async function getBankAccountsForReview(
   status: string | null,
+  owner: BankAccountOwner,
   page: number,
   signal?: AbortSignal
 ): Promise<ReviewBankAccountPage> {
@@ -48,6 +54,7 @@ export async function getBankAccountsForReview(
   const res = await api.get<Envelope<ReviewBankAccountPage>>(BASE, {
     params: {
       status: status ?? undefined,
+      owner,
       page,
       pageSize: BANK_REVIEW_PAGE_SIZE,
     },

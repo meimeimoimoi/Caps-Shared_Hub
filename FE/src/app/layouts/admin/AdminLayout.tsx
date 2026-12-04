@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   CreditCard,
   FileText,
+  Landmark,
   Lock,
   LayoutDashboard,
   Flag,
@@ -78,6 +79,7 @@ interface AdminLayoutProps extends ShellPageProps {
     | 'disputes'
     | 'expertReports'
     | 'escrow'
+    | 'refundAccounts'
     | 'pricing'
     | 'users'
     | 'lockedAccounts'
@@ -210,6 +212,12 @@ export function AdminLayout({
           active: section === 'escrow',
           badge: payoutFailedCount,
         },
+        {
+          label: t('navigation.refundAccounts'),
+          icon: Landmark,
+          to: '/admin/refund-accounts',
+          active: section === 'refundAccounts',
+        },
       ],
     },
     {
@@ -281,6 +289,7 @@ export function AdminLayout({
     '/admin/disputes',
     '/admin/expert-reports',
     '/admin/escrow',
+    '/admin/refund-accounts',
     '/admin/pricing',
     '/admin/users',
     '/admin/users/locked',
