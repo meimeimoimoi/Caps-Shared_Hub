@@ -136,7 +136,11 @@ public sealed class PayoutRepository(BillingDbContext db) : IPayoutRepository
                 g.Key.PayoutType,
                 g.Max(x => x.SnapHolderName),
                 g.Count(),
-                g.Count(x => x.Status == PayoutStatus.Pending || x.Status == PayoutStatus.Failed)
+                g.Count(x => x.Status == PayoutStatus.Pending || x.Status == PayoutStatus.Failed),
+                // Refund orders keep no email; the client's bank account has it
+                g.Max(x => x.RecipientEmail)
+                    ?? db.BankAccounts.Where(b => b.UserId == g.Key.RecipientUserId)
+                        .Max(b => b.OwnerEmail)
             ))
             .ToListAsync(ct);
 
