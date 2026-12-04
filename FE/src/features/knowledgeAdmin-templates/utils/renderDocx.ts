@@ -1,4 +1,4 @@
-import { fillRanges, type Anchor, type DocxBlock } from './docxFields'
+import { boxRange, fillRanges, type Anchor, type DocxBlock } from './docxFields'
 
 /** Lays a .docx out as HTML pages in a detached element; the renderer is loaded on first use */
 export async function renderDocx(file: File) {
@@ -36,6 +36,8 @@ export type Fill = {
   text: string | string[]
   /** The field the value belongs to, for blanks the user types into */
   id?: string
+  /** A tick box: `text` (☐ or ☒) takes the place of the file's box, and is never an input */
+  box?: boolean
 }
 
 /** The text of each blank a fill found: one part per blank, or all parts in one when the file has fewer blanks */
@@ -72,7 +74,9 @@ function put(el: Element, [start, end]: [number, number], node: Element) {
     const s = start - pos
     const e = end - pos
     pos += len
-    if (!placed && s >= 0 && s <= len) {
+    // A range that starts right at the end of this node belongs to the next one (Word keeps a symbol such as
+    // a tick box, or dots in another font, in a run of its own); only an empty range may sit at the very end
+    if (!placed && s >= 0 && (s < len || (s === len && e <= len))) {
       const rest = t.splitText(s)
       rest.data = rest.data.slice(Math.min(e, len) - s)
       rest.before(...nodes)
@@ -81,15 +85,44 @@ function put(el: Element, [start, end]: [number, number], node: Element) {
       t.data = t.data.slice(Math.min(e, len))
     }
   }
-  if (!placed) el.append(...nodes)
+  if (!placed) {
+    // An empty blank (often a table's value cell) has no Word run to sit in, so it would fall back to the app's
+    // font; borrow the family and size of the nearest text in the same row, or else the enclosing block
+    const near = [el.closest('tr'), el.parentElement].find((box) =>
+      box?.textContent?.trim()
+    )
+    const walk = near && document.createTreeWalker(near, NodeFilter.SHOW_TEXT)
+    let text = walk?.nextNode()
+    while (text && !text.textContent?.trim()) text = walk?.nextNode()
+    const run = text?.parentElement
+    // A fill brings its own font; only other nodes borrow the row's
+    if (run && node instanceof HTMLElement && !node.dataset.fill) {
+      const style = getComputedStyle(run)
+      node.style.fontFamily = style.fontFamily
+      node.style.fontSize = style.fontSize
+    }
+    el.append(...nodes)
+  }
 }
 
-const mark = (text: string, label: string, fill: number) => {
+// Every value written into the file looks the same, whatever run it lands in (bold, italic, a bigger
+// heading cell or an empty cell with no run at all): the form's body font, upright, regular weight
+const fillFont = (el: HTMLElement) => {
+  el.style.fontFamily = '"Times New Roman", Times, serif'
+  el.style.fontSize = '16px'
+  el.style.fontStyle = 'normal'
+  el.style.fontWeight = '400'
+}
+
+const mark = (text: string, label: string, fill: number, box = false) => {
   const m = document.createElement('mark')
   m.dataset.fill = String(fill)
   m.textContent = text
   m.title = label
   m.className = 'bg-accent-soft text-fg-strong rounded-sm px-0.5'
+  fillFont(m)
+  // The file's box may be a Wingdings symbol; the ticked one needs a font that has ☐ and ☒
+  if (box) m.style.fontFamily = '"Segoe UI Symbol", "DejaVu Sans", sans-serif'
   return m
 }
 
@@ -109,6 +142,7 @@ function putInput(
   input.setAttribute('aria-label', label)
   // As wide as its dots so the page keeps the file's layout; it grows with a longer value where browsers can
   input.size = 1
+  fillFont(input)
   input.style.minWidth = `${Math.max(dots.getBoundingClientRect().width, 32)}px`
   input.className =
     'bg-accent-soft text-fg-strong focus:outline-accent field-sizing-content max-w-full rounded-sm border-b border-dotted border-current px-0.5 focus:outline-2 disabled:opacity-70 print:bg-transparent'
@@ -123,6 +157,15 @@ export function fillDocx(root: HTMLElement, fills: Fill[], editable = false) {
   fills.forEach((f, i) => {
     const el = locate(root, f.anchor)
     if (!el) return
+    if (f.box) {
+      const text = Array.isArray(f.text) ? f.text.join('') : f.text
+      put(
+        el,
+        boxRange(el.textContent ?? '', f.anchor.find),
+        mark(text, f.label, i, true)
+      )
+      return
+    }
     const parts = Array.isArray(f.text) ? f.text : [f.text]
     let ranges = fillRanges(el.textContent ?? '', f.anchor.find, parts.length)
     if (ranges.length < parts.length) ranges = ranges.slice(0, 1)

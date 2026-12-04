@@ -5,7 +5,7 @@ import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
 import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { formatDateTime } from '@/lib/utils'
-import { STAGE } from '../../features/knowledgeAdmin-sources/api/mappers'
+import { crawlErrorText, STAGE } from '../../features/knowledgeAdmin-sources/api/mappers'
 import { useCrawlRun } from '../../features/knowledgeAdmin-sources/hooks/useCrawlRun'
 import { CancelRunDialog } from '../../features/knowledgeAdmin-sources/components/CancelRunDialog'
 
@@ -303,7 +303,7 @@ export default function KnowledgeCrawlRunPage() {
             ) : (
               job.status === 'FAILED' && (
                 <p role="alert" className="text-danger mt-4 break-words">
-                  {result?.error ?? 'Không rõ lỗi'}
+                  {crawlErrorText(result?.error)}
                 </p>
               )
             )}

@@ -293,12 +293,12 @@
       "ADMIN": "Admin"
     },
     "events": {
-      "requested": "Review requested · package locked",
+      "requested": "Review requested",
       "withdrawn": "Request withdrawn",
       "declined": "Declined the request",
       "responseTimeout": "Expert did not respond in time",
-      "accepted": "Request accepted · slot locked",
-      "paymentExpired": "Payment expired · slot released",
+      "accepted": "Expert accepted the request",
+      "paymentExpired": "Payment expired",
       "paid": "Payment received · held",
       "cancelled": "Request cancelled",
       "startTimeout": "Expert did not start on time",
@@ -414,7 +414,9 @@
     "scopeHint": "Optional. Point out what you want the expert to focus on, up to 1,000 characters.",
     "files": "Additional documents",
     "filesHint": "Optional. PDF, Excel or images, up to 20 MB each.",
-    "consent": "I understand: I pay when I send the request; the payment is held until I accept the result and fully refunded if the expert does not take the case; the fee pays for the review work and does not depend on a VERIFIED result.",
+    "consent": "I agree to <b>pay now</b>; the fee is <b>held until I accept</b>.",
+    "consentHelpLabel": "Payment details",
+    "consentHelp": "Full refund if the expert declines. The fee pays for the review, whatever the outcome.",
     "consentRequired": "Confirm the terms to send the request.",
     "submit": "Send review request",
     "sending": "Sending…",
@@ -428,27 +430,32 @@
     "priceOnRequest": "Quoted later",
     "nextTitle": "What happens next",
     "steps": {
-      "s1": "You pay within 15 minutes; Shared Hub holds the fee.",
-      "s2": "The expert accepts or declines within 1 working day; if not, you get a 100% refund.",
-      "s3": "The expert delivers within 1 working day; you have 1 working day to accept."
+      "s1": "Pay within <b>15 minutes</b>",
+      "s1Note": "Shared Hub holds the fee",
+      "s2": "The expert replies within <b>1 working day</b>",
+      "s2Note": "Full refund if they decline",
+      "s3": "Get the result within <b>1 working day</b>",
+      "s3Note": "You have 1 working day to accept"
     },
     "serviceMissing": "This service is no longer open for booking. Choose again on the expert's profile.",
     "expertMissing": "Couldn't load the expert's profile.",
     "backToProfile": "Back to expert profile",
     "terms": {
-      "title": "What you get back in each case",
-      "late": "The expert delivers up to {{hours}} hours late (weekends and public holidays not counted): you get {{amount}} back.",
-      "noDelivery": "The expert does not deliver: you get {{amount}} back.",
-      "noResponseNoRefund": "You do not answer a question within {{days}} working days: the case ends and nothing is refunded.",
-      "noResponseRefund": "You do not answer a question within {{days}} working days: the case ends and you get only {{amount}} back.",
-      "dispute": "The administrator upholds your dispute: you get {{amount}} back."
+      "title": "Refunds",
+      "late": "Delivered up to {{hours}} hours late",
+      "noDelivery": "The expert does not deliver",
+      "noResponse": "You do not answer within {{days}} working days",
+      "dispute": "Dispute upheld",
+      "refund": "{{amount}} back",
+      "noRefund": "No refund"
     },
     "upload": {
-      "remove": "Take {{name}} off this request",
       "title": "Or upload a document you already have",
       "periodStart": "Tax period from",
       "periodEnd": "To",
       "pick": "Choose a file to upload",
+      "dropTitle": "Drop a PDF, image or Word (.docx) file here",
+      "pickShort": "Choose file",
       "hint": "PDF, JPEG, PNG, WebP or Word (.docx), up to 50 MB. The uploaded file is chosen as the document to review."
     },
     "workingDaysLabel": "About working days",
@@ -456,15 +463,22 @@
     "noVersion": "This document has no version to send for review yet. Choose another document or upload a file.",
     "myDocs": {
       "title": "Your documents",
+      "help": "AI drafts you created and files you uploaded before. Pick one to send for review.",
       "search": "Search by document name",
       "ai": "AI draft",
       "upload": "Uploaded file",
       "period": "Period {{from}} – {{to}}",
+      "year": "Period {{year}}",
       "none": "No document matches.",
       "version": "Version to review",
       "versionOption": "Version {{no}} · {{kind}} · {{at}}",
       "newest": "newest",
-      "expertReviewed": "Expert-reviewed version"
+      "expertReviewed": "Expert-reviewed version",
+      "delete": "Delete {{name}}",
+      "deleteTitle": "Delete this document?",
+      "deleteBody": "“{{name}}” and all its versions will be deleted for good and cannot be restored.",
+      "deleteConfirm": "Delete document",
+      "deleted": "Deleted “{{name}}”."
     }
   },
   "nav": {
@@ -534,7 +548,38 @@
     },
     "empty": "No cases in this view.",
     "emptyAll": "You haven't sent a review request yet.",
-    "pagination": "Review case pages"
+    "pagination": "Review case pages",
+    "searchLabel": "Search cases",
+    "searchPlaceholder": "Search by case, service or expert",
+    "expertFilter": "Filter by expert",
+    "allExperts": "All experts",
+    "sortLabel": "Sort",
+    "sorts": {
+      "newest": "Recently updated",
+      "oldest": "Oldest",
+      "feeHigh": "Highest fee",
+      "feeLow": "Lowest fee"
+    },
+    "resultCount_one": "{{count}} case",
+    "resultCount_other": "{{count}} cases",
+    "emptySearch": "No cases match your search.",
+    "statusShort": {
+      "PENDING_EXPERT_RESPONSE": "Awaiting expert",
+      "DECLINED_BY_EXPERT": "Declined",
+      "EXPERT_RESPONSE_TIMEOUT": "Expired",
+      "WITHDRAWN": "Withdrawn",
+      "AWAITING_PAYMENT": "Awaiting payment",
+      "CANCELLED_UNPAID": "Cancelled",
+      "PAYMENT_CONFIRMED": "Awaiting review",
+      "CANCELLED": "Cancelled",
+      "IN_REVIEW": "In review",
+      "AWAITING_USER_INFORMATION": "Needs info",
+      "AWAITING_ACCEPTANCE": "Awaiting acceptance",
+      "DISPUTED": "Disputed",
+      "RESOLVED": "Resolved",
+      "COMPLETED": "Completed",
+      "TERMINATED": "Terminated"
+    }
   },
   "wallet": {
     "lead": "Credits are the unit you pay with in your Shared Hub wallet, topped up by bank transfer through PayOS. Expert review fees are paid separately per case.",
@@ -573,7 +618,7 @@
       }
     },
     "rates": "Pricing",
-    "aiFree": "The AI assistant, drafting and draft export are free with no usage limit. Expert fees are paid by bank transfer for each case.",
+    "aiFree": "The AI assistant, drafting and draft export are <strong>free with no usage limit</strong>. Expert fees are paid by <strong>bank transfer</strong> for each case.",
     "free": "Free",
     "tbd": "Not set",
     "rateCols": {
@@ -600,7 +645,7 @@
     },
     "escrow": "Review fees on hold",
     "escrowEmpty": "No payments are on hold.",
-    "escrowNote": "Shared Hub holds review fees until you accept the result or a dispute is decided.",
+    "escrowNote": "Shared Hub <strong>holds review fees</strong> until you accept the result or a dispute is decided.",
     "topup": {
       "open": "Top up credits",
       "title": "Top up credits with PayOS",
@@ -669,6 +714,7 @@
     "count_other": "{{count}} files selected"
   },
   "errors": {
+    "WORKFLOW_DOCUMENT_IN_USE": "This document is tied to a review request, so it cannot be deleted.",
     "EXPERT_ALREADY_REPORTED": "You already reported this case.",
     "REPORT_REASON_INVALID": "Use 20 to 2,000 characters.",
     "failed": "That did not work. Please try again.",
@@ -753,7 +799,7 @@
         "method": "Bank transfer via PayOS"
       },
       "CANCELLED_UNPAID": {
-        "body": "The 15-minute payment window ended and you were not charged."
+        "body": "The <strong>15-minute</strong> payment window ended. You <strong>were not charged</strong>."
       },
       "AWAITING_USER_INFORMATION": {
         "warning": "If you do not answer in time, the case ends and the fee splits by the rules fixed at booking."

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using static Caps.Workflow.Api.DTOs.Requests.DocumentRequests;
 using static Caps.Workflow.Application.Features.Documents.CreateDocument;
 using static Caps.Workflow.Application.Features.Documents.CreateInputSnapshot;
+using static Caps.Workflow.Application.Features.Documents.DeleteDocument;
 using static Caps.Workflow.Application.Features.Documents.DownloadDocumentVersion;
 using static Caps.Workflow.Application.Features.Documents.DTOs.DocumentDtos;
 using static Caps.Workflow.Application.Features.Documents.GenerateDraft;
@@ -131,6 +132,31 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
     {
         var document = await handler.HandleAsync(new(id, UserId), ct);
         return Ok(ApiResponse<DocumentSummaryDto>.Ok(document));
+    }
+
+    /// <summary>Deletes an owned document with its versions and stored files.</summary>
+    /// <remarks>
+    /// Meant for a mistaken or duplicate upload. Refused once any review case (even a closed one) was requested
+    /// on the document, or while it is IN_REVIEW or VERIFIED.
+    /// </remarks>
+    /// <param name="id">Document identifier.</param>
+    /// <param name="handler">Command handler for document deletion.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <response code="200">The document was deleted.</response>
+    /// <response code="403">Caller does not own the document.</response>
+    /// <response code="404">The document does not exist.</response>
+    /// <response code="409">WORKFLOW_DOCUMENT_IN_USE when a review case uses the document.</response>
+    [HttpDelete("{id:guid}")]
+    [RequirePermission(Permission.BusinessWrite)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Delete(
+        [FromRoute] Guid id,
+        [FromServices] ICommandHandler<DeleteDocumentCommand> handler,
+        CancellationToken ct
+    )
+    {
+        await handler.HandleAsync(new DeleteDocumentCommand(id, UserId), ct);
+        return Ok(ApiResponse.Message("Document deleted."));
     }
 
     /// <summary>Reads the selected or latest saved input for an owned document.</summary>

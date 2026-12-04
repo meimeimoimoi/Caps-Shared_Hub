@@ -124,7 +124,7 @@ function DocumentView({
         code={doc.number}
         title={doc.title}
         meta={[
-          ['Phiên bản', `v${doc.currentVersion}`],
+          ['Phiên bản', `${doc.currentVersion}`],
           ['Cơ quan', doc.issuer],
           [
             'Index lúc',
@@ -218,7 +218,7 @@ function DocumentView({
                     {doc.versions.map((v) => (
                       <tr key={v.no} className={rowCls}>
                         <td className="text-fg-strong num font-semibold">
-                          v{v.no}
+                          {v.no}
                         </td>
                         <td className="num text-right">
                           {formatDate(v.collectedAt)}
@@ -307,7 +307,7 @@ function DocumentView({
                 onClick={() => setRetiring(true)}
                 className="btn btn-press btn-secondary mt-3 w-full"
               >
-                Ngừng sử dụng v{doc.currentVersion}
+                Ngừng sử dụng phiên bản {doc.currentVersion}
               </button>
             </section>
           )}
@@ -318,7 +318,7 @@ function DocumentView({
                 ['Số hiệu', doc.number],
                 ['Loại', doc.docType],
                 ['Cơ quan', doc.issuer],
-                ['Phiên bản hiện hành', `v${doc.currentVersion}`],
+                ['Phiên bản hiện hành', `${doc.currentVersion}`],
               ].map(([label, value]) => (
                 <div
                   key={label}

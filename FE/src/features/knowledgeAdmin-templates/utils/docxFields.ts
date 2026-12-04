@@ -18,6 +18,13 @@ const DATE_LINE = /ngày\s*(?:\.{2,}|…)+\s*tháng/i
 const ROMAN = /^[IVX]+\.?$/
 const CELL_CODE = /^\[\d+[a-z]?\]$/i
 const NUMBERING = /^\(\d+\)$/
+// An unticked box as Word stores it: the Unicode one, or a Wingdings symbol in the private-use area
+const BOXES = /[☐□❏❐❑❒\uF06F-\uF072\uF0A8]/g
+const BOX = new RegExp(BOXES.source)
+export const UNCHECKED = '☐'
+export const CHECKED = '☒'
+// A coded item in a line; its blanks end where the next one starts
+const NEXT_CODE = /\[\d+[a-z]?\]/i
 
 /** Guesses the input type from a Vietnamese tax-form label */
 export const typeOf = (label: string): SchemaField['type'] =>
@@ -61,7 +68,13 @@ export function fieldsFromDocx(blocks: DocxBlock[]): FoundField[] {
     for (const [find, label] of text.matchAll(PLACEHOLDER))
       add(group, label, { ...at, find })
     for (const [, code, label] of text.matchAll(CODE))
-      add(group, `[${code}] ${label}`.trim(), { ...at, find: `[${code}]` })
+      // "[02] Lần đầu ☐" is a tick box, not a blank to type into
+      add(
+        group,
+        `[${code}] ${label.replace(BOXES, '')}`.trim(),
+        { ...at, find: `[${code}]` },
+        BOX.test(label) ? 'checkbox' : undefined
+      )
     for (const [, label] of text.replace(CODE, '').matchAll(LABEL_DOTS))
       add(group, label.trim(), { ...at, find: label.trim() })
     if (DATE_LINE.test(text)) add(group, 'Ngày ký', { ...at, find: 'ngày' })
@@ -170,11 +183,32 @@ export function fillRanges(
   if (at < 0) return [[text.length, text.length]]
   if (find.startsWith('{{')) return [[at, at + find.length]]
   const from = at + find.length
-  const runs = [...text.slice(from).matchAll(RUN)]
+  const to = segmentEnd(text, find, from)
+  const runs = [...text.slice(from, to).matchAll(RUN)]
     .slice(0, parts)
     .map((m): [number, number] => [
       from + m.index,
       from + m.index + m[0].length,
     ])
-  return runs.length ? runs : [[text.length, text.length]]
+  return runs.length ? runs : [[to, to]]
+}
+
+// Where a coded item's own text ends: before the next coded item on the line ("[02] Lần đầu ☐   [03] Bổ sung
+// lần thứ: ....."), so one item never takes the next one's dots; else the end of the text
+function segmentEnd(text: string, find: string, from: number) {
+  if (!NEXT_CODE.test(find)) return text.length
+  const next = text.slice(from).search(NEXT_CODE)
+  return next < 0
+    ? text.length
+    : from + text.slice(from, from + next).trimEnd().length
+}
+
+/** Where a tick box's state goes: its box after `find` (within the item), else the end of the item */
+export function boxRange(text: string, find = ''): [number, number] {
+  const at = find ? text.toLowerCase().indexOf(find.toLowerCase()) : 0
+  if (at < 0) return [text.length, text.length]
+  const from = at + find.length
+  const to = segmentEnd(text, find, from)
+  const box = text.slice(from, to).search(BOX)
+  return box < 0 ? [to, to] : [from + box, from + box + 1]
 }

@@ -195,9 +195,7 @@ export async function retryDocument(
   if (effectiveFrom) await saveEffectiveFrom(documentId, effectiveFrom)
   const result = await indexDocument(documentId, 'retry-index')
   if (result.status === 'INDEX_FAILED')
-    throw new Error(
-      `Index vẫn lỗi: ${errorText(result.lastError)}`
-    )
+    throw new Error(`Index vẫn lỗi: ${errorText(result.lastError)}`)
 }
 
 /* ── Kiểm tra phiên bản ── */
@@ -244,7 +242,7 @@ export async function getDocumentDetail(
     d.history.unshift({
       at: retired.at,
       actor: 'Bạn',
-      text: `Ngừng sử dụng v${d.currentVersion}: ${retired.reason}`,
+      text: `Ngừng sử dụng phiên bản ${d.currentVersion}: ${retired.reason}`,
     })
     return d
   }
@@ -334,9 +332,7 @@ export async function approveDocument(documentId: string, body?: ApproveInput) {
   const result = await indexDocument(documentId, 'approve')
   // The approval is saved even when indexing fails; say so instead of reporting success
   if (result.status === 'INDEX_FAILED')
-    throw new Error(
-      `Đã duyệt nhưng index lỗi: ${errorText(result.lastError)}`
-    )
+    throw new Error(`Đã duyệt nhưng index lỗi: ${errorText(result.lastError)}`)
 }
 
 export async function rejectDocument(documentId: string, reason: string) {

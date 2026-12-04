@@ -1,14 +1,19 @@
 import { useEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Info, LogOut } from 'lucide-react'
+import { LogOut } from 'lucide-react'
 import { useTheme } from '@/hooks/useTheme'
 import type { ThemePreference } from '@/lib/theme'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { LanguageSwitcher } from '@/components/ui/layout/language-switcher'
 import { useAccount, type AccountRole } from '../hooks/useAccount'
 import { AvatarUploader } from './AvatarUploader'
 import { ChangePasswordForm } from './ChangePasswordForm'
 import { AccountProfileForm } from './AccountProfileForm'
+
+const sectionClass =
+  'border-border bg-paper min-w-0 rounded-xl border p-5 md:p-6'
+const headingClass = 'text-fg-strong font-sans text-lg font-semibold'
 
 const ROLE_LABEL = {
   admin: 'accountSettings.roleAdmin',
@@ -18,7 +23,7 @@ const ROLE_LABEL = {
   client: 'accountSettings.roleClient',
 } as const satisfies Record<AccountRole, string>
 
-/* Một dòng nhãn bên trái, nội dung bên phải; xếp dọc trên màn hẹp */
+/* Stack the label and value on narrow screens. */
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid gap-2 py-4 sm:grid-cols-[200px_minmax(0,1fr)] sm:items-center sm:gap-6">
@@ -28,7 +33,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-/* Thân trang "Tài khoản của tôi" dùng chung mọi vai trò; mỗi vai trò bọc trong layout của mình */
+/* Account settings are shared across roles inside their respective layouts. */
 export function AccountSettings({ role }: { role: AccountRole }) {
   const { t } = useTranslation('auth')
   const account = useAccount(role)
@@ -43,129 +48,139 @@ export function AccountSettings({ role }: { role: AccountRole }) {
     { value: 'dark', label: t('accountSettings.themeDark') },
   ]
 
-  return (
-    <>
-      <h1 className="text-2xl leading-tight font-serif">{t('accountSettings.title')}</h1>
-      <p className="text-fg-muted mt-3 max-w-[65ch]">
-        {t('accountSettings.description')}
-      </p>
+  // Clients change language and sign out from the header menu, so their page keeps only profile and password
+  const sideCards = role !== 'client'
 
-      {/* Màn rộng: 2 cột, thông tin + bảo mật bên trái, tùy chọn + phiên bên phải để không bỏ trống nửa phải */}
-      <div className="mt-8 grid max-w-6xl gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] xl:items-start">
-        <div className="space-y-6">
-          <section
-            className="paper p-5 md:p-6"
-            aria-labelledby="account-profile"
-          >
-            <h2 id="account-profile" className="text-h2">
+  return (
+    // Without side cards the title and cards share one narrow column, so they line up
+    <div className={sideCards ? 'mx-auto max-w-6xl' : 'mx-auto max-w-3xl'}>
+      <header className="mb-6 flex items-center gap-2">
+        <h1 className="text-fg-strong font-sans text-2xl font-semibold tracking-tight">
+          {t('accountSettings.title')}
+        </h1>
+        <HelpTip label={t('accountSettings.title')}>
+          {t('accountSettings.description')}
+        </HelpTip>
+      </header>
+
+      <div
+        className={
+          sideCards
+            ? 'grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:items-start'
+            : ''
+        }
+      >
+        <div className="min-w-0 space-y-5">
+          <section className={sectionClass} aria-labelledby="account-profile">
+            <h2 id="account-profile" className={headingClass}>
               {t('accountSettings.profile')}
             </h2>
-            <div className="mt-4">
+            {/* Who the account is, next to its picture: name, email and role on one block */}
+            <div className="border-border-subtle mt-4 border-b pb-5">
               <AvatarUploader
                 name={account.name}
                 avatarUrl={account.avatarUrl}
                 onChange={account.saveAvatar}
-              />
-            </div>
-            {/* A signed-in account edits its name and phone; the demo account only shows them */}
-            {!account.isDemo && <AccountProfileForm />}
-            <div className="divide-border-subtle border-border-subtle mt-5 divide-y border-t">
-              {account.isDemo && (
-                <Row label={t('accountSettings.fullName')}>
+              >
+                <p className="text-fg-strong truncate text-base font-semibold">
                   {account.name}
-                  <span className="text-warning text-caption ml-2">
-                    · {t('accountSettings.demo')}
-                  </span>
-                </Row>
-              )}
-              <Row label={t('accountSettings.email')}>
-                <span className="break-all">{account.email}</span>
+                </p>
+                <p className="text-fg-muted mt-0.5 flex min-w-0 items-center gap-1.5 text-sm">
+                  <span className="truncate">{account.email}</span>
+                  <HelpTip label={t('accountSettings.readOnlyTitle')}>
+                    {t('accountSettings.readOnlyBody')}
+                  </HelpTip>
+                </p>
+                <span className="bg-accent-soft text-accent-text mt-1.5 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold">
+                  {t(ROLE_LABEL[role])}
+                </span>
+              </AvatarUploader>
+            </div>
+            {account.isDemo ? (
+              <Row label={t('accountSettings.fullName')}>
+                {account.name}
+                <span className="text-warning text-caption ml-2">
+                  · {t('accountSettings.demo')}
+                </span>
               </Row>
-              <Row label={t('accountSettings.role')}>{t(ROLE_LABEL[role])}</Row>
-            </div>
-            <div className="bg-sunken rounded-surface mt-4 flex gap-2 p-3 text-sm">
-              <Info size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
-              <div>
-                <p className="text-fg-strong font-semibold">
-                  {t('accountSettings.readOnlyTitle')}
-                </p>
-                <p className="text-fg-muted">
-                  {t('accountSettings.readOnlyBody')}
-                </p>
-              </div>
-            </div>
+            ) : (
+              <AccountProfileForm />
+            )}
           </section>
 
-          <section
-            className="paper p-5 md:p-6"
-            aria-labelledby="account-security"
-          >
-            <h2 id="account-security" className="text-h2">
-              {t('changePassword.title')}
-            </h2>
-            <p className="text-fg-muted mt-1 text-sm">
-              {t('changePassword.description')}
-            </p>
+          <section className={sectionClass} aria-labelledby="account-security">
+            <div className="flex items-center gap-2">
+              <h2 id="account-security" className={headingClass}>
+                {t('changePassword.title')}
+              </h2>
+              <HelpTip label={t('changePassword.title')}>
+                {t('changePassword.description')}
+              </HelpTip>
+            </div>
             <ChangePasswordForm />
           </section>
         </div>
 
-        <div className="space-y-6">
-          <section
-            className="paper p-5 md:p-6"
-            aria-labelledby="account-preferences"
-          >
-            <h2 id="account-preferences" className="text-h2">
-              {t('accountSettings.preferences')}
-            </h2>
-            <p className="text-fg-muted mt-1 text-sm">
-              {t('accountSettings.preferencesHint')}
-            </p>
-            {/* Cột hẹp: nhãn trái, ô chọn phải, tự xuống dòng khi không đủ chỗ */}
-            <div className="divide-border-subtle mt-2 divide-y [&>div]:flex [&>div]:flex-wrap [&>div]:items-center [&>div]:justify-between [&>div]:gap-3">
-              <Row label={t('accountSettings.language')}>
-                <LanguageSwitcher />
-              </Row>
-              <Row label={t('accountSettings.theme')}>
-                <CustomSelect
-                  label={t('accountSettings.theme')}
-                  value={preference}
-                  options={themeOptions}
-                  onChange={setPreference}
-                  className="relative text-sm [&>span]:sr-only"
-                  // Cùng độ rộng ô Ngôn ngữ (LanguageSwitcher dùng !w-36) cho thẳng hàng
-                  triggerClassName="!w-36"
-                  menuClassName="!w-44 !rounded-xl !p-1.5"
-                />
-              </Row>
-            </div>
-          </section>
-
-          {account.logout && (
+        {sideCards && (
+          <div className="min-w-0 space-y-5">
             <section
-              className="paper p-5 md:p-6"
-              aria-labelledby="account-session"
+              className={sectionClass}
+              aria-labelledby="account-preferences"
             >
-              <h2 id="account-session" className="text-h2">
-                {t('accountSettings.session')}
-              </h2>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
-                <p className="text-fg-muted text-sm">
-                  {t('accountSettings.sessionHint')}
-                </p>
-                <button
-                  type="button"
-                  onClick={account.logout}
-                  className="btn btn-press btn-secondary"
-                >
-                  <LogOut size={16} aria-hidden="true" />
-                  {t('accountSettings.signOut')}
-                </button>
+              <div className="flex items-center gap-2">
+                <h2 id="account-preferences" className={headingClass}>
+                  {t('accountSettings.preferences')}
+                </h2>
+                <HelpTip label={t('accountSettings.preferences')}>
+                  {t('accountSettings.preferencesHint')}
+                </HelpTip>
+              </div>
+              {/* Cột hẹp: nhãn trái, ô chọn phải, tự xuống dòng khi không đủ chỗ */}
+              <div className="divide-border-subtle mt-2 divide-y [&>div]:flex [&>div]:flex-wrap [&>div]:items-center [&>div]:justify-between [&>div]:gap-3">
+                <Row label={t('accountSettings.language')}>
+                  <LanguageSwitcher />
+                </Row>
+                <Row label={t('accountSettings.theme')}>
+                  <CustomSelect
+                    label={t('accountSettings.theme')}
+                    value={preference}
+                    options={themeOptions}
+                    onChange={setPreference}
+                    className="relative text-sm [&>span]:sr-only"
+                    // Cùng độ rộng ô Ngôn ngữ (LanguageSwitcher dùng !w-36) cho thẳng hàng
+                    triggerClassName="!w-36"
+                    menuClassName="!w-44 !rounded-xl !p-1.5"
+                  />
+                </Row>
               </div>
             </section>
-          )}
-        </div>
+
+            {account.logout && (
+              <section
+                className={sectionClass}
+                aria-labelledby="account-session"
+              >
+                <h2 id="account-session" className={headingClass}>
+                  {t('accountSettings.session')}
+                </h2>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
+                  <p className="text-fg-muted text-sm">
+                    {t('accountSettings.sessionHint')}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={account.logout}
+                    className="btn btn-press btn-secondary"
+                  >
+                    <LogOut size={16} aria-hidden="true" />
+                    {t('accountSettings.signOut')}
+                  </button>
+                </div>
+              </section>
+            )}
+          </div>
+        )}
       </div>
-    </>
+    </div>
   )
 }

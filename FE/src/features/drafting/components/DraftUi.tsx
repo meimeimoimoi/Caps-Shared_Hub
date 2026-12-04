@@ -98,8 +98,9 @@ function DraftSteps({ current }: { current: number }) {
                 >
                   {done ? <Check size={13} aria-hidden="true" /> : index + 1}
                 </span>
+                {/* The circle already shows the number, so no "Step N" line above the name */}
                 <span className="flex min-w-0 flex-col">
-                  <span className="text-text-muted text-[0.6875rem] leading-tight font-medium tracking-[0.04em] uppercase">
+                  <span className="sr-only">
                     {t('stepNumber', { n: index + 1 })}
                   </span>
                   <span
@@ -139,7 +140,9 @@ export function DraftHeading({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-3xl min-w-0">
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl leading-tight font-serif break-words">{title}</h1>
+            <h1 className="font-serif text-2xl leading-tight break-words">
+              {title}
+            </h1>
             {description && <HelpTip label={title}>{description}</HelpTip>}
           </div>
         </div>
@@ -150,7 +153,7 @@ export function DraftHeading({
           <DraftSteps current={step} />
           {/* Khái niệm snapshot chỉ cần giải thích ở bước nhập / xác nhận dữ liệu */}
           {(step === 1 || step === 2) && (
-            <p className="text-caption text-fg-muted">
+            <p className="text-caption text-fg-muted text-pretty">
               {t(
                 'aSnapshotIsAConfirmedVersionOfYourInputKeptSeparateFromTheAiDraft'
               )}
@@ -172,7 +175,7 @@ export function Paper({
   return (
     <section
       ref={motion}
-      className={`rounded-surface border-border bg-paper shadow-paper min-w-0 border p-5 md:p-8 ${className}`}
+      className={`border-border bg-paper shadow-paper min-w-0 rounded-2xl border p-5 md:p-8 ${className}`}
     >
       {children}
     </section>

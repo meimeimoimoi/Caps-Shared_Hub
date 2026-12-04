@@ -97,7 +97,7 @@ export function PublicNavigation({
             )}
           </Link>
         ) : (
-          <>
+          <div className="nav-auth">
             <Link className="nav-login" to="/login">
               {t('footer.login')}
             </Link>
@@ -114,7 +114,7 @@ export function PublicNavigation({
                 →
               </span>
             </Link>
-          </>
+          </div>
         )}
       </div>
     </nav>

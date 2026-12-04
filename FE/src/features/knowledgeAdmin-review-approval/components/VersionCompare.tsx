@@ -103,18 +103,18 @@ export function VersionCompare({
       {current && (
         <div className="grid gap-4 lg:grid-cols-2">
           <VersionCard
-            title={`v${prevVersion} · đang dùng`}
+            title={`Phiên bản ${prevVersion} · đang dùng`}
             status={DOCUMENT_STATUS.INDEXED}
             heading={current.heading}
             clauses={current.before}
-            missing={`Điều này chưa có ở v${prevVersion}.`}
+            missing={`Điều này chưa có ở phiên bản ${prevVersion}.`}
           />
           <VersionCard
-            title={`v${version} · bản mới thu thập`}
+            title={`Phiên bản ${version} · bản mới thu thập`}
             status={DOCUMENT_STATUS.PENDING_REVIEW}
             heading={current.heading}
             clauses={current.after}
-            missing={`Điều này đã bỏ ở v${version}.`}
+            missing={`Điều này đã bỏ ở phiên bản ${version}.`}
           />
         </div>
       )}
