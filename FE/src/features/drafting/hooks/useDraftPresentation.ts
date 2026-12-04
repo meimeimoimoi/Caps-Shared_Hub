@@ -35,6 +35,7 @@ const fieldKeys = {
   year: 'year',
   date: 'date',
   select: 'select',
+  checkbox: 'checkbox',
 } as const
 const issueKeys = {
   required: 'validationRequired',
@@ -117,11 +118,13 @@ export function useDraftPresentation() {
     field: (value: string | undefined, field: SchemaField) =>
       !value
         ? t('notProvided')
-        : field.type === 'money' && /^\d+$/.test(value)
-          ? format.money(value, { currencyDisplay: 'code' })
-          : field.type === 'date'
-            ? format.dateOnly(value)
-            : value,
+        : field.type === 'checkbox'
+          ? t('checkboxChecked')
+          : field.type === 'money' && /^\d+$/.test(value)
+            ? format.money(value, { currencyDisplay: 'code' })
+            : field.type === 'date'
+              ? format.dateOnly(value)
+              : value,
     issue: (issue: InputIssue) =>
       issue.code === 'format' && issue.hint
         ? issue.hint
@@ -144,6 +147,8 @@ export function useDraftPresentation() {
       if (code === 'QUOTE_EXPIRED') return t('errorQuoteExpired')
       if (code === 'REVISION_CONFLICT') return t('errorConflict')
       if (code === 'INSUFFICIENT_CREDIT') return t('errorInsufficientCredit')
+      if (code === 'WORKFLOW_DRAFT_GENERATION_UNAVAILABLE')
+        return t('errorGenerationUnavailable')
       if (status === 401) return t('errorUnauthorized')
       if (status === 403) return t('errorForbidden')
       if (status === 404) return t('errorUnavailable')
