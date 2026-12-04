@@ -29,6 +29,7 @@ public interface IKnowledgeDocumentService
     Task<DeleteDocumentResponseDto> DeleteAsync(
         Guid documentId,
         Guid userId,
+        string reason,
         CancellationToken cancellationToken = default
     );
 }

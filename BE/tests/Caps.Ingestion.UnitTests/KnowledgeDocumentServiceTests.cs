@@ -217,7 +217,7 @@ public sealed class KnowledgeDocumentServiceTests
         var ai = new FakeAiClient { NextDeletedCount = 6 };
         var service = new KnowledgeDocumentService(store, ai, new FixedTimeProvider(Now));
 
-        var result = await service.DeleteAsync(doc.Id, AdminId);
+        var result = await service.DeleteAsync(doc.Id, AdminId, " Duplicate upload ");
 
         Assert.Equal(doc.Id, result.DocumentId);
         Assert.Equal(6, result.DeletedVectorsCount);
@@ -225,6 +225,7 @@ public sealed class KnowledgeDocumentServiceTests
         Assert.Contains(doc, store.Documents);
         var note = System.Text.Json.Nodes.JsonNode.Parse(doc.Metadata)!["delete"]!;
         Assert.Equal(AdminId.ToString(), note["by"]!.GetValue<string>());
+        Assert.Equal("Duplicate upload", note["reason"]!.GetValue<string>());
     }
 
     [Fact]
@@ -242,7 +243,9 @@ public sealed class KnowledgeDocumentServiceTests
         };
         var service = new KnowledgeDocumentService(store, ai, new FixedTimeProvider(Now));
 
-        var ex = await Assert.ThrowsAsync<AppException>(() => service.DeleteAsync(doc.Id, AdminId));
+        var ex = await Assert.ThrowsAsync<AppException>(() =>
+            service.DeleteAsync(doc.Id, AdminId, "Duplicate upload")
+        );
 
         Assert.Equal("AI_SERVICE_UNAVAILABLE", ex.Code);
         Assert.Equal(ErrorType.Unavailable, ex.Type);

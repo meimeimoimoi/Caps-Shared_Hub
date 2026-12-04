@@ -82,8 +82,8 @@ export default function KnowledgeDocumentPage() {
           onRetry={retry}
           onUpdateMetadata={updateMetadata}
           onOpenFile={openFile}
-          onDelete={() =>
-            remove().then((vectors) =>
+          onDelete={(reason) =>
+            remove(reason).then((vectors) =>
               navigate('/knowledge/documents', {
                 state: { toast: `Đã xoá ${doc.number} (${vectors} vector)` },
               })
@@ -125,7 +125,7 @@ function DocumentView({
   onRetire: (reason: string) => Promise<unknown>
   onRetry: (effectiveFrom?: string) => Promise<unknown>
   onUpdateMetadata: (input: MetadataInput) => Promise<unknown>
-  onDelete: () => Promise<unknown>
+  onDelete: (reason: string) => Promise<unknown>
   onOpenFile: () => Promise<unknown>
 }) {
   const [tab, setTab] = useState<Tab>('versions')

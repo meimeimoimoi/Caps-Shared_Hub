@@ -48,8 +48,8 @@ export function useDocumentStore(initialQuery = '') {
       await refreshAll()
     },
     /** Resolves with the number of vectors removed */
-    remove: async (documentId: string) => {
-      const vectors = await deleteDocument(documentId)
+    remove: async (documentId: string, reason: string) => {
+      const vectors = await deleteDocument(documentId, reason)
       await refreshAll()
       return vectors
     },

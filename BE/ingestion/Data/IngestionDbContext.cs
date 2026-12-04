@@ -134,6 +134,8 @@ public sealed class IngestionDbContext(DbContextOptions<IngestionDbContext> opti
         {
             e.ToTable("kb_chunk");
             e.HasKey(x => x.Id);
+            // Matches the document filter so chunks of a soft-deleted document stay hidden too
+            e.HasQueryFilter(x => x.KnowledgeDocument.Status != DocumentStatuses.Deleted);
             e.Property(x => x.Id).HasColumnName("id");
             e.Property(x => x.KnowledgeDocumentId).HasColumnName("knowledge_document_id");
             e.Property(x => x.ChunkIndex).HasColumnName("chunk_index");

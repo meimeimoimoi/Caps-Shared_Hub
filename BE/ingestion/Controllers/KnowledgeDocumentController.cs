@@ -81,17 +81,22 @@ public sealed class KnowledgeDocumentController(
     /// <summary>Soft-deletes a knowledge document and removes its Qdrant vectors.</summary>
     /// <remarks>
     /// Deletes Qdrant points via ai-service when indexed vectors may exist, then sets status DELETED and keeps who
-    /// and when in metadata.delete. The row and stored file are kept for audit but the document is hidden from
+    /// and when in metadata.delete with the reason (at most 1000 characters). The row and stored file are kept for audit but the document is hidden from
     /// every endpoint; its file hash still counts as a duplicate.
     /// </remarks>
     /// <response code="200">Deletion summary including deleted vector count.</response>
+    /// <response code="400">The reason is missing, blank or longer than 1000 characters.</response>
     /// <response code="403">Missing the KnowledgeManage permission.</response>
     /// <response code="404">DOCUMENT_NOT_FOUND.</response>
     /// <response code="503">SESSION_CHECK_UNAVAILABLE or AI_SERVICE_UNAVAILABLE.</response>
     [HttpDelete("{id:guid}"), RequireSessionCheck]
-    public async Task<IActionResult> DeleteDocument(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> DeleteDocument(
+        Guid id,
+        DeleteDocumentRequest request,
+        CancellationToken cancellationToken
+    )
     {
-        var result = await docService.DeleteAsync(id, UserId, cancellationToken);
+        var result = await docService.DeleteAsync(id, UserId, request.Reason, cancellationToken);
         return Ok(ApiResponse<DeleteDocumentResponseDto>.Ok(result));
     }
 }

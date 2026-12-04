@@ -33,6 +33,9 @@ public sealed record RetireDocumentRequest([Required, MaxLength(1000)] string Re
         new(userId, documentId, Reason);
 }
 
+/// <summary>Soft-deletes a knowledge document; the reason is kept in metadata.delete.</summary>
+public sealed record DeleteDocumentRequest([Required, MaxLength(1000)] string Reason);
+
 /// <summary>A legal document file uploaded by a Knowledge Admin, with the metadata of its legal source.</summary>
 public sealed class UploadDocumentRequest
 {

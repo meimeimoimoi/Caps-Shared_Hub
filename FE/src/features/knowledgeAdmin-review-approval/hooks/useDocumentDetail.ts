@@ -29,8 +29,8 @@ export function useDocumentDetail(documentId: string) {
     updateMetadata: (input: MetadataInput) =>
       updateDocumentMetadata(documentId, input).then(refresh),
     // Lists hold the deleted row too, so drop every knowledge query
-    remove: () =>
-      deleteDocument(documentId).then((vectors) => {
+    remove: (reason: string) =>
+      deleteDocument(documentId, reason).then((vectors) => {
         qc.removeQueries({ queryKey: knowledgeKeys.detail(documentId) })
         void qc.invalidateQueries({ queryKey: knowledgeKeys.all })
         return vectors

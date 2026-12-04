@@ -179,6 +179,7 @@ public sealed class KnowledgeDocumentService(
     public async Task<DeleteDocumentResponseDto> DeleteAsync(
         Guid documentId,
         Guid userId,
+        string reason,
         CancellationToken cancellationToken = default
     )
     {
@@ -205,7 +206,7 @@ public sealed class KnowledgeDocumentService(
         doc.Metadata = DocumentNotes.Add(
             doc.Metadata,
             "delete",
-            null,
+            reason.Trim(),
             userId,
             _timeProvider.GetUtcNow()
         );
