@@ -25,9 +25,12 @@ public static class ApplicationRules
         EligibilityCriteria.Confidentiality,
     ];
 
+    /// <summary>Field every applicant must declare: the MVP service covers corporate income tax only.</summary>
+    public const string RequiredFieldCode = "CORPORATE_INCOME_TAX";
+
     public static readonly string[] FieldCodes =
     [
-        "CORPORATE_INCOME_TAX",
+        RequiredFieldCode,
         "TAX_FINALIZATION",
         "CORPORATE_ACCOUNTING",
         "FINANCIAL_REPORTING",

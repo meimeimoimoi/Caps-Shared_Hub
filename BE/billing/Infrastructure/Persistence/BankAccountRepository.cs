@@ -28,23 +28,39 @@ public sealed class BankAccountRepository(BillingDbContext db) : IBankAccountRep
 
     public async Task<IReadOnlyList<BankAccount>> ListByStatusAsync(
         string? status,
+        bool? refundOwners,
         int skip,
         int take,
         CancellationToken ct
     ) =>
-        await ByStatus(status)
+        await ByStatus(status, refundOwners)
             .OrderByDescending(x => x.CreatedAt)
             .ThenByDescending(x => x.Id)
             .Skip(skip)
             .Take(take)
             .ToListAsync(ct);
 
-    public Task<int> CountByStatusAsync(string? status, CancellationToken ct) =>
-        ByStatus(status).CountAsync(ct);
+    public Task<int> CountByStatusAsync(string? status, bool? refundOwners, CancellationToken ct) =>
+        ByStatus(status, refundOwners).CountAsync(ct);
 
-    private IQueryable<BankAccount> ByStatus(string? status)
+    private IQueryable<BankAccount> ByStatus(string? status, bool? refundOwners)
     {
         var linked = db.BankAccounts.AsNoTracking().Where(x => x.DeletedAt == null);
-        return status == null ? linked : linked.Where(x => x.Status == status);
+        if (status != null)
+        {
+            linked = linked.Where(x => x.Status == status);
+        }
+        if (refundOwners == null)
+        {
+            return linked;
+        }
+        // A client only links an account when a refund is owed to them, so a refund order marks the owner as a client
+        // ponytail: a user who is both expert and refunded client shows on the client side; store the owner role if that matters
+        var clients = db
+            .PayoutTransactions.Where(p => p.PayoutType == PayoutType.UserRefund)
+            .Select(p => p.RecipientUserId);
+        return refundOwners.Value
+            ? linked.Where(x => clients.Contains(x.UserId))
+            : linked.Where(x => !clients.Contains(x.UserId));
     }
 }

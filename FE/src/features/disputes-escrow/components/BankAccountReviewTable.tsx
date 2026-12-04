@@ -13,6 +13,7 @@ import {
 import { Pagination } from '@/components/ui/navigation/pagination'
 import {
   BANK_REVIEW_PAGE_SIZE,
+  type BankAccountOwner,
   type BankReviewStatus,
   type ReviewBankAccount,
 } from '../api/bankReviewApi'
@@ -32,10 +33,20 @@ const TONES = {
 } as const
 const MAX_REASON = 500
 
-/* Staff check each expert's payout account before any money goes to it */
-export function BankAccountReviewTable() {
+/* Staff check each account before any money goes to it; experts' payout accounts and clients' refund accounts
+   are listed apart so a refund is never mistaken for an expert payout */
+export function BankAccountReviewTable({
+  owner,
+  asPage = false,
+}: {
+  owner: BankAccountOwner
+  /** The page header already shows the title and help */
+  asPage?: boolean
+}) {
   const { t } = useTranslation(['admin', 'common'])
-  const review = useBankReview()
+  const review = useBankReview(owner)
+  const copy = owner === 'CLIENT' ? 'bankReview.client' : 'bankReview'
+  const titleId = `bank-review-title-${owner.toLowerCase()}`
   const items = review.data?.items ?? []
   const total = review.data?.total ?? 0
   const [rejecting, setRejecting] = useState<string | null>(null)
@@ -127,16 +138,22 @@ export function BankAccountReviewTable() {
   }
 
   return (
-    <section aria-labelledby="bank-review-title">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex items-center gap-2">
-          <h1 id="bank-review-title" className="text-h1">
-            {t('bankReview.title')}
-          </h1>
-          <HelpTip label={t('bankReview.title')}>
-            {t('bankReview.help')}
-          </HelpTip>
-        </div>
+    <section
+      className={asPage ? 'mt-8' : 'mt-6'}
+      aria-labelledby={asPage ? undefined : titleId}
+      aria-label={asPage ? t(`${copy}.title`) : undefined}
+    >
+      <div
+        className={`flex flex-wrap items-end gap-4 ${asPage ? 'justify-end' : 'justify-between'}`}
+      >
+        {!asPage && (
+          <div className="flex items-center gap-2">
+            <h2 id={titleId} className="text-h2">
+              {t(`${copy}.title`)}
+            </h2>
+            <HelpTip label={t(`${copy}.title`)}>{t(`${copy}.help`)}</HelpTip>
+          </div>
+        )}
         <label className="flex flex-col gap-1.5 text-sm font-semibold">
           {t('bankReview.filter')}
           <select
@@ -158,9 +175,9 @@ export function BankAccountReviewTable() {
           <thead>
             <tr className={headCls}>
               <th className="text-left">{t('bankReview.col.createdAt')}</th>
-              <th className="text-left">{t('bankReview.col.expert')}</th>
+              <th className="text-left">{t(`${copy}.col.owner`)}</th>
               <th className="text-left">{t('bankReview.col.account')}</th>
-              <th className="text-left">{t('bankReview.col.holder')}</th>
+              <th className="text-left">{t(`${copy}.col.holder`)}</th>
               <th className="text-left">{t('bankReview.col.status')}</th>
               <th className="text-right">
                 <span className="sr-only">{t('bankReview.col.actions')}</span>
@@ -170,16 +187,21 @@ export function BankAccountReviewTable() {
           <tbody>
             {review.isLoading && <SkeletonRows cols={6} />}
             {items.map((a) => {
-              const expert = review.names?.get(a.userId)
+              const expert =
+                owner === 'EXPERT'
+                  ? review.names?.get(a.userId)
+                  : { name: null, email: a.ownerEmail }
               return (
                 <tr key={a.id} className={rowCls}>
                   <td className="num whitespace-nowrap">
                     {formatDateTime(a.createdAt)}
                   </td>
                   <td>
-                    {expert?.name ? (
+                    {expert?.name || expert?.email ? (
                       <>
-                        <p className="text-fg-strong">{expert.name}</p>
+                        {expert.name && (
+                          <p className="text-fg-strong">{expert.name}</p>
+                        )}
                         <p className="text-fg-muted">{expert.email}</p>
                       </>
                     ) : (
@@ -214,7 +236,7 @@ export function BankAccountReviewTable() {
                   colSpan={6}
                   className="text-fg-muted px-4 py-10 text-center"
                 >
-                  {review.error?.message ?? t('bankReview.empty')}
+                  {review.error?.message ?? t(`${copy}.empty`)}
                 </td>
               </tr>
             )}
@@ -228,7 +250,7 @@ export function BankAccountReviewTable() {
             pageSize={BANK_REVIEW_PAGE_SIZE}
             total={total}
             onPageChange={review.setPage}
-            label={t('bankReview.title')}
+            label={t(`${copy}.title`)}
           />
         </div>
       )}

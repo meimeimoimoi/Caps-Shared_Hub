@@ -399,11 +399,12 @@ export default function DraftTemplatePage() {
               />
           </label>
           {visible.length ? (
-            <div className="bg-surface border-border overflow-hidden rounded-2xl border shadow-xs">
-              {/* A new key per page replays the reveal for the new rows */}
+            <div className="bg-surface border-border rounded-2xl border shadow-xs">
+              {/* A new key per page replays the reveal for the new rows.
+                  Only the rows clip to the corners: clipping the card would cut off the page-size menu */}
               <MotionStagger
                 key={`${currentPage}-${pageSize}`}
-                className="divide-border-subtle flex flex-col divide-y"
+                className="divide-border-subtle flex flex-col divide-y overflow-hidden rounded-t-2xl"
               >
                 {pageItems.map((group) => (
                   <MotionReveal key={group.templateId} preset="reveal">

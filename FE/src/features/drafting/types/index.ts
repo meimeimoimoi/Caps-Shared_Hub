@@ -4,7 +4,7 @@ export interface SchemaField {
   id: string
   label: string
   group: string
-  type: 'text' | 'textarea' | 'money' | 'date' | 'year' | 'select'
+  type: 'text' | 'textarea' | 'money' | 'date' | 'year' | 'select' | 'checkbox'
   required: boolean
   /** Who fills the field; unset means the user. Only user fields reach the input form */
   fillMode?: 'user_input' | 'computed' | 'legal_basis' | 'ai_narrative'

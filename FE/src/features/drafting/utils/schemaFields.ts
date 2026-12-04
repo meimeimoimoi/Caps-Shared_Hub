@@ -7,6 +7,7 @@ const TYPES: readonly SchemaField['type'][] = [
   'date',
   'year',
   'select',
+  'checkbox',
 ]
 const FILL_MODES = ['user_input', 'computed', 'legal_basis', 'ai_narrative']
 

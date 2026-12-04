@@ -5,8 +5,16 @@ using Caps.Common.Application;
 
 namespace Caps.Billing.Application.Features.BankAccounts;
 
-/// <summary>Linked bank accounts for staff review, optionally only those in one status (e.g. UNVERIFIED).</summary>
-public sealed record ListBankAccountsForReviewQuery(string? Status, int Page, int PageSize);
+/// <summary>
+/// Linked bank accounts for staff review, optionally only those in one status (e.g. UNVERIFIED) and of one owner
+/// kind: EXPERT (payout accounts) or CLIENT (refund accounts); any other owner lists both.
+/// </summary>
+public sealed record ListBankAccountsForReviewQuery(
+    string? Status,
+    int Page,
+    int PageSize,
+    string? Owner = null
+);
 
 /// <summary>Newest first, with the full numbers decrypted for the page only.</summary>
 public sealed class ListBankAccountsForReviewHandler(
@@ -26,9 +34,16 @@ public sealed class ListBankAccountsForReviewHandler(
         var status = string.IsNullOrWhiteSpace(query.Status)
             ? null
             : query.Status.Trim().ToUpperInvariant();
-        var total = await accounts.CountByStatusAsync(status, ct);
+        bool? refundOwners = query.Owner?.Trim().ToUpperInvariant() switch
+        {
+            "CLIENT" => true,
+            "EXPERT" => false,
+            _ => null,
+        };
+        var total = await accounts.CountByStatusAsync(status, refundOwners, ct);
         var page = await accounts.ListByStatusAsync(
             status,
+            refundOwners,
             (query.Page - 1) * query.PageSize,
             query.PageSize,
             ct

@@ -30,6 +30,7 @@
     "complaints": "Khiếu nại",
     "payouts": "Hoàn tiền và chi trả",
     "bankAccounts": "Xác minh tài khoản ngân hàng",
+    "refundAccounts": "Tài khoản nhận hoàn tiền",
     "pricing": "Khung giá dịch vụ",
     "system": "Hệ thống",
     "accounts": "Tài khoản",
@@ -1977,7 +1978,7 @@
     "empty": "Không có tài khoản nào.",
     "col": {
       "createdAt": "Thêm lúc",
-      "expert": "Chuyên gia",
+      "owner": "Chuyên gia",
       "account": "Tài khoản",
       "holder": "Chủ tài khoản (chuyên gia nhập)",
       "status": "Trạng thái",
@@ -1987,6 +1988,15 @@
       "UNVERIFIED": "Chờ xác minh",
       "VERIFIED": "Đã xác minh",
       "REJECTED": "Bị từ chối"
+    },
+    "client": {
+      "title": "Xác minh tài khoản nhận hoàn tiền",
+      "help": "Tài khoản khách hàng cung cấp để nhận lại phí hồ sơ. Nhập ngân hàng và số tài khoản vào app ngân hàng để xem tên chủ tài khoản thật; tài khoản phải đứng tên khách hàng. Khớp thì duyệt, không khớp thì từ chối kèm lý do để khách cung cấp lại.",
+      "empty": "Không có tài khoản nhận hoàn tiền nào.",
+      "col": {
+        "owner": "Khách hàng",
+        "holder": "Chủ tài khoản (khách nhập)"
+      }
     },
     "verify": "Xác minh",
     "reject": "Từ chối",
@@ -1998,7 +2008,7 @@
     "errors": {
       "alreadyReviewed": "Tài khoản này đã được xác minh hoặc từ chối.",
       "selfReview": "Bạn không thể tự duyệt tài khoản của mình.",
-      "notFound": "Không tìm thấy tài khoản, có thể chuyên gia đã xóa.",
+      "notFound": "Không tìm thấy tài khoản, có thể chủ tài khoản đã xóa.",
       "reason": "Cần nhập lý do từ chối (tối đa 500 ký tự).",
       "sessionCheck": "Không kiểm tra được phiên đăng nhập, thử lại sau."
     }

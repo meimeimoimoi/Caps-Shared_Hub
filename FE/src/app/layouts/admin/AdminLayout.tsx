@@ -80,6 +80,7 @@ interface AdminLayoutProps extends ShellPageProps {
     | 'expertReports'
     | 'escrow'
     | 'bankAccounts'
+    | 'refundAccounts'
     | 'pricing'
     | 'users'
     | 'lockedAccounts'
@@ -222,6 +223,12 @@ export function AdminLayout({
           active: section === 'bankAccounts',
           badge: bankAccountCount,
         },
+        {
+          label: t('navigation.refundAccounts'),
+          icon: Landmark,
+          to: '/admin/refund-accounts',
+          active: section === 'refundAccounts',
+        },
       ],
     },
     {
@@ -294,6 +301,7 @@ export function AdminLayout({
     '/admin/expert-reports',
     '/admin/escrow',
     '/admin/bank-accounts',
+    '/admin/refund-accounts',
     '/admin/pricing',
     '/admin/users',
     '/admin/users/locked',

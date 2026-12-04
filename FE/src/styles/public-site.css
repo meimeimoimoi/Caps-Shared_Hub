@@ -359,12 +359,13 @@
     border-color 0.3s var(--ease-out),
     transform 0.3s var(--ease-out);
 }
+/* Primary actions use the app's deep orange with white text, the same as inside the app */
 #shub-home .btn-primary {
-  background: var(--accent);
-  color: var(--ink);
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
 }
 #shub-home .btn-primary:hover {
-  background: var(--accent-hover);
+  background: var(--ui-accent-hover);
   transform: translateY(-1px);
 }
 #shub-home .btn-ghost {
@@ -2642,4 +2643,19 @@
   #shub-home .typewriter-char::after {
     display: none;
   }
+}
+
+#shub-home .nav-auth {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 12px;
+}
+#shub-home .nav .nav-auth > a {
+  min-height: 44px;
+  justify-content: center;
+  padding-block: 0;
+  font-size: 14px;
+  font-weight: 600;
+  box-sizing: border-box;
 }

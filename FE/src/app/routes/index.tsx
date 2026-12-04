@@ -119,6 +119,9 @@ const AdminEscrowPage = lazy(() => import('@/pages/admin/AdminEscrowPage'))
 const AdminBankAccountsPage = lazy(
   () => import('@/pages/admin/AdminBankAccountsPage')
 )
+const AdminRefundAccountsPage = lazy(
+  () => import('@/pages/admin/AdminRefundAccountsPage')
+)
 const AdminPricingPage = lazy(() => import('@/pages/admin/AdminPricingPage'))
 const AdminAccountPage = lazy(() => import('@/pages/admin/AdminAccountPage'))
 const AdminUsersPage = lazy(() => import('@/pages/admin/AdminUsersPage'))
@@ -374,6 +377,10 @@ const router = createBrowserRouter(
         />
         <Route path="/admin/escrow" element={<AdminEscrowPage />} />
         <Route path="/admin/bank-accounts" element={<AdminBankAccountsPage />} />
+        <Route
+          path="/admin/refund-accounts"
+          element={<AdminRefundAccountsPage />}
+        />
         <Route path="/admin/pricing" element={<AdminPricingPage />} />
         <Route path="/admin/users" element={<AdminUsersPage />} />
         <Route path="/admin/expert-reports" element={<AdminExpertReportsPage />} />

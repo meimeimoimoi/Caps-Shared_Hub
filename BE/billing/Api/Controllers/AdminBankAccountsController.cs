@@ -20,7 +20,9 @@ public sealed class AdminBankAccountsController(ICurrentUser currentUser) : Cont
     /// <remarks>
     /// status is UNVERIFIED, VERIFIED or REJECTED (case-insensitive); page starts at 1, pageSize defaults to 20 and
     /// is at most 100. Removed accounts are left out. accountNumber is the full number, so staff can look the
-    /// holder up in a banking app and compare it with the expert's registered name.
+    /// holder up in a banking app and compare it with the owner's registered name. owner is EXPERT (payout
+    /// accounts) or CLIENT (accounts clients gave for a refund); without it both are listed. ownerEmail is the
+    /// sign-in email the owner had when linking the account.
     /// </remarks>
     /// <response code="200">The page with the total number of matching accounts.</response>
     /// <response code="400">Invalid input or INVALID_PAGING.</response>
@@ -34,10 +36,11 @@ public sealed class AdminBankAccountsController(ICurrentUser currentUser) : Cont
         CancellationToken ct,
         [FromQuery, MaxLength(32)] string? status = null,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20
+        [FromQuery] int pageSize = 20,
+        [FromQuery, MaxLength(16)] string? owner = null
     )
     {
-        var accounts = await handler.HandleAsync(new(status, page, pageSize), ct);
+        var accounts = await handler.HandleAsync(new(status, page, pageSize, owner), ct);
         return Ok(ApiResponse<ReviewBankAccountPageResponse>.Ok(accounts));
     }
 

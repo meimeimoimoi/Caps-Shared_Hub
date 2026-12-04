@@ -12,7 +12,9 @@ import { useMotion } from '@/components/ui/motion'
 
 /** Waiting for review → review page (ingestion has no version comparison yet, like the uploads page); otherwise → detail */
 const queueLink = (d: KnowledgeDocument) =>
-  d.stage === 'review' ? `/knowledge/documents/${d.id}/review` : `/knowledge/documents/${d.id}`
+  d.stage === 'review'
+    ? `/knowledge/documents/${d.id}/review`
+    : `/knowledge/documents/${d.id}`
 
 interface DocumentsTableProps {
   rows: KnowledgeDocument[]
@@ -111,7 +113,7 @@ export function DocumentsTable({
               <td>
                 {d.version ? (
                   <span className="text-fg-strong font-semibold">
-                    <span className="num">v{d.version.no}</span>
+                    <span className="num">{d.version.no}</span>
                     {d.version.changed && ' · có thay đổi'}
                   </span>
                 ) : (

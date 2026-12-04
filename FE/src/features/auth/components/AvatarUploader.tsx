@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Camera, Check } from 'lucide-react'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { authApi } from '../api/authApi'
 
 const TYPES = ['image/jpeg', 'image/png', 'image/webp']
@@ -11,6 +12,8 @@ interface AvatarUploaderProps {
   avatarUrl?: string
   /** URL ảnh mới sau khi tải lên; null = đã gỡ ảnh */
   onChange: (avatarUrl: string | null) => void
+  /** Who the account is (name, email, role), shown between the picture and its buttons */
+  children?: ReactNode
 }
 
 /** Chữ viết tắt: 2 chữ đầu của tên, cùng cách tính với AppAccountMenu */
@@ -24,7 +27,12 @@ const initialsOf = (name: string) =>
     .toUpperCase()
 
 /* Ảnh đại diện + nút đổi/gỡ; kiểm tra định dạng và dung lượng trước khi tải lên */
-export function AvatarUploader({ name, avatarUrl, onChange }: AvatarUploaderProps) {
+export function AvatarUploader({
+  name,
+  avatarUrl,
+  onChange,
+  children,
+}: AvatarUploaderProps) {
   const { t } = useTranslation('auth')
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -52,23 +60,40 @@ export function AvatarUploader({ name, avatarUrl, onChange }: AvatarUploaderProp
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-4">
-      {avatarUrl ? (
-        <img
-          src={avatarUrl}
-          alt={t('avatar.alt', { name })}
-          className="size-16 shrink-0 rounded-full object-cover"
-        />
-      ) : (
-        <span
-          aria-hidden="true"
-          className="bg-accent-soft text-accent-text grid size-16 shrink-0 place-items-center rounded-full text-lg font-semibold"
-        >
-          {initialsOf(name)}
-        </span>
-      )}
-      <div className="min-w-0">
-        <div className="flex flex-wrap gap-2">
+    <div>
+      <div className="flex flex-wrap items-center gap-4">
+        {avatarUrl ? (
+          <img
+            src={avatarUrl}
+            alt={t('avatar.alt', { name })}
+            className="size-16 shrink-0 rounded-full object-cover"
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="bg-accent-soft text-accent-text grid size-16 shrink-0 place-items-center rounded-full text-lg font-semibold"
+          >
+            {initialsOf(name)}
+          </span>
+        )}
+        <div className="min-w-0 flex-1">{children}</div>
+        {/* Picture actions at the right edge; the accepted formats sit in the HelpTip */}
+        <div className="flex items-center gap-1.5">
+          {avatarUrl && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                run(
+                  authApi.removeAvatar().then(() => null),
+                  t('avatar.removed')
+                )
+              }
+              className="btn btn-ghost h-9 px-3 text-sm"
+            >
+              {t('avatar.remove')}
+            </button>
+          )}
           <button
             type="button"
             disabled={busy}
@@ -76,34 +101,29 @@ export function AvatarUploader({ name, avatarUrl, onChange }: AvatarUploaderProp
             className="btn btn-press btn-secondary h-9 px-3 text-sm"
           >
             <Camera size={16} aria-hidden="true" />
-            {busy ? t('avatar.uploading') : avatarUrl ? t('avatar.change') : t('avatar.upload')}
+            {busy
+              ? t('avatar.uploading')
+              : avatarUrl
+                ? t('avatar.change')
+                : t('avatar.upload')}
           </button>
-          {avatarUrl && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                run(authApi.removeAvatar().then(() => null), t('avatar.removed'))
-              }
-              className="btn btn-ghost h-9 px-3 text-sm"
-            >
-              {t('avatar.remove')}
-            </button>
-          )}
+          <HelpTip label={t('avatar.upload')}>{t('avatar.hint')}</HelpTip>
         </div>
-        <p className="text-fg-muted text-caption mt-1.5">{t('avatar.hint')}</p>
-        {error && (
-          <p role="alert" className="text-danger text-caption mt-1">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p role="status" className="text-success text-caption mt-1 flex items-center gap-1">
-            <Check size={13} aria-hidden="true" />
-            {notice}
-          </p>
-        )}
       </div>
+      {error && (
+        <p role="alert" className="text-danger text-caption mt-2">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p
+          role="status"
+          className="text-success text-caption mt-2 flex items-center gap-1"
+        >
+          <Check size={13} aria-hidden="true" />
+          {notice}
+        </p>
+      )}
       <input
         ref={input}
         type="file"

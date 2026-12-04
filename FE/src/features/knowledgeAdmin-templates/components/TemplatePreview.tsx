@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import type { SchemaField } from '@/features/drafting/types'
-import { Modal } from '@/components/ui/feedback/modal'
 import { useTemplateFile } from '../hooks/useTemplates'
 import { sampleFills } from '../utils/sampleFills'
 import { DocxPreview } from './DocxPreview'
+import { PreviewDialog } from './PreviewDialog'
 import type { ManagedTemplate, ManagedTemplateVersion } from '../types'
 
 const inputCls =
@@ -15,6 +15,8 @@ function PreviewInput({ field }: { field: SchemaField }) {
     return <textarea disabled rows={3} className={`${inputCls} h-auto py-2`} />
   if (field.type === 'date')
     return <input disabled type="date" className={inputCls} />
+  if (field.type === 'checkbox')
+    return <input disabled type="checkbox" className="accent-accent size-4" />
   return (
     <input
       disabled
@@ -160,74 +162,47 @@ export function TemplatePreview({
     template.status !== 'ACTIVE'
       ? 'Mẫu đang tạm ngưng: người dùng chưa chọn được mẫu này.'
       : version !== template.versions[0]
-        ? `Đây là phiên bản cũ v${version.version}: chỉ bản nháp đã tạo trước đó còn dùng.`
+        ? `Đây là phiên bản cũ (phiên bản ${version.version}): chỉ bản nháp đã tạo trước đó còn dùng.`
         : null
 
+  const shown = view === 'file' && version.hasFile ? 'file' : 'form'
+
   return (
-    <Modal
-      title={`Xem trước · v${version.version}`}
-      size={version.hasFile ? 'xl' : 'md'}
-      onClose={onClose}
-      footer={
-        <button
-          type="button"
-          onClick={onClose}
-          className="btn btn-press btn-secondary"
-        >
-          Đóng
-        </button>
+    <PreviewDialog
+      title={`Xem trước · phiên bản ${version.version}`}
+      views={
+        version.hasFile
+          ? ([
+              ['form', 'Biểu mẫu'],
+              ['file', 'File mẫu'],
+            ] as const)
+          : ([['form', 'Biểu mẫu']] as const)
       }
+      view={shown}
+      onView={setView}
+      sheet={shown === 'file'}
+      notice={notice}
+      onClose={onClose}
     >
-      <div className="mt-4">
-        {notice && (
-          <p className="bg-warning-soft text-warning rounded-surface mb-4 px-3 py-2 text-sm">
-            {notice}
+      {shown === 'file' ? (
+        file.data ? (
+          <DocxPreview file={file.data} fills={sampleFills(version.fields)} />
+        ) : file.isError ? (
+          <p role="alert" className="text-danger text-sm">
+            Không tải được file mẫu của phiên bản này.
           </p>
-        )}
-        {version.hasFile && (
-          <div
-            role="group"
-            aria-label="Kiểu xem trước"
-            className="mb-4 flex gap-2"
-          >
-            {(
-              [
-                ['file', 'File mẫu'],
-                ['form', 'Form'],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={view === value}
-                onClick={() => setView(value)}
-                className={`btn px-3 ${view === value ? 'btn-secondary' : 'btn-ghost'}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-        {view === 'file' && version.hasFile ? (
-          file.data ? (
-            <DocxPreview file={file.data} fills={sampleFills(version.fields)} />
-          ) : file.isError ? (
-            <p role="alert" className="text-danger text-sm">
-              Không tải được file mẫu của phiên bản này.
-            </p>
-          ) : (
-            <p role="status" className="text-fg-muted text-sm">
-              Đang tải file mẫu…
-            </p>
-          )
         ) : (
-          <TemplateFormPreview
-            title={template.title}
-            description={template.description}
-            fields={version.fields}
-          />
-        )}
-      </div>
-    </Modal>
+          <p role="status" className="text-fg-muted text-sm">
+            Đang tải file mẫu…
+          </p>
+        )
+      ) : (
+        <TemplateFormPreview
+          title={template.title}
+          description={template.description}
+          fields={version.fields}
+        />
+      )}
+    </PreviewDialog>
   )
 }

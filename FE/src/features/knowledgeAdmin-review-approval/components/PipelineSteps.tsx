@@ -31,7 +31,10 @@ interface PipelineStepsProps {
 function stat(stage: PipelineStage, s: PipelineSummary) {
   switch (stage) {
     case 'collect':
-      return { count: s.collectedThisMonth, note: `trong tháng ${new Date().getMonth() + 1}` }
+      return {
+        count: s.collectedThisMonth,
+        note: `trong tháng ${new Date().getMonth() + 1}`,
+      }
     case 'parse':
       return { count: s.parsing, note: 'đang xử lý' }
     case 'review':
@@ -49,7 +52,11 @@ function stat(stage: PipelineStage, s: PipelineSummary) {
 
 /* Dải 5 bước quy trình kho tri thức; mỗi ô là nút lọc bảng văn bản bên dưới.
  * Ô đang chọn tô màu accent (cam) của SHFT. */
-export function PipelineSteps({ summary, selected, onSelect }: PipelineStepsProps) {
+export function PipelineSteps({
+  summary,
+  selected,
+  onSelect,
+}: PipelineStepsProps) {
   return (
     <div
       role="group"

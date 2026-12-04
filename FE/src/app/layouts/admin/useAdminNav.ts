@@ -88,8 +88,8 @@ export function useAdminNav(enabled = true) {
   })
   // Same key as the review page's default view, so a verify or reject there refreshes this count too
   const bankAccounts = useQuery({
-    queryKey: ['private', 'admin', 'disputes-escrow', 'bank-review', 'UNVERIFIED', 1],
-    queryFn: ({ signal }) => getBankAccountsForReview('UNVERIFIED', 1, signal),
+    queryKey: ['private', 'admin', 'disputes-escrow', 'bank-review', 'EXPERT', 'UNVERIFIED', 1],
+    queryFn: ({ signal }) => getBankAccountsForReview('UNVERIFIED', 'EXPERT', 1, signal),
     enabled: canSeeEscrows,
     refetchInterval: 60_000,
   })

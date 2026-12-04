@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { FileText, Lock } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { ReviewCase } from '../types'
-import { fundsOf, useCaseFormat } from '../ui'
+import { CLOSED_STATUSES, fundsOf, useCaseFormat } from '../ui'
 
 export function CaseAside({ c }: { c: ReviewCase }) {
   const { t } = useTranslation('reviewCase')
@@ -72,32 +72,32 @@ export function CaseAside({ c }: { c: ReviewCase }) {
         </section>
       )}
 
-      <section className="paper p-5" aria-labelledby="funds-title">
-        <h2 id="funds-title" className="eyebrow font-sans">
-          {t('funds.title')}
-        </h2>
-        <p className="num text-fg-strong text-h2 mt-2 font-semibold">
-          {f.money(c.amount)}
-        </p>
-        <p className="mt-1 flex items-center gap-2 text-sm">
-          <span
-            aria-hidden="true"
-            className={cn(
-              'size-2 rounded-full',
-              funds === 'none' && 'bg-border-control',
-              funds === 'held' && 'bg-indicator',
-              funds === 'locked' && 'bg-warning',
-              funds === 'settled' && 'bg-success'
-            )}
-          />
-          {t(`funds.${funds}`)}
-        </p>
-      </section>
+      {/* Nothing was ever charged on a case closed before payment: the fee is already in the header */}
+      {!(funds === 'none' && CLOSED_STATUSES.includes(c.status)) && (
+        <section className="paper p-5" aria-labelledby="funds-title">
+          <h2 id="funds-title" className="eyebrow font-sans">
+            {t('funds.title')}
+          </h2>
+          <p className="num text-fg-strong text-h2 mt-2 font-semibold">
+            {f.money(c.amount)}
+          </p>
+          <p className="mt-1 flex items-center gap-2 text-sm">
+            <span
+              aria-hidden="true"
+              className={cn(
+                'size-2 rounded-full',
+                funds === 'none' && 'bg-border-control',
+                funds === 'held' && 'bg-indicator',
+                funds === 'locked' && 'bg-warning',
+                funds === 'settled' && 'bg-success'
+              )}
+            />
+            {t(`funds.${funds}`)}
+          </p>
+        </section>
+      )}
 
-      <section
-        aria-labelledby="log-title"
-        className="border-border border-t pt-5"
-      >
+      <section aria-labelledby="log-title" className="paper p-5">
         <h2 id="log-title" className="eyebrow font-sans">
           {t('timeline.title')}
         </h2>
