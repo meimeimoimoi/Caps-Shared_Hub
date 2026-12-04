@@ -152,6 +152,7 @@ export function toKnowledgeDocument(d: DocumentSummaryDto): KnowledgeDocument {
     parseWarnings: 0,
     effectiveAt: d.effectiveFrom,
     queuedAt: d.createdAt,
+    status: d.status,
     ...(failed ? { failure: failed } : {}),
   }
 }
@@ -251,6 +252,9 @@ export function toDocumentDetail(
     docType: p.docType,
     issuer: p.issuingAuthority ?? '',
     currentVersion: p.versionNo,
+    status: p.status,
+    hasFile: !!p.fileUrl,
+    effectiveFrom: p.effectiveFrom,
     timeline: [
       p.createdAt,
       p.createdAt,

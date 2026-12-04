@@ -37,6 +37,13 @@ function renderPage(name, overrides = {}) {
       setQuery() {},
       isLoading: false,
     }),
+    useDocumentStore: () => ({
+      rows: [],
+      total: 0,
+      query: '',
+      setQuery() {},
+      isLoading: false,
+    }),
     useCollection: () => ({
       data: { sources: [], runs: [], schedule: null },
       isLoading: false,
@@ -76,6 +83,7 @@ function renderPage(name, overrides = {}) {
           useTemplates: mocks.useTemplates,
           useManagedTemplate: mocks.useManagedTemplate,
         }
+      if (specifier.endsWith('/pagination')) return { Pagination: () => null }
       if (specifier === '@/lib/utils')
         return {
           cn: (...args) => args.filter(Boolean).join(' '),
@@ -115,7 +123,7 @@ function renderPage(name, overrides = {}) {
 test('empty document storage offers upload; unmatched search offers clearing the search', () => {
   assert.match(renderPage('KnowledgeDocumentsPage'), /Tải tài liệu lên/)
   const search = renderPage('KnowledgeDocumentsPage', {
-    useReviewQueue: () => ({
+    useDocumentStore: () => ({
       rows: [],
       total: 2,
       query: 'unmatched',
@@ -148,7 +156,7 @@ test('missing review, document and comparison include a route back', () => {
 
 test('API errors are not presented as empty storage', () => {
   const html = renderPage('KnowledgeDocumentsPage', {
-    useReviewQueue: () => ({
+    useDocumentStore: () => ({
       rows: [],
       total: 0,
       query: '',
