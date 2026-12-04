@@ -165,7 +165,11 @@ export function BankAccountsSection({
           // Billing has no update endpoint: link the new details, then unlink the old account.
           // Adding first means a failed save never loses the account that still receives payouts.
           onSave={(input) =>
-            add({ ...input, isDefault: editing.isDefault || input.isDefault })
+            add({
+              ...input,
+              ownerKind,
+              isDefault: editing.isDefault || input.isDefault,
+            })
               .then(() => remove(editing.id))
               .then(() => {
                 setEditing(null)
