@@ -1,11 +1,12 @@
 import { useTranslation } from 'react-i18next'
 import { useEffect } from 'react'
 import { useExpertPresentation } from '@/features/expert-dashboard/hooks/useExpertPresentation'
-import { Link, Outlet, useLocation } from 'react-router-dom'
+import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth, useAuthStore } from '@/features/auth'
 import { useExpertContext } from '@/features/expert-context'
 import { ApiError } from '@/lib/api-client'
 import { useAuthGate } from './useAuthGate'
+import { staffHomePath } from '@/features/auth/utils/permissions'
 import '../layouts/expert/expert-theme.css'
 
 export function ExpertRoute() {
@@ -13,6 +14,7 @@ export function ExpertRoute() {
   const { t } = useTranslation(['expert', 'navigation'])
 
   const authenticated = useAuthStore((s) => s.isAuthenticated)
+  const user = useAuthStore((s) => s.user)
   const gate = useAuthGate()
   const location = useLocation()
   const path = location.pathname
@@ -48,6 +50,9 @@ export function ExpertRoute() {
   const { logout } = useAuth()
   // The application and every other portal page need sign-in and a verified email
   if (gate) return gate
+  // Staff work only in their own workspace, e.g. after another tab signed in as staff
+  const staffHome = user ? staffHomePath(user) : undefined
+  if (staffHome) return <Navigate to={staffHome} replace />
   const denied =
     context.error instanceof ApiError && context.error.status === 403
   if (context.isPending)
