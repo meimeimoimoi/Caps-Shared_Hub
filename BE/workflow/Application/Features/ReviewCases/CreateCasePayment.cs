@@ -28,6 +28,12 @@ public sealed class CreateCasePaymentHandler(
             ?? throw WorkflowErrors.ReviewCaseNotFound();
         reviewCase.EnsureRequester(command.UserId);
         reviewCase.EnsureCanPay(clock.GetUtcNow());
-        return await payments.CreateAsync(command.UserId, reviewCase.Id, reviewCase.Fee, ct);
+        return await payments.CreateAsync(
+            command.UserId,
+            reviewCase.Id,
+            reviewCase.Fee,
+            reviewCase.PaymentDeadline,
+            ct
+        );
     }
 }

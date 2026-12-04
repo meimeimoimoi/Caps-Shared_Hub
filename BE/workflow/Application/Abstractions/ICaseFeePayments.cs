@@ -9,6 +9,7 @@ public interface ICaseFeePayments
         Guid userId,
         Guid reviewCaseId,
         long amount,
+        DateTimeOffset? payBy,
         CancellationToken ct
     );
 }

@@ -13,4 +13,5 @@ public interface IBillingNotificationOutbox
     void Enqueue(ExpertBankAccountRejectedEvent message, DateTimeOffset now);
     void Enqueue(AuditRecordedEvent message, DateTimeOffset now);
     void Enqueue(ClientRefundAccountRejectedEvent message, DateTimeOffset now);
+    void Enqueue(CaseFeePaidEvent message, DateTimeOffset now);
 }

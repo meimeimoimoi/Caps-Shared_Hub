@@ -18,7 +18,11 @@ public static class WorkflowNotificationSetup
         {
             services.AddCapsMessaging(
                 config,
-                x => x.AddConsumer<RefundOnServiceSuspendedConsumer>()
+                x =>
+                {
+                    x.AddConsumer<RefundOnServiceSuspendedConsumer>();
+                    x.AddConsumer<ConfirmPaymentOnCaseFeePaidConsumer>();
+                }
             );
             services.AddScoped<IReviewCaseEvents, OutboxReviewCaseEvents>();
             services.AddHostedService<ReviewCaseEventPublisher>();

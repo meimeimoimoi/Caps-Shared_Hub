@@ -62,4 +62,15 @@ public sealed class BillingNotificationOutbox(BillingDbContext db) : IBillingNot
                 CreatedAt = now,
             }
         );
+
+    public void Enqueue(CaseFeePaidEvent message, DateTimeOffset now) =>
+        db.NotificationOutbox.Add(
+            new NotificationOutboxEntry
+            {
+                Id = message.Id,
+                MessageType = nameof(CaseFeePaidEvent),
+                Payload = JsonSerializer.Serialize(message),
+                CreatedAt = now,
+            }
+        );
 }

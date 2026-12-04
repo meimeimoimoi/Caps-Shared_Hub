@@ -30,6 +30,7 @@ public sealed class BillingServiceClient(HttpClient http, ILogger<BillingService
         Guid userId,
         Guid reviewCaseId,
         long amount,
+        DateTimeOffset? payBy,
         CancellationToken ct
     )
     {
@@ -37,7 +38,14 @@ public sealed class BillingServiceClient(HttpClient http, ILogger<BillingService
             http,
             new(HttpMethod.Post, $"internal/escrows/{reviewCaseId}/payment")
             {
-                Content = JsonContent.Create(new { userId, amount }),
+                Content = JsonContent.Create(
+                    new
+                    {
+                        userId,
+                        amount,
+                        payBy,
+                    }
+                ),
             },
             Service,
             logger,

@@ -59,7 +59,44 @@ public sealed class PayReviewTests
         Assert.Empty(events.Requested);
     }
 
-    private static ReviewCase Requested() =>
+    [Fact]
+    public async Task Paying_again_reads_the_case_without_a_second_hold()
+    {
+        // Billing's CaseFeePaidEvent and the client's page both run the pay step
+        var reviewCase = Requested();
+        var tx = new FakeTransaction();
+        var events = new FakeEvents(tx);
+        var escrows = new FakeEscrows();
+        var handler = Handler(reviewCase, tx, events, escrows);
+
+        await handler.HandleAsync(new(Client, reviewCase.Id), default);
+        var again = await handler.HandleAsync(new(Client, reviewCase.Id), default);
+
+        Assert.Equal(1, escrows.Holds);
+        Assert.Equal(ReviewCaseStatus.PendingExpertResponse, again.Status);
+    }
+
+    [Fact]
+    public async Task A_payment_after_the_deadline_is_refunded_and_refused()
+    {
+        // PayOS money that landed after the 15 minutes is held in billing; nobody else would return it
+        var reviewCase = Requested(TimeProvider.System.GetUtcNow().AddMinutes(-20));
+        var tx = new FakeTransaction();
+        var events = new FakeEvents(tx);
+        var escrows = new FakeEscrows();
+
+        var e = await Assert.ThrowsAsync<AppException>(() =>
+            Handler(reviewCase, tx, events, escrows)
+                .HandleAsync(new(Client, reviewCase.Id), default)
+        );
+
+        Assert.Equal("CASE_DEADLINE_PASSED", e.Code);
+        Assert.Equal(1, escrows.Refunds);
+        Assert.Equal(0, escrows.Holds);
+        Assert.Empty(events.Requested);
+    }
+
+    private static ReviewCase Requested(DateTimeOffset? at = null) =>
         ReviewCase
             .Request(
                 Client,
@@ -69,7 +106,7 @@ public sealed class PayReviewTests
                 Offers.Sample(Guid.NewGuid(), Guid.NewGuid()),
                 "Check my CIT return",
                 null,
-                TimeProvider.System.GetUtcNow()
+                at ?? TimeProvider.System.GetUtcNow()
             )
             .Case;
 
@@ -157,8 +194,13 @@ public sealed class PayReviewTests
             return fail ? throw new InvalidOperationException("billing down") : Task.CompletedTask;
         }
 
-        public Task RefundAsync(Guid reviewCaseId, CancellationToken ct) =>
-            throw new NotSupportedException();
+        public int Refunds { get; private set; }
+
+        public Task RefundAsync(Guid reviewCaseId, CancellationToken ct)
+        {
+            Refunds++;
+            return Task.CompletedTask;
+        }
 
         public Task ReleaseAsync(
             Guid reviewCaseId,
