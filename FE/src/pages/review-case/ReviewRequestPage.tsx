@@ -308,7 +308,7 @@ export default function ReviewRequestPage() {
         </div>
       ) : (
         <>
-          <h1 className="text-h1 mb-8 font-serif">{t('request.title')}</h1>
+          <h1 className="text-2xl leading-tight mb-8 font-serif">{t('request.title')}</h1>
           <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
             <form
               noValidate

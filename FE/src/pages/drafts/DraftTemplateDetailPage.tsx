@@ -89,7 +89,7 @@ export default function DraftTemplateDetailPage() {
         description={template.description}
         step={0}
       />
-      <div className="grid max-w-5xl items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-8">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
         {/* Chính: dữ liệu người dùng cần chuẩn bị */}
         <section
           aria-labelledby="prepare-title"

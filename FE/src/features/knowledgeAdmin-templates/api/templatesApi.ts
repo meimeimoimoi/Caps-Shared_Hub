@@ -8,7 +8,7 @@ import {
   type AdminTemplateSummaryDto,
 } from './mappers'
 
-/* Quản lý template cho Knowledge Admin. Dev chạy demo thì đọc fixtures; mutation demo sửa thẳng fixtures.
+/* Quản lý mẫu cho Knowledge Admin. Dev chạy demo thì đọc fixtures; mutation demo sửa thẳng fixtures.
  * API mode uses the workflow admin endpoints (permission KnowledgeManage). */
 const fixtures = () => import('./fixtures')
 const ADMIN = '/api/v1/admin/templates'
@@ -73,14 +73,13 @@ export async function setTemplateStatus(
     tpl.history.unshift({
       at: new Date().toISOString(),
       actor,
-      text:
-        status === 'ACTIVE' ? 'Kích hoạt lại template' : 'Tạm ngưng template',
+      text: status === 'ACTIVE' ? 'Kích hoạt lại mẫu' : 'Tạm ngưng mẫu',
     })
     return
   }
   // A template is activated by publishing its draft; the server cannot hide a published one yet
   if (status === 'ACTIVE') return publishTemplate(id)
-  throw new Error('Chức năng tạm ngưng template chưa được kết nối với máy chủ.')
+  throw new Error('Chức năng tạm ngưng mẫu chưa được kết nối với máy chủ.')
 }
 
 /** Puts the sample .docx on the template's draft version; the server refuses when there is no draft */
@@ -129,7 +128,7 @@ export async function createTemplate(
           actor,
           text: input.fileName
             ? `Tải lên ${input.fileName}, phát hành v1 (đang tạm ngưng)`
-            : 'Tạo template, phát hành v1 (đang tạm ngưng)',
+            : 'Tạo mẫu, phát hành v1 (đang tạm ngưng)',
         },
       ],
     })
@@ -148,7 +147,7 @@ export async function createTemplate(
     // Saving again overwrites the same draft, so a retry after a failed upload is safe
     await uploadTemplateFile(id, file).catch((err: Error) => {
       throw new Error(
-        `Đã lưu các trường nhưng chưa tải được file mẫu (${err.message}). Bấm Tạo template lần nữa để thử lại.`
+        `Đã lưu các trường nhưng chưa tải được file mẫu (${err.message}). Bấm Tạo mẫu lần nữa để thử lại.`
       )
     })
   }

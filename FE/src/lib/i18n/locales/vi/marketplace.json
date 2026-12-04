@@ -176,5 +176,11 @@
     "loading": "Đang tải dịch vụ…",
     "unavailable": "Chưa kết nối được với sàn chuyên gia.",
     "empty": "Chưa có dịch vụ công khai."
+  },
+  "breadcrumb": {
+    "label": "Vị trí trang",
+    "dashboard": "Tổng quan",
+    "marketplace": "Sàn chuyên gia",
+    "profile": "Hồ sơ chuyên gia"
   }
 }

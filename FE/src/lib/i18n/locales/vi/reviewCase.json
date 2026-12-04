@@ -471,12 +471,12 @@
     "drafts": "Hồ sơ AI",
     "assistant": "Trợ lý AI",
     "marketplace": "Sàn chuyên gia",
-    "wallet": "Ví & credit",
+    "wallet": "Ví & điểm",
     "profile": "Tài khoản của tôi"
   },
   "dashboard": {
     "greeting": "Chào {{name}}",
-    "lead": "Theo dõi hồ sơ thẩm định, việc cần xử lý và credit của bạn.",
+    "lead": "Theo dõi hồ sơ thẩm định, việc cần xử lý và điểm trong ví của bạn.",
     "todo": "Việc cần bạn xử lý",
     "todoEmpty": "Không có việc nào cần bạn xử lý lúc này.",
     "recent": "Hồ sơ gần đây",
@@ -485,12 +485,29 @@
     "newDraft": "Tạo hồ sơ AI",
     "findExpert": "Tìm chuyên gia thẩm định",
     "askAi": "Hỏi trợ lý AI",
-    "credits": "Credit khả dụng",
+    "credits": "Điểm khả dụng",
     "topUp": "Xem ví",
     "cta": {
       "AWAITING_PAYMENT": "Thanh toán",
       "AWAITING_USER_INFORMATION": "Gửi bổ sung",
       "AWAITING_ACCEPTANCE": "Nghiệm thu"
+    },
+    "charts": {
+      "creditTitle": "Điểm theo tháng",
+      "creditHelp": "Điểm nạp vào và điểm đã dùng trong 6 tháng gần nhất, tính từ 50 giao dịch mới nhất của ví. Khoản giữ tạm rồi được hoàn không tính là đã dùng.",
+      "topUp": "Nạp vào",
+      "used": "Đã dùng",
+      "creditEmpty": "Chưa có giao dịch điểm nào trong 6 tháng qua.",
+      "showTable": "Xem bảng số liệu",
+      "month": "Tháng",
+      "casesTitle": "Hồ sơ theo trạng thái",
+      "casesEmpty": "Bạn chưa có hồ sơ thẩm định nào.",
+      "bucket": {
+        "action": "Cần bạn xử lý",
+        "inProgress": "Đang tiến hành",
+        "completed": "Hoàn tất",
+        "closed": "Đã hủy hoặc đóng"
+      }
     }
   },
   "cases": {
@@ -511,21 +528,23 @@
       "fee": "Phí"
     },
     "empty": "Không có hồ sơ nào ở mục này.",
-    "emptyAll": "Bạn chưa gửi yêu cầu thẩm định nào."
+    "emptyAll": "Bạn chưa gửi yêu cầu thẩm định nào.",
+    "pagination": "Phân trang hồ sơ thẩm định"
   },
   "wallet": {
-    "lead": "Credit dùng cho trợ lý AI và tải bản nháp. Phí thẩm định chuyên gia được thanh toán riêng cho từng hồ sơ.",
-    "available": "Credit khả dụng",
+    "lead": "Điểm là đơn vị trả phí trong ví Shared Hub, nạp bằng chuyển khoản qua PayOS. Phí thẩm định chuyên gia được thanh toán riêng cho từng hồ sơ.",
+    "available": "Điểm khả dụng",
     "held": "Đang giữ tạm",
     "heldHint": "Giữ khi gửi câu hỏi; trừ khi câu hỏi được đưa vào tra cứu, hoàn lại nếu câu hỏi ngoài phạm vi.",
-    "unit_one": "{{count, number}} credit",
-    "unit_other": "{{count, number}} credit",
-    "packages": "Gói nạp credit",
+    "unitLabel": "điểm",
+    "unit_one": "{{count, number}} điểm",
+    "unit_other": "{{count, number}} điểm",
+    "packages": "Gói nạp điểm",
     "recommended": "Gợi ý",
     "priceTbd": "Chưa chốt giá",
     "buy": "Nạp qua PayOS",
     "buyUnavailable": "Gói chưa có giá nên chưa mở bán.",
-    "buySoon": "Nạp credit qua PayOS đang được hoàn thiện, sẽ mở trong bản cập nhật tới.",
+    "buySoon": "Nạp điểm qua PayOS đang được hoàn thiện, sẽ mở trong bản cập nhật tới.",
     "rateItems": {
       "ai-question": {
         "action": "Câu hỏi trợ lý AI",
@@ -533,11 +552,11 @@
       },
       "ai-out-of-scope": {
         "action": "Câu hỏi ngoài phạm vi Thuế TNDN",
-        "when": "Phát hiện trước khi tra cứu; hoàn toàn bộ credit giữ tạm"
+        "when": "Phát hiện trước khi tra cứu; hoàn toàn bộ điểm giữ tạm"
       },
       "ai-system-error": {
         "action": "Lỗi hệ thống sau khi đã trừ",
-        "when": "Xử lý thất bại hoàn toàn do lỗi nền tảng; hoàn 1 credit"
+        "when": "Xử lý thất bại hoàn toàn do lỗi nền tảng; hoàn 1 điểm"
       },
       "draft-export": {
         "action": "Tải bản nháp về",
@@ -548,16 +567,16 @@
         "when": "Miễn phí, kể cả khi tạo lại"
       }
     },
-    "rates": "Bảng giá credit",
+    "rates": "Bảng giá",
     "aiFree": "Hỏi trợ lý AI, soạn và xuất bản nháp miễn phí, không giới hạn số lần. Phí thuê chuyên gia thanh toán bằng chuyển khoản cho từng hồ sơ.",
     "free": "Miễn phí",
     "tbd": "Chưa chốt",
     "rateCols": {
       "action": "Thao tác",
       "when": "Khi nào tính",
-      "credits": "Credit"
+      "credits": "Điểm"
     },
-    "ledger": "Lịch sử credit",
+    "ledger": "Lịch sử điểm",
     "ledgerCols": {
       "date": "Thời gian",
       "entry": "Giao dịch",
@@ -565,11 +584,11 @@
       "balance": "Số dư"
     },
     "types": {
-      "TOPUP": "Nạp credit",
+      "TOPUP": "Nạp điểm",
       "HOLD": "Giữ tạm",
-      "CAPTURE": "Trừ credit",
+      "CAPTURE": "Trừ điểm",
       "RELEASE": "Hoàn giữ tạm",
-      "RESTORE": "Hoàn credit do lỗi hệ thống",
+      "RESTORE": "Hoàn điểm do lỗi hệ thống",
       "ESCROW_HOLD": "Giữ phí thẩm định",
       "ESCROW_RELEASE": "Quyết toán phí thẩm định",
       "ESCROW_REFUND": "Hoàn phí thẩm định"
@@ -578,8 +597,8 @@
     "escrowEmpty": "Không có khoản nào đang được giữ hộ.",
     "escrowNote": "Shared Hub giữ hộ phí thẩm định tới khi bạn nghiệm thu hoặc có quyết định tranh chấp.",
     "topup": {
-      "open": "Nạp credit",
-      "title": "Nạp credit qua PayOS",
+      "open": "Nạp điểm",
+      "title": "Nạp điểm qua PayOS",
       "caseTitle": "Thanh toán qua PayOS",
       "amount": "Số tiền (VND)",
       "range": "Nhập số tiền từ {{min}} đến {{max}}.",
@@ -601,12 +620,12 @@
       "copyShort": "Sao chép",
       "copied": "Đã chép",
       "copy": "Sao chép {{field}}",
-      "waiting": "Đang chờ PayOS xác nhận. Credit được cộng ngay khi nhận được tiền; chuyển khoản tay thì giữ đúng nội dung chuyển khoản.",
-      "paid": "Đã nhận thanh toán, credit đã được cộng vào ví.",
+      "waiting": "Đang chờ PayOS xác nhận. Điểm được cộng ngay khi nhận được tiền; chuyển khoản tay thì giữ đúng nội dung chuyển khoản.",
+      "paid": "Đã nhận thanh toán, điểm đã được cộng vào ví.",
       "casePaid": "Đã nhận thanh toán. Phí được Shared Hub giữ hộ tới khi bạn nghiệm thu.",
       "caseWaiting": "Đang chờ PayOS xác nhận. Hồ sơ được gửi tới chuyên gia ngay khi nhận được tiền; chuyển khoản tay thì giữ đúng nội dung chuyển khoản.",
       "failed": "Không tạo được giao dịch. Vui lòng tạo thanh toán mới.",
-      "expired": "Thanh toán đã hết hạn. Nếu bạn đã chuyển khoản, credit vẫn được cộng khi PayOS xác nhận.",
+      "expired": "Thanh toán đã hết hạn. Nếu bạn đã chuyển khoản, điểm vẫn được cộng khi PayOS xác nhận.",
       "again": "Tạo thanh toán mới",
       "close": "Đóng",
       "done": "Xong"
@@ -620,7 +639,8 @@
       "sent": "Đã chuyển khoản {{date}}",
       "failed": "Chuyển chưa thành công, Shared Hub đang kiểm tra lại",
       "bankRef": "Mã giao dịch ngân hàng: {{ref}}"
-    }
+    },
+    "packageName_other": "Gói {{count, number}} điểm"
   },
   "rating": {
     "title": "Đánh giá chuyên gia",
@@ -643,7 +663,7 @@
     "EXPERT_ALREADY_REPORTED": "Bạn đã báo cáo hồ sơ này rồi.",
     "REPORT_REASON_INVALID": "Mô tả từ 20 đến 2.000 ký tự.",
     "failed": "Không thực hiện được. Vui lòng thử lại.",
-    "INSUFFICIENT_CREDITS": "Số dư ví không đủ. Hãy nạp thêm credit rồi thanh toán lại.",
+    "INSUFFICIENT_CREDITS": "Số dư ví không đủ. Hãy nạp thêm điểm rồi thanh toán lại.",
     "CASE_PAYMENT_PENDING": "Chưa nhận được tiền thanh toán của hồ sơ. Hãy thanh toán qua mã QR PayOS rồi thử lại.",
     "CASE_STATUS_INVALID": "Hồ sơ đã chuyển sang bước khác. Tải lại trang để xem trạng thái mới.",
     "CASE_DEADLINE_PASSED": "Đã quá hạn cho thao tác này.",

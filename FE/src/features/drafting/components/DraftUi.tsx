@@ -139,14 +139,14 @@ export function DraftHeading({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-3xl min-w-0">
           <div className="flex items-center gap-2">
-            <h1 className="text-h1-tool md:text-h1 break-words">{title}</h1>
+            <h1 className="text-2xl leading-tight font-serif break-words">{title}</h1>
             {description && <HelpTip label={title}>{description}</HelpTip>}
           </div>
         </div>
         {children}
       </div>
       {step !== undefined && (
-        <div className="flex max-w-5xl flex-col gap-3">
+        <div className="flex flex-col gap-3">
           <DraftSteps current={step} />
           {/* Khái niệm snapshot chỉ cần giải thích ở bước nhập / xác nhận dữ liệu */}
           {(step === 1 || step === 2) && (

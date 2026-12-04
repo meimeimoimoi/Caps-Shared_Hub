@@ -45,7 +45,7 @@ export function AccountSettings({ role }: { role: AccountRole }) {
 
   return (
     <>
-      <h1 className="text-h1">{t('accountSettings.title')}</h1>
+      <h1 className="text-2xl leading-tight font-serif">{t('accountSettings.title')}</h1>
       <p className="text-fg-muted mt-3 max-w-[65ch]">
         {t('accountSettings.description')}
       </p>

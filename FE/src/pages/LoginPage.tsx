@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { SocialView } from '@/components/auth/SocialView'
 import { EmailLoginForm } from '@/components/auth/EmailLoginForm'
 import { ForgotPasswordForm } from '@/components/auth/ForgotPasswordForm'
-import { VideoBackground } from '@/components/auth/VideoBackground'
 import { useAuth } from '../features/auth/hooks/useAuth'
 import type { LoginFormValues } from '../features/auth/types'
 import { LanguageToggle as AuthLanguageToggle } from '@/components/ui/layout/language-toggle'
@@ -46,7 +45,6 @@ export default function LoginPage() {
 
   return (
     <main className="login-material relative isolate flex min-h-svh flex-col items-center justify-center overflow-hidden bg-[var(--ui-login-canvas)] px-6 py-12 text-[var(--ui-login-text)] max-sm:pt-20">
-      <VideoBackground />
       <AuthHomeLink />
       <div className="fixed top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-50">
         <AuthLanguageToggle />

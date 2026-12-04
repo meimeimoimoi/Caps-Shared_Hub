@@ -16,7 +16,7 @@ const rowCls = 'border-border-subtle border-t [&>td]:px-4 [&>td]:py-3'
 const headCls =
   'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold'
 
-/* Danh sách template soạn nháp: mỗi dòng là một template với phiên bản đang phát hành */
+/* Danh sách mẫu soạn nháp: mỗi dòng là một mẫu với phiên bản đang phát hành */
 export default function KnowledgeTemplatesPage() {
   const nav = useKnowledgeNav()
   const { data = [], isLoading, error } = useTemplates()
@@ -24,14 +24,14 @@ export default function KnowledgeTemplatesPage() {
   const rows = data.filter((tpl) => !category || tpl.category === category)
 
   return (
-    <KnowledgeLayout {...nav} section="templates" breadcrumb="Template">
+    <KnowledgeLayout {...nav} section="templates" breadcrumb="Mẫu văn bản">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-2">
-          <h1 className="text-h1">Template</h1>
-          <HelpTip label="Về Template">
+          <h1 className="text-h1">Mẫu văn bản</h1>
+          <HelpTip label="Về mẫu văn bản">
             Mẫu văn bản người dùng chọn khi soạn nháp. Mỗi bản nháp giữ nguyên
-            phiên bản template lúc tạo, nên tạm ngưng hay phát hành phiên bản
-            mới không làm đổi bản nháp đang có.
+            phiên bản mẫu lúc tạo, nên tạm ngưng hay phát hành phiên bản mới
+            không làm đổi bản nháp đang có.
           </HelpTip>
         </div>
         <Link
@@ -39,7 +39,7 @@ export default function KnowledgeTemplatesPage() {
           className="btn btn-press btn-primary no-underline"
         >
           <Upload size={16} aria-hidden="true" />
-          Tạo template
+          Tạo mẫu
         </Link>
       </div>
 
@@ -70,7 +70,7 @@ export default function KnowledgeTemplatesPage() {
         <table className="w-full min-w-200 text-sm">
           <thead>
             <tr className={headCls}>
-              <th className="text-left">Template</th>
+              <th className="text-left">Mẫu</th>
               <th className="text-left">Phiên bản</th>
               <th className="text-left">Trạng thái</th>
               <th className="text-right">Trường</th>
@@ -106,7 +106,7 @@ export default function KnowledgeTemplatesPage() {
                   <td className="text-right">
                     <Link
                       to={`/knowledge/templates/${tpl.id}`}
-                      aria-label={`Xem chi tiết template ${tpl.title}`}
+                      aria-label={`Xem chi tiết mẫu ${tpl.title}`}
                       className="btn btn-press btn-secondary no-underline"
                     >
                       Xem chi tiết
@@ -123,8 +123,7 @@ export default function KnowledgeTemplatesPage() {
                 >
                   {isLoading
                     ? 'Đang tải…'
-                    : (error?.message ??
-                      'Không có template nào trong nhóm này.')}
+                    : (error?.message ?? 'Không có mẫu nào trong nhóm này.')}
                 </td>
               </tr>
             )}

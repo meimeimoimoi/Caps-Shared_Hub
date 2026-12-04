@@ -764,6 +764,11 @@ public sealed class GenerateDraftTests
                     .ToList()
             );
 
+        public Task<IReadOnlyList<AiUsage>> FindByConversationsAsync(
+            IReadOnlyCollection<Guid> conversationIds,
+            CancellationToken ct = default
+        ) => throw new NotSupportedException();
+
         public Task<AiQuota?> GetByUserIdAsync(Guid userId, CancellationToken ct = default) =>
             Task.FromResult(Quotas.GetValueOrDefault(userId));
 

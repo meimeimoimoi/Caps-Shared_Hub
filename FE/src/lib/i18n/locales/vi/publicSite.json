@@ -13,7 +13,8 @@
     "register": "Đăng ký",
     "askAi": "Hỏi Trợ lý AI",
     "askAiShort": "Hỏi AI",
-    "openApp": "Vào ứng dụng"
+    "openApp": "Vào ứng dụng",
+    "backToDashboard": "Về Tổng quan"
   },
   "footer": {
     "tagline": "Hồ sơ Thuế TNDN: <b>AI soạn</b>, <b>chuyên gia xác thực</b>.",
