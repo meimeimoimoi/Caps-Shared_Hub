@@ -16,8 +16,8 @@ public interface IEscrowRepository
     /// <summary>One page of escrows, newest first, untracked.</summary>
     Task<IReadOnlyList<Escrow>> ListAsync(int skip, int take, CancellationToken ct);
 
-    /// <summary>Status of each case's refund transfer to the client (USER_REFUND payout), by review case.</summary>
-    Task<IReadOnlyDictionary<Guid, string>> RefundStatusesAsync(
+    /// <summary>The transfers out of these cases' escrows (expert payouts and client refunds).</summary>
+    Task<IReadOnlyList<CaseTransfer>> TransfersAsync(
         IReadOnlyCollection<Guid> reviewCaseIds,
         CancellationToken ct
     );

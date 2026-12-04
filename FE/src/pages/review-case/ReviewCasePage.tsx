@@ -287,6 +287,7 @@ function CaseView({ initial }: { initial: ReviewCase }) {
           <CasePanel c={c} actions={actions} />
           {c.settlement && (
             <SettlementReceipt
+              caseId={c.id}
               amount={c.amount}
               settlement={c.settlement}
               code={c.code ?? c.id}

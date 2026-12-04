@@ -7,13 +7,17 @@ public sealed class BankAccountTests
     private static readonly DateTimeOffset Now = new(2026, 10, 18, 8, 0, 0, TimeSpan.Zero);
     private static readonly Guid Owner = Guid.NewGuid();
 
-    private static BankAccount Register(bool isDefault) =>
+    private static BankAccount Register(
+        bool isDefault,
+        string ownerKind = BankAccountOwnerKind.Expert
+    ) =>
         BankAccount.Register(
             Owner,
             new BankAccountDetails("970436", "Vietcombank", "NGUYEN VAN A"),
             new ProtectedAccountNumber("cipher", "hash", "2345"),
             isDefault,
-            Now
+            Now,
+            ownerKind: ownerKind
         );
 
     [Fact]
@@ -30,6 +34,20 @@ public sealed class BankAccountTests
         Assert.Equal(Now, account.CreatedAt);
         Assert.False(account.IsDeleted);
     }
+
+    // The kind decides which review page lists it and how a rejection is worded
+    [Theory]
+    [InlineData(BankAccountOwnerKind.Expert)]
+    [InlineData(BankAccountOwnerKind.Client)]
+    public void An_account_belongs_to_an_expert_or_a_client(string kind) =>
+        Assert.Equal(kind, Register(isDefault: true, kind).OwnerKind);
+
+    [Fact]
+    public void An_unknown_owner_kind_is_refused() =>
+        Assert.Equal(
+            "INVALID_BANK_ACCOUNT",
+            Errors.CodeOf(() => Register(isDefault: true, "ADMIN"))
+        );
 
     [Fact]
     public void The_default_can_move_between_accounts()

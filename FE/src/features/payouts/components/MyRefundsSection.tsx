@@ -123,7 +123,7 @@ export function MyRefundsSection() {
       </ul>
       {/* Where the refunds go; the section is the experts' one, so it takes the expert theme without its layout */}
       <div className="expert-portal !block !min-h-0 !bg-transparent">
-        <BankAccountsSection />
+        <BankAccountsSection ownerKind="CLIENT" />
       </div>
     </section>
   )

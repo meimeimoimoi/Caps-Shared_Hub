@@ -10,7 +10,8 @@ internal static class PayoutTestAccounts
         Guid owner,
         DateTimeOffset at,
         bool verified,
-        bool isDefault = true
+        bool isDefault = true,
+        string ownerKind = BankAccountOwnerKind.Expert
     )
     {
         var account = BankAccount.Register(
@@ -19,7 +20,8 @@ internal static class PayoutTestAccounts
             new("enc:0123456789", "hash-" + Guid.NewGuid().ToString("N"), "6789"),
             isDefault,
             at,
-            "expert@caps.test"
+            "expert@caps.test",
+            ownerKind
         );
         if (verified)
             account.Verify(Guid.NewGuid(), at);

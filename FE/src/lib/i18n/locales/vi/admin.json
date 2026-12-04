@@ -1878,7 +1878,7 @@
       "clear": "Xóa bộ lọc",
       "kind": "Loại lệnh",
       "recipient": "Người nhận",
-      "anyRecipient": "Mọi người nhận",
+      "searchRecipient": "Tìm theo tên hoặc email",
       "client": "khách hàng",
       "clientNoAccount": "Khách chưa thêm tài khoản",
       "unsent_one": "{{count}} lệnh chờ",

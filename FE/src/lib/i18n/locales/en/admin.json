@@ -1888,7 +1888,7 @@
       "clear": "Clear filters",
       "kind": "Order type",
       "recipient": "Recipient",
-      "anyRecipient": "Any recipient",
+      "searchRecipient": "Search by name or email",
       "client": "client",
       "clientNoAccount": "No account added yet",
       "unsent_one": "{{count}} waiting",

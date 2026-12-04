@@ -88,7 +88,7 @@ export const ESCROW_STATUS = {
   DISPUTE_LOCKED: { label: 'Khóa · tranh chấp', tone: 'warning' },
   // Settled; the expert's share waits in a PENDING payout until it is sent
   PAYOUT_SCHEDULED: { label: 'Chờ chi trả', tone: 'warning' },
-  PAID: { label: 'Đã chi trả 80/20', tone: 'success' },
+  PAID: { label: 'Đã chi trả', tone: 'success' },
   REFUNDED: { label: 'Đã hoàn tiền', tone: 'success' },
   REFUND_PENDING: { label: 'Chờ hoàn tiền', tone: 'warning' },
   REFUND_FAILED: { label: 'Hoàn tiền lỗi', tone: 'danger' },

@@ -31,6 +31,34 @@ public sealed class SettleCaseEscrowHandlerTests
         Assert.Equal("INVALID_PAGING", e.Code);
     }
 
+    // The escrow list says a case is paid out only once every transfer out of it went through
+    [Fact]
+    public async Task The_escrow_list_shows_the_expert_payout_and_when_the_money_left()
+    {
+        var escrow = Escrow.Hold(Guid.NewGuid(), Guid.NewGuid(), Price, Now);
+        var sent = Now.AddDays(9);
+        CaseTransfer Transfer(string type, string status, DateTimeOffset? at) =>
+            new(escrow.ReviewCaseId, type, status, at);
+
+        var partly = await new ListEscrowsHandler(
+            new Escrows(
+                escrow,
+                Transfer(PayoutType.ExpertPayout, PayoutStatus.Succeeded, sent),
+                Transfer(PayoutType.UserRefund, PayoutStatus.Pending, null)
+            )
+        ).HandleAsync(new(1, 20), default);
+        var paid = await new ListEscrowsHandler(
+            new Escrows(escrow, Transfer(PayoutType.ExpertPayout, PayoutStatus.Succeeded, sent))
+        ).HandleAsync(new(1, 20), default);
+
+        var p = Assert.Single(partly.Items);
+        Assert.Equal(
+            (PayoutStatus.Succeeded, PayoutStatus.Pending, (DateTimeOffset?)null),
+            (p.PayoutStatus, p.RefundStatus, p.TransferredAt)
+        );
+        Assert.Equal(sent, Assert.Single(paid.Items).TransferredAt);
+    }
+
     // The expert hears the income is recorded, with the 7-day hold, at the email from the review case
     [Fact]
     public async Task Settling_tells_the_expert_the_income_is_recorded()
@@ -231,7 +259,7 @@ public sealed class SettleCaseEscrowHandlerTests
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
-    private sealed class Escrows(Escrow escrow) : IEscrowRepository
+    private sealed class Escrows(Escrow escrow, params CaseTransfer[] transfers) : IEscrowRepository
     {
         public Task<Escrow?> LockByReviewCaseAsync(Guid reviewCaseId, CancellationToken ct) =>
             Task.FromResult(escrow.ReviewCaseId == reviewCaseId ? escrow : null);
@@ -243,10 +271,10 @@ public sealed class SettleCaseEscrowHandlerTests
         public Task<IReadOnlyList<Escrow>> ListAsync(int skip, int take, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<Escrow>>(skip == 0 && take > 0 ? [escrow] : []);
 
-        public Task<IReadOnlyDictionary<Guid, string>> RefundStatusesAsync(
+        public Task<IReadOnlyList<CaseTransfer>> TransfersAsync(
             IReadOnlyCollection<Guid> reviewCaseIds,
             CancellationToken ct
-        ) => Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>());
+        ) => Task.FromResult<IReadOnlyList<CaseTransfer>>(transfers);
     }
 
     private sealed class Wallets(CreditWallet wallet) : ICreditWalletRepository
@@ -310,7 +338,7 @@ public sealed class SettleCaseEscrowHandlerTests
 
         public Task<IReadOnlyList<BankAccount>> ListByStatusAsync(
             string? status,
-            bool? refundOwners,
+            string? ownerKind,
             int skip,
             int take,
             CancellationToken ct
@@ -318,7 +346,7 @@ public sealed class SettleCaseEscrowHandlerTests
 
         public Task<int> CountByStatusAsync(
             string? status,
-            bool? refundOwners,
+            string? ownerKind,
             CancellationToken ct
         ) => throw new NotSupportedException();
     }

@@ -4,16 +4,19 @@ import type { ReviewCase } from '../types'
 import { useCaseFormat } from '../ui'
 import { SettlementStatement } from './SettlementStatement'
 import { useSettlementReason } from '../hooks/useSettlementReason'
+import { useCaseRefundLine } from '@/features/payouts/hooks/useCaseRefundLine'
 
 /* The client's settlement receipt: what came back to them out of what they paid. The expert's and the
    platform's shares are internal and never shown here. */
 export function SettlementReceipt({
+  caseId,
   amount,
   settlement,
   code,
   serviceName,
   paidAt,
 }: {
+  caseId: string
   amount: number
   settlement: NonNullable<ReviewCase['settlement']>
   code: string
@@ -23,6 +26,8 @@ export function SettlementReceipt({
   const { t } = useTranslation('reviewCase')
   const f = useCaseFormat()
   const reason = useSettlementReason()
+  // Where the refund transfer stands, so the statement never reads as money already back
+  const refundLine = useCaseRefundLine(caseId)
   const { type } = SETTLEMENT_POLICY[settlement.rule]
   // The backend's settled refund wins; the policy split is only an estimate for fixture cases
   const refund = settlement.amounts
@@ -82,6 +87,7 @@ export function SettlementReceipt({
           fee={amount}
           paidAt={paidAt}
           settlement={settlement.amounts}
+          refundStatus={refundLine}
         />
       )}
     </section>

@@ -48,15 +48,13 @@ public sealed class ReviewBankAccountTests
     [Fact]
     public async Task Rejecting_a_refund_account_tells_the_client_not_the_expert_flow()
     {
-        var account = PayoutTestAccounts.Account(Expert, Now, verified: false);
-        var escrow = Escrow.Hold(Guid.NewGuid(), Guid.NewGuid(), 500_000, Now);
-        var refund = PayoutTransaction.ToClient(
-            Settlement.ForRefund(escrow, Now),
+        var account = PayoutTestAccounts.Account(
             Expert,
-            null,
-            Now
+            Now,
+            verified: false,
+            ownerKind: BankAccountOwnerKind.Client
         );
-        var run = new Run(account, refund);
+        var run = new Run(account);
 
         await run.ReviewAsync(account.Id, verified: false, reason: "Sai tên");
 
@@ -170,7 +168,7 @@ public sealed class ReviewBankAccountTests
 
         public Task<IReadOnlyList<BankAccount>> ListByStatusAsync(
             string? status,
-            bool? refundOwners,
+            string? ownerKind,
             int skip,
             int take,
             CancellationToken ct
@@ -178,7 +176,7 @@ public sealed class ReviewBankAccountTests
 
         public Task<int> CountByStatusAsync(
             string? status,
-            bool? refundOwners,
+            string? ownerKind,
             CancellationToken ct
         ) => throw new NotSupportedException();
 
