@@ -15,6 +15,11 @@ internal sealed class FakeNotificationOutbox : IBillingNotificationOutbox
     public void Enqueue(ExpertBankAccountRejectedEvent message, DateTimeOffset now) =>
         Rejections.Add(message);
 
+    public List<ClientRefundAccountRejectedEvent> ClientRejections { get; } = [];
+
+    public void Enqueue(ClientRefundAccountRejectedEvent message, DateTimeOffset now) =>
+        ClientRejections.Add(message);
+
     public void Enqueue(ExpertPayoutNoticeEvent message, DateTimeOffset now) => Sent.Add(message);
 
     public List<AuditRecordedEvent> Audits { get; } = [];

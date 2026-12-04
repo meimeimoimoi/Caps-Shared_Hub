@@ -1,7 +1,8 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import {
+  CircleSlash,
   Check,
   Hourglass,
   Info,
@@ -17,6 +18,7 @@ import type { ReviewCase, TaskCode } from '../types'
 import { Countdown, Deadline, FilePicker } from './CaseUi'
 import { CaseAttachments, EvidenceUpload } from './CaseAttachments'
 import { useAuthStore } from '@/features/auth'
+import { CaseRefundStatus } from '@/features/payouts/components/MyRefundsSection'
 import { caseText, evidenceOpen, fieldClass, useCaseFormat } from '../ui'
 
 const TASKS: TaskCode[] = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6']
@@ -43,16 +45,30 @@ function Frame({
   who,
   title,
   icon,
+  expired = false,
   children,
 }: {
   who: string
   title: string
   icon?: ReactNode
+  expired?: boolean
   children: ReactNode
 }) {
   return (
-    <section className="paper p-6 md:p-8" aria-labelledby="case-next">
-      <p className="eyebrow flex items-center gap-2">
+    <section
+      className={cn(
+        'paper p-6 md:p-8',
+        expired && 'border-border rounded-xl border shadow-none'
+      )}
+      aria-labelledby="case-next"
+    >
+      <p
+        className={cn(
+          'eyebrow flex items-center gap-2',
+          expired &&
+            'bg-warning-soft text-warning w-fit rounded-md px-2.5 py-1.5'
+        )}
+      >
         {icon}
         {who}
       </p>
@@ -143,9 +159,20 @@ export function CasePanel({
     case 'WITHDRAWN':
     case 'CANCELLED_UNPAID': {
       const k = c.status
+      const expired = k === 'CANCELLED_UNPAID' && !c.expertWithdrew
+      const rebookParams = c.rebook
+        ? new URLSearchParams({
+            // Same service and document, so only the expert and the payment are left to choose
+            ...(c.rebook.service ? { service: c.rebook.service } : {}),
+            document: c.rebook.document,
+            draftVersion: c.rebook.draftVersion,
+          }).toString()
+        : ''
       return (
         <Frame
           who={who.closed}
+          expired={expired}
+          icon={<CircleSlash size={14} aria-hidden="true" />}
           title={copy(
             c.expertWithdrew ? 'EXPERT_WITHDREW.title' : `${k}.title`,
             {
@@ -153,17 +180,47 @@ export function CasePanel({
             }
           )}
         >
-          <Body className="verdict">
-            {copy(c.expertWithdrew ? 'EXPERT_WITHDREW.body' : `${k}.body`)}
+          <Body className="text-fg-muted">
+            {expired && c.live ? (
+              <Trans
+                ns="reviewCase"
+                i18nKey="live.panel.CANCELLED_UNPAID.body"
+                components={{
+                  strong: <strong className="text-fg-strong font-semibold" />,
+                }}
+              />
+            ) : (
+              copy(c.expertWithdrew ? 'EXPERT_WITHDREW.body' : `${k}.body`)
+            )}
           </Body>
           {c.declineReason && (
             <Body className="text-fg-muted text-sm">
               {t('live.declineReason', { reason: c.declineReason })}
             </Body>
           )}
-          <Link to="/marketplace" className="btn btn-press btn-primary">
-            {t(`panel.${k}.cta`)}
-          </Link>
+          {c.live && <CaseRefundStatus caseId={c.id} />}
+          {/* Its own line: next to the verdict text it read as part of the sentence */}
+          <div className="flex flex-wrap gap-2">
+            {/* An unpaid case goes back to the same expert; any other link keeps the document for the next booking */}
+            <Link
+              to={
+                k === 'CANCELLED_UNPAID' && c.rebook && !c.expertWithdrew
+                  ? `/experts/${encodeURIComponent(c.rebook.expertId)}?${rebookParams}`
+                  : `/marketplace${rebookParams ? `?${rebookParams}` : ''}`
+              }
+              className="btn btn-press btn-primary"
+            >
+              {t(`panel.${k}.cta`)}
+            </Link>
+            {k === 'CANCELLED_UNPAID' && c.rebook && !c.expertWithdrew && (
+              <Link
+                to={`/marketplace?${rebookParams}`}
+                className="btn btn-press btn-secondary"
+              >
+                {t('panel.DECLINED_BY_EXPERT.cta')}
+              </Link>
+            )}
+          </div>
         </Frame>
       )
     }
@@ -472,9 +529,14 @@ export function CasePanel({
             {c.dispute?.decisionLate
               ? t('panel.DISPUTED.late')
               : c.dispute?.decideBy
-                ? t(c.dispute.extended ? 'panel.DISPUTED.decideByExtended' : 'panel.DISPUTED.decideBy', {
-                    at: f.at(c.dispute.decideBy),
-                  })
+                ? t(
+                    c.dispute.extended
+                      ? 'panel.DISPUTED.decideByExtended'
+                      : 'panel.DISPUTED.decideBy',
+                    {
+                      at: f.at(c.dispute.decideBy),
+                    }
+                  )
                 : t('panel.DISPUTED.sla', { days: DISPUTE_SLA_DAYS })}{' '}
             {t('panel.DISPUTED.escalation')}
           </p>
@@ -490,7 +552,9 @@ export function CasePanel({
             />
           )}
           {c.live && c.dispute && !evidenceOpen(c.dispute) && (
-            <p className="text-fg-muted text-sm">{t('live.files.evidence.closed')}</p>
+            <p className="text-fg-muted text-sm">
+              {t('live.files.evidence.closed')}
+            </p>
           )}
           {actions.withdrawDispute && (
             <button

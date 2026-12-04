@@ -26,6 +26,17 @@ test('billing states map to the escrow page states', () => {
   assert.equal(e.paidAt, '2026-11-06T01:00:00Z')
 })
 
+test('a released case reads as paid out only once every transfer went through', () => {
+  const released = (extra) => toEscrow({ ...dto('RELEASED'), ...extra })
+  assert.equal(released({ payoutStatus: 'PENDING' }).status, 'PAYOUT_SCHEDULED')
+  assert.equal(released({ payoutStatus: 'FAILED' }).status, 'PAYOUT_FAILED')
+  assert.equal(released({ payoutStatus: 'SUCCEEDED', refundStatus: 'FAILED' }).status, 'REFUND_FAILED')
+  assert.equal(released({ refundStatus: 'PENDING' }).status, 'REFUND_PENDING')
+  const paid = released({ payoutStatus: 'SUCCEEDED', transferredAt: '2026-11-15T03:00:00Z' })
+  assert.equal(paid.status, 'PAID')
+  assert.equal(paid.nextAt, '2026-11-15T03:00:00Z')
+})
+
 test('the release split rounds the fee down like billing', () => {
   assert.deepEqual(releaseSplit(1_000_001, 20), {
     fee: 200_000,

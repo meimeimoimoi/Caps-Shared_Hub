@@ -64,18 +64,38 @@ public sealed class ReviewBankAccountHandler(
         else
         {
             account.Reject(command.StaffId, command.Reason, now);
-            outbox.Enqueue(
-                new ExpertBankAccountRejectedEvent(
-                    Guid.NewGuid(),
-                    owner,
-                    account.OwnerEmail,
-                    account.BankName,
-                    account.AccountLast4,
-                    account.RejectionReason,
+            // A client's account takes refunds, so their notice says refund, not income
+            var forRefund = account.OwnerKind == BankAccountOwnerKind.Client;
+            if (forRefund)
+            {
+                outbox.Enqueue(
+                    new ClientRefundAccountRejectedEvent(
+                        Guid.NewGuid(),
+                        owner,
+                        account.OwnerEmail,
+                        account.BankName,
+                        account.AccountLast4,
+                        account.RejectionReason,
+                        now
+                    ),
                     now
-                ),
-                now
-            );
+                );
+            }
+            else
+            {
+                outbox.Enqueue(
+                    new ExpertBankAccountRejectedEvent(
+                        Guid.NewGuid(),
+                        owner,
+                        account.OwnerEmail,
+                        account.BankName,
+                        account.AccountLast4,
+                        account.RejectionReason,
+                        now
+                    ),
+                    now
+                );
+            }
         }
         // Only the last 4 digits: the audit log never holds a full account number
         BillingAudit.Record(

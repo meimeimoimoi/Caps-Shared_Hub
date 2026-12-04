@@ -14,7 +14,9 @@ type PayoutState =
   | 'accountNeeded'
   | 'held'
   | 'holding'
+  | 'due'
   | 'waiting'
+  | 'needsVerifiedAccount'
 
 /** What the expert should understand from a payout, in the order billing decides it */
 function payoutState(payout: MyPayout, now: number): PayoutState {
@@ -23,7 +25,10 @@ function payoutState(payout: MyPayout, now: number): PayoutState {
   if (payout.status === 'FAILED')
     return payout.attemptsExhausted ? 'accountNeeded' : 'failed'
   if (payout.isHeld) return 'held'
-  return Date.parse(payout.transferableFrom) > now ? 'holding' : 'waiting'
+  if (Date.parse(payout.transferableFrom) > now) return 'holding'
+  // Past the hold, the deadline only starts once a verified account exists
+  if (!payout.dueAt) return 'needsVerifiedAccount'
+  return Date.parse(payout.dueAt) > now ? 'due' : 'waiting'
 }
 
 const pillClass: Record<PayoutState, string> = {
@@ -33,7 +38,9 @@ const pillClass: Record<PayoutState, string> = {
   accountNeeded: 'ep-status-danger',
   held: 'ep-status-paused',
   holding: 'ep-status-neutral',
-  waiting: 'ep-status-neutral',
+  due: 'ep-status-info',
+  waiting: 'ep-status-info',
+  needsVerifiedAccount: 'ep-status-paused',
 }
 
 export function MyPayoutsSection() {
@@ -42,6 +49,13 @@ export function MyPayoutsSection() {
   const { data, isLoading, error, page, setPage } = useMyPayouts()
   // Read once per mount: hold ends are whole days, so a stale clock within a visit is fine
   const [now] = useState(Date.now)
+  // API times are full timestamps: show the Vietnam calendar day
+  const day = (at: string) =>
+    display.timestamp(at, 'Asia/Ho_Chi_Minh', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    })
 
   const stats = [
     { label: t('payouts.paid'), value: data?.paidAmount, icon: CheckCircle2 },
@@ -54,12 +68,12 @@ export function MyPayoutsSection() {
       payout,
       state,
       label: t(`payouts.state.${state}`, {
-        date: display.dateOnly(payout.transferableFrom),
+        date: day(state === 'due' ? payout.dueAt! : payout.transferableFrom),
       }),
       account: payout.accountLast4
         ? `${payout.bankName ?? ''} ••${payout.accountLast4}`.trim()
         : t('payouts.noAccount'),
-      paidOn: payout.completedAt ? display.dateOnly(payout.completedAt) : '—',
+      paidOn: payout.completedAt ? day(payout.completedAt) : '—',
     }
   })
 
@@ -122,7 +136,7 @@ export function MyPayoutsSection() {
                   <tr key={row.payout.id}>
                     <td className="text-xs">
                       <time dateTime={row.payout.createdAt}>
-                        {display.dateOnly(row.payout.createdAt)}
+                        {day(row.payout.createdAt)}
                       </time>
                     </td>
                     <td>
@@ -159,7 +173,7 @@ export function MyPayoutsSection() {
                 </div>
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <time dateTime={row.payout.createdAt}>
-                    {display.dateOnly(row.payout.createdAt)}
+                    {day(row.payout.createdAt)}
                   </time>
                   <StatusPill state={row.state} text={row.label} />
                 </div>

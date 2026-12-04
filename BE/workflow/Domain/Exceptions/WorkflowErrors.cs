@@ -84,6 +84,13 @@ public static class WorkflowErrors
             "Document period end date must be greater than or equal to period start date."
         );
 
+    public static AppException DocumentInUse() =>
+        new(
+            ErrorType.Conflict,
+            "WORKFLOW_DOCUMENT_IN_USE",
+            "This document has a review case or is under review, so it cannot be deleted."
+        );
+
     public static AppException InputRevisionChanged() =>
         new(
             ErrorType.Conflict,

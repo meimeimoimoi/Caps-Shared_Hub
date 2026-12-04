@@ -44,6 +44,28 @@ public sealed class ReviewBankAccountTests
         Assert.Null(waiting.BankAccountId);
     }
 
+    // A client gives an account only for a refund: their notice talks about the refund, never expert income
+    [Fact]
+    public async Task Rejecting_a_refund_account_tells_the_client_not_the_expert_flow()
+    {
+        var account = PayoutTestAccounts.Account(
+            Expert,
+            Now,
+            verified: false,
+            ownerKind: BankAccountOwnerKind.Client
+        );
+        var run = new Run(account);
+
+        await run.ReviewAsync(account.Id, verified: false, reason: "Sai tên");
+
+        var notice = Assert.Single(run.Outbox.ClientRejections);
+        Assert.Equal(
+            (Expert, "6789", "Sai tên"),
+            (notice.ClientUserId, notice.AccountLast4, notice.Reason)
+        );
+        Assert.Empty(run.Outbox.Rejections);
+    }
+
     // Staff money decisions go to the shared audit log, with the last 4 digits only
     [Fact]
     public async Task The_decision_is_audited_without_the_full_account_number()
@@ -146,13 +168,17 @@ public sealed class ReviewBankAccountTests
 
         public Task<IReadOnlyList<BankAccount>> ListByStatusAsync(
             string? status,
+            string? ownerKind,
             int skip,
             int take,
             CancellationToken ct
         ) => throw new NotSupportedException();
 
-        public Task<int> CountByStatusAsync(string? status, CancellationToken ct) =>
-            throw new NotSupportedException();
+        public Task<int> CountByStatusAsync(
+            string? status,
+            string? ownerKind,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<PayoutTransaction>> ListUnsentAsync(CancellationToken ct) =>
             throw new NotSupportedException();

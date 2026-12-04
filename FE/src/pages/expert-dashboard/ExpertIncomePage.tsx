@@ -66,7 +66,7 @@ export default function ExpertIncomePage() {
         <PageHeader title={t('income')} className="mb-6" />
         <MyPayoutsSection />
         {/* Experts need a verified bank account to be paid */}
-        <BankAccountsSection />
+        <BankAccountsSection ownerKind="EXPERT" />
       </>
     )
   }
@@ -144,7 +144,7 @@ export default function ExpertIncomePage() {
         </div>
       </div>
 
-      <BankAccountsSection />
+      <BankAccountsSection ownerKind="EXPERT" />
 
       <div className="ep-cases-toolbar mt-8">
         <h2 className="text-h3">{t('transactionHistory')}</h2>

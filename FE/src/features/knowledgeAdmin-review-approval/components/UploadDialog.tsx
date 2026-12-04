@@ -136,7 +136,9 @@ export function UploadDialog({ onClose, onUpload }: UploadDialogProps) {
             }}
             className={cn(
               'rounded-control flex flex-wrap items-center gap-3 border border-dashed p-4 text-sm',
-              dragging ? 'border-accent bg-accent-soft' : 'border-border-control'
+              dragging
+                ? 'border-accent bg-accent-soft'
+                : 'border-border-control'
             )}
           >
             <label className="btn btn-press btn-secondary cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-(--focus-ring)">

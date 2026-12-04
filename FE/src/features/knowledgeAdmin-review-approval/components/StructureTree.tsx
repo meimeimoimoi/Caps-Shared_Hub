@@ -7,7 +7,9 @@ import { articleStatus } from '../utils/review'
 const ICON = {
   REVIEWED: <Check size={14} aria-hidden="true" className="text-fg-muted" />,
   AUTO: <CircleDashed size={14} aria-hidden="true" className="text-fg-muted" />,
-  WARNING: <TriangleAlert size={14} aria-hidden="true" className="text-warning" />,
+  WARNING: (
+    <TriangleAlert size={14} aria-hidden="true" className="text-warning" />
+  ),
 } satisfies Record<UnitStatus, unknown>
 
 interface StructureTreeProps {
@@ -17,7 +19,11 @@ interface StructureTreeProps {
 }
 
 /* Cây Chương → Điều đã bóc tách, kèm trạng thái rà soát từng Điều */
-export function StructureTree({ chapters, selectedId, onSelect }: StructureTreeProps) {
+export function StructureTree({
+  chapters,
+  selectedId,
+  onSelect,
+}: StructureTreeProps) {
   return (
     <nav aria-label="Cấu trúc bóc tách" className="text-sm">
       <h2 className="text-fg-strong font-semibold">Cấu trúc bóc tách</h2>
@@ -40,13 +46,18 @@ export function StructureTree({ chapters, selectedId, onSelect }: StructureTreeP
                         : 'hover:bg-desk-2'
                     )}
                   >
-                    <span className="mt-0.5 shrink-0" title={UNIT_STATUS[status].legend}>
+                    <span
+                      className="mt-0.5 shrink-0"
+                      title={UNIT_STATUS[status].legend}
+                    >
                       {ICON[status]}
                     </span>
                     <span>
                       Điều {a.number}. {a.title}
                       {/* Icon là aria-hidden nên đọc trạng thái bằng chữ */}
-                      <span className="sr-only">, {UNIT_STATUS[status].legend}</span>
+                      <span className="sr-only">
+                        , {UNIT_STATUS[status].legend}
+                      </span>
                     </span>
                   </button>
                 </li>

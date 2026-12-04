@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     LLM_MODEL: str = "qwen3:8b"
     EMBEDDING_MODEL: str = "bge-m3:latest"
-    OLLAMA_TIMEOUT_SECONDS: int = 60
+    OLLAMA_TIMEOUT_SECONDS: int = 180
     OLLAMA_NUM_CTX: int = 6144
     OLLAMA_NUM_PREDICT: int = 768
     OLLAMA_DRAFT_NUM_PREDICT: int = 1536
@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     OLLAMA_SEED: int = 42
     WARMUP_ON_STARTUP: bool = True
     REQUEST_TIMEOUT_SECONDS: int = 75
-    DRAFT_REQUEST_TIMEOUT_SECONDS: int = 110
+    DRAFT_REQUEST_TIMEOUT_SECONDS: int = 230
     READYZ_PROBE_TIMEOUT_SECONDS: float = 8.0
     CV_EXTRACTION_TIMEOUT_SECONDS: int = 120
     CV_MIN_TEXT_CHARS: int = 40

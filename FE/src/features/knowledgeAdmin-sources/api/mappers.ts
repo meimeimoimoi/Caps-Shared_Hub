@@ -59,6 +59,22 @@ export const STAGE: Record<string, string> = {
   POSTING: 'Đang đưa vào hàng đợi',
 }
 
+/** Turns the worker's raw error (exception text) into a message for the admin; details stay in worker logs */
+export function crawlErrorText(raw?: string | null): string {
+  const text = raw ?? ''
+  if (/No result from the crawler worker/i.test(text))
+    return 'Trình thu thập không phản hồi. Lượt chạy đã bị đánh dấu thất bại, vui lòng chạy lại.'
+  if (/stopped during the crawl/i.test(text))
+    return 'Trình thu thập bị dừng giữa chừng. Vui lòng chạy lại.'
+  if (/playwright|BrowserType|Executable doesn't exist/i.test(text))
+    return 'Trình thu thập chưa sẵn sàng (thiếu trình duyệt). Vui lòng liên hệ kỹ thuật.'
+  if (/timeout|timed out/i.test(text))
+    return 'Nguồn dữ liệu phản hồi quá chậm. Vui lòng thử lại sau.'
+  if (/connection|HTTPError|\b5\d\d\b|resolve/i.test(text))
+    return 'Không kết nối được tới nguồn dữ liệu. Vui lòng thử lại sau.'
+  return 'Thu thập thất bại do lỗi hệ thống. Vui lòng thử lại hoặc liên hệ kỹ thuật.'
+}
+
 /** One row of the crawl history; a document already stored (same file) counts as unchanged */
 export function toCollectionRun(job: CrawlJobDto): CollectionRun {
   const docs = job.detail?.result?.documents ?? []
@@ -71,7 +87,7 @@ export function toCollectionRun(job: CrawlJobDto): CollectionRun {
         ? `${STAGE[progress.stage] ?? progress.stage} ${steps}`.trim()
         : undefined
       : job.status === 'FAILED'
-        ? (job.detail?.result?.error ?? 'Không rõ lỗi')
+        ? crawlErrorText(job.detail?.result?.error)
         : undefined
   return {
     id: job.id,

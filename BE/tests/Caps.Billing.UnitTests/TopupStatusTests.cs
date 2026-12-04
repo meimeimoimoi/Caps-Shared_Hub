@@ -184,7 +184,7 @@ public sealed class TopupStatusTests
         public Task<IReadOnlyList<Escrow>> ListAsync(int skip, int take, CancellationToken ct) =>
             throw new NotSupportedException();
 
-        public Task<IReadOnlyDictionary<Guid, string>> RefundStatusesAsync(
+        public Task<IReadOnlyList<CaseTransfer>> TransfersAsync(
             IReadOnlyCollection<Guid> reviewCaseIds,
             CancellationToken ct
         ) => throw new NotSupportedException();

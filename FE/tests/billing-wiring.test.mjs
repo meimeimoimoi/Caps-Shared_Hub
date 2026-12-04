@@ -96,7 +96,7 @@ test('bank accounts list, add and remove through billing', async () => {
     'features/bank-accounts/api/bankAccountsApi.ts',
     { get: reply('get'), post: reply('post'), del: reply('del') }
   )
-  const input = { bankBin: '970422', accountNumber: '123' }
+  const input = { bankBin: '970422', accountNumber: '123', ownerKind: 'CLIENT' }
   await listBankAccounts()
   await addBankAccount(input)
   await removeBankAccount('a/1')
@@ -217,14 +217,14 @@ test('bank review lists by status and posts verify and reject with the reason', 
         return { data: { id: 'a/1', status: 'VERIFIED' } }
       },
     })
-  await getBankAccountsForReview('UNVERIFIED', 1)
+  await getBankAccountsForReview('UNVERIFIED', 'CLIENT', 1)
   await verifyBankAccount('a/1')
   await rejectBankAccount('a/1', 'Tên không khớp')
   assert.deepEqual(calls, [
     [
       'get',
       '/api/v1/admin/billing/bank-accounts',
-      { status: 'UNVERIFIED', page: 1, pageSize: 20 },
+      { status: 'UNVERIFIED', owner: 'CLIENT', page: 1, pageSize: 20 },
     ],
     ['post', '/api/v1/admin/billing/bank-accounts/a%2F1/verify', undefined],
     [

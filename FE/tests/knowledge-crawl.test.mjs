@@ -53,12 +53,18 @@ test('a running crawl shows the latest milestone', () => {
   assert.equal(runResult(run), 'Đang chạy · Đang đưa vào hàng đợi 2/5')
 })
 
-test('a failed crawl keeps the worker error', () => {
-  const run = toCollectionRun(
-    job({ status: 'FAILED', detail: { result: { error: 'Timeout' } } })
-  )
-  assert.equal(run.note, 'Timeout')
+test('a failed crawl shows a friendly message instead of the worker error', () => {
+  const failed = (error) =>
+    toCollectionRun(job({ status: 'FAILED', detail: { result: { error } } }))
+  const run = failed('Timeout')
+  assert.equal(run.note, 'Nguồn dữ liệu phản hồi quá chậm. Vui lòng thử lại sau.')
   assert.equal(runResult(run), 'Thất bại')
+  assert.match(
+    failed("BrowserType.launch: Executable doesn't exist at C:\chrome.exe").note,
+    /thiếu trình duyệt/
+  )
+  assert.match(failed('KeyError: x').note, /lỗi hệ thống/)
+  assert.doesNotMatch(failed(undefined).note, /undefined/)
 })
 
 test('demo runs keep their version count', () => {

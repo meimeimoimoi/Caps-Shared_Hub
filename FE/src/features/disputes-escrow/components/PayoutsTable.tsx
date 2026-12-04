@@ -5,6 +5,7 @@ import { formatDateTime } from '@/lib/utils'
 import { formatVnd } from '@/lib/format-money'
 import { Button } from '@/components/ui/actions/button'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
+import { Combobox } from '@/components/ui/forms/combobox'
 import { DatePicker } from '@/components/ui/forms/date-picker'
 import { Modal } from '@/components/ui/feedback/modal'
 import { formControlClassName } from '@/components/ui/forms/form-control'
@@ -83,6 +84,8 @@ export function PayoutsTable() {
   const [confirmId, setConfirmId] = useState<string | null>(null)
   // The payout whose hold or release form is open, with what staff typed
   const [holdId, setHoldId] = useState<string | null>(null)
+  // What staff are typing in the recipient search; null shows the picked person
+  const [recipientText, setRecipientText] = useState<string | null>(null)
   const [holdText, setHoldText] = useState('')
   const [holdDays, setHoldDays] = useState(7)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -169,6 +172,7 @@ export function PayoutsTable() {
 
   const isRefund = (p: Payout) => p.payoutType === 'USER_REFUND'
   const seen = new Set<string>()
+  const labels = new Set<string>()
   const recipientOptions = (payouts.recipients ?? [])
     .filter((r) => !payouts.filters.payoutType || r.payoutType === payouts.filters.payoutType)
     .sort((a, b) => b.unsent - a.unsent)
@@ -184,8 +188,15 @@ export function PayoutsTable() {
       const count = r.unsent
         ? t('payouts.filters.unsent', { count: r.unsent })
         : t('payouts.filters.orders', { count: r.total })
-      return [{ value: r.recipientUserId, label: `${who} · ${count}` }]
+      const email = r.email ?? (client ? null : payouts.names?.get(r.recipientUserId)?.email)
+      let label = [who, email, count].filter(Boolean).join(' · ')
+      // The search box picks by label, so two people must never share one
+      if (labels.has(label)) label += ` · ${r.recipientUserId.slice(-4)}`
+      labels.add(label)
+      return [{ value: r.recipientUserId, label }]
     })
+  const recipientLabel =
+    recipientOptions.find((o) => o.value === payouts.filters.recipientUserId)?.label ?? ''
   const f = payouts.filters
   const filtered = !!(f.status || f.payoutType || f.recipientUserId || f.fromDay || f.toDay || f.minAmount != null || f.maxAmount != null)
   const stageLine = (p: Payout) => {
@@ -325,7 +336,7 @@ export function PayoutsTable() {
         >
           {t(p.holdReason ? 'payouts.hold.release' : 'payouts.hold.submit')}
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => setHoldId(null)}>
+        <Button size="sm" variant="outline" onClick={() => setHoldId(null)}>
           {t('payouts.cancel')}
         </Button>
       </div>
@@ -359,7 +370,7 @@ export function PayoutsTable() {
       return (
         <Button
           size="sm"
-          variant="outline"
+          variant="ghost"
           disabled={busy}
           onClick={() => openHold(p)}
         >
@@ -370,7 +381,7 @@ export function PayoutsTable() {
       return (
         <Button
           size="sm"
-          variant="outline"
+          variant="ghost"
           disabled={busy}
           onClick={() => run(p, payouts.refresh)}
         >
@@ -389,7 +400,7 @@ export function PayoutsTable() {
           </span>
           <Button
             size="sm"
-            variant="outline"
+            variant="ghost"
             disabled={busy}
             onClick={() => openHold(p)}
           >
@@ -403,7 +414,7 @@ export function PayoutsTable() {
           <Button size="sm" onClick={() => run(p, payouts.transfer)}>
             {t('payouts.confirm', { amount: formatVnd(p.amount) })}
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => setConfirmId(null)}>
+          <Button size="sm" variant="outline" onClick={() => setConfirmId(null)}>
             {t('payouts.cancel')}
           </Button>
         </div>
@@ -417,7 +428,7 @@ export function PayoutsTable() {
         <div className="flex flex-wrap justify-end gap-2">
           <Button
             size="sm"
-            variant="outline"
+            variant="ghost"
             disabled={busy}
             onClick={() => openManual('info')}
           >
@@ -432,7 +443,7 @@ export function PayoutsTable() {
           </Button>
           <Button
             size="sm"
-            variant="outline"
+            variant="ghost"
             disabled={busy}
             onClick={() => openManual('fail')}
           >
@@ -440,7 +451,7 @@ export function PayoutsTable() {
           </Button>
           <Button
             size="sm"
-            variant="outline"
+            variant="ghost"
             disabled={busy}
             onClick={() => openHold(p)}
           >
@@ -455,7 +466,7 @@ export function PayoutsTable() {
         </Button>
         <Button
           size="sm"
-          variant="outline"
+          variant="ghost"
           disabled={busy}
           onClick={() => openHold(p)}
         >
@@ -558,18 +569,24 @@ export function PayoutsTable() {
         />
         {/* Only people the table holds orders for, those still waiting first; experts by name, clients by
             their account holder */}
-        <CustomSelect
-          label={t('payouts.filters.recipient')}
-          value={payouts.filters.recipientUserId ?? ''}
-          onChange={(value) =>
-            payouts.setFilters({ recipientUserId: value || undefined })
-          }
-          options={[
-            { value: '', label: t('payouts.filters.anyRecipient') },
-            ...recipientOptions,
-          ]}
-          className={`${filterCls} sm:col-span-2 lg:col-span-1`}
-        />
+        {/* Searchable: with many people a plain list is too long to scan. Typing only narrows the list;
+            the table filters once a person is picked, and clearing the box shows everyone again */}
+        <label className={`${filterCls} sm:col-span-2 lg:col-span-1`}>
+          {t('payouts.filters.recipient')}
+          <Combobox
+            value={recipientText ?? recipientLabel}
+            options={recipientOptions.map((o) => o.label)}
+            placeholder={t('payouts.filters.searchRecipient')}
+            onChange={(text) => {
+              const hit = recipientOptions.find((o) => o.label === text)
+              if (!hit && text.trim()) return setRecipientText(text)
+              setRecipientText(null)
+              payouts.setFilters({ recipientUserId: hit?.value })
+            }}
+            onBlur={() => setRecipientText(null)}
+            className={`${inputCls} w-full`}
+          />
+        </label>
       </div>
       <div className="mt-3 grid items-end gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-[minmax(22rem,1.4fr)_minmax(13rem,1fr)_auto]">
         <fieldset className="min-w-0">

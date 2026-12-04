@@ -1,14 +1,19 @@
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plus, Trash2 } from 'lucide-react'
+import { Landmark, Plus, Trash2 } from 'lucide-react'
 import { Modal } from '@/components/ui/feedback/modal'
+import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { Toast } from '@/components/ui/feedback/toast'
 import { BANKS, MAX_ACCOUNTS } from '../constants'
 import { useBankAccounts } from '../hooks/useBankAccounts'
-import type { BankAccount, NewBankAccount } from '../types'
+import type {
+  BankAccount,
+  BankAccountOwnerKind,
+  NewBankAccount,
+} from '../types'
 
 const inputCls =
-  'border-border-control rounded-control shadow-control bg-paper h-control w-full border px-3 text-base font-normal'
+  'border-border-control rounded-lg bg-paper h-control w-full border px-3 text-base font-normal focus:border-fg-strong focus:outline-none!'
 
 // Staff verify each account once; payouts only go to VERIFIED ones
 const STATUS_CLASS: Record<BankAccount['status'], string> = {
@@ -17,8 +22,13 @@ const STATUS_CLASS: Record<BankAccount['status'], string> = {
   REJECTED: 'ep-status-danger',
 }
 
-/* Accounts that receive payouts: billing stores the number encrypted and shows only its last 4 digits */
-export function BankAccountsSection() {
+/* Accounts that receive payouts: billing stores the number encrypted and shows only its last 4 digits.
+   ownerKind says which page this is, so staff review it with the experts' or the clients' accounts */
+export function BankAccountsSection({
+  ownerKind,
+}: {
+  ownerKind: BankAccountOwnerKind
+}) {
   const { t } = useTranslation('expert')
   const { accounts, isLoading, error, add, remove } = useBankAccounts()
   const [adding, setAdding] = useState(false)
@@ -129,7 +139,7 @@ export function BankAccountsSection() {
           first={accounts.length === 0}
           onClose={() => setAdding(false)}
           onSave={(input) =>
-            add(input).then(() => {
+            add({ ...input, ownerKind }).then(() => {
               setAdding(false)
               setToast(t('bankAccounts.added'))
             })
@@ -178,7 +188,7 @@ function AddBankAccountDialog({
   first: boolean
   onClose: () => void
   /** Rejects with the message to show */
-  onSave: (input: NewBankAccount) => Promise<unknown>
+  onSave: (input: Omit<NewBankAccount, 'ownerKind'>) => Promise<unknown>
 }) {
   const { t } = useTranslation('expert')
   const [bankBin, setBankBin] = useState('')
@@ -212,6 +222,9 @@ function AddBankAccountDialog({
       title={
         checking ? t('bankAccounts.checkTitle') : t('bankAccounts.addTitle')
       }
+      size="md"
+      bodyClassName="hide-scrollbar [&_h2]:font-sans [&_h2]:font-semibold"
+      preventClose={busy}
       onClose={onClose}
       onSubmit={submit}
       footer={
@@ -219,14 +232,15 @@ function AddBankAccountDialog({
           <button
             type="button"
             onClick={checking ? () => setChecking(false) : onClose}
-            className="btn btn-press btn-secondary"
+            disabled={busy}
+            className="btn btn-press btn-secondary h-9! min-h-9! px-3! text-sm!"
           >
             {checking ? t('bankAccounts.edit') : t('bankAccounts.cancel')}
           </button>
           <button
             type="submit"
-            disabled={busy}
-            className="btn btn-press btn-primary"
+            disabled={busy || !bankBin}
+            className="btn btn-press btn-primary h-9! min-h-9! px-3! text-sm!"
           >
             {busy
               ? t('bankAccounts.saving')
@@ -253,31 +267,33 @@ function AddBankAccountDialog({
             <dd className="text-fg-strong font-semibold">{holder.trim()}</dd>
           </dl>
           {error && (
-            <p role="alert" className="text-danger text-sm">
+            <p
+              role="alert"
+              className="bg-danger-soft text-danger rounded-lg px-3 py-2 text-sm"
+            >
               {error}
             </p>
           )}
         </div>
       ) : (
-        <div className="space-y-4">
-          <label className="flex flex-col gap-1.5 text-sm font-semibold">
-            {t('bankAccounts.bank')}
-            <select
-              required
-              value={bankBin}
-              onChange={(e) => setBankBin(e.target.value)}
-              className={inputCls}
-            >
-              <option value="" disabled>
-                {t('bankAccounts.pickBank')}
-              </option>
-              {BANKS.map((b) => (
-                <option key={b.bin} value={b.bin}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </label>
+        <div className="space-y-5 pt-2">
+          <CustomSelect
+            inlineMenu
+            className="[&>span:first-child]:mb-1.5 [&>span:first-child]:block [&>span:first-child]:text-sm [&>span:first-child]:font-semibold"
+            label={t('bankAccounts.bank')}
+            placeholder={t('bankAccounts.pickBank')}
+            value={bankBin}
+            onChange={(value) => {
+              setBankBin(value)
+              setError(null)
+            }}
+            options={BANKS.map(({ bin, name }) => ({
+              value: bin,
+              label: name,
+            }))}
+            disabled={busy}
+            triggerLeading={<Landmark size={16} aria-hidden="true" />}
+          />
           <label className="flex flex-col gap-1.5 text-sm font-semibold">
             {t('bankAccounts.accountNumber')}
             <input
@@ -310,7 +326,10 @@ function AddBankAccountDialog({
             </label>
           )}
           {error && (
-            <p role="alert" className="text-danger text-sm">
+            <p
+              role="alert"
+              className="bg-danger-soft text-danger rounded-lg px-3 py-2 text-sm"
+            >
               {error}
             </p>
           )}

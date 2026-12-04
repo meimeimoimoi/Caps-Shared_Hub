@@ -271,7 +271,7 @@
     "locked": "Khóa lúc {{date}}",
     "pending": "Gói hồ sơ được khóa khi bạn gửi yêu cầu.",
     "aiDraft": "AI Draft",
-    "snapshot": "Snapshot đầu vào",
+    "snapshot": "Phiên bản dữ liệu đầu vào",
     "template": "Mẫu biểu",
     "citations": "Căn cứ trích dẫn",
     "documents": "Tài liệu kèm theo",
@@ -293,12 +293,12 @@
       "ADMIN": "Quản trị viên"
     },
     "events": {
-      "requested": "Gửi yêu cầu thẩm định · khóa gói hồ sơ",
+      "requested": "Gửi yêu cầu thẩm định",
       "withdrawn": "Rút yêu cầu",
       "declined": "Từ chối yêu cầu",
       "responseTimeout": "Chuyên gia không phản hồi đúng hạn",
-      "accepted": "Nhận yêu cầu · khóa lịch",
-      "paymentExpired": "Hết hạn thanh toán · giải phóng lịch",
+      "accepted": "Chuyên gia nhận yêu cầu",
+      "paymentExpired": "Hết hạn thanh toán",
       "paid": "Thanh toán thành công · giữ hộ",
       "cancelled": "Hủy yêu cầu",
       "startTimeout": "Chuyên gia không bắt đầu đúng hạn",
@@ -414,36 +414,48 @@
     "scopeHint": "Không bắt buộc. Nêu điểm bạn muốn chuyên gia tập trung, tối đa 1.000 ký tự.",
     "files": "Tài liệu bổ sung",
     "filesHint": "Không bắt buộc. PDF, Excel hoặc ảnh chụp, tối đa 20 MB mỗi tệp.",
-    "consent": "Tôi hiểu: tôi thanh toán ngay khi gửi yêu cầu; khoản thanh toán được giữ hộ tới khi nghiệm thu và được hoàn 100% nếu chuyên gia không nhận; phí trả cho hoạt động thẩm định, không phụ thuộc kết quả VERIFIED.",
+    "consent": "Tôi đồng ý <b>thanh toán ngay</b>, phí được <b>giữ hộ tới khi nghiệm thu</b>.",
+    "consentHelpLabel": "Chi tiết thanh toán",
+    "consentHelp": "Hoàn 100% nếu chuyên gia không nhận. Phí trả cho việc thẩm định, không phụ thuộc kết quả.",
     "consentRequired": "Xác nhận điều khoản để gửi yêu cầu.",
     "submit": "Gửi yêu cầu thẩm định",
     "sending": "Đang gửi…",
     "submitHold": "Gửi yêu cầu thẩm định và thanh toán {{amount}}",
+    "pendingRefund": {
+      "oneBy": "Phí hồ sơ {{code}} ({{amount}}) vẫn được hoàn riêng về tài khoản ngân hàng của bạn, dự kiến trước {{date}}. Yêu cầu này thanh toán riêng qua PayOS, không trừ vào khoản hoàn đó.",
+      "one": "Phí hồ sơ {{code}} ({{amount}}) vẫn được hoàn riêng về tài khoản ngân hàng của bạn sau khi tài khoản nhận tiền ở trang Ví được xác minh. Yêu cầu này thanh toán riêng qua PayOS, không trừ vào khoản hoàn đó.",
+      "many": "Bạn còn {{count}} khoản hoàn ({{amount}}) đang được chuyển riêng về tài khoản ngân hàng, xem chi tiết ở trang Ví. Yêu cầu này thanh toán riêng qua PayOS, không trừ vào các khoản hoàn đó."
+    },
     "summary": "Tóm tắt yêu cầu",
     "priceOnRequest": "Báo giá sau",
     "nextTitle": "Điều gì xảy ra tiếp theo",
     "steps": {
-      "s1": "Bạn thanh toán trong 15 phút; khoản phí được Shared Hub giữ hộ.",
-      "s2": "Chuyên gia nhận hoặc từ chối trong 1 ngày làm việc; không nhận thì bạn được hoàn 100%.",
-      "s3": "Chuyên gia bàn giao trong 1 ngày làm việc; bạn có 1 ngày làm việc để nghiệm thu."
+      "s1": "Thanh toán trong <b>15 phút</b>",
+      "s1Note": "Shared Hub giữ hộ khoản phí",
+      "s2": "Chuyên gia trả lời trong <b>1 ngày làm việc</b>",
+      "s2Note": "Không nhận thì hoàn 100%",
+      "s3": "Nhận kết quả trong <b>1 ngày làm việc</b>",
+      "s3Note": "Bạn có 1 ngày làm việc để nghiệm thu"
     },
     "serviceMissing": "Gói dịch vụ này không còn mở nhận. Chọn lại trên hồ sơ chuyên gia.",
     "expertMissing": "Không tải được hồ sơ chuyên gia.",
     "backToProfile": "Về hồ sơ chuyên gia",
     "terms": {
-      "title": "Số tiền bạn được hoàn trong từng trường hợp",
-      "late": "Chuyên gia bàn giao trễ trong {{hours}} giờ (không tính thứ Bảy, Chủ nhật, ngày lễ): bạn được hoàn {{amount}}.",
-      "noDelivery": "Chuyên gia không bàn giao: bạn được hoàn {{amount}}.",
-      "noResponseNoRefund": "Bạn không trả lời yêu cầu bổ sung trong {{days}} ngày làm việc: hồ sơ chấm dứt và bạn không được hoàn tiền.",
-      "noResponseRefund": "Bạn không trả lời yêu cầu bổ sung trong {{days}} ngày làm việc: hồ sơ chấm dứt và bạn chỉ được hoàn {{amount}}.",
-      "dispute": "Khiếu nại được quản trị viên chấp thuận: bạn được hoàn {{amount}}."
+      "title": "Tiền hoàn lại",
+      "late": "Bàn giao trễ tới {{hours}} giờ",
+      "noDelivery": "Chuyên gia không bàn giao",
+      "noResponse": "Bạn không bổ sung trong {{days}} ngày làm việc",
+      "dispute": "Khiếu nại được chấp thuận",
+      "refund": "Hoàn {{amount}}",
+      "noRefund": "Không hoàn"
     },
     "upload": {
-      "remove": "Gỡ {{name}} khỏi yêu cầu",
       "title": "Hoặc tải lên tài liệu bạn có sẵn",
       "periodStart": "Kỳ tính thuế từ ngày",
       "periodEnd": "Đến ngày",
       "pick": "Chọn tệp để tải lên",
+      "dropTitle": "Kéo thả tệp PDF, ảnh hoặc Word (.docx) vào đây",
+      "pickShort": "Chọn tệp",
       "hint": "PDF, JPEG, PNG, WebP hoặc Word (.docx), tối đa 50 MB. Tệp tải lên được chọn làm hồ sơ cần thẩm định."
     },
     "workingDaysLabel": "Về ngày làm việc",
@@ -451,15 +463,22 @@
     "noVersion": "Tài liệu này chưa có phiên bản nào để gửi thẩm định. Hãy chọn tài liệu khác hoặc tải tệp lên.",
     "myDocs": {
       "title": "Tài liệu của bạn",
+      "help": "Bản nháp AI bạn đã tạo và tệp bạn từng tải lên. Chọn một để gửi chuyên gia thẩm định.",
       "search": "Tìm theo tên tài liệu",
       "ai": "Bản nháp AI",
       "upload": "Tệp tải lên",
       "period": "Kỳ {{from}} – {{to}}",
+      "year": "Kỳ {{year}}",
       "none": "Không có tài liệu nào khớp.",
       "version": "Phiên bản gửi thẩm định",
       "versionOption": "Phiên bản {{no}} · {{kind}} · {{at}}",
       "newest": "mới nhất",
-      "expertReviewed": "Bản chuyên gia đã rà soát"
+      "expertReviewed": "Bản chuyên gia đã rà soát",
+      "delete": "Xóa {{name}}",
+      "deleteTitle": "Xóa tài liệu này?",
+      "deleteBody": "“{{name}}” và mọi phiên bản của nó sẽ bị xóa vĩnh viễn, không khôi phục được.",
+      "deleteConfirm": "Xóa tài liệu",
+      "deleted": "Đã xóa “{{name}}”."
     }
   },
   "nav": {
@@ -529,7 +548,37 @@
     },
     "empty": "Không có hồ sơ nào ở mục này.",
     "emptyAll": "Bạn chưa gửi yêu cầu thẩm định nào.",
-    "pagination": "Phân trang hồ sơ thẩm định"
+    "pagination": "Phân trang hồ sơ thẩm định",
+    "searchLabel": "Tìm hồ sơ",
+    "searchPlaceholder": "Tìm theo tên hồ sơ, dịch vụ, chuyên gia",
+    "expertFilter": "Lọc theo chuyên gia",
+    "allExperts": "Mọi chuyên gia",
+    "sortLabel": "Sắp xếp",
+    "sorts": {
+      "newest": "Mới cập nhật",
+      "oldest": "Cũ nhất",
+      "feeHigh": "Phí cao nhất",
+      "feeLow": "Phí thấp nhất"
+    },
+    "resultCount_other": "{{count}} hồ sơ",
+    "emptySearch": "Không có hồ sơ nào khớp tìm kiếm.",
+    "statusShort": {
+      "PENDING_EXPERT_RESPONSE": "Chờ chuyên gia",
+      "DECLINED_BY_EXPERT": "Bị từ chối",
+      "EXPERT_RESPONSE_TIMEOUT": "Quá hạn phản hồi",
+      "WITHDRAWN": "Đã rút",
+      "AWAITING_PAYMENT": "Chờ thanh toán",
+      "CANCELLED_UNPAID": "Đã hủy",
+      "PAYMENT_CONFIRMED": "Chờ rà soát",
+      "CANCELLED": "Đã hủy",
+      "IN_REVIEW": "Đang rà soát",
+      "AWAITING_USER_INFORMATION": "Chờ bổ sung",
+      "AWAITING_ACCEPTANCE": "Chờ nghiệm thu",
+      "DISPUTED": "Tranh chấp",
+      "RESOLVED": "Đã giải quyết",
+      "COMPLETED": "Hoàn tất",
+      "TERMINATED": "Đã chấm dứt"
+    }
   },
   "wallet": {
     "lead": "Điểm là đơn vị trả phí trong ví Shared Hub, nạp bằng chuyển khoản qua PayOS. Phí thẩm định chuyên gia được thanh toán riêng cho từng hồ sơ.",
@@ -568,7 +617,7 @@
       }
     },
     "rates": "Bảng giá",
-    "aiFree": "Hỏi trợ lý AI, soạn và xuất bản nháp miễn phí, không giới hạn số lần. Phí thuê chuyên gia thanh toán bằng chuyển khoản cho từng hồ sơ.",
+    "aiFree": "Hỏi trợ lý AI, soạn và xuất bản nháp <strong>miễn phí, không giới hạn số lần</strong>. Phí thuê chuyên gia thanh toán bằng <strong>chuyển khoản</strong> cho từng hồ sơ.",
     "free": "Miễn phí",
     "tbd": "Chưa chốt",
     "rateCols": {
@@ -576,7 +625,7 @@
       "when": "Khi nào tính",
       "credits": "Điểm"
     },
-    "ledger": "Lịch sử điểm",
+    "ledger": "Lịch sử giao dịch",
     "ledgerCols": {
       "date": "Thời gian",
       "entry": "Giao dịch",
@@ -595,7 +644,7 @@
     },
     "escrow": "Phí thẩm định đang giữ hộ",
     "escrowEmpty": "Không có khoản nào đang được giữ hộ.",
-    "escrowNote": "Shared Hub giữ hộ phí thẩm định tới khi bạn nghiệm thu hoặc có quyết định tranh chấp.",
+    "escrowNote": "Shared Hub <strong>giữ hộ phí thẩm định</strong> tới khi bạn nghiệm thu hoặc có quyết định tranh chấp.",
     "topup": {
       "open": "Nạp điểm",
       "title": "Nạp điểm qua PayOS",
@@ -636,6 +685,9 @@
       "case": "Hồ sơ",
       "needAccount": "Chờ bạn thêm tài khoản nhận tiền bên dưới",
       "processing": "Đang xử lý: Shared Hub chuyển trong 2 ngày làm việc sau khi tài khoản được xác minh",
+      "processingBy": "Đang xử lý: Shared Hub chuyển khoản trước {{date}}",
+      "forCase": "Khoản hoàn cho hồ sơ này: {{amount}}",
+      "open": "Xem ở trang Ví",
       "sent": "Đã chuyển khoản {{date}}",
       "failed": "Chuyển chưa thành công. Vui lòng kiểm tra và thêm lại số tài khoản đúng bên dưới.",
       "bankRef": "Mã giao dịch ngân hàng: {{ref}}"
@@ -660,6 +712,7 @@
     "count_other": "{{count}} tệp đã chọn"
   },
   "errors": {
+    "WORKFLOW_DOCUMENT_IN_USE": "Tài liệu này đã gắn với một yêu cầu thẩm định nên không xóa được.",
     "EXPERT_ALREADY_REPORTED": "Bạn đã báo cáo hồ sơ này rồi.",
     "REPORT_REASON_INVALID": "Mô tả từ 20 đến 2.000 ký tự.",
     "failed": "Không thực hiện được. Vui lòng thử lại.",
@@ -744,7 +797,7 @@
         "method": "Chuyển khoản qua PayOS"
       },
       "CANCELLED_UNPAID": {
-        "body": "Hạn thanh toán 15 phút đã hết và bạn không bị trừ tiền."
+        "body": "Hạn thanh toán <strong>15 phút</strong> đã hết. Bạn <strong>không bị trừ tiền</strong>."
       },
       "AWAITING_USER_INFORMATION": {
         "warning": "Quá hạn phản hồi, hồ sơ sẽ chấm dứt và phí được chia theo chính sách đã chốt lúc đặt."
@@ -938,6 +991,9 @@
     "reason": "Căn cứ quyết toán",
     "fee": "Phí dịch vụ đã thanh toán",
     "refund": "Hoàn lại cho khách",
+    "refundStatus": "Tình trạng hoàn tiền",
+    "refundDue": "Chưa chuyển, dự kiến trước ngày {{date}}",
+    "refundPending": "Chưa chuyển",
     "net": "Số tiền thực trả",
     "expertAmount": "Chuyên gia nhận",
     "issuedAt": "Xuất lúc",

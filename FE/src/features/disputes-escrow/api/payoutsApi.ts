@@ -126,6 +126,8 @@ export interface PayoutRecipient {
   holderName: string | null
   total: number
   unsent: number
+  /** Their email on the orders, to search by */
+  email?: string | null
 }
 
 export async function getPayoutRecipients(

@@ -188,7 +188,7 @@ public sealed class ExpertProfile
             missing.Add("phone");
         if (YearsExperience == null)
             missing.Add("yearsExperience");
-        if (Fields.Length == 0)
+        if (!Fields.Contains(ApplicationRules.RequiredFieldCode))
             missing.Add("fields");
         missing.AddRange(policy.RequiredEvidenceCodes.Where(x => !evidenceCodes.Contains(x)));
         return missing.ToArray();

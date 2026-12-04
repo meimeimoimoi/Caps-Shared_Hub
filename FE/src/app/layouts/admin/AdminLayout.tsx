@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   CreditCard,
   FileText,
+  Landmark,
   Lock,
   LayoutDashboard,
   Flag,
@@ -78,6 +79,8 @@ interface AdminLayoutProps extends ShellPageProps {
     | 'disputes'
     | 'expertReports'
     | 'escrow'
+    | 'bankAccounts'
+    | 'refundAccounts'
     | 'pricing'
     | 'users'
     | 'lockedAccounts'
@@ -98,6 +101,8 @@ interface AdminLayoutProps extends ShellPageProps {
   usersUnavailable?: boolean
   /** Payouts and refunds that failed and need a retry */
   payoutFailedCount?: number
+  /** Expert bank accounts waiting for verification */
+  bankAccountCount?: number
   /** The disputes queue is not open to this account */
   disputesUnavailable?: boolean
 }
@@ -113,6 +118,7 @@ export function AdminLayout({
   reportCount,
   usersUnavailable,
   payoutFailedCount,
+  bankAccountCount,
   disputesUnavailable,
   ...page
 }: AdminLayoutProps) {
@@ -210,6 +216,19 @@ export function AdminLayout({
           active: section === 'escrow',
           badge: payoutFailedCount,
         },
+        {
+          label: t('navigation.bankAccounts'),
+          icon: Landmark,
+          to: '/admin/bank-accounts',
+          active: section === 'bankAccounts',
+          badge: bankAccountCount,
+        },
+        {
+          label: t('navigation.refundAccounts'),
+          icon: Landmark,
+          to: '/admin/refund-accounts',
+          active: section === 'refundAccounts',
+        },
       ],
     },
     {
@@ -281,6 +300,8 @@ export function AdminLayout({
     '/admin/disputes',
     '/admin/expert-reports',
     '/admin/escrow',
+    '/admin/bank-accounts',
+    '/admin/refund-accounts',
     '/admin/pricing',
     '/admin/users',
     '/admin/users/locked',

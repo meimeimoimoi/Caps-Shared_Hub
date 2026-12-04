@@ -105,6 +105,22 @@ public sealed class Document
         UpdatedAt = now;
     }
 
+    /// <summary>
+    /// Only the owner may delete a document, and only one no review case was ever requested on: the case keeps
+    /// pointing at its source (deleting would cascade into the case), so a closed case blocks it too.
+    /// </summary>
+    public void EnsureDeletableBy(Guid userId, bool hasReviewCase)
+    {
+        if (OwnerUserId != userId)
+        {
+            throw Exceptions.WorkflowErrors.DocumentAccessDenied();
+        }
+        if (Status is InReview or Verified || hasReviewCase)
+        {
+            throw Exceptions.WorkflowErrors.DocumentInUse();
+        }
+    }
+
     /// <summary>A client version added after verification starts a new draft; the verified version stays recorded.</summary>
     public void StartNewDraft(DateTimeOffset now)
     {

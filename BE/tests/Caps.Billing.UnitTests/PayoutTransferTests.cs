@@ -835,13 +835,17 @@ public sealed class PayoutTransferTests
 
         public Task<IReadOnlyList<BankAccount>> ListByStatusAsync(
             string? status,
+            string? ownerKind,
             int skip,
             int take,
             CancellationToken ct
         ) => throw new NotSupportedException();
 
-        public Task<int> CountByStatusAsync(string? status, CancellationToken ct) =>
-            throw new NotSupportedException();
+        public Task<int> CountByStatusAsync(
+            string? status,
+            string? ownerKind,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
 
         public ProtectedAccountNumber Protect(string normalizedNumber) =>
             throw new NotSupportedException();

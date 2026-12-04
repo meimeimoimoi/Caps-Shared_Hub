@@ -13,6 +13,7 @@ public sealed record AddBankAccountCommand(
     string? AccountNumber,
     string? AccountHolderName,
     bool MakeDefault,
+    string OwnerKind,
     string? OwnerEmail = null
 );
 
@@ -66,7 +67,8 @@ public sealed class AddBankAccountHandler(
             number,
             isDefault,
             now,
-            command.OwnerEmail
+            command.OwnerEmail,
+            command.OwnerKind
         );
         accounts.Add(account);
         try

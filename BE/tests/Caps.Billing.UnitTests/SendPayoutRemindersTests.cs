@@ -107,6 +107,18 @@ public sealed class SendPayoutRemindersTests
         );
     }
 
+    // The job looks for the day's summary row to skip a rerun, so a reminder-only day must leave one too
+    [Fact]
+    public async Task A_reminder_day_always_leaves_a_summary()
+    {
+        var run = new Run(Payout(NoAccount, holdEnds: new(2026, 12, 7, 8, 0, 0, Vn))); // day 7 only
+
+        await run.SendAsync();
+
+        Assert.Single(run.Outbox.Sent);
+        Assert.Single(run.Outbox.Digests);
+    }
+
     [Fact]
     public async Task Nothing_ready_sends_no_summary()
     {

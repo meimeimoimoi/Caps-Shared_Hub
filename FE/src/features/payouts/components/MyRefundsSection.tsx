@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { useFormatters } from '@/hooks/useFormatters'
 import { caseCode } from '@/features/review-case/mapper'
 import { useBankAccounts } from '@/features/bank-accounts/hooks/useBankAccounts'
@@ -7,21 +8,23 @@ import '@/app/layouts/expert/expert-theme.css'
 import { useMyPayouts } from '../hooks/useMyPayouts'
 import type { MyPayout } from '../types'
 
-/**
- * A client's case fees on their way back by bank transfer, like a "track refund" page: where each one stands and,
- * once sent, the bank reference to trace it. Staff send them from the payout queue.
- */
-export function MyRefundsSection() {
+/** Where one refund stands, in the client's words: needs an account, on its way (by a date), sent or failed */
+function useRefundStage() {
   const { t } = useTranslation('reviewCase')
   const format = useFormatters()
-  const { data } = useMyPayouts()
   const { accounts } = useBankAccounts()
-  const items = data?.items ?? []
-  // A refund recorded before the client added an account keeps an empty snapshot until staff send it
-  const hasAccount = accounts.some((a) => a.isDefault)
-  if (items.length === 0) return null
-
-  const stage = (p: MyPayout) =>
+  // A refund recorded before the client added an account keeps an empty snapshot until staff send it; a rejected
+  // account counts as none, the client has to give another one
+  const hasAccount = accounts.some(
+    (a) => a.isDefault && a.status !== 'REJECTED'
+  )
+  const day = (at: string) =>
+    format.timestamp(at, 'Asia/Ho_Chi_Minh', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    })
+  return (p: MyPayout) =>
     p.status === 'SUCCEEDED'
       ? {
           tone: 'text-success',
@@ -35,7 +38,55 @@ export function MyRefundsSection() {
         ? { tone: 'text-danger', text: t('wallet.refunds.failed') }
         : !p.bankName && !hasAccount
           ? { tone: 'text-warning', text: t('wallet.refunds.needAccount') }
-          : { tone: 'text-fg-muted', text: t('wallet.refunds.processing') }
+          : p.dueAt
+            ? {
+                tone: 'text-fg-muted',
+                text: t('wallet.refunds.processingBy', { date: day(p.dueAt) }),
+              }
+            : { tone: 'text-fg-muted', text: t('wallet.refunds.processing') }
+}
+
+/** On a closed case: how much comes back for it and where that transfer stands, with the way to the Wallet */
+export function CaseRefundStatus({ caseId }: { caseId: string }) {
+  const { t } = useTranslation('reviewCase')
+  const format = useFormatters()
+  const stage = useRefundStage()
+  const { data } = useMyPayouts()
+  const refund = data?.items.find((p) => p.reviewCaseId === caseId)
+  if (!refund) return null
+  const s = stage(refund)
+  return (
+    <div className="border-border-subtle mt-4 max-w-[65ch] rounded-md border p-3 text-sm">
+      <p className="text-fg-strong font-semibold">
+        {t('wallet.refunds.forCase', { amount: format.money(refund.amount) })}
+      </p>
+      <p className={`mt-0.5 ${s.tone}`}>{s.text}</p>
+      {refund.bankRef && (
+        <p className="text-fg-muted num mt-0.5 text-xs">
+          {t('wallet.refunds.bankRef', { ref: refund.bankRef })}
+        </p>
+      )}
+      <Link
+        to="/wallet"
+        className="mt-1 inline-block font-semibold underline underline-offset-2"
+      >
+        {t('wallet.refunds.open')}
+      </Link>
+    </div>
+  )
+}
+
+/**
+ * A client's case fees on their way back by bank transfer, like a "track refund" page: where each one stands and,
+ * once sent, the bank reference to trace it. Staff send them from the payout queue.
+ */
+export function MyRefundsSection() {
+  const { t } = useTranslation('reviewCase')
+  const format = useFormatters()
+  const { data } = useMyPayouts()
+  const stage = useRefundStage()
+  const items = data?.items ?? []
+  if (items.length === 0) return null
 
   return (
     <section aria-labelledby="w-refunds" className="mt-10">
@@ -72,7 +123,7 @@ export function MyRefundsSection() {
       </ul>
       {/* Where the refunds go; the section is the experts' one, so it takes the expert theme without its layout */}
       <div className="expert-portal !block !min-h-0 !bg-transparent">
-        <BankAccountsSection />
+        <BankAccountsSection ownerKind="CLIENT" />
       </div>
     </section>
   )

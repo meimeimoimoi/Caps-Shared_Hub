@@ -2,6 +2,10 @@ import type { Language } from '@/lib/i18n/language'
 import type { InputValues, SchemaField } from '../types/index.ts'
 import { parseMoneyInput } from './moneyInput.ts'
 import { isAnchor } from './schemaFields.ts'
+import {
+  CHECKED,
+  UNCHECKED,
+} from '../../knowledgeAdmin-templates/utils/docxFields.ts'
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 
@@ -19,6 +23,11 @@ export function docxValues(
   return fields.flatMap((f) => {
     const value = input[f.id]?.trim() ?? ''
     if ((!value && !editable) || !isAnchor(f.anchor)) return []
+    // A tick box is not a blank: its box in the file shows the state, ticked or not
+    if (f.type === 'checkbox') {
+      const text = value === 'true' ? CHECKED : UNCHECKED
+      return [{ id: f.id, anchor: f.anchor, label: f.label, text, box: true }]
+    }
     const date = f.type === 'date' ? ISO_DATE.exec(value) : null
     const text = date
       ? [date[3], date[2], date[1]]
