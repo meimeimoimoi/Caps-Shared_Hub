@@ -20,6 +20,7 @@ import {
   DECLARED_CRITERIA,
   expertiseKey,
   expertiseOptions,
+  requiredExpertise,
 } from '../../constants'
 import { DOCUMENTS_STEP, PROFILE_STEP } from '../../constants'
 
@@ -280,6 +281,7 @@ export function RegistrationSummary({
                           type="checkbox"
                           className="expert-custom-checkbox"
                           checked={fields.includes(option)}
+                          disabled={option === requiredExpertise}
                           onChange={() => onToggleField!(option)}
                         />
                         {t(expertiseKey(option)!)}

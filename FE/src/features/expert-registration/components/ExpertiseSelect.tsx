@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, ChevronDown } from 'lucide-react'
 import { formControlClassName as inputCls } from '@/components/ui/forms/form-control'
-import { expertiseKey, expertiseOptions } from '../constants'
+import { expertiseKey, expertiseOptions, requiredExpertise } from '../constants'
 
 export interface ExpertiseSelectProps {
   id: string
@@ -84,17 +84,20 @@ export function ExpertiseSelect({
         >
           {expertiseOptions.map((f) => {
             const selected = value.includes(f)
+            // The required field stays ticked and cannot be cleared
+            const locked = f === requiredExpertise
             return (
-                <label key={f} className="hover:bg-ex-chip-bg focus-within:bg-ex-chip-bg flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-[14px]">
+                <label key={f} className={`hover:bg-ex-chip-bg focus-within:bg-ex-chip-bg flex min-h-11 items-center ${locked ? 'cursor-default' : 'cursor-pointer'} gap-2.5 rounded-md px-2.5 py-2 text-[14px]`}>
                   <input
                     type="checkbox"
                     checked={selected}
+                    disabled={locked}
                     onChange={() => onToggle(f)}
                     className="sr-only"
                   />
                   <span
                     aria-hidden="true"
-                    className={`grid size-4 shrink-0 place-items-center rounded border ${selected ? 'border-ex-accent bg-ex-accent text-on-accent' : 'border-ex-border'}`}
+                    className={`grid size-4 shrink-0 place-items-center rounded border ${selected ? 'border-ex-accent bg-ex-accent text-on-accent' : 'border-ex-border'} ${locked ? 'opacity-60' : ''}`}
                   >
                     {selected && <Check size={12} strokeWidth={3.5} />}
                   </span>
