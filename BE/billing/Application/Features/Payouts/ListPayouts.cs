@@ -21,7 +21,7 @@ public sealed record ListPayoutsQuery(
     string? PayoutType = null
 );
 
-/// <summary>Newest first; released escrows create the expert payouts.</summary>
+/// <summary>By deadline unless staff sort by amount or creation time; released escrows create the payouts.</summary>
 public sealed class ListPayoutsHandler(IPayoutRepository payouts, WorkCalendar calendar)
     : IQueryHandler<ListPayoutsQuery, PayoutPageResponse>
 {
@@ -44,6 +44,20 @@ public sealed class ListPayoutsHandler(IPayoutRepository payouts, WorkCalendar c
                 : query.PayoutType.Trim().ToUpperInvariant()
         );
         var total = await payouts.CountAsync(filter, ct);
+        if (query.SortBy is not ("amount" or "createdAt"))
+        {
+            // The deadline counts working days, which SQL does not know: order the matching payouts here.
+            // ponytail: loads every matching payout; store due_at and sort in SQL if the queue reaches thousands
+            var all = await payouts.ListAsync(filter, 0, int.MaxValue, ct);
+            var byDeadline = all.OrderBy(DueRank)
+                .ThenBy(x => x.DueAt(calendar) ?? x.TransferableFrom)
+                .ThenByDescending(x => x.CompletedAt)
+                .Skip((query.Page - 1) * query.PageSize)
+                .Take(query.PageSize)
+                .Select(x => PayoutResponse.From(x, calendar))
+                .ToArray();
+            return new PayoutPageResponse(byDeadline, query.Page, query.PageSize, total);
+        }
         var page = await payouts.ListAsync(
             filter,
             (query.Page - 1) * query.PageSize,
@@ -55,4 +69,17 @@ public sealed class ListPayoutsHandler(IPayoutRepository payouts, WorkCalendar c
         var items = page.Select(x => PayoutResponse.From(x, calendar)).ToArray();
         return new PayoutPageResponse(items, query.Page, query.PageSize, total);
     }
+
+    /// <summary>
+    /// Sendable orders first (by deadline, so overdue and near ones lead), then those waiting for an account or a
+    /// hold review, then orders being sent, then sent ones.
+    /// </summary>
+    private static int DueRank(PayoutTransaction x) =>
+        x.Status is PayoutStatus.Pending or PayoutStatus.Failed
+            ? x.ReadyAt != null
+                ? 0
+                : 1
+            : x.Status == PayoutStatus.Processing
+                ? 2
+                : 3;
 }

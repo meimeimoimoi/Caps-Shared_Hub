@@ -1,4 +1,5 @@
 using Caps.Billing.Application.Abstractions;
+using Caps.Billing.Application.Common;
 using Caps.Billing.Application.DTOs.Responses;
 using Caps.Billing.Domain;
 using Caps.Common.Application;
@@ -76,6 +77,23 @@ public sealed class ReviewBankAccountHandler(
                 now
             );
         }
+        // Only the last 4 digits: the audit log never holds a full account number
+        BillingAudit.Record(
+            outbox,
+            BillingAudit.BankAccount,
+            account.Id,
+            command.Verified ? "BANK_ACCOUNT_VERIFIED" : "BANK_ACCOUNT_REJECTED",
+            command.StaffId,
+            now,
+            new
+            {
+                ownerUserId = owner,
+                bankName = account.BankName,
+                accountLast4 = account.AccountLast4,
+                holderName = account.AccountHolderName,
+                reason = account.RejectionReason,
+            }
+        );
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return ReviewBankAccountResponse.From(account, protector.Reveal(account.AccountNumberEnc));

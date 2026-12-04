@@ -196,7 +196,9 @@
     },
     "refund": {
       "RECORDED": "The case fee of {{amount}} VND will be refunded by bank transfer. Add a payout account on the Wallet page if you have none.",
-      "SUCCEEDED": "Shared Hub has transferred your refund of {{amount}} VND to your bank account."
+      "SUCCEEDED": "Shared Hub has transferred your refund of {{amount}} VND to your bank account.",
+      "FAILED": "The refund transfer of {{amount}} VND did not go through. Please check and give your bank account again on the Wallet page.",
+      "ACCOUNT_MISSING": "Your refund of {{amount}} VND is still waiting for you to add a bank account on the Wallet page."
     }
   },
   "states": {

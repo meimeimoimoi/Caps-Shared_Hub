@@ -26,7 +26,8 @@ export function ClientLayout() {
   const gate = useAuthGate({ customerArea: true })
   const account = useAccount('client')
   // Case updates (questions, delivery, decisions) reach the client here too, not only by email
-  const bell = useNotifications()
+  // A client adds and fixes the refund account on the wallet page
+  const bell = useNotifications({ bankAccountsPath: '/wallet' })
   const location = useLocation()
   const path = location.pathname
   const [expanded, setExpanded] = useState(true)

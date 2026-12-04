@@ -1,8 +1,6 @@
 import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
-import { BankAccountsSection } from '@/features/bank-accounts/components/BankAccountsSection'
 import { MyRefundsSection } from '@/features/payouts/components/MyRefundsSection'
-import '@/app/layouts/expert/expert-theme.css'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { Link } from 'react-router-dom'
 import { mockPricing } from '@/features/service-pricing/api/fixtures'
@@ -448,15 +446,9 @@ export default function WalletPage() {
         )}
       </div>
 
-      {/* Case fees are paid by bank, so refunds go back by transfer to the client's default account.
-          Placed after the credit sections: they matter only when a refund is due.
-          The section is the experts' one: it takes its look from the expert theme, without its page layout */}
       {!isExpertDemo && (
         <div className="mt-10">
           <MyRefundsSection />
-          <div className="expert-portal !block !min-h-0 !bg-transparent">
-            <BankAccountsSection />
-          </div>
         </div>
       )}
       {topupAmount !== null && (

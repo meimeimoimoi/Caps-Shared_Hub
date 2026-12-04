@@ -378,7 +378,11 @@ public static class ExpertDecisionEmailTemplate
         if (m.Ready > 0)
         {
             lines.Add(
-                new Issue("Sẵn sàng chuyển", $"{m.Ready} lệnh", "Đã hết thời gian giữ 7 ngày.")
+                new Issue(
+                    "Sẵn sàng chuyển",
+                    $"{m.Ready} lệnh",
+                    "Đã sẵn sàng chuyển (chi trả đã qua 7 ngày giữ, hoàn tiền có tài khoản đã xác minh)."
+                )
             );
         }
         if (m.HeldPastReview > 0)
@@ -397,14 +401,32 @@ public static class ExpertDecisionEmailTemplate
                 new Issue(
                     "Chờ tài khoản quá 30 ngày",
                     $"{m.WaitingForAccount} lệnh",
-                    "Chuyên gia chưa có tài khoản đã xác minh; cần xử lý riêng."
+                    "Người nhận chưa có tài khoản đã xác minh; cần liên hệ riêng."
                 )
             );
         }
+        // The orders behind the counts, earliest deadline first, so staff know which to send now
+        foreach (var item in m.Urgent ?? [])
+        {
+            var kind =
+                item.PayoutType == "USER_REFUND" ? "Hoàn phí khách hàng" : "Chi trả chuyên gia";
+            var code = item.ReviewCaseId is { } id
+                ? $"RC-{id.ToString("N")[^8..].ToUpperInvariant()}"
+                : "Không gắn case";
+            var due = item
+                .DueAt.ToOffset(VietnamOffset)
+                .ToString("HH:mm dd/MM/yyyy", CultureInfo.InvariantCulture);
+            // Before tomorrow's summary arrives: send it today
+            var state =
+                item.Overdue ? "Quá hạn"
+                : item.DueAt <= m.OccurredAt.AddDays(1) ? "Hạn trong 24 giờ"
+                : "Sẵn sàng chuyển";
+            lines.Add(new Issue($"{code} · {kind}", state, $"{Vnd(item.Amount)}; hạn chót {due}."));
+        }
         var copy = new Copy(
-            $"Tổng hợp chi trả cho chuyên gia – {Brand}",
-            "Các lệnh chi cần xử lý hôm nay",
-            "Danh sách lệnh chi trả cho chuyên gia chưa chuyển, theo hạn chót 2 ngày làm việc sau thời gian giữ.",
+            $"Tổng hợp chi trả và hoàn tiền – {Brand}",
+            "Các lệnh cần xử lý hôm nay",
+            "Lệnh chi trả cho chuyên gia và hoàn tiền cho khách chưa chuyển, theo hạn chót 2 ngày làm việc kể từ khi sẵn sàng chuyển.",
             "Mở bảng chi trả"
         );
         return Render(copy, "Quản trị viên", email, m.OccurredAt, link, lines);

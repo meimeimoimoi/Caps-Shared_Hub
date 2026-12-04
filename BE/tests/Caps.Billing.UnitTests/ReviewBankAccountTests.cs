@@ -44,6 +44,26 @@ public sealed class ReviewBankAccountTests
         Assert.Null(waiting.BankAccountId);
     }
 
+    // Staff money decisions go to the shared audit log, with the last 4 digits only
+    [Fact]
+    public async Task The_decision_is_audited_without_the_full_account_number()
+    {
+        var account = PayoutTestAccounts.Account(Expert, Now, verified: false);
+        var run = new Run(account, Payout());
+
+        await run.ReviewAsync(account.Id, verified: false, reason: "Sai tên");
+
+        var audit = Assert.Single(run.Outbox.Audits);
+        Assert.Equal(
+            ("billing", "BANK_ACCOUNT", account.Id, "BANK_ACCOUNT_REJECTED"),
+            (audit.Service, audit.EntityType, audit.EntityId, audit.Action)
+        );
+        var detail = System.Text.Json.JsonDocument.Parse(audit.Detail!).RootElement;
+        Assert.Equal("6789", detail.GetProperty("accountLast4").GetString());
+        Assert.Equal("Sai tên", detail.GetProperty("reason").GetString());
+        Assert.DoesNotContain(account.AccountNumberEnc, audit.Detail);
+    }
+
     private static PayoutTransaction Payout()
     {
         var escrow = Escrow.Hold(Guid.NewGuid(), Guid.NewGuid(), 500_000, Now);

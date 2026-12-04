@@ -40,6 +40,22 @@ public sealed class FailManualPayoutHandler(
         var newAccount = PayoutAccounts.Use(payout, account, now);
         payout.FailManual(command.StaffId, command.Reason, now, newAccount);
         PayoutNotices.Enqueue(outbox, payout, now);
+        BillingAudit.Record(
+            outbox,
+            BillingAudit.Payout,
+            payout.Id,
+            "PAYOUT_FAILED",
+            command.StaffId,
+            now,
+            new
+            {
+                payoutType = payout.PayoutType,
+                amount = payout.Amount,
+                reason = command.Reason,
+                attempt = payout.AttemptCount,
+                accountLast4 = payout.SnapAccountLast4,
+            }
+        );
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return PayoutResponse.From(payout, calendar);
