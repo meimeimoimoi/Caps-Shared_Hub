@@ -29,6 +29,7 @@ public sealed class SendPayoutRemindersHandler(
     {
         var now = clock.GetUtcNow();
         var unsent = await payouts.ListUnsentAsync(ct);
+        var reminded = 0;
         foreach (var payout in unsent)
         {
             // No verified account: the deadline waits; the expert is reminded on days 7, 14 and 30
@@ -40,10 +41,12 @@ public sealed class SendPayoutRemindersHandler(
             )
             {
                 PayoutNotices.Enqueue(outbox, payout, now, "ACCOUNT_MISSING");
+                reminded++;
             }
         }
         var s = PayoutSummary.Of(unsent, now, calendar);
-        if (s.Overdue + s.DueSoon + s.Ready + s.WaitingForAccount + s.HeldPastReview > 0)
+        // A reminder day always leaves a summary row, which is how the job knows today is done
+        if (reminded + s.Overdue + s.DueSoon + s.Ready + s.WaitingForAccount + s.HeldPastReview > 0)
         {
             outbox.Enqueue(
                 new PayoutDigestEvent(
