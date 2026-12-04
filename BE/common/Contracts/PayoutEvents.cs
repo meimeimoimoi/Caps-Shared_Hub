@@ -36,7 +36,18 @@ public sealed record PayoutDigestEvent(
     int HeldPastReview,
     long AmountToSend,
     long? Balance,
-    DateTimeOffset OccurredAt
+    DateTimeOffset OccurredAt,
+    IReadOnlyList<PayoutDigestItem>? Urgent = null
+);
+
+/// <summary>One sendable order with its deadline, earliest first, for the daily summary.</summary>
+/// <param name="PayoutType">EXPERT_PAYOUT or USER_REFUND.</param>
+public sealed record PayoutDigestItem(
+    Guid? ReviewCaseId,
+    string PayoutType,
+    long Amount,
+    DateTimeOffset DueAt,
+    bool Overdue
 );
 
 /// <summary>Staff rejected the expert's bank account: they must link another one before they can be paid.</summary>

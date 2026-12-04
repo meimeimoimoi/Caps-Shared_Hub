@@ -2,6 +2,8 @@ import { useTranslation } from 'react-i18next'
 import { useFormatters } from '@/hooks/useFormatters'
 import { caseCode } from '@/features/review-case/mapper'
 import { useBankAccounts } from '@/features/bank-accounts/hooks/useBankAccounts'
+import { BankAccountsSection } from '@/features/bank-accounts/components/BankAccountsSection'
+import '@/app/layouts/expert/expert-theme.css'
 import { useMyPayouts } from '../hooks/useMyPayouts'
 import type { MyPayout } from '../types'
 
@@ -21,7 +23,14 @@ export function MyRefundsSection() {
 
   const stage = (p: MyPayout) =>
     p.status === 'SUCCEEDED'
-      ? { tone: 'text-success', text: t('wallet.refunds.sent', { date: p.completedAt ? format.timestamp(p.completedAt, 'Asia/Ho_Chi_Minh') : '' }) }
+      ? {
+          tone: 'text-success',
+          text: t('wallet.refunds.sent', {
+            date: p.completedAt
+              ? format.timestamp(p.completedAt, 'Asia/Ho_Chi_Minh')
+              : '',
+          }),
+        }
       : p.status === 'FAILED'
         ? { tone: 'text-danger', text: t('wallet.refunds.failed') }
         : !p.bankName && !hasAccount
@@ -37,10 +46,15 @@ export function MyRefundsSection() {
         {items.map((p) => {
           const s = stage(p)
           return (
-            <li key={p.id} className="flex flex-wrap items-start justify-between gap-3 p-4">
+            <li
+              key={p.id}
+              className="flex flex-wrap items-start justify-between gap-3 p-4"
+            >
               <div className="min-w-0">
                 <p className="text-fg-strong font-semibold">
-                  {p.reviewCaseId ? caseCode(p.reviewCaseId) : t('wallet.refunds.case')}
+                  {p.reviewCaseId
+                    ? caseCode(p.reviewCaseId)
+                    : t('wallet.refunds.case')}
                 </p>
                 <p className={`mt-0.5 text-sm ${s.tone}`}>{s.text}</p>
                 {p.bankRef && (
@@ -56,6 +70,10 @@ export function MyRefundsSection() {
           )
         })}
       </ul>
+      {/* Where the refunds go; the section is the experts' one, so it takes the expert theme without its layout */}
+      <div className="expert-portal !block !min-h-0 !bg-transparent">
+        <BankAccountsSection />
+      </div>
     </section>
   )
 }

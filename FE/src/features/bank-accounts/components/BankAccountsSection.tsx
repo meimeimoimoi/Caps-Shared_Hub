@@ -187,10 +187,13 @@ function AddBankAccountDialog({
   const [isDefault, setIsDefault] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Money goes to this number: show it back once before saving, like a bank app does
+  const [checking, setChecking] = useState(false)
 
   const submit = () => {
     const bank = BANKS.find((b) => b.bin === bankBin)
     if (!bank) return setError(t('bankAccounts.pickBank'))
+    if (!checking) return setChecking(true)
     setBusy(true)
     setError(null)
     onSave({
@@ -206,84 +209,113 @@ function AddBankAccountDialog({
 
   return (
     <Modal
-      title={t('bankAccounts.addTitle')}
+      title={
+        checking ? t('bankAccounts.checkTitle') : t('bankAccounts.addTitle')
+      }
       onClose={onClose}
       onSubmit={submit}
       footer={
         <>
           <button
             type="button"
-            onClick={onClose}
+            onClick={checking ? () => setChecking(false) : onClose}
             className="btn btn-press btn-secondary"
           >
-            {t('bankAccounts.cancel')}
+            {checking ? t('bankAccounts.edit') : t('bankAccounts.cancel')}
           </button>
           <button
             type="submit"
             disabled={busy}
             className="btn btn-press btn-primary"
           >
-            {busy ? t('bankAccounts.saving') : t('bankAccounts.save')}
+            {busy
+              ? t('bankAccounts.saving')
+              : checking
+                ? t('bankAccounts.confirmSave')
+                : t('bankAccounts.save')}
           </button>
         </>
       }
     >
-      <div className="space-y-4">
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          {t('bankAccounts.bank')}
-          <select
-            required
-            value={bankBin}
-            onChange={(e) => setBankBin(e.target.value)}
-            className={inputCls}
-          >
-            <option value="" disabled>
-              {t('bankAccounts.pickBank')}
-            </option>
-            {BANKS.map((b) => (
-              <option key={b.bin} value={b.bin}>
-                {b.name}
+      {checking ? (
+        <div className="space-y-4">
+          <p className="text-sm">{t('bankAccounts.checkBody')}</p>
+          <dl className="rounded-control bg-sunken grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 p-4 text-sm">
+            <dt className="text-fg-muted">{t('bankAccounts.bank')}</dt>
+            <dd className="text-fg-strong font-semibold">
+              {BANKS.find((b) => b.bin === bankBin)?.name}
+            </dd>
+            <dt className="text-fg-muted">{t('bankAccounts.accountNumber')}</dt>
+            <dd className="num text-fg-strong text-base font-semibold tracking-wider">
+              {accountNumber.replace(/[\s-]/g, '')}
+            </dd>
+            <dt className="text-fg-muted">{t('bankAccounts.holder')}</dt>
+            <dd className="text-fg-strong font-semibold">{holder.trim()}</dd>
+          </dl>
+          {error && (
+            <p role="alert" className="text-danger text-sm">
+              {error}
+            </p>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            {t('bankAccounts.bank')}
+            <select
+              required
+              value={bankBin}
+              onChange={(e) => setBankBin(e.target.value)}
+              className={inputCls}
+            >
+              <option value="" disabled>
+                {t('bankAccounts.pickBank')}
               </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          {t('bankAccounts.accountNumber')}
-          <input
-            required
-            inputMode="numeric"
-            pattern="[0-9 \-]{6,24}"
-            value={accountNumber}
-            onChange={(e) => setAccountNumber(e.target.value)}
-            className={`${inputCls} num`}
-          />
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          {t('bankAccounts.holder')}
-          <input
-            required
-            maxLength={128}
-            value={holder}
-            onChange={(e) => setHolder(e.target.value)}
-            className={inputCls}
-          />
-        </label>
-        {!first && (
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={isDefault}
-              onChange={(e) => setIsDefault(e.target.checked)}
-            />
-            {t('bankAccounts.makeDefault')}
+              {BANKS.map((b) => (
+                <option key={b.bin} value={b.bin}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
           </label>
-        )}
-        {error && (
-          <p role="alert" className="text-danger text-sm">
-            {error}
-          </p>
-        )}
-      </div>
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            {t('bankAccounts.accountNumber')}
+            <input
+              required
+              inputMode="numeric"
+              pattern="[0-9 \-]{6,24}"
+              value={accountNumber}
+              onChange={(e) => setAccountNumber(e.target.value)}
+              className={`${inputCls} num`}
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            {t('bankAccounts.holder')}
+            <input
+              required
+              maxLength={128}
+              value={holder}
+              onChange={(e) => setHolder(e.target.value)}
+              className={inputCls}
+            />
+          </label>
+          {!first && (
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={isDefault}
+                onChange={(e) => setIsDefault(e.target.checked)}
+              />
+              {t('bankAccounts.makeDefault')}
+            </label>
+          )}
+          {error && (
+            <p role="alert" className="text-danger text-sm">
+              {error}
+            </p>
+          )}
+        </div>
+      )}
     </Modal>
   )
 }

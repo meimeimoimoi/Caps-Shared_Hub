@@ -59,6 +59,21 @@ public sealed class TransferPayoutHandler(
             var newAccount = PayoutAccounts.Use(payout, account, now);
             payout.StartAttempt(command.StaffId, now, newAccount);
             accountNumber = protector.Reveal(account.AccountNumberEnc);
+            BillingAudit.Record(
+                outbox,
+                BillingAudit.Payout,
+                payout.Id,
+                "PAYOUT_TRANSFER_STARTED",
+                command.StaffId,
+                now,
+                new
+                {
+                    payoutType = payout.PayoutType,
+                    amount = payout.Amount,
+                    attempt = payout.AttemptCount,
+                    accountLast4 = account.AccountLast4,
+                }
+            );
             await unitOfWork.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }
