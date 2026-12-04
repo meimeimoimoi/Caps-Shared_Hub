@@ -32,6 +32,7 @@ import {
 import { reviewCaseKeys, useCaseError } from '@/features/review-case/hooks/useReviewCases'
 import { ApiError } from '@/lib/api-client'
 import { isExpertDemo } from '@/lib/expert-data-source'
+import { PendingRefundNote } from '@/features/payouts/components/PendingRefundNote'
 import { cn } from '@/lib/utils'
 
 /* Flow 5, step 1: sends a review request to the expert chosen on the marketplace.
@@ -684,6 +685,7 @@ export default function ReviewRequestPage() {
                 </p>
               )}
 
+              {!isExpertDemo && <PendingRefundNote />}
               {sendError && (
                 <p role="alert" className="text-danger mt-4 text-sm">
                   {sendError}

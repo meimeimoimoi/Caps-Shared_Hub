@@ -17,6 +17,7 @@ import type { ReviewCase, TaskCode } from '../types'
 import { Countdown, Deadline, FilePicker } from './CaseUi'
 import { CaseAttachments, EvidenceUpload } from './CaseAttachments'
 import { useAuthStore } from '@/features/auth'
+import { CaseRefundStatus } from '@/features/payouts/components/MyRefundsSection'
 import { caseText, evidenceOpen, fieldClass, useCaseFormat } from '../ui'
 
 const TASKS: TaskCode[] = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6']
@@ -161,7 +162,20 @@ export function CasePanel({
               {t('live.declineReason', { reason: c.declineReason })}
             </Body>
           )}
-          <Link to="/marketplace" className="btn btn-press btn-primary">
+          {c.live && <CaseRefundStatus caseId={c.id} />}
+          {/* Same service and document, so only the expert and the payment are left to choose */}
+          <Link
+            to={
+              c.rebook
+                ? `/marketplace?${new URLSearchParams({
+                    ...(c.rebook.service ? { service: c.rebook.service } : {}),
+                    document: c.rebook.document,
+                    draftVersion: c.rebook.version,
+                  })}`
+                : '/marketplace'
+            }
+            className="btn btn-press btn-primary"
+          >
             {t(`panel.${k}.cta`)}
           </Link>
         </Frame>

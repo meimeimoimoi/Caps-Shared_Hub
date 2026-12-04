@@ -161,6 +161,11 @@ export function toReviewCase(
       role: '',
     },
     serviceName: extras.serviceName ?? d.serviceCode ?? '',
+    rebook: {
+      service: d.serviceCode,
+      document: d.documentId,
+      version: d.sourceVersionId,
+    },
     slaDays: Math.ceil(d.turnaroundHours / 24),
     amount: d.fee,
     requestedAt: d.createdAt,

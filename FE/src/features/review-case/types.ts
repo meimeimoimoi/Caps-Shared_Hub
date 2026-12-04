@@ -82,6 +82,8 @@ export interface ReviewCase {
   declineReason?: string
   /** The expert gave up the case after accepting it */
   expertWithdrew?: boolean
+  /** What a closed case is sent again with to another expert (API cases only) */
+  rebook?: { service: string | null; document: string; version: string }
   title: string
   status: CaseStatus
   expert: { name: string; initials: string; color: string; role: string }

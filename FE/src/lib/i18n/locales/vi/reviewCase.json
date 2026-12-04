@@ -419,6 +419,11 @@
     "submit": "Gửi yêu cầu thẩm định",
     "sending": "Đang gửi…",
     "submitHold": "Gửi yêu cầu thẩm định và thanh toán {{amount}}",
+    "pendingRefund": {
+      "oneBy": "Phí hồ sơ {{code}} ({{amount}}) vẫn được hoàn riêng về tài khoản ngân hàng của bạn, dự kiến trước {{date}}. Yêu cầu này thanh toán riêng qua PayOS, không trừ vào khoản hoàn đó.",
+      "one": "Phí hồ sơ {{code}} ({{amount}}) vẫn được hoàn riêng về tài khoản ngân hàng của bạn sau khi tài khoản nhận tiền ở trang Ví được xác minh. Yêu cầu này thanh toán riêng qua PayOS, không trừ vào khoản hoàn đó.",
+      "many": "Bạn còn {{count}} khoản hoàn ({{amount}}) đang được chuyển riêng về tài khoản ngân hàng, xem chi tiết ở trang Ví. Yêu cầu này thanh toán riêng qua PayOS, không trừ vào các khoản hoàn đó."
+    },
     "summary": "Tóm tắt yêu cầu",
     "priceOnRequest": "Báo giá sau",
     "nextTitle": "Điều gì xảy ra tiếp theo",
@@ -636,6 +641,9 @@
       "case": "Hồ sơ",
       "needAccount": "Chờ bạn thêm tài khoản nhận tiền bên dưới",
       "processing": "Đang xử lý: Shared Hub chuyển trong 2 ngày làm việc sau khi tài khoản được xác minh",
+      "processingBy": "Đang xử lý: Shared Hub chuyển khoản trước {{date}}",
+      "forCase": "Khoản hoàn cho hồ sơ này: {{amount}}",
+      "open": "Xem ở trang Ví",
       "sent": "Đã chuyển khoản {{date}}",
       "failed": "Chuyển chưa thành công. Vui lòng kiểm tra và thêm lại số tài khoản đúng bên dưới.",
       "bankRef": "Mã giao dịch ngân hàng: {{ref}}"
