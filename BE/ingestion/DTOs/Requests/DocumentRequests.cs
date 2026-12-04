@@ -82,6 +82,10 @@ public sealed record UpdateDocumentMetadataRequest
     /// <summary>Allowed lifecycle statuses: INDEXED, EXPIRED, REVOKED, ARCHIVED.</summary>
     [MaxLength(32)]
     public string? Status { get; init; }
+
+    /// <summary>Required when Status changes; kept in metadata.retire (or metadata.reopen for INDEXED).</summary>
+    [MaxLength(1000)]
+    public string? Reason { get; init; }
 }
 
 /// <summary>Body of POST /documents/{id}/reviewed-units/batch: the units to tick, at most 2000.</summary>

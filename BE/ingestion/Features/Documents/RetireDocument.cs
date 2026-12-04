@@ -16,8 +16,7 @@ public sealed record RetireDocumentCommand(Guid UserId, Guid DocumentId, string 
 /// </summary>
 public sealed class RetireDocumentHandler(
     IngestionDbContext db,
-    IKnowledgeDocumentService documents,
-    TimeProvider clock
+    IKnowledgeDocumentService documents
 ) : ICommandHandler<RetireDocumentCommand>
 {
     public async Task HandleAsync(RetireDocumentCommand command, CancellationToken ct)
@@ -28,17 +27,14 @@ public sealed class RetireDocumentHandler(
         if (document.Status != DocumentStatuses.Indexed)
             throw IngestionErrors.DocumentNotIndexed();
 
-        // Same scoped DbContext as the lifecycle update, so the note commits with the status change
-        document.Metadata = DocumentNotes.Add(
-            document.Metadata,
-            "retire",
-            command.Reason.Trim(),
-            command.UserId,
-            clock.GetUtcNow()
-        );
         await documents.UpdateMetadataAsync(
             document.Id,
-            new UpdateDocumentMetadataRequest { Status = DocumentStatuses.Archived },
+            command.UserId,
+            new UpdateDocumentMetadataRequest
+            {
+                Status = DocumentStatuses.Archived,
+                Reason = command.Reason,
+            },
             ct
         );
     }

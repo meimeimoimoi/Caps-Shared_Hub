@@ -23,7 +23,7 @@ export function DeleteDocumentDialog({
   return (
     <Modal
       title={`Xoá ${number}?`}
-      description="Xoá vĩnh viễn văn bản, các đoạn đã index trong Qdrant và file gốc. AI/RAG không dùng được văn bản này nữa. Không hoàn tác được."
+      description="Văn bản bị ẩn khỏi hệ thống và các đoạn đã index trong Qdrant bị xoá, AI/RAG không dùng được văn bản này nữa. Bản ghi và file gốc vẫn được lưu để đối chiếu. Không hoàn tác được trên giao diện."
       onClose={onClose}
       preventClose={busy}
       footer={

@@ -5,18 +5,17 @@ using Caps.Ingestion.Constants;
 using Caps.Ingestion.Dtos;
 using Caps.Ingestion.DTOs.Requests;
 using Caps.Ingestion.Entities;
+using Caps.Ingestion.Features.Documents;
 using Caps.Ingestion.Services.Interfaces;
-using Caps.Ingestion.Storage;
 using ingestion.Services.Interfaces;
 using static Caps.Ingestion.Dtos.AiServiceDtos;
 
 namespace Caps.Ingestion.Services;
 
-/// <summary>Coordinates knowledge document approval, RAG indexing retries, Qdrant metadata updates, and deletions.</summary>
+/// <summary>Coordinates knowledge document approval, RAG indexing retries, Qdrant metadata updates, and soft deletes.</summary>
 public sealed class KnowledgeDocumentService(
     IKnowledgeDocumentStore store,
     IAiServiceClient aiClient,
-    IObjectStorage objectStorage,
     TimeProvider? timeProvider = null
 ) : IKnowledgeDocumentService
 {
@@ -82,6 +81,7 @@ public sealed class KnowledgeDocumentService(
 
     public async Task<DocumentActionResponseDto> UpdateMetadataAsync(
         Guid documentId,
+        Guid userId,
         UpdateDocumentMetadataRequest request,
         CancellationToken cancellationToken = default
     )
@@ -102,6 +102,12 @@ public sealed class KnowledgeDocumentService(
         if (normalizedStatus is not null && !DocumentStatuses.HasVectorLifecycle(doc.Status))
         {
             throw IngestionErrors.DocumentNotIndexed();
+        }
+
+        var statusChanged = normalizedStatus is not null && normalizedStatus != doc.Status;
+        if (statusChanged && string.IsNullOrWhiteSpace(request.Reason))
+        {
+            throw IngestionErrors.StatusReasonRequired();
         }
 
         var nextFrom = request.EffectiveFrom ?? doc.EffectiveFrom;
@@ -137,6 +143,18 @@ public sealed class KnowledgeDocumentService(
             matchedCount = await SyncQdrantMetadataAsync(doc.Id, aiReq, cancellationToken);
         }
 
+        if (statusChanged)
+        {
+            // Saved with the status change below; the FE timeline reads metadata.retire / metadata.reopen
+            doc.Metadata = DocumentNotes.Add(
+                doc.Metadata,
+                normalizedStatus == DocumentStatuses.Indexed ? "reopen" : "retire",
+                request.Reason!.Trim(),
+                userId,
+                _timeProvider.GetUtcNow()
+            );
+        }
+
         await store.ApplyMetadataUpdateAsync(
             doc,
             nextFrom,
@@ -160,6 +178,7 @@ public sealed class KnowledgeDocumentService(
 
     public async Task<DeleteDocumentResponseDto> DeleteAsync(
         Guid documentId,
+        Guid userId,
         CancellationToken cancellationToken = default
     )
     {
@@ -181,17 +200,21 @@ public sealed class KnowledgeDocumentService(
             deletedVectorsCount = response.DeletedCount;
         }
 
-        if (doc.Source == DocumentSources.ManualUpload && !string.IsNullOrWhiteSpace(doc.FileUrl))
-        {
-            await objectStorage.DeleteQuietlyAsync(doc.FileUrl);
-        }
-
-        await store.DeleteDocumentAsync(doc, cancellationToken);
+        // Soft delete: the row and stored file stay for audit; the query filter hides the document everywhere
+        doc.Status = DocumentStatuses.Deleted;
+        doc.Metadata = DocumentNotes.Add(
+            doc.Metadata,
+            "delete",
+            null,
+            userId,
+            _timeProvider.GetUtcNow()
+        );
+        await store.SaveChangesAsync(cancellationToken);
 
         return new DeleteDocumentResponseDto(
             DocumentId: doc.Id,
             DeletedVectorsCount: deletedVectorsCount,
-            Message: "Tài liệu và vector liên quan đã được xóa."
+            Message: "Tài liệu đã được xóa và gỡ khỏi chỉ mục RAG."
         );
     }
 

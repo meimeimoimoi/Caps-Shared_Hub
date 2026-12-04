@@ -60,7 +60,11 @@ public sealed class UploadDocumentHandler(
             CreatedAt = now,
         };
         var (source, version) = await LegalSourceVersions.ClaimNextAsync(db, candidate, ct);
-        if (await db.KnowledgeDocuments.AnyAsync(x => x.FileHash == fileHash, ct))
+        // Soft-deleted rows still hold the unique file_hash
+        var duplicate = await db
+            .KnowledgeDocuments.IgnoreQueryFilters()
+            .AnyAsync(x => x.FileHash == fileHash, ct);
+        if (duplicate)
             throw IngestionErrors.DocumentDuplicate();
 
         var document = new KnowledgeDocument

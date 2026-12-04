@@ -202,4 +202,6 @@ export interface MetadataInput {
   effectiveTo?: string
   clearEffectiveTo?: boolean
   status?: 'INDEXED' | 'EXPIRED' | 'REVOKED' | 'ARCHIVED'
+  /** required by ingestion whenever status changes */
+  reason?: string
 }

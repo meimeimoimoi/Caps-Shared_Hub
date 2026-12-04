@@ -6,7 +6,13 @@ namespace Caps.Ingestion.Features.Documents;
 public static class DocumentNotes
 {
     /// <summary>Sets metadata[key] = { reason, by, at }, keeping the other metadata (e.g. the crawler's ingest hints).</summary>
-    public static string Add(string metadata, string key, string reason, Guid by, DateTimeOffset at)
+    public static string Add(
+        string metadata,
+        string key,
+        string? reason,
+        Guid by,
+        DateTimeOffset at
+    )
     {
         var root = JsonNode.Parse(metadata) as JsonObject ?? [];
         root[key] = new JsonObject
