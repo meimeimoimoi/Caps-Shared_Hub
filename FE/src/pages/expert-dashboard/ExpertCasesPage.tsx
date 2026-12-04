@@ -17,6 +17,8 @@ import { Pagination } from '@/components/ui/navigation/pagination'
 import { usePagination } from '@/hooks/usePagination'
 import type { WorkStatus } from '../../features/expert-dashboard/types'
 import { Countdown } from '@/features/review-case/components/CaseUi'
+import { PageHeader } from '@/components/ui/layout/page-header'
+import { EmptyState } from '@/components/ui/feedback/empty-state'
 
 // Matches ReviewCase.ReminderHours on the server: the expert is reminded 3 hours before
 const URGENT_MS = 3 * 3_600_000
@@ -44,12 +46,9 @@ export default function ExpertCasesPage() {
     : pathname.endsWith('/active')
       ? 'active'
       : 'all'
-  const heading =
-    scope === 'queue'
-      ? t('workQueue')
-      : scope === 'active'
-        ? t('activeCasesAlternative')
-        : t('cases')
+  // One title for the section; the tabs above name the queue, active and all views
+  const { t: tn } = useTranslation('navigation')
+  const heading = tn('clientCases')
   const context = useExpertContext()
   const dashboard = useExpertDashboard()
   // Re-checked each minute so a case crossing the reminder hours moves up without a reload
@@ -107,11 +106,7 @@ export default function ExpertCasesPage() {
 
   return (
     <>
-      <div className="ep-page-heading">
-        <div>
-          <h1>{heading}</h1>
-        </div>
-      </div>
+      <PageHeader title={heading} className="mb-5" />
       {dashboard.isPending || context.isPending ? (
         <DashboardSkeleton />
       ) : !model ? (
@@ -179,17 +174,23 @@ export default function ExpertCasesPage() {
             </span>
           </div>
           {visibleItems.length === 0 ? (
-            <div className="ep-empty">
-              <h3>
-                {filter !== 'ALL'
-                  ? t('noCasesMatchThisFilter')
-                  : t(scope === 'queue' ? 'noPendingRequests' : 'noOpenCases')}
-              </h3>
-              {filter !== 'ALL' && (
-                <button className="ep-inline-button" onClick={() => setFilter('ALL')}>
-                  {t('clearFilter')}
-                </button>
-              )}
+            <div className="rounded-xl border border-[var(--ep-border)] bg-[var(--ep-surface)]">
+              <EmptyState
+                title={
+                  filter !== 'ALL'
+                    ? t('noCasesMatchThisFilter')
+                    : t(scope === 'queue' ? 'noPendingRequests' : 'noOpenCases')
+                }
+                actions={
+                  filter !== 'ALL' ? (
+                    <button className="ep-button" onClick={() => setFilter('ALL')}>
+                      {t('clearFilter')}
+                    </button>
+                  ) : undefined
+                }
+              >
+                {filter === 'ALL' && t('newRequestsAndOngoingReviewsWillAppearHere')}
+              </EmptyState>
             </div>
           ) : (
             <>

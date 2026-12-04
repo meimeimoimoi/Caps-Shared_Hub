@@ -17,6 +17,8 @@ import {
   FIELD_CODES,
   useFieldLabel,
 } from '@/features/expert-vetting/hooks/useLabels'
+import { PageHeader } from '@/components/ui/layout/page-header'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import '@/features/expert-pricing/pricing.css'
 
 // Bio matches the expert service's limit
@@ -98,16 +100,22 @@ function BioEditor({ saved }: { saved: ExpertBio }) {
     const error = key in errors ? shown(key as keyof typeof errors) : null
     return (
       <div className="epr-field">
-        <label htmlFor={`bio-${key}`}>{t(`bio.fields.${key}`)}</label>
+        {/* The read-only years needs a reason; the other hints are examples, so they sit in the placeholder */}
+        <div className="flex items-center gap-1.5">
+          <label htmlFor={`bio-${key}`}>{t(`bio.fields.${key}`)}</label>
+          {key === 'years' && (
+            <HelpTip label={t('bio.fields.years')}>{t('bio.help.years')}</HelpTip>
+          )}
+        </div>
         <input
           id={`bio-${key}`}
           value={form[key]}
           onChange={(e) => update(key, e.target.value)}
           aria-invalid={Boolean(error)}
-          aria-describedby={`bio-${key}-help${error ? ` bio-${key}-error` : ''}`}
+          aria-describedby={error ? `bio-${key}-error` : undefined}
+          placeholder={key === 'years' ? undefined : t(`bio.help.${key}`)}
           {...extra}
         />
-        <p id={`bio-${key}-help`}>{t(`bio.help.${key}`)}</p>
         {error && (
           <p id={`bio-${key}-error`} className="epr-field-error">
             {error}
@@ -119,20 +127,20 @@ function BioEditor({ saved }: { saved: ExpertBio }) {
 
   return (
     <>
-      <div className="ep-page-heading">
-        <div>
-          <h1>{t('bio.title')}</h1>
-          <p>{t('bio.subtitle')}</p>
-        </div>
-        <Link
-          className="ep-button"
-          to={`/experts/${encodeURIComponent(saved.expertId)}`}
-          target="_blank"
-        >
-          {t('bio.viewPublic')}
-          <ArrowUpRight size={16} aria-hidden="true" />
-        </Link>
-      </div>
+      <PageHeader
+        title={t('bio.title')}
+        help={t('bio.subtitle')}
+        actions={
+          <Link
+            className="ep-button"
+            to={`/experts/${encodeURIComponent(saved.expertId)}`}
+            target="_blank"
+          >
+            {t('bio.viewPublic')}
+            <ArrowUpRight size={16} aria-hidden="true" />
+          </Link>
+        }
+      />
       <div className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <form
           noValidate
@@ -159,10 +167,10 @@ function BioEditor({ saved }: { saved: ExpertBio }) {
                 value={form.bio}
                 onChange={(e) => update('bio', e.target.value)}
                 aria-invalid={Boolean(shown('bio'))}
-                aria-describedby={`bio-bio-help${shown('bio') ? ' bio-bio-error' : ''}`}
+                aria-describedby={shown('bio') ? 'bio-bio-error' : undefined}
+                placeholder={t('bio.help.bio')}
               />
-              <div className="epr-field-meta">
-                <p id="bio-bio-help">{t('bio.help.bio')}</p>
+              <div className="epr-field-meta justify-end">
                 <span>
                   {form.bio.length}/{LIMITS.bio}
                 </span>
@@ -173,12 +181,19 @@ function BioEditor({ saved }: { saved: ExpertBio }) {
                 </p>
               )}
             </div>
-            <fieldset className="epr-field m-0 min-w-0 border-0 p-0">
-              <legend>{t('bio.fields.expertise')}</legend>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {/* Not .epr-field: its text-input and label rules stretched these checkboxes */}
+            <fieldset className="m-0 min-w-0 border-0 p-0">
+              <legend className="font-semibold">
+                {t('bio.fields.expertise')}
+              </legend>
+              <div className="mt-2 grid gap-x-4 sm:grid-cols-2">
                 {FIELD_CODES.map((code) => (
-                  <label key={code} className="flex items-center gap-2">
+                  <label
+                    key={code}
+                    className="flex min-h-11 cursor-pointer items-center gap-2.5"
+                  >
                     <input
+                      className="size-4 shrink-0 accent-[var(--ep-accent)]"
                       type="checkbox"
                       checked={expertise.includes(code)}
                       onChange={() => toggleField(code)}
@@ -197,9 +212,8 @@ function BioEditor({ saved }: { saved: ExpertBio }) {
                 rows={4}
                 value={form.highlights}
                 onChange={(e) => update('highlights', e.target.value)}
-                aria-describedby="bio-highlights-help"
+                placeholder={t('bio.help.highlights')}
               />
-              <p id="bio-highlights-help">{t('bio.help.highlights')}</p>
             </div>
           </fieldset>
           <div className="epr-form-actions">

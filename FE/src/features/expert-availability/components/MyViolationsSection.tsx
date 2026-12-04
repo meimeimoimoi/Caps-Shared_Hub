@@ -54,7 +54,8 @@ const BADGE_CLASS: Record<Badge, string> = {
   excused: 'bg-[var(--ep-success-bg)] text-[var(--ep-success)]',
   declined: 'bg-[var(--ep-danger-bg)] text-[var(--ep-danger)]',
   pending: 'bg-[var(--ep-warning-bg)] text-[var(--ep-warning)]',
-  notSent: 'bg-[var(--ep-accent-soft)] text-[var(--ep-accent-text)]',
+  // --ep-accent-soft is the solid indicator colour; the pale accent keeps the text readable
+  notSent: 'bg-[var(--ui-accent-soft)] text-[var(--ep-accent-text)]',
   counted: 'bg-[var(--ep-surface-raised)] text-[var(--ep-ink)]',
   expired: 'bg-[var(--ep-surface-raised)] text-[var(--ep-muted)]',
 }
