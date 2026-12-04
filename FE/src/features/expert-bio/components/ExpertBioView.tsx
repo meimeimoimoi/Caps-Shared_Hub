@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { BadgeCheck, BriefcaseBusiness, MapPin } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useFormatters } from '@/hooks/useFormatters'
+import { useFieldLabel } from '@/features/expert-vetting/hooks/useLabels'
 import type { ExpertBio } from '../types'
 
 /** Client-facing profile. Also rendered as the live preview in the expert's editor.
@@ -15,6 +16,7 @@ export function ExpertBioView({
 }) {
   const { t } = useTranslation('expert')
   const format = useFormatters()
+  const fieldLabel = useFieldLabel()
   // 404 means the expert has no avatar: show initials; kept per URL so a new avatar is tried again
   const [failedAvatar, setFailedAvatar] = useState<string | null>(null)
   const initials = bio.displayName
@@ -86,7 +88,7 @@ export function ExpertBioView({
                   key={item}
                   className="border-border rounded-md border px-3 py-1 text-sm"
                 >
-                  {item}
+                  {fieldLabel(item)}
                 </li>
               ))}
             </ul>

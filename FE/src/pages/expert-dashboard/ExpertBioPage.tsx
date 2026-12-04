@@ -13,6 +13,10 @@ import {
   DashboardSectionState,
   DashboardSkeleton,
 } from '@/features/expert-dashboard/components/DashboardSectionState'
+import {
+  FIELD_CODES,
+  useFieldLabel,
+} from '@/features/expert-vetting/hooks/useLabels'
 import '@/features/expert-pricing/pricing.css'
 
 // Bio matches the expert service's limit
@@ -37,17 +41,27 @@ export default function ExpertBioPage() {
 function BioEditor({ saved }: { saved: ExpertBio }) {
   const { t } = useTranslation('expert')
   const mutation = useSaveExpertBio(saved.expertId)
+  const fieldLabel = useFieldLabel()
   const [form, setForm] = useState({
     headline: saved.headline,
     location: saved.location,
     years: String(saved.yearsOfExperience),
     bio: saved.bio,
-    expertise: saved.expertise.join(', '),
     highlights: saved.highlights.join('\n'),
   })
   const [submitted, setSubmitted] = useState(false)
+  // Only known field codes are editable; old free-text entries are dropped on the next save
+  const [expertise, setExpertise] = useState(() =>
+    saved.expertise.filter((code) => FIELD_CODES.some((c) => c === code))
+  )
   const update = (key: keyof typeof form, value: string) => {
     setForm((f) => ({ ...f, [key]: value }))
+    mutation.reset()
+  }
+  const toggleField = (code: string) => {
+    setExpertise((list) =>
+      list.includes(code) ? list.filter((c) => c !== code) : [...list, code]
+    )
     mutation.reset()
   }
 
@@ -56,10 +70,7 @@ function BioEditor({ saved }: { saved: ExpertBio }) {
     location: form.location.trim(),
     yearsOfExperience: Number(form.years) || 0,
     bio: form.bio.trim(),
-    expertise: form.expertise
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean),
+    expertise,
     highlights: form.highlights
       .split('\n')
       .map((s) => s.trim())
@@ -81,7 +92,7 @@ function BioEditor({ saved }: { saved: ExpertBio }) {
   const shown = (key: keyof typeof errors) => (submitted ? errors[key] : null)
 
   const field = (
-    key: 'headline' | 'location' | 'years' | 'expertise',
+    key: 'headline' | 'location' | 'years',
     extra: InputHTMLAttributes<HTMLInputElement> = {}
   ) => {
     const error = key in errors ? shown(key as keyof typeof errors) : null
@@ -162,7 +173,21 @@ function BioEditor({ saved }: { saved: ExpertBio }) {
                 </p>
               )}
             </div>
-            {field('expertise')}
+            <fieldset className="epr-field m-0 min-w-0 border-0 p-0">
+              <legend>{t('bio.fields.expertise')}</legend>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {FIELD_CODES.map((code) => (
+                  <label key={code} className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={expertise.includes(code)}
+                      onChange={() => toggleField(code)}
+                    />
+                    {fieldLabel(code)}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <div className="epr-field">
               <label htmlFor="bio-highlights">
                 {t('bio.fields.highlights')}

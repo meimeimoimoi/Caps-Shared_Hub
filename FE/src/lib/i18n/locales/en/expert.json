@@ -364,7 +364,6 @@
       "location": "City or province.",
       "years": "As approved in your application; contact an administrator to change it.",
       "bio": "What you review and what clients get from you.",
-      "expertise": "Separate with commas.",
       "highlights": "One highlight per line."
     },
     "errors": {
