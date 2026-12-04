@@ -21,6 +21,7 @@ import { isExpertDemo } from '@/lib/expert-data-source'
 import { isMissingEndpoint } from '@/lib/api-client'
 import { getUsers } from '@/features/user-management/api/usersApi'
 import { usersKeys } from '@/features/user-management/api/queryKeys'
+import { getBankAccountsForReview } from '@/features/disputes-escrow/api/bankReviewApi'
 
 /** Shared staff badges only request APIs the current account can access. */
 export function useAdminNav(enabled = true) {
@@ -84,6 +85,13 @@ export function useAdminNav(enabled = true) {
     queryKey: disputesKeys.escrows(),
     queryFn: ({ signal }) => getEscrows(signal),
     enabled: canSeeEscrows,
+  })
+  // Same key as the review page's default view, so a verify or reject there refreshes this count too
+  const bankAccounts = useQuery({
+    queryKey: ['private', 'admin', 'disputes-escrow', 'bank-review', 'UNVERIFIED', 1],
+    queryFn: ({ signal }) => getBankAccountsForReview('UNVERIFIED', 1, signal),
+    enabled: canSeeEscrows,
+    refetchInterval: 60_000,
   })
   // Same cache as the users page; only asks whether the endpoint exists yet
   const users = useQuery({
@@ -227,6 +235,7 @@ export function useAdminNav(enabled = true) {
       (canSeeDisputes && reports.isError) ||
       (canSeeEscrows && escrows.isError),
     payoutFailedCount: payoutFailed + refundFailed,
+    bankAccountCount: canSeeEscrows ? bankAccounts.data?.total : undefined,
     // Without access to escrows the failed payout and refund alerts are not counted; never read as all-clear
     payoutAlertsUnchecked: enabled && !canSeeEscrows,
     // An account without the permission sees the area as not open to it rather than an error

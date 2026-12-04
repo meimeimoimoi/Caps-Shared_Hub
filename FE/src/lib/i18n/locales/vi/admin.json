@@ -1938,6 +1938,7 @@
       "channelAvailable": "Kênh chi hộ payOS đang hoạt động, hãy chuyển qua payOS."
     },
     "manual": {
+      "qr": "Mã VietQR: quét bằng app ngân hàng để điền sẵn tài khoản, số tiền và nội dung",
       "info": "Xem thông tin chuyển khoản",
       "confirm": "Xác nhận đã chuyển",
       "fail": "Báo chuyển lỗi",

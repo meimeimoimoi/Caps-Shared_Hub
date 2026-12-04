@@ -127,12 +127,12 @@ export function BankAccountReviewTable() {
   }
 
   return (
-    <section className="mt-6" aria-labelledby="bank-review-title">
+    <section aria-labelledby="bank-review-title">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex items-center gap-2">
-          <h2 id="bank-review-title" className="text-h2">
+          <h1 id="bank-review-title" className="text-h1">
             {t('bankReview.title')}
-          </h2>
+          </h1>
           <HelpTip label={t('bankReview.title')}>
             {t('bankReview.help')}
           </HelpTip>
