@@ -71,6 +71,8 @@ export function useTemplateFile(template?: TemplateVersion) {
     queryFn: ({ signal }) => templateFile(template!.id, signal),
     enabled: Boolean(template?.hasFile) && !isDraftMock,
     staleTime: Infinity,
+    // A failed file read already waits on the server; show the error at once and let the user retry
+    retry: false,
   })
 }
 export function useWorkspaces() {

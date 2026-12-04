@@ -335,11 +335,31 @@ export const httpDraftApi: DraftApi = {
       readDocument(id, ctx),
       get<VersionDto[]>(`${docPath(id)}/versions`, ctx),
     ])
-    return versions
-      .filter((item) => item.versionType === 'AI_DRAFT')
-      .map((item) =>
-        draftFromVersion({ ...item, content: '{}', citations: null }, doc.title)
+    const drafts = versions.filter((item) => item.versionType === 'AI_DRAFT')
+    // The workspace only carries the latest snapshot, so read the number of every snapshot used here
+    const snapshotIds = [
+      ...new Set(drafts.flatMap((item) => item.inputSnapshotId ?? [])),
+    ]
+    const numbers = new Map(
+      await Promise.all(
+        snapshotIds.map(async (snapshotId) => {
+          const snapshot = await get<SnapshotDto>(
+            `${snapshotsPath(id)}?snapshotId=${encodeURIComponent(snapshotId)}`,
+            ctx
+          ).catch(() => null)
+          return [snapshotId, snapshot?.versionNo] as const
+        })
       )
+    )
+    return drafts.map((item) => ({
+      ...draftFromVersion(
+        { ...item, content: '{}', citations: null },
+        doc.title
+      ),
+      snapshotVersion: item.inputSnapshotId
+        ? numbers.get(item.inputSnapshotId)
+        : undefined,
+    }))
   },
   draft: readDraft,
   assess: (id, _key, ctx) => readDraft(id, ctx),
