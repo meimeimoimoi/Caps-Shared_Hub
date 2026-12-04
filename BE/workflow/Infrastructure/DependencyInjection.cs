@@ -49,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<IAiUsageRepository, AiUsageRepository>();
         services.AddScoped<IDocumentRepository, DocumentRepository>();
         services.AddScoped<IDocumentVersionRepository, DocumentVersionRepository>();
+        services.AddScoped<IDocumentDeletion, DocumentDeletion>();
         services.AddScoped<IInputSnapshotRepository, InputSnapshotRepository>();
         services.AddScoped<IInfoRequestRepository, InfoRequestRepository>();
         services.AddScoped<IReviewDisputeRepository, ReviewDisputeRepository>();
