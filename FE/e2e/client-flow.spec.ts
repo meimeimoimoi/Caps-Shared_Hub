@@ -178,9 +178,9 @@ test('Workspace · tổng quan → hồ sơ → lọc → ví → logo về tran
   await expect(page).toHaveURL(/filter=closed/)
   await expect(page.getByRole('row')).toHaveCount(4) // tiêu đề + 3 hồ sơ đã đóng
 
-  await page.getByRole('link', { name: 'Ví & credit' }).click()
-  await expect(heading(page, 'Ví & credit')).toBeVisible()
-  await expect(page.getByText('Credit khả dụng')).toBeVisible()
+  await page.getByRole('link', { name: 'Ví & điểm' }).click()
+  await expect(heading(page, 'Ví & điểm')).toBeVisible()
+  await expect(page.getByText('Điểm khả dụng')).toBeVisible()
 
   await page.getByRole('link', { name: 'Về trang chủ Shared Hub' }).click()
   await expect(page).toHaveURL(/\/$/)
@@ -201,5 +201,5 @@ test('Bảng giá · menu landing mở trang giá: AI miễn phí, trả phí kh
   await expect(
     page.getByRole('link', { name: 'Xem phí thuê chuyên gia' })
   ).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Nạp credit' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Nạp điểm' })).toHaveCount(0)
 })
