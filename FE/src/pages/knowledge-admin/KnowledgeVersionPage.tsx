@@ -90,7 +90,7 @@ export default function KnowledgeVersionPage() {
     >
       <ToolHeader
         code={c.number}
-        subtitle={`${c.title} · v${c.version}`}
+        subtitle={`${c.title} · phiên bản ${c.version}`}
         rail={{ steps: RAIL_DOCUMENT, current: 1 }}
       />
 
@@ -115,7 +115,7 @@ export default function KnowledgeVersionPage() {
             onClick={() => setRejecting(true)}
             className="btn btn-press bg-danger text-paper"
           >
-            Từ chối v{c.version}
+            Từ chối phiên bản {c.version}
           </button>
           <button
             type="button"
@@ -123,12 +123,12 @@ export default function KnowledgeVersionPage() {
             onClick={() =>
               run(
                 continueReview(),
-                `Đã chuyển v${c.version} sang bước Bóc tách`
+                `Đã chuyển phiên bản ${c.version} sang bước Bóc tách`
               )
             }
             className="btn btn-press btn-primary"
           >
-            Tiếp tục rà soát v{c.version}
+            Tiếp tục rà soát phiên bản {c.version}
           </button>
         </div>
       </div>
@@ -142,12 +142,12 @@ export default function KnowledgeVersionPage() {
         <Info size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
         <div>
           <p className="text-fg-strong font-semibold">
-            v{c.prevVersion} vẫn được AI/RAG dùng cho tới khi v{c.version} index
-            xong
+            Phiên bản {c.prevVersion} vẫn được AI/RAG dùng cho tới khi phiên bản{' '}
+            {c.version} index xong
           </p>
           <p className="text-fg-muted">
-            Sau đó v{c.prevVersion} chuyển sang Đã thay thế và không còn được
-            truy vấn.
+            Sau đó phiên bản {c.prevVersion} chuyển sang Đã thay thế và không
+            còn được truy vấn.
           </p>
         </div>
       </div>
@@ -162,14 +162,14 @@ export default function KnowledgeVersionPage() {
 
       {rejecting && (
         <RejectDialog
-          title={`Từ chối v${c.version}?`}
-          description={`v${c.prevVersion} tiếp tục được dùng. Phiên bản mới bị loại khỏi hàng đợi.`}
-          confirmLabel={`Từ chối v${c.version}`}
+          title={`Từ chối phiên bản ${c.version}?`}
+          description={`Phiên bản ${c.prevVersion} tiếp tục được dùng. Phiên bản mới bị loại khỏi hàng đợi.`}
+          confirmLabel={`Từ chối phiên bản ${c.version}`}
           onClose={() => setRejecting(false)}
           onConfirm={(reason) =>
             reject(reason).then(() =>
               navigate('/knowledge/queue', {
-                state: { toast: `Đã từ chối v${c.version}` },
+                state: { toast: `Đã từ chối phiên bản ${c.version}` },
               })
             )
           }

@@ -1,12 +1,15 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ChevronDown,
   ChevronUp,
+  CircleAlert,
+  CircleCheck,
   ClipboardPaste,
   Eye,
   FileUp,
   FileText,
+  LoaderCircle,
   PencilLine,
   Plus,
   SlidersHorizontal,
@@ -34,6 +37,7 @@ import {
   TemplatePaperPreview,
 } from '../../features/knowledgeAdmin-templates/components/TemplatePreview'
 import { DocxPreview } from '../../features/knowledgeAdmin-templates/components/DocxPreview'
+import { PreviewDialog } from '../../features/knowledgeAdmin-templates/components/PreviewDialog'
 import { TemplateJsonImport } from '../../features/knowledgeAdmin-templates/components/TemplateJsonImport'
 import { parseQuickFields } from '../../features/knowledgeAdmin-templates/utils/quickFields'
 import {
@@ -207,7 +211,9 @@ export default function KnowledgeTemplateNewPage() {
   const showEditor = start === 'blank' || (start === 'file' && file !== null)
   const [fileError, setFileError] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
-  const [code, setCode] = useState('')
+  // "Tạo phiên bản" on a template page opens this page with that template's code filled in
+  const [params] = useSearchParams()
+  const [code, setCode] = useState(() => params.get('code') ?? '')
   // The server matches templates by code, so saving an existing code updates that template instead of adding one
   const { data: templates } = useTemplates()
   const existing = templates?.find(
@@ -226,6 +232,13 @@ export default function KnowledgeTemplateNewPage() {
   const [changelog, setChangelog] = useState('')
   const [purpose, setPurpose] = useState('')
   const [topics, setTopics] = useState('')
+  // Coming from a template page: carry its name and description into the next version once loaded
+  const [carried, setCarried] = useState(false)
+  if (!carried && existing && params.get('code')) {
+    setCarried(true)
+    setTitle(existing.title)
+    setDescription(existing.description)
+  }
   const [anchorDocs, setAnchorDocs] = useState('')
   const [triggers, setTriggers] = useState('')
   const [fields, setFields] = useState<Draft[]>([emptyField(1)])
@@ -316,6 +329,11 @@ export default function KnowledgeTemplateNewPage() {
   }))
   const [quick, setQuick] = useState<string | null>(null)
   const [scan, setScan] = useState<string | null>(null)
+  // Drives the icon and colour of the scan message
+  const [scanState, setScanState] = useState<'loading' | 'found' | 'failed'>(
+    'loading'
+  )
+  const [clearing, setClearing] = useState(false)
   const scanRun = useRef(0)
   const [view, setView] = useState<'form' | 'paper' | 'file'>('form')
   const [zoomed, setZoomed] = useState(false)
@@ -399,6 +417,7 @@ export default function KnowledgeTemplateNewPage() {
     setView('file')
     // Keep the imported positions so fields can be reviewed directly on the document.
     const run = ++scanRun.current
+    setScanState('loading')
     setScan('Đang tìm chỗ trống trong file…')
     renderDocx(f)
       .then((root) => fieldsFromDocx(docxBlocks(root)))
@@ -431,6 +450,7 @@ export default function KnowledgeTemplateNewPage() {
             ])
           })
         }
+        setScanState(found.length ? 'found' : 'failed')
         setScan(
           (found.length
             ? `Tìm thấy ${found.length} chỗ trống, hãy kiểm tra các trường bên dưới.`
@@ -439,11 +459,12 @@ export default function KnowledgeTemplateNewPage() {
         )
       })
       .catch(() => {
-        if (run === scanRun.current)
-          setScan(
-            'Không đọc được file để tìm chỗ trống; khai báo trường bên dưới.' +
-              note
-          )
+        if (run !== scanRun.current) return
+        setScanState('failed')
+        setScan(
+          'Không đọc được file để tìm chỗ trống; khai báo trường bên dưới.' +
+            note
+        )
       })
     if (!title.trim())
       setTitle(f.name.replace(/\.docx$/i, '').replace(/[-_]+/g, ' '))
@@ -587,7 +608,8 @@ export default function KnowledgeTemplateNewPage() {
             )}
           >
             <section
-              className="paper scroll-mt-6 p-5 md:p-6"
+              // A column so its content can fill the height it shares with the general-info card
+              className="paper flex scroll-mt-6 flex-col p-5 md:p-6"
               aria-labelledby="new-start"
             >
               <h2
@@ -608,7 +630,11 @@ export default function KnowledgeTemplateNewPage() {
               <div
                 role="radiogroup"
                 aria-labelledby="new-start"
-                className="mt-4 grid grid-cols-2 gap-1"
+                className={cn(
+                  'mt-4 grid grid-cols-2 gap-2',
+                  // With nothing to show below, the two choices grow into large tiles
+                  start === 'blank' && 'min-h-40 flex-1'
+                )}
               >
                 {START_OPTIONS.map(({ value, label, icon: Icon }) => {
                   const on = start === value
@@ -616,10 +642,11 @@ export default function KnowledgeTemplateNewPage() {
                     <label
                       key={value}
                       className={cn(
-                        'flex min-h-12 cursor-pointer flex-col items-center justify-center gap-2 rounded-md px-1 py-3 text-center text-sm font-semibold underline-offset-4 transition-colors has-[:focus-visible]:underline sm:flex-row',
+                        'flex min-h-12 cursor-pointer items-center justify-center rounded-xl border px-2 py-3 text-center text-sm font-semibold underline-offset-4 transition-colors has-[:focus-visible]:underline',
+                        start === 'blank' ? 'flex-col gap-3' : 'gap-2',
                         on
-                          ? 'bg-accent-soft text-accent-text'
-                          : 'text-fg-muted hover:bg-surface-muted'
+                          ? 'border-accent/40 bg-accent-soft text-accent-text'
+                          : 'border-border-subtle text-fg-muted hover:bg-surface-muted'
                       )}
                     >
                       <input
@@ -630,14 +657,17 @@ export default function KnowledgeTemplateNewPage() {
                         onChange={() => chooseStart(value)}
                         className="sr-only"
                       />
-                      <Icon size={18} aria-hidden="true" />
+                      <Icon
+                        size={start === 'blank' ? 26 : 18}
+                        aria-hidden="true"
+                      />
                       {label}
                     </label>
                   )
                 })}
               </div>
               {start === 'file' && (
-                <div className="mt-4">
+                <div className="mt-4 flex flex-1 flex-col">
                   {jsonFile ? (
                     // Forms with set field ids and formulas (e.g. 03/TNDN) are saved from JSON as written
                     <TemplateJsonImport
@@ -646,30 +676,81 @@ export default function KnowledgeTemplateNewPage() {
                       allowNavigation={guard.allowNavigation}
                     />
                   ) : file ? (
-                    <div className="border-border rounded-control flex items-center gap-3 border p-3 text-sm">
-                      <FileText
-                        size={18}
-                        aria-hidden="true"
-                        className="shrink-0"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-fg-strong truncate font-semibold">
-                          {file.name}
-                        </p>
-                        <p className="text-fg-muted num text-caption">
-                          {file.size < 1_048_576
-                            ? `${Math.max(1, Math.round(file.size / 1024))} KB`
-                            : `${(file.size / 1_048_576).toFixed(1)} MB`}
-                        </p>
+                    <div className="border-border-subtle bg-surface-muted flex-1 rounded-xl border p-3">
+                      <div className="flex items-center gap-3">
+                        <span className="bg-paper border-border-subtle text-accent-text grid size-10 shrink-0 place-items-center rounded-lg border">
+                          <FileText size={20} aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p
+                            title={file.name}
+                            className="text-fg-strong truncate text-sm font-semibold"
+                          >
+                            {file.name}
+                          </p>
+                          <p className="text-fg-muted num text-caption">
+                            Word ·{' '}
+                            {file.size < 1_048_576
+                              ? `${Math.max(1, Math.round(file.size / 1024))} KB`
+                              : `${(file.size / 1_048_576).toFixed(1)} MB`}
+                          </p>
+                        </div>
+                        {/* Picking again swaps the file in place; its blanks are scanned anew */}
+                        <label className="btn btn-ghost h-8 cursor-pointer px-2 text-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-(--focus-ring)">
+                          Đổi file
+                          <input
+                            type="file"
+                            accept=".docx,.json,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/json"
+                            className="sr-only"
+                            onChange={(e) => {
+                              pickUpload(e.target.files?.[0])
+                              e.target.value = ''
+                            }}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={dropDocx}
+                          aria-label={`Bỏ file ${file.name}`}
+                          className={cn(iconBtn, 'hover:text-danger h-8')}
+                        >
+                          <X size={16} aria-hidden="true" />
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={dropDocx}
-                        aria-label={`Bỏ file ${file.name}`}
-                        className={iconBtn}
-                      >
-                        <X size={16} aria-hidden="true" />
-                      </button>
+                      {scan && (
+                        <p
+                          role="status"
+                          className={cn(
+                            'border-border-subtle mt-3 flex items-start gap-2 border-t pt-3 text-sm',
+                            scanState === 'found'
+                              ? 'text-success'
+                              : scanState === 'failed'
+                                ? 'text-warning'
+                                : 'text-fg-muted'
+                          )}
+                        >
+                          {scanState === 'loading' ? (
+                            <LoaderCircle
+                              size={16}
+                              aria-hidden="true"
+                              className="mt-0.5 shrink-0 animate-spin motion-reduce:animate-none"
+                            />
+                          ) : scanState === 'found' ? (
+                            <CircleCheck
+                              size={16}
+                              aria-hidden="true"
+                              className="mt-0.5 shrink-0"
+                            />
+                          ) : (
+                            <CircleAlert
+                              size={16}
+                              aria-hidden="true"
+                              className="mt-0.5 shrink-0"
+                            />
+                          )}
+                          <span>{scan}</span>
+                        </p>
+                      )}
                     </div>
                   ) : (
                     <label
@@ -692,7 +773,7 @@ export default function KnowledgeTemplateNewPage() {
                         pickUpload(e.dataTransfer.files[0])
                       }}
                       className={cn(
-                        'group flex cursor-pointer flex-col items-center justify-center gap-4 rounded-xl px-5 py-10 text-center transition-colors sm:py-14',
+                        'group flex flex-1 cursor-pointer flex-col items-center justify-center gap-4 rounded-xl px-5 py-10 text-center transition-colors sm:py-14',
                         dragging
                           ? 'bg-accent-soft'
                           : 'bg-surface-muted hover:bg-accent-soft/60'
@@ -722,11 +803,6 @@ export default function KnowledgeTemplateNewPage() {
                   {fileError && (
                     <p role="alert" className="text-danger mt-2 text-sm">
                       {fileError}
-                    </p>
-                  )}
-                  {file && scan && (
-                    <p role="status" className="mt-2 text-sm">
-                      {scan}
                     </p>
                   )}
                 </div>
@@ -779,11 +855,11 @@ export default function KnowledgeTemplateNewPage() {
                     Đã có mẫu mã {existing.code}: “{existing.title}”. Lưu với mã
                     này sẽ{' '}
                     {latest?.status === 'DRAFT'
-                      ? `thay bản nháp v${nextVersion} chưa phát hành`
-                      : `tạo bản nháp v${nextVersion}`}{' '}
+                      ? `thay bản nháp phiên bản ${nextVersion} chưa phát hành`
+                      : `tạo bản nháp phiên bản ${nextVersion}`}{' '}
                     cho mẫu đó, không tạo mẫu mới.
                     {existing.status === 'ACTIVE' &&
-                      ` Người dùng vẫn dùng bản đang phát hành cho tới khi bạn phát hành v${nextVersion}.`}{' '}
+                      ` Người dùng vẫn dùng bản đang phát hành cho tới khi bạn phát hành phiên bản ${nextVersion}.`}{' '}
                     <Link
                       to={`/knowledge/templates/${existing.id}`}
                       className="font-semibold underline"
@@ -835,19 +911,33 @@ export default function KnowledgeTemplateNewPage() {
                 className="paper scroll-mt-6 p-5 md:p-6"
                 aria-labelledby="new-fields"
               >
-                <h2
-                  id="new-fields"
-                  tabIndex={-1}
-                  className="text-h2 flex items-center gap-2"
-                >
-                  Chỗ trống người dùng cần điền
-                  <HelpTip label="Chỗ trống người dùng cần điền">
-                    Mỗi chỗ trống trong file mẫu là một trường. Trường cùng nhóm
-                    hiện chung một khối trên form của người dùng, theo thứ tự ở
-                    đây. Đổi nhóm hoặc thêm gợi ý cho một trường trong phần Chi
-                    tiết của trường đó.
-                  </HelpTip>
-                </h2>
+                {/* Clearing sits by the title so it is in reach before scrolling through a long field list */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2
+                    id="new-fields"
+                    tabIndex={-1}
+                    className="text-h2 flex items-center gap-2"
+                  >
+                    Chỗ trống người dùng cần điền
+                    <HelpTip label="Chỗ trống người dùng cần điền">
+                      Mỗi chỗ trống trong file mẫu là một trường. Trường cùng
+                      nhóm hiện chung một khối trên form của người dùng, theo
+                      thứ tự ở đây. Đổi nhóm hoặc thêm gợi ý cho một trường
+                      trong phần Chi tiết của trường đó.
+                    </HelpTip>
+                  </h2>
+                  {(fields.length > 1 ||
+                    fields.some((f) => f.label.trim())) && (
+                    <button
+                      type="button"
+                      onClick={() => setClearing(true)}
+                      className="btn btn-ghost text-danger hover:bg-danger-soft ml-auto h-9 px-3 text-sm"
+                    >
+                      <Trash2 size={16} aria-hidden="true" />
+                      Xóa tất cả ({fields.length})
+                    </button>
+                  )}
+                </div>
                 <datalist id="field-groups">
                   {groups.map((g) => (
                     <option key={g} value={g} />
@@ -1371,7 +1461,7 @@ export default function KnowledgeTemplateNewPage() {
                   </h2>
                   <div className="mt-3">
                     <Field
-                      label="Ghi chú cho v1"
+                      label="Ghi chú cho phiên bản 1"
                       hint="Bỏ trống thì ghi là “Phiên bản đầu tiên.”"
                     >
                       <textarea
@@ -1416,37 +1506,9 @@ export default function KnowledgeTemplateNewPage() {
       </div>
       {showEditor && (
         <>
-          {/* Pinned to the bottom edge: negative margins cancel the layout's padding so the bar runs edge to edge
-              and sits flush with the screen bottom even at the end of the page */}
-          <div className="bg-paper border-border-subtle sticky bottom-0 z-10 -mx-4 mt-6 -mb-12 flex flex-wrap items-center gap-3 border-t px-4 py-3 shadow-[0_-4px_12px_rgb(0_0_0/0.04)] md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
-            <button
-              type="submit"
-              form="tpl-new"
-              disabled={busy}
-              className="btn btn-press btn-primary"
-            >
-              {busy
-                ? existing
-                  ? 'Đang lưu…'
-                  : 'Đang tạo…'
-                : existing
-                  ? `Lưu bản nháp v${nextVersion}`
-                  : 'Tạo mẫu'}
-            </button>
-            <Link
-              to="/knowledge/templates"
-              className="btn btn-press btn-secondary no-underline"
-            >
-              Hủy
-            </Link>
-            <button
-              type="button"
-              onClick={() => setZoomed(true)}
-              className="btn btn-press btn-ghost"
-            >
-              <Eye size={16} aria-hidden="true" />
-              Xem trước
-            </button>
+          {/* Sits after the last card, in the same column, rather than pinned to the screen.
+              Problems on the left; the actions sit right, smaller than the page's inputs, the main one last */}
+          <div className="bg-paper border-border-subtle mx-auto mt-6 flex max-w-6xl flex-wrap items-center gap-2 rounded-xl border px-4 py-3">
             {issues.length > 0 && (
               <button
                 type="button"
@@ -1454,70 +1516,90 @@ export default function KnowledgeTemplateNewPage() {
                   setTried(true)
                   focusIssue(issues[0])
                 }}
-                className="btn btn-ghost num ml-auto text-sm"
+                className="btn btn-ghost num h-9 px-2 text-sm"
               >
                 Đi tới mục cần sửa · Còn {issues.length} mục
               </button>
             )}
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setZoomed(true)}
+                className="btn btn-press btn-ghost h-9 px-3 text-sm"
+              >
+                <Eye size={16} aria-hidden="true" />
+                Xem trước
+              </button>
+              <Link
+                to="/knowledge/templates"
+                className="btn btn-press btn-secondary h-9 px-3 text-sm no-underline"
+              >
+                Hủy
+              </Link>
+              <button
+                type="submit"
+                form="tpl-new"
+                disabled={busy}
+                className="btn btn-press btn-primary h-9 px-4 text-sm"
+              >
+                {busy
+                  ? existing
+                    ? 'Đang lưu…'
+                    : 'Đang tạo…'
+                  : existing
+                    ? `Lưu bản nháp phiên bản ${nextVersion}`
+                    : 'Tạo mẫu'}
+              </button>
+            </div>
           </div>
         </>
       )}
       {zoomed && (
-        <Modal
+        <PreviewDialog
           title="Xem trước"
-          size="xl"
+          views={[
+            ['form', 'Biểu mẫu'],
+            file ? ['file', 'File mẫu'] : ['paper', 'Trang giấy'],
+          ]}
+          view={shown}
+          onView={setView}
+          sheet={shown !== 'form'}
           onClose={() => setZoomed(false)}
-          footer={
-            <button
-              type="button"
-              onClick={() => setZoomed(false)}
-              className="btn btn-press btn-secondary"
-            >
-              Đóng
-            </button>
-          }
         >
-          <div className="mt-4">
-            <div
-              className="bg-surface-muted flex gap-1 rounded-lg p-1"
-              role="group"
-              aria-label="Kiểu xem trước"
-            >
-              {(
-                [
-                  ['form', 'Biểu mẫu'],
-                  file
-                    ? (['file', 'File mẫu'] as const)
-                    : (['paper', 'Trang giấy'] as const),
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={shown === value}
-                  onClick={() => setView(value)}
-                  className={cn(
-                    'focus-visible:outline-accent rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2',
-                    shown === value
-                      ? 'bg-paper text-fg-strong shadow-sm'
-                      : 'text-fg-muted hover:text-fg-strong'
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {/* The paper view is already a sheet, so it lies straight on the grey desk; the others get a white card */}
-            <div
-              className={cn(
-                'bg-surface-muted mt-4 rounded-lg p-4 md:p-6',
-                shown !== 'paper' && 'bg-paper border-border border'
-              )}
-            >
-              {previewBody}
-            </div>
-          </div>
-        </Modal>
+          {previewBody}
+        </PreviewDialog>
+      )}
+      {clearing && (
+        <Modal
+          title={`Xóa tất cả ${fields.length} trường?`}
+          description="Mọi trường và nhóm đã khai báo sẽ bị xóa, chỉ còn một dòng trống. File mẫu vẫn giữ nguyên."
+          closeLabel="Không xóa"
+          onClose={() => setClearing(false)}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setClearing(false)}
+                className="btn btn-press btn-secondary"
+              >
+                Không xóa
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const key = Math.max(0, ...fields.map((f) => f.key)) + 1
+                  setFields([emptyField(key)])
+                  setOpen(null)
+                  setClearing(false)
+                  focusSoon(`field-${key}-label`)
+                }}
+                className="btn btn-press btn-danger"
+              >
+                Xóa tất cả
+              </button>
+            </>
+          }
+        />
       )}
       {guard.blocker.state === 'blocked' && (
         <Modal

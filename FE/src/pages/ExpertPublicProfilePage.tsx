@@ -1,6 +1,6 @@
 import type { ExpertBio } from '@/features/expert-bio/types'
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import {
   Link,
   useLocation,
@@ -344,16 +344,17 @@ function RequestPanel({
           )}
           <p className="mk-lock">
             <Lock size={14} aria-hidden="true" />
-            {t('profile.book.lock')}
+            <span><Trans ns="marketplace" i18nKey="profile.book.lock" /></span>
           </p>
 
           <div className="mk-next">
             <h3>{t('profile.book.steps')}</h3>
             <ol>
-              <li>{t('profile.book.step1')}</li>
-              <li>{t('profile.book.step2')}</li>
-              <li>{t('profile.book.step3')}</li>
-              <li>{t('profile.book.step4')}</li>
+              {(['step1', 'step2', 'step3', 'step4'] as const).map((step) => (
+                <li key={step}>
+                  <Trans ns="marketplace" i18nKey={`profile.book.${step}`} />
+                </li>
+              ))}
             </ol>
           </div>
         </>
