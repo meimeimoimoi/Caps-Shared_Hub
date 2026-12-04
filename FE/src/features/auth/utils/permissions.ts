@@ -28,14 +28,10 @@ export function staffHomePath(user: User): string | undefined {
 /**
  * Home of a non-customer role: staff workspaces, then the Expert Portal for approved experts.
  * Each role works only in its own area, so these accounts stay out of customer pages.
+ * `approvedExpert` comes from the expert service (useApprovedExpert), not from token permissions.
  */
-export function roleHomePath(user: User): string | undefined {
-  return (
-    staffHomePath(user) ??
-    (hasAnyPermission(user, [Permission.ServiceManage, Permission.CaseWork])
-      ? PATHS.expert
-      : undefined)
-  )
+export function roleHomePath(user: User, approvedExpert: boolean): string | undefined {
+  return staffHomePath(user) ?? (approvedExpert ? PATHS.expert : undefined)
 }
 
 /** True when the user holds at least one of the permissions. */
