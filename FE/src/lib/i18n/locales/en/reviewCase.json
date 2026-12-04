@@ -581,7 +581,7 @@
       "when": "Charged when",
       "credits": "Credits"
     },
-    "ledger": "Credit history",
+    "ledger": "Transaction history",
     "ledgerCols": {
       "date": "Time",
       "entry": "Transaction",

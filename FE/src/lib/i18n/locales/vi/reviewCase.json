@@ -581,7 +581,7 @@
       "when": "Khi nào tính",
       "credits": "Điểm"
     },
-    "ledger": "Lịch sử điểm",
+    "ledger": "Lịch sử giao dịch",
     "ledgerCols": {
       "date": "Thời gian",
       "entry": "Giao dịch",
