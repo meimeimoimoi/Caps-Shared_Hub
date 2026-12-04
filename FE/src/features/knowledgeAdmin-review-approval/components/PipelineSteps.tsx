@@ -31,9 +31,16 @@ interface PipelineStepsProps {
 function stat(stage: PipelineStage, s: PipelineSummary) {
   switch (stage) {
     case 'collect':
+      // Equals every document the 'collect' table lists, so the tile matches the table.
       return {
-        count: s.collectedThisMonth,
-        note: `trong tháng ${new Date().getMonth() + 1}`,
+        count:
+          s.parsing +
+          s.parseFailed +
+          s.pending +
+          s.indexing +
+          s.indexFailed +
+          s.indexed,
+        note: `${s.collectedThisMonth} mới trong tháng ${new Date().getMonth() + 1}`,
       }
     case 'parse':
       return { count: s.parsing, note: 'đang xử lý' }
