@@ -1,3 +1,4 @@
+using Caps.Billing.Application.Abstractions;
 using Caps.Billing.Domain;
 
 namespace Caps.Billing.Application.DTOs.Responses;
@@ -8,6 +9,8 @@ namespace Caps.Billing.Application.DTOs.Responses;
 /// A refunded escrow's transfer back to the client (PENDING, PROCESSING, SUCCEEDED, FAILED): the escrow is closed
 /// at once, the money leaves when staff send it. Null without a refund transfer.
 /// </param>
+/// <param name="PayoutStatus">The released share's transfer to the expert, same states; null without one.</param>
+/// <param name="TransferredAt">When the last of the case's transfers went through, once they all have.</param>
 public sealed record EscrowResponse(
     string Id,
     string ReviewCaseId,
@@ -16,11 +19,17 @@ public sealed record EscrowResponse(
     string Status,
     DateTimeOffset UpdatedAt,
     DateTimeOffset CreatedAt,
-    string? RefundStatus = null
+    string? RefundStatus = null,
+    string? PayoutStatus = null,
+    DateTimeOffset? TransferredAt = null
 )
 {
-    public static EscrowResponse From(Escrow x, string? refundStatus = null) =>
-        new(
+    public static EscrowResponse From(Escrow x, IReadOnlyCollection<CaseTransfer>? transfers = null)
+    {
+        transfers ??= [];
+        var done =
+            transfers.Count > 0 && transfers.All(t => t.Status == Domain.PayoutStatus.Succeeded);
+        return new(
             x.Id.ToString(),
             x.ReviewCaseId.ToString(),
             x.UserId.ToString(),
@@ -28,8 +37,11 @@ public sealed record EscrowResponse(
             x.Status,
             x.UpdatedAt,
             x.CreatedAt,
-            refundStatus
+            transfers.FirstOrDefault(t => t.PayoutType == PayoutType.UserRefund)?.Status,
+            transfers.FirstOrDefault(t => t.PayoutType == PayoutType.ExpertPayout)?.Status,
+            done ? transfers.Max(t => t.CompletedAt) : null
         );
+    }
 }
 
 /// <summary>One page of escrows with the total count, for the staff list.</summary>
