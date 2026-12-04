@@ -1,10 +1,16 @@
 import { DraftUiError } from '@/features/drafting/utils/DraftUiError'
 import { useDraftPresentation } from '@/features/drafting/hooks/useDraftPresentation'
-import { useTranslation } from 'react-i18next'
-import { useEffect, useState } from 'react'
+import { Trans, useTranslation } from 'react-i18next'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Modal } from '@/components/ui/feedback/modal'
 import { LoaderCircle } from 'lucide-react'
+import { Toast } from '@/components/ui/feedback/toast'
+import {
+  errorToast,
+  type ToastContent,
+} from '@/components/ui/feedback/toast-content'
 import { ApiError } from '@/lib/api-client'
 import { isDraftMock } from '@/features/drafting/api/dataSource'
 import {
@@ -14,6 +20,7 @@ import {
   useWorkspace,
 } from '@/features/drafting/hooks/useDrafting'
 import { useDraftInput } from '@/features/drafting/hooks/useDraftInput'
+import { ConfirmInputSummary } from '@/features/drafting/components/ConfirmInputSummary'
 import { SchemaForm } from '@/features/drafting/components/SchemaForm'
 import {
   InputSummary,
@@ -52,6 +59,8 @@ function InputEditor({
 
   const editor = useDraftInput(workspace, template, source)
   const [selected, setSelected] = useState<Snapshot | null>(null)
+  const [toast, setToast] = useState<ToastContent | null>(null)
+  const clearToast = useCallback(() => setToast(null), [])
   const href = useDraftHref()
   const navigate = useNavigate()
   const [params] = useSearchParams()
@@ -151,6 +160,7 @@ function InputEditor({
               errors={editor.errors}
               disabled={editor.busy}
               setValue={editor.setValue}
+              focusField={fieldToFocus}
             />
             <div className="border-border mt-8 flex flex-wrap items-center justify-between gap-4 border-t pt-5">
               <p role="status" className="text-caption text-fg-muted">
@@ -252,7 +262,7 @@ function InputEditor({
               {t('draftHistory')}
             </DraftLink>
           </Paper>
-          <p className="text-caption text-fg-muted px-1">
+          <p className="text-caption text-fg-muted px-1 text-pretty">
             {t(
               'amountsAreUserprovidedInputThisFormDoesNotCalculateTaxOrDetermineDeductibility'
             )}
@@ -266,22 +276,40 @@ function InputEditor({
           onClose={() => setSelected(null)}
         />
       )}
+      {toast && <Toast message={toast} onDone={clearToast} />}
       {editor.dialog && (
         <Modal
           title={
             editor.confirmed
-              ? t('confirmedTime', {
+              ? t('confirmedSnapshotTitle', {
                   version: display.number(editor.confirmed.version),
-                  time: display.timestamp(editor.confirmed.confirmedAt),
                 })
               : t('confirmYourInputSnapshot')
           }
           closeLabel={t('backToInput')}
           preventClose={editor.confirm.isPending}
           onClose={() => editor.setDialog(false)}
-          description={t(
-            'confirmationCreatesAnImmutableInputVersionCheckEveryValueBeforeContinuing'
-          )}
+          // The lock warning (or, after confirming, when and what a retry keeps) sits in a HelpTip by the title
+          titleAddon={
+            <HelpTip label={t('confirmYourInputSnapshot')}>
+              <Trans
+                ns="drafting"
+                i18nKey={
+                  editor.confirmed
+                    ? 'confirmedSnapshotHelp'
+                    : 'confirmationCreatesAnImmutableInputVersionCheckEveryValueBeforeContinuing'
+                }
+                values={
+                  editor.confirmed
+                    ? {
+                        time: display.timestamp(editor.confirmed.confirmedAt),
+                      }
+                    : undefined
+                }
+                components={{ b: <strong className="font-semibold" /> }}
+              />
+            </HelpTip>
+          }
           footer={
             <>
               <DraftButton
@@ -301,6 +329,11 @@ function InputEditor({
                         href(`/drafts/${workspace.id}/generations/${job.id}`)
                       )
                     },
+                    // A failure closes the dialog and shows as a toast; reopening it offers the retry
+                    onError: (error) => {
+                      editor.setDialog(false)
+                      setToast(errorToast(display.error(error)))
+                    },
                   })
                 }
               >
@@ -318,14 +351,15 @@ function InputEditor({
             <DraftGeneratingWait />
           ) : (
             <>
-              <InputSummary
+              {/* A count, the empty fields and values on request: 85 rows made the dialog a second form */}
+              <ConfirmInputSummary
                 input={editor.confirmed?.input ?? editor.input}
                 fields={template.fields}
               />
-              <label className="rounded-control bg-sunken mt-5 flex items-start gap-3 p-4 text-sm">
+              <label className="border-border -mx-5 mt-5 flex cursor-pointer items-start gap-3 border-t px-5 pt-4 text-sm md:-mx-6 md:px-6">
                 <input
                   type="checkbox"
-                  className="accent-accent mt-1 size-5 shrink-0"
+                  className="app-custom-checkbox mt-0.5 shrink-0 focus-visible:!outline-none"
                   checked={editor.acknowledged}
                   disabled={editor.confirm.isPending}
                   onChange={(event) =>
@@ -339,18 +373,6 @@ function InputEditor({
                 </span>
               </label>
             </>
-          )}
-          {editor.confirm.isError && (
-            <div className="mt-4">
-              <DraftError error={editor.confirm.error} />
-              {editor.confirmed && (
-                <p className="mt-3 text-sm">
-                  {t(
-                    'theConfirmedSnapshotIsPreservedRetryDoesNotCreateAnotherSnapshot'
-                  )}
-                </p>
-              )}
-            </div>
           )}
         </Modal>
       )}

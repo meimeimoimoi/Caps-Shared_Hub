@@ -24,15 +24,51 @@ export const mockSummary: PipelineSummary = {
   indexed: 126,
 }
 
-const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString()
+const minutesAgo = (n: number) =>
+  new Date(Date.now() - n * 60_000).toISOString()
 
 /** Kết quả các lần tải lên gần đây, mới nhất trước */
 export const mockUploads: UploadResult[] = [
-  { id: 'up-1', fileName: 'TT_78_2014_TT-BTC.pdf', number: '78/2014/TT-BTC', result: 'QUEUED', documentId: 'doc-78-2014', uploadedAt: minutesAgo(5) },
-  { id: 'up-2', fileName: 'VBHN_TNDN_2026.pdf', number: '[số]/VBHN-BTC', result: 'NEW_VERSION', documentId: 'doc-vbhn-tndn', uploadedAt: minutesAgo(5) },
-  { id: 'up-3', fileName: 'ND_218_2013.pdf', number: '218/2013/NĐ-CP', result: 'DUPLICATE', documentId: null, uploadedAt: minutesAgo(5) },
-  { id: 'up-4', fileName: 'CV_chi_phi_scan.pdf', number: '[số]/CV-TCT', result: 'PARSE_FAILED', documentId: null, uploadedAt: minutesAgo(5) },
-  { id: 'up-5', fileName: 'thong_tu.zip', number: null, result: 'FILE_INVALID', documentId: null, uploadedAt: minutesAgo(5) },
+  {
+    id: 'up-1',
+    fileName: 'TT_78_2014_TT-BTC.pdf',
+    number: '78/2014/TT-BTC',
+    result: 'QUEUED',
+    documentId: 'doc-78-2014',
+    uploadedAt: minutesAgo(5),
+  },
+  {
+    id: 'up-2',
+    fileName: 'VBHN_TNDN_2026.pdf',
+    number: '[số]/VBHN-BTC',
+    result: 'NEW_VERSION',
+    documentId: 'doc-vbhn-tndn',
+    uploadedAt: minutesAgo(5),
+  },
+  {
+    id: 'up-3',
+    fileName: 'ND_218_2013.pdf',
+    number: '218/2013/NĐ-CP',
+    result: 'DUPLICATE',
+    documentId: null,
+    uploadedAt: minutesAgo(5),
+  },
+  {
+    id: 'up-4',
+    fileName: 'CV_chi_phi_scan.pdf',
+    number: '[số]/CV-TCT',
+    result: 'PARSE_FAILED',
+    documentId: null,
+    uploadedAt: minutesAgo(5),
+  },
+  {
+    id: 'up-5',
+    fileName: 'thong_tu.zip',
+    number: null,
+    result: 'FILE_INVALID',
+    documentId: null,
+    uploadedAt: minutesAgo(5),
+  },
 ]
 
 export const mockDocuments: KnowledgeDocument[] = [
@@ -140,8 +176,14 @@ export const mockDocuments: KnowledgeDocument[] = [
       nextRetryAt: minutesAgo(-10),
       previousVersion: null,
       log: [
-        { at: minutesAgo(10), text: 'Lần thử 2: không kết nối được Qdrant sau 30 giây.' },
-        { at: minutesAgo(20), text: 'Lần thử 1: không kết nối được Qdrant sau 30 giây.' },
+        {
+          at: minutesAgo(10),
+          text: 'Lần thử 2: không kết nối được Qdrant sau 30 giây.',
+        },
+        {
+          at: minutesAgo(20),
+          text: 'Lần thử 1: không kết nối được Qdrant sau 30 giây.',
+        },
         { at: minutesAgo(21), text: 'Chia đoạn và tạo vector xong: 186 đoạn.' },
         { at: minutesAgo(28), text: 'Lê Thu Hà duyệt văn bản.' },
       ],
@@ -161,13 +203,17 @@ export const mockDocuments: KnowledgeDocument[] = [
     failure: {
       kind: 'PARSE_FAILED',
       title: 'Không bóc tách được cấu trúc văn bản',
-      message: 'File PDF là ảnh quét, không có lớp chữ để nhận dạng Điều, Khoản.',
+      message:
+        'File PDF là ảnh quét, không có lớp chữ để nhận dạng Điều, Khoản.',
       ref: 'PARSE-NO-TEXT-422',
       attempts: 3,
       nextRetryAt: null,
       previousVersion: null,
       log: [
-        { at: minutesAgo(60), text: 'Lần thử 3: không tìm thấy lớp chữ. Dừng tự động thử lại.' },
+        {
+          at: minutesAgo(60),
+          text: 'Lần thử 3: không tìm thấy lớp chữ. Dừng tự động thử lại.',
+        },
         { at: minutesAgo(75), text: 'Lần thử 2: không tìm thấy lớp chữ.' },
         { at: minutesAgo(88), text: 'Lần thử 1: không tìm thấy lớp chữ.' },
         { at: minutesAgo(90), text: 'Lê Thu Hà tải văn bản lên.' },
@@ -182,11 +228,17 @@ const modified = (article: number, heading: string): ArticleChange => ({
   heading,
   kind: 'MODIFIED',
   before: [
-    { text: 'Khoản 2 · Điểm 2.5: [nội dung điểm 2.5 phiên bản cũ]', change: 'removed' },
+    {
+      text: 'Khoản 2 · Điểm 2.5: [nội dung điểm 2.5 phiên bản cũ]',
+      change: 'removed',
+    },
     unchanged26,
   ],
   after: [
-    { text: 'Khoản 2 · Điểm 2.5: [nội dung điểm 2.5 đã sửa đổi]', change: 'added' },
+    {
+      text: 'Khoản 2 · Điểm 2.5: [nội dung điểm 2.5 đã sửa đổi]',
+      change: 'added',
+    },
     unchanged26,
   ],
 })
@@ -201,8 +253,19 @@ const simpleArticle = (
   number: n,
   title,
   units: [
-    { id: `d${n}-t`, label: `Điều ${n} · Tiêu đề`, text: `Điều ${n}. ${title}`, status, heading: true },
-    { id: `d${n}-k1`, label: 'Khoản 1', text: `[Nội dung Khoản 1 Điều ${n}]`, status },
+    {
+      id: `d${n}-t`,
+      label: `Điều ${n} · Tiêu đề`,
+      text: `Điều ${n}. ${title}`,
+      status,
+      heading: true,
+    },
+    {
+      id: `d${n}-k1`,
+      label: 'Khoản 1',
+      text: `[Nội dung Khoản 1 Điều ${n}]`,
+      status,
+    },
   ],
 })
 
@@ -236,14 +299,48 @@ export const mockReviews: Record<string, DocumentReview> = {
           {
             id: 'd6',
             number: 6,
-            title: 'Các khoản chi được trừ và không được trừ khi xác định thu nhập chịu thuế',
+            title:
+              'Các khoản chi được trừ và không được trừ khi xác định thu nhập chịu thuế',
             units: [
-              { id: 'd6-t', label: 'Điều 6 · Tiêu đề', text: 'Điều 6. Các khoản chi được trừ và không được trừ khi xác định thu nhập chịu thuế', status: 'REVIEWED', heading: true },
-              { id: 'd6-k1', label: 'Khoản 1', text: 'Trừ các khoản chi không được trừ nêu tại Khoản 2 Điều này, doanh nghiệp được trừ mọi khoản chi nếu đáp ứng đủ các điều kiện sau:', status: 'REVIEWED' },
-              { id: 'd6-k1a', label: 'Khoản 1 · Điểm a', text: 'Khoản chi thực tế phát sinh liên quan đến hoạt động sản xuất, kinh doanh của doanh nghiệp.', status: 'AUTO' },
-              { id: 'd6-k1b', label: 'Khoản 1 · Điểm b', text: 'Khoản chi có đủ hóa đơn, chứng từ hợp pháp theo quy định của pháp luật.', status: 'AUTO' },
-              { id: 'd6-k1c', label: 'Khoản 1 · Điểm c', text: 'Khoản chi nếu có hóa đơn mua hàng hóa, dịch vụ từng lần có giá trị từ 20 triệu đồng trở lên phải có chứng từ thanh toán không dùng tiền mặt.', status: 'WARNING', warning: 'Số tiền "20 triệu đồng" cần đối chiếu bản gốc: bản quét bị mờ ở dòng này.' },
-              { id: 'd6-k2', label: 'Khoản 2', text: 'Các khoản chi không được trừ khi xác định thu nhập chịu thuế bao gồm: [nội dung Khoản 2]', status: 'AUTO' },
+              {
+                id: 'd6-t',
+                label: 'Điều 6 · Tiêu đề',
+                text: 'Điều 6. Các khoản chi được trừ và không được trừ khi xác định thu nhập chịu thuế',
+                status: 'REVIEWED',
+                heading: true,
+              },
+              {
+                id: 'd6-k1',
+                label: 'Khoản 1',
+                text: 'Trừ các khoản chi không được trừ nêu tại Khoản 2 Điều này, doanh nghiệp được trừ mọi khoản chi nếu đáp ứng đủ các điều kiện sau:',
+                status: 'REVIEWED',
+              },
+              {
+                id: 'd6-k1a',
+                label: 'Khoản 1 · Điểm a',
+                text: 'Khoản chi thực tế phát sinh liên quan đến hoạt động sản xuất, kinh doanh của doanh nghiệp.',
+                status: 'AUTO',
+              },
+              {
+                id: 'd6-k1b',
+                label: 'Khoản 1 · Điểm b',
+                text: 'Khoản chi có đủ hóa đơn, chứng từ hợp pháp theo quy định của pháp luật.',
+                status: 'AUTO',
+              },
+              {
+                id: 'd6-k1c',
+                label: 'Khoản 1 · Điểm c',
+                text: 'Khoản chi nếu có hóa đơn mua hàng hóa, dịch vụ từng lần có giá trị từ 20 triệu đồng trở lên phải có chứng từ thanh toán không dùng tiền mặt.',
+                status: 'WARNING',
+                warning:
+                  'Số tiền "20 triệu đồng" cần đối chiếu bản gốc: bản quét bị mờ ở dòng này.',
+              },
+              {
+                id: 'd6-k2',
+                label: 'Khoản 2',
+                text: 'Các khoản chi không được trừ khi xác định thu nhập chịu thuế bao gồm: [nội dung Khoản 2]',
+                status: 'AUTO',
+              },
             ],
           },
           simpleArticle(7, 'Thu nhập khác', 'AUTO'),
@@ -255,8 +352,21 @@ export const mockReviews: Record<string, DocumentReview> = {
           {
             ...simpleArticle(18, 'Điều kiện áp dụng ưu đãi', 'AUTO'),
             units: [
-              { id: 'd18-t', label: 'Điều 18 · Tiêu đề', text: 'Điều 18. Điều kiện áp dụng ưu đãi', status: 'AUTO', heading: true },
-              { id: 'd18-k1', label: 'Khoản 1', text: '[Nội dung Khoản 1 Điều 18]', status: 'WARNING', warning: 'Có thể thiếu Điểm c): bản gốc liệt kê a) đến d), bản bóc tách chỉ có a), b), d).' },
+              {
+                id: 'd18-t',
+                label: 'Điều 18 · Tiêu đề',
+                text: 'Điều 18. Điều kiện áp dụng ưu đãi',
+                status: 'AUTO',
+                heading: true,
+              },
+              {
+                id: 'd18-k1',
+                label: 'Khoản 1',
+                text: '[Nội dung Khoản 1 Điều 18]',
+                status: 'WARNING',
+                warning:
+                  'Có thể thiếu Điểm c): bản gốc liệt kê a) đến d), bản bóc tách chỉ có a), b), d).',
+              },
             ],
           },
           simpleArticle(19, 'Thuế suất ưu đãi', 'AUTO'),
@@ -268,14 +378,22 @@ export const mockReviews: Record<string, DocumentReview> = {
 
 /* Văn bản chờ duyệt khác chưa có bản bóc tách viết tay: dựng tối thiểu từ mockDocuments
  * để màn rà soát không trống; số mục WARNING khớp cột "Cảnh báo bóc tách" của hàng đợi */
-const ISSUER: Record<string, string> = { 'Nghị định': 'Chính phủ', Luật: 'Quốc hội' }
+const ISSUER: Record<string, string> = {
+  'Nghị định': 'Chính phủ',
+  Luật: 'Quốc hội',
+}
 for (const doc of mockDocuments) {
   if (doc.stage !== 'review' || mockReviews[doc.id]) continue
   const articles = [1, 2, 3, 4, 5].map((n) =>
-    simpleArticle(n, `[Tiêu đề Điều ${n}]`, n <= doc.parseWarnings ? 'WARNING' : 'AUTO')
+    simpleArticle(
+      n,
+      `[Tiêu đề Điều ${n}]`,
+      n <= doc.parseWarnings ? 'WARNING' : 'AUTO'
+    )
   )
   for (const a of articles.slice(0, doc.parseWarnings))
-    a.units[1].warning = 'Đoạn này đọc không chắc chắn từ bản gốc, cần đối chiếu.'
+    a.units[1].warning =
+      'Đoạn này đọc không chắc chắn từ bản gốc, cần đối chiếu.'
   mockReviews[doc.id] = {
     documentId: doc.id,
     title: doc.title,
@@ -311,7 +429,9 @@ export function getMockDetail(id: string): DocumentDetail | null {
     docType: doc.docType,
     issuer: 'Bộ Tài chính',
     currentVersion: doc.version?.no ?? 1,
-    timeline: [0, 1, 2, 3, 4].map((i) => (i < done ? after(collected, i * 3) : null)),
+    timeline: [0, 1, 2, 3, 4].map((i) =>
+      i < done ? after(collected, i * 3) : null
+    ),
     rag: null,
     versions: [
       {
@@ -320,7 +440,12 @@ export function getMockDetail(id: string): DocumentDetail | null {
         source: doc.source,
         reviewer: null,
         reviewedAt: null,
-        status: { parse: 'PENDING_REVIEW', review: 'PENDING_REVIEW', index: 'APPROVED', indexed: 'INDEXED' }[doc.stage] as DocumentDetail['versions'][number]['status'],
+        status: {
+          parse: 'PENDING_REVIEW',
+          review: 'PENDING_REVIEW',
+          index: 'APPROVED',
+          indexed: 'INDEXED',
+        }[doc.stage] as DocumentDetail['versions'][number]['status'],
       },
     ],
     chunks: [],
@@ -335,7 +460,13 @@ export function getMockDetail(id: string): DocumentDetail | null {
     ...base,
     title: 'Văn bản hợp nhất Thông tư hướng dẫn thuế TNDN',
     docType: 'Văn bản hợp nhất',
-    timeline: [collected, after(collected, 2), after(collected, 5), approvedAt, indexedAt],
+    timeline: [
+      collected,
+      after(collected, 2),
+      after(collected, 5),
+      approvedAt,
+      indexedAt,
+    ],
     rag: {
       approvedBy: 'Lê Thu Hà',
       approvedAt,
@@ -344,32 +475,97 @@ export function getMockDetail(id: string): DocumentDetail | null {
       indexedAt,
     },
     versions: [
-      { no: 3, collectedAt: collected, source: 'CRAWL', reviewer: 'Lê Thu Hà', reviewedAt: approvedAt, status: 'INDEXED' },
-      { no: 2, collectedAt: daysAgo(66), source: 'CRAWL', reviewer: 'Lê Thu Hà', reviewedAt: daysAgo(64), status: 'SUPERSEDED' },
-      { no: 1, collectedAt: daysAgo(207), source: 'UPLOAD', reviewer: 'Lê Thu Hà', reviewedAt: daysAgo(206), status: 'SUPERSEDED' },
+      {
+        no: 3,
+        collectedAt: collected,
+        source: 'CRAWL',
+        reviewer: 'Lê Thu Hà',
+        reviewedAt: approvedAt,
+        status: 'INDEXED',
+      },
+      {
+        no: 2,
+        collectedAt: daysAgo(66),
+        source: 'CRAWL',
+        reviewer: 'Lê Thu Hà',
+        reviewedAt: daysAgo(64),
+        status: 'SUPERSEDED',
+      },
+      {
+        no: 1,
+        collectedAt: daysAgo(207),
+        source: 'UPLOAD',
+        reviewer: 'Lê Thu Hà',
+        reviewedAt: daysAgo(206),
+        status: 'SUPERSEDED',
+      },
     ],
     chunks: [
-      { id: 'c-0601', path: 'Điều 6 · Tiêu đề', text: 'Điều 6. Các khoản chi được trừ và không được trừ khi xác định thu nhập chịu thuế' },
-      { id: 'c-0602', path: 'Điều 6 · Khoản 1', text: 'Trừ các khoản chi không được trừ nêu tại Khoản 2 Điều này, doanh nghiệp được trừ mọi khoản chi nếu đáp ứng đủ các điều kiện sau:' },
-      { id: 'c-0625', path: 'Điều 6 · Khoản 2 · Điểm 2.5', text: '[nội dung điểm 2.5 đã sửa đổi]' },
-      { id: 'c-0626', path: 'Điều 6 · Khoản 2 · Điểm 2.6', text: '[nội dung không đổi]' },
+      {
+        id: 'c-0601',
+        path: 'Điều 6 · Tiêu đề',
+        text: 'Điều 6. Các khoản chi được trừ và không được trừ khi xác định thu nhập chịu thuế',
+      },
+      {
+        id: 'c-0602',
+        path: 'Điều 6 · Khoản 1',
+        text: 'Trừ các khoản chi không được trừ nêu tại Khoản 2 Điều này, doanh nghiệp được trừ mọi khoản chi nếu đáp ứng đủ các điều kiện sau:',
+      },
+      {
+        id: 'c-0625',
+        path: 'Điều 6 · Khoản 2 · Điểm 2.5',
+        text: '[nội dung điểm 2.5 đã sửa đổi]',
+      },
+      {
+        id: 'c-0626',
+        path: 'Điều 6 · Khoản 2 · Điểm 2.6',
+        text: '[nội dung không đổi]',
+      },
     ],
     chapters: [
       {
         title: 'Chương II · Căn cứ và phương pháp tính thuế',
         articles: [
           simpleArticle(4, 'Thu nhập tính thuế', 'REVIEWED'),
-          simpleArticle(6, 'Các khoản chi được trừ và không được trừ', 'REVIEWED'),
-          simpleArticle(9, 'Xác định chi phí khấu hao tài sản cố định', 'REVIEWED'),
+          simpleArticle(
+            6,
+            'Các khoản chi được trừ và không được trừ',
+            'REVIEWED'
+          ),
+          simpleArticle(
+            9,
+            'Xác định chi phí khấu hao tài sản cố định',
+            'REVIEWED'
+          ),
         ],
       },
     ],
     history: [
-      { at: indexedAt, actor: 'Hệ thống', text: 'Index 312 đoạn vào Qdrant Shared KB; v2 chuyển sang Đã thay thế' },
-      { at: approvedAt, actor: 'Lê Thu Hà', text: 'Duyệt v3 sau khi đối chiếu 5/5 mục' },
-      { at: after(collected, 5), actor: 'Hệ thống', text: 'Bóc tách v3: 42 Điều' },
-      { at: after(collected, 2), actor: 'Hệ thống', text: 'Kiểm tra phiên bản: 4 Điều sửa, 1 Điều thêm' },
-      { at: collected, actor: 'Hệ thống', text: 'Thu thập tự động v3 từ vbpl.vn' },
+      {
+        at: indexedAt,
+        actor: 'Hệ thống',
+        text: 'Index 312 đoạn vào Qdrant Shared KB; v2 chuyển sang Đã thay thế',
+      },
+      {
+        at: approvedAt,
+        actor: 'Lê Thu Hà',
+        text: 'Duyệt v3 sau khi đối chiếu 5/5 mục',
+      },
+      {
+        at: after(collected, 5),
+        actor: 'Hệ thống',
+        text: 'Bóc tách v3: 42 Điều',
+      },
+      {
+        at: after(collected, 2),
+        actor: 'Hệ thống',
+        text: 'Kiểm tra phiên bản: 4 Điều sửa, 1 Điều thêm',
+      },
+      {
+        at: collected,
+        actor: 'Hệ thống',
+        text: 'Thu thập tự động v3 từ vbpl.vn',
+      },
     ],
   }
 }
@@ -399,4 +595,3 @@ export const mockComparisons: Record<string, VersionComparison> = {
     ],
   },
 }
-

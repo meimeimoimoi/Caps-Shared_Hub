@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formControlClassName as inputCls } from '@/components/ui/forms/form-control'
 import { FormField } from '@/components/ui/forms/form-field'
 import {
   formatVietnamPhone,
@@ -8,6 +7,9 @@ import {
 } from '@/lib/validation/vietnamPhone'
 import { authApi } from '../api/authApi'
 import { useAuthStore } from '../store/authStore'
+
+const inputCls =
+  'border-border-control bg-paper text-fg-strong h-10 w-full rounded-lg border px-3 text-sm font-normal focus-visible:border-accent focus-visible:outline-none! aria-invalid:border-danger'
 
 /* Name and phone of the signed-in account (every role uses the same API). The email stays read-only. */
 export function AccountProfileForm() {
@@ -29,7 +31,9 @@ export function AccountProfileForm() {
     const next = {
       name: name.trim() ? undefined : t('accountProfile.nameRequired'),
       phone:
-        phone.trim() && !normalized ? t('accountProfile.phoneInvalid') : undefined,
+        phone.trim() && !normalized
+          ? t('accountProfile.phoneInvalid')
+          : undefined,
     }
     setErrors(next)
     if (next.name || next.phone) return
@@ -50,8 +54,13 @@ export function AccountProfileForm() {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="mt-5 grid gap-4">
+    <form
+      onSubmit={submit}
+      noValidate
+      className="mt-5 grid items-start gap-4 sm:grid-cols-2"
+    >
       <FormField
+        className="mb-0! [&>div:first-child]:min-h-7"
         htmlFor="account-name"
         label={t('accountSettings.fullName')}
         error={errors.name}
@@ -68,6 +77,7 @@ export function AccountProfileForm() {
         />
       </FormField>
       <FormField
+        className="mb-0! [&>div:first-child]:min-h-7"
         htmlFor="account-phone"
         label={t('accountProfile.phone')}
         help={t('accountProfile.phoneHint')}
@@ -85,15 +95,8 @@ export function AccountProfileForm() {
           className={inputCls}
         />
       </FormField>
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="submit"
-          disabled={saving}
-          aria-busy={saving}
-          className="btn btn-press btn-primary"
-        >
-          {saving ? t('accountProfile.saving') : t('accountProfile.save')}
-        </button>
+      {/* Actions sit at the right edge of every account card */}
+      <div className="flex flex-wrap items-center justify-end gap-3 sm:col-span-2">
         <span role="status" className="text-fg-muted text-sm">
           {message === 'saved'
             ? t('accountProfile.saved')
@@ -101,6 +104,14 @@ export function AccountProfileForm() {
               ? t('accountProfile.failed')
               : ''}
         </span>
+        <button
+          type="submit"
+          disabled={saving}
+          aria-busy={saving}
+          className="btn btn-press btn-primary !h-10 !px-4 !text-sm"
+        >
+          {saving ? t('accountProfile.saving') : t('accountProfile.save')}
+        </button>
       </div>
     </form>
   )

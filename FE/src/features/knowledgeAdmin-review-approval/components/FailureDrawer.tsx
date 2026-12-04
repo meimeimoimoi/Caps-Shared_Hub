@@ -8,7 +8,9 @@ import { INDEX_RETRY_LIMIT } from '../constants'
 import type { KnowledgeDocument } from '../types'
 
 interface FailureDrawerProps {
-  doc: KnowledgeDocument & { failure: NonNullable<KnowledgeDocument['failure']> }
+  doc: KnowledgeDocument & {
+    failure: NonNullable<KnowledgeDocument['failure']>
+  }
   onClose: () => void
   /** Reject → giữ ngăn kéo, hiện lỗi */
   onRetry: () => Promise<unknown>
@@ -20,13 +22,18 @@ export function FailureDrawer({ doc, onClose, onRetry }: FailureDrawerProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const time = (iso: string) =>
-    new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+    new Date(iso).toLocaleTimeString('vi-VN', {
+      hour: '2-digit',
+      minute: '2-digit',
+    })
 
   const rows: [string, string][] = [
     [
       'Tự động thử lại',
       `Lần ${f.attempts}/${INDEX_RETRY_LIMIT} · ${
-        f.nextRetryAt ? `lần tiếp theo ${time(f.nextRetryAt)}` : 'đã dừng tự động'
+        f.nextRetryAt
+          ? `lần tiếp theo ${time(f.nextRetryAt)}`
+          : 'đã dừng tự động'
       }`,
     ],
     ['Văn bản cũ', f.previousVersion ?? 'Không có; văn bản mới'],
@@ -92,11 +99,15 @@ export function FailureDrawer({ doc, onClose, onRetry }: FailureDrawerProps) {
         ))}
       </dl>
 
-      <h3 className="text-fg-strong mt-5 text-sm font-semibold">Nhật ký xử lý</h3>
+      <h3 className="text-fg-strong mt-5 text-sm font-semibold">
+        Nhật ký xử lý
+      </h3>
       <ol className="divide-border-subtle mt-1 divide-y text-sm">
         {f.log.map((l) => (
           <li key={l.at} className="py-2.5">
-            <p className="text-fg-muted num text-caption">{formatDateTime(l.at)}</p>
+            <p className="text-fg-muted num text-caption">
+              {formatDateTime(l.at)}
+            </p>
             <p>{l.text}</p>
           </li>
         ))}

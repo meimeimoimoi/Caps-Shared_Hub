@@ -16,9 +16,11 @@
       "processing": "Transferring",
       "failed": "Transfer failed, will retry",
       "accountNeeded": "Another account needed",
-      "held": "Held for review",
-      "holding": "Transferable from {{date}}",
-      "waiting": "Awaiting transfer"
+      "held": "Paused for review",
+      "holding": "On hold until {{date}}",
+      "due": "Expected by {{date}}",
+      "waiting": "Awaiting transfer",
+      "needsVerifiedAccount": "Awaiting account verification"
     }
   },
   "incomeDemoNotice": "Sample figures for demo mode.",

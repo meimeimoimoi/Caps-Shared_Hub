@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Circle, CircleCheck } from 'lucide-react'
+import { Check, Circle, CircleCheck, Eye, EyeOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Modal } from '@/components/ui/feedback/modal'
 import { authApi } from '../api/authApi'
@@ -8,7 +8,7 @@ import { useAuthStore } from '../store/authStore'
 import { passwordRequirements } from '../utils/accountValidation'
 
 const inputCls =
-  'border-border-control rounded-control shadow-control bg-paper h-control w-full border px-3 text-base font-normal'
+  'border-border-control bg-paper text-fg-strong h-10 w-full rounded-lg border px-3 text-sm font-normal focus-visible:border-accent focus-visible:outline-none!'
 
 function Field({
   label,
@@ -20,7 +20,7 @@ function Field({
   children: ReactNode
 }) {
   return (
-    <label className="flex flex-col gap-1.5 text-sm font-semibold">
+    <label className="flex min-w-0 flex-col gap-1.5 text-sm font-semibold">
       {label}
       {children}
       {error && (
@@ -32,6 +32,52 @@ function Field({
   )
 }
 
+/** A password input with its own eye button to show or hide what was typed */
+function PasswordInput({
+  value,
+  onChange,
+  autoComplete,
+  describedBy,
+}: {
+  value: string
+  onChange: (value: string) => void
+  autoComplete: string
+  describedBy?: string
+}) {
+  const { t } = useTranslation('auth')
+  const [shown, setShown] = useState(false)
+  return (
+    <span className="relative block">
+      <input
+        type={shown ? 'text' : 'password'}
+        autoComplete={autoComplete}
+        required
+        aria-describedby={describedBy}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={cn(inputCls, 'pr-10')}
+      />
+      <button
+        type="button"
+        onClick={() => setShown((v) => !v)}
+        aria-label={
+          shown
+            ? t('changePassword.hidePassword')
+            : t('changePassword.showPassword')
+        }
+        aria-pressed={shown}
+        className="text-fg-muted hover:text-fg-strong focus-visible:text-accent-text absolute inset-y-0 right-0 grid w-10 place-items-center !outline-none"
+      >
+        {shown ? (
+          <EyeOff size={16} aria-hidden="true" />
+        ) : (
+          <Eye size={16} aria-hidden="true" />
+        )}
+      </button>
+    </span>
+  )
+}
+
 /* Form đổi mật khẩu; dùng chung quy tắc mật khẩu với trang đăng ký (passwordRequirements).
  * Nút luôn bấm được: chưa đủ điều kiện thì nói rõ còn thiếu gì, đủ thì hỏi xác nhận rồi mới gửi. */
 export function ChangePasswordForm() {
@@ -39,7 +85,6 @@ export function ChangePasswordForm() {
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
-  const [show, setShow] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
@@ -56,7 +101,6 @@ export function ChangePasswordForm() {
     confirm !== next && t('changePassword.mismatch'),
     sameAsCurrent && t('changePassword.sameAsCurrent'),
   ].filter((m): m is string => !!m)
-  const type = show ? 'text' : 'password'
 
   const submit = () => {
     setConfirming(false)
@@ -66,7 +110,8 @@ export function ChangePasswordForm() {
       .changePassword({ currentPassword: current, newPassword: next })
       .then((session) => {
         // Phiên cũ đã bị thu hồi; dùng phiên mới BE vừa cấp cho thiết bị này
-        if (session) useAuthStore.getState().renewSession(session.user, session.token)
+        if (session)
+          useAuthStore.getState().renewSession(session.user, session.token)
         setCurrent('')
         setNext('')
         setConfirm('')
@@ -80,7 +125,8 @@ export function ChangePasswordForm() {
   return (
     <>
       <form
-        className="mt-4 max-w-md space-y-4"
+        // Current password alone, then new and repeat side by side, so the card stays short
+        className="mt-4 grid gap-4 sm:grid-cols-2"
         noValidate
         onSubmit={(e) => {
           e.preventDefault()
@@ -89,80 +135,79 @@ export function ChangePasswordForm() {
           else setConfirming(true)
         }}
       >
-        <Field label={t('changePassword.current')}>
-          <input
-            type={type}
-            autoComplete="current-password"
-            required
-            value={current}
-            onChange={(e) => setCurrent(e.target.value)}
-            className={inputCls}
-          />
-        </Field>
+        <div className="sm:col-span-2 sm:max-w-[calc(50%-0.5rem)]">
+          <Field label={t('changePassword.current')}>
+            <PasswordInput
+              autoComplete="current-password"
+              value={current}
+              onChange={setCurrent}
+            />
+          </Field>
+        </div>
         <Field
           label={t('changePassword.new')}
           error={sameAsCurrent ? t('changePassword.sameAsCurrent') : undefined}
         >
-          <input
-            type={type}
+          <PasswordInput
             autoComplete="new-password"
-            required
-            aria-describedby="new-password-rules"
+            describedBy="new-password-rules"
             value={next}
-            onChange={(e) => setNext(e.target.value)}
-            className={inputCls}
+            onChange={setNext}
+          />
+        </Field>
+        <Field
+          label={t('changePassword.confirm')}
+          error={mismatch ? t('changePassword.mismatch') : undefined}
+        >
+          <PasswordInput
+            autoComplete="new-password"
+            value={confirm}
+            onChange={setConfirm}
           />
         </Field>
         <ul
           id="new-password-rules"
           aria-label={t('changePassword.rulesLabel')}
-          className="grid gap-1 text-sm sm:grid-cols-2"
+          // Small pills that turn green as each rule is met
+          className="flex flex-wrap gap-1.5 sm:col-span-2 sm:flex-nowrap"
         >
           {rules.map((r) => (
             <li
               key={r.key}
               className={cn(
-                'flex items-center gap-2',
-                r.met ? 'text-success' : tried ? 'text-danger' : 'text-fg-muted'
+                'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors',
+                r.met
+                  ? 'bg-success-soft text-success'
+                  : tried
+                    ? 'bg-danger-soft text-danger'
+                    : 'bg-sunken text-fg-muted'
               )}
             >
               {r.met ? (
-                <CircleCheck size={15} aria-hidden="true" />
+                <CircleCheck size={13} aria-hidden="true" />
               ) : (
-                <Circle size={15} aria-hidden="true" />
+                <Circle size={13} aria-hidden="true" />
               )}
-              {t(r.key)}
+              {/* Short label on the pill so all five fit one row; the full rule is read out and shown on hover */}
+              <span
+                aria-hidden="true"
+                title={t(r.key)}
+                className="whitespace-nowrap"
+              >
+                {t(
+                  `passwordRulesShort.${r.key.slice('passwordRules.'.length) as 'length' | 'uppercase' | 'lowercase' | 'number' | 'symbol'}`
+                )}
+              </span>
+              <span className="sr-only">{t(r.key)}</span>
               <span className="sr-only">
                 , {r.met ? t('changePassword.met') : t('changePassword.notMet')}
               </span>
             </li>
           ))}
         </ul>
-        <Field
-          label={t('changePassword.confirm')}
-          error={mismatch ? t('changePassword.mismatch') : undefined}
-        >
-          <input
-            type={type}
-            autoComplete="new-password"
-            required
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-            className={inputCls}
-          />
-        </Field>
-        <label className="flex cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={show}
-            onChange={(e) => setShow(e.target.checked)}
-            className="accent-ink size-4"
-          />
-          {t('changePassword.showPasswords')}
-        </label>
 
         {tried && missing.length > 0 && (
-          <div role="alert" className="text-danger text-sm">
+          <div role="alert" className="text-danger text-sm sm:col-span-2">
             <p className="font-semibold">{t('changePassword.missingTitle')}</p>
             <ul className="mt-1 list-disc pl-5">
               {missing.map((m) => (
@@ -172,19 +217,29 @@ export function ChangePasswordForm() {
           </div>
         )}
         {error && (
-          <p role="alert" className="text-danger text-sm">
+          <p role="alert" className="text-danger text-sm sm:col-span-2">
             {error}
           </p>
         )}
         {done && (
-          <p role="status" className="text-success flex items-center gap-2 text-sm">
+          <p
+            role="status"
+            className="text-success flex items-center gap-2 text-sm sm:col-span-2"
+          >
             <Check size={16} aria-hidden="true" />
             {t('changePassword.success')}
           </p>
         )}
-        <button type="submit" disabled={busy} className="btn btn-press btn-primary">
-          {busy ? t('changePassword.submitting') : t('changePassword.submit')}
-        </button>
+        {/* The action on the right, like the profile card */}
+        <div className="flex justify-end sm:col-span-2">
+          <button
+            type="submit"
+            disabled={busy}
+            className="btn btn-press btn-primary !h-10 !px-4 !text-sm"
+          >
+            {busy ? t('changePassword.submitting') : t('changePassword.submit')}
+          </button>
+        </div>
       </form>
 
       {/* Đổi mật khẩu khó hoàn tác: hỏi lại trước khi gửi */}
@@ -202,7 +257,11 @@ export function ChangePasswordForm() {
               >
                 {t('changePassword.cancel')}
               </button>
-              <button type="button" onClick={submit} className="btn btn-press btn-primary">
+              <button
+                type="button"
+                onClick={submit}
+                className="btn btn-press btn-primary"
+              >
                 {t('changePassword.submit')}
               </button>
             </>

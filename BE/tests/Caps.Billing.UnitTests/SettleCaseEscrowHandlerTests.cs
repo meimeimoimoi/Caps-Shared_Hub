@@ -310,13 +310,17 @@ public sealed class SettleCaseEscrowHandlerTests
 
         public Task<IReadOnlyList<BankAccount>> ListByStatusAsync(
             string? status,
+            bool? refundOwners,
             int skip,
             int take,
             CancellationToken ct
         ) => throw new NotSupportedException();
 
-        public Task<int> CountByStatusAsync(string? status, CancellationToken ct) =>
-            throw new NotSupportedException();
+        public Task<int> CountByStatusAsync(
+            string? status,
+            bool? refundOwners,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
     }
 
     private sealed class UserLock : IBillingUserLock

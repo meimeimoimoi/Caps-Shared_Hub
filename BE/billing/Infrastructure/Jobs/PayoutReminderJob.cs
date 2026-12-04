@@ -1,5 +1,8 @@
 using Caps.Billing.Application.Features.Payouts;
+using Caps.Billing.Infrastructure.Persistence;
 using Caps.Common.Application;
+using Caps.Contracts;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -17,7 +20,8 @@ public sealed class PayoutReminderJob(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // ponytail: the sent day lives in memory, so a restart after 08:00 sends that day's reminders again
+        // The day's reminders leave rows in the outbox, so a restart does not send them again
+        // ponytail: two billing instances checking at the same moment could both send; run one, or lock if scaled out
         DateOnly? sentOn = null;
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(10), clock);
         do
@@ -31,10 +35,15 @@ public sealed class PayoutReminderJob(
             try
             {
                 using var scope = scopes.CreateScope();
-                var handler = scope.ServiceProvider.GetRequiredService<
-                    ICommandHandler<SendPayoutRemindersCommand>
-                >();
-                await handler.HandleAsync(new(), stoppingToken);
+                var db = scope.ServiceProvider.GetRequiredService<BillingDbContext>();
+                var startOfDay = new DateTimeOffset(local.Date, local.Offset).ToUniversalTime();
+                if (!await SentSinceAsync(db, startOfDay, stoppingToken))
+                {
+                    var handler = scope.ServiceProvider.GetRequiredService<
+                        ICommandHandler<SendPayoutRemindersCommand>
+                    >();
+                    await handler.HandleAsync(new(), stoppingToken);
+                }
                 sentOn = today;
             }
             catch (Exception e) when (e is not OperationCanceledException)
@@ -43,4 +52,15 @@ public sealed class PayoutReminderJob(
             }
         } while (await timer.WaitForNextTickAsync(stoppingToken));
     }
+
+    // Only the type and time survive publishing (the payload is cleared), so look for the day's summary row
+    private static Task<bool> SentSinceAsync(
+        BillingDbContext db,
+        DateTimeOffset since,
+        CancellationToken ct
+    ) =>
+        db.NotificationOutbox.AnyAsync(
+            x => x.MessageType == nameof(PayoutDigestEvent) && x.CreatedAt >= since,
+            ct
+        );
 }

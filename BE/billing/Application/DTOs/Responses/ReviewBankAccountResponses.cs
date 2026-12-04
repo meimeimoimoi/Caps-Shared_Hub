@@ -18,7 +18,8 @@ public sealed record ReviewBankAccountResponse(
     string? RejectionReason,
     string? ReviewedBy,
     DateTimeOffset? ReviewedAt,
-    DateTimeOffset CreatedAt
+    DateTimeOffset CreatedAt,
+    string? OwnerEmail
 )
 {
     public static ReviewBankAccountResponse From(BankAccount x, string accountNumber) =>
@@ -34,7 +35,8 @@ public sealed record ReviewBankAccountResponse(
             x.RejectionReason,
             x.VerifiedBy?.ToString(),
             x.VerifiedAt,
-            x.CreatedAt
+            x.CreatedAt,
+            x.OwnerEmail
         );
 }
 

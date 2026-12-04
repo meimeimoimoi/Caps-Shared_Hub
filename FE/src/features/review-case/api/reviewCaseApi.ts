@@ -131,6 +131,7 @@ export interface ClientDocument {
   status: string
   periodStart: string | null
   periodEnd: string | null
+  createdAt?: string
 }
 
 // ponytail: first 50 documents only; add paging or search when clients keep more
@@ -178,6 +179,10 @@ export function uploadDocument(
     })
   )
 }
+
+/** Deletes a client's own document; refused (WORKFLOW_DOCUMENT_IN_USE) once a review case uses it. */
+export const deleteDocument = (documentId: string) =>
+  api.del(`/api/v1/documents/${documentId}`)
 
 /** A system admin reads the same files through its own route. */
 export type AttachmentScope = 'party' | 'admin'

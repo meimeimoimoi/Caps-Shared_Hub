@@ -127,8 +127,8 @@ export async function createTemplate(
           at,
           actor,
           text: input.fileName
-            ? `Tải lên ${input.fileName}, phát hành v1 (đang tạm ngưng)`
-            : 'Tạo mẫu, phát hành v1 (đang tạm ngưng)',
+            ? `Tải lên ${input.fileName}, phát hành phiên bản 1 (đang tạm ngưng)`
+            : 'Tạo mẫu, phát hành phiên bản 1 (đang tạm ngưng)',
         },
       ],
     })

@@ -384,7 +384,7 @@ export default function AdminEscrowPage() {
 
           <PayoutsTable />
 
-          <BankAccountReviewTable />
+          <BankAccountReviewTable owner="EXPERT" />
 
           {selected && (
             <EscrowDrawer

@@ -205,7 +205,7 @@ test('a retired version shows as no longer used, with the reasons newest first',
   assert.equal(detail.versions[0].status, 'RETIRED')
   assert.deepEqual(
     detail.history.map((h) => h.text),
-    ['Ngừng sử dụng v2: Đã có văn bản thay thế', 'Yêu cầu bóc tách lại: Lỗi OCR']
+    ['Ngừng sử dụng phiên bản 2: Đã có văn bản thay thế', 'Yêu cầu bóc tách lại: Lỗi OCR']
   )
   assert.equal(detail.history[0].actor, 'admin-2')
 })

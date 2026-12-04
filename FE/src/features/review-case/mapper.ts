@@ -161,6 +161,11 @@ export function toReviewCase(
       role: '',
     },
     serviceName: extras.serviceName ?? d.serviceCode ?? '',
+    rebook: {
+      service: d.serviceCode,
+      document: d.documentId,
+      version: d.sourceVersionId,
+    },
     slaDays: Math.ceil(d.turnaroundHours / 24),
     amount: d.fee,
     requestedAt: d.createdAt,
@@ -173,6 +178,11 @@ export function toReviewCase(
         : undefined,
     // A decline before accepting has no delivery deadline; one after it is the expert withdrawing
     expertWithdrew: d.status === 'EXPERT_DECLINED' && !!d.deliveryDeadline,
+    rebook: {
+      expertId: d.expertProfileId,
+      document: d.documentId,
+      draftVersion: d.sourceVersionId,
+    },
     due: {
       payment:
         d.status === 'AWAITING_PAYMENT'

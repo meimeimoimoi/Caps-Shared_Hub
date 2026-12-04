@@ -4,7 +4,7 @@ import { Link, Navigate, useLocation } from 'react-router-dom'
 import { ArrowLeft, CircleAlert, Flag, SearchX } from 'lucide-react'
 import { DecisionBar } from '@/components/ui/actions/decision-bar'
 import { Toast } from '@/components/ui/feedback/toast'
-import { CaseHeader } from '@/components/ui/layout/case-header'
+import { StatusRail } from '@/components/ui/navigation/status-rail'
 import { useAuthStore } from '@/features/auth'
 import {
   createCasePayment,
@@ -73,7 +73,9 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
   const { run, busy } = useCaseRun()
   const toMessage = useCaseError()
   // Booking sends the client here with state.pay to show the payment QR straight away
-  const openPay = Boolean((useLocation().state as { pay?: boolean } | null)?.pay)
+  const openPay = Boolean(
+    (useLocation().state as { pay?: boolean } | null)?.pay
+  )
   const [dialog, setDialog] = useState<
     'accept' | 'earlyCancel' | 'report' | 'reportExpert' | 'pay' | null
   >(openPay ? 'pay' : null)
@@ -81,8 +83,9 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
   const expire = useCallback(() => void refetch(), [refetch])
 
   useEffect(() => {
-    document.title = `${c?.code ?? t('pageTitle')} | Shared Hub`
-  }, [c?.code, t])
+    // Clients know a case by its title; the internal code never shows in the UI
+    document.title = `${c?.title || t('pageTitle')} | Shared Hub`
+  }, [c?.title, t])
 
   if (isPending)
     return (
@@ -192,29 +195,45 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
           {t('nav.cases')}
         </Link>
         <span aria-hidden="true">/</span>
-        <span aria-current="page" className="num text-fg-strong">
-          {c.code}
+        <span
+          aria-current="page"
+          className="text-fg-strong max-w-[40ch] truncate"
+        >
+          {c.title}
         </span>
       </nav>
 
-      <CaseHeader
-        code={c.code ?? c.id}
-        title={c.title}
-        meta={[
-          [t('meta.expert'), c.expert.name],
-          [t('meta.service'), c.serviceName],
-          [t('meta.fee'), f.money(c.amount)],
-          [t('meta.requested'), f.at(c.requestedAt)],
-        ]}
-        rail={{
-          steps: RAIL.map((k) => t(`rail.${k}`)),
-          current: RAIL_STEP[c.status] ?? 0,
-          label: t(`status.${c.status}`),
-        }}
-      />
+      {/* The case is named by its title, with who, how much and when on one quiet line */}
+      <header>
+        <h1 className="text-h1 text-fg-strong max-w-[36ch] font-sans font-semibold tracking-tight break-words">
+          {c.title}
+        </h1>
+        <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-3 text-sm">
+          {[
+            [t('meta.expert'), c.expert.name],
+            [t('meta.fee'), f.money(c.amount)],
+            [t('meta.requested'), f.at(c.requestedAt)],
+          ].map(([label, value]) => (
+            <div key={label} className="grid gap-1">
+              <dt className="text-fg-muted">{label}</dt>
+              <dd className="text-fg-strong num font-semibold">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        {c.status !== 'CANCELLED_UNPAID' && (
+          <div className="mt-6">
+            <StatusRail
+              size="lg"
+              steps={RAIL.map((k) => t(`rail.${k}`))}
+              current={RAIL_STEP[c.status] ?? 0}
+              label={t(`status.${c.status}`)}
+            />
+          </div>
+        )}
+      </header>
 
-      <div className="mt-10 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="min-w-0 space-y-8">
+      <div className="mt-7 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-6">
           {dto.extension && dto.status === 'IN_REVIEW' && (
             <ExtensionStatus
               extension={dto.extension}
@@ -250,7 +269,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
               revised={dto.revisedContent}
             />
           )}
-          <section className="paper p-6 md:p-8">
+          <section className="paper border-border rounded-xl border p-6 shadow-none md:p-8">
             <h2 className="eyebrow font-sans">{t('live.request')}</h2>
             <p className="text-fg-strong mt-2 max-w-[65ch] break-words whitespace-pre-wrap">
               {c.problemDescription}
@@ -283,15 +302,21 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
             </section>
           )}
         </div>
-        <div className="min-w-0 space-y-6">
+        <div className="[&_.paper]:border-border min-w-0 space-y-6 [&_.paper]:rounded-xl [&_.paper]:border [&_.paper]:shadow-none">
           <CaseAside c={c} />
           <CaseAttachments
             caseId={caseId}
             until={c.dispute?.openedAt}
-            canUpload={UPLOAD_STATUSES.includes(c.status) && c.status !== 'DISPUTED'}
-            canRemove={UPLOAD_STATUSES.includes(c.status) && c.status !== 'DISPUTED'}
+            canUpload={
+              UPLOAD_STATUSES.includes(c.status) && c.status !== 'DISPUTED'
+            }
+            canRemove={
+              UPLOAD_STATUSES.includes(c.status) && c.status !== 'DISPUTED'
+            }
             requesterUserId={dto.requesterUserId}
-            sourceFileName={dto.sourceContent ? null : (dto.sourceFileName ?? undefined)}
+            sourceFileName={
+              dto.sourceContent ? null : (dto.sourceFileName ?? undefined)
+            }
           />
         </div>
       </div>
