@@ -169,6 +169,174 @@ public sealed class DocumentExportTests
         Assert.Contains("78/2014/TT-BTC", xml);
     }
 
+    [Fact]
+    public void Document_file_exporter_fills_sample_docx_template_and_appends_citations_on_separate_page()
+    {
+        var templateBytes = CreateSampleTemplateDocx();
+        var fieldSchemaJson = """
+            [
+              {
+                "id": "taxpayer_name",
+                "label": "[06] Tên người nộp thuế",
+                "type": "text",
+                "anchor": { "block": 0, "find": "[06]" }
+              },
+              {
+                "id": "first_filing",
+                "label": "[02] Lần đầu",
+                "type": "checkbox",
+                "anchor": { "block": 1, "find": "[02]" }
+              },
+              {
+                "id": "a1_profit",
+                "label": "[A1] Tổng lợi nhuận kế toán trước thuế",
+                "type": "money",
+                "anchor": { "block": 2, "cell": [1, 2] }
+              }
+            ]
+            """;
+
+        var store = new Store();
+        var (doc, version) = store.SeedDraft(
+            OwnerId,
+            "03.TNDN",
+            "AI_DRAFT",
+            contentJson: """
+            {
+              "noi_dung_giai_trinh": "Giải trình chi tiết chỉ tiêu quyết toán thuế TNDN.",
+              "can_cu_phap_ly": "Thông tư 89/2026/TT-BTC và Luật Thuế TNDN 67/2025/QH15."
+            }
+            """,
+            citationsJson: """
+            [
+              { "document_number": "89/2026/TT-BTC", "title": "Hướng dẫn Luật Quản lý thuế" },
+              { "document_number": "89/2026/TT-BTC", "title": "Hướng dẫn Luật Quản lý thuế" },
+              { "document_number": "67/2025/QH15", "title": "Luật Thuế thu nhập doanh nghiệp", "article": "Điều 11" }
+            ]
+            """
+        );
+        var snapshotJson = """
+            {
+              "taxpayer_name": "Công ty TNHH Minh An",
+              "first_filing": "true",
+              "a1_profit": "150000000"
+            }
+            """;
+
+        var exporter = new DocumentFileExporter();
+        var bytes = exporter.Export(
+            doc,
+            version,
+            "docx",
+            templateFieldSchemaJson: fieldSchemaJson,
+            templateDocxBytes: templateBytes,
+            snapshotInputJson: snapshotJson
+        );
+
+        using var ms = new MemoryStream(bytes);
+        using var zip = new ZipArchive(ms, ZipArchiveMode.Read);
+        var mainPart = zip.GetEntry("word/document.xml");
+        Assert.NotNull(mainPart);
+        using var reader = new StreamReader(mainPart.Open(), Encoding.UTF8);
+        var xml = reader.ReadToEnd();
+
+        // Template layout and filled values preserved
+        Assert.Contains("Công ty TNHH Minh An", xml);
+        Assert.Contains("☒", xml);
+        Assert.Contains("150.000.000", xml);
+        Assert.Contains("<w:tbl>", xml);
+        // Separate page break + narrative + deduplicated citations
+        Assert.Contains("w:type=\"page\"", xml);
+        Assert.Contains("PHỤ LỤC: NỘI DUNG GIẢI TRÌNH VÀ TRÍCH DẪN PHÁP LÝ", xml);
+        Assert.Contains("Nội dung giải trình", xml);
+        Assert.Contains("Giải trình chi tiết chỉ tiêu quyết toán thuế TNDN.", xml);
+        Assert.Contains("67/2025/QH15", xml);
+        var firstIdx = xml.IndexOf("89/2026/TT-BTC — Hướng dẫn Luật Quản lý thuế", StringComparison.Ordinal);
+        var lastIdx = xml.LastIndexOf("89/2026/TT-BTC — Hướng dẫn Luật Quản lý thuế", StringComparison.Ordinal);
+        Assert.True(firstIdx >= 0 && firstIdx == lastIdx, "Duplicate citations should be deduplicated.");
+    }
+
+    private static byte[] CreateSampleTemplateDocx()
+    {
+        using var ms = new MemoryStream();
+        using (
+            var wordDoc = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Create(
+                ms,
+                DocumentFormat.OpenXml.WordprocessingDocumentType.Document,
+                autoSave: true
+            )
+        )
+        {
+            var mainPart = wordDoc.AddMainDocumentPart();
+            var body = new DocumentFormat.OpenXml.Wordprocessing.Body();
+            mainPart.Document = new DocumentFormat.OpenXml.Wordprocessing.Document(body);
+
+            body.Append(
+                new DocumentFormat.OpenXml.Wordprocessing.Paragraph(
+                    new DocumentFormat.OpenXml.Wordprocessing.Run(
+                        new DocumentFormat.OpenXml.Wordprocessing.Text("[06] Tên người nộp thuế: ................")
+                    )
+                )
+            );
+            body.Append(
+                new DocumentFormat.OpenXml.Wordprocessing.Paragraph(
+                    new DocumentFormat.OpenXml.Wordprocessing.Run(
+                        new DocumentFormat.OpenXml.Wordprocessing.Text("[02] Lần đầu ☐")
+                    )
+                )
+            );
+
+            var table = new DocumentFormat.OpenXml.Wordprocessing.Table(
+                new DocumentFormat.OpenXml.Wordprocessing.TableRow(
+                    new DocumentFormat.OpenXml.Wordprocessing.TableCell(
+                        new DocumentFormat.OpenXml.Wordprocessing.Paragraph(
+                            new DocumentFormat.OpenXml.Wordprocessing.Run(
+                                new DocumentFormat.OpenXml.Wordprocessing.Text("Chỉ tiêu")
+                            )
+                        )
+                    ),
+                    new DocumentFormat.OpenXml.Wordprocessing.TableCell(
+                        new DocumentFormat.OpenXml.Wordprocessing.Paragraph(
+                            new DocumentFormat.OpenXml.Wordprocessing.Run(
+                                new DocumentFormat.OpenXml.Wordprocessing.Text("Mã")
+                            )
+                        )
+                    ),
+                    new DocumentFormat.OpenXml.Wordprocessing.TableCell(
+                        new DocumentFormat.OpenXml.Wordprocessing.Paragraph(
+                            new DocumentFormat.OpenXml.Wordprocessing.Run(
+                                new DocumentFormat.OpenXml.Wordprocessing.Text("Số tiền")
+                            )
+                        )
+                    )
+                ),
+                new DocumentFormat.OpenXml.Wordprocessing.TableRow(
+                    new DocumentFormat.OpenXml.Wordprocessing.TableCell(
+                        new DocumentFormat.OpenXml.Wordprocessing.Paragraph(
+                            new DocumentFormat.OpenXml.Wordprocessing.Run(
+                                new DocumentFormat.OpenXml.Wordprocessing.Text("Tổng lợi nhuận kế toán trước thuế")
+                            )
+                        )
+                    ),
+                    new DocumentFormat.OpenXml.Wordprocessing.TableCell(
+                        new DocumentFormat.OpenXml.Wordprocessing.Paragraph(
+                            new DocumentFormat.OpenXml.Wordprocessing.Run(
+                                new DocumentFormat.OpenXml.Wordprocessing.Text("A1")
+                            )
+                        )
+                    ),
+                    new DocumentFormat.OpenXml.Wordprocessing.TableCell(
+                        new DocumentFormat.OpenXml.Wordprocessing.Paragraph()
+                    )
+                )
+            );
+            body.Append(table);
+            mainPart.Document.Save();
+        }
+
+        return ms.ToArray();
+    }
+
     private sealed class RecordingExporter : IDocumentFileExporter
     {
         public string? LastFormat { get; private set; }
@@ -177,7 +345,9 @@ public sealed class DocumentExportTests
             Document document,
             DocumentVersion version,
             string format,
-            string? templateFieldSchemaJson = null
+            string? templateFieldSchemaJson = null,
+            byte[]? templateDocxBytes = null,
+            string? snapshotInputJson = null
         )
         {
             LastFormat = format;
