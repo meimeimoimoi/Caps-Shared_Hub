@@ -22,4 +22,8 @@ export interface NewBankAccount {
   accountNumber: string
   accountHolderName: string
   isDefault: boolean
+  /** Which page it was added from: the Expert Portal (payouts) or the Wallet (refunds) */
+  ownerKind: BankAccountOwnerKind
 }
+
+export type BankAccountOwnerKind = 'EXPERT' | 'CLIENT'

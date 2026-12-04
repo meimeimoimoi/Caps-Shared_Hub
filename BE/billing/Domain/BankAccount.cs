@@ -51,8 +51,11 @@ public sealed class BankAccount
         DateTimeOffset now,
         string? ownerEmail = null,
         string ownerKind = BankAccountOwnerKind.Expert
-    ) =>
-        new()
+    )
+    {
+        if (ownerKind is not (BankAccountOwnerKind.Expert or BankAccountOwnerKind.Client))
+            throw BillingErrors.InvalidBankAccount("ownerKind");
+        return new()
         {
             UserId = userId,
             BankBin = details.BankBin,
@@ -67,6 +70,7 @@ public sealed class BankAccount
             OwnerEmail = ownerEmail,
             OwnerKind = ownerKind,
         };
+    }
 
     public void MakeDefault(DateTimeOffset now)
     {

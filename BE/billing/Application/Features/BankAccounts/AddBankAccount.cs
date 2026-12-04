@@ -13,8 +13,8 @@ public sealed record AddBankAccountCommand(
     string? AccountNumber,
     string? AccountHolderName,
     bool MakeDefault,
-    string? OwnerEmail = null,
-    string OwnerKind = BankAccountOwnerKind.Expert
+    string OwnerKind,
+    string? OwnerEmail = null
 );
 
 /// <summary>
