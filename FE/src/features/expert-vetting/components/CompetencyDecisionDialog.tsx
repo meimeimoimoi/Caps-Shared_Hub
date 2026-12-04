@@ -94,7 +94,7 @@ export function CompetencyDecisionDialog({
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder={t('admin:competency.dialog.placeholder')}
-          className="border-border-control rounded-control shadow-control bg-paper placeholder:text-fg-muted resize-y border px-3 py-2 text-base font-normal"
+          className="border-border-control rounded-control shadow-control bg-paper placeholder:text-fg-muted resize-y border px-3 py-2 text-base font-normal focus-visible:ring-accent/40 focus-visible:ring-2 focus-visible:outline-none"
         />
       </label>
     </Modal>

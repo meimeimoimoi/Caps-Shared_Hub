@@ -246,16 +246,15 @@ export default function AdminQualificationDetailPage({
       }
     >
       {embedded ? (
-        <header className="min-w-0">
+        <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-h2 text-fg-strong break-words">{expertName}</h1>
             <StatusBadge status={QUALIFICATION_STATUS[detail.status]} />
           </div>
-          <dl className="text-text-muted mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm [&>div+div]:before:mr-1.5 [&>div+div]:before:content-['·']">
+          <dl className="text-text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-xs [&>div+div]:before:mr-2 [&>div+div]:before:content-['·']">
             <div><dt className="sr-only">{t('admin:competency.serviceLabel')}</dt><dd className="text-text-strong inline font-medium">{detail.serviceName}</dd></div>
             <div><dt className="sr-only">{t('admin:detail.meta.experience')}</dt><dd className="inline tabular-nums">{years}</dd></div>
             <div><dt className="inline">{t('admin:detail.meta.submitted')} </dt><dd className="inline tabular-nums">{formatDate(detail.submittedAt)}</dd></div>
-            <div><dt className="inline">{t('admin:reviewWorkspace.reference')} </dt><dd title={detail.id} className="inline tabular-nums">{detail.id.slice(0, 8)}</dd></div>
           </dl>
         </header>
       ) : (
@@ -281,7 +280,7 @@ export default function AdminQualificationDetailPage({
         </div>
       )}
       {!isApproval && (
-        <div className="mt-5">
+        <div className={embedded ? 'mt-2' : 'mt-5'}>
           <ClaimBar
             current={claim.current}
             canClaim={claim.canClaim}

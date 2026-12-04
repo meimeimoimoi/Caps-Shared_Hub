@@ -112,18 +112,18 @@ export function AiScreeningTab({
 
   return (
     <div className="space-y-6">
-      <section className="paper p-5">
+      <section className="border-border border-b pb-4">
         <div className="para-ai">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-h2">{t('detail.aiScreening.results')}</h2>
+              <h2 className="text-fg-strong text-base font-semibold">{t('detail.aiScreening.results')}</h2>
               <HelpTip label={t('detail.aiScreening.helpLabel')}>
                 {t('detail.aiScreening.help')}
               </HelpTip>
               <span className="badge-ai">{t('detail.aiScreening.suggestionBadge')}</span>
               <span
                 className={cn(
-                  'rounded-full px-2.5 py-0.5 text-xs font-semibold',
+                  'rounded-full px-2 py-0.5 text-xs font-medium',
                   runStatusTone[screening.status]
                 )}
               >
@@ -135,15 +135,15 @@ export function AiScreeningTab({
                 type="button"
                 disabled={busy}
                 onClick={() => void onRetry()}
-                className="btn btn-press btn-secondary inline-flex items-center gap-1.5 text-sm"
+                className="border-border-control text-text-strong hover:bg-accent-soft inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
               >
-                <RotateCcw size={14} aria-hidden="true" />
+                <RotateCcw size={13} aria-hidden="true" />
                 {t('detail.aiScreening.retry')}
               </button>
             )}
           </div>
 
-          <div className="text-fg-muted mt-2 flex flex-wrap gap-x-6 gap-y-1 text-xs">
+          <div className="text-fg-muted mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs">
             <span className="num">
               {t('detail.aiScreening.runMeta', {
                 submission: screening.submissionNumber,
@@ -161,24 +161,24 @@ export function AiScreeningTab({
           </div>
 
           {screening.status === 'RUNNING' && (
-            <p className="bg-surface-muted text-text mt-3 flex items-center gap-2 rounded-md px-3 py-2 text-sm">
-              <Clock size={15} aria-hidden="true" className="shrink-0" />
+            <p className="bg-surface-muted text-text mt-3 flex items-center gap-2 rounded-md px-3 py-2 text-xs">
+              <Clock size={14} aria-hidden="true" className="shrink-0" />
               {t('detail.aiScreening.runningNotice')}
             </p>
           )}
           {screening.status === 'FAILED' && (
-            <p className="border-danger/30 bg-danger/10 text-danger mt-3 flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
-              <TriangleAlert size={15} aria-hidden="true" className="shrink-0" />
+            <p className="border-danger/30 bg-danger/10 text-danger mt-3 flex items-center gap-2 rounded-md border px-3 py-2 text-xs">
+              <TriangleAlert size={14} aria-hidden="true" className="shrink-0" />
               {t('detail.aiScreening.failedNotice')}
             </p>
           )}
           {screening.status === 'SKIPPED' && (
-            <p className="bg-surface-muted text-text-muted mt-3 rounded-md px-3 py-2 text-sm">
+            <p className="bg-surface-muted text-text-muted mt-3 rounded-md px-3 py-2 text-xs">
               {t('detail.aiScreening.skippedNotice')}
             </p>
           )}
 
-          <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
             <span>
               {t('detail.aiScreening.checked', {
                 count: screening.checkedFileCount,
@@ -186,7 +186,7 @@ export function AiScreeningTab({
             </span>
             {screening.openPointCount > 0 && (
               <span className="text-warning inline-flex items-center gap-1.5 font-medium">
-                <TriangleAlert size={14} aria-hidden="true" />
+                <TriangleAlert size={13} aria-hidden="true" />
                 {t('detail.aiScreening.flags', {
                   count: screening.openPointCount,
                 })}
@@ -204,7 +204,7 @@ export function AiScreeningTab({
 
       <section aria-labelledby="screening-points-heading" className="space-y-3">
         <div className="flex items-center gap-1.5">
-          <h3 id="screening-points-heading" className="text-fg-strong font-semibold">
+          <h3 id="screening-points-heading" className="text-fg-strong text-sm font-semibold">
             {t('detail.aiScreening.pointsTitle')}
           </h3>
           <HelpTip label={t('detail.aiScreening.pointsTitle')}>
@@ -217,7 +217,7 @@ export function AiScreeningTab({
             {t('detail.aiScreening.noPoints')}
           </p>
         ) : (
-          <ul className="space-y-3">
+          <ul className="divide-border divide-y">
             {screening.points.map((point) => {
               const docKey = findDocKey(point.evidenceId)
               const isOpen = point.status === 'OPEN'
@@ -227,10 +227,10 @@ export function AiScreeningTab({
                 <li
                   key={point.id}
                   className={cn(
-                    'rounded-lg border p-4',
+                    'py-4',
                     isOpen
-                      ? 'border-warning/40 bg-warning/5'
-                      : 'border-border bg-surface'
+                      ? 'text-text-strong'
+                      : 'text-text-muted'
                   )}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -262,7 +262,7 @@ export function AiScreeningTab({
                         <button
                           type="button"
                           onClick={() => onOpenDocument(docKey)}
-                          className="text-text-strong inline-flex items-center gap-1 text-xs font-medium underline underline-offset-4"
+                          className="text-text-muted hover:bg-accent-soft hover:text-accent-text inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent"
                         >
                           <Eye size={13} aria-hidden="true" />
                           {t('detail.documents.view')}
@@ -319,7 +319,7 @@ export function AiScreeningTab({
                                   value
                                 )
                             }}
-                            className="border-border-control bg-paper text-text-strong ml-2 rounded-md border px-2 py-1 text-xs"
+                            className="border-border-control bg-paper text-text-strong ml-2 rounded-md border px-2 py-1 text-xs focus-visible:ring-accent/40 focus-visible:ring-2 focus-visible:outline-none"
                           >
                             <option value="">
                               {t('detail.aiScreening.chooseGroup')}
@@ -351,7 +351,7 @@ export function AiScreeningTab({
                         type="button"
                         disabled={busy}
                         onClick={() => startChecking(point.id)}
-                        className="btn btn-press btn-secondary bg-paper text-sm"
+                        className="bg-surface-muted text-text-strong hover:bg-accent-soft inline-flex min-h-9 items-center rounded-md px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
                       >
                         {t('detail.aiScreening.markChecked')}
                       </button>
@@ -359,7 +359,7 @@ export function AiScreeningTab({
                         type="button"
                         disabled={busy}
                         onClick={() => void onUseForSupplement(point)}
-                        className="btn btn-press btn-ghost text-sm"
+                        className="text-accent-text hover:bg-accent-soft inline-flex min-h-9 items-center rounded-md px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
                       >
                         {t('detail.aiScreening.useForSupplement')}
                       </button>
@@ -376,7 +376,7 @@ export function AiScreeningTab({
                           value={reasonDraft}
                           onChange={(e) => setReasonDraft(e.target.value)}
                           placeholder={t('detail.aiScreening.reasonPlaceholder')}
-                          className="border-border-control bg-paper text-text mt-1 block w-full resize-y rounded-md border px-3 py-2 text-sm"
+                          className="border-border-control bg-paper text-text mt-1 block w-full resize-y rounded-md border px-3 py-2 text-sm focus-visible:ring-accent/40 focus-visible:ring-2 focus-visible:outline-none"
                         />
                       </label>
                       {reasonError && (
@@ -387,7 +387,7 @@ export function AiScreeningTab({
                           type="button"
                           disabled={busy}
                           onClick={() => void submitChecked(point.id)}
-                          className="btn btn-press btn-primary text-sm"
+                          className="bg-accent text-paper hover:bg-accent-hover inline-flex min-h-8 items-center rounded-md px-3 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:opacity-40"
                         >
                           {t('detail.aiScreening.confirmChecked')}
                         </button>
@@ -395,7 +395,7 @@ export function AiScreeningTab({
                           type="button"
                           disabled={busy}
                           onClick={() => setCheckingPointId(null)}
-                          className="btn btn-press btn-ghost text-sm"
+                          className="text-text-muted hover:bg-surface-muted hover:text-text-strong inline-flex min-h-8 items-center rounded-md px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
                         >
                           {t('detail.aiScreening.cancelAction')}
                         </button>
@@ -425,7 +425,7 @@ export function AiScreeningTab({
 
       <section aria-labelledby="extracted-facts-heading" className="space-y-3">
         <div className="flex items-center gap-1.5">
-          <h3 id="extracted-facts-heading" className="text-fg-strong font-semibold">
+          <h3 id="extracted-facts-heading" className="text-fg-strong text-sm font-semibold">
             {t('detail.aiScreening.extractedTitle')}
           </h3>
           <HelpTip label={t('detail.aiScreening.extractedTitle')}>
