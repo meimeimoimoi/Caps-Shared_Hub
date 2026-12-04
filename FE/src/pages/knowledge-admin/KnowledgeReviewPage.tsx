@@ -9,6 +9,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { CheckCheck, ExternalLink, Eye, Info } from 'lucide-react'
 import { RAIL_DOCUMENT } from '@/lib/constants'
 import { DecisionBar } from '@/components/ui/actions/decision-bar'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Modal } from '@/components/ui/feedback/modal'
 import { Toast } from '@/components/ui/feedback/toast'
 import { ToolHeader } from '@/components/ui/layout/tool-header'
@@ -372,13 +373,20 @@ function ReviewWorkspace({
         secondary={
           // Ingestion re-parses uploads only (REPROCESS_UPLOAD_ONLY)
           !review.crawled && (
-            <button
-              type="button"
-              onClick={() => setReprocessing(true)}
-              className="btn btn-press btn-secondary"
-            >
-              Yêu cầu bóc tách lại
-            </button>
+            <span className="inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setReprocessing(true)}
+                className="btn btn-press btn-secondary"
+              >
+                Yêu cầu bóc tách lại
+              </button>
+              <HelpTip label="Khi nào nên bóc tách lại">
+                Chạy lại đúng file đã tải lên nên chỉ có tác dụng khi lần trước
+                lỗi tạm thời hoặc bộ bóc tách đã được cập nhật. Nếu file sai,
+                hãy từ chối và tải file khác.
+              </HelpTip>
+            </span>
           )
         }
         primary={{
