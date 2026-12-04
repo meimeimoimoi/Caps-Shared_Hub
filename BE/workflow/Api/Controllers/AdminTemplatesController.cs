@@ -59,7 +59,11 @@ public sealed class AdminTemplatesController(ICurrentUser currentUser) : Control
     /// published versions.
     /// </remarks>
     /// <response code="200">The saved draft version.</response>
-    /// <response code="400">TEMPLATE_INVALID (code or name missing) or FIELD_SCHEMA_INVALID.</response>
+    /// <response code="400">
+    /// TEMPLATE_INVALID (code or name missing) or FIELD_SCHEMA_INVALID: not a list of fields, or a field breaks a rule
+    /// (unknown fillMode/semanticRole, a role on two fields, a computed field without a valid formula, a formula reading
+    /// an unknown field or a loop, a select without options, min above max), or LEGAL_METADATA_INVALID.
+    /// </response>
     /// <response code="403">Missing the KnowledgeManage permission.</response>
     [HttpPost]
     public async Task<IActionResult> Save(

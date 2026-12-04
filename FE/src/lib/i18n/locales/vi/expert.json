@@ -16,9 +16,11 @@
       "processing": "Đang chuyển",
       "failed": "Chuyển lỗi, sẽ thử lại",
       "accountNeeded": "Cần tài khoản khác",
-      "held": "Tạm giữ để rà soát",
-      "holding": "Chuyển được từ {{date}}",
-      "waiting": "Chờ chuyển khoản"
+      "held": "Tạm dừng để rà soát",
+      "holding": "Tạm giữ đến {{date}}",
+      "due": "Dự kiến nhận trước {{date}}",
+      "waiting": "Đang chờ chuyển khoản",
+      "needsVerifiedAccount": "Chờ xác minh tài khoản"
     }
   },
   "incomeDemoNotice": "Số liệu minh họa dành cho chế độ demo.",
@@ -241,7 +243,7 @@
   "awaitingResponse": "Chờ phản hồi",
   "overdue": "Quá hạn",
   "declineEffect": "Case sẽ đóng ở trạng thái chuyên gia từ chối và khách hàng được hoàn toàn bộ phí. Từ chối trước khi nhận case không bị ghi nhận vi phạm.",
-  "dueSoon": "Sắp đến hạn",
+  "dueSoon": "Sắp hết hạn",
   "filterLoadedCases": "Lọc hồ sơ đã tải",
   "anOverdueCaseNeedsYourAttention": "Một hồ sơ quá hạn cần bạn xử lý",
   "openOverdueCase": "Mở hồ sơ quá hạn",
@@ -362,7 +364,6 @@
       "location": "Thành phố hoặc tỉnh.",
       "years": "Theo hồ sơ đã được duyệt; liên hệ quản trị viên nếu cần sửa.",
       "bio": "Bạn rà soát loại hồ sơ nào và khách hàng nhận được gì.",
-      "expertise": "Ngăn cách bằng dấu phẩy.",
       "highlights": "Mỗi dòng một thành tích."
     },
     "errors": {
@@ -526,7 +527,6 @@
   "detailsFor": "Xem chi tiết: {{title}}",
   "overdueStatus": "Quá hạn · {{status}}",
   "overdueDeadline": "Quá hạn: {{kind}}",
-  "dueSoon": "Sắp hết hạn",
   "urgentCases_one": "{{count}} hồ sơ cần bàn giao gấp",
   "urgentCases_other": "{{count}} hồ sơ cần bàn giao gấp",
   "filteredBy": "Lọc theo {{status}}",
@@ -708,6 +708,8 @@
       "EVIDENCE_REQUIRED": "Chọn một tệp để tải lên.",
       "EVIDENCE_TOO_LARGE": "Tệp phải nhỏ hơn 10 MB.",
       "EVIDENCE_INVALID_TYPE": "Chỉ nhận tệp PDF, PNG hoặc JPG.",
+      "EVIDENCE_DUPLICATE": "Tệp này đã được tải lên cho dịch vụ; dùng \"Gắn thêm năng lực\" ở tệp đã có thay vì tải lại.",
+      "COMPETENCY_NOT_REQUESTED": "Năng lực này không được yêu cầu bổ sung.",
       "EVIDENCE_LIMIT": "Đã đạt số tài liệu tối đa cho dịch vụ này.",
       "EVIDENCE_LOCKED": "Minh chứng đã nộp không thể xóa hoặc bỏ năng lực đã gắn.",
       "QUALIFICATION_LOCKED": "Hồ sơ không ở bước nhận minh chứng; tải lại trang.",
@@ -758,8 +760,11 @@
       }
     },
     "evidence": {
+      "supplementRequested": "Cần bổ sung",
+      "supplementNote": "Người đánh giá yêu cầu bổ sung: {{note}}",
+      "lockedCompetency": "Năng lực này không được yêu cầu bổ sung nên đã khóa.",
       "title": "Minh chứng năng lực",
-      "help": "Mỗi tài liệu gắn với một hoặc nhiều năng lực; một tài liệu dùng được cho nhiều năng lực. Nhận PDF, JPG, PNG (tối đa 10 MB) hoặc đường dẫn công khai. Không bắt buộc đủ 5 năng lực; người đánh giá có thể yêu cầu bổ sung.",
+      "help": "Gate 1 đã xác nhận bạn đủ điều kiện làm chuyên gia; bước này chứng minh bạn làm tốt dịch vụ này qua sản phẩm thực tế. Tài liệu đã nộp ở hồ sơ đăng ký có thể gắn lại ở đây, không cần tải lên lần nữa. Mỗi tài liệu gắn với một hoặc nhiều năng lực; một tài liệu dùng được cho nhiều năng lực. Nhận PDF, JPG, PNG (tối đa 10 MB) hoặc đường dẫn công khai. Không bắt buộc đủ 5 năng lực; người đánh giá có thể yêu cầu bổ sung.",
       "mask": "Che thông tin khách hàng (tên, mã số thuế, số tiền nếu cần) trước khi tải lên.",
       "newRequired": "Lần đăng ký lại sau khi chưa đạt: cần ít nhất một minh chứng mới cho: {{names}}.",
       "competencies": "Các năng lực",
@@ -778,6 +783,7 @@
       "tiedTitle": "Minh chứng của năng lực này",
       "none": "Chưa có minh chứng cho năng lực này.",
       "others": "Minh chứng đã gửi cho năng lực khác ({{count}})",
+      "fromApplication": "Dùng tài liệu từ hồ sơ đăng ký ({{count}})",
       "description": "Mô tả ngắn (không bắt buộc)",
       "descriptionPlaceholder": "Minh chứng trên cho thấy bạn đã làm gì cho năng lực này",
       "saveDescription": "Lưu mô tả"
@@ -905,6 +911,11 @@
     "removeTitle": "Xóa tài khoản {{account}}?",
     "removeBody": "Các lệnh chi đã tạo vẫn giữ thông tin tài khoản này. Nếu đây là tài khoản mặc định, tài khoản mới nhất còn lại sẽ thành mặc định.",
     "removeConfirm": "Xóa tài khoản",
+    "editLabel": "Chỉnh sửa tài khoản {{account}}",
+    "editTitle": "Chỉnh sửa tài khoản nhận tiền",
+    "updated": "Đã cập nhật tài khoản, đang chờ xác minh",
+    "reverify": "Xác minh lại",
+    "confirm": "Xác nhận",
     "duplicate": "Tài khoản này đã được liên kết.",
     "limit": "Chỉ liên kết được tối đa {{count}} tài khoản.",
     "invalid": "Thông tin tài khoản chưa đúng. Kiểm tra số tài khoản (6–19 chữ số) và tên chủ tài khoản.",
@@ -914,6 +925,10 @@
       "UNVERIFIED": "Chờ xác minh",
       "VERIFIED": "Đã xác minh",
       "REJECTED": "Bị từ chối"
-    }
+    },
+    "checkTitle": "Kiểm tra lại số tài khoản",
+    "checkBody": "Tiền sẽ được chuyển vào đúng tài khoản này. Vui lòng kiểm tra từng chữ số và tên chủ tài khoản trước khi lưu.",
+    "edit": "Sửa lại",
+    "confirmSave": "Đúng, lưu tài khoản"
   }
 }

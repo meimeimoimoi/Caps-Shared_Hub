@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   CreditCard,
   FileText,
+  Landmark,
   Lock,
   LayoutDashboard,
   Flag,
@@ -78,6 +79,8 @@ interface AdminLayoutProps extends ShellPageProps {
     | 'disputes'
     | 'expertReports'
     | 'escrow'
+    | 'bankAccounts'
+    | 'refundAccounts'
     | 'pricing'
     | 'users'
     | 'lockedAccounts'
@@ -98,8 +101,8 @@ interface AdminLayoutProps extends ShellPageProps {
   usersUnavailable?: boolean
   /** Payouts and refunds that failed and need a retry */
   payoutFailedCount?: number
-  /** Review-fee ranges have no backend yet */
-  pricingUnavailable?: boolean
+  /** Expert bank accounts waiting for verification */
+  bankAccountCount?: number
   /** The disputes queue is not open to this account */
   disputesUnavailable?: boolean
 }
@@ -115,7 +118,7 @@ export function AdminLayout({
   reportCount,
   usersUnavailable,
   payoutFailedCount,
-  pricingUnavailable,
+  bankAccountCount,
   disputesUnavailable,
   ...page
 }: AdminLayoutProps) {
@@ -213,6 +216,19 @@ export function AdminLayout({
           active: section === 'escrow',
           badge: payoutFailedCount,
         },
+        {
+          label: t('navigation.bankAccounts'),
+          icon: Landmark,
+          to: '/admin/bank-accounts',
+          active: section === 'bankAccounts',
+          badge: bankAccountCount,
+        },
+        {
+          label: t('navigation.refundAccounts'),
+          icon: Landmark,
+          to: '/admin/refund-accounts',
+          active: section === 'refundAccounts',
+        },
       ],
     },
     {
@@ -229,9 +245,6 @@ export function AdminLayout({
           label: t('navigation.pricing'),
           icon: Tag,
           to: '/admin/pricing',
-          lockedHint: pricingUnavailable
-            ? t('navigation.notConnected')
-            : undefined,
           active: section === 'pricing',
         },
         {
@@ -287,6 +300,8 @@ export function AdminLayout({
     '/admin/disputes',
     '/admin/expert-reports',
     '/admin/escrow',
+    '/admin/bank-accounts',
+    '/admin/refund-accounts',
     '/admin/pricing',
     '/admin/users',
     '/admin/users/locked',
@@ -398,6 +413,7 @@ export function RoleShell({
         <AppSidebar
           groups={groups}
           navigationLabel={t('common:navigation.admin')}
+          homeHref="/admin"
           navigationRef={desktopNavigation}
           onNavigationScroll={({ currentTarget }) => {
             if (currentTarget.clientHeight) sidebarScroll.desktop = currentTarget.scrollTop
@@ -415,6 +431,7 @@ export function RoleShell({
         <AppSidebar
           groups={groups}
           navigationLabel={t('common:navigation.admin')}
+          homeHref="/admin"
           navigationRef={drawerNavigation}
           onNavigationScroll={({ currentTarget }) => {
             if (currentTarget.clientHeight) sidebarScroll.drawer = currentTarget.scrollTop

@@ -80,6 +80,32 @@ public sealed partial class ReviewCase
         };
 
     /// <summary>
+    /// Which rule decided the split of a settled case, for the settlement statement; null for a normal completion
+    /// without any refund. Each code names one rule frozen at booking, so the client and the expert see why.
+    /// </summary>
+    public string? RefundReason() =>
+        Status switch
+        {
+            ReviewCaseStatus.Withdrawn => "CLIENT_WITHDREW",
+            ReviewCaseStatus.ExpertTimeout => "EXPERT_TIMEOUT",
+            // Accepted first, then given up: the expert withdrew (2 violation points)
+            ReviewCaseStatus.ExpertDeclined when AcceptedAt is not null => "EXPERT_WITHDREW",
+            // Closed by the system before an answer: the expert filled up or the service was suspended
+            ReviewCaseStatus.ExpertDeclined when DeclineReason == ExpertFull => "EXPERT_FULL",
+            ReviewCaseStatus.ExpertDeclined when DeclineReason == ServiceSuspended =>
+                "SERVICE_SUSPENDED",
+            ReviewCaseStatus.ExpertDeclined => "EXPERT_DECLINED",
+            ReviewCaseStatus.DeliveryOverdue => "NO_DELIVERY",
+            // The shares frozen at booking apply even when the client's own share is 0
+            ReviewCaseStatus.Terminated when TerminationReason == UserNonResponse =>
+                "CLIENT_NO_RESPONSE",
+            ReviewCaseStatus.Resolved when DisputeRefundPct > 0 => "DISPUTE_UPHELD",
+            _ when LateRefundPct >= 100 => "LATE_FULL_REFUND",
+            _ when LateRefundPct > 0 => "LATE_DELIVERY",
+            _ => null,
+        };
+
+    /// <summary>
     /// Moves an overdue case to its timeout status (used by the crons). Returns null when nothing is
     /// overdue, so a cron that runs twice changes nothing.
     /// </summary>

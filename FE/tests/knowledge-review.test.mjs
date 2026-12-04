@@ -85,7 +85,8 @@ test('a split upload waits for review; a file still parsing or failed is not rev
     summary({ hasContent: false, lastError: 'Scan unreadable' })
   )
   assert.equal(failed.failure?.kind, 'PARSE_FAILED')
-  assert.equal(failed.failure?.message, 'Scan unreadable')
+  // The raw English exception text is shown as a Vietnamese reason
+  assert.match(failed.failure?.message, /Không đọc được nội dung tệp/)
 })
 
 test('a second version is flagged as a new version', () => {
@@ -106,7 +107,7 @@ test('approved and indexed versions leave review; a failed index stays reachable
   )
   assert.equal(failed.stage, 'index')
   assert.equal(failed.failure?.kind, 'INDEX_FAILED')
-  assert.equal(failed.failure?.message, 'Qdrant down')
+  assert.match(failed.failure?.message, /chưa sẵn sàng/)
 })
 
 test('the pipeline counts come from the stats endpoint', () => {
@@ -204,7 +205,7 @@ test('a retired version shows as no longer used, with the reasons newest first',
   assert.equal(detail.versions[0].status, 'RETIRED')
   assert.deepEqual(
     detail.history.map((h) => h.text),
-    ['Ngừng sử dụng v2: Đã có văn bản thay thế', 'Yêu cầu bóc tách lại: Lỗi OCR']
+    ['Ngừng sử dụng phiên bản 2: Đã có văn bản thay thế', 'Yêu cầu bóc tách lại: Lỗi OCR']
   )
   assert.equal(detail.history[0].actor, 'admin-2')
 })

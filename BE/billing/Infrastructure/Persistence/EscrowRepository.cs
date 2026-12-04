@@ -26,4 +26,20 @@ public sealed class EscrowRepository(BillingDbContext db) : IEscrowRepository
             .Skip(skip)
             .Take(take)
             .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<CaseTransfer>> TransfersAsync(
+        IReadOnlyCollection<Guid> reviewCaseIds,
+        CancellationToken ct
+    ) =>
+        await db
+            .PayoutTransactions.AsNoTracking()
+            .Where(x => reviewCaseIds.Contains(x.Settlement.ReviewCaseId))
+            // Projected in SQL: the settlement is not loaded on the entity
+            .Select(x => new CaseTransfer(
+                x.Settlement.ReviewCaseId,
+                x.PayoutType,
+                x.Status,
+                x.CompletedAt
+            ))
+            .ToListAsync(ct);
 }

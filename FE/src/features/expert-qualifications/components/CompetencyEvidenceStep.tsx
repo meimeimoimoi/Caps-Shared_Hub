@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, CircleAlert, FileText, Link2, ShieldAlert, Trash2 } from 'lucide-react'
+import { Check, CircleAlert, FileText, Link2, LockKeyhole, ShieldAlert, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/actions/button'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { FileUploader } from '@/features/expert-registration/components/FileUploader'
@@ -43,19 +43,34 @@ export function CompetencyEvidenceStep({
   onError: (error: unknown) => void
 }) {
   const { t } = useTranslation('expert')
+  // More information requested: only the competencies the reviewer did not pass are open, with their note.
+  // A re-registration after FAIL has no decision of its own yet, so nothing is locked there
+  const requested =
+    data.status === 'NEED_MORE_INFORMATION' && data.competencies.length > 0
+      ? new Map(data.competencies.filter((c) => c.result !== 'PASS').map((c) => [c.code, c.note]))
+      : null
+  const isLocked = (c: string) => !!requested && !requested.has(c)
   const [code, setCode] = useState<CompetencyCode>(
-    () => (data.newEvidenceRequiredFor[0] as CompetencyCode | undefined) ?? 'C1'
+    () =>
+      ((requested ? [...requested.keys()][0] : data.newEvidenceRequiredFor[0]) as
+        | CompetencyCode
+        | undefined) ?? 'C1'
   )
   const [drafts, setDrafts] = useState<Partial<Record<CompetencyCode, string>>>({})
   const name = (c: string) => t(`qualifications.competencies.${c as CompetencyCode}`)
   const own = data.evidence.filter((e) => e.code === 'COMPETENCY')
+  // Gate 1 application files can be reused as competency evidence instead of uploading them again
+  const fromApplication = data.evidence.filter((e) => e.code !== 'COMPETENCY')
+  const isGate1File = (file: QualificationFile) => file.code !== 'COMPETENCY'
+  const preparing = !!submit
   const tiedTo = (c: string) => data.submitted.find((s) => s.code === c)?.evidenceIds ?? []
   const competenciesOf = (evidenceId: string) =>
     data.submitted.filter((s) => s.evidenceIds.includes(evidenceId)).map((s) => s.code)
   const covered = COMPETENCY_CODES.filter((c) => tiedTo(c).length > 0).length
   const busy =
     upload.isPending || addLink.isPending || tie.isPending || describe.isPending || remove.isPending || !!submit?.isPending
-  const files = own.filter((e) => tiedTo(code).includes(e.id))
+  const files = data.evidence.filter((e) => tiedTo(code).includes(e.id))
+  const reusable = fromApplication.filter((e) => !tiedTo(code).includes(e.id))
   const others = own.filter((e) => !tiedTo(code).includes(e.id))
   const savedText = data.submitted.find((s) => s.code === code)?.description ?? ''
   const text = drafts[code] ?? savedText
@@ -72,7 +87,8 @@ export function CompetencyEvidenceStep({
   const toggle = (file: QualificationFile, c: string, on: boolean) => {
     const current = competenciesOf(file.id)
     const next = on ? [...current, c] : current.filter((x) => x !== c)
-    if (next.length === 0) return
+    // Only a reused Gate 1 file can be untied from every competency; the expert's own files keep one
+    if (next.length === 0 && !isGate1File(file)) return
     void run(tie, { evidenceId: file.id, competencies: next })
   }
 
@@ -87,7 +103,7 @@ export function CompetencyEvidenceStep({
             <span className="truncate">{file.sourceUrl || file.fileName}</span>
             {isLink && <span className="shrink-0 rounded bg-[var(--ep-bg)] px-1.5 py-0.5 text-xs text-[var(--ep-muted)]">{t('qualifications.evidence.linkLabel')}</span>}
           </button>
-          {inOthers && (
+          {inOthers && !isLocked(code) && (
             <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => toggle(file, code, true)}>
               {t('qualifications.evidence.tieHere')}
             </Button>
@@ -116,8 +132,10 @@ export function CompetencyEvidenceStep({
               <legend className="sr-only">{t('qualifications.evidence.tieMore')}</legend>
               {COMPETENCY_CODES.map((c) => {
                 const on = tags.includes(c)
-                // A submitted file keeps the competencies it was reviewed under
-                const locked = on && (!file.canRemove || tags.length === 1)
+                // A submitted file keeps the competencies it was reviewed under; a reused Gate 1 file can be
+                // untied freely until the first submission
+                const untieable = isGate1File(file) ? preparing : file.canRemove && tags.length > 1
+                const locked = (on && !untieable) || isLocked(c)
                 return (
                   <label key={c} className="flex min-h-9 items-center gap-2">
                     <input type="checkbox" checked={on} disabled={locked} onChange={(e) => toggle(file, c, e.target.checked)} className="size-4" />
@@ -167,7 +185,11 @@ export function CompetencyEvidenceStep({
                       onClick={() => setCode(c)}
                       className={`flex min-h-14 w-full items-center gap-3 px-5 py-2.5 text-left text-sm ${active ? 'bg-[var(--ep-bg)] font-medium text-[var(--ep-ink)]' : 'text-[var(--ep-muted)]'}`}
                     >
-                      {count > 0 ? (
+                      {isLocked(c) ? (
+                        <LockKeyhole size={16} aria-hidden="true" className="shrink-0" />
+                      ) : requested ? (
+                        <CircleAlert size={16} aria-hidden="true" className="shrink-0 text-[var(--ep-warning)]" />
+                      ) : count > 0 ? (
                         <Check size={16} aria-hidden="true" className="shrink-0 text-[var(--ep-success)]" />
                       ) : required ? (
                         <CircleAlert size={16} aria-hidden="true" className="shrink-0 text-[var(--ep-danger)]" />
@@ -176,7 +198,11 @@ export function CompetencyEvidenceStep({
                       )}
                       <span className="min-w-0 flex-1">
                         <span className="block text-[var(--ep-ink)]">{name(c)}</span>
-                        <span className="block text-xs">{t('qualifications.evidence.fileCount', { count })}</span>
+                        <span className="block text-xs">
+                          {requested && !isLocked(c)
+                            ? t('qualifications.evidence.supplementRequested')
+                            : t('qualifications.evidence.fileCount', { count })}
+                        </span>
                       </span>
                     </button>
                   </li>
@@ -209,7 +235,15 @@ export function CompetencyEvidenceStep({
             </HelpTip>
           </div>
 
-          {data.canUpload && (
+          {requested?.has(code) && (
+            <p role="note" className="rounded-lg border border-[var(--ep-warning)] p-3 text-sm text-[var(--ep-ink)]">
+              {t('qualifications.evidence.supplementNote', { note: requested.get(code) })}
+            </p>
+          )}
+          {isLocked(code) && (
+            <p className="text-sm text-[var(--ep-muted)]">{t('qualifications.evidence.lockedCompetency')}</p>
+          )}
+          {data.canUpload && !isLocked(code) && (
             <FileUploader
               id={`competency-${code}`}
               categoryLabel={name(code)}
@@ -243,6 +277,14 @@ run(addLink, { url, competencies: [code] })
                 <ul className="mt-1 divide-y divide-[var(--ep-line)]">{others.map((f) => fileRow(f, true))}</ul>
               </details>
             )}
+            {reusable.length > 0 && (
+              <details className="mt-3 text-sm">
+                <summary className="cursor-pointer text-[var(--ep-accent-text)]">
+                  {t('qualifications.evidence.fromApplication', { count: reusable.length })}
+                </summary>
+                <ul className="mt-1 divide-y divide-[var(--ep-line)]">{reusable.map((f) => fileRow(f, true))}</ul>
+              </details>
+            )}
           </div>
 
           <div>
@@ -254,7 +296,7 @@ run(addLink, { url, competencies: [code] })
               rows={4}
               maxLength={1000}
               value={text}
-              disabled={busy}
+              disabled={busy || isLocked(code)}
               onChange={(e) => setDrafts((d) => ({ ...d, [code]: e.target.value }))}
               placeholder={t('qualifications.evidence.descriptionPlaceholder')}
               className="mt-1.5 w-full resize-y rounded-lg border border-[var(--ep-border)] bg-[var(--ep-bg)] px-3 py-2 text-sm"
@@ -264,7 +306,7 @@ run(addLink, { url, competencies: [code] })
               <Button
                 variant="outline"
                 className="min-h-11"
-                disabled={busy || text === savedText}
+                disabled={busy || text === savedText || isLocked(code)}
                 onClick={() =>
                   void run(describe, { code, text }).then(
                     (saved) => saved && setDrafts(({ [code]: _, ...rest }) => rest)

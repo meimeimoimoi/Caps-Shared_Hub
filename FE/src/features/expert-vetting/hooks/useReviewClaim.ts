@@ -45,6 +45,7 @@ export function useReviewClaim(gate: Gate, id: string, state?: ReviewClaimState)
   const who = (email: string | null) => email ?? t('claim.someone')
   const text = (e: ReviewClaimEvent) => {
     if (e.action === 'RELEASE') return t('claim.history.release')
+    if (e.action === 'ASSIGN') return t('claim.history.assign', { holder: who(e.holderEmail) })
     if (e.action === 'REASSIGN')
       return t('claim.history.reassign', { holder: who(e.holderEmail), reason: e.reason ?? '' })
     return e.previousHolderUserId

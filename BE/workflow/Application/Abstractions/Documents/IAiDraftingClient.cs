@@ -8,7 +8,18 @@ public sealed record AiDraftRequest(
     string SnapshotDataJson,
     string? TemplateSchemaJson,
     DateOnly PeriodStart,
-    DateOnly PeriodEnd
+    DateOnly PeriodEnd,
+    AiTemplateContext? TemplateContext = null
+);
+
+/// <summary>What the admin declared about the template, so the AI does not infer the form's purpose or legal setting.</summary>
+public sealed record AiTemplateContext(
+    string Name,
+    string? Description,
+    int TaxYear,
+    string? Purpose,
+    IReadOnlyList<string> Topics,
+    IReadOnlyList<string> AnchorDocuments
 );
 
 /// <summary>Structured grounding or integrity issue returned by the Python AI drafting service.</summary>

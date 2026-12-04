@@ -25,6 +25,8 @@ export interface SidebarGroup {
 interface AppSidebarProps {
   groups: SidebarGroup[]
   navigationLabel: string
+  /** Where the logo leads; staff layouts pass their workspace home */
+  homeHref?: string
   collapsed?: boolean
   badgeVariant?: 'accent' | 'muted'
   onToggleCollapse?: () => void
@@ -38,6 +40,7 @@ interface AppSidebarProps {
 export function AppSidebar({
   groups,
   navigationLabel,
+  homeHref = '/',
   collapsed = false,
   badgeVariant = 'accent',
   onToggleCollapse,
@@ -53,7 +56,7 @@ export function AppSidebar({
       <div className="mb-9 flex shrink-0 items-center gap-2 px-1">
         {/* Logo links to the landing page. Two stacked logos crossfade with the sidebar width (sidebar-rail) */}
         <Link
-          to="/"
+          to={homeHref}
           onClick={onNavigate}
           aria-label={t('navigation.home')}
           className="rounded-control relative h-11 min-w-0 flex-1 overflow-hidden transition-opacity hover:opacity-85"

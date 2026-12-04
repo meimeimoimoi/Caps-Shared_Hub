@@ -33,8 +33,13 @@ public sealed class GetReviewCaseHandler(
             reviewCase,
             query.UserId,
             questions,
-            uploaded ? null : source?.Content,
-            uploaded ? OpenSourceFileHandler.FileNameOf(source!.Content) : null
+            source?.DraftContent(),
+            uploaded ? OpenSourceFileHandler.FileNameOf(source!.Content) : null,
+            // Only a settled case has a statement; its date is the last status change
+            reviewCase.Outcome()
+                is null
+                ? null
+                : await cases.FindLastStatusAtAsync(reviewCase.Id, ct)
         );
     }
 }

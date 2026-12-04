@@ -143,6 +143,40 @@ public sealed class DocumentHandlerTests
         Assert.Equal([1, 2], new[] { first.VersionNo, second.VersionNo });
     }
 
+    [Theory]
+    [InlineData("""{"rate":"150"}""", true)]
+    [InlineData("""{"kind":"Tập đoàn"}""", true)]
+    [InlineData("""{"rate":"20","kind":"Khác"}""", false)]
+    public async Task Snapshot_is_checked_against_the_pinned_template_fields(
+        string data,
+        bool rejected
+    )
+    {
+        var store = new Store
+        {
+            PinnedSchema = """
+                [{"id":"rate","label":"Thuế suất","type":"money","min":0,"max":100},
+                 {"id":"kind","label":"Loại hình","type":"select","options":["Nhỏ","Khác"]}]
+                """,
+        };
+        var doc = store.AddDocument(Owner);
+        doc.Metadata = $$"""{"templateVersionId":"{{store.PinnedVersionId}}"}""";
+
+        var save = Snapshot(store).HandleAsync(new(doc.Id, Owner, data), default);
+
+        if (rejected)
+        {
+            var e = await Assert.ThrowsAsync<AppException>(() => save);
+            Assert.Equal("INPUT_INVALID", e.Code);
+            Assert.Empty(store.Snapshots);
+        }
+        else
+        {
+            await save;
+            Assert.Single(store.Snapshots);
+        }
+    }
+
     [Fact]
     public async Task Snapshot_rejects_data_that_is_not_json()
     {
@@ -338,7 +372,10 @@ public sealed class DocumentHandlerTests
         public Task<string?> GetTemplateFieldSchemaAsync(
             Guid templateVersionId,
             CancellationToken ct = default
-        ) => Task.FromResult<string?>(null);
+        ) => Task.FromResult(templateVersionId == PinnedVersionId ? PinnedSchema : null);
+
+        public Guid PinnedVersionId { get; } = Guid.NewGuid();
+        public string? PinnedSchema { get; set; }
 
         public Task AddAsync(Document document, CancellationToken ct = default)
         {

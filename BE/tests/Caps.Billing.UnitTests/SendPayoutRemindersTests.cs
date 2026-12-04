@@ -1,4 +1,5 @@
 using Caps.Billing.Application.Abstractions;
+using Caps.Billing.Application.DTOs.Responses;
 using Caps.Billing.Application.Features.Payouts;
 using Caps.Billing.Domain;
 using Caps.Common.Application;
@@ -106,6 +107,18 @@ public sealed class SendPayoutRemindersTests
         );
     }
 
+    // The job looks for the day's summary row to skip a rerun, so a reminder-only day must leave one too
+    [Fact]
+    public async Task A_reminder_day_always_leaves_a_summary()
+    {
+        var run = new Run(Payout(NoAccount, holdEnds: new(2026, 12, 7, 8, 0, 0, Vn))); // day 7 only
+
+        await run.SendAsync();
+
+        Assert.Single(run.Outbox.Sent);
+        Assert.Single(run.Outbox.Digests);
+    }
+
     [Fact]
     public async Task Nothing_ready_sends_no_summary()
     {
@@ -179,6 +192,10 @@ public sealed class SendPayoutRemindersTests
 
         public Task<IReadOnlyList<PayoutTransaction>> ListUnsentForAsync(
             Guid recipientUserId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<PayoutRecipientResponse>> ListRecipientsAsync(
             CancellationToken ct
         ) => throw new NotSupportedException();
 

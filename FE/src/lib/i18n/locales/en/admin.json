@@ -29,6 +29,8 @@
     "operations": "Operations",
     "complaints": "Complaints",
     "payouts": "Payouts",
+    "bankAccounts": "Payout account verification",
+    "refundAccounts": "Refund accounts",
     "pricing": "Pricing Framework",
     "system": "System",
     "accounts": "Accounts",
@@ -47,7 +49,12 @@
     "title": "Locked accounts",
     "help": "Accounts that are locked, with the lock reason and the owner's explanation. Explained ones come first. Unlock with a reason if you agree; to keep the lock, reply to the user by email.",
     "filter": "Show",
-    "filters": { "all": "All", "waiting": "Waiting for review", "answered": "Answered", "silent": "Not explained" },
+    "filters": {
+      "all": "All",
+      "waiting": "Waiting for review",
+      "answered": "Answered",
+      "silent": "Not explained"
+    },
     "loading": "Loading…",
     "none": "No accounts are locked.",
     "appealed": "Appeal waiting",
@@ -176,7 +183,7 @@
     "field": "Field",
     "allFields": "All fields",
     "table": {
-      "expert": "Expert",
+      "owner": "Expert",
       "field": "Field",
       "serviceStatus": "Service Status",
       "reviewFee": "Price per request",
@@ -186,7 +193,6 @@
     },
     "noResults": "No Expert matches the filter.",
     "drawer": {
-      "viewApplication": "View application",
       "suspend": "Suspend service",
       "resume": "Resume service",
       "info": "Details",
@@ -661,7 +667,7 @@
       "expertIdInvalid": "Enter the expert's account ID (a GUID).",
       "fee": "Platform fee (%)",
       "releaseSummary": "The expert gets {{expert}}, the platform fee is {{fee}} (rounded down). A payout is created, waiting for the transfer.",
-      "refundSummary": "{{amount}} goes back to the client's credit wallet. No bank transfer is made.",
+      "refundSummary": "{{amount}} goes back to the client by bank transfer: the refund joins the payout queue to be sent by hand.",
       "confirmRelease": "Confirm payout",
       "confirmRefund": "Confirm refund",
       "cancel": "Cancel",
@@ -804,16 +810,62 @@
   },
   "pricing": {
     "title": "Service pricing",
+    "overview": {
+      "intro": "One place for the shared range set on the expert policy page, the platform's percent per service, and the experts pricing outside the range.",
+      "rangeTitle": "Shared price range",
+      "rangeUpdated": "Updated {{at}}",
+      "rangeDefault": "Using the policy's default values",
+      "rangeManage": "Edit in Expert policy",
+      "servicesTitle": "By service",
+      "servicesHelp": "Every catalog service with its platform fee and how many experts are accepting. Open Platform fees to change the platform's cut.",
+      "col": {
+        "service": "Service",
+        "platform": "Platform fee",
+        "range": "Shared range",
+        "accepting": "Experts accepting",
+        "outside": "Outside range"
+      },
+      "platformNotSet": "Not set",
+      "empty": "No service in the catalog yet. Set a platform fee for a service to open it for expert pricing.",
+      "outsideTitle": "Experts pricing outside the range",
+      "outsideHelp": "Experts priced below the minimum or above the maximum of the shared range; their current price still applies until they change it.",
+      "outsideEmpty": "No expert is pricing outside the range.",
+      "outsideBelow": "Below the minimum",
+      "outsideAbove": "Above the maximum",
+      "outsideCol": {
+        "expert": "Expert",
+        "service": "Service",
+        "fee": "Price",
+        "position": "Position"
+      },
+      "platformManage": "Open Platform fees",
+      "expertsManage": "Open Manage experts",
+      "noAccess": "This account does not have access to expert pricing yet."
+    },
     "aiBilling": {
       "title": "Charge credits for AI",
-      "help": "On: AI chat and AI drafting use each person's free uses, then credits from their wallet. Off: everyone uses AI free, without limit. Applies from the next use.",
+      "help": "On: AI chat and AI drafting charge credits from the wallet; with free uses enabled, each person uses their free quota first. Off: everyone uses AI free, without limit. Applies from the next use.",
       "on": "On",
       "off": "Off",
       "default": "Following the server setting",
       "updated": "Updated {{at}}",
       "saved": "AI charging is on.",
       "savedOff": "AI charging is off; everyone uses AI free.",
-      "failed": "The switch could not be saved. Please try again."
+      "failed": "The switch could not be saved. Please try again.",
+      "freeQuotaEnabled": "Use free quota",
+      "freeQuotaEnabledHelp": "AI chat only. Each account gets free questions once before credits are charged.",
+      "initialFreeQuota": "Free questions",
+      "initialFreeQuotaHelp": "Total free AI chat questions granted once per account; it does not reset.",
+      "chatCreditCost": "Cost per answer",
+      "chatCreditCostHelp": "Credits are captured when the AI finishes answering. Clarification questions and errors are refunded.",
+      "draftCreditCost": "Cost per draft",
+      "draftCreditCostHelp": "Credits are captured when AI draft generation succeeds. Failed drafts are refunded.",
+      "quotaSuffix": "questions",
+      "creditSuffix": "credits",
+      "save": "Save settings",
+      "saving": "Saving...",
+      "savedConfig": "AI quota and costs saved.",
+      "invalid": "Quota and costs must be non-negative whole numbers."
     },
     "tabsLabel": "Pricing settings",
     "tabs": {
@@ -879,7 +931,7 @@
       "offSale": "Off sale",
       "recommended": " · recommended",
       "note": "Price changes apply to new top-ups only; purchased credits stay as they are.",
-      "aiFree": "The AI assistant, drafting and draft export are free with no usage limit. Credits only pay for hiring experts."
+      "aiNote": "The \"Charge credits for AI\" card above controls AI charging. Credits pay for hiring experts and, when enabled, AI usage."
     },
     "package": {
       "edit": "Edit {{name}}",
@@ -1652,6 +1704,7 @@
       "claim": "Claimed the review",
       "claimAfterExpiry": "Claimed the review after {{previous}}'s hold expired",
       "release": "Returned the review to the queue",
+      "assign": "Assigned to {{holder}}, who reviewed Gate 1",
       "reassign": "Handed the review to {{holder}}: {{reason}}"
     },
     "errors": {
@@ -1777,7 +1830,7 @@
     "limitReachedHint": "This expert has used both excuses for the last 90 days; this request can only be declined."
   },
   "payouts": {
-    "title": "Payouts to experts",
+    "title": "Payouts to experts and refunds to clients",
     "filter": "Status",
     "all": "All",
     "empty": "No payouts yet.",
@@ -1824,11 +1877,24 @@
       "historyReleased": "Released"
     },
     "filters": {
-      "expert": "Expert",
       "from": "From",
       "to": "To",
       "minAmount": "Min amount",
-      "maxAmount": "Max amount"
+      "maxAmount": "Max amount",
+      "created": "Created",
+      "amount": "Amount",
+      "minShort": "From",
+      "maxShort": "To",
+      "clear": "Clear filters",
+      "kind": "Order type",
+      "recipient": "Recipient",
+      "searchRecipient": "Search by name or email",
+      "client": "client",
+      "clientNoAccount": "No account added yet",
+      "unsent_one": "{{count}} waiting",
+      "unsent_other": "{{count}} waiting",
+      "orders_one": "{{count}} order",
+      "orders_other": "{{count}} orders"
     },
     "banner": {
       "overdue": "{{count}} past the deadline ({{amount}})",
@@ -1846,7 +1912,8 @@
       "dueSoon": "Deadline {{date}} is near",
       "ready": "Ready to send, deadline {{date}}",
       "holding": "In the 7-day hold",
-      "waitingAccount": "Waiting for a verified expert account; the deadline starts once it is verified"
+      "waitingAccount": "Waiting for a verified expert account; the deadline starts once it is verified",
+      "waitingAccountClient": "Waiting for the client's verified account; the deadline counts from the check"
     },
     "history": {
       "title": "History ({{count}})",
@@ -1882,6 +1949,7 @@
       "channelAvailable": "The payOS payout channel is active; send it through payOS."
     },
     "manual": {
+      "qr": "VietQR code: scan with a banking app to prefill account, amount and note",
       "info": "View transfer details",
       "confirm": "Confirm transferred",
       "fail": "Report failed transfer",
@@ -1901,12 +1969,23 @@
     "export": {
       "from": "Paid from",
       "to": "Paid to",
-      "button": "Export paid CSV"
+      "button": "Export paid CSV",
+      "title": "Export transferred payouts",
+      "body": "Pick the transfer days to reconcile with the bank statement.",
+      "download": "Download CSV"
+    },
+    "noAccountClient": "The client has no default account yet",
+    "kind": {
+      "expertPayout": "Expert payout",
+      "clientRefund": "Client refund"
     }
   },
   "bankReview": {
+    "showQr": "Scan QR",
+    "hideQr": "Hide QR",
+    "qrHint": "Scan with a banking app to see the holder name, compare it with the expert name, then back out without paying",
     "title": "Verify payout accounts",
-    "help": "Money only goes to verified accounts. Enter the bank and account number in a banking app to see the real holder name, then compare it with the expert's registered name. Verify when they match, otherwise reject with a reason. Each account is reviewed once, and you cannot review your own.",
+    "help": "Only pay into verified accounts. Click “Scan QR” and scan it with a banking app: it fills in the bank and account number and shows the real holder name. Compare that name with the expert’s registered name, then back out without paying. Verify on a match, otherwise reject with a reason. Each account is reviewed once, and you cannot review your own account.",
     "filter": "Status",
     "all": "All",
     "empty": "No accounts.",
@@ -1923,6 +2002,15 @@
       "VERIFIED": "Verified",
       "REJECTED": "Rejected"
     },
+    "client": {
+      "title": "Verify refund accounts",
+      "help": "Accounts clients gave to get their case fee back. Enter the bank and account number in a banking app to see the real holder name; the account must be in the client's name. Verify when it matches, otherwise reject with a reason so the client gives another one.",
+      "empty": "No refund accounts.",
+      "col": {
+        "owner": "Client",
+        "holder": "Holder (as the client entered)"
+      }
+    },
     "verify": "Verify",
     "reject": "Reject",
     "reason": "Rejection reason",
@@ -1933,7 +2021,7 @@
     "errors": {
       "alreadyReviewed": "This account has already been verified or rejected.",
       "selfReview": "You cannot review your own account.",
-      "notFound": "Account not found; the expert may have removed it.",
+      "notFound": "Account not found; the owner may have removed it.",
       "reason": "Enter a rejection reason (up to 500 characters).",
       "sessionCheck": "Your session could not be checked; try again later."
     }

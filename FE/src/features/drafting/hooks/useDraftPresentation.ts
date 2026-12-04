@@ -34,6 +34,8 @@ const fieldKeys = {
   money: 'money',
   year: 'year',
   date: 'date',
+  select: 'select',
+  checkbox: 'checkbox',
 } as const
 const issueKeys = {
   required: 'validationRequired',
@@ -42,6 +44,9 @@ const issueKeys = {
   money: 'validationMoney',
   year: 'validationYear',
   date: 'validationDate',
+  option: 'validationOption',
+  min: 'validationMin',
+  max: 'validationMax',
 } as const
 const demoKeys = [
   'demoGenerationFree',
@@ -113,16 +118,20 @@ export function useDraftPresentation() {
     field: (value: string | undefined, field: SchemaField) =>
       !value
         ? t('notProvided')
-        : field.type === 'money' && /^\d+$/.test(value)
-          ? format.money(value, { currencyDisplay: 'code' })
-          : field.type === 'date'
-            ? format.dateOnly(value)
-            : value,
+        : field.type === 'checkbox'
+          ? t('checkboxChecked')
+          : field.type === 'money' && /^\d+$/.test(value)
+            ? format.money(value, { currencyDisplay: 'code' })
+            : field.type === 'date'
+              ? format.dateOnly(value)
+              : value,
     issue: (issue: InputIssue) =>
       issue.code === 'format' && issue.hint
         ? issue.hint
         : t(issueKeys[issue.code], {
             label: issue.label,
+            minimum:
+              issue.minimum === undefined ? '' : format.number(issue.minimum),
             maximum:
               issue.maximum === undefined ? '' : format.number(issue.maximum),
           }),
@@ -138,6 +147,8 @@ export function useDraftPresentation() {
       if (code === 'QUOTE_EXPIRED') return t('errorQuoteExpired')
       if (code === 'REVISION_CONFLICT') return t('errorConflict')
       if (code === 'INSUFFICIENT_CREDIT') return t('errorInsufficientCredit')
+      if (code === 'WORKFLOW_DRAFT_GENERATION_UNAVAILABLE')
+        return t('errorGenerationUnavailable')
       if (status === 401) return t('errorUnauthorized')
       if (status === 403) return t('errorForbidden')
       if (status === 404) return t('errorUnavailable')

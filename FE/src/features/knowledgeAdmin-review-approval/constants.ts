@@ -92,3 +92,25 @@ export const INDEX_RETRY_LIMIT = 3
 
 // ponytail: ngưỡng chờ rà soát do FE tạm đặt; đổi khi nhóm chốt SLA duyệt văn bản
 export const REVIEW_SLA_DAYS = 7
+
+/** Every ingestion status, for the store filter and rows past the pipeline */
+export const STORE_STATUS: Record<string, string> = {
+  PENDING: 'Chờ duyệt',
+  APPROVED: 'Đang index',
+  INDEX_FAILED: 'Index lỗi',
+  INDEXED: 'Đã index',
+  REJECTED: 'Từ chối',
+  EXPIRED: 'Hết hiệu lực',
+  REVOKED: 'Bị thu hồi',
+  ARCHIVED: 'Lưu trữ',
+}
+
+export const DOCUMENT_PAGE_SIZE = 20
+
+/** Lifecycle statuses an indexed document can be moved to */
+export const LIFECYCLE_STATUSES = [
+  'INDEXED',
+  'EXPIRED',
+  'REVOKED',
+  'ARCHIVED',
+] as const

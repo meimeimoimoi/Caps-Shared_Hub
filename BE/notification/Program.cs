@@ -29,6 +29,7 @@ builder.Services.AddCapsMessaging(
         x.AddConsumer<ExpertPayoutNoticeConsumer>();
         x.AddConsumer<PayoutDigestConsumer>();
         x.AddConsumer<ExpertBankAccountRejectedConsumer>();
+        x.AddConsumer<ClientRefundAccountRejectedConsumer>();
         x.AddConsumer<RealtimeChangedConsumer>();
         x.AddConsumer<ReviewCaseRequestedConsumer>();
         x.AddConsumer<ReviewCaseInfoRequestedConsumer>();
@@ -44,6 +45,9 @@ builder.Services.AddCapsMessaging(
         x.AddConsumer<ReviewCaseExtensionDecidedConsumer>();
         x.AddConsumer<ExpertExcuseRequestedConsumer>();
         x.AddConsumer<ExpertViolationRecordedConsumer>();
+        x.AddConsumer<ExpertApplicationSupplementedConsumer>();
+        x.AddConsumer<FinalApprovalAlertConsumer>();
+        x.AddConsumer<SuspensionAlertConsumer>();
         x.AddConsumer<AuditRecordedConsumer>();
     }
 );

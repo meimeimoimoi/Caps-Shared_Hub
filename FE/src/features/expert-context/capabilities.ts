@@ -11,9 +11,6 @@ export const CAPABILITY = {
 
 export type Capability = (typeof CAPABILITY)[keyof typeof CAPABILITY]
 
-/** Where an account without the needed capability is sent: its application and review progress. */
-export const EXPERT_APPLICATION_PATH = '/expert/application'
-
 /** Capabilities of the signed-in account; false until the context has loaded. */
 export function useCapabilities() {
   const { data } = useExpertContext()

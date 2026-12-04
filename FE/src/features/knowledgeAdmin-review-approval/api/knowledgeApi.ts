@@ -7,6 +7,7 @@ import {
   type UploadedDocumentDto,
 } from './uploadMappers'
 import {
+  errorText,
   toDocumentDetail,
   toDocumentReview,
   toKnowledgeDocument,
@@ -15,9 +16,10 @@ import {
   type DocumentSummaryDto,
   type KnowledgePipelineDto,
 } from './mappers'
-import type { QueueFilter } from '../constants'
+import { DOCUMENT_PAGE_SIZE, type QueueFilter } from '../constants'
 import type {
   ApproveInput,
+  MetadataInput,
   DocumentDetail,
   DocumentReview,
   KnowledgeDocument,
@@ -176,6 +178,84 @@ export async function getDocuments(
   return docs.filter((d) => d.stage === stage)
 }
 
+/** One server page of the store, optionally one status, as ingestion orders them */
+export async function getDocumentPage(
+  status: string | null,
+  page: number,
+  signal?: AbortSignal
+): Promise<{ items: KnowledgeDocument[]; total: number }> {
+  if (isKnowledgeDemo) {
+    const docs = (await fixtures()).mockDocuments
+    return { items: structuredClone(docs), total: docs.length }
+  }
+  const params = new URLSearchParams([
+    ...(status ? [['status', status]] : []),
+    ['page', String(page)],
+    ['pageSize', String(DOCUMENT_PAGE_SIZE)],
+  ])
+  const res = await api.get<Envelope<Page<DocumentSummaryDto>>>(DOCUMENTS, {
+    params,
+    signal,
+  })
+  return {
+    items: res.data.items.map(toKnowledgeDocument),
+    total: res.data.total,
+  }
+}
+
+/** Edits effective dates or lifecycle status; ingestion syncs the payload of indexed vectors */
+export async function updateDocumentMetadata(
+  documentId: string,
+  input: MetadataInput
+) {
+  if (isKnowledgeDemo) return
+  try {
+    await api.patch(
+      `${DOCUMENTS}/${encodeURIComponent(documentId)}/metadata`,
+      input
+    )
+  } catch (e) {
+    throw explain(e)
+  }
+}
+
+/** Deletes the document with its vectors, chunks and stored file; returns how many vectors went */
+export async function deleteDocument(documentId: string): Promise<number> {
+  if (isKnowledgeDemo) {
+    const docs = (await fixtures()).mockDocuments
+    const i = docs.findIndex((d) => d.id === documentId)
+    if (i >= 0) docs.splice(i, 1)
+    return 0
+  }
+  try {
+    const res = await api.del<Envelope<{ deletedVectorsCount: number }>>(
+      `${DOCUMENTS}/${encodeURIComponent(documentId)}`
+    )
+    return res.data.deletedVectorsCount
+  } catch (e) {
+    throw explain(e)
+  }
+}
+
+/** Opens the uploaded original in a new tab; fetched as a blob because the endpoint needs the access token */
+export async function openDocumentFile(documentId: string) {
+  // Opened before the await so the popup blocker still sees the click
+  const tab = window.open('', '_blank')
+  try {
+    const blob = await api.get<Blob>(
+      `${DOCUMENTS}/${encodeURIComponent(documentId)}/file`,
+      { responseType: 'blob' }
+    )
+    const url = URL.createObjectURL(blob)
+    if (tab) tab.location.href = url
+    else window.open(url, '_blank')
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  } catch (e) {
+    tab?.close()
+    throw e
+  }
+}
+
 /** Retry the failed step now; effectiveFrom fills a missing effective date first */
 export async function retryDocument(
   documentId: string,
@@ -194,9 +274,7 @@ export async function retryDocument(
   if (effectiveFrom) await saveEffectiveFrom(documentId, effectiveFrom)
   const result = await indexDocument(documentId, 'retry-index')
   if (result.status === 'INDEX_FAILED')
-    throw new Error(
-      `Index vẫn lỗi: ${result.lastError ?? 'không rõ nguyên nhân'}`
-    )
+    throw new Error(`Index vẫn lỗi: ${errorText(result.lastError)}`)
 }
 
 /* ── Kiểm tra phiên bản ── */
@@ -243,7 +321,7 @@ export async function getDocumentDetail(
     d.history.unshift({
       at: retired.at,
       actor: 'Bạn',
-      text: `Ngừng sử dụng v${d.currentVersion}: ${retired.reason}`,
+      text: `Ngừng sử dụng phiên bản ${d.currentVersion}: ${retired.reason}`,
     })
     return d
   }
@@ -333,9 +411,7 @@ export async function approveDocument(documentId: string, body?: ApproveInput) {
   const result = await indexDocument(documentId, 'approve')
   // The approval is saved even when indexing fails; say so instead of reporting success
   if (result.status === 'INDEX_FAILED')
-    throw new Error(
-      `Đã duyệt nhưng index lỗi: ${result.lastError ?? 'không rõ nguyên nhân'}`
-    )
+    throw new Error(`Đã duyệt nhưng index lỗi: ${errorText(result.lastError)}`)
 }
 
 export async function rejectDocument(documentId: string, reason: string) {

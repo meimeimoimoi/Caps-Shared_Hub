@@ -18,4 +18,5 @@ public interface IExpertNotificationOutbox
     void Enqueue(ExpertExcuseRequestedEvent message, DateTimeOffset now);
 
     void Enqueue(PlatformFeeChangeAnnouncedEvent message, DateTimeOffset now);
+    void Enqueue(ExpertApplicationSupplementedEvent message, DateTimeOffset now);
 }

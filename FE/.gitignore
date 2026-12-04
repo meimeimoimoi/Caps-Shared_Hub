@@ -17,6 +17,8 @@ dist-ssr
 .env
 .env.*
 !.env.example
+# Shared dev settings (public values only); personal overrides go in .env.development.local
+!.env.development
 
 # Test / cache
 coverage/

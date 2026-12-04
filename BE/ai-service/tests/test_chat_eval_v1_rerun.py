@@ -12,7 +12,7 @@ if str(AI_SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_ROOT))
 
 from app.modules.drafting.drafter import DocumentDrafter  # noqa: E402
-from app.modules.rag.cit_calculator import compute_cap_excess_hint  # noqa: E402
+from app.modules.rag.cap_calculator import compute_cap_excess_hint  # noqa: E402
 from app.modules.rag.generator import GroundedGenerator  # noqa: E402
 from app.modules.rag.guardrails import (  # noqa: E402
     affirms_unsupported_premise,
@@ -342,18 +342,20 @@ class F7ced017LogTests(unittest.TestCase):
         self.assertIn("JSON hợp lệ", mock_llm.invoke.call_args_list[1].args[0])
         self.assertEqual(result["content"]["noi_dung_giai_trinh"], "Công ty B giải trình.")
 
-    def test_two_invalid_drafts_still_fail(self):
-        from fastapi import HTTPException
-
+    def test_two_invalid_drafts_return_a_blocked_snapshot_draft(self):
+        # Two unusable replies no longer end in a 502: the draft holds the snapshot and a blocking issue.
         with patch("app.modules.drafting.drafter.llm_model") as mock_llm:
             mock_llm.invoke.side_effect = [SimpleNamespace(content="not json"), SimpleNamespace(content="still not")]
-            with self.assertRaises(HTTPException):
-                DocumentDrafter.generate_draft(
-                    DraftCopiedNumbersTests.SNAPSHOT,
-                    DraftCopiedNumbersTests.TEMPLATE,
-                    DraftCopiedNumbersTests.LAW,
-                    citations=[{"document_number": "141/2026/NĐ-CP", "article": "Điều 2"}],
-                )
+            result = DocumentDrafter.generate_draft(
+                DraftCopiedNumbersTests.SNAPSHOT,
+                DraftCopiedNumbersTests.TEMPLATE,
+                DraftCopiedNumbersTests.LAW,
+                citations=[{"document_number": "141/2026/NĐ-CP", "article": "Điều 2"}],
+            )
+        blocking = [i.code for i in result["issues"] if i.severity == "BLOCKING"]
+        self.assertIn("AI_DRAFT_UNAVAILABLE", blocking)
+        for key, val in DraftCopiedNumbersTests.SNAPSHOT.items():
+            self.assertEqual(result["content"][key], val)
 
 
 if __name__ == "__main__":

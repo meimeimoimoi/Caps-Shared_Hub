@@ -1,4 +1,5 @@
 using Caps.Billing.Application.Abstractions;
+using Caps.Billing.Application.DTOs.Responses;
 using Caps.Billing.Application.Features.Payouts;
 using Caps.Billing.Domain;
 using Caps.Common.Application;
@@ -134,6 +135,10 @@ public sealed class HoldPayoutsOfSuspendedAccountTests
             );
 
         // Every id regardless of status, as if staff changed them after the list was read
+        public Task<IReadOnlyList<PayoutRecipientResponse>> ListRecipientsAsync(
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
         public Task<IReadOnlyList<Guid>> ListUnsentIdsForAsync(
             Guid recipientUserId,
             CancellationToken ct

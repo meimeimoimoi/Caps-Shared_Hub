@@ -1,4 +1,5 @@
 using Caps.Billing.Application.Abstractions;
+using Caps.Billing.Application.DTOs.Responses;
 using Caps.Billing.Domain;
 using Microsoft.EntityFrameworkCore;
 
@@ -30,7 +31,11 @@ public sealed class PayoutRepository(BillingDbContext db) : IPayoutRepository
                 .OrderBy(x =>
                     x.Status == PaymentStatus.Pending || x.Status == PayoutStatus.Failed ? 0 : 1
                 )
-                .ThenBy(x => x.CreatedAt),
+                .ThenBy(x =>
+                    x.PayoutType == PayoutType.UserRefund
+                        ? x.CreatedAt
+                        : x.CreatedAt.AddDays(PayoutTransaction.HoldDays)
+                ),
         };
         return await ordered
             .ThenBy(x => x.Id)
@@ -91,6 +96,7 @@ public sealed class PayoutRepository(BillingDbContext db) : IPayoutRepository
         await db
             .PayoutTransactions.AsNoTracking()
             .Include(x => x.BankAccount)
+            .Include(x => x.Settlement)
             .Where(x => x.Status == PayoutStatus.Pending || x.Status == PayoutStatus.Failed)
             .ToListAsync(ct);
 
@@ -119,6 +125,25 @@ public sealed class PayoutRepository(BillingDbContext db) : IPayoutRepository
             .Select(x => x.Id)
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<PayoutRecipientResponse>> ListRecipientsAsync(
+        CancellationToken ct
+    ) =>
+        await db
+            .PayoutTransactions.AsNoTracking()
+            .GroupBy(x => new { x.RecipientUserId, x.PayoutType })
+            .Select(g => new PayoutRecipientResponse(
+                g.Key.RecipientUserId,
+                g.Key.PayoutType,
+                g.Max(x => x.SnapHolderName),
+                g.Count(),
+                g.Count(x => x.Status == PayoutStatus.Pending || x.Status == PayoutStatus.Failed),
+                // Refund orders keep no email; the client's bank account has it
+                g.Max(x => x.RecipientEmail)
+                    ?? db.BankAccounts.Where(b => b.UserId == g.Key.RecipientUserId)
+                        .Max(b => b.OwnerEmail)
+            ))
+            .ToListAsync(ct);
+
     private IQueryable<PayoutTransaction> Filter(PayoutFilter f)
     {
         var q = db.PayoutTransactions.AsNoTracking();
@@ -145,6 +170,10 @@ public sealed class PayoutRepository(BillingDbContext db) : IPayoutRepository
         if (f.MaxAmount != null)
         {
             q = q.Where(x => x.Amount <= f.MaxAmount);
+        }
+        if (f.PayoutType != null)
+        {
+            q = q.Where(x => x.PayoutType == f.PayoutType);
         }
         return q;
     }

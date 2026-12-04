@@ -49,10 +49,10 @@
   "table": {
     "ascending": "Ascending",
     "descending": "Descending",
-  "sort": "Sort by",
-  "sortAscending": "Sort {{column}} ascending",
-  "sortDescending": "Sort {{column}} descending"
-},
+    "sort": "Sort by",
+    "sortAscending": "Sort {{column}} ascending",
+    "sortDescending": "Sort {{column}} descending"
+  },
   "pagination": {
     "pageOf": "Page {{page}} / {{totalPages}}",
     "label": "Pagination",
@@ -159,6 +159,7 @@
       "announced": "The platform fee for {{service}} changes from {{from}}% to {{to}}% on {{date}}. Check what you keep and adjust your price if needed.",
       "cancelled": "The platform fee change for {{service}} was cancelled; the fee stays at {{from}}%."
     },
+    "applicationSupplemented": "{{name}} supplied the information you asked for",
     "violation": {
       "LATE": "You got 1 violation point for a late delivery. If it was force majeure, ask for an excuse within 2 days.",
       "WITHDREW": "You got 2 violation points for withdrawing from an accepted case. If it was force majeure, ask for an excuse within 2 days.",
@@ -172,9 +173,9 @@
       "status": {
         "accepted": "The expert accepted your case and started the review.",
         "answered": "The client answered your question; the case goes on.",
-        "EXPERT_DECLINED": "The expert did not take your case. The fee is back in your wallet.",
-        "expertWithdrew": "The expert stopped reviewing your case before delivering. The fee is back in your wallet.",
-        "EXPERT_TIMEOUT": "The expert did not answer in time. The fee is back in your wallet.",
+        "EXPERT_DECLINED": "The expert did not take your case. The fee will be refunded by bank transfer.",
+        "expertWithdrew": "The expert stopped reviewing your case before delivering. The fee will be refunded by bank transfer.",
+        "EXPERT_TIMEOUT": "The expert did not answer in time. The fee will be refunded by bank transfer.",
         "AWAITING_ACCEPTANCE": "The expert delivered the result. Accept it or raise a dispute before the deadline.",
         "COMPLETED": "The client accepted the review result.",
         "AUTO_CONFIRMED": "The review result was accepted automatically.",
@@ -183,7 +184,7 @@
         "RESOLVED": "An admin decided the dispute.",
         "TERMINATED": "The case ended because the requested information did not arrive in time.",
         "WITHDRAWN": "The client withdrew the review request; the fee was refunded to the client.",
-        "withdrawnClient": "You withdrew your review request. The full fee was refunded to your wallet."
+        "withdrawnClient": "You withdrew your review request. The full fee will be refunded by bank transfer."
       },
       "acceptanceDue": "Your review result confirms itself soon. Accept it or report a problem before the deadline.",
       "extensionRequested": "The expert asks for {{days}} more working days to deliver. Accept or decline before the deadline; if you do not answer, the deadline stays.",
@@ -192,6 +193,13 @@
       "statementDue": "A dispute's statement window ends soon. Send your statement and evidence before the administrator decides.",
       "disputeExtended": "The dispute decision is now due by {{at}}. The fee stays on hold until it is decided.",
       "disputeOverdue": "The dispute decision is taking longer than expected. The fee stays safely on hold until it is decided."
+    },
+    "refund": {
+      "RECORDED": "The case fee of {{amount}} VND will be refunded by bank transfer. Add a payout account on the Wallet page if you have none.",
+      "SUCCEEDED": "Shared Hub has transferred your refund of {{amount}} VND to your bank account.",
+      "FAILED": "The refund transfer of {{amount}} VND did not go through. Please check and give your bank account again on the Wallet page.",
+      "ACCOUNT_MISSING": "Your refund of {{amount}} VND is still waiting for you to add a bank account on the Wallet page.",
+      "ACCOUNT_REJECTED": "Account {{account}} was not verified: {{reason}}. Please give another bank account in your name on the Wallet page to receive the refund."
     }
   },
   "states": {

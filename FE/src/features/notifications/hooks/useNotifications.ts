@@ -63,7 +63,12 @@ const warningSteps = new Set([
  * The signed-in account's notifications for the header bell, rendered as shell items. New ones arrive
  * through NotificationStream (SignalR); polling every minute is the fallback. Read state lives on the server.
  */
-export function useNotifications() {
+export function useNotifications({
+  bankAccountsPath,
+}: {
+  /** Where the user manages their bank accounts: a client's wallet instead of the expert income page */
+  bankAccountsPath?: string
+} = {}) {
   const { t } = useTranslation('common')
   const client = useQueryClient()
   const userId = useAuthStore((s) => s.user?.id)
@@ -201,6 +206,16 @@ export function useNotifications() {
         read: n.readAt != null,
       }
     }
+    // The expert answered this reviewer's Gate 1 request for more information
+    if (n.type === 'EXPERT_APPLICATION_SUPPLEMENTED')
+      return {
+        id: n.id,
+        text: t('notifications.applicationSupplemented', {
+          name: typeof n.data.expertName === 'string' ? n.data.expertName : '',
+        }),
+        to: typeof n.data.link === 'string' ? n.data.link : '/reviewer/gate-1',
+        read: n.readAt != null,
+      }
     // The expert's dispute statement window ends in a few hours
     if (n.type === 'REVIEW_CASE_STATEMENT_DUE')
       return {
@@ -270,6 +285,17 @@ export function useNotifications() {
       }
     if (n.type === 'EXPERT_COMPETENCY_DECIDED') return competencyItem(n)
     if (n.type === 'EXPERT_SERVICE_ACCESS_CHANGED') return accessItem(n)
+    if (n.type === 'CLIENT_REFUND_ACCOUNT_REJECTED')
+      return {
+        id: n.id,
+        text: t('notifications.refund.ACCOUNT_REJECTED', {
+          account: `${String(n.data.bankName ?? '')} •••• ${String(n.data.accountLast4 ?? '')}`,
+          reason: typeof n.data.reason === 'string' ? n.data.reason : '',
+        }),
+        to: '/wallet',
+        tone: 'warning',
+        read: n.readAt != null,
+      }
     if (n.type === 'EXPERT_BANK_ACCOUNT_REJECTED')
       return {
         id: n.id,
@@ -277,10 +303,28 @@ export function useNotifications() {
           account: `${String(n.data.bankName ?? '')} •••• ${String(n.data.accountLast4 ?? '')}`,
           reason: typeof n.data.reason === 'string' ? n.data.reason : '',
         }),
-        to: typeof n.data.link === 'string' ? n.data.link : '/expert/income',
+        to: bankAccountsPath ?? (typeof n.data.link === 'string' ? n.data.link : '/expert/income'),
         tone: 'warning',
         read: n.readAt != null,
       }
+    // A client's case fee coming back by transfer: recorded, reminded on days 7/14/30 without an account, sent,
+    // or failed (give the account again)
+    if (n.type === 'EXPERT_PAYOUT_NOTICE' && n.data.payoutType === 'USER_REFUND') {
+      const change =
+        n.data.change === 'SUCCEEDED' ? 'SUCCEEDED'
+        : n.data.change === 'FAILED' || n.data.change === 'ACCOUNT_NEEDED' ? 'FAILED'
+        : n.data.change === 'ACCOUNT_MISSING' ? 'ACCOUNT_MISSING'
+        : 'RECORDED'
+      return {
+        id: n.id,
+        text: t(`notifications.refund.${change}`, {
+          amount: Number(n.data.amount).toLocaleString('vi-VN'),
+        }),
+        to: typeof n.data.link === 'string' ? n.data.link : '/wallet',
+        tone: change === 'FAILED' || change === 'ACCOUNT_MISSING' ? 'warning' : undefined,
+        read: n.readAt != null,
+      }
+    }
     if (n.type === 'EXPERT_PAYOUT_NOTICE') {
       const change = n.data.change as keyof typeof payoutChanges
       if (!(change in payoutChanges)) return null

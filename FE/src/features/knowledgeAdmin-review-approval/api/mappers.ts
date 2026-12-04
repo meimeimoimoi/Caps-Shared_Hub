@@ -8,6 +8,21 @@ import type {
   ReviewArticle,
 } from '../types'
 
+/** Ingestion stores the raw exception text (English); staff read a Vietnamese reason instead */
+export function errorText(raw: string | null | undefined): string {
+  if (!raw) return 'Không rõ nguyên nhân.'
+  if (/[àáảãạăâđèéêìíòóôơùúưỳý]/i.test(raw)) return raw
+  if (
+    /refused|timed? ?out|unavailable|down|qdrant|ollama|50[234]|connect|HttpRequest|socket/i.test(
+      raw
+    )
+  )
+    return 'Dịch vụ AI hoặc kho vector chưa sẵn sàng nên chưa xử lý được. Kiểm tra dịch vụ rồi bấm thử lại.'
+  if (/pdf|docx|pars|extract|encod|corrupt|format|scan|unreadable/i.test(raw))
+    return 'Không đọc được nội dung tệp (tệp hỏng, có mật khẩu hoặc chỉ là ảnh scan).'
+  return 'Lỗi hệ thống khi xử lý tài liệu. Thử lại hoặc báo bộ phận kỹ thuật.'
+}
+
 /** A document version in ingestion's review queue (DocumentSummaryResponse) */
 export interface DocumentSummaryDto {
   id: string
@@ -101,12 +116,12 @@ const failure = (
 ): DocumentFailure => ({
   kind,
   title: kind === 'INDEX_FAILED' ? 'Không index được' : 'Không bóc tách được',
-  message: d.lastError ?? '',
+  message: errorText(d.lastError),
   ref: d.id,
   attempts: 1,
   nextRetryAt: null,
-  previousVersion: d.versionNo > 1 ? `v${d.versionNo - 1}` : null,
-  log: [{ at: d.createdAt, text: d.lastError ?? '' }],
+  previousVersion: d.versionNo > 1 ? `phiên bản ${d.versionNo - 1}` : null,
+  log: [{ at: d.createdAt, text: errorText(d.lastError) }],
 })
 
 /** PENDING: in review once the worker has split it, parsing (or failed) before that.
@@ -137,6 +152,7 @@ export function toKnowledgeDocument(d: DocumentSummaryDto): KnowledgeDocument {
     parseWarnings: 0,
     effectiveAt: d.effectiveFrom,
     queuedAt: d.createdAt,
+    status: d.status,
     ...(failed ? { failure: failed } : {}),
   }
 }
@@ -236,6 +252,9 @@ export function toDocumentDetail(
     docType: p.docType,
     issuer: p.issuingAuthority ?? '',
     currentVersion: p.versionNo,
+    status: p.status,
+    hasFile: !!p.fileUrl,
+    effectiveFrom: p.effectiveFrom,
     timeline: [
       p.createdAt,
       p.createdAt,
@@ -257,7 +276,7 @@ export function toDocumentDetail(
     indexError:
       p.status === 'INDEX_FAILED'
         ? {
-            message: p.lastError ?? '',
+            message: errorText(p.lastError),
             retries: p.retryCount,
             approvedAt: p.approvedAt,
             effectiveFrom: p.effectiveFrom,
@@ -288,7 +307,7 @@ export function toDocumentDetail(
             },
           ]
         : []),
-      ...note(p.metadata?.retire, `Ngừng sử dụng v${p.versionNo}`),
+      ...note(p.metadata?.retire, `Ngừng sử dụng phiên bản ${p.versionNo}`),
       ...note(p.metadata?.reprocess, 'Yêu cầu bóc tách lại'),
     ].sort((a, b) => b.at.localeCompare(a.at)),
   }

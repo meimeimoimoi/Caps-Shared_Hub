@@ -698,9 +698,33 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("id");
 
+                    b.Property<long>("ChatCreditCost")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1000L)
+                        .HasColumnName("chat_credit_cost");
+
+                    b.Property<long>("DraftCreditCost")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(2000L)
+                        .HasColumnName("draft_credit_cost");
+
                     b.Property<bool>("Enabled")
                         .HasColumnType("boolean")
                         .HasColumnName("enabled");
+
+                    b.Property<bool>("FreeQuotaEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("free_quota_enabled");
+
+                    b.Property<int>("InitialFreeQuota")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(10)
+                        .HasColumnName("initial_free_quota");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1190,6 +1214,13 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                     b.Property<string>("FileKey")
                         .HasColumnType("text")
                         .HasColumnName("file_key");
+
+                    b.Property<string>("LegalMetadata")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("legal_metadata")
+                        .HasDefaultValueSql("'{}'::jsonb");
 
                     b.Property<string>("Status")
                         .IsRequired()

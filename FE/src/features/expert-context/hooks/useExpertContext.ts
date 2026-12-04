@@ -5,7 +5,8 @@ import { ApiError } from '@/lib/api-client'
 import { getExpertContext } from '../api/expertContextApi'
 import { expertContextKeys } from '../api/queryKeys'
 
-export function useExpertContext() {
+/** `enabled: false` skips the request for accounts that never need the portal context (e.g. staff). */
+export function useExpertContext({ enabled = true }: { enabled?: boolean } = {}) {
   const token = useAuthStore((s) => s.token)
   const userId = useAuthStore((s) => s.user?.id)
   const sessionScope = useAuthStore((s) => s.sessionScope)
@@ -13,7 +14,7 @@ export function useExpertContext() {
   return useQuery({
     queryKey: expertContextKeys.context(`${userId ?? 'demo'}:${sessionScope}`, expertDataSource, scenario),
     queryFn: ({ signal }) => getExpertContext(signal, scenario),
-    enabled: isExpertDemo || Boolean(token && userId),
+    enabled: enabled && (isExpertDemo || Boolean(token && userId)),
     staleTime: 30_000,
     refetchOnWindowFocus: true,
     retry: (count, error) => !(error instanceof ApiError && [401, 403].includes(error.status ?? 0)) && count < 1,

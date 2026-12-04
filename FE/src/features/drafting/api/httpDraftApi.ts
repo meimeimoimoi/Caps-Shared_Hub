@@ -81,7 +81,8 @@ const mapTemplate = (item: TemplateDto, fields: SchemaField[] = []) => ({
   category: item.code,
   status: 'ACTIVE' as const,
   updatedAt: item.updatedAt,
-  fields,
+  // Computed, legal-basis and narrative fields are filled by workflow and the AI, never typed by the user
+  fields: fields.filter((f) => !f.fillMode || f.fillMode === 'user_input'),
 })
 const mapSnapshot = (
   item: SnapshotDto,
@@ -201,8 +202,14 @@ export async function templateFile(versionId: string, signal?: AbortSignal) {
 }
 
 export const httpDraftApi: DraftApi = {
+  // The list carries no fields, so each card reads its version's schema; otherwise every card said it had no
+  // input form. ponytail: one request per template, fine for a small catalog; add a field count to the list API if it grows
   templates: async (ctx) =>
-    (await listTemplates(ctx)).map((item) => mapTemplate(item)),
+    Promise.all(
+      (await listTemplates(ctx)).map((item) =>
+        httpDraftApi.template(item.versionId, ctx)
+      )
+    ),
   template: async (id, ctx) => {
     const { template, schema } = await get<{
       template: TemplateDto
@@ -280,22 +287,28 @@ export const httpDraftApi: DraftApi = {
     }
   },
   confirm: async (id, input, revision, _key, ctx) => {
-    const workspace = await httpDraftApi.workspace(id, ctx)
+    const templateVersionId =
+      ctx.templateVersionId ??
+      (await httpDraftApi.workspace(id, ctx)).templateVersionId
     return mapSnapshot(
       await saveSnapshot(id, input, revision, ctx),
-      workspace.templateVersionId
+      templateVersionId
     )
   },
   generate: async (id, snapshotId, _key, ctx) => {
-    const workspace = await httpDraftApi.workspace(id, { ...ctx, snapshotId })
-    const snapshot = workspace.snapshots.find((item) => item.id === snapshotId)
-    if (!snapshot?.templateVersionId)
+    // A caller that just confirmed the snapshot already knows its template version
+    const templateVersionId =
+      ctx.templateVersionId ??
+      (await httpDraftApi.workspace(id, { ...ctx, snapshotId })).snapshots.find(
+        (item) => item.id === snapshotId
+      )?.templateVersionId
+    if (!templateVersionId)
       throw new ApiError('Published template version is required.', 409)
     const { data } = await api.post<{ data: VersionDto }>(
       `${docPath(id)}/generate-draft`,
       {
         snapshotId,
-        templateVersionId: snapshot.templateVersionId,
+        templateVersionId,
       },
       { timeout: 0 }
     )
@@ -333,31 +346,42 @@ export const httpDraftApi: DraftApi = {
   quote: async (id) => ({
     id,
     draftVersionId: id,
-    formats: ['txt'],
+    formats: ['pdf', 'docx'],
     description: 'freeDraftExport',
     eligibility: { allowed: true },
   }),
   export: async (id, quoteId, format, _key, ctx) => {
-    if (quoteId !== id || format !== 'txt')
+    if (quoteId !== id || (format !== 'pdf' && format !== 'docx'))
       throw new ApiError('Invalid export format.', 400)
-    const draft = await readDraft(id, ctx)
-    const text = [
-      draft.title,
-      ...draft.sections.map(
-        (section) => `${section.title}\n${section.content}`
-      ),
-      ...draft.citations.map((item) => `${item.sourceTitle} · ${item.excerpt}`),
-    ].join('\n\n')
+    if (!ctx.workspaceId) throw new ApiError('Document is required.', 400)
+    const descriptor = (
+      await api.post<{
+        data: { fileName: string; format: string }
+      }>(
+        `${versionPath(ctx.workspaceId, id)}/download`,
+        { format },
+        { signal: ctx.signal }
+      )
+    ).data
+    const blob = await api.get<Blob>(
+      `${versionPath(ctx.workspaceId, id)}/file`,
+      {
+        params: { format: descriptor.format || format },
+        responseType: 'blob',
+        signal: ctx.signal,
+        timeout: 60_000,
+      }
+    )
     return {
       id,
       draftVersionId: id,
       status: 'SUCCEEDED',
-      filename: `draft-v${draft.version}.txt`,
-      text,
+      filename: descriptor.fileName || `draft.${format}`,
+      blob,
       message: 'freeDraftExport',
     }
   },
-  exportResult: (id, ctx) => httpDraftApi.export(id, id, 'txt', '', ctx),
+  exportResult: (id, ctx) => httpDraftApi.export(id, id, 'pdf', '', ctx),
   review: async () => {
     throw new ApiError(
       'Choose an expert on the marketplace to request review.',

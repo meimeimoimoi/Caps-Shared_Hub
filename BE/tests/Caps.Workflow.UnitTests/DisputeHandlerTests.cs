@@ -283,6 +283,11 @@ public sealed class DisputeHandlerTests
 
     private sealed class FakeCases(ReviewCase reviewCase) : IReviewCaseRepository
     {
+        public Task<DateTimeOffset?> FindLastStatusAtAsync(
+            Guid reviewCaseId,
+            CancellationToken ct
+        ) => Task.FromResult<DateTimeOffset?>(null);
+
         public Task<ReviewCase?> FindForUpdateAsync(Guid reviewCaseId, CancellationToken ct) =>
             Task.FromResult<ReviewCase?>(reviewCase.Id == reviewCaseId ? reviewCase : null);
 

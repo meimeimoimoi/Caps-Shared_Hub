@@ -105,6 +105,7 @@ public sealed record AdminTemplateSummaryResponse(
 /// <summary>One version of a template as admins see it, drafts included.</summary>
 /// <param name="FieldSchema">The stored JSON array, returned as JSON (not as a string).</param>
 /// <param name="HasFile">Whether a sample .docx was uploaded for this version.</param>
+/// <param name="LegalMetadata">The stored legal metadata object, returned as JSON.</param>
 public sealed record AdminTemplateVersionResponse(
     string Id,
     int VersionNo,
@@ -113,7 +114,8 @@ public sealed record AdminTemplateVersionResponse(
     DateTimeOffset CreatedAt,
     JsonElement FieldSchema,
     bool HasFile,
-    int TaxYear
+    int TaxYear,
+    JsonElement LegalMetadata
 )
 {
     public static AdminTemplateVersionResponse From(TemplateVersion v) =>
@@ -125,7 +127,8 @@ public sealed record AdminTemplateVersionResponse(
             v.CreatedAt,
             JsonSerializer.Deserialize<JsonElement>(v.FieldSchema),
             v.FileKey != null,
-            v.TaxYear
+            v.TaxYear,
+            JsonSerializer.Deserialize<JsonElement>(v.LegalMetadata)
         );
 }
 

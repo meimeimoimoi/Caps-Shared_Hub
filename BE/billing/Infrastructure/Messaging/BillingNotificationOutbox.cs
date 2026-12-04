@@ -40,4 +40,26 @@ public sealed class BillingNotificationOutbox(BillingDbContext db) : IBillingNot
                 CreatedAt = now,
             }
         );
+
+    public void Enqueue(AuditRecordedEvent message, DateTimeOffset now) =>
+        db.NotificationOutbox.Add(
+            new NotificationOutboxEntry
+            {
+                Id = message.Id,
+                MessageType = nameof(AuditRecordedEvent),
+                Payload = JsonSerializer.Serialize(message),
+                CreatedAt = now,
+            }
+        );
+
+    public void Enqueue(ClientRefundAccountRejectedEvent message, DateTimeOffset now) =>
+        db.NotificationOutbox.Add(
+            new NotificationOutboxEntry
+            {
+                Id = message.Id,
+                MessageType = nameof(ClientRefundAccountRejectedEvent),
+                Payload = JsonSerializer.Serialize(message),
+                CreatedAt = now,
+            }
+        );
 }

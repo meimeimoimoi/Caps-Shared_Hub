@@ -1,19 +1,19 @@
 import { Link } from 'react-router-dom'
 import { useState, type ReactNode } from 'react'
-import { CheckCheck, TriangleAlert } from 'lucide-react'
+import { CheckCheck, Trash2, TriangleAlert } from 'lucide-react'
 import { formatDate } from '@/lib/utils'
 import { DOCUMENT_STATUS } from '@/lib/constants'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
-import { PIPELINE, SOURCE_LABEL } from '../constants'
+import { PIPELINE, SOURCE_LABEL, STORE_STATUS } from '../constants'
 import type { KnowledgeDocument } from '../types'
 import { isReviewReady } from '../utils/crosscheckDraft'
 import { useMotion } from '@/components/ui/motion'
 
-/** Mặc định: Chờ duyệt → so sánh phiên bản / rà soát nội dung; bước khác → chi tiết */
+/** Waiting for review → review page (ingestion has no version comparison yet, like the uploads page); otherwise → detail */
 const queueLink = (d: KnowledgeDocument) =>
   d.stage === 'review'
-    ? `/knowledge/documents/${d.id}/${d.version?.changed ? 'compare' : 'review'}`
+    ? `/knowledge/documents/${d.id}/review`
     : `/knowledge/documents/${d.id}`
 
 interface DocumentsTableProps {
@@ -30,7 +30,14 @@ interface DocumentsTableProps {
   showStage?: boolean
   /** Given: a version fully reviewed in this tab shows "Duyệt và index" instead of opening the review */
   onApprove?: (d: KnowledgeDocument) => Promise<unknown>
+  /** Given: each row gets a delete button */
+  onDelete?: (d: KnowledgeDocument) => void
+  /** Overrides the default caption (queue order) */
+  caption?: ReactNode
 }
+
+// Statuses past the pipeline show their own name instead of a pipeline step
+const OFF_PIPELINE = ['REJECTED', 'EXPIRED', 'REVOKED', 'ARCHIVED']
 
 const linkCls = 'text-accent-text underline underline-offset-4'
 
@@ -42,6 +49,8 @@ export function DocumentsTable({
   onOpen,
   showStage = false,
   onApprove,
+  onDelete,
+  caption,
 }: DocumentsTableProps) {
   const [approving, setApproving] = useState<string | null>(null)
   const motion = useMotion<HTMLTableSectionElement>({
@@ -54,10 +63,14 @@ export function DocumentsTable({
   return (
     <section className="paper mt-4 overflow-x-auto">
       <div className="text-fg-muted flex justify-between px-4 py-3 text-sm">
-        <span>Sắp theo thời gian vào hàng đợi, cũ nhất trước</span>
-        <span>
-          <span className="num">{rows.length}</span> văn bản
-        </span>
+        {caption ?? (
+          <>
+            <span>Sắp theo thời gian vào hàng đợi, cũ nhất trước</span>
+            <span>
+              <span className="num">{rows.length}</span> văn bản
+            </span>
+          </>
+        )}
       </div>
       <table className="w-full min-w-200 text-sm">
         <thead className="bg-sunken text-fg-muted">
@@ -105,6 +118,8 @@ export function DocumentsTable({
                 <td className="whitespace-nowrap">
                   {d.failure ? (
                     <StatusBadge status={DOCUMENT_STATUS[d.failure.kind]} />
+                  ) : d.status && OFF_PIPELINE.includes(d.status) ? (
+                    STORE_STATUS[d.status]
                   ) : (
                     PIPELINE.find((p) => p.key === d.stage)?.label
                   )}
@@ -113,7 +128,7 @@ export function DocumentsTable({
               <td>
                 {d.version ? (
                   <span className="text-fg-strong font-semibold">
-                    <span className="num">v{d.version.no}</span>
+                    <span className="num">{d.version.no}</span>
                     {d.version.changed && ' · có thay đổi'}
                   </span>
                 ) : (
@@ -172,6 +187,16 @@ export function DocumentsTable({
                         : 'Rà soát và duyệt'
                       : 'Xem chi tiết'}
                   </Link>
+                )}
+                {onDelete && (
+                  <button
+                    type="button"
+                    onClick={() => onDelete(d)}
+                    aria-label={`Xoá ${d.number}`}
+                    className="btn btn-press btn-secondary ml-2"
+                  >
+                    <Trash2 size={16} aria-hidden="true" />
+                  </button>
                 )}
               </td>
             </tr>

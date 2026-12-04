@@ -28,23 +28,28 @@ public sealed class BankAccountRepository(BillingDbContext db) : IBankAccountRep
 
     public async Task<IReadOnlyList<BankAccount>> ListByStatusAsync(
         string? status,
+        string? ownerKind,
         int skip,
         int take,
         CancellationToken ct
     ) =>
-        await ByStatus(status)
+        await ByStatus(status, ownerKind)
             .OrderByDescending(x => x.CreatedAt)
             .ThenByDescending(x => x.Id)
             .Skip(skip)
             .Take(take)
             .ToListAsync(ct);
 
-    public Task<int> CountByStatusAsync(string? status, CancellationToken ct) =>
-        ByStatus(status).CountAsync(ct);
+    public Task<int> CountByStatusAsync(string? status, string? ownerKind, CancellationToken ct) =>
+        ByStatus(status, ownerKind).CountAsync(ct);
 
-    private IQueryable<BankAccount> ByStatus(string? status)
+    private IQueryable<BankAccount> ByStatus(string? status, string? ownerKind)
     {
         var linked = db.BankAccounts.AsNoTracking().Where(x => x.DeletedAt == null);
-        return status == null ? linked : linked.Where(x => x.Status == status);
+        if (status != null)
+        {
+            linked = linked.Where(x => x.Status == status);
+        }
+        return ownerKind == null ? linked : linked.Where(x => x.OwnerKind == ownerKind);
     }
 }

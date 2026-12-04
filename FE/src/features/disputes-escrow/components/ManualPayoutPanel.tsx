@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { QRCodeSVG } from 'qrcode.react'
 import { useTranslation } from 'react-i18next'
 import { formatVnd } from '@/lib/format-money'
 import { Button } from '@/components/ui/actions/button'
 import { getPayoutTransferInfo, type Payout } from '../api/payoutsApi'
+import { vietQrPayload } from '../utils/vietqr'
 
 export type ManualMode = 'info' | 'confirm' | 'fail'
 
@@ -64,7 +66,7 @@ export function ManualPayoutPanel({
   )
 
   const close = (
-    <Button size="sm" variant="ghost" onClick={onClose}>
+    <Button size="sm" variant="outline" onClick={onClose}>
       {t('payouts.cancel')}
     </Button>
   )
@@ -77,6 +79,17 @@ export function ManualPayoutPanel({
           <p className="text-fg-muted">{t('common:loading')}</p>
         )}
         {info.error && <p className="text-danger">{info.error.message}</p>}
+        {d && (
+          <div className="rounded-control border-border bg-paper self-center border p-2">
+            <QRCodeSVG
+              value={vietQrPayload(d.bankBin, d.accountNumber, d.amount, d.description)}
+              size={180}
+              marginSize={1}
+              role="img"
+              aria-label={t('payouts.manual.qr')}
+            />
+          </div>
+        )}
         {d && (
           <dl className="flex flex-col gap-1">
             {copyRow(t('payouts.manual.bank'), d.bankName)}

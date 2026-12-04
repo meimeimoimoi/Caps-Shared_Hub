@@ -11,6 +11,7 @@ import { disputesKeys } from '../api/queryKeys'
 import {
   confirmManualPayout,
   failManualPayout,
+  getPayoutRecipients,
   getPayouts,
   getPayoutSummary,
   holdPayout,
@@ -38,6 +39,11 @@ export function usePayouts() {
     // Keep the current page on screen while the next one loads
     placeholderData: keepPreviousData,
   })
+  // Only people with payouts, for the recipient filter; refreshed with the list
+  const recipients = useQuery({
+    queryKey: [...all, 'recipients'],
+    queryFn: ({ signal }) => getPayoutRecipients(signal),
+  })
   const summary = useQuery({
     queryKey: [...all, 'summary'],
     queryFn: ({ signal }) => getPayoutSummary(signal),
@@ -64,6 +70,7 @@ export function usePayouts() {
     },
     summary: summary.data,
     names: names.data,
+    recipients: recipients.data,
     disputedCases: new Set((disputes.data ?? []).map((d) => d.id)),
     page,
     setPage,

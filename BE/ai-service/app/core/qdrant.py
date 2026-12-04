@@ -43,5 +43,10 @@ def init_qdrant():
         qdrant_client.create_payload_index(col_name, "effective_to", PayloadSchemaType.DATETIME)
         qdrant_client.create_payload_index(col_name, "legal_source_id", PayloadSchemaType.KEYWORD)
         qdrant_client.create_payload_index(col_name, "knowledge_document_id", PayloadSchemaType.KEYWORD)
+        qdrant_client.create_payload_index(col_name, "clause_group_id", PayloadSchemaType.KEYWORD)
+        qdrant_client.create_payload_index(col_name, "ingestion_version", PayloadSchemaType.KEYWORD)
+        qdrant_client.create_payload_index(col_name, "clause", PayloadSchemaType.KEYWORD)
+        qdrant_client.create_payload_index(col_name, "document_number", PayloadSchemaType.TEXT)
+        qdrant_client.create_payload_index(col_name, "article", PayloadSchemaType.TEXT)
     except Exception:
         logger.exception("Failed to create payload indexes for collection %s", col_name)

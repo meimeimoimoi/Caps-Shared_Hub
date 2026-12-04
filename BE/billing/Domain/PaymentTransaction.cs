@@ -11,7 +11,7 @@ public sealed class PaymentTransaction
     public Guid UserId { get; private set; }
 
     // Set by the review fee (escrow) flow, which waits for review cases in workflow
-    public Guid? ReviewCaseId { get; }
+    public Guid? ReviewCaseId { get; private set; }
     public string Purpose { get; private set; } = default!;
     public long Amount { get; private set; }
     public string Provider { get; } = PaymentProvider.PayOs;
@@ -36,6 +36,28 @@ public sealed class PaymentTransaction
         {
             UserId = userId,
             Purpose = PaymentPurpose.CreditTopup,
+            Amount = amount,
+            OrderCode = orderCode.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            CreatedAt = now,
+        };
+    }
+
+    /// <summary>A review case fee paid straight through the provider; billing holds it in escrow once paid.</summary>
+    public static PaymentTransaction StartCaseFee(
+        Guid userId,
+        Guid reviewCaseId,
+        long amount,
+        long orderCode,
+        DateTimeOffset now
+    )
+    {
+        if (amount <= 0)
+            throw BillingErrors.InvalidAmount();
+        return new()
+        {
+            UserId = userId,
+            ReviewCaseId = reviewCaseId,
+            Purpose = PaymentPurpose.CaseFee,
             Amount = amount,
             OrderCode = orderCode.ToString(System.Globalization.CultureInfo.InvariantCulture),
             CreatedAt = now,
@@ -68,6 +90,7 @@ public sealed class PaymentTransaction
 public static class PaymentPurpose
 {
     public const string CreditTopup = "CREDIT_TOPUP";
+    public const string CaseFee = "CASE_FEE";
 }
 
 /// <summary>Payment states.</summary>

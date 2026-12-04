@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 import { useFileDrop } from '../hooks/useFileDrop'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
-import { Download, Eye, FileText, Paperclip, Trash2 } from 'lucide-react'
+import { Download, Eye, FileText, Trash2, Upload } from 'lucide-react'
 import { ApiError } from '@/lib/api-client'
 import { useAuthStore } from '@/features/auth'
 import {
@@ -334,19 +334,28 @@ export function EvidenceUpload({ caseId, label }: { caseId: string; label?: stri
 
   return (
     <div>
+      {/* Same drop zone as the expert registration evidence (global expert-file-dropzone styles) */}
       <label
         {...drop.props}
-        className={cn(
-          'btn btn-secondary has-[:focus-visible]:outline-ink mt-4 w-full cursor-pointer border-dashed has-[:focus-visible]:outline-2',
-          drop.over && 'border-accent bg-sunken'
-        )}
+        data-dragging={drop.over}
+        className={cn('expert-file-dropzone mt-4', busy && 'cursor-wait opacity-70')}
       >
-        <Paperclip size={16} aria-hidden="true" />
-        {busy
-          ? t('live.files.uploading')
-          : drop.over
-            ? t('live.files.dropHere')
-            : (label ?? t('live.files.add'))}
+        <span className="expert-file-dropzone-icon" aria-hidden="true">
+          <Upload size={22} strokeWidth={2} />
+        </span>
+        <span className="expert-file-dropzone-text">
+          <strong>
+            {busy
+              ? t('live.files.uploading')
+              : drop.over
+                ? t('live.files.dropHere')
+                : (label ?? t('live.files.add'))}
+          </strong>
+          <span>{t('live.files.orDrop')}</span>
+        </span>
+        <span id={`${id}-hint`} className="expert-file-dropzone-formats">
+          {t('live.files.hint')}
+        </span>
         <input
           type="file"
           multiple
@@ -360,9 +369,6 @@ export function EvidenceUpload({ caseId, label }: { caseId: string; label?: stri
           className="sr-only"
         />
       </label>
-      <p id={`${id}-hint`} className="text-fg-muted text-caption mt-2">
-        {t('live.files.hint')}
-      </p>
       {error && (
         <p role="alert" className="text-danger mt-2 text-sm">
           {error}

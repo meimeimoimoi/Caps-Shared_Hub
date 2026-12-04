@@ -1,8 +1,6 @@
 using Caps.Billing.Application.Abstractions;
-using Caps.Billing.Application.DTOs.Responses;
 using Caps.Billing.Domain;
 using Caps.Common.Application;
-using Caps.Common.Domain;
 
 namespace Caps.Billing.Application.Features.Escrows;
 
@@ -10,31 +8,22 @@ namespace Caps.Billing.Application.Features.Escrows;
 public sealed record HoldCaseEscrowCommand(Guid UserId, Guid ReviewCaseId, long Amount);
 
 /// <summary>
-/// Holds through the existing handler; a retry after a lost reply finds the same hold and succeeds, so the
-/// workflow can safely repeat a timed-out payment. A different hold for the case still fails.
+/// Case fees are paid by bank through PayOS: the webhook holds the escrow when the money arrives, so this
+/// only checks that hold; credits are never spent on a case. A retry finds the same hold and succeeds.
 /// </summary>
-public sealed class HoldCaseEscrowHandler(
-    ICommandHandler<HoldEscrowCommand, EscrowResponse> hold,
-    IEscrowRepository escrows
-) : ICommandHandler<HoldCaseEscrowCommand>
+public sealed class HoldCaseEscrowHandler(IEscrowRepository escrows)
+    : ICommandHandler<HoldCaseEscrowCommand>
 {
     public async Task HandleAsync(HoldCaseEscrowCommand command, CancellationToken ct)
     {
-        try
+        var existing = await escrows.LockByReviewCaseAsync(command.ReviewCaseId, ct);
+        if (
+            existing is not { Status: EscrowStatus.Held }
+            || existing.UserId != command.UserId
+            || existing.Amount != command.Amount
+        )
         {
-            await hold.HandleAsync(new(command.UserId, command.ReviewCaseId, command.Amount), ct);
-        }
-        catch (AppException e) when (e.Code == "ESCROW_ALREADY_EXISTS")
-        {
-            var existing = await escrows.LockByReviewCaseAsync(command.ReviewCaseId, ct);
-            var sameHold =
-                existing is { Status: EscrowStatus.Held }
-                && existing.UserId == command.UserId
-                && existing.Amount == command.Amount;
-            if (!sameHold)
-            {
-                throw;
-            }
+            throw BillingErrors.CasePaymentPending();
         }
     }
 }

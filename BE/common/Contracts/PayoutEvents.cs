@@ -18,7 +18,8 @@ public sealed record ExpertPayoutNoticeEvent(
     long Amount,
     string Change,
     DateTimeOffset TransferableFrom,
-    DateTimeOffset OccurredAt
+    DateTimeOffset OccurredAt,
+    string? PayoutType = null
 );
 
 /// <summary>
@@ -35,7 +36,18 @@ public sealed record PayoutDigestEvent(
     int HeldPastReview,
     long AmountToSend,
     long? Balance,
-    DateTimeOffset OccurredAt
+    DateTimeOffset OccurredAt,
+    IReadOnlyList<PayoutDigestItem>? Urgent = null
+);
+
+/// <summary>One sendable order with its deadline, earliest first, for the daily summary.</summary>
+/// <param name="PayoutType">EXPERT_PAYOUT or USER_REFUND.</param>
+public sealed record PayoutDigestItem(
+    Guid? ReviewCaseId,
+    string PayoutType,
+    long Amount,
+    DateTimeOffset DueAt,
+    bool Overdue
 );
 
 /// <summary>Staff rejected the expert's bank account: they must link another one before they can be paid.</summary>
@@ -44,6 +56,19 @@ public sealed record PayoutDigestEvent(
 public sealed record ExpertBankAccountRejectedEvent(
     Guid Id,
     Guid ExpertUserId,
+    string? Email,
+    string BankName,
+    string AccountLast4,
+    string? Reason,
+    DateTimeOffset OccurredAt
+);
+
+/// <summary>Staff rejected the bank account a client gave for a refund: they must give another one.</summary>
+/// <param name="Email">The client's sign-in email when they gave the account; null tells them in-app only.</param>
+/// <param name="Reason">The staff reason, shown to the client.</param>
+public sealed record ClientRefundAccountRejectedEvent(
+    Guid Id,
+    Guid ClientUserId,
     string? Email,
     string BankName,
     string AccountLast4,

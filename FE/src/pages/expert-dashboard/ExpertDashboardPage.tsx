@@ -4,11 +4,11 @@ import {
   ExpertPanel,
   ExpertPanelHeader,
 } from '../../features/expert-dashboard/components/ExpertPanel'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   RefreshCw,
   ArrowUpRight,
-  ArrowDown,
+  ArrowRight,
   AlertTriangle,
   CalendarDays,
   CheckCircle2,
@@ -18,7 +18,7 @@ import {
 import { useExpertContext } from '@/features/expert-context'
 import { isExpertDemo } from '@/lib/expert-data-source'
 import { useExpertDashboard } from '../../features/expert-dashboard/hooks/useExpertDashboard'
-import { statusLabels, toDashboardViewModel } from '../../features/expert-dashboard/utils/toDashboardViewModel'
+import { toDashboardViewModel } from '../../features/expert-dashboard/utils/toDashboardViewModel'
 import {
   DashboardSectionState,
   DashboardSkeleton,
@@ -26,10 +26,7 @@ import {
 import { NotificationsPanel } from '../../features/expert-dashboard/components/NotificationsPanel'
 import { ReviewTrendChart } from '../../features/expert-dashboard/components/ReviewTrendChart'
 import { WorkloadDistribution } from '../../features/expert-dashboard/components/WorkloadDistribution'
-import {
-  OverviewQueue,
-  type QueueFilter,
-} from '../../features/expert-dashboard/components/OverviewQueue'
+import type { QueueFilter } from '../../features/expert-dashboard/types'
 import { OverviewReadiness } from '../../features/expert-dashboard/components/OverviewReadiness'
 import { OverviewActivity } from '../../features/expert-dashboard/components/OverviewActivity'
 import { ApiError } from '@/lib/api-client'
@@ -42,28 +39,25 @@ export default function ExpertDashboardPage() {
 
   const context = useExpertContext()
   const dashboard = useExpertDashboard()
-  const [params, setParams] = useSearchParams()
   const location = useLocation()
+  const navigate = useNavigate()
   const returnState = { expertCaseReturnTo: location.pathname + location.search }
-  const status = params.get('status')
-  const hasFilter = status && (
-    status === 'ALL' || status === 'EXPERT' || status === 'OVERDUE' ||
-    (Object.hasOwn(statusLabels, status) && (isExpertDemo || status !== 'PAYMENT_CONFIRMED'))
-  )
-  const filter = hasFilter ? (status as QueueFilter) : 'EXPERT'
-  const setFilter = (value: QueueFilter) => {
-    setParams((current) => {
-      current.set('status', value)
-      return current
-    }, { replace: true, preventScrollReset: true })
-  }
   const refresh = () => {
     void context.refetch()
     void dashboard.refetch()
   }
-  const filterQueue = (value: QueueFilter) => {
-    setFilter(value)
-    document.getElementById('work-heading')?.focus()
+  // The case list lives on the client-cases tabs; a count opens the tab and status it stands for
+  const openCases = (value: QueueFilter) => {
+    const next = new URLSearchParams()
+    const scenario = new URLSearchParams(location.search).get('scenario')
+    if (scenario) next.set('scenario', scenario)
+    let path = '/expert/cases'
+    if (value === 'PENDING_EXPERT_RESPONSE') path = '/expert/queue'
+    // The active tab lists the expert's overdue and due-soon cases first
+    else if (value === 'OVERDUE' || value === 'EXPERT') path = '/expert/active'
+    else if (value !== 'ALL') next.set('status', value)
+    const query = next.toString()
+    navigate(query ? `${path}?${query}` : path)
   }
   const refreshing = dashboard.isFetching || context.isFetching
   const model =
@@ -249,7 +243,6 @@ export default function ExpertDashboardPage() {
                 ).map((stat) => (
                   <button
                     key={stat.filter}
-                    aria-pressed={filter === stat.filter}
                     disabled={stat.value === null}
                     aria-label={
                       stat.value === null
@@ -260,7 +253,7 @@ export default function ExpertDashboardPage() {
                           })
                     }
                     onClick={() =>
-                      filterQueue(filter === stat.filter ? 'ALL' : stat.filter)
+                      openCases(stat.filter)
                     }
                     className={
                       stat.filter === 'OVERDUE' && (stat.value ?? 0) > 0
@@ -276,7 +269,7 @@ export default function ExpertDashboardPage() {
                         <strong>{display.number(stat.value)}</strong>
                         <small>
                           {t('viewCasesInQueue')}
-                          <ArrowDown size={12} aria-hidden="true" />
+                          <ArrowRight size={12} aria-hidden="true" />
                         </small>
                       </>
                     )}
@@ -286,38 +279,13 @@ export default function ExpertDashboardPage() {
               <p>{display.demoCopy(model.counts.data.definition)}</p>
             </section>
           )}
-          <MotionStagger className="eo-work-grid mt-6 grid grid-cols-[minmax(0,_2.15fr)_minmax(300px,_1fr)] items-start gap-6 max-[1251px]:grid-cols-[minmax(0,_1fr)_300px] max-[1251px]:gap-5 max-[1101px]:grid-cols-[minmax(0,_1fr)]">
-            <OverviewQueue
-              queue={model.queue}
-              timezone={model.timezone}
-              filter={filter}
-              setFilter={setFilter}
-              retry={refresh}
-            />
-            <OverviewReadiness services={context.data?.services ?? []} />
-          </MotionStagger>
-          {(hasTrend || hasDistribution) && (
-            <MotionStagger className="eo-analytics-grid mt-6 grid items-stretch gap-6 lg:grid-cols-[repeat(auto-fit,minmax(300px,1fr))] max-[1251px]:gap-5">
-              {hasTrend && (
-                <ReviewTrendChart
-                  analytics={model.analytics}
-                  timezone={model.timezone}
-                />
-              )}
-              {hasDistribution && (
-                <WorkloadDistribution
-                  queue={model.queue}
-                  filter={filter}
-                  setFilter={filterQueue}
-                />
-              )}
-            </MotionStagger>
-          )}
           <MotionStagger className="eo-bottom-grid mt-6 grid grid-cols-[minmax(0,_2.15fr)_minmax(300px,_1fr)] items-start gap-6 max-[1251px]:grid-cols-[minmax(0,_1fr)_300px] max-[1251px]:gap-5 max-[1101px]:grid-cols-[minmax(0,_1fr)]">
             <OverviewActivity
               activity={model.activity}
               timezone={model.timezone}
             />
+            <div className="grid gap-6 max-[1251px]:gap-5">
+            <OverviewReadiness services={context.data?.services ?? []} />
             <ExpertPanel
               className="eo-quality"
               aria-labelledby="quality-heading"
@@ -325,10 +293,7 @@ export default function ExpertDashboardPage() {
               <ExpertPanelHeader>
                 <div>
                   <h2 id="quality-heading">{t('deliveryQuality')}</h2>
-                  <p>
-                    {t('currentPerformanceSnapshot')}
-                    {isExpertDemo ? ' · ' + t('sampleMetrics') : ''}.
-                  </p>
+                  {isExpertDemo && <p>{t('sampleMetrics')}</p>}
                 </div>
                 <CheckCircle2 size={20} aria-hidden="true" />
               </ExpertPanelHeader>
@@ -393,7 +358,9 @@ export default function ExpertDashboardPage() {
                       </dt>
                       <dd>
                         {performance.satisfactionScore === null ? (
-                          t('notAvailable')
+                          <span className="text-[13px] font-normal whitespace-nowrap text-[var(--ep-muted)]">
+                            {t('notAvailable')}
+                          </span>
                         ) : (
                           <>
                             {display.number(performance.satisfactionScore, {
@@ -421,7 +388,25 @@ export default function ExpertDashboardPage() {
                 </>
               )}
             </ExpertPanel>
+            </div>
           </MotionStagger>
+          {(hasTrend || hasDistribution) && (
+            <MotionStagger className="eo-analytics-grid mt-6 grid items-stretch gap-6 lg:grid-cols-[repeat(auto-fit,minmax(300px,1fr))] max-[1251px]:gap-5">
+              {hasTrend && (
+                <ReviewTrendChart
+                  analytics={model.analytics}
+                  timezone={model.timezone}
+                />
+              )}
+              {hasDistribution && (
+                <WorkloadDistribution
+                  queue={model.queue}
+                  filter="ALL"
+                  setFilter={openCases}
+                />
+              )}
+            </MotionStagger>
+          )}
         </>
       )}
     </div>

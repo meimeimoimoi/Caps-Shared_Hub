@@ -1,8 +1,12 @@
 import type { NewTemplateInput } from '../types'
 
-/** Mã trường sinh từ tên: bỏ dấu, chữ thường, nối bằng "_" (vd. "Mã số thuế" → "ma_so_thue") */
+/**
+ * Field id from its label: no accents, lower case, joined by "_" ("Mã số thuế" → "ma_so_thue").
+ * An indicator coded with a letter keeps only its code ("[A1] Tổng lợi nhuận" → "a1"), so formulas read like the form;
+ * "[01] ..." codes start with a digit, which a formula would read as a number, so they keep the label.
+ */
 export const toFieldId = (label: string) =>
-  label
+  (/^\s*\[([A-Za-z]\w*)\]/.exec(label)?.[1] ?? label)
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     .replace(/đ/gi, 'd')
@@ -22,6 +26,9 @@ export type TemplateIssue = {
     | 'label'
     | 'group'
     | 'anchor'
+    | 'formula'
+    | 'options'
+    | 'triggers'
   field?: number
 }
 
@@ -29,7 +36,7 @@ export type TemplateIssue = {
 export function templateIssues(input: NewTemplateInput): TemplateIssue[] {
   const issues: TemplateIssue[] = []
   if (!input.code.trim())
-    issues.push({ message: 'Nhập mã template.', target: 'code' })
+    issues.push({ message: 'Nhập mã mẫu.', target: 'code' })
   if (
     !Number.isInteger(input.taxYear) ||
     input.taxYear < 2000 ||
@@ -37,9 +44,9 @@ export function templateIssues(input: NewTemplateInput): TemplateIssue[] {
   )
     issues.push({ message: 'Nhập năm tính thuế của mẫu.', target: 'taxYear' })
   if (!input.title.trim())
-    issues.push({ message: 'Nhập tên template.', target: 'title' })
+    issues.push({ message: 'Nhập tên mẫu.', target: 'title' })
   if (!input.category)
-    issues.push({ message: 'Chọn nhóm template.', target: 'category' })
+    issues.push({ message: 'Chọn nhóm mẫu.', target: 'category' })
   if (input.fields.length === 0)
     issues.push({
       message: 'Thêm ít nhất một trường người dùng cần nhập.',
@@ -71,6 +78,28 @@ export function templateIssues(input: NewTemplateInput): TemplateIssue[] {
         field: i,
       })
     ids.add(f.id)
+  })
+  // The rest of each rule (formula ids, loops, one field per role) is checked by workflow on save
+  input.fields.forEach((f, i) => {
+    if (f.fillMode === 'computed' && !f.formula?.trim())
+      issues.push({
+        message: `Trường ${i + 1}: nhập công thức (mở Chi tiết trường).`,
+        target: 'formula',
+        field: i,
+      })
+    if (f.type === 'select' && !f.options?.length)
+      issues.push({
+        message: `Trường ${i + 1}: nhập các lựa chọn (mở Chi tiết trường).`,
+        target: 'options',
+        field: i,
+      })
+  })
+  input.legalMetadata?.expertReviewTriggers?.forEach((t, i) => {
+    if (!t.when || !t.message)
+      issues.push({
+        message: `Điều kiện cần chuyên gia, dòng ${i + 1}: viết dạng "c3a > 0 | Thông báo".`,
+        target: 'triggers',
+      })
   })
   // Two fields on one blank would write over each other in the file
   const places = new Map<string, number>()

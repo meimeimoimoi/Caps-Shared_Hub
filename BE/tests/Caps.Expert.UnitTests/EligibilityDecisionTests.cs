@@ -202,4 +202,21 @@ public sealed class EligibilityDecisionTests
         );
         Assert.Equal(closed.Id, reopened.PreviousApplicationId);
     }
+
+    [Fact]
+    public void Supplementing_takes_files_only_for_the_groups_the_reviewer_raised()
+    {
+        var decision = Decide(
+            Submitted(),
+            Results(new CriterionResult("EV-02", EligibilityCriteria.NeedMoreInformation, "Add it"))
+        );
+
+        ApplicationRules.EnsureGroupRequested("EV-02", decision.Checks);
+        ApplicationRules.EnsureGroupRequested(ApplicationRules.CvCode, decision.Checks);
+        ApplicationRules.EnsureGroupRequested(ApplicationRules.SupplementCode, decision.Checks);
+        Assert.Equal(
+            "EVIDENCE_GROUP_NOT_REQUESTED",
+            Errors.CodeOf(() => ApplicationRules.EnsureGroupRequested("EV-01", decision.Checks))
+        );
+    }
 }

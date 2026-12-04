@@ -26,4 +26,7 @@ public interface IReviewCaseRepository
         string? serviceCode,
         CancellationToken ct
     );
+
+    /// <summary>When the case reached its last status (the settlement time of a closed case).</summary>
+    Task<DateTimeOffset?> FindLastStatusAtAsync(Guid reviewCaseId, CancellationToken ct);
 }

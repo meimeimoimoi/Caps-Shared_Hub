@@ -1,4 +1,4 @@
-using Caps.Common.Domain;
+﻿using Caps.Common.Domain;
 using Caps.Expert.Domain.Applications;
 using Caps.Expert.Domain.Profiles;
 using Caps.Expert.Domain.Reviews;
@@ -131,9 +131,14 @@ public sealed class ExpertServiceQualification
     public bool CanRemove(ExpertEvidence evidence) =>
         AcceptsEvidence && evidence.QualificationId == Id && evidence.CreatedAt > SubmittedAt;
 
+    /// <summary>A file of the Gate 1 application this qualification relies on, reused as competency evidence.</summary>
+    public bool IsGate1File(ExpertEvidence evidence) =>
+        evidence.QualificationId == null && evidence.ApplicationId == ApplicationId;
+
     /// <summary>
-    /// Competencies of the expert's own files can be changed while evidence is accepted. A file already
-    /// submitted keeps the competencies it was reviewed under: more can be added, none removed.
+    /// Competencies of the expert's own files, and of the Gate 1 files reused here, can be changed while
+    /// evidence is accepted. A file already submitted keeps the competencies it was reviewed under: more can
+    /// be added, none removed. A reused Gate 1 file can be untied freely until the first submission.
     /// </summary>
     /// <param name="current">Competencies the file supports now.</param>
     /// <param name="next">Competencies it should support.</param>
@@ -145,9 +150,11 @@ public sealed class ExpertServiceQualification
     {
         if (!AcceptsEvidence)
             throw ExpertErrors.QualificationLocked(Status);
-        if (evidence.QualificationId != Id)
+        var gate1File = IsGate1File(evidence);
+        if (evidence.QualificationId != Id && !gate1File)
             throw ExpertErrors.EvidenceNotFound();
-        if (!CanRemove(evidence) && current.Except(next).Any())
+        var canUntie = gate1File ? IsPreparing : CanRemove(evidence);
+        if (!canUntie && current.Except(next).Any())
             throw ExpertErrors.EvidenceLocked();
     }
 
@@ -164,6 +171,40 @@ public sealed class ExpertServiceQualification
             throw ExpertErrors.CompetencyEvidenceMissing();
         SubmittedAt = now;
         return MoveTo(QualificationStatus.CompetencyReview, actorUserId, null, now);
+    }
+
+    /// <summary>
+    /// Gives a review that just entered the queue to the reviewer who passed the expert's Gate 1, so one person
+    /// follows the expert. It is a normal claim: when the hold runs out, the review returns to the shared queue.
+    /// </summary>
+    /// <param name="gate1ReviewerUserId">Who decided ELIGIBLE on the Gate 1 application, if known.</param>
+    public ReviewClaimEvent? AssignToGate1Reviewer(
+        Guid? gate1ReviewerUserId,
+        Guid applicantUserId,
+        DateTimeOffset now
+    )
+    {
+        if (
+            !IsClaimable
+            || ClaimedByUserId != null
+            || gate1ReviewerUserId is not { } reviewerUserId
+            || reviewerUserId == applicantUserId
+        )
+        {
+            return null;
+        }
+        ClaimedByUserId = reviewerUserId;
+        ClaimedAt = now;
+        return ReviewClaimEvent.Record(
+            ReviewGate.Competency,
+            Id,
+            ReviewClaimAction.Assign,
+            applicantUserId,
+            reviewerUserId,
+            null,
+            null,
+            now
+        );
     }
 
     public void Touch(DateTimeOffset now) => UpdatedAt = now;

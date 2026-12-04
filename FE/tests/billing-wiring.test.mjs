@@ -96,7 +96,7 @@ test('bank accounts list, add and remove through billing', async () => {
     'features/bank-accounts/api/bankAccountsApi.ts',
     { get: reply('get'), post: reply('post'), del: reply('del') }
   )
-  const input = { bankBin: '970422', accountNumber: '123' }
+  const input = { bankBin: '970422', accountNumber: '123', ownerKind: 'CLIENT' }
   await listBankAccounts()
   await addBankAccount(input)
   await removeBankAccount('a/1')
@@ -138,10 +138,12 @@ test('payouts send the status filter only when one is chosen', async () => {
       fromDay: '2026-11-01',
       toDay: '2026-11-30',
       minAmount: 100000,
+      payoutType: 'USER_REFUND',
     },
     2
   )
   const none = {
+    payoutType: undefined,
     recipientUserId: undefined,
     from: undefined,
     to: undefined,
@@ -156,6 +158,7 @@ test('payouts send the status filter only when one is chosen', async () => {
       pageSize: 20,
       ...none,
       recipientUserId: 'u1',
+      payoutType: 'USER_REFUND',
       // Vietnam days: the "to" day is included up to its midnight
       from: '2026-11-01T00:00:00+07:00',
       to: '2026-12-01T00:00:00+07:00',
@@ -214,14 +217,14 @@ test('bank review lists by status and posts verify and reject with the reason', 
         return { data: { id: 'a/1', status: 'VERIFIED' } }
       },
     })
-  await getBankAccountsForReview('UNVERIFIED', 1)
+  await getBankAccountsForReview('UNVERIFIED', 'CLIENT', 1)
   await verifyBankAccount('a/1')
   await rejectBankAccount('a/1', 'Tên không khớp')
   assert.deepEqual(calls, [
     [
       'get',
       '/api/v1/admin/billing/bank-accounts',
-      { status: 'UNVERIFIED', page: 1, pageSize: 20 },
+      { status: 'UNVERIFIED', owner: 'CLIENT', page: 1, pageSize: 20 },
     ],
     ['post', '/api/v1/admin/billing/bank-accounts/a%2F1/verify', undefined],
     [

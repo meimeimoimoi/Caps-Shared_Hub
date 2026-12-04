@@ -88,6 +88,7 @@ public sealed record PayoutHistoryResponse(
 
 /// <summary>
 /// A payout as its recipient sees it: no staff notes, provider errors or hold reason, only that it is held.
+/// DueAt is when staff must have sent it (2 working days after it became ready); null until a verified account exists.
 /// </summary>
 public sealed record MyPayoutResponse(
     string Id,
@@ -100,10 +101,12 @@ public sealed record MyPayoutResponse(
     bool AttemptsExhausted,
     DateTimeOffset CreatedAt,
     DateTimeOffset TransferableFrom,
-    DateTimeOffset? CompletedAt
+    DateTimeOffset? CompletedAt,
+    string? BankRef = null,
+    DateTimeOffset? DueAt = null
 )
 {
-    public static MyPayoutResponse From(PayoutTransaction x) =>
+    public static MyPayoutResponse From(PayoutTransaction x, WorkCalendar calendar) =>
         new(
             x.Id.ToString(),
             x.Settlement?.ReviewCaseId.ToString(),
@@ -115,7 +118,12 @@ public sealed record MyPayoutResponse(
             x.AttemptsExhausted,
             x.CreatedAt,
             x.TransferableFrom,
-            x.CompletedAt
+            x.CompletedAt,
+            // What the client gives their bank to trace a sent transfer
+            x.Status == PayoutStatus.Succeeded
+                ? x.ProviderRef
+                : null,
+            x.DueAt(calendar)
         );
 }
 
@@ -127,4 +135,17 @@ public sealed record MyPayoutPageResponse(
     int Total,
     long PaidAmount,
     long UnsentAmount
+);
+
+/// <summary>Someone the payout table holds orders for: an expert's payouts or a client's refunds.</summary>
+/// <param name="HolderName">Account holder of their latest bank snapshot; null before they added an account.</param>
+/// <param name="Unsent">Orders still to send (PENDING or FAILED).</param>
+/// <param name="Email">The recipient's email (from their orders, else their bank account), so staff can search by it.</param>
+public sealed record PayoutRecipientResponse(
+    Guid RecipientUserId,
+    string PayoutType,
+    string? HolderName,
+    int Total,
+    int Unsent,
+    string? Email = null
 );

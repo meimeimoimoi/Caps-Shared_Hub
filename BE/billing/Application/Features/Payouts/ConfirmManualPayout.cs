@@ -59,6 +59,23 @@ public sealed class ConfirmManualPayoutHandler(
             newAccount
         );
         PayoutNotices.Enqueue(outbox, payout, now);
+        BillingAudit.Record(
+            outbox,
+            BillingAudit.Payout,
+            payout.Id,
+            "PAYOUT_SENT_MANUALLY",
+            command.StaffId,
+            now,
+            new
+            {
+                payoutType = payout.PayoutType,
+                recipientUserId = payout.RecipientUserId,
+                amount = command.Amount,
+                bankRef,
+                transferredAt = command.TransferredAt,
+                accountLast4 = payout.SnapAccountLast4,
+            }
+        );
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return PayoutResponse.From(payout, calendar);

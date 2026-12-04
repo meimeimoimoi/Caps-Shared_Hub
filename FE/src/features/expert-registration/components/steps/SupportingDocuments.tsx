@@ -30,6 +30,8 @@ const CRITERION_HELP = {
 export interface SupportingDocumentsProps {
   /** Server codes of the groups that must hold a file or link before submitting (e.g. EV-01) */
   requiredEvidence: string[]
+  /** Supplementing: the groups the reviewer asked for, with their note; every other group is locked */
+  requested?: Record<string, string>
   declarations: Declaration[]
   agreed: string[]
   onAgreedChange: (code: string, value: boolean) => void
@@ -45,6 +47,7 @@ export interface SupportingDocumentsProps {
 
 export function SupportingDocuments({
   requiredEvidence,
+  requested,
   declarations,
   agreed,
   onAgreedChange,
@@ -102,6 +105,7 @@ export function SupportingDocuments({
   // Ethics and confidentiality share one commitment accepted through the modal
   const isDeclared = (criterion: string) =>
     DECLARED_CRITERIA.includes(evidenceCode(criterion))
+  const isLocked = (criterion: string) => !!requested && !(criterion in requested)
 
   return (
     <div className="expert-pro-documents">
@@ -165,7 +169,9 @@ export function SupportingDocuments({
                   onClick={() => onCriterionSelect(c)}
                 >
                   <span className="expert-doc-nav-mark" aria-hidden="true">
-                    {done ? (
+                    {isLocked(c) ? (
+                      <LockKeyhole size={18} />
+                    ) : done ? (
                       <CircleCheck size={18} />
                     ) : optional ? (
                       <CircleDashed size={18} />
@@ -186,7 +192,9 @@ export function SupportingDocuments({
                     )}
                   </span>
                   <span className="expert-doc-nav-count">
-                    {isDeclared(c)
+                    {requested && !isLocked(c)
+                      ? t('documents.supplementRequested')
+                      : isDeclared(c)
                       ? t(
                           conductAgreed
                             ? 'commitment.accepted'
@@ -223,12 +231,22 @@ export function SupportingDocuments({
             </HelpTip>
           </div>
 
-          {isRequired(selectedCriterion) && (
+          {requested && !isLocked(selectedCriterion) && (
+            <p role="note" className="border-warning text-ex-ink !mb-3 rounded-md border p-3 text-[13px]">
+              {requested[selectedCriterion]
+                ? t('documents.supplementNote', { note: requested[selectedCriterion] })
+                : t('documents.supplementRequested')}
+            </p>
+          )}
+          {isLocked(selectedCriterion) && (
+            <p className="text-ex-muted !mb-3 text-[13px]">{t('documents.lockedGroup')}</p>
+          )}
+          {!requested && isRequired(selectedCriterion) && (
             <p className="text-ex-muted !mb-3 text-[13px]">
               {t('documents.requiredGroup')}
             </p>
           )}
-          {!isRequired(selectedCriterion) && !isDeclared(selectedCriterion) && (
+          {!requested && !isRequired(selectedCriterion) && !isDeclared(selectedCriterion) && (
             <p className="text-ex-muted !mb-3 text-[13px]">
               {t('documents.optionalGroup')}
             </p>
@@ -238,6 +256,7 @@ export function SupportingDocuments({
             error={formErrors[selectedCriterion]}
             files={files[selectedCriterion] ?? []}
             quota={uploadQuota}
+            disabled={isLocked(selectedCriterion)}
             onFilesSelected={(f) => onFilesSelected(selectedCriterion, f)}
             onRemoveFile={(i) => onRemoveFile(selectedCriterion, i)}
             onAddLink={(url) => onAddLink(selectedCriterion, url)}

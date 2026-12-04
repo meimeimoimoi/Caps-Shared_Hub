@@ -22,6 +22,7 @@ public sealed class AdminPayoutsController(ICurrentUser currentUser) : Controlle
     /// most 100. Bank details are the snapshot taken when the payout was created (last 4 digits only).
     /// sortBy accepts createdAt (default) or amount; sortDescending defaults to true. Sorting precedes paging.
     /// sortBy accepts due (default: unsent first, oldest first), createdAt or amount; recipientUserId, from/to (created) and minAmount/maxAmount filter
+    ///; payoutType (EXPERT_PAYOUT or USER_REFUND) filters by kind.
     /// </remarks>
     /// <response code="200">The page with the total number of matching payouts.</response>
     /// <response code="400">Invalid input or INVALID_PAGING.</response>
@@ -41,7 +42,8 @@ public sealed class AdminPayoutsController(ICurrentUser currentUser) : Controlle
         [FromQuery] DateTimeOffset? from = null,
         [FromQuery] DateTimeOffset? to = null,
         [FromQuery] long? minAmount = null,
-        [FromQuery] long? maxAmount = null
+        [FromQuery] long? maxAmount = null,
+        [FromQuery, MaxLength(32)] string? payoutType = null
     )
     {
         var payouts = await handler.HandleAsync(
@@ -55,7 +57,8 @@ public sealed class AdminPayoutsController(ICurrentUser currentUser) : Controlle
                 from,
                 to,
                 minAmount,
-                maxAmount
+                maxAmount,
+                payoutType
             ),
             ct
         );
@@ -91,6 +94,22 @@ public sealed class AdminPayoutsController(ICurrentUser currentUser) : Controlle
     {
         var summary = await handler.HandleAsync(new(), ct);
         return Ok(ApiResponse<PayoutSummaryResponse>.Ok(summary));
+    }
+
+    /// <summary>Everyone with payouts (experts' payouts and clients' refunds), for the recipient filter.</summary>
+    /// <response code="200">One row per recipient and kind, with unsent and total counts.</response>
+    [HttpGet("recipients")]
+    public async Task<IActionResult> Recipients(
+        [FromServices]
+            IQueryHandler<
+            ListPayoutRecipientsQuery,
+            IReadOnlyList<PayoutRecipientResponse>
+        > handler,
+        CancellationToken ct
+    )
+    {
+        var recipients = await handler.HandleAsync(new(), ct);
+        return Ok(ApiResponse<IReadOnlyList<PayoutRecipientResponse>>.Ok(recipients));
     }
 
     /// <summary>Sends a PENDING or FAILED payout to the expert's bank account through PayOS (chi hộ).</summary>

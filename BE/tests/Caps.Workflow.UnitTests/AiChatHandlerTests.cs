@@ -159,6 +159,41 @@ public sealed class AiChatHandlerTests
     }
 
     [Fact]
+    public async Task The_admin_switch_values_override_settings_for_chat_cost_and_free_quota()
+    {
+        var store = new Store
+        {
+            WalletBalance = 5_000,
+            BillingSwitch = AiBillingSwitch.Create(
+                true,
+                Guid.NewGuid(),
+                Now,
+                freeQuotaEnabled: false,
+                initialFreeQuota: 0,
+                chatCreditCost: 2_500,
+                draftCreditCost: 4_000
+            ),
+        };
+        var conversation = store.AddConversation(Owner, "Tax question");
+        var settings = new AiBillingSettings
+        {
+            Enabled = false,
+            FreeQuotaEnabled = true,
+            InitialFreeQuota = 10,
+            ChatCreditCost = 1_000,
+        };
+
+        await SendHandler(store, settings)
+            .HandleAsync(new(conversation.Id, Owner, "Question", Jan1, Dec31), default);
+
+        Assert.Empty(store.Quotas);
+        Assert.Equal(2_500, store.WalletBalance);
+        Assert.Single(store.HoldCalls);
+        Assert.Equal(2_500, Assert.Single(store.Usages).CreditHold);
+        Assert.Equal(AiUsagePaidWith.Credit, Assert.Single(store.Usages).PaidWith);
+    }
+
+    [Fact]
     public async Task Send_rejects_when_wallet_credits_are_exhausted()
     {
         var store = new Store { WalletBalance = 500 };
@@ -295,6 +330,60 @@ public sealed class AiChatHandlerTests
         Assert.Equal("What is the CIT rate?", store.LastRagRequest?.Query);
         Assert.Equal("For fiscal year 2026", store.LastRagRequest?.Clarification);
         Assert.Equal(AiUsagePaidWith.Free, Assert.Single(store.Usages).PaidWith);
+    }
+
+    [Fact]
+    public async Task Delete_removes_owner_conversation_and_keeps_usage_detached()
+    {
+        var store = new Store();
+        var conversation = store.AddConversation(Owner, "Topic");
+        await SendHandler(store)
+            .HandleAsync(new(conversation.Id, Owner, "Question", Jan1, Dec31), default);
+        var handler = new DeleteConversation.DeleteConversationHandler(
+            store,
+            store,
+            store,
+            new FixedClock()
+        );
+
+        var ex = await Assert.ThrowsAsync<AppException>(() =>
+            handler.HandleAsync(new(conversation.Id, Stranger), default)
+        );
+        Assert.Equal(ErrorType.NotFound, ex.Type);
+        Assert.Single(store.Conversations);
+
+        await handler.HandleAsync(new(conversation.Id, Owner), default);
+
+        Assert.Empty(store.Conversations);
+        Assert.Empty(store.Messages);
+        var usage = Assert.Single(store.Usages);
+        Assert.Null(usage.ConversationId);
+        Assert.Null(usage.QuestionId);
+        Assert.True(store.Saved);
+    }
+
+    [Fact]
+    public async Task Delete_all_clears_only_owner_history_and_keeps_usage_detached()
+    {
+        var store = new Store();
+        var first = store.AddConversation(Owner, "First");
+        store.AddConversation(Owner, "Second");
+        var strangers = store.AddConversation(Stranger, "Other");
+        await SendHandler(store)
+            .HandleAsync(new(first.Id, Owner, "Question", Jan1, Dec31), default);
+
+        var deleted = await new DeleteAllConversations.DeleteAllConversationsHandler(
+            store,
+            store,
+            store,
+            new FixedClock()
+        ).HandleAsync(new(Owner), default);
+
+        Assert.Equal(2, deleted);
+        Assert.Equal(strangers.Id, Assert.Single(store.Conversations).Id);
+        Assert.Empty(store.Messages);
+        Assert.Null(Assert.Single(store.Usages).ConversationId);
+        Assert.True(store.Saved);
     }
 
     [Fact]
@@ -827,7 +916,7 @@ public sealed class AiChatHandlerTests
         var billing = settings ?? FreeBillingSettings;
         var time = clock ?? new FixedClock();
         var chargeService = new AiCreditChargeService(store, store, store, store, billing, time);
-        return new(store, store, store, chargeService, billing, store, time);
+        return new(store, store, store, chargeService, store, time);
     }
 
     private static ClarifyChatMessage.ClarifyChatMessageHandler ClarifyHandler(
@@ -839,7 +928,7 @@ public sealed class AiChatHandlerTests
         var billing = settings ?? FreeBillingSettings;
         var time = clock ?? new FixedClock();
         var chargeService = new AiCreditChargeService(store, store, store, store, billing, time);
-        return new(store, store, store, chargeService, billing, store, time);
+        return new(store, store, store, chargeService, store, time);
     }
 
     private static ExpireChatClarificationHandler ExpireHandler(
@@ -932,6 +1021,21 @@ public sealed class AiChatHandlerTests
             return Task.CompletedTask;
         }
 
+        public Task<IReadOnlyList<Conversation>> FindAllByUserForUpdateAsync(
+            Guid userId,
+            CancellationToken ct = default
+        ) =>
+            Task.FromResult<IReadOnlyList<Conversation>>(
+                Conversations.Where(c => c.UserId == userId).ToList()
+            );
+
+        // Mirrors the database cascade from conversation to its messages.
+        public void Remove(Conversation conversation)
+        {
+            Conversations.Remove(conversation);
+            Messages.RemoveAll(m => m.ConversationId == conversation.Id);
+        }
+
         Task<ChatMessage?> IChatMessageRepository.GetByIdAsync(Guid id, CancellationToken ct) =>
             Task.FromResult(Messages.SingleOrDefault(m => m.Id == id));
 
@@ -985,6 +1089,24 @@ public sealed class AiChatHandlerTests
             Task.FromResult<IReadOnlyList<AiUsage>>(
                 Usages
                     .Where(u => u.QuestionId.HasValue && questionIds.Contains(u.QuestionId.Value))
+                    .ToList()
+            );
+
+        public Task<IReadOnlyList<AiUsage>> FindByConversationsAsync(
+            IReadOnlyCollection<Guid> conversationIds,
+            CancellationToken ct = default
+        ) =>
+            Task.FromResult<IReadOnlyList<AiUsage>>(
+                Usages
+                    .Where(u =>
+                        (
+                            u.ConversationId.HasValue
+                            && conversationIds.Contains(u.ConversationId.Value)
+                        )
+                        || Messages.Any(m =>
+                            m.Id == u.QuestionId && conversationIds.Contains(m.ConversationId)
+                        )
+                    )
                     .ToList()
             );
 

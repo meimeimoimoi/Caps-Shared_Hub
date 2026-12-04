@@ -26,6 +26,7 @@ public sealed class AddQualificationEvidenceLinkHandler(
     IQualificationEvidenceRepository qualificationEvidence,
     IExpertEvidenceRepository evidences,
     ICompetencyEvidenceRepository competencyEvidence,
+    ICompetencyAssessmentRepository assessments,
     IQualificationDescriber describer,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
@@ -46,6 +47,13 @@ public sealed class AddQualificationEvidenceLinkHandler(
             await qualifications.FindOwnedAsync(command.QualificationId, applicant.UserId, ct)
             ?? throw ExpertErrors.QualificationNotFound();
         qualification.EnsureAcceptsFile();
+        if (qualification.NeedsInformation)
+        {
+            CompetencyEvidenceRules.EnsureRequested(
+                codes,
+                await assessments.ListLatestAsync(qualification.Id, ct)
+            );
+        }
         if (
             await qualificationEvidence.CountAddedAsync(qualification.Id, ct)
             >= ApplicationRules.MaxFilesPerApplication
@@ -59,6 +67,15 @@ public sealed class AddQualificationEvidenceLinkHandler(
             command.SourceUrl ?? "",
             now
         );
+        // Compared after the domain cleaned the address, so a re-pasted link with spaces still matches
+        if (
+            (await qualificationEvidence.ListAsync(qualification, ct)).Any(x =>
+                x.QualificationId == qualification.Id && x.SourceUrl == evidence.SourceUrl
+            )
+        )
+        {
+            throw ExpertErrors.EvidenceDuplicate();
+        }
         evidences.Add(evidence);
         competencyEvidence.AddLinks(
             codes.Select(code =>

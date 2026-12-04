@@ -18,18 +18,31 @@ AI_SERVICE_ROOT = Path(__file__).resolve().parents[1]
 if str(AI_SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_ROOT))
 
-from app.core.legal_params import RevenueReduction  # noqa: E402
+from app.core.legal_params import FilingPeriods, RevenueReduction  # noqa: E402
 from app.modules.rag.cit_calculator import compute_chat_cit_hint  # noqa: E402
+from app.modules.rag.fact_extractor import (  # noqa: E402
+    CharterInterestFacts,
+    FilingDeadlineFacts,
+    FormulaExtraction,
+    LatePaymentFacts,
+    LoanItem,
+    LossCarryFacts,
+    MoneyValue,
+    RevenueReductionFacts,
+    YearAmount,
+)
 from app.modules.rag.formula_calculator import (  # noqa: E402
     MISSING_FACTS,
+    MissingFacts,
+    _eval_charter_interest,
+    _eval_filing_deadline,
+    _eval_late_payment,
+    _eval_loss_carry,
+    _eval_revenue_reduction,
     carry_forward_loss,
-    compute_charter_interest_hint,
-    compute_filing_deadline_hint,
     compute_formula_hint,
-    compute_late_payment_hint,
-    compute_loss_carry_hint,
-    compute_reduction_hint,
     detect_missing_formula_facts,
+    evaluate_formula,
     filing_deadline,
     late_payment_days,
     late_payment_interest,
@@ -48,7 +61,6 @@ def _hit(text: str, doc: str = "320/2025/NĐ-CP"):
     return SimpleNamespace(score=0.8, payload={"text_content": text, "document_number": doc})
 
 
-# Paraphrases of the rules, written for these tests.
 FILING_RULE = (
     "a) Hồ sơ quyết toán thuế năm nộp chậm nhất là ngày cuối cùng của tháng thứ 03 kể từ ngày kết thúc "
     "năm dương lịch hoặc năm tài chính. b) Trường hợp có quyết định giải thể, chia, tách, chấm dứt hoạt động "
@@ -74,9 +86,8 @@ RATES = (
     "đồng đến không quá 50 tỷ đồng."
 )
 
-
-# The periods the paraphrased rules above state; the parser tests below prove they come from the text.
 MONTHS, DAYS, LOSS_YEARS, DAILY = 3, 45, 5, 0.0003
+PERIODS = FilingPeriods(months_after_year_end=MONTHS, days_after_decision=DAYS)
 REDUCTION = RevenueReduction(30, 10e9, frozenset({2026}))
 
 
@@ -86,7 +97,7 @@ class FilingDeadlineRuleTests(unittest.TestCase):
 
     def test_fiscal_year_not_following_calendar_year(self):
         self.assertEqual(filing_deadline(date(2027, 6, 30), months_after_year_end=MONTHS), date(2027, 9, 30))
-        self.assertEqual(filing_deadline(date(2025, 10, 31), months_after_year_end=MONTHS), date(2026, 1, 31))  # crosses the year
+        self.assertEqual(filing_deadline(date(2025, 10, 31), months_after_year_end=MONTHS), date(2026, 1, 31))
 
     def test_deadline_in_february_of_leap_and_common_years(self):
         self.assertEqual(filing_deadline(date(2027, 11, 30), months_after_year_end=MONTHS), date(2028, 2, 29))
@@ -94,7 +105,6 @@ class FilingDeadlineRuleTests(unittest.TestCase):
 
     def test_45th_day_after_a_decision(self):
         self.assertEqual(filing_deadline(decision_date=date(2027, 1, 20), days_after_decision=DAYS), date(2027, 3, 6))
-        # Leap February adds a day: 25/01/2028 + 45 days = 10/03/2028.
         self.assertEqual(filing_deadline(decision_date=date(2028, 1, 25), days_after_decision=DAYS), date(2028, 3, 10))
 
     def test_needs_a_date(self):
@@ -106,49 +116,53 @@ class FilingDeadlineHintTests(unittest.TestCase):
     CHUNKS = [_hit(FILING_RULE, "252/2026/NĐ-CP")]
 
     def test_fiscal_year_range(self):
-        q = "Công ty có năm tài chính từ 01/10/2026 đến 30/9/2027 thì hạn nộp hồ sơ quyết toán thuế TNDN là ngày nào?"
-        hint = compute_filing_deadline_hint(q, self.CHUNKS)
+        hint = _eval_filing_deadline(FilingDeadlineFacts(fiscal_year_end="2027-09-30"), PERIODS)
         self.assertIn("31/12/2027", hint.prompt_block)
         self.assertIn((31, 12), hint.authorized_dates)
 
     def test_leap_february_deadline(self):
         q = "Năm tài chính kết thúc ngày 30/11/2027, hạn nộp hồ sơ quyết toán chậm nhất là ngày nào?"
-        hint = compute_filing_deadline_hint(q, self.CHUNKS)
+        hint = _eval_filing_deadline(FilingDeadlineFacts(fiscal_year_end="2027-11-30"), PERIODS)
         self.assertIn("29/02/2028", hint.prompt_block)
         answer = "Hạn nộp hồ sơ quyết toán chậm nhất là ngày 29/02/2028 [1]."
         self.assertEqual(find_ungrounded_numbers(q, answer, self.CHUNKS, period_str="2027", calc_hint=hint), [])
         self.assertIsNone(missing_verified_tax_note(answer, hint))
 
     def test_tax_year_without_explicit_end_date_uses_31_december(self):
-        q = "Hạn nộp hồ sơ quyết toán thuế TNDN năm 2028 là ngày nào?"
-        self.assertIn("31/03/2029", compute_filing_deadline_hint(q, self.CHUNKS).prompt_block)
+        hint = _eval_filing_deadline(FilingDeadlineFacts(fiscal_year=2028), PERIODS)
+        self.assertIn("31/03/2029", hint.prompt_block)
 
-    def test_non_calendar_year_without_end_date_is_not_guessed(self):
-        q = "Năm tài chính 2027 không theo năm dương lịch thì hạn nộp hồ sơ quyết toán là ngày nào?"
-        self.assertIsNone(compute_filing_deadline_hint(q, self.CHUNKS))
+    def test_non_calendar_year_without_end_date_asks_back(self):
+        result = _eval_filing_deadline(
+            FilingDeadlineFacts(fiscal_year=2027, non_calendar_fiscal_year=True), PERIODS
+        )
+        self.assertIsInstance(result, MissingFacts)
 
     def test_dissolution_decision(self):
-        q = "Công ty có quyết định giải thể ngày 25/1/2028 thì hạn nộp hồ sơ quyết toán thuế là ngày nào?"
-        hint = compute_filing_deadline_hint(q, self.CHUNKS)
+        hint = _eval_filing_deadline(
+            FilingDeadlineFacts(event_type="decision", decision_date="2028-01-25"), PERIODS
+        )
         self.assertIn("10/03/2028", hint.prompt_block)
         self.assertIn("ngày thứ 45", hint.prompt_block)
 
     def test_quarterly_payment_is_not_this_rule(self):
-        q = "Hạn tạm nộp thuế TNDN quý 3 năm 2027 là ngày nào?"
-        self.assertIsNone(compute_filing_deadline_hint(q, self.CHUNKS))
+        self.assertIsNone(_eval_filing_deadline(FilingDeadlineFacts(is_quarterly=True, fiscal_year=2027), PERIODS))
 
-    def test_correct_premise_date_is_not_forced_to_wrong(self):
-        q = "Hạn nộp hồ sơ quyết toán năm tài chính 2027 là ngày 31/3/2028 đúng không?"
-        hint = compute_filing_deadline_hint(q, self.CHUNKS)
-        self.assertIn("KHỚP", hint.prompt_block)
-        self.assertIsNotNone(affirms_unsupported_premise(q, "Đúng [1].", self.CHUNKS))
-        self.assertIsNone(affirms_unsupported_premise(q, "Đúng [1].", self.CHUNKS, calc_hint=hint))
+    def test_correct_and_wrong_premise_dates(self):
+        q_ok = "Hạn nộp hồ sơ quyết toán năm tài chính 2027 là ngày 31/3/2028 đúng không?"
+        hint_ok = _eval_filing_deadline(
+            FilingDeadlineFacts(fiscal_year=2027, proposed_deadline="2028-03-31"), PERIODS
+        )
+        self.assertIn("KHỚP", hint_ok.prompt_block)
+        self.assertIsNotNone(affirms_unsupported_premise(q_ok, "Đúng [1].", self.CHUNKS))
+        self.assertIsNone(affirms_unsupported_premise(q_ok, "Đúng [1].", self.CHUNKS, calc_hint=hint_ok))
 
-    def test_wrong_premise_date_is_still_flagged(self):
-        q = "Hạn nộp hồ sơ quyết toán năm tài chính 2027 là ngày 15/4/2028 đúng không?"
-        hint = compute_filing_deadline_hint(q, self.CHUNKS)
-        self.assertIn("KHÔNG khớp", hint.prompt_block)
-        self.assertIsNotNone(affirms_unsupported_premise(q, "Đúng [1].", self.CHUNKS, calc_hint=hint))
+        q_bad = "Hạn nộp hồ sơ quyết toán năm tài chính 2027 là ngày 15/4/2028 đúng không?"
+        hint_bad = _eval_filing_deadline(
+            FilingDeadlineFacts(fiscal_year=2027, proposed_deadline="2028-04-15"), PERIODS
+        )
+        self.assertIn("KHÔNG khớp", hint_bad.prompt_block)
+        self.assertIsNotNone(affirms_unsupported_premise(q_bad, "Đúng [1].", self.CHUNKS, calc_hint=hint_bad))
 
 
 class LossCarryRuleTests(unittest.TestCase):
@@ -176,27 +190,33 @@ class LossCarryRuleTests(unittest.TestCase):
 
 
 class LossCarryHintTests(unittest.TestCase):
-    CHUNKS = [_hit(LOSS_RULE)]
-
     def test_amount_used_this_year(self):
-        q = (
-            "Công ty lỗ 600 triệu năm 2024, năm 2025 đã chuyển 220 triệu. Thu nhập tính thuế năm 2026 là "
-            "500 triệu thì được chuyển bao nhiêu lỗ?"
+        facts = LossCarryFacts(
+            loss_year=2024,
+            loss_amount=MoneyValue(value=600, unit="triệu"),
+            already_used=MoneyValue(value=220, unit="triệu"),
+            incomes=[YearAmount(year=2026, amount=MoneyValue(value=500, unit="triệu"))],
+            asks_amount=True,
         )
-        hint = compute_loss_carry_hint(q, self.CHUNKS)
+        hint = _eval_loss_carry(facts, LOSS_YEARS)
         self.assertIn("380 triệu", hint.prompt_block)
         self.assertIn("2029", hint.prompt_block)
         self.assertIn("380", hint.expected_tax_numbers)
 
     def test_expired_loss_without_amount(self):
-        q = "Khoản lỗ năm 2019 của công ty, đến năm 2026 còn được chuyển không?"
-        hint = compute_loss_carry_hint(q, self.CHUNKS)
+        hint = _eval_loss_carry(LossCarryFacts(loss_year=2019, target_year=2026), LOSS_YEARS)
         self.assertIn("2024", hint.prompt_block)
         self.assertIn("KHÔNG còn được chuyển", hint.prompt_block)
 
     def test_missing_loss_year_asks_back(self):
-        q = "Công ty bị lỗ 450 triệu, năm nay thu nhập 200 triệu thì được chuyển lỗ bao nhiêu?"
-        missing = detect_missing_formula_facts(q, self.CHUNKS)
+        missing = _eval_loss_carry(
+            LossCarryFacts(
+                loss_amount=MoneyValue(value=450, unit="triệu"),
+                incomes=[YearAmount(year=2026, amount=MoneyValue(value=200, unit="triệu"))],
+                asks_amount=True,
+            ),
+            LOSS_YEARS,
+        )
         self.assertEqual(missing.status, MISSING_FACTS)
         self.assertIn("năm phát sinh lỗ", missing.message)
 
@@ -208,36 +228,59 @@ class LatePaymentTests(unittest.TestCase):
 
     def test_days_between_dates(self):
         self.assertEqual(late_payment_days(date(2027, 3, 31), date(2027, 4, 12)), 11)
-        # 21/02 to 02/03 in a leap year: 9 February days + 2 March days.
         self.assertEqual(late_payment_days(date(2028, 2, 20), date(2028, 3, 3)), 11)
         self.assertEqual(late_payment_days(date(2027, 3, 31), date(2027, 3, 31)), 0)
 
     def test_hint_from_day_count(self):
         q = "Công ty nộp chậm 240 triệu tiền thuế TNDN 15 ngày, tiền chậm nộp là bao nhiêu?"
-        hint = compute_late_payment_hint(q, [_hit(LATE_RULE, "108/2025/QH15")])
+        hint = _eval_late_payment(
+            LatePaymentFacts(tax_amount=MoneyValue(value=240, unit="triệu"), late_days=15),
+            DAILY,
+            LATE_RULE.lower(),
+        )
         self.assertIn("1,08 triệu đồng", hint.prompt_block)
         answer = "Tiền chậm nộp = 240 triệu × 0,03%/ngày × 15 ngày = 1.080.000 đồng [1]."
         self.assertEqual(find_ungrounded_numbers(q, answer, [_hit(LATE_RULE)], calc_hint=hint), [])
         self.assertIsNone(missing_verified_tax_note(answer, hint))
 
     def test_hint_from_two_dates_when_law_gives_the_count(self):
-        q = "Hạn nộp thuế là 31/3/2027 nhưng đến 12/4/2027 công ty mới nộp 90 triệu, tiền chậm nộp bao nhiêu?"
-        hint = compute_late_payment_hint(q, [_hit(LATE_RULE_WITH_DAYS, "108/2025/QH15")])
+        hint = _eval_late_payment(
+            LatePaymentFacts(
+                tax_amount=MoneyValue(value=90, unit="triệu"),
+                due_date="2027-03-31",
+                paid_date="2027-04-12",
+            ),
+            DAILY,
+            LATE_RULE_WITH_DAYS.lower(),
+        )
         self.assertIn("11 ngày", hint.prompt_block)
         self.assertIn("297.000 đồng", hint.prompt_block)
 
     def test_dates_without_the_counting_rule_are_not_guessed(self):
-        q = "Hạn nộp thuế là 31/3/2027 nhưng đến 12/4/2027 công ty mới nộp 90 triệu, tiền chậm nộp bao nhiêu?"
-        self.assertIsNone(compute_late_payment_hint(q, [_hit(LATE_RULE)]))
-        self.assertIsNone(detect_missing_formula_facts(q, [_hit(LATE_RULE)]))
+        res = _eval_late_payment(
+            LatePaymentFacts(
+                tax_amount=MoneyValue(value=90, unit="triệu"),
+                due_date="2027-03-31",
+                paid_date="2027-04-12",
+            ),
+            DAILY,
+            LATE_RULE.lower(),
+        )
+        self.assertIsNone(res)
 
     def test_missing_days_asks_back(self):
-        q = "Công ty nộp chậm tiền thuế 120 triệu, tiền chậm nộp là bao nhiêu?"
-        missing = detect_missing_formula_facts(q, [_hit(LATE_RULE)])
+        missing = _eval_late_payment(
+            LatePaymentFacts(tax_amount=MoneyValue(value=120, unit="triệu")),
+            DAILY,
+            LATE_RULE.lower(),
+        )
+        self.assertIsInstance(missing, MissingFacts)
         self.assertIn("số ngày chậm nộp", missing.message)
 
-    def test_rule_question_is_not_asked_back(self):
-        self.assertIsNone(detect_missing_formula_facts("Tiền chậm nộp được tính thế nào?", [_hit(LATE_RULE)]))
+    def test_rule_question_without_digits_skips_extractor(self):
+        with patch("app.modules.rag.formula_calculator.extract_formula_facts") as mock_ext:
+            self.assertIsNone(detect_missing_formula_facts("Tiền chậm nộp được tính thế nào?", [_hit(LATE_RULE)]))
+            mock_ext.assert_not_called()
 
 
 class CharterInterestTests(unittest.TestCase):
@@ -245,43 +288,58 @@ class CharterInterestTests(unittest.TestCase):
 
     def test_rule_single_and_several_loans(self):
         self.assertEqual(non_deductible_loan_interest(1.5e9, [4e9], 320e6).non_deductible, 120e6)
-        self.assertEqual(non_deductible_loan_interest(3e9, [2e9], 150e6).non_deductible, 150e6)  # capped
+        self.assertEqual(non_deductible_loan_interest(3e9, [2e9], 150e6).non_deductible, 150e6)
         several = non_deductible_loan_interest(2e9, [3e9, 5e9], 640e6)
         self.assertEqual((several.ratio, several.non_deductible), (0.25, 160e6))
         self.assertEqual(non_deductible_loan_interest(0, [3e9], 90e6).non_deductible, 0)
 
     def test_single_loan_hint(self):
-        q = (
-            "Vốn điều lệ đăng ký 10 tỷ, công ty mới góp 7 tỷ. Công ty vay ngân hàng 6 tỷ, lãi vay trong năm "
-            "540 triệu. Phần lãi vay không được trừ là bao nhiêu?"
+        facts = CharterInterestFacts(
+            charter_capital=MoneyValue(value=10, unit="tỷ"),
+            contributed_capital=MoneyValue(value=7, unit="tỷ"),
+            loans=[LoanItem(principal=MoneyValue(value=6, unit="tỷ"), interest=MoneyValue(value=540, unit="triệu"))],
         )
-        hint = compute_charter_interest_hint(q, self.CHUNKS)
+        hint = _eval_charter_interest(facts)
         self.assertIn("270 triệu", hint.prompt_block)
         self.assertIn("270", hint.expected_tax_numbers)
 
-    def test_several_loans_hint(self):
+    def test_several_loans_hint_and_null_principal_safe(self):
         q = (
             "Công ty còn thiếu 2 tỷ vốn điều lệ phải góp. Trong năm có khoản vay 3 tỷ và khoản vay 5 tỷ, "
             "tổng lãi vay 640 triệu. Lãi vay không được trừ bao nhiêu?"
         )
-        hint = compute_charter_interest_hint(q, self.CHUNKS)
+        facts = CharterInterestFacts(
+            capital_shortfall=MoneyValue(value=2, unit="tỷ"),
+            loans=[
+                LoanItem(principal=MoneyValue(value=3, unit="tỷ")),
+                LoanItem(principal=MoneyValue(value=5, unit="tỷ")),
+                LoanItem(principal=None),
+            ],
+            total_interest=MoneyValue(value=640, unit="triệu"),
+        )
+        hint = _eval_charter_interest(facts)
         self.assertIn("25%", hint.prompt_block)
         self.assertIn("160 triệu", hint.prompt_block)
         answer = "Lãi vay không được trừ = 2 tỷ / 8 tỷ × 640 triệu = 160 triệu đồng (25%) [1]."
         self.assertEqual(find_ungrounded_numbers(q, answer, self.CHUNKS, calc_hint=hint), [])
 
     def test_interest_from_rate_and_term(self):
-        q = (
-            "Vốn điều lệ 5 tỷ, đã góp 4 tỷ. Công ty vay 2 tỷ lãi suất 9%/năm trong 8 tháng. "
-            "Lãi vay không được trừ là bao nhiêu?"
+        facts = CharterInterestFacts(
+            charter_capital=MoneyValue(value=5, unit="tỷ"),
+            contributed_capital=MoneyValue(value=4, unit="tỷ"),
+            loans=[LoanItem(principal=MoneyValue(value=2, unit="tỷ"), annual_rate_pct=9.0, months=8)],
         )
-        # Interest 2 tỷ × 9% × 8/12 = 120 triệu; shortfall 1 tỷ / loan 2 tỷ → 60 triệu.
-        self.assertIn("60 triệu", compute_charter_interest_hint(q, self.CHUNKS).prompt_block)
+        self.assertIn("60 triệu", _eval_charter_interest(facts).prompt_block)
 
     def test_missing_interest_asks_back(self):
-        q = "Vốn điều lệ 8 tỷ, đã góp 5 tỷ, công ty vay 4 tỷ. Lãi vay không được trừ là bao nhiêu?"
-        self.assertIsNone(compute_charter_interest_hint(q, self.CHUNKS))
-        self.assertIn("lãi vay", detect_missing_formula_facts(q, self.CHUNKS).message)
+        facts = CharterInterestFacts(
+            charter_capital=MoneyValue(value=8, unit="tỷ"),
+            contributed_capital=MoneyValue(value=5, unit="tỷ"),
+            loans=[LoanItem(principal=MoneyValue(value=4, unit="tỷ"))],
+        )
+        res = _eval_charter_interest(facts)
+        self.assertIsInstance(res, MissingFacts)
+        self.assertIn("lãi vay", res.message)
 
 
 class RevenueReductionTests(unittest.TestCase):
@@ -295,22 +353,53 @@ class RevenueReductionTests(unittest.TestCase):
         self.assertFalse(REDUCTION.reduce(96e6, 6e9, tax_year=2027).eligible)
 
     def test_stated_tax_hint_gives_before_and_after(self):
-        q = "Doanh thu năm 2026 là 10 tỷ, số thuế TNDN phải nộp 96 triệu, được giảm 30% thì còn nộp bao nhiêu?"
-        hint = compute_reduction_hint(q, self.CHUNKS)
+        facts = RevenueReductionFacts(
+            revenue=MoneyValue(value=10, unit="tỷ"),
+            tax_before_reduction=MoneyValue(value=96, unit="triệu"),
+            tax_year=2026,
+        )
+        hint = _eval_revenue_reduction(facts, REDUCTION)
         self.assertIn("trước giảm = 96 triệu", hint.prompt_block)
         self.assertIn("sau giảm = 67,2 triệu", hint.prompt_block)
-        self.assertEqual(compute_formula_hint(q, self.CHUNKS).expected_tax_label, hint.expected_tax_label)
+        ext = FormulaExtraction(
+            formula="revenue_reduction",
+            asks_concrete_calculation=True,
+            revenue_reduction=facts,
+        )
+        q = "Doanh thu năm 2026 là 10 tỷ, số thuế TNDN phải nộp 96 triệu, được giảm 30% thì còn nộp bao nhiêu?"
+        with patch("app.modules.rag.formula_calculator.extract_formula_facts", return_value=ext):
+            self.assertEqual(compute_formula_hint(q, self.CHUNKS).expected_tax_label, hint.expected_tax_label)
+
+    def test_revenue_confused_as_tax_before_reduction_is_ignored(self):
+        # Guard against extractor copying revenue (6 tỷ) into tax_before_reduction.
+        facts = RevenueReductionFacts(
+            revenue=MoneyValue(value=6, unit="tỷ"),
+            tax_before_reduction=MoneyValue(value=6, unit="tỷ"),
+            tax_year=2026,
+        )
+        hint = _eval_revenue_reduction(facts, REDUCTION)
+        self.assertIn("ĐỦ điều kiện", hint.prompt_block)
+        self.assertNotIn("4,2 tỷ", hint.prompt_block)
 
     def test_revenue_above_limit_keeps_the_tax(self):
-        q = "Doanh thu năm 2026 là 10,5 tỷ, số thuế TNDN phải nộp 96 triệu, được giảm 30% thì còn nộp bao nhiêu?"
-        hint = compute_reduction_hint(q, self.CHUNKS)
+        hint = _eval_revenue_reduction(
+            RevenueReductionFacts(
+                revenue=MoneyValue(value=10.5, unit="tỷ"),
+                tax_before_reduction=MoneyValue(value=96, unit="triệu"),
+                tax_year=2026,
+            ),
+            REDUCTION,
+        )
         self.assertIn("KHÔNG đủ điều kiện", hint.prompt_block)
         self.assertEqual(hint.expected_tax_label, "96 triệu đồng")
 
     def test_missing_revenue_asks_back(self):
-        q = "Số thuế TNDN năm 2026 của công ty là 80 triệu, được giảm 30% thì còn phải nộp bao nhiêu?"
-        self.assertIsNone(compute_reduction_hint(q, self.CHUNKS))
-        self.assertIn("doanh thu", detect_missing_formula_facts(q, self.CHUNKS).message)
+        res = _eval_revenue_reduction(
+            RevenueReductionFacts(tax_before_reduction=MoneyValue(value=80, unit="triệu"), tax_year=2026),
+            REDUCTION,
+        )
+        self.assertIsInstance(res, MissingFacts)
+        self.assertIn("doanh thu", res.message)
 
     def test_taxable_income_above_limit_is_not_reduced(self):
         q = "Doanh thu 12 tỷ, thu nhập tính thuế 500 triệu, được giảm 30% thì thuế TNDN phải nộp bao nhiêu?"
@@ -333,7 +422,15 @@ class GeneratorWiringTests(unittest.TestCase):
             {"answerable": True, "used_sources": [1], "conclusion": "Tiền chậm nộp là 1.080.000 đồng [1]."},
             ensure_ascii=False,
         )
-        with patch("app.modules.rag.generator.llm_model") as mock_llm:
+        ext = FormulaExtraction(
+            formula="late_payment",
+            asks_concrete_calculation=True,
+            late_payment=LatePaymentFacts(tax_amount=MoneyValue(value=240, unit="triệu"), late_days=15),
+        )
+        with (
+            patch("app.modules.rag.formula_calculator.extract_formula_facts", return_value=ext),
+            patch("app.modules.rag.generator.llm_model") as mock_llm,
+        ):
             mock_llm.invoke.return_value = SimpleNamespace(content=answer)
             result = GroundedGenerator.generate_answer(q, [_hit(LATE_RULE, "108/2025/QH15")], "2026")
         self.assertEqual(result["answer_status"], AnswerStatus.ANSWERED)
@@ -342,10 +439,27 @@ class GeneratorWiringTests(unittest.TestCase):
 
     def test_missing_facts_return_clarification_without_calling_the_model(self):
         q = "Công ty nộp chậm tiền thuế 120 triệu, tiền chậm nộp là bao nhiêu?"
-        with patch("app.modules.rag.generator.llm_model") as mock_llm:
+        ext = FormulaExtraction(
+            formula="late_payment",
+            asks_concrete_calculation=True,
+            late_payment=LatePaymentFacts(tax_amount=MoneyValue(value=120, unit="triệu")),
+        )
+        with (
+            patch("app.modules.rag.formula_calculator.extract_formula_facts", return_value=ext),
+            patch("app.modules.rag.generator.llm_model") as mock_llm,
+        ):
             result = GroundedGenerator.generate_answer(q, [_hit(LATE_RULE)], "2026")
         self.assertEqual(result["answer_status"], AnswerStatus.NEED_CLARIFICATION)
         mock_llm.invoke.assert_not_called()
+
+    def test_fast_gate_skips_extractor_for_unrelated_theory_question(self):
+        with patch("app.modules.rag.formula_calculator.extract_formula_facts") as mock_ext:
+            res = evaluate_formula(
+                "Phụ lục 03-5/TNDN năm 2026 áp dụng khi nào?",
+                [_hit(FILING_RULE), _hit(LOSS_RULE)],
+            )
+        self.assertIsNone(res)
+        mock_ext.assert_not_called()
 
 
 if __name__ == "__main__":

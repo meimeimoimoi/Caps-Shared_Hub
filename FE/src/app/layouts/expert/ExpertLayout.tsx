@@ -3,9 +3,10 @@ import { useTheme } from '@/hooks/useTheme'
 import { useRef, useState } from 'react'
 import { Outlet, useSearchParams, useLocation } from 'react-router-dom'
 import { isExpertDemo } from '@/lib/expert-data-source'
-import { EXPERT_APPLICATION_PATH } from '@/features/expert-context'
+import { PATHS } from '@/lib/paths'
 import { ExpertHeader } from './ExpertHeader'
 import { ExpertSidebar } from './ExpertSidebar'
+import { ExpertSectionTabs } from './ExpertSectionTabs'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
 import './expert-theme.css'
 import { useTranslation } from 'react-i18next'
@@ -27,7 +28,7 @@ export function ExpertLayout() {
   const { t } = useTranslation(['common', 'navigation'])
   const location = useLocation()
   // The application always uses the real API, so it never shows the demo banner
-  const realDataPage = location.pathname === EXPERT_APPLICATION_PATH
+  const realDataPage = location.pathname === PATHS.expertApplication
   const interactivePricing = /^\/expert\/services\/[^/]+\/pricing$/.test(
     location.pathname
   )
@@ -110,6 +111,7 @@ export function ExpertLayout() {
           className={`ep-main outline-none ${location.pathname === '/expert/overview' ? 'ep-main-overview max-w-450 [padding:32px_36px] max-[1251px]:[padding:28px_24px] max-[720px]:[padding:24px_16px]' : location.pathname.startsWith('/expert/settings/') ? 'mx-0 max-w-none p-6 max-md:p-4' : ''}`}
           tabIndex={-1}
         >
+          <ExpertSectionTabs />
           <Outlet />
         </main>
         <footer className="ep-footer">

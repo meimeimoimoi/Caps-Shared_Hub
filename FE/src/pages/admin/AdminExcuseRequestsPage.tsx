@@ -18,6 +18,7 @@ import type { ExcuseRequest } from '@/features/expert-vetting/types'
 import { foldVietnamese, formatDateTime } from '@/features/expert-vetting/utils/applications'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { Modal } from '@/components/ui/feedback/modal'
+import { caseCode } from '@/features/review-case/mapper'
 
 /** Force-majeure excuse requests from experts, oldest first: read the reason and evidence, then excuse or decline. */
 export default function AdminExcuseRequestsPage() {
@@ -61,7 +62,7 @@ export default function AdminExcuseRequestsPage() {
   const q = foldVietnamese(query.trim())
   const rows = q
     ? all.filter((r) =>
-        [r.expertName ?? '', r.expertEmail ?? '', r.violation.reviewCaseId.slice(0, 8)].some((text) =>
+        [r.expertName ?? '', r.expertEmail ?? '', caseCode(r.violation.reviewCaseId)].some((text) =>
           foldVietnamese(text).includes(q)
         )
       )
@@ -127,7 +128,7 @@ export default function AdminExcuseRequestsPage() {
                       <span className="num">{t('experts.violations.plus', { count: v.points })}</span>
                     </p>
                     <p className="text-fg-muted num text-xs">
-                      {t('experts.violations.case', { id: v.reviewCaseId.slice(0, 8).toUpperCase() })}
+                      {t('experts.violations.case', { id: caseCode(v.reviewCaseId) })}
                       {' · '}
                       {formatDateTime(v.occurredAt)}
                     </p>

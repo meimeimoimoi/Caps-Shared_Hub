@@ -29,6 +29,8 @@
     "operations": "Vận hành",
     "complaints": "Khiếu nại",
     "payouts": "Hoàn tiền và chi trả",
+    "bankAccounts": "Xác minh tài khoản ngân hàng",
+    "refundAccounts": "Tài khoản nhận hoàn tiền",
     "pricing": "Khung giá dịch vụ",
     "system": "Hệ thống",
     "accounts": "Tài khoản",
@@ -47,7 +49,12 @@
     "title": "Tài khoản bị khóa",
     "help": "Các tài khoản đang bị khóa, kèm lý do khóa và giải trình của chủ tài khoản. Tài khoản đã gửi giải trình được xếp lên đầu. Đồng ý thì mở khóa kèm lý do; giữ khóa thì trả lời người dùng qua email.",
     "filter": "Hiển thị",
-    "filters": { "all": "Tất cả", "waiting": "Giải trình chờ xem", "answered": "Đã trả lời", "silent": "Chưa gửi giải trình" },
+    "filters": {
+      "all": "Tất cả",
+      "waiting": "Giải trình chờ xem",
+      "answered": "Đã trả lời",
+      "silent": "Chưa gửi giải trình"
+    },
     "loading": "Đang tải…",
     "none": "Không có tài khoản nào đang bị khóa.",
     "appealed": "Có giải trình chờ xem",
@@ -181,7 +188,6 @@
     },
     "noResults": "Không có chuyên gia nào khớp bộ lọc.",
     "drawer": {
-      "viewApplication": "Xem đơn đăng ký",
       "suspend": "Tạm ngưng dịch vụ",
       "resume": "Mở lại dịch vụ",
       "info": "Thông tin",
@@ -652,7 +658,7 @@
       "expertIdInvalid": "Nhập đúng ID tài khoản (dạng GUID) của chuyên gia nhận tiền.",
       "fee": "Phí nền tảng (%)",
       "releaseSummary": "Chuyên gia nhận {{expert}}, phí nền tảng {{fee}} (làm tròn xuống). Lệnh chi được tạo ở trạng thái chờ chuyển khoản.",
-      "refundSummary": "Hoàn {{amount}} vào ví credit của khách hàng. Không có chuyển khoản ngân hàng.",
+      "refundSummary": "Hoàn {{amount}} cho khách hàng bằng chuyển khoản: khoản hoàn vào hàng đợi chi trả để chuyển tay.",
       "confirmRelease": "Xác nhận chi trả",
       "confirmRefund": "Xác nhận hoàn tiền",
       "cancel": "Hủy",
@@ -795,16 +801,62 @@
   },
   "pricing": {
     "title": "Khung giá dịch vụ",
+    "overview": {
+      "intro": "Trang tổng hợp: khung giá chung do Chính sách chuyên gia đặt, phí nền tảng theo từng dịch vụ, và các chuyên gia đang đặt giá ngoài khung.",
+      "rangeTitle": "Khung giá chung",
+      "rangeUpdated": "Cập nhật {{at}}",
+      "rangeDefault": "Đang dùng giá trị mặc định của chính sách",
+      "rangeManage": "Chỉnh ở Chính sách chuyên gia",
+      "servicesTitle": "Theo dịch vụ",
+      "servicesHelp": "Mỗi dịch vụ trong danh mục, kèm phí nền tảng và số chuyên gia đang nhận. Mở Phí nền tảng để đổi tỷ lệ giữ lại của nền tảng.",
+      "col": {
+        "service": "Dịch vụ",
+        "platform": "Phí nền tảng",
+        "range": "Khung chung",
+        "accepting": "Chuyên gia đang nhận",
+        "outside": "Ngoài khung"
+      },
+      "platformNotSet": "Chưa đặt",
+      "empty": "Chưa có dịch vụ nào trong danh mục. Đặt phí nền tảng cho một dịch vụ để mở dịch vụ đó cho chuyên gia đặt giá.",
+      "outsideTitle": "Chuyên gia đặt giá ngoài khung",
+      "outsideHelp": "Các chuyên gia có giá dưới mức tối thiểu hoặc trên mức tối đa của khung chung; giá hiện tại của họ vẫn áp dụng cho tới khi họ tự sửa.",
+      "outsideEmpty": "Không có chuyên gia nào đặt giá ngoài khung.",
+      "outsideBelow": "Dưới mức tối thiểu",
+      "outsideAbove": "Trên mức tối đa",
+      "outsideCol": {
+        "expert": "Chuyên gia",
+        "service": "Dịch vụ",
+        "fee": "Mức giá",
+        "position": "Vị trí"
+      },
+      "platformManage": "Mở Phí nền tảng",
+      "expertsManage": "Mở Quản lý chuyên gia",
+      "noAccess": "Tài khoản này chưa có quyền xem khung giá chuyên gia."
+    },
     "aiBilling": {
       "title": "Tính phí AI bằng credit",
-      "help": "Bật: chat với AI và soạn nháp AI dùng lượt miễn phí của mỗi người, hết lượt thì trừ credit trong ví. Tắt: mọi người dùng AI miễn phí, không giới hạn. Áp dụng ngay cho lượt dùng tiếp theo.",
+      "help": "Bật: chat và soạn nháp AI trừ credit trong ví; nếu bật lượt miễn phí, mỗi người dùng lượt miễn phí trước. Tắt: mọi người dùng AI miễn phí, không giới hạn. Áp dụng ngay cho lượt dùng tiếp theo.",
       "on": "Đang bật",
       "off": "Đang tắt",
       "default": "Đang theo cấu hình máy chủ",
       "updated": "Cập nhật {{at}}",
       "saved": "Đã bật tính phí AI.",
       "savedOff": "Đã tắt tính phí AI, mọi người dùng AI miễn phí.",
-      "failed": "Không lưu được công tắc, vui lòng thử lại."
+      "failed": "Không lưu được công tắc, vui lòng thử lại.",
+      "freeQuotaEnabled": "Dùng lượt miễn phí",
+      "freeQuotaEnabledHelp": "Chỉ áp dụng cho chat AI. Mỗi tài khoản nhận lượt hỏi miễn phí một lần trước khi trừ credit.",
+      "initialFreeQuota": "Số lượt miễn phí",
+      "initialFreeQuotaHelp": "Tổng số lượt hỏi miễn phí cấp một lần cho mỗi tài khoản, không tự đặt lại.",
+      "chatCreditCost": "Giá mỗi câu trả lời",
+      "chatCreditCostHelp": "Credit trừ khi AI trả lời xong. Câu hỏi cần làm rõ hoặc lỗi được hoàn lại.",
+      "draftCreditCost": "Giá mỗi bản nháp",
+      "draftCreditCostHelp": "Credit trừ khi tạo bản nháp AI thành công. Bản nháp lỗi được hoàn lại.",
+      "quotaSuffix": "lượt",
+      "creditSuffix": "credit",
+      "save": "Lưu cấu hình",
+      "saving": "Đang lưu...",
+      "savedConfig": "Đã lưu quota và giá AI.",
+      "invalid": "Quota và giá phải là số nguyên không âm."
     },
     "tabsLabel": "Cấu hình giá",
     "tabs": {
@@ -870,7 +922,7 @@
       "offSale": "Ngừng bán",
       "recommended": " · gợi ý",
       "note": "Đổi giá gói chỉ áp dụng cho lần nạp mới; điểm đã nạp giữ nguyên.",
-      "aiFree": "Dùng trợ lý AI, soạn và xuất bản nháp miễn phí, không giới hạn số lần. Điểm chỉ dùng để trả phí thuê chuyên gia."
+      "aiNote": "Tính phí AI do thẻ \"Tính phí AI bằng credit\" phía trên quyết định. Credit dùng để trả phí thuê chuyên gia và các lượt AI khi bật tính phí."
     },
     "package": {
       "edit": "Sửa {{name}}",
@@ -1642,6 +1694,7 @@
       "claim": "Nhận hồ sơ",
       "claimAfterExpiry": "Nhận hồ sơ sau khi {{previous}} quá thời hạn giữ",
       "release": "Trả hồ sơ về hàng chờ",
+      "assign": "Tự giao cho {{holder}}, người đã duyệt Gate 1",
       "reassign": "Chuyển hồ sơ cho {{holder}}: {{reason}}"
     },
     "errors": {
@@ -1767,7 +1820,7 @@
     "limitReachedHint": "Chuyên gia đã dùng hết 2 lượt miễn trong 90 ngày, chỉ có thể từ chối đơn này."
   },
   "payouts": {
-    "title": "Lệnh chi trả cho chuyên gia",
+    "title": "Lệnh chi trả cho chuyên gia và hoàn tiền cho khách",
     "filter": "Trạng thái",
     "all": "Tất cả",
     "empty": "Chưa có lệnh chi nào.",
@@ -1814,11 +1867,24 @@
       "historyReleased": "Bỏ tạm giữ"
     },
     "filters": {
-      "expert": "Chuyên gia",
       "from": "Từ ngày",
       "to": "Đến ngày",
       "minAmount": "Từ số tiền",
-      "maxAmount": "Đến số tiền"
+      "maxAmount": "Đến số tiền",
+      "created": "Ngày tạo lệnh",
+      "amount": "Số tiền",
+      "minShort": "Từ",
+      "maxShort": "Đến",
+      "clear": "Xóa bộ lọc",
+      "kind": "Loại lệnh",
+      "recipient": "Người nhận",
+      "searchRecipient": "Tìm theo tên hoặc email",
+      "client": "khách hàng",
+      "clientNoAccount": "Khách chưa thêm tài khoản",
+      "unsent_one": "{{count}} lệnh chờ",
+      "unsent_other": "{{count}} lệnh chờ",
+      "orders_one": "{{count}} lệnh",
+      "orders_other": "{{count}} lệnh"
     },
     "banner": {
       "overdue": "{{count}} lệnh quá hạn chót ({{amount}})",
@@ -1836,7 +1902,8 @@
       "dueSoon": "Sắp đến hạn chót {{date}}",
       "ready": "Sẵn sàng chuyển, hạn chót {{date}}",
       "holding": "Đang giữ 7 ngày",
-      "waitingAccount": "Chờ chuyên gia có tài khoản đã xác minh; hạn chót tính từ lúc xác minh"
+      "waitingAccount": "Chờ chuyên gia có tài khoản đã xác minh; hạn chót tính từ lúc xác minh",
+      "waitingAccountClient": "Chờ khách hàng có tài khoản đã xác minh; hạn chót tính từ lúc xác minh"
     },
     "history": {
       "title": "Lịch sử ({{count}})",
@@ -1872,6 +1939,7 @@
       "channelAvailable": "Kênh chi hộ payOS đang hoạt động, hãy chuyển qua payOS."
     },
     "manual": {
+      "qr": "Mã VietQR: quét bằng app ngân hàng để điền sẵn tài khoản, số tiền và nội dung",
       "info": "Xem thông tin chuyển khoản",
       "confirm": "Xác nhận đã chuyển",
       "fail": "Báo chuyển lỗi",
@@ -1891,18 +1959,29 @@
     "export": {
       "from": "Chuyển từ ngày",
       "to": "Đến ngày",
-      "button": "Xuất CSV đã chuyển"
+      "button": "Xuất CSV đã chuyển",
+      "title": "Xuất CSV các lệnh đã chuyển",
+      "body": "Chọn khoảng ngày chuyển khoản để đối soát với sao kê ngân hàng.",
+      "download": "Tải CSV"
+    },
+    "noAccountClient": "Khách hàng chưa có tài khoản mặc định",
+    "kind": {
+      "expertPayout": "Chi trả chuyên gia",
+      "clientRefund": "Hoàn phí khách hàng"
     }
   },
   "bankReview": {
+    "showQr": "Quét QR",
+    "hideQr": "Ẩn QR",
+    "qrHint": "Quét bằng app ngân hàng để xem tên chủ tài khoản, so với họ tên chuyên gia rồi thoát, không chuyển tiền",
     "title": "Xác minh tài khoản nhận tiền",
-    "help": "Chỉ chuyển tiền vào tài khoản đã xác minh. Nhập ngân hàng và số tài khoản vào app ngân hàng để xem tên chủ tài khoản thật, rồi so với họ tên đăng ký của chuyên gia. Khớp thì duyệt, không khớp thì từ chối kèm lý do. Mỗi tài khoản chỉ duyệt một lần, và bạn không được duyệt tài khoản của chính mình.",
+    "help": "Chỉ chuyển tiền vào tài khoản đã xác minh. Bấm “Quét QR” rồi quét bằng app ngân hàng: app tự điền ngân hàng và số tài khoản, hiện tên chủ tài khoản thật. So tên đó với họ tên đăng ký của chuyên gia rồi thoát ra, không chuyển tiền. Khớp thì duyệt, không khớp thì từ chối kèm lý do. Mỗi tài khoản chỉ duyệt một lần, và bạn không được duyệt tài khoản của chính mình.",
     "filter": "Trạng thái",
     "all": "Tất cả",
     "empty": "Không có tài khoản nào.",
     "col": {
       "createdAt": "Thêm lúc",
-      "expert": "Chuyên gia",
+      "owner": "Chuyên gia",
       "account": "Tài khoản",
       "holder": "Chủ tài khoản (chuyên gia nhập)",
       "status": "Trạng thái",
@@ -1912,6 +1991,15 @@
       "UNVERIFIED": "Chờ xác minh",
       "VERIFIED": "Đã xác minh",
       "REJECTED": "Bị từ chối"
+    },
+    "client": {
+      "title": "Xác minh tài khoản nhận hoàn tiền",
+      "help": "Tài khoản khách hàng cung cấp để nhận lại phí hồ sơ. Nhập ngân hàng và số tài khoản vào app ngân hàng để xem tên chủ tài khoản thật; tài khoản phải đứng tên khách hàng. Khớp thì duyệt, không khớp thì từ chối kèm lý do để khách cung cấp lại.",
+      "empty": "Không có tài khoản nhận hoàn tiền nào.",
+      "col": {
+        "owner": "Khách hàng",
+        "holder": "Chủ tài khoản (khách nhập)"
+      }
     },
     "verify": "Xác minh",
     "reject": "Từ chối",
@@ -1923,7 +2011,7 @@
     "errors": {
       "alreadyReviewed": "Tài khoản này đã được xác minh hoặc từ chối.",
       "selfReview": "Bạn không thể tự duyệt tài khoản của mình.",
-      "notFound": "Không tìm thấy tài khoản, có thể chuyên gia đã xóa.",
+      "notFound": "Không tìm thấy tài khoản, có thể chủ tài khoản đã xóa.",
       "reason": "Cần nhập lý do từ chối (tối đa 500 ký tự).",
       "sessionCheck": "Không kiểm tra được phiên đăng nhập, thử lại sau."
     }

@@ -31,7 +31,7 @@ public sealed class GetTopupStatusHandler(
         if (payment == null || payment.UserId != query.UserId)
             throw BillingErrors.PaymentNotFound();
 
-        if (!payment.IsSucceeded && payment.Purpose == PaymentPurpose.CreditTopup)
+        if (!payment.IsSucceeded)
         {
             var orderCode = long.Parse(payment.OrderCode, CultureInfo.InvariantCulture);
             try

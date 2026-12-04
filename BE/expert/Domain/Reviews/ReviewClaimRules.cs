@@ -20,6 +20,9 @@ public static class ReviewClaimAction
     /// <summary>A reviewer took the review; with a previous holder, that holder's claim had expired.</summary>
     public const string Claim = "CLAIM";
 
+    /// <summary>On submission, Gate 2 went to the reviewer who passed the expert's Gate 1.</summary>
+    public const string Assign = "ASSIGN";
+
     /// <summary>The holder gave the review back to the shared queue.</summary>
     public const string Release = "RELEASE";
 

@@ -20,8 +20,11 @@ public sealed class ListEscrowsHandler(IEscrowRepository escrows)
             throw BillingErrors.InvalidPaging(MaxPageSize);
         var total = await escrows.CountAsync(ct);
         var page = await escrows.ListAsync((query.Page - 1) * query.PageSize, query.PageSize, ct);
+        var transfers = (
+            await escrows.TransfersAsync([.. page.Select(x => x.ReviewCaseId)], ct)
+        ).ToLookup(x => x.ReviewCaseId);
         return new EscrowPageResponse(
-            [.. page.Select(EscrowResponse.From)],
+            [.. page.Select(x => EscrowResponse.From(x, [.. transfers[x.ReviewCaseId]]))],
             query.Page,
             query.PageSize,
             total

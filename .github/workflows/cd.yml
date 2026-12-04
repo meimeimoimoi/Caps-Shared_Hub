@@ -142,6 +142,7 @@ jobs:
               SERVICE_NAME=workflow
               PROJECT=workflow/Api/Api.csproj
               APP_NAME=Caps.Workflow.Api
+              INSTALL_LIBREOFFICE=true
           - service: cronjob
             changed: cronjob
             build-args: |

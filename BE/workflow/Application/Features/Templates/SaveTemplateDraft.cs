@@ -12,7 +12,8 @@ public sealed record SaveTemplateDraftCommand(
     string? Name,
     string? Description,
     string? FieldSchema,
-    int? TaxYear = null
+    int? TaxYear = null,
+    string? LegalMetadata = null
 );
 
 /// <summary>Creates the template on first use, then saves the schema into its draft version.</summary>
@@ -47,7 +48,8 @@ public sealed class SaveTemplateDraftHandler(
             command.FieldSchema,
             command.UserId,
             now,
-            command.TaxYear
+            command.TaxYear,
+            command.LegalMetadata
         );
         if (version != latest)
             templates.Add(version);

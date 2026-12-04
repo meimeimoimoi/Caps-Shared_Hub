@@ -14,7 +14,12 @@ const TYPE_BY_NAME = new Map<string, SchemaField['type']>(
 export const toQuickText = (fields: QuickField[]) =>
   fields
     .map((f) =>
-      [f.group, f.label, FIELD_TYPE[f.type].toLowerCase(), f.required ? '*' : '']
+      [
+        f.group,
+        f.label,
+        FIELD_TYPE[f.type].toLowerCase(),
+        f.required ? '*' : '',
+      ]
         .map((c) => c.replaceAll('|', '/'))
         .join(' | ')
         .replace(/ \| $/, '')

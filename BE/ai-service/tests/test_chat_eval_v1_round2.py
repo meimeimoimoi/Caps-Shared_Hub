@@ -9,11 +9,9 @@ AI_SERVICE_ROOT = Path(__file__).resolve().parents[1]
 if str(AI_SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_ROOT))
 
-from app.modules.rag.cit_calculator import (  # noqa: E402
-    compute_cap_excess_hint,
-    compute_chat_cit_hint,
-    detect_missing_case_clarification,
-)
+from app.modules.rag.cap_calculator import compute_cap_excess_hint  # noqa: E402
+from app.modules.rag.cit_calculator import compute_chat_cit_hint  # noqa: E402
+from app.modules.rag.clarification import detect_missing_case_clarification  # noqa: E402
 from app.modules.rag.guardrails import (  # noqa: E402
     mismatched_bracket_rate,
     mismatched_reduction_eligibility,

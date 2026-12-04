@@ -82,6 +82,13 @@ export interface ReviewCase {
   declineReason?: string
   /** The expert gave up the case after accepting it */
   expertWithdrew?: boolean
+  /** What a new request needs to book the same expert again with the same document (live cases) */
+  rebook?: {
+    expertId: string
+    service?: string
+    document: string
+    draftVersion: string
+  }
   title: string
   status: CaseStatus
   expert: { name: string; initials: string; color: string; role: string }
@@ -149,6 +156,10 @@ export interface ReviewCase {
 export interface SettlementAmounts {
   clientRefund: number | null
   expertAmount: number | null
+  /** Rule behind the split (ReviewCase.RefundReason); null for a normal completion */
+  refundReason?: string | null
+  /** When the case reached its last status; only the case detail fills it */
+  settledAt?: string | null
 }
 
 /** A question the expert asked and the client's answer (GET /review-cases/{id} → infoRequests). */

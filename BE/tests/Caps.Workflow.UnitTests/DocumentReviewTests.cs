@@ -54,6 +54,34 @@ public sealed class DocumentReviewTests
         );
     }
 
+    [Fact]
+    public void Reviewing_an_expert_result_again_offers_only_its_draft_fields()
+    {
+        // A new case on the expert's version must not show result, summary or sourceVersionId as draft fields
+        var edited = DocumentVersion.ExpertReview(
+            Delivered(ReviewCase.Verified, """{"tax_rate":"20%"}"""),
+            3,
+            Now
+        );
+        var fileOnly = DocumentVersion.ExpertReview(Delivered(ReviewCase.Verified), 3, Now);
+        var aiDraft = new DocumentVersion
+        {
+            VersionType = "AI_GENERATED",
+            Content = """{"tax_rate":"22%"}""",
+        };
+        var upload = new DocumentVersion
+        {
+            VersionType = "EXTERNAL_FILE",
+            Content = "{}",
+            FileUrl = "documents/x",
+        };
+
+        Assert.Equal("""{"tax_rate":"20%"}""", edited.DraftContent());
+        Assert.Null(fileOnly.DraftContent());
+        Assert.Equal("""{"tax_rate":"22%"}""", aiDraft.DraftContent());
+        Assert.Null(upload.DraftContent());
+    }
+
     [Theory]
     [InlineData("[1,2]")] // not an object
     [InlineData("\"text\"")]

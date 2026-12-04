@@ -32,7 +32,7 @@
     "template-no-changelog": "Mẫu không có lịch sử thay đổi",
     "export-success": "Xuất thành công",
     "export-failed": "Xuất thất bại",
-    "export-insufficient-credit": "Không đủ credit để xuất",
+    "export-insufficient-credit": "Không đủ điểm để xuất",
     "export-quote-expired": "Báo giá xuất đã hết hạn",
     "export-timeout-unknown": "Xuất quá thời gian, chưa rõ kết quả",
     "artifact-download-failed": "Tải tài liệu thất bại",
@@ -66,7 +66,21 @@
   "availability": "Nhận việc",
   "income": "Thu nhập",
   "publicProfile": "Hồ sơ công khai",
-  "workspaces": "Không gian làm việc",
+  "clientCases": "Hồ sơ khách",
+  "servicesArea": "Dịch vụ",
+  "myExpertProfile": "Hồ sơ của tôi",
+  "sectionTabs": "Các trang trong mục",
+  "tabs": {
+    "queue": "Chờ nhận",
+    "active": "Đang làm",
+    "all": "Tất cả",
+    "services": "Dịch vụ và giá",
+    "availability": "Nhận việc",
+    "bio": "Hồ sơ công khai",
+    "application": "Đơn đăng ký",
+    "qualifications": "Năng lực dịch vụ"
+  },
+  "workspaces": "Bản nháp của tôi",
   "templates": "Mẫu văn bản",
   "aiAssistant": "Trợ lý AI",
   "dashboard": "Tổng quan",
@@ -83,9 +97,10 @@
     "draftHistory": "Lịch sử phiên bản"
   },
   "cases": "Hồ sơ thẩm định",
-  "wallet": "Ví & credit",
+  "wallet": "Ví & điểm",
   "account": "Tài khoản",
   "accountGroup": "Tài khoản",
   "draftingGroup": "Soạn thảo",
-  "expertsGroup": "Chuyên gia"
+  "reviewGroup": "Thẩm định",
+  "backToClient": "Về trang khách hàng"
 }

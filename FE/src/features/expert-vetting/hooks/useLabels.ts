@@ -38,6 +38,8 @@ const FIELD_KEYS = {
   TAX_ADVISORY: 'expertise.advisory',
 } as const
 
+export const FIELD_CODES = Object.keys(FIELD_KEYS) as (keyof typeof FIELD_KEYS)[]
+
 /** Field label; demo fixtures already hold labels, so unknown values pass through. Stable per language
  *  so callers can use it in memo dependencies. */
 export function useFieldLabel() {

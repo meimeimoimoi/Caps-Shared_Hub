@@ -6,7 +6,7 @@
   color: var(--ink-2);
 }
 #shub-home .me-fee b {
-  font-family: var(--f-mono);
+  font-family: var(--font-sans);
   font-size: 17px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -57,9 +57,9 @@
   border-radius: 50%;
   background: var(--canvas);
   color: var(--accent);
-  font-family: var(--f-display);
+  font-family: var(--font-serif);
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 600;
   object-fit: cover;
 }
 #shub-home .me-id {
@@ -68,9 +68,9 @@
   min-width: 0;
 }
 #shub-home .me-name {
-  font-family: var(--f-display);
+  font-family: var(--font-serif);
   font-size: 20px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.2;
 }
 #shub-home .me-verified {
@@ -123,7 +123,7 @@
   fill: var(--accent);
 }
 #shub-home .me-rating b {
-  font-family: var(--f-mono);
+  font-family: var(--font-sans);
   font-weight: 600;
   color: var(--ink);
 }

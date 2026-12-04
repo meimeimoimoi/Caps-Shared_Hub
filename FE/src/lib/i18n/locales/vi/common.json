@@ -49,10 +49,10 @@
   "table": {
     "ascending": "Tăng dần",
     "descending": "Giảm dần",
-  "sort": "Sắp xếp",
-  "sortAscending": "Sắp xếp {{column}} tăng dần",
-  "sortDescending": "Sắp xếp {{column}} giảm dần"
-},
+    "sort": "Sắp xếp",
+    "sortAscending": "Sắp xếp {{column}} tăng dần",
+    "sortDescending": "Sắp xếp {{column}} giảm dần"
+  },
   "pagination": {
     "pageOf": "Trang {{page}} / {{totalPages}}",
     "label": "Phân trang",
@@ -159,6 +159,7 @@
       "announced": "Phí nền tảng dịch vụ {{service}} đổi từ {{from}}% thành {{to}}% từ ngày {{date}}. Xem số tiền bạn nhận và điều chỉnh giá nếu cần.",
       "cancelled": "Thay đổi phí nền tảng dịch vụ {{service}} đã được hủy; phí giữ nguyên {{from}}%."
     },
+    "applicationSupplemented": "{{name}} đã bổ sung hồ sơ theo yêu cầu của bạn",
     "violation": {
       "LATE": "Bạn bị cộng 1 điểm vi phạm vì giao trễ. Nếu do bất khả kháng, hãy xin miễn trong 2 ngày.",
       "WITHDREW": "Bạn bị cộng 2 điểm vi phạm vì rút khỏi hồ sơ đã nhận. Nếu do bất khả kháng, hãy xin miễn trong 2 ngày.",
@@ -172,9 +173,9 @@
       "status": {
         "accepted": "Chuyên gia đã nhận hồ sơ và bắt đầu rà soát.",
         "answered": "Khách hàng đã trả lời câu hỏi của bạn; hồ sơ tiếp tục.",
-        "EXPERT_DECLINED": "Chuyên gia chưa nhận hồ sơ. Phí đã được hoàn vào ví.",
-        "expertWithdrew": "Chuyên gia đã dừng rà soát hồ sơ trước khi giao kết quả. Phí đã được hoàn vào ví.",
-        "EXPERT_TIMEOUT": "Chuyên gia không phản hồi kịp. Phí đã được hoàn vào ví.",
+        "EXPERT_DECLINED": "Chuyên gia chưa nhận hồ sơ. Phí sẽ được chuyển khoản hoàn lại.",
+        "expertWithdrew": "Chuyên gia đã dừng rà soát hồ sơ trước khi giao kết quả. Phí sẽ được chuyển khoản hoàn lại.",
+        "EXPERT_TIMEOUT": "Chuyên gia không phản hồi kịp. Phí sẽ được chuyển khoản hoàn lại.",
         "AWAITING_ACCEPTANCE": "Chuyên gia đã gửi kết quả. Hãy xác nhận hoặc khiếu nại trước hạn.",
         "COMPLETED": "Khách hàng đã xác nhận kết quả rà soát.",
         "AUTO_CONFIRMED": "Kết quả rà soát đã được tự động xác nhận.",
@@ -183,7 +184,7 @@
         "RESOLVED": "Khiếu nại đã có quyết định của quản trị viên.",
         "TERMINATED": "Hồ sơ đã kết thúc vì thông tin bổ sung không được gửi đúng hạn.",
         "WITHDRAWN": "Khách hàng đã rút yêu cầu review; phí đã được hoàn cho khách hàng.",
-        "withdrawnClient": "Bạn đã rút yêu cầu rà soát. Toàn bộ phí đã được hoàn vào ví."
+        "withdrawnClient": "Bạn đã rút yêu cầu rà soát. Toàn bộ phí sẽ được chuyển khoản hoàn lại."
       },
       "acceptanceDue": "Kết quả thẩm định sắp tự xác nhận. Hãy nghiệm thu hoặc báo cáo vấn đề trước hạn.",
       "extensionRequested": "Chuyên gia xin thêm {{days}} ngày làm việc để giao kết quả. Hãy đồng ý hoặc từ chối trước hạn; không trả lời thì hạn giữ nguyên.",
@@ -192,6 +193,13 @@
       "statementDue": "Một khiếu nại sắp hết hạn giải trình. Hãy gửi giải trình và bằng chứng trước khi quản trị viên quyết định.",
       "disputeExtended": "Hạn quyết định khiếu nại được lùi tới {{at}}. Khoản tiền vẫn được giữ tới khi có quyết định.",
       "disputeOverdue": "Quyết định khiếu nại đang chậm hơn dự kiến. Khoản tiền vẫn được giữ an toàn cho tới khi có quyết định."
+    },
+    "refund": {
+      "RECORDED": "Phí hồ sơ {{amount}} đ sẽ được chuyển khoản hoàn lại. Thêm tài khoản nhận tiền ở trang Ví nếu bạn chưa có.",
+      "SUCCEEDED": "Shared Hub đã chuyển khoản hoàn {{amount}} đ vào tài khoản ngân hàng của bạn.",
+      "FAILED": "Chuyển khoản hoàn {{amount}} đ chưa thành công. Vui lòng kiểm tra và cung cấp lại số tài khoản ngân hàng ở trang Ví.",
+      "ACCOUNT_MISSING": "Khoản hoàn {{amount}} đ vẫn đang chờ bạn thêm tài khoản ngân hàng ở trang Ví để Shared Hub chuyển khoản.",
+      "ACCOUNT_REJECTED": "Tài khoản {{account}} chưa được xác minh: {{reason}}. Vui lòng cung cấp lại tài khoản ngân hàng đứng tên bạn ở trang Ví để nhận hoàn tiền."
     }
   },
   "states": {

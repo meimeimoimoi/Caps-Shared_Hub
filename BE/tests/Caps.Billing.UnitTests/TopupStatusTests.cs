@@ -27,6 +27,22 @@ public sealed class TopupStatusTests
     }
 
     [Fact]
+    public async Task A_paid_case_fee_goes_straight_into_escrow_and_leaves_the_balance_unchanged()
+    {
+        var caseId = Guid.NewGuid();
+        var store = new Store(
+            PaymentTransaction.StartCaseFee(Buyer, caseId, 50_000, OrderCode, Now)
+        );
+        store.Gateway.Report = new(OrderCode, 50_000, Paid: true);
+
+        var status = await store.Status(Buyer);
+
+        Assert.Equal(PaymentStatus.Succeeded, status.Status);
+        Assert.Equal(0, store.Wallet!.Balance);
+        Assert.Equal(caseId, Assert.Single(store.Escrows).ReviewCaseId);
+    }
+
+    [Fact]
     public async Task Another_users_payment_is_not_found_and_payos_is_not_asked()
     {
         var store = new Store();
@@ -97,15 +113,18 @@ public sealed class TopupStatusTests
             ICreditWalletRepository,
             ICreditLedgerRepository,
             IBillingUserLock,
+            IEscrowRepository,
             IUnitOfWork,
             ITransaction
     {
-        private readonly PaymentTransaction payment = PaymentTransaction.StartTopup(
-            Buyer,
-            50_000,
-            OrderCode,
-            Now
-        );
+        private readonly PaymentTransaction payment;
+
+        public Store(PaymentTransaction? start = null) => payment = start ?? DefaultTopup();
+
+        public List<Escrow> Escrows { get; } = [];
+
+        private static PaymentTransaction DefaultTopup() =>
+            PaymentTransaction.StartTopup(Buyer, 50_000, OrderCode, Now);
 
         public Gateway Gateway { get; } = new();
         public CreditWallet? Wallet { get; private set; }
@@ -113,7 +132,7 @@ public sealed class TopupStatusTests
 
         public Task<TopupStatusResponse> Status(Guid userId)
         {
-            var crediting = new TopupCrediting(this, this, this, this, this, new Clock());
+            var crediting = new TopupCrediting(this, this, this, this, this, this, new Clock());
             return new GetTopupStatusHandler(this, Gateway, crediting).HandleAsync(
                 new(userId, payment.Id),
                 CancellationToken.None
@@ -154,6 +173,21 @@ public sealed class TopupStatusTests
         ) => Task.FromResult(Ledger.SingleOrDefault(x => x.IdempotencyKey == idempotencyKey));
 
         public void Add(CreditLedger entry) => Ledger.Add(entry);
+
+        public Task<Escrow?> LockByReviewCaseAsync(Guid reviewCaseId, CancellationToken ct) =>
+            Task.FromResult(Escrows.Find(e => e.ReviewCaseId == reviewCaseId));
+
+        public void Add(Escrow escrow) => Escrows.Add(escrow);
+
+        public Task<int> CountAsync(CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<Escrow>> ListAsync(int skip, int take, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<CaseTransfer>> TransfersAsync(
+            IReadOnlyCollection<Guid> reviewCaseIds,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
 
         public Task AcquireAsync(Guid userId, CancellationToken ct) => Task.CompletedTask;
 

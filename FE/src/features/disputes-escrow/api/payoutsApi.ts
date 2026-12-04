@@ -80,6 +80,8 @@ export interface PayoutFilters {
   toDay?: string
   minAmount?: number
   maxAmount?: number
+  /** EXPERT_PAYOUT or USER_REFUND; undefined for both */
+  payoutType?: string
 }
 
 // A Vietnam calendar day as the instant it starts
@@ -109,7 +111,30 @@ export async function getPayouts(
       to: filters.toDay ? dayStart(nextDay(filters.toDay)) : undefined,
       minAmount: filters.minAmount ?? undefined,
       maxAmount: filters.maxAmount ?? undefined,
+      payoutType: filters.payoutType || undefined,
     },
+    signal,
+  })
+  return res.data
+}
+
+/** Someone the table holds orders for, per kind (billing PayoutRecipientResponse) */
+export interface PayoutRecipient {
+  recipientUserId: string
+  payoutType: string
+  /** Account holder of their latest bank snapshot; null before they added an account */
+  holderName: string | null
+  total: number
+  unsent: number
+  /** Their email on the orders, to search by */
+  email?: string | null
+}
+
+export async function getPayoutRecipients(
+  signal?: AbortSignal
+): Promise<PayoutRecipient[]> {
+  if (isExpertDemo) return []
+  const res = await api.get<Envelope<PayoutRecipient[]>>(`${BASE}/recipients`, {
     signal,
   })
   return res.data

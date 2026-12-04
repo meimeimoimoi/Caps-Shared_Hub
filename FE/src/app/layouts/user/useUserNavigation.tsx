@@ -67,22 +67,22 @@ export function useUserNavigation(
       label: t('draftingGroup'),
       items: mark([
         {
-          id: 'workspaces',
-          to: draftHref('/drafts'),
-          label: t('workspaces'),
-          icon: <FileText size={18} />,
-        },
-        {
           id: 'templates',
           to: draftHref('/drafts/templates'),
           label: t('templates'),
           icon: <Library size={18} />,
         },
+        {
+          id: 'workspaces',
+          to: draftHref('/drafts'),
+          label: t('workspaces'),
+          icon: <FileText size={18} />,
+        },
       ]),
     },
     {
       id: 'experts',
-      label: t('expertsGroup'),
+      label: t('reviewGroup'),
       items: mark([
         {
           id: 'marketplace',
@@ -96,13 +96,6 @@ export function useUserNavigation(
           label: t('cases'),
           icon: <FolderCheck size={18} />,
           badge: waiting || undefined,
-        },
-        {
-          // Applying and the Expert Portal use the same account; /expert opens the application first
-          id: 'expert-portal',
-          to: '/expert',
-          label: t('expertPortalLink'),
-          icon: <BriefcaseBusiness size={18} />,
         },
       ]),
     },
@@ -121,6 +114,13 @@ export function useUserNavigation(
           to: '/account',
           label: t('account'),
           icon: <UserRound size={18} />,
+        },
+        {
+          // Applying and the Expert Portal use the same account; /expert opens the application first
+          id: 'expert-portal',
+          to: '/expert',
+          label: t('expertPortalLink'),
+          icon: <BriefcaseBusiness size={18} />,
         },
       ]),
     },

@@ -13,7 +13,7 @@ import {
   useSearchParams,
 } from 'react-router-dom'
 import { MotionPage } from '@/components/ui/motion'
-import { PermissionRoute, ProtectedRoute } from './ProtectedRoute'
+import { CustomerRoute, PermissionRoute } from './ProtectedRoute'
 import { ExpertHome, RequireCapability } from './RequireCapability'
 import { ExpertRoute } from './ExpertRoute'
 import { ExpertLayout } from '../layouts/expert/ExpertLayout'
@@ -116,10 +116,13 @@ const AdminDisputeDetailPage = lazy(
   () => import('@/pages/admin/AdminDisputeDetailPage')
 )
 const AdminEscrowPage = lazy(() => import('@/pages/admin/AdminEscrowPage'))
-const AdminPricingPage = lazy(() => import('@/pages/admin/AdminPricingPage'))
-const AdminPricingTierPage = lazy(
-  () => import('@/pages/admin/AdminPricingTierPage')
+const AdminBankAccountsPage = lazy(
+  () => import('@/pages/admin/AdminBankAccountsPage')
 )
+const AdminRefundAccountsPage = lazy(
+  () => import('@/pages/admin/AdminRefundAccountsPage')
+)
+const AdminPricingPage = lazy(() => import('@/pages/admin/AdminPricingPage'))
 const AdminAccountPage = lazy(() => import('@/pages/admin/AdminAccountPage'))
 const AdminUsersPage = lazy(() => import('@/pages/admin/AdminUsersPage'))
 const AdminExpertReportsPage = lazy(
@@ -272,14 +275,9 @@ const router = createBrowserRouter(
       {/* Experts sign up on the same page as customers (first step: choose the role) */}
       <Route path="/expert/register" element={<Navigate to="/register" replace />} />
       {/* Asked once after a Google sign-in created the account, or after verifying on another device */}
-      <Route
-        path="/welcome"
-        element={
-          <ProtectedRoute>
-            <WelcomePage />
-          </ProtectedRoute>
-        }
-      />
+      <Route element={<CustomerRoute />}>
+        <Route path="/welcome" element={<WelcomePage />} />
+      </Route>
       <Route path="/experts/:expertId" element={<ExpertPublicProfilePage />} />
       <Route path="/marketplace" element={<MarketplacePage />} />
       <Route path="/pricing" element={<PricingPage />} />
@@ -378,8 +376,12 @@ const router = createBrowserRouter(
           element={<AdminDisputeDetailPage />}
         />
         <Route path="/admin/escrow" element={<AdminEscrowPage />} />
+        <Route path="/admin/bank-accounts" element={<AdminBankAccountsPage />} />
+        <Route
+          path="/admin/refund-accounts"
+          element={<AdminRefundAccountsPage />}
+        />
         <Route path="/admin/pricing" element={<AdminPricingPage />} />
-        <Route path="/admin/pricing/:id" element={<AdminPricingTierPage />} />
         <Route path="/admin/users" element={<AdminUsersPage />} />
         <Route path="/admin/expert-reports" element={<AdminExpertReportsPage />} />
         <Route path="/admin/users/locked" element={<AdminLockedAccountsPage />} />
@@ -463,14 +465,7 @@ const router = createBrowserRouter(
         <Route path="/expert" element={<ExpertLayout />}>
           <Route index element={<ExpertHome />} />
           {/* The applicant's own application and review progress; signing up happens at /register */}
-          <Route
-            path="application"
-            element={
-              <ProtectedRoute>
-                <ExpertApplicationPage />
-              </ProtectedRoute>
-            }
-          />
+          <Route path="application" element={<ExpertApplicationPage />} />
           {/* Gate 2: service registration and competency evidence, open to every applicant */}
           <Route path="qualifications" element={<ExpertQualificationsPage />} />
           <Route
@@ -564,14 +559,9 @@ const router = createBrowserRouter(
         </Route>
       </Route>
       {/* F3: chat tính Credit theo tài khoản nên phải đăng nhập; câu hỏi gõ ở trang chủ được giữ qua bước đăng nhập */}
-      <Route
-        path="/ai-assistant"
-        element={
-          <ProtectedRoute>
-            <AiAssistantPage />
-          </ProtectedRoute>
-        }
-      />
+      <Route element={<CustomerRoute />}>
+        <Route path="/ai-assistant" element={<AiAssistantPage />} />
+      </Route>
       {/* Đường dẫn cũ của khu vực khách hàng, đã gộp vào /cases và /wallet */}
       <Route path="/requests" element={<Navigate to="/cases" replace />} />
       <Route path="/credits" element={<Navigate to="/wallet" replace />} />

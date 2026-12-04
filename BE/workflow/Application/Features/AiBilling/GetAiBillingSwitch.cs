@@ -20,6 +20,6 @@ public sealed class GetAiBillingSwitchHandler(
     )
     {
         var stored = await switches.FindAsync(ct);
-        return AiBillingSwitchResponse.From(stored, settings.Enabled);
+        return AiBillingSwitchResponse.From(stored, settings);
     }
 }

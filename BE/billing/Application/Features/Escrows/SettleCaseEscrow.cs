@@ -59,16 +59,20 @@ public sealed class SettleCaseEscrowHandler(
         var wallet =
             await wallets.FindForUpdateAsync(escrow.UserId, ct)
             ?? throw new InvalidOperationException($"Escrow {escrow.Id} has no wallet.");
-        if (command.UserRefund > 0)
+        // The fee was paid by bank: all of it leaves the wallet; the client's share goes back by transfer
+        wallet.ReleaseHeld(escrow.Amount, now);
+        ledger.Add(CreditLedger.EscrowRelease(wallet, escrow, now));
+        if (settlement.UserRefundAmount > 0)
         {
-            wallet.RefundHeld(command.UserRefund, now);
-            ledger.Add(CreditLedger.EscrowRefund(wallet, escrow, command.UserRefund, now));
-        }
-        var kept = escrow.Amount - command.UserRefund;
-        if (kept > 0)
-        {
-            wallet.ReleaseHeld(kept, now);
-            ledger.Add(CreditLedger.EscrowRelease(wallet, escrow, now));
+            var clientAccounts = await bankAccounts.ListAsync(escrow.UserId, ct);
+            var refund = PayoutTransaction.ToClient(
+                settlement,
+                escrow.UserId,
+                clientAccounts.FirstOrDefault(x => x.IsDefault),
+                now
+            );
+            settlement.PayoutTransactions.Add(refund);
+            PayoutNotices.Enqueue(outbox, refund, now);
         }
         if (settlement.ExpertPayoutAmount > 0)
         {

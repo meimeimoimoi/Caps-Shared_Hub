@@ -102,6 +102,26 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
         return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
     }
 
+    /// <summary>Creates a PayOS bank-transfer payment (QR code) for the case fee.</summary>
+    /// <remarks>
+    /// Show qrCode, poll GET /api/v1/billing/payos/topups/{paymentId} until SUCCEEDED, then call pay: the fee is
+    /// already held, so pay only moves the case to the expert.
+    /// </remarks>
+    /// <response code="200">The payment link.</response>
+    /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
+    /// <response code="409">CASE_STATUS_INVALID or CASE_DEADLINE_PASSED.</response>
+    /// <response code="503">SERVICE_LINK_UNAVAILABLE or SESSION_CHECK_UNAVAILABLE.</response>
+    [HttpPost("{caseId:guid}/payment"), RequireSessionCheck]
+    public async Task<IActionResult> CreatePayment(
+        Guid caseId,
+        [FromServices] ICommandHandler<CreateCasePaymentCommand, CasePaymentResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var payment = await handler.HandleAsync(new(UserId, caseId), ct);
+        return Ok(ApiResponse<CasePaymentResponse>.Ok(payment));
+    }
+
     /// <summary>The expert accepts a paid request; the delivery deadline starts now.</summary>
     /// <response code="200">The case, IN_REVIEW.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND (also when the caller is not the case's expert).</response>

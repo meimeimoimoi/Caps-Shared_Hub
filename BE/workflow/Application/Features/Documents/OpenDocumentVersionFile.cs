@@ -22,7 +22,9 @@ public static class OpenDocumentVersionFile
         IDocumentRepository documentRepository,
         IDocumentVersionRepository versionRepository,
         IObjectStorage objectStorage,
-        IDocumentFileExporter fileExporter
+        IDocumentFileExporter fileExporter,
+        ITemplateRepository? templateRepository = null,
+        IInputSnapshotRepository? snapshotRepository = null
     ) : IQueryHandler<OpenDocumentVersionFileQuery, AttachmentFile>
     {
         public async Task<AttachmentFile> HandleAsync(
@@ -52,8 +54,43 @@ public static class OpenDocumentVersionFile
                 return new AttachmentFile(stream, storedContentType, storedFileName);
             }
 
+            string? fieldSchema = null;
+            byte[]? templateDocxBytes = null;
+            if (templateRepository is not null)
+            {
+                TemplateVersion? templateVersion = null;
+                if (version.TemplateVersionId is { } tvId)
+                {
+                    templateVersion = await templateRepository.FindReleasedVersionAsync(tvId, ct);
+                }
+                else if (document.TemplateId is { } templateId)
+                {
+                    templateVersion = await templateRepository.FindPublishedAsync(templateId, ct);
+                }
+
+                fieldSchema = templateVersion?.FieldSchema;
+                if (!string.IsNullOrWhiteSpace(templateVersion?.FileKey))
+                {
+                    templateDocxBytes = await TryLoadTemplateDocxAsync(templateVersion.FileKey, ct);
+                }
+            }
+
+            string? snapshotInputJson = null;
+            if (snapshotRepository is not null && version.InputSnapshotId is { } snapshotId)
+            {
+                var snapshot = await snapshotRepository.GetByIdAsync(snapshotId, ct);
+                snapshotInputJson = snapshot?.Data;
+            }
+
             var format = DocumentExportHelper.NormalizeFormat(query.Format);
-            var bytes = fileExporter.Export(document, version, format);
+            var bytes = fileExporter.Export(
+                document,
+                version,
+                format,
+                fieldSchema,
+                templateDocxBytes,
+                snapshotInputJson
+            );
             var fileName = DocumentExportHelper.BuildExportFileName(
                 document.Title,
                 version.VersionNo,
@@ -62,6 +99,22 @@ public static class OpenDocumentVersionFile
             var contentType = DocumentExportHelper.ContentTypeForFormat(format);
 
             return new AttachmentFile(new MemoryStream(bytes), contentType, fileName);
+        }
+
+        private async Task<byte[]?> TryLoadTemplateDocxAsync(string fileKey, CancellationToken ct)
+        {
+            try
+            {
+                await using var stream = await objectStorage.OpenAsync(fileKey, ct);
+                await using var buffer = new MemoryStream();
+                await stream.CopyToAsync(buffer, ct);
+                return buffer.ToArray();
+            }
+            catch
+            {
+                // Fall back to structured export when the sample DOCX is unavailable in storage
+                return null;
+            }
         }
     }
 }

@@ -16,13 +16,17 @@ public interface IBankAccountRepository
     /// <summary>Read-only account by id; null when unknown or deleted.</summary>
     Task<BankAccount?> FindAsync(Guid id, CancellationToken ct);
 
-    /// <summary>Read-only staff review page, newest first; a null status means every status.</summary>
+    /// <summary>
+    /// Read-only staff review page, newest first; a null status means every status. ownerKind EXPERT or CLIENT
+    /// keeps one kind of account, null both.
+    /// </summary>
     Task<IReadOnlyList<BankAccount>> ListByStatusAsync(
         string? status,
+        string? ownerKind,
         int skip,
         int take,
         CancellationToken ct
     );
 
-    Task<int> CountByStatusAsync(string? status, CancellationToken ct);
+    Task<int> CountByStatusAsync(string? status, string? ownerKind, CancellationToken ct);
 }

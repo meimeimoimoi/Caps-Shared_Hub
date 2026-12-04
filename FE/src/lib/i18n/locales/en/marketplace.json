@@ -143,15 +143,16 @@
       "fee": "Fee",
       "delivery": "Delivery time",
       "response": "Availability",
-      "lock": "The fee, delivery time and policies are locked when you send.",
+      "lock": "The <strong>fee, delivery time and policies</strong> are fixed when you send the request.",
       "cta": "Send verification request",
       "ctaUnavailable": "Expert is not taking requests",
       "steps": "After you send",
-      "step1": "You pay and the fee is held",
-      "step2": "The expert accepts within 1 working day, or you get a 100% refund",
-      "step3": "The expert delivers within 1 working day",
-      "step4": "You accept within 1 working day before the money is released",
-      "ctaSignIn": "Sign in to send a request"
+      "step1": "<strong>You pay</strong> and the <strong>fee is held</strong>",
+      "step2": "The expert accepts within <strong>1 working day</strong>, or you get a <strong>100% refund</strong>",
+      "step3": "The expert <strong>delivers</strong> within <strong>1 working day</strong>",
+      "step4": "<strong>You accept</strong> within <strong>1 working day</strong> before the money is released",
+      "ctaSignIn": "Sign in to send a request",
+      "ctaOwnProfile": "This is your own service"
     },
     "verifiedSince": "Eligibility verified since {{date}}",
     "casesLabel": "Files done",
@@ -182,5 +183,11 @@
     "loading": "Loading services…",
     "unavailable": "Could not connect to the marketplace.",
     "empty": "No public services yet."
+  },
+  "breadcrumb": {
+    "label": "Breadcrumb",
+    "dashboard": "Overview",
+    "marketplace": "Expert marketplace",
+    "profile": "Expert profile"
   }
 }

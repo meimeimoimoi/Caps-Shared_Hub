@@ -13,6 +13,11 @@ public sealed class ReviewCaseRepository(WorkflowDbContext db)
     public Task<ReviewCase?> FindAsync(Guid reviewCaseId, CancellationToken ct) =>
         db.ReviewCases.AsNoTracking().SingleOrDefaultAsync(x => x.Id == reviewCaseId, ct);
 
+    public Task<DateTimeOffset?> FindLastStatusAtAsync(Guid reviewCaseId, CancellationToken ct) =>
+        db
+            .ReviewStatusHistories.Where(x => x.ReviewCaseId == reviewCaseId)
+            .MaxAsync(x => (DateTimeOffset?)x.CreatedAt, ct);
+
     public void Add(ReviewCase reviewCase) => db.ReviewCases.Add(reviewCase);
 
     public void AddHistory(ReviewStatusHistory history) => db.ReviewStatusHistories.Add(history);

@@ -36,6 +36,9 @@ export function messageFor(e: unknown): RegistrationMessage {
         return { key: 'messages.verifyBeforeSubmit' }
       case 'APPLICATION_INCOMPLETE':
         return { key: 'messages.incomplete' }
+      case 'EXPERIENCE_BELOW_MINIMUM':
+        // The profile step shows the minimum from the policy next to the field
+        return { key: 'messages.experienceBelowMinimum' }
       case 'APPLICATION_LOCKED':
         return { key: 'messages.locked' }
       case 'MATERIAL_CHANGE_REQUIRED':

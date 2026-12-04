@@ -43,6 +43,21 @@ public sealed class HoldPayoutHandler(
             payout.Hold(command.StaffId, command.Reason, command.ReviewDays, now);
         }
         PayoutNotices.Enqueue(outbox, payout, now, command.Release ? "RELEASED" : "HELD");
+        BillingAudit.Record(
+            outbox,
+            BillingAudit.Payout,
+            payout.Id,
+            command.Release ? "PAYOUT_RELEASED" : "PAYOUT_HELD",
+            command.StaffId,
+            now,
+            new
+            {
+                payoutType = payout.PayoutType,
+                amount = payout.Amount,
+                reason = command.Reason,
+                reviewBy = payout.HoldReviewBy,
+            }
+        );
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return PayoutResponse.From(payout, calendar);

@@ -203,8 +203,10 @@ class RagGeneratorAndRetrieverTests(unittest.TestCase):
         }
         chunks = LegalChunker.chunk_document(doc)
         art10_chunks = [c for c in chunks if c["article"] == "Điều 10"]
+        self.assertEqual(len(art10_chunks), 1)
+        self.assertIsNone(art10_chunks[0]["point"])
         self.assertEqual(
-            [c["point"] for c in art10_chunks],
+            art10_chunks[0]["contained_points"],
             ["Điểm a", "Điểm đ1", "Điểm đ2"],
         )
         self.assertTrue(all(c["clause"] == "Khoản 4" for c in art10_chunks))

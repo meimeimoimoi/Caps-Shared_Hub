@@ -25,9 +25,12 @@ public static class ApplicationRules
         EligibilityCriteria.Confidentiality,
     ];
 
+    /// <summary>Field every applicant must declare: the MVP service covers corporate income tax only.</summary>
+    public const string RequiredFieldCode = "CORPORATE_INCOME_TAX";
+
     public static readonly string[] FieldCodes =
     [
-        "CORPORATE_INCOME_TAX",
+        RequiredFieldCode,
         "TAX_FINALIZATION",
         "CORPORATE_ACCOUNTING",
         "FINANCIAL_REPORTING",
@@ -90,6 +93,19 @@ public static class ApplicationRules
     {
         if (currentCount >= MaxFilesPerApplication)
             throw ExpertErrors.EvidenceLimit(MaxFilesPerApplication);
+    }
+
+    /// <summary>While supplementing, an EV group takes new evidence only when Gate 1 raised it (FAIL or
+    /// NEED_MORE_INFORMATION); CV and SUPPLEMENT stay open.</summary>
+    public static void EnsureGroupRequested(string code, IEnumerable<EligibilityCheck> latest)
+    {
+        if (
+            EligibilityCriteria.Codes.Contains(code)
+            && !latest.Any(c => c.Criterion == code && EligibilityCriteria.IsIssue(c.Result))
+        )
+        {
+            throw ExpertErrors.EvidenceGroupNotRequested();
+        }
     }
 
     /// <summary>Validates an uploaded file; returns the content type detected from its bytes.</summary>

@@ -21,6 +21,8 @@ export interface KnowledgeDocument {
   queuedAt: string
   /** Có giá trị = đang lỗi (index hoặc bóc tách) */
   failure?: DocumentFailure
+  /** Ingestion status (INDEXED, EXPIRED…); absent in mock data */
+  status?: string
 }
 
 export interface DocumentFailure {
@@ -153,6 +155,11 @@ export interface DocumentDetail {
   chunks: IndexedChunk[]
   chapters: DocumentReview['chapters']
   history: { at: string; actor: string; text: string }[]
+  /** Absent in mock data */
+  status?: string
+  /** Set when the original upload is stored */
+  hasFile?: boolean
+  effectiveFrom?: string | null
 }
 
 /** Kết quả kiểm tra một file đã tải lên */
@@ -187,4 +194,12 @@ export interface PipelineSummary {
   indexFailed: number
   parseFailed: number
   indexed: number
+}
+
+/** PATCH /documents/{id}/metadata; status is one of LIFECYCLE_STATUSES */
+export interface MetadataInput {
+  effectiveFrom?: string
+  effectiveTo?: string
+  clearEffectiveTo?: boolean
+  status?: 'INDEXED' | 'EXPIRED' | 'REVOKED' | 'ARCHIVED'
 }

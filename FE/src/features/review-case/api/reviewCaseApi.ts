@@ -1,4 +1,5 @@
 import { api, apiClient } from '@/lib/api-client'
+import type { Topup } from '@/features/credits/types'
 import type {
   AttachmentDto,
   ClientTerms,
@@ -48,6 +49,10 @@ export const getBookingTerms = (
 
 export const createReviewCase = (body: NewReviewCase) =>
   unwrap(api.post<Envelope<ReviewCaseDto>>(base, body))
+
+/** Starts a PayOS bank-transfer payment (QR) for the case fee; the fee is held once PayOS confirms */
+export const createCasePayment = (id: string) =>
+  unwrap(api.post<Envelope<Topup>>(`${base}/${encodeURIComponent(id)}/payment`))
 
 export const reviewCaseActions = {
   pay: (id: string) => act(id, 'pay'),
@@ -126,6 +131,7 @@ export interface ClientDocument {
   status: string
   periodStart: string | null
   periodEnd: string | null
+  createdAt?: string
 }
 
 // ponytail: first 50 documents only; add paging or search when clients keep more
@@ -173,6 +179,10 @@ export function uploadDocument(
     })
   )
 }
+
+/** Deletes a client's own document; refused (WORKFLOW_DOCUMENT_IN_USE) once a review case uses it. */
+export const deleteDocument = (documentId: string) =>
+  api.del(`/api/v1/documents/${documentId}`)
 
 /** A system admin reads the same files through its own route. */
 export type AttachmentScope = 'party' | 'admin'

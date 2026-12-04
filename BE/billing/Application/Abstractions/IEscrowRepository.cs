@@ -15,4 +15,10 @@ public interface IEscrowRepository
 
     /// <summary>One page of escrows, newest first, untracked.</summary>
     Task<IReadOnlyList<Escrow>> ListAsync(int skip, int take, CancellationToken ct);
+
+    /// <summary>The transfers out of these cases' escrows (expert payouts and client refunds).</summary>
+    Task<IReadOnlyList<CaseTransfer>> TransfersAsync(
+        IReadOnlyCollection<Guid> reviewCaseIds,
+        CancellationToken ct
+    );
 }

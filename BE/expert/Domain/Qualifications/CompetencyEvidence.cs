@@ -90,6 +90,26 @@ public static class CompetencyEvidenceRules
         return cleaned;
     }
 
+    /// <summary>While more information is requested, only competencies the latest decision did not pass take
+    /// new evidence, ties or descriptions. A re-registration after FAIL has no decision of its own yet, so every
+    /// competency stays open (BR-E22).</summary>
+    public static void EnsureRequested(
+        IEnumerable<string> codes,
+        IReadOnlyCollection<CompetencyAssessment> latest
+    )
+    {
+        if (latest.Count == 0)
+        {
+            return;
+        }
+        var open = latest
+            .Where(x => x.Result != CompetencyCriteria.Pass)
+            .Select(x => x.Competency)
+            .ToHashSet();
+        if (codes.Any(c => !open.Contains(c)))
+            throw ExpertErrors.CompetencyNotRequested();
+    }
+
     /// <summary>The trimmed description, or null to clear it.</summary>
     public static string? CleanDescription(string? text)
     {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   fieldAnchor,
   fieldsFromDocx,
+  boxRange,
   fillRanges,
 } from '../src/features/knowledgeAdmin-templates/utils/docxFields.ts'
 import {
@@ -51,6 +52,35 @@ test('blanks of a tax form become fields with groups and guessed types', () => {
   )
 })
 
+test('an indicator table names each row by its code and indicator, grouped by section', () => {
+  const table = [
+    [['STT'], ['Chỉ tiêu'], ['Mã chỉ tiêu'], ['Số tiền']],
+    [['(1)'], ['(2)'], ['(3)'], ['(4)']],
+    [['A'], ['Kết quả kinh doanh'], ['A'], ['']],
+    [['1'], ['Tổng lợi nhuận kế toán trước thuế'], ['A1'], ['']],
+    [['C'], ['Thuế TNDN phải nộp'], ['C'], ['']],
+    [[''], ['Trong đó:'], [''], ['']],
+    [['3.1'], ['+ Lỗ được chuyển trong kỳ'], ['C3a'], ['']],
+    [['1'], ['Thuế TNDN còn phải nộp'], ['I1=E1+E5-G1-G2'], ['']],
+  ]
+  const fields = fieldsFromDocx([
+    '[04] Ngành nghề có tỷ lệ doanh thu cao nhất:.....',
+    table,
+  ])
+  assert.deepEqual(
+    fields.map((f) => [f.group, f.label, f.type]),
+    [
+      ['Thông tin chung', '[04] Ngành nghề có tỷ lệ doanh thu cao nhất', 'text'],
+      ['A. Kết quả kinh doanh', '[A] Kết quả kinh doanh', 'money'],
+      ['A. Kết quả kinh doanh', '[A1] Tổng lợi nhuận kế toán trước thuế', 'money'],
+      ['C. Thuế TNDN phải nộp', '[C] Thuế TNDN phải nộp', 'money'],
+      ['C. Thuế TNDN phải nộp', '[C3a] + Lỗ được chuyển trong kỳ', 'money'],
+      ['C. Thuế TNDN phải nộp', '[I1] Thuế TNDN còn phải nộp', 'money'],
+    ]
+  )
+  assert.deepEqual(fields[2].anchor, { block: 1, cell: [3, 3] })
+})
+
 test('found fields survive the round trip through the quick-entry text', () => {
   const fields = fieldsFromDocx(form).map(({ anchor: _anchor, ...f }) => f)
   assert.deepEqual(parseQuickFields(toQuickText(fields)), fields)
@@ -92,4 +122,25 @@ test('a field keeps the blank it was given; an unchosen one finds its blank by n
   assert.equal(fieldAnchor(blanks, 'Người nộp thuế', name), name, 'renamed, still placed')
   assert.equal(fieldAnchor(blanks, 'Họ và tên', date), date, 'the choice wins over the name')
   assert.equal(fieldAnchor(blanks, 'Họ và tên', null), undefined, 'chosen: not on the file')
+})
+
+test('a coded item never takes the dots of the next item on its line', () => {
+  const line = '[02] Lần đầu \uF071   [03] Bổ sung lần thứ: .....'
+  // No blank of its own: the value goes at the end of "[02] Lần đầu ☐", before [03]
+  assert.deepEqual(fillRanges(line, '[02]'), [[14, 14]])
+  assert.deepEqual(fillRanges(line, '[03]'), [[39, 44]])
+})
+
+test('a tick box is found as a checkbox field and filled at its box', () => {
+  const line = '[02] Lần đầu \uF071   [03] Bổ sung lần thứ: .....'
+  const fields = fieldsFromDocx([line])
+  assert.deepEqual(
+    fields.map((f) => [f.label, f.type]),
+    [
+      ['[02] Lần đầu', 'checkbox'],
+      ['[03] Bổ sung lần thứ', 'text'],
+    ]
+  )
+  assert.deepEqual(boxRange(line, '[02]'), [13, 14])
+  assert.deepEqual(boxRange('[02] Lần đầu ☐', '[02]'), [13, 14])
 })

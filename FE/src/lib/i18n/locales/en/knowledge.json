@@ -33,5 +33,35 @@
     "comparisonMissing": "This document has no versions to compare.",
     "templates": "Cannot load templates"
   },
-  "noVersion": "No version yet"
+  "noVersion": "No version yet",
+  "templateImport": {
+    "title": "Import from JSON",
+    "help": "Use this when the form has set field ids, formulas or number limits (for example form 03/TNDN). The file is shaped like the save-template API body: code, name, description, taxYear, fieldSchema, legalMetadata. Fields are saved exactly as written; the server checks them on save. Upload the sample .docx later on the template page.",
+    "drop": "Drop your JSON file here",
+    "readError": "Could not read the file. Choose the JSON file again.",
+    "choose": "Choose JSON file",
+    "remove": "Remove file {{name}}",
+    "code": "Code",
+    "name": "Name",
+    "taxYear": "Tax year",
+    "fields": "Fields",
+    "fieldCount_one": "{{count}} field, {{computed}} computed",
+    "fieldCount_other": "{{count}} fields, {{computed}} computed",
+    "triggers": "Expert review warnings",
+    "save": "Save draft from JSON",
+    "saveVersion": "Save draft v{{version}} from JSON",
+    "saving": "Saving…",
+    "errors": {
+      "notJsonFile": "Only .json files are accepted.",
+      "invalidJson": "The file is not valid JSON.",
+      "notObject": "The file must be a JSON object with code, name and fieldSchema.",
+      "code": "The template code (code) is missing.",
+      "name": "The template name (name) is missing.",
+      "taxYear": "taxYear must be a year from 2000 to 2100.",
+      "fields": "fieldSchema must be a list with at least one field.",
+      "field": "Field {{field}} needs an id, a label and a type.",
+      "duplicateId": "Field {{field}} repeats the id \"{{id}}\".",
+      "legalMetadata": "legalMetadata must be a JSON object."
+    }
+  }
 }

@@ -13,6 +13,7 @@ public sealed class TopupCrediting(
     IPaymentTransactionRepository payments,
     ICreditWalletRepository wallets,
     ICreditLedgerRepository ledger,
+    IEscrowRepository escrows,
     IBillingUserLock userLock,
     IUnitOfWork unitOfWork,
     TimeProvider clock
@@ -25,8 +26,7 @@ public sealed class TopupCrediting(
             notice.OrderCode.ToString(CultureInfo.InvariantCulture),
             ct
         );
-        // Review fees are settled once escrow exists; until then only top-ups are credited
-        if (payment is not { IsSucceeded: false, Purpose: PaymentPurpose.CreditTopup })
+        if (payment is not { IsSucceeded: false })
             return;
 
         var now = clock.GetUtcNow();
@@ -40,6 +40,17 @@ public sealed class TopupCrediting(
         }
         wallet.Credit(payment.Amount, now);
         ledger.Add(CreditLedger.Topup(wallet, payment, now));
+        // A case fee goes straight into escrow, so the client never spends credits by hand
+        if (
+            payment is { Purpose: PaymentPurpose.CaseFee, ReviewCaseId: { } reviewCaseId }
+            && await escrows.LockByReviewCaseAsync(reviewCaseId, ct) == null
+        )
+        {
+            var escrow = Escrow.Hold(payment.UserId, reviewCaseId, payment.Amount, now);
+            wallet.Hold(escrow.Amount, now);
+            escrows.Add(escrow);
+            ledger.Add(CreditLedger.EscrowHold(wallet, escrow, now));
+        }
         try
         {
             await unitOfWork.SaveChangesAsync(ct);

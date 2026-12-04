@@ -24,22 +24,14 @@ export default function KnowledgeUploadsPage() {
 
   /* Việc tiếp theo cho từng kết quả; trùng hoàn toàn thì không cần làm gì */
   const action = (u: UploadResult) => {
-    if (u.result === 'QUEUED' && u.documentId)
+    // Ingestion has no version comparison yet, so a new version is reviewed like any queued upload
+    if ((u.result === 'QUEUED' || u.result === 'NEW_VERSION') && u.documentId)
       return (
         <Link
           to={`/knowledge/documents/${u.documentId}/review`}
           className={actionCls}
         >
           Rà soát
-        </Link>
-      )
-    if (u.result === 'NEW_VERSION' && u.documentId)
-      return (
-        <Link
-          to={`/knowledge/documents/${u.documentId}/compare`}
-          className={actionCls}
-        >
-          So sánh phiên bản
         </Link>
       )
     if (u.result === 'PARSE_FAILED' || u.result === 'FILE_INVALID')

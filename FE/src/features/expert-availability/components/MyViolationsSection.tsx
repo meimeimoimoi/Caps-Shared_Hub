@@ -8,6 +8,7 @@ import { ApiError } from '@/lib/api-client'
 import { i18n } from '@/lib/i18n'
 import type { ExcuseFile, ExpertViolation } from '@/features/expert-vetting/types'
 import { getMyExcuseFile, getMyViolations, requestExcuse, violationKeys } from '../api/availabilityApi'
+import { caseCode } from '@/features/review-case/mapper'
 
 /* Rules of 2026-11-20: points count 90 days; 6 hide the expert, 9 suspend every service.
  * Force majeure: ask here within 2 days of the violation and email the evidence to the admin. */
@@ -53,7 +54,8 @@ const BADGE_CLASS: Record<Badge, string> = {
   excused: 'bg-[var(--ep-success-bg)] text-[var(--ep-success)]',
   declined: 'bg-[var(--ep-danger-bg)] text-[var(--ep-danger)]',
   pending: 'bg-[var(--ep-warning-bg)] text-[var(--ep-warning)]',
-  notSent: 'bg-[var(--ep-accent-soft)] text-[var(--ep-accent-text)]',
+  // --ep-accent-soft is the solid indicator colour; the pale accent keeps the text readable
+  notSent: 'bg-[var(--ui-accent-soft)] text-[var(--ep-accent-text)]',
   counted: 'bg-[var(--ep-surface-raised)] text-[var(--ep-ink)]',
   expired: 'bg-[var(--ep-surface-raised)] text-[var(--ep-muted)]',
 }
@@ -96,7 +98,7 @@ function Row({
           : v.counted
             ? 'counted'
             : 'expired'
-  const code = v.reviewCaseId.slice(0, 8).toUpperCase()
+  const code = caseCode(v.reviewCaseId)
   // What happened to this violation and what comes next, oldest first
   const steps = ([
     { label: t('availabilityPage.violations.timeline.occurred'), at: v.occurredAt },
