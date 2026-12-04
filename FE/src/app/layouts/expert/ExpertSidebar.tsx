@@ -1,15 +1,11 @@
 import { useLocation } from 'react-router-dom'
 import {
   ArrowLeft,
-  ClipboardCheck,
   LayoutDashboard,
   Inbox,
-  FileStack,
   Briefcase,
   CreditCard,
   IdCard,
-  BadgeCheck,
-  CalendarCheck,
 } from 'lucide-react'
 import {
   AppSidebar,
@@ -19,6 +15,7 @@ import { useTranslation } from 'react-i18next'
 import { useCapabilities, type Capability } from '@/features/expert-context'
 import { useExpertDashboard } from '@/features/expert-dashboard/hooks/useExpertDashboard'
 import { useWorkspaceHome } from '@/features/auth/hooks/useWorkspaceHome'
+import { EXPERT_SECTIONS } from './ExpertSectionTabs'
 
 export function ExpertSidebar({
   close,
@@ -40,25 +37,32 @@ export function ExpertSidebar({
   const waiting = work.filter((i) => i.status === 'PENDING_EXPERT_RESPONSE').length
   // Cases the expert has to move: write the review, or answer a dispute
   const toDo = work.filter((i) => i.status === 'IN_REVIEW' || i.status === 'DISPUTED').length
-  // Items whose capability the server has not granted yet stay visible but locked
+  // Items whose capability the server has not granted yet stay visible but locked.
+  // An item stays active on every page of its section (see ExpertSectionTabs) and on their detail pages.
   const item = (
     to: string,
     label: string,
     icon: SidebarGroup['items'][number]['icon'],
     requires: Capability,
-    count = 0
+    count = 0,
+    section: { to: string }[] = [{ to }],
+    detailPrefix = to
   ) => {
     const open = has(requires)
     return {
-      id: to,
+      id: label,
       to: open ? to : undefined,
       label,
       icon,
       badge: open && count > 0 ? count : undefined,
-      active: open && (pathname === to || pathname.startsWith(`${to}/`)),
+      active:
+        open &&
+        (section.some((tab) => tab.to === pathname) ||
+          pathname.startsWith(`${detailPrefix}/`)),
       lockedHint: open ? undefined : t('lockedUntilApproved'),
     }
   }
+  const [caseTabs, serviceTabs, profileTabs] = EXPERT_SECTIONS
   const groups: SidebarGroup[] = [
     ...(customer
       ? [
@@ -85,37 +89,15 @@ export function ExpertSidebar({
           <LayoutDashboard size={18} />,
           'cases.work'
         ),
+        // Opens on the requests to accept when there are any, otherwise on the work in progress
         item(
-          '/expert/queue',
-          t('workQueue'),
+          waiting > 0 ? '/expert/queue' : '/expert/active',
+          t('clientCases'),
           <Inbox size={18} />,
           'cases.work',
-          waiting
-        ),
-        item(
-          '/expert/active',
-          t('activeCases'),
-          <FileStack size={18} />,
-          'cases.work',
-          toDo
-        ),
-      ],
-    },
-    {
-      id: 'qualifications',
-      label: t('expertReadiness'),
-      items: [
-        item(
-          '/expert/application',
-          t('expertApplication'),
-          <ClipboardCheck size={18} />,
-          'application.view'
-        ),
-        item(
-          '/expert/qualifications',
-          t('expertQualifications'),
-          <BadgeCheck size={18} />,
-          'application.view'
+          waiting + toDo,
+          caseTabs,
+          '/expert/cases'
         ),
       ],
     },
@@ -125,15 +107,11 @@ export function ExpertSidebar({
       items: [
         item(
           '/expert/services',
-          t('myServices'),
+          t('servicesArea'),
           <Briefcase size={18} />,
-          'services.manage'
-        ),
-        item(
-          '/expert/availability',
-          t('availability'),
-          <CalendarCheck size={18} />,
-          'services.manage'
+          'services.manage',
+          0,
+          serviceTabs
         ),
         item(
           '/expert/income',
@@ -141,11 +119,15 @@ export function ExpertSidebar({
           <CreditCard size={18} />,
           'income.view'
         ),
+        // Applicants have no public profile yet, so their section opens on the application
         item(
-          '/expert/bio',
-          t('publicProfile'),
+          has('profile.public') ? '/expert/bio' : '/expert/application',
+          t('myExpertProfile'),
           <IdCard size={18} />,
-          'profile.public'
+          'application.view',
+          0,
+          profileTabs,
+          '/expert/qualifications'
         ),
       ],
     },
