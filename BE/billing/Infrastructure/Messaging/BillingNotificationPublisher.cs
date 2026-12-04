@@ -61,6 +61,11 @@ public sealed class BillingNotificationPublisher(
                         )!;
                         await bus.Publish(message, ctx => ctx.MessageId = row.Id, stoppingToken);
                     }
+                    else if (row.MessageType == nameof(CaseFeePaidEvent))
+                    {
+                        var message = JsonSerializer.Deserialize<CaseFeePaidEvent>(row.Payload)!;
+                        await bus.Publish(message, ctx => ctx.MessageId = row.Id, stoppingToken);
+                    }
                     else if (row.MessageType == nameof(AuditRecordedEvent))
                     {
                         var message = JsonSerializer.Deserialize<AuditRecordedEvent>(row.Payload)!;

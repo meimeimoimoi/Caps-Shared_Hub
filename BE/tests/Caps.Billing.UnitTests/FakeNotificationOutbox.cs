@@ -27,4 +27,8 @@ internal sealed class FakeNotificationOutbox : IBillingNotificationOutbox
     public void Enqueue(AuditRecordedEvent message, DateTimeOffset now) => Audits.Add(message);
 
     public void Enqueue(PayoutDigestEvent message, DateTimeOffset now) => Digests.Add(message);
+
+    public List<CaseFeePaidEvent> CaseFees { get; } = [];
+
+    public void Enqueue(CaseFeePaidEvent message, DateTimeOffset now) => CaseFees.Add(message);
 }

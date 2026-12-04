@@ -7,9 +7,15 @@ namespace Caps.Billing.Application.Features.Payments;
 
 /// <summary>
 /// Starts buying credits for <paramref name="Amount"/> VND; with a <paramref name="ReviewCaseId"/> it is that
-/// case's fee, which billing holds in escrow once paid.
+/// case's fee, which billing holds in escrow once paid. <paramref name="PayBy"/> (the case's payment deadline)
+/// ends the link sooner, so no money arrives for a case already cancelled as unpaid.
 /// </summary>
-public sealed record CreateTopupCommand(Guid UserId, long Amount, Guid? ReviewCaseId = null);
+public sealed record CreateTopupCommand(
+    Guid UserId,
+    long Amount,
+    Guid? ReviewCaseId = null,
+    DateTimeOffset? PayBy = null
+);
 
 /// <summary>
 /// Saves the payment before calling the provider, so a notification can always find it. If the link cannot be
@@ -47,6 +53,8 @@ public sealed class CreateTopupHandler(
         }
 
         var expiresAt = now + PaymentRules.LinkLifetime;
+        if (command.PayBy < expiresAt)
+            expiresAt = command.PayBy.Value;
         PaymentLink link;
         try
         {

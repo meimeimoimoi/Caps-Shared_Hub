@@ -19,11 +19,12 @@ public sealed record HoldCaseEscrowRequest(
 /// <summary>Starts paying the case fee through PayOS instead of from credits.</summary>
 public sealed record CreateCaseFeePaymentRequest(
     [Required] Guid? UserId,
-    [Range(1, long.MaxValue)] long Amount
+    [Range(1, long.MaxValue)] long Amount,
+    DateTimeOffset? PayBy = null
 )
 {
     public CreateTopupCommand ToCommand(Guid reviewCaseId) =>
-        new(UserId!.Value, Amount, reviewCaseId);
+        new(UserId!.Value, Amount, reviewCaseId, PayBy);
 }
 
 /// <summary>The split of a completed case; the three amounts must add up to the held fee.</summary>

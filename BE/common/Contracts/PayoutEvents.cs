@@ -75,3 +75,14 @@ public sealed record ClientRefundAccountRejectedEvent(
     string? Reason,
     DateTimeOffset OccurredAt
 );
+
+/// <summary>
+/// PayOS confirmed a case fee and billing holds it: workflow sends the case to the expert, or refunds the fee when
+/// it came after the payment deadline. The client's page no longer has to stay open for the case to move on.
+/// </summary>
+public sealed record CaseFeePaidEvent(
+    Guid Id,
+    Guid ReviewCaseId,
+    Guid ClientUserId,
+    DateTimeOffset OccurredAt
+);
