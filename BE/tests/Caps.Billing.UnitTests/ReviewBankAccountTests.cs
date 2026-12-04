@@ -44,6 +44,30 @@ public sealed class ReviewBankAccountTests
         Assert.Null(waiting.BankAccountId);
     }
 
+    // A client gives an account only for a refund: their notice talks about the refund, never expert income
+    [Fact]
+    public async Task Rejecting_a_refund_account_tells_the_client_not_the_expert_flow()
+    {
+        var account = PayoutTestAccounts.Account(Expert, Now, verified: false);
+        var escrow = Escrow.Hold(Guid.NewGuid(), Guid.NewGuid(), 500_000, Now);
+        var refund = PayoutTransaction.ToClient(
+            Settlement.ForRefund(escrow, Now),
+            Expert,
+            null,
+            Now
+        );
+        var run = new Run(account, refund);
+
+        await run.ReviewAsync(account.Id, verified: false, reason: "Sai tên");
+
+        var notice = Assert.Single(run.Outbox.ClientRejections);
+        Assert.Equal(
+            (Expert, "6789", "Sai tên"),
+            (notice.ClientUserId, notice.AccountLast4, notice.Reason)
+        );
+        Assert.Empty(run.Outbox.Rejections);
+    }
+
     // Staff money decisions go to the shared audit log, with the last 4 digits only
     [Fact]
     public async Task The_decision_is_audited_without_the_full_account_number()

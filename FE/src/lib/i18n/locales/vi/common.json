@@ -198,7 +198,8 @@
       "RECORDED": "Phí hồ sơ {{amount}} đ sẽ được chuyển khoản hoàn lại. Thêm tài khoản nhận tiền ở trang Ví nếu bạn chưa có.",
       "SUCCEEDED": "Shared Hub đã chuyển khoản hoàn {{amount}} đ vào tài khoản ngân hàng của bạn.",
       "FAILED": "Chuyển khoản hoàn {{amount}} đ chưa thành công. Vui lòng kiểm tra và cung cấp lại số tài khoản ngân hàng ở trang Ví.",
-      "ACCOUNT_MISSING": "Khoản hoàn {{amount}} đ vẫn đang chờ bạn thêm tài khoản ngân hàng ở trang Ví để Shared Hub chuyển khoản."
+      "ACCOUNT_MISSING": "Khoản hoàn {{amount}} đ vẫn đang chờ bạn thêm tài khoản ngân hàng ở trang Ví để Shared Hub chuyển khoản.",
+      "ACCOUNT_REJECTED": "Tài khoản {{account}} chưa được xác minh: {{reason}}. Vui lòng cung cấp lại tài khoản ngân hàng đứng tên bạn ở trang Ví để nhận hoàn tiền."
     }
   },
   "states": {

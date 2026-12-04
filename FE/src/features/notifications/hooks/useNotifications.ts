@@ -285,6 +285,17 @@ export function useNotifications({
       }
     if (n.type === 'EXPERT_COMPETENCY_DECIDED') return competencyItem(n)
     if (n.type === 'EXPERT_SERVICE_ACCESS_CHANGED') return accessItem(n)
+    if (n.type === 'CLIENT_REFUND_ACCOUNT_REJECTED')
+      return {
+        id: n.id,
+        text: t('notifications.refund.ACCOUNT_REJECTED', {
+          account: `${String(n.data.bankName ?? '')} •••• ${String(n.data.accountLast4 ?? '')}`,
+          reason: typeof n.data.reason === 'string' ? n.data.reason : '',
+        }),
+        to: '/wallet',
+        tone: 'warning',
+        read: n.readAt != null,
+      }
     if (n.type === 'EXPERT_BANK_ACCOUNT_REJECTED')
       return {
         id: n.id,

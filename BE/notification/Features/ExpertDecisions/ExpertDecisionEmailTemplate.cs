@@ -659,6 +659,20 @@ public static class ExpertDecisionEmailTemplate
         return Render(copy, "bạn", m.Email!, m.OccurredAt, link, reason);
     }
 
+    public static Content Build(ClientRefundAccountRejectedEvent m, string link)
+    {
+        var copy = new Copy(
+            $"Tài khoản nhận hoàn tiền chưa được xác minh – {Brand}",
+            "Tài khoản nhận hoàn tiền chưa được xác minh",
+            $"Tài khoản {m.BankName} •••• {m.AccountLast4} bạn cung cấp chưa được xác minh. Vui lòng cung cấp lại tài khoản ngân hàng đứng tên bạn để chúng tôi hoàn tiền.",
+            "Cập nhật tài khoản"
+        );
+        var reason = string.IsNullOrWhiteSpace(m.Reason)
+            ? new List<Issue>()
+            : [new Issue($"{m.BankName} •••• {m.AccountLast4}", "Lý do", m.Reason)];
+        return Render(copy, "bạn", m.Email!, m.OccurredAt, link, reason);
+    }
+
     private static string? Day(DateTimeOffset? at) =>
         at?.ToOffset(VietnamOffset).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
 
