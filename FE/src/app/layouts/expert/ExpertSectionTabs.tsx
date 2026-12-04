@@ -1,6 +1,7 @@
 import { NavLink, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useCapabilities, type Capability } from '@/features/expert-context'
+import { useExpertDashboard } from '@/features/expert-dashboard/hooks/useExpertDashboard'
 
 type TabKey =
   | 'queue'
@@ -22,12 +23,24 @@ export const EXPERT_SECTIONS: Tab[][] = [
   ],
   [
     { to: '/expert/services', key: 'services', requires: 'services.manage' },
-    { to: '/expert/availability', key: 'availability', requires: 'services.manage' },
+    {
+      to: '/expert/availability',
+      key: 'availability',
+      requires: 'services.manage',
+    },
   ],
   [
     { to: '/expert/bio', key: 'bio', requires: 'profile.public' },
-    { to: '/expert/application', key: 'application', requires: 'application.view' },
-    { to: '/expert/qualifications', key: 'qualifications', requires: 'application.view' },
+    {
+      to: '/expert/application',
+      key: 'application',
+      requires: 'application.view',
+    },
+    {
+      to: '/expert/qualifications',
+      key: 'qualifications',
+      requires: 'application.view',
+    },
   ],
 ]
 
@@ -40,6 +53,13 @@ export function ExpertSectionTabs() {
   const { pathname, search } = useLocation()
   const { has } = useCapabilities()
   const tabs = sectionOf(pathname)?.filter((tab) => has(tab.requires))
+  // Same cached query as the sidebar; only new requests get a count, they carry a reply deadline
+  const queue = useExpertDashboard().data?.queue
+  const waiting =
+    queue?.status === 'available'
+      ? queue.data.items.filter((i) => i.status === 'PENDING_EXPERT_RESPONSE')
+          .length
+      : 0
   if (!tabs || tabs.length < 2) return null
   // Keep only the demo scenario: a status filter belongs to the tab it was set on
   const scenario = new URLSearchParams(search).get('scenario')
@@ -51,13 +71,21 @@ export function ExpertSectionTabs() {
       {tabs.map((tab) => (
         <NavLink
           key={tab.to}
-          to={{ pathname: tab.to, search: scenario ? `?scenario=${scenario}` : '' }}
+          to={{
+            pathname: tab.to,
+            search: scenario ? `?scenario=${scenario}` : '',
+          }}
           end
           className={({ isActive }) =>
             `-mb-px flex min-h-11 shrink-0 items-center border-b-2 px-3 text-sm font-medium whitespace-nowrap no-underline transition-colors focus-visible:outline-2 focus-visible:outline-[var(--ep-accent)] ${isActive ? 'border-[var(--ep-accent)] font-semibold text-[var(--ep-ink)]' : 'border-transparent text-[var(--ep-muted)] hover:text-[var(--ep-ink)]'}`
           }
         >
           {t(`tabs.${tab.key}`)}
+          {tab.key === 'queue' && waiting > 0 && (
+            <span className="ml-2 rounded-full bg-[var(--ep-accent)] px-1.5 text-xs leading-5 font-semibold text-white tabular-nums">
+              {waiting}
+            </span>
+          )}
         </NavLink>
       ))}
     </nav>
