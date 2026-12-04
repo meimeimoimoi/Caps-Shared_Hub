@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { Check } from 'lucide-react'
@@ -14,11 +14,19 @@ import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
 import { HistoryTab } from '../../features/expert-vetting/components/HistoryTab'
 import { RejectDialog } from '../../features/knowledgeAdmin-review-approval/components/RejectDialog'
 import { ArticleContent } from '../../features/knowledgeAdmin-review-approval/components/ArticleContent'
+import { DeleteDocumentDialog } from '../../features/knowledgeAdmin-review-approval/components/DeleteDocumentDialog'
 import { DocumentTimeline } from '../../features/knowledgeAdmin-review-approval/components/DocumentTimeline'
 import { StructureTree } from '../../features/knowledgeAdmin-review-approval/components/StructureTree'
-import { SOURCE_LABEL } from '../../features/knowledgeAdmin-review-approval/constants'
+import {
+  LIFECYCLE_STATUSES,
+  SOURCE_LABEL,
+  STORE_STATUS,
+} from '../../features/knowledgeAdmin-review-approval/constants'
 import { useDocumentDetail } from '../../features/knowledgeAdmin-review-approval/hooks/useDocumentDetail'
-import type { DocumentDetail } from '../../features/knowledgeAdmin-review-approval/types'
+import type {
+  DocumentDetail,
+  MetadataInput,
+} from '../../features/knowledgeAdmin-review-approval/types'
 
 const tabs = [
   { key: 'content', label: 'Nội dung' },
@@ -36,7 +44,17 @@ export default function KnowledgeDocumentPage() {
   const { t } = useTranslation(['knowledge', 'common'])
   const { id = '' } = useParams()
   const nav = useKnowledgeNav()
-  const { data: doc, isLoading, error, retire, retry } = useDocumentDetail(id)
+  const navigate = useNavigate()
+  const {
+    data: doc,
+    isLoading,
+    error,
+    retire,
+    retry,
+    updateMetadata,
+    remove,
+    openFile,
+  } = useDocumentDetail(id)
 
   return (
     <KnowledgeLayout
@@ -58,7 +76,20 @@ export default function KnowledgeDocumentPage() {
       }
     >
       {doc ? (
-        <DocumentView doc={doc} onRetire={retire} onRetry={retry} />
+        <DocumentView
+          doc={doc}
+          onRetire={retire}
+          onRetry={retry}
+          onUpdateMetadata={updateMetadata}
+          onOpenFile={openFile}
+          onDelete={() =>
+            remove().then((vectors) =>
+              navigate('/knowledge/documents', {
+                state: { toast: `Đã xoá ${doc.number} (${vectors} vector)` },
+              })
+            )
+          }
+        />
       ) : isLoading ? (
         <p role="status">{t('common:loading')}</p>
       ) : (
@@ -86,16 +117,24 @@ function DocumentView({
   doc,
   onRetire,
   onRetry,
+  onUpdateMetadata,
+  onDelete,
+  onOpenFile,
 }: {
   doc: DocumentDetail
   onRetire: (reason: string) => Promise<unknown>
   onRetry: (effectiveFrom?: string) => Promise<unknown>
+  onUpdateMetadata: (input: MetadataInput) => Promise<unknown>
+  onDelete: () => Promise<unknown>
+  onOpenFile: () => Promise<unknown>
 }) {
   const [tab, setTab] = useState<Tab>('versions')
   // The review page navigates here after approval with a toast.
   const { toast, clearToast } = useNavToast()
   const [retiring, setRetiring] = useState(false)
   const [retireToast, setRetireToast] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [fileError, setFileError] = useState<string | null>(null)
   // Only an indexed current version can be retired
   const current = doc.versions.find((v) => v.no === doc.currentVersion)
   const articles = doc.chapters.flatMap((c) => c.articles)
@@ -319,6 +358,14 @@ function DocumentView({
                 ['Loại', doc.docType],
                 ['Cơ quan', doc.issuer],
                 ['Phiên bản hiện hành', `${doc.currentVersion}`],
+                [
+                  'Trạng thái',
+                  doc.status ? (STORE_STATUS[doc.status] ?? doc.status) : '—',
+                ],
+                [
+                  'Hiệu lực từ',
+                  doc.effectiveFrom ? formatDate(doc.effectiveFrom) : '—',
+                ],
               ].map(([label, value]) => (
                 <div
                   key={label}
@@ -329,6 +376,43 @@ function DocumentView({
                 </div>
               ))}
             </dl>
+            {doc.hasFile && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFileError(null)
+                  onOpenFile().catch((e: Error) =>
+                    setFileError(e.message)
+                  )
+                }}
+                className="btn btn-press btn-secondary mt-3 w-full"
+              >
+                Mở file gốc
+              </button>
+            )}
+            {fileError && (
+              <p role="alert" className="text-danger mt-2 text-sm">
+                {fileError}
+              </p>
+            )}
+          </section>
+          {doc.status && EDITABLE.includes(doc.status) && (
+            <MetadataEditor
+              key={`${doc.status}-${doc.effectiveFrom}`}
+              doc={doc}
+              onSave={onUpdateMetadata}
+              onSaved={setRetireToast}
+            />
+          )}
+          <section className="paper p-5">
+            <h2 className="text-h2">Xoá văn bản</h2>
+            <button
+              type="button"
+              onClick={() => setDeleting(true)}
+              className="btn btn-press bg-danger text-paper mt-3 w-full"
+            >
+              Xoá {doc.number}
+            </button>
           </section>
         </div>
       </div>
@@ -347,11 +431,124 @@ function DocumentView({
           }
         />
       )}
+      {deleting && (
+        <DeleteDocumentDialog
+          number={doc.number}
+          onClose={() => setDeleting(false)}
+          onConfirm={onDelete}
+        />
+      )}
       {toast && <Toast message={toast} onDone={clearToast} />}
       {retireToast && (
         <Toast message={retireToast} onDone={() => setRetireToast(null)} />
       )}
     </>
+  )
+}
+
+// The metadata endpoint accepts indexed documents and the lifecycle statuses after them
+const EDITABLE: readonly string[] = LIFECYCLE_STATUSES
+
+const inputCls =
+  'border-border-control rounded-control shadow-control bg-paper h-control w-full border px-3 text-sm font-normal'
+
+/** Effective period and lifecycle status; ingestion syncs the payload of the indexed vectors */
+function MetadataEditor({
+  doc,
+  onSave,
+  onSaved,
+}: {
+  doc: DocumentDetail
+  onSave: (input: MetadataInput) => Promise<unknown>
+  onSaved: (message: string) => void
+}) {
+  const [from, setFrom] = useState(doc.effectiveFrom ?? '')
+  const [to, setTo] = useState('')
+  const [clearTo, setClearTo] = useState(false)
+  const [status, setStatus] = useState(doc.status ?? 'INDEXED')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const input: MetadataInput = {
+    ...(from && from !== doc.effectiveFrom ? { effectiveFrom: from } : {}),
+    ...(to && !clearTo ? { effectiveTo: to } : {}),
+    ...(clearTo ? { clearEffectiveTo: true } : {}),
+    ...(status !== doc.status
+      ? { status: status as MetadataInput['status'] }
+      : {}),
+  }
+  const changed = Object.keys(input).length > 0
+
+  return (
+    <form
+      className="paper space-y-3 p-5"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (from && to && !clearTo && to < from)
+          return setError('Ngày hết hiệu lực phải sau ngày bắt đầu.')
+        setBusy(true)
+        setError(null)
+        onSave(input)
+          .then(() => onSaved(`Đã cập nhật ${doc.number}`))
+          .catch((err: Error) => setError(err.message))
+          .finally(() => setBusy(false))
+      }}
+    >
+      <h2 className="text-h2">Sửa hiệu lực</h2>
+      <label className="flex flex-col gap-1.5 text-sm font-semibold">
+        Hiệu lực từ
+        <input
+          type="date"
+          value={from}
+          onChange={(e) => setFrom(e.target.value)}
+          className={`${inputCls} num`}
+        />
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm font-semibold">
+        Hết hiệu lực
+        <input
+          type="date"
+          value={to}
+          disabled={clearTo}
+          onChange={(e) => setTo(e.target.value)}
+          className={`${inputCls} num`}
+        />
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={clearTo}
+          onChange={(e) => setClearTo(e.target.checked)}
+        />
+        Bỏ ngày hết hiệu lực
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm font-semibold">
+        Trạng thái
+        <select
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+          className={inputCls}
+        >
+          {LIFECYCLE_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {STORE_STATUS[s]}
+            </option>
+          ))}
+        </select>
+      </label>
+      {error && (
+        <p role="alert" className="text-danger text-sm">
+          {error}
+        </p>
+      )}
+      <button
+        type="submit"
+        disabled={busy || !changed}
+        className="btn btn-press btn-primary w-full"
+      >
+        {busy ? 'Đang lưu…' : 'Lưu thay đổi'}
+      </button>
+    </form>
   )
 }
 

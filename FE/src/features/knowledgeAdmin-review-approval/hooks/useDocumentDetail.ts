@@ -1,10 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  deleteDocument,
   getDocumentDetail,
+  openDocumentFile,
+  updateDocumentMetadata,
   retireDocument,
   retryDocument,
 } from '../api/knowledgeApi'
 import { knowledgeKeys } from '../api/queryKeys'
+import type { MetadataInput } from '../types'
 
 export function useDocumentDetail(documentId: string) {
   const qc = useQueryClient()
@@ -21,5 +25,15 @@ export function useDocumentDetail(documentId: string) {
     // A failed retry still changes the retry count and last error, so refresh either way
     retry: (effectiveFrom?: string) =>
       retryDocument(documentId, effectiveFrom).finally(refresh),
+    openFile: () => openDocumentFile(documentId),
+    updateMetadata: (input: MetadataInput) =>
+      updateDocumentMetadata(documentId, input).then(refresh),
+    // Lists hold the deleted row too, so drop every knowledge query
+    remove: () =>
+      deleteDocument(documentId).then((vectors) => {
+        qc.removeQueries({ queryKey: knowledgeKeys.detail(documentId) })
+        void qc.invalidateQueries({ queryKey: knowledgeKeys.all })
+        return vectors
+      }),
   }
 }
