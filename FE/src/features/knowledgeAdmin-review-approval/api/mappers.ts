@@ -12,7 +12,11 @@ import type {
 export function errorText(raw: string | null | undefined): string {
   if (!raw) return 'Không rõ nguyên nhân.'
   if (/[àáảãạăâđèéêìíòóôơùúưỳý]/i.test(raw)) return raw
-  if (/refused|timed? ?out|unavailable|down|qdrant|ollama|50[234]|connect|HttpRequest|socket/i.test(raw))
+  if (
+    /refused|timed? ?out|unavailable|down|qdrant|ollama|50[234]|connect|HttpRequest|socket/i.test(
+      raw
+    )
+  )
     return 'Dịch vụ AI hoặc kho vector chưa sẵn sàng nên chưa xử lý được. Kiểm tra dịch vụ rồi bấm thử lại.'
   if (/pdf|docx|pars|extract|encod|corrupt|format|scan|unreadable/i.test(raw))
     return 'Không đọc được nội dung tệp (tệp hỏng, có mật khẩu hoặc chỉ là ảnh scan).'
@@ -116,7 +120,7 @@ const failure = (
   ref: d.id,
   attempts: 1,
   nextRetryAt: null,
-  previousVersion: d.versionNo > 1 ? `v${d.versionNo - 1}` : null,
+  previousVersion: d.versionNo > 1 ? `phiên bản ${d.versionNo - 1}` : null,
   log: [{ at: d.createdAt, text: errorText(d.lastError) }],
 })
 
@@ -299,7 +303,7 @@ export function toDocumentDetail(
             },
           ]
         : []),
-      ...note(p.metadata?.retire, `Ngừng sử dụng v${p.versionNo}`),
+      ...note(p.metadata?.retire, `Ngừng sử dụng phiên bản ${p.versionNo}`),
       ...note(p.metadata?.reprocess, 'Yêu cầu bóc tách lại'),
     ].sort((a, b) => b.at.localeCompare(a.at)),
   }

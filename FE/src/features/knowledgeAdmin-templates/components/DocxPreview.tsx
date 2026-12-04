@@ -72,7 +72,12 @@ export function DocxPreview({
     ? JSON.stringify(
         fills.map((f) => ({
           ...f,
-          text: Array.isArray(f.text) ? f.text.map(() => '') : '',
+          // A tick box has no input to write into, so its state is part of the layout
+          text: f.box
+            ? f.text
+            : Array.isArray(f.text)
+              ? f.text.map(() => '')
+              : '',
         }))
       )
     : fillKey

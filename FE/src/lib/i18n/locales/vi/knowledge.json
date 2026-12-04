@@ -48,7 +48,7 @@
     "fieldCount": "{{count}} trường, {{computed}} trường tự tính",
     "triggers": "Cảnh báo cần chuyên gia",
     "save": "Lưu bản nháp từ JSON",
-    "saveVersion": "Lưu bản nháp v{{version}} từ JSON",
+    "saveVersion": "Lưu bản nháp phiên bản {{version}} từ JSON",
     "saving": "Đang lưu…",
     "errors": {
       "notJsonFile": "Chỉ nhận file .json.",

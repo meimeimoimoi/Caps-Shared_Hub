@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   fieldAnchor,
   fieldsFromDocx,
+  boxRange,
   fillRanges,
 } from '../src/features/knowledgeAdmin-templates/utils/docxFields.ts'
 import {
@@ -121,4 +122,25 @@ test('a field keeps the blank it was given; an unchosen one finds its blank by n
   assert.equal(fieldAnchor(blanks, 'Người nộp thuế', name), name, 'renamed, still placed')
   assert.equal(fieldAnchor(blanks, 'Họ và tên', date), date, 'the choice wins over the name')
   assert.equal(fieldAnchor(blanks, 'Họ và tên', null), undefined, 'chosen: not on the file')
+})
+
+test('a coded item never takes the dots of the next item on its line', () => {
+  const line = '[02] Lần đầu \uF071   [03] Bổ sung lần thứ: .....'
+  // No blank of its own: the value goes at the end of "[02] Lần đầu ☐", before [03]
+  assert.deepEqual(fillRanges(line, '[02]'), [[14, 14]])
+  assert.deepEqual(fillRanges(line, '[03]'), [[39, 44]])
+})
+
+test('a tick box is found as a checkbox field and filled at its box', () => {
+  const line = '[02] Lần đầu \uF071   [03] Bổ sung lần thứ: .....'
+  const fields = fieldsFromDocx([line])
+  assert.deepEqual(
+    fields.map((f) => [f.label, f.type]),
+    [
+      ['[02] Lần đầu', 'checkbox'],
+      ['[03] Bổ sung lần thứ', 'text'],
+    ]
+  )
+  assert.deepEqual(boxRange(line, '[02]'), [13, 14])
+  assert.deepEqual(boxRange('[02] Lần đầu ☐', '[02]'), [13, 14])
 })
