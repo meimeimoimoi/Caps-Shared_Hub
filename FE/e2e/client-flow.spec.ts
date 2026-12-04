@@ -63,7 +63,7 @@ test('Bước 2 · quá 24 giờ không thanh toán thì hủy và giải phóng
   await page.clock.fastForward('24:00:00')
   await expect(heading(page, 'Yêu cầu đã hủy do chưa thanh toán')).toBeVisible()
   await expect(
-    page.getByText('Hết hạn thanh toán · giải phóng lịch')
+    page.getByText('Hết hạn thanh toán', { exact: true })
   ).toBeVisible()
 })
 
@@ -174,7 +174,8 @@ test('Workspace · tổng quan → hồ sơ → lọc → ví → logo về tran
     .first()
     .click()
   await expect(page).toHaveURL(/\/cases$/)
-  await page.getByRole('button', { name: /^Đã đóng/ }).click()
+  await page.getByRole('combobox', { name: /^Lọc theo trạng thái/ }).click()
+  await page.getByRole('option', { name: /^Đã đóng/ }).click()
   await expect(page).toHaveURL(/filter=closed/)
   await expect(page.getByRole('row')).toHaveCount(4) // tiêu đề + 3 hồ sơ đã đóng
 

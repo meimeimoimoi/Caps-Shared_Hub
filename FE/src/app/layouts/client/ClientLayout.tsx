@@ -97,7 +97,8 @@ export function ClientLayout() {
             <p>{t('demo.disclosure')}</p>
           </DemoBanner>
         )}
-        <main className="mx-auto w-full max-w-[1280px] px-4 py-6 md:px-8 md:py-10">
+        {/* Client cards are softer than the 4px shared surface radius, matching the drafting pages */}
+        <main className="mx-auto w-full max-w-[1280px] px-4 py-6 md:px-8 md:py-10 [&_.paper]:rounded-2xl">
           <Outlet />
         </main>
       </div>
