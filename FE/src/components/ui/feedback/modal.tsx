@@ -10,7 +10,7 @@ interface ModalProps {
   titleAddon?: ReactNode
   description?: ReactNode
   children?: ReactNode
-  footer: ReactNode
+  footer?: ReactNode
   onClose: () => void
   /** Có thì nội dung bọc trong <form>; nút submit trong footer sẽ gọi hàm này */
   onSubmit?: () => void
@@ -42,7 +42,9 @@ export function Modal({
   // What opened the dialog, read during the first render: an effect would run again under
   // StrictMode after the dialog already holds focus and record the dialog itself
   const [trigger] = useState(() =>
-    document.activeElement instanceof HTMLElement ? document.activeElement : null
+    document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null
   )
 
   useEffect(() => {
@@ -86,9 +88,11 @@ export function Modal({
         {description && <p className="mt-2">{description}</p>}
         {children}
       </div>
-      <div className="border-border flex shrink-0 flex-wrap justify-end gap-2 border-t px-5 py-4 md:px-6">
-        {footer}
-      </div>
+      {footer && (
+        <div className="border-border flex shrink-0 flex-wrap justify-end gap-2 border-t px-5 py-4 md:px-6">
+          {footer}
+        </div>
+      )}
     </>
   )
 
