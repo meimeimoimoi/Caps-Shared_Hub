@@ -58,6 +58,7 @@ _BASE_SCORE_FLOOR = 0.30
 _DEFAULT_LIMIT = 6
 DRAFT_RETRIEVAL_LIMIT = 10
 _MIN_STRICT_HITS = 8
+_MAX_EMBED_QUERY_CHARS = 2000
 _MID_PERIOD_QUOTA = 12
 _EXPLICIT_REF_LIMIT = 16
 _MAX_SPLIT_GROUP_FETCH = 16
@@ -610,7 +611,15 @@ class TemporalRetriever:
         *,
         raw_query: str | None = None,
     ) -> list:
-        query_vector = embedding_model.embed_query(effective_query)
+        embed_query = effective_query
+        if len(embed_query) > _MAX_EMBED_QUERY_CHARS:
+            logger.warning(
+                "Truncating embedding query from %d to %d chars to stay within embedding context",
+                len(embed_query),
+                _MAX_EMBED_QUERY_CHARS,
+            )
+            embed_query = embed_query[:_MAX_EMBED_QUERY_CHARS]
+        query_vector = embedding_model.embed_query(embed_query)
 
         # 1. Làn đích danh: ưu tiên kéo văn bản/Điều/Khoản người dùng gọi thẳng tên
         explicit_hits = _fetch_explicit_reference_hits(
