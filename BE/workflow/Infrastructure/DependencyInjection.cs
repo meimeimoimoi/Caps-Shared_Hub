@@ -77,7 +77,7 @@ public static class DependencyInjection
         services.AddHttpClient<IAiDraftingClient, AiDraftingClient>(client =>
         {
             client.BaseAddress = new Uri(aiServiceBaseUrl);
-            client.Timeout = TimeSpan.FromSeconds(85);
+            client.Timeout = TimeSpan.FromSeconds(240);
             if (!string.IsNullOrWhiteSpace(aiInternalKey))
             {
                 client.DefaultRequestHeaders.Add(ServiceCalls.KeyHeader, aiInternalKey);
