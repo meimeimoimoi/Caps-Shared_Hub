@@ -66,7 +66,7 @@ export function ExpertSectionTabs() {
   return (
     <nav
       aria-label={t('sectionTabs')}
-      className="mb-6 flex gap-1 overflow-x-auto border-b border-[var(--ep-border)]"
+      className="mb-6 flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--ep-border)]"
     >
       {tabs.map((tab) => (
         <NavLink
@@ -77,7 +77,7 @@ export function ExpertSectionTabs() {
           }}
           end
           className={({ isActive }) =>
-            `-mb-px flex min-h-11 shrink-0 items-center border-b-2 px-3 text-sm font-medium whitespace-nowrap no-underline transition-colors focus-visible:outline-2 focus-visible:outline-[var(--ep-accent)] ${isActive ? 'border-[var(--ep-accent)] font-semibold text-[var(--ep-ink)]' : 'border-transparent text-[var(--ep-muted)] hover:text-[var(--ep-ink)]'}`
+            `flex min-h-11 shrink-0 items-center border-b-2 px-3 text-sm font-medium whitespace-nowrap no-underline transition-colors focus-visible:outline-2 focus-visible:outline-[var(--ep-accent)] ${isActive ? 'border-[var(--ep-accent)] font-semibold text-[var(--ep-ink)]' : 'border-transparent text-[var(--ep-muted)] hover:text-[var(--ep-ink)]'}`
           }
         >
           {t(`tabs.${tab.key}`)}
