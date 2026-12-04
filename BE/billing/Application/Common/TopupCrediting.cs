@@ -2,6 +2,7 @@ using System.Globalization;
 using Caps.Billing.Application.Abstractions;
 using Caps.Billing.Domain;
 using Caps.Common.Application;
+using Caps.Contracts;
 
 namespace Caps.Billing.Application.Common;
 
@@ -16,7 +17,8 @@ public sealed class TopupCrediting(
     IEscrowRepository escrows,
     IBillingUserLock userLock,
     IUnitOfWork unitOfWork,
-    TimeProvider clock
+    TimeProvider clock,
+    IBillingNotificationOutbox outbox
 ) : ITopupCrediting
 {
     public async Task CreditAsync(PaymentNotice notice, CancellationToken ct)
@@ -50,6 +52,11 @@ public sealed class TopupCrediting(
             wallet.Hold(escrow.Amount, now);
             escrows.Add(escrow);
             ledger.Add(CreditLedger.EscrowHold(wallet, escrow, now));
+            // Saved with the hold, so workflow always learns about money it holds
+            outbox.Enqueue(
+                new CaseFeePaidEvent(Guid.NewGuid(), reviewCaseId, payment.UserId, now),
+                now
+            );
         }
         try
         {

@@ -40,6 +40,7 @@ public sealed class TopupStatusTests
         Assert.Equal(PaymentStatus.Succeeded, status.Status);
         Assert.Equal(0, store.Wallet!.Balance);
         Assert.Equal(caseId, Assert.Single(store.Escrows).ReviewCaseId);
+        Assert.Equal(caseId, Assert.Single(store.Outbox.CaseFees).ReviewCaseId);
     }
 
     [Fact]
@@ -127,12 +128,22 @@ public sealed class TopupStatusTests
             PaymentTransaction.StartTopup(Buyer, 50_000, OrderCode, Now);
 
         public Gateway Gateway { get; } = new();
+        public FakeNotificationOutbox Outbox { get; } = new();
         public CreditWallet? Wallet { get; private set; }
         public List<CreditLedger> Ledger { get; } = [];
 
         public Task<TopupStatusResponse> Status(Guid userId)
         {
-            var crediting = new TopupCrediting(this, this, this, this, this, this, new Clock());
+            var crediting = new TopupCrediting(
+                this,
+                this,
+                this,
+                this,
+                this,
+                this,
+                new Clock(),
+                Outbox
+            );
             return new GetTopupStatusHandler(this, Gateway, crediting).HandleAsync(
                 new(userId, payment.Id),
                 CancellationToken.None
