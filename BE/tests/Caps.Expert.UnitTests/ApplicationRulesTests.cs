@@ -203,6 +203,24 @@ public sealed class ApplicationRulesTests
             ),
             Now
         );
+        // Corporate income tax must be among the declared fields
+        Assert.Equal(["fields"], profile.MissingRequirements([ApplicationRules.CvCode], policy));
+
+        profile.UpdateDetails(
+            new ProfileDetails(
+                DisplayName: null,
+                Phone: "+84901234567",
+                BirthDate: null,
+                Title: null,
+                Company: null,
+                Location: null,
+                Bio: null,
+                YearsExperience: 5,
+                Fields: ["AUDIT", ApplicationRules.RequiredFieldCode],
+                Highlights: null
+            ),
+            Now
+        );
         Assert.Empty(profile.MissingRequirements([ApplicationRules.CvCode], policy));
         Assert.Equal("applicant", profile.DisplayName);
     }
