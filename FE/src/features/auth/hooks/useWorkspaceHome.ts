@@ -1,5 +1,7 @@
 import { PATHS } from '@/lib/paths'
-import { roleHomePath } from '../utils/permissions'
+// Direct file import: the expert-context index re-exports hooks that import this feature
+import { useApprovedExpert } from '@/features/expert-context/hooks/useApprovedExpert'
+import { roleHomePath, staffHomePath } from '../utils/permissions'
 import { useAuthStore } from '../store/authStore'
 
 /**
@@ -10,7 +12,8 @@ import { useAuthStore } from '../store/authStore'
 export function useWorkspaceHome(): { appHref?: string; customer: boolean } {
   const token = useAuthStore((s) => s.token)
   const user = useAuthStore((s) => s.user)
+  const approvedExpert = useApprovedExpert({ enabled: !!token && !!user && !staffHomePath(user) })
   if (!token) return { customer: true }
-  const roleHome = user ? roleHomePath(user) : undefined
+  const roleHome = user ? roleHomePath(user, approvedExpert) : undefined
   return { appHref: roleHome ?? PATHS.dashboard, customer: !roleHome }
 }

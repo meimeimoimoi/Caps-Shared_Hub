@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '@/features/auth'
-import { roleHomePath } from '@/features/auth/utils/permissions'
+import { roleHomePath, staffHomePath } from '@/features/auth/utils/permissions'
+import { useApprovedExpert } from '@/features/expert-context'
 import { PATHS } from '@/lib/paths'
 
 /**
@@ -18,9 +19,13 @@ export function useAuthGate({
   )
   const user = useAuthStore((s) => s.user)
   const location = useLocation()
+  // Only a signed-in, verified non-staff account in a customer area needs the expert check
+  const approvedExpert = useApprovedExpert({
+    enabled: customerArea && isAuthenticated && !pending && !!user && !staffHomePath(user),
+  })
   if (isAuthenticated && !pending) {
     // Each role works only in its own area (separation of duties)
-    const roleHome = customerArea && user ? roleHomePath(user) : undefined
+    const roleHome = customerArea && user ? roleHomePath(user, approvedExpert) : undefined
     return roleHome ? <Navigate to={roleHome} replace /> : null
   }
   return (

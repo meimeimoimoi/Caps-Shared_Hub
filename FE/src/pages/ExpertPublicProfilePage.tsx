@@ -23,8 +23,8 @@ import {
 import { ApiError } from '@/lib/api-client'
 import { isExpertDemo } from '@/lib/expert-data-source'
 import { useAuthStore } from '@/features/auth/store/authStore'
-import { hasAnyPermission, Permission } from '@/features/auth/utils/permissions'
 import { useExpertContext } from '@/features/expert-context/hooks/useExpertContext'
+import { useApprovedExpert } from '@/features/expert-context/hooks/useApprovedExpert'
 import { useFormatters } from '@/hooks/useFormatters'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
@@ -262,9 +262,7 @@ function RequestPanel({
   const selected = bio.services.find((s) => s.serviceId === picked)
   const availability = bio.listing?.availability
   const open = !availability || availability.state === 'open'
-  const isExpert = useAuthStore((s) =>
-    hasAnyPermission(s.user, [Permission.ServiceManage, Permission.CaseWork])
-  )
+  const isExpert = useApprovedExpert({ enabled: signedIn })
   const bookButton = selected && (
     <button
       type="button"
