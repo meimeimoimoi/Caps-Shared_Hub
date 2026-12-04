@@ -1981,8 +1981,11 @@
     }
   },
   "bankReview": {
+    "showQr": "Scan QR",
+    "hideQr": "Hide QR",
+    "qrHint": "Scan with a banking app to see the holder name, compare it with the expert name, then back out without paying",
     "title": "Verify payout accounts",
-    "help": "Money only goes to verified accounts. Enter the bank and account number in a banking app to see the real holder name, then compare it with the expert's registered name. Verify when they match, otherwise reject with a reason. Each account is reviewed once, and you cannot review your own.",
+    "help": "Only pay into verified accounts. Click “Scan QR” and scan it with a banking app: it fills in the bank and account number and shows the real holder name. Compare that name with the expert’s registered name, then back out without paying. Verify on a match, otherwise reject with a reason. Each account is reviewed once, and you cannot review your own account.",
     "filter": "Status",
     "all": "All",
     "empty": "No accounts.",

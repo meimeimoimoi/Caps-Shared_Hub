@@ -16,3 +16,9 @@ test('the CRC is CRC-16/CCITT-FALSE', () => {
   // Standard check value for "123456789"
   assert.equal(crc16('123456789'), '29B1')
 })
+
+test('an account-only code has no amount or note', () => {
+  const qr = vietQrPayload('970436', '0123456789')
+  assert.ok(!qr.includes('5406') && !qr.includes('6218'))
+  assert.equal(qr.slice(-4), crc16(qr.slice(0, -4)))
+})
