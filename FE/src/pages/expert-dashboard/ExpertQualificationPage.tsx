@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, FileText, Link2 } from 'lucide-react'
+import { FileText, Link2 } from 'lucide-react'
 import { ApiError } from '@/lib/api-client'
 import { Button } from '@/components/ui/actions/button'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
@@ -77,19 +77,9 @@ export default function ExpertQualificationPage() {
           : t('qualifications.errors.failed'),
     })
 
-  const back = (
-    <Link
-      to="/expert/qualifications"
-      className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm text-[var(--ep-muted)]"
-    >
-      <ArrowLeft size={16} aria-hidden="true" />
-      {t('qualifications.back')}
-    </Link>
-  )
   if (!data)
     return (
       <>
-        {back}
         {q.isLoading ? (
           <p className="text-sm" role="status">
             {t('qualifications.loading')}
@@ -144,7 +134,6 @@ export default function ExpertQualificationPage() {
 
   return (
     <>
-      {back}
       <PageHeader
         className="mb-6"
         title={data.serviceName}

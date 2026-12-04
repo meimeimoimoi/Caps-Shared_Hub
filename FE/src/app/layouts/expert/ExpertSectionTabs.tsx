@@ -31,11 +31,15 @@ export const EXPERT_SECTIONS: Tab[][] = [
   ],
   [
     { to: '/expert/bio', key: 'bio', requires: 'profile.public' },
+  ],
+  [
     {
       to: '/expert/application',
       key: 'application',
       requires: 'application.view',
     },
+  ],
+  [
     {
       to: '/expert/qualifications',
       key: 'qualifications',

@@ -42,8 +42,8 @@ export function ClaimBar({
   const timeLeft = (iso: string) => {
     const hours = Math.max(0, (new Date(iso).getTime() - now) / HOUR_MS)
     return hours >= 48
-      ? format.relativeTime(Math.floor(hours / 24), 'day')
-      : format.relativeTime(Math.max(1, Math.floor(hours)), 'hour')
+      ? format.relativeTime(Math.floor(hours / 24), 'day', { numeric: 'always' })
+      : format.relativeTime(Math.max(1, Math.floor(hours)), 'hour', { numeric: 'always' })
   }
 
   const help = (
@@ -71,9 +71,9 @@ export function ClaimBar({
 
   if (current.heldByMe) {
     return (
-      <div className="border-success/30 bg-success-soft flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3">
-        <UserRound size={16} aria-hidden="true" className="text-success shrink-0" />
-        <div className="text-text-strong flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 text-sm font-medium">
+      <div className="flex flex-wrap items-center gap-2 py-2">
+        <UserRound size={15} aria-hidden="true" className="text-text-muted shrink-0" />
+        <div className="text-text-strong flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 text-xs font-medium">
           {t('claim.mine')}
           <span className="text-text-muted font-normal">
             ·{' '}
@@ -101,7 +101,7 @@ export function ClaimBar({
             </Button>
           </div>
         ) : (
-          <Button size="sm" variant="outline" disabled={pending} onClick={() => setConfirmRelease(true)}>
+          <Button size="sm" variant="ghost" disabled={pending} onClick={() => setConfirmRelease(true)}>
             <Undo2 size={14} aria-hidden="true" />
             {t('claim.release')}
           </Button>

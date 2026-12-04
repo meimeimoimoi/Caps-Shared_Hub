@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Camera,
@@ -44,7 +44,7 @@ export interface ExpertProfileStepProps {
 const ERROR_CLS = '!border-ex-error-text focus:ring-danger/20 focus:ring-2'
 
 /* The whole expert profile in one step: the five items checked on submit first (name, phone, years,
- * fields, CV), then the optional details folded away so the page stays short. */
+ * fields, CV), followed by optional details that remain visible on arrival. */
 export function ExpertProfileStep({
   heading,
   profile,
@@ -66,25 +66,15 @@ export function ExpertProfileStep({
   const { t } = useTranslation('expertRegistration')
   const format = useFormatters()
   const photoInputRef = useRef<HTMLInputElement>(null)
-  // Optional details start open once any of them holds data, so nothing filled in is hidden
-  const [moreOpen] = useState(
-    () =>
-      !!avatarPreview ||
-      [
-        profile.birth,
-        profile.title,
-        profile.location,
-        profile.bio,
-        profile.highlights,
-      ].some((v) => v.trim() !== '')
-  )
   const fieldError = (key: string) => (formErrors[key] ? ERROR_CLS : '')
 
   return (
     <div className="expert-personal-form expert-profile-step">
       <div className="expert-personal-heading">
         {heading}
-        <p>{t('personal.guidance')}</p>
+        <HelpTip label={t('helpFor', { label: t('personal.heading') })}>
+          {t('personal.guidance')}
+        </HelpTip>
       </div>
 
       {/* ── Required: what the server checks before submitting ── */}
@@ -241,12 +231,12 @@ export function ExpertProfileStep({
         </div>
       </div>
 
-      {/* ── Optional details, folded away until needed ── */}
+      {/* Optional details start expanded and can be collapsed by the applicant. */}
       <details
-        className="group motion-details expert-pro-section"
-        open={moreOpen}
+        className="group motion-details expert-profile-optional"
+        open
       >
-        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md py-1 [text-decoration:none] [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md py-1 !no-underline [&::-webkit-details-marker]:hidden">
           <span className="flex flex-wrap items-baseline gap-x-2">
             <span className="!text-ex-ink text-[15px] font-semibold no-underline">
               {t('profileStep.moreTitle')}
@@ -322,7 +312,7 @@ export function ExpertProfileStep({
             </div>
           </div>
 
-          <div className="grid gap-x-5 md:grid-cols-3">
+          <div className="expert-profile-details-grid grid gap-x-5 md:grid-cols-2">
             <FormField
               htmlFor="profile-birth"
               label={t('fields.birth')}
@@ -388,7 +378,8 @@ export function ExpertProfileStep({
               value={profile.bio}
               maxLength={1000}
               onChange={(e) => onUpdate('bio', e.target.value)}
-              aria-describedby="profile-bio-count"
+              aria-invalid={!!formErrors.bio}
+              aria-describedby={formErrors.bio ? 'error-bio profile-bio-count' : 'profile-bio-count'}
               placeholder={t('fields.bioPlaceholder')}
               rows={3}
               className={`${inputCls} min-h-[90px] resize-y ${fieldError('bio')}`}
@@ -414,6 +405,8 @@ export function ExpertProfileStep({
             <textarea
               id="experience-highlights"
               name="highlights"
+              aria-invalid={!!formErrors.highlights}
+              aria-describedby={formErrors.highlights ? 'error-highlights' : undefined}
               value={profile.highlights}
               onChange={(e) => onUpdate('highlights', e.target.value)}
               placeholder={t('experience.placeholder')}

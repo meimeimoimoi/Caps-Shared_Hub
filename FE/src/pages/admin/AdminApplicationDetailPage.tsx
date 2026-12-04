@@ -1,6 +1,6 @@
 import { useCallback, useState, type KeyboardEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Copy } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ApiError } from '@/lib/api-client'
 import {
@@ -259,35 +259,15 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
       )}
 
       {embedded && (
-        <header className="min-w-0">
+        <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-h2 text-fg-strong break-words">{detail.name}</h1>
             <StatusBadge status={APPLICATION_STATUS[status]} />
           </div>
-          <dl className="text-text-muted mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm [&>div+div]:before:mr-1.5 [&>div+div]:before:content-['·']">
+          <dl className="text-text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-xs [&>div+div]:before:mr-2 [&>div+div]:before:content-['·']">
             {jobTitle && <div><dt className="sr-only">{t('detail.meta.jobTitle')}</dt><dd className="inline">{jobTitle}</dd></div>}
             <div><dt className="sr-only">{t('detail.meta.experience')}</dt><dd className="inline tabular-nums">{years}</dd></div>
             <div><dt className="inline">{t('detail.meta.submitted')} </dt><dd className="inline tabular-nums">{formatDate(detail.submittedAt)}</dd></div>
-            <div>
-              <dt className="inline">{t('reviewWorkspace.reference')} </dt>
-              <dd title={detail.id} className="inline-flex items-center gap-1 tabular-nums">
-                {detail.id.slice(0, 8)}
-                <button
-                  type="button"
-                  aria-label={t('detail.meta.copyReference')}
-                  title={t('detail.meta.copyReference')}
-                  onClick={() =>
-                    void navigator.clipboard
-                      .writeText(detail.id)
-                      .then(() => setToast(t('admin:detail.meta.referenceCopied')))
-                      .catch(() => setToast(t('admin:detail.meta.copyFailed')))
-                  }
-                  className="text-text-muted hover:text-text-strong focus-visible:ring-[var(--ui-border-strong)] inline-flex size-7 items-center justify-center rounded focus-visible:ring-2 focus-visible:outline-none"
-                >
-                  <Copy size={13} aria-hidden="true" />
-                </button>
-              </dd>
-            </div>
           </dl>
         </header>
       )}
@@ -297,7 +277,7 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
           <NextReviewBar currentId={detail.id} gate="GATE_1" />
         </div>
       )}
-      <div className="mt-5">
+      <div className={embedded ? 'mt-2' : 'mt-5'}>
         <ClaimBar
           current={claim.current}
           canClaim={claim.canClaim}
@@ -356,7 +336,7 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
             id={`panel-${tab}`}
             aria-labelledby={`tab-${tab}`}
             tabIndex={0}
-            className={cn('p-4 focus-visible:outline-2 focus-visible:outline-offset-[-3px]', !decided && 'xl:min-h-0 xl:flex-1 xl:overflow-y-auto')}
+            className={cn('p-4 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent/50', !decided && 'xl:min-h-0 xl:flex-1 xl:overflow-y-auto')}
           >
             {tab === 'ai' && detail.screening && (
               <AiScreeningTab

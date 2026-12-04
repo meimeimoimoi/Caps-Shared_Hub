@@ -368,7 +368,7 @@ export default function ExpertApplicationPage() {
                   className="expert-wizard-body pt-4 pb-[30px]"
                   key={step}
                 >
-                  {step !== PROFILE_STEP && stepHeading}
+                  {step !== PROFILE_STEP && step !== DOCUMENTS_STEP && stepHeading}
                   {step === PROFILE_STEP && (
                     <ExpertProfileStep
                       heading={stepHeading}
@@ -394,6 +394,7 @@ export default function ExpertApplicationPage() {
                   )}
                   {step === DOCUMENTS_STEP && (
                     <SupportingDocuments
+                      heading={stepHeading}
                       declarations={declarations}
                       agreed={agreed}
                       onAgreedChange={toggleAgreed}

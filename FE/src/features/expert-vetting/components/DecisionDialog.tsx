@@ -18,7 +18,8 @@ interface DecisionDialogProps {
 }
 
 const tone = {
-  success: { banner: 'border-success/40 bg-success/10', text: 'text-success', Icon: Check, button: 'bg-success text-white hover:bg-success/90' },
+  // Approving uses the platform accent, like every other primary action
+  success: { banner: 'border-accent/30 bg-accent-soft', text: 'text-accent-text', Icon: Check, button: 'bg-accent text-paper hover:bg-accent-hover' },
   warning: { banner: 'border-warning/40 bg-warning/10', text: 'text-warning', Icon: CircleAlert, button: 'bg-warning text-black hover:bg-warning/90' },
   danger: { banner: 'border-danger/40 bg-danger/10', text: 'text-danger', Icon: X, button: 'bg-danger text-white hover:bg-danger/90' },
 } as const
@@ -134,8 +135,8 @@ export function DecisionDialog({
           </p>
           <ul className="flex flex-wrap gap-1.5">
             {passed.map((a) => (
-              <li key={a.code} className="bg-success/10 text-success inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium">
-                <Check size={12} aria-hidden="true" />
+              <li key={a.code} className="bg-surface-muted text-text-strong inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium">
+                <Check size={12} aria-hidden="true" className="text-accent-text" />
                 {label(a.code)}
               </li>
             ))}
@@ -159,7 +160,7 @@ export function DecisionDialog({
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder={t('admin:eligibility.dialog.placeholder')}
-          className="border-border-control bg-surface text-text placeholder:text-text-muted focus-visible:ring-[var(--ui-border-strong)] resize-y rounded-md border px-3 py-2 text-sm leading-6 font-normal focus-visible:ring-2 focus-visible:outline-none"
+          className="border-border-control bg-surface text-text placeholder:text-text-muted resize-y rounded-md border px-3 py-2 text-sm leading-6 font-normal focus-visible:ring-accent/40 focus-visible:ring-2 focus-visible:outline-none"
         />
       </label>
       )}

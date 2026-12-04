@@ -21,14 +21,16 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-/** Label/value rows; an empty value shows a dash so every declared field is visible */
-function InfoRows({ rows }: { rows: { label: string; value: string }[] }) {
+/** Label/value rows; fields the applicant left empty are skipped */
+function InfoRows({ rows, empty }: { rows: { label: string; value: string }[]; empty: string }) {
+  const filled = rows.filter((row) => row.value.trim())
+  if (filled.length === 0) return <p className="text-text-muted text-sm">{empty}</p>
   return (
     <dl className="divide-border divide-y">
-      {rows.map(({ label, value }) => (
+      {filled.map(({ label, value }) => (
         <div key={label} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-3 py-2.5">
           <dt className="text-text-muted text-sm">{label}</dt>
-          <dd className={cn('min-w-0 text-sm break-words whitespace-pre-line', value ? 'text-text-strong' : 'text-text-muted')}>{value || '—'}</dd>
+          <dd className="text-text-strong min-w-0 text-sm break-words whitespace-pre-line">{value}</dd>
         </div>
       ))}
     </dl>
@@ -87,6 +89,7 @@ export function ProfileTab({ detail, onOpenDocument }: ProfileTabProps) {
 
       <Block title={t('detail.profile.personal')}>
         <InfoRows
+          empty={t('detail.profile.noPersonal')}
           rows={[
             { label: t('detail.profile.dob'), value: birthDate },
             { label: t('detail.profile.location'), value: detail.location },

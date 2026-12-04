@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, Circle, CircleAlert, Eye, ExternalLink, FileText, Link2, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ChevronRight, CircleAlert, Eye, ExternalLink, FileText, Link2, Plus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
@@ -44,7 +44,7 @@ const resultStyle = {
   FAIL: { Icon: X, selected: 'border-danger bg-danger/10 text-danger' },
 }
 
-const ring = 'focus-visible:ring-[var(--ui-border-strong)] focus-visible:ring-2 focus-visible:outline-none'
+const ring = 'focus-visible:ring-accent/40 focus-visible:ring-2 focus-visible:outline-none'
 const MAX_NOTE = 2000
 
 /**
@@ -108,7 +108,7 @@ export function CompetencyReview({
     const checked = a.evidenceIds.includes(id)
     const link = !!d.sourceUrl && /^https?:\/\//i.test(d.sourceUrl)
     return (
-      <li key={id} className={cn('flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2', checked && 'bg-surface-muted')}>
+      <li key={id} className={cn('flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 transition-colors', checked && 'bg-accent-soft')}>
         {link ? <Link2 size={15} aria-hidden="true" className="text-text-muted shrink-0" /> : <FileText size={15} aria-hidden="true" className="text-text-muted shrink-0" />}
         <span className="text-text-strong min-w-0 flex-1 truncate text-sm" title={d.name}>
           {d.name}
@@ -125,10 +125,11 @@ export function CompetencyReview({
             {t('competency.open')}
           </button>
         )}
-        <label className="text-text-strong inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 text-sm">
-          <input type="checkbox" checked={checked} disabled={disabled} onChange={() => onToggleEvidence(a.code, id)} className="size-4 shrink-0 accent-[var(--ui-text-strong)]" />
-          {t('competency.cite')}
-        </label>
+        {/* Marks the file the result relies on; saved with the result */}
+        <button type="button" aria-pressed={checked} disabled={disabled} onClick={() => onToggleEvidence(a.code, id)} className={cn('inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60', ring, checked ? 'border-accent bg-accent text-paper' : 'border-border text-text-strong hover:bg-surface-muted')}>
+          {checked ? <Check size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
+          {checked ? t('competency.cited') : t('competency.cite')}
+        </button>
       </li>
     )
   }
@@ -155,22 +156,25 @@ export function CompetencyReview({
         )}
       </header>
 
-      <div className="lg:grid lg:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
+      <div className="lg:grid lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
         {/* Competencies with their state, progress and the conclusion */}
         <aside className="border-border border-b lg:border-r lg:border-b-0">
           <nav aria-label={t('reviewWorkspace.criteriaNavigation')}>
             <ul>
-              {assessments.map((x) => {
+              {assessments.map((x, index) => {
                 const done = isComplete(x)
                 const active = x.code === a.code
-                const Icon = done ? Check : x.result ? CircleAlert : Circle
+                const Icon = done ? (x.result === 'PASS' ? Check : x.result === 'FAIL' ? X : CircleAlert) : x.result ? CircleAlert : null
+                const tone = done ? (x.result === 'PASS' ? 'text-success' : x.result === 'FAIL' ? 'text-danger' : 'text-warning') : x.result ? 'text-warning' : ''
                 return (
                   <li key={x.code}>
-                    <button type="button" aria-current={active ? 'step' : undefined} aria-controls="competency-editor" onClick={() => moveTo(x.code)} className={cn('relative flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors focus-visible:ring-inset', ring, active ? 'bg-surface-muted text-text-strong before:bg-text-strong before:absolute before:inset-y-0 before:left-0 before:w-0.5' : 'text-text-muted hover:bg-surface-muted/60')}>
-                      <Icon size={16} aria-hidden="true" className={cn('shrink-0', done && (x.result === 'PASS' ? 'text-success' : x.result === 'FAIL' ? 'text-danger' : 'text-warning'), !done && x.result && 'text-warning')} />
+                    <button type="button" aria-current={active ? 'step' : undefined} aria-controls="competency-editor" onClick={() => moveTo(x.code)} className={cn('relative flex min-h-14 w-full items-start gap-3 px-4 py-3 text-left transition-colors focus-visible:ring-inset', ring, active ? 'bg-accent-soft/60 before:bg-accent before:absolute before:inset-y-0 before:left-0 before:w-0.5' : 'hover:bg-surface-muted/60')}>
+                      <span aria-hidden="true" className={cn('mt-px flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums', Icon ? cn('border-current', tone) : active ? 'border-accent text-accent-text' : 'border-border-control text-text-muted')}>
+                        {Icon ? <Icon size={13} strokeWidth={2.5} /> : index + 1}
+                      </span>
                       <span className="min-w-0">
-                        <span className={cn('block text-sm leading-5', active ? 'font-medium' : 'text-text-strong')}>{label.name(x.code)}</span>
-                        <span className="mt-0.5 block text-xs">{status(x)}</span>
+                        <span className={cn('text-text-strong block text-sm leading-5', active && 'font-semibold')}>{label.name(x.code)}</span>
+                        <span className={cn('mt-0.5 block text-xs', tone || 'text-text-muted')}>{status(x)}</span>
                       </span>
                     </button>
                   </li>
@@ -180,7 +184,7 @@ export function CompetencyReview({
           </nav>
           <div className="border-border space-y-3 border-t p-4">
             <p role="status" className="text-text-strong text-sm font-medium tabular-nums">{t('competency.graded', { done: completed, total: assessments.length })}</p>
-            <progress value={completed} max={assessments.length} aria-label={t('reviewWorkspace.progress')} className="block h-1 w-full overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-[var(--ui-surface-muted)] [&::-webkit-progress-value]:bg-[var(--ui-text-strong)] [&::-moz-progress-bar]:bg-[var(--ui-text-strong)]" />
+            <progress value={completed} max={assessments.length} aria-label={t('reviewWorkspace.progress')} className="block h-1 w-full overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-[var(--ui-surface-muted)] [&::-webkit-progress-value]:bg-[var(--ui-accent)] [&::-moz-progress-bar]:bg-[var(--ui-accent)]" />
             {lockedReason && <p className="text-warning text-sm">{lockedReason}</p>}
             <button type="button" disabled={!canConclude} onClick={onConclude} className="btn btn-press btn-primary w-full">
               {t('competency.conclude')}
@@ -211,7 +215,10 @@ export function CompetencyReview({
 
             {/* Step 1: what the expert sent for this competency */}
             <section aria-labelledby="competency-step-evidence">
-              <h4 id="competency-step-evidence" className="text-text-strong text-sm font-semibold">{t('competency.steps.evidence')}</h4>
+              <div className="flex items-center gap-1.5">
+                <h4 id="competency-step-evidence" className="text-text-strong text-sm font-semibold">{t('competency.steps.evidence')}</h4>
+                <HelpTip label={t('competency.cite')}>{t('competency.citeHelp')}</HelpTip>
+              </div>
               <blockquote className="border-border text-text mt-2 border-l-2 pl-3 text-sm whitespace-pre-line">
                 {sent?.description ?? <span className="text-text-muted">{t('competency.noDescription')}</span>}
               </blockquote>
@@ -223,8 +230,11 @@ export function CompetencyReview({
                 </ul>
               )}
               {others.length > 0 && (
-                <details className="mt-3">
-                  <summary className={cn('text-text-strong cursor-pointer rounded text-sm font-medium', ring)}>{t('competency.otherFiles', { count: others.length })}</summary>
+                <details className="group mt-3">
+                  <summary className={cn('text-text-strong hover:text-accent-text inline-flex min-h-8 cursor-pointer list-none items-center gap-1.5 rounded text-sm font-medium [&::-webkit-details-marker]:hidden', ring)}>
+                    <ChevronRight size={15} aria-hidden="true" className="transition-transform group-open:rotate-90" />
+                    {t('competency.otherFiles', { count: others.length })}
+                  </summary>
                   <ul className="border-border divide-border mt-2 divide-y overflow-hidden rounded-md border">{others.map(fileRow)}</ul>
                 </details>
               )}
@@ -253,9 +263,10 @@ export function CompetencyReview({
                   const selected = a.result === result
                   const { Icon, selected: selectedStyle } = resultStyle[result]
                   return (
-                    <label key={result} className={cn('flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2 text-sm leading-5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--ui-border-strong)]', disabled && 'cursor-not-allowed opacity-50', selected ? `${selectedStyle} font-medium` : 'border-border text-text hover:bg-surface-muted')}>
-                      <input type="radio" name={`competency-${a.code}`} checked={selected} onChange={() => onResult(a.code, result)} className="size-4 shrink-0 accent-current focus-visible:outline-none" />
-                      <span className="flex flex-1 items-center justify-between gap-1">{t(`eligibility.results.${result}`)}<Icon size={16} aria-hidden="true" /></span>
+                    <label key={result} className={cn('flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm leading-5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent/40', disabled && 'cursor-not-allowed opacity-50', selected ? `${selectedStyle} font-semibold` : 'border-border-control text-text-strong hover:bg-surface-muted')}>
+                      <input type="radio" name={`competency-${a.code}`} checked={selected} onChange={() => onResult(a.code, result)} className="sr-only" />
+                      <Icon size={16} aria-hidden="true" className={selected ? undefined : 'text-text-muted'} />
+                      {t(`eligibility.results.${result}`)}
                     </label>
                   )
                 })}
@@ -273,7 +284,7 @@ export function CompetencyReview({
             {/* Step 3: the note the expert reads */}
             <div>
               <label htmlFor={`note-${a.code}`} className="text-text-strong block text-sm font-semibold">{t('competency.steps.note')}</label>
-              <textarea key={a.code} id={`note-${a.code}`} required disabled={disabled} rows={4} maxLength={MAX_NOTE} value={a.note} onChange={(e) => onNote(a.code, e.target.value)} placeholder={t('competency.notePlaceholder')} className={cn('bg-surface text-text placeholder:text-text-muted mt-1.5 min-h-24 w-full resize-y rounded-md border px-3 py-2 text-sm leading-6 disabled:opacity-60', ring, missingNote ? 'border-warning' : 'border-border-control')} />
+              <textarea key={a.code} id={`note-${a.code}`} required disabled={disabled} rows={4} maxLength={MAX_NOTE} value={a.note} onChange={(e) => onNote(a.code, e.target.value)} placeholder={t('competency.notePlaceholder')} className={cn('bg-surface text-text placeholder:text-text-muted mt-1.5 min-h-24 w-full resize-y rounded-md border px-3 py-2 text-sm leading-6 disabled:opacity-60 focus-visible:ring-accent/40 focus-visible:ring-2 focus-visible:outline-none', missingNote ? 'border-warning' : 'border-border-control')} />
               <div className="mt-1.5 flex items-start justify-between gap-3 text-xs leading-5">
                 <span className={missingNote ? 'text-warning' : 'text-text-muted'}>
                   {missingNote ? t('reviewWorkspace.noteHint') : t('competency.citedCount', { count: a.evidenceIds.length })}
@@ -285,7 +296,14 @@ export function CompetencyReview({
 
           <footer className="border-border flex flex-wrap items-center justify-between gap-3 border-t px-4 py-2.5">
             <button type="button" disabled={current === 0} onClick={() => moveTo(assessments[current - 1].code)} className={cn('text-text-muted hover:text-text-strong flex min-h-11 items-center gap-2 rounded-md px-2 text-sm disabled:cursor-not-allowed disabled:opacity-40', ring)}><ArrowLeft size={16} aria-hidden="true" />{t('reviewWorkspace.previousCriterion')}</button>
-            <button type="button" disabled={current === assessments.length - 1} onClick={() => moveTo(assessments[current + 1].code)} className={cn('text-text-strong flex min-h-11 items-center gap-2 rounded-md px-2 text-sm font-medium hover:underline disabled:cursor-not-allowed disabled:opacity-40', ring)}>{t('competency.nextCompetency')}<ArrowRight size={16} aria-hidden="true" /></button>
+            {current === assessments.length - 1 && canConclude ? (
+              <button type="button" onClick={onConclude} className="btn btn-press btn-primary h-9 gap-1.5 px-3.5 text-sm">
+                {t('competency.conclude')}
+                <ArrowRight size={14} aria-hidden="true" />
+              </button>
+            ) : (
+              <button type="button" disabled={current === assessments.length - 1} onClick={() => moveTo(assessments[current + 1].code)} className={cn('text-text-strong hover:text-accent-text flex min-h-11 items-center gap-2 rounded-md px-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40', ring)}>{t('competency.nextCompetency')}<ArrowRight size={16} aria-hidden="true" /></button>
+            )}
           </footer>
         </div>
       </div>
