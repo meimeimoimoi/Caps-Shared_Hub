@@ -34,16 +34,16 @@ public sealed class ListBankAccountsForReviewHandler(
         var status = string.IsNullOrWhiteSpace(query.Status)
             ? null
             : query.Status.Trim().ToUpperInvariant();
-        bool? refundOwners = query.Owner?.Trim().ToUpperInvariant() switch
+        var ownerKind = query.Owner?.Trim().ToUpperInvariant() switch
         {
-            "CLIENT" => true,
-            "EXPERT" => false,
+            BankAccountOwnerKind.Client => BankAccountOwnerKind.Client,
+            BankAccountOwnerKind.Expert => BankAccountOwnerKind.Expert,
             _ => null,
         };
-        var total = await accounts.CountByStatusAsync(status, refundOwners, ct);
+        var total = await accounts.CountByStatusAsync(status, ownerKind, ct);
         var page = await accounts.ListByStatusAsync(
             status,
-            refundOwners,
+            ownerKind,
             (query.Page - 1) * query.PageSize,
             query.PageSize,
             ct

@@ -83,7 +83,12 @@ export interface ReviewCase {
   /** The expert gave up the case after accepting it */
   expertWithdrew?: boolean
   /** What a new request needs to book the same expert again with the same document (live cases) */
-  rebook?: { expertId: string; document: string; draftVersion: string }
+  rebook?: {
+    expertId: string
+    service?: string
+    document: string
+    draftVersion: string
+  }
   title: string
   status: CaseStatus
   expert: { name: string; initials: string; color: string; role: string }

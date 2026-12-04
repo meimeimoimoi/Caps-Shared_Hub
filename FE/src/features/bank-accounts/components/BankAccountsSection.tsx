@@ -6,7 +6,11 @@ import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { Toast } from '@/components/ui/feedback/toast'
 import { BANKS, MAX_ACCOUNTS } from '../constants'
 import { useBankAccounts } from '../hooks/useBankAccounts'
-import type { BankAccount, NewBankAccount } from '../types'
+import type {
+  BankAccount,
+  BankAccountOwnerKind,
+  NewBankAccount,
+} from '../types'
 
 const inputCls =
   'border-border-control rounded-lg bg-paper h-control w-full border px-3 text-base font-normal focus:border-fg-strong focus:outline-none!'
@@ -18,8 +22,13 @@ const STATUS_CLASS: Record<BankAccount['status'], string> = {
   REJECTED: 'ep-status-danger',
 }
 
-/* Accounts that receive payouts: billing stores the number encrypted and shows only its last 4 digits */
-export function BankAccountsSection() {
+/* Accounts that receive payouts: billing stores the number encrypted and shows only its last 4 digits.
+   ownerKind says which page this is, so staff review it with the experts' or the clients' accounts */
+export function BankAccountsSection({
+  ownerKind,
+}: {
+  ownerKind: BankAccountOwnerKind
+}) {
   const { t } = useTranslation('expert')
   const { accounts, isLoading, error, add, remove } = useBankAccounts()
   const [adding, setAdding] = useState(false)
@@ -141,7 +150,7 @@ export function BankAccountsSection() {
           first={accounts.length === 0}
           onClose={() => setAdding(false)}
           onSave={(input) =>
-            add(input).then(() => {
+            add({ ...input, ownerKind }).then(() => {
               setAdding(false)
               setToast(t('bankAccounts.added'))
             })
@@ -210,7 +219,7 @@ function AddBankAccountDialog({
   editing?: BankAccount
   onClose: () => void
   /** Rejects with the message to show */
-  onSave: (input: NewBankAccount) => Promise<unknown>
+  onSave: (input: Omit<NewBankAccount, 'ownerKind'>) => Promise<unknown>
 }) {
   const { t } = useTranslation('expert')
   const [bankBin, setBankBin] = useState(editing?.bankBin ?? '')

@@ -20,6 +20,7 @@ export function SettlementStatement({
   fee,
   paidAt,
   settlement,
+  refundStatus,
 }: {
   role: 'CLIENT' | 'EXPERT'
   code: string
@@ -27,6 +28,8 @@ export function SettlementStatement({
   fee: number
   paidAt?: string | null
   settlement: SettlementAmounts
+  /** The client's refund transfer as a line of text; null when there is none to send */
+  refundStatus?: string | null
 }) {
   const { t } = useTranslation('reviewCase')
   const f = useCaseFormat()
@@ -57,6 +60,9 @@ export function SettlementStatement({
         ? [
             [t('statement.fee'), f.money(fee)],
             [t('statement.refund'), f.money(refund)],
+            ...(refund > 0 && refundStatus
+              ? [[t('statement.refundStatus'), refundStatus] as [string, string]]
+              : []),
             [t('statement.net'), f.money(fee - refund), true],
           ]
         : [

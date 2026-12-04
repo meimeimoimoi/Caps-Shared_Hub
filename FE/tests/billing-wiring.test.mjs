@@ -96,7 +96,7 @@ test('bank accounts list, add and remove through billing', async () => {
     'features/bank-accounts/api/bankAccountsApi.ts',
     { get: reply('get'), post: reply('post'), del: reply('del') }
   )
-  const input = { bankBin: '970422', accountNumber: '123' }
+  const input = { bankBin: '970422', accountNumber: '123', ownerKind: 'CLIENT' }
   await listBankAccounts()
   await addBankAccount(input)
   await removeBankAccount('a/1')

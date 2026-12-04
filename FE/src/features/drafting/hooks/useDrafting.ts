@@ -62,7 +62,12 @@ export function useTemplate(id?: string) {
 export function useTemplateFile(template?: TemplateVersion) {
   const ctx = useDraftContext()
   return useQuery({
-    queryKey: draftKeys.item(ctx.scope, ctx.scenario, 'template-file', template?.id),
+    queryKey: draftKeys.item(
+      ctx.scope,
+      ctx.scenario,
+      'template-file',
+      template?.id
+    ),
     queryFn: ({ signal }) => templateFile(template!.id, signal),
     enabled: Boolean(template?.hasFile) && !isDraftMock,
     staleTime: Infinity,
@@ -147,8 +152,6 @@ export function useDraftAction<T, V>(
   return useMutation({
     mutationFn: (value: V) => run(value, ctx),
     onSuccess: () =>
-      client.invalidateQueries({
-        queryKey: draftKeys.scope(ctx.scope, ctx.scenario),
-      }),
+      client.invalidateQueries(draftKeys.changed(ctx.scope, ctx.scenario)),
   })
 }

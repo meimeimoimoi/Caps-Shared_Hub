@@ -274,6 +274,47 @@ class DraftingGroundingTests(unittest.TestCase):
         self.assertIn("Công ty Minh An", query)
         self.assertNotIn("0123456789", query)
 
+    def test_build_draft_retrieval_query_caps_length_and_prioritizes_snapshot(self):
+        from app.modules.drafting.drafter import MAX_DRAFT_RETRIEVAL_QUERY_CHARS
+        from app.schemas.drafting_dto import TemplateContext
+
+        large_schema = [
+            {
+                "id": f"field_{i}",
+                "label": f"Chỉ tiêu quyết toán thuế thu nhập doanh nghiệp số {i:03d} theo phụ lục kê khai",
+                "group": "Nhóm chỉ tiêu kê khai bổ sung dài",
+            }
+            for i in range(120)
+        ]
+        query = build_draft_retrieval_query(
+            {
+                "field_99": "Chi phí tài trợ giáo dục có đầy đủ hóa đơn chứng từ",
+                "companyName": "Công ty Minh An",
+            },
+            large_schema,
+            TemplateContext(name="Tờ khai 03/TNDN", topics=["quyết toán thuế TNDN", "chi phí được trừ"]),
+        )
+        self.assertLessEqual(len(query), MAX_DRAFT_RETRIEVAL_QUERY_CHARS)
+        self.assertIn("quyết toán thuế TNDN", query)
+        self.assertIn("Chi phí tài trợ giáo dục có đầy đủ hóa đơn chứng từ", query)
+        self.assertIn("số 099", query)
+
+    def test_retriever_truncates_oversized_embedding_query(self):
+        from app.modules.rag.retriever import TemporalRetriever, _MAX_EMBED_QUERY_CHARS
+
+        oversized_query = "chi phí được trừ " * 400
+        with (
+            patch("app.modules.rag.retriever.embedding_model") as mock_embed_model,
+            patch("app.modules.rag.retriever._fetch_explicit_reference_hits", return_value=[]),
+            patch("app.modules.rag.retriever.TemporalRetriever._query", return_value=[]),
+        ):
+            mock_embed_model.embed_query.return_value = [0.1, 0.2]
+            TemporalRetriever._search(oversized_query, "2026-01-01", "2026-12-31", 5)
+
+        mock_embed_model.embed_query.assert_called_once()
+        embedded_text = mock_embed_model.embed_query.call_args[0][0]
+        self.assertEqual(len(embedded_text), _MAX_EMBED_QUERY_CHARS)
+
     def test_thousand_separator_formatting_of_snapshot_numbers_is_authorized(self):
         llm_reply = SimpleNamespace(
             content=json.dumps(
