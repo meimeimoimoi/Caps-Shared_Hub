@@ -874,12 +874,13 @@
   outline: 2px solid var(--accent-ink);
   outline-offset: 3px;
 }
+/* The app's deep orange with white text, the same as every primary action */
 #shub-home.mk .mk-btn-accent {
-  background: var(--accent);
-  color: var(--ink);
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
 }
 #shub-home.mk .mk-btn-accent:hover {
-  background: var(--accent-hover);
+  background: var(--ui-accent-hover);
   transform: translateY(-1px);
 }
 #shub-home.mk .mk-btn-accent:disabled {
@@ -1108,7 +1109,7 @@
 /* About: one sheet holding bio, highlights and topics */
 #shub-home.mk .mk-about {
   display: flex;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   flex-direction: column;
   padding: clamp(22px, 3vw, 32px);
   border-radius: 20px;
@@ -1117,14 +1118,10 @@
     0 1px 2px var(--ui-public-shadow-contact),
     0 16px 36px -28px var(--ui-public-shadow-panel-hover);
 }
-/* Topics sit at the foot of the sheet, so extra height opens up above them, not below */
 #shub-home.mk .mk-about-topics {
-  margin-top: auto;
-  padding-top: 20px;
+  margin-top: 20px;
+  padding-top: 16px;
   border-top: 1px solid var(--rule-soft);
-}
-#shub-home.mk .mk-about > :has(+ .mk-about-topics) {
-  margin-bottom: 24px;
 }
 #shub-home.mk .mk-about-topics h3 {
   font-family: var(--font-sans);
@@ -1325,7 +1322,7 @@
 #shub-home.mk .mk-quote-fee {
   font-family: var(--font-sans);
   font-size: 34px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
@@ -1355,10 +1352,24 @@
   color: var(--ink);
 }
 #shub-home.mk .mk-quote dd .mk-avail {
+  align-items: baseline;
   font-weight: 400;
 }
-#shub-home.mk .mk-quote dd .mk-avail-text small {
+#shub-home.mk .mk-quote .mk-avail-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+#shub-home.mk .mk-quote .mk-avail[data-state='open'] b {
+  color: var(--ok);
+}
+#shub-home.mk .mk-quote .mk-avail-text small {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--sheet);
   font-size: 13px;
+  font-weight: 600;
 }
 #shub-home.mk .mk-btn-lg {
   min-height: 52px;
@@ -1367,12 +1378,17 @@
 #shub-home.mk .mk-lock {
   display: flex;
   gap: 8px;
-  /* Even line lengths instead of leaving one or two words alone on the last line */
-  text-wrap: balance;
-  margin-top: -8px;
+  margin-top: -4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--paper);
   font-size: 13px;
   line-height: 1.5;
   color: var(--ink-2);
+}
+#shub-home.mk .mk-lock strong {
+  color: var(--ink);
+  font-weight: 650;
 }
 #shub-home.mk .mk-lock svg {
   flex: none;
@@ -1398,6 +1414,10 @@
   font-size: 14px;
   line-height: 1.5;
   color: var(--ink-2);
+}
+#shub-home.mk .mk-next li strong {
+  font-weight: 700;
+  color: var(--ink);
 }
 /* Vertical timeline: numbered dots joined by one continuous line */
 #shub-home.mk .mk-next li {
