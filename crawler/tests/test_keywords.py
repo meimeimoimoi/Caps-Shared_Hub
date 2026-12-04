@@ -12,9 +12,11 @@ sys.path.insert(0, str(ROOT))
 import config  # noqa: E402
 from src import storage  # noqa: E402
 from src.keywords import (  # noqa: E402
+    KeywordSearch,
     infer_doc_type,
     keyword_plan_from_ingestion,
     load_keyword_plan,
+    parse_keyword_plan,
     title_matches,
 )
 from src.models import LegalDocument  # noqa: E402
@@ -66,6 +68,17 @@ def test_doc_types_override_from_cli(tmp_path):
     path.write_text(PLAN_TOML, encoding="utf-8")
     p = load_keyword_plan(path, doc_types_override=["Quyết định"])
     assert {s.doc_types for s in p.searches} == {("Quyết định",)}
+
+
+def test_keyword_search_label():
+    search = KeywordSearch(term="thuế thu nhập doanh nghiệp", group="core", doc_types=("Thông tư",))
+    assert search.label == "core: thuế thu nhập doanh nghiệp"
+
+
+@pytest.mark.parametrize("data", [{}, {"doc_types": []}])
+def test_parse_keyword_plan_requires_doc_types(tmp_path, data):
+    with pytest.raises(ValueError):
+        parse_keyword_plan(data, tmp_path / "kw.toml")
 
 
 def test_core_term_accepts_aliases(plan):

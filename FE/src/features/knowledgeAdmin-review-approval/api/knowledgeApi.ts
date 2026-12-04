@@ -220,7 +220,10 @@ export async function updateDocumentMetadata(
 }
 
 /** Deletes the document with its vectors, chunks and stored file; returns how many vectors went */
-export async function deleteDocument(documentId: string): Promise<number> {
+export async function deleteDocument(
+  documentId: string,
+  reason: string
+): Promise<number> {
   if (isKnowledgeDemo) {
     const docs = (await fixtures()).mockDocuments
     const i = docs.findIndex((d) => d.id === documentId)
@@ -229,7 +232,8 @@ export async function deleteDocument(documentId: string): Promise<number> {
   }
   try {
     const res = await api.del<Envelope<{ deletedVectorsCount: number }>>(
-      `${DOCUMENTS}/${encodeURIComponent(documentId)}`
+      `${DOCUMENTS}/${encodeURIComponent(documentId)}`,
+      { data: { reason } }
     )
     return res.data.deletedVectorsCount
   } catch (e) {

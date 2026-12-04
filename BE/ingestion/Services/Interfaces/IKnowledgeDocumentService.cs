@@ -21,12 +21,15 @@ public interface IKnowledgeDocumentService
 
     Task<DocumentActionResponseDto> UpdateMetadataAsync(
         Guid documentId,
+        Guid userId,
         UpdateDocumentMetadataRequest request,
         CancellationToken cancellationToken = default
     );
 
     Task<DeleteDocumentResponseDto> DeleteAsync(
         Guid documentId,
+        Guid userId,
+        string reason,
         CancellationToken cancellationToken = default
     );
 }

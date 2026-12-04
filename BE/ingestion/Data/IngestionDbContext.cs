@@ -1,3 +1,4 @@
+using Caps.Ingestion.Constants;
 using Caps.Ingestion.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -78,6 +79,7 @@ public sealed class IngestionDbContext(DbContextOptions<IngestionDbContext> opti
         {
             e.ToTable("knowledge_document");
             e.HasKey(x => x.Id);
+            e.HasQueryFilter(x => x.Status != DocumentStatuses.Deleted);
             e.Property(x => x.Id).HasColumnName("id");
             e.Property(x => x.LegalSourceId).HasColumnName("legal_source_id");
             e.Property(x => x.VersionNo).HasColumnName("version_no");
@@ -132,6 +134,8 @@ public sealed class IngestionDbContext(DbContextOptions<IngestionDbContext> opti
         {
             e.ToTable("kb_chunk");
             e.HasKey(x => x.Id);
+            // Matches the document filter so chunks of a soft-deleted document stay hidden too
+            e.HasQueryFilter(x => x.KnowledgeDocument.Status != DocumentStatuses.Deleted);
             e.Property(x => x.Id).HasColumnName("id");
             e.Property(x => x.KnowledgeDocumentId).HasColumnName("knowledge_document_id");
             e.Property(x => x.ChunkIndex).HasColumnName("chunk_index");

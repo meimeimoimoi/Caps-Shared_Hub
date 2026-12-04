@@ -82,8 +82,8 @@ export default function KnowledgeDocumentPage() {
           onRetry={retry}
           onUpdateMetadata={updateMetadata}
           onOpenFile={openFile}
-          onDelete={() =>
-            remove().then((vectors) =>
+          onDelete={(reason) =>
+            remove(reason).then((vectors) =>
               navigate('/knowledge/documents', {
                 state: { toast: `Đã xoá ${doc.number} (${vectors} vector)` },
               })
@@ -125,7 +125,7 @@ function DocumentView({
   onRetire: (reason: string) => Promise<unknown>
   onRetry: (effectiveFrom?: string) => Promise<unknown>
   onUpdateMetadata: (input: MetadataInput) => Promise<unknown>
-  onDelete: () => Promise<unknown>
+  onDelete: (reason: string) => Promise<unknown>
   onOpenFile: () => Promise<unknown>
 }) {
   const [tab, setTab] = useState<Tab>('versions')
@@ -466,15 +466,17 @@ function MetadataEditor({
   const [to, setTo] = useState('')
   const [clearTo, setClearTo] = useState(false)
   const [status, setStatus] = useState(doc.status ?? 'INDEXED')
+  const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const statusChanged = status !== doc.status
   const input: MetadataInput = {
     ...(from && from !== doc.effectiveFrom ? { effectiveFrom: from } : {}),
     ...(to && !clearTo ? { effectiveTo: to } : {}),
     ...(clearTo ? { clearEffectiveTo: true } : {}),
-    ...(status !== doc.status
-      ? { status: status as MetadataInput['status'] }
+    ...(statusChanged
+      ? { status: status as MetadataInput['status'], reason: reason.trim() }
       : {}),
   }
   const changed = Object.keys(input).length > 0
@@ -536,6 +538,19 @@ function MetadataEditor({
           ))}
         </select>
       </label>
+      {statusChanged && (
+        <label className="flex flex-col gap-1.5 text-sm font-semibold">
+          Lý do đổi trạng thái (bắt buộc)
+          <textarea
+            required
+            rows={3}
+            maxLength={1000}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            className="border-border-control rounded-control shadow-control bg-paper resize-y border px-3 py-2 text-sm font-normal"
+          />
+        </label>
+      )}
       {error && (
         <p role="alert" className="text-danger text-sm">
           {error}
@@ -543,7 +558,7 @@ function MetadataEditor({
       )}
       <button
         type="submit"
-        disabled={busy || !changed}
+        disabled={busy || !changed || (statusChanged && !reason.trim())}
         className="btn btn-press btn-primary w-full"
       >
         {busy ? 'Đang lưu…' : 'Lưu thay đổi'}

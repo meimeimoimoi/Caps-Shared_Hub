@@ -127,6 +127,13 @@ public static class IngestionErrors
             "Provide at least one metadata field to update."
         );
 
+    public static AppException StatusReasonRequired() =>
+        new(
+            ErrorType.Validation,
+            "STATUS_REASON_REQUIRED",
+            "A reason is required to change the document status."
+        );
+
     public static AppException InvalidLifecycleStatus(string status) =>
         new(
             ErrorType.Validation,

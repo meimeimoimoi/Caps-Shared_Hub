@@ -5,7 +5,6 @@ using Caps.Ingestion.DTOs.Requests;
 using Caps.Ingestion.Entities;
 using Caps.Ingestion.Services;
 using Caps.Ingestion.Services.Interfaces;
-using Caps.Ingestion.Storage;
 using ingestion.Services.Interfaces;
 using static Caps.Ingestion.Dtos.AiServiceDtos;
 
@@ -39,12 +38,7 @@ public sealed class KnowledgeDocumentServiceTests
                 ],
             },
         };
-        var service = new KnowledgeDocumentService(
-            store,
-            ai,
-            new FakeStorage(),
-            new FixedTimeProvider(Now)
-        );
+        var service = new KnowledgeDocumentService(store, ai, new FixedTimeProvider(Now));
 
         var result = await service.ApproveAsync(doc.Id, AdminId, "ka@caps.test");
 
@@ -70,12 +64,7 @@ public sealed class KnowledgeDocumentServiceTests
                 HttpStatusCode.BadGateway
             ),
         };
-        var service = new KnowledgeDocumentService(
-            store,
-            ai,
-            new FakeStorage(),
-            new FixedTimeProvider(Now)
-        );
+        var service = new KnowledgeDocumentService(store, ai, new FixedTimeProvider(Now));
 
         var result = await service.ApproveAsync(doc.Id, AdminId, "ka@caps.test");
 
@@ -92,7 +81,6 @@ public sealed class KnowledgeDocumentServiceTests
         var service = new KnowledgeDocumentService(
             store,
             new FakeAiClient(),
-            new FakeStorage(),
             new FixedTimeProvider(Now)
         );
 
@@ -124,16 +112,17 @@ public sealed class KnowledgeDocumentServiceTests
             }
         );
         var ai = new FakeAiClient { NextMatchedCount = 4 };
-        var service = new KnowledgeDocumentService(
-            store,
-            ai,
-            new FakeStorage(),
-            new FixedTimeProvider(Now)
-        );
+        var service = new KnowledgeDocumentService(store, ai, new FixedTimeProvider(Now));
 
         var result = await service.UpdateMetadataAsync(
             doc.Id,
-            new UpdateDocumentMetadataRequest { ClearEffectiveTo = true, Status = "EXPIRED" }
+            AdminId,
+            new UpdateDocumentMetadataRequest
+            {
+                ClearEffectiveTo = true,
+                Status = "EXPIRED",
+                Reason = " Superseded ",
+            }
         );
 
         Assert.Equal(DocumentStatuses.Expired, result.Status);
@@ -143,6 +132,31 @@ public sealed class KnowledgeDocumentServiceTests
         Assert.NotNull(ai.LastMetadataRequest);
         Assert.True(ai.LastMetadataRequest!.ClearEffectiveTo);
         Assert.Equal("EXPIRED", ai.LastMetadataRequest.Status);
+        var note = System.Text.Json.Nodes.JsonNode.Parse(doc.Metadata)!["retire"]!;
+        Assert.Equal("Superseded", note["reason"]!.GetValue<string>());
+        Assert.Equal(AdminId.ToString(), note["by"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Update_metadata_requires_reason_when_status_changes()
+    {
+        var store = new FakeStore();
+        var doc = store.Seed(DocumentStatuses.Indexed);
+        var ai = new FakeAiClient();
+        var service = new KnowledgeDocumentService(store, ai, new FixedTimeProvider(Now));
+
+        var ex = await Assert.ThrowsAsync<AppException>(() =>
+            service.UpdateMetadataAsync(
+                doc.Id,
+                AdminId,
+                new UpdateDocumentMetadataRequest { Status = "ARCHIVED", Reason = "  " }
+            )
+        );
+
+        Assert.Equal("STATUS_REASON_REQUIRED", ex.Code);
+        Assert.Equal(ErrorType.Validation, ex.Type);
+        Assert.Equal(DocumentStatuses.Indexed, doc.Status);
+        Assert.Null(ai.LastMetadataRequest);
     }
 
     [Fact]
@@ -151,20 +165,17 @@ public sealed class KnowledgeDocumentServiceTests
         var store = new FakeStore();
         var doc = store.Seed(DocumentStatuses.Expired);
         var ai = new FakeAiClient { NextMatchedCount = 2 };
-        var service = new KnowledgeDocumentService(
-            store,
-            ai,
-            new FakeStorage(),
-            new FixedTimeProvider(Now)
-        );
+        var service = new KnowledgeDocumentService(store, ai, new FixedTimeProvider(Now));
 
         var result = await service.UpdateMetadataAsync(
             doc.Id,
-            new UpdateDocumentMetadataRequest { Status = "indexed" }
+            AdminId,
+            new UpdateDocumentMetadataRequest { Status = "indexed", Reason = "Still in force" }
         );
 
         Assert.Equal(DocumentStatuses.Indexed, result.Status);
         Assert.Equal(DocumentStatuses.Approved, ai.LastMetadataRequest?.Status);
+        Assert.Contains("\"reopen\"", doc.Metadata);
     }
 
     [Fact]
@@ -175,14 +186,14 @@ public sealed class KnowledgeDocumentServiceTests
         var service = new KnowledgeDocumentService(
             store,
             new FakeAiClient(),
-            new FakeStorage(),
             new FixedTimeProvider(Now)
         );
 
         var ex = await Assert.ThrowsAsync<AppException>(() =>
             service.UpdateMetadataAsync(
                 doc.Id,
-                new UpdateDocumentMetadataRequest { Status = "EXPIRED" }
+                AdminId,
+                new UpdateDocumentMetadataRequest { Status = "EXPIRED", Reason = "Outdated" }
             )
         );
 
@@ -191,7 +202,7 @@ public sealed class KnowledgeDocumentServiceTests
     }
 
     [Fact]
-    public async Task Delete_removes_vectors_storage_file_and_database_document()
+    public async Task Delete_removes_vectors_and_soft_deletes_document()
     {
         var store = new FakeStore();
         var doc = store.Seed(DocumentStatuses.Indexed, source: DocumentSources.ManualUpload);
@@ -204,16 +215,17 @@ public sealed class KnowledgeDocumentServiceTests
             }
         );
         var ai = new FakeAiClient { NextDeletedCount = 6 };
-        var storage = new FakeStorage();
-        var service = new KnowledgeDocumentService(store, ai, storage, new FixedTimeProvider(Now));
+        var service = new KnowledgeDocumentService(store, ai, new FixedTimeProvider(Now));
 
-        var result = await service.DeleteAsync(doc.Id);
+        var result = await service.DeleteAsync(doc.Id, AdminId, " Duplicate upload ");
 
         Assert.Equal(doc.Id, result.DocumentId);
         Assert.Equal(6, result.DeletedVectorsCount);
-        Assert.Contains(doc.FileUrl, storage.DeletedKeys);
-        Assert.DoesNotContain(doc, store.Documents);
-        Assert.Empty(store.Chunks);
+        Assert.Equal(DocumentStatuses.Deleted, doc.Status);
+        Assert.Contains(doc, store.Documents);
+        var note = System.Text.Json.Nodes.JsonNode.Parse(doc.Metadata)!["delete"]!;
+        Assert.Equal(AdminId.ToString(), note["by"]!.GetValue<string>());
+        Assert.Equal("Duplicate upload", note["reason"]!.GetValue<string>());
     }
 
     [Fact]
@@ -229,41 +241,20 @@ public sealed class KnowledgeDocumentServiceTests
                 HttpStatusCode.ServiceUnavailable
             ),
         };
-        var storage = new FakeStorage();
-        var service = new KnowledgeDocumentService(store, ai, storage, new FixedTimeProvider(Now));
+        var service = new KnowledgeDocumentService(store, ai, new FixedTimeProvider(Now));
 
-        var ex = await Assert.ThrowsAsync<AppException>(() => service.DeleteAsync(doc.Id));
+        var ex = await Assert.ThrowsAsync<AppException>(() =>
+            service.DeleteAsync(doc.Id, AdminId, "Duplicate upload")
+        );
 
         Assert.Equal("AI_SERVICE_UNAVAILABLE", ex.Code);
         Assert.Equal(ErrorType.Unavailable, ex.Type);
-        Assert.Contains(doc, store.Documents);
-        Assert.Empty(storage.DeletedKeys);
+        Assert.Equal(DocumentStatuses.Indexed, doc.Status);
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => utcNow;
-    }
-
-    private sealed class FakeStorage : IObjectStorage
-    {
-        public List<string> DeletedKeys { get; } = [];
-
-        public Task PutAsync(
-            string key,
-            byte[] content,
-            string contentType,
-            CancellationToken ct
-        ) => Task.CompletedTask;
-
-        public Task<Stream> OpenAsync(string key, CancellationToken ct) =>
-            Task.FromResult<Stream>(new MemoryStream());
-
-        public Task DeleteQuietlyAsync(string key)
-        {
-            DeletedKeys.Add(key);
-            return Task.CompletedTask;
-        }
     }
 
     private sealed class FakeAiClient : IAiServiceClient
@@ -438,16 +429,6 @@ public sealed class KnowledgeDocumentServiceTests
                 if (updateEffectiveTo)
                     chunk.EffectiveTo = effectiveTo;
             }
-            return Task.CompletedTask;
-        }
-
-        public Task DeleteDocumentAsync(
-            KnowledgeDocument document,
-            CancellationToken cancellationToken = default
-        )
-        {
-            Chunks.RemoveAll(c => c.KnowledgeDocumentId == document.Id);
-            Documents.Remove(document);
             return Task.CompletedTask;
         }
     }

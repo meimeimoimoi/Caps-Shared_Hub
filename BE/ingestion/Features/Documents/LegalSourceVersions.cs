@@ -33,7 +33,8 @@ public static class LegalSourceVersions
             return (candidate, 1);
         }
         var latest = await db
-            .KnowledgeDocuments.Where(x => x.LegalSourceId == source.Id)
+            .KnowledgeDocuments.IgnoreQueryFilters()
+            .Where(x => x.LegalSourceId == source.Id)
             .MaxAsync(x => (int?)x.VersionNo, ct);
         return (source, (latest ?? 0) + 1);
     }

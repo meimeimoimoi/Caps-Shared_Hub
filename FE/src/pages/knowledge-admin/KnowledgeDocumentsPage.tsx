@@ -138,8 +138,8 @@ export default function KnowledgeDocumentsPage() {
         <DeleteDocumentDialog
           number={deleting.number}
           onClose={() => setDeleting(null)}
-          onConfirm={() =>
-            docs.remove(deleting.id).then((vectors) => {
+          onConfirm={(reason) =>
+            docs.remove(deleting.id, reason).then((vectors) => {
               setDeleting(null)
               setToast(`Đã xoá ${deleting.number} (${vectors} vector)`)
             })

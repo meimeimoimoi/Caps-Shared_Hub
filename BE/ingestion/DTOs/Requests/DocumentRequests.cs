@@ -33,6 +33,9 @@ public sealed record RetireDocumentRequest([Required, MaxLength(1000)] string Re
         new(userId, documentId, Reason);
 }
 
+/// <summary>Soft-deletes a knowledge document; the reason is kept in metadata.delete.</summary>
+public sealed record DeleteDocumentRequest([Required, MaxLength(1000)] string Reason);
+
 /// <summary>A legal document file uploaded by a Knowledge Admin, with the metadata of its legal source.</summary>
 public sealed class UploadDocumentRequest
 {
@@ -53,8 +56,12 @@ public sealed class UploadDocumentRequest
     [Required, MaxLength(2000)]
     public string Title { get; init; } = "";
 
+    [Required]
     public DateOnly? IssuedDate { get; init; }
+
+    [Required]
     public DateOnly? EffectiveFrom { get; init; }
+
     public DateOnly? EffectiveTo { get; init; }
 
     public UploadDocumentCommand ToCommand(Guid userId, byte[] content) =>
@@ -82,6 +89,10 @@ public sealed record UpdateDocumentMetadataRequest
     /// <summary>Allowed lifecycle statuses: INDEXED, EXPIRED, REVOKED, ARCHIVED.</summary>
     [MaxLength(32)]
     public string? Status { get; init; }
+
+    /// <summary>Required when Status changes; kept in metadata.retire (or metadata.reopen for INDEXED).</summary>
+    [MaxLength(1000)]
+    public string? Reason { get; init; }
 }
 
 /// <summary>Body of POST /documents/{id}/reviewed-units/batch: the units to tick, at most 2000.</summary>

@@ -12,6 +12,9 @@ public static class DocumentStatuses
     public const string Revoked = "REVOKED";
     public const string Archived = "ARCHIVED";
 
+    // Soft delete: hidden by the DbContext query filter, so it is left out of All on purpose
+    public const string Deleted = "DELETED";
+
     public static readonly string[] All =
     [
         Pending,

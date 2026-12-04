@@ -67,8 +67,12 @@ export interface DocumentPreviewDto {
   indexedAt: string | null
   retryCount: number
   chunkCount: number
-  /** retire / reprocess: the reason an admin gave, with who and when */
-  metadata?: { retire?: AdminNote; reprocess?: AdminNote } | null
+  /** retire / reopen / reprocess: the reason an admin gave, with who and when */
+  metadata?: {
+    retire?: AdminNote
+    reopen?: AdminNote
+    reprocess?: AdminNote
+  } | null
 }
 
 interface AdminNote {
@@ -308,6 +312,7 @@ export function toDocumentDetail(
           ]
         : []),
       ...note(p.metadata?.retire, `Ngừng sử dụng phiên bản ${p.versionNo}`),
+      ...note(p.metadata?.reopen, `Dùng lại phiên bản ${p.versionNo}`),
       ...note(p.metadata?.reprocess, 'Yêu cầu bóc tách lại'),
     ].sort((a, b) => b.at.localeCompare(a.at)),
   }
