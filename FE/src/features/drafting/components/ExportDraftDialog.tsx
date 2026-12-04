@@ -147,10 +147,6 @@ export function ExportDraftDialog({
     <Modal
       title={t('exportDialogTitle', { version: display.number(draft.version) })}
       closeLabel={t('closeExportDialog')}
-      description={t('referencesDescription', {
-        snapshot: draft.snapshotId,
-        template: draft.templateVersionId,
-      })}
       preventClose={busy}
       onClose={onClose}
       footer={
@@ -210,14 +206,16 @@ export function ExportDraftDialog({
         />
       ) : currentResult ? (
         <div className="mt-5 space-y-3">
-          <p role="status" className="rounded-control bg-sunken p-4 text-sm">
-            {isDraftMock
-              ? display.demoCopy(currentResult.message)
-              : t('freeDraftExport')}
-          </p>
-          <p className="text-caption text-fg-muted break-all">
-            {t('artifactReference', { id: currentResult.id })}
-          </p>
+          {isDraftMock && currentResult.message && (
+            <p role="status" className="rounded-control bg-sunken p-4 text-sm">
+              {display.demoCopy(currentResult.message)}
+            </p>
+          )}
+          {currentResult.filename && (
+            <p className="text-fg-strong text-sm font-medium break-all">
+              {currentResult.filename}
+            </p>
+          )}
           {downloadStarted && (
             <p role="status" className="text-success text-sm">
               {t('downloadRequestedYouCanRetrieveThisSameArtifactAgain')}
