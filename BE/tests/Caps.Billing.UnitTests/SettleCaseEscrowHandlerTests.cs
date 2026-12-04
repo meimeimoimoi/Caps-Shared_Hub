@@ -310,7 +310,7 @@ public sealed class SettleCaseEscrowHandlerTests
 
         public Task<IReadOnlyList<BankAccount>> ListByStatusAsync(
             string? status,
-            bool? refundOwners,
+            string? ownerKind,
             int skip,
             int take,
             CancellationToken ct
@@ -318,7 +318,7 @@ public sealed class SettleCaseEscrowHandlerTests
 
         public Task<int> CountByStatusAsync(
             string? status,
-            bool? refundOwners,
+            string? ownerKind,
             CancellationToken ct
         ) => throw new NotSupportedException();
     }

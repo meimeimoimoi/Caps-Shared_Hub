@@ -64,10 +64,8 @@ public sealed class ReviewBankAccountHandler(
         else
         {
             account.Reject(command.StaffId, command.Reason, now);
-            // A client only gives an account when a refund waits for it, so their notice says refund, not income
-            var forRefund = (await payouts.ListUnsentForAsync(owner, ct)).Any(p =>
-                p.PayoutType == PayoutType.UserRefund
-            );
+            // A client's account takes refunds, so their notice says refund, not income
+            var forRefund = account.OwnerKind == BankAccountOwnerKind.Client;
             if (forRefund)
             {
                 outbox.Enqueue(

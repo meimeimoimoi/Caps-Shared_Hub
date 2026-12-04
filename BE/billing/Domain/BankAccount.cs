@@ -14,6 +14,9 @@ public sealed class BankAccount
 
     /// <summary>The expert's sign-in email when they linked the account, for review notices; null if unknown.</summary>
     public string? OwnerEmail { get; private set; }
+
+    /// <summary>EXPERT or CLIENT, set when the account is linked; staff review the two on separate pages.</summary>
+    public string OwnerKind { get; private set; } = BankAccountOwnerKind.Expert;
     public string BankBin { get; private set; } = default!;
     public string BankName { get; private set; } = default!;
     public string AccountNumberEnc { get; private set; } = default!;
@@ -46,7 +49,8 @@ public sealed class BankAccount
         ProtectedAccountNumber number,
         bool isDefault,
         DateTimeOffset now,
-        string? ownerEmail = null
+        string? ownerEmail = null,
+        string ownerKind = BankAccountOwnerKind.Expert
     ) =>
         new()
         {
@@ -61,6 +65,7 @@ public sealed class BankAccount
             CreatedAt = now,
             UpdatedAt = now,
             OwnerEmail = ownerEmail,
+            OwnerKind = ownerKind,
         };
 
     public void MakeDefault(DateTimeOffset now)
@@ -136,4 +141,11 @@ public static class BankAccountStatus
     public const string Unverified = "UNVERIFIED";
     public const string Verified = "VERIFIED";
     public const string Rejected = "REJECTED";
+}
+
+/// <summary>Who linked the account: an expert to be paid, or a client to get a fee back.</summary>
+public static class BankAccountOwnerKind
+{
+    public const string Expert = "EXPERT";
+    public const string Client = "CLIENT";
 }

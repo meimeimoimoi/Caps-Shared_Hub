@@ -1,6 +1,7 @@
 using Caps.Billing.Api.DTOs.Requests;
 using Caps.Billing.Application.DTOs.Responses;
 using Caps.Billing.Application.Features.BankAccounts;
+using Caps.Billing.Domain;
 using Caps.Common.Api;
 using Caps.Common.Application;
 using Caps.Common.Security;
@@ -52,7 +53,14 @@ public sealed class BankAccountsController(ICurrentUser currentUser) : Controlle
         CancellationToken ct
     )
     {
-        var accounts = await handler.HandleAsync(r.ToCommand(UserId, currentUser.Email), ct);
+        // Approved experts carry ServiceManage; anyone else links an account to get a refund
+        var ownerKind = User.HasClaim("permission", nameof(Permission.ServiceManage))
+            ? BankAccountOwnerKind.Expert
+            : BankAccountOwnerKind.Client;
+        var accounts = await handler.HandleAsync(
+            r.ToCommand(UserId, currentUser.Email, ownerKind),
+            ct
+        );
         return Result(accounts);
     }
 

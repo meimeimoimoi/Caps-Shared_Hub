@@ -16,8 +16,17 @@ public sealed record AddBankAccountRequest(
     bool IsDefault = false
 )
 {
-    public AddBankAccountCommand ToCommand(Guid userId, string? email) =>
-        new(userId, BankBin, BankName, AccountNumber, AccountHolderName, IsDefault, email);
+    public AddBankAccountCommand ToCommand(Guid userId, string? email, string ownerKind) =>
+        new(
+            userId,
+            BankBin,
+            BankName,
+            AccountNumber,
+            AccountHolderName,
+            IsDefault,
+            email,
+            ownerKind
+        );
 }
 
 /// <summary>Why staff refuse a bank account; shown to the expert.</summary>
