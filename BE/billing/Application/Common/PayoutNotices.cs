@@ -22,9 +22,15 @@ public static class PayoutNotices
             PayoutStatus.Failed => "FAILED",
             _ => null,
         };
-        // These notices speak to experts; a client's refund is not one
-        if (change == null || payout.PayoutType != PayoutType.ExpertPayout)
+        // A client hears that the refund is recorded, sent, or failed (then they give the account again); a staff
+        // hold stays internal
+        if (
+            change == null
+            || (payout.PayoutType == PayoutType.UserRefund && change is "HELD" or "RELEASED")
+        )
+        {
             return;
+        }
         outbox.Enqueue(
             new ExpertPayoutNoticeEvent(
                 Guid.NewGuid(),
@@ -34,7 +40,8 @@ public static class PayoutNotices
                 payout.Amount,
                 change,
                 payout.TransferableFrom,
-                now
+                now,
+                payout.PayoutType
             ),
             now
         );

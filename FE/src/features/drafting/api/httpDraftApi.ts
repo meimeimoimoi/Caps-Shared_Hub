@@ -206,7 +206,9 @@ export const httpDraftApi: DraftApi = {
   // input form. ponytail: one request per template, fine for a small catalog; add a field count to the list API if it grows
   templates: async (ctx) =>
     Promise.all(
-      (await listTemplates(ctx)).map((item) => httpDraftApi.template(item.versionId, ctx))
+      (await listTemplates(ctx)).map((item) =>
+        httpDraftApi.template(item.versionId, ctx)
+      )
     ),
   template: async (id, ctx) => {
     const { template, schema } = await get<{
@@ -285,22 +287,28 @@ export const httpDraftApi: DraftApi = {
     }
   },
   confirm: async (id, input, revision, _key, ctx) => {
-    const workspace = await httpDraftApi.workspace(id, ctx)
+    const templateVersionId =
+      ctx.templateVersionId ??
+      (await httpDraftApi.workspace(id, ctx)).templateVersionId
     return mapSnapshot(
       await saveSnapshot(id, input, revision, ctx),
-      workspace.templateVersionId
+      templateVersionId
     )
   },
   generate: async (id, snapshotId, _key, ctx) => {
-    const workspace = await httpDraftApi.workspace(id, { ...ctx, snapshotId })
-    const snapshot = workspace.snapshots.find((item) => item.id === snapshotId)
-    if (!snapshot?.templateVersionId)
+    // A caller that just confirmed the snapshot already knows its template version
+    const templateVersionId =
+      ctx.templateVersionId ??
+      (await httpDraftApi.workspace(id, { ...ctx, snapshotId })).snapshots.find(
+        (item) => item.id === snapshotId
+      )?.templateVersionId
+    if (!templateVersionId)
       throw new ApiError('Published template version is required.', 409)
     const { data } = await api.post<{ data: VersionDto }>(
       `${docPath(id)}/generate-draft`,
       {
         snapshotId,
-        templateVersionId: snapshot.templateVersionId,
+        templateVersionId,
       },
       { timeout: 0 }
     )

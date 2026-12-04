@@ -14,6 +14,19 @@ public sealed class ConversationRepository(WorkflowDbContext dbContext) : IConve
         await _conversations.AddAsync(conversation, ct);
     }
 
+    public async Task<IReadOnlyList<Conversation>> FindAllByUserForUpdateAsync(
+        Guid userId,
+        CancellationToken ct = default
+    )
+    {
+        return await _conversations.Where(c => c.UserId == userId).ToListAsync(ct);
+    }
+
+    public void Remove(Conversation conversation)
+    {
+        _conversations.Remove(conversation);
+    }
+
     public async Task<Conversation?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return await _conversations.FirstOrDefaultAsync(c => c.Id == id, ct);

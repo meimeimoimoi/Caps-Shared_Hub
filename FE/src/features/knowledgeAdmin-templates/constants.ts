@@ -20,6 +20,7 @@ export const FIELD_TYPE: Record<SchemaField['type'], string> = {
   date: 'Ngày',
   year: 'Năm',
   select: 'Lựa chọn',
+  checkbox: 'Ô đánh dấu',
 }
 
 export const FILL_MODE: Record<NonNullable<SchemaField['fillMode']>, string> = {

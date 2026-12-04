@@ -49,10 +49,10 @@
   "table": {
     "ascending": "Tăng dần",
     "descending": "Giảm dần",
-  "sort": "Sắp xếp",
-  "sortAscending": "Sắp xếp {{column}} tăng dần",
-  "sortDescending": "Sắp xếp {{column}} giảm dần"
-},
+    "sort": "Sắp xếp",
+    "sortAscending": "Sắp xếp {{column}} tăng dần",
+    "sortDescending": "Sắp xếp {{column}} giảm dần"
+  },
   "pagination": {
     "pageOf": "Trang {{page}} / {{totalPages}}",
     "label": "Phân trang",
@@ -193,6 +193,13 @@
       "statementDue": "Một khiếu nại sắp hết hạn giải trình. Hãy gửi giải trình và bằng chứng trước khi quản trị viên quyết định.",
       "disputeExtended": "Hạn quyết định khiếu nại được lùi tới {{at}}. Khoản tiền vẫn được giữ tới khi có quyết định.",
       "disputeOverdue": "Quyết định khiếu nại đang chậm hơn dự kiến. Khoản tiền vẫn được giữ an toàn cho tới khi có quyết định."
+    },
+    "refund": {
+      "RECORDED": "Phí hồ sơ {{amount}} đ sẽ được chuyển khoản hoàn lại. Thêm tài khoản nhận tiền ở trang Ví nếu bạn chưa có.",
+      "SUCCEEDED": "Shared Hub đã chuyển khoản hoàn {{amount}} đ vào tài khoản ngân hàng của bạn.",
+      "FAILED": "Chuyển khoản hoàn {{amount}} đ chưa thành công. Vui lòng kiểm tra và cung cấp lại số tài khoản ngân hàng ở trang Ví.",
+      "ACCOUNT_MISSING": "Khoản hoàn {{amount}} đ vẫn đang chờ bạn thêm tài khoản ngân hàng ở trang Ví để Shared Hub chuyển khoản.",
+      "ACCOUNT_REJECTED": "Tài khoản {{account}} chưa được xác minh: {{reason}}. Vui lòng cung cấp lại tài khoản ngân hàng đứng tên bạn ở trang Ví để nhận hoàn tiền."
     }
   },
   "states": {

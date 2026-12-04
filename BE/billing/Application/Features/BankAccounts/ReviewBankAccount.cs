@@ -1,4 +1,5 @@
 using Caps.Billing.Application.Abstractions;
+using Caps.Billing.Application.Common;
 using Caps.Billing.Application.DTOs.Responses;
 using Caps.Billing.Domain;
 using Caps.Common.Application;
@@ -63,19 +64,58 @@ public sealed class ReviewBankAccountHandler(
         else
         {
             account.Reject(command.StaffId, command.Reason, now);
-            outbox.Enqueue(
-                new ExpertBankAccountRejectedEvent(
-                    Guid.NewGuid(),
-                    owner,
-                    account.OwnerEmail,
-                    account.BankName,
-                    account.AccountLast4,
-                    account.RejectionReason,
-                    now
-                ),
-                now
+            // A client only gives an account when a refund waits for it, so their notice says refund, not income
+            var forRefund = (await payouts.ListUnsentForAsync(owner, ct)).Any(p =>
+                p.PayoutType == PayoutType.UserRefund
             );
+            if (forRefund)
+            {
+                outbox.Enqueue(
+                    new ClientRefundAccountRejectedEvent(
+                        Guid.NewGuid(),
+                        owner,
+                        account.OwnerEmail,
+                        account.BankName,
+                        account.AccountLast4,
+                        account.RejectionReason,
+                        now
+                    ),
+                    now
+                );
+            }
+            else
+            {
+                outbox.Enqueue(
+                    new ExpertBankAccountRejectedEvent(
+                        Guid.NewGuid(),
+                        owner,
+                        account.OwnerEmail,
+                        account.BankName,
+                        account.AccountLast4,
+                        account.RejectionReason,
+                        now
+                    ),
+                    now
+                );
+            }
         }
+        // Only the last 4 digits: the audit log never holds a full account number
+        BillingAudit.Record(
+            outbox,
+            BillingAudit.BankAccount,
+            account.Id,
+            command.Verified ? "BANK_ACCOUNT_VERIFIED" : "BANK_ACCOUNT_REJECTED",
+            command.StaffId,
+            now,
+            new
+            {
+                ownerUserId = owner,
+                bankName = account.BankName,
+                accountLast4 = account.AccountLast4,
+                holderName = account.AccountHolderName,
+                reason = account.RejectionReason,
+            }
+        );
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return ReviewBankAccountResponse.From(account, protector.Reveal(account.AccountNumberEnc));

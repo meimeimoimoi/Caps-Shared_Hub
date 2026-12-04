@@ -1,11 +1,17 @@
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Maximize2, Minimize2, Printer, ZoomIn, ZoomOut } from 'lucide-react'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { DocxPreview } from '@/features/knowledgeAdmin-templates/components/DocxPreview'
 import { useDraftPresentation } from '../hooks/useDraftPresentation'
 import { useTemplateFile } from '../hooks/useDrafting'
 import { docxValues, fieldValue } from '../utils/docxValues'
 import type { InputValues, TemplateVersion } from '../types'
-import { DraftButton, DraftLoading, Paper } from './DraftUi'
+import { DraftLoading, Paper } from './DraftUi'
+
+const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2]
+const iconButton =
+  'motion-interactive text-text-muted hover:bg-sunken hover:text-text-strong focus-visible:ring-accent inline-flex size-8 items-center justify-center rounded-lg focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40'
 
 /** The template's own Word layout with the values written into its blanks; only for versions that have a file.
  * With `setValue`, the blanks are inputs the user types into, kept in step with the form. */
@@ -26,57 +32,139 @@ export function TemplateLayout({
   const { t } = useTranslation('drafting')
   const display = useDraftPresentation()
   const file = useTemplateFile(template)
+  const [zoomIndex, setZoomIndex] = useState(ZOOM_STEPS.indexOf(1))
+  const zoom = ZOOM_STEPS[zoomIndex]
+  // Full screen shows the whole panel (toolbar and live blanks) on the screen, not a copy of it
+  const frame = useRef<HTMLDivElement>(null)
+  const [fullscreen, setFullscreen] = useState(false)
+  useEffect(() => {
+    const sync = () =>
+      setFullscreen(document.fullscreenElement === frame.current)
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void frame.current?.requestFullscreen()
+  }
   return (
     <Paper>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-h2 flex items-center gap-2">
-          {t('templateLayout')}
-          <HelpTip label={t('templateLayout')}>
-            {t(setValue ? 'templateLayoutEditHelp' : 'templateLayoutHelp')}
-          </HelpTip>
-        </h2>
-        <DraftButton
-          secondary
-          disabled={!file.data}
-          onClick={() => window.print()}
-        >
-          {t('printTemplateLayout')}
-        </DraftButton>
-      </div>
-      {file.isError ? (
-        <p role="alert" className="text-fg-muted mt-4 text-sm">
-          {t('templateLayoutUnavailable')}
-        </p>
-      ) : file.data ? (
-        // .print-sheet: printing the page prints this layout alone (globals.css)
-        <div
-          className={`print-sheet mt-4 ${scroll ? 'max-h-[75vh] overflow-auto' : ''}`}
-        >
-          {/* A disabled fieldset also locks the inputs placed inside the rendered file */}
-          <fieldset disabled={disabled} className="min-w-0">
-            <DocxPreview
-              file={file.data}
-              fills={docxValues(
-                template.fields,
-                input,
-                (n) => display.number(n),
-                Boolean(setValue)
-              )}
-              onEdit={
-                setValue &&
-                ((fill, parts) => {
-                  const field = template.fields.find((f) => f.id === fill.id)
-                  if (!field) return
-                  const value = fieldValue(field, parts, display.language)
-                  if (value !== null) setValue(field.id, value)
-                })
+      <div
+        ref={frame}
+        className="[&:fullscreen]:bg-paper [&:fullscreen]:overflow-auto [&:fullscreen]:p-6 md:[&:fullscreen]:px-10"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-h2 flex items-center gap-2">
+            {t('templateLayout')}
+            <HelpTip label={t('templateLayout')}>
+              {t(setValue ? 'templateLayoutEditHelp' : 'templateLayoutHelp')}
+            </HelpTip>
+          </h2>
+          <div
+            role="toolbar"
+            aria-label={t('templateLayoutTools')}
+            className="border-border flex items-center gap-0.5 rounded-xl border p-0.5"
+          >
+            <button
+              type="button"
+              className={iconButton}
+              disabled={!file.data || zoomIndex === 0}
+              onClick={() => setZoomIndex((i) => Math.max(0, i - 1))}
+              aria-label={t('zoomOut')}
+              title={t('zoomOut')}
+            >
+              <ZoomOut size={16} aria-hidden="true" />
+            </button>
+            {/* The percentage doubles as "back to 100%" */}
+            <button
+              type="button"
+              className="motion-interactive font-num text-text-strong hover:bg-sunken focus-visible:ring-accent h-8 min-w-12 rounded-lg px-1.5 text-xs font-semibold tabular-nums focus-visible:ring-2 focus-visible:outline-none disabled:opacity-40"
+              disabled={!file.data}
+              onClick={() => setZoomIndex(ZOOM_STEPS.indexOf(1))}
+              aria-label={t('zoomReset')}
+              title={t('zoomReset')}
+            >
+              {Math.round(zoom * 100)}%
+            </button>
+            <button
+              type="button"
+              className={iconButton}
+              disabled={!file.data || zoomIndex === ZOOM_STEPS.length - 1}
+              onClick={() =>
+                setZoomIndex((i) => Math.min(ZOOM_STEPS.length - 1, i + 1))
               }
-            />
-          </fieldset>
+              aria-label={t('zoomIn')}
+              title={t('zoomIn')}
+            >
+              <ZoomIn size={16} aria-hidden="true" />
+            </button>
+            <span aria-hidden="true" className="bg-border mx-0.5 h-5 w-px" />
+            <button
+              type="button"
+              className={iconButton}
+              disabled={!file.data}
+              onClick={() => window.print()}
+              aria-label={t('printTemplateLayout')}
+              title={t('printTemplateLayout')}
+            >
+              <Printer size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={iconButton}
+              disabled={!file.data}
+              onClick={toggleFullscreen}
+              aria-label={fullscreen ? t('exitFullscreen') : t('fullscreen')}
+              title={fullscreen ? t('exitFullscreen') : t('fullscreen')}
+            >
+              {fullscreen ? (
+                <Minimize2 size={16} aria-hidden="true" />
+              ) : (
+                <Maximize2 size={16} aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
-      ) : (
-        <DraftLoading message={t('templateLayout')} />
-      )}
+        {file.isError ? (
+          <p role="alert" className="text-fg-muted mt-4 text-sm">
+            {t('templateLayoutUnavailable')}
+          </p>
+        ) : file.data ? (
+          // .print-sheet: printing the page prints this layout alone (globals.css)
+          <div
+            className={`print-sheet mt-4 ${scroll ? 'max-h-[75vh] overflow-auto [:fullscreen_&]:max-h-none' : ''}`}
+          >
+            {/* A disabled fieldset also locks the inputs placed inside the rendered file */}
+            {/* Screen-only zoom: printing always uses the real page size */}
+            <fieldset
+              disabled={disabled}
+              className="min-w-0 [zoom:var(--sheet-zoom)] print:[zoom:1]"
+              style={{ '--sheet-zoom': zoom } as CSSProperties}
+            >
+              <DocxPreview
+                file={file.data}
+                fills={docxValues(
+                  template.fields,
+                  input,
+                  (n) => display.number(n),
+                  Boolean(setValue)
+                )}
+                onEdit={
+                  setValue &&
+                  ((fill, parts) => {
+                    const field = template.fields.find((f) => f.id === fill.id)
+                    if (!field) return
+                    const value = fieldValue(field, parts, display.language)
+                    if (value !== null) setValue(field.id, value)
+                  })
+                }
+              />
+            </fieldset>
+          </div>
+        ) : (
+          <DraftLoading message={t('templateLayout')} />
+        )}
+      </div>
     </Paper>
   )
 }

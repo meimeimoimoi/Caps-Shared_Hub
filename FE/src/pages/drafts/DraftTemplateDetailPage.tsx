@@ -1,7 +1,14 @@
 import { useDraftPresentation } from '@/features/drafting/hooks/useDraftPresentation'
 import { useTranslation } from 'react-i18next'
 import { useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, FileText, Info } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronDown,
+  ChevronsUpDown,
+  FileText,
+  Info,
+} from 'lucide-react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { draftApi } from '@/features/drafting/api/draftApi'
 import {
@@ -17,6 +24,7 @@ import {
   DraftButton,
 } from '@/features/drafting/components/DraftUi'
 import { TemplateFileModal } from '@/features/drafting/components/TemplateFileModal'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { cn } from '@/lib/utils'
 
 export default function DraftTemplateDetailPage() {
@@ -31,6 +39,8 @@ export default function DraftTemplateDetailPage() {
   const href = useDraftHref()
   const key = useRef(crypto.randomUUID())
   const [viewing, setViewing] = useState(false)
+  // null until the user toggles a group: by default only the first group is open
+  const [openGroups, setOpenGroups] = useState<Set<string> | null>(null)
   const create = useDraftAction((_: void, ctx) =>
     draftApi.create(templateVersionId!, key.current, ctx)
   )
@@ -43,6 +53,16 @@ export default function DraftTemplateDetailPage() {
   const required = template.fields.filter((field) => field.required).length
   const allRequired = required === template.fields.length
   const groups = [...new Set(template.fields.map((field) => field.group))]
+  const isOpen = (group: string, index: number) =>
+    openGroups ? openGroups.has(group) : index === 0
+  const allOpen = groups.every((group, index) => isOpen(group, index))
+  const toggleGroup = (group: string) => {
+    const next = new Set(groups.filter((g, i) => isOpen(g, i)))
+    if (next.has(group)) next.delete(group)
+    else next.add(group)
+    setOpenGroups(next)
+  }
+  const markRequired = required * 2 < template.fields.length
   const stats = [
     { value: template.fields.length, label: t('statFields') },
     { value: groups.length, label: t('statGroups') },
@@ -84,31 +104,50 @@ export default function DraftTemplateDetailPage() {
 
   return (
     <>
+      {/* A named way back to the list, at the top where people look for it */}
+      <DraftLink
+        to={`/drafts/templates?category=${encodeURIComponent(params.get('category') ?? 'All')}`}
+        className="text-text-muted hover:text-text-strong -mt-3 mb-2 !min-h-8 text-sm no-underline hover:no-underline md:-mt-4"
+      >
+        <ArrowLeft size={14} aria-hidden="true" />
+        {t('backToTemplates')}
+      </DraftLink>
       <DraftHeading
         title={template.title}
         description={template.description}
         step={0}
       />
-      <div className="grid max-w-5xl items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-8">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
         {/* Chính: dữ liệu người dùng cần chuẩn bị */}
         <section
           aria-labelledby="prepare-title"
           className={cn(card, '@container')}
         >
           <header className="p-6 md:p-8">
-            <h2
-              id="prepare-title"
-              className="text-text-strong font-serif text-2xl leading-tight"
-            >
-              {t('prepareDataTitle')}
-            </h2>
-            <p className="text-text-muted mt-2 max-w-[60ch] text-sm leading-relaxed">
-              {ready
-                ? t('prepareDataLead')
-                : t(
-                    'thisTemplateIsAvailableForReferenceItsInputFormIsNotAvailableYetSoItCannotCreateADraftingWorkspace'
-                  )}
-            </p>
+            {/* The lead lives in a HelpTip (no grey caption under titles); only the
+                "cannot draft yet" case stays visible, as a warning */}
+            <div className="flex items-center gap-2">
+              <h2
+                id="prepare-title"
+                className="text-text-strong font-serif text-xl leading-tight"
+              >
+                {t('prepareDataTitle')}
+              </h2>
+              <HelpTip label={t('prepareDataTitle')}>
+                {t('prepareDataLead')}
+              </HelpTip>
+            </div>
+            {!ready && (
+              <p
+                role="note"
+                className="bg-warning-soft text-warning mt-3 flex items-start gap-2 rounded-xl px-3 py-2.5 text-sm"
+              >
+                <Info size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+                {t(
+                  'thisTemplateIsAvailableForReferenceItsInputFormIsNotAvailableYetSoItCannotCreateADraftingWorkspace'
+                )}
+              </p>
+            )}
             {template.fields.length > 0 && (
               <dl className="border-border-subtle mt-6 grid grid-cols-3 border-t pt-5">
                 {stats.map((stat, index) => (
@@ -132,45 +171,90 @@ export default function DraftTemplateDetailPage() {
           </header>
 
           {groups.length > 0 && (
+            <div className="border-border-subtle flex items-center justify-between gap-3 border-t px-6 py-3 md:px-8">
+              <h3 className="text-text-muted text-xs font-semibold tracking-[0.06em] uppercase">
+                {t('fieldGroupsTitle', { count: groups.length })}
+              </h3>
+              <button
+                type="button"
+                onClick={() =>
+                  setOpenGroups(allOpen ? new Set() : new Set(groups))
+                }
+                className="text-accent-text hover:bg-accent-soft focus-visible:ring-accent inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold focus-visible:ring-2 focus-visible:outline-none"
+              >
+                <ChevronsUpDown size={14} aria-hidden="true" />
+                {allOpen ? t('collapseAllGroups') : t('expandAllGroups')}
+              </button>
+            </div>
+          )}
+          {groups.length > 0 && (
             <ol className="border-border-subtle border-t">
               {groups.map((group, index) => {
                 const fields = template.fields.filter(
                   (field) => field.group === group
                 )
+                const open = isOpen(group, index)
+                const panelId = `group-panel-${index}`
                 return (
                   <li
                     key={group}
-                    className="border-border-subtle grid gap-4 border-b px-6 py-6 last:border-b-0 md:px-8 @xl:grid-cols-[176px_minmax(0,1fr)] @xl:gap-8"
+                    className="border-border-subtle border-b last:border-b-0"
                   >
-                    <div className="flex items-baseline gap-3 @xl:flex-col @xl:gap-1">
+                    {/* Groups fold so an 85-field template reads as a short outline first */}
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      aria-controls={panelId}
+                      onClick={() => toggleGroup(group)}
+                      className="hover:bg-sunken/60 focus-visible:bg-sunken flex w-full items-center gap-3 px-6 py-4 text-left transition-colors !outline-none md:px-8"
+                    >
                       <span
                         aria-hidden="true"
-                        className="text-accent-text font-num font-serif text-sm"
+                        className="text-accent-text font-num w-6 shrink-0 font-serif text-sm"
                       >
                         {String(index + 1).padStart(2, '0')}
                       </span>
-                      <h3 className="text-text-strong text-base leading-snug font-semibold">
+                      <span className="text-text-strong min-w-0 flex-1 text-sm leading-snug font-semibold">
                         {group}
-                      </h3>
-                      <span className="text-text-muted ml-auto text-xs @xl:ml-0">
+                      </span>
+                      <span className="text-text-muted shrink-0 text-xs">
                         {t('fieldCount', { count: fields.length })}
                       </span>
-                    </div>
-                    <dl className="divide-border-subtle divide-y">
+                      <ChevronDown
+                        size={16}
+                        aria-hidden="true"
+                        className={cn(
+                          'text-text-muted shrink-0 transition-transform duration-200',
+                          open && 'rotate-180'
+                        )}
+                      />
+                    </button>
+                    <dl
+                      id={panelId}
+                      hidden={!open}
+                      className="divide-border-subtle divide-y px-6 pb-4 pl-15 md:px-8 md:pl-17"
+                    >
                       {fields.map((field) => (
                         <div
                           key={field.id}
-                          className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0"
+                          className="flex items-start justify-between gap-4 py-2.5 first:pt-0 last:pb-0"
                         >
                           <dt className="min-w-0">
                             <span className="text-text-strong text-sm font-medium">
                               {field.label}
                             </span>
-                            {!field.required && (
-                              <span className="text-text-muted ml-2 text-xs">
-                                {t('optional')}
-                              </span>
-                            )}
+                            {/* Mark only the minority, so a mostly-optional form is not a wall of "optional" */}
+                            {markRequired
+                              ? field.required && (
+                                  <span className="text-accent-text ml-2 text-xs font-medium">
+                                    {t('required')}
+                                  </span>
+                                )
+                              : !field.required && (
+                                  <span className="text-text-muted ml-2 text-xs">
+                                    {t('optional')}
+                                  </span>
+                                )}
                             {field.hint && (
                               <span className="text-text-muted mt-1 block text-xs leading-relaxed">
                                 {field.hint}

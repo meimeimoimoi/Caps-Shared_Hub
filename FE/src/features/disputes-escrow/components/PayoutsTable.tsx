@@ -325,7 +325,7 @@ export function PayoutsTable() {
         >
           {t(p.holdReason ? 'payouts.hold.release' : 'payouts.hold.submit')}
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => setHoldId(null)}>
+        <Button size="sm" variant="outline" onClick={() => setHoldId(null)}>
           {t('payouts.cancel')}
         </Button>
       </div>
@@ -359,7 +359,7 @@ export function PayoutsTable() {
       return (
         <Button
           size="sm"
-          variant="outline"
+          variant="ghost"
           disabled={busy}
           onClick={() => openHold(p)}
         >
@@ -370,7 +370,7 @@ export function PayoutsTable() {
       return (
         <Button
           size="sm"
-          variant="outline"
+          variant="ghost"
           disabled={busy}
           onClick={() => run(p, payouts.refresh)}
         >
@@ -389,7 +389,7 @@ export function PayoutsTable() {
           </span>
           <Button
             size="sm"
-            variant="outline"
+            variant="ghost"
             disabled={busy}
             onClick={() => openHold(p)}
           >
@@ -403,7 +403,7 @@ export function PayoutsTable() {
           <Button size="sm" onClick={() => run(p, payouts.transfer)}>
             {t('payouts.confirm', { amount: formatVnd(p.amount) })}
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => setConfirmId(null)}>
+          <Button size="sm" variant="outline" onClick={() => setConfirmId(null)}>
             {t('payouts.cancel')}
           </Button>
         </div>
@@ -417,7 +417,7 @@ export function PayoutsTable() {
         <div className="flex flex-wrap justify-end gap-2">
           <Button
             size="sm"
-            variant="outline"
+            variant="ghost"
             disabled={busy}
             onClick={() => openManual('info')}
           >
@@ -432,7 +432,7 @@ export function PayoutsTable() {
           </Button>
           <Button
             size="sm"
-            variant="outline"
+            variant="ghost"
             disabled={busy}
             onClick={() => openManual('fail')}
           >
@@ -440,7 +440,7 @@ export function PayoutsTable() {
           </Button>
           <Button
             size="sm"
-            variant="outline"
+            variant="ghost"
             disabled={busy}
             onClick={() => openHold(p)}
           >
@@ -455,7 +455,7 @@ export function PayoutsTable() {
         </Button>
         <Button
           size="sm"
-          variant="outline"
+          variant="ghost"
           disabled={busy}
           onClick={() => openHold(p)}
         >

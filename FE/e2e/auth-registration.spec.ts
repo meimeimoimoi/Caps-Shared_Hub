@@ -28,6 +28,8 @@ test('expert draft survives logout and login', async ({ page }) => {
   await expect(page).toHaveURL(/\/expert\/application$/)
   await expect(page.locator('input[name="phone"]')).toHaveValue('+84 912 345 678')
   await page.goto('/account')
+  // Clients sign out from the header account menu, not from the account page
+  await page.getByRole('button', { name: /^Menu tài khoản/ }).click()
   await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click()
   await expect(page).toHaveURL(/\/login$/)
   calls.length = 0

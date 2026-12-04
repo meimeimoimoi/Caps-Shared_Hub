@@ -121,7 +121,7 @@
   },
   "expertise": {
     "cit": "Corporate income tax",
-    "finalization": "Tax finalization",
+    "finalization": "CIT finalization",
     "accounting": "Corporate accounting",
     "reporting": "Financial reporting",
     "audit": "Audit",
@@ -278,7 +278,7 @@
     "expertise": "Areas of expertise",
     "expertiseRequired": "Areas of expertise *",
     "required": "Required",
-    "expertiseNote": "Fields only describe your expertise. The services you offer are registered separately once your application meets the eligibility requirements (Gate 1).",
+    "expertiseNote": "Fields only describe your expertise. The services you offer are registered separately once your application meets the eligibility requirements (Gate 1). Corporate income tax is always selected because the service currently covers corporate income tax only.",
     "cv": "Curriculum vitae",
     "taxAccounting": "Tax and accounting experience",
     "none": "None selected",
@@ -432,7 +432,7 @@
     "missing": {
       "phone": "Phone number",
       "yearsExperience": "Years of experience",
-      "fields": "At least one field of expertise",
+      "fields": "Corporate income tax as a field of expertise",
       "cv": "CV file",
       "legalEligibility": "Legal eligibility evidence",
       "professionalQualification": "Tax professional certificate",

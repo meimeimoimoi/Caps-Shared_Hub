@@ -25,7 +25,6 @@ import {
 } from '../../features/disputes-escrow/hooks/useEscrows'
 import { EscrowDrawer } from '../../features/disputes-escrow/components/EscrowDrawer'
 import { PayoutsTable } from '../../features/disputes-escrow/components/PayoutsTable'
-import { BankAccountReviewTable } from '../../features/disputes-escrow/components/BankAccountReviewTable'
 import { escrowSplit } from '../../features/disputes-escrow/utils/escrow'
 import type { Escrow } from '../../features/disputes-escrow/types'
 import { PageHeader } from '@/components/ui/layout/page-header'
@@ -383,8 +382,6 @@ export default function AdminEscrowPage() {
           </section>
 
           <PayoutsTable />
-
-          <BankAccountReviewTable />
 
           {selected && (
             <EscrowDrawer

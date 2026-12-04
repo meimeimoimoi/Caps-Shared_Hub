@@ -118,7 +118,8 @@ function disputeOf(dispute?: DisputeDto | null): ReviewCase['dispute'] {
     description: dispute.description,
     openedAt: dispute.openedAt,
     decisionLate:
-      dispute.status === 'OPEN' && new Date(dispute.decideBy).getTime() < Date.now(),
+      dispute.status === 'OPEN' &&
+      new Date(dispute.decideBy).getTime() < Date.now(),
     decideBy: dispute.decideBy,
     statementDueBy: dispute.statementDueBy,
     extended: dispute.extended,
@@ -173,6 +174,12 @@ export function toReviewCase(
         : undefined,
     // A decline before accepting has no delivery deadline; one after it is the expert withdrawing
     expertWithdrew: d.status === 'EXPERT_DECLINED' && !!d.deliveryDeadline,
+    rebook: {
+      expertId: d.expertProfileId,
+      service: d.serviceCode ?? undefined,
+      document: d.documentId,
+      draftVersion: d.sourceVersionId,
+    },
     due: {
       payment:
         d.status === 'AWAITING_PAYMENT'
@@ -220,7 +227,11 @@ export function toReviewCase(
       : undefined,
     rating:
       d.rating != null
-        ? { stars: d.rating, comment: d.ratingComment ?? '', at: d.ratedAt ?? d.updatedAt }
+        ? {
+            stars: d.rating,
+            comment: d.ratingComment ?? '',
+            at: d.ratedAt ?? d.updatedAt,
+          }
         : undefined,
     timeline: timelineOf(d),
     updatedAt: d.updatedAt,

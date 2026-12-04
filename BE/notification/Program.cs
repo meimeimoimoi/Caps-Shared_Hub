@@ -29,6 +29,7 @@ builder.Services.AddCapsMessaging(
         x.AddConsumer<ExpertPayoutNoticeConsumer>();
         x.AddConsumer<PayoutDigestConsumer>();
         x.AddConsumer<ExpertBankAccountRejectedConsumer>();
+        x.AddConsumer<ClientRefundAccountRejectedConsumer>();
         x.AddConsumer<RealtimeChangedConsumer>();
         x.AddConsumer<ReviewCaseRequestedConsumer>();
         x.AddConsumer<ReviewCaseInfoRequestedConsumer>();

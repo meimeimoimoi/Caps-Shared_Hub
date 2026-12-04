@@ -28,7 +28,8 @@ const tabs = [
 ] as const
 type Tab = (typeof tabs)[number]['key']
 
-const headCls = 'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold'
+const headCls =
+  'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold'
 const rowCls = 'border-border-subtle border-t [&>td]:px-4 [&>td]:py-3'
 
 export default function KnowledgeDocumentPage() {
@@ -104,7 +105,12 @@ function DocumentView({
   // Tab ARIA: mũi tên trái/phải, Home/End chuyển tab và chuyển focus theo
   const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const i = tabs.findIndex((t) => t.key === tab)
-    const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key]
+    const next = {
+      ArrowRight: i + 1,
+      ArrowLeft: i - 1,
+      Home: 0,
+      End: tabs.length - 1,
+    }[e.key]
     if (next === undefined) return
     e.preventDefault()
     const key = tabs[(next + tabs.length) % tabs.length].key
@@ -118,10 +124,19 @@ function DocumentView({
         code={doc.number}
         title={doc.title}
         meta={[
-          ['Phiên bản', `v${doc.currentVersion}`],
+          ['Phiên bản', `${doc.currentVersion}`],
           ['Cơ quan', doc.issuer],
-          ['Index lúc', doc.rag ? formatDateTime(doc.rag.indexedAt) : doc.indexError ? 'Index lỗi' : 'Chưa index'],
-          ...(doc.rag ? [['Số đoạn', String(doc.rag.chunkCount)] as [string, string]] : []),
+          [
+            'Index lúc',
+            doc.rag
+              ? formatDateTime(doc.rag.indexedAt)
+              : doc.indexError
+                ? 'Index lỗi'
+                : 'Chưa index',
+          ],
+          ...(doc.rag
+            ? [['Số đoạn', String(doc.rag.chunkCount)] as [string, string]]
+            : []),
         ]}
       />
       {doc.legalSourceId && (
@@ -166,7 +181,11 @@ function DocumentView({
             ))}
           </div>
 
-          <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+          <div
+            role="tabpanel"
+            id={`panel-${tab}`}
+            aria-labelledby={`tab-${tab}`}
+          >
             {tab === 'content' &&
               (article ? (
                 <div className="grid items-start gap-6 md:grid-cols-[200px_minmax(0,1fr)]">
@@ -198,13 +217,20 @@ function DocumentView({
                   <tbody>
                     {doc.versions.map((v) => (
                       <tr key={v.no} className={rowCls}>
-                        <td className="text-fg-strong num font-semibold">v{v.no}</td>
-                        <td className="num text-right">{formatDate(v.collectedAt)}</td>
+                        <td className="text-fg-strong num font-semibold">
+                          {v.no}
+                        </td>
+                        <td className="num text-right">
+                          {formatDate(v.collectedAt)}
+                        </td>
                         <td>{SOURCE_LABEL[v.source]}</td>
                         <td>
                           {v.reviewer && v.reviewedAt ? (
                             <>
-                              {v.reviewer} · <span className="num">{formatDate(v.reviewedAt)}</span>
+                              {v.reviewer} ·{' '}
+                              <span className="num">
+                                {formatDate(v.reviewedAt)}
+                              </span>
                             </>
                           ) : (
                             <span className="text-fg-muted">Chưa duyệt</span>
@@ -226,17 +252,27 @@ function DocumentView({
                   <p className="text-fg-muted px-4 py-3 text-sm">
                     {doc.chunks.length > 0 && (
                       <>
-                        Hiển thị <span className="num">{doc.chunks.length}</span> trên{' '}
+                        Hiển thị{' '}
+                        <span className="num">{doc.chunks.length}</span>{' '}
+                        trên{' '}
                       </>
                     )}
-                    <span className="num">{doc.rag.chunkCount}</span> đoạn đã index
+                    <span className="num">{doc.rag.chunkCount}</span> đoạn đã
+                    index
                   </p>
                   <ul className="divide-border-subtle border-border-subtle divide-y border-t">
                     {doc.chunks.map((c) => (
-                      <li key={c.id} className="grid gap-x-6 gap-y-1 px-4 py-3 text-sm sm:grid-cols-[180px_1fr]">
+                      <li
+                        key={c.id}
+                        className="grid gap-x-6 gap-y-1 px-4 py-3 text-sm sm:grid-cols-[180px_1fr]"
+                      >
                         <span>
-                          <span className="text-fg-strong block font-semibold">{c.path}</span>
-                          <span className="text-fg-muted num text-caption">{c.id}</span>
+                          <span className="text-fg-strong block font-semibold">
+                            {c.path}
+                          </span>
+                          <span className="text-fg-muted num text-caption">
+                            {c.id}
+                          </span>
                         </span>
                         <span>{c.text}</span>
                       </li>
@@ -247,24 +283,31 @@ function DocumentView({
                 <Empty>Văn bản chưa được index.</Empty>
               ))}
 
-            {tab === 'history' && <HistoryTab title="Lịch sử" history={doc.history} />}
+            {tab === 'history' && (
+              <HistoryTab title="Lịch sử" history={doc.history} />
+            )}
           </div>
         </div>
 
         <div className="space-y-4">
-          <RagStatus rag={doc.rag} indexError={doc.indexError} onRetry={onRetry} />
+          <RagStatus
+            rag={doc.rag}
+            indexError={doc.indexError}
+            onRetry={onRetry}
+          />
           {current?.status === 'INDEXED' && (
             <section className="paper p-5">
               <h2 className="text-h2">Ngừng sử dụng</h2>
               <p className="text-fg-muted mt-2 text-sm">
-                AI/RAG không truy xuất văn bản này nữa. Bản ghi và lịch sử được giữ nguyên.
+                AI/RAG không truy xuất văn bản này nữa. Bản ghi và lịch sử được
+                giữ nguyên.
               </p>
               <button
                 type="button"
                 onClick={() => setRetiring(true)}
                 className="btn btn-press btn-secondary mt-3 w-full"
               >
-                Ngừng sử dụng v{doc.currentVersion}
+                Ngừng sử dụng phiên bản {doc.currentVersion}
               </button>
             </section>
           )}
@@ -275,9 +318,12 @@ function DocumentView({
                 ['Số hiệu', doc.number],
                 ['Loại', doc.docType],
                 ['Cơ quan', doc.issuer],
-                ['Phiên bản hiện hành', `v${doc.currentVersion}`],
+                ['Phiên bản hiện hành', `${doc.currentVersion}`],
               ].map(([label, value]) => (
-                <div key={label} className="grid grid-cols-[110px_1fr] gap-3 py-2">
+                <div
+                  key={label}
+                  className="grid grid-cols-[110px_1fr] gap-3 py-2"
+                >
                   <dt className="text-fg-muted">{label}</dt>
                   <dd className="text-fg-strong num">{value}</dd>
                 </div>
@@ -332,13 +378,22 @@ function RagStatus({
       .finally(() => setBusy(false))
   }
   const steps = rag && [
-    { label: 'Duyệt', detail: `${rag.approvedBy} · ${formatDateTime(rag.approvedAt)}` },
-    { label: 'Chia đoạn', detail: `${rag.chunkCount} đoạn theo Điều, Khoản, Điểm` },
+    {
+      label: 'Duyệt',
+      detail: `${rag.approvedBy} · ${formatDateTime(rag.approvedAt)}`,
+    },
+    {
+      label: 'Chia đoạn',
+      detail: `${rag.chunkCount} đoạn theo Điều, Khoản, Điểm`,
+    },
     {
       label: 'Tạo vector và metadata',
       detail: `${rag.vectorCount} vector · source_id, version_id, article, clause, point, effective_date, status`,
     },
-    { label: 'Index vào Qdrant Shared KB', detail: `Hoàn tất ${formatDateTime(rag.indexedAt)}` },
+    {
+      label: 'Index vào Qdrant Shared KB',
+      detail: `Hoàn tất ${formatDateTime(rag.indexedAt)}`,
+    },
   ]
   return (
     <section className="paper p-5">
@@ -347,7 +402,11 @@ function RagStatus({
         <ul className="divide-border-subtle mt-3 divide-y text-sm">
           {steps.map((s) => (
             <li key={s.label} className="flex gap-2 py-2.5">
-              <Check size={16} aria-hidden="true" className="text-success mt-0.5 shrink-0" />
+              <Check
+                size={16}
+                aria-hidden="true"
+                className="text-success mt-0.5 shrink-0"
+              />
               <div>
                 <p className="text-fg-strong font-semibold">{s.label}</p>
                 <p className="text-fg-muted num text-caption">{s.detail}</p>
@@ -379,7 +438,9 @@ function RagStatus({
               />
             </label>
           )}
-          {retryError && <p className="text-danger break-words">{retryError}</p>}
+          {retryError && (
+            <p className="text-danger break-words">{retryError}</p>
+          )}
           <button
             type="button"
             disabled={busy || (needsDate && !effectiveFrom)}
@@ -399,5 +460,9 @@ function RagStatus({
 }
 
 function Empty({ children }: { children: ReactNode }) {
-  return <p className="paper text-fg-muted px-4 py-10 text-center text-sm">{children}</p>
+  return (
+    <p className="paper text-fg-muted px-4 py-10 text-center text-sm">
+      {children}
+    </p>
+  )
 }

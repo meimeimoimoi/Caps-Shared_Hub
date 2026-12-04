@@ -333,6 +333,60 @@ public sealed class AiChatHandlerTests
     }
 
     [Fact]
+    public async Task Delete_removes_owner_conversation_and_keeps_usage_detached()
+    {
+        var store = new Store();
+        var conversation = store.AddConversation(Owner, "Topic");
+        await SendHandler(store)
+            .HandleAsync(new(conversation.Id, Owner, "Question", Jan1, Dec31), default);
+        var handler = new DeleteConversation.DeleteConversationHandler(
+            store,
+            store,
+            store,
+            new FixedClock()
+        );
+
+        var ex = await Assert.ThrowsAsync<AppException>(() =>
+            handler.HandleAsync(new(conversation.Id, Stranger), default)
+        );
+        Assert.Equal(ErrorType.NotFound, ex.Type);
+        Assert.Single(store.Conversations);
+
+        await handler.HandleAsync(new(conversation.Id, Owner), default);
+
+        Assert.Empty(store.Conversations);
+        Assert.Empty(store.Messages);
+        var usage = Assert.Single(store.Usages);
+        Assert.Null(usage.ConversationId);
+        Assert.Null(usage.QuestionId);
+        Assert.True(store.Saved);
+    }
+
+    [Fact]
+    public async Task Delete_all_clears_only_owner_history_and_keeps_usage_detached()
+    {
+        var store = new Store();
+        var first = store.AddConversation(Owner, "First");
+        store.AddConversation(Owner, "Second");
+        var strangers = store.AddConversation(Stranger, "Other");
+        await SendHandler(store)
+            .HandleAsync(new(first.Id, Owner, "Question", Jan1, Dec31), default);
+
+        var deleted = await new DeleteAllConversations.DeleteAllConversationsHandler(
+            store,
+            store,
+            store,
+            new FixedClock()
+        ).HandleAsync(new(Owner), default);
+
+        Assert.Equal(2, deleted);
+        Assert.Equal(strangers.Id, Assert.Single(store.Conversations).Id);
+        Assert.Empty(store.Messages);
+        Assert.Null(Assert.Single(store.Usages).ConversationId);
+        Assert.True(store.Saved);
+    }
+
+    [Fact]
     public async Task Messages_and_citations_reject_strangers_and_deserialize_citations()
     {
         var store = new Store();
@@ -967,6 +1021,21 @@ public sealed class AiChatHandlerTests
             return Task.CompletedTask;
         }
 
+        public Task<IReadOnlyList<Conversation>> FindAllByUserForUpdateAsync(
+            Guid userId,
+            CancellationToken ct = default
+        ) =>
+            Task.FromResult<IReadOnlyList<Conversation>>(
+                Conversations.Where(c => c.UserId == userId).ToList()
+            );
+
+        // Mirrors the database cascade from conversation to its messages.
+        public void Remove(Conversation conversation)
+        {
+            Conversations.Remove(conversation);
+            Messages.RemoveAll(m => m.ConversationId == conversation.Id);
+        }
+
         Task<ChatMessage?> IChatMessageRepository.GetByIdAsync(Guid id, CancellationToken ct) =>
             Task.FromResult(Messages.SingleOrDefault(m => m.Id == id));
 
@@ -1020,6 +1089,24 @@ public sealed class AiChatHandlerTests
             Task.FromResult<IReadOnlyList<AiUsage>>(
                 Usages
                     .Where(u => u.QuestionId.HasValue && questionIds.Contains(u.QuestionId.Value))
+                    .ToList()
+            );
+
+        public Task<IReadOnlyList<AiUsage>> FindByConversationsAsync(
+            IReadOnlyCollection<Guid> conversationIds,
+            CancellationToken ct = default
+        ) =>
+            Task.FromResult<IReadOnlyList<AiUsage>>(
+                Usages
+                    .Where(u =>
+                        (
+                            u.ConversationId.HasValue
+                            && conversationIds.Contains(u.ConversationId.Value)
+                        )
+                        || Messages.Any(m =>
+                            m.Id == u.QuestionId && conversationIds.Contains(m.ConversationId)
+                        )
+                    )
                     .ToList()
             );
 

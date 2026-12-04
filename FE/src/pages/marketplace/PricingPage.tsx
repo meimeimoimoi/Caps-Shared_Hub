@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { Link } from 'react-router-dom'
-import { VideoBackground } from '@/components/auth/VideoBackground'
 import { PublicFooter } from '@/components/ui/layout/public-footer'
 import { useWorkspaceHome } from '@/features/auth/hooks/useWorkspaceHome'
 import { PublicNavigation } from '@/components/ui/layout/public-navigation'
@@ -22,7 +21,6 @@ export default function PricingPage() {
       <PublicNavigation appHref={workspace.appHref} customerLinks={workspace.customer} />
       <main id="main">
         <section className="ai-hero" aria-labelledby="ai-price-title">
-          <VideoBackground className="absolute motion-reduce:hidden" />
           <div className="ai-hero-shade" aria-hidden="true" />
           <div className="wrap">
             <div className="ai-hero-copy">

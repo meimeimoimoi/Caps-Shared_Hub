@@ -16,9 +16,11 @@
       "processing": "Transferring",
       "failed": "Transfer failed, will retry",
       "accountNeeded": "Another account needed",
-      "held": "Held for review",
-      "holding": "Transferable from {{date}}",
-      "waiting": "Awaiting transfer"
+      "held": "Paused for review",
+      "holding": "On hold until {{date}}",
+      "due": "Expected by {{date}}",
+      "waiting": "Awaiting transfer",
+      "needsVerifiedAccount": "Awaiting account verification"
     }
   },
   "incomeDemoNotice": "Sample figures for demo mode.",
@@ -528,7 +530,6 @@
   "detailsFor": "View details: {{title}}",
   "overdueStatus": "Overdue · {{status}}",
   "overdueDeadline": "Overdue: {{kind}}",
-  "dueSoon": "Due soon",
   "urgentCases_one": "{{count}} case needs action now",
   "urgentCases_other": "{{count}} cases need action now",
   "filteredBy": "Filtered by {{status}}",
@@ -922,6 +923,10 @@
       "UNVERIFIED": "Awaiting review",
       "VERIFIED": "Verified",
       "REJECTED": "Rejected"
-    }
+    },
+    "checkTitle": "Check the account number",
+    "checkBody": "The money goes to exactly this account. Check every digit and the holder name before saving.",
+    "edit": "Edit",
+    "confirmSave": "Correct, save the account"
   }
 }

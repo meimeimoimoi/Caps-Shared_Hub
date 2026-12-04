@@ -119,7 +119,7 @@
   },
   "expertise": {
     "cit": "Thuế thu nhập doanh nghiệp",
-    "finalization": "Quyết toán thuế",
+    "finalization": "Quyết toán thuế TNDN",
     "accounting": "Kế toán doanh nghiệp",
     "reporting": "Báo cáo tài chính",
     "audit": "Kiểm toán",
@@ -276,7 +276,7 @@
     "expertise": "Lĩnh vực chuyên môn",
     "expertiseRequired": "Lĩnh vực chuyên môn *",
     "required": "Bắt buộc",
-    "expertiseNote": "Lĩnh vực chỉ để giới thiệu chuyên môn của bạn. Dịch vụ bạn cung cấp sẽ đăng ký riêng sau khi hồ sơ đạt điều kiện tham gia (Gate 1).",
+    "expertiseNote": "Lĩnh vực chỉ để giới thiệu chuyên môn của bạn. Dịch vụ bạn cung cấp sẽ đăng ký riêng sau khi hồ sơ đạt điều kiện tham gia (Gate 1). Lĩnh vực Thuế thu nhập doanh nghiệp luôn được chọn vì dịch vụ hiện chỉ làm Thuế TNDN.",
     "cv": "Hồ sơ kinh nghiệm (CV)",
     "taxAccounting": "Kinh nghiệm thuế và kế toán",
     "none": "Chưa chọn",
@@ -430,7 +430,7 @@
     "missing": {
       "phone": "Số điện thoại",
       "yearsExperience": "Số năm kinh nghiệm",
-      "fields": "Ít nhất một lĩnh vực chuyên môn",
+      "fields": "Lĩnh vực Thuế thu nhập doanh nghiệp",
       "cv": "File CV",
       "legalEligibility": "Minh chứng năng lực pháp lý",
       "professionalQualification": "Chứng chỉ chuyên môn thuế",

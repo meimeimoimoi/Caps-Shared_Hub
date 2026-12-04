@@ -12,8 +12,6 @@ public sealed class ListPayoutsTests
     [InlineData("amount", false, "amount")]
     [InlineData("amount", true, "amount")]
     [InlineData("createdAt", false, "createdAt")]
-    [InlineData("unsupported", true, "due")]
-    [InlineData(null, true, "due")]
     public async Task Sorting_is_applied_to_the_repository_before_paging(
         string? requested,
         bool descending,
@@ -32,6 +30,47 @@ public sealed class ListPayoutsTests
         Assert.Equal(expected, repository.SortBy);
         Assert.Equal(descending, repository.Descending);
         Assert.Equal(25, page.Total);
+    }
+
+    // The deadline needs the working-day calendar: every match is loaded, ordered, then paged here
+    [Theory]
+    [InlineData("unsupported")]
+    [InlineData(null)]
+    public async Task By_deadline_the_earliest_sendable_order_comes_first(string? requested)
+    {
+        var now = new DateTimeOffset(2026, 12, 3, 9, 0, 0, TimeSpan.FromHours(7));
+        var lateExpert = Order(now.AddDays(-1), refund: false); // sendable from now + 6 days
+        var refund = Order(now, refund: true); // a client's refund: sendable at once
+        var oldExpert = Order(now.AddDays(-10), refund: false); // sendable since 3 days ago
+        var repository = new Payouts([lateExpert, refund, oldExpert]);
+
+        var page = await new ListPayoutsHandler(repository, WorkCalendar.WeekendsOnly).HandleAsync(
+            new(null, 1, 2, requested),
+            CancellationToken.None
+        );
+
+        Assert.Equal(0, repository.Skip);
+        Assert.Equal(int.MaxValue, repository.Take);
+        Assert.Equal([oldExpert.Id.ToString(), refund.Id.ToString()], page.Items.Select(x => x.Id));
+    }
+
+    private static PayoutTransaction Order(DateTimeOffset createdAt, bool refund)
+    {
+        var escrow = Escrow.Hold(Guid.NewGuid(), Guid.NewGuid(), 100_000, createdAt);
+        return refund
+            ? PayoutTransaction.ToClient(
+                Settlement.ForRefund(escrow, createdAt),
+                escrow.UserId,
+                null,
+                createdAt
+            )
+            : PayoutTransaction.ToExpert(
+                Settlement.ForRelease(escrow, 10, createdAt),
+                Guid.NewGuid(),
+                null,
+                null,
+                createdAt
+            );
     }
 
     // Advisor 2026-11-28: staff filter payouts by status, expert, time and amount
@@ -63,10 +102,10 @@ public sealed class ListPayoutsTests
         var repository = new Payouts();
         var expert = Guid.NewGuid();
 
-        var page = await new ListMyPayoutsHandler(repository).HandleAsync(
-            new(expert, 2, 10),
-            CancellationToken.None
-        );
+        var page = await new ListMyPayoutsHandler(
+            repository,
+            WorkCalendar.WeekendsOnly
+        ).HandleAsync(new(expert, 2, 10), CancellationToken.None);
 
         Assert.Equal(new PayoutFilter(null, expert), repository.Filter);
         Assert.Equal(10, repository.Skip);
@@ -82,14 +121,14 @@ public sealed class ListPayoutsTests
     public async Task An_oversized_page_is_rejected()
     {
         await Assert.ThrowsAnyAsync<Exception>(() =>
-            new ListMyPayoutsHandler(new Payouts()).HandleAsync(
+            new ListMyPayoutsHandler(new Payouts(), WorkCalendar.WeekendsOnly).HandleAsync(
                 new(Guid.NewGuid(), 1, 101),
                 CancellationToken.None
             )
         );
     }
 
-    private sealed class Payouts : IPayoutRepository
+    private sealed class Payouts(IReadOnlyList<PayoutTransaction>? rows = null) : IPayoutRepository
     {
         public PayoutFilter? Filter { get; private set; }
         public int Skip { get; private set; }
@@ -111,7 +150,7 @@ public sealed class ListPayoutsTests
             Take = take;
             SortBy = sortBy;
             Descending = descending;
-            return Task.FromResult<IReadOnlyList<PayoutTransaction>>([]);
+            return Task.FromResult(rows ?? []);
         }
 
         public Task<IReadOnlyList<PayoutTransaction>> ListUnsentAsync(CancellationToken ct) =>

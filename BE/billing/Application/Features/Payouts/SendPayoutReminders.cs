@@ -1,5 +1,6 @@
 using Caps.Billing.Application.Abstractions;
 using Caps.Billing.Application.Common;
+using Caps.Billing.Domain;
 using Caps.Common.Application;
 using Caps.Common.Domain;
 using Caps.Contracts;
@@ -28,6 +29,7 @@ public sealed class SendPayoutRemindersHandler(
     {
         var now = clock.GetUtcNow();
         var unsent = await payouts.ListUnsentAsync(ct);
+        var reminded = 0;
         foreach (var payout in unsent)
         {
             // No verified account: the deadline waits; the expert is reminded on days 7, 14 and 30
@@ -39,10 +41,12 @@ public sealed class SendPayoutRemindersHandler(
             )
             {
                 PayoutNotices.Enqueue(outbox, payout, now, "ACCOUNT_MISSING");
+                reminded++;
             }
         }
         var s = PayoutSummary.Of(unsent, now, calendar);
-        if (s.Overdue + s.DueSoon + s.Ready + s.WaitingForAccount + s.HeldPastReview > 0)
+        // A reminder day always leaves a summary row, which is how the job knows today is done
+        if (reminded + s.Overdue + s.DueSoon + s.Ready + s.WaitingForAccount + s.HeldPastReview > 0)
         {
             outbox.Enqueue(
                 new PayoutDigestEvent(
@@ -55,11 +59,35 @@ public sealed class SendPayoutRemindersHandler(
                     s.HeldPastReview,
                     s.AmountToSend,
                     await gateway.GetBalanceAsync(ct),
-                    now
+                    now,
+                    UrgentOrders(unsent, now)
                 ),
                 now
             );
         }
         await unitOfWork.SaveChangesAsync(ct);
     }
+
+    /// <summary>
+    /// Every sendable order, earliest deadline first (at most 20). The deadline is short (2 working days) and the
+    /// summary goes out once a day, so an order whose reminder time falls after this morning would otherwise first
+    /// appear the day it is due.
+    /// </summary>
+    private PayoutDigestItem[] UrgentOrders(
+        IEnumerable<PayoutTransaction> unsent,
+        DateTimeOffset now
+    ) =>
+        [
+            .. unsent
+                .Where(x => !x.IsHeld && x.DueAt(calendar) != null)
+                .OrderBy(x => x.DueAt(calendar))
+                .Take(20)
+                .Select(x => new PayoutDigestItem(
+                    x.Settlement?.ReviewCaseId,
+                    x.PayoutType,
+                    x.Amount,
+                    x.DueAt(calendar)!.Value,
+                    now > x.DueAt(calendar)
+                )),
+        ];
 }

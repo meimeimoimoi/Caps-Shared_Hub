@@ -49,10 +49,10 @@
   "table": {
     "ascending": "Ascending",
     "descending": "Descending",
-  "sort": "Sort by",
-  "sortAscending": "Sort {{column}} ascending",
-  "sortDescending": "Sort {{column}} descending"
-},
+    "sort": "Sort by",
+    "sortAscending": "Sort {{column}} ascending",
+    "sortDescending": "Sort {{column}} descending"
+  },
   "pagination": {
     "pageOf": "Page {{page}} / {{totalPages}}",
     "label": "Pagination",
@@ -193,6 +193,13 @@
       "statementDue": "A dispute's statement window ends soon. Send your statement and evidence before the administrator decides.",
       "disputeExtended": "The dispute decision is now due by {{at}}. The fee stays on hold until it is decided.",
       "disputeOverdue": "The dispute decision is taking longer than expected. The fee stays safely on hold until it is decided."
+    },
+    "refund": {
+      "RECORDED": "The case fee of {{amount}} VND will be refunded by bank transfer. Add a payout account on the Wallet page if you have none.",
+      "SUCCEEDED": "Shared Hub has transferred your refund of {{amount}} VND to your bank account.",
+      "FAILED": "The refund transfer of {{amount}} VND did not go through. Please check and give your bank account again on the Wallet page.",
+      "ACCOUNT_MISSING": "Your refund of {{amount}} VND is still waiting for you to add a bank account on the Wallet page.",
+      "ACCOUNT_REJECTED": "Account {{account}} was not verified: {{reason}}. Please give another bank account in your name on the Wallet page to receive the refund."
     }
   },
   "states": {

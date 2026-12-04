@@ -1,5 +1,6 @@
 import { useLocation } from 'react-router-dom'
 import {
+  ArrowLeft,
   ClipboardCheck,
   LayoutDashboard,
   Inbox,
@@ -17,6 +18,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { useCapabilities, type Capability } from '@/features/expert-context'
 import { useExpertDashboard } from '@/features/expert-dashboard/hooks/useExpertDashboard'
+import { useWorkspaceHome } from '@/features/auth/hooks/useWorkspaceHome'
 
 export function ExpertSidebar({
   close,
@@ -30,6 +32,8 @@ export function ExpertSidebar({
   const { t } = useTranslation('navigation')
   const { pathname } = useLocation()
   const { has } = useCapabilities()
+  // Applicants use their customer account here; until approved they still belong to the client app
+  const { customer } = useWorkspaceHome()
   // Counts like the admin sidebar; a new notification refetches the dashboard, so they stay current
   const dashboard = useExpertDashboard().data
   const work = dashboard?.queue.status === 'available' ? dashboard.queue.data.items : []
@@ -56,6 +60,21 @@ export function ExpertSidebar({
     }
   }
   const groups: SidebarGroup[] = [
+    ...(customer
+      ? [
+          {
+            id: 'back-to-client',
+            items: [
+              {
+                id: 'back-to-client',
+                to: '/dashboard',
+                label: t('backToClient'),
+                icon: <ArrowLeft size={18} />,
+              },
+            ],
+          },
+        ]
+      : []),
     {
       id: 'workspace',
       label: t('expertWork'),

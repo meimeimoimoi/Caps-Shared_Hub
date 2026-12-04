@@ -1,14 +1,15 @@
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plus, Trash2 } from 'lucide-react'
+import { Landmark, Plus, Trash2 } from 'lucide-react'
 import { Modal } from '@/components/ui/feedback/modal'
+import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { Toast } from '@/components/ui/feedback/toast'
 import { BANKS, MAX_ACCOUNTS } from '../constants'
 import { useBankAccounts } from '../hooks/useBankAccounts'
 import type { BankAccount, NewBankAccount } from '../types'
 
 const inputCls =
-  'border-border-control rounded-control shadow-control bg-paper h-control w-full border px-3 text-base font-normal'
+  'border-border-control rounded-lg bg-paper h-control w-full border px-3 text-base font-normal focus:border-fg-strong focus:outline-none!'
 
 // Staff verify each account once; payouts only go to VERIFIED ones
 const STATUS_CLASS: Record<BankAccount['status'], string> = {
@@ -187,10 +188,13 @@ function AddBankAccountDialog({
   const [isDefault, setIsDefault] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Money goes to this number: show it back once before saving, like a bank app does
+  const [checking, setChecking] = useState(false)
 
   const submit = () => {
     const bank = BANKS.find((b) => b.bin === bankBin)
     if (!bank) return setError(t('bankAccounts.pickBank'))
+    if (!checking) return setChecking(true)
     setBusy(true)
     setError(null)
     onSave({
@@ -206,84 +210,122 @@ function AddBankAccountDialog({
 
   return (
     <Modal
-      title={t('bankAccounts.addTitle')}
+      title={
+        checking ? t('bankAccounts.checkTitle') : t('bankAccounts.addTitle')
+      }
+      size="md"
+      bodyClassName="hide-scrollbar [&_h2]:font-sans [&_h2]:font-semibold"
+      preventClose={busy}
       onClose={onClose}
       onSubmit={submit}
       footer={
         <>
           <button
             type="button"
-            onClick={onClose}
-            className="btn btn-press btn-secondary"
+            onClick={checking ? () => setChecking(false) : onClose}
+            disabled={busy}
+            className="btn btn-press btn-secondary h-9! min-h-9! px-3! text-sm!"
           >
-            {t('bankAccounts.cancel')}
+            {checking ? t('bankAccounts.edit') : t('bankAccounts.cancel')}
           </button>
           <button
             type="submit"
-            disabled={busy}
-            className="btn btn-press btn-primary"
+            disabled={busy || !bankBin}
+            className="btn btn-press btn-primary h-9! min-h-9! px-3! text-sm!"
           >
-            {busy ? t('bankAccounts.saving') : t('bankAccounts.save')}
+            {busy
+              ? t('bankAccounts.saving')
+              : checking
+                ? t('bankAccounts.confirmSave')
+                : t('bankAccounts.save')}
           </button>
         </>
       }
     >
-      <div className="space-y-4">
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          {t('bankAccounts.bank')}
-          <select
-            required
+      {checking ? (
+        <div className="space-y-4">
+          <p className="text-sm">{t('bankAccounts.checkBody')}</p>
+          <dl className="rounded-control bg-sunken grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 p-4 text-sm">
+            <dt className="text-fg-muted">{t('bankAccounts.bank')}</dt>
+            <dd className="text-fg-strong font-semibold">
+              {BANKS.find((b) => b.bin === bankBin)?.name}
+            </dd>
+            <dt className="text-fg-muted">{t('bankAccounts.accountNumber')}</dt>
+            <dd className="num text-fg-strong text-base font-semibold tracking-wider">
+              {accountNumber.replace(/[\s-]/g, '')}
+            </dd>
+            <dt className="text-fg-muted">{t('bankAccounts.holder')}</dt>
+            <dd className="text-fg-strong font-semibold">{holder.trim()}</dd>
+          </dl>
+          {error && (
+            <p
+              role="alert"
+              className="bg-danger-soft text-danger rounded-lg px-3 py-2 text-sm"
+            >
+              {error}
+            </p>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-5 pt-2">
+          <CustomSelect
+            inlineMenu
+            className="[&>span:first-child]:mb-1.5 [&>span:first-child]:block [&>span:first-child]:text-sm [&>span:first-child]:font-semibold"
+            label={t('bankAccounts.bank')}
+            placeholder={t('bankAccounts.pickBank')}
             value={bankBin}
-            onChange={(e) => setBankBin(e.target.value)}
-            className={inputCls}
-          >
-            <option value="" disabled>
-              {t('bankAccounts.pickBank')}
-            </option>
-            {BANKS.map((b) => (
-              <option key={b.bin} value={b.bin}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          {t('bankAccounts.accountNumber')}
-          <input
-            required
-            inputMode="numeric"
-            pattern="[0-9 \-]{6,24}"
-            value={accountNumber}
-            onChange={(e) => setAccountNumber(e.target.value)}
-            className={`${inputCls} num`}
+            onChange={(value) => {
+              setBankBin(value)
+              setError(null)
+            }}
+            options={BANKS.map(({ bin, name }) => ({
+              value: bin,
+              label: name,
+            }))}
+            disabled={busy}
+            triggerLeading={<Landmark size={16} aria-hidden="true" />}
           />
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          {t('bankAccounts.holder')}
-          <input
-            required
-            maxLength={128}
-            value={holder}
-            onChange={(e) => setHolder(e.target.value)}
-            className={inputCls}
-          />
-        </label>
-        {!first && (
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            {t('bankAccounts.accountNumber')}
             <input
-              type="checkbox"
-              checked={isDefault}
-              onChange={(e) => setIsDefault(e.target.checked)}
+              required
+              inputMode="numeric"
+              pattern="[0-9 \-]{6,24}"
+              value={accountNumber}
+              onChange={(e) => setAccountNumber(e.target.value)}
+              className={`${inputCls} num`}
             />
-            {t('bankAccounts.makeDefault')}
           </label>
-        )}
-        {error && (
-          <p role="alert" className="text-danger text-sm">
-            {error}
-          </p>
-        )}
-      </div>
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            {t('bankAccounts.holder')}
+            <input
+              required
+              maxLength={128}
+              value={holder}
+              onChange={(e) => setHolder(e.target.value)}
+              className={inputCls}
+            />
+          </label>
+          {!first && (
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={isDefault}
+                onChange={(e) => setIsDefault(e.target.checked)}
+              />
+              {t('bankAccounts.makeDefault')}
+            </label>
+          )}
+          {error && (
+            <p
+              role="alert"
+              className="bg-danger-soft text-danger rounded-lg px-3 py-2 text-sm"
+            >
+              {error}
+            </p>
+          )}
+        </div>
+      )}
     </Modal>
   )
 }

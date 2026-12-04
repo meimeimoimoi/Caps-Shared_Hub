@@ -24,11 +24,14 @@ public sealed class ExpertPayoutNoticeConsumer(
 {
     public const string Type = "EXPERT_PAYOUT_NOTICE";
     public const string IncomePath = "/expert/income";
+    public const string WalletPath = "/wallet";
 
     public async Task Consume(ConsumeContext<ExpertPayoutNoticeEvent> context)
     {
         var m = context.Message;
         var ct = context.CancellationToken;
+        // A client's refund points at their wallet, where they add the account and follow the transfer
+        var path = m.PayoutType == "USER_REFUND" ? WalletPath : IncomePath;
         var notification = await db.Notifications.FirstOrDefaultAsync(
             x => x.SourceEventId == m.Id,
             ct
@@ -42,7 +45,8 @@ public sealed class ExpertPayoutNoticeConsumer(
                     amount = m.Amount,
                     change = m.Change,
                     transferableFrom = m.TransferableFrom,
-                    link = IncomePath,
+                    payoutType = m.PayoutType,
+                    link = path,
                 }
             );
             notification = UserNotification.Create(m.ExpertUserId, m.Id, Type, data, m.OccurredAt);
@@ -50,7 +54,8 @@ public sealed class ExpertPayoutNoticeConsumer(
             await db.SaveChangesAsync(ct);
             await push.CreatedAsync(notification, ct);
         }
-        if (notification.EmailSentAt != null || m.Email == null)
+        // The expert texts do not fit a client; a refund's email went out with the case ending
+        if (notification.EmailSentAt != null || m.Email == null || m.PayoutType == "USER_REFUND")
             return;
 
         var content = ExpertDecisionEmailTemplate.Build(m, links.Value.Link(IncomePath));

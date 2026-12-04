@@ -66,7 +66,7 @@
   "availability": "Accepting work",
   "income": "Income",
   "publicProfile": "Public profile",
-  "workspaces": "Workspaces",
+  "workspaces": "My drafts",
   "templates": "Templates",
   "aiAssistant": "AI Assistant",
   "dashboard": "Overview",
@@ -83,9 +83,10 @@
     "draftHistory": "Version history"
   },
   "cases": "Review cases",
-  "wallet": "Wallet & credit",
+  "wallet": "Wallet & credits",
   "account": "Account",
   "accountGroup": "Account",
   "draftingGroup": "Drafting",
-  "expertsGroup": "Experts"
+  "reviewGroup": "Review",
+  "backToClient": "Back to customer home"
 }

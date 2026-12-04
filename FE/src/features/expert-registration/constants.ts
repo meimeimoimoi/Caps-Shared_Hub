@@ -78,6 +78,8 @@ export const expertiseOptions = [
   'Audit',
   'Tax advisory',
 ] as const
+/** Field every applicant declares: the MVP service covers corporate income tax only. */
+export const requiredExpertise = 'Corporate income tax'
 const expertiseKeys = {
   'Corporate income tax': 'expertise.cit',
   'Tax finalization': 'expertise.finalization',
