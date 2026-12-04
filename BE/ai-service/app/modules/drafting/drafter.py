@@ -67,29 +67,55 @@ _INJECTION_QUERY_MARKERS = (
 )
 
 
+MAX_DRAFT_RETRIEVAL_QUERY_CHARS = 1500
+
+
+def _join_within_budget(parts: list[str], max_chars: int) -> str:
+    """Join unique non-empty segments with ' | ' while staying within max_chars."""
+    selected: list[str] = []
+    total = 0
+    for part in dict.fromkeys(parts):
+        if not part:
+            continue
+        sep_len = 3 if selected else 0
+        if total + sep_len + len(part) <= max_chars:
+            selected.append(part)
+            total += sep_len + len(part)
+        elif not selected:
+            selected.append(part[:max_chars].rstrip())
+            break
+    return " | ".join(selected)
+
+
 def build_draft_retrieval_query(snapshot_data: dict, template_schema: Any, template_context: Any = None) -> str:
-    """Build a Vietnamese semantic query from the template's declared topics, its labels and clean descriptive snapshot fields."""
-    parts: list[str] = [
+    """Build a bounded Vietnamese semantic query from template topics, snapshot text, and schema labels."""
+    priority_parts: list[str] = [
         "Quy định pháp luật thuế thu nhập doanh nghiệp TNDN thuế suất phương pháp tính thuế thu nhập tính thuế doanh thu chi phí được trừ quyết toán thuế"
     ]
     # Declared topics lead, so the governing clauses come back even when the user typed only figures
     if template_context is not None:
-        parts.extend(t.strip() for t in template_context.topics if t and t.strip())
+        priority_parts.extend(t.strip() for t in template_context.topics if t and t.strip())
         if template_context.name and template_context.name.strip():
-            parts.append(template_context.name.strip())
+            priority_parts.append(template_context.name.strip())
     tax_focus_keys = (
         TAX_AMOUNT_KEYS | TAX_RATE_KEYS | TAXABLE_INCOME_KEYS | ASSESSABLE_INCOME_KEYS | PROFIT_BEFORE_TAX_KEYS
     )
     needs_tax_rate_focus = False
 
-    for field in extract_template_fields(template_schema):
+    fields = extract_template_fields(template_schema)
+    populated_field_parts: list[str] = []
+    other_field_parts: list[str] = []
+    for field in fields:
         if field_lookup_key(field) in tax_focus_keys:
             needs_tax_rate_focus = True
+        has_value = isinstance(snapshot_data, dict) and is_non_empty_value(lookup_field_value(snapshot_data, field))
+        target = populated_field_parts if has_value else other_field_parts
         for key in ("label", "title", "group"):
             val = field.get(key)
             if isinstance(val, str) and val.strip():
-                parts.append(val.strip())
+                target.append(val.strip())
 
+    snapshot_parts: list[str] = []
     if isinstance(snapshot_data, dict):
         for key, val in snapshot_data.items():
             if canonical_key(key) in tax_focus_keys:
@@ -99,12 +125,14 @@ def build_draft_retrieval_query(snapshot_data: dict, template_schema: Any, templ
                 if cleaned and not cleaned.isdigit() and not is_instruction_text(cleaned) and not any(
                     m in cleaned.lower() for m in _INJECTION_QUERY_MARKERS
                 ):
-                    parts.append(cleaned)
+                    snapshot_parts.append(cleaned)
 
     if needs_tax_rate_focus:
         # Search wording only: the rates themselves are read from the clause that comes back.
-        parts.append("thuế suất thuế thu nhập doanh nghiệp theo doanh thu năm cách tính thuế TNDN phải nộp")
-    return " | ".join(dict.fromkeys(parts))
+        priority_parts.append("thuế suất thuế thu nhập doanh nghiệp theo doanh thu năm cách tính thuế TNDN phải nộp")
+
+    ordered_parts = priority_parts + snapshot_parts + populated_field_parts + other_field_parts
+    return _join_within_budget(ordered_parts, MAX_DRAFT_RETRIEVAL_QUERY_CHARS)
 
 
 def draft_rate_revenue(snapshot_data: dict, template_schema: Any) -> float | None:
