@@ -56,8 +56,12 @@ public sealed class UploadDocumentRequest
     [Required, MaxLength(2000)]
     public string Title { get; init; } = "";
 
+    [Required]
     public DateOnly? IssuedDate { get; init; }
+
+    [Required]
     public DateOnly? EffectiveFrom { get; init; }
+
     public DateOnly? EffectiveTo { get; init; }
 
     public UploadDocumentCommand ToCommand(Guid userId, byte[] content) =>
