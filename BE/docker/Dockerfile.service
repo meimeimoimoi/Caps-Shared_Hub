@@ -31,6 +31,14 @@ RUN dotnet publish "${PROJECT}" -c Release -o /app/publish /p:UseAppHost=false
 
 FROM base AS final
 WORKDIR /app
+# Opt-in for services that turn DOCX templates into PDF (workflow): headless LibreOffice Writer plus
+# Times New Roman-compatible fonts with Vietnamese glyphs. Without it the service falls back to a plain PDF layout.
+ARG INSTALL_LIBREOFFICE=false
+RUN if [ "$INSTALL_LIBREOFFICE" = "true" ]; then \
+      apt-get update \
+      && apt-get install -y --no-install-recommends libreoffice-writer-nogui fonts-liberation fonts-dejavu-core \
+      && rm -rf /var/lib/apt/lists/*; \
+    fi
 COPY --from=publish /app/publish .
 # Exec form cannot expand ARG/ENV, and a shell entrypoint (dash) drops env vars with '-' in their names
 # (e.g. ReverseProxy__Clusters__auth-cluster__...). Link the assembly to a fixed name at build time instead.
