@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plus, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { Modal } from '@/components/ui/feedback/modal'
 import { Toast } from '@/components/ui/feedback/toast'
 import { BANKS, MAX_ACCOUNTS } from '../constants'
@@ -22,6 +22,7 @@ export function BankAccountsSection() {
   const { t } = useTranslation('expert')
   const { accounts, isLoading, error, add, remove } = useBankAccounts()
   const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState<BankAccount | null>(null)
   const [removing, setRemoving] = useState<BankAccount | null>(null)
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
@@ -97,7 +98,17 @@ export function BankAccountsSection() {
                     <p className="text-danger mt-1">{a.rejectionReason}</p>
                   )}
                 </td>
-                <td className="text-right">
+                <td className="text-right whitespace-nowrap">
+                  <button
+                    type="button"
+                    className="ep-button mr-2"
+                    onClick={() => setEditing(a)}
+                    aria-label={t('bankAccounts.editLabel', {
+                      account: `${a.bankName} ${a.accountLast4}`,
+                    })}
+                  >
+                    <Pencil size={14} aria-hidden="true" />
+                  </button>
                   <button
                     type="button"
                     className="ep-button"
@@ -136,6 +147,23 @@ export function BankAccountsSection() {
           }
         />
       )}
+      {editing && (
+        <AddBankAccountDialog
+          first={false}
+          editing={editing}
+          onClose={() => setEditing(null)}
+          // Billing has no update endpoint: link the new details, then unlink the old account.
+          // Adding first means a failed save never loses the account that still receives payouts.
+          onSave={(input) =>
+            add({ ...input, isDefault: editing.isDefault || input.isDefault })
+              .then(() => remove(editing.id))
+              .then(() => {
+                setEditing(null)
+                setToast(t('bankAccounts.updated'))
+              })
+          }
+        />
+      )}
       {removing && (
         <Modal
           title={t('bankAccounts.removeTitle', {
@@ -171,19 +199,22 @@ export function BankAccountsSection() {
 
 function AddBankAccountDialog({
   first,
+  editing,
   onClose,
   onSave,
 }: {
   /** The first account is always the default */
   first: boolean
+  /** Prefills the form; the full number is never sent back, so it is typed again */
+  editing?: BankAccount
   onClose: () => void
   /** Rejects with the message to show */
   onSave: (input: NewBankAccount) => Promise<unknown>
 }) {
   const { t } = useTranslation('expert')
-  const [bankBin, setBankBin] = useState('')
+  const [bankBin, setBankBin] = useState(editing?.bankBin ?? '')
   const [accountNumber, setAccountNumber] = useState('')
-  const [holder, setHolder] = useState('')
+  const [holder, setHolder] = useState(editing?.accountHolderName ?? '')
   const [isDefault, setIsDefault] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -210,7 +241,11 @@ function AddBankAccountDialog({
   return (
     <Modal
       title={
-        checking ? t('bankAccounts.checkTitle') : t('bankAccounts.addTitle')
+        checking
+          ? t('bankAccounts.checkTitle')
+          : editing
+            ? t('bankAccounts.editTitle')
+            : t('bankAccounts.addTitle')
       }
       onClose={onClose}
       onSubmit={submit}
@@ -231,7 +266,11 @@ function AddBankAccountDialog({
             {busy
               ? t('bankAccounts.saving')
               : checking
-                ? t('bankAccounts.confirmSave')
+                ? editing?.status === 'VERIFIED'
+                  ? t('bankAccounts.reverify')
+                  : editing
+                    ? t('bankAccounts.confirm')
+                    : t('bankAccounts.confirmSave')
                 : t('bankAccounts.save')}
           </button>
         </>
