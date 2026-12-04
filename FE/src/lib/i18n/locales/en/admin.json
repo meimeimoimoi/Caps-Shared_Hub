@@ -29,6 +29,7 @@
     "operations": "Operations",
     "complaints": "Complaints",
     "payouts": "Payouts",
+    "bankAccounts": "Payout account verification",
     "refundAccounts": "Refund accounts",
     "pricing": "Pricing Framework",
     "system": "System",
@@ -1948,6 +1949,7 @@
       "channelAvailable": "The payOS payout channel is active; send it through payOS."
     },
     "manual": {
+      "qr": "VietQR code: scan with a banking app to prefill account, amount and note",
       "info": "View transfer details",
       "confirm": "Confirm transferred",
       "fail": "Report failed transfer",

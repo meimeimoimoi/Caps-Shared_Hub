@@ -18,7 +18,6 @@ import type { ReviewCase, TaskCode } from '../types'
 import { Countdown, Deadline, FilePicker } from './CaseUi'
 import { CaseAttachments, EvidenceUpload } from './CaseAttachments'
 import { useAuthStore } from '@/features/auth'
-import { CaseRefundStatus } from '@/features/payouts/components/MyRefundsSection'
 import { caseText, evidenceOpen, fieldClass, useCaseFormat } from '../ui'
 
 const TASKS: TaskCode[] = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6']
