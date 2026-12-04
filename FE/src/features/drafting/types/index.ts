@@ -146,6 +146,8 @@ export interface RequestContext {
   scope: string
   workspaceId?: string
   snapshotId?: string
+  /** Template version the caller already knows, so the HTTP adapter skips re-reading the workspace */
+  templateVersionId?: string
   scenario: string
   signal?: AbortSignal
 }

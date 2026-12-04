@@ -161,6 +161,8 @@ export function CasePanel({
       const expired = k === 'CANCELLED_UNPAID' && !c.expertWithdrew
       const rebookParams = c.rebook
         ? new URLSearchParams({
+            // Same service and document, so only the expert and the payment are left to choose
+            ...(c.rebook.service ? { service: c.rebook.service } : {}),
             document: c.rebook.document,
             draftVersion: c.rebook.draftVersion,
           }).toString()
@@ -195,6 +197,7 @@ export function CasePanel({
               {t('live.declineReason', { reason: c.declineReason })}
             </Body>
           )}
+          {c.live && <CaseRefundStatus caseId={c.id} />}
           {/* Its own line: next to the verdict text it read as part of the sentence */}
           <div className="flex flex-wrap gap-2">
             {/* An unpaid case goes back to the same expert; any other link keeps the document for the next booking */}
