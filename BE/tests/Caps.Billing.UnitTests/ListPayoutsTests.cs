@@ -102,10 +102,10 @@ public sealed class ListPayoutsTests
         var repository = new Payouts();
         var expert = Guid.NewGuid();
 
-        var page = await new ListMyPayoutsHandler(repository).HandleAsync(
-            new(expert, 2, 10),
-            CancellationToken.None
-        );
+        var page = await new ListMyPayoutsHandler(
+            repository,
+            WorkCalendar.WeekendsOnly
+        ).HandleAsync(new(expert, 2, 10), CancellationToken.None);
 
         Assert.Equal(new PayoutFilter(null, expert), repository.Filter);
         Assert.Equal(10, repository.Skip);
@@ -121,7 +121,7 @@ public sealed class ListPayoutsTests
     public async Task An_oversized_page_is_rejected()
     {
         await Assert.ThrowsAnyAsync<Exception>(() =>
-            new ListMyPayoutsHandler(new Payouts()).HandleAsync(
+            new ListMyPayoutsHandler(new Payouts(), WorkCalendar.WeekendsOnly).HandleAsync(
                 new(Guid.NewGuid(), 1, 101),
                 CancellationToken.None
             )

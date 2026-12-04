@@ -16,9 +16,11 @@
       "processing": "Đang chuyển",
       "failed": "Chuyển lỗi, sẽ thử lại",
       "accountNeeded": "Cần tài khoản khác",
-      "held": "Tạm giữ để rà soát",
-      "holding": "Chuyển được từ {{date}}",
-      "waiting": "Chờ chuyển khoản"
+      "held": "Tạm dừng để rà soát",
+      "holding": "Tạm giữ đến {{date}}",
+      "due": "Dự kiến nhận trước {{date}}",
+      "waiting": "Đang chờ chuyển khoản",
+      "needsVerifiedAccount": "Chờ xác minh tài khoản"
     }
   },
   "incomeDemoNotice": "Số liệu minh họa dành cho chế độ demo.",

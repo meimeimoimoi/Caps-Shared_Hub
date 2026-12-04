@@ -88,6 +88,7 @@ public sealed record PayoutHistoryResponse(
 
 /// <summary>
 /// A payout as its recipient sees it: no staff notes, provider errors or hold reason, only that it is held.
+/// DueAt is when staff must have sent it (2 working days after it became ready); null until a verified account exists.
 /// </summary>
 public sealed record MyPayoutResponse(
     string Id,
@@ -101,10 +102,11 @@ public sealed record MyPayoutResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset TransferableFrom,
     DateTimeOffset? CompletedAt,
-    string? BankRef = null
+    string? BankRef = null,
+    DateTimeOffset? DueAt = null
 )
 {
-    public static MyPayoutResponse From(PayoutTransaction x) =>
+    public static MyPayoutResponse From(PayoutTransaction x, WorkCalendar calendar) =>
         new(
             x.Id.ToString(),
             x.Settlement?.ReviewCaseId.ToString(),
@@ -120,7 +122,8 @@ public sealed record MyPayoutResponse(
             // What the client gives their bank to trace a sent transfer
             x.Status == PayoutStatus.Succeeded
                 ? x.ProviderRef
-                : null
+                : null,
+            x.DueAt(calendar)
         );
 }
 
