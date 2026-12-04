@@ -26,7 +26,7 @@ import {
 import { NotificationsPanel } from '../../features/expert-dashboard/components/NotificationsPanel'
 import { ReviewTrendChart } from '../../features/expert-dashboard/components/ReviewTrendChart'
 import { WorkloadDistribution } from '../../features/expert-dashboard/components/WorkloadDistribution'
-import type { QueueFilter } from '../../features/expert-dashboard/components/OverviewQueue'
+import type { QueueFilter } from '../../features/expert-dashboard/types'
 import { OverviewReadiness } from '../../features/expert-dashboard/components/OverviewReadiness'
 import { OverviewActivity } from '../../features/expert-dashboard/components/OverviewActivity'
 import { ApiError } from '@/lib/api-client'

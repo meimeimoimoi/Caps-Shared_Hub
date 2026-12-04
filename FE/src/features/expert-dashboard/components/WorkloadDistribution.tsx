@@ -6,7 +6,7 @@ import {
   ExpertPanelFooter,
 } from './ExpertPanel'
 import type { DashboardDto, WorkStatus } from '../types'
-import type { QueueFilter } from './OverviewQueue'
+import type { QueueFilter } from '../types'
 import { DashboardSectionState } from './DashboardSectionState'
 
 export function WorkloadDistribution({
