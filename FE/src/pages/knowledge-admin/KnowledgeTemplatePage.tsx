@@ -20,7 +20,7 @@ import {
 import { useManagedTemplate } from '../../features/knowledgeAdmin-templates/hooks/useTemplates'
 import { TemplatePreview } from '../../features/knowledgeAdmin-templates/components/TemplatePreview'
 
-/* Chi tiết template: cấu trúc trường theo phiên bản (bên trái), trạng thái + lịch sử phiên bản (bên phải) */
+/* Chi tiết mẫu: cấu trúc trường theo phiên bản (bên trái), trạng thái + lịch sử phiên bản (bên phải) */
 export default function KnowledgeTemplatePage() {
   const id = useParams().id!
   const nav = useKnowledgeNav()
@@ -35,7 +35,7 @@ export default function KnowledgeTemplatePage() {
   const clearToast = useCallback(() => setToast(null), [])
   const listLink = (
     <Link to="/knowledge/templates" className="hover:text-fg-strong">
-      Template
+      Mẫu văn bản
     </Link>
   )
   const layout = {
@@ -52,11 +52,7 @@ export default function KnowledgeTemplatePage() {
         ) : (
           <EmptyState
             tone="error"
-            title={
-              error
-                ? 'Không tải được template'
-                : `Không tìm thấy template ${id}`
-            }
+            title={error ? 'Không tải được mẫu' : `Không tìm thấy mẫu ${id}`}
             actions={
               <Link
                 to="/knowledge/templates"
@@ -234,8 +230,8 @@ export default function KnowledgeTemplatePage() {
             </h2>
             <p className="text-fg-muted mt-2 text-sm">
               {active
-                ? 'Người dùng đang chọn được template này khi soạn nháp.'
-                : 'Người dùng không tạo được bản nháp mới từ template này.'}{' '}
+                ? 'Người dùng đang chọn được mẫu này khi soạn nháp.'
+                : 'Người dùng không tạo được bản nháp mới từ mẫu này.'}{' '}
               <span className="num">{totalWorkspaces}</span> bản nháp đang dùng.
             </p>
             {missingFile && (
@@ -248,7 +244,7 @@ export default function KnowledgeTemplatePage() {
               <p role="status" className="text-warning mt-3 text-sm">
                 v{current.version} chưa có file mẫu. Để bổ sung, vào{' '}
                 <Link to="/knowledge/templates/new" className="underline">
-                  Tạo template
+                  Tạo mẫu
                 </Link>{' '}
                 và nhập mã {template.code} để tạo bản nháp mới kèm file.
               </p>
@@ -262,7 +258,7 @@ export default function KnowledgeTemplatePage() {
                 active ? 'btn-secondary' : 'btn-primary'
               )}
             >
-              {active ? 'Tạm ngưng template' : `${activateLabel} template`}
+              {active ? 'Tạm ngưng mẫu' : `${activateLabel} mẫu`}
             </button>
             {template.draftPending && (
               <button
@@ -386,7 +382,7 @@ export default function KnowledgeTemplatePage() {
       )}
       {confirming && (
         <Modal
-          title={active ? 'Tạm ngưng template?' : `${activateLabel} template?`}
+          title={active ? 'Tạm ngưng mẫu?' : `${activateLabel} mẫu?`}
           description={
             active
               ? `Người dùng sẽ không tạo được bản nháp mới từ "${template.title}". ${totalWorkspaces} bản nháp đang dùng vẫn tiếp tục bình thường.`
@@ -410,8 +406,8 @@ export default function KnowledgeTemplatePage() {
                     .then(() =>
                       setToast(
                         active
-                          ? 'Đã tạm ngưng template'
-                          : `Đã ${activateLabel.toLowerCase()} template`
+                          ? 'Đã tạm ngưng mẫu'
+                          : `Đã ${activateLabel.toLowerCase()} mẫu`
                       )
                     )
                     .catch((e: Error) => setToast(e.message))

@@ -14,6 +14,30 @@ public sealed class AiUsageRepository(WorkflowDbContext dbContext) : IAiUsageRep
         await _aiUsages.AddAsync(usage, ct);
     }
 
+    public async Task<IReadOnlyList<AiUsage>> FindByConversationsAsync(
+        IReadOnlyCollection<Guid> conversationIds,
+        CancellationToken ct = default
+    )
+    {
+        if (conversationIds.Count == 0)
+        {
+            return [];
+        }
+
+        // Also matches records that only point at one of the conversations' messages.
+        return await _aiUsages
+            .Where(u =>
+                (u.ConversationId.HasValue && conversationIds.Contains(u.ConversationId.Value))
+                || (
+                    u.QuestionId.HasValue
+                    && dbContext.ChatMessages.Any(m =>
+                        m.Id == u.QuestionId.Value && conversationIds.Contains(m.ConversationId)
+                    )
+                )
+            )
+            .ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<AiUsage>> FindByQuestionIdsAsync(
         IReadOnlyCollection<Guid> questionIds,
         CancellationToken ct = default

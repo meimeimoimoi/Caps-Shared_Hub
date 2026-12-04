@@ -36,7 +36,7 @@ export type TemplateIssue = {
 export function templateIssues(input: NewTemplateInput): TemplateIssue[] {
   const issues: TemplateIssue[] = []
   if (!input.code.trim())
-    issues.push({ message: 'Nhập mã template.', target: 'code' })
+    issues.push({ message: 'Nhập mã mẫu.', target: 'code' })
   if (
     !Number.isInteger(input.taxYear) ||
     input.taxYear < 2000 ||
@@ -44,9 +44,9 @@ export function templateIssues(input: NewTemplateInput): TemplateIssue[] {
   )
     issues.push({ message: 'Nhập năm tính thuế của mẫu.', target: 'taxYear' })
   if (!input.title.trim())
-    issues.push({ message: 'Nhập tên template.', target: 'title' })
+    issues.push({ message: 'Nhập tên mẫu.', target: 'title' })
   if (!input.category)
-    issues.push({ message: 'Chọn nhóm template.', target: 'category' })
+    issues.push({ message: 'Chọn nhóm mẫu.', target: 'category' })
   if (input.fields.length === 0)
     issues.push({
       message: 'Thêm ít nhất một trường người dùng cần nhập.',

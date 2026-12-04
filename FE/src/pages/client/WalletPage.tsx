@@ -64,7 +64,7 @@ export default function WalletPage() {
   return (
     <>
       <div className="flex items-center gap-2">
-        <h1 className="text-h1 font-serif">{t('nav.wallet')}</h1>
+        <h1 className="text-2xl leading-tight font-serif">{t('nav.wallet')}</h1>
         <HelpTip label={t('nav.wallet')}>{t('wallet.lead')}</HelpTip>
       </div>
 
@@ -74,18 +74,21 @@ export default function WalletPage() {
       >
         <div>
           <p className="eyebrow">{t('wallet.available')}</p>
-          <p className="num text-fg-strong mt-1 text-[3rem] leading-none font-semibold tracking-tight">
-            {wallet ? number(wallet.balance) : '—'}
+          {/* The unit sits beside the figure once, instead of repeating the number on a second line */}
+          <p className="text-fg-strong mt-2 flex items-baseline gap-2">
+            <span className="num text-[2.5rem] leading-none font-semibold tracking-tight">
+              {wallet ? number(wallet.balance) : '—'}
+            </span>
+            {wallet && (
+              <span className="text-fg-muted text-sm font-medium">
+                {t('wallet.unitLabel')}
+              </span>
+            )}
           </p>
-          {wallet && (
-            <p className="text-fg-muted mt-1 text-sm">
-              {t('wallet.unit', { count: wallet.balance })}
-            </p>
-          )}
           <button
             type="button"
             onClick={() => setTopupAmount(0)}
-            className="btn btn-press btn-primary mt-4"
+            className="btn btn-press btn-primary mt-5 !h-10 !px-4 !text-sm"
           >
             {t('wallet.topup.open')}
           </button>
@@ -95,14 +98,11 @@ export default function WalletPage() {
             <p className="eyebrow">{t('wallet.held')}</p>
             <HelpTip label={t('wallet.held')}>{t('wallet.heldHint')}</HelpTip>
           </div>
-          <p className="num text-fg-strong text-h2 mt-1 font-semibold">
+          <p className="num text-fg-strong mt-2 text-xl font-semibold">
             {wallet ? t('wallet.unit', { count: wallet.held }) : '—'}
           </p>
         </div>
       </section>
-
-      {/* Case fees are paid by bank; the account to refund to is asked for only once there is a refund */}
-      {!isExpertDemo && <MyRefundsSection />}
 
       <div className="mt-10 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-10">
@@ -122,8 +122,9 @@ export default function WalletPage() {
                       p.recommended && 'ring-indicator ring-2'
                     )}
                   >
+                    {/* Localized from the credit count: the admin fixture name is Vietnamese only */}
                     <p className="text-fg-strong flex items-center justify-between gap-2 font-semibold">
-                      {p.name}
+                      {t('wallet.packageName', { count: p.credits })}
                       {p.recommended && (
                         <span className="text-accent-text text-caption font-bold uppercase">
                           {t('wallet.recommended')}
@@ -405,8 +406,8 @@ export default function WalletPage() {
                       className="hover:text-accent-text flex justify-between gap-4"
                     >
                       <span className="min-w-0">
-                        <span className="num text-fg-strong block font-semibold">
-                          {c.code ?? c.id}
+                        <span className="text-fg-strong block truncate font-semibold">
+                          {c.title}
                         </span>
                         <span className="text-fg-muted block truncate">
                           {t(`status.${c.status}`)}
@@ -431,6 +432,12 @@ export default function WalletPage() {
           </section>
         </aside>
       </div>
+
+      {!isExpertDemo && (
+        <div className="mt-10">
+          <MyRefundsSection />
+        </div>
+      )}
       {topupAmount !== null && (
         <TopupDialog
           initialAmount={topupAmount || undefined}

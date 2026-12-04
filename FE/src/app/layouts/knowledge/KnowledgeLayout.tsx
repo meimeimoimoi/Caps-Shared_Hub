@@ -117,7 +117,7 @@ export function KnowledgeLayout({
           id: 'templates',
           // Màn quản lý của Knowledge Admin; /drafts/templates là màn chọn mẫu của người soạn nháp
           to: '/knowledge/templates',
-          label: 'Template',
+          label: 'Mẫu văn bản',
           icon: <LayoutTemplate size={18} />,
           active: section === 'templates',
         },

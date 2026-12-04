@@ -1,12 +1,12 @@
 /* Dữ liệu demo cho templatesApi.ts khi chạy dev (isKnowledgeDemo).
- * Lấy template từ fixtures soạn nháp để tên, mô tả, trường khớp với những gì người dùng thấy. */
+ * Lấy mẫu từ fixtures soạn nháp để tên, mô tả, trường khớp với những gì người dùng thấy. */
 import { templates } from '@/features/drafting/api/fixtures'
 import type { ManagedTemplate } from '../types'
 
 const daysAgo = (n: number) =>
   new Date(Date.now() - n * 86_400_000).toISOString()
 const ADMIN = 'Lê Thu Hà' // MOCK: TODO(auth) tài khoản Knowledge Admin đang đăng nhập
-// MOCK: số bản nháp đang dùng từng template (phiên bản mới nhất trước)
+// MOCK: số bản nháp đang dùng từng mẫu (phiên bản mới nhất trước)
 const USAGE: Record<string, number[]> = {
   'expense-explanation-v3': [23, 9, 2],
   'non-deductible-v2': [11, 4],
@@ -34,7 +34,7 @@ export const mockTemplates: ManagedTemplate[] = latest.map((tpl, i) => {
     title: tpl.title,
     description: tpl.description,
     category: tpl.category,
-    // Template ưu đãi tạm ngưng để demo trạng thái INACTIVE
+    // Mẫu ưu đãi tạm ngưng để demo trạng thái INACTIVE
     status: base === 'incentive' ? 'INACTIVE' : 'ACTIVE',
     versions: usage.map((workspaces, k) => {
       const version = tpl.version - k
@@ -64,7 +64,7 @@ export const mockTemplates: ManagedTemplate[] = latest.map((tpl, i) => {
             {
               at: daysAgo(1),
               actor: ADMIN,
-              text: 'Tạm ngưng template: chờ cập nhật theo nghị định mới',
+              text: 'Tạm ngưng mẫu: chờ cập nhật theo nghị định mới',
             },
           ]
         : []),

@@ -4,7 +4,6 @@ import { usePageTitle } from '@/hooks/usePageTitle'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { VideoBackground } from '@/components/auth/VideoBackground'
 import {
   CARD_CLASS,
   PRIMARY_BUTTON_CLASS,
@@ -48,7 +47,6 @@ export default function WelcomePage() {
 
   return (
     <main className="login-material relative isolate flex min-h-svh flex-col items-center justify-center overflow-hidden bg-[var(--ui-login-canvas)] px-6 py-12 text-[var(--ui-login-text)] max-sm:pt-20">
-      <VideoBackground />
       <div className="fixed top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-50">
         <AuthLanguageToggle />
       </div>

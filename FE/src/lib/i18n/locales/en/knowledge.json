@@ -37,6 +37,8 @@
   "templateImport": {
     "title": "Import from JSON",
     "help": "Use this when the form has set field ids, formulas or number limits (for example form 03/TNDN). The file is shaped like the save-template API body: code, name, description, taxYear, fieldSchema, legalMetadata. Fields are saved exactly as written; the server checks them on save. Upload the sample .docx later on the template page.",
+    "drop": "Drop your JSON file here",
+    "readError": "Could not read the file. Choose the JSON file again.",
     "choose": "Choose JSON file",
     "remove": "Remove file {{name}}",
     "code": "Code",

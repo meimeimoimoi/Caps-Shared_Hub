@@ -99,6 +99,13 @@ const mapMessage = (dto: ChatMessageDto): ChatMessage => ({
   createdAt: dto.createdAt,
 })
 
+/** Title the workflow service stores until the first answered turn renames the chat. */
+const SERVER_DEFAULT_TITLE = 'New Conversation'
+
+/** Empty title means "untitled"; the UI shows a translated fallback. */
+const displayTitle = (title: string | null | undefined) =>
+  !title || title === SERVER_DEFAULT_TITLE ? '' : title
+
 export async function listConversations(
   signal?: AbortSignal
 ): Promise<Conversation[]> {
@@ -108,7 +115,7 @@ export async function listConversations(
   )
   return (res.data ?? []).map((c) => ({
     id: c.id,
-    title: c.title,
+    title: displayTitle(c.title),
     updatedAt: c.updatedAt,
   }))
 }
@@ -122,9 +129,19 @@ export async function createConversation(
   )
   return {
     id: res.data.id,
-    title: res.data.title,
+    title: displayTitle(res.data.title),
     updatedAt: res.data.updatedAt,
   }
+}
+
+/** Clears the whole history; resolves with how many chats were deleted. */
+export async function deleteAllConversations(): Promise<number> {
+  const res = await api.del<Envelope<number>>(`${chatBase}/conversations`)
+  return res.data ?? 0
+}
+
+export async function deleteConversation(conversationId: string): Promise<void> {
+  await api.del(`${chatBase}/conversations/${encodeURIComponent(conversationId)}`)
 }
 
 export async function getConversationMessages(

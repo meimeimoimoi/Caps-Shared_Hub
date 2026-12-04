@@ -119,9 +119,9 @@ export default function KnowledgeSourcesPage() {
             <div className="flex items-center gap-2 px-4 py-3">
               <h2 className="text-h2">Nguồn</h2>
               <HelpTip label="Về danh sách nguồn">
-                Mỗi trang có cách tìm kiếm và trình bày văn bản riêng nên cần
-                bộ thu thập riêng. Danh sách nguồn cố định; muốn thêm trang mới
-                cần bổ sung crawler. Văn bản lấy về theo bộ từ khoá bên dưới.
+                Mỗi trang có cách tìm kiếm và trình bày văn bản riêng nên cần bộ
+                thu thập riêng. Danh sách nguồn cố định; muốn thêm trang mới cần
+                bổ sung crawler. Văn bản lấy về theo bộ từ khoá bên dưới.
               </HelpTip>
             </div>
             <table className="w-full min-w-200 text-sm">
