@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { QRCodeSVG } from 'qrcode.react'
 import { useTranslation } from 'react-i18next'
 import { formatDateTime } from '@/lib/utils'
 import { Button } from '@/components/ui/actions/button'
@@ -18,6 +19,7 @@ import {
   type ReviewBankAccount,
 } from '../api/bankReviewApi'
 import { useBankReview } from '../hooks/useBankReview'
+import { vietQrPayload } from '../utils/vietqr'
 
 const headCls =
   'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold'
@@ -52,6 +54,7 @@ export function BankAccountReviewTable({
   const [rejecting, setRejecting] = useState<string | null>(null)
   const [reason, setReason] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [qrId, setQrId] = useState<string | null>(null)
   const [toast, setToast] = useState<ToastContent | null>(null)
   const clearToast = useCallback(() => setToast(null), [])
 
@@ -115,6 +118,26 @@ export function BankAccountReviewTable({
       )
     return (
       <div className="flex flex-wrap justify-end gap-2">
+        {qrId === a.id && (
+          <div className="rounded-control border-border bg-paper basis-full border p-2">
+            <QRCodeSVG
+              value={vietQrPayload(a.bankBin, a.accountNumber)}
+              size={160}
+              marginSize={1}
+              role="img"
+              aria-label={t('bankReview.qrHint')}
+              className="ml-auto"
+            />
+          </div>
+        )}
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-expanded={qrId === a.id}
+          onClick={() => setQrId(qrId === a.id ? null : a.id)}
+        >
+          {t(qrId === a.id ? 'bankReview.hideQr' : 'bankReview.showQr')}
+        </Button>
         <Button
           size="sm"
           disabled={busy}

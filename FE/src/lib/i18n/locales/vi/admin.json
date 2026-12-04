@@ -1971,8 +1971,11 @@
     }
   },
   "bankReview": {
+    "showQr": "Quét QR",
+    "hideQr": "Ẩn QR",
+    "qrHint": "Quét bằng app ngân hàng để xem tên chủ tài khoản, so với họ tên chuyên gia rồi thoát, không chuyển tiền",
     "title": "Xác minh tài khoản nhận tiền",
-    "help": "Chỉ chuyển tiền vào tài khoản đã xác minh. Nhập ngân hàng và số tài khoản vào app ngân hàng để xem tên chủ tài khoản thật, rồi so với họ tên đăng ký của chuyên gia. Khớp thì duyệt, không khớp thì từ chối kèm lý do. Mỗi tài khoản chỉ duyệt một lần, và bạn không được duyệt tài khoản của chính mình.",
+    "help": "Chỉ chuyển tiền vào tài khoản đã xác minh. Bấm “Quét QR” rồi quét bằng app ngân hàng: app tự điền ngân hàng và số tài khoản, hiện tên chủ tài khoản thật. So tên đó với họ tên đăng ký của chuyên gia rồi thoát ra, không chuyển tiền. Khớp thì duyệt, không khớp thì từ chối kèm lý do. Mỗi tài khoản chỉ duyệt một lần, và bạn không được duyệt tài khoản của chính mình.",
     "filter": "Trạng thái",
     "all": "Tất cả",
     "empty": "Không có tài khoản nào.",

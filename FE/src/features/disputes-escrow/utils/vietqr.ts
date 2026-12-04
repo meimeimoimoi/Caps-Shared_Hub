@@ -27,8 +27,9 @@ const ascii = (text: string) =>
 export function vietQrPayload(
   bankBin: string,
   accountNumber: string,
-  amount: number,
-  description: string
+  // Without an amount the app only opens the transfer, which shows the holder name to compare
+  amount?: number,
+  description = ''
 ) {
   const body =
     tag('00', '01') +
@@ -40,9 +41,9 @@ export function vietQrPayload(
         tag('02', 'QRIBFTTA')
     ) +
     tag('53', '704') +
-    tag('54', String(Math.round(amount))) +
+    (amount == null ? '' : tag('54', String(Math.round(amount)))) +
     tag('58', 'VN') +
-    tag('62', tag('08', ascii(description))) +
+    (description ? tag('62', tag('08', ascii(description))) : '') +
     '6304'
   return body + crc16(body)
 }
