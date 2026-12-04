@@ -104,6 +104,8 @@ export interface DraftVersion {
   id: string
   workspaceId: string
   snapshotId: string
+  /** Number of the snapshot it was generated from, when the list already knows it */
+  snapshotVersion?: number
   templateVersionId: string
   version: number
   title: string

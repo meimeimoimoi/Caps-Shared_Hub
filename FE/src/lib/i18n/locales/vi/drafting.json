@@ -2,6 +2,8 @@
   "exportDraftHelp": "Chọn định dạng, đọc lưu ý và xác nhận để tạo tệp tải về của bản nháp đang xem.",
   "exportFormatHelp": "PDF phù hợp để xem và in. DOCX phù hợp để chỉnh sửa trong Word. Chỉ các định dạng đang được hệ thống hỗ trợ mới xuất hiện trong danh sách.",
   "exportUnverifiedDraft": "Bản nháp chưa được chuyên gia xác minh",
+  "historyLatest": "Mới nhất",
+  "historyCount": "{{count}} bản nháp",
   "exportAnotherFile": "Chọn định dạng khác",
   "exportFree": "Miễn phí",
   "exportAcknowledge": "Tôi đã đọc lưu ý và muốn xuất <b>bản nháp AI</b> này.",

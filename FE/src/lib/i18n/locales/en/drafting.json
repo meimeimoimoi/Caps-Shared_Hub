@@ -2,6 +2,8 @@
   "exportDraftHelp": "Choose a format, read the notice and confirm to create a downloadable file for this draft.",
   "exportFormatHelp": "PDF is suitable for reading and printing. DOCX is suitable for editing in Word. Only currently supported formats appear in the list.",
   "exportUnverifiedDraft": "Draft not verified by an expert",
+  "historyLatest": "Latest",
+  "historyCount": "{{count}} drafts",
   "exportAnotherFile": "Choose another format",
   "exportFree": "Free",
   "exportAcknowledge": "I have read the notice and want to export this <b>AI draft</b>.",

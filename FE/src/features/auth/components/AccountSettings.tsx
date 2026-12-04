@@ -85,12 +85,13 @@ export function AccountSettings({ role }: { role: AccountRole }) {
                 <p className="text-fg-strong truncate text-base font-semibold">
                   {account.name}
                 </p>
-                <p className="text-fg-muted mt-0.5 flex min-w-0 items-center gap-1.5 text-sm">
+                {/* A div, not a p: the HelpTip renders a details element, which a p cannot hold */}
+                <div className="text-fg-muted mt-0.5 flex min-w-0 items-center gap-1.5 text-sm">
                   <span className="truncate">{account.email}</span>
                   <HelpTip label={t('accountSettings.readOnlyTitle')}>
                     {t('accountSettings.readOnlyBody')}
                   </HelpTip>
-                </p>
+                </div>
                 <span className="bg-accent-soft text-accent-text mt-1.5 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold">
                   {t(ROLE_LABEL[role])}
                 </span>

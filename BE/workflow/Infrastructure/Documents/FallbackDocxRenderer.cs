@@ -75,13 +75,7 @@ internal static class FallbackDocxRenderer
                 }
             }
 
-            body.Append(
-                CreateParagraph(
-                    $"Content Hash: {model.ContentHash} | Created: {model.CreatedAt}",
-                    bold: false,
-                    fontSizeHalfPoints: "16"
-                )
-            );
+            ExportFileMetadata.Apply(wordDoc, model.Title, model.ContentHash);
             mainPart.Document.Save();
         }
 

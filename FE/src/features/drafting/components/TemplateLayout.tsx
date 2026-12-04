@@ -135,9 +135,20 @@ export function TemplateLayout({
           </div>
         </div>
         {file.isError ? (
-          <p role="alert" className="text-fg-muted mt-4 text-sm">
-            {t('templateLayoutUnavailable')}
-          </p>
+          <div
+            role="alert"
+            className="text-fg-muted mt-4 flex flex-wrap items-center gap-3 text-sm"
+          >
+            <span>{t('templateLayoutUnavailable')}</span>
+            <button
+              type="button"
+              disabled={file.isFetching}
+              onClick={() => void file.refetch()}
+              className="btn btn-press btn-secondary !h-9 !px-3 !text-sm"
+            >
+              {t('retry')}
+            </button>
+          </div>
         ) : file.data ? (
           // .print-sheet: printing the page prints this layout alone (globals.css)
           <div
