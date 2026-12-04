@@ -90,15 +90,20 @@ internal static class FallbackPdfRenderer
                         .Text(text =>
                         {
                             text.DefaultTextStyle(s => s.FontSize(8).FontColor(Colors.Grey.Medium));
-                            text.Span(
-                                $"Hash: {model.ContentHash}  |  Generated {model.CreatedAt}  |  Page "
-                            );
                             text.CurrentPageNumber();
                             text.Span(" / ");
                             text.TotalPages();
                         });
                 });
             })
+            // The content hash lives in the PDF properties, not on the page
+            .WithMetadata(
+                new DocumentMetadata
+                {
+                    Title = model.Title,
+                    Keywords = ExportFileMetadata.Keywords(model.ContentHash),
+                }
+            )
             .GeneratePdf();
     }
 

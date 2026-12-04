@@ -78,6 +78,7 @@ internal static partial class DocxTemplateFiller
             }
 
             AppendSeparateAppendixPage(body, appendix);
+            ExportFileMetadata.Apply(wordDoc, appendix.Title, appendix.ContentHash);
             wordDoc.MainDocumentPart?.Document?.Save();
         }
 
@@ -411,16 +412,6 @@ internal static partial class DocxTemplateFiller
                 );
             }
         }
-
-        AddElement(
-            CreateStyledParagraph(
-                $"Content Hash: {appendix.ContentHash} | Created: {appendix.CreatedAt}",
-                bold: false,
-                fontSizeHalfPoints: "16",
-                spacingBefore: "240",
-                colorHex: "666666"
-            )
-        );
     }
 
     private static Run CreateStyledRun(
