@@ -109,12 +109,7 @@ internal static class FallbackPdfRenderer
             var indent = Math.Min(entry.Depth, 4) * 10;
             if (entry.Value is null && entry.Label is not null)
             {
-                col.Item()
-                    .PaddingLeft(indent)
-                    .PaddingTop(4)
-                    .Text(entry.Label)
-                    .Bold()
-                    .FontSize(11);
+                col.Item().PaddingLeft(indent).PaddingTop(4).Text(entry.Label).Bold().FontSize(11);
             }
             else if (entry.Label is not null)
             {

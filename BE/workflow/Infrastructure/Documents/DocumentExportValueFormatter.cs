@@ -70,7 +70,10 @@ internal static class DocumentExportValueFormatter
         JsonElement rawVal
     )
     {
-        if (field.Anchor is null || rawVal.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+        if (
+            field.Anchor is null
+            || rawVal.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined
+        )
         {
             return null;
         }
@@ -104,7 +107,11 @@ internal static class DocumentExportValueFormatter
             {
                 return new DocxTemplateFiller.AnchoredFill(
                     field.Anchor,
-                    [dateMatch.Groups[3].Value, dateMatch.Groups[2].Value, dateMatch.Groups[1].Value],
+                    [
+                        dateMatch.Groups[3].Value,
+                        dateMatch.Groups[2].Value,
+                        dateMatch.Groups[1].Value,
+                    ],
                     IsCheckbox: false
                 );
             }

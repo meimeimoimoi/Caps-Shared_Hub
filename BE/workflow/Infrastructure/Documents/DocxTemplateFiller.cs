@@ -250,7 +250,12 @@ internal static partial class DocxTemplateFiller
         var textNodes = paragraph.Descendants<Text>().ToList();
         if (textNodes.Count == 0)
         {
-            var run = CreateStyledRun(insertText, bold: false, fontSizeHalfPoints: "22", isCheckbox);
+            var run = CreateStyledRun(
+                insertText,
+                bold: false,
+                fontSizeHalfPoints: "22",
+                isCheckbox
+            );
             paragraph.Append(run);
             return;
         }
@@ -289,7 +294,12 @@ internal static partial class DocxTemplateFiller
 
         if (!placed)
         {
-            var run = CreateStyledRun(insertText, bold: false, fontSizeHalfPoints: "22", isCheckbox);
+            var run = CreateStyledRun(
+                insertText,
+                bold: false,
+                fontSizeHalfPoints: "22",
+                isCheckbox
+            );
             paragraph.Append(run);
         }
     }
@@ -362,10 +372,7 @@ internal static partial class DocxTemplateFiller
             else if (entry.Label is not null)
             {
                 AddElement(
-                    CreateKeyValueParagraph(
-                        $"{indent}{entry.Label}: ",
-                        entry.Value ?? string.Empty
-                    )
+                    CreateKeyValueParagraph($"{indent}{entry.Label}: ", entry.Value ?? string.Empty)
                 );
             }
             else if (!string.IsNullOrWhiteSpace(entry.Value))
@@ -426,7 +433,12 @@ internal static partial class DocxTemplateFiller
     {
         var fontName = isCheckbox ? "DejaVu Sans" : "Times New Roman";
         var runProps = new RunProperties(
-            new RunFonts { Ascii = fontName, HighAnsi = fontName, ComplexScript = fontName },
+            new RunFonts
+            {
+                Ascii = fontName,
+                HighAnsi = fontName,
+                ComplexScript = fontName,
+            },
             new FontSize { Val = fontSizeHalfPoints }
         );
         if (bold)

@@ -251,9 +251,18 @@ public sealed class DocumentExportTests
         Assert.Contains("Nội dung giải trình", xml);
         Assert.Contains("Giải trình chi tiết chỉ tiêu quyết toán thuế TNDN.", xml);
         Assert.Contains("67/2025/QH15", xml);
-        var firstIdx = xml.IndexOf("89/2026/TT-BTC — Hướng dẫn Luật Quản lý thuế", StringComparison.Ordinal);
-        var lastIdx = xml.LastIndexOf("89/2026/TT-BTC — Hướng dẫn Luật Quản lý thuế", StringComparison.Ordinal);
-        Assert.True(firstIdx >= 0 && firstIdx == lastIdx, "Duplicate citations should be deduplicated.");
+        var firstIdx = xml.IndexOf(
+            "89/2026/TT-BTC — Hướng dẫn Luật Quản lý thuế",
+            StringComparison.Ordinal
+        );
+        var lastIdx = xml.LastIndexOf(
+            "89/2026/TT-BTC — Hướng dẫn Luật Quản lý thuế",
+            StringComparison.Ordinal
+        );
+        Assert.True(
+            firstIdx >= 0 && firstIdx == lastIdx,
+            "Duplicate citations should be deduplicated."
+        );
     }
 
     private static byte[] CreateSampleTemplateDocx()
@@ -274,7 +283,9 @@ public sealed class DocumentExportTests
             body.Append(
                 new DocumentFormat.OpenXml.Wordprocessing.Paragraph(
                     new DocumentFormat.OpenXml.Wordprocessing.Run(
-                        new DocumentFormat.OpenXml.Wordprocessing.Text("[06] Tên người nộp thuế: ................")
+                        new DocumentFormat.OpenXml.Wordprocessing.Text(
+                            "[06] Tên người nộp thuế: ................"
+                        )
                     )
                 )
             );
@@ -314,7 +325,9 @@ public sealed class DocumentExportTests
                     new DocumentFormat.OpenXml.Wordprocessing.TableCell(
                         new DocumentFormat.OpenXml.Wordprocessing.Paragraph(
                             new DocumentFormat.OpenXml.Wordprocessing.Run(
-                                new DocumentFormat.OpenXml.Wordprocessing.Text("Tổng lợi nhuận kế toán trước thuế")
+                                new DocumentFormat.OpenXml.Wordprocessing.Text(
+                                    "Tổng lợi nhuận kế toán trước thuế"
+                                )
                             )
                         )
                     ),

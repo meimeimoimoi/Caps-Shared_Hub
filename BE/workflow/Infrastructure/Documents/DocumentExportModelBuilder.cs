@@ -228,7 +228,12 @@ internal static class DocumentExportModelBuilder
 
             if (value.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
             {
-                DocumentExportValueFormatter.WalkElement(value, field.Label, fieldEntries, depth: 1);
+                DocumentExportValueFormatter.WalkElement(
+                    value,
+                    field.Label,
+                    fieldEntries,
+                    depth: 1
+                );
             }
             else
             {
