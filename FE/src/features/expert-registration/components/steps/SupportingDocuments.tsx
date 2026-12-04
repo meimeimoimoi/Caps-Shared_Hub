@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Modal } from '@/components/ui/feedback/modal'
 import type { Declaration } from '../../api/applicationApi'
 import { Trans, useTranslation } from 'react-i18next'
@@ -28,6 +28,7 @@ const CRITERION_HELP = {
 } as const
 
 export interface SupportingDocumentsProps {
+  heading: ReactNode
   /** Server codes of the groups that must hold a file or link before submitting (e.g. EV-01) */
   requiredEvidence: string[]
   /** Supplementing: the groups the reviewer asked for, with their note; every other group is locked */
@@ -46,6 +47,7 @@ export interface SupportingDocumentsProps {
 }
 
 export function SupportingDocuments({
+  heading,
   requiredEvidence,
   requested,
   declarations,
@@ -109,9 +111,12 @@ export function SupportingDocuments({
 
   return (
     <div className="expert-pro-documents">
-      <p className="expert-pro-subtitle w-full !max-w-none">
-        {t('documents.lead')}
-      </p>
+      <div className="expert-documents-heading">
+        {heading}
+        <HelpTip label={t('helpFor', { label: t('documents.sectionTitle') })}>
+          {t('documents.lead')}
+        </HelpTip>
+      </div>
 
       <div className="expert-evidence-progress">
         <p className="expert-doc-nav-summary" role="status">

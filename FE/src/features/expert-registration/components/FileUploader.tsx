@@ -9,9 +9,11 @@ import {
   Lock,
   Link2,
   FileImage,
+  FileUp,
 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { formControlClassName } from '@/components/ui/forms/form-control'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { useFormatters } from '@/hooks/useFormatters'
 import { criterionKey } from '../constants'
 import type { EvidenceFile, UploadQuota } from '../types'
@@ -126,10 +128,11 @@ export function FileUploader({
           onDrop={handleDrop}
         >
           <span className="expert-file-dropzone-icon" aria-hidden="true">
-            <Upload size={22} strokeWidth={2} />
+            {id === 'CV' ? <Upload size={22} strokeWidth={2} /> : <FileUp size={26} strokeWidth={2} />}
           </span>
           <span className="expert-file-dropzone-text">
             <strong>
+              {id !== 'CV' && <Upload size={18} aria-hidden="true" />}
               {id === 'CV' ? t('documents.cv') : t('documents.choose')}
             </strong>
             <span>{t('documents.drop')}</span>
@@ -162,9 +165,14 @@ export function FileUploader({
       )}
       {!disabled && !full && onAddLink && (
         <div className="mt-4 space-y-2">
-          <label htmlFor={`link-${id}`} className="block text-sm font-medium">
-            {t(id === 'CV' ? 'links.label' : 'links.evidenceLabel')}
-          </label>
+          <div className="flex items-center gap-1.5">
+            <label htmlFor={`link-${id}`} className="block text-sm font-medium">
+              {t(id === 'CV' ? 'links.label' : 'links.evidenceLabel')}
+            </label>
+            <HelpTip label={t('helpFor', { label: t(id === 'CV' ? 'links.label' : 'links.evidenceLabel') })}>
+              {t(id === 'CV' ? 'links.help' : 'links.evidenceHelp')}
+            </HelpTip>
+          </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
             <div className="relative min-w-0 flex-1">
               <Link2 size={17} aria-hidden="true" className="text-ex-muted pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" />
@@ -180,7 +188,7 @@ export function FileUploader({
               placeholder={id === 'CV' ? 'https://example.com/cv' : 'https://example.com/document'}
               disabled={addingLink}
               aria-invalid={linkError || undefined}
-              aria-describedby={`link-help-${id}${linkError ? ` link-error-${id}` : ''}`}
+              aria-describedby={linkError ? `link-error-${id}` : undefined}
               className={`${formControlClassName} !min-h-12 min-w-0 !pl-10`}
               onChange={(e) => {
                 setSourceUrl(e.target.value)
@@ -210,9 +218,6 @@ export function FileUploader({
               {t(addingLink ? 'links.adding' : 'links.add')}
             </button>
           </div>
-          <p id={`link-help-${id}`} className="text-ex-muted !m-0 w-full !max-w-none text-[12px] leading-relaxed">
-            {t(id === 'CV' ? 'links.help' : 'links.evidenceHelp')}
-          </p>
           {linkError && (
             <p
               id={`link-error-${id}`}
@@ -227,19 +232,21 @@ export function FileUploader({
       {error && !full && (
         <p
           id={`error-${id}`}
-          className="expert-validation-message"
+          className="expert-validation-message expert-upload-error"
           role="alert"
         >
           <CircleAlert size={16} aria-hidden="true" />
           <span>{error}</span>
           {!disabled && (
             // Retry: reopen the file picker after a failed or rejected upload
-            <label
-              htmlFor={`validation-${id}`}
-              className="ml-auto cursor-pointer font-semibold underline underline-offset-4"
+            <button
+              type="button"
+              onClick={() => document.getElementById(`validation-${id}`)?.click()}
+              className="expert-upload-retry"
             >
+              <Upload size={14} aria-hidden="true" />
               {t('files.retry')}
-            </label>
+            </button>
           )}
         </p>
       )}

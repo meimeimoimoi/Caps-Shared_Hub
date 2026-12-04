@@ -1026,6 +1026,76 @@
   align-items: start;
   column-gap: 24px;
 }
+/* The profile heading has no photo column; keep its help beside the title. */
+.expert-portal .expert-profile-step .expert-personal-heading {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 0 0 24px;
+}
+.expert-portal .expert-profile-step .expert-personal-heading .expert-wizard-heading {
+  margin: 0;
+  padding: 0;
+}
+.expert-portal .expert-wizard .expert-profile-step .expert-profile-optional {
+  margin-top: 28px;
+  padding: 0;
+  border: 1px solid var(--ui-border-control);
+  border-radius: 12px;
+  background: var(--ep-surface);
+}
+.expert-portal .expert-wizard .expert-profile-optional > summary {
+  min-height: 64px;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: var(--ep-highlight-bg);
+  color: var(--ep-ink);
+  text-decoration: none;
+}
+.expert-portal .expert-profile-optional[open] > summary {
+  border-bottom: 1px solid var(--ep-line);
+  border-radius: 12px 12px 0 0;
+}
+.expert-portal .expert-profile-optional > div {
+  padding: 24px;
+}
+.expert-portal .expert-profile-optional > summary > span > span:first-child {
+  font-size: 17px;
+  font-weight: 700;
+}
+.expert-portal .expert-profile-optional .expert-photo-title {
+  font-family: inherit !important;
+  font-weight: 600;
+  color: var(--ep-ink);
+}
+/* Reserve equal label space even when only one field has a help trigger. */
+.expert-portal .expert-profile-details-grid > .expert-form-field > div:first-child {
+  min-height: 28px;
+}
+.expert-portal .expert-profile-details-grid > .expert-form-field:last-child {
+  grid-column: 1 / -1;
+}
+@media (pointer: coarse) {
+  .expert-portal .expert-profile-details-grid > .expert-form-field > div:first-child {
+    min-height: 40px;
+  }
+}
+.expert-portal .expert-profile-optional > summary:hover {
+  color: var(--ep-accent-text);
+}
+.expert-portal .expert-profile-optional > summary:focus-visible {
+  outline: 2px solid var(--ep-accent);
+  outline-offset: 4px;
+}
+@media (max-width: 767px) {
+  .expert-portal .expert-profile-optional > div {
+    padding: 20px 16px;
+  }
+  .expert-portal .expert-profile-step .expert-personal-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .expert-portal .expert-wizard .expert-profile-step .expert-form-field {
   margin-bottom: 24px;
 }
@@ -1038,7 +1108,7 @@
 .expert-portal .expert-wizard .expert-profile-step .expert-profile-phone:focus-within {
   border-color: var(--ep-accent) !important;
   outline: none !important;
-  box-shadow: none !important;
+  box-shadow: 0 0 0 3px var(--ep-accent-glow) !important;
 }
 .expert-portal .expert-wizard .expert-profile-step .expert-profile-phone > input:not([type='checkbox']):not([type='file']) {
   background: transparent !important;

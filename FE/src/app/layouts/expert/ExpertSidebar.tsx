@@ -6,6 +6,8 @@ import {
   Briefcase,
   CreditCard,
   IdCard,
+  FileText,
+  BadgeCheck,
 } from 'lucide-react'
 import {
   AppSidebar,
@@ -62,7 +64,7 @@ export function ExpertSidebar({
       lockedHint: open ? undefined : t('lockedUntilApproved'),
     }
   }
-  const [caseTabs, serviceTabs, profileTabs] = EXPERT_SECTIONS
+  const [caseTabs, serviceTabs] = EXPERT_SECTIONS
   const groups: SidebarGroup[] = [
     ...(customer
       ? [
@@ -119,15 +121,27 @@ export function ExpertSidebar({
           <CreditCard size={18} />,
           'income.view'
         ),
-        // Applicants have no public profile yet, so their section opens on the application
+        ...(has('profile.public')
+          ? [
+              item(
+                '/expert/bio',
+                t('myExpertProfile'),
+                <IdCard size={18} />,
+                'profile.public'
+              ),
+            ]
+          : []),
         item(
-          has('profile.public') ? '/expert/bio' : '/expert/application',
-          t('myExpertProfile'),
-          <IdCard size={18} />,
-          'application.view',
-          0,
-          profileTabs,
-          '/expert/qualifications'
+          '/expert/application',
+          t('tabs.application'),
+          <FileText size={18} />,
+          'application.view'
+        ),
+        item(
+          '/expert/qualifications',
+          t('tabs.qualifications'),
+          <BadgeCheck size={18} />,
+          'application.view'
         ),
       ],
     },
