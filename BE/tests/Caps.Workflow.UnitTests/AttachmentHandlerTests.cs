@@ -241,6 +241,11 @@ public sealed class AttachmentHandlerTests
                     start.AddHours(2)
                 );
             }
+            else
+            {
+                // The client uploads only while the expert waits for more information
+                Case.RequestInformation(ExpertProfile, Expert, "Send the ledger", start);
+            }
             Cases = new FakeCases(Case);
             Attachments = new FakeAttachments();
             // Distinct names from the client, so only the client's limit applies
