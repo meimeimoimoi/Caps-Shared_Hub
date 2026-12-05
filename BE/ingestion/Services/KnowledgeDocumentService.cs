@@ -38,7 +38,13 @@ public sealed class KnowledgeDocumentService(
             throw IngestionErrors.DocumentNotPending();
         }
 
-        if (doc.ContentJson?.Contains("PARSE_FAILED", StringComparison.Ordinal) == true)
+        // An upload has no content until the worker parses it; approving then would index nothing
+        if (string.IsNullOrEmpty(doc.ContentJson))
+        {
+            throw IngestionErrors.DocumentNotParsed();
+        }
+
+        if (doc.ContentJson.Contains("PARSE_FAILED", StringComparison.Ordinal))
         {
             throw IngestionErrors.DocumentParseFailed();
         }

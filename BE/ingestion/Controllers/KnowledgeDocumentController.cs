@@ -26,7 +26,7 @@ public sealed class KnowledgeDocumentController(
     /// <response code="200">The indexing outcome.</response>
     /// <response code="403">Missing the KnowledgeManage permission.</response>
     /// <response code="404">DOCUMENT_NOT_FOUND.</response>
-    /// <response code="409">DOCUMENT_NOT_PENDING or DOCUMENT_PARSE_FAILED.</response>
+    /// <response code="409">DOCUMENT_NOT_PENDING, DOCUMENT_NOT_PARSED (no parsed content yet) or DOCUMENT_PARSE_FAILED.</response>
     /// <response code="503">SESSION_CHECK_UNAVAILABLE.</response>
     [HttpPost("{id:guid}/approve"), RequireSessionCheck]
     public async Task<IActionResult> ApproveDocument(Guid id, CancellationToken cancellationToken)

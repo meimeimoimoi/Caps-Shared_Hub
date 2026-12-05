@@ -106,6 +106,13 @@ public static class IngestionErrors
             "The document failed content parsing and cannot be indexed."
         );
 
+    public static AppException DocumentNotParsed() =>
+        new(
+            ErrorType.Conflict,
+            "DOCUMENT_NOT_PARSED",
+            "The document has not been parsed yet and cannot be approved."
+        );
+
     public static AppException DocumentNotIndexFailed() =>
         new(
             ErrorType.Conflict,

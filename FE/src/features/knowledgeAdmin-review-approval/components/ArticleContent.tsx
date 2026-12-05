@@ -23,6 +23,10 @@ export function ArticleContent({
 }: ArticleContentProps) {
   return (
     <div className="space-y-5">
+      {/* A one-line article has no clauses: the parser keeps its whole text in the title */}
+      {article.units.length === 0 && (
+        <p className="text-base">{article.title}</p>
+      )}
       {article.units.map((u) => (
         <div
           key={u.id}
