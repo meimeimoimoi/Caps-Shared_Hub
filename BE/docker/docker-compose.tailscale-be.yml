@@ -1,0 +1,31 @@
+# Hybrid override: runs the full Backend + AI Docker stack on a local Windows/GPU PC
+# while the VPS hosts Caddy HTTPS + static Frontend and proxies /api/* over Tailscale.
+# Usage (from BE/docker):
+#   docker compose -f docker-compose.prod.yml -f docker-compose.tailscale-be.yml up -d
+
+services:
+  # Hosted on the VPS (Caddy + FE) and on the Windows host GPU (Ollama)
+  caddy:
+    profiles: ["edge"]
+  frontend:
+    profiles: ["edge"]
+  ollama:
+    profiles: ["edge"]
+  ollama-init:
+    profiles: ["edge"]
+
+  gateway:
+    ports:
+      - "5190:8080"
+    environment:
+      Gateway__KnownProxies__0: ${TAILSCALE_VPS_IP:-100.111.8.42}
+      Gateway__KnownProxies__1: 172.28.0.1
+
+  ai-service:
+    environment:
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on: !override
+      qdrant:
+        condition: service_started
