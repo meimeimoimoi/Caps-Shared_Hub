@@ -308,8 +308,6 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
           <CaseAttachments
             caseId={caseId}
             until={c.dispute?.openedAt}
-            // The client adds files only when the expert asks for more information
-            canUpload={c.status === 'AWAITING_USER_INFORMATION'}
             canRemove={
               UPLOAD_STATUSES.includes(c.status) && c.status !== 'DISPUTED'
             }
