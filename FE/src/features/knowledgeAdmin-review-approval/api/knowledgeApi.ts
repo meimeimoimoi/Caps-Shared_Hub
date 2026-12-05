@@ -52,6 +52,8 @@ const notConnected = (what: string) =>
 // Conflicts an admin can hit from the review and queue screens; the API text is English
 const CONFLICTS: Record<string, string> = {
   DOCUMENT_NOT_PENDING: 'Văn bản đã được duyệt hoặc từ chối trước đó.',
+  DOCUMENT_NOT_PARSED:
+    'Văn bản chưa bóc tách xong nên chưa duyệt được. Kiểm tra crawler worker rồi thử lại.',
   DOCUMENT_PARSE_FAILED: 'Văn bản bóc tách lỗi nên không thể index.',
   DOCUMENT_NOT_INDEX_FAILED:
     'Chỉ thử lại được văn bản lỗi index; văn bản lỗi bóc tách cần tải lên lại.',

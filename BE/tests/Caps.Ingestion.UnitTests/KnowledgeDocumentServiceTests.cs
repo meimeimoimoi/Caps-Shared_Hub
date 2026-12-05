@@ -52,6 +52,26 @@ public sealed class KnowledgeDocumentServiceTests
     }
 
     [Fact]
+    public async Task Approve_refuses_a_document_not_parsed_yet()
+    {
+        var store = new FakeStore();
+        var doc = store.Seed(DocumentStatuses.Pending);
+        doc.ContentJson = null;
+        var service = new KnowledgeDocumentService(
+            store,
+            new FakeAiClient(),
+            new FixedTimeProvider(Now)
+        );
+
+        var e = await Assert.ThrowsAsync<AppException>(() =>
+            service.ApproveAsync(doc.Id, AdminId, "ka@caps.test")
+        );
+
+        Assert.Equal("DOCUMENT_NOT_PARSED", e.Code);
+        Assert.Equal(DocumentStatuses.Pending, doc.Status);
+    }
+
+    [Fact]
     public async Task Approve_marks_index_failed_when_ai_service_throws()
     {
         var store = new FakeStore();
