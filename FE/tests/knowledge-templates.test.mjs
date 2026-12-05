@@ -124,6 +124,13 @@ test('a published template with a newer draft stays active and flags the draft',
   assert.equal(t.versions[0].version, 2)
 })
 
+test('a deactivated template is inactive even with a published version', () => {
+  const t = fromAdminSummary(
+    summary({ latestStatus: 'PUBLISHED', publishedVersionNo: 1, isActive: false })
+  )
+  assert.equal(t.status, 'INACTIVE')
+})
+
 test('the detail lists versions newest first with their fields', () => {
   const t = fromAdminTemplate({
     id: 't-1',

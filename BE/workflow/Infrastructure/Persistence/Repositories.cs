@@ -271,7 +271,8 @@ public sealed class TemplateRepository(WorkflowDbContext db) : ITemplateReposito
 
     public Task<TemplateVersion?> FindLatestVersionAsync(Guid templateId, CancellationToken ct) =>
         db
-            .TemplateVersions.Where(x => x.TemplateId == templateId)
+            .TemplateVersions.Include(x => x.Template)
+            .Where(x => x.TemplateId == templateId)
             .OrderByDescending(x => x.VersionNo)
             .FirstOrDefaultAsync(ct);
 
