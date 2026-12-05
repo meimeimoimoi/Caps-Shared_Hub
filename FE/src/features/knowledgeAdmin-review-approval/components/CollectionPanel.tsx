@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { getCollectionDocuments } from '../api/knowledgeApi'
@@ -7,26 +6,18 @@ import { STORE_STATUS } from '../constants'
 
 const linkCls = 'text-accent-text underline underline-offset-4'
 
-/** Documents that actually have vectors in Qdrant; fetched only when opened, since ai-service may be offline */
+/** Documents that actually have vectors in Qdrant; ai-service may be offline, so the error stays inside this panel */
 export function CollectionPanel() {
-  const [open, setOpen] = useState(false)
   const collection = useQuery({
     queryKey: knowledgeKeys.collection(),
     queryFn: ({ signal }) => getCollectionDocuments(signal),
-    enabled: open,
     retry: false,
   })
   const docs = collection.data ?? []
   const orphans = docs.filter((d) => d.status === null).length
 
   return (
-    <details
-      className="paper mt-8"
-      onToggle={(e) => setOpen(e.currentTarget.open)}
-    >
-      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
-        Văn bản trong collection AI (Qdrant)
-      </summary>
+    <section className="paper mt-4">
       {collection.isLoading ? (
         <p className="text-fg-muted px-4 pb-4 text-sm">Đang tải…</p>
       ) : collection.error ? (
@@ -83,6 +74,6 @@ export function CollectionPanel() {
           </table>
         </div>
       )}
-    </details>
+    </section>
   )
 }

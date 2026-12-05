@@ -152,6 +152,9 @@ const KnowledgeDocumentPage = lazy(
 const KnowledgeDocumentsPage = lazy(
   () => import('@/pages/knowledge-admin/KnowledgeDocumentsPage')
 )
+const KnowledgeCollectionPage = lazy(
+  () => import('@/pages/knowledge-admin/KnowledgeCollectionPage')
+)
 const KnowledgeLegalSourcesPage = lazy(
   () => import('@/pages/knowledge-admin/KnowledgeLegalSourcesPage')
 )
@@ -417,6 +420,10 @@ const router = createBrowserRouter(
         <Route
           path="/knowledge/documents"
           element={<KnowledgeDocumentsPage />}
+        />
+        <Route
+          path="/knowledge/collection"
+          element={<KnowledgeCollectionPage />}
         />
         <Route
           path="/knowledge/documents/:id"
