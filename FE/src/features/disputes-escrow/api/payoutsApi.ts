@@ -171,6 +171,8 @@ type PayoutErrorKey =
   | 'payouts.errors.notTransferable'
   | 'payouts.errors.noAccount'
   | 'payouts.errors.notVerified'
+  | 'payouts.errors.noAccountClient'
+  | 'payouts.errors.notVerifiedClient'
   | 'payouts.errors.notFound'
   | 'payouts.errors.onHold'
   | 'payouts.errors.attemptsExhausted'
@@ -205,9 +207,16 @@ const ERRORS: Record<string, PayoutErrorKey> = {
   PAYOUT_CHANNEL_AVAILABLE: 'payouts.errors.channelAvailable',
 }
 
-const translated = (e: unknown) => {
-  const key = e instanceof ApiError && e.code ? ERRORS[e.code] : undefined
+// A client's refund names the client's account, not the expert's
+const CLIENT_ERRORS: Partial<Record<PayoutErrorKey, PayoutErrorKey>> = {
+  'payouts.errors.noAccount': 'payouts.errors.noAccountClient',
+  'payouts.errors.notVerified': 'payouts.errors.notVerifiedClient',
+}
+
+const translated = (e: unknown, refund = false) => {
+  let key = e instanceof ApiError && e.code ? ERRORS[e.code] : undefined
   if (!key || !(e instanceof ApiError)) return e
+  if (refund) key = CLIENT_ERRORS[key] ?? key
   return new ApiError(String(i18n.t(key, { ns: 'admin' })), e.status, e.code)
 }
 
@@ -260,7 +269,8 @@ export interface PayoutTransferInfo {
 
 /** The full account and amount of a manual transfer; only staff with the payout permission can read it */
 export async function getPayoutTransferInfo(
-  id: string
+  id: string,
+  refund = false
 ): Promise<PayoutTransferInfo> {
   try {
     const res = await api.get<Envelope<PayoutTransferInfo>>(
@@ -268,7 +278,7 @@ export async function getPayoutTransferInfo(
     )
     return res.data
   } catch (e) {
-    throw translated(e)
+    throw translated(e, refund)
   }
 }
 

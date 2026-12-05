@@ -1936,6 +1936,8 @@
       "unavailable": "Chưa biết kết quả từ PayOS (chưa cấu hình kênh chi hộ hoặc PayOS không phản hồi). Bấm Kiểm tra kết quả sau ít phút.",
       "sessionCheck": "Không kiểm tra được phiên đăng nhập, thử lại sau.",
       "notVerified": "Tài khoản nhận tiền của chuyên gia chưa được xác minh. Duyệt tài khoản ở mục Xác minh tài khoản nhận tiền trước.",
+      "noAccountClient": "Khách hàng chưa thêm tài khoản nhận hoàn tiền.",
+      "notVerifiedClient": "Tài khoản nhận hoàn tiền của khách hàng chưa được xác minh. Duyệt tài khoản ở mục Tài khoản nhận hoàn tiền trước.",
       "amountMismatch": "Số tiền nhập lại không khớp với lệnh chi.",
       "manualInvalid": "Thời điểm chuyển không được ở tương lai.",
       "bankRefUsed": "Mã giao dịch này đã được dùng để xác nhận một lệnh chi khác.",

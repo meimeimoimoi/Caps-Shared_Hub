@@ -77,7 +77,8 @@ export function PayoutsTable() {
   const [params] = useSearchParams()
   const sectionRef = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (params.get('recipient')) sectionRef.current?.scrollIntoView({ block: 'start' })
+    if (params.get('recipient'))
+      sectionRef.current?.scrollIntoView({ block: 'start' })
   }, [params])
   const items = payouts.data?.items ?? []
   const total = payouts.data?.total ?? 0
@@ -127,16 +128,23 @@ export function PayoutsTable() {
   // What staff weigh before paying or holding (advisor 2026-11-28); the decision stays theirs
   const signals = (p: Payout) => {
     const expert = payouts.names?.get(p.recipientUserId)
-    const badge = 'mt-1 block text-xs font-semibold underline-offset-2 hover:underline'
+    const badge =
+      'mt-1 block text-xs font-semibold underline-offset-2 hover:underline'
     return (
       <>
         {/* Experts and clients share the queue: say which this is (a client's refund has no 7-day hold) */}
         <span
           className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${
-            isRefund(p) ? 'bg-accent-soft text-accent-text' : 'bg-sunken text-fg-muted'
+            isRefund(p)
+              ? 'bg-accent-soft text-accent-text'
+              : 'bg-sunken text-fg-muted'
           }`}
         >
-          {t(isRefund(p) ? 'payouts.kind.clientRefund' : 'payouts.kind.expertPayout')}
+          {t(
+            isRefund(p)
+              ? 'payouts.kind.clientRefund'
+              : 'payouts.kind.expertPayout'
+          )}
         </span>
         {expert?.accountStatus && expert.accountStatus !== 'ACTIVE' && (
           <Link to="/admin/users" className={`${badge} text-danger`}>
@@ -145,7 +153,9 @@ export function PayoutsTable() {
         )}
         {(expert?.violationPoints ?? 0) > 0 && (
           <Link to="/admin/experts" className={`${badge} text-warning`}>
-            {t('payouts.signals.violations', { count: expert!.violationPoints })}
+            {t('payouts.signals.violations', {
+              count: expert!.violationPoints,
+            })}
           </Link>
         )}
         {expert?.serviceSuspended && (
@@ -174,21 +184,29 @@ export function PayoutsTable() {
   const seen = new Set<string>()
   const labels = new Set<string>()
   const recipientOptions = (payouts.recipients ?? [])
-    .filter((r) => !payouts.filters.payoutType || r.payoutType === payouts.filters.payoutType)
+    .filter(
+      (r) =>
+        !payouts.filters.payoutType ||
+        r.payoutType === payouts.filters.payoutType
+    )
     .sort((a, b) => b.unsent - a.unsent)
     .flatMap((r) => {
       if (seen.has(r.recipientUserId)) return []
       seen.add(r.recipientUserId)
       const client = r.payoutType === 'USER_REFUND'
       const who = client
-        ? (r.holderName
-            ? `${r.holderName} (${t('payouts.filters.client')})`
-            : t('payouts.filters.clientNoAccount'))
-        : (payouts.names?.get(r.recipientUserId)?.name ?? r.holderName ?? r.recipientUserId)
+        ? r.holderName
+          ? `${r.holderName} (${t('payouts.filters.client')})`
+          : t('payouts.filters.clientNoAccount')
+        : (payouts.names?.get(r.recipientUserId)?.name ??
+          r.holderName ??
+          r.recipientUserId)
       const count = r.unsent
         ? t('payouts.filters.unsent', { count: r.unsent })
         : t('payouts.filters.orders', { count: r.total })
-      const email = r.email ?? (client ? null : payouts.names?.get(r.recipientUserId)?.email)
+      const email =
+        r.email ??
+        (client ? null : payouts.names?.get(r.recipientUserId)?.email)
       let label = [who, email, count].filter(Boolean).join(' · ')
       // The search box picks by label, so two people must never share one
       if (labels.has(label)) label += ` · ${r.recipientUserId.slice(-4)}`
@@ -196,17 +214,29 @@ export function PayoutsTable() {
       return [{ value: r.recipientUserId, label }]
     })
   const recipientLabel =
-    recipientOptions.find((o) => o.value === payouts.filters.recipientUserId)?.label ?? ''
+    recipientOptions.find((o) => o.value === payouts.filters.recipientUserId)
+      ?.label ?? ''
   const f = payouts.filters
-  const filtered = !!(f.status || f.payoutType || f.recipientUserId || f.fromDay || f.toDay || f.minAmount != null || f.maxAmount != null)
+  const filtered = !!(
+    f.status ||
+    f.payoutType ||
+    f.recipientUserId ||
+    f.fromDay ||
+    f.toDay ||
+    f.minAmount != null ||
+    f.maxAmount != null
+  )
   const stageLine = (p: Payout) => {
     const stage = stageOf(p, now)
     return (
       stage && (
         <p className={`mt-1 ${STAGE_TONES[stage]}`}>
-          {t(`payouts.stage.${stage === 'waitingAccount' && isRefund(p) ? 'waitingAccountClient' : stage}`, {
-            date: p.dueAt ? formatDateTime(p.dueAt) : '',
-          })}
+          {t(
+            `payouts.stage.${stage === 'waitingAccount' && isRefund(p) ? 'waitingAccountClient' : stage}`,
+            {
+              date: p.dueAt ? formatDateTime(p.dueAt) : '',
+            }
+          )}
         </p>
       )
     )
@@ -408,13 +438,29 @@ export function PayoutsTable() {
           </Button>
         </div>
       )
+    // No verified account: any transfer would be refused, the stage line already says what is missing
+    if (stageOf(p, now) === 'waitingAccount')
+      return (
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={busy}
+          onClick={() => openHold(p)}
+        >
+          {t('payouts.hold.open')}
+        </Button>
+      )
     if (confirmId === p.id)
       return (
         <div className="flex flex-wrap justify-end gap-2">
           <Button size="sm" onClick={() => run(p, payouts.transfer)}>
             {t('payouts.confirm', { amount: formatVnd(p.amount) })}
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setConfirmId(null)}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setConfirmId(null)}
+          >
             {t('payouts.cancel')}
           </Button>
         </div>
@@ -496,7 +542,11 @@ export function PayoutsTable() {
           preventClose={exporting}
           footer={
             <>
-              <Button variant="outline" disabled={exporting} onClick={() => setExportOpen(false)}>
+              <Button
+                variant="outline"
+                disabled={exporting}
+                onClick={() => setExportOpen(false)}
+              >
                 {t('common:actions.cancel')}
               </Button>
               <Button
@@ -515,7 +565,9 @@ export function PayoutsTable() {
         >
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5 text-sm font-semibold">
-              <label htmlFor="payouts-export-from">{t('payouts.export.from')}</label>
+              <label htmlFor="payouts-export-from">
+                {t('payouts.export.from')}
+              </label>
               <DatePicker
                 id="payouts-export-from"
                 name="exportFrom"
@@ -527,7 +579,9 @@ export function PayoutsTable() {
               />
             </div>
             <div className="flex flex-col gap-1.5 text-sm font-semibold">
-              <label htmlFor="payouts-export-to">{t('payouts.export.to')}</label>
+              <label htmlFor="payouts-export-to">
+                {t('payouts.export.to')}
+              </label>
               <DatePicker
                 id="payouts-export-to"
                 name="exportTo"
@@ -558,7 +612,10 @@ export function PayoutsTable() {
           label={t('payouts.filters.kind')}
           value={payouts.filters.payoutType ?? ''}
           onChange={(value) =>
-            payouts.setFilters({ payoutType: value || undefined, recipientUserId: undefined })
+            payouts.setFilters({
+              payoutType: value || undefined,
+              recipientUserId: undefined,
+            })
           }
           options={[
             { value: '', label: t('payouts.all') },
@@ -602,7 +659,9 @@ export function PayoutsTable() {
                 payouts.setFilters({ fromDay: fromDay || undefined })
               }
             />
-            <span aria-hidden="true" className="text-fg-muted">–</span>
+            <span aria-hidden="true" className="text-fg-muted">
+              –
+            </span>
             <DatePicker
               id="payouts-to"
               name="payoutsTo"
@@ -614,15 +673,23 @@ export function PayoutsTable() {
               }
             />
           </div>
-          <label htmlFor="payouts-from" className="sr-only">{t('payouts.filters.from')}</label>
-          <label htmlFor="payouts-to" className="sr-only">{t('payouts.filters.to')}</label>
+          <label htmlFor="payouts-from" className="sr-only">
+            {t('payouts.filters.from')}
+          </label>
+          <label htmlFor="payouts-to" className="sr-only">
+            {t('payouts.filters.to')}
+          </label>
         </fieldset>
         <fieldset className="min-w-0">
           <legend className={legendCls}>{t('payouts.filters.amount')}</legend>
           <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
             {(['minAmount', 'maxAmount'] as const).map((key, i) => (
               <Fragment key={key}>
-                {i === 1 && <span aria-hidden="true" className="text-fg-muted">–</span>}
+                {i === 1 && (
+                  <span aria-hidden="true" className="text-fg-muted">
+                    –
+                  </span>
+                )}
                 <div className="relative">
                   <input
                     type="number"
@@ -630,16 +697,25 @@ export function PayoutsTable() {
                     min={0}
                     step={10000}
                     aria-label={t(`payouts.filters.${key}`)}
-                    placeholder={t(key === 'minAmount' ? 'payouts.filters.minShort' : 'payouts.filters.maxShort')}
+                    placeholder={t(
+                      key === 'minAmount'
+                        ? 'payouts.filters.minShort'
+                        : 'payouts.filters.maxShort'
+                    )}
                     value={payouts.filters[key] ?? ''}
                     onChange={(e) =>
                       payouts.setFilters({
-                        [key]: e.target.value ? Number(e.target.value) : undefined,
+                        [key]: e.target.value
+                          ? Number(e.target.value)
+                          : undefined,
                       })
                     }
-                    className={`${formControlClassName} num pr-7 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
+                    className={`${formControlClassName} num [appearance:textfield] pr-7 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
                   />
-                  <span aria-hidden="true" className="text-fg-muted pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm">
+                  <span
+                    aria-hidden="true"
+                    className="text-fg-muted pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm"
+                  >
                     ₫
                   </span>
                 </div>
@@ -688,11 +764,15 @@ export function PayoutsTable() {
                   {formatDateTime(p.createdAt)}
                 </td>
                 <td className="break-all">
-                  {/* Names come from the expert list; a client's refund shows the account holder instead */}
+                  {/* Names come from the expert list; a client's refund shows the account holder, else their email; never the raw id */}
                   {payouts.names?.get(p.recipientUserId)?.name ??
                     p.holderName ?? (
-                      <span className="num text-fg-muted">
-                        {p.recipientUserId}
+                      <span className="text-fg-muted">
+                        {
+                          payouts.recipients?.find(
+                            (r) => r.recipientUserId === p.recipientUserId
+                          )?.email
+                        }
                       </span>
                     )}
                   {signals(p)}
@@ -708,7 +788,11 @@ export function PayoutsTable() {
                     </>
                   ) : (
                     <span className="text-warning">
-                      {t(isRefund(p) ? 'payouts.noAccountClient' : 'payouts.noAccount')}
+                      {t(
+                        isRefund(p)
+                          ? 'payouts.noAccountClient'
+                          : 'payouts.noAccount'
+                      )}
                     </span>
                   )}
                 </td>
