@@ -14,7 +14,7 @@ public interface ITemplateRepository
     /// <summary>The template with this code, tracked.</summary>
     Task<Template?> FindByCodeAsync(string code, CancellationToken ct);
 
-    /// <summary>The template's highest version, tracked.</summary>
+    /// <summary>The template's highest version with its template, tracked.</summary>
     Task<TemplateVersion?> FindLatestVersionAsync(Guid templateId, CancellationToken ct);
 
     /// <summary>The template's published version, tracked; unlike <see cref="FindPublishedAsync"/> it ignores <c>IsActive</c>.</summary>

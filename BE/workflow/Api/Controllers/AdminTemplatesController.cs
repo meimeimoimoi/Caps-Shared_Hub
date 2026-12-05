@@ -93,6 +93,38 @@ public sealed class AdminTemplatesController(ICurrentUser currentUser) : Control
         return Ok(ApiResponse<TemplateVersionResponse>.Ok(version));
     }
 
+    /// <summary>Hides the template from users so no new document is drafted from it.</summary>
+    /// <remarks>Documents already drafted from it keep working; admins still see and edit it.</remarks>
+    /// <response code="204">The template is hidden.</response>
+    /// <response code="403">Missing the KnowledgeManage permission.</response>
+    /// <response code="404">TEMPLATE_NOT_FOUND.</response>
+    [HttpPost("{id:guid}/deactivate")]
+    public async Task<IActionResult> Deactivate(
+        Guid id,
+        [FromServices] ICommandHandler<SetTemplateActiveCommand> handler,
+        CancellationToken ct
+    )
+    {
+        await handler.HandleAsync(new(id, false), ct);
+        return NoContent();
+    }
+
+    /// <summary>Shows the template to users again.</summary>
+    /// <remarks>A template that was never published also publishes its draft.</remarks>
+    /// <response code="204">The template is visible.</response>
+    /// <response code="403">Missing the KnowledgeManage permission.</response>
+    /// <response code="404">TEMPLATE_NOT_FOUND.</response>
+    [HttpPost("{id:guid}/activate")]
+    public async Task<IActionResult> Activate(
+        Guid id,
+        [FromServices] ICommandHandler<SetTemplateActiveCommand> handler,
+        CancellationToken ct
+    )
+    {
+        await handler.HandleAsync(new(id, true), ct);
+        return NoContent();
+    }
+
     /// <summary>Uploads the sample Word file of the template's draft version (multipart field <c>file</c>).</summary>
     /// <remarks>
     /// Users see this file with their values written into the blanks each field's <c>anchor</c> points at.

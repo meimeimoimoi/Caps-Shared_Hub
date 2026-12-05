@@ -60,7 +60,7 @@ export async function publishTemplate(id: string) {
   await api.post(`${ADMIN}/${encodeURIComponent(id)}/publish`)
 }
 
-/** Tạm ngưng / kích hoạt lại; bản nháp đang ghim phiên bản cũ không bị ảnh hưởng */
+/** Deactivates / reactivates; drafts pinned to an older version are unaffected */
 export async function setTemplateStatus(
   id: string,
   status: ManagedTemplate['status'],
@@ -77,9 +77,9 @@ export async function setTemplateStatus(
     })
     return
   }
-  // A template is activated by publishing its draft; the server cannot hide a published one yet
-  if (status === 'ACTIVE') return publishTemplate(id)
-  throw new Error('Chức năng tạm ngưng mẫu chưa được kết nối với máy chủ.')
+  // Activating a never-published template also publishes its draft (server side)
+  const action = status === 'ACTIVE' ? 'activate' : 'deactivate'
+  await api.post(`${ADMIN}/${encodeURIComponent(id)}/${action}`)
 }
 
 /** Puts the sample .docx on the template's draft version; the server refuses when there is no draft */
