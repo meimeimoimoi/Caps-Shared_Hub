@@ -17,8 +17,12 @@ public sealed record ReviewOfferResponse(
     int NoResponseRefundPercent,
     int NoResponseExpertPercent,
     int FreeSlots,
-    int NoDeliveryRefundPercent
+    int NoDeliveryRefundPercent,
+    string? ExpertEmail = null
 );
 
 /// <summary>What the expert has left after a case took its slot.</summary>
 public sealed record CaseSlotResponse(int FreeSlots);
+
+/// <summary>Who the expert is, for staff notices (a report about them); either part may be unknown.</summary>
+public sealed record ExpertStaffContactResponse(string? DisplayName, string? ContactEmail);

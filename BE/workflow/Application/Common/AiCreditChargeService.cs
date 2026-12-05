@@ -12,6 +12,13 @@ public enum AiChargeMode
     Credit,
 }
 
+/// <summary>The AI operation that decides which configured credit cost applies.</summary>
+public enum AiChargeKind
+{
+    Chat,
+    Draft,
+}
+
 /// <summary>Tracks any held billing credit or free quota reserved for a single AI operation.</summary>
 public sealed class AiCreditReservation
 {
@@ -40,39 +47,45 @@ public sealed class AiCreditChargeService(
     IAiUsageRepository aiUsageRepository,
     IAiQuotaRepository aiQuotaRepository,
     IAiCredits aiCredits,
+    IAiBillingSwitchRepository billingSwitch,
     AiBillingSettings settings,
     TimeProvider clock
 )
 {
+    // The admin switch wins; the setting only applies until an admin first saves the singleton row
+    public async Task<AiBillingValues> ResolveAsync(CancellationToken ct) =>
+        AiBillingValues.From(await billingSwitch.FindAsync(ct), settings);
+
+    private async Task<bool> IsBillingEnabledAsync(CancellationToken ct) =>
+        (await ResolveAsync(ct)).Enabled;
+
     public async Task<AiCreditReservation> ReserveAsync(
         Guid userId,
-        long creditCost,
+        AiChargeKind kind,
         string holdNote,
         DateTimeOffset now,
         CancellationToken ct,
         bool allowFreeQuota = false
     )
     {
-        if (!settings.Enabled)
+        var billing = await ResolveAsync(ct);
+        if (!billing.Enabled)
         {
             return new AiCreditReservation(AiChargeMode.Free, userId, Guid.Empty, 0);
         }
 
         if (
             allowFreeQuota
-            && settings.FreeQuotaEnabled
-            && settings.InitialFreeQuota > 0
-            && await aiQuotaRepository.TryReserveOneAsync(
-                userId,
-                settings.InitialFreeQuota,
-                now,
-                ct
-            )
+            && billing.FreeQuotaEnabled
+            && billing.InitialFreeQuota > 0
+            && await aiQuotaRepository.TryReserveOneAsync(userId, billing.InitialFreeQuota, now, ct)
         )
         {
             return new AiCreditReservation(AiChargeMode.Quota, userId, Guid.Empty, 0);
         }
 
+        var creditCost =
+            kind == AiChargeKind.Chat ? billing.ChatCreditCost : billing.DraftCreditCost;
         if (creditCost <= 0)
         {
             return new AiCreditReservation(AiChargeMode.Free, userId, Guid.Empty, 0);
@@ -180,6 +193,47 @@ public sealed class AiCreditChargeService(
 
         await aiCredits.ReleaseAsync(reservation.AiUsageId, note, ct);
         reservation.MarkSettled();
+    }
+
+    /// <summary>
+    /// Releases any still-reserved credit or quota holds linked to a question closing as INSUFFICIENT_INFORMATION,
+    /// while leaving already-captured usages intact.
+    /// </summary>
+    public async Task ReleaseReservedUsagesForQuestionAsync(
+        IReadOnlyCollection<Guid> questionIds,
+        string note,
+        DateTimeOffset now,
+        CancellationToken ct
+    )
+    {
+        if (questionIds.Count == 0)
+        {
+            return;
+        }
+
+        var usages = await aiUsageRepository.FindByQuestionIdsAsync(questionIds, ct);
+        foreach (var usage in usages)
+        {
+            if (usage.State != AiUsageState.Reserved)
+            {
+                // Captured usages remain captured; refunded usages are already settled.
+                continue;
+            }
+
+            if (await IsBillingEnabledAsync(ct))
+            {
+                if (usage.PaidWith == AiUsagePaidWith.Credit)
+                {
+                    await aiCredits.ReleaseAsync(usage.Id, note, ct);
+                }
+                else if (usage.PaidWith == AiUsagePaidWith.Quota)
+                {
+                    await aiQuotaRepository.RefundOneAsync(usage.UserId, now, ct);
+                }
+            }
+
+            usage.TransitionState(AiUsageState.Refunded, now);
+        }
     }
 
     public async Task ReleaseOnErrorAsync(AiCreditReservation reservation, string? note)

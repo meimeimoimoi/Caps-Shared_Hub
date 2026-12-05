@@ -24,13 +24,34 @@ public sealed class GenerateDraftTests
         var publishedVersion = TemplateVersion.SaveDraft(
             template,
             null,
-            """[{"name":"revenue","type":"number"}]""",
+            """[{"name":"revenue","type":"number","required":true}]""",
             Owner,
-            Now
+            Now,
+            2026
         );
         publishedVersion.Publish(null);
 
-        var store = new Store(publishedVersion);
+        var store = new Store(publishedVersion)
+        {
+            NextResponse = new AiDraftResponse(
+                JsonSerializer.SerializeToElement(new { revenue = 1000 }),
+                "ai-hash",
+                false,
+                [],
+                JsonSerializer.SerializeToElement(
+                    new[]
+                    {
+                        new
+                        {
+                            document_number = "320/2025/ND-CP",
+                            doc_title = "Decree 320",
+                            article = "Điều 11",
+                            effective_from = "2025-01-01",
+                        },
+                    }
+                )
+            ),
+        };
         var doc = store.AddDocument(Owner, template.Id);
         var snapshot = store.AddSnapshot(doc, "{\"revenue\":1000}");
         var handler = CreateHandler(store);
@@ -43,7 +64,8 @@ public sealed class GenerateDraftTests
         Assert.Equal(publishedVersion.Id, result.TemplateVersionId);
         Assert.Equal(publishedVersion.FieldSchema, store.LastRequest?.TemplateSchemaJson);
         Assert.Equal("AI_DRAFT", result.VersionType);
-        Assert.Equal("AI_GENERATED_PENDING_REVIEW", result.DraftAssessment);
+        Assert.Equal(DraftReadinessStatus.Ready, result.DraftAssessment);
+        Assert.Empty(result.DraftIssues!);
         var usage = Assert.Single(store.Usages);
         Assert.Equal((AiUsagePaidWith.Free, AiUsageState.Captured), (usage.PaidWith, usage.State));
         Assert.True(store.Saved);
@@ -212,6 +234,308 @@ public sealed class GenerateDraftTests
         Assert.Equal(AiUsagePaidWith.Credit, Assert.Single(store.Usages).PaidWith);
     }
 
+    [Fact]
+    public async Task Charges_the_admin_switch_draft_cost_over_the_setting()
+    {
+        var store = new Store(publishedTemplate: null)
+        {
+            WalletBalance = 5_000,
+            BillingSwitch = AiBillingSwitch.Create(
+                true,
+                Guid.NewGuid(),
+                Now,
+                freeQuotaEnabled: true,
+                initialFreeQuota: 10,
+                chatCreditCost: 1_000,
+                draftCreditCost: 3_500
+            ),
+        };
+        var doc = store.AddDocument(Owner, templateId: null);
+        store.AddSnapshot(doc, "{}");
+
+        await CreateHandler(store, EnabledBillingSettings)
+            .HandleAsync(new(doc.Id, Owner, null, null, null), default);
+
+        Assert.Empty(store.Quotas);
+        Assert.Equal(1_500, store.WalletBalance);
+        Assert.Equal(3_500, Assert.Single(store.Usages).CreditHold);
+    }
+
+    [Fact]
+    public async Task Readiness_is_ready_with_warnings_when_only_warnings_exist()
+    {
+        var template = Template.Create("CIT_WARN", "CIT Declaration", null, Now);
+        var publishedVersion = TemplateVersion.SaveDraft(
+            template,
+            null,
+            """
+            [
+              {"id":"revenue","label":"Doanh thu","required":true},
+              {"id":"note","label":"Ghi chú bổ sung","required":false}
+            ]
+            """,
+            Owner,
+            Now,
+            2026
+        );
+        publishedVersion.Publish(null);
+
+        var store = new Store(publishedVersion)
+        {
+            NextResponse = new AiDraftResponse(
+                JsonSerializer.SerializeToElement(new { revenue = 1000 }),
+                "ai-hash",
+                false,
+                [],
+                JsonSerializer.SerializeToElement(
+                    new[]
+                    {
+                        new
+                        {
+                            document_number = "320/2025/ND-CP",
+                            doc_title = "Decree 320",
+                            article = (string?)null,
+                            effective_from = (string?)null,
+                        },
+                    }
+                )
+            ),
+        };
+        var doc = store.AddDocument(Owner, template.Id);
+        var snapshot = store.AddSnapshot(doc, "{\"revenue\":1000}");
+
+        var result = await CreateHandler(store)
+            .HandleAsync(new(doc.Id, Owner, snapshot.Id, null, null), default);
+
+        Assert.Equal(DraftReadinessStatus.ReadyWithWarnings, result.DraftAssessment);
+        Assert.NotNull(result.DraftIssues);
+        Assert.All(result.DraftIssues!, i => Assert.Equal(DraftIssueSeverity.Warning, i.Severity));
+        Assert.Contains(
+            result.DraftIssues!,
+            i => i.Code == DraftIssueCode.MissingOptionalField && i.FieldId == "note"
+        );
+        Assert.Contains(
+            result.DraftIssues!,
+            i => i.Code == DraftIssueCode.IncompleteCitationMetadata
+        );
+
+        var detail = await new GetDocumentVersionDetail.GetDocumentVersionDetailHandler(
+            store,
+            store
+        ).HandleAsync(new(doc.Id, result.Id, Owner), default);
+        Assert.Equal(DraftReadinessStatus.ReadyWithWarnings, detail.DraftAssessment);
+        Assert.Equal(result.DraftIssues!.Count, detail.DraftIssues!.Count);
+    }
+
+    [Fact]
+    public async Task Formula_fields_are_computed_before_the_ai_sees_the_snapshot()
+    {
+        var template = Template.Create("CIT_FORMULA", "CIT Declaration", null, Now);
+        var publishedVersion = TemplateVersion.SaveDraft(
+            template,
+            null,
+            """
+            [
+              {"id":"c1","label":"Thu nhập chịu thuế","type":"money"},
+              {"id":"c2","label":"Thu nhập miễn thuế","type":"money"},
+              {"id":"c4","label":"Thu nhập tính thuế","type":"money","fillMode":"computed","formula":"c1 - c2"}
+            ]
+            """,
+            Owner,
+            Now,
+            2026
+        );
+        publishedVersion.Publish(null);
+        var store = new Store(publishedVersion)
+        {
+            NextResponse = new AiDraftResponse(
+                JsonSerializer.SerializeToElement(new { c4 = 700 }),
+                "ai-hash",
+                false,
+                [],
+                JsonSerializer.SerializeToElement(Array.Empty<object>())
+            ),
+        };
+        var doc = store.AddDocument(Owner, template.Id);
+        // The user's own "c4" is ignored: computed fields are code's job
+        var snapshot = store.AddSnapshot(doc, """{"c1":"1000","c2":"300","c4":"5"}""");
+
+        await CreateHandler(store)
+            .HandleAsync(new(doc.Id, Owner, snapshot.Id, null, null), default);
+
+        using var sent = JsonDocument.Parse(store.LastRequest!.SnapshotDataJson);
+        Assert.Equal(700m, sent.RootElement.GetProperty("c4").GetDecimal());
+        Assert.Equal("1000", sent.RootElement.GetProperty("c1").GetString());
+        Assert.Equal("""{"c1":"1000","c2":"300","c4":"5"}""", snapshot.Data);
+    }
+
+    [Fact]
+    public async Task Legal_context_goes_to_the_ai_and_a_met_trigger_recommends_an_expert()
+    {
+        var template = Template.Create("CIT_LEGAL", "Tờ khai 03/TNDN", "Quyết toán năm", Now);
+        var publishedVersion = TemplateVersion.SaveDraft(
+            template,
+            null,
+            """[{"id":"c3a","label":"Lỗ được chuyển","type":"money"}]""",
+            Owner,
+            Now,
+            2026,
+            """
+            {"purpose":"Quyết toán thuế TNDN.","topics":["chuyển lỗ"],"anchorDocuments":["80/2021/TT-BTC"],
+             "expertReviewTriggers":[{"when":"c3a > 0","message":"Có chuyển lỗ: nên để chuyên gia rà soát."}]}
+            """
+        );
+        publishedVersion.Publish(null);
+        var store = new Store(publishedVersion)
+        {
+            NextResponse = new AiDraftResponse(
+                JsonSerializer.SerializeToElement(new { c3a = "5" }),
+                "ai-hash",
+                false,
+                [],
+                JsonSerializer.SerializeToElement(Array.Empty<object>())
+            ),
+        };
+        var doc = store.AddDocument(Owner, template.Id);
+        var snapshot = store.AddSnapshot(doc, """{"c3a":"5"}""");
+
+        var result = await CreateHandler(store)
+            .HandleAsync(new(doc.Id, Owner, snapshot.Id, null, null), default);
+
+        var context = store.LastRequest!.TemplateContext!;
+        Assert.Equal("Quyết toán thuế TNDN.", context.Purpose);
+        Assert.Equal(["chuyển lỗ"], context.Topics);
+        Assert.Equal(["80/2021/TT-BTC"], context.AnchorDocuments);
+        Assert.Equal(2026, context.TaxYear);
+        Assert.Contains(
+            result.DraftIssues!,
+            i =>
+                i.Code == DraftIssueCode.ExpertReviewRecommended
+                && i.Severity == DraftIssueSeverity.Warning
+                && i.Description.StartsWith("Có chuyển lỗ")
+        );
+    }
+
+    [Fact]
+    public async Task Readiness_is_not_ready_when_grounding_issue_or_empty_citations_occur()
+    {
+        var template = Template.Create("CIT_GROUND", "CIT Declaration", null, Now);
+        var publishedVersion = TemplateVersion.SaveDraft(
+            template,
+            null,
+            """[{"id":"revenue","label":"Doanh thu","required":true}]""",
+            Owner,
+            Now,
+            2026
+        );
+        publishedVersion.Publish(null);
+
+        var store = new Store(publishedVersion)
+        {
+            NextResponse = new AiDraftResponse(
+                JsonSerializer.SerializeToElement(new { revenue = 1000 }),
+                "ai-hash",
+                false,
+                [],
+                JsonSerializer.SerializeToElement(Array.Empty<object>()),
+                HasGroundingIssues: true,
+                Issues:
+                [
+                    new AiDraftIssue(
+                        DraftIssueCode.MissingLegalBasis,
+                        DraftIssueType.GroundingIssue,
+                        DraftIssueSeverity.Blocking,
+                        "Không tìm thấy căn cứ pháp lý phù hợp."
+                    ),
+                ]
+            ),
+        };
+        var doc = store.AddDocument(Owner, template.Id);
+        var snapshot = store.AddSnapshot(doc, "{\"revenue\":1000}");
+
+        var result = await CreateHandler(store)
+            .HandleAsync(new(doc.Id, Owner, snapshot.Id, null, null), default);
+
+        Assert.Equal(DraftReadinessStatus.NotReady, result.DraftAssessment);
+        var issue = Assert.Single(result.DraftIssues!);
+        Assert.Equal(DraftIssueCode.MissingLegalBasis, issue.Code);
+        Assert.Equal(DraftIssueType.GroundingIssue, issue.Type);
+        Assert.Equal(DraftIssueSeverity.Blocking, issue.Severity);
+
+        var persisted = Assert.Single(store.Versions);
+        Assert.Equal(DraftReadinessStatus.NotReady, persisted.DraftAssessment);
+        Assert.Contains(DraftIssueCode.MissingLegalBasis, persisted.DraftIssues);
+    }
+
+    [Fact]
+    public async Task Readiness_is_not_ready_for_unauthorized_numbers_missing_required_field_or_untraceable_citation()
+    {
+        var template = Template.Create("CIT_BLOCK", "CIT Declaration", null, Now);
+        var publishedVersion = TemplateVersion.SaveDraft(
+            template,
+            null,
+            """
+            [
+              {"id":"revenue","label":"Doanh thu","required":true},
+              {"id":"taxableIncome","label":"Thu nhập tính thuế","required":true},
+              {"id":"optionalNote","label":"Ghi chú","required":false}
+            ]
+            """,
+            Owner,
+            Now,
+            2026
+        );
+        publishedVersion.Publish(null);
+
+        var store = new Store(publishedVersion)
+        {
+            NextResponse = new AiDraftResponse(
+                JsonSerializer.SerializeToElement(new { revenue = 1000 }),
+                "ai-hash",
+                HasUnauthorizedNumbers: true,
+                UnauthorizedNumbers: ["999999"],
+                Citations: JsonSerializer.SerializeToElement(
+                    new[] { new { doc_title = "Unknown source" } }
+                )
+            ),
+        };
+        var doc = store.AddDocument(Owner, template.Id);
+        var snapshot = store.AddSnapshot(doc, "{\"revenue\":1000}");
+
+        var result = await CreateHandler(store)
+            .HandleAsync(new(doc.Id, Owner, snapshot.Id, null, null), default);
+
+        Assert.Equal(DraftReadinessStatus.NotReady, result.DraftAssessment);
+        var issues = result.DraftIssues!;
+        Assert.Contains(
+            issues,
+            i =>
+                i.Code == DraftIssueCode.UnauthorizedNumbers
+                && i.Severity == DraftIssueSeverity.Blocking
+        );
+        Assert.Contains(
+            issues,
+            i =>
+                i.Code == DraftIssueCode.MissingRequiredSection
+                && i.FieldId == "taxableIncome"
+                && i.Severity == DraftIssueSeverity.Blocking
+        );
+        Assert.Contains(
+            issues,
+            i =>
+                i.Code == DraftIssueCode.UntraceableRequiredCitation
+                && i.Severity == DraftIssueSeverity.Blocking
+        );
+        // Warning issue is also preserved alongside blocking issues
+        Assert.Contains(
+            issues,
+            i =>
+                i.Code == DraftIssueCode.MissingOptionalField
+                && i.FieldId == "optionalNote"
+                && i.Severity == DraftIssueSeverity.Warning
+        );
+    }
+
     private static readonly AiBillingSettings FreeBillingSettings = new() { Enabled = false };
 
     private static readonly AiBillingSettings EnabledBillingSettings = new()
@@ -228,8 +552,8 @@ public sealed class GenerateDraftTests
     {
         var billing = settings ?? FreeBillingSettings;
         var clock = new FixedClock();
-        var chargeService = new AiCreditChargeService(store, store, store, billing, clock);
-        return new(store, store, store, store, store, chargeService, billing, store, clock);
+        var chargeService = new AiCreditChargeService(store, store, store, store, billing, clock);
+        return new(store, store, store, store, store, chargeService, store, clock);
     }
 
     private sealed class FixedClock : TimeProvider
@@ -245,6 +569,7 @@ public sealed class GenerateDraftTests
             IAiQuotaRepository,
             IAiUsageRepository,
             IAiCredits,
+            IAiBillingSwitchRepository,
             IAiDraftingClient,
             IUnitOfWork,
             ITransaction
@@ -254,12 +579,20 @@ public sealed class GenerateDraftTests
         public List<DocumentVersion> Versions { get; } = [];
         public Dictionary<Guid, AiQuota> Quotas { get; } = [];
         public List<AiUsage> Usages { get; } = [];
+        public AiBillingSwitch? BillingSwitch { get; set; }
+
+        public Task<AiBillingSwitch?> FindAsync(CancellationToken ct) =>
+            Task.FromResult(BillingSwitch);
+
+        public void Add(AiBillingSwitch aiBillingSwitch) => BillingSwitch = aiBillingSwitch;
+
         public List<Guid> HoldCalls { get; } = [];
         public List<(Guid UsageId, Guid? DocumentVersionId)> CaptureCalls { get; } = [];
         public List<Guid> ReleaseCalls { get; } = [];
         public long WalletBalance { get; set; }
         public long WalletHeld { get; set; }
         public bool FailDraft { get; set; }
+        public AiDraftResponse? NextResponse { get; set; }
         public Dictionary<Guid, string> ExplicitSchemas { get; } = [];
         public AiDraftRequest? LastRequest { get; private set; }
         public bool Saved { get; private set; }
@@ -398,12 +731,18 @@ public sealed class GenerateDraftTests
         public Task<TemplateVersion?> FindReleasedVersionAsync(
             Guid versionId,
             CancellationToken ct
-        ) => throw new NotSupportedException();
+        ) => Task.FromResult(publishedTemplate?.Id == versionId ? publishedTemplate : null);
 
         public Task<TemplateVersion?> FindPublishedVersionAsync(
             Guid templateId,
             CancellationToken ct
         ) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<Template>> ListWithVersionsAsync(CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<Template?> FindWithVersionsAsync(Guid templateId, CancellationToken ct) =>
+            throw new NotSupportedException();
 
         public void Add(Template newTemplate) => throw new NotSupportedException();
 
@@ -414,6 +753,21 @@ public sealed class GenerateDraftTests
             Usages.Add(usage);
             return Task.CompletedTask;
         }
+
+        public Task<IReadOnlyList<AiUsage>> FindByQuestionIdsAsync(
+            IReadOnlyCollection<Guid> questionIds,
+            CancellationToken ct = default
+        ) =>
+            Task.FromResult<IReadOnlyList<AiUsage>>(
+                Usages
+                    .Where(u => u.QuestionId.HasValue && questionIds.Contains(u.QuestionId.Value))
+                    .ToList()
+            );
+
+        public Task<IReadOnlyList<AiUsage>> FindByConversationsAsync(
+            IReadOnlyCollection<Guid> conversationIds,
+            CancellationToken ct = default
+        ) => throw new NotSupportedException();
 
         public Task<AiQuota?> GetByUserIdAsync(Guid userId, CancellationToken ct = default) =>
             Task.FromResult(Quotas.GetValueOrDefault(userId));
@@ -461,13 +815,14 @@ public sealed class GenerateDraftTests
             }
 
             return Task.FromResult(
-                new AiDraftResponse(
-                    JsonSerializer.SerializeToElement(new { summary = "Generated" }),
-                    "ai-hash",
-                    false,
-                    [],
-                    JsonSerializer.SerializeToElement(Array.Empty<object>())
-                )
+                NextResponse
+                    ?? new AiDraftResponse(
+                        JsonSerializer.SerializeToElement(new { summary = "Generated" }),
+                        "ai-hash",
+                        false,
+                        [],
+                        JsonSerializer.SerializeToElement(Array.Empty<object>())
+                    )
             );
         }
 

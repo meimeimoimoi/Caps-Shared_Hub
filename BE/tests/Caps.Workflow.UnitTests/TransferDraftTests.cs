@@ -64,6 +64,11 @@ public sealed class TransferDraftTests
         Task<ChatMessage?> IChatMessageRepository.GetByIdAsync(Guid id, CancellationToken ct) =>
             Task.FromResult(Messages.SingleOrDefault(x => x.Id == id));
 
+        Task<ChatMessage?> IChatMessageRepository.FindForUpdateAsync(
+            Guid id,
+            CancellationToken ct
+        ) => Task.FromResult(Messages.SingleOrDefault(x => x.Id == id));
+
         public Task<ChatMessage?> GetLatestAnsweredMessageAsync(
             Guid conversationId,
             CancellationToken ct = default
@@ -84,5 +89,12 @@ public sealed class TransferDraftTests
 
         public Task AddAsync(Conversation conversation, CancellationToken ct = default) =>
             throw new NotSupportedException();
+
+        public Task<IReadOnlyList<Conversation>> FindAllByUserForUpdateAsync(
+            Guid userId,
+            CancellationToken ct = default
+        ) => throw new NotSupportedException();
+
+        public void Remove(Conversation conversation) => throw new NotSupportedException();
     }
 }

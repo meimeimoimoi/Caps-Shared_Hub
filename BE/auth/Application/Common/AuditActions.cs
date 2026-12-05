@@ -7,5 +7,6 @@ public static class AuditActions
 
     public const string UserLocked = "USER_LOCKED";
     public const string UserUnlocked = "USER_UNLOCKED";
+    public const string UserLockKept = "USER_LOCK_KEPT";
     public const string PasswordResetSent = "USER_PASSWORD_RESET_SENT";
 }

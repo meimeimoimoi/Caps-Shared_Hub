@@ -11,7 +11,14 @@ sys.path.insert(0, str(ROOT))
 
 import config  # noqa: E402
 from src import storage  # noqa: E402
-from src.keywords import infer_doc_type, load_keyword_plan, title_matches  # noqa: E402
+from src.keywords import (  # noqa: E402
+    KeywordSearch,
+    infer_doc_type,
+    keyword_plan_from_ingestion,
+    load_keyword_plan,
+    parse_keyword_plan,
+    title_matches,
+)
 from src.models import LegalDocument  # noqa: E402
 
 PLAN_TOML = """
@@ -63,6 +70,17 @@ def test_doc_types_override_from_cli(tmp_path):
     assert {s.doc_types for s in p.searches} == {("Quyết định",)}
 
 
+def test_keyword_search_label():
+    search = KeywordSearch(term="thuế thu nhập doanh nghiệp", group="core", doc_types=("Thông tư",))
+    assert search.label == "core: thuế thu nhập doanh nghiệp"
+
+
+@pytest.mark.parametrize("data", [{}, {"doc_types": []}])
+def test_parse_keyword_plan_requires_doc_types(tmp_path, data):
+    with pytest.raises(ValueError):
+        parse_keyword_plan(data, tmp_path / "kw.toml")
+
+
 def test_core_term_accepts_aliases(plan):
     core = plan.searches[0]
     assert core.matches("Thông tư hướng dẫn về thuế TNDN đối với ...", "1/2020/TT-BTC") is True
@@ -85,9 +103,22 @@ def test_seed_matches_by_number(plan):
 
 
 def test_broken_title_is_uncertain():
-    assert title_matches("ThÃ´ng tÆ° �", ["thuế thu nhập doanh nghiệp"]) is None
+    assert title_matches("Ã", ["thuế thu nhập doanh nghiệp"]) is None
     assert title_matches("", ["thuế"]) is None
+    assert title_matches("�\x90", ["thuế"]) is None
     assert title_matches("bất kỳ", []) is True
+
+
+def test_unrecoverable_char_matches_any_one_character():
+    # vbpl search payload: "Đ" arrives as U+FFFD + 0x90
+    other = "Thông tư liên tịch số 37/2015/TTLT-BL�\x90TBXH-BNV Hướng dẫn chức năng, nhiệm vụ"
+    assert title_matches(other, ["thuế thu nhập doanh nghiệp"]) is False
+    tax = "Thông tư 78/2014/TT-BTC hướng dẫn thi hành Luật thuế thu nhập doanh nghiệp, BTC-T�\x90"
+    assert title_matches(tax, ["thuế thu nhập doanh nghiệp"]) is True
+    # The broken char inside the term itself still matches
+    assert title_matches("Nghị �\x90ịnh về thuế", ["nghị định"]) is True
+    # Mixed mojibake is repaired first, then the leftover broken char is a wildcard
+    assert title_matches("ThÃ´ng tÆ° �", ["thuế thu nhập doanh nghiệp"]) is False
 
 
 @pytest.mark.parametrize("so_hieu, expected", [
@@ -124,3 +155,54 @@ def test_load_all_runs_records(tmp_path, monkeypatch):
         (tmp_path / run / "metadata.json").write_text(json.dumps([rec]), encoding="utf-8")
     (tmp_path / "2026-10-12" / "run-110000").mkdir()  # lượt hỏng, chưa có metadata
     assert set(storage.load_all_runs_records()) == {"id::1", "mof::id::9"}
+
+
+def test_term_matches_whole_words_only():
+    assert title_matches("Về việc chuyển giáo viên dân lập vào biên chế", ["chuyển giá"]) is False
+    assert title_matches("Quản lý thuế đối với giao dịch chuyển giá.", ["chuyển giá"]) is True
+
+
+def test_topic_requires_cit_mention_in_text(tmp_path):
+    path = tmp_path / "kw.toml"
+    path.write_text(
+        'doc_types = ["Thông tư"]\n[topic]\nterms = ["ưu đãi thuế"]\n'
+        'require_any = ["thu nhập doanh nghiệp", "TNDN"]\n',
+        encoding="utf-8",
+    )
+    s = load_keyword_plan(path).searches[0]
+    assert s.on_topic("Ưu đãi thuế nhập khẩu ASEAN", "Điều 1. Thuế suất nhập khẩu...") is False
+    assert s.on_topic("Ưu đãi thuế", "Điều 1. Miễn thuế TNDN cho dự án...") is True
+    assert s.on_topic("Ưu đãi thuế", None) is True  # no text: cannot decide, keep
+
+
+INGESTION_TOML = """
+doc_types = ["Luật", "Thông tư"]
+
+[core]
+terms = ["thuế TNDN"]
+aliases = ["thuế thu nhập doanh nghiệp"]
+require_any = ["TNDN"]
+
+[off]
+enabled = false
+terms = ["bỏ qua"]
+
+[seeds]
+so_hieu = ["80/2021/TT-BTC"]
+"""
+
+
+def test_ingestion_plan_matches_the_toml_plan(tmp_path):
+    path = tmp_path / "k.toml"
+    path.write_text(INGESTION_TOML, encoding="utf-8")
+    payload = {
+        "docTypes": ["Luật", "Thông tư"],
+        "groups": [
+            {"name": "core", "enabled": True, "terms": ["thuế TNDN"], "aliases": ["thuế thu nhập doanh nghiệp"],
+             "requireAny": ["TNDN"], "docTypes": []},
+            {"name": "off", "enabled": False, "terms": ["bỏ qua"]},
+        ],
+        "seeds": ["80/2021/TT-BTC"],
+    }
+
+    assert keyword_plan_from_ingestion(payload).searches == load_keyword_plan(path).searches

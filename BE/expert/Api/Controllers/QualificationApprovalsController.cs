@@ -153,7 +153,7 @@ public sealed class QualificationApprovalsController(ICurrentUser currentUser) :
     /// it available again. Other services of the expert are not affected.
     /// </remarks>
     /// <response code="200">The qualification after the change.</response>
-    /// <response code="400">INVALID_SERVICE_ACCESS_ACTION or SUSPENSION_NOTE_REQUIRED.</response>
+    /// <response code="400">INVALID_SERVICE_ACCESS_ACTION, SUSPENSION_NOTE_REQUIRED or REINSTATE_NOTE_REQUIRED.</response>
     /// <response code="403">Missing the ExpertApprove permission.</response>
     /// <response code="404">QUALIFICATION_NOT_FOUND.</response>
     /// <response code="409">SERVICE_NOT_APPROVED or SERVICE_NOT_SUSPENDED.</response>

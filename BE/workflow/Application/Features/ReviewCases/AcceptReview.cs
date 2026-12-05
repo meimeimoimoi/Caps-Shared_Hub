@@ -1,4 +1,5 @@
 using Caps.Common.Application;
+using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.Common;
 using Caps.Workflow.Application.DTOs.Responses;
@@ -56,6 +57,6 @@ public sealed class AcceptReviewHandler(
             var waiting = await cases.ListPendingIdsAsync(reviewCase.ExpertUserId, null, ct);
             await refunds.RefundAsync(waiting, ReviewCase.ExpertFull, ct);
         }
-        return ReviewCaseResponse.From(reviewCase);
+        return ReviewCaseResponse.From(reviewCase, command.UserId);
     }
 }

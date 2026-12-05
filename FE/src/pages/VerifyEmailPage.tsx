@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { CircleCheck, Loader2, Lock, MailCheck } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -15,7 +16,6 @@ import {
   isSignupRole,
   signupDestination,
 } from '@/features/auth/utils/signupRole'
-import { VideoBackground } from '@/components/auth/VideoBackground'
 import { EmailCodeField } from '@/components/auth/EmailCodeField'
 import { LanguageToggle as AuthLanguageToggle } from '@/components/ui/layout/language-toggle'
 import {
@@ -53,9 +53,7 @@ function afterVerification(state: VerifyState): { to: string; state: unknown } {
  * - Token in the link (opened from the email): call verify-email, then refresh to get an ACTIVE token. */
 export default function VerifyEmailPage() {
   const { t } = useTranslation('auth')
-  useEffect(() => {
-    document.title = `${t('verify.pageTitle')} | Shared Hub`
-  }, [t])
+  usePageTitle(t('verify.pageTitle'))
   const token = useLinkToken()
   const user = useAuthStore((s) => s.user)
   const authenticated = useAuthStore((s) => s.isAuthenticated)
@@ -69,7 +67,6 @@ export default function VerifyEmailPage() {
 
   return (
     <main className="login-material relative isolate flex min-h-svh flex-col items-center justify-center overflow-hidden bg-[var(--ui-login-canvas)] px-6 py-12 text-[var(--ui-login-text)] max-sm:pt-20">
-      <VideoBackground />
       <div className="fixed top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-50">
         <AuthLanguageToggle />
       </div>

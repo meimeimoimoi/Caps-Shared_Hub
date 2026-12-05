@@ -17,15 +17,27 @@ const ISSUES: IssueCode[] = [
 export function AcceptDialog({
   onConfirm,
   onClose,
+  refund,
 }: {
   onConfirm: () => void
   onClose: () => void
+  /** What accepting returns to the client, in VND; omitted for the demo, which has no terms */
+  refund?: number
 }) {
   const { t } = useTranslation(['reviewCase', 'common'])
+  const f = useCaseFormat()
   return (
     <Modal
       title={t('dialogs.accept.title')}
-      description={t('dialogs.accept.body')}
+      description={
+        refund == null
+          ? t('dialogs.accept.body')
+          : `${t('dialogs.accept.body')} ${
+              refund > 0
+                ? t('dialogs.accept.lateRefund', { amount: f.money(refund) })
+                : t('dialogs.accept.noRefund')
+            }`
+      }
       onClose={onClose}
       footer={
         <>
@@ -143,11 +155,16 @@ export function EarlyCancelDialog({
   )
 }
 
-/** Challenge a USER_NON_RESPONSE termination; opens a separate dispute and the case stays TERMINATED */
+/**
+ * Challenge a USER_NON_RESPONSE termination (a separate dispute; the case stays TERMINATED), or report the
+ * expert for suspected fraud or abuse: both are one free-text reason of 20 to 2000 characters.
+ */
 export function ChallengeDialog({
+  kind = 'challenge',
   onSubmit,
   onClose,
 }: {
+  kind?: 'challenge' | 'reportExpert'
   onSubmit: (description: string) => void
   onClose: () => void
 }) {
@@ -159,8 +176,8 @@ export function ChallengeDialog({
 
   return (
     <Modal
-      title={t('dialogs.challenge.title')}
-      description={t('dialogs.challenge.body')}
+      title={t(`dialogs.${kind}.title`)}
+      description={t(`dialogs.${kind}.body`)}
       onClose={onClose}
       onSubmit={() => {
         setSubmitted(true)
@@ -172,16 +189,15 @@ export function ChallengeDialog({
             {t('common:actions.cancel')}
           </button>
           <button type="submit" className="btn btn-press btn-primary">
-            {t('dialogs.challenge.submit')}
+            {t(`dialogs.${kind}.submit`)}
           </button>
         </>
       }
     >
       <FormField
-        label={t('dialogs.challenge.description')}
+        label={t(`dialogs.${kind}.description`)}
         htmlFor={`${id}-desc`}
-        hint={t('dialogs.challenge.descriptionHint')}
-        hintId={`${id}-hint`}
+        help={t(`dialogs.${kind}.descriptionHint`)}
         error={textError ? t('dialogs.report.descriptionRequired') : undefined}
         errorId={`${id}-error`}
         className="mt-5 mb-0"
@@ -192,7 +208,7 @@ export function ChallengeDialog({
           maxLength={2000}
           value={text}
           aria-invalid={textError}
-          aria-describedby={textError ? `${id}-error` : `${id}-hint`}
+          aria-describedby={textError ? `${id}-error` : undefined}
           onChange={(e) => setText(e.target.value)}
           className={cn(fieldClass, 'resize-y')}
         />
@@ -204,12 +220,16 @@ export function ChallengeDialog({
 export function ReportDialog({
   onSubmit,
   onClose,
+  disputeRefund,
 }: {
   onSubmit: (issue: IssueCode, description: string) => void
   onClose: () => void
+  /** What an upheld dispute returns to the client, in VND; omitted for the demo */
+  disputeRefund?: number
 }) {
   const { t } = useTranslation(['reviewCase', 'common'])
   const id = useId()
+  const f = useCaseFormat()
   const [issue, setIssue] = useState<IssueCode | ''>('')
   const [text, setText] = useState('')
   const [submitted, setSubmitted] = useState(false)
@@ -219,7 +239,11 @@ export function ReportDialog({
   return (
     <Modal
       title={t('dialogs.report.title')}
-      description={t('dialogs.report.body')}
+      description={
+        disputeRefund == null
+          ? t('dialogs.report.bodyHold')
+          : t('dialogs.report.body', { amount: f.money(disputeRefund) })
+      }
       onClose={onClose}
       onSubmit={() => {
         setSubmitted(true)
@@ -252,8 +276,7 @@ export function ReportDialog({
         <FormField
           label={t('dialogs.report.description')}
           htmlFor={`${id}-desc`}
-          hint={t('dialogs.report.descriptionHint')}
-          hintId={`${id}-hint`}
+          help={t('dialogs.report.descriptionHint')}
           error={
             textError ? t('dialogs.report.descriptionRequired') : undefined
           }
@@ -266,7 +289,7 @@ export function ReportDialog({
             maxLength={2000}
             value={text}
             aria-invalid={textError}
-            aria-describedby={textError ? `${id}-error` : `${id}-hint`}
+            aria-describedby={textError ? `${id}-error` : undefined}
             onChange={(e) => setText(e.target.value)}
             className={cn(fieldClass, 'resize-y')}
           />

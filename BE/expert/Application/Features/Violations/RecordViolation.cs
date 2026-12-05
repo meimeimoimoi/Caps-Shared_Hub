@@ -16,8 +16,9 @@ public sealed record RecordViolationCommand(
 );
 
 /// <summary>
-/// Stores the violation once per case. Crossing 9 points in 90 days suspends every approved service, which
-/// refunds waiting requests (workflow) and emails the expert (notification); only an admin reinstates.
+/// Stores the violation once per case. At 9 points or more in 90 days, each new violation suspends every
+/// approved service (also one an admin reinstated), which refunds waiting requests (workflow) and emails the
+/// expert (notification); only an admin reinstates.
 /// </summary>
 public sealed class RecordViolationHandler(
     IExpertProfileRepository profiles,
@@ -57,10 +58,9 @@ public sealed class RecordViolationHandler(
             ct
         );
         var points = all.GetValueOrDefault(profile.Id);
-        if (
-            points >= ViolationRules.SuspendAt
-            && points - violation.Points < ViolationRules.SuspendAt
-        )
+        // At 9 points or more every new violation suspends what is still approved, so an expert an admin
+        // reinstated is suspended again on the next one; services already suspended are skipped
+        if (points >= ViolationRules.SuspendAt)
         {
             await SuspendAllAsync(profile.Id, points, now, ct);
         }

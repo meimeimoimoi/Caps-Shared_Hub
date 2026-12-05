@@ -13,7 +13,11 @@ export interface ManagedTemplateVersion {
   changelog: string
   /** File mẫu văn bản (.docx) đã tải lên cho phiên bản này */
   fileName: string
+  /** The server holds a sample .docx for this version (API mode only) */
+  hasFile?: boolean
   fields: SchemaField[]
+  /** Tax year this version's form applies to; users draft only that year from it */
+  taxYear?: number
   /** Số bản nháp đang ghim phiên bản này */
   workspaces: number
 }
@@ -45,5 +49,18 @@ export interface NewTemplateInput {
   description: string
   category: string
   changelog: string
+  /** Tax year the form applies to; documents drafted from this version cover that year */
+  taxYear: number
   fields: SchemaField[]
+  /** What the AI is told about the form; workflow checks each trigger against the fields */
+  legalMetadata?: TemplateLegalMetadata
+}
+
+/** A template version's legal setting for AI drafting (workflow `legal_metadata`) */
+export interface TemplateLegalMetadata {
+  purpose?: string
+  topics?: string[]
+  anchorDocuments?: string[]
+  /** `when` compares fields, e.g. `c3a > 0` or `lien_ket == 'Có'`; a met one warns that an expert should review */
+  expertReviewTriggers?: { when: string; message: string }[]
 }

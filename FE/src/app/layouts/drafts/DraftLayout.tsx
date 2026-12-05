@@ -21,7 +21,8 @@ export function DraftLayout() {
   // logout gọi API thu hồi refresh cookie rồi mới xoá phiên cục bộ
   const { logout } = useAuth()
   // Case updates reach the client here too, not only by email
-  const bell = useNotifications()
+  // A client adds and fixes the refund account on the wallet page
+  const bell = useNotifications({ bankAccountsPath: '/wallet' })
   const location = useLocation()
   const href = useDraftHref()
   const groups = useUserNavigation(
@@ -115,7 +116,7 @@ export function DraftLayout() {
         />
         <main
           id="draft-main"
-          className="mx-auto w-full max-w-[1440px] p-5 md:p-8 lg:p-10"
+          className="mx-auto w-full max-w-[1440px] p-5 md:p-8 lg:p-10 [&_.paper]:rounded-2xl"
         >
           <Outlet />
         </main>

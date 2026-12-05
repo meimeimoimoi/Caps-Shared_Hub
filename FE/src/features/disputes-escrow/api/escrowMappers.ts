@@ -9,6 +9,12 @@ export interface EscrowDto {
   status: string
   createdAt: string
   updatedAt: string
+  /** The refund transfer to the client (payout status); null without one */
+  refundStatus?: string | null
+  /** The released share's transfer to the expert (payout status); null without one */
+  payoutStatus?: string | null
+  /** When the last transfer out of the case went through, once they all have */
+  transferredAt?: string | null
 }
 
 // Released credits wait in a PENDING payout, so they read as a scheduled payout here.
@@ -19,6 +25,20 @@ const STATUS: Record<string, Escrow['status']> = {
   REFUNDED: 'REFUNDED',
 }
 
+// A closed escrow follows its transfers: the money leaves only when staff send them
+function statusOf(e: EscrowDto): Escrow['status'] {
+  if (e.status === 'REFUNDED' && e.refundStatus && e.refundStatus !== 'SUCCEEDED')
+    return e.refundStatus === 'FAILED' ? 'REFUND_FAILED' : 'REFUND_PENDING'
+  if (e.status === 'RELEASED') {
+    if (e.payoutStatus === 'FAILED') return 'PAYOUT_FAILED'
+    if (e.refundStatus === 'FAILED') return 'REFUND_FAILED'
+    if (e.transferredAt) return 'PAID'
+    // Nothing for the expert, only the client's share to send back
+    if (!e.payoutStatus && e.refundStatus) return 'REFUND_PENDING'
+  }
+  return STATUS[e.status] ?? 'PAYOUT_SCHEDULED'
+}
+
 /** Billing knows the payer by id only, not the expert or the PayOS order: those cells show a dash */
 export function toEscrow(e: EscrowDto): Escrow {
   return {
@@ -26,8 +46,8 @@ export function toEscrow(e: EscrowDto): Escrow {
     client: e.userId,
     expert: '—',
     amount: e.amount,
-    status: STATUS[e.status] ?? 'PAYOUT_SCHEDULED',
-    nextAt: e.updatedAt,
+    status: statusOf(e),
+    nextAt: e.transferredAt ?? e.updatedAt,
     paidAt: e.createdAt,
     payosRef: '—',
     payoutAccount: '—',

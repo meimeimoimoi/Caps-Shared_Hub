@@ -29,6 +29,8 @@
     "operations": "Vận hành",
     "complaints": "Khiếu nại",
     "payouts": "Hoàn tiền và chi trả",
+    "bankAccounts": "Xác minh tài khoản ngân hàng",
+    "refundAccounts": "Tài khoản nhận hoàn tiền",
     "pricing": "Khung giá dịch vụ",
     "system": "Hệ thống",
     "accounts": "Tài khoản",
@@ -39,7 +41,34 @@
     "feesAndPolicy": "Cấu hình & phí",
     "notConnected": "Chưa kết nối",
     "soonGroup": "Sắp có",
-    "excuseRequests": "Đơn xin miễn vi phạm"
+    "excuseRequests": "Đơn xin miễn vi phạm",
+    "lockedAccounts": "Tài khoản bị khóa",
+    "expertReports": "Báo cáo chuyên gia"
+  },
+  "locked": {
+    "title": "Tài khoản bị khóa",
+    "help": "Các tài khoản đang bị khóa, kèm lý do khóa và giải trình của chủ tài khoản. Tài khoản đã gửi giải trình được xếp lên đầu. Đồng ý thì mở khóa kèm lý do; giữ khóa thì trả lời người dùng qua email.",
+    "filter": "Hiển thị",
+    "filters": {
+      "all": "Tất cả",
+      "waiting": "Giải trình chờ xem",
+      "answered": "Đã trả lời",
+      "silent": "Chưa gửi giải trình"
+    },
+    "loading": "Đang tải…",
+    "none": "Không có tài khoản nào đang bị khóa.",
+    "appealed": "Có giải trình chờ xem",
+    "noAppeal": "Chưa gửi giải trình",
+    "lockedAt": "Khóa lúc",
+    "appealedAt": "Giải trình lúc",
+    "answered": "Đã trả lời, giữ khóa",
+    "answeredAt": "Trả lời lúc",
+    "answer": "Trả lời của quản trị viên",
+    "message": "Nội dung gửi người dùng",
+    "keepLock": "Giữ khóa và trả lời",
+    "kept": "Đã giữ khóa và gửi trả lời cho {{email}}.",
+    "unlock": "Mở khóa",
+    "unlocked": "Đã mở khóa {{email}}."
   },
   "dashboard": {
     "title": "Tổng quan",
@@ -126,8 +155,14 @@
     "label": "Thông báo",
     "pending": "{{count}} hồ sơ chuyên gia chờ đánh giá năng lực",
     "refundFailed": "{{count}} khoản hoàn tiền cho khách bị lỗi",
+    "appeals_one": "{{count}} giải trình khóa tài khoản đang chờ xem",
+    "appeals_other": "{{count}} giải trình khóa tài khoản đang chờ xem",
+    "expertReports_one": "{{count}} báo cáo chuyên gia đang chờ xử lý",
+    "expertReports_other": "{{count}} báo cáo chuyên gia đang chờ xử lý",
     "excuseRequests_one": "{{count}} đơn xin miễn vi phạm đang chờ xét",
-    "excuseRequests_other": "{{count}} đơn xin miễn vi phạm đang chờ xét"
+    "excuseRequests_other": "{{count}} đơn xin miễn vi phạm đang chờ xét",
+    "disputesOverdue_one": "{{count}} khiếu nại đã quá hạn quyết định",
+    "disputesOverdue_other": "{{count}} khiếu nại đã quá hạn quyết định"
   },
   "pendingExperts": {
     "title": "Hồ sơ chờ duyệt",
@@ -153,7 +188,6 @@
     },
     "noResults": "Không có chuyên gia nào khớp bộ lọc.",
     "drawer": {
-      "viewApplication": "Xem đơn đăng ký",
       "suspend": "Tạm ngưng dịch vụ",
       "resume": "Mở lại dịch vụ",
       "info": "Thông tin",
@@ -208,6 +242,7 @@
       "kind": {
         "LATE": "Giao trễ",
         "WITHDREW": "Nhận rồi tự hủy",
+        "DISPUTE_UPHELD": "Khiếu nại được chấp nhận",
         "NO_DELIVERY": "Không bàn giao"
       },
       "plus_one": "+{{count}} điểm",
@@ -232,6 +267,8 @@
       "request": "Chuyên gia xin miễn: {{text}}",
       "requestDeclined": "Đã từ chối yêu cầu miễn, vẫn tính điểm",
       "decline": "Từ chối yêu cầu",
+      "declineTitle": "Từ chối yêu cầu miễn của {{name}}?",
+      "declineBody": "Vi phạm vẫn được tính điểm. Không hoàn tác được.",
       "noFiles": "Không kèm tệp bằng chứng.",
       "fileFailed": "Không mở được tệp. Hãy thử lại."
     }
@@ -298,10 +335,14 @@
       "jobTitle": "Chức danh",
       "experience": "Kinh nghiệm",
       "years": "{{count}} năm",
-      "submitted": "Nộp"
+      "submitted": "Nộp",
+      "copyReference": "Sao chép mã tham chiếu",
+      "referenceCopied": "Đã sao chép mã tham chiếu",
+      "copyFailed": "Không sao chép được. Vui lòng thử lại."
     },
     "blockers": {
-      "flags": "{{count}} mục AI cần xem lại chưa được xem xét"
+      "flags": "{{count}} mục AI cần xem lại chưa được xem xét",
+      "notClaimed": "Nhận hồ sơ để đánh giá"
     },
     "scoreSummary": {
       "level": "Mức {{level}}",
@@ -324,6 +365,7 @@
       "fields": "Lĩnh vực",
       "cv": "Sơ yếu lý lịch (CV)",
       "noCv": "Chưa nộp CV",
+      "noPersonal": "Người đăng ký chưa khai báo thêm thông tin cá nhân",
       "highlights": "Kinh nghiệm nổi bật",
       "aboveMinimum": "Đạt mức tối thiểu {{min}} năm",
       "belowMinimum": "Dưới mức tối thiểu {{min}} năm"
@@ -444,7 +486,8 @@
       "colResult": "Kết quả AI",
       "colNote": "Ghi chú AI",
       "colDocument": "Tài liệu",
-      "documentReviewed": "{{document}} · Đã xem xét"
+      "documentReviewed": "{{document}} · Đã xem xét",
+      "suggestionBadge": "AI gợi ý"
     },
     "competency": {
       "title": "Đánh giá năng lực",
@@ -452,7 +495,38 @@
     },
     "decisionTitle": "Quyết định của quản trị viên hệ thống"
   },
+  "reports": {
+    "title": "Báo cáo chuyên gia",
+    "help": "Khách hàng báo cáo chuyên gia của case mình khi nghi gian lận hoặc lạm dụng. Xử lý ở trang tương ứng (giữ payout, khóa tài khoản), rồi đóng báo cáo kèm kết quả để lưu vết đối soát.",
+    "open": "Đang chờ xử lý",
+    "closed": "Đã đóng",
+    "none": "Không có báo cáo nào đang chờ.",
+    "noneClosed": "Chưa có báo cáo nào được đóng.",
+    "expert": "Chuyên gia",
+    "reporter": "Người báo cáo",
+    "at": "Thời điểm báo cáo",
+    "reason": "Nội dung",
+    "outcome": "Kết quả xử lý",
+    "closedAt": "Đóng lúc",
+    "holdPayout": "Giữ payout",
+    "lockAccount": "Khóa tài khoản",
+    "showChat": "Xem tin nhắn trong case",
+    "hideChat": "Ẩn tin nhắn",
+    "viewExpert": "Xem chuyên gia",
+    "outcomeLabel": "Đã xử lý thế nào",
+    "outcomeShort": "Ghi ít nhất {{min}} ký tự.",
+    "close": "Đóng báo cáo",
+    "errors": {
+      "EXPERT_REPORT_CLOSED": "Báo cáo này đã được đóng. Tải lại trang.",
+      "REPORT_REASON_INVALID": "Ghi từ 10 đến 2.000 ký tự."
+    }
+  },
   "disputes": {
+    "closed": {
+      "admin": "Quản trị viên",
+      "client": "Khách hàng",
+      "withdrawn": "Đã rút khiếu nại; hồ sơ được quyết toán như khi nghiệm thu."
+    },
     "filters": {
       "search": "Tìm mã hồ sơ, khách, chuyên gia hoặc căn cứ",
       "deadline": "Hạn xử lý",
@@ -480,6 +554,7 @@
       "opened": "Mở ngày",
       "status": "Trạng thái",
       "left": "Còn lại",
+      "decided": "Quyết định lúc",
       "actions": "Thao tác"
     },
     "hours": "{{hours}} giờ",
@@ -488,7 +563,7 @@
     "empty": "Chưa có khiếu nại nào.",
     "resolved": "Đã có quyết định",
     "badge": {
-      "open": "Đang tranh chấp",
+      "open": "Chờ quyết định",
       "challenge": "Đang khiếu nại · hồ sơ đã chấm dứt",
       "escalated": "Đã chuyển cấp chuyên môn"
     },
@@ -530,17 +605,20 @@
       "confirmBody": "Quyết định được gửi cho cả khách và chuyên gia, và tiền ký quỹ được chia theo kết quả dưới đây.",
       "failed": "Chưa gửi được quyết định; quyết định chưa được ghi. Hãy thử lại.",
       "reasonMissing": "Nhập lý do quyết định.",
+      "reasonMin": "Nhập lý do ít nhất {{count}} ký tự.",
+      "amountsNoLate": "Chưa tính phần hoàn do giao muộn (nếu có); khi có, khách nhận nhiều hơn và hệ thống chia lại khi chốt.",
       "awaitingStatement": "Chuyên gia còn hạn giải trình tới {{time}}. Bạn ra quyết định được sau thời điểm đó, hoặc ngay khi chuyên gia đã giải trình."
     },
     "escalation": {
-      "hint": "Tranh chấp cần xét đoán chuyên môn hoặc kết luận Thuế TNDN phải chuyển cho người đánh giá được ủy quyền. Hạn quyết định được cộng thêm {{days}} ngày làm việc, chỉ một lần.",
-      "action": "Chuyển cấp chuyên môn",
-      "done": "Đã chuyển cấp chuyên môn; hạn quyết định đã được gia hạn.",
-      "logged": "Chuyển cấp chuyên môn cho người đánh giá được ủy quyền; gia hạn quyết định thêm 2 ngày làm việc",
-      "toast": "Đã chuyển cấp chuyên môn",
-      "confirmTitle": "Chuyển cấp chuyên môn?",
-      "confirmBody": "Khiếu nại được chuyển cho người đánh giá được ủy quyền và hạn quyết định được cộng thêm {{days}} ngày làm việc. Chỉ chuyển được một lần.",
-      "failed": "Chưa chuyển cấp được. Hãy thử lại."
+      "hint": "Cần thêm thời gian xét, ví dụ chờ hai bên nộp thêm bằng chứng: hạn quyết định cộng thêm {{days}} ngày làm việc, chỉ một lần, bắt buộc lý do. Khách và chuyên gia được báo hạn mới. Gia hạn không chuyển khiếu nại cho người khác.",
+      "action": "Gia hạn quyết định",
+      "done": "Đã gia hạn quyết định một lần.",
+      "logged": "Gia hạn quyết định thêm 2 ngày làm việc",
+      "toast": "Đã gia hạn quyết định",
+      "confirmTitle": "Gia hạn quyết định?",
+      "confirmBody": "Hạn quyết định cộng thêm {{days}} ngày làm việc; chỉ gia hạn được một lần. Khách và chuyên gia được báo hạn mới.",
+      "failed": "Chưa gia hạn được. Hãy thử lại.",
+      "reason": "Lý do gia hạn"
     },
     "outcome": {
       "RESOLVE_REFUND_USER": {
@@ -559,7 +637,8 @@
     "reason": {
       "DELIVERABLE_INCOMPLETE": "Kết quả bàn giao chưa đủ",
       "OBLIGATION_NOT_MET": "Chuyên gia chưa làm đúng nghĩa vụ",
-      "PROFESSIONAL_JUDGMENT": "Không đồng ý với nhận định chuyên môn"
+      "PROFESSIONAL_JUDGMENT": "Không đồng ý với nhận định chuyên môn",
+      "SLA_BREACH": "Bàn giao trễ hạn (lý do cũ)"
     },
     "expertSide": {
       "title": "Phía chuyên gia",
@@ -580,7 +659,7 @@
       "expertIdInvalid": "Nhập đúng ID tài khoản (dạng GUID) của chuyên gia nhận tiền.",
       "fee": "Phí nền tảng (%)",
       "releaseSummary": "Chuyên gia nhận {{expert}}, phí nền tảng {{fee}} (làm tròn xuống). Lệnh chi được tạo ở trạng thái chờ chuyển khoản.",
-      "refundSummary": "Hoàn {{amount}} vào ví credit của khách hàng. Không có chuyển khoản ngân hàng.",
+      "refundSummary": "Hoàn {{amount}} cho khách hàng bằng chuyển khoản: khoản hoàn vào hàng đợi chi trả để chuyển tay.",
       "confirmRelease": "Xác nhận chi trả",
       "confirmRefund": "Xác nhận hoàn tiền",
       "cancel": "Hủy",
@@ -607,17 +686,12 @@
     "retrying": "Đang thử lại…",
     "retried": "Đã chi trả lại hồ sơ {{id}}",
     "empty": "Chưa có khoản ký quỹ nào.",
-    "matrix": {
-      "title": "Ma trận chấm dứt hồ sơ",
-      "case": "Tình huống chấm dứt",
-      "client": "Hoàn cho khách",
-      "expert": "Chuyên gia",
-      "platform": "Nền tảng"
-    },
     "nextLabel": {
       "DISPUTE_LOCKED": "quyết định trước",
+      "respond": "hạn nhận",
+      "deliver": "hạn giao",
       "HELD": "tự xác nhận",
-      "PAYOUT_SCHEDULED": "chi trả ngày",
+      "PAYOUT_SCHEDULED": "quyết toán ngày",
       "PAID": "chi trả ngày",
       "REFUNDED": "hoàn ngày",
       "PAYOUT_FAILED": "lỗi ngày",
@@ -654,7 +728,7 @@
       "ALL": "Tất cả",
       "HELD": "Chờ nghiệm thu",
       "DISPUTE_LOCKED": "Khóa tranh chấp",
-      "PAYOUT_SCHEDULED": "Chờ chi trả · 7 ngày",
+      "PAYOUT_SCHEDULED": "Chờ chi trả",
       "PAID": "Đã chi trả",
       "REFUNDED": "Đã hoàn",
       "PAYOUT_FAILED": "Chi trả lỗi",
@@ -728,6 +802,63 @@
   },
   "pricing": {
     "title": "Khung giá dịch vụ",
+    "overview": {
+      "intro": "Trang tổng hợp: khung giá chung do Chính sách chuyên gia đặt, phí nền tảng theo từng dịch vụ, và các chuyên gia đang đặt giá ngoài khung.",
+      "rangeTitle": "Khung giá chung",
+      "rangeUpdated": "Cập nhật {{at}}",
+      "rangeDefault": "Đang dùng giá trị mặc định của chính sách",
+      "rangeManage": "Chỉnh ở Chính sách chuyên gia",
+      "servicesTitle": "Theo dịch vụ",
+      "servicesHelp": "Mỗi dịch vụ trong danh mục, kèm phí nền tảng và số chuyên gia đang nhận. Mở Phí nền tảng để đổi tỷ lệ giữ lại của nền tảng.",
+      "col": {
+        "service": "Dịch vụ",
+        "platform": "Phí nền tảng",
+        "range": "Khung chung",
+        "accepting": "Chuyên gia đang nhận",
+        "outside": "Ngoài khung"
+      },
+      "platformNotSet": "Chưa đặt",
+      "empty": "Chưa có dịch vụ nào trong danh mục. Đặt phí nền tảng cho một dịch vụ để mở dịch vụ đó cho chuyên gia đặt giá.",
+      "outsideTitle": "Chuyên gia đặt giá ngoài khung",
+      "outsideHelp": "Các chuyên gia có giá dưới mức tối thiểu hoặc trên mức tối đa của khung chung; giá hiện tại của họ vẫn áp dụng cho tới khi họ tự sửa.",
+      "outsideEmpty": "Không có chuyên gia nào đặt giá ngoài khung.",
+      "outsideBelow": "Dưới mức tối thiểu",
+      "outsideAbove": "Trên mức tối đa",
+      "outsideCol": {
+        "expert": "Chuyên gia",
+        "service": "Dịch vụ",
+        "fee": "Mức giá",
+        "position": "Vị trí"
+      },
+      "platformManage": "Mở Phí nền tảng",
+      "expertsManage": "Mở Quản lý chuyên gia",
+      "noAccess": "Tài khoản này chưa có quyền xem khung giá chuyên gia."
+    },
+    "aiBilling": {
+      "title": "Tính phí AI bằng credit",
+      "help": "Bật: chat và soạn nháp AI trừ credit trong ví; nếu bật lượt miễn phí, mỗi người dùng lượt miễn phí trước. Tắt: mọi người dùng AI miễn phí, không giới hạn. Áp dụng ngay cho lượt dùng tiếp theo.",
+      "on": "Đang bật",
+      "off": "Đang tắt",
+      "default": "Đang theo cấu hình máy chủ",
+      "updated": "Cập nhật {{at}}",
+      "saved": "Đã bật tính phí AI.",
+      "savedOff": "Đã tắt tính phí AI, mọi người dùng AI miễn phí.",
+      "failed": "Không lưu được công tắc, vui lòng thử lại.",
+      "freeQuotaEnabled": "Dùng lượt miễn phí",
+      "freeQuotaEnabledHelp": "Chỉ áp dụng cho chat AI. Mỗi tài khoản nhận lượt hỏi miễn phí một lần trước khi trừ credit.",
+      "initialFreeQuota": "Số lượt miễn phí",
+      "initialFreeQuotaHelp": "Tổng số lượt hỏi miễn phí cấp một lần cho mỗi tài khoản, không tự đặt lại.",
+      "chatCreditCost": "Giá mỗi câu trả lời",
+      "chatCreditCostHelp": "Credit trừ khi AI trả lời xong. Câu hỏi cần làm rõ hoặc lỗi được hoàn lại.",
+      "draftCreditCost": "Giá mỗi bản nháp",
+      "draftCreditCostHelp": "Credit trừ khi tạo bản nháp AI thành công. Bản nháp lỗi được hoàn lại.",
+      "quotaSuffix": "lượt",
+      "creditSuffix": "credit",
+      "save": "Lưu cấu hình",
+      "saving": "Đang lưu...",
+      "savedConfig": "Đã lưu quota và giá AI.",
+      "invalid": "Quota và giá phải là số nguyên không âm."
+    },
     "tabsLabel": "Cấu hình giá",
     "tabs": {
       "review-fee": {
@@ -792,7 +923,7 @@
       "offSale": "Ngừng bán",
       "recommended": " · gợi ý",
       "note": "Đổi giá gói chỉ áp dụng cho lần nạp mới; điểm đã nạp giữ nguyên.",
-      "aiFree": "Dùng trợ lý AI, soạn và xuất bản nháp miễn phí, không giới hạn số lần. Điểm chỉ dùng để trả phí thuê chuyên gia."
+      "aiNote": "Tính phí AI do thẻ \"Tính phí AI bằng credit\" phía trên quyết định. Credit dùng để trả phí thuê chuyên gia và các lượt AI khi bật tính phí."
     },
     "package": {
       "edit": "Sửa {{name}}",
@@ -871,10 +1002,24 @@
       "schedule": "Lên lịch áp dụng",
       "create": "Tạo nhóm",
       "scheduled": "Đã lên lịch khung mới cho {{name}} từ {{date}}",
-      "created": "Đã tạo nhóm {{name}}, mở từ {{date}}"
+      "created": "Đã tạo nhóm {{name}}, mở từ {{date}}",
+      "reviewChangeTitle": "Lên lịch khung mới cho {{name}}?",
+      "reviewCreateTitle": "Tạo nhóm {{name}}?",
+      "reviewBack": "Quay lại sửa",
+      "reviewRange": "Khung giá",
+      "reviewStep": "Bước giá",
+      "reviewFrom": "Hiệu lực từ",
+      "reviewImpact": "Chuyên gia bị ảnh hưởng",
+      "reviewImpactValue": "{{count}} chuyên gia trong nhóm · {{outside}} ngoài khung mới",
+      "reviewReason": "Lý do",
+      "leaveTitle": "Bỏ thay đổi chưa lưu?",
+      "leaveBody": "Khung giá và lý do bạn đã nhập sẽ mất.",
+      "stay": "Ở lại",
+      "leave": "Bỏ thay đổi"
     }
   },
   "users": {
+    "appealWaiting": "Có giải trình chờ xem",
     "title": "Người dùng",
     "description": "Mọi tài khoản trên nền tảng. Khóa tài khoản để chặn đăng nhập; dữ liệu và lịch sử của họ vẫn được giữ.",
     "role": {
@@ -917,6 +1062,7 @@
       "created": "Ngày tạo",
       "lastLogin": "Đăng nhập gần nhất",
       "lockReason": "Lý do khóa",
+      "appeal": "Giải trình của người dùng",
       "history": "Nhật ký tài khoản",
       "expertLink": "Xem dịch vụ của chuyên gia",
       "self": "Đây là tài khoản của bạn, không tự khóa được."
@@ -928,8 +1074,15 @@
       "cancel": "Hủy",
       "lockTitle": "Khóa {{name}}?",
       "lockBody": "Người này không đăng nhập được cho tới khi mở khóa. Việc đang làm dở không bị xóa.",
+      "lockOpenCases": "Tài khoản còn {{count}} hồ sơ thẩm định đang chạy ({{asClient}} với vai trò khách, {{asExpert}} với vai trò chuyên gia); khóa bây giờ thì các hồ sơ này bị treo tới khi hết hạn.",
+      "lockOpenCasesExpert": "Nên tạm ngưng dịch vụ của chuyên gia trước để không nhận thêm yêu cầu, rồi khóa khi các hồ sơ đã kết thúc.",
       "lockReason": "Lý do khóa (bắt buộc)",
       "lockReasonHint": "Hiển thị trong chi tiết tài khoản khi đang khóa.",
+      "lockReasonMin": "Nhập lý do ít nhất {{count}} ký tự.",
+      "unlockReason": "Lý do mở khóa (bắt buộc)",
+      "unlockReasonHint": "Lưu vào nhật ký kiểm toán của tài khoản.",
+      "resetReason": "Lý do gửi đặt lại mật khẩu (bắt buộc)",
+      "resetReasonHint": "Lưu vào nhật ký kiểm toán của tài khoản.",
       "lockConfirm": "Khóa tài khoản",
       "unlockTitle": "Mở khóa {{name}}?",
       "unlockBody": "Người này đăng nhập lại được ngay.",
@@ -1168,9 +1321,11 @@
     "noTiedFiles": "Chuyên gia chưa gắn minh chứng nào cho năng lực này.",
     "otherFiles": "Các minh chứng khác của hồ sơ ({{count}})",
     "open": "Mở",
-    "cite": "Căn cứ",
+    "cite": "Dùng làm căn cứ",
+    "cited": "Đã chọn làm căn cứ",
+    "citeHelp": "Bấm “Dùng làm căn cứ” cho tài liệu bạn dựa vào khi chấm. Kết quả Đạt hoặc Không đạt cần ít nhất một tài liệu làm căn cứ; tài liệu được lưu kèm kết quả.",
     "linkLabel": "Đường dẫn",
-    "citedCount": "Căn cứ: {{count}} minh chứng",
+    "citedCount": "Đã chọn {{count}} tài liệu làm căn cứ",
     "graded": "Đã chấm {{done}}/{{total}}",
     "conclude": "Kết luận hồ sơ",
     "nextCompetency": "Năng lực tiếp",
@@ -1302,9 +1457,9 @@
     "setFor": "Đặt phí · {{name}}",
     "cancelFor": "Hủy thay đổi đang chờ · {{name}}",
     "lateSteps": {
-      "penalty": "Trễ đến {{hours}} giờ: hoàn {{percent}}%",
-      "full": "{{from}}–{{to}} giờ: hoàn 100%",
-      "cancel": "Quá {{hours}} giờ chưa giao: hủy, hoàn {{percent}}%"
+      "penalty": "Trễ không quá {{hours}} giờ (không tính cuối tuần, ngày lễ): hoàn {{percent}}%",
+      "full": "Trễ hơn {{from}} giờ, không quá {{to}} giờ (không tính cuối tuần, ngày lễ): hoàn 100%",
+      "cancel": "Quá {{hours}} giờ (không tính cuối tuần, ngày lễ) chưa giao: hủy, hoàn {{percent}}%"
     },
     "dialogPart": "{{part}} · {{name}}",
     "isDefault": "Mức mặc định",
@@ -1319,13 +1474,18 @@
     },
     "cases": {
       "onTime": "Đúng hạn",
-      "late": "Trễ đến {{hours}} giờ",
-      "lateMore": "Trễ {{from}}–{{to}} giờ",
-      "cancel": "Quá {{hours}} giờ chưa giao",
+      "late": "Trễ không quá {{hours}} giờ (không tính cuối tuần, ngày lễ)",
+      "lateMore": "Trễ hơn {{from}} giờ, không quá {{to}} giờ (không tính cuối tuần, ngày lễ)",
+      "cancel": "Quá {{hours}} giờ (không tính cuối tuần, ngày lễ) chưa giao",
       "silence": "Khách không trả lời {{days}} ngày làm việc",
       "preview": "Chia tiền sau khi lưu",
       "silenceIndependent": "Đặt riêng, không đổi theo phí nền tảng",
       "previewStale": "Chia tiền hiện tại (giá trị mới chưa hợp lệ)"
+    },
+    "who": {
+      "client": "Khách",
+      "expert": "Chuyên gia",
+      "platform": "Nền tảng"
     },
     "parts": {
       "client": "Khách {{percent}}%",
@@ -1357,7 +1517,7 @@
       "openFor": "Lịch sử phí của {{name}}",
       "title": "Lịch sử phí: {{name}}",
       "empty": "Chưa có lần đặt phí nào.",
-      "terms": "trễ ≤ {{lateHours}} giờ hoàn {{latePercent}}% · không phản hồi: khách {{refund}}%, chuyên gia {{expert}}%",
+      "terms": "trễ ≤ {{lateHours}} giờ hoàn {{latePercent}}% · không phản hồi: khách {{refund}}%, chuyên gia {{expert}}% · không giao: hoàn {{noDelivery}}%",
       "applied": "Áp dụng từ {{date}}",
       "pending": "Sẽ áp dụng từ {{date}}",
       "cancelled": "Đã rút (dự kiến {{date}})",
@@ -1537,13 +1697,16 @@
       "claim": "Nhận hồ sơ",
       "claimAfterExpiry": "Nhận hồ sơ sau khi {{previous}} quá thời hạn giữ",
       "release": "Trả hồ sơ về hàng chờ",
+      "assign": "Tự giao cho {{holder}}, người đã duyệt Gate 1",
       "reassign": "Chuyển hồ sơ cho {{holder}}: {{reason}}"
     },
     "errors": {
       "REVIEW_CLAIMED": "Hồ sơ vừa được người khác nhận. Đã tải lại để hiện người đang giữ.",
       "REVIEW_NOT_CLAIMED": "Bạn không còn giữ hồ sơ này (đã quá hạn hoặc đã chuyển cho người khác). Đã tải lại hồ sơ.",
       "failed": "Chưa thực hiện được. Vui lòng thử lại."
-    }
+    },
+    "releaseConfirm": "Trả hồ sơ? Kết quả chưa gửi sẽ không được giữ.",
+    "releaseCancel": "Giữ lại"
   },
   "assignments": {
     "title": "Phân công người chấm",
@@ -1613,6 +1776,8 @@
     "noteRequired": "Lý do tạm ngưng (bắt buộc)",
     "noteOptional": "Ghi chú (không bắt buộc)",
     "noteMissing": "Nhập lý do tạm ngưng.",
+    "reinstateNoteRequired": "Lý do mở lại (bắt buộc)",
+    "reinstateNoteMissing": "Nhập lý do mở lại dịch vụ.",
     "confirmSuspend": "Tạm ngưng dịch vụ",
     "confirmReinstate": "Mở lại dịch vụ"
   },
@@ -1653,6 +1818,207 @@
     "requestedAt": "Gửi lúc",
     "empty": "Không có đơn nào đang chờ.",
     "search": "Tìm theo chuyên gia, email hoặc mã hồ sơ",
-    "noResults": "Không có đơn khớp với từ khóa."
+    "noResults": "Không có đơn khớp với từ khóa.",
+    "limitReached": "Đã miễn 2/2 lần trong 90 ngày",
+    "limitReachedHint": "Chuyên gia đã dùng hết 2 lượt miễn trong 90 ngày, chỉ có thể từ chối đơn này."
+  },
+  "payouts": {
+    "title": "Lệnh chi trả cho chuyên gia và hoàn tiền cho khách",
+    "filter": "Trạng thái",
+    "all": "Tất cả",
+    "empty": "Chưa có lệnh chi nào.",
+    "noAccount": "Chuyên gia chưa có tài khoản mặc định",
+    "col": {
+      "createdAt": "Tạo lúc",
+      "recipient": "Người nhận",
+      "account": "Tài khoản nhận",
+      "amount": "Số tiền",
+      "status": "Trạng thái",
+      "actions": "Thao tác"
+    },
+    "status": {
+      "PENDING": "Chờ chuyển khoản",
+      "PROCESSING": "Đang chuyển",
+      "SUCCEEDED": "Đã chuyển",
+      "FAILED": "Chuyển lỗi"
+    },
+    "transfer": "Chuyển khoản",
+    "retry": "Chuyển lại",
+    "refresh": "Kiểm tra kết quả",
+    "heldUntil": "Chuyển được từ {{date}}",
+    "signals": {
+      "account": "Tài khoản đang bị khóa ({{status}}): xem lý do",
+      "violations": "{{count}} điểm vi phạm trong 90 ngày",
+      "serviceSuspended": "Có dịch vụ đang tạm ngưng",
+      "disputed": "Case có khiếu nại: xem kết quả",
+      "case": "Case {{id}}"
+    },
+    "fee": "Thực nhận đủ số tiền (không khấu trừ thuế); phí chuyển khoản {{fee}} do nền tảng chịu",
+    "hold": {
+      "open": "Tạm giữ",
+      "submit": "Xác nhận tạm giữ",
+      "release": "Bỏ tạm giữ",
+      "reason": "Lý do tạm giữ",
+      "reasonPlaceholder": "Lý do cụ thể, ít nhất 10 ký tự (chỉ nội bộ thấy)",
+      "note": "Ghi chú kết quả rà soát",
+      "notePlaceholder": "Kết quả rà soát (không bắt buộc)",
+      "reviewDays": "Rà soát trong (ngày)",
+      "label": "Đang tạm giữ, rà soát trước {{date}}: {{reason}}",
+      "held": "Đã tạm giữ lệnh chi; chuyên gia được báo khoản tiền đang được rà soát.",
+      "released": "Đã bỏ tạm giữ; hạn chót tính lại từ bây giờ.",
+      "historyHeld": "Tạm giữ",
+      "historyReleased": "Bỏ tạm giữ"
+    },
+    "filters": {
+      "from": "Từ ngày",
+      "to": "Đến ngày",
+      "minAmount": "Từ số tiền",
+      "maxAmount": "Đến số tiền",
+      "created": "Ngày tạo lệnh",
+      "amount": "Số tiền",
+      "minShort": "Từ",
+      "maxShort": "Đến",
+      "clear": "Xóa bộ lọc",
+      "kind": "Loại lệnh",
+      "recipient": "Người nhận",
+      "searchRecipient": "Tìm theo tên hoặc email",
+      "client": "khách hàng",
+      "clientNoAccount": "Khách chưa thêm tài khoản",
+      "unsent_one": "{{count}} lệnh chờ",
+      "unsent_other": "{{count}} lệnh chờ",
+      "orders_one": "{{count}} lệnh",
+      "orders_other": "{{count}} lệnh"
+    },
+    "banner": {
+      "overdue": "{{count}} lệnh quá hạn chót ({{amount}})",
+      "dueSoon": "{{count}} lệnh sắp đến hạn chót",
+      "ready": "{{count}} lệnh sẵn sàng chuyển",
+      "waiting": "{{count}} lệnh chờ tài khoản quá 30 ngày",
+      "heldPastReview": "{{count}} lệnh tạm giữ quá hạn rà soát",
+      "clear": "Không có lệnh chi nào cần xử lý.",
+      "balance": "Số dư chi hộ payOS: {{balance}} (cần {{needed}} cho các lệnh đến hạn).",
+      "balanceShort": "Số dư chi hộ payOS {{balance}} không đủ, cần {{needed}}. Người phụ trách ngân quỹ cần nạp thêm.",
+      "balanceUnknown": "Chưa đọc được số dư chi hộ payOS."
+    },
+    "stage": {
+      "overdue": "Quá hạn chót {{date}}",
+      "dueSoon": "Sắp đến hạn chót {{date}}",
+      "ready": "Sẵn sàng chuyển, hạn chót {{date}}",
+      "holding": "Đang giữ 7 ngày",
+      "waitingAccount": "Chờ chuyên gia có tài khoản đã xác minh; hạn chót tính từ lúc xác minh",
+      "waitingAccountClient": "Chờ khách hàng có tài khoản đã xác minh; hạn chót tính từ lúc xác minh"
+    },
+    "history": {
+      "title": "Lịch sử ({{count}})",
+      "attempt": "lần {{n}}",
+      "by": "người thực hiện {{id}}",
+      "system": "hệ thống hoặc PayOS"
+    },
+    "attemptsExhausted": "Đã chuyển lỗi {{count}} lần. Cần chuyên gia thêm tài khoản khác và được xác minh trước khi chuyển lại.",
+    "confirm": "Xác nhận chuyển {{amount}}",
+    "cancel": "Hủy",
+    "result": {
+      "PENDING": "Lệnh chi chưa được gửi.",
+      "PROCESSING": "Đã gửi lệnh chi qua PayOS, đang chờ ngân hàng xử lý.",
+      "SUCCEEDED": "Đã chuyển tiền cho chuyên gia.",
+      "FAILED": "Lệnh chi bị từ chối, xem lý do trong bảng."
+    },
+    "errors": {
+      "notTransferable": "Lệnh chi đang được chuyển hoặc đã chuyển xong.",
+      "noAccount": "Chuyên gia chưa có tài khoản ngân hàng để nhận tiền.",
+      "notFound": "Không tìm thấy lệnh chi.",
+      "onHold": "Lệnh chi còn trong thời gian giữ 7 ngày sau quyết toán, chưa được chuyển.",
+      "held": "Lệnh chi đang tạm giữ; bỏ tạm giữ trước khi chuyển.",
+      "holdInvalid": "Cần lý do ít nhất 10 ký tự và hạn rà soát từ 1 đến 30 ngày.",
+      "notHeld": "Lệnh chi không còn bị tạm giữ.",
+      "insufficientBalance": "Số dư chi hộ payOS không đủ cho lệnh này. Lệnh chưa bị tính là một lần chuyển; nạp thêm rồi chuyển lại.",
+      "attemptsExhausted": "Lệnh chi đã hết lượt chuyển lại. Cần chuyên gia thêm tài khoản khác và được xác minh.",
+      "unavailable": "Chưa biết kết quả từ PayOS (chưa cấu hình kênh chi hộ hoặc PayOS không phản hồi). Bấm Kiểm tra kết quả sau ít phút.",
+      "sessionCheck": "Không kiểm tra được phiên đăng nhập, thử lại sau.",
+      "notVerified": "Tài khoản nhận tiền của chuyên gia chưa được xác minh. Duyệt tài khoản ở mục Xác minh tài khoản nhận tiền trước.",
+      "noAccountClient": "Khách hàng chưa thêm tài khoản nhận hoàn tiền.",
+      "notVerifiedClient": "Tài khoản nhận hoàn tiền của khách hàng chưa được xác minh. Duyệt tài khoản ở mục Tài khoản nhận hoàn tiền trước.",
+      "amountMismatch": "Số tiền nhập lại không khớp với lệnh chi.",
+      "manualInvalid": "Thời điểm chuyển không được ở tương lai.",
+      "bankRefUsed": "Mã giao dịch này đã được dùng để xác nhận một lệnh chi khác.",
+      "channelAvailable": "Kênh chi hộ payOS đang hoạt động, hãy chuyển qua payOS."
+    },
+    "manual": {
+      "qr": "Mã VietQR: quét bằng app ngân hàng để điền sẵn tài khoản, số tiền và nội dung",
+      "info": "Xem thông tin chuyển khoản",
+      "confirm": "Xác nhận đã chuyển",
+      "fail": "Báo chuyển lỗi",
+      "bank": "Ngân hàng",
+      "accountNumber": "Số tài khoản",
+      "holder": "Chủ tài khoản",
+      "amount": "Số tiền",
+      "description": "Nội dung chuyển khoản",
+      "copy": "Sao chép {{field}}",
+      "copyShort": "Sao chép",
+      "bankRef": "Mã giao dịch ngân hàng",
+      "amountAgain": "Nhập lại số tiền đã chuyển ({{amount}})",
+      "transferredAt": "Thời điểm chuyển",
+      "reason": "Lý do chuyển lỗi",
+      "reasonPlaceholder": "Ví dụ: ngân hàng báo sai tên chủ tài khoản"
+    },
+    "export": {
+      "from": "Chuyển từ ngày",
+      "to": "Đến ngày",
+      "button": "Xuất CSV đã chuyển",
+      "title": "Xuất CSV các lệnh đã chuyển",
+      "body": "Chọn khoảng ngày chuyển khoản để đối soát với sao kê ngân hàng.",
+      "download": "Tải CSV"
+    },
+    "noAccountClient": "Khách hàng chưa có tài khoản mặc định",
+    "kind": {
+      "expertPayout": "Chi trả chuyên gia",
+      "clientRefund": "Hoàn phí khách hàng"
+    }
+  },
+  "bankReview": {
+    "showQr": "Quét QR",
+    "hideQr": "Ẩn QR",
+    "qrHint": "Quét bằng app ngân hàng để xem tên chủ tài khoản, so với họ tên chuyên gia rồi thoát, không chuyển tiền",
+    "title": "Xác minh tài khoản nhận tiền",
+    "help": "Chỉ chuyển tiền vào tài khoản đã xác minh. Bấm “Quét QR” rồi quét bằng app ngân hàng: app tự điền ngân hàng và số tài khoản, hiện tên chủ tài khoản thật. So tên đó với họ tên đăng ký của chuyên gia rồi thoát ra, không chuyển tiền. Khớp thì duyệt, không khớp thì từ chối kèm lý do. Mỗi tài khoản chỉ duyệt một lần, và bạn không được duyệt tài khoản của chính mình.",
+    "filter": "Trạng thái",
+    "all": "Tất cả",
+    "empty": "Không có tài khoản nào.",
+    "col": {
+      "createdAt": "Thêm lúc",
+      "owner": "Chuyên gia",
+      "account": "Tài khoản",
+      "holder": "Chủ tài khoản (chuyên gia nhập)",
+      "status": "Trạng thái",
+      "actions": "Thao tác"
+    },
+    "status": {
+      "UNVERIFIED": "Chờ xác minh",
+      "VERIFIED": "Đã xác minh",
+      "REJECTED": "Bị từ chối"
+    },
+    "client": {
+      "title": "Xác minh tài khoản nhận hoàn tiền",
+      "help": "Tài khoản khách hàng cung cấp để nhận lại phí hồ sơ. Nhập ngân hàng và số tài khoản vào app ngân hàng để xem tên chủ tài khoản thật; tài khoản phải đứng tên khách hàng. Khớp thì duyệt, không khớp thì từ chối kèm lý do để khách cung cấp lại.",
+      "empty": "Không có tài khoản nhận hoàn tiền nào.",
+      "col": {
+        "owner": "Khách hàng",
+        "holder": "Chủ tài khoản (khách nhập)"
+      }
+    },
+    "verify": "Xác minh",
+    "reject": "Từ chối",
+    "reason": "Lý do từ chối",
+    "confirmReject": "Xác nhận từ chối",
+    "cancel": "Hủy",
+    "verified": "Đã xác minh tài khoản.",
+    "rejected": "Đã từ chối tài khoản.",
+    "errors": {
+      "alreadyReviewed": "Tài khoản này đã được xác minh hoặc từ chối.",
+      "selfReview": "Bạn không thể tự duyệt tài khoản của mình.",
+      "notFound": "Không tìm thấy tài khoản, có thể chủ tài khoản đã xóa.",
+      "reason": "Cần nhập lý do từ chối (tối đa 500 ký tự).",
+      "sessionCheck": "Không kiểm tra được phiên đăng nhập, thử lại sau."
+    }
   }
 }

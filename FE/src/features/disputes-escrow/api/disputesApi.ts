@@ -6,6 +6,7 @@ import { DISPUTE_OUTCOME } from '../constants'
 import { getPublicExpert } from '@/features/marketplace/api/marketplaceApi'
 import type { Dispute, DisputeDecisionInput, Escrow } from '../types'
 import { toEscrow, type EscrowDto } from './escrowMappers'
+import { caseCode } from '@/features/review-case/mapper'
 
 /* The demo reads fixtures (cloned so React Query sees new data) and its mutations edit them in place.
  * Disputes use the workflow service, escrows the billing service. */
@@ -58,6 +59,8 @@ interface AdminDisputeDto {
   result: string | null
   reviewSummary: string | null
   overdue: boolean
+  /** The uploaded document's name; null for a draft written in the app */
+  sourceFileName?: string | null
   dispute: {
     id: string
     reason: string
@@ -69,6 +72,10 @@ interface AdminDisputeDto {
     extended: boolean
     expertStatement: string | null
     statementDueBy: string
+    /** Set once the dispute is closed (RESOLVED or WITHDRAWN) */
+    closedAt: string | null
+    refundPct: number | null
+    resolutionNote: string | null
   }
 }
 
@@ -83,6 +90,8 @@ const REASON_KEY = {
   DELIVERABLE_INCOMPLETE: 'disputes.reason.DELIVERABLE_INCOMPLETE',
   OBLIGATION_NOT_MET: 'disputes.reason.OBLIGATION_NOT_MET',
   PROFESSIONAL_JUDGMENT: 'disputes.reason.PROFESSIONAL_JUDGMENT',
+  // No longer accepted (the late rule refunds lateness); kept so older disputes still read
+  SLA_BREACH: 'disputes.reason.SLA_BREACH',
 } as const
 
 function toDispute(x: AdminDisputeDto, expert: string): Dispute {
@@ -94,7 +103,7 @@ function toDispute(x: AdminDisputeDto, expert: string): Dispute {
       : d.reason
   return {
     id: x.reviewCaseId,
-    code: x.reviewCaseId.slice(0, 8).toUpperCase(),
+    code: caseCode(x.reviewCaseId),
     kind: 'DELIVERY_ISSUE',
     client: x.requesterEmail ?? undefined,
     clientUserId: x.requesterUserId,
@@ -108,25 +117,65 @@ function toDispute(x: AdminDisputeDto, expert: string): Dispute {
     expertStatement: d.expertStatement ?? undefined,
     statementDueBy: d.statementDueBy,
     reviewSummary: x.reviewSummary ?? undefined,
+    sourceFileName: x.sourceFileName,
+    resolvedAt: d.closedAt ?? undefined,
     complaint: { issue: reason, description: d.description },
-    history: [],
+    history: d.closedAt ? [closingEntry(d, d.closedAt)] : [],
   }
 }
 
+/** What closed the dispute: the admin's decision with its note, or the client's withdrawal */
+function closingEntry(d: AdminDisputeDto['dispute'], at: string) {
+  const ns = { ns: 'admin' } as const
+  if (d.status === 'WITHDRAWN')
+    return {
+      at,
+      actor: i18n.t('disputes.closed.client', ns),
+      text: i18n.t('disputes.closed.withdrawn', ns),
+    }
+  const outcome =
+    (d.refundPct ?? 0) > 0 ? 'RESOLVE_REFUND_USER' : 'RESOLVE_PAY_EXPERT'
+  return {
+    at,
+    actor: i18n.t('disputes.closed.admin', ns),
+    text: [i18n.t(DISPUTE_OUTCOME[outcome].label, ns), d.resolutionNote]
+      .filter(Boolean)
+      .join('. '),
+  }
+}
+
+// Open queue first, then the closed history, in one list: the page filters by status locally
 async function openDisputes(signal?: AbortSignal) {
-  const response = await api.get<Envelope<AdminDisputeDto[]>>(
-    `${CASES}/disputes`,
-    { signal }
+  const [open, closed] = await Promise.all(
+    [false, true].map((closed) =>
+      api.get<Envelope<AdminDisputeDto[]>>(`${CASES}/disputes`, {
+        params: { closed },
+        signal,
+      })
+    )
   )
-  // ponytail: one marketplace call per distinct expert; add the name to the dispute API if the queue grows large
-  const ids = [...new Set(response.data.map((x) => x.expertProfileId))]
-  const names = new Map(
+  const response = { data: [...open.data, ...closed.data] }
+  const names = await expertNames(
+    response.data.map((x) => x.expertProfileId),
+    signal
+  )
+  return response.data.map((x) =>
+    toDispute(x, names.get(x.expertProfileId) ?? '')
+  )
+}
+
+/**
+ * Expert display names by profile id, for staff lists that only hold the id. A suspended expert is no longer
+ * listed, so their name comes back empty and the caller shows a dash.
+ * ponytail: one marketplace call per distinct expert; add the name to the APIs if the lists grow large
+ */
+async function expertNames(ids: string[], signal?: AbortSignal) {
+  return new Map(
     await Promise.all(
-      ids.map(
+      [...new Set(ids)].map(
         async (id) =>
           [
             id,
-            // A suspended expert is no longer listed: the email still shows
             await getPublicExpert(id, signal)
               .then((e) => e.displayName ?? '')
               .catch(() => ''),
@@ -134,10 +183,35 @@ async function openDisputes(signal?: AbortSignal) {
       )
     )
   )
-  return response.data.map((x) =>
-    toDispute(x, names.get(x.expertProfileId) ?? '')
-  )
 }
+
+/** Workflow's GET /admin/review-cases/parties row: who the client and the expert of a case are */
+interface CasePartiesDto {
+  reviewCaseId: string
+  requesterEmail: string | null
+  expertProfileId: string
+  status: string
+  /** When the case's current step runs out; null when nothing runs out */
+  nextDeadline: string | null
+}
+
+// What a held fee waits for, by case status; awaiting acceptance keeps the HELD label (auto-confirm)
+const HELD_NEXT_LABEL: Record<string, Escrow['nextLabel']> = {
+  PENDING_EXPERT_RESPONSE: 'escrow.nextLabel.respond',
+  IN_REVIEW: 'escrow.nextLabel.deliver',
+}
+
+// The client's email and the expert of each case on one escrow page; empty until the endpoint exists
+const caseParties = (ids: string[], signal?: AbortSignal) =>
+  api
+    .get<Envelope<CasePartiesDto[]>>(`${CASES}/parties`, {
+      params: { ids },
+      // ASP.NET binds arrays as ?ids=a&ids=b, not axios' default ids[]=a
+      paramsSerializer: { indexes: null },
+      signal,
+    })
+    .then((r) => r.data)
+    .catch(() => [] as CasePartiesDto[])
 
 /* ── Khiếu nại ── */
 export async function getDisputes(signal?: AbortSignal) {
@@ -153,7 +227,7 @@ export async function getDispute(
     const d = (await fixtures()).mockDisputes.find((x) => x.id === id)
     return d ? structuredClone(d) : null
   }
-  // The server has the open queue only, no single-dispute endpoint
+  // No single-dispute endpoint: look it up among the open and closed lists
   return (await openDisputes(signal)).find((x) => x.id === id) ?? null
 }
 
@@ -176,7 +250,7 @@ export async function decideDispute(id: string, body: DisputeDecisionInput) {
 }
 
 /** Escalate a professional-judgment dispute; allowed once and adds 2 working days to the deadline */
-export async function escalateDispute(id: string) {
+export async function escalateDispute(id: string, reason: string) {
   if (isExpertDemo) {
     const d = (await fixtures()).mockDisputes.find((x) => x.id === id)
     if (!d || d.escalatedAt || d.resolvedAt) return
@@ -188,7 +262,7 @@ export async function escalateDispute(id: string) {
     })
     return
   }
-  await api.post(`${CASES}/${id}/dispute/extend`)
+  await api.post(`${CASES}/${id}/dispute/extend`, { reason })
 }
 
 /* ── Escrow ── */
@@ -196,6 +270,7 @@ export async function getEscrows(signal?: AbortSignal): Promise<Escrow[]> {
   if (isExpertDemo) return structuredClone((await fixtures()).mockEscrows)
   // Collect every server page before client filtering and sorting.
   const rows = new Map<string, EscrowDto>()
+  const byCase = new Map<string, CasePartiesDto>()
   let page = 1
   let total = 0
   do {
@@ -204,11 +279,35 @@ export async function getEscrows(signal?: AbortSignal): Promise<Escrow[]> {
       signal,
     })
     for (const row of res.data.items) rows.set(row.id, row)
+    // At most 100 escrows a page, the parties endpoint's limit: no chunking needed
+    const parties = await caseParties(
+      res.data.items.map((e) => e.reviewCaseId),
+      signal
+    )
+    for (const p of parties) byCase.set(p.reviewCaseId, p)
     total = res.data.total
     if (res.data.items.length < 100) break
     page++
   } while ((page - 1) * 100 < total)
-  return [...rows.values()].map(toEscrow)
+  const names = await expertNames(
+    [...byCase.values()].map((p) => p.expertProfileId),
+    signal
+  )
+  return [...rows.values()].map((e) => {
+    const p = byCase.get(e.reviewCaseId)
+    return {
+      ...toEscrow(e),
+      // Cases booked before the email was kept have none: the account id still identifies the payer
+      client: p?.requesterEmail ?? e.userId,
+      expert: (p && names.get(p.expertProfileId)) || '—',
+      // Billing only knows when the escrow last changed; the case knows when it moves on
+      ...(e.status === 'HELD' &&
+        p?.nextDeadline && {
+          nextAt: p.nextDeadline,
+          nextLabel: HELD_NEXT_LABEL[p.status],
+        }),
+    }
+  })
 }
 
 /** Pays a HELD escrow to the expert minus the platform fee; billing creates a PENDING payout (API mode only) */
@@ -273,4 +372,34 @@ export async function markRefunded(caseId: string, ref: string, actor: string) {
   }
   // A billing refund goes back to the payer's credits (refundEscrow); bank refunds are not built yet
   throw notConnected()
+}
+
+/** A client's report about the expert of their case; staff close it with what they did */
+export interface ExpertReport {
+  id: string
+  reviewCaseId: string
+  expertUserId: string
+  reporterUserId: string
+  reason: string
+  createdAt: string
+  closedBy: string | null
+  closedAt: string | null
+  outcome: string | null
+}
+
+/** Open reports newest first, or the closed ones most recently closed first */
+export async function getExpertReports(
+  closed: boolean,
+  signal?: AbortSignal
+): Promise<ExpertReport[]> {
+  if (isExpertDemo) return []
+  const res = await api.get<Envelope<ExpertReport[]>>(`${CASES}/reports`, {
+    params: { closed },
+    signal,
+  })
+  return res.data
+}
+
+export async function closeExpertReport(caseId: string, outcome: string) {
+  await api.post(`${CASES}/${caseId}/report/close`, { outcome })
 }

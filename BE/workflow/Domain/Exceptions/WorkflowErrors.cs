@@ -41,6 +41,13 @@ public static class WorkflowErrors
             "Only AI messages with status 'NEED_CLARIFICATION' can be clarified."
         );
 
+    public static AppException ClarificationExpired() =>
+        new(
+            ErrorType.RuleViolation,
+            "WORKFLOW_CLARIFICATION_EXPIRED",
+            "The 24-hour clarification window has expired and this question has been closed due to insufficient information."
+        );
+
     public static AppException RagQueryFailed() =>
         new(
             ErrorType.Unavailable,
@@ -75,6 +82,13 @@ public static class WorkflowErrors
             ErrorType.Validation,
             "WORKFLOW_DOCUMENT_INVALID_PERIOD",
             "Document period end date must be greater than or equal to period start date."
+        );
+
+    public static AppException DocumentInUse() =>
+        new(
+            ErrorType.Conflict,
+            "WORKFLOW_DOCUMENT_IN_USE",
+            "This document has a review case or is under review, so it cannot be deleted."
         );
 
     public static AppException InputRevisionChanged() =>

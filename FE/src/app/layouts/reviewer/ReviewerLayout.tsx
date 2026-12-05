@@ -16,10 +16,12 @@ import {
 import { useDialogMotion } from '@/components/ui/motion'
 import { useReviewerCounts } from '@/features/reviewer/useReviewerQueue'
 import { useAccount } from '@/features/auth'
+import { useNotifications } from '@/features/notifications'
 
 function ReviewerShell() {
   const { t } = useTranslation(['reviewer', 'common'])
   const openCounts = useReviewerCounts()
+  const bell = useNotifications()
   const [query, setQuery] = useState('')
   const location = useLocation()
   const account = useAccount('reviewer')
@@ -104,7 +106,12 @@ function ReviewerShell() {
       ],
     },
   ]
-  const sidebarProps = { groups, navigationLabel: t('workspace'), badgeVariant: 'muted' as const }
+  const sidebarProps = {
+    groups,
+    navigationLabel: t('workspace'),
+    homeHref: '/reviewer',
+    badgeVariant: 'muted' as const,
+  }
   const close = () => drawer.current?.close()
   return (
     <div className="bg-canvas text-text min-h-svh">
@@ -136,6 +143,9 @@ function ReviewerShell() {
           navigationButtonRef={trigger}
           onOpenNavigation={() => drawer.current?.showModal()}
           context={title}
+          notifications={bell.notifications}
+          onMarkNotificationsRead={bell.onMarkRead}
+          onMarkAllNotificationsRead={bell.onMarkAllRead}
           account={{
             name: account.name,
             avatarUrl: account.avatarUrl,

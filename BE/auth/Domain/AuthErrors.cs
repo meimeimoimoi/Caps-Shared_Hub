@@ -107,7 +107,39 @@ public static class AuthErrors
             "A reason is required to lock an account."
         );
 
+    public static AppException AdminReasonTooShort(int minLength) =>
+        new(
+            ErrorType.Validation,
+            "ADMIN_REASON_TOO_SHORT",
+            $"The reason must be at least {minLength} characters."
+        );
+
     /// <summary>A password reset email only goes to an account that can sign in.</summary>
     public static AppException UserCannotSignIn() =>
         new(ErrorType.Conflict, "USER_CANNOT_SIGN_IN", "The account is locked.");
+
+    public static AppException AppealNotAllowed() =>
+        new(
+            ErrorType.Conflict,
+            "APPEAL_NOT_ALLOWED",
+            "This account is not suspended or was already explained."
+        );
+
+    public static AppException AppealInvalid(int min, int max) =>
+        new(ErrorType.Validation, "APPEAL_INVALID", $"Explain in {min} to {max} characters.");
+
+    public static AppException AppealNotWaiting() =>
+        new(
+            ErrorType.Conflict,
+            "APPEAL_NOT_WAITING",
+            "There is no explanation waiting for an answer."
+        );
+
+    /// <summary>Only after the right password: the owner learns the lock and gets the appeal link by email.</summary>
+    public static AppException AccountSuspended() =>
+        new(
+            ErrorType.Forbidden,
+            "ACCOUNT_SUSPENDED",
+            "This account is locked. Check your email to send an explanation."
+        );
 }

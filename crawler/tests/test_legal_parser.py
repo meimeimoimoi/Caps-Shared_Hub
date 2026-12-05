@@ -105,6 +105,22 @@ def test_quoted_amendments_stay_inside_clause():
     assert not doc.warnings
 
 
+QUOTED_LABELS = """Điều 4. Giảm thuế
+5. Lập hoá đơn:
+"Đơn giá" ghi: 11.000.000 x 60 (m2) = 660.000.000 đồng.
+“Thuế suất” ghi: 10% x 50%.
+6. Kê khai thuế được giảm
+a) Thủ tục khai thuế.
+b) Dòng ghi chú ghi "Giảm 50%".
+"""
+
+
+def test_line_starting_with_closed_quote_does_not_swallow_clauses():
+    units = parse_legal_text(QUOTED_LABELS).articles[0].units
+    assert [u.label for u in units] == ["Khoản 5", "Khoản 6", "Khoản 6 · Điểm a", "Khoản 6 · Điểm b"]
+    assert '"Đơn giá" ghi' in units[0].text
+
+
 SECTIONS = """CHƯƠNG I
 QUY ĐỊNH CHUNG
 Mục 1
@@ -127,6 +143,29 @@ def test_sections_and_numbering_warnings():
     assert any("Điều 1 -> Điều 3" in w for w in doc.warnings)
     content = doc.to_content_json()
     assert content["chapters"][0]["articles"][0]["units"][1]["status"] == "WARNING"
+
+
+INSERTED = """Điều 4. Thu nhập được miễn thuế
+14. Khoản mười bốn.
+14a. Khoản chèn.
+a) Điểm a.
+đ) Điểm đ.
+đ1) Điểm con một.
+đ2) Điểm con hai.
+e) Điểm e.
+15. Khoản mười lăm.
+"""
+
+
+def test_inserted_clauses_and_sub_points_are_split_without_warnings():
+    units = parse_legal_text(INSERTED).articles[0].units
+    assert [(u.clause, u.point) for u in units] == [
+        ("14", None), ("14a", None), ("14a", "a"), ("14a", "đ"),
+        ("14a", "đ1"), ("14a", "đ2"), ("14a", "e"), ("15", None),
+    ]
+    assert units[4].text == "Điểm con một."
+    # Article opening at 14 and "a) -> đ)" are real gaps; sub-points and inserted clauses are not
+    assert [(u.clause, u.point) for u in units if u.warning] == [("14", None), ("14a", "đ")]
 
 
 def test_no_articles_is_parse_failed():
@@ -186,11 +225,11 @@ def test_payload_matches_ingestion_schema():
     assert len(kd["file_hash"]) == 64
     chunks = payload["chunks"]
     assert [c["chunk_index"] for c in chunks] == list(range(len(chunks)))
-    c41 = next(c for c in chunks if c["path"] == "Điều 4 · Khoản 1")
-    assert c41["article"] == "4" and c41["clause"] == "1"
+    c41 = next(c for c in chunks if c["path"] == "Điều 4 · Khoản 1 · Điểm a")
+    assert c41["article"] == "4" and c41["clause"] == "1" and c41["point"] == "a"
     assert c41["text"].startswith("Nghị định 82/2025/NĐ-CP — Điều 4. Gia hạn")
     header, body = c41["text"].split("\n", 1)
-    assert header.endswith("— Khoản 1")
+    assert header.endswith("— Khoản 1 — Điểm a")
     assert body.startswith("1. Đối với thuế giá trị gia tăng")
     assert "\na) Gia hạn thời hạn nộp thuế" in body
     assert c41["effective_from"] == "2025-04-02"
@@ -198,6 +237,67 @@ def test_payload_matches_ingestion_schema():
     assert kd["file_hash_basis"] == "text"
     assert kd["ingest"] == {"suggested_status": "APPROVED", "pending_reasons": []}
     assert all(c["char_count"] == len(c["text"]) <= MAX_CHUNK_CHARS for c in chunks)
+
+
+def _write_docx(path: Path, body_xml: str) -> str:
+    import zipfile
+
+    ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("word/document.xml", f'<w:document xmlns:w="{ns}"><w:body>{body_xml}</w:body></w:document>')
+    return str(path)
+
+
+def test_docx_appendix_attachment_is_exported(tmp_path):
+    def p(text):
+        return f"<w:p><w:r><w:t>{text}</w:t></w:r></w:p>"
+
+    def row(*cells):
+        return "<w:tr>" + "".join(f"<w:tc>{p(c)}</w:tc>" for c in cells) + "</w:tr>"
+
+    appendix = _write_docx(
+        tmp_path / "a.docx",
+        p("Phụ lục I") + p("DANH MỤC HỒ SƠ KHAI THUẾ")
+        + f"<w:tbl>{row('2', '03-2/TNDN', 'Phụ lục chuyển lỗ')}{row('9', '03-8/TNDN', 'Phụ lục bảng phân bổ')}</w:tbl>",
+    )
+    broken = tmp_path / "b.docx"
+    broken.write_text("not a zip")
+    rec = {
+        "so_hieu": "89/2026/TT-BTC", "loai_van_ban": "Thông tư", "doc_id": "tt89",
+        "noi_dung_text": "Điều 1. Phạm vi\n1. Nội dung.",
+        "attachments": [
+            {"file_name": "89-2026-tt-btc__Phụ lục I.docx", "local_path": appendix},
+            {"file_name": "THÔNG TƯ 89 LƯU HÀNH.docx", "local_path": appendix},
+            {"file_name": "Phụ lục II. Khai bổ sung.docx", "local_path": str(broken)},
+            {"file_name": "Phụ lục I. Khai thuế mẫu 1-6.rar", "local_path": str(broken.with_suffix(".rar"))},
+        ],
+    }
+    appendices = build_payload(rec)["knowledge_document"]["content_json"]["appendices"]
+    assert appendices == [{
+        "title": "Phụ lục I",
+        "text": "Phụ lục I\nDANH MỤC HỒ SƠ KHAI THUẾ\n2 | 03-2/TNDN | Phụ lục chuyển lỗ\n9 | 03-8/TNDN | Phụ lục bảng phân bổ",
+    }]
+
+
+@pytest.mark.parametrize("effect, expected", [
+    ("Nghị định này có hiệu lực thi hành kể từ ngày ký ban hành và áp dụng từ kỳ tính thuế "
+     "thu nhập doanh nghiệp năm 2025.", "2025-01-01"),
+    ("Thông tư này có hiệu lực thi hành kể từ ngày 02/08/2014 và áp dụng cho kỳ tính thuế "
+     "từ năm 2014 trở đi.", "2014-01-01"),
+    ("Nghị định này có hiệu lực thi hành kể từ ngày 15/12/2025.", "2025-12-15"),
+])
+def test_effective_from_follows_tax_period_in_effect_clause(effect, expected):
+    text = (
+        "Điều 1. Ưu đãi\n1. Dự án được áp dụng ưu đãi cho thời gian còn lại kể từ kỳ tính thuế năm 2020.\n"
+        f"Điều 2. Hiệu lực thi hành\n1. {effect}"
+    )
+    rec = {"so_hieu": "320/2025/NĐ-CP", "loai_van_ban": "Nghị định", "doc_id": "tp",
+           "ngay_hieu_luc": "15/12/2025", "noi_dung_text": text}
+    payload = build_payload(rec)
+    kd = payload["knowledge_document"]
+    assert kd["effective_from"] == expected
+    assert kd["metadata"]["ngay_hieu_luc"] == "2025-12-15"
+    assert {c["effective_from"] for c in payload["chunks"]} == {expected}
 
 
 def test_long_clause_is_split_with_header_repeated():
@@ -215,6 +315,39 @@ def test_long_clause_is_split_with_header_repeated():
         assert len(c["text"]) <= MAX_CHUNK_CHARS
         assert c["text"].startswith(header + "\n")
         assert c["path"] == "Điều 1 · Khoản 1"
+
+
+def test_each_point_is_a_chunk_with_clause_lead_in():
+    text = "Điều 9. Chi phí\n1. Chi phí được trừ.\n2. Các khoản chi không được trừ gồm:\na) Không có hóa đơn.\nb) Vượt mức.\n"
+    rec = {"so_hieu": "1/2025/NĐ-CP", "loai_van_ban": "Nghị định", "doc_id": "points",
+           "tieu_de": "Nghị định", "noi_dung_text": text}
+    chunks = build_payload(rec)["chunks"]
+    assert [c["path"] for c in chunks] == ["Điều 9 · Khoản 1", "Điều 9 · Khoản 2 · Điểm a", "Điều 9 · Khoản 2 · Điểm b"]
+    assert all("2. Các khoản chi không được trừ gồm:" in c["text"] for c in chunks[1:])
+    assert "Khoản 2 — Điểm b\n" in chunks[2]["text"] and "hóa đơn" not in chunks[2]["text"]
+
+
+AMENDS_TARGETS = """Điều 1. Sửa đổi, bổ sung một số điều của Nghị định số 164/2003/NĐ-CP
+1. Bổ sung thêm điểm e vào khoản 1 Điều 35 như sau:
+“e) Thuế suất 20%.”
+2. Giữ nguyên các nội dung khác.
+Điều 2. Bổ sung khoản 15 Điều 4 Nghị định số 320/2025/NĐ-CP ngày 15 tháng 12 năm 2025 của Chính phủ
+“15. Thu nhập được miễn thuế.”
+Điều 3. Hiệu lực thi hành
+Nghị định này có hiệu lực từ ngày 01 tháng 01 năm 2026.
+"""
+
+
+def test_amending_chunks_name_the_amended_target():
+    rec = {"so_hieu": "141/2026/NĐ-CP", "loai_van_ban": "Nghị định", "doc_id": "amend",
+           "tieu_de": "Nghị định sửa đổi", "noi_dung_text": AMENDS_TARGETS}
+    amends = {c["path"]: c["amends"] for c in build_payload(rec)["chunks"]}
+    assert amends == {
+        "Điều 1 · Khoản 1": "Bổ sung thêm điểm e vào khoản 1 Điều 35 của Nghị định số 164/2003/NĐ-CP",
+        "Điều 1 · Khoản 2": "Sửa đổi, bổ sung một số điều của Nghị định số 164/2003/NĐ-CP",
+        "Điều 2": "Bổ sung khoản 15 Điều 4 Nghị định số 320/2025/NĐ-CP",
+        "Điều 3": None,
+    }
 
 
 def test_document_without_text_still_has_hash_and_is_pending():
@@ -312,3 +445,23 @@ def test_export_records_writes_selected_formats(tmp_path, monkeypatch, formats, 
     assert written == suffixes
     assert ("file" in manifest[0]) == ("json" in formats)
     assert ("md_file" in manifest[0]) == ("md" in formats)
+    assert next(iter(manifest[0].values())).startswith("nghi_dinh/2025/")
+
+
+def test_export_records_without_date_goes_to_unknown_year(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    manifest = export_records([{**_nd82_rec(), "ngay_ban_hanh": None}])
+    assert manifest[0]["file"].startswith("nghi_dinh/khong-ro-nam/")
+
+
+def test_export_records_skips_documents_without_text(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    manifest = export_records([{**_nd82_rec(), "noi_dung_text": "  "}])
+    assert manifest[0]["skipped"] == "NO_TEXT" and "file" not in manifest[0]
+    assert [p.name for p in (tmp_path / "export").rglob("*") if p.is_file()] == ["manifest.json"]
+
+
+def test_normalize_record_drops_khong_so_from_title():
+    from src.normalize import normalize_record
+    rec = normalize_record({"so_hieu": "Không số", "tieu_de": "Luật Thuế thu nhập doanh nghiệp số Không số"})
+    assert rec["tieu_de"] == "Luật Thuế thu nhập doanh nghiệp"

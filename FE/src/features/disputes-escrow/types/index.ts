@@ -12,6 +12,8 @@ export interface Escrow {
   termination?: TerminationReason
   /** Hạn quyết định / tự xác nhận, hoặc ngày hoàn tất */
   nextAt: string
+  /** i18n key naming nextAt when it is not the status's usual one */
+  nextLabel?: 'escrow.nextLabel.respond' | 'escrow.nextLabel.deliver'
   /** Lúc Client thanh toán vào Escrow */
   paidAt: string
   /** Mã giao dịch PayOS, dùng để đối soát */
@@ -52,6 +54,8 @@ export interface Dispute {
   client?: string
   /** The client's account id: tells the arbiter which files are the client's */
   clientUserId?: string
+  /** The uploaded document's name (null: a draft written in the app; undefined: unknown) */
+  sourceFileName?: string | null
   expert?: string
   /** Server deadline; when set it replaces the 48-hour rule computed here */
   decideBy?: string

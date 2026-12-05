@@ -1,12 +1,22 @@
 import { useTableSort } from '@/hooks/useTableSort'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { foldVietnamese, paginate } from '@/lib/utils'
 import { useAccount } from '@/features/auth'
-import { getUsers, sendPasswordReset, setUserLocked } from '../api/usersApi'
+import { getOpenCases, getUsers, sendPasswordReset, setUserLocked } from '../api/usersApi'
 import { usersKeys } from '../api/queryKeys'
 import { ALL } from '../constants'
 import type { ManagedUser, UserRole } from '../types'
+
+/** The account's open review cases, read only while the lock dialog is open. */
+export function useOpenCases(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: usersKeys.openCases(id),
+    queryFn: ({ signal }) => getOpenCases(id, signal),
+    enabled,
+  })
+}
 
 /** Filter users by role, status, name or email before paginating. */
 export function useUsers() {
@@ -19,7 +29,9 @@ export function useUsers() {
   const [query, setQueryState] = useState('')
   const [page, setPage] = useState(0)
   const [pageSize, setPageSize] = useState(10)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  // Links from other pages open one account directly: ?user=<id>
+  const [params] = useSearchParams()
+  const [selectedId, setSelectedId] = useState<string | null>(params.get('user'))
   const {
     data: users = [],
     isLoading,
@@ -87,6 +99,7 @@ export function useUsers() {
     next: () => setPage((p) => p + 1),
     setLocked: (id: string, locked: boolean, reason: string) =>
       setUserLocked(id, locked, reason, me.name).then(refresh),
-    sendReset: (id: string) => sendPasswordReset(id, me.name).then(refresh),
+    sendReset: (id: string, reason: string) =>
+      sendPasswordReset(id, reason, me.name).then(refresh),
   }
 }

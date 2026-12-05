@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Caps.Billing.Application.Features.Escrows;
+using Caps.Billing.Application.Features.Payments;
 
 namespace Caps.Billing.Api.DTOs.Requests;
 
@@ -15,15 +16,27 @@ public sealed record HoldCaseEscrowRequest(
         new(UserId!.Value, reviewCaseId, Amount);
 }
 
+/// <summary>Starts paying the case fee through PayOS instead of from credits.</summary>
+public sealed record CreateCaseFeePaymentRequest(
+    [Required] Guid? UserId,
+    [Range(1, long.MaxValue)] long Amount,
+    DateTimeOffset? PayBy = null
+)
+{
+    public CreateTopupCommand ToCommand(Guid reviewCaseId) =>
+        new(UserId!.Value, Amount, reviewCaseId, PayBy);
+}
+
 /// <summary>The split of a completed case; the three amounts must add up to the held fee.</summary>
 /// <param name="ExpertUserId">The expert's account id (receives the payout).</param>
 public sealed record SettleCaseEscrowRequest(
     [Required] Guid? ExpertUserId,
     [Range(0, long.MaxValue)] long UserRefund,
     [Range(0, long.MaxValue)] long PlatformFee,
-    [Range(0, long.MaxValue)] long ExpertPayout
+    [Range(0, long.MaxValue)] long ExpertPayout,
+    [EmailAddress, MaxLength(256)] string? ExpertEmail = null
 )
 {
     public SettleCaseEscrowCommand ToCommand(Guid reviewCaseId) =>
-        new(reviewCaseId, ExpertUserId!.Value, UserRefund, PlatformFee, ExpertPayout);
+        new(reviewCaseId, ExpertUserId!.Value, UserRefund, PlatformFee, ExpertPayout, ExpertEmail);
 }

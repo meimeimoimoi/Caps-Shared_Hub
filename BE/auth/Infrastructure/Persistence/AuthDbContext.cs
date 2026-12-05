@@ -138,6 +138,13 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbC
             e.Property(x => x.SuspendedReason).HasColumnName("suspended_reason").HasMaxLength(500);
             e.Property(x => x.SuspendedAt).HasColumnName("suspended_at");
             e.Property(x => x.SuspendedBy).HasColumnName("suspended_by");
+            e.Property(x => x.AppealText)
+                .HasColumnName("appeal_text")
+                .HasMaxLength(User.MaxAppealLength);
+            e.Property(x => x.AppealedAt).HasColumnName("appealed_at");
+            e.Property(x => x.AppealReply).HasColumnName("appeal_reply").HasMaxLength(500);
+            e.Property(x => x.AppealAnsweredBy).HasColumnName("appeal_answered_by");
+            e.Property(x => x.AppealAnsweredAt).HasColumnName("appeal_answered_at");
             e.Property(x => x.CreatedAt)
                 .HasColumnName("created_at")
                 .HasDefaultValueSql("now()")

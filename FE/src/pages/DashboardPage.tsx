@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Bot, CircleCheck, FilePlus2, Store } from 'lucide-react'
 import { StatusBadge } from '@/components/ui/display/status-badge'
@@ -8,6 +8,8 @@ import { Countdown } from '@/features/review-case/components/CaseUi'
 import { useClientCases } from '@/features/review-case/hooks/useReviewCases'
 import { ACTION_STATUSES, useCaseFormat } from '@/features/review-case/ui'
 import { useCreditOverview } from '@/features/credits/hooks/useCreditOverview'
+import { CreditFlowChart } from '@/features/credits/components/CreditFlowChart'
+import { CaseStatusSummary } from '@/features/review-case/components/CaseStatusSummary'
 import { useFormatters } from '@/hooks/useFormatters'
 import { CASE_STATUS } from '@/lib/constants'
 
@@ -18,12 +20,11 @@ export default function DashboardPage() {
   const account = useAccount('client')
   const { cases } = useClientCases()
   const { number } = useFormatters()
-  const wallet = useCreditOverview().data?.wallet
+  const credit = useCreditOverview().data
+  const wallet = credit?.wallet
   const todo = cases.filter((c) => ACTION_STATUSES.includes(c.status))
 
-  useEffect(() => {
-    document.title = `${t('nav.dashboard')} | Shared Hub`
-  }, [t])
+  usePageTitle(t('nav.dashboard'))
 
   const quick = [
     { to: '/drafts', label: t('dashboard.newDraft'), icon: FilePlus2 },
@@ -33,10 +34,9 @@ export default function DashboardPage() {
 
   return (
     <>
-      <h1 className="text-h1 font-serif">
+      <h1 className="text-2xl leading-tight font-serif">
         {t('dashboard.greeting', { name: account.name })}
       </h1>
-      <p className="text-fg-muted mt-2">{t('dashboard.lead')}</p>
 
       <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-8">
@@ -89,7 +89,7 @@ export default function DashboardPage() {
                       </div>
                       <Link
                         to={`/cases/${c.id}`}
-                        className="btn btn-press btn-primary motion-directional shrink-0"
+                        className="btn btn-press btn-primary motion-directional shrink-0 !h-10 !px-4 !text-sm"
                       >
                         {t(`dashboard.cta.${c.status as 'AWAITING_PAYMENT'}`)}
                         <ArrowRight size={16} aria-hidden="true" />
@@ -100,6 +100,12 @@ export default function DashboardPage() {
               </ul>
             )}
           </section>
+
+          {/* Charts: credit flow is the wider one; case stages fit a short list */}
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <CreditFlowChart ledger={credit?.ledger ?? []} />
+            <CaseStatusSummary cases={cases} />
+          </div>
 
           <section aria-labelledby="d-recent">
             <div className="flex items-baseline justify-between gap-4">

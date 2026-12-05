@@ -100,7 +100,11 @@ public sealed class GetKnowledgeStatsHandler(IngestionDbContext db, TimeProvider
             Indexed: Sum((s, _, _) => s == DocumentStatuses.Indexed),
             Rejected: Sum((s, _, _) => s == DocumentStatuses.Rejected),
             ParseFailed: Sum((s, _, f) => s == DocumentStatuses.Pending && f),
-            IndexFailed: Sum((s, _, f) => s == DocumentStatuses.Approved && f)
+            // Indexing failures are stored as INDEX_FAILED; APPROVED with an error is kept for older rows
+            IndexFailed: Sum(
+                (s, _, f) =>
+                    s == DocumentStatuses.IndexFailed || (s == DocumentStatuses.Approved && f)
+            )
         );
     }
 

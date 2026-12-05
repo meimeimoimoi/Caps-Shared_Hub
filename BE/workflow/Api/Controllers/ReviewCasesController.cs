@@ -45,12 +45,35 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
         return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
     }
 
+    /// <summary>What booking an expert's service would cost the client in each case, in VND.</summary>
+    /// <remarks>
+    /// Read from the offer a booking would freeze now: a late or missed delivery, an unanswered question and
+    /// an upheld dispute. The platform fee and the expert's share are not returned.
+    /// </remarks>
+    /// <response code="200">The client's terms.</response>
+    /// <response code="400">serviceCode is missing.</response>
+    /// <response code="404">EXPERT_SERVICE_UNAVAILABLE: the expert does not sell this service now.</response>
+    /// <response code="503">SERVICE_LINK_UNAVAILABLE: the expert service cannot be reached.</response>
+    [HttpGet("terms")]
+    public async Task<IActionResult> Terms(
+        [FromQuery] Guid expertProfileId,
+        [FromQuery] string serviceCode,
+        [FromServices]
+            IQueryHandler<GetBookingTermsQuery, ReviewCaseResponse.ClientTermsResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var terms = await handler.HandleAsync(new(expertProfileId, serviceCode), ct);
+        return Ok(ApiResponse<ReviewCaseResponse.ClientTermsResponse>.Ok(terms));
+    }
+
     /// <summary>Requests a review of one document version; the case waits 15 minutes for payment.</summary>
-    /// <remarks>Price, platform fee and turnaround are read from the expert service and frozen on the case.</remarks>
+    /// <remarks>Price, platform fee and the late and no-answer rules are read from the expert service and frozen on
+    /// the case; the review is due one working day after the expert accepts.</remarks>
     /// <response code="200">The case, AWAITING_PAYMENT.</response>
     /// <response code="400">TEXT_REQUIRED or TEXT_TOO_LONG.</response>
     /// <response code="404">DOCUMENT_NOT_FOUND or EXPERT_SERVICE_UNAVAILABLE.</response>
-    /// <response code="409">REVIEW_CASE_ALREADY_OPEN: this version already has an open case with the expert.</response>
+    /// <response code="409">REVIEW_CASE_ALREADY_OPEN: the document already has an open case, whatever the version or the expert.</response>
     /// <response code="503">SERVICE_LINK_UNAVAILABLE: the expert service cannot be reached.</response>
     [HttpPost]
     public async Task<IActionResult> Create(
@@ -63,7 +86,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
         return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
     }
 
-    /// <summary>Pays the case fee from the client's credits; the expert then has 24 hours to answer.</summary>
+    /// <summary>Pays the case fee from the client's credits; the expert then has 1 working day to answer.</summary>
     /// <response code="200">The case, PENDING_EXPERT_RESPONSE.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
     /// <response code="409">CASE_STATUS_INVALID or CASE_DEADLINE_PASSED.</response>
@@ -77,6 +100,26 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     {
         var reviewCase = await handler.HandleAsync(new(UserId, caseId), ct);
         return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
+    }
+
+    /// <summary>Creates a PayOS bank-transfer payment (QR code) for the case fee.</summary>
+    /// <remarks>
+    /// Show qrCode, poll GET /api/v1/billing/payos/topups/{paymentId} until SUCCEEDED, then call pay: the fee is
+    /// already held, so pay only moves the case to the expert.
+    /// </remarks>
+    /// <response code="200">The payment link.</response>
+    /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
+    /// <response code="409">CASE_STATUS_INVALID or CASE_DEADLINE_PASSED.</response>
+    /// <response code="503">SERVICE_LINK_UNAVAILABLE or SESSION_CHECK_UNAVAILABLE.</response>
+    [HttpPost("{caseId:guid}/payment"), RequireSessionCheck]
+    public async Task<IActionResult> CreatePayment(
+        Guid caseId,
+        [FromServices] ICommandHandler<CreateCasePaymentCommand, CasePaymentResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var payment = await handler.HandleAsync(new(UserId, caseId), ct);
+        return Ok(ApiResponse<CasePaymentResponse>.Ok(payment));
     }
 
     /// <summary>The expert accepts a paid request; the delivery deadline starts now.</summary>
@@ -251,7 +294,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
         return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
     }
 
-    /// <summary>The expert delivers the result; the client has 72 hours to confirm, then it auto-confirms.</summary>
+    /// <summary>The expert delivers the result; the client has 1 working day to confirm, then it auto-confirms.</summary>
     /// <response code="200">The case, AWAITING_ACCEPTANCE.</response>
     /// <response code="400">RESULT_INVALID, TEXT_REQUIRED, TEXT_TOO_LONG or REVISED_CONTENT_INVALID or ATTESTATION_REQUIRED or CITATIONS_INVALID.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
@@ -316,6 +359,24 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
             ct
         );
         return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
+    }
+
+    /// <summary>The client reports the expert of the case for suspected fraud or abuse.</summary>
+    /// <remarks>Once per case. Staff review it outside the case (hold the payout, lock the account); the expert is not told.</remarks>
+    /// <response code="204">Reported.</response>
+    /// <response code="400">REPORT_REASON_INVALID.</response>
+    /// <response code="404">REVIEW_CASE_NOT_FOUND (also for the expert).</response>
+    /// <response code="409">EXPERT_ALREADY_REPORTED.</response>
+    [HttpPost("{caseId:guid}/report")]
+    public async Task<IActionResult> ReportExpert(
+        Guid caseId,
+        ReportExpertRequest request,
+        [FromServices] ICommandHandler<ReportExpertCommand> handler,
+        CancellationToken ct
+    )
+    {
+        await handler.HandleAsync(new(UserId, caseId, request.Reason), ct);
+        return NoContent();
     }
 
     /// <summary>Downloads the uploaded file the case reviews.</summary>

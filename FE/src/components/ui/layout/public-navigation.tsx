@@ -1,11 +1,19 @@
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
 
 /**
  * Shared primary navigation for all public pages. Protected routes handle sign-in.
  * A signed-in visitor gets one link back into the app (appHref) instead of sign-in and sign-up.
  */
-export function PublicNavigation({ appHref }: { appHref?: string }) {
+export function PublicNavigation({
+  appHref,
+  customerLinks = true,
+}: {
+  appHref?: string
+  /** False for staff and expert accounts, which do not use the AI assistant or drafts */
+  customerLinks?: boolean
+}) {
   const { t } = useTranslation('publicSite')
   return (
     <nav className="nav" aria-label={t('nav.label')}>
@@ -54,12 +62,16 @@ export function PublicNavigation({ appHref }: { appHref?: string }) {
             {t('links.home')}
           </NavLink>
         </li>
-        <li>
-          <NavLink to="/ai-assistant">{t('links.aiAssistant')}</NavLink>
-        </li>
-        <li>
-          <NavLink to="/drafts">{t('links.workspace')}</NavLink>
-        </li>
+        {customerLinks && (
+          <>
+            <li>
+              <NavLink to="/ai-assistant">{t('links.aiAssistant')}</NavLink>
+            </li>
+            <li>
+              <NavLink to="/drafts">{t('links.workspace')}</NavLink>
+            </li>
+          </>
+        )}
         <li>
           <NavLink to="/marketplace">{t('links.marketplace')}</NavLink>
         </li>
@@ -69,28 +81,40 @@ export function PublicNavigation({ appHref }: { appHref?: string }) {
       </ul>
       <div className="nav-actions">
         {appHref ? (
-          <Link className="btn btn-primary" to={appHref}>
-            {t('nav.openApp')}
+          // Customers get a named way back to the overview (their default home is the AI
+          // assistant, so appHref would land elsewhere); staff keep "open the app"
+          <Link
+            className="btn btn-primary"
+            to={customerLinks ? '/dashboard' : appHref}
+          >
+            {customerLinks ? (
+              <>
+                <ArrowLeft size={16} aria-hidden="true" />
+                {t('nav.backToDashboard')}
+              </>
+            ) : (
+              t('nav.openApp')
+            )}
           </Link>
         ) : (
-          <>
-        <Link className="nav-login" to="/login">
-          {t('footer.login')}
-        </Link>
-        <Link
-          className="btn btn-primary"
-          to="/register"
-          aria-label={t('nav.register')}
-        >
-          <span className="lg">{t('nav.register')}</span>
-          <span className="sm" aria-hidden="true">
-            {t('nav.register')}
-          </span>
-          <span className="arrow" aria-hidden="true">
-            →
-          </span>
-        </Link>
-          </>
+          <div className="nav-auth">
+            <Link className="nav-login" to="/login">
+              {t('footer.login')}
+            </Link>
+            <Link
+              className="btn btn-primary"
+              to="/register"
+              aria-label={t('nav.register')}
+            >
+              <span className="lg">{t('nav.register')}</span>
+              <span className="sm" aria-hidden="true">
+                {t('nav.register')}
+              </span>
+              <span className="arrow" aria-hidden="true">
+                →
+              </span>
+            </Link>
+          </div>
         )}
       </div>
     </nav>

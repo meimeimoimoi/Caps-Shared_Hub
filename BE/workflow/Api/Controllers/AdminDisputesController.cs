@@ -11,7 +11,7 @@ namespace Caps.Workflow.Api.Controllers;
 
 /// <summary>
 /// System admins decide clients' disputes about deliveries: the open queue, a decision with the client's refund
-/// share, and one extension of the 48-hour decision window.
+/// share, and one extension of the decision window by 2 working days.
 /// </summary>
 [ApiController, RequirePermission(Permission.DisputeResolve)]
 [Route("api/v1/admin/review-cases")]
@@ -19,17 +19,61 @@ public sealed class AdminDisputesController(ICurrentUser currentUser) : Controll
 {
     private Guid UserId => currentUser.RequireUserId();
 
-    /// <summary>Returns the open disputes, earliest decision deadline first.</summary>
-    /// <response code="200">The open disputes (may be empty); overdue ones are flagged.</response>
+    /// <summary>Returns the open disputes, earliest decision deadline first, or the closed ones.</summary>
+    /// <remarks>
+    /// closed=true lists the resolved and withdrawn disputes instead, most recently closed first (at most 200),
+    /// with their outcome, refund and decision note.
+    /// </remarks>
+    /// <param name="closed">True for the decided and withdrawn disputes; false (default) for the open queue.</param>
+    /// <param name="handler">Query handler listing the disputes.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <response code="200">The disputes (may be empty); open overdue ones are flagged.</response>
     /// <response code="403">Missing the DisputeResolve permission.</response>
     [HttpGet("disputes")]
     public async Task<IActionResult> ListOpen(
+        [FromQuery] bool closed,
         [FromServices] IQueryHandler<ListOpenDisputesQuery, AdminDisputeResponse[]> handler,
         CancellationToken ct
     )
     {
-        var queue = await handler.HandleAsync(new(), ct);
+        var queue = await handler.HandleAsync(new(closed), ct);
         return Ok(ApiResponse<AdminDisputeResponse[]>.Ok(queue));
+    }
+
+    /// <summary>Returns the clients' reports about experts: open ones newest first, or the closed ones.</summary>
+    /// <param name="closed">True for the closed reports; false (default) for the open queue.</param>
+    /// <param name="handler">Query handler listing the reports.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <response code="200">The reports (may be empty, at most 200).</response>
+    /// <response code="403">Missing the DisputeResolve permission.</response>
+    [HttpGet("reports")]
+    public async Task<IActionResult> ListReports(
+        [FromQuery] bool closed,
+        [FromServices] IQueryHandler<ListExpertReportsQuery, ExpertReportResponse[]> handler,
+        CancellationToken ct
+    )
+    {
+        var reports = await handler.HandleAsync(new(closed), ct);
+        return Ok(ApiResponse<ExpertReportResponse[]>.Ok(reports));
+    }
+
+    /// <summary>Closes the case's report with what staff did.</summary>
+    /// <remarks>Holding the payout and locking the account are done on their own pages; this records the outcome.</remarks>
+    /// <response code="200">The closed report.</response>
+    /// <response code="400">REPORT_REASON_INVALID.</response>
+    /// <response code="403">Missing the DisputeResolve permission.</response>
+    /// <response code="404">EXPERT_REPORT_NOT_FOUND.</response>
+    /// <response code="409">EXPERT_REPORT_CLOSED.</response>
+    [HttpPost("{caseId:guid}/report/close")]
+    public async Task<IActionResult> CloseReport(
+        Guid caseId,
+        CloseExpertReportRequest r,
+        [FromServices] ICommandHandler<CloseExpertReportCommand, ExpertReportResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var report = await handler.HandleAsync(new(UserId, caseId, r.Outcome), ct);
+        return Ok(ApiResponse<ExpertReportResponse>.Ok(report));
     }
 
     /// <summary>Decides the dispute and settles the case.</summary>
@@ -52,19 +96,25 @@ public sealed class AdminDisputesController(ICurrentUser currentUser) : Controll
         return Ok(ApiResponse<DisputeResponse>.Ok(dispute));
     }
 
-    /// <summary>Gives the admin one more 48-hour decision window.</summary>
+    /// <summary>Gives the admin one more decision window of 2 working days, once, with a reason.</summary>
+    /// <remarks>
+    /// Also allowed after the deadline passed. Who, when and why are stored; the client and the expert are told
+    /// in-app with the new deadline. The expert's statement window does not reopen.
+    /// </remarks>
     /// <response code="200">The dispute with the later deadline.</response>
+    /// <response code="400">DISPUTE_EXTENSION_REASON_REQUIRED (missing or under 10 characters).</response>
     /// <response code="403">Missing the DisputeResolve permission.</response>
-    /// <response code="404">DISPUTE_NOT_FOUND.</response>
+    /// <response code="404">REVIEW_CASE_NOT_FOUND or DISPUTE_NOT_FOUND.</response>
     /// <response code="409">DISPUTE_ALREADY_EXTENDED or CASE_STATUS_INVALID (closed).</response>
     [HttpPost("{caseId:guid}/dispute/extend")]
     public async Task<IActionResult> Extend(
         Guid caseId,
+        [FromBody] ExtendDisputeRequest r,
         [FromServices] ICommandHandler<ExtendDisputeCommand, DisputeResponse> handler,
         CancellationToken ct
     )
     {
-        var dispute = await handler.HandleAsync(new(caseId), ct);
+        var dispute = await handler.HandleAsync(new(UserId, caseId, r.Reason), ct);
         return Ok(ApiResponse<DisputeResponse>.Ok(dispute));
     }
 

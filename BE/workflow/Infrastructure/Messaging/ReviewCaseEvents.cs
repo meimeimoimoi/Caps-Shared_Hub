@@ -19,7 +19,8 @@ public sealed class OutboxReviewCaseEvents(WorkflowDbContext db, TimeProvider cl
                 reviewCase.Fee,
                 reviewCase.TurnaroundHours,
                 reviewCase.ResponseDeadline,
-                clock.GetUtcNow()
+                clock.GetUtcNow(),
+                reviewCase.ExpertEmail
             ),
             reviewCase.Id,
             ct
@@ -86,6 +87,7 @@ public sealed class OutboxReviewCaseEvents(WorkflowDbContext db, TimeProvider cl
         Guid reviewCaseId,
         Guid expertUserId,
         DateTimeOffset responseDeadline,
+        string? expertEmail,
         CancellationToken ct
     ) =>
         PublishAsync(
@@ -94,7 +96,8 @@ public sealed class OutboxReviewCaseEvents(WorkflowDbContext db, TimeProvider cl
                 reviewCaseId,
                 expertUserId,
                 responseDeadline,
-                clock.GetUtcNow()
+                clock.GetUtcNow(),
+                expertEmail
             ),
             reviewCaseId,
             ct
@@ -140,19 +143,43 @@ public sealed class OutboxReviewCaseEvents(WorkflowDbContext db, TimeProvider cl
 
     public Task DisputeOverdueAsync(
         Guid reviewCaseId,
+        Guid requesterUserId,
+        Guid expertUserId,
         DateTimeOffset decideBy,
         bool extended,
+        bool first,
         CancellationToken ct
     ) =>
         PublishAsync(
             new ReviewCaseDisputeOverdueEvent(
                 Guid.NewGuid(),
                 reviewCaseId,
+                requesterUserId,
+                expertUserId,
                 decideBy,
                 extended,
+                first,
                 clock.GetUtcNow()
             ),
             reviewCaseId,
+            ct
+        );
+
+    public Task DisputeExtendedAsync(
+        ReviewCase reviewCase,
+        ReviewDispute dispute,
+        CancellationToken ct
+    ) =>
+        PublishAsync(
+            new ReviewCaseDisputeExtendedEvent(
+                Guid.NewGuid(),
+                reviewCase.Id,
+                reviewCase.RequesterUserId,
+                reviewCase.ExpertUserId,
+                dispute.DecideBy,
+                clock.GetUtcNow()
+            ),
+            reviewCase.Id,
             ct
         );
 
@@ -182,6 +209,27 @@ public sealed class OutboxReviewCaseEvents(WorkflowDbContext db, TimeProvider cl
                 reviewCase.ExtensionDays!.Value,
                 reviewCase.DeliveryDeadline!.Value,
                 clock.GetUtcNow()
+            ),
+            reviewCase.Id,
+            ct
+        );
+
+    public Task ExpertReportedAsync(
+        ReviewCase reviewCase,
+        ExpertReport report,
+        string? expertName,
+        string? expertEmail,
+        CancellationToken ct
+    ) =>
+        PublishAsync(
+            new ExpertReportedEvent(
+                report.Id,
+                reviewCase.Id,
+                reviewCase.ExpertUserId,
+                reviewCase.ExpertEmail ?? expertEmail,
+                report.Reason,
+                report.CreatedAt,
+                expertName
             ),
             reviewCase.Id,
             ct
@@ -225,13 +273,7 @@ public sealed class NoReviewCaseEvents : IReviewCaseEvents
         Guid reviewCaseId,
         Guid expertUserId,
         DateTimeOffset responseDeadline,
-        CancellationToken ct
-    ) => Task.CompletedTask;
-
-    public Task DisputeOverdueAsync(
-        Guid reviewCaseId,
-        DateTimeOffset decideBy,
-        bool extended,
+        string? expertEmail,
         CancellationToken ct
     ) => Task.CompletedTask;
 }

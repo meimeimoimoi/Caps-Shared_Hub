@@ -42,7 +42,6 @@ public static class GenerateDraft
         Abstractions.ITemplateRepository templateRepository,
         IAiDraftingClient aiDraftingClient,
         AiCreditChargeService aiCreditChargeService,
-        AiBillingSettings aiBillingSettings,
         IUnitOfWork unitOfWork,
         TimeProvider timeProvider
     ) : ICommandHandler<GenerateDraftCommand, DocumentVersionDetailDto>
@@ -112,9 +111,14 @@ public static class GenerateDraft
                 // 3. Load template schema from explicit version or the document's published template
                 Guid? resolvedTemplateVersionId = command.TemplateVersionId;
                 string? templateSchema;
+                TemplateVersion? templateVersion = null;
                 if (resolvedTemplateVersionId.HasValue)
                 {
                     templateSchema = await documentRepository.GetTemplateFieldSchemaAsync(
+                        resolvedTemplateVersionId.Value,
+                        ct
+                    );
+                    templateVersion = await templateRepository.FindReleasedVersionAsync(
                         resolvedTemplateVersionId.Value,
                         ct
                     );
@@ -127,17 +131,50 @@ public static class GenerateDraft
                     );
                     resolvedTemplateVersionId = publishedTemplate?.Id;
                     templateSchema = publishedTemplate?.FieldSchema;
+                    templateVersion = publishedTemplate;
                 }
                 else
                 {
                     templateSchema = null;
                 }
 
-                // 4. Reserve billing credits (no-op when AiBilling:Enabled is false) before invoking AI service
+                // Formula fields are computed here, not by the model, so their figures are exact and count as input
+                var snapshotData = snapshot.Data;
+                if (TemplateFields.TryParse(templateSchema) is { } fields)
+                {
+                    using var input = JsonDocument.Parse(snapshot.Data);
+                    snapshotData = TemplateFields.WithComputed(
+                        snapshot.Data,
+                        TemplateFields.Compute(fields, input.RootElement)
+                    );
+                }
+                var legal = TemplateLegalMetadata.Read(templateVersion?.LegalMetadata);
+                IReadOnlyList<string> expertReasons;
+                using (var withComputed = JsonDocument.Parse(snapshotData))
+                {
+                    expertReasons = TemplateLegalMetadata.FiredTriggers(
+                        legal,
+                        withComputed.RootElement
+                    );
+                }
+                var templateContext = templateVersion is null
+                    ? null
+                    : new AiTemplateContext(
+                        // Not loaded when the version comes without its template
+                        templateVersion.Template?.Name
+                            ?? "",
+                        templateVersion.Template?.Description,
+                        templateVersion.TaxYear,
+                        legal.Purpose,
+                        legal.Topics,
+                        legal.AnchorDocuments
+                    );
+
+                // 4. Reserve billing credits (no-op when paid AI is off) before invoking AI service
                 var billingNote = $"AI draft for document {document.Id}";
                 var reservation = await aiCreditChargeService.ReserveAsync(
                     command.UserId,
-                    aiBillingSettings.DraftCreditCost,
+                    AiChargeKind.Draft,
                     billingNote,
                     now,
                     ct
@@ -149,10 +186,11 @@ public static class GenerateDraft
                     var draftResponse = await aiDraftingClient.GenerateDraftAsync(
                         new AiDraftRequest(
                             document.Id,
-                            snapshot.Data,
+                            snapshotData,
                             templateSchema,
                             document.PeriodStart,
-                            document.PeriodEnd
+                            document.PeriodEnd,
+                            templateContext
                         ),
                         ct
                     );
@@ -172,15 +210,45 @@ public static class GenerateDraft
                         normalizedCitations = draftResponse.Citations.GetRawText();
                     }
 
-                    // 7. Resolve next version number & persist atomically with usage/credit settlement
+                    // 7. Evaluate draft grounding and readiness (READY / READY_WITH_WARNINGS / NOT_READY)
+                    var aiIssues = (draftResponse.Issues ?? [])
+                        .Select(i => new DraftIssue(
+                            i.Code,
+                            i.Type,
+                            i.Severity,
+                            i.Description,
+                            i.FieldId,
+                            i.CitationId
+                        ))
+                        .ToList();
+                    // An admin-declared trigger asks for an expert; it warns, the draft stays usable
+                    aiIssues.AddRange(
+                        expertReasons.Select(reason => new DraftIssue(
+                            DraftIssueCode.ExpertReviewRecommended,
+                            DraftIssueType.ExpertReview,
+                            DraftIssueSeverity.Warning,
+                            reason
+                        ))
+                    );
+                    var readiness = DraftReadinessEvaluator.Evaluate(
+                        canonicalContent,
+                        snapshotData,
+                        templateSchema,
+                        normalizedCitations,
+                        draftResponse.HasUnauthorizedNumbers,
+                        draftResponse.UnauthorizedNumbers,
+                        aiIssues
+                    );
+                    var serializedIssues = DraftReadinessEvaluator.SerializeIssues(
+                        readiness.Issues
+                    );
+
+                    // 8. Resolve next version number & persist atomically with usage/credit settlement
                     var settledAt = timeProvider.GetUtcNow();
                     var nextVersionNo = await documentVersionRepository.GetNextVersionNoAsync(
                         document.Id,
                         ct
                     );
-                    var assessment = draftResponse.HasUnauthorizedNumbers
-                        ? "AI_GENERATED_UNAUTHORIZED_NUMBERS"
-                        : "AI_GENERATED_PENDING_REVIEW";
 
                     var documentVersion = new DocumentVersion
                     {
@@ -191,7 +259,8 @@ public static class GenerateDraft
                         InputSnapshotId = snapshot.Id,
                         TemplateVersionId = resolvedTemplateVersionId,
                         Citations = normalizedCitations,
-                        DraftAssessment = assessment,
+                        DraftAssessment = readiness.Result,
+                        DraftIssues = serializedIssues,
                         ReviewCaseId = null,
                         FileUrl = null,
                         Content = canonicalContent,
@@ -223,6 +292,17 @@ public static class GenerateDraft
                     );
                     await tx.CommitAsync(ct);
 
+                    var issueDtos = readiness
+                        .Issues.Select(i => new DraftIssueDto(
+                            i.Code,
+                            i.Type,
+                            i.Severity,
+                            i.Description,
+                            i.FieldId,
+                            i.CitationId
+                        ))
+                        .ToList();
+
                     return new DocumentVersionDetailDto(
                         documentVersion.Id,
                         documentVersion.DocumentId,
@@ -236,7 +316,8 @@ public static class GenerateDraft
                         documentVersion.ContentHash,
                         documentVersion.IsImmutable,
                         documentVersion.CreatedBy,
-                        documentVersion.CreatedAt
+                        documentVersion.CreatedAt,
+                        issueDtos
                     );
                 }
                 catch

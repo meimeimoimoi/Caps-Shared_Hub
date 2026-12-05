@@ -1,16 +1,15 @@
-import { Fragment, useId } from 'react'
+import { Fragment, useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   BadgeCheck,
   Copy,
   FilePenLine,
   FileText,
-  Info,
   MessageCircleQuestion,
-  Send,
   TriangleAlert,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { MotionReveal, MotionStagger } from '@/components/ui/motion'
 import type { ChatMessage } from '../types'
 
@@ -30,7 +29,7 @@ function AnswerText({ message }: { message: ChatMessage }) {
   const parts = message.content.split(/\[(\d+)\]/)
   const known = message.citations?.length ?? 0
   return (
-    <p className="text-text-strong text-[0.9375rem] leading-7 text-pretty">
+    <p className="text-text-strong text-[0.9375rem] leading-7 text-pretty whitespace-pre-line">
       {parts.map((part, index) => {
         if (index % 2 === 0) return <Fragment key={index}>{part}</Fragment>
         const number = Number(part)
@@ -74,7 +73,6 @@ function Answer({
   onTransferDraft?: (messageId: string) => void
 }) {
   const { t } = useTranslation('aiAssistant')
-  const expertNoteId = useId()
   const sourcesTitleId = useId()
   const citations = message.citations ?? []
   const grounded = citations.length > 0
@@ -173,44 +171,32 @@ function Answer({
           ) : null}
         </div>
 
-        <footer className="border-border-subtle bg-sunken/50 flex flex-col gap-2 border-t px-5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-text-muted flex items-start gap-1.5 text-xs leading-relaxed text-pretty sm:max-w-md">
-            <Info size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
+        {/* Compact action bar: the AI disclaimer lives in a HelpTip instead of a paragraph */}
+        <footer className="border-border-subtle flex items-center justify-between gap-2 border-t px-3 py-1.5">
+          <HelpTip label={t('transcript.disclaimerLabel')}>
             {t('transcript.disclaimer')}
-          </p>
-          <div className="-mx-2 flex shrink-0 items-center gap-0.5">
+          </HelpTip>
+          <div className="flex items-center gap-0.5">
             <button
               type="button"
               onClick={() => onCopy(message.content)}
-              className="motion-interactive text-text-muted hover:bg-surface hover:text-text-strong focus-visible:ring-accent inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium focus-visible:ring-2 focus-visible:outline-none"
+              aria-label={t('transcript.copy')}
+              title={t('transcript.copy')}
+              className="motion-interactive text-text-muted hover:bg-sunken hover:text-text-strong focus-visible:ring-accent inline-flex size-8 items-center justify-center rounded-lg focus-visible:ring-2 focus-visible:outline-none"
             >
-              <Copy size={14} aria-hidden="true" />
-              {t('transcript.copy')}
+              <Copy size={15} aria-hidden="true" />
             </button>
             {onTransferDraft && message.answerStatus === 'ANSWERED' && (
               <button
                 type="button"
                 disabled={!canTransfer}
                 onClick={() => onTransferDraft(message.id)}
-                className="motion-interactive text-accent-text hover:bg-surface focus-visible:ring-accent inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
+                className="motion-interactive text-accent-text hover:bg-accent-soft focus-visible:ring-accent inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
               >
                 <FilePenLine size={14} aria-hidden="true" />
                 {t('transcript.createDraft')}
               </button>
             )}
-            <button
-              type="button"
-              disabled
-              aria-describedby={expertNoteId}
-              title={t('transcript.sendToExpertSoon')}
-              className="text-text-muted inline-flex h-8 cursor-not-allowed items-center gap-1.5 rounded-lg px-2 text-xs font-medium opacity-60"
-            >
-              <Send size={14} aria-hidden="true" />
-              {t('transcript.sendToExpert')}
-            </button>
-            <span id={expertNoteId} className="sr-only">
-              {t('transcript.sendToExpertSoon')}
-            </span>
           </div>
         </footer>
       </div>
@@ -218,24 +204,46 @@ function Answer({
   )
 }
 
+/* Seconds after which the waiting text moves on, so a long wait never looks frozen. */
+const THINKING_STAGES = [
+  { after: 0, key: 'transcript.thinkingStages.search' },
+  { after: 6, key: 'transcript.thinkingStages.compare' },
+  { after: 15, key: 'transcript.thinkingStages.write' },
+  { after: 40, key: 'transcript.thinkingStages.slow' },
+] as const
+
+/** Waiting card shaped like an answer: live dots, a stage line and elapsed seconds. */
 function Thinking() {
   const { t } = useTranslation('aiAssistant')
+  const [seconds, setSeconds] = useState(0)
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setSeconds((s) => s + 1), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const stage = THINKING_STAGES.filter((item) => seconds >= item.after).at(-1)!
+
   return (
-    <div role="status" className="flex">
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <p className="text-text-muted text-xs font-semibold">
-          {t('transcript.thinking')}
-        </p>
-        <div aria-hidden="true" className="flex flex-col gap-2.5">
-          {['92%', '84%', '58%'].map((width) => (
-            <span
-              key={width}
-              className="bg-sunken block h-3 rounded-full motion-safe:animate-pulse"
-              style={{ width }}
-            />
-          ))}
-        </div>
-      </div>
+    <div className="bg-surface border-border flex items-center gap-3 rounded-2xl border px-5 py-4 shadow-xs">
+      <span aria-hidden="true" className="flex shrink-0 items-center gap-1">
+        {[0, 150, 300].map((delay) => (
+          <span
+            key={delay}
+            className="bg-accent block size-2 rounded-full motion-safe:animate-bounce"
+            style={{ animationDelay: `${delay}ms` }}
+          />
+        ))}
+      </span>
+      <p role="status" className="text-text-strong min-w-0 flex-1 text-sm font-medium">
+        {t(stage.key)}
+      </p>
+      <span
+        aria-hidden="true"
+        className="font-num text-text-muted shrink-0 text-xs tabular-nums"
+      >
+        {t('transcript.elapsed', { count: seconds })}
+      </span>
     </div>
   )
 }

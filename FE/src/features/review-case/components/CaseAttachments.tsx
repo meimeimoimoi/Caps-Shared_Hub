@@ -1,13 +1,17 @@
 import { useId, useState } from 'react'
+import { cn } from '@/lib/utils'
+import { useFileDrop } from '../hooks/useFileDrop'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
-import { Download, FileText, Paperclip } from 'lucide-react'
+import { Download, Eye, FileText, Trash2, Upload } from 'lucide-react'
 import { ApiError } from '@/lib/api-client'
+import { useAuthStore } from '@/features/auth'
 import {
   addCaseAttachment,
   downloadCaseAttachment,
   downloadSourceFile,
   listCaseAttachments,
+  removeCaseAttachment,
   type AttachmentScope,
 } from '../api/reviewCaseApi'
 import {
@@ -17,16 +21,20 @@ import {
 } from '../hooks/useReviewCases'
 import type { AttachmentDto } from '../types'
 import { useCaseFormat } from '../ui'
+import { FilePreview, type PreviewFile } from './FilePreview'
 
-const MAX_BYTES = 50 * 1024 * 1024
-const ACCEPT = '.pdf,.jpg,.jpeg,.png,.webp,.docx'
+export const MAX_BYTES = 50 * 1024 * 1024
+export const ACCEPT = '.pdf,.jpg,.jpeg,.png,.webp,.docx'
 
 const sizeLabel = (bytes: number) =>
   bytes < 1024 * 1024
     ? `${Math.max(1, Math.round(bytes / 1024))} KB`
     : `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 
-// Always saved, never opened in this origin: the file comes from the other party
+// Files can be saved or viewed in the page: the server keeps only PDF, JPEG, PNG, WebP and .docx, checked by their bytes
+// Same window as the server (ReviewCase.AttachmentRemoveMinutes)
+const REMOVE_MINUTES = 15
+
 async function save(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
@@ -40,12 +48,32 @@ export function CaseAttachments({
   caseId,
   scope = 'party',
   canUpload = false,
+  canRemove = false,
+  removeUntilDelivery = false,
   requesterUserId,
   dispute,
+  sourceFileName,
+  since,
+  until,
+  bare = false,
+  uploadLabel,
 }: {
   caseId: string
+  /** Only files added at or after this time (a dispute's evidence) */
+  since?: string
+  /** Only files added before this time (the review's files, apart from a dispute's evidence) */
+  until?: string
+  /** Inside another card: no frame, title or source document, groups labelled as evidence */
+  bare?: boolean
+  uploadLabel?: string
+  /** The uploaded document's name; null hides the download (a draft written in the app); undefined when unknown */
+  sourceFileName?: string | null
   scope?: AttachmentScope
   canUpload?: boolean
+  /** The caller may take back their own file uploaded in the last 15 minutes (not during a dispute) */
+  canRemove?: boolean
+  /** The expert before delivery: their own files can go at any time, not only in the first 15 minutes */
+  removeUntilDelivery?: boolean
   /** A case has two parties, so a file the client did not add is the expert's. */
   requesterUserId?: string
   /** For the arbiter: files split by party, and those added once the dispute opened are marked */
@@ -56,10 +84,60 @@ export function CaseAttachments({
   const id = useId()
   const toMessage = useCaseError()
   const [error, setError] = useState<string | null>(null)
+  // Who the client is decides the two groups; unknown (no requester given) keeps one flat list
+  const clientId = dispute?.clientUserId ?? requesterUserId
+  const me = useAuthStore((s) => s.user?.id)
+  const { run, busy } = useCaseRun()
+  const removable = (a: AttachmentDto) =>
+    canRemove &&
+    a.uploadedBy === me &&
+    (removeUntilDelivery ||
+      Date.now() - new Date(a.uploadedAt).getTime() < REMOVE_MINUTES * 60_000)
+  const remove = (a: AttachmentDto) => {
+    setError(null)
+    run(() =>
+      removeCaseAttachment(caseId, a.id).catch((e: unknown) => setError(toMessage(e)))
+    )
+  }
   const files = useQuery({
     queryKey: [...reviewCaseKeys.attachments(caseId), scope],
     queryFn: ({ signal }) => listCaseAttachments(caseId, scope, signal),
   })
+  const shown = files.data?.filter(
+    (a) => (!since || a.uploadedAt >= since) && (!until || a.uploadedAt < until)
+  )
+
+  // The source document (when there is one) then the listed files, for previous and next in the viewer
+  const previewable: PreviewFile[] = [
+    ...(!bare && sourceFileName !== null
+      ? [
+          {
+            key: 'source',
+            name: sourceFileName ?? t('live.files.sourceName'),
+            load: () => downloadSourceFile(caseId, scope),
+          },
+        ]
+      : []),
+    ...(shown ?? []).map((a) => ({
+      key: a.id,
+      name: a.fileName,
+      contentType: a.contentType,
+      load: () => downloadCaseAttachment(caseId, a.id, scope),
+    })),
+  ]
+  const [viewing, setViewing] = useState<string | null>(null)
+  const viewAt = previewable.findIndex((x) => x.key === viewing)
+  const viewButton = (key: string, name: string) => (
+    <button
+      type="button"
+      onClick={() => setViewing(key)}
+      aria-label={t('live.files.preview', { name })}
+      title={t('live.files.preview', { name })}
+      className="btn btn-ghost !min-h-0 shrink-0 !p-1.5"
+    >
+      <Eye size={15} aria-hidden="true" />
+    </button>
+  )
 
   const download = (a: AttachmentDto) => {
     setError(null)
@@ -70,7 +148,8 @@ export function CaseAttachments({
   const downloadSource = () => {
     setError(null)
     downloadSourceFile(caseId, scope)
-      .then((blob) => save(blob, t('live.files.sourceName')))
+      // The uploaded name keeps the extension, so the file opens in the right app
+      .then((blob) => save(blob, sourceFileName ?? t('live.files.sourceName')))
       .catch((e: unknown) =>
         setError(
           e instanceof ApiError && e.status === 404
@@ -80,28 +159,28 @@ export function CaseAttachments({
       )
   }
 
-  return (
-    <section className="paper p-5" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`} className="eyebrow font-sans">
-        {t('live.files.title')}
-      </h2>
-      <button
-        type="button"
-        onClick={downloadSource}
-        className="btn btn-secondary mt-3 w-full"
-      >
-        <Download size={16} aria-hidden="true" />
-        {t('live.files.source')}
-      </button>
-      {dispute && files.data?.length ? (
-        (['client', 'expert'] as const).map((party) => {
-          const mine = files.data.filter(
-            (a) => (a.uploadedBy === dispute.clientUserId) === (party === 'client')
+  const body = (
+    <>
+      {clientId && shown?.length ? (
+        // One group per party, so the expert's returned files never mix with the client's documents
+        (['client', 'expert'] as const).map((party, i) => {
+          const mine = shown.filter(
+            (a) => (a.uploadedBy === clientId) === (party === 'client')
           )
           return (
-            <div key={party} className="mt-4">
+            <div
+              key={party}
+              className={cn('mt-4', i > 0 && 'border-border border-t pt-4')}
+            >
               <h3 className="text-fg-strong text-sm font-semibold">
-                {t(`live.files.evidence.${party}`)}
+                {t(
+                  dispute || bare
+                    ? `live.files.evidence.${party}`
+                    : `live.files.party.${party}`
+                )}
+                <span className="text-fg-muted num ml-1.5 font-normal">
+                  ({mine.length})
+                </span>
               </h3>
               {mine.length ? (
                 list(mine)
@@ -111,17 +190,62 @@ export function CaseAttachments({
             </div>
           )
         })
-      ) : files.data?.length ? (
-        list(files.data)
+      ) : shown?.length ? (
+        list(shown)
       ) : (
         <p className="text-fg-muted mt-2 text-sm">{t('live.files.empty')}</p>
       )}
-      {canUpload && <EvidenceUpload caseId={caseId} />}
+      {canUpload && <EvidenceUpload caseId={caseId} label={uploadLabel} />}
       {error && (
         <p role="alert" className="text-danger mt-2 text-sm">
           {error}
         </p>
       )}
+      {viewAt >= 0 && (
+        <FilePreview
+          files={previewable}
+          index={viewAt}
+          onIndex={(i) => setViewing(previewable[i].key)}
+          onDownload={(x) => {
+            const a = shown?.find((s) => s.id === x.key)
+            if (a) download(a)
+            else downloadSource()
+          }}
+          onClose={() => setViewing(null)}
+        />
+      )}
+    </>
+  )
+  if (bare) return <div>{body}</div>
+
+  return (
+    <section className="paper p-5" aria-labelledby={`${id}-title`}>
+      <h2 id={`${id}-title`} className="eyebrow font-sans">
+        {t('live.files.title')}
+      </h2>
+      {/* null: a draft written in the app, so there is no file to offer */}
+      {sourceFileName !== null && (
+        <div className="mt-3 flex items-center gap-1">
+          <button
+            type="button"
+            onClick={downloadSource}
+            title={sourceFileName}
+            aria-label={
+              sourceFileName
+                ? `${t('live.files.source')}: ${sourceFileName}`
+                : undefined
+            }
+            className="btn btn-secondary w-full min-w-0"
+          >
+            <Download size={16} aria-hidden="true" className="shrink-0" />
+            <span className="truncate">
+              {sourceFileName ?? t('live.files.source')}
+            </span>
+          </button>
+          {viewButton('source', sourceFileName ?? t('live.files.source'))}
+        </div>
+      )}
+      {body}
     </section>
   )
 
@@ -139,11 +263,6 @@ export function CaseAttachments({
                 <span className="text-fg-strong block break-words">
                   {a.fileName}
                 </span>
-                {requesterUserId && a.uploadedBy !== requesterUserId && (
-                  <span className="text-caption text-accent block font-semibold">
-                    {t('live.files.fromExpert')}
-                  </span>
-                )}
                 {dispute && a.uploadedAt >= dispute.openedAt && (
                   <span className="text-caption text-warning block font-semibold">
                     {t('live.files.evidence.duringDispute')}
@@ -153,6 +272,7 @@ export function CaseAttachments({
                   {sizeLabel(a.sizeBytes)} · {f.at(a.uploadedAt)}
                 </span>
               </span>
+              {viewButton(a.id, a.fileName)}
               <button
                 type="button"
                 onClick={() => download(a)}
@@ -161,6 +281,22 @@ export function CaseAttachments({
               >
                 <Download size={15} aria-hidden="true" />
               </button>
+              {removable(a) && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => remove(a)}
+                  aria-label={t('live.files.remove', { name: a.fileName })}
+                  title={
+                    removeUntilDelivery
+                      ? t('live.files.removeUntilDelivery')
+                      : t('live.files.removeHint', { minutes: REMOVE_MINUTES })
+                  }
+                  className="btn btn-ghost hover:text-danger !min-h-0 shrink-0 !p-1.5"
+                >
+                  <Trash2 size={15} aria-hidden="true" />
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -168,7 +304,7 @@ export function CaseAttachments({
   }
 }
 
-/** Adds one file to the case; any open list of the case's files refreshes. Also used inside the dispute cards. */
+/** Adds files to the case, picked or dropped; any open list of the case's files refreshes. Also used inside the dispute cards. */
 export function EvidenceUpload({ caseId, label }: { caseId: string; label?: string }) {
   const { t } = useTranslation('reviewCase')
   const id = useId()
@@ -176,35 +312,63 @@ export function EvidenceUpload({ caseId, label }: { caseId: string; label?: stri
   const { run, busy } = useCaseRun()
   const [error, setError] = useState<string | null>(null)
 
-  const upload = (file: File | undefined) => {
-    if (!file) return
+  const upload = (files: File[]) => {
+    if (files.length === 0) return
     setError(null)
-    if (file.size > MAX_BYTES) return setError(t('errors.ATTACHMENT_TOO_LARGE'))
-    run(() => addCaseAttachment(caseId, file), {
-      onError: (e) => setError(toMessage(e)),
+    const tooBig = files.find((f) => f.size > MAX_BYTES)
+    if (tooBig) return setError(`${tooBig.name}: ${t('errors.ATTACHMENT_TOO_LARGE')}`)
+    // One file after another; a refused one (duplicate, wrong type) is reported and the rest still go up
+    run(async () => {
+      const failed: string[] = []
+      for (const file of files) {
+        try {
+          await addCaseAttachment(caseId, file)
+        } catch (e) {
+          failed.push(`${file.name}: ${toMessage(e)}`)
+        }
+      }
+      if (failed.length) setError(failed.join(' '))
     })
   }
+  const drop = useFileDrop(upload, busy)
 
   return (
     <div>
-      <label className="btn btn-secondary has-[:focus-visible]:outline-ink mt-4 w-full cursor-pointer has-[:focus-visible]:outline-2">
-        <Paperclip size={16} aria-hidden="true" />
-        {busy ? t('live.files.uploading') : (label ?? t('live.files.add'))}
+      {/* Same drop zone as the expert registration evidence (global expert-file-dropzone styles) */}
+      <label
+        {...drop.props}
+        data-dragging={drop.over}
+        className={cn('expert-file-dropzone mt-4', busy && 'cursor-wait opacity-70')}
+      >
+        <span className="expert-file-dropzone-icon" aria-hidden="true">
+          <Upload size={22} strokeWidth={2} />
+        </span>
+        <span className="expert-file-dropzone-text">
+          <strong>
+            {busy
+              ? t('live.files.uploading')
+              : drop.over
+                ? t('live.files.dropHere')
+                : (label ?? t('live.files.add'))}
+          </strong>
+          <span>{t('live.files.orDrop')}</span>
+        </span>
+        <span id={`${id}-hint`} className="expert-file-dropzone-formats">
+          {t('live.files.hint')}
+        </span>
         <input
           type="file"
+          multiple
           accept={ACCEPT}
           disabled={busy}
           aria-describedby={`${id}-hint`}
           onChange={(e) => {
-            upload(e.target.files?.[0])
+            upload(Array.from(e.target.files ?? []))
             e.target.value = ''
           }}
           className="sr-only"
         />
       </label>
-      <p id={`${id}-hint`} className="text-fg-muted text-caption mt-2">
-        {t('live.files.hint')}
-      </p>
       {error && (
         <p role="alert" className="text-danger mt-2 text-sm">
           {error}

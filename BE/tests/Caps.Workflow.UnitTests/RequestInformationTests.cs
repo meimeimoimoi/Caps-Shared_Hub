@@ -56,17 +56,11 @@ public sealed class RequestInformationTests
 
     private sealed class FakeEvents(FakeUnitOfWork unitOfWork) : IReviewCaseEvents
     {
-        public Task DisputeOverdueAsync(
-            Guid reviewCaseId,
-            DateTimeOffset decideBy,
-            bool extended,
-            CancellationToken ct
-        ) => throw new NotSupportedException();
-
         public Task ResponseDueAsync(
             Guid reviewCaseId,
             Guid expertUserId,
             DateTimeOffset responseDeadline,
+            string? expertEmail,
             CancellationToken ct
         ) => throw new NotSupportedException();
 
@@ -129,6 +123,11 @@ public sealed class RequestInformationTests
 
     private sealed class FakeCases(ReviewCase reviewCase) : IReviewCaseRepository
     {
+        public Task<DateTimeOffset?> FindLastStatusAtAsync(
+            Guid reviewCaseId,
+            CancellationToken ct
+        ) => Task.FromResult<DateTimeOffset?>(null);
+
         public Task<ReviewCase?> FindForUpdateAsync(Guid reviewCaseId, CancellationToken ct) =>
             Task.FromResult<ReviewCase?>(reviewCase.Id == reviewCaseId ? reviewCase : null);
 

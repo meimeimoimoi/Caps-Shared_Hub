@@ -41,7 +41,7 @@ public sealed class BankAccountsController(ICurrentUser currentUser) : Controlle
     /// At most 5 linked accounts. The number is stored encrypted and starts as UNVERIFIED.
     /// </remarks>
     /// <response code="200">All linked accounts, including the new one.</response>
-    /// <response code="400">INVALID_BANK_ACCOUNT (bankBin, bankName, accountNumber or accountHolderName).</response>
+    /// <response code="400">INVALID_BANK_ACCOUNT (bankBin, bankName, accountNumber, accountHolderName or ownerKind).</response>
     /// <response code="401">Missing, invalid or revoked access token.</response>
     /// <response code="409">BANK_ACCOUNT_DUPLICATE or BANK_ACCOUNT_LIMIT.</response>
     /// <response code="503">SESSION_CHECK_UNAVAILABLE: the session could not be checked.</response>
@@ -52,7 +52,7 @@ public sealed class BankAccountsController(ICurrentUser currentUser) : Controlle
         CancellationToken ct
     )
     {
-        var accounts = await handler.HandleAsync(r.ToCommand(UserId), ct);
+        var accounts = await handler.HandleAsync(r.ToCommand(UserId, currentUser.Email), ct);
         return Result(accounts);
     }
 

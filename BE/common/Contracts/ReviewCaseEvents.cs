@@ -15,7 +15,8 @@ public sealed record ReviewCaseRequestedEvent(
     long Fee,
     int TurnaroundHours,
     DateTimeOffset ResponseDeadline,
-    DateTimeOffset OccurredAt
+    DateTimeOffset OccurredAt,
+    string? ExpertEmail = null
 );
 
 /// <summary>
@@ -61,7 +62,8 @@ public sealed record ReviewCaseResponseDueEvent(
     Guid ReviewCaseId,
     Guid ExpertUserId,
     DateTimeOffset ResponseDeadline,
-    DateTimeOffset OccurredAt
+    DateTimeOffset OccurredAt,
+    string? ExpertEmail = null
 );
 
 /// <summary>
@@ -79,15 +81,33 @@ public sealed record ReviewCaseAcceptanceDueEvent(
 );
 
 /// <summary>
-/// An open dispute passed its decision deadline without a decision. Published once per deadline by the workflow
-/// service (again after an extension runs out); the notification service emails the operations inbox.
+/// An open dispute is past its decision deadline without a decision. Published by the workflow service every
+/// day until it is decided; the notification service emails the operations inbox each time and, on the first
+/// alert of a deadline, tells the client and the expert that the decision is late.
 /// </summary>
 /// <param name="Extended">True when the deadline that passed was already the extended one.</param>
+/// <param name="First">True for the first alert of this deadline (again after an extension runs out).</param>
 public sealed record ReviewCaseDisputeOverdueEvent(
     Guid Id,
     Guid ReviewCaseId,
+    Guid RequesterUserId,
+    Guid ExpertUserId,
     DateTimeOffset DecideBy,
     bool Extended,
+    bool First,
+    DateTimeOffset OccurredAt
+);
+
+/// <summary>
+/// A system admin extended an open dispute's decision deadline once. Published by the workflow service; the
+/// notification service tells the client and the expert in-app, with the new deadline.
+/// </summary>
+public sealed record ReviewCaseDisputeExtendedEvent(
+    Guid Id,
+    Guid ReviewCaseId,
+    Guid RequesterUserId,
+    Guid ExpertUserId,
+    DateTimeOffset DecideBy,
     DateTimeOffset OccurredAt
 );
 
@@ -130,7 +150,7 @@ public sealed record ReviewCaseExtensionDecidedEvent(
 /// </summary>
 /// <param name="Id">Event id, also used to ignore a redelivered message.</param>
 /// <param name="ExpertUserId">The expert's account id (identity service).</param>
-/// <param name="Kind">LATE, WITHDREW or NO_DELIVERY.</param>
+/// <param name="Kind">LATE, WITHDREW, DISPUTE_UPHELD or NO_DELIVERY.</param>
 public sealed record ExpertViolationRecordedEvent(
     Guid Id,
     Guid ReviewCaseId,
@@ -149,4 +169,21 @@ public sealed record ReviewCaseStatementDueEvent(
     Guid ExpertUserId,
     DateTimeOffset StatementDueBy,
     DateTimeOffset OccurredAt
+);
+
+/// <summary>
+/// A client reported the expert of their case for suspected fraud or abuse. Published by the workflow service;
+/// the notification service emails the operations inbox (Notifications:DisputeEmail). The expert is not told.
+/// </summary>
+/// <param name="Id">The report id, also used to ignore a redelivered message.</param>
+/// <param name="ExpertEmail">The expert's contact email, for staff only; null when unknown.</param>
+/// <param name="ExpertName">The expert's display name at report time, for staff only; null when unknown.</param>
+public sealed record ExpertReportedEvent(
+    Guid Id,
+    Guid ReviewCaseId,
+    Guid ExpertUserId,
+    string? ExpertEmail,
+    string Reason,
+    DateTimeOffset OccurredAt,
+    string? ExpertName = null
 );

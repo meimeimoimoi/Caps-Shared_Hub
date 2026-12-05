@@ -203,7 +203,8 @@ public sealed class DisputeHandlerTests
         public Task<ReviewDispute?> FindByCaseAsync(Guid reviewCaseId, CancellationToken ct) =>
             Task.FromResult(stored.SingleOrDefault(x => x.ReviewCaseId == reviewCaseId));
 
-        public Task<IReadOnlyList<(ReviewDispute Dispute, ReviewCase Case)>> ListOpenAsync(
+        public Task<IReadOnlyList<(ReviewDispute Dispute, ReviewCase Case)>> ListAsync(
+            bool open,
             CancellationToken ct
         ) => throw new NotSupportedException();
 
@@ -228,6 +229,7 @@ public sealed class DisputeHandlerTests
         public Task ReleaseAsync(
             Guid reviewCaseId,
             Guid expertUserId,
+            string? expertEmail,
             ReviewSettlement settlement,
             CancellationToken ct
         )
@@ -281,6 +283,11 @@ public sealed class DisputeHandlerTests
 
     private sealed class FakeCases(ReviewCase reviewCase) : IReviewCaseRepository
     {
+        public Task<DateTimeOffset?> FindLastStatusAtAsync(
+            Guid reviewCaseId,
+            CancellationToken ct
+        ) => Task.FromResult<DateTimeOffset?>(null);
+
         public Task<ReviewCase?> FindForUpdateAsync(Guid reviewCaseId, CancellationToken ct) =>
             Task.FromResult<ReviewCase?>(reviewCase.Id == reviewCaseId ? reviewCase : null);
 

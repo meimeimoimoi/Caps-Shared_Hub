@@ -22,7 +22,8 @@ public sealed class GoogleLoginHandler(
     ISessionIssuer sessions,
     IAccountEventOutbox accountEvents,
     IUnitOfWork unitOfWork,
-    TimeProvider clock
+    TimeProvider clock,
+    IAccountEmailQueue emailQueue
 ) : ICommandHandler<GoogleLoginCommand, SessionResult>
 {
     public async Task<SessionResult> HandleAsync(GoogleLoginCommand command, CancellationToken ct)
@@ -39,7 +40,14 @@ public sealed class GoogleLoginHandler(
 
         await using var tx = await unitOfWork.BeginTransactionAsync(ct);
         var user = await users.GetLockedAsync(id.Value, ct);
-        user.EnsureCanSignIn();
+        // Google has proved the owner, so the lock can be told like a right password
+        if (user.IsSuspended)
+        {
+            await emailQueue.QueueAppealAsync(user, onlyIfMissing: true, ct);
+            await unitOfWork.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            throw AuthErrors.AccountSuspended();
+        }
         var wasPending = user.IsPendingVerification;
         user.LinkGoogle(identity.Subject, clock.GetUtcNow());
         // Linking a verified Google account activates a pending account

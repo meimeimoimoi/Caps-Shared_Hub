@@ -1,4 +1,6 @@
 export type WorkStatus = 'PENDING_EXPERT_RESPONSE' | 'PAYMENT_CONFIRMED' | 'IN_REVIEW' | 'AWAITING_USER_INFORMATION' | 'AWAITING_ACCEPTANCE' | 'DISPUTED'
+/** A case-list view: every case, the expert's own turn, overdue ones, or one status */
+export type QueueFilter = 'ALL' | 'EXPERT' | 'OVERDUE' | WorkStatus
 export interface WorkItem {
   id: string
   title: string

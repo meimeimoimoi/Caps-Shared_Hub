@@ -32,7 +32,15 @@ export interface CustomSelectProps<T extends string = string> {
   triggerClassName?: string
   menuClassName?: string
   triggerLeading?: ReactNode
+  /** 'sm' is a compact 32px trigger for toolbars; 'md' (default) keeps the 44px touch target */
+  size?: 'md' | 'sm'
+  inlineMenu?: boolean
 }
+
+const triggerSize = {
+  md: 'min-h-11 gap-3 rounded-lg py-2',
+  sm: 'h-8 min-h-8 gap-2 rounded-md py-0 text-sm',
+} as const
 
 /** Controlled single select with keyboard navigation and typeahead. */
 export function CustomSelect<T extends string>({
@@ -48,6 +56,8 @@ export function CustomSelect<T extends string>({
   triggerClassName,
   menuClassName,
   triggerLeading,
+  size = 'md',
+  inlineMenu = false,
 }: CustomSelectProps<T>) {
   const { t } = useTranslation('common')
   const id = useId()
@@ -187,7 +197,8 @@ export function CustomSelect<T extends string>({
         aria-invalid={!!error}
         aria-describedby={error ? `${id}-error` : undefined}
         className={cn(
-          'motion-interactive border-border-control text-text-strong focus-visible:outline-accent-text bg-surface flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-55',
+          'motion-interactive border-border-control text-text-strong bg-surface focus-visible:border-accent aria-expanded:border-accent flex w-full items-center justify-between border px-3 text-left focus-visible:!outline-none disabled:cursor-not-allowed disabled:opacity-55',
+          triggerSize[size],
           triggerClassName
         )}
         onKeyDown={onKeyDown}
@@ -198,7 +209,7 @@ export function CustomSelect<T extends string>({
         }}
       >
         {triggerLeading}
-        <span id={`${id}-value`}>
+        <span id={`${id}-value`} className="min-w-0 flex-1 truncate">
           {options.find((option) => option.value === value)?.label ?? placeholder ?? t('select.placeholder')}
         </span>
         <ChevronDown
@@ -217,11 +228,12 @@ export function CustomSelect<T extends string>({
           role="listbox"
           aria-labelledby={`${id}-label`}
           className={cn(
-            'custom-select-menu hide-scrollbar border-border-control bg-surface shadow-overlay absolute right-0 left-0 z-20 overflow-y-auto overscroll-contain rounded-lg border p-1',
+            'custom-select-menu hide-scrollbar border-border-control bg-surface shadow-overlay overflow-y-auto overscroll-contain rounded-lg border p-1',
+            inlineMenu ? 'mt-2 max-h-[min(13rem,30dvh)]' : 'absolute inset-x-0 z-20',
             menuClassName
           )}
-          data-placement={placement.above ? 'above' : 'below'}
-          style={{
+          data-placement={!inlineMenu && placement.above ? 'above' : 'below'}
+          style={inlineMenu ? undefined : {
             top: placement.above ? undefined : 'calc(100% + 8px)',
             bottom: placement.above ? 'calc(100% + 8px)' : undefined,
             maxHeight: placement.maxHeight,

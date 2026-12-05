@@ -55,7 +55,7 @@ function ruleOf(d: ReviewCaseDto, dispute?: DisputeDto | null): SettlementRule {
     case 'COMPLETED':
     case 'AUTO_CONFIRMED':
       // Only a late delivery refunds part of an accepted case
-      if (d.settlement && d.settlement.clientRefund > 0) return 'LATE_DELIVERY'
+      if ((d.settlement?.clientRefund ?? 0) > 0) return 'LATE_DELIVERY'
       return d.status === 'COMPLETED' ? 'USER_ACCEPTED' : 'AUTO_CONFIRMED'
     case 'RESOLVED':
       return outcomeOf(dispute?.refundPct ?? null)
@@ -117,6 +117,12 @@ function disputeOf(dispute?: DisputeDto | null): ReviewCase['dispute'] {
     issue: dispute.reason as IssueCode,
     description: dispute.description,
     openedAt: dispute.openedAt,
+    decisionLate:
+      dispute.status === 'OPEN' &&
+      new Date(dispute.decideBy).getTime() < Date.now(),
+    decideBy: dispute.decideBy,
+    statementDueBy: dispute.statementDueBy,
+    extended: dispute.extended,
     decision:
       dispute.status === 'RESOLVED' && dispute.closedAt
         ? {
@@ -146,6 +152,7 @@ export function toReviewCase(
     id: d.id,
     code,
     live: true,
+    clientTerms: d.clientTerms ?? undefined,
     title: caseTitle(d.problemDescription),
     status,
     expert: {
@@ -167,6 +174,12 @@ export function toReviewCase(
         : undefined,
     // A decline before accepting has no delivery deadline; one after it is the expert withdrawing
     expertWithdrew: d.status === 'EXPERT_DECLINED' && !!d.deliveryDeadline,
+    rebook: {
+      expertId: d.expertProfileId,
+      service: d.serviceCode ?? undefined,
+      document: d.documentId,
+      draftVersion: d.sourceVersionId,
+    },
     due: {
       payment:
         d.status === 'AWAITING_PAYMENT'
@@ -206,14 +219,19 @@ export function toReviewCase(
     settlement: d.settlement
       ? {
           rule: ruleOf(d, extras.dispute),
-          settledAt: d.updatedAt,
+          // The backend's settlement time; updatedAt also moves when the client rates later
+          settledAt: d.settlement.settledAt ?? d.updatedAt,
           ref: code,
           amounts: d.settlement,
         }
       : undefined,
     rating:
       d.rating != null
-        ? { stars: d.rating, comment: d.ratingComment ?? '', at: d.ratedAt ?? d.updatedAt }
+        ? {
+            stars: d.rating,
+            comment: d.ratingComment ?? '',
+            at: d.ratedAt ?? d.updatedAt,
+          }
         : undefined,
     timeline: timelineOf(d),
     updatedAt: d.updatedAt,

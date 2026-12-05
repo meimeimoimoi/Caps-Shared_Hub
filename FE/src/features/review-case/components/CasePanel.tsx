@@ -1,7 +1,8 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import {
+  CircleSlash,
   Check,
   Hourglass,
   Info,
@@ -15,8 +16,10 @@ import { DISPUTE_SLA_DAYS } from '@/features/disputes-escrow/constants'
 import { cn } from '@/lib/utils'
 import type { ReviewCase, TaskCode } from '../types'
 import { Countdown, Deadline, FilePicker } from './CaseUi'
-import { EvidenceUpload } from './CaseAttachments'
-import { caseText, fieldClass, useCaseFormat } from '../ui'
+import { CaseAttachments, EvidenceUpload } from './CaseAttachments'
+import { useAuthStore } from '@/features/auth'
+import { CaseRefundStatus } from '@/features/payouts/components/MyRefundsSection'
+import { caseText, evidenceOpen, fieldClass, useCaseFormat } from '../ui'
 
 const TASKS: TaskCode[] = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6']
 // Payment window of the case; a single payOS link lasts 15 minutes and can be recreated
@@ -42,16 +45,30 @@ function Frame({
   who,
   title,
   icon,
+  expired = false,
   children,
 }: {
   who: string
   title: string
   icon?: ReactNode
+  expired?: boolean
   children: ReactNode
 }) {
   return (
-    <section className="paper p-6 md:p-8" aria-labelledby="case-next">
-      <p className="eyebrow flex items-center gap-2">
+    <section
+      className={cn(
+        'paper p-6 md:p-8',
+        expired && 'border-border rounded-xl border shadow-none'
+      )}
+      aria-labelledby="case-next"
+    >
+      <p
+        className={cn(
+          'eyebrow flex items-center gap-2',
+          expired &&
+            'bg-warning-soft text-warning w-fit rounded-md px-2.5 py-1.5'
+        )}
+      >
         {icon}
         {who}
       </p>
@@ -81,6 +98,8 @@ export function CasePanel({
   c: ReviewCase
   actions: PanelActions
 }) {
+  // The client is the viewer here, so their files group as the client's
+  const me = useAuthStore((s) => s.user?.id)
   const { t } = useTranslation('reviewCase')
   const f = useCaseFormat()
   const name = c.expert.name
@@ -140,9 +159,20 @@ export function CasePanel({
     case 'WITHDRAWN':
     case 'CANCELLED_UNPAID': {
       const k = c.status
+      const expired = k === 'CANCELLED_UNPAID' && !c.expertWithdrew
+      const rebookParams = c.rebook
+        ? new URLSearchParams({
+            // Same service and document, so only the expert and the payment are left to choose
+            ...(c.rebook.service ? { service: c.rebook.service } : {}),
+            document: c.rebook.document,
+            draftVersion: c.rebook.draftVersion,
+          }).toString()
+        : ''
       return (
         <Frame
           who={who.closed}
+          expired={expired}
+          icon={<CircleSlash size={14} aria-hidden="true" />}
           title={copy(
             c.expertWithdrew ? 'EXPERT_WITHDREW.title' : `${k}.title`,
             {
@@ -150,17 +180,47 @@ export function CasePanel({
             }
           )}
         >
-          <Body className="verdict">
-            {copy(c.expertWithdrew ? 'EXPERT_WITHDREW.body' : `${k}.body`)}
+          <Body className="text-fg-muted">
+            {expired && c.live ? (
+              <Trans
+                ns="reviewCase"
+                i18nKey="live.panel.CANCELLED_UNPAID.body"
+                components={{
+                  strong: <strong className="text-fg-strong font-semibold" />,
+                }}
+              />
+            ) : (
+              copy(c.expertWithdrew ? 'EXPERT_WITHDREW.body' : `${k}.body`)
+            )}
           </Body>
           {c.declineReason && (
             <Body className="text-fg-muted text-sm">
               {t('live.declineReason', { reason: c.declineReason })}
             </Body>
           )}
-          <Link to="/marketplace" className="btn btn-press btn-primary">
-            {t(`panel.${k}.cta`)}
-          </Link>
+          {c.live && <CaseRefundStatus caseId={c.id} />}
+          {/* Its own line: next to the verdict text it read as part of the sentence */}
+          <div className="flex flex-wrap gap-2">
+            {/* An unpaid case goes back to the same expert; any other link keeps the document for the next booking */}
+            <Link
+              to={
+                k === 'CANCELLED_UNPAID' && c.rebook && !c.expertWithdrew
+                  ? `/experts/${encodeURIComponent(c.rebook.expertId)}?${rebookParams}`
+                  : `/marketplace${rebookParams ? `?${rebookParams}` : ''}`
+              }
+              className="btn btn-press btn-primary"
+            >
+              {t(`panel.${k}.cta`)}
+            </Link>
+            {k === 'CANCELLED_UNPAID' && c.rebook && !c.expertWithdrew && (
+              <Link
+                to={`/marketplace?${rebookParams}`}
+                className="btn btn-press btn-secondary"
+              >
+                {t('panel.DECLINED_BY_EXPERT.cta')}
+              </Link>
+            )}
+          </div>
         </Frame>
       )
     }
@@ -267,6 +327,15 @@ export function CasePanel({
               onExpire={actions.expire}
             />
           )}
+          {c.clientTerms && (
+            <p className="text-fg text-sm">
+              {t('panel.IN_REVIEW.lateTerms', {
+                hours: c.clientTerms.latePenaltyHours,
+                late: f.money(c.clientTerms.lateRefund),
+                none: f.money(c.clientTerms.noDeliveryRefund),
+              })}
+            </p>
+          )}
           {!c.live && (
             <div>
               <h3 className="eyebrow">{t('panel.IN_REVIEW.progress')}</h3>
@@ -343,7 +412,7 @@ export function CasePanel({
           {c.infoRequest && (
             <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_auto]">
               <div className="mnote mnote-edit !text-base">
-                <span className="mnote-label text-fg-strong">
+                <span className="mnote-label text-accent-text !text-sm">
                   {t('panel.AWAITING_USER_INFORMATION.from', {
                     name,
                     date: f.at(c.infoRequest.sentAt),
@@ -378,7 +447,13 @@ export function CasePanel({
               aria-hidden="true"
               className="mt-0.5 shrink-0"
             />
-            {copy('AWAITING_USER_INFORMATION.warning')}
+            {c.clientTerms
+              ? c.clientTerms.noResponseRefund > 0
+                ? t('panel.AWAITING_USER_INFORMATION.warningRefund', {
+                    amount: f.money(c.clientTerms.noResponseRefund),
+                  })
+                : t('panel.AWAITING_USER_INFORMATION.warningNoRefund')
+              : copy('AWAITING_USER_INFORMATION.warning')}
           </p>
           <InfoResponseForm
             caseId={c.id}
@@ -451,11 +526,35 @@ export function CasePanel({
             </dl>
           )}
           <p className="text-fg-muted max-w-[65ch] text-sm">
-            {t('panel.DISPUTED.sla', { days: DISPUTE_SLA_DAYS })}{' '}
+            {c.dispute?.decisionLate
+              ? t('panel.DISPUTED.late')
+              : c.dispute?.decideBy
+                ? t(
+                    c.dispute.extended
+                      ? 'panel.DISPUTED.decideByExtended'
+                      : 'panel.DISPUTED.decideBy',
+                    {
+                      at: f.at(c.dispute.decideBy),
+                    }
+                  )
+                : t('panel.DISPUTED.sla', { days: DISPUTE_SLA_DAYS })}{' '}
             {t('panel.DISPUTED.escalation')}
           </p>
-          {c.live && (
-            <EvidenceUpload caseId={c.id} label={t('live.files.evidence.add')} />
+          {c.live && c.dispute && (
+            // Evidence sits under the dispute, apart from the files of the review itself
+            <CaseAttachments
+              bare
+              caseId={c.id}
+              since={c.dispute.openedAt}
+              requesterUserId={me}
+              canUpload={evidenceOpen(c.dispute)}
+              uploadLabel={t('live.files.evidence.add')}
+            />
+          )}
+          {c.live && c.dispute && !evidenceOpen(c.dispute) && (
+            <p className="text-fg-muted text-sm">
+              {t('live.files.evidence.closed')}
+            </p>
           )}
           {actions.withdrawDispute && (
             <button
@@ -478,7 +577,12 @@ export function CasePanel({
             <dl className="grid gap-x-8 gap-y-4 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
               <dt className="text-fg-muted">{t('panel.RESOLVED.decision')}</dt>
               <dd className="verdict text-fg-strong font-semibold">
-                {t(`settlement.rules.${d.outcome}`)}
+                {/* Said from the client's side, with the money it means for them */}
+                {d.outcome === 'RESOLVE_PAY_EXPERT'
+                  ? t('panel.RESOLVED.rejected')
+                  : t('panel.RESOLVED.upheld', {
+                      amount: f.money(c.settlement?.amounts?.clientRefund ?? 0),
+                    })}
               </dd>
               <dt className="text-fg-muted">{t('panel.RESOLVED.reason')}</dt>
               <dd className="text-fg-strong max-w-[65ch]">{d.reason}</dd>
@@ -606,8 +710,7 @@ function InfoResponseForm({
       <FormField
         label={t('panel.AWAITING_USER_INFORMATION.response')}
         htmlFor={`${id}-text`}
-        hint={t('panel.AWAITING_USER_INFORMATION.responseHint')}
-        hintId={`${id}-hint`}
+        help={t('panel.AWAITING_USER_INFORMATION.responseHint')}
         error={
           error
             ? live
@@ -623,7 +726,7 @@ function InfoResponseForm({
           maxLength={2000}
           value={text}
           aria-invalid={error}
-          aria-describedby={error ? `${id}-error` : `${id}-hint`}
+          aria-describedby={error ? `${id}-error` : undefined}
           onChange={(e) => {
             setText(e.target.value)
             setError(false)
@@ -635,12 +738,10 @@ function InfoResponseForm({
         <FormField
           label={t('panel.AWAITING_USER_INFORMATION.files')}
           htmlFor={`${id}-files`}
-          hint={t('panel.AWAITING_USER_INFORMATION.filesHint')}
-          hintId={`${id}-files-hint`}
+          help={t('panel.AWAITING_USER_INFORMATION.filesHint')}
         >
           <FilePicker
             id={`${id}-files`}
-            hintId={`${id}-files-hint`}
             onCount={(n) => {
               setFiles(n)
               setError(false)
@@ -774,8 +875,7 @@ function Rating({
       <FormField
         label={t('rating.comment')}
         htmlFor={`${id}-comment`}
-        hint={t('rating.commentHint')}
-        hintId={`${id}-comment-hint`}
+        help={t('rating.commentHint')}
         className="mt-5"
       >
         <textarea
@@ -783,7 +883,6 @@ function Rating({
           rows={3}
           maxLength={1000}
           value={comment}
-          aria-describedby={`${id}-comment-hint`}
           onChange={(e) => setComment(e.target.value)}
           className={cn(fieldClass, 'resize-y')}
         />

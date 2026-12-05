@@ -6,10 +6,17 @@ using Microsoft.EntityFrameworkCore;
 namespace Caps.Workflow.Infrastructure.Persistence;
 
 /// <summary>EF Core store for review cases.</summary>
-public sealed class ReviewCaseRepository(WorkflowDbContext db) : IReviewCaseRepository
+public sealed class ReviewCaseRepository(WorkflowDbContext db)
+    : IReviewCaseRepository,
+        IReviewCaseLookup
 {
     public Task<ReviewCase?> FindAsync(Guid reviewCaseId, CancellationToken ct) =>
         db.ReviewCases.AsNoTracking().SingleOrDefaultAsync(x => x.Id == reviewCaseId, ct);
+
+    public Task<DateTimeOffset?> FindLastStatusAtAsync(Guid reviewCaseId, CancellationToken ct) =>
+        db
+            .ReviewStatusHistories.Where(x => x.ReviewCaseId == reviewCaseId)
+            .MaxAsync(x => (DateTimeOffset?)x.CreatedAt, ct);
 
     public void Add(ReviewCase reviewCase) => db.ReviewCases.Add(reviewCase);
 
@@ -51,6 +58,34 @@ public sealed class ReviewCaseRepository(WorkflowDbContext db) : IReviewCaseRepo
             )
             .Select(x => x.Id)
             .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<ReviewCase>> ListByIdsAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken ct
+    ) => await db.ReviewCases.AsNoTracking().Where(x => ids.Contains(x.Id)).ToListAsync(ct);
+
+    public async Task<(int AsClient, int AsExpert)> CountOpenForUserAsync(
+        Guid userId,
+        CancellationToken ct
+    )
+    {
+        var open = db.ReviewCases.Where(x => ReviewCase.OpenStatuses.Contains(x.Status));
+        var asClient = await open.CountAsync(x => x.RequesterUserId == userId, ct);
+        var asExpert = await open.CountAsync(x => x.ExpertUserId == userId, ct);
+        return (asClient, asExpert);
+    }
+
+    public async Task<bool> HasOpenCaseForUpdateAsync(Guid documentId, CancellationToken ct)
+    {
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM workspace.document WHERE id = {documentId} FOR UPDATE",
+            ct
+        );
+        return await db.ReviewCases.AnyAsync(
+            x => x.DocumentId == documentId && ReviewCase.OpenStatuses.Contains(x.Status),
+            ct
+        );
+    }
 }
 
 /// <summary>EF Core store for client disputes; a case has at most one.</summary>
@@ -62,21 +97,43 @@ public sealed class ReviewDisputeRepository(WorkflowDbContext db) : IReviewDispu
     public void Add(ReviewDispute dispute) => db.ReviewDisputes.Add(dispute);
 
     // the 200 earliest deadlines, no paging; add a cursor when the queue grows
-    public async Task<IReadOnlyList<(ReviewDispute Dispute, ReviewCase Case)>> ListOpenAsync(
+    public async Task<IReadOnlyList<(ReviewDispute Dispute, ReviewCase Case)>> ListAsync(
+        bool open,
         CancellationToken ct
     )
     {
-        var rows = await (
+        var joined =
             from d in db.ReviewDisputes.AsNoTracking()
             join c in db.ReviewCases.AsNoTracking() on d.ReviewCaseId equals c.Id
-            where d.Status == ReviewDispute.Open
-            orderby d.DecideBy
-            select new { d, c }
+            where (d.Status == ReviewDispute.Open) == open
+            select new { d, c };
+        // ponytail: newest 200 closed disputes; page them once the history outgrows that
+        var rows = await (
+            open ? joined.OrderBy(x => x.d.DecideBy) : joined.OrderByDescending(x => x.d.ClosedAt)
         )
             .Take(200)
             .ToListAsync(ct);
         return rows.ConvertAll(x => (x.d, x.c));
     }
+}
+
+/// <summary>EF Core store for client reports about experts.</summary>
+public sealed class ExpertReportRepository(WorkflowDbContext db) : IExpertReportRepository
+{
+    public Task<ExpertReport?> FindByCaseAsync(Guid reviewCaseId, CancellationToken ct) =>
+        db.ExpertReports.SingleOrDefaultAsync(x => x.ReviewCaseId == reviewCaseId, ct);
+
+    // ponytail: 200 rows, no paging; add a cursor when the queue grows
+    public async Task<IReadOnlyList<ExpertReport>> ListAsync(bool open, CancellationToken ct)
+    {
+        var query = db.ExpertReports.AsNoTracking();
+        query = open
+            ? query.Where(x => x.ClosedAt == null).OrderByDescending(x => x.CreatedAt)
+            : query.Where(x => x.ClosedAt != null).OrderByDescending(x => x.ClosedAt);
+        return await query.Take(200).ToListAsync(ct);
+    }
+
+    public void Add(ExpertReport report) => db.ExpertReports.Add(report);
 }
 
 /// <summary>EF Core store for the expert's questions to the client.</summary>
@@ -170,9 +227,6 @@ public sealed class CaseReadMarkerRepository(WorkflowDbContext db) : ICaseReadMa
 /// <summary>EF Core store for the files added to review cases.</summary>
 public sealed class ReviewAttachmentRepository(WorkflowDbContext db) : IReviewAttachmentRepository
 {
-    public Task<int> CountAsync(Guid reviewCaseId, CancellationToken ct) =>
-        db.ReviewAttachments.CountAsync(x => x.ReviewCaseId == reviewCaseId, ct);
-
     public async Task<IReadOnlyList<ReviewAttachment>> ListAsync(
         Guid reviewCaseId,
         CancellationToken ct
@@ -193,6 +247,8 @@ public sealed class ReviewAttachmentRepository(WorkflowDbContext db) : IReviewAt
             .SingleOrDefaultAsync(x => x.Id == attachmentId && x.ReviewCaseId == reviewCaseId, ct);
 
     public void Add(ReviewAttachment attachment) => db.ReviewAttachments.Add(attachment);
+
+    public void Remove(ReviewAttachment attachment) => db.ReviewAttachments.Remove(attachment);
 
     public Task<DocumentVersion?> FindSourceAsync(Guid versionId, CancellationToken ct) =>
         db.DocumentVersions.AsNoTracking().SingleOrDefaultAsync(x => x.Id == versionId, ct);
@@ -215,7 +271,8 @@ public sealed class TemplateRepository(WorkflowDbContext db) : ITemplateReposito
 
     public Task<TemplateVersion?> FindLatestVersionAsync(Guid templateId, CancellationToken ct) =>
         db
-            .TemplateVersions.Where(x => x.TemplateId == templateId)
+            .TemplateVersions.Include(x => x.Template)
+            .Where(x => x.TemplateId == templateId)
             .OrderByDescending(x => x.VersionNo)
             .FirstOrDefaultAsync(ct);
 
@@ -241,6 +298,19 @@ public sealed class TemplateRepository(WorkflowDbContext db) : ITemplateReposito
                     ),
                 ct
             );
+
+    public async Task<IReadOnlyList<Template>> ListWithVersionsAsync(CancellationToken ct) =>
+        await db
+            .Templates.AsNoTracking()
+            .Include(x => x.Versions)
+            .OrderBy(x => x.Name)
+            .ToListAsync(ct);
+
+    public Task<Template?> FindWithVersionsAsync(Guid templateId, CancellationToken ct) =>
+        db
+            .Templates.AsNoTracking()
+            .Include(x => x.Versions)
+            .SingleOrDefaultAsync(x => x.Id == templateId, ct);
 
     public void Add(Template newTemplate) => db.Templates.Add(newTemplate);
 

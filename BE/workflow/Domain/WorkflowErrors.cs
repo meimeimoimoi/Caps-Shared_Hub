@@ -46,7 +46,7 @@ public static class WorkflowErrors
         new(
             ErrorType.Conflict,
             "REVIEW_CASE_ALREADY_OPEN",
-            "This document version already has an open review with this expert."
+            "This document already has an open review."
         );
 
     public static AppException ResultInvalid() =>
@@ -112,6 +112,13 @@ public static class WorkflowErrors
             "The time to explain this dispute has ended."
         );
 
+    public static AppException DisputeEvidenceClosed() =>
+        new(
+            ErrorType.Conflict,
+            "DISPUTE_EVIDENCE_CLOSED",
+            "The time to add evidence to this dispute has ended."
+        );
+
     public static AppException DisputeAwaitingStatement(DateTimeOffset dueBy) =>
         new(
             ErrorType.Conflict,
@@ -124,6 +131,13 @@ public static class WorkflowErrors
             ErrorType.Conflict,
             "DISPUTE_ALREADY_EXTENDED",
             "The decision window was already extended once."
+        );
+
+    public static AppException DisputeExtensionReasonRequired(int minLength) =>
+        new(
+            ErrorType.Validation,
+            "DISPUTE_EXTENSION_REASON_REQUIRED",
+            $"Give a reason of at least {minLength} characters for extending the decision."
         );
 
     public static AppException DisputeRefundInvalid() =>
@@ -197,10 +211,28 @@ public static class WorkflowErrors
         );
 
     public static AppException AttachmentLimit(int max) =>
-        new(ErrorType.Conflict, "ATTACHMENT_LIMIT", $"A case holds at most {max} files.");
+        new(
+            ErrorType.Conflict,
+            "ATTACHMENT_LIMIT",
+            $"Each party adds at most {max} files to a case."
+        );
+
+    public static AppException AttachmentDuplicate(string fileName) =>
+        new(
+            ErrorType.Conflict,
+            "ATTACHMENT_DUPLICATE",
+            $"The case already has the file {fileName}."
+        );
 
     public static AppException AttachmentNotFound() =>
         new(ErrorType.NotFound, "ATTACHMENT_NOT_FOUND", "File not found.");
+
+    public static AppException AttachmentNotRemovable(int minutes) =>
+        new(
+            ErrorType.Conflict,
+            "ATTACHMENT_NOT_REMOVABLE",
+            $"Only your own file can be removed: the expert's before delivery, otherwise within {minutes} minutes of uploading, never during a dispute."
+        );
 
     public static AppException RatingClosed(string status) =>
         new(
@@ -221,11 +253,32 @@ public static class WorkflowErrors
     public static AppException TemplateInvalid(string field) =>
         new(ErrorType.Validation, "TEMPLATE_INVALID", $"{field} is required.");
 
+    public static AppException TemplateFileInvalid() =>
+        new(
+            ErrorType.Validation,
+            "TEMPLATE_FILE_INVALID",
+            "The template file must be a Word (.docx) document."
+        );
+
+    public static AppException TemplateFileNotFound() =>
+        new(
+            ErrorType.NotFound,
+            "TEMPLATE_FILE_NOT_FOUND",
+            "This template version has no sample file."
+        );
+
     public static AppException TemplateNoDraft() =>
         new(
             ErrorType.Conflict,
             "TEMPLATE_NO_DRAFT",
             "The template has no draft version to publish."
+        );
+
+    public static AppException TemplateTaxYearInvalid() =>
+        new(
+            ErrorType.Validation,
+            "TEMPLATE_TAX_YEAR_INVALID",
+            "The template version needs the tax year its form applies to (2000-2100)."
         );
 
     public static AppException FieldSchemaInvalid() =>
@@ -234,6 +287,22 @@ public static class WorkflowErrors
             "FIELD_SCHEMA_INVALID",
             "Field schema must be a non-empty JSON array of field objects."
         );
+
+    /// <summary>The field schema breaks a rule of its fields (fillMode, semanticRole, formula, options, min/max).</summary>
+    public static AppException FieldSchemaInvalid(string reason) =>
+        new(ErrorType.Validation, "FIELD_SCHEMA_INVALID", $"Field schema is invalid: {reason}.");
+
+    /// <summary>The template version's legal metadata breaks a rule (unknown key, bad list, trigger not a valid comparison).</summary>
+    public static AppException LegalMetadataInvalid(string reason) =>
+        new(
+            ErrorType.Validation,
+            "LEGAL_METADATA_INVALID",
+            $"Legal metadata is invalid: {reason}."
+        );
+
+    /// <summary>A form value is outside its field's options or min/max.</summary>
+    public static AppException InputInvalid(string reason) =>
+        new(ErrorType.Validation, "INPUT_INVALID", $"Input is invalid: {reason}.");
 
     public static AppException ExtensionAlreadyRequested() =>
         new(
@@ -255,4 +324,20 @@ public static class WorkflowErrors
             "EXTENSION_DAYS_INVALID",
             $"An extension is 1 to {max} working days."
         );
+
+    public static AppException ReportReasonInvalid(int min, int max) =>
+        new(
+            ErrorType.Validation,
+            "REPORT_REASON_INVALID",
+            $"Describe what happened in {min} to {max} characters."
+        );
+
+    public static AppException ExpertAlreadyReported() =>
+        new(ErrorType.Conflict, "EXPERT_ALREADY_REPORTED", "This case was already reported.");
+
+    public static AppException ExpertReportNotFound() =>
+        new(ErrorType.NotFound, "EXPERT_REPORT_NOT_FOUND", "This case has no report.");
+
+    public static AppException ExpertReportClosed() =>
+        new(ErrorType.Conflict, "EXPERT_REPORT_CLOSED", "This report was already closed.");
 }

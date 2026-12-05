@@ -25,19 +25,25 @@ public sealed class ReviewCaseExpiryJob(
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), clock);
         do
         {
-            // Each run tries every overdue case once, so a case billing keeps refusing cannot starve the others
-            await RemindAsync(stoppingToken);
-            await AlertOverdueDisputesAsync(stoppingToken);
-            var tried = new List<Guid>();
-            while (await FindOverdueAsync(tried, stoppingToken) is { Count: > 0 } batch)
-            {
-                foreach (var id in batch)
-                {
-                    await ExpireAsync(id, stoppingToken);
-                    tried.Add(id);
-                }
-            }
+            await RunOnceAsync(stoppingToken);
         } while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+
+    /// <summary>One pass: reminders, overdue dispute alerts, then expiry. Public so the integration test can drive it.</summary>
+    public async Task RunOnceAsync(CancellationToken ct)
+    {
+        // Each run tries every overdue case once, so a case billing keeps refusing cannot starve the others
+        await RemindAsync(ct);
+        await AlertOverdueDisputesAsync(ct);
+        var tried = new List<Guid>();
+        while (await FindOverdueAsync(tried, ct) is { Count: > 0 } batch)
+        {
+            foreach (var id in batch)
+            {
+                await ExpireAsync(id, ct);
+                tried.Add(id);
+            }
+        }
     }
 
     // Two instances may pick the same case: the handler locks the row, so the second finds nothing overdue
@@ -55,6 +61,8 @@ public sealed class ReviewCaseExpiryJob(
                     WHERE ((c.status = {ReviewCaseStatus.AwaitingPayment} AND c.payment_deadline <= {now})
                         OR (c.status = {ReviewCaseStatus.PendingExpertResponse} AND c.response_deadline <= {now})
                         OR (c.status = {ReviewCaseStatus.AwaitingAcceptance} AND c.acceptance_deadline <= {now})
+                        -- ponytail: continuous hours end no later than working hours, so this finds a superset;
+                        -- ExpireIfOverdue decides with the calendar. Store cancel_at if the re-checks ever cost
                         OR (c.status = {ReviewCaseStatus.InReview}
                             AND c.delivery_deadline + make_interval(hours => c.late_cancel_hours) <= {now})
                         OR (c.status = {ReviewCaseStatus.AwaitingUserInformation} AND EXISTS (
@@ -112,13 +120,20 @@ public sealed class ReviewCaseExpiryJob(
                         AND reminder_sent_at IS NULL
                         AND response_deadline > {now}
                         AND response_deadline - make_interval(hours => {ReviewCase.ReminderHours}) <= {now}
-                    RETURNING id AS "Id", expert_user_id AS "ExpertUserId", response_deadline AS "ResponseDeadline"
+                    RETURNING id AS "Id", expert_user_id AS "ExpertUserId", response_deadline AS "ResponseDeadline",
+                        expert_email AS "ExpertEmail"
                     """
                 )
                 .ToListAsync(ct);
             foreach (var r in due)
             {
-                await events.ResponseDueAsync(r.Id, r.ExpertUserId, r.ResponseDeadline, ct);
+                await events.ResponseDueAsync(
+                    r.Id,
+                    r.ExpertUserId,
+                    r.ResponseDeadline,
+                    r.ExpertEmail,
+                    ct
+                );
             }
             // The same column marks the client's reminder: one sent before the delivery belongs to the expert
             var accepting = await db
@@ -190,20 +205,38 @@ public sealed class ReviewCaseExpiryJob(
             var events = scope.ServiceProvider.GetRequiredService<IReviewCaseEvents>();
             var now = clock.GetUtcNow();
             await using var tx = await db.Database.BeginTransactionAsync(ct);
+            // Repeats every 24 hours until decided; an extension clears the mark, so its deadline alerts as first
             var overdue = await db
                 .Database.SqlQuery<OverdueDispute>(
                     $"""
-                    UPDATE review.review_dispute SET overdue_alerted_at = {now}
-                    WHERE status = {ReviewDispute.Open}
-                        AND overdue_alerted_at IS NULL
-                        AND decide_by <= {now}
-                    RETURNING review_case_id AS "ReviewCaseId", decide_by AS "DecideBy", extended AS "Extended"
+                    WITH due AS (
+                        SELECT review_case_id, overdue_alerted_at IS NULL AS first
+                        FROM review.review_dispute
+                        WHERE status = {ReviewDispute.Open}
+                            AND decide_by <= {now}
+                            AND (overdue_alerted_at IS NULL OR overdue_alerted_at <= {now} - interval '1 day')
+                        FOR UPDATE
+                    )
+                    UPDATE review.review_dispute d SET overdue_alerted_at = {now}
+                    FROM due, review.review_case c
+                    WHERE d.review_case_id = due.review_case_id AND c.id = d.review_case_id
+                    RETURNING d.review_case_id AS "ReviewCaseId", c.requester_user_id AS "RequesterUserId",
+                        c.expert_user_id AS "ExpertUserId", d.decide_by AS "DecideBy",
+                        d.extended AS "Extended", due.first AS "First"
                     """
                 )
                 .ToListAsync(ct);
             foreach (var d in overdue)
             {
-                await events.DisputeOverdueAsync(d.ReviewCaseId, d.DecideBy, d.Extended, ct);
+                await events.DisputeOverdueAsync(
+                    d.ReviewCaseId,
+                    d.RequesterUserId,
+                    d.ExpertUserId,
+                    d.DecideBy,
+                    d.Extended,
+                    d.First,
+                    ct
+                );
             }
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
@@ -219,6 +252,7 @@ public sealed class ReviewCaseExpiryJob(
         public Guid Id { get; init; }
         public Guid ExpertUserId { get; init; }
         public DateTimeOffset ResponseDeadline { get; init; }
+        public string? ExpertEmail { get; init; }
     }
 
     private sealed class DueAcceptance
@@ -232,8 +266,11 @@ public sealed class ReviewCaseExpiryJob(
     private sealed class OverdueDispute
     {
         public Guid ReviewCaseId { get; init; }
+        public Guid RequesterUserId { get; init; }
+        public Guid ExpertUserId { get; init; }
         public DateTimeOffset DecideBy { get; init; }
         public bool Extended { get; init; }
+        public bool First { get; init; }
     }
 
     private sealed class DueStatement

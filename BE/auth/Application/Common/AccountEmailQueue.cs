@@ -74,4 +74,46 @@ public sealed class AccountEmailQueue(
             )
         );
     }
+
+    public async Task QueueAppealAsync(User user, bool onlyIfMissing, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        // An expired link counts as missing: the 7 days ran out, so signing in sends a fresh one
+        if (
+            onlyIfMissing
+            && (
+                user.AppealedAt != null
+                || (
+                    await tokens.FindLatestActiveAsync(user.Id, VerificationPurpose.Appeal, ct)
+                        is { } link
+                    && link.IsUsable(now)
+                )
+            )
+        )
+        {
+            return;
+        }
+        await tokens.InvalidateUnusedAsync(user.Id, VerificationPurpose.Appeal, now, ct);
+        var raw = OpaqueTokens.NewSecret();
+        var expires = now.AddDays(User.AppealDays);
+        tokens.Add(
+            VerificationToken.Create(
+                user.Id,
+                VerificationPurpose.Appeal,
+                OpaqueTokens.Hash(raw),
+                now,
+                expires
+            )
+        );
+        outbox.Enqueue(
+            new AuthEmailRequestedEvent(
+                Guid.NewGuid(),
+                user.Email,
+                VerificationPurpose.Appeal,
+                options.FrontendUrl.TrimEnd('/') + "/appeal#token=" + raw,
+                expires,
+                Reason: user.SuspendedReason
+            )
+        );
+    }
 }

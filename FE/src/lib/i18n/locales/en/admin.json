@@ -29,6 +29,8 @@
     "operations": "Operations",
     "complaints": "Complaints",
     "payouts": "Payouts",
+    "bankAccounts": "Payout account verification",
+    "refundAccounts": "Refund accounts",
     "pricing": "Pricing Framework",
     "system": "System",
     "accounts": "Accounts",
@@ -39,7 +41,34 @@
     "feesAndPolicy": "Fees & policy",
     "notConnected": "Not connected yet",
     "soonGroup": "Coming soon",
-    "excuseRequests": "Violation excuse requests"
+    "excuseRequests": "Violation excuse requests",
+    "lockedAccounts": "Locked accounts",
+    "expertReports": "Expert reports"
+  },
+  "locked": {
+    "title": "Locked accounts",
+    "help": "Accounts that are locked, with the lock reason and the owner's explanation. Explained ones come first. Unlock with a reason if you agree; to keep the lock, reply to the user by email.",
+    "filter": "Show",
+    "filters": {
+      "all": "All",
+      "waiting": "Waiting for review",
+      "answered": "Answered",
+      "silent": "Not explained"
+    },
+    "loading": "Loading…",
+    "none": "No accounts are locked.",
+    "appealed": "Appeal waiting",
+    "noAppeal": "No explanation yet",
+    "lockedAt": "Locked at",
+    "appealedAt": "Explained at",
+    "answered": "Answered, lock kept",
+    "answeredAt": "Answered at",
+    "answer": "Admin's answer",
+    "message": "Message to the user",
+    "keepLock": "Keep locked and answer",
+    "kept": "Lock kept; the answer was sent to {{email}}.",
+    "unlock": "Unlock",
+    "unlocked": "{{email}} unlocked."
   },
   "dashboard": {
     "title": "Overview",
@@ -131,8 +160,14 @@
     "label": "Notifications",
     "pending": "{{count}} Expert applications awaiting capability review",
     "refundFailed": "{{count}} client refunds failed",
+    "appeals_one": "{{count}} suspension appeal waiting",
+    "appeals_other": "{{count}} suspension appeals waiting",
+    "expertReports_one": "{{count}} expert report waiting",
+    "expertReports_other": "{{count}} expert reports waiting",
     "excuseRequests_one": "{{count}} violation excuse request waiting",
-    "excuseRequests_other": "{{count}} violation excuse requests waiting"
+    "excuseRequests_other": "{{count}} violation excuse requests waiting",
+    "disputesOverdue_one": "{{count}} dispute is past its decision deadline",
+    "disputesOverdue_other": "{{count}} disputes are past their decision deadline"
   },
   "pendingExperts": {
     "title": "Pending Applications",
@@ -148,7 +183,7 @@
     "field": "Field",
     "allFields": "All fields",
     "table": {
-      "expert": "Expert",
+      "owner": "Expert",
       "field": "Field",
       "serviceStatus": "Service Status",
       "reviewFee": "Price per request",
@@ -158,7 +193,6 @@
     },
     "noResults": "No Expert matches the filter.",
     "drawer": {
-      "viewApplication": "View application",
       "suspend": "Suspend service",
       "resume": "Resume service",
       "info": "Details",
@@ -214,6 +248,7 @@
       "kind": {
         "LATE": "Late delivery",
         "WITHDREW": "Withdrew after accepting",
+        "DISPUTE_UPHELD": "Dispute upheld",
         "NO_DELIVERY": "Never delivered"
       },
       "plus_one": "+{{count}} point",
@@ -238,6 +273,8 @@
       "request": "The expert asks: {{text}}",
       "requestDeclined": "Request declined; still counted",
       "decline": "Decline request",
+      "declineTitle": "Decline the excuse request from {{name}}?",
+      "declineBody": "The violation keeps its points. This cannot be undone.",
       "noFiles": "No evidence files attached.",
       "fileFailed": "Couldn't open the file. Try again."
     }
@@ -304,10 +341,14 @@
       "jobTitle": "Job Title",
       "experience": "Experience",
       "years": "{{count}} year(s)",
-      "submitted": "Submitted"
+      "submitted": "Submitted",
+      "copyReference": "Copy reference",
+      "referenceCopied": "Reference copied",
+      "copyFailed": "Couldn't copy. Please try again."
     },
     "blockers": {
-      "flags": "{{count}} AI flags unreviewed"
+      "flags": "{{count}} AI flags unreviewed",
+      "notClaimed": "Claim this review to assess it"
     },
     "scoreSummary": {
       "level": "Level {{level}}",
@@ -330,6 +371,7 @@
       "fields": "Fields",
       "cv": "Curriculum Vitae (CV)",
       "noCv": "No CV provided",
+      "noPersonal": "The applicant added no further personal details",
       "highlights": "Experience Highlights",
       "aboveMinimum": "Meets the {{min}}-year minimum",
       "belowMinimum": "Below the {{min}}-year minimum"
@@ -451,7 +493,8 @@
       "colResult": "AI result",
       "colNote": "AI note",
       "colDocument": "Document",
-      "documentReviewed": "{{document}} · Reviewed"
+      "documentReviewed": "{{document}} · Reviewed",
+      "suggestionBadge": "AI suggestion"
     },
     "competency": {
       "title": "Competency Review",
@@ -459,7 +502,38 @@
     },
     "decisionTitle": "System Admin decision"
   },
+  "reports": {
+    "title": "Expert reports",
+    "help": "Clients report the expert of their case when they suspect fraud or abuse. Act on the matching page (hold the payout, lock the account), then close the report with what you did, for the audit trail.",
+    "open": "Waiting",
+    "closed": "Closed",
+    "none": "No reports waiting.",
+    "noneClosed": "No reports closed yet.",
+    "expert": "Expert",
+    "reporter": "Reported by",
+    "at": "Reported at",
+    "reason": "Report",
+    "outcome": "Outcome",
+    "closedAt": "Closed at",
+    "holdPayout": "Hold payout",
+    "lockAccount": "Lock account",
+    "showChat": "Show case messages",
+    "hideChat": "Hide messages",
+    "viewExpert": "View expert",
+    "outcomeLabel": "What you did",
+    "outcomeShort": "Write at least {{min}} characters.",
+    "close": "Close report",
+    "errors": {
+      "EXPERT_REPORT_CLOSED": "This report is already closed. Reload the page.",
+      "REPORT_REASON_INVALID": "Use 10 to 2,000 characters."
+    }
+  },
   "disputes": {
+    "closed": {
+      "admin": "Admin",
+      "client": "Client",
+      "withdrawn": "Withdrew the complaint; the case settled as if accepted."
+    },
     "filters": {
       "search": "Search case ID, client, expert or grounds",
       "deadline": "Decision deadline",
@@ -488,6 +562,7 @@
       "opened": "Opened",
       "status": "Status",
       "left": "Time left",
+      "decided": "Decided at",
       "actions": "Actions"
     },
     "hours": "{{hours}} h",
@@ -496,7 +571,7 @@
     "empty": "No disputes yet.",
     "resolved": "Decided",
     "badge": {
-      "open": "Disputed",
+      "open": "Awaiting decision",
       "challenge": "Challenged · case terminated",
       "escalated": "Escalated to professional review"
     },
@@ -538,17 +613,20 @@
       "confirmBody": "The decision goes to both the client and the expert, and the escrow is split by the outcome below.",
       "failed": "The decision wasn't sent and nothing was recorded. Try again.",
       "reasonMissing": "Enter a reason for the decision.",
+      "reasonMin": "Enter a reason of at least {{count}} characters.",
+      "amountsNoLate": "Excludes any late-delivery refund; if the case was late, the client gets more and the final split is set at settlement.",
       "awaitingStatement": "The expert can still explain until {{time}}. You can decide after that, or as soon as they have explained."
     },
     "escalation": {
-      "hint": "Disputes about professional judgment or a CIT conclusion go to an Authorized Reviewer. The decision deadline is extended by {{days}} working days, once.",
-      "action": "Escalate to professional review",
-      "done": "Escalated to professional review; the decision deadline was extended.",
-      "logged": "Escalated to an Authorized Reviewer; decision deadline extended by 2 working days",
-      "toast": "Escalated to professional review",
-      "confirmTitle": "Escalate for professional review?",
-      "confirmBody": "The dispute goes to an Authorized Reviewer and the decision deadline gains {{days}} working days. This can be done only once.",
-      "failed": "Couldn't escalate. Try again."
+      "hint": "Need more time, for example while both sides add evidence: the decision deadline moves by {{days}} working days, once, with a reason. The client and the expert are told the new deadline. Extending hands the dispute to no one.",
+      "action": "Extend the decision",
+      "done": "The decision was extended once.",
+      "logged": "Decision extended by 2 working days",
+      "toast": "Decision extended",
+      "confirmTitle": "Extend the decision?",
+      "confirmBody": "The decision deadline moves by {{days}} working days; it can be extended only once. The client and the expert are told the new deadline.",
+      "failed": "Could not extend. Try again.",
+      "reason": "Reason for extending"
     },
     "outcome": {
       "RESOLVE_REFUND_USER": {
@@ -568,7 +646,8 @@
     "reason": {
       "DELIVERABLE_INCOMPLETE": "Delivery is incomplete",
       "OBLIGATION_NOT_MET": "Expert did not meet an obligation",
-      "PROFESSIONAL_JUDGMENT": "Disagrees with the professional judgment"
+      "PROFESSIONAL_JUDGMENT": "Disagrees with the professional judgment",
+      "SLA_BREACH": "Late delivery (former reason)"
     },
     "expertSide": {
       "title": "Expert's side",
@@ -589,7 +668,7 @@
       "expertIdInvalid": "Enter the expert's account ID (a GUID).",
       "fee": "Platform fee (%)",
       "releaseSummary": "The expert gets {{expert}}, the platform fee is {{fee}} (rounded down). A payout is created, waiting for the transfer.",
-      "refundSummary": "{{amount}} goes back to the client's credit wallet. No bank transfer is made.",
+      "refundSummary": "{{amount}} goes back to the client by bank transfer: the refund joins the payout queue to be sent by hand.",
       "confirmRelease": "Confirm payout",
       "confirmRefund": "Confirm refund",
       "cancel": "Cancel",
@@ -616,17 +695,12 @@
     "retrying": "Retrying…",
     "retried": "Payout retried for case {{id}}",
     "empty": "No Escrow records yet.",
-    "matrix": {
-      "title": "Case termination matrix",
-      "case": "Termination case",
-      "client": "Client refund",
-      "expert": "Expert",
-      "platform": "Platform"
-    },
     "nextLabel": {
       "DISPUTE_LOCKED": "decide by",
+      "respond": "accept by",
+      "deliver": "deliver by",
       "HELD": "auto-confirms",
-      "PAYOUT_SCHEDULED": "payout on",
+      "PAYOUT_SCHEDULED": "settled on",
       "PAID": "paid on",
       "REFUNDED": "refunded on",
       "PAYOUT_FAILED": "failed on",
@@ -663,7 +737,7 @@
       "ALL": "All",
       "HELD": "Awaiting acceptance",
       "DISPUTE_LOCKED": "Dispute lock",
-      "PAYOUT_SCHEDULED": "Payout scheduled · 7 days",
+      "PAYOUT_SCHEDULED": "Payout pending",
       "PAID": "Paid out",
       "REFUNDED": "Refunded",
       "PAYOUT_FAILED": "Payout failed",
@@ -737,6 +811,63 @@
   },
   "pricing": {
     "title": "Service pricing",
+    "overview": {
+      "intro": "One place for the shared range set on the expert policy page, the platform's percent per service, and the experts pricing outside the range.",
+      "rangeTitle": "Shared price range",
+      "rangeUpdated": "Updated {{at}}",
+      "rangeDefault": "Using the policy's default values",
+      "rangeManage": "Edit in Expert policy",
+      "servicesTitle": "By service",
+      "servicesHelp": "Every catalog service with its platform fee and how many experts are accepting. Open Platform fees to change the platform's cut.",
+      "col": {
+        "service": "Service",
+        "platform": "Platform fee",
+        "range": "Shared range",
+        "accepting": "Experts accepting",
+        "outside": "Outside range"
+      },
+      "platformNotSet": "Not set",
+      "empty": "No service in the catalog yet. Set a platform fee for a service to open it for expert pricing.",
+      "outsideTitle": "Experts pricing outside the range",
+      "outsideHelp": "Experts priced below the minimum or above the maximum of the shared range; their current price still applies until they change it.",
+      "outsideEmpty": "No expert is pricing outside the range.",
+      "outsideBelow": "Below the minimum",
+      "outsideAbove": "Above the maximum",
+      "outsideCol": {
+        "expert": "Expert",
+        "service": "Service",
+        "fee": "Price",
+        "position": "Position"
+      },
+      "platformManage": "Open Platform fees",
+      "expertsManage": "Open Manage experts",
+      "noAccess": "This account does not have access to expert pricing yet."
+    },
+    "aiBilling": {
+      "title": "Charge credits for AI",
+      "help": "On: AI chat and AI drafting charge credits from the wallet; with free uses enabled, each person uses their free quota first. Off: everyone uses AI free, without limit. Applies from the next use.",
+      "on": "On",
+      "off": "Off",
+      "default": "Following the server setting",
+      "updated": "Updated {{at}}",
+      "saved": "AI charging is on.",
+      "savedOff": "AI charging is off; everyone uses AI free.",
+      "failed": "The switch could not be saved. Please try again.",
+      "freeQuotaEnabled": "Use free quota",
+      "freeQuotaEnabledHelp": "AI chat only. Each account gets free questions once before credits are charged.",
+      "initialFreeQuota": "Free questions",
+      "initialFreeQuotaHelp": "Total free AI chat questions granted once per account; it does not reset.",
+      "chatCreditCost": "Cost per answer",
+      "chatCreditCostHelp": "Credits are captured when the AI finishes answering. Clarification questions and errors are refunded.",
+      "draftCreditCost": "Cost per draft",
+      "draftCreditCostHelp": "Credits are captured when AI draft generation succeeds. Failed drafts are refunded.",
+      "quotaSuffix": "questions",
+      "creditSuffix": "credits",
+      "save": "Save settings",
+      "saving": "Saving...",
+      "savedConfig": "AI quota and costs saved.",
+      "invalid": "Quota and costs must be non-negative whole numbers."
+    },
     "tabsLabel": "Pricing settings",
     "tabs": {
       "review-fee": {
@@ -801,7 +932,7 @@
       "offSale": "Off sale",
       "recommended": " · recommended",
       "note": "Price changes apply to new top-ups only; purchased credits stay as they are.",
-      "aiFree": "The AI assistant, drafting and draft export are free with no usage limit. Credits only pay for hiring experts."
+      "aiNote": "The \"Charge credits for AI\" card above controls AI charging. Credits pay for hiring experts and, when enabled, AI usage."
     },
     "package": {
       "edit": "Edit {{name}}",
@@ -880,10 +1011,24 @@
       "schedule": "Schedule",
       "create": "Create group",
       "scheduled": "Scheduled a new range for {{name}} from {{date}}",
-      "created": "Created {{name}}, open from {{date}}"
+      "created": "Created {{name}}, open from {{date}}",
+      "reviewChangeTitle": "Schedule the new range for {{name}}?",
+      "reviewCreateTitle": "Create the group {{name}}?",
+      "reviewBack": "Back to editing",
+      "reviewRange": "Fee range",
+      "reviewStep": "Price step",
+      "reviewFrom": "Effective from",
+      "reviewImpact": "Experts affected",
+      "reviewImpactValue": "{{count}} experts in the group · {{outside}} outside the new range",
+      "reviewReason": "Reason",
+      "leaveTitle": "Discard unsaved changes?",
+      "leaveBody": "The range and reason you entered will be lost.",
+      "stay": "Stay",
+      "leave": "Discard changes"
     }
   },
   "users": {
+    "appealWaiting": "Appeal waiting",
     "title": "Users",
     "description": "Every account on the platform. Locking an account blocks sign-in; their data and history are kept.",
     "role": {
@@ -926,6 +1071,7 @@
       "created": "Created",
       "lastLogin": "Last sign-in",
       "lockReason": "Lock reason",
+      "appeal": "Owner's explanation",
       "history": "Account log",
       "expertLink": "View the expert's services",
       "self": "This is your own account and cannot be locked."
@@ -937,8 +1083,15 @@
       "cancel": "Cancel",
       "lockTitle": "Lock {{name}}?",
       "lockBody": "They cannot sign in until unlocked. Work in progress is not deleted.",
+      "lockOpenCases": "This account has {{count}} review cases in progress ({{asClient}} as the client, {{asExpert}} as the expert); locking now leaves them hanging until they run out.",
+      "lockOpenCasesExpert": "Suspend the expert's services first so no new request comes in, then lock once the cases have ended.",
       "lockReason": "Reason (required)",
       "lockReasonHint": "Shown in account details while the account is locked.",
+      "lockReasonMin": "Enter a reason of at least {{count}} characters.",
+      "unlockReason": "Reason for unlocking (required)",
+      "unlockReasonHint": "Kept in the account audit trail.",
+      "resetReason": "Reason for the password reset (required)",
+      "resetReasonHint": "Kept in the account audit trail.",
       "lockConfirm": "Lock account",
       "unlockTitle": "Unlock {{name}}?",
       "unlockBody": "They can sign in again right away.",
@@ -1177,9 +1330,11 @@
     "noTiedFiles": "The expert tied no evidence to this competency.",
     "otherFiles": "Other evidence of the record ({{count}})",
     "open": "Open",
-    "cite": "Cite",
+    "cite": "Use as basis",
+    "cited": "Used as basis",
+    "citeHelp": "Click “Use as basis” on each file your result relies on. A Pass or Fail result needs at least one; the files are saved with the result.",
     "linkLabel": "Link",
-    "citedCount": "Cited: {{count}} evidence",
+    "citedCount": "{{count}} files used as basis",
     "graded": "Assessed {{done}}/{{total}}",
     "conclude": "Conclude",
     "nextCompetency": "Next competency",
@@ -1311,9 +1466,9 @@
     "setFor": "Set fee · {{name}}",
     "cancelFor": "Cancel pending change · {{name}}",
     "lateSteps": {
-      "penalty": "Up to {{hours}}h late: {{percent}}% back",
-      "full": "{{from}}–{{to}}h: 100% back",
-      "cancel": "Not delivered after {{hours}} h: cancelled, {{percent}}% refunded"
+      "penalty": "Late by {{hours}}h or less (excluding weekends and holidays): {{percent}}% back",
+      "full": "Late by more than {{from}}h, up to {{to}}h (excluding weekends and holidays): 100% back",
+      "cancel": "Not delivered after {{hours}}h (excluding weekends and holidays): cancelled, {{percent}}% refunded"
     },
     "dialogPart": "{{part}} · {{name}}",
     "isDefault": "Default level",
@@ -1328,13 +1483,18 @@
     },
     "cases": {
       "onTime": "On time",
-      "late": "Up to {{hours}}h late",
-      "lateMore": "{{from}}–{{to}}h late",
-      "cancel": "Undelivered after {{hours}}h",
+      "late": "Late by {{hours}}h or less (excluding weekends and holidays)",
+      "lateMore": "Late by more than {{from}}h, up to {{to}}h (excluding weekends and holidays)",
+      "cancel": "Undelivered after {{hours}}h (excluding weekends and holidays)",
       "silence": "Client silent for {{days}} working days",
       "preview": "Split after saving",
       "silenceIndependent": "Set on its own; does not follow the platform fee",
       "previewStale": "Current split (the new value is not valid yet)"
+    },
+    "who": {
+      "client": "Client",
+      "expert": "Expert",
+      "platform": "Platform"
     },
     "parts": {
       "client": "Client {{percent}}%",
@@ -1366,7 +1526,7 @@
       "openFor": "Fee history of {{name}}",
       "title": "Fee history: {{name}}",
       "empty": "No fee has been set yet.",
-      "terms": "late ≤ {{lateHours}} h refunds {{latePercent}}% · no response: client {{refund}}%, expert {{expert}}%",
+      "terms": "late ≤ {{lateHours}} h refunds {{latePercent}}% · no response: client {{refund}}%, expert {{expert}}% · no delivery: refunds {{noDelivery}}%",
       "applied": "In force from {{date}}",
       "pending": "Takes effect on {{date}}",
       "cancelled": "Withdrawn (was due {{date}})",
@@ -1547,13 +1707,16 @@
       "claim": "Claimed the review",
       "claimAfterExpiry": "Claimed the review after {{previous}}'s hold expired",
       "release": "Returned the review to the queue",
+      "assign": "Assigned to {{holder}}, who reviewed Gate 1",
       "reassign": "Handed the review to {{holder}}: {{reason}}"
     },
     "errors": {
       "REVIEW_CLAIMED": "Another reviewer just claimed this review. Reloaded to show who holds it.",
       "REVIEW_NOT_CLAIMED": "You no longer hold this review (the hold expired or it was handed on). Reloaded the review.",
       "failed": "That did not work. Please try again."
-    }
+    },
+    "releaseConfirm": "Release this review? Unsubmitted results are not kept.",
+    "releaseCancel": "Keep"
   },
   "assignments": {
     "title": "Review assignments",
@@ -1623,6 +1786,8 @@
     "noteRequired": "Reason for suspension (required)",
     "noteOptional": "Note (optional)",
     "noteMissing": "Enter a reason for the suspension.",
+    "reinstateNoteRequired": "Reason to resume (required)",
+    "reinstateNoteMissing": "Enter why the service resumes.",
     "confirmSuspend": "Suspend service",
     "confirmReinstate": "Reinstate service"
   },
@@ -1663,6 +1828,207 @@
     "requestedAt": "Sent",
     "empty": "No requests waiting.",
     "search": "Search by expert, email or case code",
-    "noResults": "No requests match your search."
+    "noResults": "No requests match your search.",
+    "limitReached": "Excused 2/2 times in 90 days",
+    "limitReachedHint": "This expert has used both excuses for the last 90 days; this request can only be declined."
+  },
+  "payouts": {
+    "title": "Payouts to experts and refunds to clients",
+    "filter": "Status",
+    "all": "All",
+    "empty": "No payouts yet.",
+    "noAccount": "The expert has no default account",
+    "col": {
+      "createdAt": "Created",
+      "recipient": "Recipient",
+      "account": "Receiving account",
+      "amount": "Amount",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "status": {
+      "PENDING": "Awaiting transfer",
+      "PROCESSING": "Transferring",
+      "SUCCEEDED": "Transferred",
+      "FAILED": "Transfer failed"
+    },
+    "transfer": "Transfer",
+    "retry": "Transfer again",
+    "refresh": "Check result",
+    "heldUntil": "Can be sent from {{date}}",
+    "signals": {
+      "account": "Account locked ({{status}}): see why",
+      "violations": "{{count}} violation points in 90 days",
+      "serviceSuspended": "A service is suspended",
+      "disputed": "Disputed case: see the outcome",
+      "case": "Case {{id}}"
+    },
+    "fee": "The expert receives the full amount (no tax withheld); the {{fee}} transfer fee is borne by the platform",
+    "hold": {
+      "open": "Hold",
+      "submit": "Confirm hold",
+      "release": "Release",
+      "reason": "Hold reason",
+      "reasonPlaceholder": "A specific reason, at least 10 characters (internal only)",
+      "note": "Review outcome",
+      "notePlaceholder": "Review outcome (optional)",
+      "reviewDays": "Review within (days)",
+      "label": "On hold, review by {{date}}: {{reason}}",
+      "held": "Payout held; the expert is told it is under review.",
+      "released": "Hold released; the deadline restarts now.",
+      "historyHeld": "Held",
+      "historyReleased": "Released"
+    },
+    "filters": {
+      "from": "From",
+      "to": "To",
+      "minAmount": "Min amount",
+      "maxAmount": "Max amount",
+      "created": "Created",
+      "amount": "Amount",
+      "minShort": "From",
+      "maxShort": "To",
+      "clear": "Clear filters",
+      "kind": "Order type",
+      "recipient": "Recipient",
+      "searchRecipient": "Search by name or email",
+      "client": "client",
+      "clientNoAccount": "No account added yet",
+      "unsent_one": "{{count}} waiting",
+      "unsent_other": "{{count}} waiting",
+      "orders_one": "{{count}} order",
+      "orders_other": "{{count}} orders"
+    },
+    "banner": {
+      "overdue": "{{count}} past the deadline ({{amount}})",
+      "dueSoon": "{{count}} near the deadline",
+      "ready": "{{count}} ready to send",
+      "waiting": "{{count}} waiting over 30 days for an account",
+      "heldPastReview": "{{count}} held past their review date",
+      "clear": "No payout needs attention.",
+      "balance": "PayOS payout balance: {{balance}} ({{needed}} needed for due payouts).",
+      "balanceShort": "PayOS payout balance {{balance}} is short of {{needed}}. Treasury needs to top it up.",
+      "balanceUnknown": "The PayOS payout balance could not be read."
+    },
+    "stage": {
+      "overdue": "Past the {{date}} deadline",
+      "dueSoon": "Deadline {{date}} is near",
+      "ready": "Ready to send, deadline {{date}}",
+      "holding": "In the 7-day hold",
+      "waitingAccount": "Waiting for a verified expert account; the deadline starts once it is verified",
+      "waitingAccountClient": "Waiting for the client's verified account; the deadline counts from the check"
+    },
+    "history": {
+      "title": "History ({{count}})",
+      "attempt": "attempt {{n}}",
+      "by": "by {{id}}",
+      "system": "system or PayOS"
+    },
+    "attemptsExhausted": "Failed {{count}} times. The expert must add another account and have it verified before it is sent again.",
+    "confirm": "Confirm transfer of {{amount}}",
+    "cancel": "Cancel",
+    "result": {
+      "PENDING": "The payout has not been sent.",
+      "PROCESSING": "Sent through PayOS, waiting for the bank.",
+      "SUCCEEDED": "The expert has been paid.",
+      "FAILED": "The transfer was refused; the reason is shown in the table."
+    },
+    "errors": {
+      "notTransferable": "This payout is already being transferred or has been paid.",
+      "noAccount": "The expert has no bank account to receive this payout.",
+      "notFound": "Payout not found.",
+      "onHold": "This payout is still in its 7-day hold after settlement and cannot be sent yet.",
+      "held": "This payout is on hold; release it before sending.",
+      "holdInvalid": "A hold needs a reason of at least 10 characters and a review within 1 to 30 days.",
+      "notHeld": "This payout is no longer on hold.",
+      "insufficientBalance": "The PayOS payout balance is short for this payout. No attempt was used; top it up and send again.",
+      "attemptsExhausted": "This payout has no retries left. The expert must add another account and have it verified.",
+      "unavailable": "No answer from PayOS yet (payout channel not configured or PayOS not responding). Use Check result in a few minutes.",
+      "sessionCheck": "Your session could not be checked; try again later.",
+      "notVerified": "The expert's bank account is not verified yet. Review it under Verify payout accounts first.",
+      "noAccountClient": "The client has not added a refund account yet.",
+      "notVerifiedClient": "The client's refund account is not verified yet. Review it under Refund accounts first.",
+      "amountMismatch": "The amount does not match the payout.",
+      "manualInvalid": "The transfer time cannot be in the future.",
+      "bankRefUsed": "This bank transaction ID already confirms another payout.",
+      "channelAvailable": "The payOS payout channel is active; send it through payOS."
+    },
+    "manual": {
+      "qr": "VietQR code: scan with a banking app to prefill account, amount and note",
+      "info": "View transfer details",
+      "confirm": "Confirm transferred",
+      "fail": "Report failed transfer",
+      "bank": "Bank",
+      "accountNumber": "Account number",
+      "holder": "Account holder",
+      "amount": "Amount",
+      "description": "Transfer description",
+      "copy": "Copy {{field}}",
+      "copyShort": "Copy",
+      "bankRef": "Bank transaction ID",
+      "amountAgain": "Re-enter the amount sent ({{amount}})",
+      "transferredAt": "Transferred at",
+      "reason": "Why the transfer failed",
+      "reasonPlaceholder": "e.g. the bank reported a wrong account holder name"
+    },
+    "export": {
+      "from": "Paid from",
+      "to": "Paid to",
+      "button": "Export paid CSV",
+      "title": "Export transferred payouts",
+      "body": "Pick the transfer days to reconcile with the bank statement.",
+      "download": "Download CSV"
+    },
+    "noAccountClient": "The client has no default account yet",
+    "kind": {
+      "expertPayout": "Expert payout",
+      "clientRefund": "Client refund"
+    }
+  },
+  "bankReview": {
+    "showQr": "Scan QR",
+    "hideQr": "Hide QR",
+    "qrHint": "Scan with a banking app to see the holder name, compare it with the expert name, then back out without paying",
+    "title": "Verify payout accounts",
+    "help": "Only pay into verified accounts. Click “Scan QR” and scan it with a banking app: it fills in the bank and account number and shows the real holder name. Compare that name with the expert’s registered name, then back out without paying. Verify on a match, otherwise reject with a reason. Each account is reviewed once, and you cannot review your own account.",
+    "filter": "Status",
+    "all": "All",
+    "empty": "No accounts.",
+    "col": {
+      "createdAt": "Added",
+      "expert": "Expert",
+      "account": "Account",
+      "holder": "Holder (as entered)",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "status": {
+      "UNVERIFIED": "Awaiting review",
+      "VERIFIED": "Verified",
+      "REJECTED": "Rejected"
+    },
+    "client": {
+      "title": "Verify refund accounts",
+      "help": "Accounts clients gave to get their case fee back. Enter the bank and account number in a banking app to see the real holder name; the account must be in the client's name. Verify when it matches, otherwise reject with a reason so the client gives another one.",
+      "empty": "No refund accounts.",
+      "col": {
+        "owner": "Client",
+        "holder": "Holder (as the client entered)"
+      }
+    },
+    "verify": "Verify",
+    "reject": "Reject",
+    "reason": "Rejection reason",
+    "confirmReject": "Confirm rejection",
+    "cancel": "Cancel",
+    "verified": "Account verified.",
+    "rejected": "Account rejected.",
+    "errors": {
+      "alreadyReviewed": "This account has already been verified or rejected.",
+      "selfReview": "You cannot review your own account.",
+      "notFound": "Account not found; the owner may have removed it.",
+      "reason": "Enter a rejection reason (up to 500 characters).",
+      "sessionCheck": "Your session could not be checked; try again later."
+    }
   }
 }

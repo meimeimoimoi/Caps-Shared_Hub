@@ -15,6 +15,7 @@ import { ReviewPageLayout } from '@/features/expert-vetting/components/ReviewPag
 import { useAuthStore } from '@/features/auth'
 import { useAdminNav } from '@/app/layouts/admin/useAdminNav'
 import { getQualificationFile } from '../../features/expert-vetting/api/qualificationApi'
+import { NextReviewBar } from '@/features/reviewer/NextReviewBar'
 import { ClaimBar } from '../../features/expert-vetting/components/ClaimBar'
 import { CompetencyDecisionDialog } from '../../features/expert-vetting/components/CompetencyDecisionDialog'
 import { CompetencyResultCard } from '../../features/expert-vetting/components/CompetencyResultCard'
@@ -86,11 +87,13 @@ export default function AdminQualificationDetailPage({
   const review = useQualificationReview(id, scope)
   const userId = useAuthStore((s) => s.user?.id)
   const claim = useReviewClaim('GATE_2', id, review.detail?.claim)
+  // Set after concluding or releasing, to offer the next review in the reviewer workspace
+  const [handedOff, setHandedOff] = useState(false)
   const isApproval = scope === 'approval'
   const section = isApproval ? 'approvals' : 'competency'
   const listPath = isApproval
     ? '/admin/experts/approvals'
-    : embedded ? '/reviewer/gate-2' : '/admin/experts/qualifications'
+    : '/reviewer/gate-2'
   const { detail } = review
   const [tab, setTab] = useState<TabKey>('profile')
   const [docKey, setDocKey] = useState<string>()
@@ -173,7 +176,10 @@ export default function AdminQualificationDetailPage({
   const releaseClaim = () =>
     void claim
       .release()
-      .then(() => setToast(t('admin:claim.released')))
+      .then(() => {
+        setHandedOff(true)
+        setToast(t('admin:claim.released'))
+      })
       .catch((e: unknown) => setToast(errorToast(claimError(e))))
 
   const finish = (note: string) => {
@@ -182,6 +188,7 @@ export default function AdminQualificationDetailPage({
       .decide(note)
       .then(() => {
         setConfirming(false)
+        setHandedOff(true)
         setTab('history')
         setToast(t(`admin:${COMPETENCY_OUTCOME[outcome].toast}`))
       })
@@ -239,16 +246,15 @@ export default function AdminQualificationDetailPage({
       }
     >
       {embedded ? (
-        <header className="min-w-0">
+        <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-h2 text-fg-strong break-words">{expertName}</h1>
             <StatusBadge status={QUALIFICATION_STATUS[detail.status]} />
           </div>
-          <dl className="text-text-muted mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm [&>div+div]:before:mr-1.5 [&>div+div]:before:content-['·']">
+          <dl className="text-text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-xs [&>div+div]:before:mr-2 [&>div+div]:before:content-['·']">
             <div><dt className="sr-only">{t('admin:competency.serviceLabel')}</dt><dd className="text-text-strong inline font-medium">{detail.serviceName}</dd></div>
             <div><dt className="sr-only">{t('admin:detail.meta.experience')}</dt><dd className="inline tabular-nums">{years}</dd></div>
             <div><dt className="inline">{t('admin:detail.meta.submitted')} </dt><dd className="inline tabular-nums">{formatDate(detail.submittedAt)}</dd></div>
-            <div><dt className="inline">{t('admin:reviewWorkspace.reference')} </dt><dd title={detail.id} className="inline tabular-nums">{detail.id.slice(0, 8)}</dd></div>
           </dl>
         </header>
       ) : (
@@ -268,8 +274,13 @@ export default function AdminQualificationDetailPage({
       />
       )}
 
-      {!isApproval && (
+      {embedded && handedOff && (
         <div className="mt-5">
+          <NextReviewBar currentId={detail.id} gate="GATE_2" />
+        </div>
+      )}
+      {!isApproval && (
+        <div className={embedded ? 'mt-2' : 'mt-5'}>
           <ClaimBar
             current={claim.current}
             canClaim={claim.canClaim}
@@ -379,6 +390,7 @@ export default function AdminQualificationDetailPage({
               onShowDocument={showDocument}
               onConclude={() => setConfirming(true)}
               canConclude={review.canDecide && !readOnly}
+              lockedReason={readOnly ? t('admin:detail.blockers.notClaimed') : undefined}
             />
           </div>
         )}

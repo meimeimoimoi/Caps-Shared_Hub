@@ -15,9 +15,9 @@ public sealed class AttachmentTests
     [Fact]
     public void A_party_adds_a_file_while_the_review_runs()
     {
-        var reviewCase = InReview();
+        var reviewCase = AwaitingInfo();
 
-        var attachment = reviewCase.AddAttachment(Client, "C:/Users/me/tax.pdf", Pdf, 0, Now);
+        var attachment = reviewCase.AddAttachment(Client, "C:/Users/me/tax.pdf", Pdf, [], Now);
 
         Assert.Equal(FileSignature.Pdf, attachment.ContentType);
         Assert.Equal("tax.pdf", attachment.FileName);
@@ -30,7 +30,7 @@ public sealed class AttachmentTests
     public void A_word_document_is_accepted()
     {
         var attachment = InReview()
-            .AddAttachment(Expert, "to-khai.docx", Zip("word/document.xml"), 0, Now);
+            .AddAttachment(Expert, "to-khai.docx", Zip("word/document.xml"), [], Now);
 
         Assert.Equal(ReviewAttachment.Docx, attachment.ContentType);
     }
@@ -41,7 +41,7 @@ public sealed class AttachmentTests
     public void Another_zip_is_rejected(string entry) =>
         Assert.Equal(
             "ATTACHMENT_TYPE_INVALID",
-            Errors.CodeOf(() => InReview().AddAttachment(Client, "a.docx", Zip(entry), 0, Now))
+            Errors.CodeOf(() => AwaitingInfo().AddAttachment(Client, "a.docx", Zip(entry), [], Now))
         );
 
     [Fact]
@@ -49,24 +49,24 @@ public sealed class AttachmentTests
         Assert.Equal(
             "ATTACHMENT_TYPE_INVALID",
             Errors.CodeOf(() =>
-                InReview().AddAttachment(Client, "invoice.pdf", [.. "MZ executable"u8], 0, Now)
+                AwaitingInfo().AddAttachment(Client, "invoice.pdf", [.. "MZ executable"u8], [], Now)
             )
         );
 
     [Fact]
     public void An_empty_or_oversized_file_is_rejected()
     {
-        var reviewCase = InReview();
+        var reviewCase = AwaitingInfo();
         var big = new byte[ReviewAttachment.MaxBytes + 1];
         Pdf.CopyTo(big, 0);
 
         Assert.Equal(
             "ATTACHMENT_REQUIRED",
-            Errors.CodeOf(() => reviewCase.AddAttachment(Client, "a.pdf", [], 0, Now))
+            Errors.CodeOf(() => reviewCase.AddAttachment(Client, "a.pdf", [], [], Now))
         );
         Assert.Equal(
             "ATTACHMENT_TOO_LARGE",
-            Errors.CodeOf(() => reviewCase.AddAttachment(Client, "a.pdf", big, 0, Now))
+            Errors.CodeOf(() => reviewCase.AddAttachment(Client, "a.pdf", big, [], Now))
         );
     }
 
@@ -74,21 +74,21 @@ public sealed class AttachmentTests
     public void A_missing_file_is_reported_before_its_missing_name() =>
         Assert.Equal(
             "ATTACHMENT_REQUIRED",
-            Errors.CodeOf(() => InReview().AddAttachment(Client, null, [], 0, Now))
+            Errors.CodeOf(() => AwaitingInfo().AddAttachment(Client, null, [], [], Now))
         );
 
     [Fact]
     public void A_file_needs_a_name() =>
         Assert.Equal(
             "TEXT_REQUIRED",
-            Errors.CodeOf(() => InReview().AddAttachment(Client, "  ", Pdf, 0, Now))
+            Errors.CodeOf(() => AwaitingInfo().AddAttachment(Client, "  ", Pdf, [], Now))
         );
 
     [Fact]
     public void A_stranger_cannot_add_files() =>
         Assert.Equal(
             "REVIEW_CASE_NOT_FOUND",
-            Errors.CodeOf(() => InReview().AddAttachment(Guid.NewGuid(), "a.pdf", Pdf, 0, Now))
+            Errors.CodeOf(() => InReview().AddAttachment(Guid.NewGuid(), "a.pdf", Pdf, [], Now))
         );
 
     [Fact]
@@ -98,8 +98,20 @@ public sealed class AttachmentTests
 
         Assert.Equal(
             "ATTACHMENTS_CLOSED",
-            Errors.CodeOf(() => unpaid.AddAttachment(Client, "a.pdf", Pdf, 0, Now))
+            Errors.CodeOf(() => unpaid.AddAttachment(Client, "a.pdf", Pdf, [], Now))
         );
+    }
+
+    [Fact]
+    public void The_client_adds_files_only_when_the_expert_asks_for_information()
+    {
+        var reviewCase = InReview();
+
+        Assert.Equal(
+            "ATTACHMENTS_CLOSED",
+            Errors.CodeOf(() => reviewCase.AddAttachment(Client, "a.pdf", Pdf, [], Now))
+        );
+        Assert.Equal(Expert, reviewCase.AddAttachment(Expert, "a.pdf", Pdf, [], Now).UploadedBy);
     }
 
     [Fact]
@@ -118,19 +130,106 @@ public sealed class AttachmentTests
         );
         reviewCase.OpenDispute(Client, "DELIVERABLE_INCOMPLETE", "VAT missing", Now);
 
-        var attachment = reviewCase.AddAttachment(Client, "vat.pdf", Pdf, 0, Now);
+        var attachment = reviewCase.AddAttachment(Client, "vat.pdf", Pdf, [], Now);
 
         Assert.Equal(reviewCase.Id, attachment.ReviewCaseId);
     }
 
     [Fact]
-    public void A_case_holds_at_most_20_files() =>
+    public void Each_party_adds_at_most_10_files_and_one_full_side_does_not_block_the_other()
+    {
+        var reviewCase = AwaitingInfo();
+        var clientFiles = Enumerable
+            .Range(0, ReviewAttachment.MaxPerParty)
+            .Select(i => reviewCase.AddAttachment(Client, $"f{i}.pdf", Pdf, [], Now))
+            .ToList();
+
         Assert.Equal(
             "ATTACHMENT_LIMIT",
+            Errors.CodeOf(() => reviewCase.AddAttachment(Client, "a.pdf", Pdf, clientFiles, Now))
+        );
+        Assert.Equal(
+            Expert,
+            reviewCase.AddAttachment(Expert, "a.pdf", Pdf, clientFiles, Now).UploadedBy
+        );
+    }
+
+    [Fact]
+    public void The_uploader_takes_a_file_back_within_15_minutes()
+    {
+        var reviewCase = AwaitingInfo();
+        var attachment = reviewCase.AddAttachment(Client, "wrong.pdf", Pdf, [], Now);
+
+        reviewCase.EnsureAttachmentRemovable(Client, attachment, Now.AddMinutes(15));
+
+        Assert.Equal(
+            "ATTACHMENT_NOT_REMOVABLE",
             Errors.CodeOf(() =>
-                InReview().AddAttachment(Client, "a.pdf", Pdf, ReviewAttachment.MaxPerCase, Now)
+                reviewCase.EnsureAttachmentRemovable(Client, attachment, Now.AddMinutes(16))
             )
         );
+    }
+
+    [Fact]
+    public void The_expert_takes_a_file_back_any_time_before_delivery()
+    {
+        var reviewCase = InReview();
+        var attachment = reviewCase.AddAttachment(Expert, "working-notes.pdf", Pdf, [], Now);
+
+        reviewCase.EnsureAttachmentRemovable(Expert, attachment, Now.AddHours(5));
+
+        reviewCase.Deliver(
+            ExpertProfile,
+            Expert,
+            ReviewCase.Verified,
+            "Done",
+            null,
+            ["Article 9, CIT Law"],
+            true,
+            Now.AddHours(5)
+        );
+        Assert.Equal(
+            "ATTACHMENT_NOT_REMOVABLE",
+            Errors.CodeOf(() =>
+                reviewCase.EnsureAttachmentRemovable(Expert, attachment, Now.AddHours(5))
+            )
+        );
+    }
+
+    [Fact]
+    public void A_party_cannot_take_back_the_other_sides_file()
+    {
+        var reviewCase = InReview();
+        var attachment = reviewCase.AddAttachment(Expert, "draft.pdf", Pdf, [], Now);
+
+        Assert.Equal(
+            "ATTACHMENT_NOT_REMOVABLE",
+            Errors.CodeOf(() => reviewCase.EnsureAttachmentRemovable(Client, attachment, Now))
+        );
+    }
+
+    [Fact]
+    public void A_file_stays_once_a_dispute_is_open()
+    {
+        var reviewCase = InReview();
+        reviewCase.Deliver(
+            ExpertProfile,
+            Expert,
+            ReviewCase.Verified,
+            "Done",
+            null,
+            ["Article 9, CIT Law"],
+            true,
+            Now
+        );
+        reviewCase.OpenDispute(Client, "DELIVERABLE_INCOMPLETE", "VAT missing", Now);
+        var attachment = reviewCase.AddAttachment(Client, "vat.pdf", Pdf, [], Now);
+
+        Assert.Equal(
+            "ATTACHMENT_NOT_REMOVABLE",
+            Errors.CodeOf(() => reviewCase.EnsureAttachmentRemovable(Client, attachment, Now))
+        );
+    }
 
     private static byte[] Zip(string entry)
     {
@@ -162,6 +261,13 @@ public sealed class AttachmentTests
         var reviewCase = Booked();
         reviewCase.ConfirmPayment(Now.AddHours(-2));
         reviewCase.Accept(ExpertProfile, Expert, Now.AddHours(-1));
+        return reviewCase;
+    }
+
+    private static ReviewCase AwaitingInfo()
+    {
+        var reviewCase = InReview();
+        reviewCase.RequestInformation(ExpertProfile, Expert, "Send the ledger", Now);
         return reviewCase;
     }
 }

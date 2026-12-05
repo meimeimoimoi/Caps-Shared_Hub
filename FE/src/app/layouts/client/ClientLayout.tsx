@@ -1,14 +1,13 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import { DemoBanner } from '@/components/ui/feedback/demo-banner'
 import { AppHeader } from '@/components/ui/layout/app-header'
 import { AppSidebar } from '@/components/ui/layout/app-sidebar'
 import { useDialogMotion } from '@/components/ui/motion'
-import { useAuthStore } from '@/features/auth'
 import { useAccount } from '@/features/auth/hooks/useAccount'
 import { useNotifications } from '@/features/notifications'
-import { PendingVerificationRedirect } from '@/app/routes/ProtectedRoute'
+import { useAuthGate } from '@/app/routes/useAuthGate'
 import {
   useUserNavigation,
   type UserNavId,
@@ -24,13 +23,11 @@ const SECTIONS: [string, UserNavId][] = [
 /** Customer workspace with authentication required in every environment. */
 export function ClientLayout() {
   const { t } = useTranslation('reviewCase')
-  const authenticated = useAuthStore((s) => s.isAuthenticated)
-  const pending = useAuthStore(
-    (s) => s.user?.status === 'PENDING_VERIFICATION'
-  )
+  const gate = useAuthGate({ customerArea: true })
   const account = useAccount('client')
   // Case updates (questions, delivery, decisions) reach the client here too, not only by email
-  const bell = useNotifications()
+  // A client adds and fixes the refund account on the wallet page
+  const bell = useNotifications({ bankAccountsPath: '/wallet' })
   const location = useLocation()
   const path = location.pathname
   const [expanded, setExpanded] = useState(true)
@@ -40,12 +37,7 @@ export function ClientLayout() {
   const active = SECTIONS.find(([prefix]) => path.startsWith(prefix))?.[1]
   const groups = useUserNavigation(active)
 
-  if (!authenticated)
-    return (
-      <Navigate to="/login" replace state={{ from: path + location.search }} />
-    )
-  if (pending)
-    return <PendingVerificationRedirect />
+  if (gate) return gate
 
   const page = path.startsWith('/cases/new')
     ? t('request.title')
@@ -106,7 +98,8 @@ export function ClientLayout() {
             <p>{t('demo.disclosure')}</p>
           </DemoBanner>
         )}
-        <main className="mx-auto w-full max-w-[1280px] px-4 py-6 md:px-8 md:py-10">
+        {/* Client cards are softer than the 4px shared surface radius, matching the drafting pages */}
+        <main className="mx-auto w-full max-w-[1280px] px-4 py-6 md:px-8 md:py-10 [&_.paper]:rounded-2xl">
           <Outlet />
         </main>
       </div>

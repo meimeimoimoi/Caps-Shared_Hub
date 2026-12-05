@@ -11,15 +11,17 @@ import { isOverdue, useReviewSlaDays } from '@/features/expert-vetting/hooks/use
 import {
   getDisputes,
   getEscrows,
+  getExpertReports,
 } from '@/features/disputes-escrow/api/disputesApi'
 import { disputesKeys } from '@/features/disputes-escrow/api/queryKeys'
 import { disputeHoursLeft } from '@/features/disputes-escrow/utils/disputes'
-import { usePricing } from '@/features/service-pricing/hooks/usePricing'
+import { usePricingOverview } from '@/features/service-pricing/hooks/usePricingOverview'
 import { hasAnyPermission, Permission, useAuthStore } from '@/features/auth'
 import { isExpertDemo } from '@/lib/expert-data-source'
 import { isMissingEndpoint } from '@/lib/api-client'
 import { getUsers } from '@/features/user-management/api/usersApi'
 import { usersKeys } from '@/features/user-management/api/queryKeys'
+import { getBankAccountsForReview } from '@/features/disputes-escrow/api/bankReviewApi'
 
 /** Shared staff badges only request APIs the current account can access. */
 export function useAdminNav(enabled = true) {
@@ -28,14 +30,14 @@ export function useAdminNav(enabled = true) {
   const user = useAuthStore((s) => s.user)
   const canReview = enabled && hasAnyPermission(user, [Permission.ExpertReview])
   const canApprove = enabled && hasAnyPermission(user, [Permission.ExpertApprove])
-  const canViewDemoOperations = enabled && isExpertDemo && hasAnyPermission(user, [Permission.UserManage])
-  // Review-fee ranges have no backend yet outside the demo; say so instead of showing fixtures.
-  // Escrows and payouts are served by billing, so that page stays open.
-  const pricingUnavailable = enabled && !isExpertDemo && hasAnyPermission(user, [Permission.UserManage])
   // Disputes come from the workflow service, which checks DisputeResolve; the demo keeps its fixtures
   const canSeeDisputes =
     enabled &&
     hasAnyPermission(user, [isExpertDemo ? Permission.UserManage : Permission.DisputeResolve])
+  // Escrows come from billing (PayoutManage) outside the demo, so failed payouts and refunds are always counted
+  const canSeeEscrows =
+    enabled &&
+    hasAnyPermission(user, [isExpertDemo ? Permission.UserManage : Permission.PayoutManage])
   // Waiting limit comes from the expert policy (System Admin setting), never a constant here
   const slaDays = useReviewSlaDays(canReview)
   const applications = useQuery({
@@ -67,11 +69,29 @@ export function useAdminNav(enabled = true) {
     queryKey: disputesKeys.disputes(),
     queryFn: ({ signal }) => getDisputes(signal),
     enabled: canSeeDisputes,
+    // Same refresh as the queue page, so the badge counts a new dispute on any admin page
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
   })
+  // Clients' reports about experts wait in the same area as disputes (DisputeResolve)
+  const reports = useQuery({
+    queryKey: disputesKeys.reports(false),
+    queryFn: ({ signal }) => getExpertReports(false, signal),
+    enabled: canSeeDisputes,
+    refetchInterval: 60_000,
+  })
+  const openReports = canSeeDisputes ? reports.data?.length ?? 0 : 0
   const escrows = useQuery({
     queryKey: disputesKeys.escrows(),
     queryFn: ({ signal }) => getEscrows(signal),
-    enabled: canViewDemoOperations,
+    enabled: canSeeEscrows,
+  })
+  // Same key as the review page's default view, so a verify or reject there refreshes this count too
+  const bankAccounts = useQuery({
+    queryKey: ['private', 'admin', 'disputes-escrow', 'bank-review', 'EXPERT', 'UNVERIFIED', 1],
+    queryFn: ({ signal }) => getBankAccountsForReview('UNVERIFIED', 'EXPERT', 1, signal),
+    enabled: canSeeEscrows,
+    refetchInterval: 60_000,
   })
   // Same cache as the users page; only asks whether the endpoint exists yet
   const users = useQuery({
@@ -79,9 +99,17 @@ export function useAdminNav(enabled = true) {
     queryFn: ({ signal }) => getUsers(signal),
     enabled: enabled && hasAnyPermission(user, [Permission.UserManage]),
     retry: (count, error) => !isMissingEndpoint(error) && count < 2,
+    // A locked owner's explanation arrives from the emailed link, so check now and then
+    refetchInterval: 60_000,
   })
-  const pricing = usePricing(canViewDemoOperations)
-  const tiers = canViewDemoOperations ? pricing.data?.tiers ?? [] : []
+  // Locked accounts whose owner explained and still wait for a decision
+  const appeals = (users.data ?? []).filter((u) => u.status === 'LOCKED' && u.appeal && !u.appealAnsweredAt).length
+  // Pricing overview joins the expert policy range, platform fees and expert rows; same cache as the pricing page
+  const pricingOverview = usePricingOverview(
+    enabled &&
+      hasAnyPermission(user, [Permission.ExpertApprove]) &&
+      hasAnyPermission(user, [Permission.PricingManage])
+  )
 
   const pending = (canReview ? applications.data ?? [] : []).filter(
     (a) => a.status === PENDING_STATUS
@@ -90,19 +118,29 @@ export function useAdminNav(enabled = true) {
     isOverdue(waitedDays(a.submittedAt, now), slaDays)
   ).length
   const open = (canSeeDisputes ? disputes.data ?? [] : []).filter((d) => !d.resolvedAt)
+  const overdueDisputes = open.filter((d) => disputeHoursLeft(d, now) === 0).length
   const nearestHours = open.length
     ? Math.min(...open.map((d) => disputeHoursLeft(d, now)))
     : 0
-  const payoutFailed = (canViewDemoOperations ? escrows.data ?? [] : []).filter(
+  const payoutFailed = (canSeeEscrows ? escrows.data ?? [] : []).filter(
     (e) => e.status === 'PAYOUT_FAILED'
   ).length
-  const refundFailed = (canViewDemoOperations ? escrows.data ?? [] : []).filter(
+  const refundFailed = (canSeeEscrows ? escrows.data ?? [] : []).filter(
     (e) => e.status === 'REFUND_FAILED'
   ).length
-  const outsideRange = tiers.reduce((s, tier) => s + tier.outsideRange, 0)
+  const outsideRange = (pricingOverview.data?.services ?? []).reduce(
+    (s, service) => s + service.outsideRange,
+    0
+  )
 
   // Derive notifications from accessible queues, ordered by urgency.
   const notifications: ShellNotification[] = [
+    overdueDisputes > 0 && {
+      id: 'disputes-overdue',
+      text: t('notifications.disputesOverdue', { count: overdueDisputes }),
+      to: '/admin/disputes',
+      tone: 'warning' as const,
+    },
     open.length > 0 && {
       id: 'disputes',
       text: t('dashboard.attention.dispute', {
@@ -110,6 +148,18 @@ export function useAdminNav(enabled = true) {
         hours: nearestHours,
       }),
       to: '/admin/disputes',
+      tone: 'warning' as const,
+    },
+    appeals > 0 && {
+      id: 'appeals',
+      text: t('notifications.appeals', { count: appeals }),
+      to: '/admin/users/locked',
+      tone: 'warning' as const,
+    },
+    openReports > 0 && {
+      id: 'expert-reports',
+      text: t('notifications.expertReports', { count: openReports }),
+      to: '/admin/expert-reports',
       tone: 'warning' as const,
     },
     excuseRequestCount > 0 && {
@@ -150,13 +200,13 @@ export function useAdminNav(enabled = true) {
         count: overdue,
         days: slaDays,
       }),
-      to: '/reviewer/gate-1',
+      to: '/admin/experts/assignments',
       tone: 'warning' as const,
     },
     pending.length > 0 && {
       id: 'pending',
       text: t('notifications.pending', { count: pending.length }),
-      to: '/reviewer/gate-1',
+      to: '/admin/experts/assignments',
     },
     outsideRange > 0 && {
       id: 'outside-range',
@@ -172,16 +222,22 @@ export function useAdminNav(enabled = true) {
     /** undefined while loading or without permission */
     approvalPendingCount: approvalPending,
     excuseRequestCount,
+    /** Locked accounts whose owner explained and wait for a decision */
+    appealCount: appeals,
+    /** Clients' reports about experts that are not closed yet */
+    reportCount: openReports,
     // A failed badge query must not read as an empty queue
     queuesFailed:
       (canReview && applications.isError) ||
       (canApprove && approvalCounts.isError) ||
       (canApprove && excuseRequests.isError) ||
-      (canSeeDisputes && disputes.isError),
+      (canSeeDisputes && disputes.isError) ||
+      (canSeeDisputes && reports.isError) ||
+      (canSeeEscrows && escrows.isError),
     payoutFailedCount: payoutFailed + refundFailed,
-    pricingUnavailable,
-    // Failed payout and refund alerts are only counted in the demo; the dashboard must not read as all-clear
-    payoutAlertsUnchecked: pricingUnavailable,
+    bankAccountCount: canSeeEscrows ? bankAccounts.data?.total : undefined,
+    // Without access to escrows the failed payout and refund alerts are not counted; never read as all-clear
+    payoutAlertsUnchecked: enabled && !canSeeEscrows,
     // An account without the permission sees the area as not open to it rather than an error
     disputesUnavailable: enabled && !canSeeDisputes,
     usersUnavailable: isMissingEndpoint(users.error),

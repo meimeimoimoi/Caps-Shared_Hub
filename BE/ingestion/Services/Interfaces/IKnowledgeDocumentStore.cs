@@ -44,9 +44,4 @@ public interface IKnowledgeDocumentStore
         string? status,
         CancellationToken cancellationToken = default
     );
-
-    Task DeleteDocumentAsync(
-        KnowledgeDocument document,
-        CancellationToken cancellationToken = default
-    );
 }

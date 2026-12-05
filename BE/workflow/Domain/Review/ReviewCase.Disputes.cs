@@ -1,3 +1,5 @@
+using Caps.Common.Domain;
+
 namespace Caps.Workflow.Domain.Review;
 
 // The client's complaint about a delivery and the admin's decision
@@ -91,5 +93,12 @@ public sealed partial class ReviewCase
         {
             throw WorkflowErrors.ReviewCaseNotFound();
         }
+    }
+
+    /// <summary>The client reports the expert of this case for suspected fraud or abuse; staff review it.</summary>
+    public ExpertReport ReportExpert(Guid requesterUserId, string? reason, DateTimeOffset now)
+    {
+        EnsureRequester(requesterUserId);
+        return ExpertReport.Create(Id, ExpertUserId, requesterUserId, reason, now);
     }
 }

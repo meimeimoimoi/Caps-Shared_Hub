@@ -203,6 +203,10 @@ def run_export_only(formats=("json",)):
 
 
 def _log_export_summary(manifest):
+    skipped = sum(1 for m in manifest if m.get("skipped"))
+    manifest = [m for m in manifest if not m.get("skipped")]
+    if skipped:
+        logger.warning(f"Bỏ qua {skipped} văn bản không có nội dung (NO_TEXT), xem manifest.json.")
     failed = [m for m in manifest if m["parse_status"] != "PARSED"]
     logger.info(
         f"Đã xuất {len(manifest)} văn bản ({sum(m['chunks'] for m in manifest)} chunk) "
@@ -311,6 +315,17 @@ def _retag(collected: Dict[str, LegalDocument], source: str, ids: List[str],
             doc.add_keyword(search.term, search.group)
             touched.append(doc)
     return touched
+
+
+def expired_before(expiry: Optional[str], cutoff: str) -> bool:
+    """True when `expiry` (DD/MM/YYYY, as vbpl shows it) is earlier than `cutoff` (YYYY-MM-DD)."""
+    if not expiry or not cutoff:
+        return False
+    try:
+        day, month, year = expiry.split("/")
+    except ValueError:
+        return False
+    return f"{year}-{month.zfill(2)}-{day.zfill(2)}" < cutoff
 
 
 def relation_targets(
@@ -454,6 +469,9 @@ def follow_relations(
             logger.warning(f"  [LIEN QUAN] Bo id={item.doc_id}: khong lay duoc metadata ({item.download_error}).")
             continue
         doc = ensure_document_text(scrape_document_detail(item))
+        if expired_before(doc.ngay_het_hieu_luc, config.RELATION_EXPIRED_BEFORE):
+            logger.info(f"  [LIEN QUAN] Bo {doc.so_hieu}: het hieu luc {doc.ngay_het_hieu_luc}.")
+            continue
         doc.related_from = origin[item.doc_id]
         related.append(doc)
     return related
@@ -470,12 +488,17 @@ def run_keyword_pipeline(
     export_formats: tuple = ("json",),
     relations: bool = True,
     refresh_relations: bool = False,
+    on_progress: Callable = None,
 ) -> List[dict]:
     """
+    `on_progress(stage, done, total, message)` (worker.py): one SEARCHING milestone per keyword and per
+    document kept, then RELATIONS and EXPORTING, so the job shows what runs and can be cancelled.
+
     Cào theo bộ từ khoá: mỗi từ khoá đi hết các trang kết quả của từng nguồn, chỉ giữ
     văn bản có tên khớp, bỏ văn bản đã có (lượt này + lượt trước) và lưu metadata.json
     sau MỖI từ khoá để bị ngắt giữa chừng thì chạy lại là tiếp tục được.
     """
+    on_progress = on_progress or _no_progress
     done_ids, vbpl_numbers, previous_vbpl = _previous_state(skip_existing and not count_only)
     n_previous = sum(len(v) for v in done_ids.values())
     collected: Dict[str, LegalDocument] = {}
@@ -490,6 +513,7 @@ def run_keyword_pipeline(
     for i, search in enumerate(plan.searches, 1):
         logger.info(f"\n### [{i}/{len(plan.searches)}] {search.label} | {', '.join(search.doc_types)} ###\n")
         row = {"keyword": search.term, "group": search.group}
+        on_progress("SEARCHING", i - 1, len(plan.searches), search.label)
         fresh: List[LegalDocument] = []
         touched: List[LegalDocument] = []
 
@@ -509,6 +533,7 @@ def run_keyword_pipeline(
             )
             n_new = 0
             for item in items:
+                on_progress("SEARCHING", i - 1, len(plan.searches), f"{search.label} · vbpl id={item.doc_id}")
                 doc = scrape_document_detail(item)
                 # Tên trong payload hỏng encoding -> kiểm lại bằng tiêu đề trang chi tiết
                 if (item.api_item or {}).get("_title_uncertain") and search.matches(doc.tieu_de, doc.so_hieu) is False:
@@ -516,6 +541,9 @@ def run_keyword_pipeline(
                     continue
                 if not count_only:
                     ensure_document_text(doc)
+                    if not search.on_topic(doc.tieu_de, doc.noi_dung_text):
+                        logger.info(f"  [LOC] Bo {doc.so_hieu}: toan van khong nhac {search.require_any}")
+                        continue
                 doc.add_keyword(search.term, search.group)
                 collected[doc.unique_key] = doc
                 done_ids["vbpl"].add(doc.doc_id)
@@ -542,8 +570,12 @@ def run_keyword_pipeline(
                 stats=st,
             )
             for doc in docs:
+                on_progress("SEARCHING", i - 1, len(plan.searches), f"{search.label} · mof {doc.so_hieu}")
                 if not count_only:
                     ensure_document_text(doc)
+                    if not search.on_topic(doc.tieu_de, doc.noi_dung_text):
+                        logger.info(f"  [LOC] Bo {doc.so_hieu}: toan van khong nhac {search.require_any}")
+                        continue
                 doc.add_keyword(search.term, search.group)
                 collected[doc.unique_key] = doc
                 done_ids["mof"].add(doc.doc_id)
@@ -569,7 +601,7 @@ def run_keyword_pipeline(
         related = follow_relations(
             list(collected.values()), done_ids["vbpl"], headless,
             skip_download=skip_download, previous=previous, refresh=refresh_relations,
-            known_numbers=vbpl_numbers,
+            known_numbers=vbpl_numbers, on_progress=on_progress,
         )
         if related:
             for doc in related:
@@ -586,6 +618,7 @@ def run_keyword_pipeline(
     logger.info(f"Metadata luu tai: {config.METADATA_FILE} ({len(collected)} van ban moi)")
 
     if export and collected:
+        on_progress("EXPORTING", 0, len(collected))
         saved = load_existing_metadata()
         manifest = export_records([rec for key, rec in saved.items() if key in collected], export_formats)
         _log_export_summary(manifest)

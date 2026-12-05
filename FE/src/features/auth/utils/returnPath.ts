@@ -1,21 +1,23 @@
-/** Customer destination after sign-in or sign-up when there is no page to return to. */
-export const DEFAULT_HOME = '/ai-assistant'
+import { PATHS } from '../../../lib/paths.ts'
 
-// Chỉ quay về các khu vực đã biết; loại URL dạng //host, vòng lặp về /login và route lạ.
-const allowedSections = [
-  '/drafts',
-  '/dashboard',
-  '/expert',
-  '/experts',
-  '/marketplace',
-  '/ai-assistant',
-  '/cases',
-  '/wallet',
-  '/account',
+/** Customer destination after sign-in or sign-up when there is no page to return to. */
+export const DEFAULT_HOME: string = PATHS.aiAssistant
+
+// Only return to known areas; rejects //host URLs, loops back to /login and unknown routes.
+const allowedSections: readonly string[] = [
+  PATHS.drafts,
+  PATHS.dashboard,
+  PATHS.expert,
+  PATHS.experts,
+  PATHS.marketplace,
+  PATHS.aiAssistant,
+  PATHS.cases,
+  PATHS.wallet,
+  PATHS.account,
   // Staff areas check permissions themselves (PermissionRoute shows 403)
-  '/admin',
-  '/knowledge',
-  '/reviewer',
+  PATHS.admin,
+  PATHS.knowledge,
+  PATHS.reviewer,
 ]
 
 export function safeReturnPath(value: unknown, fallback = DEFAULT_HOME): string {
@@ -38,18 +40,18 @@ export function safeReturnPath(value: unknown, fallback = DEFAULT_HOME): string 
 
 /** Expert sign-in only resumes destinations inside the expert workspace. */
 export function expertLoginReturnPath(value: unknown): string {
-  const destination = safeReturnPath(value, '/expert')
+  const destination = safeReturnPath(value, PATHS.expert)
   const path = destination.split(/[?#]/)[0]
-  return path === '/expert' || path.startsWith('/expert/')
+  return path === PATHS.expert || path.startsWith(`${PATHS.expert}/`)
     ? destination
-    : '/expert'
+    : PATHS.expert
 }
 
 /** Customer sign-up must not inherit an expert portal destination from sign-in. */
 export function customerRegistrationReturnPath(value: unknown): string {
   const destination = safeReturnPath(value)
   const path = destination.split(/[?#]/)[0]
-  return path === '/expert' || path.startsWith('/expert/')
+  return path === PATHS.expert || path.startsWith(`${PATHS.expert}/`)
     ? DEFAULT_HOME
     : destination
 }

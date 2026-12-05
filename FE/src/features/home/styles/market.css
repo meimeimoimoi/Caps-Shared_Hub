@@ -87,9 +87,9 @@
     0 26px 48px -28px var(--ui-public-shadow-card-hover);
 }
 #shub-home .ms-name {
-  font-family: var(--f-display);
+  font-family: var(--font-serif);
   font-size: 22px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.2;
 }
 #shub-home .ms-desc {
@@ -116,7 +116,7 @@
   color: var(--ink-2);
 }
 #shub-home .ms-facts b {
-  font-family: var(--f-mono);
+  font-family: var(--font-sans);
   font-size: 17px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -141,7 +141,7 @@
 /* Chuyên gia nổi bật */
 #shub-home .market-sub {
   margin: clamp(40px, 5vw, 56px) 0 0;
-  font-family: var(--f-body);
+  font-family: var(--font-sans);
   font-size: 18px;
   font-weight: 600;
   color: var(--ink);

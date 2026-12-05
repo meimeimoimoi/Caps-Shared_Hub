@@ -8,6 +8,7 @@ import {
   markNotificationsRead,
 } from '../api/notificationApi'
 import type { AppNotification } from '../types'
+import { caseCode } from '@/features/review-case/mapper'
 
 const notificationsKey = (scope: string) =>
   ['private', scope, 'notifications'] as const
@@ -62,7 +63,12 @@ const warningSteps = new Set([
  * The signed-in account's notifications for the header bell, rendered as shell items. New ones arrive
  * through NotificationStream (SignalR); polling every minute is the fallback. Read state lives on the server.
  */
-export function useNotifications() {
+export function useNotifications({
+  bankAccountsPath,
+}: {
+  /** Where the user manages their bank accounts: a client's wallet instead of the expert income page */
+  bankAccountsPath?: string
+} = {}) {
   const { t } = useTranslation('common')
   const client = useQueryClient()
   const userId = useAuthStore((s) => s.user?.id)
@@ -104,6 +110,16 @@ export function useNotifications() {
   }
 
   // Final approval, return for review, suspension or reinstatement of one service
+  const payoutChanges = {
+    RECORDED: 'notifications.payout.RECORDED',
+    SUCCEEDED: 'notifications.payout.SUCCEEDED',
+    FAILED: 'notifications.payout.FAILED',
+    ACCOUNT_NEEDED: 'notifications.payout.ACCOUNT_NEEDED',
+    ACCOUNT_MISSING: 'notifications.payout.ACCOUNT_MISSING',
+    HELD: 'notifications.payout.HELD',
+    RELEASED: 'notifications.payout.RELEASED',
+  } as const
+
   const accessItem = (n: AppNotification): ShellNotification | null => {
     const change = n.data.change as keyof typeof accessChanges
     if (!(change in accessChanges)) return null
@@ -146,6 +162,60 @@ export function useNotifications() {
   }
 
   const toShell = (n: AppNotification): ShellNotification | null => {
+    // The admin took the one extension: the decision is now due later
+    if (n.type === 'REVIEW_CASE_DISPUTE_EXTENDED')
+      return {
+        id: n.id,
+        text: t('notifications.reviewCase.disputeExtended', {
+          at:
+            typeof n.data.decideBy === 'string'
+              ? new Date(n.data.decideBy).toLocaleString('vi-VN', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  day: '2-digit',
+                  month: '2-digit',
+                  year: 'numeric',
+                })
+              : '',
+        }),
+        to: typeof n.data.link === 'string' ? n.data.link : '/cases',
+        read: n.readAt != null,
+      }
+    // The admin has not decided a dispute by its deadline; the fee stays held
+    if (n.type === 'REVIEW_CASE_DISPUTE_OVERDUE')
+      return {
+        id: n.id,
+        text: t('notifications.reviewCase.disputeOverdue'),
+        to: typeof n.data.link === 'string' ? n.data.link : '/cases',
+        tone: 'warning',
+        read: n.readAt != null,
+      }
+    // A case counted against the expert; points by kind as in ViolationRules (late 1, withdrew or lost dispute 2, never delivered 3)
+    if (n.type === 'EXPERT_VIOLATION_RECORDED') {
+      const kind =
+        n.data.kind === 'WITHDREW' ||
+        n.data.kind === 'DISPUTE_UPHELD' ||
+        n.data.kind === 'NO_DELIVERY'
+          ? n.data.kind
+          : 'LATE'
+      return {
+        id: n.id,
+        text: t(`notifications.violation.${kind}`),
+        to: typeof n.data.link === 'string' ? n.data.link : '/expert/availability',
+        tone: 'warning',
+        read: n.readAt != null,
+      }
+    }
+    // The expert answered this reviewer's Gate 1 request for more information
+    if (n.type === 'EXPERT_APPLICATION_SUPPLEMENTED')
+      return {
+        id: n.id,
+        text: t('notifications.applicationSupplemented', {
+          name: typeof n.data.expertName === 'string' ? n.data.expertName : '',
+        }),
+        to: typeof n.data.link === 'string' ? n.data.link : '/reviewer/gate-1',
+        read: n.readAt != null,
+      }
     // The expert's dispute statement window ends in a few hours
     if (n.type === 'REVIEW_CASE_STATEMENT_DUE')
       return {
@@ -215,6 +285,106 @@ export function useNotifications() {
       }
     if (n.type === 'EXPERT_COMPETENCY_DECIDED') return competencyItem(n)
     if (n.type === 'EXPERT_SERVICE_ACCESS_CHANGED') return accessItem(n)
+    if (n.type === 'CLIENT_REFUND_ACCOUNT_REJECTED')
+      return {
+        id: n.id,
+        text: t('notifications.refund.ACCOUNT_REJECTED', {
+          account: `${String(n.data.bankName ?? '')} •••• ${String(n.data.accountLast4 ?? '')}`,
+          reason: typeof n.data.reason === 'string' ? n.data.reason : '',
+        }),
+        to: '/wallet',
+        tone: 'warning',
+        read: n.readAt != null,
+      }
+    if (n.type === 'EXPERT_BANK_ACCOUNT_REJECTED')
+      return {
+        id: n.id,
+        text: t('notifications.bankAccountRejected', {
+          account: `${String(n.data.bankName ?? '')} •••• ${String(n.data.accountLast4 ?? '')}`,
+          reason: typeof n.data.reason === 'string' ? n.data.reason : '',
+        }),
+        to: bankAccountsPath ?? (typeof n.data.link === 'string' ? n.data.link : '/expert/income'),
+        tone: 'warning',
+        read: n.readAt != null,
+      }
+    // A client's case fee coming back by transfer: recorded, reminded on days 7/14/30 without an account, sent,
+    // or failed (give the account again)
+    if (n.type === 'EXPERT_PAYOUT_NOTICE' && n.data.payoutType === 'USER_REFUND') {
+      const change =
+        n.data.change === 'SUCCEEDED' ? 'SUCCEEDED'
+        : n.data.change === 'FAILED' || n.data.change === 'ACCOUNT_NEEDED' ? 'FAILED'
+        : n.data.change === 'ACCOUNT_MISSING' ? 'ACCOUNT_MISSING'
+        : 'RECORDED'
+      return {
+        id: n.id,
+        text: t(`notifications.refund.${change}`, {
+          amount: Number(n.data.amount).toLocaleString('vi-VN'),
+        }),
+        to: typeof n.data.link === 'string' ? n.data.link : '/wallet',
+        tone: change === 'FAILED' || change === 'ACCOUNT_MISSING' ? 'warning' : undefined,
+        read: n.readAt != null,
+      }
+    }
+    if (n.type === 'EXPERT_PAYOUT_NOTICE') {
+      const change = n.data.change as keyof typeof payoutChanges
+      if (!(change in payoutChanges)) return null
+      return {
+        id: n.id,
+        text: t(payoutChanges[change], {
+          amount: Number(n.data.amount).toLocaleString('vi-VN'),
+          date:
+            typeof n.data.transferableFrom === 'string'
+              ? new Date(n.data.transferableFrom).toLocaleDateString('vi-VN', {
+                  timeZone: 'Asia/Ho_Chi_Minh',
+                })
+              : '',
+        }),
+        to: typeof n.data.link === 'string' ? n.data.link : '/expert/income',
+        tone: change === 'RECORDED' || change === 'SUCCEEDED' ? undefined : 'warning',
+        read: n.readAt != null,
+      }
+    }
+    if (n.type === 'EXPERT_PRICE_OUT_OF_RANGE')
+      return {
+        id: n.id,
+        text: t('notifications.priceOutOfRange', {
+          service: typeof n.data.serviceName === 'string' ? n.data.serviceName : '',
+          min: Number(n.data.minFee).toLocaleString('vi-VN'),
+          max: Number(n.data.maxFee).toLocaleString('vi-VN'),
+        }),
+        to: typeof n.data.link === 'string' ? n.data.link : '/expert/services',
+        tone: 'warning',
+        read: n.readAt != null,
+      }
+    if (
+      n.type === 'PLATFORM_FEE_CHANGE_ANNOUNCED' ||
+      n.type === 'PLATFORM_FEE_CHANGE_CANCELLED'
+    ) {
+      const announced = n.type === 'PLATFORM_FEE_CHANGE_ANNOUNCED'
+      return {
+        id: n.id,
+        text: t(
+          announced
+            ? 'notifications.platformFee.announced'
+            : 'notifications.platformFee.cancelled',
+          {
+            service: typeof n.data.serviceName === 'string' ? n.data.serviceName : '',
+            from: n.data.currentPercent,
+            to: n.data.newPercent,
+            // The effective day starts at 00:00 Vietnam time, stored in UTC
+            date:
+              typeof n.data.effectiveFrom === 'string'
+                ? new Date(n.data.effectiveFrom).toLocaleDateString('vi-VN', {
+                    timeZone: 'Asia/Ho_Chi_Minh',
+                  })
+                : '',
+          }
+        ),
+        to: typeof n.data.link === 'string' ? n.data.link : '/expert/services',
+        tone: announced ? 'warning' : undefined,
+        read: n.readAt != null,
+      }
+    }
     if (n.type !== 'EXPERT_ELIGIBILITY_DECIDED') return null
     const outcome = n.data.outcome as keyof typeof outcomes
     if (!(outcome in outcomes)) return null
@@ -228,7 +398,14 @@ export function useNotifications() {
   }
 
   return {
-    notifications: (query.data?.items ?? []).flatMap((n) => toShell(n) ?? []),
+    notifications: (query.data?.items ?? []).flatMap((n) => {
+      const item = toShell(n)
+      if (!item) return []
+      // Case notices name their case, so several open cases can be told apart in the bell
+      return typeof n.data.reviewCaseId === 'string'
+        ? { ...item, text: `${caseCode(n.data.reviewCaseId)} · ${item.text}` }
+        : item
+    }),
     onMarkRead: (ids: string[]) => markRead.mutate(ids),
     onMarkAllRead: () => markAllRead.mutate(),
   }

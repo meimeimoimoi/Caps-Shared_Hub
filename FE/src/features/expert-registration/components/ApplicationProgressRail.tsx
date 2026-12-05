@@ -13,6 +13,7 @@ const MISSING_LABEL = {
   [EligibilityCriterion.legalEligibility]: 'rail.missing.legalEligibility',
   [EligibilityCriterion.professionalQualification]:
     'rail.missing.professionalQualification',
+  commitments: 'rail.missing.commitments',
 } as const
 
 const missingLabel = (code: string) =>
@@ -27,8 +28,8 @@ export interface ApplicationProgressRailProps {
   /** Furthest step reached; steps up to it stay open */
   furthest: number
   onMove: (step: number) => void
-  /** Codes from the server; empty when everything required is there */
-  missing: string[]
+  /** Codes from the server plus unticked commitments; empty when everything required is there, null before a draft exists */
+  missing: string[] | null
 }
 
 /**
@@ -104,7 +105,7 @@ export function ApplicationProgressRail({
         </ol>
       </section>
 
-      <section className="expert-rail-block">
+      {missing && <section className="expert-rail-block">
         <h3 className="expert-rail-subtitle">{t('rail.requirementsTitle')}</h3>
         {missing.length === 0 ? (
           <p className="expert-rail-status" data-tone="ok">
@@ -119,7 +120,7 @@ export function ApplicationProgressRail({
             })}
           </ul>
         )}
-      </section>
+      </section>}
     </aside>
   )
 }

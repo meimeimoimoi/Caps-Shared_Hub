@@ -291,4 +291,25 @@ public sealed class CompetencyDecisionTests
         qualification.Resubmit(Applicant, null, Now.AddMinutes(10));
         Assert.False(qualification.CanRemove(added));
     }
+
+    [Fact]
+    public void Supplementing_takes_evidence_only_for_the_competencies_not_passed()
+    {
+        var decision = Decide(
+            Registered(),
+            Results(
+                new CompetencyResult("C3", CompetencyCriteria.NeedMoreInformation, "Add it", [])
+            )
+        );
+
+        CompetencyEvidenceRules.EnsureRequested(["C3"], decision.Assessments);
+        // A re-registration after FAIL has no decision of its own: nothing is locked
+        CompetencyEvidenceRules.EnsureRequested(["C1"], []);
+        Assert.Equal(
+            "COMPETENCY_NOT_REQUESTED",
+            Errors.CodeOf(() =>
+                CompetencyEvidenceRules.EnsureRequested(["C1", "C3"], decision.Assessments)
+            )
+        );
+    }
 }

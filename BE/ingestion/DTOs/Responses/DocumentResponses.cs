@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Text.Json;
 using Caps.Ingestion.Constants;
 using Caps.Ingestion.Entities;
@@ -16,6 +17,10 @@ public sealed record DocumentFile(Stream Content, string ContentType, string Fil
 /// <param name="FileUrl">API path that streams the stored original (uploads only).</param>
 /// <param name="SourceUrl">Page of the document on the crawled site; crawled originals are not stored.</param>
 /// <param name="ApprovedBy">Admin who approved or rejected this version.</param>
+/// <param name="ApprovedByEmail">That admin's email, shown instead of the id; null for decisions made before it was stored.</param>
+/// <param name="IndexedAt">When the chunks reached Qdrant; null until indexed.</param>
+/// <param name="RetryCount">Index retries so far.</param>
+/// <param name="ChunkCount">Chunks stored for this version (kb_chunks).</param>
 public sealed record DocumentPreviewResponse(
     Guid Id,
     Guid LegalSourceId,
@@ -33,16 +38,20 @@ public sealed record DocumentPreviewResponse(
     Guid? UploadedBy,
     string? RejectionReason,
     Guid? ApprovedBy,
+    string? ApprovedByEmail,
     DateTimeOffset? ApprovedAt,
     string? LastError,
     DateTimeOffset CreatedAt,
     JsonElement? Metadata,
     JsonElement? ContentJson,
     string? FileUrl,
-    string? SourceUrl
+    string? SourceUrl,
+    DateTimeOffset? IndexedAt,
+    int RetryCount,
+    int ChunkCount
 )
 {
-    public static DocumentPreviewResponse From(KnowledgeDocument x)
+    public static DocumentPreviewResponse From(KnowledgeDocument x, int chunkCount)
     {
         var uploaded = x.Source == DocumentSources.ManualUpload;
         return new(
@@ -62,6 +71,7 @@ public sealed record DocumentPreviewResponse(
             x.UploadedBy,
             x.RejectionReason,
             x.ApprovedBy,
+            x.ApprovedByEmail,
             x.ApprovedAt,
             x.LastError,
             x.CreatedAt,
@@ -69,7 +79,10 @@ public sealed record DocumentPreviewResponse(
             JsonColumn.Read(x.ContentJson),
             // Same path through the gateway as KnowledgeDocumentsController.OpenFile
             uploaded ? $"/api/v1/knowledge/documents/{x.Id}/file" : null,
-            uploaded || x.FileUrl.Length == 0 ? null : x.FileUrl
+            uploaded || x.FileUrl.Length == 0 ? null : x.FileUrl,
+            x.IndexedAt,
+            x.RetryCount,
+            chunkCount
         );
     }
 }
@@ -109,4 +122,23 @@ public sealed record DocumentSummaryResponse(
             x.LastError,
             x.CreatedAt
         );
+
+    /// <summary>EF projection for list queries, so the (large) content JSON is not loaded.</summary>
+    public static readonly Expression<Func<KnowledgeDocument, DocumentSummaryResponse>> Projection =
+        x =>
+            new(
+                x.Id,
+                x.LegalSourceId,
+                x.LegalSource.DocumentNumber,
+                x.LegalSource.DocType,
+                x.LegalSource.Title,
+                x.VersionNo,
+                x.Source,
+                x.Status,
+                x.IssuedDate,
+                x.EffectiveFrom,
+                x.ContentJson != null,
+                x.LastError,
+                x.CreatedAt
+            );
 }

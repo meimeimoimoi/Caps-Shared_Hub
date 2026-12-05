@@ -16,5 +16,13 @@ export interface ManagedUser {
   lastLoginAt: string | null
   /** Chỉ có khi đang bị khóa */
   lockReason?: string
+  /** The owner's explanation of the current lock, sent from the emailed link */
+  appeal?: string
+  appealedAt?: string
+  /** The admin's answer when they kept the lock, and when */
+  appealReply?: string
+  appealAnsweredAt?: string
+  /** When the current lock started */
+  lockedAt?: string
   history?: { at: string; actor: string; text: string }[]
 }

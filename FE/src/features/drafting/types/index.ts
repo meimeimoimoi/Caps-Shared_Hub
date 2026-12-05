@@ -4,11 +4,23 @@ export interface SchemaField {
   id: string
   label: string
   group: string
-  type: 'text' | 'textarea' | 'money' | 'date' | 'year'
+  type: 'text' | 'textarea' | 'money' | 'date' | 'year' | 'select' | 'checkbox'
   required: boolean
+  /** Who fills the field; unset means the user. Only user fields reach the input form */
+  fillMode?: 'user_input' | 'computed' | 'legal_basis' | 'ai_narrative'
+  /** What the figure means for tax drafting (workflow keeps the list), so the AI does not guess from the id */
+  semanticRole?: string
+  /** For computed fields: field ids, numbers, + - * / and brackets, worked out by workflow */
+  formula?: string
+  /** The choices of a select field */
+  options?: string[]
+  min?: number
+  max?: number
   hint?: string
   pattern?: string
   maxLength?: number
+  /** Where the blank sits in the template's .docx: body block, table cell [row, column], its paragraph, the text it follows */
+  anchor?: { block: number; cell?: [number, number]; p?: number; find?: string }
 }
 export interface TemplateVersion {
   id: string
@@ -23,6 +35,8 @@ export interface TemplateVersion {
   fields: SchemaField[]
   schemaNote?: string
   changelog?: string[]
+  /** The version has a sample .docx to show the values in its own layout */
+  hasFile?: boolean
 }
 export interface Snapshot {
   id: string
@@ -56,6 +70,8 @@ export interface GenerationJob {
 export interface DraftIssue {
   id: string
   severity: 'blocking' | 'warning'
+  /** BE issue category (GROUNDING_ISSUE, NUMERICAL_INTEGRITY…); absent in demo data */
+  type?: string
   message: string
   guidance: string
   fieldId?: string
@@ -88,6 +104,8 @@ export interface DraftVersion {
   id: string
   workspaceId: string
   snapshotId: string
+  /** Number of the snapshot it was generated from, when the list already knows it */
+  snapshotVersion?: number
   templateVersionId: string
   version: number
   title: string
@@ -116,6 +134,7 @@ export interface ExportResult {
   status: 'SUCCEEDED' | 'PENDING_RECONCILIATION'
   draftVersionId: string
   filename?: string
+  blob?: Blob
   text?: string
   downloadUrl?: string
   message: string
@@ -129,6 +148,8 @@ export interface RequestContext {
   scope: string
   workspaceId?: string
   snapshotId?: string
+  /** Template version the caller already knows, so the HTTP adapter skips re-reading the workspace */
+  templateVersionId?: string
   scenario: string
   signal?: AbortSignal
 }

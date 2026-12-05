@@ -78,10 +78,58 @@ public sealed record ExpertServiceAccessChangedEvent(
 );
 
 /// <summary>
+/// A System Admin announced a platform fee change for a service the expert has priced, or withdrew the pending
+/// one. Published through the expert outbox; the notification service tells the expert in their own numbers.
+/// </summary>
+/// <param name="Id">Event id, also used to ignore a redelivered message.</param>
+/// <param name="Fee">The expert's current price for the service, in VND.</param>
+/// <param name="NetNow">What the expert keeps per case at the rate in force.</param>
+/// <param name="NetNew">What the expert would keep per case at the announced rate.</param>
+/// <param name="Cancelled">True when the pending change was withdrawn and the rate in force stays.</param>
+public sealed record PlatformFeeChangeAnnouncedEvent(
+    Guid Id,
+    Guid UserId,
+    string Email,
+    string DisplayName,
+    string ServiceCode,
+    string ServiceName,
+    long Fee,
+    int CurrentPercent,
+    long NetNow,
+    int NewPercent,
+    long NetNew,
+    DateTimeOffset EffectiveFrom,
+    string? Reason,
+    bool Cancelled,
+    DateTimeOffset OccurredAt
+);
+
+/// <summary>
+/// A System Admin narrowed the allowed price range and the expert's price for a service fell outside it, so the
+/// service is hidden from the marketplace until they reprice. Published through the expert outbox.
+/// </summary>
+/// <param name="Id">Event id, also used to ignore a redelivered message.</param>
+/// <param name="Fee">The expert's current price for the service, in VND.</param>
+/// <param name="Reason">The admin's reason for the change, shown to the expert.</param>
+public sealed record ExpertPriceOutOfRangeEvent(
+    Guid Id,
+    Guid UserId,
+    string Email,
+    string DisplayName,
+    string ServiceCode,
+    string ServiceName,
+    long Fee,
+    long MinFee,
+    long MaxFee,
+    string Reason,
+    DateTimeOffset OccurredAt
+);
+
+/// <summary>
 /// An expert asked for a force-majeure excuse of a violation. Published by the expert service; the notification
 /// service emails the operations inbox so a System Admin reviews the request and its evidence.
 /// </summary>
-/// <param name="Kind">LATE, WITHDREW or NO_DELIVERY.</param>
+/// <param name="Kind">LATE, WITHDREW, DISPUTE_UPHELD or NO_DELIVERY.</param>
 /// <param name="FileCount">Evidence files attached (they stay in the expert service).</param>
 public sealed record ExpertExcuseRequestedEvent(
     Guid Id,
@@ -92,4 +140,19 @@ public sealed record ExpertExcuseRequestedEvent(
     string Reason,
     int FileCount,
     DateTimeOffset OccurredAt
+);
+
+/// <summary>
+/// The applicant answered a Gate 1 request for more information. Published by the expert service; the
+/// notification service tells the reviewer who asked (the claim holder) in the app.
+/// The applicant answered a request for more information (Gate 1, or Gate 2 when QualificationId is set).
+/// </summary>
+public sealed record ExpertApplicationSupplementedEvent(
+    Guid Id,
+    Guid ReviewerUserId,
+    Guid ApplicationId,
+    string? ExpertName,
+    DateTimeOffset OccurredAt,
+    string? ReviewerEmail,
+    Guid? QualificationId = null
 );

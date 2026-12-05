@@ -16,6 +16,7 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     public DbSet<AiQuota> AiQuotas => Set<AiQuota>();
     public DbSet<AiUsage> AiUsages => Set<AiUsage>();
+    public DbSet<AiBillingSwitch> AiBillingSwitches => Set<AiBillingSwitch>();
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<InputSnapshot> InputSnapshots => Set<InputSnapshot>();
     public DbSet<DocumentVersion> DocumentVersions => Set<DocumentVersion>();
@@ -25,6 +26,7 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
     public DbSet<ReviewTask> ReviewTasks => Set<ReviewTask>();
     public DbSet<InfoRequest> InfoRequests => Set<InfoRequest>();
     public DbSet<ReviewDispute> ReviewDisputes => Set<ReviewDispute>();
+    public DbSet<ExpertReport> ExpertReports => Set<ExpertReport>();
     public DbSet<ReviewAttachment> ReviewAttachments => Set<ReviewAttachment>();
     public DbSet<ReviewStatusHistory> ReviewStatusHistories => Set<ReviewStatusHistory>();
     public DbSet<CaseMessage> CaseMessages => Set<CaseMessage>();
@@ -65,6 +67,7 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
             e.Property(x => x.Id).HasColumnName("id");
             e.Property(x => x.TemplateId).HasColumnName("template_id");
             e.Property(x => x.VersionNo).HasColumnName("version_no");
+            e.Property(x => x.TaxYear).HasColumnName("tax_year");
             e.Property(x => x.FieldSchema)
                 .HasColumnName("field_schema")
                 .HasColumnType("jsonb")
@@ -74,6 +77,12 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
             e.Property(x => x.CreatedAt)
                 .HasColumnName("created_at")
                 .HasDefaultValueSql("now()")
+                .IsRequired();
+            e.Property(x => x.FileKey).HasColumnName("file_key");
+            e.Property(x => x.LegalMetadata)
+                .HasColumnName("legal_metadata")
+                .HasColumnType("jsonb")
+                .HasDefaultValueSql("'{}'::jsonb")
                 .IsRequired();
 
             e.HasIndex(x => new { x.TemplateId, x.VersionNo }).IsUnique();
@@ -118,6 +127,16 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
             e.Property(x => x.ScopeResult).HasColumnName("scope_result");
             e.Property(x => x.AnswerStatus).HasColumnName("answer_status");
             e.Property(x => x.Citations).HasColumnName("citations").HasColumnType("jsonb");
+            e.Property(x => x.RootQuestionId).HasColumnName("root_question_id");
+            e.Property(x => x.ClarificationRound)
+                .HasColumnName("clarification_round")
+                .HasDefaultValue(0)
+                .IsRequired();
+            e.Property(x => x.ClarificationDeadline).HasColumnName("clarification_deadline");
+            e.Property(x => x.ClarificationResolvedAt).HasColumnName("clarification_resolved_at");
+            e.Property(x => x.ClosureReason).HasColumnName("closure_reason").HasMaxLength(64);
+            e.Property(x => x.MissingInformationSummary)
+                .HasColumnName("missing_information_summary");
             e.Property(x => x.CreatedAt)
                 .HasColumnName("created_at")
                 .HasDefaultValueSql("now()")
@@ -125,6 +144,11 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
 
             e.HasIndex(x => new { x.ConversationId, x.CreatedAt })
                 .HasDatabaseName("ix_chat_message_2");
+            e.HasIndex(x => x.ClarificationDeadline)
+                .HasFilter(
+                    "answer_status = 'NEED_CLARIFICATION' AND clarification_resolved_at IS NULL AND clarification_deadline IS NOT NULL"
+                )
+                .HasDatabaseName("ix_chat_message_clarification_due");
 
             e.HasOne(x => x.Conversation)
                 .WithMany(c => c.Messages)
@@ -144,6 +168,33 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
                 .HasColumnName("updated_at")
                 .HasDefaultValueSql("now()")
                 .IsRequired();
+        });
+
+        // AiBillingSwitch: one row, written by admins
+        modelBuilder.Entity<AiBillingSwitch>(e =>
+        {
+            e.ToTable("ai_billing_switch", "workspace");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            e.Property(x => x.Enabled).HasColumnName("enabled").IsRequired();
+            e.Property(x => x.FreeQuotaEnabled)
+                .HasColumnName("free_quota_enabled")
+                .HasDefaultValue(false)
+                .IsRequired();
+            e.Property(x => x.InitialFreeQuota)
+                .HasColumnName("initial_free_quota")
+                .HasDefaultValue(10)
+                .IsRequired();
+            e.Property(x => x.ChatCreditCost)
+                .HasColumnName("chat_credit_cost")
+                .HasDefaultValue(1_000L)
+                .IsRequired();
+            e.Property(x => x.DraftCreditCost)
+                .HasColumnName("draft_credit_cost")
+                .HasDefaultValue(2_000L)
+                .IsRequired();
+            e.Property(x => x.UpdatedBy).HasColumnName("updated_by").IsRequired();
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
         });
 
         // AiUsage
@@ -259,6 +310,7 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
             e.Property(x => x.TemplateVersionId).HasColumnName("template_version_id");
             e.Property(x => x.Citations).HasColumnName("citations").HasColumnType("jsonb");
             e.Property(x => x.DraftAssessment).HasColumnName("draft_assessment");
+            e.Property(x => x.DraftIssues).HasColumnName("draft_issues").HasColumnType("jsonb");
             e.Property(x => x.ReviewCaseId).HasColumnName("review_case_id");
             e.Property(x => x.FileUrl).HasColumnName("file_url");
             e.Property(x => x.Content).HasColumnName("content").HasColumnType("jsonb").IsRequired();
@@ -329,6 +381,7 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
             e.Property(x => x.SourceVersionId).HasColumnName("source_version_id");
             e.Property(x => x.RequesterUserId).HasColumnName("requester_user_id");
             e.Property(x => x.RequesterEmail).HasColumnName("requester_email");
+            e.Property(x => x.ExpertEmail).HasColumnName("expert_email");
             e.Property(x => x.ExpertProfileId).HasColumnName("expert_profile_id");
             e.Property(x => x.ExpertUserId).HasColumnName("expert_user_id");
             e.Property(x => x.SlotId).HasColumnName("slot_id");
@@ -398,8 +451,8 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
             e.HasIndex(x => new { x.RequesterUserId, x.Status })
                 .HasDatabaseName("ix_review_case_6");
             e.HasIndex(x => new { x.ExpertUserId, x.Status }).HasDatabaseName("ix_review_case_7");
-            // One running case per document version and expert; a closed case frees the pair
-            e.HasIndex(x => new { x.SourceVersionId, x.ExpertProfileId })
+            // Same version booked twice at once; the per-document rule (BR-G02) locks the document when booking
+            e.HasIndex(x => x.SourceVersionId)
                 .IsUnique()
                 .HasFilter($"status IN ('{string.Join("', '", ReviewCase.OpenStatuses)}')")
                 .HasDatabaseName("ux_review_case_open");
@@ -500,6 +553,9 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
             e.Property(x => x.OpenedAt).HasColumnName("opened_at");
             e.Property(x => x.DecideBy).HasColumnName("decide_by");
             e.Property(x => x.Extended).HasColumnName("extended");
+            e.Property(x => x.ExtendedBy).HasColumnName("extended_by");
+            e.Property(x => x.ExtendedAt).HasColumnName("extended_at");
+            e.Property(x => x.ExtensionReason).HasColumnName("extension_reason");
             e.Property(x => x.OverdueAlertedAt).HasColumnName("overdue_alerted_at");
             e.Property(x => x.ExpertStatement).HasColumnName("expert_statement");
             e.Property(x => x.ExpertStatementAt).HasColumnName("expert_statement_at");
@@ -519,6 +575,34 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
                 .WithMany()
                 .HasForeignKey(x => x.ReviewCaseId)
                 .HasConstraintName("fk_review_dispute_case");
+        });
+
+        // ExpertReport: a client's report about the expert of their case, one per case
+        modelBuilder.Entity<ExpertReport>(e =>
+        {
+            e.ToTable("expert_report", "review");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.ReviewCaseId).HasColumnName("review_case_id");
+            e.Property(x => x.ExpertUserId).HasColumnName("expert_user_id");
+            e.Property(x => x.ReporterUserId).HasColumnName("reporter_user_id");
+            e.Property(x => x.Reason)
+                .HasColumnName("reason")
+                .HasMaxLength(ExpertReport.MaxReasonLength)
+                .IsRequired();
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.ClosedBy).HasColumnName("closed_by");
+            e.Property(x => x.ClosedAt).HasColumnName("closed_at");
+            e.Property(x => x.Outcome)
+                .HasColumnName("outcome")
+                .HasMaxLength(ExpertReport.MaxReasonLength);
+            e.Ignore(x => x.IsOpen);
+
+            e.HasIndex(x => x.ReviewCaseId).IsUnique().HasDatabaseName("ux_expert_report_case");
+            e.HasOne<ReviewCase>()
+                .WithMany()
+                .HasForeignKey(x => x.ReviewCaseId)
+                .HasConstraintName("fk_expert_report_case");
         });
 
         // ReviewAttachment

@@ -11,7 +11,7 @@ public sealed class Template
     public string Code { get; private set; } = default!;
     public string Name { get; private set; } = default!;
     public string? Description { get; private set; }
-    public bool IsActive { get; } = true;
+    public bool IsActive { get; private set; } = true;
     public DateTimeOffset CreatedAt { get; private set; }
 
     public ICollection<TemplateVersion> Versions { get; } = [];
@@ -35,6 +35,9 @@ public sealed class Template
         Name = Required(name, "Name");
         Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
     }
+
+    /// <summary>Shows or hides the template when users pick one; documents already drafted from it are unaffected.</summary>
+    public void SetActive(bool active) => IsActive = active;
 
     private static string Required(string? value, string field) =>
         string.IsNullOrWhiteSpace(value)

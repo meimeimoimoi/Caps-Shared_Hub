@@ -29,7 +29,7 @@
     "phoneInvalid": "Sử dụng số điện thoại Việt Nam.",
     "expertise": "Chọn ít nhất một lĩnh vực chuyên môn.",
     "cv": "Tải CV hoặc thêm liên kết CV công khai để tiếp tục.",
-    "duplicateCv": "CV này đã có trong hồ sơ. Vui lòng chọn file có nội dung khác.",
+    "duplicateCv": "File hoặc liên kết này đã có trong hồ sơ. Vui lòng chọn tài liệu có nội dung khác.",
     "file": "Không thể thêm các file đã chọn. Chọn file PDF, JPG hoặc PNG, mỗi file không quá 10 MB.",
     "confirmed": "Xác nhận thông tin hồ sơ là chính xác trước khi tiếp tục.",
     "supplement": "Thêm tài liệu hoặc nội dung giải thích."
@@ -51,6 +51,7 @@
     "emailDisposable": "Không nhận email dùng một lần. Kết quả xét duyệt sẽ gửi qua email, hãy dùng email bạn kiểm tra thường xuyên.",
     "emailDomain": "Tên miền email này không nhận được thư. Kiểm tra lại địa chỉ email.",
     "alreadyEligible": "Điều kiện tham gia của bạn đã được xác nhận; không cần nộp hồ sơ mới.",
+    "experienceBelowMinimum": "Số năm kinh nghiệm chưa đạt mức tối thiểu để nộp hồ sơ. Xem yêu cầu ở bước Hồ sơ chuyên gia.",
     "materialChange": "Hồ sơ nộp lại cần cập nhật thông tin hoặc bổ sung minh chứng mới. Xem mục cần cập nhật ở đầu trang."
   },
   "consent": "Tôi đồng ý với <terms>điều khoản và điều kiện</terms> cùng <privacy>chính sách quyền riêng tư</privacy>.",
@@ -75,6 +76,7 @@
     "saved": "Liên kết đã lưu"
   },
   "files": {
+    "retry": "Chọn lại tệp",
     "open": "Xem tài liệu",
     "openNamed": "Xem {{name}} (mở trong tab mới)",
     "opening": "Đang mở tài liệu…",
@@ -117,7 +119,7 @@
   },
   "expertise": {
     "cit": "Thuế thu nhập doanh nghiệp",
-    "finalization": "Quyết toán thuế",
+    "finalization": "Quyết toán thuế TNDN",
     "accounting": "Kế toán doanh nghiệp",
     "reporting": "Báo cáo tài chính",
     "audit": "Kiểm toán",
@@ -188,6 +190,8 @@
     "send": "Gửi thông tin bổ sung",
     "sending": "Đang gửi…",
     "saveAndReview": "Lưu và quay lại kiểm tra",
+    "done": "Xong",
+    "doneSection": "Xong phần {{section}}",
     "editShort": "Sửa",
     "editSection": "Sửa {{section}}"
   },
@@ -268,11 +272,11 @@
     "taxYears": "Số năm kinh nghiệm thuế và kế toán *",
     "highlights": "Kinh nghiệm nổi bật",
     "placeholder": "Mô tả trách nhiệm và kinh nghiệm liên quan.",
-    "minimum": "Chính sách điều kiện tham gia hiện tại yêu cầu ít nhất {{min}} năm kinh nghiệm. Bạn vẫn có thể nộp hồ sơ; người đánh giá được ủy quyền sẽ quyết định điều kiện tham gia.",
+    "minimum": "Cần ít nhất {{min}} năm kinh nghiệm để nộp hồ sơ (chính sách điều kiện tham gia hiện tại).",
     "expertise": "Lĩnh vực chuyên môn",
     "expertiseRequired": "Lĩnh vực chuyên môn *",
     "required": "Bắt buộc",
-    "expertiseNote": "Lĩnh vực chỉ để giới thiệu chuyên môn của bạn. Dịch vụ bạn cung cấp sẽ đăng ký riêng sau khi hồ sơ đạt điều kiện tham gia (Gate 1).",
+    "expertiseNote": "Lĩnh vực chỉ để giới thiệu chuyên môn của bạn. Dịch vụ bạn cung cấp sẽ đăng ký riêng sau khi hồ sơ đạt điều kiện tham gia (Gate 1). Lĩnh vực Thuế thu nhập doanh nghiệp luôn được chọn vì dịch vụ hiện chỉ làm Thuế TNDN.",
     "cv": "Hồ sơ kinh nghiệm (CV)",
     "taxAccounting": "Kinh nghiệm thuế và kế toán",
     "none": "Chưa chọn",
@@ -287,6 +291,9 @@
     "cvHelp": "CV là thông tin tự khai, giúp người đánh giá đối chiếu kinh nghiệm của bạn. Bằng chứng chuyên môn được nộp ở bước tiếp theo."
   },
   "documents": {
+    "supplementRequested": "Cần bổ sung",
+    "supplementNote": "Người đánh giá yêu cầu bổ sung: {{note}}",
+    "lockedGroup": "Nhóm này không được yêu cầu bổ sung nên đã khóa.",
     "sectionTitle": "Tài liệu chứng minh năng lực",
     "navigationTitle": "Chọn nhóm tài liệu",
     "navigationHint": "Hai nhóm bắt buộc, một nhóm tùy chọn.",
@@ -423,10 +430,11 @@
     "missing": {
       "phone": "Số điện thoại",
       "yearsExperience": "Số năm kinh nghiệm",
-      "fields": "Ít nhất một lĩnh vực chuyên môn",
+      "fields": "Lĩnh vực Thuế thu nhập doanh nghiệp",
       "cv": "File CV",
       "legalEligibility": "Minh chứng năng lực pháp lý",
-      "professionalQualification": "Chứng chỉ chuyên môn thuế"
+      "professionalQualification": "Chứng chỉ chuyên môn thuế",
+      "commitments": "Đồng ý cam kết đạo đức và bảo mật"
     },
     "stepCount": "Bước {{current}}/{{total}}",
     "stepCurrent": "Đang điền",

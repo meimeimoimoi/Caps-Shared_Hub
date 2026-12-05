@@ -47,17 +47,48 @@ export type ReviewResult =
 /** DELIVERY_ISSUE moves the case to DISPUTED; a USER_NON_RESPONSE challenge leaves it TERMINATED. */
 export type DisputeKind = 'DELIVERY_ISSUE' | 'USER_NON_RESPONSE_CHALLENGE'
 
+/** What the client gets back in each case, in VND (GET /review-cases/{id} → clientTerms; the expert gets null). */
+export interface ClientTerms {
+  latePenaltyHours: number
+  lateCancelHours: number
+  noResponseDays: number
+  lateRefund: number
+  noDeliveryRefund: number
+  noResponseRefund: number
+  /** Back if the client accepts the delivery as it stands: the late refund, or 0 */
+  acceptRefund: number
+  disputeRefund: number
+}
+
+/** What the expert receives in each case, in VND (GET /review-cases/{id} → expertTerms; the client gets null). */
+export interface ExpertTerms {
+  latePenaltyHours: number
+  lateCancelHours: number
+  noResponseDays: number
+  payout: number
+  latePayout: number
+  noResponsePayout: number
+}
+
 export interface ReviewCase {
   id: string
   /** Short code shown for a real case, whose id is a UUID */
   code?: string
   /** Comes from the API; the demo's steps that the API does not have are hidden */
   live?: boolean
+  clientTerms?: ClientTerms
   problemDescription?: string
   expectedOutcome?: string | null
   declineReason?: string
   /** The expert gave up the case after accepting it */
   expertWithdrew?: boolean
+  /** What a new request needs to book the same expert again with the same document (live cases) */
+  rebook?: {
+    expertId: string
+    service?: string
+    document: string
+    draftVersion: string
+  }
   title: string
   status: CaseStatus
   expert: { name: string; initials: string; color: string; role: string }
@@ -95,6 +126,13 @@ export interface ReviewCase {
     issue?: IssueCode
     description: string
     openedAt: string
+    /** Past the admin's decision deadline with no decision yet */
+    decisionLate?: boolean
+    /** When the admin decides by; absent in the demo data */
+    decideBy?: string
+    /** Evidence closes then, unless the admin extended */
+    statementDueBy?: string
+    extended?: boolean
     decision?: {
       outcome: Extract<SettlementRule, `RESOLVE_${string}`>
       reason: string
@@ -114,11 +152,14 @@ export interface ReviewCase {
   updatedAt?: string
 }
 
-/** How the fee was split once the case ended, in VND (GET /review-cases/{id} → settlement). */
+/** The viewer's own part of the final split, in VND: the client's refund or the expert's payout, the other null. */
 export interface SettlementAmounts {
-  clientRefund: number
-  platformFee: number
-  expertAmount: number
+  clientRefund: number | null
+  expertAmount: number | null
+  /** Rule behind the split (ReviewCase.RefundReason); null for a normal completion */
+  refundReason?: string | null
+  /** When the case reached its last status; only the case detail fills it */
+  settledAt?: string | null
 }
 
 /** A question the expert asked and the client's answer (GET /review-cases/{id} → infoRequests). */
@@ -140,6 +181,8 @@ export interface DisputeDto {
   status: 'OPEN' | 'RESOLVED' | 'WITHDRAWN'
   openedAt: string
   decideBy: string
+  /** The admin used the one extension; decideBy is the extended deadline */
+  extended: boolean
   expertStatement: string | null
   expertStatementAt: string | null
   /** The expert explains before then; the admin waits for it unless the statement came earlier */
@@ -184,6 +227,8 @@ export interface ReviewCaseDto {
   citations: string[]
   /** The AI draft under review (detail only; null for uploaded files). */
   sourceContent: Record<string, unknown> | null
+  /** Name of the file the client uploaded for review; null for a draft written in the app */
+  sourceFileName?: string | null
   /** The expert's edited copy of that draft, once delivered. */
   revisedContent: Record<string, unknown> | null
   declineReason: string | null
@@ -213,6 +258,8 @@ export interface ReviewCaseDto {
   infoRequests: InfoRequestDto[] | null
   /** The expert's extension request; null when never asked */
   extension?: ExtensionDto | null
+  clientTerms?: ClientTerms | null
+  expertTerms?: ExpertTerms | null
   updatedAt: string
   createdAt: string
 }

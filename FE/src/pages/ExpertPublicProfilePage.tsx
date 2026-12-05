@@ -1,6 +1,6 @@
 import type { ExpertBio } from '@/features/expert-bio/types'
-import { useEffect, useState, type CSSProperties } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { Trans, useTranslation } from 'react-i18next'
 import {
   Link,
   useLocation,
@@ -23,8 +23,11 @@ import {
 import { ApiError } from '@/lib/api-client'
 import { isExpertDemo } from '@/lib/expert-data-source'
 import { useAuthStore } from '@/features/auth/store/authStore'
+import { useExpertContext } from '@/features/expert-context/hooks/useExpertContext'
+import { useApprovedExpert } from '@/features/expert-context/hooks/useApprovedExpert'
 import { useFormatters } from '@/hooks/useFormatters'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { MarketplaceFrame } from '@/features/marketplace/components/MarketplaceFrame'
 import {
   AvailabilityTag,
@@ -222,6 +225,24 @@ function ServiceList({
   )
 }
 
+/** An expert cannot book their own service (the backend refuses it with CASE_SELF_REVIEW). */
+function OwnProfileGate({
+  expertId,
+  children,
+}: {
+  expertId: string
+  children: ReactNode
+}) {
+  const { t } = useTranslation('marketplace')
+  const own = useExpertContext().data?.expertId === expertId
+  if (!own) return children
+  return (
+    <button type="button" className="mk-btn mk-btn-accent mk-wide mk-btn-lg" disabled>
+      {t('profile.book.ctaOwnProfile')}
+    </button>
+  )
+}
+
 function RequestPanel({
   bio,
   picked,
@@ -241,6 +262,26 @@ function RequestPanel({
   const selected = bio.services.find((s) => s.serviceId === picked)
   const availability = bio.listing?.availability
   const open = !availability || availability.state === 'open'
+  const isExpert = useApprovedExpert({ enabled: signedIn })
+  const bookButton = selected && (
+    <button
+      type="button"
+      className="mk-btn mk-btn-accent mk-wide mk-btn-lg"
+      disabled={!open}
+      onClick={() => {
+        const request = new URLSearchParams(params)
+        request.set('expert', bio.expertId)
+        request.set('service', selected.serviceId)
+        navigate(`/cases/new?${request}`)
+      }}
+    >
+      {!open
+        ? t('profile.book.ctaUnavailable')
+        : signedIn
+          ? t('profile.book.cta')
+          : t('profile.book.ctaSignIn')}
+    </button>
+  )
 
   return (
     <aside
@@ -253,71 +294,65 @@ function RequestPanel({
         <p className="mk-muted">{t('profile.book.noServices')}</p>
       ) : (
         <>
-          <CustomSelect
-            className="mk-select mk-select-block"
-            triggerClassName="mk-select-trigger"
-            menuClassName="mk-select-menu"
-            label={t('profile.book.service')}
-            value={selected.serviceId}
-            onChange={onPick}
-            options={bio.services.map((s) => ({
-              value: s.serviceId,
-              label: text.name(s.serviceId, s.serviceName),
-            }))}
-          />
+          {/* A single service is already shown, selected, in the list beside this panel */}
+          {bio.services.length > 1 ? (
+            <CustomSelect
+              className="mk-select mk-select-block"
+              triggerClassName="mk-select-trigger"
+              menuClassName="mk-select-menu"
+              label={t('profile.book.service')}
+              value={selected.serviceId}
+              onChange={onPick}
+              options={bio.services.map((s) => ({
+                value: s.serviceId,
+                label: text.name(s.serviceId, s.serviceName),
+              }))}
+            />
+          ) : null}
 
           <div className="mk-quote">
             <span className="mk-quote-label">{t('profile.book.fee')}</span>
             <strong className="mk-quote-fee">
               {selected.price == null ? '—' : format.money(selected.price)}
             </strong>
-            <dl>
-              {selected.slaHours != null && (
-                <div>
-                  <dt>{t('profile.book.delivery')}</dt>
-                  <dd>{sla(selected.slaHours)}</dd>
-                </div>
-              )}
-              {availability && (
-                <div>
-                  <dt>{t('profile.book.response')}</dt>
-                  <dd>
-                    <AvailabilityTag availability={availability} detailed />
-                  </dd>
-                </div>
-              )}
-            </dl>
+            {(selected.slaHours != null || availability) && (
+              <dl>
+                {selected.slaHours != null && (
+                  <div>
+                    <dt>{t('profile.book.delivery')}</dt>
+                    <dd>{sla(selected.slaHours)}</dd>
+                  </div>
+                )}
+                {availability && (
+                  <div>
+                    <dt>{t('profile.book.response')}</dt>
+                    <dd>
+                      <AvailabilityTag availability={availability} detailed />
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            )}
           </div>
 
-          <button
-            type="button"
-            className="mk-btn mk-btn-accent mk-wide mk-btn-lg"
-            disabled={!open}
-            onClick={() => {
-              const request = new URLSearchParams(params)
-              request.set('expert', bio.expertId)
-              request.set('service', selected.serviceId)
-              navigate(`/cases/new?${request}`)
-            }}
-          >
-            {!open
-              ? t('profile.book.ctaUnavailable')
-              : signedIn
-                ? t('profile.book.cta')
-                : t('profile.book.ctaSignIn')}
-          </button>
+          {isExpert ? (
+            <OwnProfileGate expertId={bio.expertId}>{bookButton}</OwnProfileGate>
+          ) : (
+            bookButton
+          )}
           <p className="mk-lock">
             <Lock size={14} aria-hidden="true" />
-            {t('profile.book.lock')}
+            <span><Trans ns="marketplace" i18nKey="profile.book.lock" /></span>
           </p>
 
           <div className="mk-next">
             <h3>{t('profile.book.steps')}</h3>
             <ol>
-              <li>{t('profile.book.step1')}</li>
-              <li>{t('profile.book.step2')}</li>
-              <li>{t('profile.book.step3')}</li>
-              <li>{t('profile.book.step4')}</li>
+              {(['step1', 'step2', 'step3', 'step4'] as const).map((step) => (
+                <li key={step}>
+                  <Trans ns="marketplace" i18nKey={`profile.book.${step}`} />
+                </li>
+              ))}
             </ol>
           </div>
         </>
@@ -344,8 +379,10 @@ function Profile({ bio, initial }: { bio: ExpertBio; initial: string | null }) {
       <main className="mk-work" id="mk-profile" tabIndex={-1}>
         <div className="wrap mk-profile">
           <div className="mk-profile-body">
-            {(bio.bio || bio.highlights.length > 0) && (
-              <section aria-labelledby="mk-about">
+            {(bio.bio ||
+              bio.highlights.length > 0 ||
+              bio.expertise.length > 0) && (
+              <section className="mk-about" aria-labelledby="mk-about">
                 <h2 id="mk-about">{t('profile.about')}</h2>
                 {bio.bio && <p className="mk-prose">{bio.bio}</p>}
                 {bio.highlights.length > 0 && (
@@ -358,29 +395,34 @@ function Profile({ bio, initial }: { bio: ExpertBio; initial: string | null }) {
                     ))}
                   </ul>
                 )}
+                {bio.expertise.length > 0 && (
+                  <div className="mk-about-topics">
+                    <h3 id="mk-topics">{t('profile.topics')}</h3>
+                    <ul className="mk-topics" aria-labelledby="mk-topics">
+                      {bio.expertise.map((item) => (
+                        <li key={item}>{fieldLabel(item)}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </section>
             )}
 
             <section aria-labelledby="mk-services">
-              <h2 id="mk-services">{t('profile.servicesTitle')}</h2>
-              <p className="mk-muted">{t('profile.servicesLead')}</p>
+              <div className="mk-section-title">
+                <h2 id="mk-services">{t('profile.servicesTitle')}</h2>
+                <HelpTip label={t('profile.servicesTitle')}>
+                  {t('profile.servicesLead')}
+                </HelpTip>
+              </div>
               <ServiceList bio={bio} picked={picked} onPick={setPicked} />
             </section>
           </div>
 
-          {/* Lưới 2 hàng: cột chính và khung gửi yêu cầu chung hàng 1 nên đáy luôn thẳng nhau;
-              thẻ chủ đề ở hàng 2 cột phụ */}
-          <RequestPanel bio={bio} picked={picked} onPick={setPicked} />
-          {bio.expertise.length > 0 && (
-            <section className="mk-side-card" aria-labelledby="mk-topics">
-              <h2 id="mk-topics">{t('profile.topics')}</h2>
-              <ul className="mk-topics">
-                {bio.expertise.map((item) => (
-                  <li key={item}>{fieldLabel(item)}</li>
-                ))}
-              </ul>
-            </section>
-          )}
+          {/* Sticky side column: the request panel follows the reader while they compare services */}
+          <div className="mk-profile-side">
+            <RequestPanel bio={bio} picked={picked} onPick={setPicked} />
+          </div>
         </div>
       </main>
     </>
@@ -500,6 +542,7 @@ function ProfileMissing({
 
 export default function ExpertPublicProfilePage() {
   const { t } = useTranslation('marketplace')
+  const { t: tc } = useTranslation('common')
   const { expertId } = useParams()
   const { hash } = useLocation()
   const [params] = useSearchParams()
@@ -508,11 +551,13 @@ export default function ExpertPublicProfilePage() {
 
   useEffect(() => {
     const previous = document.title
-    document.title = `${bio?.displayName ?? t('profile.back')} | Shared Hub`
+    document.title = tc('pageTitle', {
+      page: bio?.displayName ?? t('profile.back'),
+    })
     return () => {
       document.title = previous
     }
-  }, [bio, t])
+  }, [bio, t, tc])
 
   // ScrollRestoration already went to the top; the request panel only exists once data arrives, so scroll to #hash here.
   useEffect(() => {

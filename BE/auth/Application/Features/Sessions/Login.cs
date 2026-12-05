@@ -18,7 +18,8 @@ public sealed class LoginHandler(
     ISessionIssuer sessions,
     IUnitOfWork unitOfWork,
     AuthOptions options,
-    TimeProvider clock
+    TimeProvider clock,
+    IAccountEmailQueue emailQueue
 ) : ICommandHandler<LoginCommand, SessionResult>
 {
     public async Task<SessionResult> HandleAsync(LoginCommand command, CancellationToken ct)
@@ -32,7 +33,6 @@ public sealed class LoginHandler(
         var now = clock.GetUtcNow();
         await using var tx = await unitOfWork.BeginTransactionAsync(ct);
         var user = await users.GetLockedAsync(id.Value, ct);
-        user.EnsureCanSignIn();
         if (user.IsLockedOut(now))
             throw AuthErrors.InvalidCredentials();
         if (user.PasswordHash is null)
@@ -53,6 +53,14 @@ public sealed class LoginHandler(
             await unitOfWork.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
             throw AuthErrors.InvalidCredentials();
+        }
+        // Like Google and Meta: only the right password learns of the lock (a wrong one gets the generic error above)
+        if (user.IsSuspended)
+        {
+            await emailQueue.QueueAppealAsync(user, onlyIfMissing: true, ct);
+            await unitOfWork.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            throw AuthErrors.AccountSuspended();
         }
         user.RecordSuccessfulLogin(
             result == PasswordCheck.SuccessRehashNeeded ? hasher.Hash(command.Password) : null

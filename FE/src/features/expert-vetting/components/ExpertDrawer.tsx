@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next'
 import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 import { APPLICATION_STATUS, SERVICE_STATUS } from '@/lib/constants'
 import { Modal } from '@/components/ui/feedback/modal'
 import { Pagination } from '@/components/ui/navigation/pagination'
@@ -78,12 +77,6 @@ export function ExpertDrawer({
       onClose={onClose}
       footer={
         <>
-          <Link
-            to={`/admin/experts/${e.applicationId ?? e.id}`}
-            className="btn btn-press btn-secondary no-underline"
-          >
-            {t('experts.drawer.viewApplication')}
-          </Link>
           {e.serviceStatus !== 'SUSPENDED' && (
             <button
               type="button"
@@ -210,13 +203,9 @@ export function ExpertDrawer({
               },
               {
                 label: t('experts.drawer.application'),
+                // Gate 1 belongs to Authorized Reviewers, so admins see the id without a link
                 value: (
-                  <Link
-                    to={`/admin/experts/${e.applicationId ?? e.id}`}
-                    className="text-accent-text num text-xs underline underline-offset-4 hover:no-underline"
-                  >
-                    {e.applicationId ?? e.id}
-                  </Link>
+                  <span className="num text-xs">{e.applicationId ?? e.id}</span>
                 ),
               },
             ]}

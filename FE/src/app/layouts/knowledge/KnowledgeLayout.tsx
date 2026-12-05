@@ -6,6 +6,7 @@ import {
   LayoutTemplate,
   ListChecks,
   Rss,
+  Scale,
   UserRound,
 } from 'lucide-react'
 import { useDialogMotion } from '@/components/ui/motion'
@@ -20,7 +21,13 @@ import { type ShellNotification } from '../NotificationBell'
 interface KnowledgeLayoutProps {
   /** Mục sidebar đang mở */
   section:
-    'overview' | 'queue' | 'sources' | 'documents' | 'templates' | 'account'
+    | 'overview'
+    | 'queue'
+    | 'sources'
+    | 'documents'
+    | 'legalSources'
+    | 'templates'
+    | 'account'
   queueCount: number
   notifications?: ShellNotification[]
   breadcrumb: ReactNode
@@ -82,9 +89,16 @@ export function KnowledgeLayout({
         {
           id: 'documents',
           to: '/knowledge/documents',
-          label: 'Tất cả văn bản',
+          label: 'Phiên bản trong kho',
           icon: <BookOpen size={18} />,
           active: section === 'documents',
+        },
+        {
+          id: 'legalSources',
+          to: '/knowledge/legal-sources',
+          label: 'Văn bản pháp luật',
+          icon: <Scale size={18} />,
+          active: section === 'legalSources',
         },
         {
           id: 'sources',
@@ -103,7 +117,7 @@ export function KnowledgeLayout({
           id: 'templates',
           // Màn quản lý của Knowledge Admin; /drafts/templates là màn chọn mẫu của người soạn nháp
           to: '/knowledge/templates',
-          label: 'Template',
+          label: 'Mẫu văn bản',
           icon: <LayoutTemplate size={18} />,
           active: section === 'templates',
         },
@@ -147,6 +161,7 @@ export function KnowledgeLayout({
         <AppSidebar
           groups={groups}
           navigationLabel="Kho tri thức"
+          homeHref="/knowledge"
           collapsed={!expanded}
           onToggleCollapse={() => setExpanded((v) => !v)}
         />
@@ -160,6 +175,7 @@ export function KnowledgeLayout({
         <AppSidebar
           groups={groups}
           navigationLabel="Kho tri thức"
+          homeHref="/knowledge"
           onNavigate={closeDrawer}
           onClose={closeDrawer}
         />
@@ -202,7 +218,7 @@ export function KnowledgeLayout({
         />
         <main
           id="knowledge-main"
-          className="px-4 py-12 md:px-6 lg:px-8"
+          className="px-4 pt-6 pb-12 md:px-6 md:pt-8 lg:px-8"
         >
           {children}
         </main>

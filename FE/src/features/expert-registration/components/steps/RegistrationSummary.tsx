@@ -3,7 +3,9 @@ import { useState } from 'react'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { applicationApi, evidenceCode } from '../../api/applicationApi'
 import { formatVietnamPhone } from '@/lib/validation/vietnamPhone'
+import { formControlClassName as inputCls } from '@/components/ui/forms/form-control'
 import {
+  Check,
   CircleCheck,
   FileText,
   FileImage,
@@ -17,6 +19,8 @@ import {
   criterionKey,
   DECLARED_CRITERIA,
   expertiseKey,
+  expertiseOptions,
+  requiredExpertise,
 } from '../../constants'
 import { DOCUMENTS_STEP, PROFILE_STEP } from '../../constants'
 
@@ -32,7 +36,12 @@ export interface RegistrationSummaryProps {
   conductAgreed?: boolean
   /** Opens the wizard step that holds a section (profile or documents); omitted when read-only */
   onEditStep?: (step: number) => void
+  /** Given with onToggleField: the personal and experience sections are edited in place (auto-saved) */
+  onUpdate?: (key: keyof Profile, value: string) => void
+  onToggleField?: (field: string) => void
 }
+
+type InlineSection = 'personal' | 'experience'
 
 export function RegistrationSummary({
   profile,
@@ -42,10 +51,14 @@ export function RegistrationSummary({
   requiredEvidence,
   conductAgreed,
   onEditStep,
+  onUpdate,
+  onToggleField,
 }: RegistrationSummaryProps) {
   const { t } = useTranslation('expertRegistration')
   const format = useFormatters()
   const [openingId, setOpeningId] = useState<string | null>(null)
+  const [editing, setEditing] = useState<InlineSection | null>(null)
+  const inline = !!onUpdate && !!onToggleField
   const [fileError, setFileError] = useState<{
     id: string
     message: string
@@ -109,17 +122,63 @@ export function RegistrationSummary({
     }
   }
 
-  const editButton = (target: number, section: string) =>
-    onEditStep && (
-      <button
-        type="button"
-        className="expert-summary-edit"
-        onClick={() => onEditStep(target)}
-        aria-label={t('actions.editSection', { section })}
-      >
-        <PencilLine size={14} aria-hidden="true" />
-        {t('actions.editShort')}
-      </button>
+  // Personal and experience details are edited right here (auto-saved); documents still open their step
+  const editButton = (target: number, section: string, inlineSection?: InlineSection) => {
+    if (inline && inlineSection) {
+      const open = editing === inlineSection
+      return (
+        <button
+          type="button"
+          className="expert-summary-edit"
+          aria-expanded={open}
+          onClick={() => setEditing(open ? null : inlineSection)}
+          aria-label={t(open ? 'actions.doneSection' : 'actions.editSection', { section })}
+        >
+          {open ? <Check size={14} aria-hidden="true" /> : <PencilLine size={14} aria-hidden="true" />}
+          {t(open ? 'actions.done' : 'actions.editShort')}
+        </button>
+      )
+    }
+    return (
+      onEditStep && (
+        <button
+          type="button"
+          className="expert-summary-edit"
+          onClick={() => onEditStep(target)}
+          aria-label={t('actions.editSection', { section })}
+        >
+          <PencilLine size={14} aria-hidden="true" />
+          {t('actions.editShort')}
+        </button>
+      )
+    )
+  }
+  const field = (
+    key: keyof Profile,
+    label: string,
+    opts: { type?: string; required?: boolean; multiline?: boolean; maxLength?: number } = {}
+  ) =>
+    opts.multiline ? (
+      <textarea
+        name={key}
+        aria-label={label}
+        rows={3}
+        maxLength={opts.maxLength}
+        value={profile[key] as string}
+        onChange={(e) => onUpdate!(key, e.target.value)}
+        className={`${inputCls} min-h-[80px] w-full resize-y`}
+      />
+    ) : (
+      <input
+        name={key}
+        aria-label={label}
+        type={opts.type ?? 'text'}
+        required={opts.required}
+        {...(opts.type === 'number' ? { min: 0, max: 80 } : {})}
+        value={profile[key] as string}
+        onChange={(e) => onUpdate!(key, e.target.value)}
+        className={`${inputCls} w-full`}
+      />
     )
 
   return (
@@ -128,7 +187,7 @@ export function RegistrationSummary({
       <section className="expert-pro-section">
         <div className="expert-pro-section-header">
           <h3 className="expert-pro-section-title">{t('personal.heading')}</h3>
-          {editButton(PROFILE_STEP, t('personal.heading'))}
+          {editButton(PROFILE_STEP, t('personal.heading'), 'personal')}
         </div>
 
         {avatarPreview && (
@@ -140,18 +199,17 @@ export function RegistrationSummary({
         )}
 
         <dl className="expert-review-details">
-          {[
-            ['fields.fullName', profile.name],
-            ['fields.email', profile.email],
-            ['fields.phone', formatVietnamPhone(profile.phone)],
+          {(
             [
-              'fields.birth',
-              profile.birth ? format.dateOnly(profile.birth) : '',
-            ],
-            ['fields.title', profile.title],
-            ['fields.location', profile.location],
-            ['fields.introduction', profile.bio],
-          ].map(([k, v]) => (
+              ['fields.fullName', profile.name, 'name'],
+              ['fields.email', profile.email],
+              ['fields.phone', formatVietnamPhone(profile.phone), 'phone'],
+              ['fields.birth', profile.birth ? format.dateOnly(profile.birth) : '', 'birth'],
+              ['fields.title', profile.title, 'title'],
+              ['fields.location', profile.location, 'location'],
+              ['fields.introduction', profile.bio, 'bio'],
+            ] as [string, string, (keyof Profile)?][]
+          ).map(([k, v, key]) => (
             <div key={k} className="expert-review-detail">
               <dt className="expert-review-label">
                 {t(
@@ -166,11 +224,18 @@ export function RegistrationSummary({
                 )}
               </dt>
               <dd className="text-ex-ink m-0 text-[14.5px] font-medium whitespace-pre-wrap">
-                {v || (
-                  <span className="text-text-muted font-normal italic">
-                    {t('experience.missing')}
-                  </span>
-                )}
+                {editing === 'personal' && key
+                  ? field(key, t(k as 'fields.fullName'), {
+                      required: key === 'name' || key === 'phone',
+                      type: key === 'phone' ? 'tel' : key === 'birth' ? 'date' : undefined,
+                      multiline: key === 'bio',
+                      maxLength: key === 'bio' ? 1000 : undefined,
+                    })
+                  : v || (
+                      <span className="text-text-muted font-normal italic">
+                        {t('experience.missing')}
+                      </span>
+                    )}
               </dd>
             </div>
           ))}
@@ -185,7 +250,7 @@ export function RegistrationSummary({
             <h3 className="expert-pro-section-title">
               {t('experience.heading')}
             </h3>
-            {editButton(PROFILE_STEP, t('experience.heading'))}
+            {editButton(PROFILE_STEP, t('experience.heading'), 'experience')}
           </div>
 
           <dl className="expert-review-details">
@@ -194,11 +259,13 @@ export function RegistrationSummary({
                 {t('experience.taxAccounting')}
               </dt>
               <dd className="text-ex-ink m-0 text-[14.5px] font-medium">
-                {t('counts.years', {
-                  years: profile.years
-                    ? format.number(Number(profile.years))
-                    : '—',
-                })}
+                {editing === 'experience'
+                  ? field('years', t('experience.taxAccounting'), { type: 'number', required: true })
+                  : t('counts.years', {
+                      years: profile.years
+                        ? format.number(Number(profile.years))
+                        : '—',
+                    })}
               </dd>
             </div>
             <div className="expert-review-detail">
@@ -206,7 +273,22 @@ export function RegistrationSummary({
                 {t('experience.expertise')}
               </dt>
               <dd className="text-ex-ink m-0 text-[14.5px] font-medium">
-                {fields.length > 0 ? (
+                {editing === 'experience' ? (
+                  <span className="flex flex-wrap gap-x-4 gap-y-2">
+                    {expertiseOptions.map((option) => (
+                      <label key={option} className="flex cursor-pointer items-center gap-1.5 text-[13.5px]">
+                        <input
+                          type="checkbox"
+                          className="expert-custom-checkbox"
+                          checked={fields.includes(option)}
+                          disabled={option === requiredExpertise}
+                          onChange={() => onToggleField!(option)}
+                        />
+                        {t(expertiseKey(option)!)}
+                      </label>
+                    ))}
+                  </span>
+                ) : fields.length > 0 ? (
                   <span className="expert-review-tags">
                     {fields.map((field) => (
                       <span key={field}>
@@ -226,11 +308,13 @@ export function RegistrationSummary({
                 {t('experience.highlights')}
               </dt>
               <dd className="text-ex-ink m-0 text-[14.5px] font-medium whitespace-pre-wrap">
-                {profile.highlights || (
-                  <span className="text-text-muted font-normal italic">
-                    {t('experience.missing')}
-                  </span>
-                )}
+                {editing === 'experience'
+                  ? field('highlights', t('experience.highlights'), { multiline: true })
+                  : profile.highlights || (
+                      <span className="text-text-muted font-normal italic">
+                        {t('experience.missing')}
+                      </span>
+                    )}
               </dd>
             </div>
           </dl>

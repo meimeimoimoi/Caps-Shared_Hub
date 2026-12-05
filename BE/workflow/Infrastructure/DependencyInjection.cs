@@ -1,7 +1,7 @@
+using Caps.Common.Domain;
 using Caps.Common.Persistence;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.Abstractions.Documents;
-using Caps.Workflow.Domain.Review;
 using Caps.Workflow.Infrastructure.Clients;
 using Caps.Workflow.Infrastructure.Documents;
 using Caps.Workflow.Infrastructure.Integrations;
@@ -39,17 +39,21 @@ public static class DependencyInjection
             )
         );
         services.AddScoped<IReviewCaseRepository, ReviewCaseRepository>();
+        services.AddScoped<IReviewCaseLookup, ReviewCaseRepository>();
         services.AddScoped<ICaseMessageRepository, CaseMessageRepository>();
         services.AddScoped<ICaseReadMarkerRepository, CaseReadMarkerRepository>();
         services.AddScoped<IConversationRepository, ConversationRepository>();
         services.AddScoped<IChatMessageRepository, ChatMessageRepository>();
         services.AddScoped<IAiQuotaRepository, AiQuotaRepository>();
+        services.AddScoped<IAiBillingSwitchRepository, AiBillingSwitchRepository>();
         services.AddScoped<IAiUsageRepository, AiUsageRepository>();
         services.AddScoped<IDocumentRepository, DocumentRepository>();
         services.AddScoped<IDocumentVersionRepository, DocumentVersionRepository>();
+        services.AddScoped<IDocumentDeletion, DocumentDeletion>();
         services.AddScoped<IInputSnapshotRepository, InputSnapshotRepository>();
         services.AddScoped<IInfoRequestRepository, InfoRequestRepository>();
         services.AddScoped<IReviewDisputeRepository, ReviewDisputeRepository>();
+        services.AddScoped<IExpertReportRepository, ExpertReportRepository>();
         services.AddScoped<IReviewAttachmentRepository, ReviewAttachmentRepository>();
         services.AddSingleton<IObjectStorage, S3ObjectStorage>();
         services.AddSingleton<IDocumentFileExporter, DocumentFileExporter>();
@@ -71,10 +75,13 @@ public static class DependencyInjection
         // Python AI drafting HTTP client
         var aiServiceBaseUrl = configuration["Services:AiService"] ?? "http://ai-service:8000";
         var aiInternalKey = configuration["Services:AiServiceInternalKey"];
+        var aiTimeoutSeconds = configuration.GetValue("Services:AiServiceTimeoutSeconds", 120);
         services.AddHttpClient<IAiDraftingClient, AiDraftingClient>(client =>
         {
             client.BaseAddress = new Uri(aiServiceBaseUrl);
-            client.Timeout = TimeSpan.FromSeconds(85);
+            // Longer than the AI service's own draft limit (DRAFT_REQUEST_TIMEOUT_SECONDS), so its answer or
+            // its timeout reaches the user instead of this client giving up first
+            client.Timeout = TimeSpan.FromSeconds(aiTimeoutSeconds);
             if (!string.IsNullOrWhiteSpace(aiInternalKey))
             {
                 client.DefaultRequestHeaders.Add(ServiceCalls.KeyHeader, aiInternalKey);
@@ -98,11 +105,14 @@ public static class DependencyInjection
         services.AddScoped<IExpertOfferings>(sp => sp.GetRequiredService<ExpertServiceClient>());
         services.AddScoped<IExpertSlots>(sp => sp.GetRequiredService<ExpertServiceClient>());
         services.AddScoped<IExpertRatings>(sp => sp.GetRequiredService<ExpertServiceClient>());
+        services.AddScoped<IExpertContacts>(sp => sp.GetRequiredService<ExpertServiceClient>());
         services.AddHttpClient<BillingServiceClient>(http => Link(http, config, "Billing"));
         services.AddScoped<IEscrows>(sp => sp.GetRequiredService<BillingServiceClient>());
+        services.AddScoped<ICaseFeePayments>(sp => sp.GetRequiredService<BillingServiceClient>());
         services.AddScoped<IAiCredits>(sp => sp.GetRequiredService<BillingServiceClient>());
-        // The expiry job refunds and settles through these links
+        // The expiry jobs refund and settle through these links
         services.AddHostedService<ReviewCaseExpiryJob>();
+        services.AddHostedService<ChatClarificationExpiryJob>();
         return services;
     }
 

@@ -212,7 +212,7 @@ export interface ReviewClaim {
 
 /** One change of a review's claim: CLAIM with a previous holder means that holder's claim had expired */
 export interface ReviewClaimEvent {
-  action: 'CLAIM' | 'RELEASE' | 'REASSIGN'
+  action: 'CLAIM' | 'ASSIGN' | 'RELEASE' | 'REASSIGN'
   actorUserId: string
   actorEmail: string | null
   holderUserId: string | null
@@ -421,7 +421,7 @@ export interface Expert {
 /** One review case that counted against the expert */
 export interface ExpertViolation {
   reviewCaseId: string
-  kind: 'LATE' | 'WITHDREW' | 'NO_DELIVERY'
+  kind: 'LATE' | 'WITHDREW' | 'DISPUTE_UPHELD' | 'NO_DELIVERY'
   points: number
   occurredAt: string
   /** Still counts: within the window and not excused */
@@ -450,6 +450,8 @@ export interface ExcuseRequest {
   expertName: string | null
   expertEmail: string | null
   violation: ExpertViolation
+  /** Excuses this expert still has within the window; 0 means the request can only be declined */
+  excusesLeft: number
 }
 
 export interface ExpertViolations {

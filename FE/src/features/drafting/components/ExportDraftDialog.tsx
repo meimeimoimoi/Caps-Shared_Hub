@@ -1,8 +1,11 @@
 import { DraftUiError } from '@/features/drafting/utils/DraftUiError'
 import { useDraftPresentation } from '@/features/drafting/hooks/useDraftPresentation'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { FileDown, CircleAlert } from 'lucide-react'
+import { CustomSelect } from '@/components/ui/forms/custom-select'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Modal } from '@/components/ui/feedback/modal'
 import { ApiError } from '@/lib/api-client'
 import { draftApi } from '../api/draftApi'
@@ -18,7 +21,7 @@ export function ExportDraftDialog({
   draft,
   open,
   onClose,
-  resumeExportId,
+  resumeExportId: resumeFromUrl,
 }: {
   draft: DraftVersion
   open: boolean
@@ -36,6 +39,9 @@ export function ExportDraftDialog({
   const [downloadError, setDownloadError] = useState<Error | null>(null)
   const [downloadStarted, setDownloadStarted] = useState(false)
   const [clock, setClock] = useState(() => Date.now())
+  // Set once the user asks for another file, so the export named in the URL stops taking over
+  const [startedOver, setStartedOver] = useState(false)
+  const resumeExportId = startedOver ? undefined : resumeFromUrl
   const exportKey = useRef(crypto.randomUUID())
   const failedDownload = useRef(false)
   const quote = useQuery({
@@ -91,13 +97,15 @@ export function ExportDraftDialog({
     Date.parse(quote.data.expiresAt) <= Math.max(clock, quote.dataUpdatedAt)
   )
   const busy = submit.isPending || reconcile.isPending
-  function download() {
+  /** Saves the artifact; true when the browser download was started */
+  function download(target: ExportResult | null | undefined = currentResult) {
+    const currentResult = target
     if (
       !currentResult ||
       currentResult.status !== 'SUCCEEDED' ||
       currentResult.draftVersionId !== draft.id
     )
-      return
+      return false
     try {
       if (
         ctx.scenario === 'artifact-download-failed' &&
@@ -110,7 +118,10 @@ export function ExportDraftDialog({
       }
       const link = document.createElement('a')
       let objectUrl: string | undefined
-      if (currentResult.text !== undefined) {
+      if (currentResult.blob !== undefined) {
+        objectUrl = URL.createObjectURL(currentResult.blob)
+        link.href = objectUrl
+      } else if (currentResult.text !== undefined) {
         objectUrl = URL.createObjectURL(
           new Blob([currentResult.text], { type: 'text/plain;charset=utf-8' })
         )
@@ -123,7 +134,7 @@ export function ExportDraftDialog({
           )
         link.href = url
       }
-      link.download = currentResult.filename ?? 'shared-hub-draft.txt'
+      link.download = currentResult.filename ?? 'shared-hub-draft.pdf'
       link.rel = 'noopener noreferrer'
       document.body.append(link)
       link.click()
@@ -131,11 +142,31 @@ export function ExportDraftDialog({
       if (objectUrl) setTimeout(() => URL.revokeObjectURL(objectUrl!), 1000)
       setDownloadError(null)
       setDownloadStarted(true)
+      return true
     } catch (error) {
       setDownloadError(
         error instanceof Error ? error : new DraftUiError('downloadFailed')
       )
+      return false
     }
+  }
+  // One step: confirming exports and downloads right away, then closes.
+  // The result view below stays only as a fallback (pending billing or a failed download).
+  const exportAndDownload = (output: ExportResult) => {
+    setResult(output)
+    if (download(output)) onClose()
+  }
+  /** Back to the format step for a new export; the earlier file stays retrievable */
+  const startOver = () => {
+    setResult(null)
+    setDownloadStarted(false)
+    setDownloadError(null)
+    setAcknowledged(false)
+    setStartedOver(true)
+    exportKey.current = crypto.randomUUID()
+    submit.reset()
+    reconcile.reset()
+    void quote.refetch()
   }
   if (!open) return null
   const wrongVersion =
@@ -143,34 +174,36 @@ export function ExportDraftDialog({
   return (
     <Modal
       title={t('exportDialogTitle', { version: display.number(draft.version) })}
+      titleAddon={
+        <HelpTip label={t('exportDraft')}>{t('exportDraftHelp')}</HelpTip>
+      }
+      bodyClassName="[&_:focus-visible]:!outline-none [&_:focus-visible]:!ring-0 [&_button:focus-visible]:bg-accent-soft"
       closeLabel={t('closeExportDialog')}
-      description={t('referencesDescription', {
-        snapshot: draft.snapshotId,
-        template: draft.templateVersionId,
-      })}
       preventClose={busy}
       onClose={onClose}
       footer={
         <>
-          <DraftButton secondary disabled={busy} onClick={onClose}>
-            {t('close')}
-          </DraftButton>
           {currentResult && !wrongVersion ? (
             currentResult.status === 'PENDING_RECONCILIATION' ? (
               <DraftButton
                 disabled={busy}
                 onClick={() =>
-                  reconcile.mutate(undefined, { onSuccess: setResult })
+                  reconcile.mutate(undefined, { onSuccess: exportAndDownload })
                 }
               >
                 {t('checkTransactionStatus')}
               </DraftButton>
             ) : (
-              <DraftButton disabled={busy} onClick={download}>
+              <>
+                <DraftButton secondary disabled={busy} onClick={startOver}>
+                  {t('exportAnotherFile')}
+                </DraftButton>
+                <DraftButton disabled={busy} onClick={() => download()}>
                 {downloadStarted
                   ? t('downloadArtifactAgain')
                   : t('downloadArtifact')}
-              </DraftButton>
+                </DraftButton>
+              </>
             )
           ) : (
             !resumeExportId && (
@@ -184,7 +217,7 @@ export function ExportDraftDialog({
                   quote.data?.draftVersionId !== draft.id
                 }
                 onClick={() =>
-                  submit.mutate(undefined, { onSuccess: setResult })
+                  submit.mutate(undefined, { onSuccess: exportAndDownload })
                 }
               >
                 {submit.isPending ? t('exporting') : t('confirmExport')}
@@ -194,9 +227,27 @@ export function ExportDraftDialog({
         </>
       }
     >
-      <p className="rounded-control bg-sunken mt-5 p-4 text-sm">
-        {t('disclaimer')} {t('freeDraftExport')}
-      </p>
+      <div className="border-border mt-5 flex items-center gap-3 border-b pb-5">
+        <span
+          className="bg-accent-soft text-accent-text inline-flex size-10 shrink-0 items-center justify-center rounded-xl"
+          aria-hidden="true"
+        >
+          <FileDown size={20} />
+        </span>
+        <h3 className="text-fg-strong min-w-0 flex-1 text-sm leading-6 font-semibold break-words">
+          {draft.title}
+        </h3>
+        {/* Price as a quiet pill; the full sentence is kept for screen readers */}
+        {!isDraftMock && (
+          <span
+            title={t('freeDraftExport')}
+            className="bg-success-soft text-success shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold"
+          >
+            {t('exportFree')}
+            <span className="sr-only">. {t('freeDraftExport')}</span>
+          </span>
+        )}
+      </div>
       {wrongVersion ? (
         <DraftError
           error={
@@ -207,14 +258,16 @@ export function ExportDraftDialog({
         />
       ) : currentResult ? (
         <div className="mt-5 space-y-3">
-          <p role="status" className="rounded-control bg-sunken p-4 text-sm">
-            {isDraftMock
-              ? display.demoCopy(currentResult.message)
-              : t('freeDraftExport')}
-          </p>
-          <p className="text-caption text-fg-muted break-all">
-            {t('artifactReference', { id: currentResult.id })}
-          </p>
+          {isDraftMock && currentResult.message && (
+            <p role="status" className="rounded-control bg-sunken p-4 text-sm">
+              {display.demoCopy(currentResult.message)}
+            </p>
+          )}
+          {currentResult.filename && (
+            <p className="text-fg-strong text-sm font-medium break-all">
+              {currentResult.filename}
+            </p>
+          )}
           {downloadStarted && (
             <p role="status" className="text-success text-sm">
               {t('downloadRequestedYouCanRetrieveThisSameArtifactAgain')}
@@ -243,34 +296,39 @@ export function ExportDraftDialog({
             </div>
           ) : (
             <div className="mt-5 space-y-4">
-              <p className="text-sm">
-                {isDraftMock
-                  ? display.demoCopy(quote.data?.description)
-                  : t('freeDraftExport')}
-              </p>
+              {isDraftMock && quote.data?.description && (
+                <p className="text-fg-muted text-sm">
+                  {display.demoCopy(quote.data.description)}
+                </p>
+              )}
               {!quote.data?.eligibility.allowed && (
                 <p role="alert" className="text-danger text-sm">
                   {display.demoCopy(quote.data?.eligibility.reason) ||
                     t('exportIsUnavailable')}
                 </p>
               )}
-              <label className="block text-sm font-medium">
-                {t('format')}
-                <select
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-sm font-medium">
+                  <span>{t('format')}</span>
+                  <HelpTip label={t('format')}>{t('exportFormatHelp')}</HelpTip>
+                </div>
+                <CustomSelect
                   value={selectedFormat}
-                  onChange={(event) => setFormat(event.target.value)}
+                  onChange={setFormat}
                   disabled={busy}
-                  className="rounded-control border-border-control bg-paper mt-2 min-h-11 w-full border px-3"
-                >
-                  {quote.data?.formats.map((value) => (
-                    <option key={value} value={value}>
-                      {value === 'txt'
+                  label={t('format')}
+                  options={(quote.data?.formats ?? []).map((value) => ({
+                    value,
+                    label:
+                      value === 'txt'
                         ? t(isDraftMock ? 'txtDemoTextFile' : 'txtTextFile')
-                        : value.toUpperCase()}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                        : value.toUpperCase(),
+                  }))}
+                  className="text-sm [&>span]:sr-only"
+                  triggerClassName="shadow-none focus-visible:ring-0 focus-visible:!outline-none"
+                  inlineMenu
+                />
+              </div>
               {expired && (
                 <p role="alert" className="text-danger text-sm">
                   {t('thisQuoteHasExpiredReloadItAndConfirmTheNewConditions')}
@@ -292,20 +350,37 @@ export function ExportDraftDialog({
                     {t('reloadQuote')}
                   </DraftButton>
                 )}
-              <label className="flex items-start gap-3 text-sm">
-                <input
-                  type="checkbox"
-                  checked={acknowledged}
-                  disabled={busy}
-                  className="accent-accent mt-1 size-5 shrink-0"
-                  onChange={(event) => setAcknowledged(event.target.checked)}
-                />
-                <span>
-                  {t(
-                    'iUnderstandThisIsAnAiassistedDraftAndIHaveReadTheExportConditionsForThisVersion'
-                  )}
-                </span>
-              </label>
+              <div className="bg-accent-soft rounded-xl p-4">
+                <div className="text-accent-text mb-3 flex items-center gap-2 text-sm font-semibold">
+                  <CircleAlert
+                    size={17}
+                    className="shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{t('exportUnverifiedDraft')}</span>
+                  <HelpTip label={t('exportUnverifiedDraft')}>
+                    {t('disclaimer')}
+                  </HelpTip>
+                </div>
+                <label className="text-fg flex cursor-pointer items-center gap-3 text-sm leading-6">
+                  <input
+                    type="checkbox"
+                    checked={acknowledged}
+                    disabled={busy}
+                    className="app-custom-checkbox shrink-0 focus-visible:!outline-none"
+                    onChange={(event) => setAcknowledged(event.target.checked)}
+                  />
+                  <span>
+                    <Trans
+                      t={t}
+                      i18nKey="exportAcknowledge"
+                      components={{
+                        b: <strong className="text-fg-strong font-semibold" />,
+                      }}
+                    />
+                  </span>
+                </label>
+              </div>
             </div>
           )}
         </>

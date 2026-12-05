@@ -1,5 +1,8 @@
 using Caps.Billing.Api.DTOs.Requests;
+using Caps.Billing.Application.DTOs.Responses;
 using Caps.Billing.Application.Features.Escrows;
+using Caps.Billing.Application.Features.Payments;
+using Caps.Common.Api;
 using Caps.Common.Application;
 using Caps.Common.Security;
 using Microsoft.AspNetCore.Mvc;
@@ -28,6 +31,22 @@ public sealed class InternalEscrowsController : ControllerBase
     {
         await handler.HandleAsync(r.ToCommand(reviewCaseId), ct);
         return NoContent();
+    }
+
+    /// <summary>Creates a PayOS payment link for the case fee; once paid, billing holds it in escrow itself.</summary>
+    /// <response code="200">The payment link (checkoutUrl, qrCode).</response>
+    /// <response code="401">INTERNAL_KEY_INVALID.</response>
+    /// <response code="503">PAYMENT_UNAVAILABLE.</response>
+    [HttpPost("payment")]
+    public async Task<IActionResult> CreatePayment(
+        Guid reviewCaseId,
+        CreateCaseFeePaymentRequest r,
+        [FromServices] ICommandHandler<CreateTopupCommand, TopupResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var payment = await handler.HandleAsync(r.ToCommand(reviewCaseId), ct);
+        return Ok(ApiResponse<TopupResponse>.Ok(payment));
     }
 
     /// <summary>Returns the whole fee to the client; repeating succeeds.</summary>

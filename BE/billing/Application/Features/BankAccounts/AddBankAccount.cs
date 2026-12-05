@@ -12,7 +12,9 @@ public sealed record AddBankAccountCommand(
     string? BankName,
     string? AccountNumber,
     string? AccountHolderName,
-    bool MakeDefault
+    bool MakeDefault,
+    string OwnerKind,
+    string? OwnerEmail = null
 );
 
 /// <summary>
@@ -59,7 +61,15 @@ public sealed class AddBankAccountHandler(
             current.ClearDefault(now);
             await unitOfWork.SaveChangesAsync(ct);
         }
-        var account = BankAccount.Register(command.UserId, details, number, isDefault, now);
+        var account = BankAccount.Register(
+            command.UserId,
+            details,
+            number,
+            isDefault,
+            now,
+            command.OwnerEmail,
+            command.OwnerKind
+        );
         accounts.Add(account);
         try
         {

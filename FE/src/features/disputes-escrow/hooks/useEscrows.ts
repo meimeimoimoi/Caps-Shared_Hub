@@ -11,6 +11,7 @@ import {
   retryPayout,
 } from '../api/disputesApi'
 import { disputesKeys } from '../api/queryKeys'
+import { caseCode } from '@/features/review-case/mapper'
 import type { Escrow } from '../types'
 
 export const ALL = 'ALL'
@@ -36,7 +37,7 @@ export function useEscrows(enabled = true) {
     .filter(
       (e) =>
         !q ||
-        [e.caseId, e.client, e.expert, e.payosRef].some((v) =>
+        [e.caseId, caseCode(e.caseId), e.client, e.expert, e.payosRef].some((v) =>
           foldVietnamese(v).includes(q)
         )
     )

@@ -1,3 +1,5 @@
+using Caps.Common.Domain;
+
 namespace Caps.Workflow.Domain.Review;
 
 // The review itself: payment, the expert answering, questions to the client, delivery, confirmation
@@ -85,6 +87,10 @@ public sealed partial class ReviewCase
         DeclineReason = reason;
         return MoveTo(ReviewCaseStatus.ExpertDeclined, null, reason, now);
     }
+
+    /// <summary>Throws unless the case still waits for payment and its payment deadline has not passed.</summary>
+    public void EnsureCanPay(DateTimeOffset now) =>
+        EnsureStep(ReviewCaseStatus.AwaitingPayment, PaymentDeadline, now);
 
     /// <summary>
     /// Billing confirmed the money; the expert now has the response window to accept. A late payment
@@ -176,7 +182,7 @@ public sealed partial class ReviewCase
     )
     {
         EnsureExpert(expertProfileId);
-        EnsureStep(ReviewCaseStatus.InReview, CancelAt, now);
+        EnsureStep(ReviewCaseStatus.InReview, CancelAt(calendar), now);
         if (result is not (Verified or CannotVerify))
         {
             throw WorkflowErrors.ResultInvalid();
@@ -204,10 +210,11 @@ public sealed partial class ReviewCase
         {
             throw WorkflowErrors.RevisedContentInvalid();
         }
-        var late = now - DeliveryDeadline!.Value;
+        var due = DeliveryDeadline!.Value;
         LateRefundPct =
-            late <= TimeSpan.Zero ? (short)0
-            : late <= TimeSpan.FromHours(LatePenaltyHours) ? LatePenaltyPct
+            now <= due ? (short)0
+            : now <= (calendar ?? WorkCalendar.WeekendsOnly).AddWorkingHours(due, LatePenaltyHours)
+                ? LatePenaltyPct
             : (short)100;
         Result = result;
         ReviewSummary = text;

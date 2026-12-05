@@ -267,6 +267,10 @@
 .ep-status-paused { color: var(--ep-warning); background: var(--ep-warning-bg); }
 .ep-status-ready { color: var(--ep-success); background: var(--ep-success-bg); }
 .ep-status-neutral { color: var(--ep-muted); background: var(--ep-surface-raised); }
+.ep-status-info { color: var(--ui-info); background: var(--ui-info-soft); }
+.ep-status-accent { color: var(--ui-accent-text); background: var(--ui-accent-soft); }
+/* A coloured status carries a dot, so it reads at a glance down a list */
+.ep-status[class*='ep-status-']::before { content: ''; width: 6px; height: 6px; border-radius: 999px; background: currentColor; flex-shrink: 0; }
 .ep-service-name { font-size: 12px; margin-top: 3px !important; }
 .ep-work-bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; margin-top: 14px; }
 
@@ -645,6 +649,10 @@
 .ep-cases-table tbody tr:hover { background: var(--ep-surface-raised); }
 .ep-row-overdue { background: var(--ep-danger-bg); }
 .ep-row-overdue:hover { background: var(--ep-danger-bg) !important; }
+/* The expert's own deadline is close or passed: a red edge marks the row without recolouring it */
+.ep-row-urgent td:first-child { box-shadow: inset 3px 0 0 var(--ep-danger); }
+.ep-due-soon { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 600; color: var(--ep-danger); background: var(--ep-danger-bg); vertical-align: 1px; }
+.ep-urgent-note { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ep-danger); padding-top: 4px; }
 .ep-case-title { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .ep-case-deadline .ep-deadline { gap: 5px; }
 .ep-case-deadline time { font-size: 11px; }
@@ -937,18 +945,12 @@
 }
 
 /* Keep optional account actions distinct from the application's primary action.
- * The prompt is a popover anchored under the phone input: it overlays the next row instead of
- * lengthening the form, and stays right after the input in the DOM, so Tab reaches its actions
- * next. Explicit sizing overrides the wizard-wide button rules. */
-.expert-portal .expert-wizard .expert-form-field:has(.expert-phone-note) {
-  position: relative;
-}
+ * The prompt sits in the flow under the phone input so it never covers the next row, and stays
+ * right after the input in the DOM, so Tab reaches its actions next. Explicit sizing overrides
+ * the wizard-wide button rules. */
 .expert-portal .expert-wizard .expert-phone-note {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  right: 0;
-  z-index: 30;
+  position: relative;
+  margin-top: 10px;
   align-items: center !important;
   padding: 6px 6px 6px 14px;
   border: 1px solid var(--ep-border);
@@ -1024,6 +1026,76 @@
   align-items: start;
   column-gap: 24px;
 }
+/* The profile heading has no photo column; keep its help beside the title. */
+.expert-portal .expert-profile-step .expert-personal-heading {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 0 0 24px;
+}
+.expert-portal .expert-profile-step .expert-personal-heading .expert-wizard-heading {
+  margin: 0;
+  padding: 0;
+}
+.expert-portal .expert-wizard .expert-profile-step .expert-profile-optional {
+  margin-top: 28px;
+  padding: 0;
+  border: 1px solid var(--ui-border-control);
+  border-radius: 12px;
+  background: var(--ep-surface);
+}
+.expert-portal .expert-wizard .expert-profile-optional > summary {
+  min-height: 64px;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: var(--ep-highlight-bg);
+  color: var(--ep-ink);
+  text-decoration: none;
+}
+.expert-portal .expert-profile-optional[open] > summary {
+  border-bottom: 1px solid var(--ep-line);
+  border-radius: 12px 12px 0 0;
+}
+.expert-portal .expert-profile-optional > div {
+  padding: 24px;
+}
+.expert-portal .expert-profile-optional > summary > span > span:first-child {
+  font-size: 17px;
+  font-weight: 700;
+}
+.expert-portal .expert-profile-optional .expert-photo-title {
+  font-family: inherit !important;
+  font-weight: 600;
+  color: var(--ep-ink);
+}
+/* Reserve equal label space even when only one field has a help trigger. */
+.expert-portal .expert-profile-details-grid > .expert-form-field > div:first-child {
+  min-height: 28px;
+}
+.expert-portal .expert-profile-details-grid > .expert-form-field:last-child {
+  grid-column: 1 / -1;
+}
+@media (pointer: coarse) {
+  .expert-portal .expert-profile-details-grid > .expert-form-field > div:first-child {
+    min-height: 40px;
+  }
+}
+.expert-portal .expert-profile-optional > summary:hover {
+  color: var(--ep-accent-text);
+}
+.expert-portal .expert-profile-optional > summary:focus-visible {
+  outline: 2px solid var(--ep-accent);
+  outline-offset: 4px;
+}
+@media (max-width: 767px) {
+  .expert-portal .expert-profile-optional > div {
+    padding: 20px 16px;
+  }
+  .expert-portal .expert-profile-step .expert-personal-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .expert-portal .expert-wizard .expert-profile-step .expert-form-field {
   margin-bottom: 24px;
 }
@@ -1036,7 +1108,7 @@
 .expert-portal .expert-wizard .expert-profile-step .expert-profile-phone:focus-within {
   border-color: var(--ep-accent) !important;
   outline: none !important;
-  box-shadow: none !important;
+  box-shadow: 0 0 0 3px var(--ep-accent-glow) !important;
 }
 .expert-portal .expert-wizard .expert-profile-step .expert-profile-phone > input:not([type='checkbox']):not([type='file']) {
   background: transparent !important;

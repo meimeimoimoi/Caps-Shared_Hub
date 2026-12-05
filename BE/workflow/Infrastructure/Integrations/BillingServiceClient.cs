@@ -1,5 +1,7 @@
 using System.Net.Http.Json;
 using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Application.DTOs.Responses;
+using Caps.Workflow.Domain;
 using Caps.Workflow.Domain.Review;
 using Microsoft.Extensions.Logging;
 
@@ -11,6 +13,7 @@ namespace Caps.Workflow.Infrastructure.Integrations;
 /// </summary>
 public sealed class BillingServiceClient(HttpClient http, ILogger<BillingServiceClient> logger)
     : IEscrows,
+        ICaseFeePayments,
         IAiCredits
 {
     private const string Service = "billing";
@@ -23,12 +26,44 @@ public sealed class BillingServiceClient(HttpClient http, ILogger<BillingService
             ct
         );
 
+    public async Task<CasePaymentResponse> CreateAsync(
+        Guid userId,
+        Guid reviewCaseId,
+        long amount,
+        DateTimeOffset? payBy,
+        CancellationToken ct
+    )
+    {
+        using var response = await ServiceCalls.SendAsync(
+            http,
+            new(HttpMethod.Post, $"internal/escrows/{reviewCaseId}/payment")
+            {
+                Content = JsonContent.Create(
+                    new
+                    {
+                        userId,
+                        amount,
+                        payBy,
+                    }
+                ),
+            },
+            Service,
+            logger,
+            ct
+        );
+        var body = await response.Content.ReadFromJsonAsync<Envelope>(ct);
+        return body?.Data ?? throw WorkflowErrors.ServiceLinkUnavailable(Service);
+    }
+
+    private sealed record Envelope(CasePaymentResponse? Data);
+
     public Task RefundAsync(Guid reviewCaseId, CancellationToken ct) =>
         SendAsync(HttpMethod.Post, $"internal/escrows/{reviewCaseId}/refund", null, ct);
 
     public Task ReleaseAsync(
         Guid reviewCaseId,
         Guid expertUserId,
+        string? expertEmail,
         ReviewSettlement settlement,
         CancellationToken ct
     ) =>
@@ -39,6 +74,7 @@ public sealed class BillingServiceClient(HttpClient http, ILogger<BillingService
                 new
                 {
                     expertUserId,
+                    expertEmail,
                     userRefund = settlement.ClientRefund,
                     platformFee = settlement.PlatformFee,
                     expertPayout = settlement.ExpertAmount,

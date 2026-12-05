@@ -1,44 +1,167 @@
-import { useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { FileText, Plus, Trash2, Upload, X } from 'lucide-react'
+import { useRef, useState, type ReactNode } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import {
+  ChevronDown,
+  ChevronUp,
+  CircleAlert,
+  CircleCheck,
+  ClipboardPaste,
+  Eye,
+  FileUp,
+  FileText,
+  LoaderCircle,
+  PencilLine,
+  Plus,
+  SlidersHorizontal,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { isKnowledgeDemo } from '@/lib/knowledge-data-source'
 import type { SchemaField } from '@/features/drafting/types'
+import { useUnsavedInput } from '@/features/drafting/hooks/useUnsavedInput'
 import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
 import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
 import {
   FIELD_TYPE,
+  FILL_MODE,
+  SEMANTIC_ROLE,
   TEMPLATE_CATEGORY,
 } from '../../features/knowledgeAdmin-templates/constants'
-import { useCreateTemplate } from '../../features/knowledgeAdmin-templates/hooks/useTemplates'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
+import { CustomSelect } from '@/components/ui/forms/custom-select'
+import { Modal } from '@/components/ui/feedback/modal'
+import {
+  TemplateFormPreview,
+  TemplatePaperPreview,
+} from '../../features/knowledgeAdmin-templates/components/TemplatePreview'
+import { DocxPreview } from '../../features/knowledgeAdmin-templates/components/DocxPreview'
+import { PreviewDialog } from '../../features/knowledgeAdmin-templates/components/PreviewDialog'
+import { TemplateJsonImport } from '../../features/knowledgeAdmin-templates/components/TemplateJsonImport'
+import { parseQuickFields } from '../../features/knowledgeAdmin-templates/utils/quickFields'
+import {
+  fieldAnchor,
+  fieldsFromDocx,
+  type Anchor,
+  type FoundField,
+} from '../../features/knowledgeAdmin-templates/utils/docxFields'
+import {
+  docxBlocks,
+  renderDocx,
+} from '../../features/knowledgeAdmin-templates/utils/renderDocx'
+import {
+  useCreateTemplate,
+  useTemplates,
+} from '../../features/knowledgeAdmin-templates/hooks/useTemplates'
+import { sampleFills } from '../../features/knowledgeAdmin-templates/utils/sampleFills'
 import {
   templateIssues,
   toFieldId,
+  type TemplateIssue,
 } from '../../features/knowledgeAdmin-templates/utils/validation'
 
-const inputCls =
-  'border-border-control rounded-control shadow-control bg-paper h-control w-full border px-3 text-base font-normal'
+// Single-line controls keep the shared control height; text areas take the height of their rows.
+// A light border instead of the dark shared control border, darkening on hover; focus swaps the global black outline
+// for a single accent border.
+const fieldCls =
+  'border-fg-muted/30 hover:border-fg-muted/60 focus:border-accent focus-visible:outline-none rounded-control bg-paper w-full border px-3 text-base font-normal transition-colors placeholder:text-fg-muted aria-invalid:border-danger'
+const inputCls = `${fieldCls} h-control`
+const areaCls = `${fieldCls} py-2`
+const lines = (text: string) =>
+  text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+const numberOrUnset = (text: string) =>
+  text.trim() === '' ? undefined : Number(text)
+const iconBtn = 'btn btn-ghost px-2'
 
 function Field({
   label,
   hint,
+  required = false,
+  as: Tag = 'label',
   children,
 }: {
   label: string
   hint?: string
+  required?: boolean
+  /** 'div' around a PageSelect: a <label> would forward clicks on its menu options back to the trigger */
+  as?: 'label' | 'div'
   children: ReactNode
 }) {
   return (
-    <label className="flex flex-col gap-1.5 text-sm font-semibold">
-      {label}
+    <Tag className="flex flex-col gap-1.5 text-sm font-semibold">
+      <span className="flex h-5 items-center gap-1.5">
+        <span>
+          {label}
+          {required && (
+            <span aria-hidden="true" className="text-danger">
+              {' '}
+              *
+            </span>
+          )}
+        </span>
+        {/* Negative margin keeps the help button from making this label taller than its neighbours */}
+        {hint && (
+          <span className="-my-1.5 inline-flex">
+            <HelpTip label={label}>{hint}</HelpTip>
+          </span>
+        )}
+      </span>
       {children}
-      {hint && (
-        <span className="text-fg-muted text-caption font-normal">{hint}</span>
-      )}
-    </label>
+    </Tag>
   )
 }
 
-type Draft = Omit<SchemaField, 'id'> & { key: number }
+const toOptions = (map: Record<string, string>) =>
+  Object.entries(map).map(([value, label]) => ({ value, label }))
+
+/* The shared select drawn like this page's inputs. Its own label is kept for screen readers only, since the
+ * surrounding Field (or the row) already shows one; the id sits on a wrapper so a problem can point at it. */
+function PageSelect({
+  id,
+  label,
+  value,
+  onChange,
+  options,
+  placeholder,
+  invalid = false,
+  className,
+}: {
+  id?: string
+  label: string
+  value: string
+  onChange: (value: string) => void
+  options: readonly { value: string; label: string }[]
+  placeholder?: string
+  invalid?: boolean
+  className?: string
+}) {
+  return (
+    <div id={id} className={cn('min-w-0 font-normal', className)}>
+      <CustomSelect
+        label={label}
+        value={value}
+        onChange={onChange}
+        options={options}
+        placeholder={placeholder}
+        className="[&>span:first-child]:sr-only"
+        triggerClassName={cn(
+          'rounded-control bg-paper border-fg-muted/30 hover:border-fg-muted/60 text-base font-normal',
+          invalid && 'border-danger hover:border-danger'
+        )}
+      />
+    </div>
+  )
+}
+
+// anchor: the blank chosen in the file; null = none, unset = the blank found under the field's name
+type Draft = Omit<SchemaField, 'id' | 'anchor'> & {
+  key: number
+  anchor?: Anchor | null
+}
 const emptyField = (key: number, group = ''): Draft => ({
   key,
   label: '',
@@ -48,24 +171,84 @@ const emptyField = (key: number, group = ''): Draft => ({
   hint: '',
 })
 
-/* Tải lên template: file mẫu (.docx), thông tin chung, các chỗ trống người dùng phải điền, ghi chú phát hành.
- * Tải xong là v1 ở trạng thái Tạm ngưng; admin kiểm tra rồi mới kích hoạt cho người dùng thấy. */
+// Fields stay in display order (by group, groups in order of first appearance), so "Trường N" reads the same everywhere
+const regroup = (list: Draft[]) =>
+  [...new Set(list.map((f) => f.group.trim()))].flatMap((g) =>
+    list.filter((f) => f.group.trim() === g)
+  )
+
+// Focus once React has drawn the change (an added or moved row)
+const focusSoon = (id: string, fallback?: string) =>
+  requestAnimationFrame(() => {
+    const el = document.getElementById(id)
+    const target =
+      el && !el.matches(':disabled')
+        ? el
+        : fallback
+          ? document.getElementById(fallback)
+          : null
+    target?.focus()
+  })
+
+type Start = 'blank' | 'file'
+const START_OPTIONS: { value: Start; label: string; icon: typeof FileText }[] =
+  [
+    { value: 'blank', label: 'Tự khai báo', icon: PencilLine },
+    { value: 'file', label: 'Tải file lên', icon: FileUp },
+  ]
+
+/* Create a template, or the next version of one when its code already exists: optional sample file (.docx),
+ * general info, the blanks users must fill grouped as they appear on their form. Nothing reaches users until
+ * the admin publishes it from the template page. */
 export default function KnowledgeTemplateNewPage() {
   const nav = useKnowledgeNav()
   const navigate = useNavigate()
   const create = useCreateTemplate()
+  const [start, setStart] = useState<Start>('blank')
   const [file, setFile] = useState<File | null>(null)
+  // A .json upload is saved as written by its own panel; a .docx upload feeds the editor below
+  const [jsonFile, setJsonFile] = useState<File | null>(null)
+  const showEditor = start === 'blank' || (start === 'file' && file !== null)
   const [fileError, setFileError] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
-  const [code, setCode] = useState('')
+  // "Tạo phiên bản" on a template page opens this page with that template's code filled in
+  const [params] = useSearchParams()
+  const [code, setCode] = useState(() => params.get('code') ?? '')
+  // The server matches templates by code, so saving an existing code updates that template instead of adding one
+  const { data: templates } = useTemplates()
+  const existing = templates?.find(
+    (t) => code.trim() && t.code?.toLowerCase() === code.trim().toLowerCase()
+  )
+  const latest = existing?.versions[0]
+  // Saving over an unpublished draft replaces it; after a published version it starts the next one
+  const nextVersion = latest
+    ? latest.version + (latest.status === 'DRAFT' ? 0 : 1)
+    : 1
+  // Year of the form this version follows; a new year's form is saved as the next version
+  const [taxYear, setTaxYear] = useState(String(new Date().getFullYear()))
   const [title, setTitle] = useState('')
   const [category, setCategory] = useState('')
   const [description, setDescription] = useState('')
   const [changelog, setChangelog] = useState('')
+  const [purpose, setPurpose] = useState('')
+  const [topics, setTopics] = useState('')
+  // Coming from a template page: carry its name and description into the next version once loaded
+  const [carried, setCarried] = useState(false)
+  if (!carried && existing && params.get('code')) {
+    setCarried(true)
+    setTitle(existing.title)
+    setDescription(existing.description)
+  }
+  const [anchorDocs, setAnchorDocs] = useState('')
+  const [triggers, setTriggers] = useState('')
   const [fields, setFields] = useState<Draft[]>([emptyField(1)])
+  const [open, setOpen] = useState<number | null>(null)
+  const [focusKey, setFocusKey] = useState<number>()
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // The blanks found in the file; a field takes one by name or by the admin's choice
+  const [blanks, setBlanks] = useState<FoundField[]>([])
   const input = {
     fileName: file?.name ?? '',
     code: code.trim(),
@@ -73,353 +256,1377 @@ export default function KnowledgeTemplateNewPage() {
     description: description.trim(),
     category,
     changelog: changelog.trim() || 'Phiên bản đầu tiên.',
-    fields: fields.map(({ key: _key, hint, ...f }) => ({
-      ...f,
-      id: toFieldId(f.label),
-      label: f.label.trim(),
-      group: f.group.trim(),
-      ...(hint?.trim() ? { hint: hint.trim() } : {}),
-    })),
+    taxYear: Number(taxYear),
+    legalMetadata: {
+      ...(purpose.trim() ? { purpose: purpose.trim() } : {}),
+      topics: lines(topics),
+      anchorDocuments: lines(anchorDocs),
+      // One trigger per line: "condition | message"
+      expertReviewTriggers: lines(triggers).map((line) => {
+        const at = line.indexOf('|')
+        return at < 0
+          ? { when: line, message: '' }
+          : {
+              when: line.slice(0, at).trim(),
+              message: line.slice(at + 1).trim(),
+            }
+      }),
+    },
+    fields: fields.map(
+      ({
+        key: _key,
+        hint,
+        anchor: chosen,
+        formula,
+        options,
+        min,
+        max,
+        ...f
+      }) => {
+        // An anchor only means something next to its file, so a removed file takes the anchors with it
+        const anchor = file ? fieldAnchor(blanks, f.label, chosen) : undefined
+        return {
+          ...f,
+          id: toFieldId(f.label),
+          label: f.label.trim(),
+          group: f.group.trim(),
+          ...(hint?.trim() ? { hint: hint.trim() } : {}),
+          ...(anchor ? { anchor } : {}),
+          // Keys only go out with the field type or fill mode they belong to
+          ...(f.fillMode === 'computed'
+            ? { formula: formula?.trim() ?? '' }
+            : {}),
+          ...(f.type === 'select'
+            ? { options: (options ?? []).map((o) => o.trim()).filter(Boolean) }
+            : {}),
+          ...((f.type === 'money' || f.type === 'year') && min !== undefined
+            ? { min }
+            : {}),
+          ...((f.type === 'money' || f.type === 'year') && max !== undefined
+            ? { max }
+            : {}),
+        }
+      }
+    ),
   }
   const issues = templateIssues(input)
   const groups = [...new Set(fields.map((f) => f.group.trim()).filter(Boolean))]
-  // Kéo thả bỏ qua `accept` của input nên kiểm tra đuôi file tại đây; tên template mặc định lấy theo tên file
+  // Consecutive fields of one group; the list is kept grouped, so each group is one run
+  const sections = fields.reduce<
+    { name: string; items: { f: Draft; i: number }[] }[]
+  >((acc, f, i) => {
+    const last = acc.at(-1)
+    if (last && last.name === f.group.trim()) last.items.push({ f, i })
+    else acc.push({ name: f.group.trim(), items: [{ f, i }] })
+    return acc
+  }, [])
+  // Unfinished fields still show, under stand-in names, so the layout is visible while typing
+  const previewFields = input.fields.map((f, i) => ({
+    ...f,
+    id: String(fields[i].key),
+    label: f.label || `Trường ${i + 1}`,
+    group: f.group || 'Chưa đặt nhóm',
+  }))
+  const [quick, setQuick] = useState<string | null>(null)
+  const [scan, setScan] = useState<string | null>(null)
+  // Drives the icon and colour of the scan message
+  const [scanState, setScanState] = useState<'loading' | 'found' | 'failed'>(
+    'loading'
+  )
+  const [clearing, setClearing] = useState(false)
+  const scanRun = useRef(0)
+  const [view, setView] = useState<'form' | 'paper' | 'file'>('form')
+  const [zoomed, setZoomed] = useState(false)
+  // With a file its own pages are the paper view, so "Trang giấy" gives way to "File mẫu"
+  const shown = file
+    ? view === 'form'
+      ? 'form'
+      : 'file'
+    : view === 'file'
+      ? 'form'
+      : view
+  const fills = sampleFills(previewFields)
+  const focusId = focusKey === undefined ? undefined : String(focusKey)
+  const quickFields = parseQuickFields(quick ?? '', fields.at(-1)?.group)
+  const dirty =
+    Boolean(file) ||
+    [code, title, category, description, changelog].some((v) => v.trim()) ||
+    fields.some((f) => f.label.trim() || f.hint?.trim())
+  const guard = useUnsavedInput(dirty)
+
+  const edit = (change: (list: Draft[]) => Draft[]) =>
+    setFields((list) => regroup(change(list)))
+  const update = (key: number, patch: Partial<Draft>) =>
+    edit((list) => list.map((f) => (f.key === key ? { ...f, ...patch } : f)))
+  const setGroupFields = (keys: Set<number>, patch: Partial<Draft>) =>
+    edit((list) => list.map((f) => (keys.has(f.key) ? { ...f, ...patch } : f)))
+  const addField = (group: string) => {
+    const key = Math.max(0, ...fields.map((f) => f.key)) + 1
+    edit((list) => [...list, emptyField(key, group)])
+    focusSoon(`field-${key}-label`)
+  }
+  const removeField = (key: number) => {
+    const i = fields.findIndex((f) => f.key === key)
+    const near = fields[i + 1] ?? fields[i - 1]
+    edit((list) => list.filter((f) => f.key !== key))
+    if (near) focusSoon(`field-${near.key}-label`)
+  }
+  // Up or down within its group; a group's fields stay together
+  const moveField = (key: number, step: -1 | 1) => {
+    edit((list) => {
+      const i = list.findIndex((f) => f.key === key)
+      const j = i + step
+      if (list[j]?.group.trim() !== list[i].group.trim()) return list
+      const moved = [...list]
+      ;[moved[i], moved[j]] = [moved[j], moved[i]]
+      return moved
+    })
+    focusSoon(`field-${key}-${step < 0 ? 'up' : 'down'}`, `field-${key}-label`)
+  }
+  // Pasted fields go after the ones already typed; untouched blank rows are dropped
+  const addQuick = () => {
+    edit((list) => {
+      let key = Math.max(...list.map((x) => x.key))
+      return [
+        ...list.filter((x) => x.label.trim() || x.hint?.trim()),
+        // Placed now, so renaming a found field later keeps its blank
+        ...quickFields.map((f) => ({
+          ...f,
+          hint: '',
+          key: ++key,
+          anchor: fieldAnchor(blanks, f.label),
+        })),
+      ]
+    })
+    setQuick(null)
+  }
+  // Drag and drop ignores the input's `accept`, so the extension is checked here; the title defaults to the file name
   const pick = (f?: File) => {
     if (!f) return
     if (!/\.docx$/i.test(f.name))
       return setFileError('Chỉ nhận file Word (.docx).')
     setFileError(null)
     setFile(f)
+    // Places chosen in the previous file mean nothing in this one; fields find theirs by name again
+    const dropped = fields.filter((x) => x.anchor).length
+    const note = dropped
+      ? ` Đã bỏ vị trí của ${dropped} trường theo file trước; trường trùng tên tự tìm lại chỗ trong file này.`
+      : ''
+    setBlanks([])
+    setFields((list) => list.map(({ anchor: _anchor, ...x }) => x))
+    setView('file')
+    // Keep the imported positions so fields can be reviewed directly on the document.
+    const run = ++scanRun.current
+    setScanState('loading')
+    setScan('Đang tìm chỗ trống trong file…')
+    renderDocx(f)
+      .then((root) => fieldsFromDocx(docxBlocks(root)))
+      .then((found) => {
+        if (run !== scanRun.current) return
+        setBlanks(found)
+        if (found.length) {
+          setFields((list) => {
+            const kept = list.filter(
+              (field) =>
+                field.label.trim() ||
+                field.hint?.trim() ||
+                field.group.trim() ||
+                field.type !== 'text' ||
+                !field.required ||
+                field.fillMode
+            )
+            const ids = new Set(kept.map((field) => toFieldId(field.label)))
+            let key = Math.max(0, ...list.map((field) => field.key))
+            return regroup([
+              ...kept,
+              ...found
+                .filter((field) => {
+                  const id = toFieldId(field.label)
+                  if (ids.has(id)) return false
+                  ids.add(id)
+                  return true
+                })
+                .map((field) => ({ ...field, key: ++key })),
+            ])
+          })
+        }
+        setScanState(found.length ? 'found' : 'failed')
+        setScan(
+          (found.length
+            ? `Tìm thấy ${found.length} chỗ trống, hãy kiểm tra các trường bên dưới.`
+            : 'Không tìm thấy chỗ trống nào trong file; khai báo trường bên dưới.') +
+            note
+        )
+      })
+      .catch(() => {
+        if (run !== scanRun.current) return
+        setScanState('failed')
+        setScan(
+          'Không đọc được file để tìm chỗ trống; khai báo trường bên dưới.' +
+            note
+        )
+      })
     if (!title.trim())
       setTitle(f.name.replace(/\.docx$/i, '').replace(/[-_]+/g, ' '))
   }
-  const update = (key: number, patch: Partial<Draft>) =>
-    setFields((list) =>
-      list.map((f) => (f.key === key ? { ...f, ...patch } : f))
+  // The control each problem points at
+  const targetId = ({ target, field }: TemplateIssue) => {
+    if (field === undefined) return `tpl-${target}`
+    const key = fields[field].key
+    return target === 'group' ? `group-${key}` : `field-${key}-${target}`
+  }
+  const bad = (id: string) =>
+    tried && issues.some((issue) => targetId(issue) === id)
+  // A PageSelect's id sits on its wrapper, so the trigger inside takes the focus
+  const focusIssue = (issue: TemplateIssue) => {
+    const el = document.getElementById(targetId(issue))
+    const target = el?.matches('input, select, textarea, button')
+      ? el
+      : el?.querySelector<HTMLElement>('button')
+    target?.focus()
+  }
+  const dropDocx = () => {
+    scanRun.current++
+    setFile(null)
+    setBlanks([])
+    setScan(null)
+  }
+  // Uploaded files belong to the upload start, so declaring by hand drops them
+  const chooseStart = (next: Start) => {
+    setStart(next)
+    if (next === 'blank') {
+      if (file) dropDocx()
+      setJsonFile(null)
+    }
+    setFileError(null)
+  }
+  // One upload box takes both kinds; the extension decides which path the file goes down
+  const pickUpload = (f?: File) => {
+    if (!f) return
+    if (/\.json$/i.test(f.name)) {
+      if (file) dropDocx()
+      setFileError(null)
+      setJsonFile(f)
+      return
+    }
+    if (!/\.docx$/i.test(f.name))
+      return setFileError('Chỉ nhận file Word (.docx) hoặc JSON (.json).')
+    setJsonFile(null)
+    pick(f)
+  }
+
+  // What the preview dialog opened from the save bar shows
+  const previewBody =
+    shown === 'file' && file ? (
+      <DocxPreview file={file} fills={fills} focusId={focusId} />
+    ) : shown === 'form' ? (
+      <TemplateFormPreview
+        title={input.title || 'Tên mẫu'}
+        description={input.description}
+        fields={previewFields}
+      />
+    ) : (
+      <TemplatePaperPreview
+        code={input.code}
+        title={input.title || 'Tên mẫu'}
+        fields={previewFields}
+      />
     )
 
   return (
     <KnowledgeLayout
       {...nav}
       section="templates"
-      title="Tải lên template"
+      title="Tạo mẫu"
       breadcrumb={
         <>
           <Link to="/knowledge/templates" className="hover:text-fg-strong">
-            Template
+            Mẫu văn bản
           </Link>{' '}
           <span aria-hidden="true">/</span>{' '}
           <span className="text-fg-strong" aria-current="page">
-            Tải lên template
+            Tạo mẫu
           </span>
         </>
       }
     >
-      <h1 className="text-h1">Tải lên template</h1>
-      <p className="text-fg-muted mt-3 max-w-[65ch]">
-        Tải file mẫu văn bản và khai báo các chỗ trống người dùng phải điền.
-        Template mới ở trạng thái Tạm ngưng; kiểm tra lại rồi bấm Kích hoạt để
-        người dùng chọn được khi soạn nháp.
-      </p>
-
-      <form
-        noValidate
-        className="mt-8 max-w-3xl space-y-6"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (issues.length) return setTried(true)
-          setBusy(true)
-          setError(null)
-          create(file!, input)
-            .then((id) => navigate(`/knowledge/templates/${id}`))
-            .catch((err: Error) => setError(err.message))
-            .finally(() => setBusy(false))
-        }}
+      <div
+        className={cn(
+          'mx-auto mb-6 flex items-center gap-2.5',
+          !showEditor ? 'max-w-3xl' : 'max-w-6xl'
+        )}
       >
-        <section className="paper p-5 md:p-6" aria-labelledby="new-file">
-          <h2 id="new-file" className="text-h2">
-            File mẫu
-          </h2>
-          <p className="text-fg-muted mt-1 text-sm">
-            Văn bản Word có sẵn bố cục; AI điền nội dung vào các chỗ trống khai
-            báo bên dưới.
-          </p>
-          {file ? (
-            <div className="border-border rounded-control mt-4 flex items-center gap-3 border p-3 text-sm">
-              <FileText size={18} aria-hidden="true" className="shrink-0" />
-              <div className="min-w-0 flex-1">
-                <p className="text-fg-strong truncate font-semibold">
-                  {file.name}
-                </p>
-                <p className="text-fg-muted num text-caption">
-                  {(file.size / 1_048_576).toFixed(1)} MB
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setFile(null)}
-                aria-label={`Bỏ file ${file.name}`}
-                className="btn btn-ghost px-2"
-              >
-                <X size={16} aria-hidden="true" />
-              </button>
-            </div>
-          ) : (
-            <div
-              onDragOver={(e) => {
-                e.preventDefault()
-                setDragging(true)
-              }}
-              // Chỉ tắt khi thật sự rời vùng thả, không phải khi đi qua phần tử con
-              onDragLeave={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget as Node | null))
-                  setDragging(false)
-              }}
-              onDrop={(e) => {
-                e.preventDefault()
-                setDragging(false)
-                pick(e.dataTransfer.files[0])
-              }}
-              className={cn(
-                'rounded-control mt-4 flex flex-wrap items-center gap-3 border border-dashed p-4 text-sm',
-                dragging
-                  ? 'border-accent bg-accent-soft'
-                  : 'border-border-control'
-              )}
-            >
-              <label className="btn btn-press btn-secondary cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-(--focus-ring)">
-                <Upload size={16} aria-hidden="true" />
-                Chọn file
-                <input
-                  type="file"
-                  accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                  className="sr-only"
-                  onChange={(e) => pick(e.target.files?.[0])}
-                />
-              </label>
-              <span className="text-fg-muted">
-                hoặc kéo thả file vào đây · chỉ nhận .docx
-              </span>
-            </div>
-          )}
-          {fileError && (
-            <p role="alert" className="text-danger mt-2 text-sm">
-              {fileError}
-            </p>
-          )}
-        </section>
+        <h1 className="text-fg-strong font-sans text-2xl font-semibold tracking-tight">
+          Tạo mẫu
+        </h1>
+        <HelpTip label="Về trang tạo mẫu">
+          Khai báo các chỗ trống người dùng cần điền; file mẫu (.docx) là tùy
+          chọn. Mẫu mới chỉ hiện với người dùng sau khi bạn kích hoạt ở trang
+          chi tiết. Nhập mã của một mẫu đã có để lưu phiên bản mới cho mẫu đó.
+        </HelpTip>
+      </div>
 
-        <section
-          className="paper space-y-4 p-5 md:p-6"
-          aria-labelledby="new-info"
+      <div
+        className={cn(
+          '[&_section.paper]:border-border mx-auto grid gap-6 [&_h2]:font-sans [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:font-sans [&_section.paper]:rounded-xl [&_section.paper]:border [&_section.paper]:shadow-none',
+          !showEditor ? 'max-w-3xl' : 'max-w-6xl'
+        )}
+      >
+        <form
+          id="tpl-new"
+          noValidate
+          className="min-w-0 space-y-6"
+          // Enter in a text box must not save a half-done template; only the button saves
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && e.target instanceof HTMLInputElement)
+              e.preventDefault()
+          }}
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!showEditor) return
+            if (issues.length) {
+              setTried(true)
+              focusIssue(issues[0])
+              return
+            }
+            setBusy(true)
+            setError(null)
+            create(file, input)
+              .then((id) => {
+                guard.allowNavigation.current = true
+                navigate(`/knowledge/templates/${id}`)
+              })
+              .catch((err: Error) => setError(err.message))
+              .finally(() => setBusy(false))
+          }}
         >
-          <h2 id="new-info" className="text-h2">
-            Thông tin chung
-          </h2>
-          <Field label="Mã template (bắt buộc)">
-            <input
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              placeholder="vd. 03/TNDN"
-              className={`${inputCls} num max-w-56`}
-            />
-          </Field>
-          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_14rem]">
-            <Field label="Tên template (bắt buộc)">
-              <input
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className={inputCls}
-              />
-            </Field>
-            <Field label="Nhóm (bắt buộc)">
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className={inputCls}
+          {/* Start and general info share the first row; the field list and the rest run full width below */}
+          <div
+            className={cn(
+              'grid gap-6',
+              showEditor && 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]'
+            )}
+          >
+            <section
+              // A column so its content can fill the height it shares with the general-info card
+              className="paper flex scroll-mt-6 flex-col p-5 md:p-6"
+              aria-labelledby="new-start"
+            >
+              <h2
+                id="new-start"
+                tabIndex={-1}
+                className="text-h2 flex items-center gap-2"
               >
-                <option value="" disabled>
-                  Chọn nhóm
-                </option>
-                {Object.entries(TEMPLATE_CATEGORY).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </Field>
+                Cách tạo mẫu
+                <HelpTip label="Cách tạo mẫu">
+                  Tự khai báo: gõ từng chỗ trống người dùng cần điền. Tải file
+                  lên: file Word (.docx) có sẵn bố cục thì hệ thống tự tìm các
+                  chỗ trống để bạn tạo trường, và người dùng gõ giá trị thẳng
+                  vào file này khi nhập liệu; file JSON dùng khi mẫu có mã
+                  trường, công thức hoặc giới hạn số đã định sẵn (ví dụ
+                  03/TNDN), các trường được lưu nguyên như trong file.
+                </HelpTip>
+              </h2>
+              <div
+                role="radiogroup"
+                aria-labelledby="new-start"
+                className={cn(
+                  'mt-4 grid grid-cols-2 gap-2',
+                  // With nothing to show below, the two choices grow into large tiles
+                  start === 'blank' && 'min-h-40 flex-1'
+                )}
+              >
+                {START_OPTIONS.map(({ value, label, icon: Icon }) => {
+                  const on = start === value
+                  return (
+                    <label
+                      key={value}
+                      className={cn(
+                        'flex min-h-12 cursor-pointer items-center justify-center rounded-xl border px-2 py-3 text-center text-sm font-semibold underline-offset-4 transition-colors has-[:focus-visible]:underline',
+                        start === 'blank' ? 'flex-col gap-3' : 'gap-2',
+                        on
+                          ? 'border-accent/40 bg-accent-soft text-accent-text'
+                          : 'border-border-subtle text-fg-muted hover:bg-surface-muted'
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="tpl-start"
+                        value={value}
+                        checked={on}
+                        onChange={() => chooseStart(value)}
+                        className="sr-only"
+                      />
+                      <Icon
+                        size={start === 'blank' ? 26 : 18}
+                        aria-hidden="true"
+                      />
+                      {label}
+                    </label>
+                  )
+                })}
+              </div>
+              {start === 'file' && (
+                <div className="mt-4 flex flex-1 flex-col">
+                  {jsonFile ? (
+                    // Forms with set field ids and formulas (e.g. 03/TNDN) are saved from JSON as written
+                    <TemplateJsonImport
+                      file={jsonFile}
+                      onClear={() => setJsonFile(null)}
+                      allowNavigation={guard.allowNavigation}
+                    />
+                  ) : file ? (
+                    <div className="border-border-subtle bg-surface-muted flex-1 rounded-xl border p-3">
+                      <div className="flex items-center gap-3">
+                        <span className="bg-paper border-border-subtle text-accent-text grid size-10 shrink-0 place-items-center rounded-lg border">
+                          <FileText size={20} aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p
+                            title={file.name}
+                            className="text-fg-strong truncate text-sm font-semibold"
+                          >
+                            {file.name}
+                          </p>
+                          <p className="text-fg-muted num text-caption">
+                            Word ·{' '}
+                            {file.size < 1_048_576
+                              ? `${Math.max(1, Math.round(file.size / 1024))} KB`
+                              : `${(file.size / 1_048_576).toFixed(1)} MB`}
+                          </p>
+                        </div>
+                        {/* Picking again swaps the file in place; its blanks are scanned anew */}
+                        <label className="btn btn-ghost h-8 cursor-pointer px-2 text-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-(--focus-ring)">
+                          Đổi file
+                          <input
+                            type="file"
+                            accept=".docx,.json,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/json"
+                            className="sr-only"
+                            onChange={(e) => {
+                              pickUpload(e.target.files?.[0])
+                              e.target.value = ''
+                            }}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={dropDocx}
+                          aria-label={`Bỏ file ${file.name}`}
+                          className={cn(iconBtn, 'hover:text-danger h-8')}
+                        >
+                          <X size={16} aria-hidden="true" />
+                        </button>
+                      </div>
+                      {scan && (
+                        <p
+                          role="status"
+                          className={cn(
+                            'border-border-subtle mt-3 flex items-start gap-2 border-t pt-3 text-sm',
+                            scanState === 'found'
+                              ? 'text-success'
+                              : scanState === 'failed'
+                                ? 'text-warning'
+                                : 'text-fg-muted'
+                          )}
+                        >
+                          {scanState === 'loading' ? (
+                            <LoaderCircle
+                              size={16}
+                              aria-hidden="true"
+                              className="mt-0.5 shrink-0 animate-spin motion-reduce:animate-none"
+                            />
+                          ) : scanState === 'found' ? (
+                            <CircleCheck
+                              size={16}
+                              aria-hidden="true"
+                              className="mt-0.5 shrink-0"
+                            />
+                          ) : (
+                            <CircleAlert
+                              size={16}
+                              aria-hidden="true"
+                              className="mt-0.5 shrink-0"
+                            />
+                          )}
+                          <span>{scan}</span>
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <label
+                      onDragOver={(e) => {
+                        e.preventDefault()
+                        setDragging(true)
+                      }}
+                      // Ignore drag transitions between children of the drop zone.
+                      onDragLeave={(e) => {
+                        if (
+                          !e.currentTarget.contains(
+                            e.relatedTarget as Node | null
+                          )
+                        )
+                          setDragging(false)
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault()
+                        setDragging(false)
+                        pickUpload(e.dataTransfer.files[0])
+                      }}
+                      className={cn(
+                        'group flex flex-1 cursor-pointer flex-col items-center justify-center gap-4 rounded-xl px-5 py-10 text-center transition-colors sm:py-14',
+                        dragging
+                          ? 'bg-accent-soft'
+                          : 'bg-surface-muted hover:bg-accent-soft/60'
+                      )}
+                    >
+                      <span className="border-border bg-paper text-accent-text grid size-14 place-items-center rounded-xl border">
+                        <FileUp size={28} aria-hidden="true" />
+                      </span>
+                      <span className="text-fg-strong text-base font-semibold">
+                        Kéo thả file Word (.docx) hoặc JSON vào đây
+                      </span>
+                      <span className="btn btn-primary group-has-[:focus-visible]:underline">
+                        <Upload size={16} aria-hidden="true" />
+                        Chọn file
+                      </span>
+                      <input
+                        type="file"
+                        accept=".docx,.json,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/json"
+                        className="sr-only"
+                        onChange={(e) => {
+                          pickUpload(e.target.files?.[0])
+                          e.target.value = ''
+                        }}
+                      />
+                    </label>
+                  )}
+                  {fileError && (
+                    <p role="alert" className="text-danger mt-2 text-sm">
+                      {fileError}
+                    </p>
+                  )}
+                </div>
+              )}
+            </section>
+            {showEditor && (
+              <section
+                className="paper scroll-mt-6 space-y-4 p-5 md:p-6"
+                aria-labelledby="new-info"
+              >
+                <h2 id="new-info" tabIndex={-1} className="text-h2">
+                  Thông tin chung
+                </h2>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Mã mẫu" required>
+                    <input
+                      id="tpl-code"
+                      required
+                      aria-invalid={bad('tpl-code')}
+                      value={code}
+                      onChange={(e) => setCode(e.target.value)}
+                      placeholder="vd. 03/TNDN"
+                      className={`${inputCls} num`}
+                    />
+                  </Field>
+                  <Field
+                    label="Năm tính thuế"
+                    required
+                    hint="Người dùng chỉ soạn được hồ sơ của năm này từ phiên bản đang phát hành. Mẫu của năm mới thì lưu thành phiên bản mới rồi phát hành."
+                  >
+                    <input
+                      id="tpl-taxYear"
+                      required
+                      type="number"
+                      inputMode="numeric"
+                      min={2000}
+                      max={2100}
+                      aria-invalid={bad('tpl-taxYear')}
+                      value={taxYear}
+                      onChange={(e) => setTaxYear(e.target.value)}
+                      className={`${inputCls} num`}
+                    />
+                  </Field>
+                </div>
+                {existing && (
+                  <p
+                    role="status"
+                    className="bg-warning-soft text-warning rounded-surface px-3 py-2 text-sm"
+                  >
+                    Đã có mẫu mã {existing.code}: “{existing.title}”. Lưu với mã
+                    này sẽ{' '}
+                    {latest?.status === 'DRAFT'
+                      ? `thay bản nháp phiên bản ${nextVersion} chưa phát hành`
+                      : `tạo bản nháp phiên bản ${nextVersion}`}{' '}
+                    cho mẫu đó, không tạo mẫu mới.
+                    {existing.status === 'ACTIVE' &&
+                      ` Người dùng vẫn dùng bản đang phát hành cho tới khi bạn phát hành phiên bản ${nextVersion}.`}{' '}
+                    <Link
+                      to={`/knowledge/templates/${existing.id}`}
+                      className="font-semibold underline"
+                    >
+                      Mở mẫu này
+                    </Link>
+                  </p>
+                )}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Tên mẫu" required>
+                    <input
+                      id="tpl-title"
+                      required
+                      aria-invalid={bad('tpl-title')}
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      className={inputCls}
+                    />
+                  </Field>
+                  <Field label="Nhóm" required as="div">
+                    <PageSelect
+                      id="tpl-category"
+                      label="Nhóm"
+                      invalid={bad('tpl-category')}
+                      value={category}
+                      onChange={setCategory}
+                      options={toOptions(TEMPLATE_CATEGORY)}
+                      placeholder="Chọn nhóm"
+                    />
+                  </Field>
+                </div>
+                <Field
+                  label="Mô tả"
+                  hint="Người dùng đọc dòng này khi chọn mẫu."
+                >
+                  <textarea
+                    rows={2}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    className={areaCls}
+                  />
+                </Field>
+              </section>
+            )}
           </div>
-          <Field label="Mô tả" hint="Người dùng đọc dòng này khi chọn mẫu.">
-            <textarea
-              rows={2}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className={`${inputCls} h-auto py-2`}
-            />
-          </Field>
-        </section>
-
-        <section className="paper p-5 md:p-6" aria-labelledby="new-fields">
-          <h2 id="new-fields" className="text-h2">
-            Chỗ trống người dùng cần điền
-          </h2>
-          <p className="text-fg-muted mt-1 text-sm">
-            Mỗi chỗ trống trong file mẫu là một trường. Trường cùng nhóm hiện
-            chung một khối trên form của người dùng.
-          </p>
-          <datalist id="field-groups">
-            {groups.map((g) => (
-              <option key={g} value={g} />
-            ))}
-          </datalist>
-          <ol className="mt-4 space-y-3">
-            {fields.map((f, i) => (
-              <li
-                key={f.key}
-                className="border-border-subtle rounded-surface border p-4"
+          {showEditor && (
+            <>
+              <section
+                className="paper scroll-mt-6 p-5 md:p-6"
+                aria-labelledby="new-fields"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-fg-muted num text-sm font-semibold">
-                    Trường {i + 1}
-                  </span>
+                {/* Clearing sits by the title so it is in reach before scrolling through a long field list */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2
+                    id="new-fields"
+                    tabIndex={-1}
+                    className="text-h2 flex items-center gap-2"
+                  >
+                    Chỗ trống người dùng cần điền
+                    <HelpTip label="Chỗ trống người dùng cần điền">
+                      Mỗi chỗ trống trong file mẫu là một trường. Trường cùng
+                      nhóm hiện chung một khối trên form của người dùng, theo
+                      thứ tự ở đây. Đổi nhóm hoặc thêm gợi ý cho một trường
+                      trong phần Chi tiết của trường đó.
+                    </HelpTip>
+                  </h2>
+                  {(fields.length > 1 ||
+                    fields.some((f) => f.label.trim())) && (
+                    <button
+                      type="button"
+                      onClick={() => setClearing(true)}
+                      className="btn btn-ghost text-danger hover:bg-danger-soft ml-auto h-9 px-3 text-sm"
+                    >
+                      <Trash2 size={16} aria-hidden="true" />
+                      Xóa tất cả ({fields.length})
+                    </button>
+                  )}
+                </div>
+                <datalist id="field-groups">
+                  {groups.map((g) => (
+                    <option key={g} value={g} />
+                  ))}
+                </datalist>
+                <div className="mt-4 space-y-6">
+                  {sections.map((s) => {
+                    const keys = new Set(s.items.map((x) => x.f.key))
+                    const head = s.items[0].f
+                    return (
+                      <div
+                        key={`g:${s.name}`}
+                        className="border-border-subtle rounded-xl border"
+                      >
+                        {/* Renamed on leaving the box: every keystroke would otherwise regroup the list under the caret.
+                            Drawn as the group's title in a tinted header; its box only shows on hover and focus */}
+                        <div className="bg-sunken border-border-subtle rounded-t-xl border-b px-3 py-1.5">
+                          <input
+                            key={head.group}
+                            id={`group-${head.key}`}
+                            aria-label="Tên nhóm"
+                            placeholder="Đặt tên nhóm, ví dụ: Thông tin doanh nghiệp"
+                            aria-invalid={bad(`group-${head.key}`)}
+                            defaultValue={head.group}
+                            onBlur={(e) => {
+                              if (e.target.value !== head.group)
+                                setGroupFields(keys, {
+                                  group: e.target.value,
+                                })
+                            }}
+                            onKeyDown={(e) =>
+                              e.key === 'Enter' && e.currentTarget.blur()
+                            }
+                            className={cn(
+                              inputCls,
+                              'text-fg-strong border-transparent bg-transparent font-semibold placeholder:font-normal'
+                            )}
+                          />
+                        </div>
+                        <ol className="divide-border-subtle divide-y px-3">
+                          {s.items.map(({ f, i }, n) => (
+                            <li
+                              key={f.key}
+                              role="group"
+                              aria-label={`Trường ${i + 1}`}
+                              onFocus={() => setFocusKey(f.key)}
+                              className="group/row py-3"
+                            >
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span
+                                  aria-hidden="true"
+                                  className="num text-fg-muted w-6 shrink-0 text-sm"
+                                >
+                                  {i + 1}
+                                </span>
+                                <input
+                                  id={`field-${f.key}-label`}
+                                  aria-label={`Tên trường ${i + 1}`}
+                                  aria-invalid={bad(`field-${f.key}-label`)}
+                                  placeholder="Tên trường"
+                                  value={f.label}
+                                  onChange={(e) =>
+                                    update(f.key, { label: e.target.value })
+                                  }
+                                  className={cn(inputCls, 'min-w-36 flex-1')}
+                                />
+                                <PageSelect
+                                  label={`Kiểu dữ liệu trường ${i + 1}`}
+                                  value={f.type}
+                                  onChange={(v) =>
+                                    update(f.key, {
+                                      type: v as SchemaField['type'],
+                                    })
+                                  }
+                                  options={toOptions(FIELD_TYPE)}
+                                  className="w-36"
+                                />
+                                <label className="flex cursor-pointer items-center gap-2 text-sm">
+                                  <input
+                                    type="checkbox"
+                                    checked={f.required}
+                                    onChange={(e) =>
+                                      update(f.key, {
+                                        required: e.target.checked,
+                                      })
+                                    }
+                                    className="app-custom-checkbox"
+                                  />
+                                  Bắt buộc
+                                </label>
+                                {file && blanks.length > 0 && (
+                                  <>
+                                    {/* A line break: the position and the row's buttons share the second line */}
+                                    <span
+                                      aria-hidden="true"
+                                      className="basis-full"
+                                    />
+                                    <div className="ml-8 flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold">
+                                      <span
+                                        aria-hidden="true"
+                                        className="shrink-0"
+                                      >
+                                        Vị trí
+                                      </span>
+                                      <PageSelect
+                                        id={`field-${f.key}-anchor`}
+                                        label={`Vị trí trường ${i + 1} trên file`}
+                                        invalid={bad(`field-${f.key}-anchor`)}
+                                        value={String(
+                                          blanks.findIndex(
+                                            (b) =>
+                                              b.anchor ===
+                                              input.fields[i].anchor
+                                          )
+                                        )}
+                                        onChange={(v) =>
+                                          update(f.key, {
+                                            anchor:
+                                              v === '-1'
+                                                ? null
+                                                : blanks[Number(v)].anchor,
+                                          })
+                                        }
+                                        options={[
+                                          {
+                                            value: '-1',
+                                            label: 'Không có trên file',
+                                          },
+                                          ...blanks.map((b, bi) => ({
+                                            value: String(bi),
+                                            // Two fields on one blank would overwrite each other
+                                            label: `${b.group} · ${b.label}${
+                                              input.fields.some(
+                                                (x, j) =>
+                                                  j !== i &&
+                                                  x.anchor === b.anchor
+                                              )
+                                                ? ' (đã gán)'
+                                                : ''
+                                            }`,
+                                          })),
+                                        ]}
+                                        className="flex-1"
+                                      />
+                                    </div>
+                                  </>
+                                )}
+                                <button
+                                  type="button"
+                                  aria-expanded={open === f.key}
+                                  aria-controls={`field-${f.key}-more`}
+                                  onClick={() =>
+                                    setOpen(open === f.key ? null : f.key)
+                                  }
+                                  aria-label={`Chi tiết trường ${i + 1}`}
+                                  className={cn(
+                                    'btn btn-ghost px-2 text-sm',
+                                    open === f.key && 'bg-sunken'
+                                  )}
+                                >
+                                  <SlidersHorizontal
+                                    size={16}
+                                    aria-hidden="true"
+                                  />
+                                  Chi tiết
+                                </button>
+                                {/* Move and delete stay out of sight until the row is pointed at or focused */}
+                                <div className="ml-auto flex transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within/row:opacity-100 [@media(hover:hover)]:group-hover/row:opacity-100">
+                                  <button
+                                    id={`field-${f.key}-up`}
+                                    type="button"
+                                    disabled={n === 0}
+                                    onClick={() => moveField(f.key, -1)}
+                                    aria-label={`Đưa trường ${i + 1} lên`}
+                                    // Hidden rather than greyed out when it cannot act, keeping the row's buttons aligned
+                                    className={cn(
+                                      iconBtn,
+                                      n === 0 && 'invisible'
+                                    )}
+                                  >
+                                    <ChevronUp size={16} aria-hidden="true" />
+                                  </button>
+                                  <button
+                                    id={`field-${f.key}-down`}
+                                    type="button"
+                                    disabled={n === s.items.length - 1}
+                                    onClick={() => moveField(f.key, 1)}
+                                    aria-label={`Đưa trường ${i + 1} xuống`}
+                                    className={cn(
+                                      iconBtn,
+                                      n === s.items.length - 1 && 'invisible'
+                                    )}
+                                  >
+                                    <ChevronDown size={16} aria-hidden="true" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={fields.length === 1}
+                                    onClick={() => removeField(f.key)}
+                                    aria-label={`Xóa trường ${i + 1}`}
+                                    className={cn(
+                                      iconBtn,
+                                      'hover:text-danger',
+                                      fields.length === 1 && 'invisible'
+                                    )}
+                                  >
+                                    <Trash2 size={16} aria-hidden="true" />
+                                  </button>
+                                </div>
+                              </div>
+                              {open === f.key && (
+                                <div
+                                  id={`field-${f.key}-more`}
+                                  className="mt-3 ml-8 grid gap-3 sm:grid-cols-2"
+                                >
+                                  <Field label="Nhóm">
+                                    {/* Moved on leaving the box, like a group rename */}
+                                    <input
+                                      key={f.group}
+                                      list="field-groups"
+                                      defaultValue={f.group}
+                                      onBlur={(e) => {
+                                        if (e.target.value !== f.group)
+                                          update(f.key, {
+                                            group: e.target.value,
+                                          })
+                                      }}
+                                      onKeyDown={(e) =>
+                                        e.key === 'Enter' &&
+                                        e.currentTarget.blur()
+                                      }
+                                      className={inputCls}
+                                    />
+                                  </Field>
+                                  <Field label="Gợi ý cho người dùng">
+                                    <input
+                                      value={f.hint}
+                                      onChange={(e) =>
+                                        update(f.key, {
+                                          hint: e.target.value,
+                                        })
+                                      }
+                                      className={inputCls}
+                                    />
+                                  </Field>
+                                  <Field
+                                    label="Ai điền"
+                                    as="div"
+                                    hint="Chỉ trường “Người dùng nhập” hiện trên form. Số tính theo công thức do hệ thống tính; căn cứ pháp lý lấy từ điều khoản đã kiểm định; AI chỉ viết lời cho trường “AI viết lời”."
+                                  >
+                                    <PageSelect
+                                      label="Ai điền"
+                                      value={f.fillMode ?? 'user_input'}
+                                      onChange={(v) =>
+                                        update(f.key, {
+                                          fillMode:
+                                            v as SchemaField['fillMode'],
+                                        })
+                                      }
+                                      options={toOptions(FILL_MODE)}
+                                    />
+                                  </Field>
+                                  <Field
+                                    label="Ý nghĩa số liệu"
+                                    as="div"
+                                    hint="Cho AI biết số này là gì, thay vì đoán theo tên trường. Mỗi ý nghĩa chỉ gán cho một trường (trừ số tiền từng khoản chi)."
+                                  >
+                                    <PageSelect
+                                      label="Ý nghĩa số liệu"
+                                      value={f.semanticRole ?? ''}
+                                      onChange={(v) =>
+                                        update(f.key, {
+                                          semanticRole: v || undefined,
+                                        })
+                                      }
+                                      options={[
+                                        { value: '', label: 'Không gán' },
+                                        ...toOptions(SEMANTIC_ROLE),
+                                      ]}
+                                    />
+                                  </Field>
+                                  {f.fillMode === 'computed' && (
+                                    <Field
+                                      label="Công thức"
+                                      required
+                                      hint="Dùng mã trường, số, + - * / và ngoặc, ví dụ: c1 - c2 - c3. Mã trường [A1] là a1."
+                                    >
+                                      <input
+                                        id={`field-${f.key}-formula`}
+                                        aria-invalid={bad(
+                                          `field-${f.key}-formula`
+                                        )}
+                                        value={f.formula ?? ''}
+                                        onChange={(e) =>
+                                          update(f.key, {
+                                            formula: e.target.value,
+                                          })
+                                        }
+                                        className={cn(inputCls, 'font-mono')}
+                                      />
+                                    </Field>
+                                  )}
+                                  {f.type === 'select' && (
+                                    <Field
+                                      label="Các lựa chọn"
+                                      required
+                                      hint="Mỗi dòng một lựa chọn."
+                                    >
+                                      <textarea
+                                        id={`field-${f.key}-options`}
+                                        aria-invalid={bad(
+                                          `field-${f.key}-options`
+                                        )}
+                                        rows={3}
+                                        value={(f.options ?? []).join('\n')}
+                                        onChange={(e) =>
+                                          update(f.key, {
+                                            options: e.target.value.split('\n'),
+                                          })
+                                        }
+                                        className={areaCls}
+                                      />
+                                    </Field>
+                                  )}
+                                  {(f.type === 'money' ||
+                                    f.type === 'year') && (
+                                    <>
+                                      <Field label="Nhỏ nhất">
+                                        <input
+                                          type="number"
+                                          value={f.min ?? ''}
+                                          onChange={(e) =>
+                                            update(f.key, {
+                                              min: numberOrUnset(
+                                                e.target.value
+                                              ),
+                                            })
+                                          }
+                                          className={inputCls}
+                                        />
+                                      </Field>
+                                      <Field label="Lớn nhất">
+                                        <input
+                                          type="number"
+                                          value={f.max ?? ''}
+                                          onChange={(e) =>
+                                            update(f.key, {
+                                              max: numberOrUnset(
+                                                e.target.value
+                                              ),
+                                            })
+                                          }
+                                          className={inputCls}
+                                        />
+                                      </Field>
+                                    </>
+                                  )}
+                                </div>
+                              )}
+                            </li>
+                          ))}
+                        </ol>
+                        <button
+                          type="button"
+                          onClick={() => addField(head.group)}
+                          className="btn btn-ghost text-fg-muted mb-2 ml-9 px-2 text-sm"
+                        >
+                          <Plus size={16} aria-hidden="true" />
+                          Thêm trường
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+                <div className="border-border-subtle mt-4 flex flex-wrap gap-1 border-t pt-3">
+                  <button
+                    id="tpl-fields"
+                    type="button"
+                    onClick={() => addField('')}
+                    className="btn btn-ghost px-2 text-sm"
+                  >
+                    <Plus size={16} aria-hidden="true" />
+                    Thêm nhóm
+                  </button>
                   <button
                     type="button"
-                    disabled={fields.length === 1}
-                    onClick={() =>
-                      setFields((list) => list.filter((x) => x.key !== f.key))
-                    }
-                    aria-label={`Xóa trường ${i + 1}`}
-                    className="btn btn-ghost px-2"
+                    aria-expanded={quick !== null}
+                    onClick={() => setQuick((q) => (q === null ? '' : null))}
+                    className="btn btn-ghost px-2 text-sm"
                   >
-                    <Trash2 size={16} aria-hidden="true" />
+                    <ClipboardPaste size={16} aria-hidden="true" />
+                    Nhập nhanh
                   </button>
                 </div>
-                <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                  <Field label="Tên trường">
-                    <input
-                      value={f.label}
-                      onChange={(e) => update(f.key, { label: e.target.value })}
-                      className={inputCls}
-                    />
-                  </Field>
-                  <Field label="Nhóm">
-                    <input
-                      list="field-groups"
-                      value={f.group}
-                      onChange={(e) => update(f.key, { group: e.target.value })}
-                      className={inputCls}
-                    />
-                  </Field>
-                  <Field label="Kiểu dữ liệu">
-                    <select
-                      value={f.type}
-                      onChange={(e) =>
-                        update(f.key, {
-                          type: e.target.value as SchemaField['type'],
-                        })
-                      }
-                      className={inputCls}
+                {quick !== null && (
+                  <div className="mt-4">
+                    <label className="flex flex-col gap-1.5 text-sm font-semibold">
+                      <span className="flex items-center gap-1.5">
+                        Danh sách trường, mỗi dòng một trường
+                        <HelpTip label="Cách nhập nhanh">
+                          Mỗi dòng: Nhóm | Tên trường | Kiểu | *. Có thể dán
+                          thẳng từ Excel (cột cách nhau bằng tab). Dòng chỉ có
+                          tên trường dùng nhóm của dòng trước. Kiểu: chữ, đoạn
+                          văn, số tiền, ngày, năm (bỏ trống là chữ). Dấu * là
+                          bắt buộc nhập.
+                        </HelpTip>
+                      </span>
+                      <textarea
+                        rows={8}
+                        autoFocus
+                        value={quick}
+                        onChange={(e) => setQuick(e.target.value)}
+                        placeholder={
+                          'Thông tin chung | Tên doanh nghiệp | chữ | *\nThông tin chung | Mã số thuế | chữ | *\nKỳ tính thuế | Doanh thu | số tiền'
+                        }
+                        className={`${areaCls} num`}
+                      />
+                    </label>
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        disabled={!quickFields.length}
+                        onClick={addQuick}
+                        className="btn btn-press btn-primary"
+                      >
+                        {quickFields.length
+                          ? `Thêm ${quickFields.length} trường`
+                          : 'Thêm trường'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setQuick(null)}
+                        className="btn btn-ghost"
+                      >
+                        Hủy
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              <section
+                className="paper scroll-mt-6 p-5 md:p-6"
+                aria-labelledby="new-legal"
+              >
+                <h2
+                  id="new-legal"
+                  tabIndex={-1}
+                  className="text-h2 flex items-center gap-2"
+                >
+                  Ngữ cảnh pháp lý cho AI
+                  <HelpTip label="Ngữ cảnh pháp lý cho AI">
+                    AI đọc phần này để hiểu mẫu dùng làm gì và tìm đúng điều
+                    khoản, kể cả khi người dùng chỉ nhập số. Không điền số liệu
+                    của doanh nghiệp ở đây.
+                  </HelpTip>
+                </h2>
+                <div className="mt-4 grid gap-4 md:grid-cols-2">
+                  <div className="md:col-span-2">
+                    <Field
+                      label="Mục đích, phạm vi áp dụng"
+                      hint="Ví dụ: tờ khai quyết toán thuế TNDN năm cho doanh nghiệp kê khai theo phương pháp khấu trừ."
                     >
-                      {Object.entries(FIELD_TYPE).map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label="Gợi ý cho người dùng">
-                    <input
-                      value={f.hint}
-                      onChange={(e) => update(f.key, { hint: e.target.value })}
-                      className={inputCls}
+                      <textarea
+                        rows={3}
+                        maxLength={4000}
+                        value={purpose}
+                        onChange={(e) => setPurpose(e.target.value)}
+                        className={areaCls}
+                      />
+                    </Field>
+                  </div>
+                  <Field
+                    label="Chủ đề pháp lý"
+                    hint="Mỗi dòng một chủ đề, ví dụ: quyết toán thuế TNDN, chi phí được trừ."
+                  >
+                    <textarea
+                      rows={3}
+                      value={topics}
+                      onChange={(e) => setTopics(e.target.value)}
+                      className={areaCls}
                     />
                   </Field>
+                  <Field
+                    label="Văn bản ban hành mẫu"
+                    hint="Mỗi dòng một số hiệu, ví dụ: 80/2021/TT-BTC. Điều khoản của văn bản này được ưu tiên nếu đã duyệt và còn hiệu lực."
+                  >
+                    <textarea
+                      rows={3}
+                      value={anchorDocs}
+                      onChange={(e) => setAnchorDocs(e.target.value)}
+                      className={areaCls}
+                    />
+                  </Field>
+                  <div className="md:col-span-2">
+                    <Field
+                      label="Điều kiện cần chuyên gia"
+                      hint="Mỗi dòng: điều kiện | thông báo. Ví dụ: c3a > 0 | Có chuyển lỗ, nên để chuyên gia rà soát. Chữ so sánh đặt trong nháy đơn: lien_ket == 'Có'."
+                    >
+                      <textarea
+                        id="tpl-triggers"
+                        rows={3}
+                        aria-invalid={bad('tpl-triggers')}
+                        value={triggers}
+                        onChange={(e) => setTriggers(e.target.value)}
+                        className={cn(areaCls, 'font-mono')}
+                      />
+                    </Field>
+                  </div>
                 </div>
-                <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={f.required}
-                    onChange={(e) =>
-                      update(f.key, { required: e.target.checked })
-                    }
-                    className="accent-ink size-4"
-                  />
-                  Bắt buộc nhập
-                </label>
-              </li>
-            ))}
-          </ol>
-          <button
-            type="button"
-            // Trường mới lấy nhóm của trường cuối, vì thường nhập liền các trường cùng nhóm
-            onClick={() =>
-              setFields((list) => [
-                ...list,
-                emptyField(
-                  Math.max(...list.map((x) => x.key)) + 1,
-                  list.at(-1)?.group
-                ),
-              ])
-            }
-            className="btn btn-press btn-secondary mt-4"
-          >
-            <Plus size={16} aria-hidden="true" />
-            Thêm trường
-          </button>
-        </section>
+              </section>
 
-        <section className="paper p-5 md:p-6" aria-labelledby="new-changelog">
-          <h2 id="new-changelog" className="text-h2">
-            Ghi chú phát hành
-          </h2>
-          <div className="mt-3">
-            <Field
-              label="Ghi chú cho v1"
-              hint="Bỏ trống thì ghi là “Phiên bản đầu tiên.”"
-            >
-              <textarea
-                rows={2}
-                value={changelog}
-                onChange={(e) => setChangelog(e.target.value)}
-                className={`${inputCls} h-auto py-2`}
-              />
-            </Field>
-          </div>
-        </section>
+              {/* The server keeps no release notes yet, so only demo data asks for them */}
+              {isKnowledgeDemo && (
+                <section
+                  className="paper scroll-mt-6 p-5 md:p-6"
+                  aria-labelledby="new-changelog"
+                >
+                  <h2 id="new-changelog" tabIndex={-1} className="text-h2">
+                    Ghi chú phát hành
+                  </h2>
+                  <div className="mt-3">
+                    <Field
+                      label="Ghi chú cho phiên bản 1"
+                      hint="Bỏ trống thì ghi là “Phiên bản đầu tiên.”"
+                    >
+                      <textarea
+                        rows={2}
+                        value={changelog}
+                        onChange={(e) => setChangelog(e.target.value)}
+                        className={areaCls}
+                      />
+                    </Field>
+                  </div>
+                </section>
+              )}
 
-        {tried && issues.length > 0 && (
-          <div role="alert" className="text-danger text-sm">
-            <p className="font-semibold">
-              Chưa tải lên được template, còn thiếu:
-            </p>
-            <ul className="mt-1 list-disc pl-5">
-              {issues.map((m) => (
-                <li key={m}>{m}</li>
-              ))}
-            </ul>
+              {tried && issues.length > 0 && (
+                <div role="alert" className="text-danger text-sm">
+                  <p className="font-semibold">
+                    Chưa lưu được, còn {issues.length} mục cần sửa:
+                  </p>
+                  <ul className="mt-1 list-disc pl-5">
+                    {issues.map((issue) => (
+                      <li key={`${issue.target}:${issue.field ?? ''}`}>
+                        <button
+                          type="button"
+                          onClick={() => focusIssue(issue)}
+                          className="text-left underline underline-offset-2"
+                        >
+                          {issue.message}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {error && (
+                <p role="alert" className="text-danger text-sm">
+                  {error}
+                </p>
+              )}
+            </>
+          )}
+        </form>
+      </div>
+      {showEditor && (
+        <>
+          {/* Sits after the last card, in the same column, rather than pinned to the screen.
+              Problems on the left; the actions sit right, smaller than the page's inputs, the main one last */}
+          <div className="bg-paper border-border-subtle mx-auto mt-6 flex max-w-6xl flex-wrap items-center gap-2 rounded-xl border px-4 py-3">
+            {issues.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTried(true)
+                  focusIssue(issues[0])
+                }}
+                className="btn btn-ghost num h-9 px-2 text-sm"
+              >
+                Đi tới mục cần sửa · Còn {issues.length} mục
+              </button>
+            )}
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setZoomed(true)}
+                className="btn btn-press btn-ghost h-9 px-3 text-sm"
+              >
+                <Eye size={16} aria-hidden="true" />
+                Xem trước
+              </button>
+              <Link
+                to="/knowledge/templates"
+                className="btn btn-press btn-secondary h-9 px-3 text-sm no-underline"
+              >
+                Hủy
+              </Link>
+              <button
+                type="submit"
+                form="tpl-new"
+                disabled={busy}
+                className="btn btn-press btn-primary h-9 px-4 text-sm"
+              >
+                {busy
+                  ? existing
+                    ? 'Đang lưu…'
+                    : 'Đang tạo…'
+                  : existing
+                    ? `Lưu bản nháp phiên bản ${nextVersion}`
+                    : 'Tạo mẫu'}
+              </button>
+            </div>
           </div>
-        )}
-        {error && (
-          <p role="alert" className="text-danger text-sm">
-            {error}
-          </p>
-        )}
-        <div className="flex flex-wrap gap-3">
-          <button
-            type="submit"
-            disabled={busy}
-            className="btn btn-press btn-primary"
-          >
-            {busy ? 'Đang tải lên…' : 'Tải lên template'}
-          </button>
-          <Link
-            to="/knowledge/templates"
-            className="btn btn-press btn-secondary no-underline"
-          >
-            Hủy
-          </Link>
-        </div>
-      </form>
+        </>
+      )}
+      {zoomed && (
+        <PreviewDialog
+          title="Xem trước"
+          views={[
+            ['form', 'Biểu mẫu'],
+            file ? ['file', 'File mẫu'] : ['paper', 'Trang giấy'],
+          ]}
+          view={shown}
+          onView={setView}
+          sheet={shown !== 'form'}
+          onClose={() => setZoomed(false)}
+        >
+          {previewBody}
+        </PreviewDialog>
+      )}
+      {clearing && (
+        <Modal
+          title={`Xóa tất cả ${fields.length} trường?`}
+          description="Mọi trường và nhóm đã khai báo sẽ bị xóa, chỉ còn một dòng trống. File mẫu vẫn giữ nguyên."
+          closeLabel="Không xóa"
+          onClose={() => setClearing(false)}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setClearing(false)}
+                className="btn btn-press btn-secondary"
+              >
+                Không xóa
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const key = Math.max(0, ...fields.map((f) => f.key)) + 1
+                  setFields([emptyField(key)])
+                  setOpen(null)
+                  setClearing(false)
+                  focusSoon(`field-${key}-label`)
+                }}
+                className="btn btn-press btn-danger"
+              >
+                Xóa tất cả
+              </button>
+            </>
+          }
+        />
+      )}
+      {guard.blocker.state === 'blocked' && (
+        <Modal
+          title="Rời trang khi chưa lưu?"
+          description="Mẫu chưa được lưu. Rời trang sẽ mất file mẫu và các trường đã khai báo."
+          closeLabel="Ở lại"
+          onClose={() => guard.blocker.reset?.()}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => guard.blocker.reset?.()}
+                className="btn btn-press btn-secondary"
+              >
+                Ở lại
+              </button>
+              <button
+                type="button"
+                onClick={() => guard.blocker.proceed?.()}
+                className="btn btn-press btn-primary"
+              >
+                Rời trang
+              </button>
+            </>
+          }
+        />
+      )}
     </KnowledgeLayout>
   )
 }

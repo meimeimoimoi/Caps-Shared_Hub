@@ -5,7 +5,8 @@ import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth, useAuthStore } from '@/features/auth'
 import { useExpertContext } from '@/features/expert-context'
 import { ApiError } from '@/lib/api-client'
-import { PendingVerificationRedirect } from './ProtectedRoute'
+import { useAuthGate } from './useAuthGate'
+import { staffHomePath } from '@/features/auth/utils/permissions'
 import '../layouts/expert/expert-theme.css'
 
 export function ExpertRoute() {
@@ -13,9 +14,8 @@ export function ExpertRoute() {
   const { t } = useTranslation(['expert', 'navigation'])
 
   const authenticated = useAuthStore((s) => s.isAuthenticated)
-  const pending = useAuthStore(
-    (s) => s.user?.status === 'PENDING_VERIFICATION'
-  )
+  const user = useAuthStore((s) => s.user)
+  const gate = useAuthGate()
   const location = useLocation()
   const path = location.pathname
   const title = path.endsWith('/application')
@@ -48,16 +48,11 @@ export function ExpertRoute() {
   }, [title])
   const context = useExpertContext()
   const { logout } = useAuth()
-  if (!authenticated)
-    return (
-      <Navigate
-        to="/login"
-        replace
-        state={{ from: location.pathname + location.search }}
-      />
-    )
-  // The application and every other portal page need a verified email
-  if (pending) return <PendingVerificationRedirect />
+  // The application and every other portal page need sign-in and a verified email
+  if (gate) return gate
+  // Staff work only in their own workspace, e.g. after another tab signed in as staff
+  const staffHome = user ? staffHomePath(user) : undefined
+  if (staffHome) return <Navigate to={staffHome} replace />
   const denied =
     context.error instanceof ApiError && context.error.status === 403
   if (context.isPending)

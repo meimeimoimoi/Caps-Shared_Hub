@@ -10,4 +10,13 @@ public static class VerificationPurpose
     public const string VerifyEmailCode = "VERIFY_EMAIL_CODE";
 
     public const string ResetPassword = "RESET_PASSWORD";
+
+    /// <summary>One-time link in the suspension email to the appeal page; also the email's purpose.</summary>
+    public const string Appeal = "APPEAL";
+
+    /// <summary>Email only (no token): the admin kept the lock and answered the explanation.</summary>
+    public const string AppealAnswered = "APPEAL_ANSWERED";
+
+    /// <summary>Email only (no token): the account was unlocked.</summary>
+    public const string AccountReinstated = "ACCOUNT_REINSTATED";
 }

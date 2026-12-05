@@ -10,6 +10,7 @@ Các lệnh dưới đây chạy bằng PowerShell tại `BE/ai-service`.
 - Ollama đang chạy tại `http://localhost:11434`, có model `bge-m3:latest` và `qwen2.5:7b`.
 - Nếu xử lý CV dạng ảnh (`PNG`/`JPEG`) hoặc PDF scan: cài **Tesseract OCR** kèm gói ngôn ngữ `vie` (tiếng Việt) và `eng`; có thể trỏ thư mục `tessdata` qua `OCR_TESSDATA_DIR` trong `.env`.
 - Nếu chưa có `.env`, sao chép `.env.example` thành `.env`. Giữ nguyên `.env` hiện có.
+- Khi mở `ai-service` ra ngoài máy local (ví dụ qua `ngrok` hoặc môi trường dùng chung), **bắt buộc** đặt `INTERNAL_API_KEY` đủ mạnh và `REQUIRE_INTERNAL_API_KEY=true` trong `.env`, đồng thời cấu hình cùng giá trị đó cho các service `.NET` (`AiService:InternalKey` ở `rag-query`, `ingestion`, `expert` và `Services:AiServiceInternalKey` ở `workflow`).
 
 Compose chung tại `BE/docker/docker-compose.yml` hiện chưa cung cấp Qdrant.
 Tạo container riêng với volume lưu dữ liệu:
@@ -37,6 +38,18 @@ Nếu dùng Qdrant hoặc Ollama ở máy khác, chỉnh `QDRANT_URL` hoặc `OL
 
 Kiểm tra `http://localhost:8000/health` và Swagger tại `http://localhost:8000/docs`.
 `/health` chỉ xác nhận API đang chạy, không kiểm tra Ollama hay model.
+
+## Debug trace khi chấm AI
+
+Người chấm không cần xin file log trên máy chạy ai-service. Gửi thêm header `X-Debug-Trace: 1` cùng `X-Internal-Key` hợp lệ tới `/api/v1/chat/query` hoặc `/api/v1/drafting/generate`. Phản hồi sẽ có thêm object `debug`, gồm: `run_id`, các chunk đã truy xuất (số hiệu, điều/khoản, điểm trước/sau rerank, hiệu lực, 300 ký tự đầu), từng bản nháp của model, kết quả từng guardrail/validator, lý do từ chối, tên model, thời gian từng bước và các dòng log của request đó.
+
+- Không có header, hoặc key sai/trống, thì phản hồi giữ nguyên như cũ. Khi server không đặt `INTERNAL_API_KEY` (dev), trace luôn tắt.
+- `X-Run-Id` (chữ, số, `._:-`, tối đa 64 ký tự) được trả lại trong `debug.run_id` và gắn vào log server dạng `[run=<id>]`, nên tách được log theo lượt chạy. Không gửi thì server tự sinh một id.
+- Script `docs/04-testing/e2e/ai_quality68.py` tự bật trace khi có `AI_INTERNAL_KEY`, đặt `X-Run-Id` là `<AI_RUN_ID hoặc thời điểm chạy>.<id câu>` và lưu `debug` của từng câu trong `ai-quality-results.json`. Tắt bằng `AI_DEBUG_TRACE=0`.
+
+```powershell
+$env:AI_INTERNAL_KEY = "<key>"; $env:AI_RUN_ID = "v1.2-phuc"; python -I docs/04-testing/e2e/ai_quality68.py <địa chỉ ai-service> <file câu hỏi> <thư mục kết quả>
+```
 
 ## Lỗi khởi động
 

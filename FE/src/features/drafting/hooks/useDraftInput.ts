@@ -54,23 +54,19 @@ export function useDraftInput(
         input,
         revision,
         confirmKey.current,
-        ctx
+        { ...ctx, templateVersionId: workspace.templateVersionId }
       )
       setConfirmed(snapshot)
       setRevision((value) => value + 1)
       setBaseline({ ...input })
       setSavedAt(snapshot.confirmedAt)
       // Confirmation persists independently of generation, including a failed generation request.
-      await client.invalidateQueries({
-        queryKey: draftKeys.scope(ctx.scope, ctx.scenario),
-      })
+      await client.invalidateQueries(draftKeys.changed(ctx.scope, ctx.scenario))
     }
-    return draftApi.generate(
-      workspace.id,
-      snapshot.id,
-      generationKey.current,
-      ctx
-    )
+    return draftApi.generate(workspace.id, snapshot.id, generationKey.current, {
+      ...ctx,
+      templateVersionId: snapshot.templateVersionId,
+    })
   })
   const busy = save.isPending || confirm.isPending || reload.isPending
   const guard = useUnsavedInput(dirty || busy)

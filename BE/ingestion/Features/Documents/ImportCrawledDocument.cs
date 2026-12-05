@@ -81,7 +81,8 @@ public sealed class ImportCrawledDocumentHandler(
         };
         var (source, version) = await LegalSourceVersions.ClaimNextAsync(db, candidate, ct);
         var existingId = await db
-            .KnowledgeDocuments.Where(x => x.FileHash == command.FileHash)
+            .KnowledgeDocuments.IgnoreQueryFilters()
+            .Where(x => x.FileHash == command.FileHash)
             .Select(x => (Guid?)x.Id)
             .FirstOrDefaultAsync(ct);
         if (existingId is { } id)

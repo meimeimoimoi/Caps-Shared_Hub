@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { LogIn, PanelLeftOpen, SquarePen } from 'lucide-react'
 import { Drawer } from '@/components/ui/feedback/drawer'
 import { Toast } from '@/components/ui/feedback/toast'
+import {
+  errorToast,
+  type ToastContent,
+} from '@/components/ui/feedback/toast-content'
 import { DemoBanner } from '@/components/ui/feedback/demo-banner'
 import { AppHeader } from '@/components/ui/layout/app-header'
 import { AppSidebar } from '@/components/ui/layout/app-sidebar'
@@ -39,6 +44,9 @@ export default function AiAssistantPage() {
     error,
     conversations,
     handleSelectConversation,
+    handleDeleteConversation,
+    handleDeleteAllConversations,
+    isDeleting,
     activeConversationId,
   } = useAiAssistant()
 
@@ -52,7 +60,7 @@ export default function AiAssistantPage() {
   const [historyOpen, setHistoryOpen] = useState(false)
   // Desktop (lg+): cột lịch sử cố định, thu gọn được; dưới lg dùng ngăn kéo
   const [historyPanel, setHistoryPanel] = useState(true)
-  const [toast, setToast] = useState<string | null>(null)
+  const [toast, setToast] = useState<ToastContent | null>(null)
   const dismissToast = useCallback(() => setToast(null), [])
 
   const navDrawer = useRef<HTMLDialogElement>(null)
@@ -63,9 +71,7 @@ export default function AiAssistantPage() {
   const scrollArea = useRef<HTMLDivElement>(null)
   useDialogMotion(navDrawer, 'drawer-left')
 
-  useEffect(() => {
-    document.title = `${t('aiAssistant:pageTitle')} | Shared Hub`
-  }, [t])
+  usePageTitle(t('aiAssistant:pageTitle'))
 
   // Giữ câu trả lời mới nhất trong tầm nhìn; không cuộn mượt khi người dùng giảm chuyển động
   useEffect(() => {
@@ -106,7 +112,25 @@ export default function AiAssistantPage() {
       await navigator.clipboard.writeText(text)
       setToast(t('aiAssistant:transcript.copied'))
     } catch {
-      setToast(t('aiAssistant:transcript.copyFailed'))
+      setToast(errorToast(t('aiAssistant:transcript.copyFailed')))
+    }
+  }
+
+  async function onDeleteConversation(id: string) {
+    try {
+      await handleDeleteConversation(id)
+      setToast(t('aiAssistant:history.deleted'))
+    } catch {
+      setToast(errorToast(t('aiAssistant:errors.deleteFailed')))
+    }
+  }
+
+  async function onDeleteAllConversations() {
+    try {
+      await handleDeleteAllConversations()
+      setToast(t('aiAssistant:history.deletedAll'))
+    } catch {
+      setToast(errorToast(t('aiAssistant:errors.deleteAllFailed')))
     }
   }
 
@@ -117,7 +141,7 @@ export default function AiAssistantPage() {
         navigate('/drafts/templates', { state: { chatTransfer: transferred } })
       }
     } catch {
-      setToast(t('aiAssistant:errors.transferFailed'))
+      setToast(errorToast(t('aiAssistant:errors.transferFailed')))
     }
   }
 
@@ -245,6 +269,9 @@ export default function AiAssistantPage() {
                 disabled={isSending}
                 onSelect={selectConversation}
                 onNewQuestion={startNewQuestion}
+                onDelete={onDeleteConversation}
+                onDeleteAll={onDeleteAllConversations}
+                deleting={isDeleting}
                 onCollapse={collapseHistory}
               />
             </div>
@@ -361,6 +388,9 @@ export default function AiAssistantPage() {
             disabled={isSending}
             onSelect={selectConversation}
             onNewQuestion={startNewQuestion}
+            onDelete={onDeleteConversation}
+            onDeleteAll={onDeleteAllConversations}
+            deleting={isDeleting}
             autoFocusSearch
           />
         </Drawer>

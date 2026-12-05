@@ -21,6 +21,7 @@ public sealed class DocumentVersion
     public TemplateVersion? TemplateVersion { get; set; }
     public string? Citations { get; set; } // jsonb
     public string? DraftAssessment { get; set; }
+    public string? DraftIssues { get; set; } // jsonb
     public Guid? ReviewCaseId { get; set; }
     public string? FileUrl { get; set; }
     public string Content { get; set; } = default!; // jsonb
@@ -30,6 +31,28 @@ public sealed class DocumentVersion
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     public const string ExpertReviewed = "EXPERT_REVIEWED";
+
+    /// <summary>
+    /// The draft fields this version holds, as JSON: none for an uploaded file; for an expert's result only its
+    /// revised draft ("document"), never the review fields around it (result, summary, sourceVersionId).
+    /// </summary>
+    public string? DraftContent()
+    {
+        if (FileUrl is not null)
+        {
+            return null;
+        }
+        if (VersionType != ExpertReviewed)
+        {
+            return Content;
+        }
+        using var json = JsonDocument.Parse(Content);
+        return
+            json.RootElement.TryGetProperty("document", out var draft)
+            && draft.ValueKind == JsonValueKind.Object
+            ? draft.GetRawText()
+            : null;
+    }
 
     /// <summary>Locks the version sent for review; the first case that took it keeps its id.</summary>
     public void LockForReview(Guid reviewCaseId)

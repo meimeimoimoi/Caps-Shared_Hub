@@ -16,17 +16,22 @@ import { ExcuseDialog } from '@/features/expert-vetting/components/ExpertViolati
 import { ExcuseFiles } from '@/features/expert-vetting/components/ExcuseFiles'
 import type { ExcuseRequest } from '@/features/expert-vetting/types'
 import { foldVietnamese, formatDateTime } from '@/features/expert-vetting/utils/applications'
+import { EmptyState } from '@/components/ui/feedback/empty-state'
+import { Modal } from '@/components/ui/feedback/modal'
+import { caseCode } from '@/features/review-case/mapper'
 
 /** Force-majeure excuse requests from experts, oldest first: read the reason and evidence, then excuse or decline. */
 export default function AdminExcuseRequestsPage() {
   const nav = useAdminNav()
-  const { t } = useTranslation('admin')
+  const { t } = useTranslation(['admin', 'common'])
   const qc = useQueryClient()
   const requests = useQuery({
     queryKey: adminKeys.excuseRequests(),
     queryFn: ({ signal }) => getExcuseRequests(signal),
   })
   const [excusing, setExcusing] = useState<ExcuseRequest | null>(null)
+  // Declining keeps the violation points, so it is confirmed first
+  const [declining, setDeclining] = useState<ExcuseRequest | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   const [query, setQuery] = useState('')
@@ -44,6 +49,7 @@ export default function AdminExcuseRequestsPage() {
     try {
       await declineExcuse(r.expertProfileId, r.violation.reviewCaseId)
       await refresh(r)
+      setDeclining(null)
     } catch {
       setFailed(true)
     } finally {
@@ -56,7 +62,7 @@ export default function AdminExcuseRequestsPage() {
   const q = foldVietnamese(query.trim())
   const rows = q
     ? all.filter((r) =>
-        [r.expertName ?? '', r.expertEmail ?? '', r.violation.reviewCaseId.slice(0, 8)].some((text) =>
+        [r.expertName ?? '', r.expertEmail ?? '', caseCode(r.violation.reviewCaseId)].some((text) =>
           foldVietnamese(text).includes(q)
         )
       )
@@ -103,11 +109,18 @@ export default function AdminExcuseRequestsPage() {
           <tbody className="divide-border-subtle divide-y">
             {rows.map((r) => {
               const v = r.violation
+              // Used up: excusing would fail, so only declining is offered
+              const usedUp = r.excusesLeft <= 0
               return (
                 <tr key={v.reviewCaseId} className="align-top">
                   <td className="px-4 py-3">
                     <p className="text-fg-strong font-semibold">{r.expertName ?? '—'}</p>
                     <p className="text-fg-muted text-xs">{r.expertEmail}</p>
+                    {usedUp && (
+                      <span className="bg-warning-soft text-warning num mt-2 inline-block rounded-full px-2 py-0.5 text-xs font-medium">
+                        {t('excuseRequests.limitReached')}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <p className="text-fg-strong">
@@ -115,7 +128,7 @@ export default function AdminExcuseRequestsPage() {
                       <span className="num">{t('experts.violations.plus', { count: v.points })}</span>
                     </p>
                     <p className="text-fg-muted num text-xs">
-                      {t('experts.violations.case', { id: v.reviewCaseId.slice(0, 8).toUpperCase() })}
+                      {t('experts.violations.case', { id: caseCode(v.reviewCaseId) })}
                       {' · '}
                       {formatDateTime(v.occurredAt)}
                     </p>
@@ -135,16 +148,17 @@ export default function AdminExcuseRequestsPage() {
                     <div className="flex flex-wrap justify-end gap-2">
                       <button
                         type="button"
-                        disabled={busy === v.reviewCaseId}
+                        disabled={busy === v.reviewCaseId || usedUp}
+                        title={usedUp ? t('excuseRequests.limitReachedHint') : undefined}
                         onClick={() => setExcusing(r)}
-                        className="btn btn-press btn-primary disabled:opacity-60"
+                        className="btn btn-press btn-primary disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {t('experts.violations.excuse')}
                       </button>
                       <button
                         type="button"
                         disabled={busy === v.reviewCaseId}
-                        onClick={() => void decline(r)}
+                        onClick={() => setDeclining(r)}
                         className="btn btn-press btn-secondary disabled:opacity-60"
                       >
                         {t('experts.violations.decline')}
@@ -161,9 +175,9 @@ export default function AdminExcuseRequestsPage() {
                   {requests.isError ? (
                     <LoadError />
                   ) : all.length > 0 ? (
-                    t('excuseRequests.noResults')
+                    <EmptyState title={t('excuseRequests.noResults')} />
                   ) : (
-                    t('excuseRequests.empty')
+                    <EmptyState title={t('excuseRequests.empty')} />
                   )}
                 </td>
               </tr>
@@ -172,6 +186,37 @@ export default function AdminExcuseRequestsPage() {
         </table>
       </section>
 
+      {declining && (
+        <Modal
+          title={t('experts.violations.declineTitle', {
+            name: declining.expertName ?? '—',
+          })}
+          description={t('experts.violations.declineBody')}
+          preventClose={busy === declining.violation.reviewCaseId}
+          onClose={() => setDeclining(null)}
+          footer={
+            <>
+              <button
+                type="button"
+                autoFocus
+                disabled={busy === declining.violation.reviewCaseId}
+                onClick={() => setDeclining(null)}
+                className="btn btn-press btn-secondary"
+              >
+                {t('common:actions.cancel')}
+              </button>
+              <button
+                type="button"
+                disabled={busy === declining.violation.reviewCaseId}
+                onClick={() => void decline(declining)}
+                className="btn btn-press btn-danger disabled:opacity-60"
+              >
+                {t('experts.violations.decline')}
+              </button>
+            </>
+          }
+        />
+      )}
       {excusing && (
         <ExcuseDialog
           violation={excusing.violation}

@@ -1,10 +1,21 @@
-import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Award, Info, RotateCw, Search, SearchX, Star } from 'lucide-react'
 import { useFormatters } from '@/hooks/useFormatters'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { isExpertDemo } from '@/lib/expert-data-source'
+import { foldVietnamese } from '@/lib/utils'
+import { paginate } from '@/lib/pagination'
+import { Pagination } from '@/components/ui/navigation/pagination'
 import { MarketplaceFrame } from '@/features/marketplace/components/MarketplaceFrame'
 import {
   AvailabilityTag,
@@ -32,6 +43,7 @@ import consultationPhoto from '@/assets/generated/marketplace-consultation.png'
 type SortKey = 'recommended' | 'rating' | 'price' | 'sla'
 const SLA_LIMITS = [24, 48, 72, 168] as const
 const EMPTY: MarketplaceData = { services: [], experts: [] }
+const PAGE_SIZE = 10
 
 function ExpertRow({
   listing: { expert: e, offer },
@@ -56,6 +68,12 @@ function ExpertRow({
     if (value) profileParams.set(key, value)
   }
   const profile = `/experts/${encodeURIComponent(e.id)}?${profileParams}`
+  // Same target as the profile's book button. /cases/new sits behind CustomerRoute, so a guest is
+  // sent to /login (then sign-up/verify if needed) and returned here with every parameter kept.
+  const requestParams = new URLSearchParams(profileParams)
+  requestParams.delete('listing')
+  requestParams.set('expert', e.id)
+  const request = `/cases/new?${requestParams}`
   return (
     <li
       className="mk-row"
@@ -139,7 +157,7 @@ function ExpertRow({
         {open && (
           <Link
             className="mk-btn mk-btn-accent"
-            to={`${profile}#gui-yeu-cau`}
+            to={request}
             aria-label={t('row.requestFor', { name: e.name })}
           >
             {t('row.request')}
@@ -170,7 +188,10 @@ export default function MarketplacePage() {
   // Delivery SLA is hidden until the service catalog carries it (none in API mode yet)
   const showSla = useMemo(() => hasDeliverySla(data.experts), [data])
 
-  const search = params.get('q') ?? ''
+  // The input owns its text: deriving it from the URL inside a view transition dropped fast keystrokes.
+  const [search, setSearch] = useState(() => params.get('q') ?? '')
+  // Filtering follows a deferred copy so typing stays smooth while the list re-renders.
+  const deferredSearch = useDeferredValue(search)
   const openOnly = params.get('open') === '1'
   const slaMax =
     SLA_LIMITS.find((limit) => limit === Number(params.get('sla'))) ?? 0
@@ -179,10 +200,13 @@ export default function MarketplacePage() {
     rawSort === 'rating' || rawSort === 'price' || rawSort === 'sla'
       ? rawSort
       : 'recommended'
-  const setFilters = (values: Record<string, string>) =>
-    setParams(
+  const setFilters = useCallback(
+    (values: Record<string, string>) =>
+      setParams(
       (previous) => {
         const next = new URLSearchParams(previous)
+        // Any filter or sort change starts again from the first page
+        next.delete('page')
         for (const [key, value] of Object.entries(values)) {
           if (value) next.set(key, value)
           else next.delete(key)
@@ -190,8 +214,17 @@ export default function MarketplacePage() {
         return next
       },
       { replace: true, preventScrollReset: true }
-    )
+    ),
+    [setParams]
+  )
   const sort = showSla || sortChoice !== 'sla' ? sortChoice : 'recommended'
+  // Write the query to the URL after a short pause instead of on every keystroke.
+  const searchInUrl = params.get('q') ?? ''
+  useEffect(() => {
+    if (search === searchInUrl) return
+    const timer = window.setTimeout(() => setFilters({ q: search }), 300)
+    return () => window.clearTimeout(timer)
+  }, [search, searchInUrl, setFilters])
   const picker = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLOListElement>(null)
 
@@ -217,15 +250,20 @@ export default function MarketplacePage() {
 
   const all = useMemo(() => listingsFor(data.experts, service), [data, service])
   const shown = useMemo(() => {
-    const needle = search.trim().toLocaleLowerCase('vi')
+    // Accent-insensitive, so "chi phi lai vay" finds "chi phí lãi vay"
+    const needle = foldVietnamese(deferredSearch.trim())
     const list = all.filter(({ expert: e, offer }) => {
       if (openOnly && !canRequest(e)) return false
       if (showSla && slaMax && (offer.slaHours ?? Infinity) > slaMax)
         return false
       if (!needle) return true
-      return [e.name, e.headline, ...e.topics.map(fieldLabel)].some((text) =>
-        text.toLocaleLowerCase('vi').includes(needle)
-      )
+      return [
+        e.name,
+        e.headline,
+        e.credential,
+        e.location,
+        ...e.topics.map(fieldLabel),
+      ].some((text) => text != null && foldVietnamese(text).includes(needle))
     })
     const byRating = (a: Listing, b: Listing) =>
       b.expert.rating - a.expert.rating || b.expert.reviews - a.expert.reviews
@@ -241,7 +279,7 @@ export default function MarketplacePage() {
         byRating(a, b),
     }
     return [...list].sort(sorters[sort])
-  }, [all, search, openOnly, slaMax, sort, showSla, fieldLabel])
+  }, [all, deferredSearch, openOnly, slaMax, sort, showSla, fieldLabel])
 
   const slaOptions = [
     { value: '0', label: t('filters.slaAny') },
@@ -258,11 +296,24 @@ export default function MarketplacePage() {
       ? [{ value: 'sla' as const, label: t('filters.sortSla') }]
       : []),
   ]
-  useRevealRows(list, [shown])
+  // The page lives in the URL, so "back to the marketplace" from a profile lands on the same page
+  const pageParam = Number(params.get('page') ?? 1) - 1
+  const paged = useMemo(
+    () => paginate(shown, pageParam, PAGE_SIZE),
+    [shown, pageParam]
+  )
+  const goToPage = (page: number) => {
+    setFilters({ page: page > 1 ? String(page) : '' })
+    document
+      .getElementById('mk-results')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+  useRevealRows(list, [paged.rows])
 
   const filtered = search.trim() !== '' || openOnly || slaMax !== 0
   const reset = () =>
     withViewTransition(() => {
+      setSearch('')
       setFilters({ q: '', open: '', sla: '' })
     })
 
@@ -324,6 +375,7 @@ export default function MarketplacePage() {
                           (prev) => {
                             const next = new URLSearchParams(prev)
                             next.set('service', s.id)
+                            next.delete('page')
                             return next
                           },
                           { replace: true, preventScrollReset: true }
@@ -381,7 +433,7 @@ export default function MarketplacePage() {
                 placeholder={t('filters.searchPlaceholder')}
                 onChange={(event) => {
                   const value = event.target.value
-                  withViewTransition(() => setFilters({ q: value }))
+                  setSearch(value)
                 }}
               />
             </label>
@@ -428,28 +480,40 @@ export default function MarketplacePage() {
             </label>
           </form>
 
-          <div className="mk-summary">
-            <p aria-live="polite">
-              {query.isSuccess &&
-                (filtered
-                  ? t('results.filtered', {
+          {/* The plain count repeats the service card's expert count, so it is only visible while a
+              filter narrows the list; screen readers still hear every count change. */}
+          <p aria-live="polite" className="sr-only">
+            {query.isSuccess &&
+              (filtered
+                ? t('results.filtered', {
+                    count: shown.length,
+                    total: all.length,
+                  })
+                : t('results.count', { count: all.length }))}
+          </p>
+          {(filtered || isExpertDemo) && (
+            <div className="mk-summary">
+              {filtered && (
+                <>
+                  <p aria-hidden="true">
+                    {t('results.filtered', {
                       count: shown.length,
                       total: all.length,
-                    })
-                  : t('results.count', { count: all.length }))}
-            </p>
-            {filtered && (
-              <button type="button" className="mk-text-btn" onClick={reset}>
-                {t('filters.reset')}
-              </button>
-            )}
-            {isExpertDemo && (
-              <p className="mk-demo">
-                <Info size={15} aria-hidden="true" />
-                {t('demo')}
-              </p>
-            )}
-          </div>
+                    })}
+                  </p>
+                  <button type="button" className="mk-text-btn" onClick={reset}>
+                    {t('filters.reset')}
+                  </button>
+                </>
+              )}
+              {isExpertDemo && (
+                <p className="mk-demo">
+                  <Info size={15} aria-hidden="true" />
+                  {t('demo')}
+                </p>
+              )}
+            </div>
+          )}
 
           {query.isPending ? (
             <div
@@ -483,7 +547,7 @@ export default function MarketplacePage() {
                 <span>{t('row.status')}</span>
               </div>
               <ol className="mk-list" key={service} ref={list}>
-                {shown.map((listing) => (
+                {paged.rows.map((listing) => (
                   <ExpertRow
                     key={listing.expert.id}
                     listing={listing}
@@ -493,6 +557,14 @@ export default function MarketplacePage() {
                   />
                 ))}
               </ol>
+              {paged.pageCount > 1 && (
+                <Pagination
+                  page={paged.pageIndex + 1}
+                  pageSize={PAGE_SIZE}
+                  total={paged.total}
+                  onPageChange={goToPage}
+                />
+              )}
             </div>
           ) : (
             <div className="mk-empty">

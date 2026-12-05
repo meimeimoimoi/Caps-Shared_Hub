@@ -18,6 +18,7 @@ import {
 import { ReviewPageLayout } from '@/features/expert-vetting/components/ReviewPageLayout'
 import { getEvidenceFile } from '../../features/expert-vetting/api/adminApi'
 import { AiScreeningTab } from '../../features/expert-vetting/components/AiScreeningTab'
+import { NextReviewBar } from '@/features/reviewer/NextReviewBar'
 import { ClaimBar } from '../../features/expert-vetting/components/ClaimBar'
 import { DecisionDialog } from '../../features/expert-vetting/components/DecisionDialog'
 import { EligibilityDecisionPanel } from '../../features/expert-vetting/components/EligibilityDecisionPanel'
@@ -64,6 +65,8 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
   const review = useApplicationReview(id)
   const { detail, status } = review
   const claim = useReviewClaim('GATE_1', id, detail?.claim)
+  // Set after concluding or releasing, to offer the next review in the reviewer workspace
+  const [handedOff, setHandedOff] = useState(false)
   const tabs = [
     { key: 'profile', label: t('admin:detail.tabs.profile') },
     { key: 'documents', label: t('admin:detail.tabs.documents') },
@@ -73,12 +76,13 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
     { key: 'history', label: t('admin:detail.tabs.history') },
   ] as const
   const [chosenTab, setTab] = useState<TabKey>()
-  const tab: TabKey = chosenTab ?? (detail?.screening ? 'ai' : 'profile')
+  // Reviewers start from the applicant's own record so the AI suggestion does not anchor the assessment
+  const tab: TabKey = chosenTab ?? (detail?.screening && !embedded ? 'ai' : 'profile')
   const [docKey, setDocKey] = useState<string>()
   const [confirming, setConfirming] = useState(false)
   const [toast, setToast] = useState<ToastContent | null>(null)
   const clearToast = useCallback(() => setToast(null), [])
-  const listPath = embedded ? '/reviewer/gate-1' : '/admin/experts/pending'
+  const listPath = '/reviewer/gate-1'
 
   const listLink = (
     <Link
@@ -145,7 +149,10 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
   const releaseClaim = () =>
     void claim
       .release()
-      .then(() => setToast(t('admin:claim.released')))
+      .then(() => {
+        setHandedOff(true)
+        setToast(t('admin:claim.released'))
+      })
       .catch((e: unknown) => setToast(errorToast(claimError(e))))
 
   const finish = (note: string) => {
@@ -154,6 +161,7 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
       .decide(note)
       .then(() => {
         setConfirming(false)
+        setHandedOff(true)
         setTab('history')
         setToast(t(`admin:${ELIGIBILITY_OUTCOME[outcome].toast}`))
       })
@@ -185,6 +193,11 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
   }
 
   const blockers = [
+    // Reviewers see why the form is locked before anything else
+    detail.canDecide && !claim.heldByMe && {
+      text: t('admin:detail.blockers.notClaimed'),
+      tone: 'warning' as const,
+    },
     review.remaining > 0 && {
       text: t('admin:eligibility.remaining', { count: review.remaining }),
     },
@@ -246,21 +259,25 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
       )}
 
       {embedded && (
-        <header className="min-w-0">
+        <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-h2 text-fg-strong break-words">{detail.name}</h1>
             <StatusBadge status={APPLICATION_STATUS[status]} />
           </div>
-          <dl className="text-text-muted mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm [&>div+div]:before:mr-1.5 [&>div+div]:before:content-['·']">
+          <dl className="text-text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-xs [&>div+div]:before:mr-2 [&>div+div]:before:content-['·']">
             {jobTitle && <div><dt className="sr-only">{t('detail.meta.jobTitle')}</dt><dd className="inline">{jobTitle}</dd></div>}
             <div><dt className="sr-only">{t('detail.meta.experience')}</dt><dd className="inline tabular-nums">{years}</dd></div>
             <div><dt className="inline">{t('detail.meta.submitted')} </dt><dd className="inline tabular-nums">{formatDate(detail.submittedAt)}</dd></div>
-            <div><dt className="inline">{t('reviewWorkspace.reference')} </dt><dd title={detail.id} className="inline tabular-nums">{detail.id.slice(0, 8)}</dd></div>
           </dl>
         </header>
       )}
 
-      <div className="mt-5">
+      {embedded && handedOff && (
+        <div className="mt-5">
+          <NextReviewBar currentId={detail.id} gate="GATE_1" />
+        </div>
+      )}
+      <div className={embedded ? 'mt-2' : 'mt-5'}>
         <ClaimBar
           current={claim.current}
           canClaim={claim.canClaim}
@@ -319,7 +336,7 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
             id={`panel-${tab}`}
             aria-labelledby={`tab-${tab}`}
             tabIndex={0}
-            className={cn('p-4 focus-visible:outline-2 focus-visible:outline-offset-[-3px]', !decided && 'xl:min-h-0 xl:flex-1 xl:overflow-y-auto')}
+            className={cn('p-4 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent/50', !decided && 'xl:min-h-0 xl:flex-1 xl:overflow-y-auto')}
           >
             {tab === 'ai' && detail.screening && (
               <AiScreeningTab

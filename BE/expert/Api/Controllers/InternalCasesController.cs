@@ -31,6 +31,21 @@ public sealed class InternalCasesController : ControllerBase
         return Ok(ApiResponse<ReviewOfferResponse>.Ok(offer));
     }
 
+    /// <summary>The expert's name and contact email, for a notice to staff.</summary>
+    /// <response code="200">The contact (either part may be null).</response>
+    /// <response code="401">INTERNAL_KEY_INVALID.</response>
+    /// <response code="404">EXPERT_NOT_FOUND.</response>
+    [HttpGet("contact")]
+    public async Task<IActionResult> GetContact(
+        Guid profileId,
+        [FromServices] IQueryHandler<GetExpertContactQuery, ExpertStaffContactResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var contact = await handler.HandleAsync(new(profileId), ct);
+        return Ok(ApiResponse<ExpertStaffContactResponse>.Ok(contact));
+    }
+
     /// <summary>The expert accepted the case: it takes one slot. Safe to repeat for the same case.</summary>
     /// <response code="200">The case holds a slot; freeSlots is what the expert has left.</response>
     /// <response code="401">INTERNAL_KEY_INVALID.</response>

@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, Navigate } from 'react-router-dom'
-import { ArrowLeft, CircleAlert, SearchX } from 'lucide-react'
+import { Link, Navigate, useLocation } from 'react-router-dom'
+import { ArrowLeft, CircleAlert, Flag, SearchX } from 'lucide-react'
 import { DecisionBar } from '@/components/ui/actions/decision-bar'
 import { Toast } from '@/components/ui/feedback/toast'
-import { CaseHeader } from '@/components/ui/layout/case-header'
+import { StatusRail } from '@/components/ui/navigation/status-rail'
 import { useAuthStore } from '@/features/auth'
-import { openCaseDispute, reviewCaseActions } from '../api/reviewCaseApi'
+import {
+  createCasePayment,
+  openCaseDispute,
+  reportCaseExpert,
+  reviewCaseActions,
+} from '../api/reviewCaseApi'
+import { TopupDialog } from '@/features/credits/components/TopupDialog'
 import { useCaseError, useCaseRun, useLiveCase } from '../hooks/useReviewCases'
 import { ExtensionStatus } from './CaseExtension'
 import type { CaseStatus } from '../types'
@@ -15,7 +21,12 @@ import { CaseAside } from './CaseAside'
 import { CaseAttachments } from './CaseAttachments'
 import { RevisedContentView } from './RevisedContentView'
 import { CaseChat } from './CaseChat'
-import { AcceptDialog, EarlyCancelDialog, ReportDialog } from './CaseDialogs'
+import {
+  AcceptDialog,
+  ChallengeDialog,
+  EarlyCancelDialog,
+  ReportDialog,
+} from './CaseDialogs'
 import { CasePanel, type PanelActions } from './CasePanel'
 import { ReviewResultView } from './ReviewResultView'
 import { SettlementReceipt } from './SettlementReceipt'
@@ -43,6 +54,8 @@ const CHAT_STATUSES: CaseStatus[] = [
   'AWAITING_ACCEPTANCE',
 ]
 const UPLOAD_STATUSES: CaseStatus[] = [...CHAT_STATUSES, 'DISPUTED']
+// Before payment no expert has worked on the case, so there is nobody to report
+const REPORT_HIDDEN: CaseStatus[] = ['AWAITING_PAYMENT', 'CANCELLED_UNPAID']
 
 /** The client's page of a real case: every action goes to the workflow API. */
 export function LiveCaseView({ caseId }: { caseId: string }) {
@@ -59,15 +72,20 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
   } = useLiveCase(caseId)
   const { run, busy } = useCaseRun()
   const toMessage = useCaseError()
+  // Booking sends the client here with state.pay to show the payment QR straight away
+  const openPay = Boolean(
+    (useLocation().state as { pay?: boolean } | null)?.pay
+  )
   const [dialog, setDialog] = useState<
-    'accept' | 'earlyCancel' | 'report' | null
-  >(null)
+    'accept' | 'earlyCancel' | 'report' | 'reportExpert' | 'pay' | null
+  >(openPay ? 'pay' : null)
   const [toast, setToast] = useState<string | null>(null)
   const expire = useCallback(() => void refetch(), [refetch])
 
   useEffect(() => {
-    document.title = `${c?.code ?? t('pageTitle')} | Shared Hub`
-  }, [c?.code, t])
+    // Clients know a case by its title; the internal code never shows in the UI
+    document.title = `${c?.title || t('pageTitle')} | Shared Hub`
+  }, [c?.title, t])
 
   if (isPending)
     return (
@@ -131,6 +149,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
       | 'disputeWithdrawn'
       | 'extensionAccepted'
       | 'extensionDeclined'
+      | 'expertReported'
   ) =>
     run(action, {
       onSuccess: () => {
@@ -145,7 +164,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
 
   const actions: PanelActions = {
     busy,
-    pay: () => perform(() => reviewCaseActions.pay(caseId), 'paid'),
+    pay: () => setDialog('pay'),
     answer: (text) =>
       perform(
         () => reviewCaseActions.provideInformation(caseId, text),
@@ -176,29 +195,45 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
           {t('nav.cases')}
         </Link>
         <span aria-hidden="true">/</span>
-        <span aria-current="page" className="num text-fg-strong">
-          {c.code}
+        <span
+          aria-current="page"
+          className="text-fg-strong max-w-[40ch] truncate"
+        >
+          {c.title}
         </span>
       </nav>
 
-      <CaseHeader
-        code={c.code ?? c.id}
-        title={c.title}
-        meta={[
-          [t('meta.expert'), c.expert.name],
-          [t('meta.service'), c.serviceName],
-          [t('meta.fee'), f.money(c.amount)],
-          [t('meta.requested'), f.at(c.requestedAt)],
-        ]}
-        rail={{
-          steps: RAIL.map((k) => t(`rail.${k}`)),
-          current: RAIL_STEP[c.status] ?? 0,
-          label: t(`status.${c.status}`),
-        }}
-      />
+      {/* The case is named by its title, with who, how much and when on one quiet line */}
+      <header>
+        <h1 className="text-h1 text-fg-strong max-w-[36ch] font-sans font-semibold tracking-tight break-words">
+          {c.title}
+        </h1>
+        <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-3 text-sm">
+          {[
+            [t('meta.expert'), c.expert.name],
+            [t('meta.fee'), f.money(c.amount)],
+            [t('meta.requested'), f.at(c.requestedAt)],
+          ].map(([label, value]) => (
+            <div key={label} className="grid gap-1">
+              <dt className="text-fg-muted">{label}</dt>
+              <dd className="text-fg-strong num font-semibold">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        {c.status !== 'CANCELLED_UNPAID' && (
+          <div className="mt-6">
+            <StatusRail
+              size="lg"
+              steps={RAIL.map((k) => t(`rail.${k}`))}
+              current={RAIL_STEP[c.status] ?? 0}
+              label={t(`status.${c.status}`)}
+            />
+          </div>
+        )}
+      </header>
 
-      <div className="mt-10 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="min-w-0 space-y-8">
+      <div className="mt-7 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-6">
           {dto.extension && dto.status === 'IN_REVIEW' && (
             <ExtensionStatus
               extension={dto.extension}
@@ -213,7 +248,14 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
           )}
           <CasePanel c={c} actions={actions} />
           {c.settlement && (
-            <SettlementReceipt amount={c.amount} settlement={c.settlement} />
+            <SettlementReceipt
+              caseId={c.id}
+              amount={c.amount}
+              settlement={c.settlement}
+              code={c.code ?? c.id}
+              serviceName={c.serviceName}
+              paidAt={dto.paidAt}
+            />
           )}
           {c.result && (
             <ReviewResultView
@@ -228,7 +270,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
               revised={dto.revisedContent}
             />
           )}
-          <section className="paper p-6 md:p-8">
+          <section className="paper border-border rounded-xl border p-6 shadow-none md:p-8">
             <h2 className="eyebrow font-sans">{t('live.request')}</h2>
             <p className="text-fg-strong mt-2 max-w-[65ch] break-words whitespace-pre-wrap">
               {c.problemDescription}
@@ -245,13 +287,34 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
           {CHAT_STATUSES.includes(c.status) && (
             <CaseChat caseId={caseId} role="CLIENT" />
           )}
+          {/* Fraud or abuse goes to operations staff, not into the case; the expert is not told */}
+          {!REPORT_HIDDEN.includes(c.status) && (
+            <section className="paper flex flex-wrap items-center justify-between gap-3 p-6 md:p-8">
+              <h2 className="eyebrow font-sans">{t('live.reportTitle')}</h2>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setDialog('reportExpert')}
+                className="btn btn-press btn-secondary text-danger inline-flex items-center gap-2"
+              >
+                <Flag size={16} aria-hidden="true" />
+                {t('live.reportExpert')}
+              </button>
+            </section>
+          )}
         </div>
-        <div className="min-w-0 space-y-6">
+        <div className="[&_.paper]:border-border min-w-0 space-y-6 [&_.paper]:rounded-xl [&_.paper]:border [&_.paper]:shadow-none">
           <CaseAside c={c} />
           <CaseAttachments
             caseId={caseId}
-            canUpload={UPLOAD_STATUSES.includes(c.status)}
+            until={c.dispute?.openedAt}
+            canRemove={
+              UPLOAD_STATUSES.includes(c.status) && c.status !== 'DISPUTED'
+            }
             requesterUserId={dto.requesterUserId}
+            sourceFileName={
+              dto.sourceContent ? null : (dto.sourceFileName ?? undefined)
+            }
           />
         </div>
       </div>
@@ -277,8 +340,19 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
         />
       )}
 
+      {dialog === 'pay' && c.status === 'AWAITING_PAYMENT' && (
+        <TopupDialog
+          onClose={() => setDialog(null)}
+          casePayment={{
+            create: () => createCasePayment(caseId),
+            // The fee is already held in escrow; pay only moves the case to the expert
+            onPaid: () => perform(() => reviewCaseActions.pay(caseId), 'paid'),
+          }}
+        />
+      )}
       {dialog === 'accept' && (
         <AcceptDialog
+          refund={c.clientTerms?.acceptRefund}
           onClose={() => setDialog(null)}
           onConfirm={() =>
             perform(() => reviewCaseActions.confirm(caseId), 'accepted')
@@ -302,12 +376,22 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
         )}
       {dialog === 'report' && (
         <ReportDialog
+          disputeRefund={c.clientTerms?.disputeRefund}
           onClose={() => setDialog(null)}
           onSubmit={(issue, description) =>
             perform(
               () => openCaseDispute(caseId, issue, description),
               'disputed'
             )
+          }
+        />
+      )}
+      {dialog === 'reportExpert' && (
+        <ChallengeDialog
+          kind="reportExpert"
+          onClose={() => setDialog(null)}
+          onSubmit={(reason) =>
+            perform(() => reportCaseExpert(caseId, reason), 'expertReported')
           }
         />
       )}

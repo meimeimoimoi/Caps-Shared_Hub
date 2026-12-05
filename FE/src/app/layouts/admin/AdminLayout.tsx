@@ -5,8 +5,11 @@ import {
   ClipboardCheck,
   CreditCard,
   FileText,
+  Landmark,
+  Lock,
   LayoutDashboard,
   Flag,
+  ShieldAlert,
   ShieldQuestion,
   SlidersHorizontal,
   Tag,
@@ -74,9 +77,13 @@ interface AdminLayoutProps extends ShellPageProps {
     | 'experts'
     | 'excuseRequests'
     | 'disputes'
+    | 'expertReports'
     | 'escrow'
+    | 'bankAccounts'
+    | 'refundAccounts'
     | 'pricing'
     | 'users'
+    | 'lockedAccounts'
     | 'account'
   pendingCount: number
   disputeCount?: number
@@ -86,12 +93,16 @@ interface AdminLayoutProps extends ShellPageProps {
   approvalPendingCount?: number
   /** Expert excuse requests waiting for a decision */
   excuseRequestCount?: number
+  /** Locked accounts whose owner sent an explanation */
+  appealCount?: number
+  /** Clients' reports about experts waiting for staff */
+  reportCount?: number
   /** The users endpoint is not on the server yet */
   usersUnavailable?: boolean
   /** Payouts and refunds that failed and need a retry */
   payoutFailedCount?: number
-  /** Review-fee ranges have no backend yet */
-  pricingUnavailable?: boolean
+  /** Expert bank accounts waiting for verification */
+  bankAccountCount?: number
   /** The disputes queue is not open to this account */
   disputesUnavailable?: boolean
 }
@@ -103,9 +114,11 @@ export function AdminLayout({
   approvalOverdueCount,
   approvalPendingCount,
   excuseRequestCount,
+  appealCount,
+  reportCount,
   usersUnavailable,
   payoutFailedCount,
-  pricingUnavailable,
+  bankAccountCount,
   disputesUnavailable,
   ...page
 }: AdminLayoutProps) {
@@ -187,11 +200,34 @@ export function AdminLayout({
           badge: disputeCount,
         },
         {
+          label: t('navigation.expertReports'),
+          icon: ShieldAlert,
+          to: '/admin/expert-reports',
+          lockedHint: disputesUnavailable
+            ? t('navigation.notConnected')
+            : undefined,
+          active: section === 'expertReports',
+          badge: reportCount,
+        },
+        {
           label: t('navigation.payouts'),
           icon: CreditCard,
           to: '/admin/escrow',
           active: section === 'escrow',
           badge: payoutFailedCount,
+        },
+        {
+          label: t('navigation.bankAccounts'),
+          icon: Landmark,
+          to: '/admin/bank-accounts',
+          active: section === 'bankAccounts',
+          badge: bankAccountCount,
+        },
+        {
+          label: t('navigation.refundAccounts'),
+          icon: Landmark,
+          to: '/admin/refund-accounts',
+          active: section === 'refundAccounts',
         },
       ],
     },
@@ -209,9 +245,6 @@ export function AdminLayout({
           label: t('navigation.pricing'),
           icon: Tag,
           to: '/admin/pricing',
-          lockedHint: pricingUnavailable
-            ? t('navigation.notConnected')
-            : undefined,
           active: section === 'pricing',
         },
         {
@@ -235,6 +268,16 @@ export function AdminLayout({
           active: section === 'users',
         },
         {
+          label: t('navigation.lockedAccounts'),
+          icon: Lock,
+          to: '/admin/users/locked',
+          lockedHint: usersUnavailable
+            ? t('navigation.notConnected')
+            : undefined,
+          active: section === 'lockedAccounts',
+          badge: appealCount,
+        },
+        {
           label: t('navigation.accounts'),
           icon: UserRound,
           to: '/admin/account',
@@ -255,9 +298,13 @@ export function AdminLayout({
     '/admin',
     '/admin/experts',
     '/admin/disputes',
+    '/admin/expert-reports',
     '/admin/escrow',
+    '/admin/bank-accounts',
+    '/admin/refund-accounts',
     '/admin/pricing',
     '/admin/users',
+    '/admin/users/locked',
   ]
   const allowed = allGroups
     .map((g) => ({
@@ -366,6 +413,7 @@ export function RoleShell({
         <AppSidebar
           groups={groups}
           navigationLabel={t('common:navigation.admin')}
+          homeHref="/admin"
           navigationRef={desktopNavigation}
           onNavigationScroll={({ currentTarget }) => {
             if (currentTarget.clientHeight) sidebarScroll.desktop = currentTarget.scrollTop
@@ -383,6 +431,7 @@ export function RoleShell({
         <AppSidebar
           groups={groups}
           navigationLabel={t('common:navigation.admin')}
+          homeHref="/admin"
           navigationRef={drawerNavigation}
           onNavigationScroll={({ currentTarget }) => {
             if (currentTarget.clientHeight) sidebarScroll.drawer = currentTarget.scrollTop

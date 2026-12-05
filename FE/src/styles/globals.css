@@ -91,9 +91,9 @@
   --color-track-fill: var(--ui-indicator);
 
   /* ---------- Font ---------- */
-  --font-sans: "Be Vietnam Pro", "Geist", system-ui, sans-serif;
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
   --font-serif: "Lora", Georgia, serif;
-  --font-num: "Geist", system-ui, sans-serif;
+  --font-num: var(--font-sans);
   --font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
 
   /* ---------- Cỡ chữ ---------- */
@@ -172,6 +172,12 @@
 }
 
 @layer base {
+
+  /* Every password field has its own show/hide button; hide Edge's built-in eye so there are not two */
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
+  }
 
   :root {
     --background: var(--ui-canvas);
@@ -337,8 +343,8 @@
 .expert-welcome header > div { padding-top: 23px; padding-bottom: 23px; }
 .expert-welcome-main { min-height: calc(100vh - 210px); }
 .expert-introduction h1 { font-size: clamp(38px, 3.7vw, 56px); line-height: 1.09; letter-spacing: -.035em; color: var(--ui-text-strong); }
-.expert-introduction h1 { font-family: var(--font-serif); font-size: 46px; line-height: 1.15; color: var(--ui-text-strong); font-weight: 700; letter-spacing: -0.02em; margin-bottom: 24px; }
-.expert-introduction h1 em { display: block; margin-top: 4px; font-weight: 400; font-style: italic; background: linear-gradient(135deg, var(--ui-accent-text) 0%, var(--ui-accent) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.expert-introduction h1 { font-family: var(--font-serif); font-size: 46px; line-height: 1.15; color: var(--ui-text-strong); font-weight: 600; letter-spacing: -0.02em; margin-bottom: 24px; }
+.expert-introduction h1 em { display: block; margin-top: 4px; font-weight: 600; font-style: italic; background: linear-gradient(135deg, var(--ui-accent-text) 0%, var(--ui-accent) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
 .expert-intro-copy { color: var(--ui-text-muted); font-size: 16.5px; line-height: 1.6; max-width: 47ch !important; margin: 0 0 32px !important; }
 .expert-photo { position: relative; margin: 0; overflow: hidden; border-radius: 16px; background: var(--ui-border); box-shadow: 0 12px 32px -12px color-mix(in srgb, var(--ui-shadow) 15.0%, transparent); }
 .expert-photo img { display: block; width: 100%; height: 290px; object-fit: cover; object-position: center 48%; }
@@ -348,7 +354,7 @@
 /* Ghi chú được xuống dòng: câu dài (vd. tiếng Việt) không được đẩy rộng cột giới thiệu làm hẹp form. */
 .expert-account-form { padding: 40px !important; border-radius: 20px !important; background: var(--ui-surface) !important; box-shadow: 0 24px 48px -12px color-mix(in srgb, var(--ui-accent) 8.0%, transparent), 0 0 0 1px color-mix(in srgb, var(--ui-accent) 5.0%, transparent) !important; }
 .expert-account-form::before { display: none; }
-.expert-account-form h2 { font-family: var(--font-serif); font-size: 28px !important; line-height: 1.2; color: var(--ui-text-strong) !important; margin-bottom: 8px !important; font-weight: 700; letter-spacing: -0.01em; }
+.expert-account-form h2 { font-family: var(--font-serif); font-size: 28px !important; line-height: 1.2; color: var(--ui-text-strong) !important; margin-bottom: 8px !important; font-weight: 600; letter-spacing: -0.01em; }
 .expert-account-form > .expert-account-signin { padding-bottom: 24px; border-bottom: 1px solid var(--ui-canvas); margin-bottom: 28px; }
 .expert-account-form input { min-height: 48px; padding: 12px 16px; border-color: var(--ui-border); border-radius: 8px; background: var(--ui-surface); font-size: 14.5px; outline: none; transition: all var(--motion-feedback) var(--motion-ease-enter); }
 .expert-account-form input::placeholder { color: var(--ui-text-muted); }
@@ -850,7 +856,7 @@
 .expert-pro-section-title {
   margin: 0 !important;
   font-size: 17px !important;
-  font-weight: 700 !important;
+  font-weight: 600 !important;
   letter-spacing: -0.01em;
   color: var(--ui-text-strong) !important;
   font-family: var(--font-serif) !important;
@@ -1168,7 +1174,7 @@
 .expert-photo-preview > img { width: 80px; height: 80px; border-radius: 50%; object-fit: cover; box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--ui-accent-text) 29.02%, transparent); border: 2px solid var(--ui-surface); }
 .expert-photo-placeholder { width: 80px; height: 80px; border-radius: 50%; background: linear-gradient(135deg, var(--ui-accent-soft), var(--ui-accent-soft)); color: var(--ui-accent-text); display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--ui-accent-text) 29.02%, transparent); border: 2px solid var(--ui-surface); }
 .expert-photo-details { min-width: 0; }
-.expert-photo-details .expert-photo-title { margin: 0 0 4px; font-size: 14.5px; font-weight: 700; line-height: 1.4; color: var(--ui-text-strong); font-family: var(--font-serif); }
+.expert-photo-details .expert-photo-title { margin: 0 0 4px; font-size: 14.5px; font-weight: 600; line-height: 1.4; color: var(--ui-text-strong); font-family: var(--font-serif); }
 .expert-photo-details .expert-photo-description { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ui-text-muted); overflow-wrap: anywhere; }
 .expert-photo-description[title] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .expert-photo-actions { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 8px; }
@@ -2633,7 +2639,7 @@ html,body,#root{height:100%}
   line-height: 1.1;
   letter-spacing: -0.02em;
 }
-.expert-signup-aside h1 em { display: block; color: var(--ui-login-accent-text); font-style: italic; font-weight: 400; }
+.expert-signup-aside h1 em { display: block; color: var(--ui-login-accent-text); font-style: italic; font-weight: 600; }
 .expert-signup .expert-signup-lead { max-width: 42ch; margin: 0; color: rgba(255, 255, 255, 0.72); font-size: 15.5px; line-height: 1.6; }
 .expert-signup-process { padding-top: 20px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
 .expert-signup .expert-signup-process h2 {
@@ -3088,7 +3094,7 @@ html:has(dialog:modal) { overflow: hidden; }
 .expert-application .expert-pro-documents .expert-pro-tab { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 12px; row-gap: 4px; padding: 12px; min-height: 68px; }
 .expert-pro-documents .expert-doc-nav-mark { grid-row: 1 / 3; align-self: center; }
 .expert-pro-documents .expert-pro-tab[aria-selected='true'] .expert-doc-nav-mark { color: var(--ui-accent-text); }
-.expert-pro-documents .expert-doc-nav-label { font-size: 14px; line-height: 1.45; }
+.expert-pro-documents .expert-doc-nav-label { font-size: 14px; line-height: 1.45; text-wrap: balance; }
 .expert-pro-documents .expert-doc-nav-count { grid-column: 2; text-align: left; font-size: 12px; font-weight: 400; line-height: 1.35; }
 .expert-application .expert-pro-documents .expert-evidence-panel { min-width: 0; padding: 24px !important; border: 1px solid var(--ui-border) !important; border-radius: 14px; background: var(--ui-surface); }
 .expert-evidence-panel .expert-pro-section-header { margin-bottom: 20px; }
@@ -3162,3 +3168,84 @@ html:has(dialog:modal) { overflow: hidden; }
 .expert-status-dossier { padding: 0 24px; border: 1px solid var(--ui-border) !important; border-radius: 14px; background: var(--ui-surface); }
 .expert-status-dossier > summary { padding: 20px 0 !important; font-size: 17px !important; cursor: pointer; }
 
+
+/* Printing a page with a .print-sheet (template paper preview) prints that sheet alone, at full A4 width */
+@media print {
+  body:has(.print-sheet) * { visibility: hidden; }
+  body:has(.print-sheet) .print-sheet,
+  body:has(.print-sheet) .print-sheet * { visibility: visible; }
+  body:has(.print-sheet) .print-sheet { position: absolute; inset: 0 auto auto 0; max-width: none; box-shadow: none; }
+  /* A Word layout is shrunk and scrolled to fit its panel on screen; on paper it prints whole, at full size */
+  body:has(.print-sheet) .print-sheet,
+  body:has(.print-sheet) .print-sheet * { max-height: none !important; overflow: visible !important; }
+  body:has(.print-sheet) .print-sheet [style*='zoom'] { zoom: 1 !important; }
+}
+
+/* Compact evidence controls, scoped to the application wizard. */
+.expert-documents-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+.expert-documents-heading .expert-wizard-heading { margin: 0; padding: 0; }
+.expert-application .expert-pro-documents .expert-doc-nav .expert-pro-tab:focus-visible { outline-color: var(--ui-accent) !important; }
+.expert-application .expert-pro-documents .expert-evidence-commitment { padding: 14px 16px; border-radius: 10px; margin-top: 20px; }
+.expert-application .expert-pro-documents .expert-evidence-commitment-heading { gap: 8px; }
+.expert-application .expert-pro-documents .expert-evidence-commitment-heading h3 { font-size: 14px; }
+.expert-application .expert-pro-documents .expert-commitment-read { min-height: 36px; padding: 6px 10px; font-size: 13px; }
+
+/* Evidence upload uses a centered action on a quiet accent surface. */
+.expert-evidence-panel .expert-file-dropzone { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 16px; min-height: 250px; padding: 28px 20px; border: 1px solid transparent; background: var(--ui-accent-soft); text-align: center; box-shadow: none; }
+.expert-evidence-panel .expert-file-dropzone-icon { order: 0; width: 56px; height: 56px; margin: 0; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-surface); color: var(--ui-accent-text); }
+.expert-evidence-panel .expert-file-dropzone-text { display: contents; }
+.expert-evidence-panel .expert-file-dropzone-text > span { order: 1; color: var(--ui-text-strong); font-size: 14px; font-weight: 600; }
+.expert-evidence-panel .expert-file-dropzone-formats { order: 2; margin: 0; padding: 0; background: transparent; border-radius: 0; font-size: 12px; }
+.expert-evidence-panel .expert-file-dropzone-text > strong { order: 3; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 18px; border-radius: 8px; background: var(--ui-accent); color: var(--ui-on-accent); font-size: 14px; }
+.expert-evidence-panel .expert-file-dropzone:hover { border-color: var(--ui-accent); background: var(--ui-accent-soft); box-shadow: none; }
+.expert-evidence-panel .expert-file-dropzone:hover .expert-file-dropzone-text > strong { background: var(--ui-accent-hover); }
+.expert-evidence-panel .expert-file-dropzone:focus-within { outline: 2px solid var(--ui-accent); outline-offset: 3px; }
+.expert-evidence-panel .expert-file-dropzone[data-dragging='true'] { border-color: var(--ui-accent); }
+.expert-evidence-panel .expert-file-dropzone--invalid { border-color: var(--ui-danger); }
+
+/* Keep the upload surface borderless; keyboard focus belongs to its action. */
+.expert-application .expert-evidence-panel .expert-file-dropzone,
+.expert-application .expert-evidence-panel .expert-file-dropzone:is(:hover, :focus-within, [data-dragging='true']) { border: 0; outline: none; box-shadow: none; }
+.expert-application .expert-evidence-panel .expert-file-dropzone-text > span { font-size: 13px; font-weight: 500; }
+.expert-application .expert-evidence-panel .expert-file-dropzone-formats { font-size: 12px; }
+.expert-application .expert-evidence-panel .expert-file-dropzone-text > strong { font-size: 13px; font-weight: 600; padding: 8px 14px; }
+.expert-application .expert-evidence-panel .expert-file-dropzone:has(input:focus-visible) .expert-file-dropzone-text > strong { outline: none; background: var(--ui-accent-hover); }
+.expert-application .expert-evidence-panel .expert-file-dropzone[data-dragging='true'] { background: var(--ui-indicator); }
+
+/* Compact application scale with surface-based control states. */
+.expert-portal .expert-application { font-size: 14px; }
+.expert-portal .expert-application .expert-wizard-heading-title { font-size: 28px !important; }
+.expert-portal .expert-application .expert-pro-section-title { font-size: 18px !important; }
+.expert-portal .expert-application .expert-wizard :is(input:not([type='checkbox']):not([type='file']):not([type='radio']), textarea, .expert-select-trigger, .expert-profile-phone, button[id^='profile-']) { border: 0 !important; outline: none !important; box-shadow: none !important; background-color: var(--ui-surface-muted) !important; font-size: 13px !important; }
+.expert-portal .expert-application .expert-wizard :is(input:not([type='checkbox']):not([type='file']):not([type='radio']), .expert-select-trigger, button[id^='profile-']) { min-height: 40px !important; height: 40px; }
+.expert-portal .expert-application .expert-wizard textarea { padding: 10px 12px; }
+.expert-portal .expert-application .expert-wizard :is(input, textarea, .expert-select-trigger, button[id^='profile-']):focus-visible { background-color: var(--ui-accent-soft) !important; }
+.expert-portal .expert-application .expert-wizard :is(button, a):focus-visible { outline: none !important; box-shadow: none !important; background-color: var(--ui-accent-soft); }
+.expert-portal .expert-application .expert-wizard button { border: 0 !important; }
+.expert-portal .expert-application .expert-doc-nav .expert-pro-tab { outline: none !important; box-shadow: none !important; min-height: 58px; padding: 10px; }
+.expert-portal .expert-application .expert-doc-nav-label { font-size: 13px; }
+.expert-portal .expert-application .expert-doc-nav-count { font-size: 11px; }
+.expert-portal .expert-application .expert-wizard .expert-file-uploader > div > div > button,
+.expert-portal .expert-application .expert-wizard .expert-commitment-read,
+.expert-portal .expert-application .expert-footer-btn { min-height: 36px !important; padding: 8px 12px; font-size: 13px !important; }
+.expert-portal .expert-application .expert-footer-continue { background: var(--ui-accent); color: var(--ui-on-accent); }
+.expert-portal .expert-application :is(.expert-footer-continue, .expert-commitment-read[data-primary]):focus-visible { background: var(--ui-accent-hover) !important; }
+.expert-portal .expert-application .expert-pro-documents .expert-file-dropzone { min-height: 210px; gap: 12px; padding: 24px 16px; }
+.expert-portal .expert-application .expert-evidence-panel .expert-file-dropzone-icon { width: 44px; height: 44px; border: 0; }
+.expert-portal .expert-application .expert-evidence-commitment { padding: 12px 16px; }
+.expert-portal .expert-application .expert-rail-step-label,
+.expert-portal .expert-application .expert-rail-missing { font-size: 13px; }
+@media (pointer: coarse) {
+  .expert-portal .expert-application .expert-footer-btn,
+  .expert-portal .expert-application .expert-wizard .expert-commitment-read { min-height: 44px !important; }
+}
+
+.expert-application .expert-file-uploader .expert-upload-error { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 10px; max-width: none; padding: 12px; border-radius: 8px; background: var(--ui-accent-soft); font-size: 12px; line-height: 1.6; }
+.expert-application .expert-upload-error > span { min-width: 0; text-wrap: pretty; }
+.expert-portal .expert-application .expert-wizard button.expert-upload-retry { grid-column: 3; justify-self: end; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 10px; border: 0; border-radius: 6px; background: var(--ui-surface); color: var(--ui-accent-text); font-size: 12px; font-weight: 600; line-height: 1.4; white-space: nowrap; text-decoration: none; transition: background-color var(--motion-feedback) ease; }
+.expert-portal .expert-application .expert-wizard button.expert-upload-retry:is(:hover, :focus-visible) { background: var(--ui-accent); color: var(--ui-on-accent); }
+.expert-application .expert-upload-error > svg { margin-top: 0; }
+@container (max-width: 520px) {
+  .expert-application .expert-file-uploader .expert-upload-error { grid-template-columns: 16px minmax(0, 1fr); align-items: start; }
+  .expert-portal .expert-application .expert-wizard button.expert-upload-retry { grid-column: 2; justify-self: start; }
+}

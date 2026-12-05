@@ -202,6 +202,7 @@ public sealed class ExpertWithdrawReviewTests
         public Task ReleaseAsync(
             Guid reviewCaseId,
             Guid expertUserId,
+            string? expertEmail,
             ReviewSettlement settlement,
             CancellationToken ct
         ) => throw new NotSupportedException();
@@ -232,6 +233,11 @@ public sealed class ExpertWithdrawReviewTests
 
     private sealed class FakeCases(ReviewCase reviewCase) : IReviewCaseRepository
     {
+        public Task<DateTimeOffset?> FindLastStatusAtAsync(
+            Guid reviewCaseId,
+            CancellationToken ct
+        ) => Task.FromResult<DateTimeOffset?>(null);
+
         public Task<ReviewCase?> FindForUpdateAsync(Guid reviewCaseId, CancellationToken ct) =>
             Task.FromResult<ReviewCase?>(reviewCase.Id == reviewCaseId ? reviewCase : null);
 

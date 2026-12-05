@@ -123,13 +123,7 @@ public sealed class ExtensionEventsTests
             Guid reviewCaseId,
             Guid expertUserId,
             DateTimeOffset responseDeadline,
-            CancellationToken ct
-        ) => throw new NotSupportedException();
-
-        public Task DisputeOverdueAsync(
-            Guid reviewCaseId,
-            DateTimeOffset decideBy,
-            bool extended,
+            string? expertEmail,
             CancellationToken ct
         ) => throw new NotSupportedException();
     }
@@ -154,6 +148,11 @@ public sealed class ExtensionEventsTests
 
     private sealed class FakeCases(ReviewCase reviewCase) : IReviewCaseRepository
     {
+        public Task<DateTimeOffset?> FindLastStatusAtAsync(
+            Guid reviewCaseId,
+            CancellationToken ct
+        ) => Task.FromResult<DateTimeOffset?>(null);
+
         public Task<ReviewCase?> FindForUpdateAsync(Guid reviewCaseId, CancellationToken ct) =>
             Task.FromResult<ReviewCase?>(reviewCase.Id == reviewCaseId ? reviewCase : null);
 

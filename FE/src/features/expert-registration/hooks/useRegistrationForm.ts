@@ -16,6 +16,7 @@ import {
   DECLARED_CRITERIA,
   REAPPLY_NOTICE_ID,
   REVIEW_STEP,
+  requiredExpertise,
 } from '../constants'
 import type { EvidenceFile, Profile } from '../types'
 import {
@@ -58,7 +59,8 @@ export function useRegistrationForm({
   const [submitting, setSubmitting] = useState(false)
   // File đang tải lên (chưa có trong phản hồi máy chủ) theo từng nhóm
   const [uploading, setUploading] = useState<Record<string, EvidenceFile[]>>({})
-  const [fields, setFields] = useState<string[]>([])
+  // Corporate income tax is always declared; the other fields are optional
+  const [fields, setFields] = useState<string[]>([requiredExpertise])
   const [activeCriterion, setActiveCriterion] = useState<string>(criteria[0]!)
   // Agreed declaration codes; the wording shown comes from the server
   const [agreed, setAgreed] = useState<string[]>([])
@@ -100,7 +102,8 @@ export function useRegistrationForm({
       // Pre-fill the contact phone from the account; filling it does not save the draft
       if (!next.phone && user?.phone) next.phone = user.phone
       setProfile(next)
-      setFields(toFields(application))
+      const loaded = toFields(application)
+      setFields(loaded.includes(requiredExpertise) ? loaded : [requiredExpertise, ...loaded])
       setIndependent(!next.company)
     } else if (user) {
       setProfile((p) => ({
@@ -209,6 +212,13 @@ export function useRegistrationForm({
     if (errors.confirmed) errors.confirmed = { key: 'validation.confirmed' }
     if (step === PROFILE_STEP) {
       if (!fields.length) errors.expertise = { key: 'validation.expertise' }
+      // Below the policy minimum the application can never be submitted, so the next steps stay closed
+      const min = application?.minYearsExperience
+      const yearsInput = form.querySelector<HTMLInputElement>('input[name="years"]')
+      if (min != null && yearsInput?.value && Number(yearsInput.value) < min) {
+        errors.years ??= { key: 'experience.minimum', params: { min } }
+        firstInvalid ??= yearsInput
+      }
       if (!files.CV?.some((f) => !f.uploading))
         errors.CV = { key: 'validation.cv' }
     }
@@ -446,6 +456,7 @@ export function useRegistrationForm({
   }
 
   function toggleField(f: string) {
+    if (f === requiredExpertise) return
     dirty.current = true
     edited.current = true
     setFields((p) => (p.includes(f) ? p.filter((x) => x !== f) : [...p, f]))

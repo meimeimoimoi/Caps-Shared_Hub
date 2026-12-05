@@ -29,7 +29,7 @@
     "phoneInvalid": "Use a Vietnamese number.",
     "expertise": "Select at least one area of expertise.",
     "cv": "Upload your CV or add a public CV link to continue.",
-    "duplicateCv": "This CV is already in your application. Please choose a file with different content.",
+    "duplicateCv": "This file or link is already in your application. Please choose a document with different content.",
     "file": "This file selection could not be added. Choose PDF, JPG or PNG files, each no larger than 10 MB.",
     "confirmed": "Confirm that your application is accurate before continuing.",
     "supplement": "Add a document or an explanation."
@@ -51,6 +51,7 @@
     "emailDisposable": "Temporary email addresses aren't accepted. Review results are sent by email, so use one you check regularly.",
     "emailDomain": "This email domain can't receive email. Check the address.",
     "alreadyEligible": "Your eligibility has already been confirmed; no new application is needed.",
+    "experienceBelowMinimum": "Your years of experience are below the minimum to submit. See the requirement in the expert profile step.",
     "materialChange": "A new application needs updated information or new evidence first. See what to update at the top of the page."
   },
   "consent": "I agree to the <terms>terms and conditions</terms> and <privacy>privacy policy</privacy>.",
@@ -77,6 +78,7 @@
     "saved": "Link saved"
   },
   "files": {
+    "retry": "Choose again",
     "open": "View document",
     "openNamed": "View {{name}} (opens in a new tab)",
     "opening": "Opening document…",
@@ -119,7 +121,7 @@
   },
   "expertise": {
     "cit": "Corporate income tax",
-    "finalization": "Tax finalization",
+    "finalization": "CIT finalization",
     "accounting": "Corporate accounting",
     "reporting": "Financial reporting",
     "audit": "Audit",
@@ -190,6 +192,8 @@
     "send": "Send additional information",
     "sending": "Sending…",
     "saveAndReview": "Save and back to review",
+    "done": "Done",
+    "doneSection": "Finish editing {{section}}",
     "editShort": "Edit",
     "editSection": "Edit {{section}}"
   },
@@ -270,11 +274,11 @@
     "taxYears": "Years of tax and accounting experience *",
     "highlights": "Experience highlights",
     "placeholder": "Describe relevant responsibilities and experience.",
-    "minimum": "The current eligibility policy requires at least {{min}} years. You can still submit; an authorized reviewer makes the eligibility decision.",
+    "minimum": "You need at least {{min}} years of experience to submit (current eligibility policy).",
     "expertise": "Areas of expertise",
     "expertiseRequired": "Areas of expertise *",
     "required": "Required",
-    "expertiseNote": "Fields only describe your expertise. The services you offer are registered separately once your application meets the eligibility requirements (Gate 1).",
+    "expertiseNote": "Fields only describe your expertise. The services you offer are registered separately once your application meets the eligibility requirements (Gate 1). Corporate income tax is always selected because the service currently covers corporate income tax only.",
     "cv": "Curriculum vitae",
     "taxAccounting": "Tax and accounting experience",
     "none": "None selected",
@@ -289,6 +293,9 @@
     "cvHelp": "Your CV is self-declared and helps the reviewer check your experience. Professional evidence is uploaded in the next step."
   },
   "documents": {
+    "supplementRequested": "Needs more information",
+    "supplementNote": "The reviewer asked for more: {{note}}",
+    "lockedGroup": "This group was not asked for more information, so it is locked.",
     "sectionTitle": "Evidence of eligibility and expertise",
     "navigationTitle": "Choose an evidence group",
     "navigationHint": "Two required groups and one optional group.",
@@ -425,10 +432,11 @@
     "missing": {
       "phone": "Phone number",
       "yearsExperience": "Years of experience",
-      "fields": "At least one field of expertise",
+      "fields": "Corporate income tax as a field of expertise",
       "cv": "CV file",
       "legalEligibility": "Legal eligibility evidence",
-      "professionalQualification": "Tax professional certificate"
+      "professionalQualification": "Tax professional certificate",
+      "commitments": "Accept the ethics and confidentiality commitment"
     },
     "stepCount": "Step {{current}} of {{total}}",
     "stepCurrent": "In progress",

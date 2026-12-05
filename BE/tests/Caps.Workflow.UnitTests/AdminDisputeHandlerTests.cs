@@ -45,39 +45,69 @@ public sealed class AdminDisputeHandlerTests
     }
 
     [Fact]
-    public async Task The_admin_extends_once()
+    public async Task The_admin_extends_once_and_both_parties_are_told()
     {
         var run = new Run();
-        var handler = new ExtendDisputeHandler(run.Disputes, run.UnitOfWork);
 
-        var response = await handler.HandleAsync(new(run.Case.Id), default);
+        var response = await run.Extend(run.Case.Id, "Waiting for the client's VAT invoices");
         var e = await Assert.ThrowsAsync<AppException>(() =>
-            handler.HandleAsync(new(run.Case.Id), default)
+            run.Extend(run.Case.Id, "Waiting for the client's VAT invoices")
         );
 
         // Opened Friday: due Tuesday, extended to Thursday
         Assert.Equal(T0.AddHours(1).AddDays(6), response.DecideBy);
+        Assert.Equal(Admin, run.Dispute.ExtendedBy);
         Assert.Equal("DISPUTE_ALREADY_EXTENDED", e.Code);
+        Assert.Equal([run.Case.Id], run.Events.DisputesExtended);
         Assert.True(run.UnitOfWork.Saved);
     }
 
     [Fact]
-    public async Task Extending_a_case_without_a_dispute_is_not_found()
+    public async Task An_extension_without_a_reason_changes_nothing()
+    {
+        var run = new Run();
+        var due = run.Dispute.DecideBy;
+
+        var e = await Assert.ThrowsAsync<AppException>(() => run.Extend(run.Case.Id, "  "));
+
+        Assert.Equal("DISPUTE_EXTENSION_REASON_REQUIRED", e.Code);
+        Assert.Equal(due, run.Dispute.DecideBy);
+        Assert.Empty(run.Events.DisputesExtended);
+        Assert.False(run.UnitOfWork.Saved);
+    }
+
+    [Fact]
+    public async Task Extending_an_unknown_case_is_not_found()
     {
         var run = new Run();
 
         var e = await Assert.ThrowsAsync<AppException>(() =>
-            new ExtendDisputeHandler(run.Disputes, run.UnitOfWork).HandleAsync(
-                new(Guid.NewGuid()),
-                default
-            )
+            run.Extend(Guid.NewGuid(), "Waiting for the client's VAT invoices")
         );
 
-        Assert.Equal("DISPUTE_NOT_FOUND", e.Code);
+        Assert.Equal("REVIEW_CASE_NOT_FOUND", e.Code);
     }
 
-    [Theory]
+    [Fact]
+    public async Task A_decided_dispute_leaves_the_queue_and_shows_among_the_closed()
+    {
+        var run = new Run();
+        await run.Resolve(50);
+        // Long past the decision window: a closed dispute is never flagged overdue
+        var list = (bool closed) =>
+            new ListOpenDisputesHandler(
+                run.Disputes,
+                new CaseDetailsTests.FakeSources(null),
+                new Clock(T0.AddDays(30))
+            ).HandleAsync(new(closed), default);
+
+        Assert.Empty(await list(false));
+        var item = Assert.Single(await list(true));
+        Assert.Equal((ReviewDispute.Resolved, false), (item.Dispute.Status, item.Overdue));
+    }
+
     // Opened Friday: 2 working days end on Tuesday, 96 hours later
+    [Theory]
     [InlineData(95, false)]
     [InlineData(97, true)]
     public async Task The_queue_flags_disputes_past_their_decision_window(int hours, bool overdue)
@@ -86,6 +116,7 @@ public sealed class AdminDisputeHandlerTests
 
         var queue = await new ListOpenDisputesHandler(
             run.Disputes,
+            new CaseDetailsTests.FakeSources(null),
             new Clock(T0.AddHours(1 + hours))
         ).HandleAsync(new(), default);
 
@@ -148,6 +179,16 @@ public sealed class AdminDisputeHandlerTests
         public FakeEscrows Escrows { get; }
         public FakeSlots Slots { get; } = new();
         public FakeUnitOfWork UnitOfWork { get; } = new();
+        public RecordedEvents Events { get; } = new();
+
+        public Task<DisputeResponse> Extend(Guid caseId, string? reason) =>
+            new ExtendDisputeHandler(
+                new FakeCases(Case),
+                Disputes,
+                Events,
+                UnitOfWork,
+                new Clock(T0.AddHours(5))
+            ).HandleAsync(new(Admin, caseId, reason), default);
 
         public Task<DisputeResponse> Resolve(short pct) =>
             new ResolveDisputeHandler(
@@ -172,11 +213,12 @@ public sealed class AdminDisputeHandlerTests
         public Task<ReviewDispute?> FindByCaseAsync(Guid reviewCaseId, CancellationToken ct) =>
             Task.FromResult(dispute.ReviewCaseId == reviewCaseId ? dispute : null);
 
-        public Task<IReadOnlyList<(ReviewDispute Dispute, ReviewCase Case)>> ListOpenAsync(
+        public Task<IReadOnlyList<(ReviewDispute Dispute, ReviewCase Case)>> ListAsync(
+            bool open,
             CancellationToken ct
         ) =>
             Task.FromResult<IReadOnlyList<(ReviewDispute, ReviewCase)>>(
-                dispute.Status == ReviewDispute.Open ? [(dispute, reviewCase)] : []
+                (dispute.Status == ReviewDispute.Open) == open ? [(dispute, reviewCase)] : []
             );
 
         public void Add(ReviewDispute dispute) => throw new NotSupportedException();
@@ -196,6 +238,7 @@ public sealed class AdminDisputeHandlerTests
         public Task ReleaseAsync(
             Guid reviewCaseId,
             Guid expertUserId,
+            string? expertEmail,
             ReviewSettlement settlement,
             CancellationToken ct
         )
@@ -249,11 +292,16 @@ public sealed class AdminDisputeHandlerTests
 
     private sealed class FakeCases(ReviewCase reviewCase) : IReviewCaseRepository
     {
+        public Task<DateTimeOffset?> FindLastStatusAtAsync(
+            Guid reviewCaseId,
+            CancellationToken ct
+        ) => Task.FromResult<DateTimeOffset?>(null);
+
         public Task<ReviewCase?> FindForUpdateAsync(Guid reviewCaseId, CancellationToken ct) =>
             Task.FromResult<ReviewCase?>(reviewCase.Id == reviewCaseId ? reviewCase : null);
 
         public Task<ReviewCase?> FindAsync(Guid reviewCaseId, CancellationToken ct) =>
-            throw new NotSupportedException();
+            Task.FromResult<ReviewCase?>(reviewCase.Id == reviewCaseId ? reviewCase : null);
 
         public void AddHistory(ReviewStatusHistory history) { }
 

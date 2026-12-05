@@ -3,9 +3,11 @@ using Caps.Common.Messaging;
 using Caps.Common.Persistence;
 using Caps.Notification;
 using Caps.Notification.Data;
+using Caps.Notification.Features.Accounts;
 using Caps.Notification.Features.AuditLogs;
 using Caps.Notification.Features.AuthEmails;
 using Caps.Notification.Features.ExpertDecisions;
+using Caps.Notification.Features.Payouts;
 using Caps.Notification.Features.Realtime;
 using Caps.Notification.Features.ReviewCases;
 
@@ -22,6 +24,12 @@ builder.Services.AddCapsMessaging(
         x.AddConsumer<ExpertEligibilityDecidedConsumer>();
         x.AddConsumer<ExpertCompetencyDecidedConsumer>();
         x.AddConsumer<ExpertServiceAccessChangedConsumer>();
+        x.AddConsumer<PlatformFeeChangeAnnouncedConsumer>();
+        x.AddConsumer<ExpertPriceOutOfRangeConsumer>();
+        x.AddConsumer<ExpertPayoutNoticeConsumer>();
+        x.AddConsumer<PayoutDigestConsumer>();
+        x.AddConsumer<ExpertBankAccountRejectedConsumer>();
+        x.AddConsumer<ClientRefundAccountRejectedConsumer>();
         x.AddConsumer<RealtimeChangedConsumer>();
         x.AddConsumer<ReviewCaseRequestedConsumer>();
         x.AddConsumer<ReviewCaseInfoRequestedConsumer>();
@@ -30,9 +38,16 @@ builder.Services.AddCapsMessaging(
         x.AddConsumer<ReviewCaseResponseDueConsumer>();
         x.AddConsumer<ReviewCaseStatementDueConsumer>();
         x.AddConsumer<ReviewCaseDisputeOverdueConsumer>();
+        x.AddConsumer<ExpertReportedConsumer>();
+        x.AddConsumer<AccountAppealedConsumer>();
+        x.AddConsumer<ReviewCaseDisputeExtendedConsumer>();
         x.AddConsumer<ReviewCaseExtensionRequestedConsumer>();
         x.AddConsumer<ReviewCaseExtensionDecidedConsumer>();
         x.AddConsumer<ExpertExcuseRequestedConsumer>();
+        x.AddConsumer<ExpertViolationRecordedConsumer>();
+        x.AddConsumer<ExpertApplicationSupplementedConsumer>();
+        x.AddConsumer<FinalApprovalAlertConsumer>();
+        x.AddConsumer<SuspensionAlertConsumer>();
         x.AddConsumer<AuditRecordedConsumer>();
     }
 );

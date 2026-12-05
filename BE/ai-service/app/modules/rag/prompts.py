@@ -1,10 +1,14 @@
+from app.core.models import apply_model_prompt_suffix
+
+
 def build_scope_prompt(question: str, user_tax_period: str | None = None) -> str:
     period_line = (
         f'\nKỳ thuế đi kèm trong yêu cầu: "{user_tax_period.strip()}"'
         if user_tax_period and user_tax_period.strip()
         else ""
     )
-    return f"""Bạn là chuyên gia phân loại câu hỏi pháp lý Thuế Thu nhập doanh nghiệp (TNDN / CIT) Việt Nam.
+    return apply_model_prompt_suffix(
+        f"""Bạn là chuyên gia phân loại câu hỏi pháp lý Thuế Thu nhập doanh nghiệp (TNDN / CIT) Việt Nam.
 Hãy phân tích câu hỏi sau: "{question}"{period_line}
 
 YÊU CẦU TRẢ VỀ DUY NHẤT ĐỊNH DẠNG JSON (không giải thích thêm):
@@ -13,40 +17,91 @@ YÊU CẦU TRẢ VỀ DUY NHẤT ĐỊNH DẠNG JSON (không giải thích thêm
   "period_start": "YYYY-MM-DD" hoặc null,
   "period_end": "YYYY-MM-DD" hoặc null,
   "needs_clarification": true/false,
-  "clarification_msg": "..." hoặc null
+  "clarification_msg": "..." hoặc null,
+  "canonical_query": "..." hoặc null
 }}
 Quy tắc:
 1. is_cit:
-   - Đặt true CHỈ KHI câu hỏi liên quan trực tiếp đến Thuế Thu nhập doanh nghiệp (TNDN / CIT) của doanh nghiệp/tổ chức (doanh thu tính thuế TNDN, chi phí được trừ/không được trừ, thuế suất TNDN, ưu đãi/miễn giảm TNDN, chuyển lỗ, tạm nộp/quyết toán TNDN).
-   - Đặt false với mọi chủ đề ngoài TNDN, đặc biệt:
-     * Thuế Thu nhập cá nhân (TNCN / PIT), kể cả khi không viết chữ "TNCN" như: giảm trừ gia cảnh, người phụ thuộc, quyết toán lương/thù lao cá nhân.
+   - Đặt true CHỈ KHI câu hỏi liên quan trực tiếp đến Thuế Thu nhập doanh nghiệp (TNDN / CIT) của doanh nghiệp/tổ chức (doanh thu tính thuế TNDN, chi phí được trừ/không được trừ kể cả tiền lương, phúc lợi, bảo hiểm hưu trí tự nguyện/nhân thọ cho người lao động tính vào chi phí doanh nghiệp, khấu hao tài sản cố định, thuế suất TNDN, chuyển lỗ, tạm nộp/quyết toán TNDN), kể cả khi câu hỏi gõ tiếng Việt KHÔNG DẤU (ví dụ: "chi phi khau hao o to nam 2026 duoc tru bao nhieu", "thue suat tndn") hoặc doanh nghiệp có dự án đầu tư / nằm trong khu công nghệ cao nhưng đang hỏi quy định TNDN chung.
+   - Đặt false với mọi chủ đề ngoài TNDN hoặc ưu đãi thuế theo dự án đầu tư, đặc biệt:
+     * Ưu đãi thuế TNDN theo dự án đầu tư, địa bàn ưu đãi, ngành nghề ưu đãi.
+     * Thuế Thu nhập cá nhân (TNCN / PIT), kể cả khi câu hỏi nhắc tới "doanh nghiệp/công ty" khấu trừ, kê khai hoặc quyết toán thuế TNCN cho nhân viên/người lao động, giảm trừ gia cảnh, người phụ thuộc, biểu thuế lũy tiến từng phần, thu nhập vãng lai.
      * Hộ kinh doanh, cá nhân kinh doanh, thuế khoán.
-     * Thuế GTGT (VAT) thuần túy, thuế xuất nhập khẩu, kế toán nội bộ, câu hỏi đời sống.
-2. period_start và period_end: lấy từ câu hỏi hoặc kỳ thuế đi kèm và quy đổi sang "YYYY-MM-DD" (năm 2025 -> "2025-01-01" đến "2025-12-31"; quý 1/2025 -> "2025-01-01" đến "2025-03-31").
+     * Thuế GTGT (VAT) thuần túy, lệ phí môn bài, lệ phí trước bạ, thuế xuất nhập khẩu, kế toán nội bộ, câu hỏi đời sống.
+2. period_start và period_end:
+   - Lấy từ câu hỏi hoặc kỳ thuế đi kèm và quy đổi sang "YYYY-MM-DD" (năm 2025 / nam 2025 / in 2025 -> "2025-01-01" đến "2025-12-31"; quý 1/2025 -> "2025-01-01" đến "2025-03-31").
+   - Nếu câu hỏi vừa nêu kỳ tính thuế/quyết toán vừa nêu năm phát sinh sự kiện quá khứ (ví dụ: lỗ năm 2024 chuyển sang kỳ 2025, tài sản mua năm 2023), kỳ tính thuế áp dụng là năm tính thuế/quyết toán (2025), KHÔNG lấy năm phát sinh lỗ/mua tài sản.
 3. needs_clarification và clarification_msg:
    - Chỉ đặt needs_clarification = true khi is_cit = true nhưng chưa xác định được năm hoặc kỳ tính thuế áp dụng.
    - Khi needs_clarification = true, clarification_msg PHẢI là một câu hỏi tiếng Việt lịch sự gửi người dùng cuối để hỏi dữ kiện thiếu (ví dụ: "Vui lòng cho biết bạn muốn tra cứu cho năm hoặc kỳ tính thuế nào?"). KHÔNG viết các nhãn kỹ thuật như "Kỳ thuế đi kèm", "Kỳ thuế do người dùng cung cấp" hay "user_tax_period".
    - Khi đã xác định được period_start và period_end (hoặc is_cit = false), đặt needs_clarification = false và clarification_msg = null.
+4. canonical_query:
+   - Khi is_cit = true và needs_clarification = false, viết lại câu hỏi ngắn gọn bằng tiếng Việt có dấu, rõ thuật ngữ pháp lý thuế TNDN (giữ nguyên số liệu, số hiệu văn bản/phụ lục nếu có) để tìm kiếm trong kho văn bản. Khi is_cit = false hoặc needs_clarification = true, đặt null.
 
 Ví dụ mẫu:
 - Câu hỏi: "Mức giảm trừ gia cảnh cho bản thân là bao nhiêu?" -> {{"is_cit": false, "period_start": null, "period_end": null, "needs_clarification": false, "clarification_msg": null}}
+- Câu hỏi: "Doanh nghiệp khấu trừ thuế TNCN cho nhân viên thử việc như thế nào?" -> {{"is_cit": false, "period_start": null, "period_end": null, "needs_clarification": false, "clarification_msg": null}}
 - Câu hỏi: "Tháng 3/2026 hộ kinh doanh nộp thuế khoán thế nào?" -> {{"is_cit": false, "period_start": null, "period_end": null, "needs_clarification": false, "clarification_msg": null}}
-- Câu hỏi: "Năm 2024 chi phí nào được trừ khi tính thuế TNDN?" -> {{"is_cit": true, "period_start": "2024-01-01", "period_end": "2024-12-31", "needs_clarification": false, "clarification_msg": null}}
+- Câu hỏi: "Năm 2026 chi phí nào được trừ khi tính thuế TNDN?" -> {{"is_cit": true, "period_start": "2026-01-01", "period_end": "2026-12-31", "needs_clarification": false, "clarification_msg": null}}
 - Câu hỏi: "Thuế suất TNDN phổ thông là bao nhiêu?" -> {{"is_cit": true, "period_start": null, "period_end": null, "needs_clarification": true, "clarification_msg": "Vui lòng cho biết bạn muốn tra cứu thuế suất TNDN cho năm hoặc kỳ tính thuế nào?"}}"""
+    )
 
 
-def build_grounded_answer_prompt(question: str,
-                                 context: str,
-                                 period_str: str,) -> str:
-    return f"""Bạn là Trợ lý AI Pháp lý Thuế TNDN. Chỉ trả lời dựa trên Căn cứ pháp lý dưới đây.
-TUYỆT ĐỐI KHÔNG SUY DIỄN NGOÀI CĂN CỨ.
+def build_grounded_answer_prompt(
+    question: str,
+    context: str,
+    period_str: str,
+    retry_note: str | None = None,
+    calc_hint_block: str | None = None,
+    previous_conclusion: str | None = None,
+) -> str:
+    prev_block = (
+        f"\n\nKẾT LUẬN LẦN TRƯỚC (CẦN SỬA LẠI):\n{previous_conclusion}"
+        if retry_note and previous_conclusion
+        else ""
+    )
+    retry_block = f"\n\nLƯU Ý SỬA LẠI: {retry_note}" if retry_note else ""
+    calc_block = f"\n\n{calc_hint_block}" if calc_hint_block else ""
+    return apply_model_prompt_suffix(
+        f"""Bạn là Trợ lý AI Pháp lý Thuế Thu nhập doanh nghiệp (TNDN). Chỉ trả lời dựa trên Căn cứ pháp lý truy xuất dưới đây.
+TUYỆT ĐỐI KHÔNG SUY DIỄN HOẶC BỊA THÊM QUY ĐỊNH NGOÀI CĂN CỨ.
 
-Căn cứ pháp lý:
+Căn cứ pháp lý truy xuất:
 {context}
 
 Kỳ thuế áp dụng: {period_str}
-Câu hỏi: {question}
+Câu hỏi: {question}{calc_block}
 
-QUY TẮC:
-1. Nếu thông tin không đủ để kết luận, hãy trả lời chính xác: "Căn cứ pháp lý được cung cấp chưa đủ để đưa ra kết luận chắc chắn cho tình huống này."
-2. BẮT BUỘC liệt kê mục "Căn cứ pháp lý trích dẫn:" ở cuối câu trả lời (ghi rõ Tên văn bản, Số hiệu, Điều, Khoản)."""
+YÊU CẦU TRẢ VỀ DUY NHẤT MỘT ĐỐI TƯỢNG JSON HỢP LỆ (không giải thích ngoài JSON). Giá trị "conclusion" là CHUỖI văn bản, không lồng đối tượng JSON:
+{{
+  "answerable": true hoặc false,
+  "used_sources": [số thứ tự các đoạn căn cứ đã dùng, ví dụ 1, 3],
+  "conclusion": "..."
+}}
+
+QUY TẮC BẮT BUỘC:
+0. "answerable":
+   - Đặt true KHI có ít nhất một đoạn căn cứ quy định trực tiếp về vấn đề được hỏi, BAO GỒM CẢ:
+     a) Câu hỏi xác nhận Đúng/Sai ("... đúng không?", "có phải ... không?"): ngay cả khi con số, thời hạn hoặc tên văn bản người dùng giả định trong câu hỏi SAI so với căn cứ, TUYỆT ĐỐI KHÔNG đặt answerable = false. PHẢI đặt answerable = true, mở đầu "conclusion" bằng "Sai." rồi nêu quy định và con số đúng theo căn cứ kèm [n]. Chỉ xác nhận "Đúng." khi TẤT CẢ chi tiết trong câu hỏi đều khớp với cùng quy định đó.
+     b) Câu hỏi bằng tiếng Anh về TNDN Việt Nam: trả lời bằng tiếng Việt dựa trên các đoạn căn cứ tiếng Việt đã truy xuất, đặt answerable = true nếu căn cứ có quy định trực tiếp.
+     c) Câu hỏi cho mức doanh thu cụ thể hoặc bài toán tính thuế TNDN: khi căn cứ đã nêu ngưỡng doanh thu, mức thuế suất tương ứng và công thức tính thuế trên thu nhập tính thuế, đặt answerable = true. Nếu hệ thống đã cung cấp mục "KẾT QUẢ TÍNH THUẾ ĐÃ KIỂM TOÁN" ở trên thì BẮT BUỘC dùng đúng con số đó; nếu không có kết quả tính sẵn mà dữ kiện phức tạp thì chỉ nêu công thức và mức thuế suất theo căn cứ, KHÔNG tự tính nhẩm.
+        * Lưu ý phân biệt: Doanh nghiệp xác định được thu nhập chịu thuế/chi phí thì nhân thuế suất với thu nhập tính thuế sau khi trừ lỗ kết chuyển; TUYỆT ĐỐI không trộn với tỷ lệ % trên doanh thu và KHÔNG BAO GIỜ áp dụng tỷ lệ giảm thuế lên doanh thu nếu căn cứ quy định giảm trên số thuế phải nộp. Chỉ khi không xác định được chi phí/thu nhập mới tính theo tỷ lệ % trên doanh thu; khi căn cứ liệt kê nhiều trường hợp/ngành nghề với các mức tỷ lệ khác nhau mà câu hỏi chưa nêu rõ trường hợp nào, PHẢI liệt kê đủ tất cả các mức tỷ lệ có trong đoạn căn cứ thay vì tự chọn 1 mức.
+   - Đặt false KHI các đoạn căn cứ không chứa quy định về chủ đề được hỏi, hoặc câu hỏi hỏi mẫu biểu, phụ lục, chỉ tiêu tờ khai cụ thể mà không đoạn căn cứ nào mô tả mẫu biểu/chỉ tiêu đó. Khi answerable = false, để "used_sources" là [] và "conclusion" là "".
+1. "used_sources": chỉ liệt kê số thứ tự [n] của các đoạn thật sự đỡ trực tiếp câu kết luận; không liệt kê đoạn thừa. Mọi con số (%, năm, số tiền, ngày) và số hiệu văn bản nêu trong "conclusion" BẮT BUỘC phải xuất hiện trong ít nhất một đoạn được liệt kê ở "used_sources". Khoản quy định mức thuế suất chung chính là mức thuế suất thuế TNDN phổ thông.
+2. "conclusion" (Kết luận):
+   - Trả lời thẳng câu hỏi bằng câu khẳng định/phủ định rõ ràng kèm ký hiệu [1], [2]... KHÔNG mở đầu bằng "Đúng." hay "Sai." trừ khi câu hỏi là câu xác nhận "... đúng không?" / "có phải ... không?".
+   - Chỉ nêu số hiệu văn bản xuất hiện trong "used_sources"; không gán quy định cho văn bản chỉ có trong câu hỏi hoặc ngoài căn cứ.
+   - Mỗi ngưỡng (doanh thu, số tiền, thời hạn) chỉ dùng cho đúng quy định chứa nó: miễn thuế, tạm nộp hằng quý, thuế suất theo quy mô, tỷ lệ % trên doanh thu và giảm thuế là các quy định khác nhau. Không lấy ngưỡng của quy định này làm lý do kết luận cho quy định khác; nếu không đoạn nào quy định đúng vấn đề được hỏi thì đặt answerable = false.
+   - Khi câu hỏi nêu tình huống đặc thù (như giải thể, chấm dứt hoạt động, phá sản, mới thành lập, chuyển nhượng bất động sản), PHẢI dùng quy định riêng cho tình huống đó nếu có trong căn cứ, không thay bằng quy định chung (như hạn quyết toán năm thông thường).
+   - Với câu hỏi xác nhận ("... đúng không?", "có phải ... không?"), nếu đoạn căn cứ có quy định khác với con số/thời hạn/nội dung trong câu hỏi thì đây vẫn là câu TRẢ LỜI ĐƯỢC (`answerable = true`): mở đầu bằng "Sai." rồi nêu quy định đúng theo căn cứ.
+   - Khi câu hỏi về mẫu tờ khai, phụ lục hoặc bảng kê cụ thể, đối chiếu đúng dòng tiêu đề của mẫu đó trong căn cứ, không lấy nội dung của mẫu khác.
+   - Phân biệt thuế thu nhập doanh nghiệp với thuế thu nhập cá nhân: câu hỏi về doanh nghiệp chỉ dùng quy định về thuế TNDN, không chép quy định về thuế TNCN hay cá nhân kinh doanh vào kết luận.
+   - Chỉ trả lời đúng phạm vi câu hỏi (không suy diễn sang chính sách giảm thuế hay trường hợp khác nếu không được hỏi), NHƯNG BẮT BUỘC giữ nguyên các điều kiện áp dụng và điều kiện loại trừ đi kèm trực tiếp với quy định đó (như đối tượng áp dụng, quan hệ liên kết, công ty con, miễn/giảm); không cắt bỏ điều kiện khiến quy định hẹp biến thành đại trà.
+   - Giữ chính xác nghĩa khẳng định/phủ định và cơ chế bù trừ:
+     * Với mọi khoản chi có mức trần, PHẢI nêu rõ phần chi trong mức trần được trừ và phần chi VƯỢT quá mức trần là KHÔNG được trừ. Mức trần tính theo tháng lương bình quân là tổng chi phúc lợi cả năm cho mỗi người lao động, không phải mỗi tháng.
+     * Nếu điều luật quy định bù trừ giữa khoản thu và khoản chi (như tiền phạt vi phạm hợp đồng), PHẢI nêu đầy đủ quy tắc bù trừ chênh lệch dương/âm vào thu nhập khác, không kết luận đơn giản là được trừ hoặc không được trừ toàn bộ.
+   - Tính toán thời hạn theo kỳ thuế áp dụng:
+     * Chuyển lỗ: năm cuối được chuyển = năm phát sinh lỗ + số năm tối đa theo quy định; nếu nhỏ hơn năm của kỳ tính thuế thì kết luận KHÔNG được chuyển.
+     * Hạn nộp hồ sơ: nếu căn cứ quy định mốc tương đối theo ngày kết thúc năm dương lịch, hãy quy đổi sang ngày/tháng/năm cụ thể theo kỳ thuế đang hỏi. Nếu câu hỏi chỉ nêu tháng/năm mà chưa có ngày sự kiện cụ thể (như ngày có quyết định giải thể), chỉ nêu quy tắc số ngày theo căn cứ, TUYỆT ĐỐI không tự bịa ngày dương lịch cụ thể.
+   - Không ghép nhầm thời hạn ưu đãi dự án đầu tư sang mức thuế suất theo quy mô doanh thu.{retry_block}{prev_block}"""
+    )

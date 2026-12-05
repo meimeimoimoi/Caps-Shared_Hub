@@ -11,7 +11,8 @@ namespace Caps.Workflow.Infrastructure.Integrations;
 public sealed class ExpertServiceClient(HttpClient http, ILogger<ExpertServiceClient> logger)
     : IExpertOfferings,
         IExpertSlots,
-        IExpertRatings
+        IExpertRatings,
+        IExpertContacts
 {
     private const string Service = "expert";
 
@@ -62,7 +63,8 @@ public sealed class ExpertServiceClient(HttpClient http, ILogger<ExpertServiceCl
             (short)offer.NoResponseRefundPercent,
             (short)offer.NoResponseExpertPercent,
             // An older expert service sends none: the agreed default
-            (short)(offer.NoDeliveryRefundPercent ?? 50)
+            (short)(offer.NoDeliveryRefundPercent ?? 50),
+            offer.ExpertEmail
         );
     }
 
@@ -112,6 +114,37 @@ public sealed class ExpertServiceClient(HttpClient http, ILogger<ExpertServiceCl
     private static string SlotPath(Guid expertProfileId, Guid reviewCaseId) =>
         $"internal/experts/{expertProfileId}/slots/{reviewCaseId}";
 
+    // ponytail: best effort; a report must never fail because the expert is down
+    async Task<(string? Name, string? Email)> IExpertContacts.FindAsync(
+        Guid expertProfileId,
+        CancellationToken ct
+    )
+    {
+        try
+        {
+            using var response = await ServiceCalls.SendAsync(
+                http,
+                new(HttpMethod.Get, $"internal/experts/{expertProfileId}/contact"),
+                Service,
+                logger,
+                ct
+            );
+            var body = await response.Content.ReadFromJsonAsync<Envelope<ContactData>>(ct);
+            return (body?.Data?.DisplayName, body?.Data?.ContactEmail);
+        }
+        catch (Exception e) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning(
+                e,
+                "Expert {ExpertProfileId} contact could not be read.",
+                expertProfileId
+            );
+            return (null, null);
+        }
+    }
+
+    private sealed record ContactData(string? DisplayName, string? ContactEmail);
+
     private sealed record Envelope<T>(T? Data);
 
     private sealed record SlotData(int FreeSlots);
@@ -129,6 +162,7 @@ public sealed class ExpertServiceClient(HttpClient http, ILogger<ExpertServiceCl
         int NoResponseRefundPercent,
         int NoResponseExpertPercent,
         int FreeSlots,
-        int? NoDeliveryRefundPercent
+        int? NoDeliveryRefundPercent,
+        string? ExpertEmail = null
     );
 }

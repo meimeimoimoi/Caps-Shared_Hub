@@ -1,4 +1,6 @@
 using Caps.Billing.Application.Abstractions;
+using Caps.Billing.Infrastructure.Jobs;
+using Caps.Billing.Infrastructure.Messaging;
 using Caps.Billing.Infrastructure.Payments;
 using Caps.Billing.Infrastructure.Persistence;
 using Caps.Billing.Infrastructure.Security;
@@ -26,18 +28,21 @@ public static class DependencyInjection
         services.AddScoped<IBankAccountRepository, BankAccountRepository>();
         services.AddScoped<IPaymentTransactionRepository, PaymentTransactionRepository>();
         services.AddScoped<IPayoutRepository, PayoutRepository>();
+        services.AddScoped<IBillingNotificationOutbox, BillingNotificationOutbox>();
         services.AddScoped<IEscrowRepository, EscrowRepository>();
         services.AddScoped<ISettlementRepository, SettlementRepository>();
         services.AddScoped<IBillingStatsReader, BillingStatsReader>();
+        services.AddHostedService<PayoutReminderJob>();
         services.AddSingleton<IAccountNumberProtector, AccountNumberProtector>();
-        services.AddHttpClient<IPaymentGateway, PayOsClient>(
-            (sp, http) =>
-            {
-                var options = sp.GetRequiredService<PayOsOptions>();
-                http.BaseAddress = new Uri(options.BaseUrl.TrimEnd('/') + "/");
-                http.Timeout = TimeSpan.FromSeconds(15);
-            }
-        );
+        services.AddHttpClient<IPaymentGateway, PayOsClient>(ConfigurePayOs);
+        services.AddHttpClient<IPayoutGateway, PayOsPayoutClient>(ConfigurePayOs);
         return services;
+    }
+
+    private static void ConfigurePayOs(IServiceProvider sp, HttpClient http)
+    {
+        var options = sp.GetRequiredService<PayOsOptions>();
+        http.BaseAddress = new Uri(options.BaseUrl.TrimEnd('/') + "/");
+        http.Timeout = TimeSpan.FromSeconds(15);
     }
 }

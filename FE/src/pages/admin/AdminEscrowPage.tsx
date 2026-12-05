@@ -24,11 +24,13 @@ import {
   useEscrows,
 } from '../../features/disputes-escrow/hooks/useEscrows'
 import { EscrowDrawer } from '../../features/disputes-escrow/components/EscrowDrawer'
+import { PayoutsTable } from '../../features/disputes-escrow/components/PayoutsTable'
 import { escrowSplit } from '../../features/disputes-escrow/utils/escrow'
-import { usePricing } from '../../features/service-pricing/hooks/usePricing'
 import type { Escrow } from '../../features/disputes-escrow/types'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { LoadError } from '@/components/ui/feedback/load-error'
+import { caseCode } from '@/features/review-case/mapper'
+import { EmptyState } from '@/components/ui/feedback/empty-state'
 
 const rowCls = 'border-border-subtle border-t [&>td]:px-4 [&>td]:py-3'
 const headCls =
@@ -50,10 +52,8 @@ export default function AdminEscrowPage() {
   const { t } = useTranslation(['admin', 'common'])
   const escrows = useEscrows()
   const { paged, selected } = escrows
-  // Share comes from the pricing config; 40 (agreed 2026-11-11) is the fallback while it loads and
-  // while that config has no backend
-  const platformShare =
-    usePricing(!nav.pricingUnavailable).data?.platformShare ?? 40
+  // Agreed platform share (2026-11-11); the per-service fee is set on the platform fees page
+  const platformShare = 40
   const [retrying, setRetrying] = useState<string | null>(null)
   const [toast, setToast] = useState<ToastContent | null>(null)
   const clearToast = useCallback(() => setToast(null), [])
@@ -62,7 +62,7 @@ export default function AdminEscrowPage() {
     setRetrying(caseId)
     escrows
       .retryPayout(caseId)
-      .then(() => setToast(t('escrow.retried', { id: caseId })))
+      .then(() => setToast(t('escrow.retried', { id: caseCode(caseId) })))
       .catch(() => setToast(errorToast(t('common:states.actionFailed'))))
       .finally(() => setRetrying(null))
   }
@@ -90,7 +90,7 @@ export default function AdminEscrowPage() {
     const lines = escrows.rows.map((e) => {
       const s = escrowSplit(e, platformShare)
       const v: Record<(typeof cols)[number], string | number> = {
-        caseId: e.caseId,
+        caseId: `${caseCode(e.caseId)} (${e.caseId})`,
         client: e.client,
         expert: e.expert,
         amount: e.amount,
@@ -190,8 +190,9 @@ export default function AdminEscrowPage() {
                       >
                         {t(`escrow.groups.${group.key}`)}
                       </h2>
-                      {group.key === 'holding' && (
-                        <span className="text-fg-muted num text-sm">
+                      {/* Money groups show their total; the action group is about counts */}
+                      {group.key !== 'action' && (
+                        <span className="text-fg-strong num text-lg font-semibold">
                           {t('escrow.groups.holdingTotal', {
                             amount: formatVnd(holding),
                           })}
@@ -323,7 +324,7 @@ export default function AdminEscrowPage() {
                       selected?.caseId === e.caseId && 'bg-accent-soft'
                     )}
                   >
-                    <td className="num text-fg-strong">{e.caseId}</td>
+                    <td className="num text-fg-strong">{caseCode(e.caseId)}</td>
                     <td>{e.client}</td>
                     <td>{e.expert}</td>
                     <td className="num text-right">{formatVnd(e.amount)}</td>
@@ -340,14 +341,14 @@ export default function AdminEscrowPage() {
                       )}
                     </td>
                     <td className="text-fg-muted text-right whitespace-nowrap">
-                      {t(ESCROW_NEXT_LABEL[e.status])}{' '}
+                      {t(e.nextLabel ?? ESCROW_NEXT_LABEL[e.status])}{' '}
                       <span className="num">{formatDayMonth(e.nextAt)}</span>
                     </td>
                     <td className="text-right">
                       <button
                         type="button"
                         onClick={() => escrows.select(e.caseId)}
-                        aria-label={t('escrow.viewLabel', { id: e.caseId })}
+                        aria-label={t('escrow.viewLabel', { id: caseCode(e.caseId) })}
                         className="btn btn-press btn-secondary"
                       >
                         {t('escrow.view')}
@@ -361,7 +362,11 @@ export default function AdminEscrowPage() {
                       colSpan={7}
                       className="text-fg-muted px-4 py-10 text-center"
                     >
-                      {escrows.error ? <LoadError /> : t('escrow.noMatch')}
+                      {escrows.error ? (
+                        <LoadError />
+                      ) : (
+                        <EmptyState title={t('escrow.noMatch')} />
+                      )}
                     </td>
                   </tr>
                 )}
@@ -376,45 +381,7 @@ export default function AdminEscrowPage() {
             />
           </section>
 
-          {/* Bảng tham chiếu cố định: gập lại để không chiếm chỗ của danh sách tiền */}
-          <details className="motion-details paper mt-6">
-            <summary className="text-fg-strong cursor-pointer px-4 py-3 font-semibold">
-              {t('escrow.matrix.title')}
-            </summary>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-150 text-sm">
-                <caption className="sr-only">{t('escrow.matrix.title')}</caption>
-                <thead>
-                  <tr className={headCls}>
-                    <th scope="col" className="text-left">
-                      {t('escrow.matrix.case')}
-                    </th>
-                    <th scope="col" className="text-right">
-                      {t('escrow.matrix.client')}
-                    </th>
-                    <th scope="col" className="text-right">
-                      {t('escrow.matrix.expert')}
-                    </th>
-                    <th scope="col" className="text-right">
-                      {t('escrow.matrix.platform')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {Object.values(TERMINATION_MATRIX).map((term) => (
-                    <tr key={term.label} className={rowCls}>
-                      <td>{t(term.label)}</td>
-                      {term.split.map((pct, i) => (
-                        <td key={i} className="num text-right">
-                          {pct}%
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
+          <PayoutsTable />
 
           {selected && (
             <EscrowDrawer
@@ -427,7 +394,7 @@ export default function AdminEscrowPage() {
                 escrows
                   .markRefunded(selected.caseId, ref)
                   .then(() =>
-                    setToast(t('escrow.refund.done', { id: selected.caseId }))
+                    setToast(t('escrow.refund.done', { id: caseCode(selected.caseId) }))
                   )
               }
               onClose={() => escrows.select(null)}

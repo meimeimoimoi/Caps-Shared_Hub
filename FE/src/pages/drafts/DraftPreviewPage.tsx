@@ -1,3 +1,12 @@
+import {
+  ChevronDown,
+  FileText,
+  Database,
+  PencilLine,
+  RotateCcw,
+  History,
+} from 'lucide-react'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { DraftUiError } from '@/features/drafting/utils/DraftUiError'
 import { useDraftPresentation } from '@/features/drafting/hooks/useDraftPresentation'
 import { useTranslation } from 'react-i18next'
@@ -23,6 +32,7 @@ import {
 import { SnapshotDetails } from '@/features/drafting/components/SnapshotDetails'
 import { CitationDetails } from '@/features/drafting/components/CitationDetails'
 import { DocumentPreview } from '@/features/drafting/components/DocumentPreview'
+import { TemplateLayout } from '@/features/drafting/components/TemplateLayout'
 import { ReadinessPanel } from '@/features/drafting/components/ReadinessPanel'
 import { ExportDraftDialog } from '@/features/drafting/components/ExportDraftDialog'
 import { ReviewHandoffSummary } from '@/features/drafting/components/ReviewHandoffSummary'
@@ -52,9 +62,13 @@ function Preview({
 
   const [citation, setCitation] = useState<Citation | null>(null)
   const [showSnapshot, setShowSnapshot] = useState(false)
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const [showExport, setShowExport] = useState(Boolean(params.get('exportId')))
   const [showReview, setShowReview] = useState(false)
+  // A template with a sample file opens on it, the way the published form looks
+  const [view, setView] = useState<'layout' | 'content'>(
+    template.hasFile ? 'layout' : 'content'
+  )
   const regenerateKey = useRef(crypto.randomUUID())
   const href = useDraftHref()
   const navigate = useNavigate()
@@ -96,63 +110,136 @@ function Preview({
           )}
         </p>
       )}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <DocumentPreview draft={draft} onCitation={openCitation} />
-        <aside className="min-w-0 space-y-5">
-          <Paper className="!p-5">
-            <ReadinessPanel draft={draft} onCitation={openCitation} />
-          </Paper>
-          <Paper className="!p-5">
-            <h2 className="text-h2">{t('traceabilityActions')}</h2>
-            <dl className="mt-4 space-y-3 text-sm">
-              <div>
-                <dt className="text-caption text-fg-muted">{t('template')}</dt>
-                <dd>
-                  {template.title} · v{template.version}
-                </dd>
+      <div className="grid items-stretch gap-6 xl:h-[calc(90vh+12rem)] xl:grid-cols-[minmax(0,1fr)_360px]">
+        <Paper className="flex min-h-0 min-w-0 flex-col gap-5">
+          {template.hasFile && (
+            <div
+              role="group"
+              aria-label={t('draftView')}
+              className="border-border bg-sunken inline-flex max-w-full flex-wrap gap-1 self-start rounded-xl border p-1"
+            >
+              {(
+                [
+                  ['layout', t('templateLayout')],
+                  ['content', t('draftContent')],
+                ] as const
+              ).map(([value, label]) => (
+                <DraftButton
+                  key={value}
+                  className={
+                    view === value
+                      ? 'shadow-sm'
+                      : '!border-transparent !shadow-none'
+                  }
+                  secondary={view !== value}
+                  aria-pressed={view === value}
+                  onClick={() => setView(value)}
+                >
+                  {label}
+                </DraftButton>
+              ))}
+            </div>
+          )}
+          {template.hasFile && view === 'layout' ? (
+            // The confirmed input this draft was made from, in the form's own layout
+            <TemplateLayout
+              template={template}
+              input={snapshot.input}
+              scroll
+              embedded
+            />
+          ) : (
+            <div className="relative min-h-[75vh] flex-1 xl:min-h-0 print:min-h-0">
+              <div
+                role="region"
+                aria-label={t('draftContent')}
+                tabIndex={0}
+                className="focus-visible:ring-border absolute inset-0 overflow-auto overscroll-auto focus-visible:ring-1 focus-visible:outline-none focus-visible:ring-inset print:static print:overflow-visible"
+              >
+                <DocumentPreview
+                  draft={draft}
+                  fields={template.fields}
+                  onCitation={openCitation}
+                />
               </div>
-              <div>
-                <dt className="text-caption text-fg-muted">
-                  {t('confirmedInput')}
-                </dt>
-                <dd>
-                  <button
-                    className="text-accent-text min-h-11 underline-offset-4 hover:underline"
-                    onClick={() => setShowSnapshot(true)}
-                  >
-                    {t('snapshotVersion', {
-                      version: display.number(snapshot.version),
-                    })}{' '}
-                    {'·'} {t('immutable')}
-                  </button>
-                </dd>
-              </div>
-            </dl>
-            <h3 className="mt-4 text-sm font-semibold">{t('sources')}</h3>
-            {draft.citations.length ? (
-              <ol className="mt-2 space-y-2">
-                {draft.citations.map((source, index) => (
-                  <li key={source.id}>
+            </div>
+          )}
+        </Paper>
+        <aside className="flex min-h-0 min-w-0 flex-col gap-5">
+          <Paper className="min-h-0 !p-5 xl:h-full xl:overflow-y-auto xl:overscroll-auto">
+            <h2 className="text-h2">{t('previewActions')}</h2>
+            <details className="group border-border mt-4 border-b pb-3">
+              <summary className="text-fg-strong hover:bg-sunken focus-visible:bg-sunken flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-3 text-sm font-medium focus-visible:!outline-none [&::-webkit-details-marker]:hidden">
+                <Database
+                  size={16}
+                  className="text-fg-muted shrink-0"
+                  aria-hidden="true"
+                />
+                {t('draftDataAndSources')}
+                <span className="bg-sunken text-fg-muted rounded-md px-2 py-0.5 text-xs tabular-nums">
+                  {t('draftSourceCount', { count: draft.citations.length })}
+                </span>
+                <ChevronDown
+                  size={16}
+                  aria-hidden="true"
+                  className="ml-auto shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                />
+              </summary>
+              <div className="mt-3 max-h-72 overflow-auto overscroll-auto pr-1">
+                <div className="border-border space-y-2 border-b pb-3">
+                  <div className="flex items-center gap-2 px-2 text-sm">
+                    <FileText
+                      size={16}
+                      className="text-fg-muted shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span className="text-fg-muted">{t('template')}</span>
+                    <span className="text-fg-strong min-w-0 font-medium break-words">
+                      {template.title}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 px-2">
                     <button
-                      className="rounded-control border-border hover:bg-sunken min-h-11 w-full border p-3 text-left text-sm"
-                      onClick={() => setCitation(source)}
+                      type="button"
+                      className="text-accent-text hover:bg-accent-soft focus-visible:bg-accent-soft min-h-11 rounded-md px-2 text-sm font-medium focus-visible:!outline-none"
+                      onClick={() => setShowSnapshot(true)}
                     >
-                      <span className="text-accent-text">[{index + 1}]</span>{' '}
-                      {source.sourceTitle}
-                      <span className="text-caption text-fg-muted mt-1 block">
-                        {source.sourceVersion}
-                        {source.synthetic ? ' · ' + t('synthetic') : ''}
-                      </span>
+                      {t('viewDraftInput')}
                     </button>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="text-danger mt-2 text-sm">
-                {t('noGroundedSourceReferencesAreAvailable')}
-              </p>
-            )}
-            <div className="border-border mt-5 space-y-3 border-t pt-5">
+                    <HelpTip label={t('viewDraftInput')}>
+                      {t('draftInputHelp')}
+                    </HelpTip>
+                  </div>
+                </div>
+                <h3 className="mt-4 text-sm font-semibold">{t('sources')}</h3>
+                {draft.citations.length ? (
+                  <ol className="mt-2 space-y-2">
+                    {draft.citations.map((source, index) => (
+                      <li key={source.id}>
+                        <button
+                          className="rounded-control border-border hover:bg-sunken min-h-11 w-full border p-3 text-left text-sm"
+                          onClick={() => setCitation(source)}
+                        >
+                          <span className="text-accent-text">
+                            [{index + 1}]
+                          </span>{' '}
+                          {source.sourceTitle}
+                          <span className="text-caption text-fg-muted mt-1 block">
+                            {source.sourceVersion}
+                            {source.synthetic ? ' · ' + t('synthetic') : ''}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="text-danger mt-2 text-sm">
+                    {t('noGroundedSourceReferencesAreAvailable')}
+                  </p>
+                )}
+              </div>
+            </details>
+            <div className="mt-5 space-y-3">
               <DraftButton
                 className="w-full"
                 disabled={!assessed || !draft.actions.review.allowed}
@@ -183,44 +270,93 @@ function Preview({
                   {t('exportFormatsAndChargingPolicyAreNotConnected')}
                 </p>
               )}
-              <DraftLink
-                to={`/drafts/${workspace.id}/input?fromVersion=${draft.id}`}
-              >
-                {t('reviseInput')}
-              </DraftLink>
-              <DraftButton
-                secondary
-                className="w-full"
-                disabled={
-                  regenerate.isPending || !draft.actions.regenerate.allowed
-                }
-                onClick={() =>
-                  regenerate.mutate(undefined, {
-                    onSuccess: (job) =>
-                      navigate(
-                        href(`/drafts/${workspace.id}/generations/${job.id}`)
-                      ),
-                  })
-                }
-              >
-                {regenerate.isPending
-                  ? t('startingGeneration')
-                  : t('regenerateFromThisSnapshot')}
-              </DraftButton>
-              {!draft.actions.regenerate.allowed && (
-                <p className="text-caption text-fg-muted">
-                  {draft.actions.regenerate.reason}
-                </p>
-              )}
-              <p className="text-caption text-fg-muted">
-                {t('regenerationCreatesANewDraftVersionUsingTheSameSnapshot')}
-              </p>
-              <DraftLink
-                to={`/drafts/${workspace.id}/history?selected=${draft.id}`}
-              >
-                {t('viewVersionHistory')}
-              </DraftLink>
-              {regenerate.isError && <DraftError error={regenerate.error} />}
+              <details className="group border-border border-t pt-2">
+                <summary className="hover:bg-sunken focus-visible:bg-accent-soft flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-3 text-sm font-medium focus-visible:!outline-none [&::-webkit-details-marker]:hidden">
+                  <PencilLine
+                    size={16}
+                    className="text-fg-muted"
+                    aria-hidden="true"
+                  />
+                  {t('draftEditingAndHistory')}
+                  <ChevronDown
+                    size={16}
+                    aria-hidden="true"
+                    className="text-fg-muted ml-auto transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                  />
+                </summary>
+                <div className="space-y-1 pt-2">
+                  <div className="flex items-center gap-1">
+                    <DraftLink
+                      to={`/drafts/${workspace.id}/input?fromVersion=${draft.id}`}
+                      className="!text-fg-strong hover:bg-sunken focus-visible:bg-accent-soft flex-1 rounded-lg px-3 hover:!no-underline focus-visible:!outline-none"
+                    >
+                      <PencilLine
+                        size={16}
+                        className="text-fg-muted shrink-0"
+                        aria-hidden="true"
+                      />
+                      {t('draftEditInput')}
+                    </DraftLink>
+                    <HelpTip label={t('draftEditInput')}>
+                      {t('draftEditInputHelp')}
+                    </HelpTip>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <DraftButton
+                      secondary
+                      className="!text-fg-strong hover:!bg-sunken focus-visible:!bg-accent-soft flex-1 !justify-start gap-2 !border-transparent !bg-transparent !px-3 !shadow-none focus-visible:!ring-0 focus-visible:!outline-none"
+                      disabled={
+                        regenerate.isPending ||
+                        !draft.actions.regenerate.allowed
+                      }
+                      onClick={() =>
+                        regenerate.mutate(undefined, {
+                          onSuccess: (job) =>
+                            navigate(
+                              href(
+                                `/drafts/${workspace.id}/generations/${job.id}`
+                              )
+                            ),
+                        })
+                      }
+                    >
+                      <RotateCcw
+                        size={16}
+                        className={`text-fg-muted shrink-0 ${regenerate.isPending ? 'motion-safe:animate-spin' : ''}`}
+                        aria-hidden="true"
+                      />
+                      {regenerate.isPending
+                        ? t('startingGeneration')
+                        : t('draftRegenerate')}
+                    </DraftButton>
+                    <HelpTip label={t('draftRegenerate')}>
+                      {t('draftRegenerateHelp')}
+                    </HelpTip>
+                  </div>
+                  {!draft.actions.regenerate.allowed && (
+                    <p className="text-caption text-fg-muted">
+                      {draft.actions.regenerate.reason}
+                    </p>
+                  )}
+                  <DraftLink
+                    to={`/drafts/${workspace.id}/history?selected=${draft.id}`}
+                    className="!text-fg-strong hover:bg-sunken focus-visible:bg-accent-soft w-full rounded-lg px-3 hover:!no-underline focus-visible:!outline-none"
+                  >
+                    <History
+                      size={16}
+                      className="text-fg-muted shrink-0"
+                      aria-hidden="true"
+                    />
+                    {t('draftHistory')}
+                  </DraftLink>
+                  {regenerate.isError && (
+                    <DraftError error={regenerate.error} />
+                  )}
+                </div>
+              </details>
+            </div>
+            <div className="border-border mt-6 border-t pt-6">
+              <ReadinessPanel draft={draft} onCitation={openCitation} />
             </div>
           </Paper>
         </aside>
@@ -238,12 +374,26 @@ function Preview({
           onClose={() => setShowSnapshot(false)}
         />
       )}
-      <ExportDraftDialog
-        draft={draft}
-        open={showExport}
-        onClose={() => setShowExport(false)}
-        resumeExportId={params.get('exportId') ?? undefined}
-      />
+      {/* Mounted only while open, so each opening starts at the format step */}
+      {showExport && (
+        <ExportDraftDialog
+          draft={draft}
+          open
+          onClose={() => {
+            setShowExport(false)
+            // A link to an earlier export opens it once; reopening starts a new export
+            if (params.has('exportId'))
+              setParams(
+                (prev) => {
+                  prev.delete('exportId')
+                  return prev
+                },
+                { replace: true }
+              )
+          }}
+          resumeExportId={params.get('exportId') ?? undefined}
+        />
+      )}
       <ReviewHandoffSummary
         draft={draft}
         open={showReview}

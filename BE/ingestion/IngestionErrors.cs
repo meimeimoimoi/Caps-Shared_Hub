@@ -19,6 +19,9 @@ public static class IngestionErrors
             $"Unknown crawl source: {source}. Use vbpl or mof."
         );
 
+    public static AppException InvalidKeywordSet(string reason) =>
+        new(ErrorType.Validation, "INVALID_KEYWORD_SET", reason);
+
     public static AppException CrawlAlreadyRunning() =>
         new(ErrorType.Conflict, "CRAWL_ALREADY_RUNNING", "A crawl job is already running.");
 
@@ -37,6 +40,9 @@ public static class IngestionErrors
 
     public static AppException InvalidDocumentSource(string source) =>
         new(ErrorType.Validation, "INVALID_DOCUMENT_SOURCE", $"Unknown document source: {source}.");
+
+    public static AppException InvalidDocumentStatus(string status) =>
+        new(ErrorType.Validation, "INVALID_DOCUMENT_STATUS", $"Unknown document status: {status}.");
 
     public static AppException InvalidContentJson() =>
         new(ErrorType.Validation, "INVALID_CONTENT_JSON", "content_json must be a JSON object.");
@@ -63,6 +69,9 @@ public static class IngestionErrors
 
     public static AppException DocumentNotFound() =>
         new(ErrorType.NotFound, "DOCUMENT_NOT_FOUND", "Document not found.");
+
+    public static AppException UnitNotFound() =>
+        new(ErrorType.NotFound, "UNIT_NOT_FOUND", "The document has no parsed unit with this id.");
 
     public static AppException DocumentFileNotStored() =>
         new(
@@ -97,6 +106,13 @@ public static class IngestionErrors
             "The document failed content parsing and cannot be indexed."
         );
 
+    public static AppException DocumentNotParsed() =>
+        new(
+            ErrorType.Conflict,
+            "DOCUMENT_NOT_PARSED",
+            "The document has not been parsed yet and cannot be approved."
+        );
+
     public static AppException DocumentNotIndexFailed() =>
         new(
             ErrorType.Conflict,
@@ -118,6 +134,13 @@ public static class IngestionErrors
             "Provide at least one metadata field to update."
         );
 
+    public static AppException StatusReasonRequired() =>
+        new(
+            ErrorType.Validation,
+            "STATUS_REASON_REQUIRED",
+            "A reason is required to change the document status."
+        );
+
     public static AppException InvalidLifecycleStatus(string status) =>
         new(
             ErrorType.Validation,
@@ -130,6 +153,13 @@ public static class IngestionErrors
             ErrorType.Conflict,
             "DOCUMENT_NOT_INDEXED",
             "Document status lifecycle updates apply only to indexed documents."
+        );
+
+    public static AppException ReprocessUploadOnly() =>
+        new(
+            ErrorType.Conflict,
+            "REPROCESS_UPLOAD_ONLY",
+            "Only uploaded documents can be parsed again; crawled originals are not stored, crawl again instead."
         );
 
     public static AppException AiServiceUnavailable(string detail) =>

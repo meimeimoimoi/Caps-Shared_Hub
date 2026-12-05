@@ -9,8 +9,18 @@ export function normalizeInput(
   )
 }
 export type InputIssue = {
-  code: 'required' | 'format' | 'maxLength' | 'money' | 'year' | 'date'
+  code:
+    | 'required'
+    | 'format'
+    | 'maxLength'
+    | 'money'
+    | 'year'
+    | 'date'
+    | 'option'
+    | 'min'
+    | 'max'
   label?: string
+  minimum?: number
   maximum?: number
   hint?: string
 }
@@ -39,6 +49,13 @@ export function validateInputIssues(
           new Date(value).toISOString().slice(0, 10) !== value)
       )
         errors[field.id] = { code: 'date' }
+      if (field.options && !field.options.includes(value))
+        errors[field.id] = { code: 'option' }
+      const n = Number(value)
+      if (field.min !== undefined && !(n >= field.min))
+        errors[field.id] = { code: 'min', minimum: field.min }
+      if (field.max !== undefined && !(n <= field.max))
+        errors[field.id] = { code: 'max', maximum: field.max }
     }
   }
   return errors
@@ -61,7 +78,13 @@ export function validateInput(
                 ? 'Enter a non-negative whole VND amount (up to 15 digits).'
                 : issue.code === 'year'
                   ? 'Enter a four-digit tax year.'
-                  : 'Enter a valid date.'
+                  : issue.code === 'option'
+                    ? 'Choose one of the listed options.'
+                    : issue.code === 'min'
+                      ? `Enter at least ${issue.minimum}.`
+                      : issue.code === 'max'
+                        ? `Enter at most ${issue.maximum}.`
+                        : 'Enter a valid date.'
       return [id, message]
     })
   )

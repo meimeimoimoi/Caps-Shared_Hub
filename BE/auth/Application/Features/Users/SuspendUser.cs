@@ -22,7 +22,8 @@ public sealed class SuspendUserHandler(
     IAccountEventOutbox accountEvents,
     IAuditTrail audit,
     IUnitOfWork unitOfWork,
-    TimeProvider clock
+    TimeProvider clock,
+    IAccountEmailQueue emailQueue
 ) : ICommandHandler<SuspendUserCommand, ManagedUserResponse>
 {
     public async Task<ManagedUserResponse> HandleAsync(
@@ -32,7 +33,9 @@ public sealed class SuspendUserHandler(
     {
         await using var tx = await unitOfWork.BeginTransactionAsync(ct);
         var user = await users.LockAsync(command.UserId, ct) ?? throw AuthErrors.UserNotFound();
-        user.Suspend(command.AdminUserId, command.Reason, clock.GetUtcNow());
+        var now = clock.GetUtcNow();
+        user.Suspend(command.AdminUserId, command.Reason, now);
+        await emailQueue.QueueAppealAsync(user, onlyIfMissing: false, ct);
         await sessions.RevokeAllAsync(user, ct);
         accountEvents.StatusChanged(user);
         audit.Record(

@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { ArrowRight, Info } from 'lucide-react'
@@ -64,6 +64,12 @@ export default function ExpertQualificationsPage() {
         ),
     })
   }
+
+  // The catalog offers one service: once it has a qualification, this page is only a one-row hop, so open the
+  // form directly. The list stays when the expert must register (again).
+  const only = single ? data.services[0] : undefined
+  if (only?.qualificationId && !only.canRegister)
+    return <Navigate to={`/expert/qualifications/${only.qualificationId}`} replace />
 
   return (
     <>

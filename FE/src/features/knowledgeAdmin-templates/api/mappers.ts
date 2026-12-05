@@ -29,6 +29,8 @@ export interface AdminTemplateDto {
     createdBy: string
     createdAt: string
     fieldSchema: unknown
+    hasFile?: boolean
+    taxYear?: number
   }[]
 }
 
@@ -39,9 +41,9 @@ const STATUS_NOTE = {
   DEPRECATED: 'Đã thay bằng phiên bản mới',
 } as const
 
-/** Users see a template once one version is published; a newer draft waits for its own publish */
-const states = (published: boolean, latestStatus: string) => ({
-  status: published ? ('ACTIVE' as const) : ('INACTIVE' as const),
+/** Users see a template once one version is published and it is not deactivated; a newer draft waits for its own publish */
+const states = (published: boolean, active: boolean, latestStatus: string) => ({
+  status: published && active ? ('ACTIVE' as const) : ('INACTIVE' as const),
   ...(published && latestStatus === 'DRAFT' ? { draftPending: true } : {}),
 })
 
@@ -53,7 +55,7 @@ export function fromAdminSummary(t: AdminTemplateSummaryDto): ManagedTemplate {
     title: t.name,
     description: t.description ?? '',
     category: t.code,
-    ...states(t.publishedVersionNo !== null, t.latestStatus),
+    ...states(t.publishedVersionNo !== null, t.isActive, t.latestStatus),
     versions: [
       {
         id: `${t.id}-v${t.latestVersionNo}`,
@@ -81,8 +83,11 @@ export function fromAdminTemplate(t: AdminTemplateDto): ManagedTemplate {
       publishedAt: v.createdAt,
       publishedBy: '—',
       changelog: STATUS_NOTE[v.status],
-      fileName: '',
+      // The server keeps the file, not its original name
+      fileName: v.hasFile ? 'Đã tải lên (.docx)' : '',
+      hasFile: v.hasFile === true,
       fields: toSchemaFields(v.fieldSchema),
+      ...(v.taxYear ? { taxYear: v.taxYear } : {}),
       workspaces: 0,
     }))
   return {
@@ -93,6 +98,7 @@ export function fromAdminTemplate(t: AdminTemplateDto): ManagedTemplate {
     category: t.code,
     ...states(
       versions.some((v) => v.status === 'PUBLISHED'),
+      t.isActive,
       versions[0]?.status ?? 'DRAFT'
     ),
     versions,

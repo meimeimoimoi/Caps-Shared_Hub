@@ -1,5 +1,11 @@
 import { api, apiClient } from '@/lib/api-client'
-import type { AttachmentDto, DisputeDto, ReviewCaseDto } from '../types'
+import type { Topup } from '@/features/credits/types'
+import type {
+  AttachmentDto,
+  ClientTerms,
+  DisputeDto,
+  ReviewCaseDto,
+} from '../types'
 
 const base = '/api/v1/review-cases'
 const adminBase = '/api/v1/admin/review-cases'
@@ -28,8 +34,25 @@ export const listReviewCases = (signal?: AbortSignal) =>
 export const getReviewCase = (id: string, signal?: AbortSignal) =>
   unwrap(api.get<Envelope<ReviewCaseDto>>(`${base}/${id}`, { signal }))
 
+/** What booking this expert's service would give the client back in each case, in VND, before booking. */
+export const getBookingTerms = (
+  expertProfileId: string,
+  serviceCode: string,
+  signal?: AbortSignal
+) =>
+  unwrap(
+    api.get<Envelope<ClientTerms>>(`${base}/terms`, {
+      params: { expertProfileId, serviceCode },
+      signal,
+    })
+  )
+
 export const createReviewCase = (body: NewReviewCase) =>
   unwrap(api.post<Envelope<ReviewCaseDto>>(base, body))
+
+/** Starts a PayOS bank-transfer payment (QR) for the case fee; the fee is held once PayOS confirms */
+export const createCasePayment = (id: string) =>
+  unwrap(api.post<Envelope<Topup>>(`${base}/${encodeURIComponent(id)}/payment`))
 
 export const reviewCaseActions = {
   pay: (id: string) => act(id, 'pay'),
@@ -61,6 +84,9 @@ export const reviewCaseActions = {
   rate: (id: string, stars: number, comment: string) =>
     act(id, 'rating', { stars, comment: comment || null }),
   withdrawDispute: (id: string) => act(id, 'dispute/withdraw'),
+  /** Saves the expert's revised draft; the client sees it only after delivery */
+  saveRevision: (id: string, revisedContent: Record<string, unknown> | null) =>
+    act(id, 'revisions', { revisedContent }),
 }
 
 export const getCaseDispute = (id: string, signal?: AbortSignal) =>
@@ -78,12 +104,85 @@ export const openCaseDispute = (
     })
   )
 
+/** The client reports the case's expert for suspected fraud or abuse; staff review it, the expert is not told */
+export const reportCaseExpert = (id: string, reason: string) =>
+  api.post(`${base}/${id}/report`, { reason })
+
 export const addDisputeStatement = (id: string, message: string) =>
   unwrap(
     api.post<Envelope<DisputeDto>>(`${base}/${id}/dispute/statement`, {
       message,
     })
   )
+
+/** A document made from a file the client already has; id is the version to book as sourceVersionId. */
+export interface UploadedDocument {
+  id: string
+  documentId: string
+}
+
+/** A document the client already has in their workspace. */
+export interface ClientDocument {
+  id: string
+  title: string
+  /** TEMPLATE: drafted with AI from a template; EXTERNAL_FILE: uploaded by the client */
+  source: string
+  /** DRAFT, IN_REVIEW or VERIFIED */
+  status: string
+  periodStart: string | null
+  periodEnd: string | null
+  createdAt?: string
+}
+
+// ponytail: first 50 documents only; add paging or search when clients keep more
+export const getMyDocuments = (signal?: AbortSignal) =>
+  unwrap(
+    api.get<Envelope<{ items: ClientDocument[] }>>('/api/v1/documents', {
+      params: { pageSize: 50 },
+      signal,
+    })
+  ).then((page) => page.items)
+
+/** One version of a client's document, as the client picks which one the expert reviews. */
+export interface DocumentVersionOption {
+  id: string
+  versionNo: number
+  /** AI_DRAFT or EXTERNAL_FILE */
+  versionType: string
+  createdAt: string
+}
+
+/** A document's versions, newest first, so the exact version is chosen rather than assumed (BR-D19). */
+export const getDocumentVersions = (documentId: string, signal?: AbortSignal) =>
+  unwrap(
+    api.get<Envelope<DocumentVersionOption[]>>(`/api/v1/documents/${documentId}/versions`, {
+      signal,
+    })
+  ).then((versions) => [...versions].sort((a, b) => b.versionNo - a.versionNo))
+
+/** Uploads the client's own file as a new document so it can be sent for expert review. */
+export function uploadDocument(
+  file: File,
+  title: string,
+  periodStart: string,
+  periodEnd: string
+) {
+  const form = new FormData()
+  form.append('title', title)
+  form.append('periodStart', periodStart)
+  form.append('periodEnd', periodEnd)
+  form.append('file', file)
+  return unwrap(
+    api.post<Envelope<UploadedDocument>>('/api/v1/documents/upload', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: FILE_TIMEOUT,
+    })
+  )
+}
+
+/** Deletes a client's own document; refused (WORKFLOW_DOCUMENT_IN_USE) once a review case uses it. */
+export const deleteDocument = (documentId: string) =>
+  api.del(`/api/v1/documents/${documentId}`)
 
 /** A system admin reads the same files through its own route. */
 export type AttachmentScope = 'party' | 'admin'
@@ -98,6 +197,10 @@ export const listCaseAttachments = (
   unwrap(
     api.get<Envelope<AttachmentDto[]>>(attachmentsUrl(id, scope), { signal })
   )
+
+/** The uploader takes back a file within 15 minutes of uploading, before any dispute (server rule) */
+export const removeCaseAttachment = (id: string, attachmentId: string) =>
+  api.del(`${attachmentsUrl(id, 'party')}/${attachmentId}`)
 
 export function addCaseAttachment(id: string, file: File) {
   const form = new FormData()

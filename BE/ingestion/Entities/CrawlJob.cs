@@ -17,12 +17,33 @@ public sealed class CrawlJob
 
     public ICollection<KnowledgeDocument> KnowledgeDocuments { get; set; } = [];
 
-    /// <summary>Replaces the worker's latest milestone, kept under detail.progress next to the request.</summary>
+    /// <summary>Most stage entries kept in detail.progressLog; the worker may revisit a stage per source.</summary>
+    public const int MaxProgressLog = 50;
+
+    /// <summary>
+    /// Replaces the worker's latest milestone (detail.progress) and records it in detail.progressLog:
+    /// one entry per stage run with its start time, so the admin sees how long each step took.
+    /// </summary>
     public void ReportProgress(JsonObject progress, DateTimeOffset now)
     {
         JsonObject detail = Detail is null ? [] : JsonNode.Parse(Detail)!.AsObject();
         progress["updatedAt"] = now;
         detail["progress"] = progress;
+
+        var log = detail["progressLog"] as JsonArray ?? [];
+        var stage = progress["stage"]?.GetValue<string>();
+        var last = log.Count > 0 ? log[^1]!.AsObject() : null;
+        var sameStage = last is not null && last["stage"]?.GetValue<string>() == stage;
+        var startedAt = sameStage ? last!["startedAt"]!.DeepClone() : JsonValue.Create(now);
+        if (sameStage)
+            log.RemoveAt(log.Count - 1);
+        var entry = progress.DeepClone().AsObject();
+        entry["startedAt"] = startedAt;
+        log.Add(entry);
+        while (log.Count > MaxProgressLog)
+            log.RemoveAt(0);
+        detail["progressLog"] = log;
+
         Detail = detail.ToJsonString();
     }
 

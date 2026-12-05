@@ -63,7 +63,7 @@ test('Bước 2 · quá 24 giờ không thanh toán thì hủy và giải phóng
   await page.clock.fastForward('24:00:00')
   await expect(heading(page, 'Yêu cầu đã hủy do chưa thanh toán')).toBeVisible()
   await expect(
-    page.getByText('Hết hạn thanh toán · giải phóng lịch')
+    page.getByText('Hết hạn thanh toán', { exact: true })
   ).toBeVisible()
 })
 
@@ -78,7 +78,7 @@ test('Bước 4 · phản hồi yêu cầu bổ sung đưa hồ sơ về đang t
   ).toBeVisible()
 
   await page
-    .getByLabel('Nội dung phản hồi')
+    .getByRole('textbox', { name: 'Nội dung phản hồi', exact: true })
     .fill('Đã tải lên bảng EBITDA 2025 và Phụ lục I đã ký.')
   await send.click()
   await expect(heading(page, 'Chuyên gia đang thẩm định hồ sơ')).toBeVisible()
@@ -95,9 +95,12 @@ test('Bước 4 · hủy khi đang thẩm định quyết toán 50 / 30 / 20', a
   await dialog.getByRole('button', { name: 'Xác nhận hủy' }).click()
 
   await expect(heading(page, 'Hồ sơ đã chấm dứt')).toBeVisible()
+  // The client sees only their refund and what they paid; the expert's and platform's shares stay internal
   const receipt = page.getByRole('region', { name: 'Quyết toán' })
-  for (const amount of ['1.100.000', '660.000', '440.000', '2.200.000'])
+  for (const amount of ['1.100.000', '2.200.000'])
     await expect(receipt).toContainText(amount)
+  for (const internal of ['660.000', '440.000'])
+    await expect(receipt).not.toContainText(internal)
 })
 
 test('Bước 6 · nghiệm thu quyết toán 60 / 40 rồi đánh giá chuyên gia', async ({
@@ -111,9 +114,12 @@ test('Bước 6 · nghiệm thu quyết toán 60 / 40 rồi đánh giá chuyên 
     .click()
 
   await expect(heading(page, 'Hồ sơ đã hoàn tất')).toBeVisible()
+  // Nothing comes back on acceptance; the expert's 1.500.000 and the platform's 1.000.000 are not shown
   const receipt = page.getByRole('region', { name: 'Quyết toán' })
-  await expect(receipt).toContainText('1.500.000')
-  await expect(receipt).toContainText('1.000.000')
+  await expect(receipt).toContainText('Hoàn cho bạn')
+  await expect(receipt).toContainText('2.500.000')
+  await expect(receipt).not.toContainText('1.500.000')
+  await expect(receipt).not.toContainText('1.000.000')
 
   const rate = page.getByRole('button', { name: 'Gửi đánh giá' })
   await rate.click()
@@ -142,7 +148,7 @@ test('Bước 6-7 · báo cáo vấn đề giữ nguyên khoản thanh toán', a
   await dialog.getByRole('combobox', { name: 'Loại vấn đề' }).click()
   await page.getByRole('option', { name: 'Thiếu nội dung bàn giao' }).click()
   await dialog
-    .getByLabel('Mô tả chi tiết')
+    .getByRole('textbox', { name: 'Mô tả chi tiết', exact: true })
     .fill('Kết luận chưa xử lý khoản trích trước chi phí bảo hành.')
   await submit.click()
 
@@ -168,13 +174,14 @@ test('Workspace · tổng quan → hồ sơ → lọc → ví → logo về tran
     .first()
     .click()
   await expect(page).toHaveURL(/\/cases$/)
-  await page.getByRole('button', { name: /^Đã đóng/ }).click()
+  await page.getByRole('combobox', { name: /^Lọc theo trạng thái/ }).click()
+  await page.getByRole('option', { name: /^Đã đóng/ }).click()
   await expect(page).toHaveURL(/filter=closed/)
   await expect(page.getByRole('row')).toHaveCount(4) // tiêu đề + 3 hồ sơ đã đóng
 
-  await page.getByRole('link', { name: 'Ví & credit' }).click()
-  await expect(heading(page, 'Ví & credit')).toBeVisible()
-  await expect(page.getByText('Credit khả dụng')).toBeVisible()
+  await page.getByRole('link', { name: 'Ví & điểm' }).click()
+  await expect(heading(page, 'Ví & điểm')).toBeVisible()
+  await expect(page.getByText('Điểm khả dụng')).toBeVisible()
 
   await page.getByRole('link', { name: 'Về trang chủ Shared Hub' }).click()
   await expect(page).toHaveURL(/\/$/)
@@ -195,5 +202,5 @@ test('Bảng giá · menu landing mở trang giá: AI miễn phí, trả phí kh
   await expect(
     page.getByRole('link', { name: 'Xem phí thuê chuyên gia' })
   ).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Nạp credit' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Nạp điểm' })).toHaveCount(0)
 })

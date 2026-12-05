@@ -23,6 +23,10 @@ export function ArticleContent({
 }: ArticleContentProps) {
   return (
     <div className="space-y-5">
+      {/* A one-line article has no clauses: the parser keeps its whole text in the title */}
+      {article.units.length === 0 && (
+        <p className="text-base">{article.title}</p>
+      )}
       {article.units.map((u) => (
         <div
           key={u.id}
@@ -33,7 +37,10 @@ export function ArticleContent({
         >
           <p className="text-caption">
             <span className="text-fg-strong font-semibold">{u.label}</span>
-            <span className="text-fg-muted"> · {UNIT_STATUS[u.status].short}</span>
+            <span className="text-fg-muted">
+              {' '}
+              · {UNIT_STATUS[u.status].short}
+            </span>
           </p>
           {editing ? (
             <textarea
@@ -55,7 +62,11 @@ export function ArticleContent({
           )}
           {u.warning && (
             <p className="text-warning mt-2 flex gap-1.5 text-sm">
-              <TriangleAlert size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
+              <TriangleAlert
+                size={14}
+                aria-hidden="true"
+                className="mt-0.5 shrink-0"
+              />
               {u.warning}
             </p>
           )}

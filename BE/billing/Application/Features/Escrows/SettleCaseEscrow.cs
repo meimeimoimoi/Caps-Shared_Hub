@@ -1,4 +1,5 @@
 using Caps.Billing.Application.Abstractions;
+using Caps.Billing.Application.Common;
 using Caps.Billing.Domain;
 using Caps.Common.Application;
 
@@ -13,7 +14,8 @@ public sealed record SettleCaseEscrowCommand(
     Guid ExpertUserId,
     long UserRefund,
     long PlatformFee,
-    long ExpertPayout
+    long ExpertPayout,
+    string? ExpertEmail = null
 );
 
 /// <summary>
@@ -28,7 +30,8 @@ public sealed class SettleCaseEscrowHandler(
     IBankAccountRepository bankAccounts,
     IBillingUserLock userLock,
     IUnitOfWork unitOfWork,
-    TimeProvider clock
+    TimeProvider clock,
+    IBillingNotificationOutbox outbox
 ) : ICommandHandler<SettleCaseEscrowCommand>
 {
     public async Task HandleAsync(SettleCaseEscrowCommand command, CancellationToken ct)
@@ -56,24 +59,34 @@ public sealed class SettleCaseEscrowHandler(
         var wallet =
             await wallets.FindForUpdateAsync(escrow.UserId, ct)
             ?? throw new InvalidOperationException($"Escrow {escrow.Id} has no wallet.");
-        if (command.UserRefund > 0)
+        // The fee was paid by bank: all of it leaves the wallet; the client's share goes back by transfer
+        wallet.ReleaseHeld(escrow.Amount, now);
+        ledger.Add(CreditLedger.EscrowRelease(wallet, escrow, now));
+        if (settlement.UserRefundAmount > 0)
         {
-            wallet.RefundHeld(command.UserRefund, now);
-            ledger.Add(CreditLedger.EscrowRefund(wallet, escrow, command.UserRefund, now));
-        }
-        var kept = escrow.Amount - command.UserRefund;
-        if (kept > 0)
-        {
-            wallet.ReleaseHeld(kept, now);
-            ledger.Add(CreditLedger.EscrowRelease(wallet, escrow, now));
+            var clientAccounts = await bankAccounts.ListAsync(escrow.UserId, ct);
+            var refund = PayoutTransaction.ToClient(
+                settlement,
+                escrow.UserId,
+                clientAccounts.FirstOrDefault(x => x.IsDefault),
+                now
+            );
+            settlement.PayoutTransactions.Add(refund);
+            PayoutNotices.Enqueue(outbox, refund, now);
         }
         if (settlement.ExpertPayoutAmount > 0)
         {
             var accounts = await bankAccounts.ListAsync(command.ExpertUserId, ct);
             var account = accounts.FirstOrDefault(x => x.IsDefault);
-            settlement.PayoutTransactions.Add(
-                PayoutTransaction.ToExpert(settlement, command.ExpertUserId, account, now)
+            var payout = PayoutTransaction.ToExpert(
+                settlement,
+                command.ExpertUserId,
+                command.ExpertEmail,
+                account,
+                now
             );
+            settlement.PayoutTransactions.Add(payout);
+            PayoutNotices.Enqueue(outbox, payout, now);
         }
         settlements.Add(settlement);
         await unitOfWork.SaveChangesAsync(ct);

@@ -15,4 +15,31 @@ public sealed class EscrowRepository(BillingDbContext db) : IEscrowRepository
             .SingleOrDefaultAsync(ct);
 
     public void Add(Escrow escrow) => db.Escrows.Add(escrow);
+
+    public Task<int> CountAsync(CancellationToken ct) => db.Escrows.CountAsync(ct);
+
+    public async Task<IReadOnlyList<Escrow>> ListAsync(int skip, int take, CancellationToken ct) =>
+        await db
+            .Escrows.AsNoTracking()
+            .OrderByDescending(x => x.CreatedAt)
+            .ThenByDescending(x => x.Id)
+            .Skip(skip)
+            .Take(take)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<CaseTransfer>> TransfersAsync(
+        IReadOnlyCollection<Guid> reviewCaseIds,
+        CancellationToken ct
+    ) =>
+        await db
+            .PayoutTransactions.AsNoTracking()
+            .Where(x => reviewCaseIds.Contains(x.Settlement.ReviewCaseId))
+            // Projected in SQL: the settlement is not loaded on the entity
+            .Select(x => new CaseTransfer(
+                x.Settlement.ReviewCaseId,
+                x.PayoutType,
+                x.Status,
+                x.CompletedAt
+            ))
+            .ToListAsync(ct);
 }

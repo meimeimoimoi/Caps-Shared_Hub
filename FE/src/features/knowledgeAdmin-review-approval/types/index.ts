@@ -21,6 +21,8 @@ export interface KnowledgeDocument {
   queuedAt: string
   /** Có giá trị = đang lỗi (index hoặc bóc tách) */
   failure?: DocumentFailure
+  /** Ingestion status (INDEXED, EXPIRED…); absent in mock data */
+  status?: string
 }
 
 export interface DocumentFailure {
@@ -90,6 +92,10 @@ export interface DocumentReview {
   documentId: string
   /** Link bản gốc (PDF/DOCX hoặc trang vbpl.vn) */
   sourceUrl: string
+  /** Page of a crawled document on its site (vbpl.vn, mof); absent for uploads */
+  webUrl?: string
+  /** Crawled versions keep no original file, so they cannot be parsed again; absent in mock data */
+  crawled?: boolean
   meta: UploadMeta
   title: string
   chapters: { title: string; articles: ReviewArticle[] }[]
@@ -119,6 +125,8 @@ export interface IndexedChunk {
 
 export interface DocumentDetail {
   id: string
+  /** Absent in mock data */
+  legalSourceId?: string
   number: string
   title: string
   docType: string
@@ -134,11 +142,24 @@ export interface DocumentDetail {
     vectorCount: number
     indexedAt: string
   } | null
+  /** Set while the last index attempt failed; absent in mock data */
+  indexError?: {
+    message: string
+    retries: number
+    approvedAt: string | null
+    /** null = indexing cannot succeed until the admin enters one */
+    effectiveFrom?: string | null
+  } | null
   versions: DocumentVersion[]
   /** Mẫu vài đoạn đầu; tổng số ở rag.chunkCount */
   chunks: IndexedChunk[]
   chapters: DocumentReview['chapters']
   history: { at: string; actor: string; text: string }[]
+  /** Absent in mock data */
+  status?: string
+  /** Set when the original upload is stored */
+  hasFile?: boolean
+  effectiveFrom?: string | null
 }
 
 /** Kết quả kiểm tra một file đã tải lên */
@@ -155,6 +176,8 @@ export interface UploadResult {
 
 /** Thông tin bắt buộc khi tải văn bản lên (ngày dạng yyyy-mm-dd) */
 export interface UploadMeta {
+  /** Title of the legal source; asked on upload only (review shows it in the header) */
+  title?: string
   number: string
   docType: string
   issuer: string
@@ -171,4 +194,14 @@ export interface PipelineSummary {
   indexFailed: number
   parseFailed: number
   indexed: number
+}
+
+/** PATCH /documents/{id}/metadata; status is one of LIFECYCLE_STATUSES */
+export interface MetadataInput {
+  effectiveFrom?: string
+  effectiveTo?: string
+  clearEffectiveTo?: boolean
+  status?: 'INDEXED' | 'EXPIRED' | 'REVOKED' | 'ARCHIVED'
+  /** required by ingestion whenever status changes */
+  reason?: string
 }

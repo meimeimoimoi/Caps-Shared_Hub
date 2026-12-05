@@ -19,12 +19,29 @@
       "today": "Today",
       "week": "Previous 7 days",
       "older": "Older"
-    }
+    },
+    "untitled": "Untitled question",
+    "delete": "Delete lookup “{{title}}”",
+    "deleteShort": "Delete",
+    "deleteTitle": "Delete this lookup?",
+    "deleteBody": "“{{title}}” and all its answers will be permanently deleted and cannot be restored.",
+    "deleteConfirm": "Delete",
+    "deleting": "Deleting…",
+    "cancel": "Cancel",
+    "deleted": "Lookup deleted.",
+    "deleteAll": "Delete all history",
+    "deleteAllTitle": "Delete all research history?",
+    "deleteAllBody_one": "{{count}} lookup and all its answers will be permanently deleted and cannot be restored.",
+    "deleteAllBody_other": "{{count}} lookups and all their answers will be permanently deleted and cannot be restored.",
+    "deleteAllConfirm": "Delete all",
+    "deletedAll": "All research history deleted.",
+    "clearSearch": "Clear search"
   },
   "welcome": {
     "eyebrow": "Corporate income tax",
     "title": "Corporate income tax, with sources",
     "lead": "Every answer cites approved legal documents.",
+    "trust": "Answers cite approved documents and do not replace advice from a Tax Expert.",
     "topicsLabel": "Suggested questions",
     "topics": {
       "deductible": {
@@ -57,19 +74,25 @@
     "citation": "[{{index}}] Source",
     "noCitations": "This answer has no citations. Do not rely on it.",
     "disclaimer": "AI summary of the cited documents. It does not replace advice from a Tax Expert.",
-    "thinking": "Searching relevant documents…",
     "copy": "Copy answer",
     "copied": "Answer copied",
     "copyFailed": "Could not copy. Select and copy the text manually.",
     "createDraft": "Create draft",
     "clarificationNeeded": "Clarification needed",
-    "sendToExpert": "Send to an Expert",
-    "sendToExpertSoon": "Coming soon: send this answer to a verified Expert.",
     "assistantName": "Shared Hub Assistant",
     "verified_one": "Checked against {{count}} approved document",
     "verified_other": "Checked against {{count}} approved documents",
     "unverified": "No sources",
-    "sources": "Sources"
+    "sources": "Sources",
+    "disclaimerLabel": "About AI answers",
+    "elapsed_one": "{{count}}s",
+    "elapsed_other": "{{count}}s",
+    "thinkingStages": {
+      "search": "Finding relevant legal documents…",
+      "compare": "Comparing the provisions…",
+      "write": "Writing a cited answer…",
+      "slow": "This question needs a bit longer, please wait…"
+    }
   },
   "composer": {
     "label": "Corporate income tax question",
@@ -81,7 +104,9 @@
   "errors": {
     "sendFailed": "No answer was received. Your question is still in the box — try sending again.",
     "insufficientCredits": "Insufficient wallet credits for this AI lookup. Please top up your wallet to continue.",
-    "transferFailed": "Could not transfer this research context to drafting right now."
+    "transferFailed": "Could not transfer this research context to drafting right now.",
+    "deleteFailed": "Couldn't delete the lookup. Please try again.",
+    "deleteAllFailed": "Couldn't delete the history. Please try again."
   },
   "draftSuggestion": {
     "title": "Transferred from AI Assistant",

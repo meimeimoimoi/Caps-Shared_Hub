@@ -6,6 +6,8 @@ using static Caps.Workflow.Api.DTOs.Requests.AiChatRequests;
 using static Caps.Workflow.Application.AiChat.DTOs.ChatDtos;
 using static Caps.Workflow.Application.Features.AiChat.ClarifyChatMessage;
 using static Caps.Workflow.Application.Features.AiChat.CreateConversation;
+using static Caps.Workflow.Application.Features.AiChat.DeleteAllConversations;
+using static Caps.Workflow.Application.Features.AiChat.DeleteConversation;
 using static Caps.Workflow.Application.Features.AiChat.GetConversationMessages;
 using static Caps.Workflow.Application.Features.AiChat.GetMessageCitations;
 using static Caps.Workflow.Application.Features.AiChat.ListConversations;
@@ -62,6 +64,42 @@ public sealed class ChatController(ICurrentUser currentUser) : ControllerBase
         return Ok(ApiResponse<IReadOnlyList<ConversationsSummaryDto>>.Ok(conversations));
     }
 
+    /// <summary>Deletes one of the current user's AI chat conversations from history.</summary>
+    /// <remarks>Hard-deletes the conversation and its messages; AI usage records are kept for billing but no longer point at the chat.</remarks>
+    /// <response code="204">The conversation was deleted.</response>
+    /// <response code="404">WORKFLOW_CONVERSATION_NOT_FOUND when it does not exist or belongs to another user.</response>
+    [HttpDelete("conversations/{id:guid}")]
+    [RequirePermission(Permission.BusinessWrite)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> DeleteConversation(
+        [FromRoute] Guid id,
+        [FromServices] ICommandHandler<DeleteConversationCommand> handler,
+        CancellationToken ct
+    )
+    {
+        var command = new DeleteConversationCommand(id, UserId);
+        await handler.HandleAsync(command, ct);
+
+        return NoContent();
+    }
+
+    /// <summary>Deletes all of the current user's AI chat conversations.</summary>
+    /// <remarks>Hard-deletes every conversation and message in one transaction; AI usage records are kept for billing but no longer point at the chats. Returns the number of conversations deleted.</remarks>
+    /// <response code="200">How many conversations were deleted (0 when the history was already empty).</response>
+    [HttpDelete("conversations")]
+    [RequirePermission(Permission.BusinessWrite)]
+    [ProducesResponseType(typeof(ApiResponse<int>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> DeleteAllConversations(
+        [FromServices] ICommandHandler<DeleteAllConversationsCommand, int> handler,
+        CancellationToken ct
+    )
+    {
+        var command = new DeleteAllConversationsCommand(UserId);
+        var deleted = await handler.HandleAsync(command, ct);
+
+        return Ok(ApiResponse<int>.Ok(deleted));
+    }
+
     /// <summary>Loads the chronological message history of a conversation.</summary>
     /// <remarks>Uses index <c>(conversation_id, created_at)</c> to return messages in ascending order.</remarks>
     /// <response code="200">The messages in the conversation.</response>
@@ -115,11 +153,12 @@ public sealed class ChatController(ICurrentUser currentUser) : ControllerBase
     }
 
     /// <summary>Submits a clarification response for an AI message that requested more context.</summary>
-    /// <remarks>Provides additional tax period or transaction date details to complete the RAG query.</remarks>
-    /// <response code="200">The clarification message and new AI answer.</response>
-    /// <response code="400">The target message is not an AI message awaiting clarification.</response>
+    /// <remarks>Enforces a 24-hour response window per prompt and a maximum of 2 clarification rounds per question; exceeding the limit closes the question as INSUFFICIENT_INFORMATION.</remarks>
+    /// <response code="200">The clarification message and new AI answer (or INSUFFICIENT_INFORMATION closure after round 2).</response>
+    /// <response code="400">The target message is not an active AI message awaiting clarification.</response>
     /// <response code="404">Target message or conversation not found.</response>
     /// <response code="409">INSUFFICIENT_CREDITS when AI billing is enabled and wallet balance is too low.</response>
+    /// <response code="422">WORKFLOW_CLARIFICATION_EXPIRED when the 24-hour clarification deadline has passed.</response>
     [HttpPost("messages/{id:guid}/clarify")]
     [RequirePermission(Permission.BusinessWrite)]
     [RequireSessionCheck]

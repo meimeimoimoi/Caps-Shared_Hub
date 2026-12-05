@@ -4,12 +4,24 @@ from pydantic_settings import BaseSettings, SettingsConfigDict  # noqa: I001
 class Settings(BaseSettings):
     """Runtime settings loaded from environment variables and .env."""
 
+    APP_ENV: str = "dev"
     APP_HOST: str = "0.0.0.0"
     APP_PORT: int = 8000
     OLLAMA_BASE_URL: str = "http://localhost:11434"
-    LLM_MODEL: str = "qwen2.5:7b"
+    LLM_MODEL: str = "qwen3:8b"
     EMBEDDING_MODEL: str = "bge-m3:latest"
-    OLLAMA_TIMEOUT_SECONDS: int = 35
+    OLLAMA_TIMEOUT_SECONDS: int = 180
+    OLLAMA_NUM_CTX: int = 6144
+    OLLAMA_NUM_PREDICT: int = 768
+    OLLAMA_DRAFT_NUM_PREDICT: int = 1536
+    OLLAMA_KEEP_ALIVE: str = "30m"
+    OLLAMA_MAX_CONCURRENCY: int = 2
+    # Fixed sampling seed so the same request gives the same answer across runs (eval comparability).
+    OLLAMA_SEED: int = 42
+    WARMUP_ON_STARTUP: bool = True
+    REQUEST_TIMEOUT_SECONDS: int = 75
+    DRAFT_REQUEST_TIMEOUT_SECONDS: int = 230
+    READYZ_PROBE_TIMEOUT_SECONDS: float = 8.0
     CV_EXTRACTION_TIMEOUT_SECONDS: int = 120
     CV_MIN_TEXT_CHARS: int = 40
     CV_MAX_PAGES: int = 10
@@ -20,6 +32,15 @@ class Settings(BaseSettings):
     OCR_TESSDATA_DIR: str = ""
     QDRANT_URL: str = "http://localhost:6333"
     QDRANT_TIMEOUT_SECONDS: int = 5
+    RAG_RERANKER_ENABLED: bool = True
+    RAG_RERANKER_MODEL: str = "AITeamVN/Vietnamese_Reranker"
+    RAG_RERANKER_DEVICE: str = "auto"
+    # 0 uses half the CPU cores so the reranker does not starve Ollama.
+    RAG_RERANKER_CPU_THREADS: int = 0
+    # Comma-separated tax years that have a drafting template; empty allows any year.
+    DRAFT_SUPPORTED_TAX_YEARS: str = "2026"
+    CHAT_MAX_QUESTION_CHARS: int = 6000
+    REQUIRE_INTERNAL_API_KEY: bool = False
     INTERNAL_API_KEY: str = ""
 
     QDRANT_COLLECTION: str = "tax_knowledge_base"

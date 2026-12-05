@@ -5,18 +5,21 @@ using Caps.Ingestion.Constants;
 using Caps.Ingestion.Data;
 using Caps.Ingestion.DTOs.Responses;
 using Caps.Ingestion.Entities;
+using Caps.Ingestion.Features.CrawlKeywords;
 using Caps.Ingestion.Messaging;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 
 namespace Caps.Ingestion.Features.CrawlJobs;
 
-/// <summary>An admin starts a crawl of the given sources.</summary>
+/// <summary>An admin (or the weekly schedule, with no user) starts a crawl of the given sources.</summary>
+/// <param name="KeywordSet">Search every keyword of the saved keyword set instead of the single default keyword.</param>
 public sealed record TriggerCrawlCommand(
-    Guid UserId,
+    Guid? UserId,
     IReadOnlyList<string> Sources,
     int? TopN,
-    bool All
+    bool All,
+    bool KeywordSet = false
 );
 
 /// <summary>
@@ -31,7 +34,7 @@ public sealed class TriggerCrawlHandler(
 ) : ICommandHandler<TriggerCrawlCommand, CrawlJobResponse>
 {
     private static readonly string[] KnownSources = ["vbpl", "mof"];
-    private static readonly TimeSpan LostAfter = TimeSpan.FromHours(12);
+    public static readonly TimeSpan LostAfter = TimeSpan.FromHours(12);
 
     public async Task<CrawlJobResponse> HandleAsync(
         TriggerCrawlCommand command,
@@ -45,7 +48,14 @@ public sealed class TriggerCrawlHandler(
         var unknown = Array.Find(sources, x => !KnownSources.Contains(x));
         if (unknown != null)
             throw IngestionErrors.InvalidCrawlSource(unknown);
-        var topN = command.All ? null : command.TopN;
+        var topN = command.All || command.KeywordSet ? null : command.TopN;
+        KeywordSet? keywordSet = null;
+        if (command.KeywordSet)
+            (keywordSet, _) = await KeywordSets.LoadAsync(db, ct);
+        // The set travels in the message, so editing it later does not change a running crawl
+        JsonElement? plan = keywordSet is null
+            ? null
+            : JsonSerializer.SerializeToElement(keywordSet, KeywordSets.Json);
 
         await using var tx = await unitOfWork.BeginTransactionAsync(ct);
         // Serializes concurrent triggers, so two admins cannot both pass the RUNNING check
@@ -67,7 +77,9 @@ public sealed class TriggerCrawlHandler(
 
         var job = new CrawlJob
         {
-            TriggerType = CrawlTriggerTypes.Manual,
+            TriggerType = command.UserId is null
+                ? CrawlTriggerTypes.Scheduled
+                : CrawlTriggerTypes.Manual,
             TriggeredBy = command.UserId,
             Status = CrawlJobStatuses.Running,
             Detail = JsonSerializer.Serialize(
@@ -78,6 +90,10 @@ public sealed class TriggerCrawlHandler(
                         sources,
                         topN,
                         all = command.All,
+                        keywordSet = command.KeywordSet,
+                        searchCount = keywordSet is null
+                            ? (int?)null
+                            : KeywordSets.SearchCount(keywordSet),
                     },
                 }
             ),
@@ -86,7 +102,7 @@ public sealed class TriggerCrawlHandler(
         db.CrawlJobs.Add(job);
         await unitOfWork.SaveChangesAsync(ct);
         // Published before commit: when RabbitMQ is down the job is rolled back instead of staying RUNNING
-        await publisher.Publish(new CrawlRequested(job.Id, sources, topN, command.All), ct);
+        await publisher.Publish(new CrawlRequested(job.Id, sources, topN, command.All, plan), ct);
         await tx.CommitAsync(ct);
         return CrawlJobResponse.From(job);
     }

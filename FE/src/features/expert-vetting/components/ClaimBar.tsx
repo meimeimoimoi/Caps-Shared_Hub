@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Hand, LockKeyhole, Undo2, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/actions/button'
@@ -30,14 +30,20 @@ export function ClaimBar({
 }) {
   const { t } = useTranslation('admin')
   const format = useFormatters()
-  const [now] = useState(() => Date.now())
+  const [now, setNow] = useState(() => Date.now())
+  const [confirmRelease, setConfirmRelease] = useState(false)
+  // Refresh the time left every minute so an open tab never shows an expired hold as active
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
   if (!claimable && !current) return null
 
   const timeLeft = (iso: string) => {
     const hours = Math.max(0, (new Date(iso).getTime() - now) / HOUR_MS)
     return hours >= 48
-      ? format.relativeTime(Math.floor(hours / 24), 'day')
-      : format.relativeTime(Math.max(1, Math.floor(hours)), 'hour')
+      ? format.relativeTime(Math.floor(hours / 24), 'day', { numeric: 'always' })
+      : format.relativeTime(Math.max(1, Math.floor(hours)), 'hour', { numeric: 'always' })
   }
 
   const help = (
@@ -50,10 +56,10 @@ export function ClaimBar({
     return (
       <div className="border-border bg-surface flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3">
         <Hand size={16} aria-hidden="true" className="text-text-muted shrink-0" />
-        <p className="text-text-strong flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium">
+        <div className="text-text-strong flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium">
           {t('claim.free')}
           {help}
-        </p>
+        </div>
         {canClaim && (
           <Button size="sm" disabled={pending} onClick={onClaim}>
             {t('claim.take')}
@@ -65,9 +71,9 @@ export function ClaimBar({
 
   if (current.heldByMe) {
     return (
-      <div className="border-success/30 bg-success-soft flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3">
-        <UserRound size={16} aria-hidden="true" className="text-success shrink-0" />
-        <p className="text-text-strong flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 text-sm font-medium">
+      <div className="flex flex-wrap items-center gap-2 py-2">
+        <UserRound size={15} aria-hidden="true" className="text-text-muted shrink-0" />
+        <div className="text-text-strong flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 text-xs font-medium">
           {t('claim.mine')}
           <span className="text-text-muted font-normal">
             ·{' '}
@@ -76,11 +82,30 @@ export function ClaimBar({
               : t('claim.waitingForExpert')}
           </span>
           {help}
-        </p>
-        <Button size="sm" variant="outline" disabled={pending} onClick={onRelease}>
-          <Undo2 size={14} aria-hidden="true" />
-          {t('claim.release')}
-        </Button>
+        </div>
+        {confirmRelease ? (
+          <div role="group" aria-label={t('claim.releaseConfirm')} className="flex flex-wrap items-center gap-2">
+            <span className="text-text-strong text-sm">{t('claim.releaseConfirm')}</span>
+            <Button size="sm" variant="outline" disabled={pending} onClick={() => setConfirmRelease(false)}>
+              {t('claim.releaseCancel')}
+            </Button>
+            <Button
+              size="sm"
+              disabled={pending}
+              onClick={() => {
+                setConfirmRelease(false)
+                onRelease()
+              }}
+            >
+              {t('claim.release')}
+            </Button>
+          </div>
+        ) : (
+          <Button size="sm" variant="ghost" disabled={pending} onClick={() => setConfirmRelease(true)}>
+            <Undo2 size={14} aria-hidden="true" />
+            {t('claim.release')}
+          </Button>
+        )}
       </div>
     )
   }
@@ -88,10 +113,10 @@ export function ClaimBar({
   return (
     <div className="border-border bg-surface-muted flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3">
       <LockKeyhole size={16} aria-hidden="true" className="text-text-muted shrink-0" />
-      <p className="text-text-strong flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium">
+      <div className="text-text-strong flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium">
         {t('claim.heldBy', { holder: current.holderEmail ?? t('claim.someone') })}
         {help}
-      </p>
+      </div>
     </div>
   )
 }

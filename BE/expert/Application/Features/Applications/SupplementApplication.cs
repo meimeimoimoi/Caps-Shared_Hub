@@ -1,4 +1,5 @@
 using Caps.Common.Application;
+using Caps.Contracts;
 using Caps.Expert.Application.Abstractions;
 using Caps.Expert.Application.Common;
 using Caps.Expert.Application.DTOs.Responses;
@@ -24,6 +25,8 @@ public sealed class SupplementApplicationHandler(
     IApplicationLoader loader,
     IExpertApplicationRepository applications,
     IExpertEvidenceRepository evidences,
+    IExpertNotificationOutbox outbox,
+    IKnownReviewerRepository reviewers,
     IApplicationDescriber describer,
     IScreeningCoordinator screening,
     IScreeningWakeup wakeup,
@@ -74,6 +77,21 @@ public sealed class SupplementApplicationHandler(
         var snapshot = ProfileSnapshot.Of(profile, applicant.Email, declarations);
         var resubmitted = application.Resubmit(applicant.UserId, note, now, snapshot);
         applications.AddEvent(resubmitted);
+        // The reviewer who asked keeps the application (Resubmit), so tell them it is back
+        if (application.ClaimedByUserId is { } reviewer)
+        {
+            outbox.Enqueue(
+                new ExpertApplicationSupplementedEvent(
+                    Guid.NewGuid(),
+                    reviewer,
+                    application.Id,
+                    profile.DisplayName,
+                    now,
+                    (await reviewers.FindAsync(reviewer, ct))?.Email
+                ),
+                now
+            );
+        }
         var run = await screening.StartForSubmissionAsync(
             application,
             resubmitted,

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { VideoBackground } from '@/components/auth/VideoBackground'
 import {
   CARD_CLASS,
   PRIMARY_BUTTON_CLASS,
@@ -13,10 +13,8 @@ import { LanguageToggle as AuthLanguageToggle } from '@/components/ui/layout/lan
 import { hasExpertApplication } from '@/features/expert-context/api/expertContextApi'
 import { RoleChoice } from '@/features/auth/components/RoleChoice'
 import { SignedInRedirect } from '@/features/auth/components/SignedInRedirect'
-import {
-  EXPERT_APPLICATION_PATH,
-  signupDestination,
-} from '@/features/auth/utils/signupRole'
+import { signupDestination } from '@/features/auth/utils/signupRole'
+import { PATHS } from '@/lib/paths'
 
 type WelcomeState = { welcome?: boolean; from?: unknown; fromState?: unknown } | null
 
@@ -25,9 +23,7 @@ type WelcomeState = { welcome?: boolean; from?: unknown; fromState?: unknown } |
  * application goes straight to it; opening the page directly goes to the account's own area. */
 export default function WelcomePage() {
   const { t } = useTranslation('auth')
-  useEffect(() => {
-    document.title = `${t('roleChoice.welcomeTitle')} | Shared Hub`
-  }, [t])
+  usePageTitle(t('roleChoice.welcomeTitle'))
   const navigate = useNavigate()
   const state = useLocation().state as WelcomeState
   const [check, setCheck] = useState<'checking' | 'ask' | 'expert' | 'failed'>(
@@ -47,11 +43,10 @@ export default function WelcomePage() {
   }, [state?.welcome, attempt])
 
   if (!state?.welcome) return <SignedInRedirect />
-  if (check === 'expert') return <Navigate to={EXPERT_APPLICATION_PATH} replace />
+  if (check === 'expert') return <Navigate to={PATHS.expertApplication} replace />
 
   return (
     <main className="login-material relative isolate flex min-h-svh flex-col items-center justify-center overflow-hidden bg-[var(--ui-login-canvas)] px-6 py-12 text-[var(--ui-login-text)] max-sm:pt-20">
-      <VideoBackground />
       <div className="fixed top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-50">
         <AuthLanguageToggle />
       </div>

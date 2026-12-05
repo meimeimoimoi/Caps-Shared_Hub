@@ -83,3 +83,52 @@ export interface PricingOverview {
   creditPackages: CreditPackage[]
   history: PriceChange[]
 }
+
+/** One catalog service's price picture, joined from platform fees, expert rows and the shared range */
+export interface PricingServiceRow {
+  serviceCode: string
+  serviceName: string
+  /** Platform's percent of the price; null until the first fee is set */
+  platformPercent: number | null
+  /** The shared review-fee range in force for this service (VND) */
+  min: number
+  max: number
+  /** Experts approved for the service who are priced, accepting and have capacity */
+  expertsAccepting: number
+  /** Experts whose price sits below min or above max */
+  outsideRange: number
+  /** The experts outside the range, newest first is not defined; enough to list them */
+  experts: { id: string; name: string; fee: number }[]
+}
+
+/** Read-only pricing overview: the shared range plus one row per catalog service */
+export interface PricingOverviewData {
+  min: number
+  max: number
+  /** Latest time the shared range was changed; null while the configured defaults apply */
+  updatedAt: string | null
+  services: PricingServiceRow[]
+}
+
+/** GET/PUT /api/v1/admin/ai-billing: whether AI chat and drafting charge the free quota, then credits */
+export interface AiBillingSwitch {
+  enabled: boolean
+  freeQuotaEnabled: boolean
+  initialFreeQuota: number
+  chatCreditCost: number
+  draftCreditCost: number
+  /** null while the server setting applies (no admin has set it yet) */
+  updatedAt: string | null
+  updatedBy: string | null
+}
+
+/** The writable part of the paid-AI switch. */
+export type AiBillingInput = Pick<
+  AiBillingSwitch,
+  | 'enabled'
+  | 'freeQuotaEnabled'
+  | 'initialFreeQuota'
+  | 'chatCreditCost'
+  | 'draftCreditCost'
+>
+
