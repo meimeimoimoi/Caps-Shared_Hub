@@ -75,12 +75,13 @@ public static class DependencyInjection
         // Python AI drafting HTTP client
         var aiServiceBaseUrl = configuration["Services:AiService"] ?? "http://ai-service:8000";
         var aiInternalKey = configuration["Services:AiServiceInternalKey"];
+        var aiTimeoutSeconds = configuration.GetValue("Services:AiServiceTimeoutSeconds", 120);
         services.AddHttpClient<IAiDraftingClient, AiDraftingClient>(client =>
         {
             client.BaseAddress = new Uri(aiServiceBaseUrl);
-            // Longer than the AI service's own draft limit (DRAFT_REQUEST_TIMEOUT_SECONDS, 110 s), so its answer or
+            // Longer than the AI service's own draft limit (DRAFT_REQUEST_TIMEOUT_SECONDS), so its answer or
             // its timeout reaches the user instead of this client giving up first
-            client.Timeout = TimeSpan.FromSeconds(120);
+            client.Timeout = TimeSpan.FromSeconds(aiTimeoutSeconds);
             if (!string.IsNullOrWhiteSpace(aiInternalKey))
             {
                 client.DefaultRequestHeaders.Add(ServiceCalls.KeyHeader, aiInternalKey);
