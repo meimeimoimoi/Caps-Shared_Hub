@@ -308,9 +308,6 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
           <CaseAttachments
             caseId={caseId}
             until={c.dispute?.openedAt}
-            canUpload={
-              UPLOAD_STATUSES.includes(c.status) && c.status !== 'DISPUTED'
-            }
             canRemove={
               UPLOAD_STATUSES.includes(c.status) && c.status !== 'DISPUTED'
             }

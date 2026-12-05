@@ -773,10 +773,15 @@ export function ExpertLiveCase({
                   .filter((q) => q.response)
                   .map((q) => (
                     <li key={q.id}>
-                      <p className="text-fg-muted text-sm break-words">
-                        {q.message}
-                      </p>
-                      <p className="text-fg-strong mt-1 break-words whitespace-pre-wrap">
+                      <div className="mnote mnote-edit !text-base">
+                        <span className="mnote-label text-accent-text !text-sm">
+                          {t('live.expert.asked')}
+                        </span>
+                        <span className="text-fg-strong font-semibold break-words">
+                          {q.message}
+                        </span>
+                      </div>
+                      <p className="text-fg-strong mt-3 break-words whitespace-pre-wrap">
                         {q.response}
                       </p>
                     </li>

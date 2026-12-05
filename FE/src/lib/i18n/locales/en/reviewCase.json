@@ -921,6 +921,7 @@
       "ask": "Send the request",
       "waitingTitle": "Waiting for the client",
       "answers": "Client answers",
+      "asked": "You asked",
       "statement": "Your statement",
       "sendStatement": "Send statement",
       "withdraw": "Withdraw from the case",

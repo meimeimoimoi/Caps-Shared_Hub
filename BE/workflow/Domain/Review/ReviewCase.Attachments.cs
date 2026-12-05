@@ -4,7 +4,8 @@ namespace Caps.Workflow.Domain.Review;
 public sealed partial class ReviewCase
 {
     /// <summary>
-    /// A party adds a file while the review runs or a dispute is open; the caller stores the bytes under the
+    /// A party adds a file while the review runs or a dispute is open (the client, outside a dispute, only while
+    /// the expert waits for more information); the caller stores the bytes under the
     /// attachment's FileUrl. To anyone else the case does not exist. The same file twice (same name and size) is
     /// refused, so a double click or a second drop does not fill the uploader's limit.
     /// </summary>
@@ -18,7 +19,7 @@ public sealed partial class ReviewCase
         ReviewDispute? dispute = null
     )
     {
-        ParticipantRoleOf(userId);
+        var role = ParticipantRoleOf(userId);
         // Evidence closes with the statement window for both parties, so neither answers after the other
         if (dispute?.EvidenceOpen(now) == false)
         {
@@ -32,6 +33,14 @@ public sealed partial class ReviewCase
                 or ReviewCaseStatus.AwaitingAcceptance
                 or ReviewCaseStatus.Disputed
             )
+        )
+        {
+            throw WorkflowErrors.AttachmentsClosed(Status);
+        }
+        // Outside a dispute the client sends files only when the expert asks for more information
+        if (
+            role == CaseParticipant.Client
+            && Status is not (ReviewCaseStatus.AwaitingUserInformation or ReviewCaseStatus.Disputed)
         )
         {
             throw WorkflowErrors.AttachmentsClosed(Status);
