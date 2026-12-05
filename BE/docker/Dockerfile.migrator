@@ -53,6 +53,12 @@ RUN dotnet ef migrations bundle --no-build --configuration Release \
 FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS final
 WORKDIR /app
 COPY --from=build /migrations /migrations
+COPY --from=build /src/auth/Api/appsettings.json /migrations/auth/
+COPY --from=build /src/expert/Api/appsettings.json /migrations/expert/
+COPY --from=build /src/billing/Api/appsettings.json /migrations/billing/
+COPY --from=build /src/workflow/Api/appsettings.json /migrations/workflow/
+COPY --from=build /src/ingestion/appsettings.json /migrations/ingestion/
+COPY --from=build /src/notification/appsettings.json /migrations/notification/
 COPY docker/scripts/run-migrations.sh /app/run-migrations.sh
 RUN chmod +x /app/run-migrations.sh
 ENTRYPOINT ["/app/run-migrations.sh"]

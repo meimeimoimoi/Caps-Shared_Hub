@@ -6,13 +6,13 @@
 services:
   # Hosted on the VPS (Caddy + FE) and on the Windows host GPU (Ollama)
   caddy:
-    profiles: ["edge"]
+    profiles: [ "edge" ]
   frontend:
-    profiles: ["edge"]
+    profiles: [ "edge" ]
   ollama:
-    profiles: ["edge"]
+    profiles: [ "edge" ]
   ollama-init:
-    profiles: ["edge"]
+    profiles: [ "edge" ]
 
   gateway:
     ports:
@@ -21,7 +21,17 @@ services:
       Gateway__KnownProxies__0: ${TAILSCALE_VPS_IP:-100.111.8.42}
       Gateway__KnownProxies__1: 172.28.0.1
 
+  postgres:
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  qdrant:
+    ports:
+      - "127.0.0.1:6333:6333"
+
   ai-service:
+    ports:
+      - "127.0.0.1:8000:8000"
     environment:
       OLLAMA_BASE_URL: http://host.docker.internal:11434
     extra_hosts:

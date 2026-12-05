@@ -10,14 +10,25 @@ PG_DB="${POSTGRES_DB:-caps_db}"
 export ASPNETCORE_ENVIRONMENT="Development"
 export Database__ApplyMigrations="false"
 export Billing__AccountHashKey="ef-bundle-execution-placeholder"
+export ConnectionStrings__Redis="localhost:6379"
+export ConnectionStrings__RabbitMq="amqp://guest:guest@localhost:5672"
+export Jwt__Issuer="caps-auth"
+export Jwt__Audience="caps-api"
+export Expert__Url="http://localhost:5198"
+export Billing__Url="http://localhost:5220"
+export Storage__AccessKey="ef-bundle-placeholder"
+export Storage__SecretKey="ef-bundle-placeholder"
+export Smtp__Host="localhost"
+export Smtp__From="noreply@localhost.test"
+export App__WebBaseUrl="http://localhost"
 
 run_bundle() {
     svc=$1
     user=$2
     password=$3
-    bundle="/migrations/${svc}/efbundle"
+    conn="Host=${PG_HOST};Port=${PG_PORT};Database=${PG_DB};Username=${user};Password=${password}"
     echo "Applying migrations for ${svc} as role ${user}..."
-    "$bundle" --connection "Host=${PG_HOST};Port=${PG_PORT};Database=${PG_DB};Username=${user};Password=${password}"
+    (cd "/migrations/${svc}" && ConnectionStrings__Postgres="$conn" ./efbundle --connection "$conn")
 }
 
 run_bundle auth caps_auth "${CAPS_AUTH_DB_PASSWORD:?missing CAPS_AUTH_DB_PASSWORD}"
