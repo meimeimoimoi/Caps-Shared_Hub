@@ -142,3 +142,12 @@ public sealed record DocumentSummaryResponse(
                 x.CreatedAt
             );
 }
+
+/// <summary>A document found in the AI vector collection; Status is null when no version row has its id.</summary>
+public sealed record CollectionDocumentResponse(
+    string KnowledgeDocumentId,
+    string? DocumentNumber,
+    string? Title,
+    int ChunkCount,
+    string? Status
+);

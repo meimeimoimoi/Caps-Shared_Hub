@@ -61,6 +61,28 @@ public sealed class KnowledgeDocumentsController(ICurrentUser currentUser) : Con
         return Ok(ApiResponse<PageResponse<DocumentSummaryResponse>>.Ok(documents));
     }
 
+    /// <summary>Lists every document that has vectors in the AI collection, with its chunk count.</summary>
+    /// <remarks>
+    /// Read from Qdrant through ai-service, not from the version table. status is the matching version's status,
+    /// or null when the vectors have no version row (loaded outside ingestion); those come first.
+    /// </remarks>
+    /// <response code="200">The documents in the collection.</response>
+    /// <response code="403">Missing the KnowledgeManage permission.</response>
+    /// <response code="503">AI_SERVICE_UNAVAILABLE: ai-service or Qdrant did not answer.</response>
+    [HttpGet("collection")]
+    public async Task<IActionResult> ListCollection(
+        [FromServices]
+            IQueryHandler<
+            ListCollectionDocumentsQuery,
+            IReadOnlyList<CollectionDocumentResponse>
+        > handler,
+        CancellationToken ct
+    )
+    {
+        var documents = await handler.HandleAsync(new(), ct);
+        return Ok(ApiResponse<IReadOnlyList<CollectionDocumentResponse>>.Ok(documents));
+    }
+
     /// <summary>Returns one document version for the split-screen review.</summary>
     /// <remarks>
     /// contentJson is the parsed text shown next to the original: fileUrl streams an uploaded file, while crawled

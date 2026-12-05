@@ -333,6 +333,10 @@ public sealed class KnowledgeDocumentServiceTests
                 }
             );
         }
+
+        public Task<AiListCollectionResponseDto> ListCollectionDocumentsAsync(
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult(new AiListCollectionResponseDto());
     }
 
     private sealed class FakeStore : IKnowledgeDocumentStore

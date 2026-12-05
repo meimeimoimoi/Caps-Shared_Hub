@@ -152,6 +152,21 @@ class KbLifecycleAndProbesTests(unittest.TestCase):
         )
         mock_qdrant.delete.assert_called_once()
 
+    def test_list_collection_documents_groups_points_across_scroll_pages(self):
+        def point(doc_id):
+            return SimpleNamespace(
+                payload={"knowledge_document_id": doc_id, "document_number": f"N-{doc_id}", "document_title": "T"}
+            )
+
+        with patch("app.modules.ingestion.indexer.qdrant_client") as mock_qdrant:
+            mock_qdrant.scroll.side_effect = [([point("a"), point("b")], "next"), ([point("a")], None)]
+            resp = self.client.get("/api/v1/kb/documents")
+
+        self.assertEqual(resp.status_code, 200)
+        counts = {d["knowledge_document_id"]: d["chunk_count"] for d in resp.json()["documents"]}
+        self.assertEqual(counts, {"a": 2, "b": 1})
+        self.assertEqual(mock_qdrant.scroll.call_args_list[1].kwargs["offset"], "next")
+
     def test_update_document_metadata_validation_and_success(self):
         empty_resp = self.client.patch("/api/v1/kb/documents/doc-1/metadata", json={})
         self.assertEqual(empty_resp.status_code, 400)

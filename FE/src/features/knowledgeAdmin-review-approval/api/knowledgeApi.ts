@@ -205,6 +205,28 @@ export async function getDocumentPage(
   }
 }
 
+export interface CollectionDocument {
+  knowledgeDocumentId: string
+  documentNumber: string | null
+  title: string | null
+  chunkCount: number
+  /** null: the vectors have no version row in ingestion */
+  status: string | null
+}
+
+/** What the AI vector collection holds, read through ingestion from ai-service */
+export async function getCollectionDocuments(
+  signal?: AbortSignal
+): Promise<CollectionDocument[]> {
+  if (isKnowledgeDemo) return []
+  const res = await api.get<Envelope<CollectionDocument[]>>(
+    `${DOCUMENTS}/collection`,
+    // ingestion gives ai-service 30 s; the default 15 s would give up first
+    { signal, timeout: 35_000 }
+  )
+  return res.data
+}
+
 /** Edits effective dates or lifecycle status; ingestion syncs the payload of indexed vectors */
 export async function updateDocumentMetadata(
   documentId: string,

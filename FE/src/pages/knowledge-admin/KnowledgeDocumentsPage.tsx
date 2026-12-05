@@ -121,7 +121,6 @@ export default function KnowledgeDocumentsPage() {
           label="Phiên bản trong kho"
         />
       )}
-
       {uploadOpen && (
         <UploadDialog
           onClose={() => setUploadOpen(false)}

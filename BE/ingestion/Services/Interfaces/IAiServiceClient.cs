@@ -15,6 +15,10 @@ public interface IAiServiceClient
         CancellationToken cancellationToken = default
     );
 
+    Task<AiListCollectionResponseDto> ListCollectionDocumentsAsync(
+        CancellationToken cancellationToken = default
+    );
+
     Task<AiUpdateMetadataResponseDto> UpdateDocumentMetadataAsync(
         Guid knowledgeDocumentId,
         AiUpdateMetadataRequestDto req,

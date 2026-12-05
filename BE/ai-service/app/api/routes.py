@@ -39,6 +39,7 @@ from app.schemas.ingestion_dto import (
     DeleteDocumentVectorsResponse,
     IngestDocRequest,
     IngestDocResponse,
+    ListCollectionDocumentsResponse,
     UpdateDocumentMetadataRequest,
     UpdateDocumentMetadataResponse,
 )
@@ -122,6 +123,19 @@ def chunk_and_embed(req: IngestDocRequest):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="AI ingestion service is temporarily unavailable.",
+        ) from e
+
+
+@router.get("/kb/documents", response_model=ListCollectionDocumentsResponse)
+def list_collection_documents():
+    """List every knowledge document that has vectors in the collection, with its chunk count."""
+    try:
+        return ListCollectionDocumentsResponse(documents=LegalIndexer.list_documents())
+    except Exception as e:
+        logger.exception("Unhandled error in list_collection_documents")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="AI vector service is temporarily unavailable.",
         ) from e
 
 
