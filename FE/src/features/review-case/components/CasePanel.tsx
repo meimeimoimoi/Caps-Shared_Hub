@@ -412,7 +412,7 @@ export function CasePanel({
           {c.infoRequest && (
             <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_auto]">
               <div className="mnote mnote-edit !text-base">
-                <span className="mnote-label text-fg-strong">
+                <span className="mnote-label text-accent-text !text-sm">
                   {t('panel.AWAITING_USER_INFORMATION.from', {
                     name,
                     date: f.at(c.infoRequest.sentAt),
