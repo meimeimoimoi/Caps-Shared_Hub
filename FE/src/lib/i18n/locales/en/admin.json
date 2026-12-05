@@ -1946,6 +1946,8 @@
       "unavailable": "No answer from PayOS yet (payout channel not configured or PayOS not responding). Use Check result in a few minutes.",
       "sessionCheck": "Your session could not be checked; try again later.",
       "notVerified": "The expert's bank account is not verified yet. Review it under Verify payout accounts first.",
+      "noAccountClient": "The client has not added a refund account yet.",
+      "notVerifiedClient": "The client's refund account is not verified yet. Review it under Refund accounts first.",
       "amountMismatch": "The amount does not match the payout.",
       "manualInvalid": "The transfer time cannot be in the future.",
       "bankRefUsed": "This bank transaction ID already confirms another payout.",

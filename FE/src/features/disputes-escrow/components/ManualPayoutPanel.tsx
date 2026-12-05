@@ -42,7 +42,7 @@ export function ManualPayoutPanel({
   const [reason, setReason] = useState('')
   const info = useQuery({
     queryKey: ['private', 'admin', 'payout-manual', payout.id],
-    queryFn: () => getPayoutTransferInfo(payout.id),
+    queryFn: () => getPayoutTransferInfo(payout.id, payout.payoutType === 'USER_REFUND'),
     enabled: mode === 'info',
     // The full account number is not kept in the cache once the panel closes
     gcTime: 0,
