@@ -9,6 +9,7 @@ import { Pagination } from '@/components/ui/navigation/pagination'
 import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
 import { DocumentsTable } from '../../features/knowledgeAdmin-review-approval/components/DocumentsTable'
 import { DeleteDocumentDialog } from '../../features/knowledgeAdmin-review-approval/components/DeleteDocumentDialog'
+import { CollectionPanel } from '../../features/knowledgeAdmin-review-approval/components/CollectionPanel'
 import { UploadDialog } from '../../features/knowledgeAdmin-review-approval/components/UploadDialog'
 import { useDocumentStore } from '../../features/knowledgeAdmin-review-approval/hooks/useDocumentStore'
 import {
@@ -121,6 +122,7 @@ export default function KnowledgeDocumentsPage() {
           label="Phiên bản trong kho"
         />
       )}
+      <CollectionPanel />
 
       {uploadOpen && (
         <UploadDialog

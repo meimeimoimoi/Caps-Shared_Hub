@@ -70,3 +70,16 @@ class UpdateDocumentMetadataResponse(BaseModel):
     status: OperationStatus
     knowledge_document_id: str
     matched_count: int
+
+
+class CollectionDocumentItem(BaseModel):
+    """One knowledge document found in the vector collection."""
+
+    knowledge_document_id: str
+    document_number: Optional[str] = None
+    document_title: Optional[str] = None
+    chunk_count: int
+
+
+class ListCollectionDocumentsResponse(BaseModel):
+    documents: List[CollectionDocumentItem]

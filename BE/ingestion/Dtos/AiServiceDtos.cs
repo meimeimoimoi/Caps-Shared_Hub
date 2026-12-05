@@ -51,6 +51,19 @@ public static class AiServiceDtos
         string? Status = null
     );
 
+    public sealed record AiCollectionDocumentDto
+    {
+        public string KnowledgeDocumentId { get; set; } = string.Empty;
+        public string? DocumentNumber { get; set; }
+        public string? DocumentTitle { get; set; }
+        public int ChunkCount { get; set; }
+    }
+
+    public sealed record AiListCollectionResponseDto
+    {
+        public List<AiCollectionDocumentDto> Documents { get; set; } = [];
+    }
+
     public sealed record AiUpdateMetadataResponseDto
     {
         public string Status { get; set; } = string.Empty;
