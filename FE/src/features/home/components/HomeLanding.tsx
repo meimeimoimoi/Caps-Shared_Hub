@@ -9,7 +9,11 @@ import { EscrowSection } from './EscrowSection'
 import { VerificationSection } from './VerificationSection'
 import { ProductsSection } from './ProductsSection'
 import { ProcessSection } from './ProcessSection'
-import { useEffect, useRef, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { api, ApiError } from '@/lib/api-client'
+import { Toast } from '@/components/ui/feedback/toast'
+import { errorToast } from '@/components/ui/feedback/toast-content'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { useHomeMotion } from '../hooks/useHomeMotion'
@@ -19,6 +23,11 @@ export function HomeLanding() {
   const workspace = useWorkspaceHome()
   const root = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
+  const health = useQuery({ queryKey: ['gateway-health'], queryFn: () => api.get('/healthz') })
+  const [dismissed, setDismissed] = useState(false)
+  // No HTTP status means the gateway never answered (down or unreachable), not a business error
+  const serverDown =
+    health.error instanceof ApiError && health.error.status === undefined && !dismissed
   useEffect(() => {
     const previous = document.title
     document.title = t('meta.title')
@@ -53,6 +62,9 @@ export function HomeLanding() {
       </main>
       <PublicFooter />
       <HomeBackToTop />
+      {serverDown && (
+        <Toast message={errorToast(t('serverDown'))} onDone={() => setDismissed(true)} />
+      )}
     </div>
   )
 }
