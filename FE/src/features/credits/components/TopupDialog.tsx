@@ -124,10 +124,17 @@ export function TopupDialog({
   const [busy, setBusy] = useState(false)
   const [expired, setExpired] = useState(false)
   const status = useTopupStatus(topup).data?.status
-  const expire = useCallback(() => setExpired(true), [])
+  // A case payment closes itself once its 15-minute link expires
+  const expire = useCallback(() => {
+    setExpired(true)
+    if (casePayment) onClose()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- set once per open
+  }, [])
   const value = Number(amount)
   const paid = status === 'SUCCEEDED'
   const ended = !paid && (expired || status === 'FAILED')
+  // A case payment cannot be dismissed while waiting for the transfer
+  const locked = !!casePayment && !paid && !ended
 
   const startCase = useCallback(() => {
     if (!casePayment) return
@@ -254,6 +261,7 @@ export function TopupDialog({
     <Modal
       title={t('wallet.topup.payTitle', { amount: format.money(topup.amount) })}
       onClose={onClose}
+      preventClose={locked}
       size={paid || ended ? 'md' : 'lg'}
       footer={
         <>
@@ -270,18 +278,22 @@ export function TopupDialog({
             </button>
           )}
           {/* Closing is not the main action while waiting for the transfer */}
-          <button
-            type="button"
-            onClick={onClose}
-            className={`btn btn-press ${paid ? 'btn-primary' : 'btn-secondary'}`}
-          >
-            {paid ? t('wallet.topup.done') : t('wallet.topup.close')}
-          </button>
+          {!locked && (
+            <button
+              type="button"
+              onClick={onClose}
+              className={`btn btn-press ${paid ? 'btn-primary' : 'btn-secondary'}`}
+            >
+              {paid ? t('wallet.topup.done') : t('wallet.topup.close')}
+            </button>
+          )}
         </>
       }
     >
       {paid ? (
-        <Outcome tone="success">{t(casePayment ? 'wallet.topup.casePaid' : 'wallet.topup.paid')}</Outcome>
+        <Outcome tone="success">
+          {t(casePayment ? 'wallet.topup.casePaid' : 'wallet.topup.paid')}
+        </Outcome>
       ) : ended ? (
         <Outcome tone="danger">
           {status === 'FAILED'
@@ -366,7 +378,9 @@ export function TopupDialog({
               aria-hidden="true"
               className="text-accent-text mt-0.5 flex-none animate-spin motion-reduce:animate-none"
             />
-            {t(casePayment ? 'wallet.topup.caseWaiting' : 'wallet.topup.waiting')}
+            {t(
+              casePayment ? 'wallet.topup.caseWaiting' : 'wallet.topup.waiting'
+            )}
           </p>
         </div>
       )}
