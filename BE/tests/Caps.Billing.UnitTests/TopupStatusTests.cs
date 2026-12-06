@@ -85,6 +85,33 @@ public sealed class TopupStatusTests
         Assert.Null(store.Wallet);
     }
 
+    [Fact]
+    public async Task The_job_moves_a_paid_case_fee_to_escrow_after_the_dialog_was_closed()
+    {
+        var caseId = Guid.NewGuid();
+        var store = new Store(
+            PaymentTransaction.StartCaseFee(Buyer, caseId, 50_000, OrderCode, Now)
+        );
+        store.Gateway.Report = new(OrderCode, 50_000, Paid: true);
+
+        await store.CheckPending();
+
+        Assert.Equal(caseId, Assert.Single(store.Escrows).ReviewCaseId);
+        Assert.Equal(caseId, Assert.Single(store.Outbox.CaseFees).ReviewCaseId);
+    }
+
+    [Fact]
+    public async Task The_job_leaves_unpaid_and_unreachable_payments_pending()
+    {
+        var store = new Store();
+        store.Gateway.Report = null; // throws PAYMENT_UNAVAILABLE
+
+        await store.CheckPending();
+
+        Assert.Null(store.Wallet);
+        Assert.Equal(1, store.Gateway.Lookups);
+    }
+
     private sealed class Clock : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => Now;
@@ -149,6 +176,23 @@ public sealed class TopupStatusTests
                 CancellationToken.None
             );
         }
+
+        public Task CheckPending() =>
+            new CheckPendingPaymentsHandler(this, Gateway, Crediting(), new Clock()).HandleAsync(
+                new(),
+                CancellationToken.None
+            );
+
+        private TopupCrediting Crediting() =>
+            new(this, this, this, this, this, this, new Clock(), Outbox);
+
+        public Task<IReadOnlyList<PaymentTransaction>> ListPendingSinceAsync(
+            DateTimeOffset since,
+            CancellationToken ct
+        ) =>
+            Task.FromResult<IReadOnlyList<PaymentTransaction>>(
+                payment.IsSucceeded || payment.CreatedAt < since ? [] : [payment]
+            );
 
         public Task<PaymentTransaction?> FindAsync(Guid id, CancellationToken ct) =>
             Task.FromResult(id == payment.Id ? payment : null);

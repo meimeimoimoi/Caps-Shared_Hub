@@ -18,5 +18,14 @@ public sealed class PaymentTransactionRepository(BillingDbContext db)
     public Task<PaymentTransaction?> FindAsync(Guid id, CancellationToken ct) =>
         db.PaymentTransactions.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
 
+    public async Task<IReadOnlyList<PaymentTransaction>> ListPendingSinceAsync(
+        DateTimeOffset since,
+        CancellationToken ct
+    ) =>
+        await db
+            .PaymentTransactions.AsNoTracking()
+            .Where(x => x.Status == PaymentStatus.Pending && x.CreatedAt >= since)
+            .ToListAsync(ct);
+
     public void Add(PaymentTransaction payment) => db.PaymentTransactions.Add(payment);
 }
