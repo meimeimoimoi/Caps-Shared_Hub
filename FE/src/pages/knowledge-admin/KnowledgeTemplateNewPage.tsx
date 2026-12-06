@@ -14,7 +14,6 @@ import {
   Plus,
   SlidersHorizontal,
   Trash2,
-  Upload,
   X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -210,7 +209,6 @@ export default function KnowledgeTemplateNewPage() {
   const [jsonFile, setJsonFile] = useState<File | null>(null)
   const showEditor = start === 'blank' || (start === 'file' && file !== null)
   const [fileError, setFileError] = useState<string | null>(null)
-  const [dragging, setDragging] = useState(false)
   // "Tạo phiên bản" on a template page opens this page with that template's code filled in
   const [params] = useSearchParams()
   const [code, setCode] = useState(() => params.get('code') ?? '')
@@ -335,6 +333,7 @@ export default function KnowledgeTemplateNewPage() {
   )
   const [clearing, setClearing] = useState(false)
   const scanRun = useRef(0)
+  const picker = useRef<HTMLInputElement>(null)
   const [view, setView] = useState<'form' | 'paper' | 'file'>('form')
   const [zoomed, setZoomed] = useState(false)
   // With a file its own pages are the paper view, so "Trang giấy" gives way to "File mẫu"
@@ -493,6 +492,11 @@ export default function KnowledgeTemplateNewPage() {
   }
   // Uploaded files belong to the upload start, so declaring by hand drops them
   const chooseStart = (next: Start) => {
+    // Upload opens the file picker straight away; the page switches only once a file is picked
+    if (next === 'file' && !file && !jsonFile) {
+      picker.current?.click()
+      return
+    }
     setStart(next)
     if (next === 'blank') {
       if (file) dropDocx()
@@ -503,6 +507,7 @@ export default function KnowledgeTemplateNewPage() {
   // One upload box takes both kinds; the extension decides which path the file goes down
   const pickUpload = (f?: File) => {
     if (!f) return
+    setStart('file')
     if (/\.json$/i.test(f.name)) {
       if (file) dropDocx()
       setFileError(null)
@@ -515,7 +520,7 @@ export default function KnowledgeTemplateNewPage() {
     pick(f)
   }
 
-  // What the preview dialog opened from the save bar shows
+  // What the preview dialog opened from the side column shows
   const previewBody =
     shown === 'file' && file ? (
       <DocxPreview file={file} fills={fills} focusId={focusId} />
@@ -553,7 +558,7 @@ export default function KnowledgeTemplateNewPage() {
       <div
         className={cn(
           'mx-auto mb-6 flex items-center gap-2.5',
-          !showEditor ? 'max-w-3xl' : 'max-w-6xl'
+          !showEditor ? 'max-w-3xl' : 'max-w-7xl'
         )}
       >
         <h1 className="text-fg-strong font-sans text-2xl font-semibold tracking-tight">
@@ -569,7 +574,10 @@ export default function KnowledgeTemplateNewPage() {
       <div
         className={cn(
           '[&_section.paper]:border-border mx-auto grid gap-6 [&_h2]:font-sans [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:font-sans [&_section.paper]:rounded-xl [&_section.paper]:border [&_section.paper]:shadow-none',
-          !showEditor ? 'max-w-3xl' : 'max-w-6xl'
+          // Top-aligned so the side column can pin instead of stretching to the form's height
+          !showEditor
+            ? 'max-w-3xl'
+            : 'max-w-7xl lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start'
         )}
       >
         <form
@@ -666,6 +674,18 @@ export default function KnowledgeTemplateNewPage() {
                   )
                 })}
               </div>
+              <input
+                ref={picker}
+                type="file"
+                tabIndex={-1}
+                aria-hidden="true"
+                accept=".docx,.json,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/json"
+                className="hidden"
+                onChange={(e) => {
+                  pickUpload(e.target.files?.[0])
+                  e.target.value = ''
+                }}
+              />
               {start === 'file' && (
                 <div className="mt-4 flex flex-1 flex-col">
                   {jsonFile ? (
@@ -752,54 +772,7 @@ export default function KnowledgeTemplateNewPage() {
                         </p>
                       )}
                     </div>
-                  ) : (
-                    <label
-                      onDragOver={(e) => {
-                        e.preventDefault()
-                        setDragging(true)
-                      }}
-                      // Ignore drag transitions between children of the drop zone.
-                      onDragLeave={(e) => {
-                        if (
-                          !e.currentTarget.contains(
-                            e.relatedTarget as Node | null
-                          )
-                        )
-                          setDragging(false)
-                      }}
-                      onDrop={(e) => {
-                        e.preventDefault()
-                        setDragging(false)
-                        pickUpload(e.dataTransfer.files[0])
-                      }}
-                      className={cn(
-                        'group flex flex-1 cursor-pointer flex-col items-center justify-center gap-4 rounded-xl px-5 py-10 text-center transition-colors sm:py-14',
-                        dragging
-                          ? 'bg-accent-soft'
-                          : 'bg-surface-muted hover:bg-accent-soft/60'
-                      )}
-                    >
-                      <span className="border-border bg-paper text-accent-text grid size-14 place-items-center rounded-xl border">
-                        <FileUp size={28} aria-hidden="true" />
-                      </span>
-                      <span className="text-fg-strong text-base font-semibold">
-                        Kéo thả file Word (.docx) hoặc JSON vào đây
-                      </span>
-                      <span className="btn btn-primary group-has-[:focus-visible]:underline">
-                        <Upload size={16} aria-hidden="true" />
-                        Chọn file
-                      </span>
-                      <input
-                        type="file"
-                        accept=".docx,.json,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/json"
-                        className="sr-only"
-                        onChange={(e) => {
-                          pickUpload(e.target.files?.[0])
-                          e.target.value = ''
-                        }}
-                      />
-                    </label>
-                  )}
+                  ) : null}
                   {fileError && (
                     <p role="alert" className="text-danger mt-2 text-sm">
                       {fileError}
@@ -1503,44 +1476,35 @@ export default function KnowledgeTemplateNewPage() {
             </>
           )}
         </form>
-      </div>
-      {showEditor && (
-        <>
-          {/* Sits after the last card, in the same column, rather than pinned to the screen.
-              Problems on the left; the actions sit right, smaller than the page's inputs, the main one last */}
-          <div className="bg-paper border-border-subtle mx-auto mt-6 flex max-w-6xl flex-wrap items-center gap-2 rounded-xl border px-4 py-3">
-            {issues.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setTried(true)
-                  focusIssue(issues[0])
-                }}
-                className="btn btn-ghost num h-9 px-2 text-sm"
-              >
-                Đi tới mục cần sửa · Còn {issues.length} mục
-              </button>
-            )}
-            <div className="ml-auto flex flex-wrap items-center gap-2">
+        {showEditor && (
+          // Pins to the top of the window on wide screens so saving is always in reach
+          <aside className="lg:sticky lg:top-6">
+            <section className="paper space-y-2 p-4">
               <button
                 type="button"
                 onClick={() => setZoomed(true)}
-                className="btn btn-press btn-ghost h-9 px-3 text-sm"
+                className="btn btn-press btn-ghost h-9 w-full px-3 text-sm"
               >
                 <Eye size={16} aria-hidden="true" />
                 Xem trước
               </button>
-              <Link
-                to="/knowledge/templates"
-                className="btn btn-press btn-secondary h-9 px-3 text-sm no-underline"
-              >
-                Hủy
-              </Link>
+              {issues.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTried(true)
+                    focusIssue(issues[0])
+                  }}
+                  className="btn btn-ghost num h-9 w-full px-2 text-sm"
+                >
+                  Đi tới mục cần sửa · Còn {issues.length} mục
+                </button>
+              )}
               <button
                 type="submit"
                 form="tpl-new"
                 disabled={busy}
-                className="btn btn-press btn-primary h-9 px-4 text-sm"
+                className="btn btn-press btn-primary h-9 w-full px-4 text-sm"
               >
                 {busy
                   ? existing
@@ -1550,10 +1514,16 @@ export default function KnowledgeTemplateNewPage() {
                     ? `Lưu bản nháp phiên bản ${nextVersion}`
                     : 'Tạo mẫu'}
               </button>
-            </div>
-          </div>
-        </>
-      )}
+              <Link
+                to="/knowledge/templates"
+                className="btn btn-press btn-secondary h-9 w-full px-3 text-sm no-underline"
+              >
+                Hủy
+              </Link>
+            </section>
+          </aside>
+        )}
+      </div>
       {zoomed && (
         <PreviewDialog
           title="Xem trước"
