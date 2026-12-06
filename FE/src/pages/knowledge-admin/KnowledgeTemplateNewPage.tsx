@@ -516,15 +516,16 @@ export default function KnowledgeTemplateNewPage() {
   // One upload box takes both kinds; the extension decides which path the file goes down
   const pickUpload = (f?: File) => {
     if (!f) return
+    // A wrong file keeps the current start, so the page never lands on an empty upload view
+    if (!/\.(docx|json)$/i.test(f.name))
+      return setFileError('Chỉ nhận file Word (.docx) hoặc JSON (.json).')
+    setFileError(null)
     setStart('file')
     if (/\.json$/i.test(f.name)) {
       if (file) dropDocx()
-      setFileError(null)
       setJsonFile(f)
       return
     }
-    if (!/\.docx$/i.test(f.name))
-      return setFileError('Chỉ nhận file Word (.docx) hoặc JSON (.json).')
     setJsonFile(null)
     pick(f)
   }
@@ -701,7 +702,10 @@ export default function KnowledgeTemplateNewPage() {
                     // Forms with set field ids and formulas (e.g. 03/TNDN) are saved from JSON as written
                     <TemplateJsonImport
                       file={jsonFile}
-                      onClear={() => setJsonFile(null)}
+                      onClear={() => {
+                        setJsonFile(null)
+                        setStart('blank')
+                      }}
                       allowNavigation={guard.allowNavigation}
                     />
                   ) : file ? (
@@ -739,7 +743,11 @@ export default function KnowledgeTemplateNewPage() {
                         </label>
                         <button
                           type="button"
-                          onClick={dropDocx}
+                          // With no drop zone, an empty upload start has nothing to show; go back to declaring by hand
+                          onClick={() => {
+                            dropDocx()
+                            setStart('blank')
+                          }}
                           aria-label={`Bỏ file ${file.name}`}
                           className={cn(iconBtn, 'hover:text-danger h-8')}
                         >
@@ -782,12 +790,12 @@ export default function KnowledgeTemplateNewPage() {
                       )}
                     </div>
                   ) : null}
-                  {fileError && (
-                    <p role="alert" className="text-danger mt-2 text-sm">
-                      {fileError}
-                    </p>
-                  )}
                 </div>
+              )}
+              {fileError && (
+                <p role="alert" className="text-danger mt-2 text-sm">
+                  {fileError}
+                </p>
               )}
             </section>
             {showEditor && (
