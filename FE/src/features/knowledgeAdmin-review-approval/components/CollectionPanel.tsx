@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
 import { Toast } from '@/components/ui/feedback/toast'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
-import { StatusBadge } from '@/components/ui/display/status-badge'
 import { KpiCard } from '@/features/admin-analytics/components/KpiCard'
 import { foldVietnamese } from '@/lib/utils'
 import {
@@ -13,17 +12,12 @@ import {
   type CollectionDocument,
 } from '../api/knowledgeApi'
 import { knowledgeKeys } from '../api/queryKeys'
-import {
-  collectionLabel,
-  ORPHAN_DELETE_DESCRIPTION,
-  STORE_STATUS,
-} from '../constants'
+import { collectionLabel, ORPHAN_DELETE_DESCRIPTION } from '../constants'
 import { DeleteDocumentDialog } from './DeleteDocumentDialog'
 
 const linkCls = 'text-accent-text underline underline-offset-4'
 const selectCls =
   'border-border-control rounded-control shadow-control bg-paper h-control border px-3 text-sm font-normal'
-const ORPHAN = { label: 'Không có metadata', tone: 'danger' } as const
 
 type MetaFilter = 'all' | 'linked' | 'orphan'
 
@@ -110,16 +104,12 @@ export function CollectionPanel({ query }: { query: string }) {
               <colgroup>
                 <col className="w-52" />
                 <col />
-                <col className="w-48" />
-                <col className="w-24" />
                 <col className="w-20" />
               </colgroup>
               <thead className="bg-sunken text-fg-muted">
                 <tr className="[&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold">
                   <th className="text-left">Số hiệu</th>
                   <th className="text-left">Văn bản</th>
-                  <th className="text-left">Trong kho</th>
-                  <th className="text-right">Chunk</th>
                   <th>
                     <span className="sr-only">Thao tác</span>
                   </th>
@@ -144,19 +134,6 @@ export function CollectionPanel({ query }: { query: string }) {
                         {d.title}
                       </span>
                     </td>
-                    <td>
-                      {d.status ? (
-                        <Link
-                          to={`/knowledge/documents/${d.knowledgeDocumentId}`}
-                          className={linkCls}
-                        >
-                          {STORE_STATUS[d.status] ?? d.status}
-                        </Link>
-                      ) : (
-                        <StatusBadge status={ORPHAN} />
-                      )}
-                    </td>
-                    <td className="num text-right">{d.chunkCount}</td>
                     <td className="text-right">
                       {/* Vectors of a stored version are deleted with that version */}
                       {!d.status && (
