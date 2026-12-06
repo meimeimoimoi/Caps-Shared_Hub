@@ -1,10 +1,14 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Trash2 } from 'lucide-react'
+import { ArrowRight, Search, Trash2 } from 'lucide-react'
 import { Toast } from '@/components/ui/feedback/toast'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
-import { KpiCard } from '@/features/admin-analytics/components/KpiCard'
+import { CustomSelect } from '@/components/ui/forms/custom-select'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
+import { Pagination } from '@/components/ui/navigation/pagination'
+import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
+import { usePagination } from '@/hooks/usePagination'
 import { foldVietnamese } from '@/lib/utils'
 import {
   deleteCollectionDocument,
@@ -22,13 +26,20 @@ import {
 import { DeleteDocumentDialog } from './DeleteDocumentDialog'
 
 const linkCls = 'text-accent-text underline underline-offset-4'
-const selectCls =
-  'border-border-control rounded-control shadow-control bg-paper h-control border px-3 text-sm font-normal'
+const filterCls = 'w-full sm:w-44 [&>span:first-child]:sr-only'
+const triggerCls =
+  'rounded-control bg-paper border-fg-muted/30 hover:border-fg-muted/60 text-sm font-normal'
 
 type MetaFilter = 'all' | 'linked' | 'orphan'
 
 /** Documents that actually have vectors in Qdrant; ai-service may be offline, so the error stays inside this panel */
-export function CollectionPanel({ query }: { query: string }) {
+export function CollectionPanel({
+  query,
+  onQueryChange,
+}: {
+  query: string
+  onQueryChange: (value: string) => void
+}) {
   const qc = useQueryClient()
   const [filter, setFilter] = useState<MetaFilter>('all')
   // 'all', 'none' (number without a year) or a year
@@ -62,146 +73,260 @@ export function CollectionPanel({ query }: { query: string }) {
         foldVietnamese(collectionLabel(d)).includes(q))
   )
 
+  const paged = usePagination(
+    rows,
+    JSON.stringify([query.trim(), filter, year, kind])
+  )
+  const hasFilters = Boolean(
+    query.trim() || filter !== 'all' || year !== 'all' || kind !== 'all'
+  )
+  const clearFilters = () => {
+    onQueryChange('')
+    setFilter('all')
+    setYear('all')
+    setKind('all')
+  }
+
   return (
     <>
-      <div className="mt-8 grid gap-4 sm:grid-cols-3">
-        <KpiCard
-          label="Văn bản trong collection"
-          value={docs?.length}
-          note="Có vector trong Qdrant"
-          failed={!!collection.error}
+      <dl className="paper divide-border-subtle mt-6 grid divide-y shadow-none sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        {[
+          {
+            label: 'Văn bản',
+            value: docs?.length,
+            help: 'Số văn bản có dữ liệu trong kho tra cứu AI.',
+          },
+          {
+            label: 'Đoạn nội dung',
+            value: chunks,
+            help: 'Tổng số đoạn nội dung AI có thể truy xuất từ các văn bản.',
+          },
+          {
+            label: 'Chưa liên kết với kho',
+            value: orphans,
+            help: 'Dữ liệu tra cứu chưa có bản ghi phiên bản tương ứng trong kho văn bản.',
+          },
+        ].map((stat) => (
+          <div key={stat.label} className="p-4 md:p-5">
+            <dt className="text-fg-muted flex items-center gap-1 text-sm">
+              {stat.label}
+              <HelpTip label={`Về ${stat.label.toLowerCase()}`}>
+                {stat.help}
+              </HelpTip>
+            </dt>
+            <dd
+              className="text-fg-strong num mt-2 text-2xl font-semibold"
+              aria-busy={collection.isLoading}
+            >
+              {collection.isLoading ? (
+                <span
+                  className="bg-sunken block h-7 w-16 animate-pulse rounded motion-reduce:animate-none"
+                  aria-label="Đang tải số liệu"
+                />
+              ) : collection.error ? (
+                '—'
+              ) : (
+                stat.value?.toLocaleString('vi-VN')
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <label className="relative min-w-60 flex-1">
+          <span className="sr-only">Tìm văn bản trong dữ liệu AI</span>
+          <Search
+            size={18}
+            aria-hidden="true"
+            className="text-fg-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => onQueryChange(event.target.value)}
+            placeholder="Tìm theo tên hoặc số hiệu văn bản"
+            className="border-fg-muted/30 hover:border-fg-muted/60 focus:border-accent rounded-control bg-paper focus-visible:ring-accent/20 h-11 w-full border pr-3 pl-10 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          />
+        </label>
+        <CustomSelect
+          label="Liên kết với kho"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: 'all', label: 'Tất cả liên kết' },
+            { value: 'linked', label: 'Đã liên kết với kho' },
+            { value: 'orphan', label: 'Chưa liên kết với kho' },
+          ]}
+          className="w-full sm:w-52 [&>span:first-child]:sr-only"
+          triggerClassName={triggerCls}
         />
-        <KpiCard
-          label="Tổng số chunk"
-          value={chunks}
-          note="AI truy xuất theo từng chunk"
-          failed={!!collection.error}
+        <CustomSelect
+          label="Năm văn bản"
+          value={year}
+          onChange={setYear}
+          options={[
+            { value: 'all', label: 'Tất cả năm' },
+            ...years.map((value) => ({ value, label: value })),
+            { value: 'none', label: 'Không rõ năm' },
+          ]}
+          className={filterCls}
+          triggerClassName={triggerCls}
         />
-        <KpiCard
-          label="Không có metadata"
-          value={orphans}
-          note={orphans ? 'Không quản lý được ở kho' : 'Khớp với kho'}
-          warn={!!orphans}
-          failed={!!collection.error}
+        <CustomSelect
+          label="Loại văn bản"
+          value={kind}
+          onChange={setKind}
+          options={[
+            { value: 'all', label: 'Tất cả loại' },
+            ...kinds.map((value) => ({ value, label: value })),
+          ]}
+          className={filterCls}
+          triggerClassName={triggerCls}
         />
+        {hasFilters && (
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="btn btn-secondary"
+          >
+            Xóa bộ lọc
+          </button>
+        )}
       </div>
-
-      <div className="mt-8 flex flex-wrap gap-4">
-        <label className="flex w-fit flex-col gap-1.5 text-sm font-semibold">
-          Metadata
-          <select
-            value={filter}
-            onChange={(e) => setFilter(e.target.value as MetaFilter)}
-            className={selectCls}
-          >
-            <option value="all">Tất cả</option>
-            <option value="linked">Có metadata trong kho</option>
-            <option value="orphan">Không có metadata</option>
-          </select>
-        </label>
-        <label className="flex w-fit flex-col gap-1.5 text-sm font-semibold">
-          Năm
-          <select
-            value={year}
-            onChange={(e) => setYear(e.target.value)}
-            className={selectCls}
-          >
-            <option value="all">Tất cả</option>
-            {years.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-            <option value="none">Không rõ năm</option>
-          </select>
-        </label>
-        <label className="flex w-fit flex-col gap-1.5 text-sm font-semibold">
-          Loại văn bản
-          <select
-            value={kind}
-            onChange={(e) => setKind(e.target.value)}
-            className={selectCls}
-          >
-            <option value="all">Tất cả</option>
-            {kinds.map((k) => (
-              <option key={k} value={k}>
-                {k}
-              </option>
-            ))}
-          </select>
-        </label>
+      <div className="mt-5 flex items-center gap-2">
+        <h2 className="text-h2">Văn bản trong dữ liệu AI</h2>
+        <HelpTip label="Về danh sách dữ liệu AI">
+          {rows.length} văn bản phù hợp. Tìm kiếm và bộ lọc áp dụng cho toàn bộ
+          danh sách trước khi phân trang. Văn bản chưa liên kết với kho có thể
+          được xóa khỏi dữ liệu tra cứu; văn bản đã liên kết được quản lý tại
+          phiên bản trong kho.
+        </HelpTip>
       </div>
-
-      <section className="paper mt-4 overflow-x-auto">
-        {collection.isLoading ? (
-          <p className="text-fg-muted p-4 text-sm">Đang tải…</p>
-        ) : collection.error ? (
-          <p className="text-danger p-4 text-sm" role="alert">
-            Không đọc được collection: {collection.error.message}
-          </p>
-        ) : rows.length === 0 ? (
-          <div className="p-4">
-            <EmptyState title="Không có văn bản phù hợp" />
+      <section className="paper mt-4 overflow-x-auto shadow-none">
+        {collection.error ? (
+          <div className="p-5">
+            <p className="text-danger text-sm" role="alert">
+              Không tải được dữ liệu AI: {collection.error.message}
+            </p>
+            <button
+              type="button"
+              onClick={() => collection.refetch()}
+              className="btn btn-secondary mt-3"
+            >
+              Thử lại
+            </button>
+          </div>
+        ) : !collection.isLoading && rows.length === 0 ? (
+          <div className="p-5">
+            <EmptyState
+              title={
+                hasFilters
+                  ? 'Không có văn bản phù hợp'
+                  : 'Chưa có dữ liệu văn bản cho AI'
+              }
+              actions={
+                hasFilters ? (
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="btn btn-secondary"
+                  >
+                    Xóa bộ lọc
+                  </button>
+                ) : (
+                  <Link
+                    to="/knowledge/documents"
+                    className="btn btn-secondary no-underline"
+                  >
+                    Về phiên bản trong kho
+                  </Link>
+                )
+              }
+            />
           </div>
         ) : (
-          <>
-            <div className="text-fg-muted px-4 py-3 text-sm">
-              <span className="num">{rows.length}</span> văn bản
-            </div>
-            <table className="w-full min-w-200 table-fixed text-sm">
-              <colgroup>
-                <col className="w-52" />
-                <col />
-                <col className="w-20" />
-              </colgroup>
-              <thead className="bg-sunken text-fg-muted">
-                <tr className="[&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold">
-                  <th className="text-left">Số hiệu</th>
-                  <th className="text-left">Văn bản</th>
-                  <th>
-                    <span className="sr-only">Thao tác</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((d) => (
-                  <tr
-                    key={d.knowledgeDocumentId}
-                    className="border-border-subtle border-t align-top [&>td]:px-4 [&>td]:py-3"
-                  >
-                    <td className="num break-words">
-                      <Link
-                        to={`/knowledge/collection/${d.knowledgeDocumentId}`}
-                        className={linkCls}
+          <table className="w-full min-w-200 table-fixed text-sm">
+            <colgroup>
+              <col />
+              <col className="w-28" />
+              <col className="w-48" />
+              <col className="w-56" />
+            </colgroup>
+            <thead className="bg-sunken text-fg-muted">
+              <tr className="[&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap">
+                <th className="text-left">Văn bản</th>
+                <th className="text-right">Số đoạn</th>
+                <th className="text-left">Liên kết với kho</th>
+                <th className="bg-sunken sticky right-0 z-10">
+                  <span className="sr-only">Thao tác</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {collection.isLoading && <SkeletonRows cols={4} />}
+              {paged.rows.map((d) => (
+                <tr
+                  key={d.knowledgeDocumentId}
+                  className="border-border-subtle hover:bg-sunken/60 border-t transition-colors [&>td]:px-4 [&>td]:py-4"
+                >
+                  <td className="break-words">
+                    <div className="text-fg-strong leading-relaxed font-semibold">
+                      {d.title || 'Văn bản chưa có tên'}
+                    </div>
+                    <Link
+                      to={`/knowledge/collection/${d.knowledgeDocumentId}`}
+                      className={`${linkCls} mt-1 inline-block`}
+                    >
+                      {collectionLabel(d)}
+                    </Link>
+                  </td>
+                  <td className="num text-right">
+                    {d.chunkCount.toLocaleString('vi-VN')}
+                  </td>
+                  <td>
+                    <span
+                      className={
+                        d.status === null ? 'text-warning' : 'text-fg-muted'
+                      }
+                    >
+                      {d.status === null ? 'Chưa liên kết' : 'Đã liên kết'}
+                    </span>
+                  </td>
+                  <td className="bg-paper sticky right-0 z-10 text-right whitespace-nowrap">
+                    <Link
+                      to={`/knowledge/collection/${d.knowledgeDocumentId}`}
+                      aria-label={`Xem chi tiết ${collectionLabel(d)}`}
+                      className="text-accent-text hover:bg-accent/10 focus-visible:outline-accent rounded-control inline-flex min-h-11 items-center gap-2 px-3 font-semibold no-underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    >
+                      Xem chi tiết <ArrowRight size={16} aria-hidden="true" />
+                    </Link>
+                    {!d.status && (
+                      <button
+                        type="button"
+                        onClick={() => setDeleting(d)}
+                        aria-label={`Xóa ${collectionLabel(d)}`}
+                        className="text-fg-muted hover:text-danger hover:bg-danger/10 focus-visible:outline-accent rounded-control inline-flex size-11 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2"
                       >
-                        {collectionLabel(d)}
-                      </Link>
-                    </td>
-                    <td>
-                      <span className="line-clamp-2" title={d.title ?? ''}>
-                        {d.title}
-                      </span>
-                    </td>
-                    <td className="text-right">
-                      {/* Vectors of a stored version are deleted with that version */}
-                      {!d.status && (
-                        <button
-                          type="button"
-                          onClick={() => setDeleting(d)}
-                          aria-label={`Xoá ${collectionLabel(d)}`}
-                          className="btn btn-press btn-secondary"
-                        >
-                          <Trash2 size={16} aria-hidden="true" />
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </>
+                        <Trash2 size={16} aria-hidden="true" />
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
       </section>
+      {!collection.isLoading && !collection.error && rows.length > 0 && (
+        <Pagination
+          page={paged.page}
+          pageSize={paged.pageSize}
+          total={paged.total}
+          onPageChange={paged.setPage}
+          onPageSizeChange={paged.setPageSize}
+          label="Phân trang dữ liệu AI"
+        />
+      )}
 
       {deleting && (
         <DeleteDocumentDialog
@@ -213,7 +338,7 @@ export function CollectionPanel({ query }: { query: string }) {
               async (vectors) => {
                 setDeleting(null)
                 setToast(
-                  `Đã xoá ${collectionLabel(deleting)} (${vectors} vector)`
+                  `Đã xoá ${collectionLabel(deleting)} (${vectors} mục dữ liệu)`
                 )
                 await qc.invalidateQueries({
                   queryKey: knowledgeKeys.collection(),

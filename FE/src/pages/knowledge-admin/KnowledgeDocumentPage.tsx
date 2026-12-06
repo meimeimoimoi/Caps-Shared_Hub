@@ -1,14 +1,26 @@
-import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
-import { Check } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react'
 import { cn, formatDate, formatDateTime } from '@/lib/utils'
 import { DOCUMENT_STATUS } from '@/lib/constants'
 import { useNavToast } from '@/hooks/useNavToast'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { Toast } from '@/components/ui/feedback/toast'
-import { CaseHeader } from '@/components/ui/layout/case-header'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
+import { DatePicker } from '@/components/ui/forms/date-picker'
+import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
 import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
 import { HistoryTab } from '../../features/expert-vetting/components/HistoryTab'
@@ -16,7 +28,6 @@ import { RejectDialog } from '../../features/knowledgeAdmin-review-approval/comp
 import { ArticleContent } from '../../features/knowledgeAdmin-review-approval/components/ArticleContent'
 import { DeleteDocumentDialog } from '../../features/knowledgeAdmin-review-approval/components/DeleteDocumentDialog'
 import { DocumentTimeline } from '../../features/knowledgeAdmin-review-approval/components/DocumentTimeline'
-import { StructureTree } from '../../features/knowledgeAdmin-review-approval/components/StructureTree'
 import {
   LIFECYCLE_STATUSES,
   SOURCE_LABEL,
@@ -31,7 +42,7 @@ import type {
 const tabs = [
   { key: 'content', label: 'Nội dung' },
   { key: 'versions', label: 'Phiên bản' },
-  { key: 'chunks', label: 'Đoạn đã index' },
+  { key: 'chunks', label: 'Đoạn đã lập chỉ mục' },
   { key: 'history', label: 'Lịch sử' },
 ] as const
 type Tab = (typeof tabs)[number]['key']
@@ -62,7 +73,9 @@ export default function KnowledgeDocumentPage() {
       section="documents"
       breadcrumb={
         <>
-          Phiên bản trong kho
+          <Link to="/knowledge/documents" className="hover:text-fg-strong">
+            Phiên bản trong kho
+          </Link>
           {doc && (
             <>
               {' '}
@@ -85,7 +98,9 @@ export default function KnowledgeDocumentPage() {
           onDelete={(reason) =>
             remove(reason).then((vectors) =>
               navigate('/knowledge/documents', {
-                state: { toast: `Đã xoá ${doc.number} (${vectors} vector)` },
+                state: {
+                  toast: `Đã xoá ${doc.number} (${vectors} mục chỉ mục)`,
+                },
               })
             )
           }
@@ -139,9 +154,14 @@ function DocumentView({
   const current = doc.versions.find((v) => v.no === doc.currentVersion)
   const articles = doc.chapters.flatMap((c) => c.articles)
   const [articleId, setArticleId] = useState(articles[0]?.id)
-  const article = articles.find((a) => a.id === articleId)
+  const article = articles.find((a) => a.id === articleId) ?? articles[0]
+  const articleIndex = articles.findIndex((item) => item.id === article?.id)
+  const chapterIndex = doc.chapters.findIndex((chapter) =>
+    chapter.articles.some((item) => item.id === article?.id)
+  )
+  const chapter = doc.chapters[chapterIndex]
 
-  // Tab ARIA: mũi tên trái/phải, Home/End chuyển tab và chuyển focus theo
+  // Arrow keys and Home/End move both selection and keyboard focus.
   const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const i = tabs.findIndex((t) => t.key === tab)
     const next = {
@@ -159,44 +179,140 @@ function DocumentView({
 
   return (
     <>
-      <CaseHeader
-        code={doc.number}
-        title={doc.title}
-        meta={[
-          ['Phiên bản', `${doc.currentVersion}`],
-          ['Cơ quan', doc.issuer],
-          [
-            'Index lúc',
-            doc.rag
-              ? formatDateTime(doc.rag.indexedAt)
-              : doc.indexError
-                ? 'Index lỗi'
-                : 'Chưa index',
-          ],
-          ...(doc.rag
-            ? [['Số đoạn', String(doc.rag.chunkCount)] as [string, string]]
-            : []),
-        ]}
-      />
+      <Link
+        to="/knowledge/documents"
+        className="text-fg-muted hover:text-fg-strong mb-5 inline-flex min-h-11 items-center gap-2 text-sm no-underline"
+      >
+        <ArrowLeft size={16} aria-hidden="true" /> Về danh sách phiên bản
+      </Link>
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start gap-2">
+            <h1 className="text-h1 max-w-4xl break-words">{doc.title}</h1>
+            <HelpTip label="Về phiên bản văn bản">
+              Theo dõi nội dung, các phiên bản và tiến trình xử lý của văn bản.
+              Văn bản chỉ được AI/RAG sử dụng sau khi được duyệt và lập chỉ mục
+              thành công.
+            </HelpTip>
+          </div>
+          <p className="text-accent-text num mt-3 text-sm font-medium break-words">
+            {doc.number}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          {current && <StatusBadge status={DOCUMENT_STATUS[current.status]} />}
+          {doc.hasFile && (
+            <button
+              type="button"
+              onClick={() => {
+                setFileError(null)
+                onOpenFile().catch((error: Error) =>
+                  setFileError(error.message)
+                )
+              }}
+              className="btn btn-secondary"
+            >
+              <FileText size={16} aria-hidden="true" />
+              Mở tài liệu gốc
+            </button>
+          )}
+        </div>
+      </header>
+      {fileError && (
+        <p role="alert" className="text-danger mt-3 text-sm">
+          {fileError}
+        </p>
+      )}
       {doc.legalSourceId && (
         <Link
           to={`/knowledge/legal-sources/${doc.legalSourceId}`}
-          className="mt-3 inline-block"
+          className="text-accent-text mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold no-underline"
         >
-          Xem hiệu lực và quan hệ sửa đổi
+          Xem hiệu lực và quan hệ sửa đổi{' '}
+          <ArrowUpRight size={16} aria-hidden="true" />
         </Link>
       )}
-      <div className="mt-8">
-        <DocumentTimeline timeline={doc.timeline} />
+      <div className="paper mt-6 overflow-hidden p-5 shadow-none md:p-6">
+        <DocumentTimeline
+          timeline={doc.timeline}
+          currentStep={
+            doc.indexError || doc.status === 'APPROVED'
+              ? 4
+              : doc.status === 'PENDING'
+                ? doc.chapters.length
+                  ? 3
+                  : 2
+                : doc.status
+                  ? -1
+                  : undefined
+          }
+          failedStep={doc.indexError ? 4 : undefined}
+        />
       </div>
 
-      <div className="mt-10 grid items-start gap-4 md:gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="mt-5 grid items-stretch gap-5 lg:grid-cols-2">
+        <RagStatus
+          rag={doc.rag}
+          indexError={doc.indexError}
+          onRetry={onRetry}
+        />
+        <section className="paper min-w-0 p-5 shadow-none">
+          <div className="flex items-center gap-2">
+            <h2 className="text-fg-strong text-base font-semibold">
+              Thông tin văn bản
+            </h2>
+            <HelpTip label="Về thông tin văn bản">
+              Thông tin nhận diện và hiệu lực của phiên bản hiện hành. Xem quan
+              hệ sửa đổi, bổ sung tại Văn bản pháp luật.
+            </HelpTip>
+          </div>
+          <dl className="mt-4 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
+            {[
+              ['Loại văn bản', doc.docType],
+              ['Cơ quan ban hành', doc.issuer],
+              ['Phiên bản hiện hành', String(doc.currentVersion)],
+              [
+                'Hiệu lực từ',
+                doc.effectiveFrom
+                  ? formatDate(doc.effectiveFrom)
+                  : 'Chưa xác định',
+              ],
+            ].map(([label, value]) => (
+              <div key={label} className="min-w-0">
+                <dt className="text-fg-muted">{label}</dt>
+                <dd className="text-fg-strong num mt-1 font-medium break-words">
+                  {value || 'Chưa có thông tin'}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {doc.status && EDITABLE.includes(doc.status) && (
+            <details className="group border-border-subtle mt-4 border-t pt-2">
+              <summary className="text-accent-text focus-visible:outline-accent rounded-control flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+                Cập nhật hiệu lực và trạng thái
+                <ChevronDown
+                  size={16}
+                  aria-hidden="true"
+                  className="transition-transform group-open:rotate-180"
+                />
+              </summary>
+              <MetadataEditor
+                key={`${doc.status}-${doc.effectiveFrom}`}
+                doc={doc}
+                onSave={onUpdateMetadata}
+                onSaved={setRetireToast}
+              />
+            </details>
+          )}
+        </section>
+      </div>
+      <div className="mt-6">
         <div className="min-w-0">
           <div
             role="tablist"
             aria-label="Thông tin văn bản"
             onKeyDown={onTabKey}
-            className="mb-4 flex gap-7 overflow-x-auto"
+            className="border-border-subtle mb-4 flex gap-6 overflow-x-auto border-b"
           >
             {tabs.map(({ key, label }) => (
               <button
@@ -209,7 +325,7 @@ function DocumentView({
                 tabIndex={tab === key ? 0 : -1}
                 onClick={() => setTab(key)}
                 className={cn(
-                  'border-b-2 pb-2 whitespace-nowrap',
+                  'focus-visible:outline-accent min-h-12 border-b-2 px-1 text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2',
                   tab === key
                     ? 'border-indicator text-fg-strong font-semibold'
                     : 'text-fg-muted border-transparent'
@@ -227,22 +343,103 @@ function DocumentView({
           >
             {tab === 'content' &&
               (article ? (
-                <div className="grid items-start gap-6 md:grid-cols-[200px_minmax(0,1fr)]">
-                  <StructureTree
-                    chapters={doc.chapters}
-                    selectedId={articleId}
-                    onSelect={setArticleId}
-                  />
-                  <section className="paper p-5 md:p-6">
+                <section className="paper min-w-0 shadow-none">
+                  <div className="border-border-subtle space-y-4 border-b p-4 md:p-5">
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-fg-strong text-base font-semibold">
+                        Tra cứu nội dung
+                      </h2>
+                      <HelpTip label="Cách chuyển giữa các điều">
+                        Chọn chương để thu hẹp danh sách điều. Dùng Điều trước
+                        và Điều tiếp để đọc liên tục qua các chương.
+                      </HelpTip>
+                    </div>
+                    <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                      <CustomSelect
+                        floating
+                        label="Chương"
+                        value={String(chapterIndex)}
+                        onChange={(value) => {
+                          const firstArticle =
+                            doc.chapters[Number(value)]?.articles[0]
+                          if (firstArticle) setArticleId(firstArticle.id)
+                        }}
+                        options={doc.chapters
+                          .map((item, index) => ({
+                            value: String(index),
+                            label: item.title || `Phần ${index + 1}`,
+                          }))
+                          .filter(
+                            (item) =>
+                              doc.chapters[Number(item.value)].articles.length >
+                              0
+                          )}
+                        className="min-w-0 text-sm font-semibold"
+                        triggerClassName="border-border-subtle bg-paper mt-1.5 text-sm font-normal"
+                      />
+                      <CustomSelect
+                        floating
+                        label="Điều"
+                        value={article.id}
+                        onChange={setArticleId}
+                        options={(chapter?.articles ?? []).map((item) => ({
+                          value: item.id,
+                          label: `Điều ${item.number}. ${item.title}`,
+                        }))}
+                        className="min-w-0 text-sm font-semibold"
+                        triggerClassName="border-border-subtle bg-paper mt-1.5 text-sm font-normal"
+                        menuClassName="[&_[role=option]>span]:min-w-0 [&_[role=option]>span]:break-words"
+                      />
+                    </div>
+                    <nav
+                      aria-label="Chuyển điều"
+                      className="flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <span
+                        className="text-fg-muted text-sm"
+                        aria-live="polite"
+                      >
+                        {articleIndex + 1} / {articles.length} điều
+                      </span>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={articleIndex <= 0}
+                          onClick={() =>
+                            setArticleId(articles[articleIndex - 1].id)
+                          }
+                          className="btn btn-secondary text-sm"
+                        >
+                          <ChevronLeft size={16} aria-hidden="true" /> Điều
+                          trước
+                        </button>
+                        <button
+                          type="button"
+                          disabled={articleIndex >= articles.length - 1}
+                          onClick={() =>
+                            setArticleId(articles[articleIndex + 1].id)
+                          }
+                          className="btn btn-secondary text-sm"
+                        >
+                          Điều tiếp{' '}
+                          <ChevronRight size={16} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </nav>
+                  </div>
+                  <div className="p-5 md:p-6">
+                    <h3 className="text-fg-strong mb-5 text-lg font-semibold break-words">
+                      Điều {article.number}. {article.title}
+                    </h3>
                     <ArticleContent article={article} />
-                  </section>
-                </div>
+                  </div>
+                </section>
               ) : (
                 <Empty>Chưa có nội dung bóc tách.</Empty>
               ))}
 
             {tab === 'versions' && (
-              <section className="paper overflow-x-auto">
+              <section className="paper overflow-x-auto shadow-none">
                 <table className="w-full min-w-150 text-sm">
                   <thead>
                     <tr className={headCls}>
@@ -297,7 +494,7 @@ function DocumentView({
                       </>
                     )}
                     <span className="num">{doc.rag.chunkCount}</span> đoạn đã
-                    index
+                    lập chỉ mục
                   </p>
                   <ul className="divide-border-subtle border-border-subtle divide-y border-t">
                     {doc.chunks.map((c) => (
@@ -309,9 +506,6 @@ function DocumentView({
                           <span className="text-fg-strong block font-semibold">
                             {c.path}
                           </span>
-                          <span className="text-fg-muted num text-caption">
-                            {c.id}
-                          </span>
                         </span>
                         <span>{c.text}</span>
                       </li>
@@ -319,7 +513,7 @@ function DocumentView({
                   </ul>
                 </section>
               ) : (
-                <Empty>Văn bản chưa được index.</Empty>
+                <Empty>Văn bản chưa được lập chỉ mục.</Empty>
               ))}
 
             {tab === 'history' && (
@@ -327,93 +521,34 @@ function DocumentView({
             )}
           </div>
         </div>
-
-        <div className="space-y-4">
-          <RagStatus
-            rag={doc.rag}
-            indexError={doc.indexError}
-            onRetry={onRetry}
-          />
+      </div>
+      <div className="border-border-subtle mt-6 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+        <div className="flex items-center gap-2">
+          <span className="text-fg-muted text-sm">Quản lý phiên bản</span>
+          <HelpTip label="Về quản lý phiên bản">
+            Ngừng sử dụng giữ lại bản ghi và lịch sử nhưng không cho AI/RAG tra
+            cứu. Xóa văn bản cần xác nhận và nhập lý do.
+          </HelpTip>
+        </div>
+        <div className="flex flex-wrap gap-2">
           {current?.status === 'INDEXED' && (
-            <section className="paper p-5">
-              <h2 className="text-h2">Ngừng sử dụng</h2>
-              <p className="text-fg-muted mt-2 text-sm">
-                AI/RAG không truy xuất văn bản này nữa. Bản ghi và lịch sử được
-                giữ nguyên.
-              </p>
-              <button
-                type="button"
-                onClick={() => setRetiring(true)}
-                className="btn btn-press btn-secondary mt-3 w-full"
-              >
-                Ngừng sử dụng phiên bản {doc.currentVersion}
-              </button>
-            </section>
-          )}
-          <section className="paper p-5">
-            <h2 className="text-h2">Metadata</h2>
-            <dl className="divide-border-subtle mt-3 divide-y text-sm">
-              {[
-                ['Số hiệu', doc.number],
-                ['Loại', doc.docType],
-                ['Cơ quan', doc.issuer],
-                ['Phiên bản hiện hành', `${doc.currentVersion}`],
-                [
-                  'Trạng thái',
-                  doc.status ? (STORE_STATUS[doc.status] ?? doc.status) : '—',
-                ],
-                [
-                  'Hiệu lực từ',
-                  doc.effectiveFrom ? formatDate(doc.effectiveFrom) : '—',
-                ],
-              ].map(([label, value]) => (
-                <div
-                  key={label}
-                  className="grid grid-cols-[110px_1fr] gap-3 py-2"
-                >
-                  <dt className="text-fg-muted">{label}</dt>
-                  <dd className="text-fg-strong num">{value}</dd>
-                </div>
-              ))}
-            </dl>
-            {doc.hasFile && (
-              <button
-                type="button"
-                onClick={() => {
-                  setFileError(null)
-                  onOpenFile().catch((e: Error) =>
-                    setFileError(e.message)
-                  )
-                }}
-                className="btn btn-press btn-secondary mt-3 w-full"
-              >
-                Mở file gốc
-              </button>
-            )}
-            {fileError && (
-              <p role="alert" className="text-danger mt-2 text-sm">
-                {fileError}
-              </p>
-            )}
-          </section>
-          {doc.status && EDITABLE.includes(doc.status) && (
-            <MetadataEditor
-              key={`${doc.status}-${doc.effectiveFrom}`}
-              doc={doc}
-              onSave={onUpdateMetadata}
-              onSaved={setRetireToast}
-            />
-          )}
-          <section className="paper p-5">
-            <h2 className="text-h2">Xoá văn bản</h2>
             <button
               type="button"
-              onClick={() => setDeleting(true)}
-              className="btn btn-press bg-danger text-paper mt-3 w-full"
+              onClick={() => setRetiring(true)}
+              className="btn btn-secondary"
             >
-              Xoá {doc.number}
+              Ngừng sử dụng phiên bản
             </button>
-          </section>
+          )}
+          <button
+            type="button"
+            onClick={() => setDeleting(true)}
+            aria-label={`Xóa văn bản ${doc.number}`}
+            className="text-danger hover:bg-danger-soft focus-visible:outline-danger rounded-control inline-flex min-h-11 items-center gap-2 px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            <Trash2 size={16} aria-hidden="true" />
+            Xóa văn bản
+          </button>
         </div>
       </div>
       {retiring && (
@@ -450,7 +585,7 @@ function DocumentView({
 const EDITABLE: readonly string[] = LIFECYCLE_STATUSES
 
 const inputCls =
-  'border-border-control rounded-control shadow-control bg-paper h-control w-full border px-3 text-sm font-normal'
+  'border-border-subtle rounded-control bg-paper h-11 w-full border px-3 text-sm font-normal focus:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/20'
 
 /** Effective period and lifecycle status; ingestion syncs the payload of the indexed vectors */
 function MetadataEditor({
@@ -483,7 +618,7 @@ function MetadataEditor({
 
   return (
     <form
-      className="paper space-y-3 p-5"
+      className="space-y-3 pt-3"
       onSubmit={(e) => {
         e.preventDefault()
         if (from && to && !clearTo && to < from)
@@ -496,7 +631,6 @@ function MetadataEditor({
           .finally(() => setBusy(false))
       }}
     >
-      <h2 className="text-h2">Sửa hiệu lực</h2>
       <label className="flex flex-col gap-1.5 text-sm font-semibold">
         Hiệu lực từ
         <input
@@ -524,20 +658,16 @@ function MetadataEditor({
         />
         Bỏ ngày hết hiệu lực
       </label>
-      <label className="flex flex-col gap-1.5 text-sm font-semibold">
-        Trạng thái
-        <select
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-          className={inputCls}
-        >
-          {LIFECYCLE_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {STORE_STATUS[s]}
-            </option>
-          ))}
-        </select>
-      </label>
+      <CustomSelect
+        label="Trạng thái"
+        value={status}
+        onChange={setStatus}
+        options={LIFECYCLE_STATUSES.map((value) => ({
+          value,
+          label: STORE_STATUS[value],
+        }))}
+        triggerClassName={inputCls}
+      />
       {statusChanged && (
         <label className="flex flex-col gap-1.5 text-sm font-semibold">
           Lý do đổi trạng thái (bắt buộc)
@@ -567,7 +697,7 @@ function MetadataEditor({
   )
 }
 
-/* Các bước đưa văn bản vào AI/RAG sau khi duyệt */
+/** Processing status after a document has been approved. */
 function RagStatus({
   rag,
   indexError,
@@ -577,6 +707,7 @@ function RagStatus({
   indexError?: DocumentDetail['indexError']
   onRetry: (effectiveFrom?: string) => Promise<unknown>
 }) {
+  const dateId = useId()
   const [effectiveFrom, setEffectiveFrom] = useState('')
   const [busy, setBusy] = useState(false)
   const [retryError, setRetryError] = useState<string | null>(null)
@@ -592,26 +723,34 @@ function RagStatus({
   const steps = rag && [
     {
       label: 'Duyệt',
-      detail: `${rag.approvedBy} · ${formatDateTime(rag.approvedAt)}`,
+      detail: formatDateTime(rag.approvedAt),
     },
     {
       label: 'Chia đoạn',
       detail: `${rag.chunkCount} đoạn theo Điều, Khoản, Điểm`,
     },
     {
-      label: 'Tạo vector và metadata',
-      detail: `${rag.vectorCount} vector · source_id, version_id, article, clause, point, effective_date, status`,
+      label: 'Chuẩn bị dữ liệu tra cứu',
+      detail: `${rag.vectorCount} mục dữ liệu kèm thông tin văn bản và hiệu lực`,
     },
     {
-      label: 'Index vào Qdrant Shared KB',
+      label: 'Lập chỉ mục vào kho tri thức',
       detail: `Hoàn tất ${formatDateTime(rag.indexedAt)}`,
     },
   ]
   return (
-    <section className="paper p-5">
-      <h2 className="text-h2">Trạng thái AI/RAG</h2>
+    <section className="paper min-w-0 p-5 shadow-none">
+      <div className="flex items-center gap-2">
+        <h2 className="text-fg-strong text-base font-semibold">
+          Trạng thái tra cứu AI
+        </h2>
+        <HelpTip label="Về trạng thái tra cứu AI">
+          Văn bản chỉ được AI/RAG truy xuất sau khi được duyệt và lập chỉ mục
+          thành công.
+        </HelpTip>
+      </div>
       {steps ? (
-        <ul className="divide-border-subtle mt-3 divide-y text-sm">
+        <ul className="mt-4 grid gap-x-5 gap-y-2 text-sm sm:grid-cols-2">
           {steps.map((s) => (
             <li key={s.label} className="flex gap-2 py-2.5">
               <Check
@@ -627,8 +766,10 @@ function RagStatus({
           ))}
         </ul>
       ) : indexError ? (
-        <div role="alert" className="mt-3 space-y-1 text-sm">
-          <p className="text-danger font-semibold">Index lỗi</p>
+        <div role="alert" className="mt-4 space-y-3 text-sm">
+          <p className="text-danger bg-danger-soft rounded-control inline-flex px-2 py-1 text-xs font-medium">
+            Cần xử lý lỗi lập chỉ mục
+          </p>
           {indexError.approvedAt && (
             <p className="text-fg-muted num text-caption">
               Duyệt lúc {formatDateTime(indexError.approvedAt)} · đã thử lại{' '}
@@ -639,16 +780,21 @@ function RagStatus({
             {indexError.message || 'Không rõ nguyên nhân'}
           </p>
           {needsDate && (
-            <label className="flex flex-col gap-1.5 pt-2 font-semibold">
-              Ngày hiệu lực (bắt buộc)
-              <input
-                type="date"
-                required
+            <div className="max-w-xs space-y-1.5 pt-2">
+              <label htmlFor={dateId} className="text-fg-strong font-semibold">
+                Ngày hiệu lực (bắt buộc)
+              </label>
+              <DatePicker
+                floating
+                id={dateId}
+                name="retryEffectiveFrom"
                 value={effectiveFrom}
-                onChange={(e) => setEffectiveFrom(e.target.value)}
-                className="border-border-control rounded-control shadow-control bg-paper h-control w-full border px-3 text-base font-normal"
+                onChange={setEffectiveFrom}
+                min="0100-01-01"
+                max={null}
+                initialDate={new Date().toISOString().slice(0, 10)}
               />
-            </label>
+            </div>
           )}
           {retryError && (
             <p className="text-danger break-words">{retryError}</p>
@@ -657,14 +803,21 @@ function RagStatus({
             type="button"
             disabled={busy || (needsDate && !effectiveFrom)}
             onClick={retry}
-            className="btn btn-press btn-primary mt-2 w-full"
+            className="btn btn-press btn-primary mt-3"
           >
-            {busy ? 'Đang index lại…' : 'Thử lại index'}
+            <RotateCcw
+              size={16}
+              aria-hidden="true"
+              className={
+                busy ? 'animate-spin motion-reduce:animate-none' : undefined
+              }
+            />
+            {busy ? 'Đang lập chỉ mục lại…' : 'Thử lập chỉ mục lại'}
           </button>
         </div>
       ) : (
         <p className="text-fg-muted mt-3 text-sm">
-          Chưa được AI/RAG dùng. Văn bản phải được duyệt và index xong.
+          Phiên bản này chưa có dữ liệu sẵn sàng cho AI/RAG tra cứu.
         </p>
       )}
     </section>

@@ -14,10 +14,16 @@ export function KeywordSetCard({
 }) {
   const groups = info?.set.groups ?? []
   return (
-    <section className="paper p-5" aria-labelledby="keyword-set">
+    <section
+      className="paper h-full min-w-0 p-5 shadow-none"
+      aria-labelledby="keyword-set"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <h2 id="keyword-set" className="text-h2">
+          <h2
+            id="keyword-set"
+            className="text-fg-strong text-base font-semibold"
+          >
             Bộ từ khoá
           </h2>
           <HelpTip label="Về Bộ từ khoá">
@@ -35,24 +41,28 @@ export function KeywordSetCard({
         </Link>
       </div>
       {info ? (
-        <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+        <dl className="mt-4 grid grid-cols-2 gap-x-5 gap-y-4 text-sm">
           <div>
             <dt className="text-fg-muted">Nhóm đang bật</dt>
-            <dd className="num text-fg-strong">
+            <dd className="num text-fg-strong mt-1 font-medium">
               {groups.filter((g) => g.enabled).length}/{groups.length}
             </dd>
           </div>
           <div>
             <dt className="text-fg-muted">Lượt tìm</dt>
-            <dd className="num text-fg-strong">{info.searchCount}</dd>
+            <dd className="num text-fg-strong mt-1 font-medium">
+              {info.searchCount}
+            </dd>
           </div>
           <div>
-            <dt className="text-fg-muted">Số hiệu lấy chắc chắn</dt>
-            <dd className="num text-fg-strong">{info.set.seeds.length}</dd>
+            <dt className="text-fg-muted">Số hiệu ưu tiên</dt>
+            <dd className="num text-fg-strong mt-1 font-medium">
+              {info.set.seeds.length}
+            </dd>
           </div>
           <div>
             <dt className="text-fg-muted">Cập nhật</dt>
-            <dd className="num text-fg-strong">
+            <dd className="num text-fg-strong mt-1 font-medium">
               {info.isDefault || !info.updatedAt
                 ? 'Bộ mặc định'
                 : formatDateTime(info.updatedAt)}

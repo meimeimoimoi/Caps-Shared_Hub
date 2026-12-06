@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils'
 import type { StatusMeta, Tone } from '@/lib/constants'
 
 const toneClass: Record<Exclude<Tone, 'plain'>, string> = {
+  info: 'bg-info-soft text-info border-transparent',
   neutral: 'bg-sunken text-fg border-border',
   accent: 'bg-accent-soft text-accent-text border-transparent',
   warning: 'bg-warning-soft text-warning border-transparent',
@@ -10,8 +11,14 @@ const toneClass: Record<Exclude<Tone, 'plain'>, string> = {
   danger: 'bg-danger-soft text-danger border-transparent',
 }
 
-/* SHFT §6: tone `plain` = trạng thái bình thường → chữ xám, KHÔNG badge */
-export function StatusBadge({ status }: { status: StatusMeta }) {
+/** Plain statuses use muted text; other tones share the semantic badge palette. */
+export function StatusBadge({
+  status,
+  className,
+}: {
+  status: StatusMeta
+  className?: string
+}) {
   if (status.tone === 'plain')
     return <span className="text-fg-muted">{status.label}</span>
 
@@ -19,7 +26,8 @@ export function StatusBadge({ status }: { status: StatusMeta }) {
     <span
       className={cn(
         'rounded-surface inline-flex items-center gap-1.5 border px-2 py-0.5 text-sm whitespace-nowrap',
-        toneClass[status.tone]
+        toneClass[status.tone],
+        className
       )}
     >
       {status.tone === 'warning' ? (

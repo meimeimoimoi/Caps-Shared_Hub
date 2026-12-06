@@ -8,13 +8,18 @@ import { Link } from 'react-router-dom'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import {
   CalendarClock,
-  CircleCheck,
-  CircleX,
   Hand,
-  LoaderCircle,
+  ArrowRight,
+  ArrowUpRight,
+  Play,
+  Search,
   TriangleAlert,
 } from 'lucide-react'
-import { formatDateTime } from '@/lib/utils'
+import { CustomSelect } from '@/components/ui/forms/custom-select'
+import { Pagination } from '@/components/ui/navigation/pagination'
+import { StatusBadge } from '@/components/ui/display/status-badge'
+import { usePagination } from '@/hooks/usePagination'
+import { foldVietnamese, formatDateTime } from '@/lib/utils'
 import { Toast } from '@/components/ui/feedback/toast'
 import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
@@ -27,26 +32,19 @@ import type {
   CollectionRun,
   RunInput,
 } from '../../features/knowledgeAdmin-sources/types'
-import { RUN_TRIGGER } from '../../features/knowledgeAdmin-sources/constants'
+import {
+  RUN_TRIGGER,
+  SOURCE_STATUS,
+} from '../../features/knowledgeAdmin-sources/constants'
 import { useCollection } from '../../features/knowledgeAdmin-sources/hooks/useCollection'
 import { runResult } from '../../features/knowledgeAdmin-sources/api/mappers'
 
 const headCls =
-  'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold'
-const rowCls = 'border-border-subtle border-t [&>td]:px-4 [&>td]:py-3'
+  'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap'
+const rowCls =
+  'border-border-subtle hover:bg-sunken/60 border-t transition-colors [&>td]:px-4 [&>td]:py-4'
 
 const triggerIcon = { MANUAL: Hand, SCHEDULED: CalendarClock } as const
-
-// Runs from the mock have no status: they are finished runs
-const resultStyle = {
-  RUNNING: {
-    icon: LoaderCircle,
-    cls: 'text-accent-text',
-    iconCls: 'animate-spin motion-reduce:animate-none',
-  },
-  SUCCEEDED: { icon: CircleCheck, cls: 'text-success', iconCls: '' },
-  FAILED: { icon: CircleX, cls: 'text-danger', iconCls: '' },
-} as const
 
 export default function KnowledgeSourcesPage() {
   const { t } = useTranslation('knowledge')
@@ -54,6 +52,31 @@ export default function KnowledgeSourcesPage() {
   const collection = useCollection()
   const keywords = useKeywordSet()
   const { data } = collection
+  const [query, setQuery] = useState('')
+  const [trigger, setTrigger] = useState('')
+  const [status, setStatus] = useState('')
+  const needle = foldVietnamese(query.trim())
+  const runs = (data?.runs ?? []).filter(
+    (run) =>
+      (!trigger || run.trigger === trigger) &&
+      (!status || (run.status ?? 'SUCCEEDED') === status) &&
+      (!needle ||
+        foldVietnamese(
+          [formatDateTime(run.at), run.actor, run.note, runResult(run)]
+            .filter(Boolean)
+            .join(' ')
+        ).includes(needle))
+  )
+  const paged = usePagination(
+    runs,
+    JSON.stringify([query.trim(), trigger, status])
+  )
+  const hasFilters = Boolean(query.trim() || trigger || status)
+  const clearFilters = () => {
+    setQuery('')
+    setTrigger('')
+    setStatus('')
+  }
   const [running, setRunning] = useState(false)
   const [toast, setToast] = useState<ToastContent | null>(null)
   const clearToast = useCallback(() => setToast(null), [])
@@ -92,6 +115,7 @@ export default function KnowledgeSourcesPage() {
           disabled={!canRun}
           className="btn btn-press btn-primary"
         >
+          <Play size={16} aria-hidden="true" />
           {running ? 'Đang chạy…' : 'Chạy thu thập ngay'}
         </button>
       </div>
@@ -115,122 +139,249 @@ export default function KnowledgeSourcesPage() {
             />
           )}
 
-          <section className="paper overflow-x-auto">
-            <div className="flex items-center gap-2 px-4 py-3">
-              <h2 className="text-h2">Nguồn</h2>
-              <HelpTip label="Về danh sách nguồn">
-                Mỗi trang có cách tìm kiếm và trình bày văn bản riêng nên cần bộ
-                thu thập riêng. Danh sách nguồn cố định; muốn thêm trang mới cần
-                bổ sung crawler. Văn bản lấy về theo bộ từ khoá bên dưới.
-              </HelpTip>
-            </div>
-            <table className="w-full min-w-200 text-sm">
-              <thead>
-                <tr className={headCls}>
-                  <th className="text-left">Nguồn</th>
-                  <th className="text-left">Địa chỉ</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.sources.map((s) => (
-                  <tr key={s.id} className={rowCls}>
-                    <td className="text-fg-strong">{s.name}</td>
-                    <td>
-                      {s.url && (
+          <div className="grid items-stretch gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <section className="paper min-w-0 overflow-hidden shadow-none">
+              <div className="flex items-center gap-2 px-5 py-4">
+                <h2 className="text-fg-strong text-base font-semibold">
+                  Nguồn dữ liệu
+                </h2>
+                <HelpTip label="Về danh sách nguồn">
+                  Danh sách nguồn được cấu hình sẵn. Mỗi trang cần trình thu
+                  thập riêng. Văn bản được tìm theo bộ từ khóa đã lưu.
+                </HelpTip>
+              </div>
+              <ul className="divide-border-subtle border-border-subtle divide-y border-t">
+                {data.sources.map((source) => (
+                  <li
+                    key={source.id}
+                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-fg-strong text-sm font-semibold">
+                        {source.name}
+                      </p>
+                      {source.url ? (
                         <a
-                          href={s.url}
+                          href={source.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-fg-strong break-all underline underline-offset-4"
+                          className="text-accent-text mt-1 inline-flex min-h-9 items-center gap-1.5 text-sm break-all underline underline-offset-4"
                         >
-                          {s.url}
+                          {source.url}
+                          <ArrowUpRight
+                            size={14}
+                            aria-hidden="true"
+                            className="shrink-0"
+                          />
+                          <span className="sr-only"> (mở trong thẻ mới)</span>
                         </a>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-
-          <KeywordSetCard
-            info={keywords.data}
-            error={keywords.error?.message}
-          />
-
-          <section className="paper overflow-x-auto">
-            <h2 className="text-h2 px-4 py-3">Lịch sử thu thập</h2>
-            <table
-              className={`w-full text-sm ${data.runs.length ? 'min-w-200' : ''}`}
-            >
-              <thead className={data.runs.length ? undefined : 'hidden'}>
-                <tr className={headCls}>
-                  <th className="text-left">Thời điểm</th>
-                  <th className="text-left">Kiểu chạy</th>
-                  <th className="text-left">Kết quả</th>
-                  <th className="text-left">Lỗi</th>
-                  <th>
-                    <span className="sr-only">Thao tác</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.runs.length === 0 && (
-                  <tr className={rowCls}>
-                    <td colSpan={5}>
-                      <EmptyState
-                        title={t('empty.runs')}
-                        actions={
-                          <button
-                            type="button"
-                            onClick={runNow}
-                            disabled={!canRun}
-                            className="btn btn-primary"
-                          >
-                            {t('actions.run')}
-                          </button>
-                        }
-                      />
-                    </td>
-                  </tr>
-                )}
-                {data.runs.map((r) => (
-                  <tr key={r.id ?? r.at} className={rowCls}>
-                    <td className="num">{formatDateTime(r.at)}</td>
-                    <td>
-                      <RunTrigger trigger={r.trigger} actor={r.actor} />
-                    </td>
-                    <td className="num">
-                      <RunResult run={r} />
-                    </td>
-                    <td>
-                      {r.status === 'FAILED' ? (
-                        <span className="text-danger">{r.note}</span>
-                      ) : r.errors > 0 ? (
-                        <span className="text-warning inline-flex items-center gap-1.5">
-                          <TriangleAlert size={14} aria-hidden="true" />
-                          <span className="num">{r.errors}</span> lỗi trích xuất
-                        </span>
                       ) : (
-                        '—'
+                        <p className="text-fg-muted mt-1 text-sm">
+                          Chưa có địa chỉ nguồn
+                        </p>
                       )}
-                    </td>
-                    <td className="text-right">
-                      {r.id && (
-                        <Link
-                          to={`/knowledge/sources/runs/${r.id}`}
-                          aria-label={`Xem chi tiết lượt thu thập lúc ${formatDateTime(r.at)}`}
-                          className="text-fg-strong whitespace-nowrap underline underline-offset-4"
-                        >
-                          Xem chi tiết
-                        </Link>
-                      )}
-                    </td>
-                  </tr>
+                    </div>
+                    <StatusBadge
+                      status={SOURCE_STATUS[source.status]}
+                      className="text-xs"
+                    />
+                  </li>
                 ))}
-              </tbody>
-            </table>
-          </section>
+                {data.sources.length === 0 && (
+                  <li className="text-fg-muted px-5 py-6 text-sm">
+                    Chưa có nguồn thu thập được cấu hình.
+                  </li>
+                )}
+              </ul>
+            </section>
+            <KeywordSetCard
+              info={keywords.data}
+              error={keywords.error?.message}
+            />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-h2">Lịch sử thu thập</h2>
+              <HelpTip label="Về lịch sử thu thập">
+                {runs.length} lượt chạy phù hợp. Lọc theo kiểu chạy, kết quả
+                hoặc tìm theo thời điểm, người chạy và thông báo. Mở chi tiết để
+                xem tiến trình và văn bản đã thu thập.
+              </HelpTip>
+            </div>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <label className="relative min-w-60 flex-1">
+                <span className="sr-only">Tìm lượt thu thập</span>
+                <Search
+                  size={18}
+                  aria-hidden="true"
+                  className="text-fg-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+                />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Tìm theo thời điểm, người chạy hoặc thông báo"
+                  className="border-fg-muted/30 hover:border-fg-muted/60 focus:border-accent rounded-control bg-paper focus-visible:ring-accent/20 h-11 w-full border pr-3 pl-10 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                />
+              </label>
+              <CustomSelect
+                label="Kiểu chạy"
+                value={trigger}
+                onChange={setTrigger}
+                options={[
+                  { value: '', label: 'Tất cả kiểu chạy' },
+                  ...Object.entries(RUN_TRIGGER).map(([value, label]) => ({
+                    value,
+                    label,
+                  })),
+                ]}
+                className="w-full sm:w-48 [&>span:first-child]:sr-only"
+                triggerClassName="rounded-control bg-paper border-fg-muted/30 hover:border-fg-muted/60 text-sm font-normal"
+              />
+              <CustomSelect
+                label="Kết quả"
+                value={status}
+                onChange={setStatus}
+                options={[
+                  { value: '', label: 'Tất cả kết quả' },
+                  { value: 'RUNNING', label: 'Đang chạy' },
+                  { value: 'SUCCEEDED', label: 'Thành công' },
+                  { value: 'FAILED', label: 'Thất bại' },
+                ]}
+                className="w-full sm:w-48 [&>span:first-child]:sr-only"
+                triggerClassName="rounded-control bg-paper border-fg-muted/30 hover:border-fg-muted/60 text-sm font-normal"
+              />
+              {hasFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="btn btn-secondary"
+                >
+                  Xóa bộ lọc
+                </button>
+              )}
+            </div>
+            <section className="paper mt-4 overflow-x-auto shadow-none">
+              {runs.length === 0 ? (
+                <div className="p-5">
+                  <EmptyState
+                    title={
+                      hasFilters
+                        ? 'Không có lượt thu thập phù hợp'
+                        : t('empty.runs')
+                    }
+                    actions={
+                      hasFilters ? (
+                        <button
+                          type="button"
+                          onClick={clearFilters}
+                          className="btn btn-secondary"
+                        >
+                          Xóa bộ lọc
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={runNow}
+                          disabled={!canRun}
+                          className="btn btn-primary"
+                        >
+                          {t('actions.run')}
+                        </button>
+                      )
+                    }
+                  />
+                </div>
+              ) : (
+                <table className="w-full min-w-240 table-fixed text-sm">
+                  <colgroup>
+                    <col className="w-44" />
+                    <col className="w-40" />
+                    <col className="w-56" />
+                    <col />
+                    <col className="w-44" />
+                  </colgroup>
+                  <thead>
+                    <tr className={headCls}>
+                      <th className="text-left">Thời điểm</th>
+                      <th className="text-left">Kiểu chạy</th>
+                      <th className="text-left">Kết quả</th>
+                      <th className="text-left">Thông báo</th>
+                      <th className="bg-sunken sticky right-0 z-10">
+                        <span className="sr-only">Thao tác</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paged.rows.map((run) => (
+                      <tr key={run.id ?? run.at} className={rowCls}>
+                        <td className="num text-fg-strong font-medium">
+                          {formatDateTime(run.at)}
+                        </td>
+                        <td className="break-words">
+                          <RunTrigger trigger={run.trigger} actor={run.actor} />
+                        </td>
+                        <td>
+                          <RunResult run={run} />
+                        </td>
+                        <td className="break-words">
+                          {run.status === 'FAILED' ? (
+                            <div className="flex items-start gap-1">
+                              <p className="text-fg-muted line-clamp-2">
+                                {run.note || 'Chưa có thông tin lỗi.'}
+                              </p>
+                              {run.note && (
+                                <HelpTip label="Chi tiết lỗi thu thập">
+                                  {run.note}
+                                </HelpTip>
+                              )}
+                            </div>
+                          ) : run.errors > 0 ? (
+                            <span className="text-warning inline-flex items-center gap-1.5">
+                              <TriangleAlert
+                                size={14}
+                                aria-hidden="true"
+                                className="shrink-0"
+                              />
+                              {run.errors} lỗi trích xuất
+                            </span>
+                          ) : (
+                            <span className="text-fg-muted">
+                              {run.status === 'RUNNING'
+                                ? 'Đang xử lý…'
+                                : 'Không có lỗi'}
+                            </span>
+                          )}
+                        </td>
+                        <td className="bg-paper sticky right-0 z-10 text-right whitespace-nowrap">
+                          {run.id && (
+                            <Link
+                              to={`/knowledge/sources/runs/${run.id}`}
+                              aria-label={`Xem chi tiết lượt thu thập lúc ${formatDateTime(run.at)}`}
+                              className="text-accent-text hover:bg-accent/10 focus-visible:outline-accent rounded-control inline-flex min-h-11 items-center gap-2 px-3 font-semibold no-underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                            >
+                              Xem chi tiết{' '}
+                              <ArrowRight size={16} aria-hidden="true" />
+                            </Link>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </section>
+            {runs.length > 0 && (
+              <Pagination
+                page={paged.page}
+                pageSize={paged.pageSize}
+                total={paged.total}
+                onPageChange={paged.setPage}
+                onPageSizeChange={paged.setPageSize}
+                label="Phân trang lịch sử thu thập"
+              />
+            )}
+          </div>
         </div>
       )}
 
@@ -268,16 +419,22 @@ function RunTrigger({
 }
 
 function RunResult({ run }: { run: CollectionRun }) {
-  const style = resultStyle[run.status ?? 'SUCCEEDED']
-  const Icon = style.icon
+  const status = run.status ?? 'SUCCEEDED'
   return (
-    <span className={`inline-flex items-start gap-1.5 ${style.cls}`}>
-      <Icon
-        size={14}
-        aria-hidden="true"
-        className={`mt-0.5 shrink-0 ${style.iconCls}`}
+    <div className="space-y-1.5">
+      <StatusBadge
+        status={
+          status === 'RUNNING'
+            ? { label: 'Đang chạy', tone: 'info' }
+            : status === 'FAILED'
+              ? { label: 'Thất bại', tone: 'danger' }
+              : { label: 'Thành công', tone: 'success' }
+        }
+        className="text-xs"
       />
-      <span>{runResult(run)}</span>
-    </span>
+      {status !== 'FAILED' && (
+        <p className="text-fg-muted num text-xs">{runResult(run)}</p>
+      )}
+    </div>
   )
 }

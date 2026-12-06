@@ -1,11 +1,11 @@
 import { Link } from 'react-router-dom'
 import { useState, type ReactNode } from 'react'
-import { CheckCheck, Trash2, TriangleAlert } from 'lucide-react'
+import { ArrowRight, CheckCheck, Trash2, TriangleAlert } from 'lucide-react'
 import { formatDate } from '@/lib/utils'
 import { DOCUMENT_STATUS } from '@/lib/constants'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
-import { PIPELINE, SOURCE_LABEL, STORE_STATUS } from '../constants'
+import { SOURCE_LABEL } from '../constants'
 import type { KnowledgeDocument } from '../types'
 import { isReviewReady } from '../utils/crosscheckDraft'
 import { useMotion } from '@/components/ui/motion'
@@ -28,16 +28,26 @@ interface DocumentsTableProps {
   onOpen?: (d: KnowledgeDocument) => void
   /** Thêm cột trạng thái: bước quy trình hoặc badge lỗi */
   showStage?: boolean
-  /** Given: a version fully reviewed in this tab shows "Duyệt và index" instead of opening the review */
+  /** Given: a version fully reviewed in this tab shows "Duyệt và lập chỉ mục" instead of opening the review */
   onApprove?: (d: KnowledgeDocument) => Promise<unknown>
   /** Given: each row gets a delete button */
   onDelete?: (d: KnowledgeDocument) => void
-  /** Overrides the default caption (queue order) */
+  /** Apply the review queue spacing and action hierarchy. */
+  queueView?: boolean
+  /** Overrides the default caption (queue order). */
   caption?: ReactNode
 }
 
-// Statuses past the pipeline show their own name instead of a pipeline step
-const OFF_PIPELINE = ['REJECTED', 'EXPIRED', 'REVOKED', 'ARCHIVED']
+// Resolve lifecycle and failure states before falling back to the pipeline stage.
+const documentStatus = (document: KnowledgeDocument) => {
+  if (document.failure) return DOCUMENT_STATUS[document.failure.kind]
+  if (document.status && document.status in DOCUMENT_STATUS)
+    return DOCUMENT_STATUS[document.status as keyof typeof DOCUMENT_STATUS]
+  if (document.stage === 'parse') return DOCUMENT_STATUS.PARSING
+  if (document.stage === 'review') return DOCUMENT_STATUS.PENDING_REVIEW
+  if (document.stage === 'index') return DOCUMENT_STATUS.APPROVED
+  return DOCUMENT_STATUS.INDEXED
+}
 
 const linkCls = 'text-accent-text underline underline-offset-4'
 
@@ -51,6 +61,7 @@ export function DocumentsTable({
   onApprove,
   onDelete,
   caption,
+  queueView = false,
 }: DocumentsTableProps) {
   const [approving, setApproving] = useState<string | null>(null)
   const motion = useMotion<HTMLTableSectionElement>({
@@ -62,27 +73,52 @@ export function DocumentsTable({
   }
   return (
     <section className="paper mt-4 overflow-x-auto">
-      <div className="text-fg-muted flex justify-between px-4 py-3 text-sm">
-        {caption ?? (
-          <>
-            <span>Sắp theo thời gian vào hàng đợi, cũ nhất trước</span>
-            <span>
-              <span className="num">{rows.length}</span> văn bản
-            </span>
-          </>
+      {caption !== false && (
+        <div className="text-fg-muted flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+          {caption ?? (
+            <>
+              <span>Sắp theo thời gian vào hàng đợi, cũ nhất trước</span>
+              <span>
+                <span className="num">{rows.length}</span> văn bản
+              </span>
+            </>
+          )}
+        </div>
+      )}
+      <table
+        className={
+          queueView
+            ? 'w-full min-w-256 table-fixed text-sm'
+            : 'w-full min-w-200 text-sm'
+        }
+      >
+        {queueView && (
+          <colgroup>
+            <col />
+            {showStage && <col className="w-44" />}
+            <col className="w-22" />
+            <col className="w-36" />
+            <col className="w-28" />
+            <col className="w-28" />
+            <col className={onApprove ? 'w-64' : onDelete ? 'w-56' : 'w-44'} />
+          </colgroup>
         )}
-      </div>
-      <table className="w-full min-w-200 text-sm">
         <thead className="bg-sunken text-fg-muted">
-          <tr className="[&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold">
-            <th className="text-left">Số hiệu</th>
+          <tr
+            className={`[&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold ${queueView ? '[&>th]:whitespace-nowrap' : ''}`}
+          >
+            {!queueView && <th className="text-left">Số hiệu</th>}
             <th className="text-left">Văn bản</th>
             {showStage && <th className="text-left">Trạng thái</th>}
             <th className="text-left">Phiên bản</th>
             <th className="text-left">Cảnh báo bóc tách</th>
             <th className="text-right">Ngày hiệu lực</th>
             <th className="text-right">Vào hàng đợi</th>
-            <th>
+            <th
+              className={
+                queueView ? 'bg-sunken sticky right-0 z-10' : undefined
+              }
+            >
               <span className="sr-only">Thao tác</span>
             </th>
           </tr>
@@ -91,38 +127,56 @@ export function DocumentsTable({
           {rows.map((d) => (
             <tr
               key={d.id}
-              className="border-border-subtle border-t [&>td]:px-4 [&>td]:py-2"
+              className={`border-border-subtle border-t [&>td]:px-4 ${queueView ? 'hover:bg-sunken/60 transition-colors [&>td]:py-4' : '[&>td]:py-2'}`}
             >
-              <td className="num whitespace-nowrap">
-                {onOpen ? (
-                  <button
-                    type="button"
-                    onClick={() => onOpen(d)}
-                    className={linkCls}
-                  >
-                    {d.number}
-                  </button>
-                ) : (
-                  <Link to={linkTo(d)} className={linkCls}>
-                    {d.number}
-                  </Link>
+              {!queueView && (
+                <td className="num whitespace-nowrap">
+                  {onOpen ? (
+                    <button
+                      type="button"
+                      onClick={() => onOpen(d)}
+                      className={linkCls}
+                    >
+                      {d.number}
+                    </button>
+                  ) : (
+                    <Link to={linkTo(d)} className={linkCls}>
+                      {d.number}
+                    </Link>
+                  )}
+                </td>
+              )}
+              <td className={queueView ? 'break-words' : undefined}>
+                <div className="text-fg-strong leading-relaxed font-semibold">
+                  {d.title}
+                </div>
+                {queueView && (
+                  <div className="mt-1">
+                    {onOpen ? (
+                      <button
+                        type="button"
+                        onClick={() => onOpen(d)}
+                        className={`${linkCls} text-left`}
+                      >
+                        {d.number}
+                      </button>
+                    ) : (
+                      <Link to={linkTo(d)} className={linkCls}>
+                        {d.number}
+                      </Link>
+                    )}
+                  </div>
                 )}
-              </td>
-              <td>
-                <div className="text-fg-strong font-semibold">{d.title}</div>
-                <div className="text-fg-muted">
+                <div className="text-fg-muted mt-1">
                   {d.docType} · {SOURCE_LABEL[d.source]}
                 </div>
               </td>
               {showStage && (
-                <td className="whitespace-nowrap">
-                  {d.failure ? (
-                    <StatusBadge status={DOCUMENT_STATUS[d.failure.kind]} />
-                  ) : d.status && OFF_PIPELINE.includes(d.status) ? (
-                    STORE_STATUS[d.status]
-                  ) : (
-                    PIPELINE.find((p) => p.key === d.stage)?.label
-                  )}
+                <td className={queueView ? undefined : 'whitespace-nowrap'}>
+                  <StatusBadge
+                    status={documentStatus(d)}
+                    className="text-xs whitespace-nowrap [&>span]:shrink-0"
+                  />
                 </td>
               )}
               <td>
@@ -146,12 +200,16 @@ export function DocumentsTable({
                   <span className="text-fg-muted">Không có</span>
                 )}
               </td>
-              <td className="num text-right">
+              <td className="num text-right whitespace-nowrap">
                 {d.effectiveAt ? formatDate(d.effectiveAt) : '—'}
               </td>
-              <td className="num text-right">{formatDate(d.queuedAt)}</td>
-              <td className="text-right whitespace-nowrap">
-                {/* Nút rõ ràng thay cho việc phải biết bấm vào số hiệu; văn bản chờ duyệt dùng nút chính */}
+              <td className="num text-right whitespace-nowrap">
+                {formatDate(d.queuedAt)}
+              </td>
+              <td
+                className={`text-right whitespace-nowrap ${queueView ? 'bg-paper sticky right-0 z-10' : ''}`}
+              >
+                {/* Keep review actions explicit and available from each row. */}
                 {onApprove &&
                 linkTo === queueLink &&
                 d.stage === 'review' &&
@@ -166,26 +224,44 @@ export function DocumentsTable({
                     className="btn btn-press bg-success text-paper"
                   >
                     <CheckCheck size={16} aria-hidden="true" />
-                    {approving === d.id ? 'Đang duyệt…' : 'Duyệt và index'}
+                    {approving === d.id
+                      ? 'Đang duyệt…'
+                      : 'Duyệt và lập chỉ mục'}
                   </button>
                 ) : onOpen ? (
                   <button
                     type="button"
                     onClick={() => onOpen(d)}
-                    className="btn btn-press btn-secondary"
+                    aria-label={`Xem chi tiết ${d.number}`}
+                    className={
+                      queueView
+                        ? 'text-accent-text hover:bg-accent/10 focus-visible:outline-accent rounded-control inline-flex min-h-11 items-center justify-center gap-2 px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2'
+                        : 'btn btn-press btn-secondary'
+                    }
                   >
                     Xem chi tiết
+                    {queueView && <ArrowRight size={16} aria-hidden="true" />}
                   </button>
                 ) : (
                   <Link
                     to={linkTo(d)}
-                    className={`btn btn-press no-underline ${linkTo === queueLink && d.stage === 'review' ? 'btn-primary' : 'btn-secondary'}`}
+                    className={
+                      queueView
+                        ? 'text-accent-text hover:bg-accent/10 focus-visible:outline-accent rounded-control inline-flex min-h-11 items-center justify-center gap-2 px-3 text-sm font-semibold no-underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2'
+                        : `btn btn-press no-underline ${linkTo === queueLink && d.stage === 'review' ? 'btn-primary' : 'btn-secondary'}`
+                    }
+                    aria-label={
+                      queueView
+                        ? `${linkTo === queueLink && d.stage === 'review' ? (d.version?.changed ? 'So sánh và duyệt' : 'Rà soát và duyệt') : 'Xem chi tiết'}: ${d.number}`
+                        : undefined
+                    }
                   >
                     {linkTo === queueLink && d.stage === 'review'
                       ? d.version?.changed
                         ? 'So sánh và duyệt'
                         : 'Rà soát và duyệt'
                       : 'Xem chi tiết'}
+                    {queueView && <ArrowRight size={16} aria-hidden="true" />}
                   </Link>
                 )}
                 {onDelete && (
@@ -193,7 +269,11 @@ export function DocumentsTable({
                     type="button"
                     onClick={() => onDelete(d)}
                     aria-label={`Xoá ${d.number}`}
-                    className="btn btn-press btn-secondary ml-2"
+                    className={
+                      queueView
+                        ? 'text-fg-muted hover:text-danger hover:bg-danger/10 focus-visible:outline-accent rounded-control ml-2 inline-flex size-11 items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2'
+                        : 'btn btn-press btn-secondary ml-2'
+                    }
                   >
                     <Trash2 size={16} aria-hidden="true" />
                   </button>
@@ -202,7 +282,7 @@ export function DocumentsTable({
             </tr>
           ))}
           {loading && rows.length === 0 && (
-            <SkeletonRows cols={showStage ? 8 : 7} />
+            <SkeletonRows cols={(showStage ? 8 : 7) - (queueView ? 1 : 0)} />
           )}
         </tbody>
       </table>

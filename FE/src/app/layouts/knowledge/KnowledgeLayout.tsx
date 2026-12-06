@@ -98,7 +98,7 @@ export function KnowledgeLayout({
         {
           id: 'collection',
           to: '/knowledge/collection',
-          label: 'Collection AI',
+          label: 'Thu thập bằng AI',
           icon: <Database size={18} />,
           active: section === 'collection',
         },

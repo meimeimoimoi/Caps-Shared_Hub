@@ -1,5 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ArrowRight, Search } from 'lucide-react'
+import { CustomSelect } from '@/components/ui/forms/custom-select'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
+import { EmptyState } from '@/components/ui/feedback/empty-state'
+import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
+import { PageHeader } from '@/components/ui/layout/page-header'
 import { formatDate } from '@/lib/utils'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { Pagination } from '@/components/ui/navigation/pagination'
@@ -15,10 +21,9 @@ import { useLegalSources } from '../../features/legal-sources/hooks/useLegalSour
 import type { LegalSource } from '../../features/legal-sources/types'
 
 const headCls =
-  'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold'
-const rowCls = 'border-border-subtle border-t align-top [&>td]:px-4 [&>td]:py-3'
-const inputCls =
-  'border-border-control rounded-control shadow-control bg-paper h-control border px-3 text-base font-normal'
+  'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap'
+const rowCls =
+  'border-border-subtle hover:bg-sunken/60 border-t transition-colors [&>td]:px-4 [&>td]:py-4'
 
 const validity = (s: LegalSource) =>
   s.latestEffectiveFrom
@@ -47,98 +52,212 @@ export default function KnowledgeLegalSourcesPage() {
   const items = sources.data?.items ?? []
   const total = sources.data?.total ?? 0
 
+  const hasFilters = Boolean(q.trim() || docType)
+  const clearFilters = () => {
+    setQ('')
+    setDocType('')
+    setPage(1)
+  }
+
   return (
     <KnowledgeLayout
       {...nav}
       section="legalSources"
       breadcrumb="Văn bản pháp luật"
-      search={q}
-      onSearchChange={(value) => {
-        setQ(value)
-        setPage(1)
-      }}
     >
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-h1">Văn bản pháp luật</h1>
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          Loại văn bản
-          <select
-            value={docType}
-            onChange={(e) => {
-              setDocType(e.target.value)
+      <PageHeader
+        title="Văn bản pháp luật"
+        help={`${total} văn bản phù hợp. Tra cứu theo tên, số hiệu và loại văn bản trên toàn bộ danh sách. Hiệu lực hiển thị theo phiên bản được duyệt gần nhất. Mở chi tiết để xem quan hệ sửa đổi, bổ sung và thay thế.`}
+      />
+      <div className="mt-8 flex flex-wrap items-center gap-3">
+        <label className="relative min-w-60 flex-1">
+          <span className="sr-only">Tìm văn bản pháp luật</span>
+          <Search
+            size={18}
+            aria-hidden="true"
+            className="text-fg-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+          />
+          <input
+            type="search"
+            value={q}
+            onChange={(event) => {
+              setQ(event.target.value)
               setPage(1)
             }}
-            className={inputCls}
-          >
-            <option value="">Tất cả</option>
-            {DOC_TYPES.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      <section className="paper mt-6 overflow-x-auto">
-        <table className="w-full min-w-200 text-sm">
-          <thead>
-            <tr className={headCls}>
-              <th className="text-left">Số hiệu</th>
-              <th className="text-left">Tên văn bản</th>
-              <th className="text-left">Hiệu lực</th>
-              <th className="text-left">Quan hệ sửa đổi</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((s) => (
-              <tr key={s.id} className={rowCls}>
-                <td className="whitespace-nowrap">
-                  <Link
-                    to={`/knowledge/legal-sources/${s.id}`}
-                    className="text-fg-strong num font-semibold underline underline-offset-4"
-                  >
-                    {s.documentNumber}
-                  </Link>
-                  <p className="text-fg-muted">{s.docType}</p>
-                </td>
-                <td>
-                  <p className="text-fg-strong">{s.title}</p>
-                  {s.issuingAuthority && (
-                    <p className="text-fg-muted">{s.issuingAuthority}</p>
-                  )}
-                </td>
-                <td className="num whitespace-nowrap">{validity(s)}</td>
-                <td className="text-fg-muted">
-                  {relations(s).length
-                    ? relations(s).map((text) => <p key={text}>{text}</p>)
-                    : '—'}
-                </td>
-              </tr>
-            ))}
-            {items.length === 0 && (
-              <tr className="border-border-subtle border-t">
-                <td
-                  colSpan={4}
-                  className="text-fg-muted px-4 py-10 text-center"
-                >
-                  {sources.isLoading
-                    ? 'Đang tải…'
-                    : (sources.error?.message ?? 'Không tìm thấy văn bản nào.')}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </section>
-      {total > PAGE_SIZE && (
-        <div className="mt-3">
-          <Pagination
-            page={page}
-            pageSize={PAGE_SIZE}
-            total={total}
-            onPageChange={setPage}
-            label="Phân trang văn bản"
+            placeholder="Tìm theo tên hoặc số hiệu văn bản"
+            className="border-fg-muted/30 hover:border-fg-muted/60 focus:border-accent rounded-control bg-paper focus-visible:ring-accent/20 h-11 w-full border pr-3 pl-10 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
           />
-        </div>
+        </label>
+        <CustomSelect
+          label="Loại văn bản"
+          value={docType}
+          onChange={(value) => {
+            setDocType(value)
+            setPage(1)
+          }}
+          options={[
+            { value: '', label: 'Tất cả loại văn bản' },
+            ...DOC_TYPES.map((value) => ({ value, label: value })),
+          ]}
+          className="w-full sm:w-56 [&>span:first-child]:sr-only"
+          triggerClassName="rounded-control bg-paper border-fg-muted/30 hover:border-fg-muted/60 text-sm font-normal"
+        />
+        {hasFilters && (
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="btn btn-secondary"
+          >
+            Xóa bộ lọc
+          </button>
+        )}
+      </div>
+      {sources.isFetching && !sources.isLoading && (
+        <p role="status" className="sr-only">
+          Đang cập nhật danh sách văn bản.
+        </p>
+      )}
+      <section
+        className="paper mt-4 overflow-x-auto shadow-none"
+        aria-busy={sources.isFetching}
+      >
+        {sources.error ? (
+          <div className="p-5">
+            <p role="alert" className="text-danger text-sm">
+              Không tải được danh sách văn bản: {sources.error.message}
+            </p>
+            <button
+              type="button"
+              onClick={() => sources.refetch()}
+              className="btn btn-secondary mt-3"
+            >
+              Thử lại
+            </button>
+          </div>
+        ) : !sources.isLoading && items.length === 0 ? (
+          <div className="p-5">
+            <EmptyState
+              title={
+                hasFilters
+                  ? 'Không có văn bản phù hợp'
+                  : 'Chưa có văn bản pháp luật'
+              }
+              actions={
+                hasFilters ? (
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="btn btn-secondary"
+                  >
+                    Xóa bộ lọc
+                  </button>
+                ) : undefined
+              }
+            />
+          </div>
+        ) : (
+          <table className="w-full min-w-240 table-fixed text-sm">
+            <colgroup>
+              <col />
+              <col className="w-40" />
+              <col className="w-44" />
+              <col className="w-48" />
+              <col className="w-44" />
+            </colgroup>
+            <thead>
+              <tr className={headCls}>
+                <th className="text-left">Văn bản</th>
+                <th className="text-left">Cơ quan ban hành</th>
+                <th className="text-left">
+                  <span className="inline-flex items-center gap-1">
+                    Hiệu lực{' '}
+                    <HelpTip label="Về ngày hiệu lực">
+                      Khoảng hiệu lực của phiên bản đã được duyệt gần nhất. Khi
+                      chưa có phiên bản được duyệt, ngày hiệu lực chưa được xác
+                      nhận.
+                    </HelpTip>
+                  </span>
+                </th>
+                <th className="text-left">Quan hệ sửa đổi</th>
+                <th className="bg-sunken sticky right-0 z-10">
+                  <span className="sr-only">Thao tác</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody
+              className={sources.isPlaceholderData ? 'opacity-60' : undefined}
+            >
+              {sources.isLoading && <SkeletonRows cols={5} />}
+              {items.map((source) => {
+                const links = relations(source)
+                return (
+                  <tr key={source.id} className={rowCls}>
+                    <td className="break-words">
+                      <p className="text-fg-strong leading-relaxed font-semibold">
+                        {source.title}
+                      </p>
+                      <Link
+                        to={`/knowledge/legal-sources/${source.id}`}
+                        className="text-accent-text num mt-1 inline-block underline underline-offset-4"
+                      >
+                        {source.documentNumber}
+                      </Link>
+                      <p className="text-fg-muted mt-1">{source.docType}</p>
+                    </td>
+                    <td className="text-fg-muted break-words">
+                      {source.issuingAuthority || 'Chưa có thông tin'}
+                    </td>
+                    <td className="num text-fg-muted">
+                      {source.latestEffectiveFrom ? (
+                        validity(source)
+                      ) : (
+                        <span className="bg-sunken rounded-control inline-flex px-2 py-1 text-xs font-medium">
+                          Chưa có bản đã duyệt
+                        </span>
+                      )}
+                    </td>
+                    <td className="text-fg-muted break-words">
+                      {links.length ? (
+                        <div className="flex items-center gap-1">
+                          <span>{links.length} quan hệ</span>
+                          <HelpTip
+                            label={`Quan hệ sửa đổi của ${source.documentNumber}`}
+                          >
+                            <ul className="space-y-2">
+                              {links.map((text, index) => (
+                                <li key={`${index}-${text}`}>{text}</li>
+                              ))}
+                            </ul>
+                          </HelpTip>
+                        </div>
+                      ) : (
+                        'Chưa ghi nhận'
+                      )}
+                    </td>
+                    <td className="bg-paper sticky right-0 z-10 text-right whitespace-nowrap">
+                      <Link
+                        to={`/knowledge/legal-sources/${source.id}`}
+                        aria-label={`Xem chi tiết ${source.documentNumber}`}
+                        className="text-accent-text hover:bg-accent/10 focus-visible:outline-accent rounded-control inline-flex min-h-11 items-center gap-2 px-3 font-semibold no-underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      >
+                        Xem chi tiết <ArrowRight size={16} aria-hidden="true" />
+                      </Link>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        )}
+      </section>
+      {!sources.isLoading && !sources.error && total > 0 && (
+        <Pagination
+          page={page}
+          pageSize={PAGE_SIZE}
+          total={total}
+          onPageChange={setPage}
+          label="Phân trang văn bản pháp luật"
+        />
       )}
     </KnowledgeLayout>
   )

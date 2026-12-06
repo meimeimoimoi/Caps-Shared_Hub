@@ -169,7 +169,7 @@ export const mockDocuments: KnowledgeDocument[] = [
     queuedAt: minutesAgo(30),
     failure: {
       kind: 'INDEX_FAILED',
-      title: 'Không index được vào Qdrant',
+      title: 'Không thể lập chỉ mục vào kho tri thức',
       message: 'Không kết nối được máy chủ vector sau 30 giây.',
       ref: 'IDX-TIMEOUT-504',
       attempts: 2,

@@ -54,6 +54,7 @@ const LIST_TONE: Record<CaseStatus, Exclude<Tone, 'plain'>> = {
   TERMINATED: 'neutral',
 }
 const toneClass: Record<Exclude<Tone, 'plain'>, string> = {
+  info: 'bg-info-soft text-info border-transparent',
   neutral: 'bg-sunken text-fg-muted',
   accent: 'bg-accent-soft text-accent-text',
   warning: 'bg-warning-soft text-warning',

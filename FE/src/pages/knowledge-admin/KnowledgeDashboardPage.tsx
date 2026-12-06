@@ -67,7 +67,7 @@ export default function KnowledgeDashboardPage() {
           to="/knowledge/queue?stage=failed"
         />
         <KpiCard
-          label="Đã index"
+          label="Đã lập chỉ mục"
           value={s?.indexed}
           note={
             s

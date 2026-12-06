@@ -49,7 +49,7 @@ export default function KnowledgeCollectionDocumentPage() {
       section="collection"
       breadcrumb={
         <>
-          <Link to="/knowledge/collection">Collection AI</Link>{' '}
+          <Link to="/knowledge/collection">Thu thập bằng AI</Link>{' '}
           <span aria-hidden="true">/</span>{' '}
           <span className="text-fg-strong num" aria-current="page">
             {label}

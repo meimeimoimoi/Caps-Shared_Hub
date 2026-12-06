@@ -17,7 +17,7 @@ export function errorText(raw: string | null | undefined): string {
       raw
     )
   )
-    return 'Dịch vụ AI hoặc kho vector chưa sẵn sàng nên chưa xử lý được. Kiểm tra dịch vụ rồi bấm thử lại.'
+    return 'Dịch vụ AI hoặc kho dữ liệu tra cứu chưa sẵn sàng nên chưa xử lý được. Kiểm tra dịch vụ rồi bấm thử lại.'
   if (/pdf|docx|pars|extract|encod|corrupt|format|scan|unreadable/i.test(raw))
     return 'Không đọc được nội dung tệp (tệp hỏng, có mật khẩu hoặc chỉ là ảnh scan).'
   return 'Lỗi hệ thống khi xử lý tài liệu. Thử lại hoặc báo bộ phận kỹ thuật.'
@@ -119,7 +119,7 @@ const failure = (
   kind: DocumentFailure['kind']
 ): DocumentFailure => ({
   kind,
-  title: kind === 'INDEX_FAILED' ? 'Không index được' : 'Không bóc tách được',
+  title: kind === 'INDEX_FAILED' ? 'Không thể lập chỉ mục' : 'Không bóc tách được',
   message: errorText(d.lastError),
   ref: d.id,
   attempts: 1,
