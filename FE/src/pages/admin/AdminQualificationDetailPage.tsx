@@ -259,8 +259,9 @@ export default function AdminQualificationDetailPage({
         </header>
       ) : (
       <ToolHeader
-        code={detail.id}
-        subtitle={[expertName, detail.serviceName, years]
+        // The expert's name, not the internal id: the id stays in the URL only
+        code={expertName}
+        subtitle={[detail.serviceName, years]
           .filter(Boolean)
           .join(' · ')}
         rail={{
