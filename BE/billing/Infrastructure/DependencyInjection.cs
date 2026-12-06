@@ -33,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<ISettlementRepository, SettlementRepository>();
         services.AddScoped<IBillingStatsReader, BillingStatsReader>();
         services.AddHostedService<PayoutReminderJob>();
+        services.AddHostedService<PendingPaymentCheckJob>();
         services.AddSingleton<IAccountNumberProtector, AccountNumberProtector>();
         services.AddHttpClient<IPaymentGateway, PayOsClient>(ConfigurePayOs);
         services.AddHttpClient<IPayoutGateway, PayOsPayoutClient>(ConfigurePayOs);
