@@ -15,6 +15,10 @@ const CODE =
 const PLACEHOLDER = /\{\{\s*([^{}]+?)\s*\}\}/g
 const LABEL_DOTS = /(?:^|[,;]\s*)([^:[\]…,;.]{2,60}?)\s*:\s*(?:\.{3,}|…)/g
 const DATE_LINE = /ngày\s*(?:\.{2,}|…)+\s*tháng/i
+// "..., ngày ... tháng": the dots before the date are the place the form is signed
+const PLACE = /^\s*(?:\.{2,}|…)+\s*,\s*ngày/i
+// "Từ ..../..../.... đến ..../..../....": a period, each end a date filling its own day/month/year dots
+const PERIOD = /từ\s*(?:\.{2,}|…)+\s*\/.*?đến\s*(?:\.{2,}|…)/i
 const ROMAN = /^[IVX]+\.?$/
 const CELL_CODE = /^\[\d+[a-z]?\]$/i
 const NUMBERING = /^\(\d+\)$/
@@ -77,7 +81,13 @@ export function fieldsFromDocx(blocks: DocxBlock[]): FoundField[] {
       )
     for (const [, label] of text.replace(CODE, '').matchAll(LABEL_DOTS))
       add(group, label.trim(), { ...at, find: label.trim() })
+    // No find: the value takes the first dot run, which is the place
+    if (PLACE.test(text)) add(group, 'Địa danh', at)
     if (DATE_LINE.test(text)) add(group, 'Ngày ký', { ...at, find: 'ngày' })
+    if (PERIOD.test(text)) {
+      add(group, 'Từ ngày', { ...at, find: 'Từ' }, 'date')
+      add(group, 'Đến ngày', { ...at, find: 'đến' }, 'date')
+    }
   }
   const base = 'Thông tin chung'
 

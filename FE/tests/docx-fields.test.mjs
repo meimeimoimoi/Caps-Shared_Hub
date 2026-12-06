@@ -47,6 +47,7 @@ test('blanks of a tax form become fields with groups and guessed types', () => {
       ['I. Lỗ sản xuất kinh doanh', 'Ghi chú dòng (I, năm 1)', 'text'],
       ['I. Lỗ sản xuất kinh doanh', '[04] Tổng cộng', 'money'],
       ['Nhân viên đại lý thuế', 'Họ và tên', 'text'],
+      ['Thông tin chung', 'Địa danh', 'text'],
       ['Thông tin chung', 'Ngày ký', 'date'],
     ]
   )
@@ -131,6 +132,9 @@ test('each field remembers where it sits in the file', () => {
   assert.deepEqual(at['[04] Tổng cộng'], { block: 5, cell: [5, 2], find: '[04]' })
   assert.deepEqual(at['Họ và tên'], { block: 6, cell: [0, 0], p: 1, find: 'Họ và tên' })
   assert.deepEqual(at['Ngày ký'], { block: 6, cell: [0, 1], p: 0, find: 'ngày' })
+  // The place takes the dots before ", ngày", not the date's
+  assert.deepEqual(at['Địa danh'], { block: 6, cell: [0, 1], p: 0 })
+  assert.deepEqual(fillRanges('..., ngày....... tháng', ''), [[0, 3]])
 })
 
 test('a value replaces the dots after its label, a placeholder, or goes at the end', () => {
@@ -180,4 +184,22 @@ test('a tick box is found as a checkbox field and filled at its box', () => {
   )
   assert.deepEqual(boxRange(line, '[02]'), [13, 14])
   assert.deepEqual(boxRange('[02] Lần đầu ☐', '[02]'), [13, 14])
+})
+
+test('a "Từ … đến …" period becomes two dates, each filling its own day/month/year dots', () => {
+  const line = '[01] Kỳ tính thuế: Năm ....... Từ ....../....../...... đến ....../....../......'
+  const fields = fieldsFromDocx([line])
+  assert.deepEqual(
+    fields.map((f) => [f.label, f.type, f.anchor.find]),
+    [
+      ['[01] Kỳ tính thuế', 'year', '[01]'],
+      ['Từ ngày', 'date', 'Từ'],
+      ['Đến ngày', 'date', 'đến'],
+    ]
+  )
+  const runs = (find, parts) => fillRanges(line, find, parts).map(([a, b]) => line.slice(a, b))
+  assert.deepEqual(runs('[01]', 1), ['.......'])
+  assert.equal(fillRanges(line, 'Từ', 3)[0][0], line.indexOf('Từ') + 3)
+  assert.equal(fillRanges(line, 'đến', 3)[0][0], line.indexOf('đến') + 4)
+  assert.equal(fillRanges(line, 'đến', 3).length, 3)
 })
