@@ -135,6 +135,9 @@ export function TopupDialog({
   const ended = !paid && (expired || status === 'FAILED')
   // A case payment cannot be dismissed while waiting for the transfer
   const locked = !!casePayment && !paid && !ended
+  const [confirming, setConfirming] = useState(false)
+  // Closing an unpaid case payment asks first; the link stays valid, reopening creates a new one
+  const requestClose = () => (locked ? setConfirming(true) : onClose())
 
   const startCase = useCallback(() => {
     if (!casePayment) return
@@ -260,8 +263,7 @@ export function TopupDialog({
   return (
     <Modal
       title={t('wallet.topup.payTitle', { amount: format.money(topup.amount) })}
-      onClose={onClose}
-      preventClose={locked}
+      onClose={requestClose}
       size={paid || ended ? 'md' : 'lg'}
       footer={
         <>
@@ -278,10 +280,38 @@ export function TopupDialog({
             </button>
           )}
           {/* Closing is not the main action while waiting for the transfer */}
-          {!locked && (
+          {confirming && locked ? (
+            <>
+              <p
+                role="alert"
+                className="text-fg-strong mr-auto self-center text-sm"
+              >
+                {t('wallet.topup.confirmClose', {
+                  time: new Date(topup.expiresAt).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  }),
+                })}
+              </p>
+              <button
+                type="button"
+                onClick={() => setConfirming(false)}
+                className="btn btn-press btn-primary"
+              >
+                {t('wallet.topup.stay')}
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="btn btn-press btn-secondary"
+              >
+                {t('wallet.topup.closeAnyway')}
+              </button>
+            </>
+          ) : (
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               className={`btn btn-press ${paid ? 'btn-primary' : 'btn-secondary'}`}
             >
               {paid ? t('wallet.topup.done') : t('wallet.topup.close')}
