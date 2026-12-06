@@ -137,16 +137,17 @@ export function SchemaForm({
                   return (
                     <div
                       key={field.id}
-                      // Column flex: a two-line label pushes its input down, so inputs in a row still line up
+                      // Subgrid rows (label, then control + hint): inputs in a row line up even when only one
+                      // field has a two-line label or a hint below it
                       className={cn(
-                        'flex flex-col gap-1.5',
+                        'row-span-2 grid grid-rows-subgrid gap-y-1.5',
                         (field.type === 'textarea' || field.id === 'agency') &&
                           'md:col-span-2'
                       )}
                     >
                       <label
                         htmlFor={`draft-field-${field.id}`}
-                        className="text-fg-strong mb-auto text-[13px] leading-snug font-medium"
+                        className="text-fg-strong self-end text-[13px] leading-snug font-medium"
                       >
                         {field.label}
                         {field.required && (
@@ -158,143 +159,145 @@ export function SchemaForm({
                           </span>
                         )}
                       </label>
-                      {field.type === 'checkbox' ? (
-                        // A tick box in the file: a framed row like an input, its state then the box at the
-                        // right edge; keyboard focus shows on the row's border instead of a ring round the box.
-                        // Ticked stores "true", unticked stores nothing
-                        <label
-                          htmlFor={`draft-field-${field.id}`}
-                          className="rounded-control border-border-control bg-paper hover:bg-sunken/60 has-[:focus-visible]:border-accent flex h-9 cursor-pointer items-center justify-between gap-3 border px-2.5 transition-colors"
-                        >
-                          <span className="text-fg-muted text-sm">
-                            {value === 'true'
-                              ? t('checkboxChecked')
-                              : t('checkboxUnchecked')}
-                          </span>
-                          <input
+                      <div className="flex flex-col gap-1.5">
+                        {field.type === 'checkbox' ? (
+                          // A tick box in the file: a framed row like an input, its state then the box at the
+                          // right edge; keyboard focus shows on the row's border instead of a ring round the box.
+                          // Ticked stores "true", unticked stores nothing
+                          <label
+                            htmlFor={`draft-field-${field.id}`}
+                            className="rounded-control border-border-control bg-paper hover:bg-sunken/60 has-[:focus-visible]:border-accent flex h-9 cursor-pointer items-center justify-between gap-3 border px-2.5 transition-colors"
+                          >
+                            <span className="text-fg-muted text-sm">
+                              {value === 'true'
+                                ? t('checkboxChecked')
+                                : t('checkboxUnchecked')}
+                            </span>
+                            <input
+                              id={`draft-field-${field.id}`}
+                              type="checkbox"
+                              className="app-custom-checkbox shrink-0 focus-visible:!outline-none"
+                              checked={value === 'true'}
+                              required={field.required}
+                              aria-invalid={Boolean(errors[field.id])}
+                              aria-describedby={describedBy}
+                              onChange={(event) =>
+                                setValue(
+                                  field.id,
+                                  event.target.checked ? 'true' : ''
+                                )
+                              }
+                            />
+                          </label>
+                        ) : field.type === 'select' ? (
+                          <select
                             id={`draft-field-${field.id}`}
-                            type="checkbox"
-                            className="app-custom-checkbox shrink-0 focus-visible:!outline-none"
-                            checked={value === 'true'}
+                            className={control}
+                            value={value}
                             required={field.required}
+                            aria-invalid={Boolean(errors[field.id])}
+                            aria-describedby={`${helpId}${errors[field.id] ? ` ${errorId}` : ''}`}
+                            onChange={(event) =>
+                              setValue(field.id, event.target.value)
+                            }
+                          >
+                            <option value="">{t('chooseOption')}</option>
+                            {field.options?.map((option) => (
+                              <option key={option} value={option}>
+                                {option}
+                              </option>
+                            ))}
+                          </select>
+                        ) : field.type === 'textarea' ? (
+                          <textarea
+                            id={`draft-field-${field.id}`}
+                            className={`${control} h-auto min-h-24 resize-y`}
+                            value={value}
+                            required={field.required}
+                            maxLength={field.maxLength}
                             aria-invalid={Boolean(errors[field.id])}
                             aria-describedby={describedBy}
                             onChange={(event) =>
+                              setValue(field.id, event.target.value)
+                            }
+                          />
+                        ) : field.type === 'date' ? (
+                          // The app's own calendar instead of the browser's mm/dd/yyyy box; any date is allowed
+                          // (a signing date may be ahead), and its trigger is sized like the other inputs
+                          <div className="[&_[aria-haspopup=dialog]]:rounded-control [&_[aria-haspopup=dialog]]:border-border-control [&_[aria-haspopup=dialog]]:bg-paper [&_[aria-haspopup=dialog]]:focus:border-accent [&_[aria-haspopup=dialog]]:!min-h-9 [&_[aria-haspopup=dialog]]:!px-2.5 [&_[aria-haspopup=dialog]]:!py-1.5 [&_[aria-haspopup=dialog]]:text-sm [&_[aria-haspopup=dialog]]:focus:!shadow-none">
+                            <DatePicker
+                              id={`draft-field-${field.id}`}
+                              name={field.id}
+                              errorId={errorId}
+                              error={errors[field.id]}
+                              min="1990-01-01"
+                              max={null}
+                              value={value}
+                              onChange={(next) => setValue(field.id, next)}
+                            />
+                          </div>
+                        ) : (
+                          <Input
+                            id={`draft-field-${field.id}`}
+                            className={`${control} ${field.type === 'money' ? 'font-num tabular-nums' : ''}`}
+                            type="text"
+                            inputMode={
+                              ['money', 'year'].includes(field.type) ||
+                              field.id === 'taxCode'
+                                ? 'numeric'
+                                : undefined
+                            }
+                            value={
+                              field.type === 'money' && /^\d+$/.test(value)
+                                ? display.number(BigInt(value))
+                                : value
+                            }
+                            required={field.required}
+                            maxLength={field.maxLength}
+                            aria-invalid={Boolean(errors[field.id])}
+                            aria-describedby={describedBy}
+                            onChange={(event) => {
+                              const input = event.target
+                              if (field.type !== 'money') {
+                                setValue(field.id, input.value)
+                                return
+                              }
+                              const digits = input.value
+                                .slice(
+                                  0,
+                                  input.selectionStart ?? input.value.length
+                                )
+                                .replace(/\D/g, '').length
                               setValue(
                                 field.id,
-                                event.target.checked ? 'true' : ''
+                                parseMoneyInput(input.value, display.language)
                               )
-                            }
+                              // Runs after React re-renders the regrouped value
+                              requestAnimationFrame(() => {
+                                const caret = caretAfterDigits(
+                                  input.value,
+                                  digits
+                                )
+                                input.setSelectionRange(caret, caret)
+                              })
+                            }}
                           />
-                        </label>
-                      ) : field.type === 'select' ? (
-                        <select
-                          id={`draft-field-${field.id}`}
-                          className={control}
-                          value={value}
-                          required={field.required}
-                          aria-invalid={Boolean(errors[field.id])}
-                          aria-describedby={`${helpId}${errors[field.id] ? ` ${errorId}` : ''}`}
-                          onChange={(event) =>
-                            setValue(field.id, event.target.value)
-                          }
-                        >
-                          <option value="">{t('chooseOption')}</option>
-                          {field.options?.map((option) => (
-                            <option key={option} value={option}>
-                              {option}
-                            </option>
-                          ))}
-                        </select>
-                      ) : field.type === 'textarea' ? (
-                        <textarea
-                          id={`draft-field-${field.id}`}
-                          className={`${control} h-auto min-h-24 resize-y`}
-                          value={value}
-                          required={field.required}
-                          maxLength={field.maxLength}
-                          aria-invalid={Boolean(errors[field.id])}
-                          aria-describedby={describedBy}
-                          onChange={(event) =>
-                            setValue(field.id, event.target.value)
-                          }
-                        />
-                      ) : field.type === 'date' ? (
-                        // The app's own calendar instead of the browser's mm/dd/yyyy box; any date is allowed
-                        // (a signing date may be ahead), and its trigger is sized like the other inputs
-                        <div className="[&_[aria-haspopup=dialog]]:rounded-control [&_[aria-haspopup=dialog]]:border-border-control [&_[aria-haspopup=dialog]]:bg-paper [&_[aria-haspopup=dialog]]:focus:border-accent [&_[aria-haspopup=dialog]]:!min-h-9 [&_[aria-haspopup=dialog]]:!px-2.5 [&_[aria-haspopup=dialog]]:!py-1.5 [&_[aria-haspopup=dialog]]:text-sm [&_[aria-haspopup=dialog]]:focus:!shadow-none">
-                          <DatePicker
-                            id={`draft-field-${field.id}`}
-                            name={field.id}
-                            errorId={errorId}
-                            error={errors[field.id]}
-                            min="1990-01-01"
-                            max={null}
-                            value={value}
-                            onChange={(next) => setValue(field.id, next)}
-                          />
-                        </div>
-                      ) : (
-                        <Input
-                          id={`draft-field-${field.id}`}
-                          className={`${control} ${field.type === 'money' ? 'font-num tabular-nums' : ''}`}
-                          type="text"
-                          inputMode={
-                            ['money', 'year'].includes(field.type) ||
-                            field.id === 'taxCode'
-                              ? 'numeric'
-                              : undefined
-                          }
-                          value={
-                            field.type === 'money' && /^\d+$/.test(value)
-                              ? display.number(BigInt(value))
-                              : value
-                          }
-                          required={field.required}
-                          maxLength={field.maxLength}
-                          aria-invalid={Boolean(errors[field.id])}
-                          aria-describedby={describedBy}
-                          onChange={(event) => {
-                            const input = event.target
-                            if (field.type !== 'money') {
-                              setValue(field.id, input.value)
-                              return
-                            }
-                            const digits = input.value
-                              .slice(
-                                0,
-                                input.selectionStart ?? input.value.length
-                              )
-                              .replace(/\D/g, '').length
-                            setValue(
-                              field.id,
-                              parseMoneyInput(input.value, display.language)
-                            )
-                            // Runs after React re-renders the regrouped value
-                            requestAnimationFrame(() => {
-                              const caret = caretAfterDigits(
-                                input.value,
-                                digits
-                              )
-                              input.setSelectionRange(caret, caret)
-                            })
-                          }}
-                        />
-                      )}
-                      {field.hint && (
-                        <p id={helpId} className="text-caption text-fg-muted">
-                          {field.hint}
-                        </p>
-                      )}
-                      {errors[field.id] && (
-                        <p
-                          id={errorId}
-                          role="alert"
-                          className="text-danger text-sm"
-                        >
-                          {errors[field.id]}
-                        </p>
-                      )}
+                        )}
+                        {field.hint && (
+                          <p id={helpId} className="text-caption text-fg-muted">
+                            {field.hint}
+                          </p>
+                        )}
+                        {errors[field.id] && (
+                          <p
+                            id={errorId}
+                            role="alert"
+                            className="text-danger text-sm"
+                          >
+                            {errors[field.id]}
+                          </p>
+                        )}
+                      </div>
                     </div>
                   )
                 })}
