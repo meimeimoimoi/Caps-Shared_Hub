@@ -101,10 +101,22 @@ export function fieldsFromDocx(blocks: DocxBlock[]): FoundField[] {
     let group = base
     let section = ''
     let n = 0
-    // An indicator table ("Chỉ tiêu | Mã chỉ tiêu | Số tiền"): each coded row is one field named by its code and indicator
-    const codeCol = header.findIndex((c) => /^mã/i.test(c))
+    // An indicator table ("Chỉ tiêu | Mã chỉ tiêu | Số tiền"): each coded row is one field named by its code and indicator.
+    // Only "Mã chỉ tiêu": a "Mã số thuế" column holds input, not row codes (03-8/TNDN)
+    const codeCol = header.findIndex((c) => /^mã chỉ tiêu/i.test(c))
+    // Two header rows when the (1) (2)… numbering row comes third (03-8/TNDN). A merged-across top cell is one
+    // cell in the row, so columns are named from the sub-header row: its text where it has some, else the next
+    // top cell. shortcut: two merged top cells side by side would shift later names; read real spans if one appears
+    const twoRows =
+      rows.findIndex((r) => r.some((c) => NUMBERING.test(c))) === 2
+    let h = 0
+    const cols = twoRows
+      ? rows[1].map((c, i) =>
+          c ? (i && rows[1][i - 1] ? c : (h++, c)) : (header[h++] ?? '')
+        )
+      : header
     rows.forEach((r, ri) => {
-      if (ri === 0) return
+      if (ri === 0 || (twoRows && ri === 1)) return
       const filled = r.filter(Boolean)
       if (r.some((c) => NUMBERING.test(c))) return
       if (codeCol > 0) {
@@ -128,14 +140,18 @@ export function fieldsFromDocx(blocks: DocxBlock[]): FoundField[] {
         n = 0
         return
       }
-      const code = r.find((c) => CELL_CODE.test(c))
-      if (code) {
-        const ci = r.indexOf(code)
-        add(group, `${code} ${filled.find((c) => c !== code) ?? header[ci]}`, {
-          block: b,
-          cell: [ri, ci],
-          find: code,
-        })
+      // A total row may carry several codes ("Tổng cộng | … | [06] | [07]")
+      const codes = r.filter((c) => CELL_CODE.test(c))
+      if (codes.length) {
+        for (const code of codes) {
+          const ci = r.indexOf(code)
+          const name = filled.find((c) => !CELL_CODE.test(c)) ?? cols[ci]
+          add(group, `${code} ${name}`, {
+            block: b,
+            cell: [ri, ci],
+            find: code,
+          })
+        }
         return
       }
       // "…" alone marks that more rows may follow
@@ -145,9 +161,9 @@ export function fieldsFromDocx(blocks: DocxBlock[]): FoundField[] {
       const kind = /^năm/i.test(filled[0]) ? 'năm' : 'dòng'
       const tag = [section, `${kind} ${n}`].filter(Boolean).join(', ')
       r.forEach((c, i) => {
-        if (i === 0 && /^stt$/i.test(header[0])) return
+        if (i === 0 && /^stt$/i.test(cols[0])) return
         if (!c || DOTS.test(c))
-          add(group, `${header[i]} (${tag})`, { block: b, cell: [ri, i] })
+          add(group, `${cols[i]} (${tag})`, { block: b, cell: [ri, i] })
       })
     })
   })

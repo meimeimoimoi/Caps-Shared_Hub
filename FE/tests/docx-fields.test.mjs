@@ -81,6 +81,43 @@ test('an indicator table names each row by its code and indicator, grouped by se
   assert.deepEqual(fields[2].anchor, { block: 1, cell: [3, 3] })
 })
 
+test('a two-row header names columns from its sub-header; a tax-code column is input, not row codes', () => {
+  // 03-8/TNDN cut down: "Địa bàn" spans two columns, so the top row has one cell fewer than the rows below
+  const table = [
+    [
+      ['STT'],
+      ['Chỉ tiêu'],
+      ['Mã số thuế'],
+      ['Địa bàn hoạt động'],
+      ['Số thuế phải nộp'],
+      ['Số thuế đã tạm nộp'],
+    ],
+    [[''], [''], [''], ['Xã/phường'], ['Tỉnh'], [''], ['']],
+    [['(1)'], ['(2)'], ['(3)'], ['(4)'], ['(5)'], ['(6)'], ['(7)']],
+    [['1.'], ['Tỉnh nơi đóng trụ sở chính'], [''], [''], [''], [''], ['']],
+    [[''], ['Tổng cộng'], [''], [''], [''], ['[06]'], ['[07]']],
+  ]
+  const fields = fieldsFromDocx([table])
+  assert.deepEqual(
+    fields.map((f) => f.label),
+    [
+      'Mã số thuế (dòng 1)',
+      'Xã/phường (dòng 1)',
+      'Tỉnh (dòng 1)',
+      'Số thuế phải nộp (dòng 1)',
+      'Số thuế đã tạm nộp (dòng 1)',
+      '[06] Tổng cộng',
+      '[07] Tổng cộng',
+    ]
+  )
+  // Anchors keep the raw cell index the server fills by
+  assert.deepEqual(fields.at(-1).anchor, {
+    block: 0,
+    cell: [4, 6],
+    find: '[07]',
+  })
+})
+
 test('found fields survive the round trip through the quick-entry text', () => {
   const fields = fieldsFromDocx(form).map(({ anchor: _anchor, ...f }) => f)
   assert.deepEqual(parseQuickFields(toQuickText(fields)), fields)
