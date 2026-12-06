@@ -280,12 +280,32 @@ export function TopupDialog({
             </button>
           )}
           {/* Closing is not the main action while waiting for the transfer */}
-          {confirming && locked ? (
-            <>
-              <p
-                role="alert"
-                className="text-fg-strong mr-auto self-center text-sm"
-              >
+          {/* Rendered inside the payment dialog so the native top layer stacks it above */}
+          {confirming && locked && (
+            <Modal
+              title={t('wallet.topup.confirmCloseTitle')}
+              onClose={() => setConfirming(false)}
+              footer={
+                <>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="btn btn-press btn-secondary"
+                  >
+                    {t('wallet.topup.closeAnyway')}
+                  </button>
+                  <button
+                    type="button"
+                    autoFocus
+                    onClick={() => setConfirming(false)}
+                    className="btn btn-press btn-primary"
+                  >
+                    {t('wallet.topup.stay')}
+                  </button>
+                </>
+              }
+            >
+              <p className="mt-2 text-sm">
                 {t('wallet.topup.confirmClose', {
                   time: new Date(topup.expiresAt).toLocaleTimeString([], {
                     hour: '2-digit',
@@ -293,30 +313,15 @@ export function TopupDialog({
                   }),
                 })}
               </p>
-              <button
-                type="button"
-                onClick={() => setConfirming(false)}
-                className="btn btn-press btn-primary"
-              >
-                {t('wallet.topup.stay')}
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="btn btn-press btn-secondary"
-              >
-                {t('wallet.topup.closeAnyway')}
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={requestClose}
-              className={`btn btn-press ${paid ? 'btn-primary' : 'btn-secondary'}`}
-            >
-              {paid ? t('wallet.topup.done') : t('wallet.topup.close')}
-            </button>
+            </Modal>
           )}
+          <button
+            type="button"
+            onClick={requestClose}
+            className={`btn btn-press ${paid ? 'btn-primary' : 'btn-secondary'}`}
+          >
+            {paid ? t('wallet.topup.done') : t('wallet.topup.close')}
+          </button>
         </>
       }
     >

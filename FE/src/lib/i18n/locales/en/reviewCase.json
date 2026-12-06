@@ -674,6 +674,7 @@
       "paid": "Payment received, the credits are in your wallet.",
       "casePaid": "Payment received. Shared Hub holds the fee until you accept the result.",
       "caseWaiting": "Waiting for PayOS to confirm. The case goes to the expert as soon as the money arrives; for a manual transfer keep the exact transfer note.",
+      "confirmCloseTitle": "Close before paying?",
       "confirmClose": "You have not paid yet. The link is valid until {{time}}; if you close now, reopening creates a new link.",
       "stay": "Stay",
       "closeAnyway": "Close anyway",
