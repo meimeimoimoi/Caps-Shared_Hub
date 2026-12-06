@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   fieldAnchor,
   fieldsFromDocx,
+  formIntro,
   boxRange,
   fillRanges,
 } from '../src/features/knowledgeAdmin-templates/utils/docxFields.ts'
@@ -47,6 +48,7 @@ test('blanks of a tax form become fields with groups and guessed types', () => {
       ['I. Lỗ sản xuất kinh doanh', 'Ghi chú dòng (I, năm 1)', 'text'],
       ['I. Lỗ sản xuất kinh doanh', '[04] Tổng cộng', 'money'],
       ['Nhân viên đại lý thuế', 'Họ và tên', 'text'],
+      ['Thông tin chung', 'Địa danh', 'text'],
       ['Thông tin chung', 'Ngày ký', 'date'],
     ]
   )
@@ -81,6 +83,43 @@ test('an indicator table names each row by its code and indicator, grouped by se
   assert.deepEqual(fields[2].anchor, { block: 1, cell: [3, 3] })
 })
 
+test('a two-row header names columns from its sub-header; a tax-code column is input, not row codes', () => {
+  // 03-8/TNDN cut down: "Địa bàn" spans two columns, so the top row has one cell fewer than the rows below
+  const table = [
+    [
+      ['STT'],
+      ['Chỉ tiêu'],
+      ['Mã số thuế'],
+      ['Địa bàn hoạt động'],
+      ['Số thuế phải nộp'],
+      ['Số thuế đã tạm nộp'],
+    ],
+    [[''], [''], [''], ['Xã/phường'], ['Tỉnh'], [''], ['']],
+    [['(1)'], ['(2)'], ['(3)'], ['(4)'], ['(5)'], ['(6)'], ['(7)']],
+    [['1.'], ['Tỉnh nơi đóng trụ sở chính'], [''], [''], [''], [''], ['']],
+    [[''], ['Tổng cộng'], [''], [''], [''], ['[06]'], ['[07]']],
+  ]
+  const fields = fieldsFromDocx([table])
+  assert.deepEqual(
+    fields.map((f) => f.label),
+    [
+      'Mã số thuế (dòng 1)',
+      'Xã/phường (dòng 1)',
+      'Tỉnh (dòng 1)',
+      'Số thuế phải nộp (dòng 1)',
+      'Số thuế đã tạm nộp (dòng 1)',
+      '[06] Tổng cộng',
+      '[07] Tổng cộng',
+    ]
+  )
+  // Anchors keep the raw cell index the server fills by
+  assert.deepEqual(fields.at(-1).anchor, {
+    block: 0,
+    cell: [4, 6],
+    find: '[07]',
+  })
+})
+
 test('found fields survive the round trip through the quick-entry text', () => {
   const fields = fieldsFromDocx(form).map(({ anchor: _anchor, ...f }) => f)
   assert.deepEqual(parseQuickFields(toQuickText(fields)), fields)
@@ -94,6 +133,9 @@ test('each field remembers where it sits in the file', () => {
   assert.deepEqual(at['[04] Tổng cộng'], { block: 5, cell: [5, 2], find: '[04]' })
   assert.deepEqual(at['Họ và tên'], { block: 6, cell: [0, 0], p: 1, find: 'Họ và tên' })
   assert.deepEqual(at['Ngày ký'], { block: 6, cell: [0, 1], p: 0, find: 'ngày' })
+  // The place takes the dots before ", ngày", not the date's
+  assert.deepEqual(at['Địa danh'], { block: 6, cell: [0, 1], p: 0 })
+  assert.deepEqual(fillRanges('..., ngày....... tháng', ''), [[0, 3]])
 })
 
 test('a value replaces the dots after its label, a placeholder, or goes at the end', () => {
@@ -143,4 +185,42 @@ test('a tick box is found as a checkbox field and filled at its box', () => {
   )
   assert.deepEqual(boxRange(line, '[02]'), [13, 14])
   assert.deepEqual(boxRange('[02] Lần đầu ☐', '[02]'), [13, 14])
+})
+
+test('a "Từ … đến …" period becomes two dates, each filling its own day/month/year dots', () => {
+  const line = '[01] Kỳ tính thuế: Năm ....... Từ ....../....../...... đến ....../....../......'
+  const fields = fieldsFromDocx([line])
+  assert.deepEqual(
+    fields.map((f) => [f.label, f.type, f.anchor.find]),
+    [
+      ['[01] Kỳ tính thuế', 'year', '[01]'],
+      ['Từ ngày', 'date', 'Từ'],
+      ['Đến ngày', 'date', 'đến'],
+    ]
+  )
+  const runs = (find, parts) => fillRanges(line, find, parts).map(([a, b]) => line.slice(a, b))
+  assert.deepEqual(runs('[01]', 1), ['.......'])
+  assert.equal(fillRanges(line, 'Từ', 3)[0][0], line.indexOf('Từ') + 3)
+  assert.equal(fillRanges(line, 'đến', 3)[0][0], line.indexOf('đến') + 4)
+  assert.equal(fillRanges(line, 'đến', 3).length, 3)
+})
+
+test('the title and scope line are read from the top of the file, not the circular or the motto', () => {
+  const top = [
+    'Mẫu số: 03/TNDN',
+    '(Kèm theo Thông tư số 89/2026/TT-BTC ngày 30 tháng 6 năm 2026 của Bộ trưởng Bộ Tài chính)',
+    'CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM',
+    'Độc lập - Tự do - Hạnh phúc',
+    'TỜ KHAI QUYẾT TOÁN THUẾ THU NHẬP DOANH NGHIỆP',
+    '(Áp dụng đối với phương pháp doanh thu - chi phí)',
+  ]
+  assert.deepEqual(formIntro(top), {
+    heading: 'Tờ khai quyết toán thuế thu nhập doanh nghiệp',
+    scope: 'Áp dụng đối với phương pháp doanh thu - chi phí',
+  })
+  // 03-2/TNDN: an annex goes with the main return
+  assert.deepEqual(
+    formIntro(['Phụ lục', 'CHUYỂN LỖ', '(Kèm theo tờ khai quyết toán thuế thu nhập doanh nghiệp số 03/TNDN)']),
+    { heading: 'Chuyển lỗ', scope: 'Kèm theo tờ khai quyết toán thuế thu nhập doanh nghiệp số 03/TNDN' }
+  )
 })

@@ -97,7 +97,7 @@ export function templateIssues(input: NewTemplateInput): TemplateIssue[] {
   input.legalMetadata?.expertReviewTriggers?.forEach((t, i) => {
     if (!t.when || !t.message)
       issues.push({
-        message: `Điều kiện cần chuyên gia, dòng ${i + 1}: viết dạng "c3a > 0 | Thông báo".`,
+        message: `Điều kiện cần chuyên gia ${i + 1}: chọn trường, nhập giá trị và thông báo (giá trị chữ chỉ dùng “bằng” hoặc “khác”).`,
         target: 'triggers',
       })
   })
@@ -116,4 +116,27 @@ export function templateIssues(input: NewTemplateInput): TemplateIssue[] {
       })
   })
   return issues
+}
+
+/** One row of the expert-review conditions on the create page */
+export type Trigger = {
+  key: number
+  field: string
+  op: string
+  value: string
+  message: string
+}
+
+const NUMBER = /^-?\d+(\.\d+)?$/
+
+/**
+ * The server's condition text for one trigger row ("c3a > 0", "lien_ket == 'Có'"), or '' while the row is
+ * unfinished. A value that is not a number is compared as text, which the server only allows with == and !=.
+ */
+export function toCondition(t: Trigger, ids: ReadonlySet<string>) {
+  const value = t.value.trim()
+  if (!ids.has(t.field) || !value) return ''
+  if (NUMBER.test(value)) return `${t.field} ${t.op} ${value}`
+  if (t.op !== '==' && t.op !== '!=') return ''
+  return `${t.field} ${t.op} '${value.replace(/'/g, '')}'`
 }
