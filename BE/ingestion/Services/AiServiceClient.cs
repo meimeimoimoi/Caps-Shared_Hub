@@ -56,6 +56,21 @@ public class AiServiceClient(HttpClient httpClient) : IAiServiceClient
         );
     }
 
+    public async Task<AiServiceDtos.AiDocumentChunksResponseDto> GetDocumentChunksAsync(
+        Guid knowledgeDocumentId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var response = await httpClient.GetAsync(
+            $"/api/v1/kb/documents/{knowledgeDocumentId}/chunks",
+            cancellationToken
+        );
+        return await ReadResponseAsync<AiServiceDtos.AiDocumentChunksResponseDto>(
+            response,
+            cancellationToken
+        );
+    }
+
     public async Task<AiServiceDtos.AiUpdateMetadataResponseDto> UpdateDocumentMetadataAsync(
         Guid knowledgeDocumentId,
         AiServiceDtos.AiUpdateMetadataRequestDto req,

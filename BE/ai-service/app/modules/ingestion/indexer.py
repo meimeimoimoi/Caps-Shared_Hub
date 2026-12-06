@@ -163,6 +163,25 @@ class LegalIndexer:
                 return list(docs.values())
 
     @staticmethod
+    def list_document_chunks(knowledge_document_id: str) -> list[dict[str, Any]]:
+        """Every chunk payload of one document, in chunk order, without vectors."""
+        fields = ["chunk_index", "article", "clause", "point", "text_content", "effective_from", "effective_to", "status"]
+        chunks: list[dict[str, Any]] = []
+        offset = None
+        while True:
+            points, offset = qdrant_client.scroll(
+                collection_name=settings.QDRANT_COLLECTION,
+                scroll_filter=_build_legal_filter(knowledge_document_id),
+                limit=1000,
+                offset=offset,
+                with_payload=fields,
+                with_vectors=False,
+            )
+            chunks.extend(p.payload or {} for p in points)
+            if offset is None:
+                return sorted(chunks, key=lambda c: c.get("chunk_index") or 0)
+
+    @staticmethod
     def fetch_clause_siblings(
         clause_group_id: str, limit: int = 32
     ) -> list[dict[str, Any]]:

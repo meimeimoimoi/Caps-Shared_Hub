@@ -83,3 +83,21 @@ class CollectionDocumentItem(BaseModel):
 
 class ListCollectionDocumentsResponse(BaseModel):
     documents: List[CollectionDocumentItem]
+
+
+class CollectionChunkItem(BaseModel):
+    """One stored chunk as the AI retrieves it."""
+
+    chunk_index: Optional[int] = None
+    article: Optional[str] = None
+    clause: Optional[str] = None
+    point: Optional[str] = None
+    text_content: Optional[str] = None
+    effective_from: Optional[str] = None
+    effective_to: Optional[str] = None
+    status: Optional[str] = None
+
+
+class DocumentChunksResponse(BaseModel):
+    knowledge_document_id: str
+    chunks: List[CollectionChunkItem]

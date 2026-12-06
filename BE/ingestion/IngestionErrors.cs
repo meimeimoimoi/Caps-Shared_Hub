@@ -70,6 +70,13 @@ public static class IngestionErrors
     public static AppException DocumentNotFound() =>
         new(ErrorType.NotFound, "DOCUMENT_NOT_FOUND", "Document not found.");
 
+    public static AppException CollectionDocumentHasVersion() =>
+        new(
+            ErrorType.Conflict,
+            "COLLECTION_DOCUMENT_HAS_VERSION",
+            "These vectors belong to a stored version; delete that version instead."
+        );
+
     public static AppException UnitNotFound() =>
         new(ErrorType.NotFound, "UNIT_NOT_FOUND", "The document has no parsed unit with this id.");
 
