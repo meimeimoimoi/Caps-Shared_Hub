@@ -4,10 +4,12 @@ import { Modal } from '@/components/ui/feedback/modal'
 /** Soft delete: vectors leave Qdrant, the row and stored file stay; the reason is kept in metadata.delete */
 export function DeleteDocumentDialog({
   number,
+  description = 'Văn bản bị ẩn khỏi hệ thống và các đoạn đã index trong Qdrant bị xoá, AI/RAG không dùng được văn bản này nữa. Bản ghi và file gốc vẫn được lưu để đối chiếu. Không hoàn tác được trên giao diện.',
   onClose,
   onConfirm,
 }: {
   number: string
+  description?: string
   onClose: () => void
   onConfirm: (reason: string) => Promise<unknown>
 }) {
@@ -24,7 +26,7 @@ export function DeleteDocumentDialog({
   return (
     <Modal
       title={`Xoá ${number}?`}
-      description="Văn bản bị ẩn khỏi hệ thống và các đoạn đã index trong Qdrant bị xoá, AI/RAG không dùng được văn bản này nữa. Bản ghi và file gốc vẫn được lưu để đối chiếu. Không hoàn tác được trên giao diện."
+      description={description}
       onClose={onClose}
       preventClose={busy}
       footer={

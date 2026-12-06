@@ -37,8 +37,10 @@ from app.schemas.drafting_dto import (
 )
 from app.schemas.ingestion_dto import (
     DeleteDocumentVectorsResponse,
+    DocumentChunksResponse,
     IngestDocRequest,
     IngestDocResponse,
+    ListCollectionDocumentsResponse,
     UpdateDocumentMetadataRequest,
     UpdateDocumentMetadataResponse,
 )
@@ -123,6 +125,36 @@ def chunk_and_embed(req: IngestDocRequest):
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="AI ingestion service is temporarily unavailable.",
         ) from e
+
+
+@router.get("/kb/documents", response_model=ListCollectionDocumentsResponse)
+def list_collection_documents():
+    """List every knowledge document that has vectors in the collection, with its chunk count."""
+    try:
+        return ListCollectionDocumentsResponse(documents=LegalIndexer.list_documents())
+    except Exception as e:
+        logger.exception("Unhandled error in list_collection_documents")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="AI vector service is temporarily unavailable.",
+        ) from e
+
+
+@router.get("/kb/documents/{knowledge_document_id}/chunks", response_model=DocumentChunksResponse)
+def list_document_chunks(knowledge_document_id: str):
+    """Return every stored chunk of one knowledge document, in chunk order."""
+    doc_id = knowledge_document_id.strip()
+    try:
+        chunks = LegalIndexer.list_document_chunks(doc_id)
+    except Exception as e:
+        logger.exception("Unhandled error in list_document_chunks")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="AI vector service is temporarily unavailable.",
+        ) from e
+    if not chunks:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document vectors not found.")
+    return DocumentChunksResponse(knowledge_document_id=doc_id, chunks=chunks)
 
 
 @router.delete("/kb/documents/{knowledge_document_id}", response_model=DeleteDocumentVectorsResponse)

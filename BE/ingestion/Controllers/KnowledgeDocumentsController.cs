@@ -5,6 +5,7 @@ using Caps.Ingestion.DTOs.Requests;
 using Caps.Ingestion.DTOs.Responses;
 using Caps.Ingestion.Features.Documents;
 using Microsoft.AspNetCore.Mvc;
+using static Caps.Ingestion.Dtos.AiServiceDtos;
 
 namespace Caps.Ingestion.Controllers;
 
@@ -59,6 +60,72 @@ public sealed class KnowledgeDocumentsController(ICurrentUser currentUser) : Con
     {
         var documents = await handler.HandleAsync(new(page, pageSize), ct);
         return Ok(ApiResponse<PageResponse<DocumentSummaryResponse>>.Ok(documents));
+    }
+
+    /// <summary>Lists every document that has vectors in the AI collection, with its chunk count.</summary>
+    /// <remarks>
+    /// Read from Qdrant through ai-service, not from the version table. status is the matching version's status,
+    /// or null when the vectors have no version row (loaded outside ingestion); those come first.
+    /// </remarks>
+    /// <response code="200">The documents in the collection.</response>
+    /// <response code="403">Missing the KnowledgeManage permission.</response>
+    /// <response code="503">AI_SERVICE_UNAVAILABLE: ai-service or Qdrant did not answer.</response>
+    [HttpGet("collection")]
+    public async Task<IActionResult> ListCollection(
+        [FromServices]
+            IQueryHandler<
+            ListCollectionDocumentsQuery,
+            IReadOnlyList<CollectionDocumentResponse>
+        > handler,
+        CancellationToken ct
+    )
+    {
+        var documents = await handler.HandleAsync(new(), ct);
+        return Ok(ApiResponse<IReadOnlyList<CollectionDocumentResponse>>.Ok(documents));
+    }
+
+    /// <summary>Lists the chunks the AI holds for one document, in chunk order.</summary>
+    /// <remarks>Read from Qdrant through ai-service; works for documents with or without a version row.</remarks>
+    /// <response code="200">The stored chunks with their article, clause, point and text.</response>
+    /// <response code="403">Missing the KnowledgeManage permission.</response>
+    /// <response code="404">DOCUMENT_NOT_FOUND: the collection has no vectors for this id.</response>
+    /// <response code="503">AI_SERVICE_UNAVAILABLE.</response>
+    [HttpGet("collection/{id:guid}/chunks")]
+    public async Task<IActionResult> CollectionChunks(
+        Guid id,
+        [FromServices]
+            IQueryHandler<
+            GetCollectionDocumentChunksQuery,
+            IReadOnlyList<AiDocumentChunkDto>
+        > handler,
+        CancellationToken ct
+    )
+    {
+        var chunks = await handler.HandleAsync(new(id), ct);
+        return Ok(ApiResponse<IReadOnlyList<AiDocumentChunkDto>>.Ok(chunks));
+    }
+
+    /// <summary>Deletes vectors that have no stored version from the AI collection.</summary>
+    /// <remarks>
+    /// Only for vectors without metadata; the reason (at most 1000 characters) and who deleted them go to the
+    /// ingestion log. Vectors of a stored version must be deleted with that version instead.
+    /// </remarks>
+    /// <response code="200">The number of vectors removed.</response>
+    /// <response code="400">The reason is missing, blank or longer than 1000 characters.</response>
+    /// <response code="403">Missing the KnowledgeManage permission.</response>
+    /// <response code="404">DOCUMENT_NOT_FOUND: the collection has no vectors for this id.</response>
+    /// <response code="409">COLLECTION_DOCUMENT_HAS_VERSION.</response>
+    /// <response code="503">SESSION_CHECK_UNAVAILABLE or AI_SERVICE_UNAVAILABLE.</response>
+    [HttpDelete("collection/{id:guid}"), RequireSessionCheck]
+    public async Task<IActionResult> DeleteCollectionDocument(
+        Guid id,
+        DeleteDocumentRequest request,
+        [FromServices] ICommandHandler<DeleteCollectionDocumentCommand, int> handler,
+        CancellationToken ct
+    )
+    {
+        var deleted = await handler.HandleAsync(new(id, UserId, request.Reason), ct);
+        return Ok(ApiResponse<object>.Ok(new { deletedVectorsCount = deleted }));
     }
 
     /// <summary>Returns one document version for the split-screen review.</summary>

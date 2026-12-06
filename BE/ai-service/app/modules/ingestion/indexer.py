@@ -134,6 +134,54 @@ class LegalIndexer:
         return matched
 
     @staticmethod
+    def list_documents() -> list[dict[str, Any]]:
+        """Group every point in the collection by knowledge_document_id, with its chunk count."""
+        docs: dict[str, dict[str, Any]] = {}
+        offset = None
+        while True:
+            points, offset = qdrant_client.scroll(
+                collection_name=settings.QDRANT_COLLECTION,
+                limit=1000,
+                offset=offset,
+                with_payload=["knowledge_document_id", "document_number", "document_title"],
+                with_vectors=False,
+            )
+            for p in points:
+                payload = p.payload or {}
+                doc_id = str(payload.get("knowledge_document_id") or "")
+                doc = docs.setdefault(
+                    doc_id,
+                    {
+                        "knowledge_document_id": doc_id,
+                        "document_number": payload.get("document_number"),
+                        "document_title": payload.get("document_title"),
+                        "chunk_count": 0,
+                    },
+                )
+                doc["chunk_count"] += 1
+            if offset is None:
+                return list(docs.values())
+
+    @staticmethod
+    def list_document_chunks(knowledge_document_id: str) -> list[dict[str, Any]]:
+        """Every chunk payload of one document, in chunk order, without vectors."""
+        fields = ["chunk_index", "article", "clause", "point", "text_content", "effective_from", "effective_to", "status"]
+        chunks: list[dict[str, Any]] = []
+        offset = None
+        while True:
+            points, offset = qdrant_client.scroll(
+                collection_name=settings.QDRANT_COLLECTION,
+                scroll_filter=_build_legal_filter(knowledge_document_id),
+                limit=1000,
+                offset=offset,
+                with_payload=fields,
+                with_vectors=False,
+            )
+            chunks.extend(p.payload or {} for p in points)
+            if offset is None:
+                return sorted(chunks, key=lambda c: c.get("chunk_index") or 0)
+
+    @staticmethod
     def fetch_clause_siblings(
         clause_group_id: str, limit: int = 32
     ) -> list[dict[str, Any]]:

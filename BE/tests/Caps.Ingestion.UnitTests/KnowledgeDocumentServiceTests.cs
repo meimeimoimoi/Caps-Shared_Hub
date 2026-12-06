@@ -3,9 +3,11 @@ using Caps.Common.Domain;
 using Caps.Ingestion.Constants;
 using Caps.Ingestion.DTOs.Requests;
 using Caps.Ingestion.Entities;
+using Caps.Ingestion.Features.Documents;
 using Caps.Ingestion.Services;
 using Caps.Ingestion.Services.Interfaces;
 using ingestion.Services.Interfaces;
+using Microsoft.Extensions.Logging.Abstractions;
 using static Caps.Ingestion.Dtos.AiServiceDtos;
 
 namespace Caps.Ingestion.UnitTests;
@@ -49,6 +51,46 @@ public sealed class KnowledgeDocumentServiceTests
         Assert.Equal(Now, doc.ApprovedAt);
         Assert.Equal(Now, doc.IndexedAt);
         Assert.Single(store.Chunks);
+    }
+
+    [Fact]
+    public async Task Collection_delete_refuses_vectors_of_a_stored_version()
+    {
+        var store = new FakeStore();
+        var doc = store.Seed(DocumentStatuses.Indexed);
+        var ai = new FakeAiClient
+        {
+            DeleteError = new InvalidOperationException("must not delete"),
+        };
+        var handler = new DeleteCollectionDocumentHandler(
+            store,
+            ai,
+            NullLogger<DeleteCollectionDocumentHandler>.Instance
+        );
+
+        var error = await Assert.ThrowsAsync<AppException>(() =>
+            handler.HandleAsync(new(doc.Id, AdminId, "cleanup"), CancellationToken.None)
+        );
+
+        Assert.Equal("COLLECTION_DOCUMENT_HAS_VERSION", error.Code);
+    }
+
+    [Fact]
+    public async Task Collection_delete_removes_orphan_vectors()
+    {
+        var ai = new FakeAiClient { NextDeletedCount = 7 };
+        var handler = new DeleteCollectionDocumentHandler(
+            new FakeStore(),
+            ai,
+            NullLogger<DeleteCollectionDocumentHandler>.Instance
+        );
+
+        var deleted = await handler.HandleAsync(
+            new(Guid.NewGuid(), AdminId, "loaded outside ingestion"),
+            CancellationToken.None
+        );
+
+        Assert.Equal(7, deleted);
     }
 
     [Fact]
@@ -333,6 +375,15 @@ public sealed class KnowledgeDocumentServiceTests
                 }
             );
         }
+
+        public Task<AiListCollectionResponseDto> ListCollectionDocumentsAsync(
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult(new AiListCollectionResponseDto());
+
+        public Task<AiDocumentChunksResponseDto> GetDocumentChunksAsync(
+            Guid knowledgeDocumentId,
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult(new AiDocumentChunksResponseDto());
     }
 
     private sealed class FakeStore : IKnowledgeDocumentStore

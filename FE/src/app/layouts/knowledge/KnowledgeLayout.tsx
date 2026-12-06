@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   BookOpen,
+  Database,
   LayoutDashboard,
   LayoutTemplate,
   ListChecks,
@@ -25,6 +26,7 @@ interface KnowledgeLayoutProps {
     | 'queue'
     | 'sources'
     | 'documents'
+    | 'collection'
     | 'legalSources'
     | 'templates'
     | 'account'
@@ -92,6 +94,13 @@ export function KnowledgeLayout({
           label: 'Phiên bản trong kho',
           icon: <BookOpen size={18} />,
           active: section === 'documents',
+        },
+        {
+          id: 'collection',
+          to: '/knowledge/collection',
+          label: 'Collection AI',
+          icon: <Database size={18} />,
+          active: section === 'collection',
         },
         {
           id: 'legalSources',

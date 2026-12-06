@@ -61,6 +61,8 @@ const CONFLICTS: Record<string, string> = {
   REPROCESS_UPLOAD_ONLY:
     'Chỉ bóc tách lại được văn bản tải lên; văn bản thu thập cần chạy thu thập lại.',
   DOCUMENT_NOT_INDEXED: 'Chỉ ngừng sử dụng được văn bản đang dùng (đã index).',
+  COLLECTION_DOCUMENT_HAS_VERSION:
+    'Văn bản này có bản ghi trong kho; xoá ở Phiên bản trong kho để gỡ cả bản ghi lẫn vector.',
 }
 
 /** reprocess / retire: both require a reason, kept by ingestion */
@@ -202,6 +204,69 @@ export async function getDocumentPage(
   return {
     items: res.data.items.map(toKnowledgeDocument),
     total: res.data.total,
+  }
+}
+
+export interface CollectionDocument {
+  knowledgeDocumentId: string
+  documentNumber: string | null
+  title: string | null
+  chunkCount: number
+  /** null: the vectors have no version row in ingestion */
+  status: string | null
+}
+
+/** What the AI vector collection holds, read through ingestion from ai-service */
+export async function getCollectionDocuments(
+  signal?: AbortSignal
+): Promise<CollectionDocument[]> {
+  if (isKnowledgeDemo) return []
+  const res = await api.get<Envelope<CollectionDocument[]>>(
+    `${DOCUMENTS}/collection`,
+    // ingestion gives ai-service 30 s; the default 15 s would give up first
+    { signal, timeout: 35_000 }
+  )
+  return res.data
+}
+
+export interface CollectionChunk {
+  chunkIndex: number | null
+  article: string | null
+  clause: string | null
+  point: string | null
+  textContent: string | null
+  effectiveFrom: string | null
+  effectiveTo: string | null
+  status: string | null
+}
+
+/** Every chunk the AI holds for one document, in chunk order */
+export async function getCollectionChunks(
+  documentId: string,
+  signal?: AbortSignal
+): Promise<CollectionChunk[]> {
+  if (isKnowledgeDemo) return []
+  const res = await api.get<Envelope<CollectionChunk[]>>(
+    `${DOCUMENTS}/collection/${encodeURIComponent(documentId)}/chunks`,
+    { signal, timeout: 35_000 }
+  )
+  return res.data
+}
+
+/** Deletes vectors that have no stored version; returns how many went */
+export async function deleteCollectionDocument(
+  documentId: string,
+  reason: string
+): Promise<number> {
+  if (isKnowledgeDemo) return 0
+  try {
+    const res = await api.del<Envelope<{ deletedVectorsCount: number }>>(
+      `${DOCUMENTS}/collection/${encodeURIComponent(documentId)}`,
+      { data: { reason }, timeout: 35_000 }
+    )
+    return res.data.deletedVectorsCount
+  } catch (e) {
+    throw explain(e)
   }
 }
 
