@@ -247,6 +247,18 @@ test('an expert-review trigger without "condition | message" blocks saving', asy
   assert.deepEqual(ok, [])
 })
 
+test('a trigger row becomes the condition text the server parses, or nothing while unfinished', async () => {
+  const { toCondition } = await import('../src/features/knowledgeAdmin-templates/utils/validation.ts')
+  const ids = new Set(['c3a', 'lien_ket'])
+  const row = (field, op, value) => ({ key: 1, field, op, value, message: 'x' })
+  assert.equal(toCondition(row('c3a', '>', ' 0 '), ids), 'c3a > 0')
+  assert.equal(toCondition(row('lien_ket', '==', 'Có'), ids), "lien_ket == 'Có'")
+  // Text only compares for (in)equality; a removed field or an empty value leaves the row unfinished
+  assert.equal(toCondition(row('lien_ket', '>', 'Có'), ids), '')
+  assert.equal(toCondition(row('gone', '>', '0'), ids), '')
+  assert.equal(toCondition(row('c3a', '>', ''), ids), '')
+})
+
 test('a template JSON file keeps its field ids, formulas and limits as written', async () => {
   const { parseTemplateJson } = await import('../src/features/knowledgeAdmin-templates/utils/templateJson.ts')
   const triggers = [{ when: 'nonDeductible * 10 > A1', message: 'Nhờ chuyên gia rà soát.' }]

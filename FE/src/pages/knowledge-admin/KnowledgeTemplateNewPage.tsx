@@ -56,8 +56,10 @@ import {
 import { sampleFills } from '../../features/knowledgeAdmin-templates/utils/sampleFills'
 import {
   templateIssues,
+  toCondition,
   toFieldId,
   type TemplateIssue,
+  type Trigger,
 } from '../../features/knowledgeAdmin-templates/utils/validation'
 
 // Single-line controls keep the shared control height; text areas take the height of their rows.
@@ -156,6 +158,14 @@ function PageSelect({
   )
 }
 
+const OPERATORS = [
+  { value: '>', label: 'lớn hơn' },
+  { value: '>=', label: 'từ … trở lên' },
+  { value: '<', label: 'nhỏ hơn' },
+  { value: '<=', label: 'tới …' },
+  { value: '==', label: 'bằng' },
+  { value: '!=', label: 'khác' },
+]
 // anchor: the blank chosen in the file; null = none, unset = the blank found under the field's name
 type Draft = Omit<SchemaField, 'id' | 'anchor'> & {
   key: number
@@ -238,7 +248,7 @@ export default function KnowledgeTemplateNewPage() {
     setDescription(existing.description)
   }
   const [anchorDocs, setAnchorDocs] = useState('')
-  const [triggers, setTriggers] = useState('')
+  const [triggers, setTriggers] = useState<Trigger[]>([])
   const [fields, setFields] = useState<Draft[]>([emptyField(1)])
   const [open, setOpen] = useState<number | null>(null)
   const [focusKey, setFocusKey] = useState<number>()
@@ -247,6 +257,8 @@ export default function KnowledgeTemplateNewPage() {
   const [error, setError] = useState<string | null>(null)
   // The blanks found in the file; a field takes one by name or by the admin's choice
   const [blanks, setBlanks] = useState<FoundField[]>([])
+  // A trigger left on a removed or renamed field is unfinished, not sent with an id the server rejects
+  const fieldIds = new Set(fields.map((f) => toFieldId(f.label)))
   const input = {
     fileName: file?.name ?? '',
     code: code.trim(),
@@ -259,16 +271,10 @@ export default function KnowledgeTemplateNewPage() {
       ...(purpose.trim() ? { purpose: purpose.trim() } : {}),
       topics: lines(topics),
       anchorDocuments: lines(anchorDocs),
-      // One trigger per line: "condition | message"
-      expertReviewTriggers: lines(triggers).map((line) => {
-        const at = line.indexOf('|')
-        return at < 0
-          ? { when: line, message: '' }
-          : {
-              when: line.slice(0, at).trim(),
-              message: line.slice(at + 1).trim(),
-            }
-      }),
+      expertReviewTriggers: triggers.map((t) => ({
+        when: toCondition(t, fieldIds),
+        message: t.message.trim(),
+      })),
     },
     fields: fields.map(
       ({
@@ -308,6 +314,9 @@ export default function KnowledgeTemplateNewPage() {
     ),
   }
   const issues = templateIssues(input)
+  const fieldOptions = fields
+    .filter((f) => f.label.trim())
+    .map((f) => ({ value: toFieldId(f.label), label: f.label.trim() }))
   const groups = [...new Set(fields.map((f) => f.group.trim()).filter(Boolean))]
   // Consecutive fields of one group; the list is kept grouped, so each group is one run
   const sections = fields.reduce<
@@ -1406,19 +1415,98 @@ export default function KnowledgeTemplateNewPage() {
                     />
                   </Field>
                   <div className="md:col-span-2">
-                    <Field
-                      label="Điều kiện cần chuyên gia"
-                      hint="Mỗi dòng: điều kiện | thông báo. Ví dụ: c3a > 0 | Có chuyển lỗ, nên để chuyên gia rà soát. Chữ so sánh đặt trong nháy đơn: lien_ket == 'Có'."
-                    >
-                      <textarea
-                        id="tpl-triggers"
-                        rows={3}
-                        aria-invalid={bad('tpl-triggers')}
-                        value={triggers}
-                        onChange={(e) => setTriggers(e.target.value)}
-                        className={cn(areaCls, 'font-mono')}
-                      />
-                    </Field>
+                    <div className="flex items-center gap-1.5 text-sm font-semibold">
+                      Điều kiện cần chuyên gia
+                      <HelpTip label="Điều kiện cần chuyên gia">
+                        Khi số liệu người dùng nhập khớp một điều kiện, hồ sơ
+                        hiện thông báo của điều kiện đó và gợi ý để chuyên gia
+                        rà soát. Giá trị không phải số được so sánh như chữ, chỉ
+                        dùng với “bằng” hoặc “khác”.
+                      </HelpTip>
+                    </div>
+                    <div id="tpl-triggers" className="mt-2 space-y-2">
+                      {triggers.map((t, i) => {
+                        const set = (patch: Partial<Trigger>) =>
+                          setTriggers((all) =>
+                            all.map((x) =>
+                              x.key === t.key ? { ...x, ...patch } : x
+                            )
+                          )
+                        const invalid = tried && !toCondition(t, fieldIds)
+                        return (
+                          <div
+                            key={t.key}
+                            className="flex flex-wrap items-center gap-2"
+                          >
+                            <PageSelect
+                              label={`Trường của điều kiện ${i + 1}`}
+                              value={fieldIds.has(t.field) ? t.field : ''}
+                              onChange={(v) => set({ field: v })}
+                              options={fieldOptions}
+                              placeholder="Chọn trường"
+                              invalid={invalid && !fieldIds.has(t.field)}
+                              className="min-w-48 flex-1"
+                            />
+                            <PageSelect
+                              label={`Phép so sánh của điều kiện ${i + 1}`}
+                              value={t.op}
+                              onChange={(v) => set({ op: v })}
+                              options={OPERATORS}
+                              className="w-40"
+                            />
+                            <input
+                              aria-label={`Giá trị của điều kiện ${i + 1}`}
+                              aria-invalid={invalid}
+                              value={t.value}
+                              onChange={(e) => set({ value: e.target.value })}
+                              placeholder="vd. 0 hoặc Có"
+                              className={cn(inputCls, 'w-32')}
+                            />
+                            <input
+                              aria-label={`Thông báo của điều kiện ${i + 1}`}
+                              aria-invalid={tried && !t.message.trim()}
+                              value={t.message}
+                              onChange={(e) => set({ message: e.target.value })}
+                              placeholder="Thông báo cho người dùng"
+                              maxLength={500}
+                              className={cn(inputCls, 'min-w-56 flex-[2]')}
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setTriggers((all) =>
+                                  all.filter((x) => x.key !== t.key)
+                                )
+                              }
+                              aria-label={`Xóa điều kiện ${i + 1}`}
+                              className={cn(iconBtn, 'hover:text-danger')}
+                            >
+                              <Trash2 size={16} aria-hidden="true" />
+                            </button>
+                          </div>
+                        )
+                      })}
+                      <button
+                        type="button"
+                        disabled={!fieldOptions.length}
+                        onClick={() =>
+                          setTriggers((all) => [
+                            ...all,
+                            {
+                              key: Math.max(0, ...all.map((x) => x.key)) + 1,
+                              field: '',
+                              op: '>',
+                              value: '',
+                              message: '',
+                            },
+                          ])
+                        }
+                        className="btn btn-ghost h-9 px-3 text-sm"
+                      >
+                        <Plus size={16} aria-hidden="true" />
+                        Thêm điều kiện
+                      </button>
+                    </div>
                   </div>
                 </div>
               </section>
@@ -1447,38 +1535,12 @@ export default function KnowledgeTemplateNewPage() {
                   </div>
                 </section>
               )}
-
-              {tried && issues.length > 0 && (
-                <div role="alert" className="text-danger text-sm">
-                  <p className="font-semibold">
-                    Chưa lưu được, còn {issues.length} mục cần sửa:
-                  </p>
-                  <ul className="mt-1 list-disc pl-5">
-                    {issues.map((issue) => (
-                      <li key={`${issue.target}:${issue.field ?? ''}`}>
-                        <button
-                          type="button"
-                          onClick={() => focusIssue(issue)}
-                          className="text-left underline underline-offset-2"
-                        >
-                          {issue.message}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {error && (
-                <p role="alert" className="text-danger text-sm">
-                  {error}
-                </p>
-              )}
             </>
           )}
         </form>
         {showEditor && (
-          // Pins to the top of the window on wide screens so saving is always in reach
-          <aside className="lg:sticky lg:top-6">
+          // Pins below the sticky app header (96px, as on the template page) so saving is always in reach
+          <aside className="lg:sticky lg:top-24 lg:max-h-[calc(100svh-7rem)] lg:overflow-y-auto">
             <section className="paper space-y-2 p-4">
               <button
                 type="button"
@@ -1520,6 +1582,31 @@ export default function KnowledgeTemplateNewPage() {
               >
                 Hủy
               </Link>
+              {tried && issues.length > 0 && (
+                <div role="alert" className="text-danger text-sm">
+                  <p className="font-semibold">
+                    Chưa lưu được, còn {issues.length} mục cần sửa:
+                  </p>
+                  <ul className="mt-1 list-disc pl-5">
+                    {issues.map((issue) => (
+                      <li key={`${issue.target}:${issue.field ?? ''}`}>
+                        <button
+                          type="button"
+                          onClick={() => focusIssue(issue)}
+                          className="text-left underline underline-offset-2"
+                        >
+                          {issue.message}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {error && (
+                <p role="alert" className="text-danger text-sm">
+                  {error}
+                </p>
+              )}
             </section>
           </aside>
         )}
