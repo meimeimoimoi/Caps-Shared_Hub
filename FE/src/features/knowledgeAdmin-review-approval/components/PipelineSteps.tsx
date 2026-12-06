@@ -1,6 +1,6 @@
 import {
   BadgeCheck,
-  ChevronRight,
+  Check,
   Database,
   Inbox,
   ListChecks,
@@ -22,12 +22,12 @@ const ICON: Record<PipelineStage, LucideIcon> = {
 
 interface PipelineStepsProps {
   summary?: PipelineSummary
-  /** 'failed' = đang xem văn bản lỗi, không bước nào được chọn */
+  /** No pipeline stage is selected while viewing failed documents. */
   selected: QueueFilter
   onSelect: (stage: PipelineStage) => void
 }
 
-/** Số đếm + ghi chú của một bước; alert = chip cảnh báo (vd. index lỗi) */
+/** Counts match the documents in each stage; failures are included in indexing. */
 function stat(stage: PipelineStage, s: PipelineSummary) {
   switch (stage) {
     case 'collect':
@@ -43,9 +43,9 @@ function stat(stage: PipelineStage, s: PipelineSummary) {
         note: `${s.collectedThisMonth} mới trong tháng ${new Date().getMonth() + 1}`,
       }
     case 'parse':
-      return { count: s.parsing, note: 'đang xử lý' }
+      return { count: s.parsing, note: 'Đang xử lý' }
     case 'review':
-      return { count: s.pending, note: 'cần bạn rà soát' }
+      return { count: s.pending, note: 'Cần bạn rà soát' }
     case 'index':
       return {
         count: s.indexing + s.indexFailed,
@@ -57,8 +57,7 @@ function stat(stage: PipelineStage, s: PipelineSummary) {
   }
 }
 
-/* Dải 5 bước quy trình kho tri thức; mỗi ô là nút lọc bảng văn bản bên dưới.
- * Ô đang chọn tô màu accent (cam) của SHFT. */
+/** Stage filters share a calm surface; selection stays distinct from status color. */
 export function PipelineSteps({
   summary,
   selected,
@@ -68,71 +67,78 @@ export function PipelineSteps({
     <div
       role="group"
       aria-label="Lọc theo bước quy trình"
-      className="paper grid grid-cols-2 gap-1.5 p-1.5 sm:grid-cols-3 lg:grid-cols-5"
+      className="paper grid grid-cols-1 gap-2 p-2 shadow-none sm:grid-cols-2 xl:grid-cols-5"
     >
-      {PIPELINE.map(({ key, label }, i) => {
-        const s = summary && stat(key, summary)
+      {PIPELINE.map(({ key, label }) => {
+        const value = summary && stat(key, summary)
         const active = key === selected
         const Icon = ICON[key]
+        const iconTone =
+          key === 'review'
+            ? 'text-warning bg-warning-soft'
+            : key === 'indexed'
+              ? 'text-success bg-success-soft'
+              : key === 'parse' || key === 'index'
+                ? 'text-info bg-info-soft'
+                : 'text-fg-muted bg-sunken'
         return (
           <button
             key={key}
             type="button"
             aria-pressed={active}
+            aria-busy={!summary}
             onClick={() => onSelect(key)}
             className={cn(
-              'rounded-control relative flex min-h-32 flex-col items-start p-4 text-left transition-[background-color,transform] duration-[var(--motion-feedback)] ease-out active:scale-[0.98] motion-reduce:transition-none',
-              active ? 'bg-accent text-on-accent' : 'hover:bg-desk-2 text-fg'
+              'rounded-control focus-visible:outline-accent flex min-w-0 flex-col gap-3 border p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none',
+              active
+                ? 'border-accent/30 bg-accent-soft/50'
+                : 'hover:border-border-subtle hover:bg-sunken/60 border-transparent'
             )}
           >
-            <span
-              className={cn(
-                'flex items-center gap-2 text-sm',
-                active ? 'text-on-accent/80' : 'text-fg-muted'
-              )}
-            >
-              <Icon size={16} aria-hidden="true" />
-              {label}
-            </span>
-
-            {s ? (
+            <span className="flex w-full items-center gap-2">
               <span
                 className={cn(
-                  'num mt-auto pt-4 text-3xl leading-none font-semibold tracking-tight',
-                  !active && 'text-fg-strong'
+                  'rounded-control inline-flex size-7 shrink-0 items-center justify-center',
+                  iconTone
                 )}
               >
-                {s.count}
+                <Icon size={16} aria-hidden="true" />
+              </span>
+              <span
+                className={cn(
+                  'min-w-0 flex-1 text-sm font-medium',
+                  active ? 'text-accent-text' : 'text-fg-strong'
+                )}
+              >
+                {label}
+              </span>
+              {active && (
+                <Check
+                  size={15}
+                  className="text-accent-text shrink-0"
+                  aria-hidden="true"
+                />
+              )}
+            </span>
+            {value ? (
+              <span className="num text-fg-strong text-2xl leading-none font-semibold">
+                {value.count}
               </span>
             ) : (
-              // Giữ chỗ con số khi đang tải
               <span
                 aria-hidden="true"
-                className="bg-border-subtle mt-auto h-7 w-12 animate-pulse rounded motion-reduce:animate-none"
+                className="bg-border-subtle h-6 w-12 animate-pulse rounded motion-reduce:animate-none"
               />
             )}
-
-            <span className="text-caption mt-2 flex flex-wrap items-center gap-1.5">
-              <span className={active ? 'text-on-accent/80' : 'text-fg-muted'}>
-                {s?.note}
-              </span>
-              {s?.alert && (
-                <span className="bg-warning-soft text-warning inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-semibold">
+            <span className="mt-auto flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+              <span className="text-fg-muted">{value?.note}</span>
+              {value?.alert && (
+                <span className="bg-danger-soft text-danger rounded-control inline-flex items-center gap-1 px-2 py-1 font-medium whitespace-nowrap">
                   <TriangleAlert size={12} aria-hidden="true" />
-                  {s.alert}
+                  {value.alert}
                 </span>
               )}
             </span>
-
-            {/* Mũi tên nối sang bước kế, chỉ khi 5 bước nằm trên một hàng */}
-            {i < PIPELINE.length - 1 && (
-              <span
-                aria-hidden="true"
-                className="bg-paper border-border text-fg-muted absolute top-1/2 -right-3.25 z-10 hidden size-5 -translate-y-1/2 place-items-center rounded-full border lg:grid"
-              >
-                <ChevronRight size={12} />
-              </span>
-            )}
           </button>
         )
       })}

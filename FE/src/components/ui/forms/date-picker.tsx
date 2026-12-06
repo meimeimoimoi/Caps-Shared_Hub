@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react'
+import { useFloatingControl } from '@/hooks/useFloatingControl'
 import { formControlClassName } from './form-control'
 import { useTranslation } from 'react-i18next'
 import { isLanguage, locales } from '@/lib/i18n/language'
@@ -25,6 +26,8 @@ export function DatePicker({
   name = 'birth',
   errorId = 'error-birth',
   inline = false,
+  initialDate,
+  floating = false,
 }: {
   value: string
   onChange: (value: string) => void
@@ -34,6 +37,8 @@ export function DatePicker({
   max?: string | null
   name?: string
   errorId?: string
+  floating?: boolean
+  initialDate?: string
   inline?: boolean
 }) {
   const { t, i18n } = useTranslation('common')
@@ -65,6 +70,7 @@ export function DatePicker({
   const [open, setOpen] = useState(false)
   const popupMotion = useMotion({ preset: 'popover', disabled: !open, replayKey: open ? 1 : 0 })
   const [view, setView] = useState<'days' | 'months' | 'years'>('days')
+  useFloatingControl(trigger, popupMotion, open, floating, false, view)
   const [cursor, setCursor] = useState(today)
   const year = cursor.getFullYear()
   const month = cursor.getMonth()
@@ -94,7 +100,7 @@ export function DatePicker({
       root.current?.querySelector<HTMLButtonElement>(
         '[data-calendar-cell]:not(:disabled)'
       )
-    target?.focus()
+    target?.focus({ preventScroll: true })
     return () => document.removeEventListener('pointerdown', dismiss)
   }, [open, view])
 
@@ -166,6 +172,8 @@ export function DatePicker({
             clampMonth(
               value
                 ? new Date(`${value}T00:00:00`)
+                : initialDate
+                  ? new Date(`${initialDate}T00:00:00`)
                 : min
                   ? minDate
                   : new Date(today.getFullYear() - 25, today.getMonth(), 1)
@@ -192,12 +200,13 @@ export function DatePicker({
       </button>
       {open && (
         <div
+          popover={floating ? 'manual' : undefined}
           id={popupId}
           ref={popupMotion}
           data-date-picker-panel
           role="dialog"
           aria-label={t('calendar.chooseDate')}
-          className={`${inline ? 'border-border-subtle mt-2 border' : 'absolute top-[calc(100%+8px)] left-0 z-50 shadow-overlay'} text-ex-ink [&_button:focus-visible]:outline-ex-accent w-[308px] max-w-[min(100%,calc(100vw-40px))] rounded-[14px] bg-surface p-3.5 text-[13px] tabular-nums [&_button]:inline-flex [&_button]:cursor-pointer [&_button]:items-center [&_button]:justify-center [&_button]:rounded-[7px] [&_button]:border-0 [&_button]:font-[inherit] [&_button]:leading-none [&_button]:transition-colors [&_button]:duration-[var(--motion-feedback)] [&_button]:ease-[var(--motion-ease-enter)] motion-reduce:[&_button]:transition-none [&_button:disabled]:cursor-default [&_button:disabled]:opacity-35 [&_button:enabled:hover]:bg-surface-muted [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2`}
+          className={`${floating ? 'border border-border-subtle' : ''} ${inline ? 'border-border-subtle mt-2 border' : 'absolute top-[calc(100%+8px)] left-0 z-50 shadow-overlay'} text-ex-ink [&_button:focus-visible]:outline-ex-accent w-[308px] max-w-[min(100%,calc(100vw-40px))] rounded-[14px] bg-surface p-3.5 text-[13px] tabular-nums [&_button]:inline-flex [&_button]:cursor-pointer [&_button]:items-center [&_button]:justify-center [&_button]:rounded-[7px] [&_button]:border-0 [&_button]:font-[inherit] [&_button]:leading-none [&_button]:transition-colors [&_button]:duration-[var(--motion-feedback)] [&_button]:ease-[var(--motion-ease-enter)] motion-reduce:[&_button]:transition-none [&_button:disabled]:cursor-default [&_button:disabled]:opacity-35 [&_button:enabled:hover]:bg-surface-muted [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2`}
         >
           <div className="mb-3 flex items-center justify-between gap-1">
             <button

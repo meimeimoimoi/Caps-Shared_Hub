@@ -5,14 +5,17 @@ export const PIPELINE = [
   { key: 'collect', label: 'Thu thập', heading: 'Văn bản đã thu thập' },
   { key: 'parse', label: 'Bóc tách', heading: 'Đang bóc tách' },
   { key: 'review', label: 'Chờ duyệt', heading: 'Chờ bạn rà soát' },
-  { key: 'index', label: 'Index', heading: 'Đang index' },
-  { key: 'indexed', label: 'Đã index', heading: 'Đã index' },
+  { key: 'index', label: 'Lập chỉ mục', heading: 'Đang lập chỉ mục' },
+  { key: 'indexed', label: 'Đã lập chỉ mục', heading: 'Đã lập chỉ mục' },
 ] as const
 export type PipelineStage = (typeof PIPELINE)[number]['key']
 /** Bộ lọc bảng hàng đợi: 1 bước quy trình, hoặc 'failed' = văn bản lỗi ở bất kỳ bước nào */
 export type QueueFilter = PipelineStage | 'failed'
 
-export const SOURCE_LABEL = { UPLOAD: 'Tải lên', CRAWL: 'Crawl' } as const
+export const SOURCE_LABEL = {
+  UPLOAD: 'Tải lên',
+  CRAWL: 'Thu thập tự động',
+} as const
 
 export const CHANGE_LABEL = {
   MODIFIED: 'Sửa',
@@ -35,14 +38,14 @@ export const CROSSCHECK = {
   },
   CONTENT: {
     label: 'Nội dung',
-    hint: 'Không mất chữ, lỗi ký tự, lẫn header/footer',
+    hint: 'Không mất chữ, lỗi ký tự, lẫn đầu trang hoặc chân trang',
   },
   FIGURES: {
     label: 'Số liệu quan trọng',
     hint: 'Thuế suất, tỷ lệ, thời hạn khớp bản gốc',
   },
   METADATA: {
-    label: 'Metadata',
+    label: 'Thông tin văn bản',
     hint: 'Số hiệu, loại, ngày ban hành, hiệu lực',
   },
   RELATIONS: {
@@ -98,9 +101,9 @@ export const REVIEW_SLA_DAYS = 7
 /** Every ingestion status, for the store filter and rows past the pipeline */
 export const STORE_STATUS: Record<string, string> = {
   PENDING: 'Chờ duyệt',
-  APPROVED: 'Đang index',
-  INDEX_FAILED: 'Index lỗi',
-  INDEXED: 'Đã index',
+  APPROVED: 'Đang lập chỉ mục',
+  INDEX_FAILED: 'Lỗi lập chỉ mục',
+  INDEXED: 'Đã lập chỉ mục',
   REJECTED: 'Từ chối',
   EXPIRED: 'Hết hiệu lực',
   REVOKED: 'Bị thu hồi',

@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { FileText, Info, Upload, X } from 'lucide-react'
+import { FileText, Upload, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Modal } from '@/components/ui/feedback/modal'
 import { MetaFields } from './MetaFields'
 import type { UploadMeta } from '../types'
@@ -27,7 +28,7 @@ const emptyMeta: UploadMeta = {
   effectiveAt: '',
 }
 
-/* Dialog "Tải văn bản lên": 1 file + thông tin văn bản; báo lỗi qua onUpload reject */
+/** Upload one original document with its required metadata. */
 export function UploadDialog({ onClose, onUpload }: UploadDialogProps) {
   const [file, setFile] = useState<File | null>(null)
   const [meta, setMeta] = useState(emptyMeta)
@@ -36,12 +37,12 @@ export function UploadDialog({ onClose, onUpload }: UploadDialogProps) {
   const [dragging, setDragging] = useState(false)
   const uploading = progress !== null
 
-  // Kéo thả bỏ qua `accept` của input nên kiểm tra đuôi file tại đây
+  // Drag and drop bypasses the file input accept filter.
   const pick = (f?: File) => {
     if (!f) return
     if (!/\.(pdf|docx)$/i.test(f.name))
       return setError('Chỉ nhận PDF hoặc DOCX.')
-    if (f.size > MAX_BYTES) return setError('File lớn hơn 20 MB.')
+    if (f.size > MAX_BYTES) return setError('Tài liệu vượt quá 20 MB.')
     setError(null)
     setFile(f)
   }
@@ -49,10 +50,28 @@ export function UploadDialog({ onClose, onUpload }: UploadDialogProps) {
   return (
     <Modal
       title="Tải văn bản lên"
+      size="lg"
+      bodyClassName="max-h-[calc(100dvh-9rem)] overscroll-contain"
+      preventClose={uploading}
+      titleAddon={
+        <HelpTip label="Hướng dẫn tải văn bản">
+          Chọn bản gốc PDF hoặc DOCX, tối đa 20 MB; ưu tiên nguồn vbpl.vn. Hệ
+          thống kiểm tra trùng phiên bản, bóc tách nội dung rồi đưa vào hàng đợi
+          duyệt. Văn bản chỉ được dùng để tra cứu sau khi được duyệt và lập chỉ
+          mục.
+        </HelpTip>
+      }
       onClose={onClose}
-      // `required` trên các ô nhập đã chặn submit khi thiếu
+      // Custom controls require explicit validation before submitting.
       onSubmit={() => {
-        if (!file) return setError('Chọn một file để tải lên.')
+        if (uploading) return
+        if (!file) return setError('Chọn một tài liệu để tải lên.')
+        if (!meta.docType || !meta.issuedAt || !meta.effectiveAt)
+          return setError(
+            'Vui lòng chọn loại văn bản, ngày ban hành và ngày hiệu lực.'
+          )
+        if (meta.effectiveAt < meta.issuedAt)
+          return setError('Ngày hiệu lực không được trước ngày ban hành.')
         setProgress(0)
         onUpload(file, meta, setProgress)
           .then(onClose)
@@ -66,6 +85,7 @@ export function UploadDialog({ onClose, onUpload }: UploadDialogProps) {
           <button
             type="button"
             onClick={onClose}
+            disabled={uploading}
             className="btn btn-press btn-secondary"
           >
             Hủy
@@ -80,11 +100,7 @@ export function UploadDialog({ onClose, onUpload }: UploadDialogProps) {
         </>
       }
     >
-      <p className="text-fg-muted -mt-1 text-sm">
-        PDF hoặc DOCX gốc, ưu tiên tải từ vbpl.vn.
-      </p>
-
-      <fieldset disabled={uploading} className="mt-4 space-y-4">
+      <fieldset disabled={uploading} className="mt-6 space-y-5">
         {file ? (
           <div className="border-border rounded-control flex items-center gap-3 border p-3 text-sm">
             <FileText size={18} aria-hidden="true" className="shrink-0" />
@@ -112,19 +128,19 @@ export function UploadDialog({ onClose, onUpload }: UploadDialogProps) {
             <button
               type="button"
               onClick={() => setFile(null)}
-              aria-label={`Bỏ file ${file.name}`}
+              aria-label={`Bỏ tài liệu ${file.name}`}
               className="btn btn-ghost px-2"
             >
               <X size={16} aria-hidden="true" />
             </button>
           </div>
         ) : (
-          <div
+          <label
             onDragOver={(e) => {
               e.preventDefault()
               setDragging(true)
             }}
-            // Chỉ tắt khi thật sự rời vùng thả, không phải khi đi qua phần tử con
+            // Ignore drag events between descendants of the drop zone.
             onDragLeave={(e) => {
               if (!e.currentTarget.contains(e.relatedTarget as Node | null))
                 setDragging(false)
@@ -135,28 +151,27 @@ export function UploadDialog({ onClose, onUpload }: UploadDialogProps) {
               pick(e.dataTransfer.files[0])
             }}
             className={cn(
-              'rounded-control flex flex-wrap items-center gap-3 border border-dashed p-4 text-sm',
-              dragging
-                ? 'border-accent bg-accent-soft'
-                : 'border-border-control'
+              'rounded-surface bg-accent-soft/40 hover:bg-accent-soft text-accent-text border-accent/30 focus-within:outline-accent flex min-h-36 cursor-pointer flex-col items-center justify-center gap-3 border p-5 text-center text-sm transition-colors focus-within:outline-2 focus-within:outline-offset-2',
+              dragging ? 'border-accent bg-accent-soft' : 'border-accent/30'
             )}
           >
-            <label className="btn btn-press btn-secondary cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-(--focus-ring)">
-              <Upload size={16} aria-hidden="true" />
-              Chọn file
-              <input
-                type="file"
-                accept={ACCEPT}
-                className="sr-only"
-                onChange={(e) => pick(e.target.files?.[0])}
-              />
-            </label>
-            <span className="text-fg-muted">
-              hoặc kéo thả file vào đây
-              <br />
+            <Upload size={28} strokeWidth={1.75} aria-hidden="true" />
+            <span className="font-semibold">
+              {dragging
+                ? 'Thả tài liệu để chọn'
+                : 'Chọn hoặc kéo thả tài liệu vào đây'}
+            </span>
+            <span className="text-fg-muted text-caption">
               PDF, DOCX · tối đa 20 MB
             </span>
-          </div>
+            <input
+              type="file"
+              accept={ACCEPT}
+              aria-label="Chọn tài liệu PDF hoặc DOCX"
+              className="sr-only"
+              onChange={(event) => pick(event.target.files?.[0])}
+            />
+          </label>
         )}
         {error && (
           <p role="alert" className="text-danger text-sm">
@@ -165,18 +180,6 @@ export function UploadDialog({ onClose, onUpload }: UploadDialogProps) {
         )}
 
         <MetaFields value={meta} onChange={setMeta} />
-
-        <div className="bg-sunken rounded-surface flex gap-2 p-3 text-sm">
-          <Info size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
-          <div>
-            <p className="text-fg-strong font-semibold">Sau khi tải lên</p>
-            <p className="text-fg-muted">
-              Hệ thống kiểm tra trùng phiên bản rồi bóc tách sang Chương, Điều,
-              Khoản, Điểm. Văn bản vào hàng đợi Chờ duyệt; AI/RAG chưa dùng cho
-              tới khi được duyệt và index.
-            </p>
-          </div>
-        </div>
       </fieldset>
     </Modal>
   )

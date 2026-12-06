@@ -1,19 +1,20 @@
-import { TriangleAlert } from 'lucide-react'
+import { Check, TriangleAlert } from 'lucide-react'
+import { StatusBadge } from '@/components/ui/display/status-badge'
 import { cn } from '@/lib/utils'
 import { UNIT_STATUS } from '../constants'
 import type { ReviewArticle } from '../types'
 
 interface ArticleContentProps {
   article: ReviewArticle
-  /** Đang sửa đoạn: mỗi đơn vị thành textarea */
+  /** Render editable text for each unit. */
   editing?: boolean
   edits?: Record<string, string>
   onEdit?: (unitId: string, text: string) => void
-  /** Bỏ trống = chỉ đọc, không hiện nút đánh dấu */
+  /** Omit for read-only content without review actions. */
   onMarkReviewed?: (unitId: string) => void
 }
 
-/* Nội dung một Điều: tiêu đề, Khoản, Điểm kèm trạng thái rà soát */
+/** Article text, units and their review status. */
 export function ArticleContent({
   article,
   editing = false,
@@ -31,29 +32,42 @@ export function ArticleContent({
         <div
           key={u.id}
           className={cn(
-            u.status === 'AUTO' && 'para-ai',
-            u.status === 'WARNING' && 'para-check'
+            onMarkReviewed
+              ? 'border-border-subtle rounded-control border p-4'
+              : u.status === 'AUTO'
+                ? 'para-ai'
+                : u.status === 'WARNING'
+                  ? 'para-check'
+                  : undefined
           )}
         >
-          <p className="text-caption">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="text-fg-strong font-semibold">{u.label}</span>
-            <span className="text-fg-muted">
-              {' '}
-              · {UNIT_STATUS[u.status].short}
-            </span>
-          </p>
+            <StatusBadge
+              status={{
+                label: UNIT_STATUS[u.status].short,
+                tone:
+                  u.status === 'REVIEWED'
+                    ? 'success'
+                    : u.status === 'WARNING'
+                      ? 'warning'
+                      : 'info',
+              }}
+              className="text-xs"
+            />
+          </div>
           {editing ? (
             <textarea
               aria-label={`Nội dung ${u.label}`}
               rows={u.heading ? 2 : 3}
               value={edits[u.id] ?? u.text}
               onChange={(e) => onEdit?.(u.id, e.target.value)}
-              className="border-border-control rounded-control shadow-control bg-paper mt-1 w-full resize-y border px-3 py-2 text-base"
+              className="border-border-subtle rounded-control bg-paper focus:border-accent focus-visible:ring-accent/20 mt-3 w-full resize-y border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
             />
           ) : (
             <p
               className={cn(
-                'mt-1',
+                'mt-3 leading-relaxed break-words',
                 u.heading ? 'text-fg-strong text-lg font-semibold' : 'text-base'
               )}
             >
@@ -74,8 +88,9 @@ export function ArticleContent({
             <button
               type="button"
               onClick={() => onMarkReviewed(u.id)}
-              className="text-fg-strong mt-2 text-sm underline underline-offset-4"
+              className="text-accent-text hover:bg-accent/10 focus-visible:outline-accent rounded-control mt-3 inline-flex min-h-11 items-center gap-1.5 px-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
             >
+              <Check size={15} aria-hidden="true" />
               {u.status === 'WARNING'
                 ? 'Đã kiểm tra, khớp bản gốc'
                 : 'Đánh dấu đã rà soát'}

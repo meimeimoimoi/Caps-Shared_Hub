@@ -1,12 +1,27 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { CircleX, Upload } from 'lucide-react'
+import {
+  ArrowRight,
+  BadgeCheck,
+  CircleCheck,
+  CircleX,
+  Database,
+  Inbox,
+  ListChecks,
+  ScanLine,
+  Search,
+  Upload,
+} from 'lucide-react'
+import { Pagination } from '@/components/ui/navigation/pagination'
+import { usePagination } from '@/hooks/usePagination'
 import { useNavToast } from '@/hooks/useNavToast'
 import { Toast } from '@/components/ui/feedback/toast'
 import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
 import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
+import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { DocumentsTable } from '../../features/knowledgeAdmin-review-approval/components/DocumentsTable'
 import { FailureDrawer } from '../../features/knowledgeAdmin-review-approval/components/FailureDrawer'
@@ -19,6 +34,14 @@ import {
 import { useReviewQueue } from '../../features/knowledgeAdmin-review-approval/hooks/useReviewQueue'
 
 const FILTERS = [...PIPELINE.map((p) => p.key), 'failed'] as const
+const EMPTY_STAGE = {
+  collect: { title: 'Chưa có văn bản được thu thập', icon: Inbox },
+  parse: { title: 'Không có văn bản đang bóc tách', icon: ScanLine },
+  review: { title: 'Chưa có văn bản chờ duyệt', icon: ListChecks },
+  index: { title: 'Chưa có văn bản chờ lập chỉ mục', icon: Database },
+  indexed: { title: 'Chưa có văn bản được lập chỉ mục', icon: BadgeCheck },
+  failed: { title: 'Không có văn bản lỗi cần xử lý', icon: CircleCheck },
+} as const
 
 export default function KnowledgeQueuePage() {
   const { t } = useTranslation('knowledge')
@@ -32,6 +55,26 @@ export default function KnowledgeQueuePage() {
     setParams(s === 'review' ? {} : { stage: s })
 
   const queue = useReviewQueue(stage)
+  const [source, setSource] = useState('')
+  const [warnings, setWarnings] = useState('')
+  const filteredRows = queue.rows.filter(
+    (document) =>
+      (!source || document.source === source) &&
+      (!warnings ||
+        (warnings === 'warning'
+          ? document.parseWarnings > 0
+          : document.parseWarnings === 0))
+  )
+  const paged = usePagination(
+    filteredRows,
+    JSON.stringify([stage, queue.query.trim(), source, warnings])
+  )
+  const hasFilters = Boolean(queue.query.trim() || source || warnings)
+  const clearFilters = () => {
+    queue.setQuery('')
+    setSource('')
+    setWarnings('')
+  }
   const navigate = useNavigate()
   const nav = useKnowledgeNav()
   const [uploadOpen, setUploadOpen] = useState(false)
@@ -43,6 +86,8 @@ export default function KnowledgeQueuePage() {
     (queue.summary?.indexFailed ?? 0) + (queue.summary?.parseFailed ?? 0)
   const failed = stage === 'failed'
   const openDoc = queue.rows.find((d) => d.id === openId)
+  const EmptyIcon = hasFilters ? Search : EMPTY_STAGE[stage].icon
+  const needsReview = stage === 'index' || stage === 'indexed' || failed
 
   return (
     <KnowledgeLayout
@@ -66,12 +111,10 @@ export default function KnowledgeQueuePage() {
           'Hàng đợi duyệt'
         )
       }
-      search={queue.query}
-      onSearchChange={queue.setQuery}
     >
       <PageHeader
         title="Hàng đợi duyệt"
-        help="Văn bản chỉ được AI/RAG truy vấn sau khi bạn duyệt và index thành công. Bấm một bước để xem văn bản đang ở đó."
+        help="Văn bản chỉ được AI/RAG truy vấn sau khi bạn duyệt và lập chỉ mục thành công. Bấm một bước để xem văn bản đang ở đó."
         actions={
           <>
             {/* Lối vào lại trang kết quả; trước đây chỉ tới được ngay sau khi tải lên */}
@@ -101,97 +144,184 @@ export default function KnowledgeQueuePage() {
         />
       </div>
 
-      {/* Đậm hơn danger-soft (~7%) một bậc: 16% màu danger trên nền giấy; chữ xám vẫn 5.4:1 (sáng) / 5.7:1 (tối) */}
       {failedCount > 0 && !failed && (
-        <div className="rounded-surface mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 bg-[color-mix(in_oklab,var(--color-danger)_16%,var(--color-paper))] px-4 py-3 text-sm">
-          <CircleX
-            size={16}
-            aria-hidden="true"
-            className="text-danger shrink-0"
-          />
-          <span className="text-fg-strong font-semibold">
-            <span className="num">{failedCount}</span> văn bản lỗi cần xử lý
+        <div className="border-danger/20 bg-paper rounded-surface mt-3 flex flex-wrap items-center gap-3 border px-4 py-2 text-sm">
+          <span className="bg-danger-soft text-danger rounded-control inline-flex size-8 shrink-0 items-center justify-center">
+            <CircleX size={17} aria-hidden="true" />
           </span>
-          <span className="text-fg-muted">
-            AI/RAG chưa dùng được các văn bản này.
-          </span>
+          <div className="flex flex-1 items-center gap-1.5">
+            <span className="text-fg-strong font-semibold">
+              <span className="num">{failedCount}</span> văn bản cần xử lý lỗi
+            </span>
+            <HelpTip label="Về văn bản lỗi">
+              Các văn bản bị lỗi bóc tách hoặc lập chỉ mục chưa thể được AI/RAG
+              sử dụng. Mở danh sách lỗi để xem nguyên nhân và thử xử lý lại.
+            </HelpTip>
+          </div>
           <button
             type="button"
             onClick={() => setStage('failed')}
-            className="text-fg-strong ml-auto font-semibold underline underline-offset-4"
+            className="text-danger hover:bg-danger-soft focus-visible:outline-danger rounded-control inline-flex min-h-11 items-center justify-center gap-2 px-3 font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            Xem văn bản lỗi
+            Xem văn bản lỗi <ArrowRight size={16} aria-hidden="true" />
           </button>
         </div>
       )}
 
-      <h2 className="text-h2 mt-12">
-        {failed
-          ? 'Văn bản lỗi'
-          : PIPELINE.find((p) => p.key === stage)?.heading}
-      </h2>
+      <div className="mt-12 flex items-center gap-2">
+        <h2 className="text-h2">
+          {failed
+            ? 'Văn bản lỗi'
+            : PIPELINE.find((p) => p.key === stage)?.heading}
+        </h2>
+        <HelpTip label="Về danh sách văn bản">
+          {queue.isLoading
+            ? 'Đang tải danh sách văn bản.'
+            : `${filteredRows.length} văn bản${hasFilters ? ` khớp bộ lọc trên tổng số ${queue.total} văn bản` : ''}.`}{' '}
+          Danh sách được sắp xếp theo thời gian vào hàng đợi, cũ nhất trước.
+        </HelpTip>
+      </div>
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <label className="relative min-w-60 flex-1">
+          <span className="sr-only">Tìm văn bản trong hàng đợi</span>
+          <Search
+            size={18}
+            aria-hidden="true"
+            className="text-fg-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+          />
+          <input
+            type="search"
+            value={queue.query}
+            onChange={(event) => queue.setQuery(event.target.value)}
+            placeholder="Tìm theo tên hoặc số hiệu văn bản"
+            className="border-fg-muted/30 hover:border-fg-muted/60 focus:border-accent rounded-control bg-paper focus-visible:ring-accent/20 h-11 w-full border pr-3 pl-10 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          />
+        </label>
+        <CustomSelect
+          label="Nguồn tài liệu"
+          value={source}
+          onChange={setSource}
+          options={[
+            { value: '', label: 'Tất cả nguồn' },
+            { value: 'UPLOAD', label: 'Tải lên' },
+            { value: 'CRAWL', label: 'Thu thập tự động' },
+          ]}
+          className="w-full sm:w-48 [&>span:first-child]:sr-only"
+          triggerClassName="rounded-control bg-paper border-fg-muted/30 hover:border-fg-muted/60 text-sm font-normal"
+        />
+        <CustomSelect
+          label="Cảnh báo bóc tách"
+          value={warnings}
+          onChange={setWarnings}
+          options={[
+            { value: '', label: 'Tất cả cảnh báo' },
+            { value: 'warning', label: 'Cần kiểm tra' },
+            { value: 'none', label: 'Không có cảnh báo' },
+          ]}
+          className="w-full sm:w-52 [&>span:first-child]:sr-only"
+          triggerClassName="rounded-control bg-paper border-fg-muted/30 hover:border-fg-muted/60 text-sm font-normal"
+        />
+        {hasFilters && (
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="btn btn-secondary"
+          >
+            Xóa bộ lọc
+          </button>
+        )}
+      </div>
       <DocumentsTable
-        rows={queue.rows}
-        // Tab Thu thập gồm văn bản ở mọi bước: hiện cột trạng thái để biết văn bản nào đang chờ duyệt
+        rows={paged.rows}
+        queueView
+        caption={false}
+        // Collection includes all stages; show each document status.
         showStage={failed || stage === 'collect'}
-        // Văn bản lỗi: mở ngăn kéo chi tiết lỗi thay vì chuyển trang
+        // Failed documents open the failure drawer.
         onOpen={failed ? (d) => setOpenId(d.id) : undefined}
         onApprove={(d) =>
           queue
             .approve(d.id)
-            .then(() => setToast(`Đã duyệt và index ${d.number}`))
+            .then(() => setToast(`Đã duyệt và lập chỉ mục ${d.number}`))
             .catch((e: Error) => setToast(e.message))
         }
         loading={queue.isLoading}
         empty={
           queue.error?.message ?? (
             <EmptyState
-              title={t(
-                queue.query.trim() && queue.total > 0
-                  ? 'empty.search'
-                  : failed
-                    ? 'empty.failed'
-                    : 'empty.queue'
-              )}
+              title={
+                hasFilters
+                  ? 'Không có văn bản phù hợp với bộ lọc'
+                  : EMPTY_STAGE[stage].title
+              }
+              icon={
+                <span
+                  className={`rounded-surface inline-flex size-12 items-center justify-center ${failed && !hasFilters ? 'bg-success-soft text-success' : 'bg-sunken text-fg-muted'}`}
+                >
+                  <EmptyIcon size={23} strokeWidth={1.75} aria-hidden="true" />
+                </span>
+              }
               actions={
-                queue.query.trim() && queue.total > 0 ? (
+                hasFilters ? (
                   <button
                     type="button"
-                    onClick={() => queue.setQuery('')}
+                    onClick={clearFilters}
                     className="btn btn-secondary"
                   >
-                    {t('actions.clearSearch')}
+                    Xóa bộ lọc
                   </button>
                 ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => setUploadOpen(true)}
-                      className="btn btn-primary"
-                    >
-                      {t('actions.upload')}
-                    </button>
-                    <Link
-                      to="/knowledge/sources"
-                      className="btn btn-secondary no-underline"
-                    >
-                      {t('actions.sources')}
-                    </Link>
-                    {stage !== 'collect' && (
-                      <Link
-                        to="/knowledge/documents"
-                        className="btn btn-secondary no-underline"
+                  <div className="flex flex-col items-center gap-2">
+                    {needsReview ? (
+                      <button
+                        type="button"
+                        onClick={() => setStage('review')}
+                        className="btn btn-press btn-primary"
                       >
-                        {t('actions.allDocuments')}
-                      </Link>
+                        Xem hàng đợi duyệt{' '}
+                        <ArrowRight size={16} aria-hidden="true" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setUploadOpen(true)}
+                        className="btn btn-press btn-primary"
+                      >
+                        <Upload size={16} aria-hidden="true" />
+                        {t('actions.upload')}
+                      </button>
                     )}
-                  </>
+                    <Link
+                      to={
+                        needsReview
+                          ? '/knowledge/documents'
+                          : '/knowledge/sources'
+                      }
+                      className="text-fg-muted hover:text-accent-text focus-visible:outline-accent rounded-control inline-flex min-h-11 items-center gap-1.5 px-3 text-sm font-medium no-underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    >
+                      {needsReview
+                        ? 'Về phiên bản trong kho'
+                        : t('actions.sources')}{' '}
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </Link>
+                  </div>
                 )
               }
             />
           )
         }
       />
+
+      {!queue.isLoading && !queue.error && filteredRows.length > 0 && (
+        <Pagination
+          page={paged.page}
+          pageSize={paged.pageSize}
+          total={paged.total}
+          onPageChange={paged.setPage}
+          onPageSizeChange={paged.setPageSize}
+          label="Phân trang hàng đợi duyệt"
+        />
+      )}
 
       {openDoc?.failure && (
         <FailureDrawer

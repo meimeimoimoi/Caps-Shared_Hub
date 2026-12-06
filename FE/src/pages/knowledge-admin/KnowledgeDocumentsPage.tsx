@@ -1,3 +1,5 @@
+import { Search, Upload } from 'lucide-react'
+import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -18,9 +20,6 @@ import {
 import type { KnowledgeDocument } from '../../features/knowledgeAdmin-review-approval/types'
 import { PageHeader } from '@/components/ui/layout/page-header'
 
-const selectCls =
-  'border-border-control rounded-control shadow-control bg-paper h-control border px-3 text-sm font-normal'
-
 export default function KnowledgeDocumentsPage() {
   const { t } = useTranslation('knowledge')
   const [uploadOpen, setUploadOpen] = useState(false)
@@ -40,52 +39,74 @@ export default function KnowledgeDocumentsPage() {
       {...nav}
       section="documents"
       breadcrumb="Phiên bản trong kho"
-      search={docs.query}
-      onSearchChange={docs.setQuery}
     >
       <PageHeader
         title="Phiên bản trong kho"
-        help="Mỗi lần cào hoặc upload tạo một phiên bản. Theo dõi phiên bản đang ở bước nào (chờ duyệt, đã index, lỗi index). Hiệu lực và quan hệ sửa đổi xem ở Văn bản pháp luật."
+        help={`${total} phiên bản trong danh sách theo trạng thái đã chọn. Mỗi lần thu thập tự động hoặc tải lên tạo một phiên bản. Theo dõi tiến trình duyệt và lập chỉ mục tại đây. Tìm kiếm áp dụng cho trang hiện tại. Xem hiệu lực và quan hệ sửa đổi tại Văn bản pháp luật.`}
+        actions={
+          <button
+            type="button"
+            onClick={() => setUploadOpen(true)}
+            className="btn btn-press btn-primary"
+          >
+            <Upload size={16} aria-hidden="true" />
+            {t('actions.upload')}
+          </button>
+        }
       />
 
-      <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          Trạng thái
-          <select
-            value={docs.status ?? ''}
-            onChange={(e) => {
-              docs.setStatus(e.target.value || null)
-            }}
-            className={selectCls}
-          >
-            <option value="">Tất cả</option>
-            {Object.entries(STORE_STATUS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
+      <div className="mt-8 flex flex-wrap items-center gap-3">
+        <label className="relative min-w-60 flex-1">
+          <span className="sr-only">Tìm phiên bản trong kho</span>
+          <Search
+            size={18}
+            aria-hidden="true"
+            className="text-fg-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+          />
+          <input
+            type="search"
+            value={docs.query}
+            onChange={(event) => docs.setQuery(event.target.value)}
+            placeholder="Tìm theo tên hoặc số hiệu văn bản"
+            className="border-fg-muted/30 hover:border-fg-muted/60 focus:border-accent rounded-control bg-paper focus-visible:ring-accent/20 h-11 w-full border pr-3 pl-10 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          />
         </label>
-        <button
-          type="button"
-          onClick={() => setUploadOpen(true)}
-          className="btn btn-primary"
-        >
-          {t('actions.upload')}
-        </button>
+        <CustomSelect
+          label="Trạng thái"
+          value={docs.status ?? ''}
+          onChange={(value) => docs.setStatus(value || null)}
+          options={[
+            { value: '', label: 'Tất cả trạng thái' },
+            ...Object.entries(STORE_STATUS).map(([value, label]) => ({
+              value,
+              label,
+            })),
+          ]}
+          className="w-full sm:w-56 [&>span:first-child]:sr-only"
+          triggerClassName="rounded-control bg-paper border-fg-muted/30 hover:border-fg-muted/60 text-sm font-normal"
+        />
+        {(q || docs.status) && (
+          <button
+            type="button"
+            onClick={() => {
+              docs.setQuery('')
+              docs.setStatus(null)
+            }}
+            className="btn btn-secondary"
+          >
+            Xóa bộ lọc
+          </button>
+        )}
       </div>
 
       <DocumentsTable
         rows={rows}
         showStage
+        queueView
         linkTo={(d) => `/knowledge/documents/${d.id}`}
         loading={docs.isLoading}
         onDelete={setDeleting}
-        caption={
-          <span>
-            <span className="num">{total}</span> văn bản
-          </span>
-        }
+        caption={false}
         empty={
           docs.error?.message ?? (
             <EmptyState
@@ -140,7 +161,7 @@ export default function KnowledgeDocumentsPage() {
           onConfirm={(reason) =>
             docs.remove(deleting.id, reason).then((vectors) => {
               setDeleting(null)
-              setToast(`Đã xoá ${deleting.number} (${vectors} vector)`)
+              setToast(`Đã xoá ${deleting.number} (${vectors} mục chỉ mục)`)
             })
           }
         />

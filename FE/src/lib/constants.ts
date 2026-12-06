@@ -3,7 +3,7 @@
 
 /* ── §6 Bảng trạng thái ── */
 export type Tone =
-  'neutral' | 'accent' | 'warning' | 'success' | 'danger' | 'plain'
+  'neutral' | 'accent' | 'info' | 'warning' | 'success' | 'danger' | 'plain'
 //   plain = trạng thái bình thường trong bảng → chữ xám, KHÔNG badge
 
 export interface StatusMeta {
@@ -49,15 +49,19 @@ export const AVAILABILITY = {
 
 /* Flow 2 · Knowledge version; names follow business tab 04, section 6 */
 export const DOCUMENT_STATUS = {
-  PENDING_REVIEW: { label: 'Chờ duyệt', tone: 'neutral' },
+  PENDING_REVIEW: { label: 'Chờ duyệt', tone: 'warning' },
   REPROCESS_REQUIRED: { label: 'Cần bóc tách lại', tone: 'warning' },
-  APPROVED: { label: 'Đang index', tone: 'accent' },
-  INDEXED: { label: 'Đã index', tone: 'success' },
-  INDEX_FAILED: { label: 'Index lỗi', tone: 'danger' },
+  PARSING: { label: 'Đang bóc tách', tone: 'info' },
+  APPROVED: { label: 'Đang lập chỉ mục', tone: 'info' },
+  INDEXED: { label: 'Đã lập chỉ mục', tone: 'success' },
+  INDEX_FAILED: { label: 'Lỗi lập chỉ mục', tone: 'danger' },
   PARSE_FAILED: { label: 'Lỗi bóc tách', tone: 'danger' },
   REJECTED: { label: 'Từ chối', tone: 'danger' },
   SUPERSEDED: { label: 'Đã thay thế', tone: 'neutral' },
   RETIRED: { label: 'Ngừng sử dụng', tone: 'neutral' },
+  EXPIRED: { label: 'Hết hiệu lực', tone: 'neutral' },
+  REVOKED: { label: 'Bị thu hồi', tone: 'danger' },
+  ARCHIVED: { label: 'Lưu trữ', tone: 'neutral' },
 } as const satisfies Record<string, StatusMeta>
 
 /* Flow 5 · Review case. Names follow the state model in business tab 04. */
@@ -117,7 +121,7 @@ export const RAIL_DOCUMENT = [
   'Kiểm tra phiên bản',
   'Bóc tách',
   'Rà soát',
-  'Index',
+  'Lập chỉ mục',
 ] as const
 export const RAIL_DRAFT = [
   'Mẫu biểu',

@@ -15,15 +15,13 @@ export default function KnowledgeCollectionPage() {
     <KnowledgeLayout
       {...nav}
       section="collection"
-      breadcrumb="Collection AI"
-      search={query}
-      onSearchChange={setQuery}
+      breadcrumb="Thu thập bằng AI"
     >
       <PageHeader
-        title="Collection AI"
-        help="Văn bản đang có vector trong Qdrant, đọc qua ingestion từ ai-service. Văn bản không có metadata là vector chưa có bản ghi trong kho."
+        title="Thu thập bằng AI"
+        help="Danh sách văn bản và các đoạn nội dung đang có trong dữ liệu tra cứu AI. Dữ liệu chưa liên kết là dữ liệu chưa có bản ghi phiên bản tương ứng trong kho văn bản."
       />
-      <CollectionPanel query={query} />
+      <CollectionPanel query={query} onQueryChange={setQuery} />
       {navToast.toast && (
         <Toast message={navToast.toast} onDone={navToast.clearToast} />
       )}

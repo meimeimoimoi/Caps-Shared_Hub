@@ -1,3 +1,5 @@
+import { CustomSelect } from '@/components/ui/forms/custom-select'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { useState } from 'react'
 import { formatDateTime } from '@/lib/utils'
 import { FREQUENCY, type Frequency } from '../constants'
@@ -8,38 +10,41 @@ interface ScheduleCardProps {
   onSave: (frequency: Frequency) => Promise<unknown>
 }
 
-/* "Lịch thu thập định kỳ": đổi tần suất rồi bấm Lưu lịch */
+/** Save the selected frequency without changing the existing schedule contract. */
 export function ScheduleCard({ schedule, onSave }: ScheduleCardProps) {
   const [frequency, setFrequency] = useState(schedule.frequency)
   const [saving, setSaving] = useState(false)
 
   return (
-    <section className="paper p-5 md:p-6">
-      <h2 className="text-h2">Lịch thu thập định kỳ</h2>
+    <section className="paper p-5 shadow-none md:p-6">
+      <div className="flex items-center gap-2">
+        <h2 className="text-fg-strong text-base font-semibold">
+          Lịch thu thập định kỳ
+        </h2>
+        <HelpTip label="Về lịch thu thập">
+          {FREQUENCY[frequency].hint} Chọn tần suất rồi lưu để cập nhật lịch.
+        </HelpTip>
+      </div>
       <div className="mt-4 grid items-start gap-6 sm:grid-cols-3">
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          Tần suất
-          <select
-            value={frequency}
-            onChange={(e) => setFrequency(e.target.value as Frequency)}
-            className="border-border-control rounded-control shadow-control bg-paper h-control border px-3 text-base font-normal"
-          >
-            {Object.entries(FREQUENCY).map(([key, f]) => (
-              <option key={key} value={key}>
-                {f.label}
-              </option>
-            ))}
-          </select>
-          <span className="text-fg-muted text-caption font-normal">
-            {FREQUENCY[frequency].hint}
-          </span>
-        </label>
+        <CustomSelect
+          label="Tần suất"
+          value={frequency}
+          onChange={setFrequency}
+          options={Object.entries(FREQUENCY).map(([value, item]) => ({
+            value: value as Frequency,
+            label: item.label,
+          }))}
+          className="text-sm font-semibold"
+          triggerClassName="rounded-control bg-paper border-border-subtle mt-1.5 text-sm font-normal"
+        />
         <div className="text-sm">
           <p className="text-fg-muted">Lần chạy gần nhất</p>
           <p className="text-fg-strong mt-1">
             {schedule.lastRunAt ? (
               <>
-                <span className="num">{formatDateTime(schedule.lastRunAt)}</span>
+                <span className="num">
+                  {formatDateTime(schedule.lastRunAt)}
+                </span>
                 {' · '}
                 {schedule.lastRunOk ? 'thành công' : 'có lỗi'}
               </>

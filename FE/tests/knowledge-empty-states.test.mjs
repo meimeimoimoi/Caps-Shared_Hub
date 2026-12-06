@@ -25,6 +25,7 @@ function renderPage(name, overrides = {}) {
       React.createElement('main', null, children),
     useKnowledgeNav: () => ({}),
     useMotion: () => null,
+    useFormatters: () => ({ number: String, dateOnly: () => 'date' }),
     useNavToast: () => ({ toast: null }),
     useTemplates: () => ({ data: [], isLoading: false }),
     useManagedTemplate: () => ({
@@ -73,21 +74,25 @@ function renderPage(name, overrides = {}) {
           Link: ({ to, children, ...props }) =>
             React.createElement('a', { ...props, href: to }, children),
           useParams: () => ({ id: 'test' }),
-          useSearchParams: () => [new URLSearchParams(), () => {}],
+          useSearchParams: () => [new URLSearchParams(overrides.searchParams ?? ''), () => {}],
           useNavigate: () => () => {},
         }
       if (specifier === 'react-i18next')
-        return { useTranslation: () => ({ t: translate }) }
+        return { useTranslation: () => ({ t: translate, i18n: { language: 'vi' } }) }
       if (specifier.endsWith('/useTemplates'))
         return {
           useTemplates: mocks.useTemplates,
           useManagedTemplate: mocks.useManagedTemplate,
         }
-      if (specifier.endsWith('/pagination')) return { Pagination: () => null }
+      if (specifier === '@/components/ui/navigation/pagination')
+        return { Pagination: () => null }
       if (specifier === '@/lib/utils')
         return {
           cn: (...args) => args.filter(Boolean).join(' '),
           formatDayMonth: () => 'date',
+          formatDateTime: () => 'date',
+          formatDate: () => 'date',
+          foldVietnamese: (value) => value.toLowerCase(),
         }
       const mocked = Object.keys(mocks).filter(
         (key) =>
@@ -169,7 +174,59 @@ test('API errors are not presented as empty storage', () => {
 
 test('empty queue offers upload and collection source configuration', () => {
   const html = renderPage('KnowledgeQueuePage')
-  assert.match(html, /Không có văn bản ở bước này/)
+  assert.match(html, /Chưa có văn bản chờ duyệt/)
   assert.match(html, /Tải tài liệu lên/)
   assert.match(html, /Cấu hình nguồn thu thập/)
+})
+
+
+test('empty indexed stage offers review instead of unrelated upload actions', () => {
+  const html = renderPage('KnowledgeQueuePage', { searchParams: 'stage=indexed' })
+  assert.match(html, /Chưa có văn bản được lập chỉ mục/)
+  assert.match(html, /Xem hàng đợi duyệt/)
+  assert.match(html, /Về phiên bản trong kho/)
+  assert.doesNotMatch(html, /Xem tất cả văn bản/)
+  assert.doesNotMatch(html, /Cấu hình nguồn thu thập/)
+})
+
+
+test('review workspace requires original-document checks even after all articles are reviewed', () => {
+  const article = {
+    id: 'article-1', number: 1, title: 'Phạm vi áp dụng',
+    units: [{ id: 'unit-1', label: 'Khoản 1', text: 'Nội dung kiểm tra.', status: 'REVIEWED' }],
+  }
+  const state = {
+    review: {
+      documentId: 'document-1', title: 'Văn bản kiểm tra', sourceUrl: '',
+      meta: { title: 'Văn bản kiểm tra', number: '01/2026/TT-BTC', docType: 'Thông tư', issuer: 'Bộ Tài chính', issuedAt: '2026-01-01', effectiveAt: '2026-02-01' },
+      chapters: [{ title: 'Chương I', articles: [article] }],
+    },
+    articles: [article], reviewedArticles: 1, warnings: 0,
+  }
+  const html = renderPage('KnowledgeReviewPage', { useDocumentReview: () => state })
+  assert.match(html, /Đối chiếu bản gốc/)
+  assert.match(html, /Đối chiếu 0\/5 mục/)
+  assert.match(html, /disabled=""[^>]*>Duyệt và lập chỉ mục/)
+  assert.doesNotMatch(html, /Cấu trúc bóc tách/)
+})
+
+
+test('document detail marks the known indexing failure despite missing earlier timestamps', () => {
+  const html = renderPage('KnowledgeDocumentPage', {
+    useDocumentDetail: () => ({
+      data: {
+        id: 'internal-document-id', title: 'Văn bản kiểm tra', number: '01/2026/TT-BTC',
+        issuer: 'Bộ Tài chính', docType: 'Thông tư', currentVersion: 1,
+        status: 'INDEX_FAILED', effectiveFrom: '2026-02-01', hasFile: false,
+        chapters: [], chunks: [], history: [], rag: null,
+        timeline: ['2026-01-01', '2026-01-01', null, '2026-01-02', null],
+        versions: [{ no: 1, collectedAt: '2026-01-01', source: 'UPLOAD', status: 'INDEX_FAILED', reviewer: null }],
+        indexError: { approvedAt: '2026-01-02', retries: 1, effectiveFrom: '2026-02-01', message: 'Không thể kết nối dịch vụ.' },
+      },
+    }),
+  })
+  assert.match(html, /Cần thử lại/)
+  assert.match(html, /Chưa ghi nhận thời điểm/)
+  assert.match(html, /Thử lập chỉ mục lại/)
+  assert.doesNotMatch(html, /internal-document-id/)
 })

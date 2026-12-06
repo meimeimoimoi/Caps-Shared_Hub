@@ -6,13 +6,23 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { CheckCheck, ExternalLink, Eye, Info } from 'lucide-react'
-import { RAIL_DOCUMENT } from '@/lib/constants'
+import {
+  ArrowLeft,
+  CheckCheck,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  Eye,
+  Pencil,
+  Save,
+} from 'lucide-react'
+import { StatusBadge } from '@/components/ui/display/status-badge'
+import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { DecisionBar } from '@/components/ui/actions/decision-bar'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Modal } from '@/components/ui/feedback/modal'
 import { Toast } from '@/components/ui/feedback/toast'
-import { ToolHeader } from '@/components/ui/layout/tool-header'
 import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
 import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
 import { ArticleContent } from '../../features/knowledgeAdmin-review-approval/components/ArticleContent'
@@ -20,9 +30,9 @@ import { CrosscheckPanel } from '../../features/knowledgeAdmin-review-approval/c
 import { useFitViewport } from '../../features/knowledgeAdmin-review-approval/hooks/useFitViewport'
 import { MetaFields } from '../../features/knowledgeAdmin-review-approval/components/MetaFields'
 import { RejectDialog } from '../../features/knowledgeAdmin-review-approval/components/RejectDialog'
-import { StructureTree } from '../../features/knowledgeAdmin-review-approval/components/StructureTree'
 import {
   CROSSCHECK,
+  UNIT_STATUS,
   type CrosscheckKey,
 } from '../../features/knowledgeAdmin-review-approval/constants'
 import { useDocumentReview } from '../../features/knowledgeAdmin-review-approval/hooks/useDocumentReview'
@@ -94,7 +104,7 @@ export default function KnowledgeReviewPage() {
   )
 }
 
-/* Tách riêng để state (metadata, checklist) khởi tạo từ dữ liệu đã tải */
+/** Initialize editable metadata and checklist from the loaded document. */
 function ReviewWorkspace({
   review,
   state,
@@ -104,7 +114,6 @@ function ReviewWorkspace({
 }) {
   const navigate = useNavigate()
   const { articles, reviewedArticles, warnings } = state
-  const outlineRef = useFitViewport<HTMLDivElement>()
   const sideRef = useFitViewport<HTMLDivElement>()
   const [selectedId, setSelectedId] = useState(
     () =>
@@ -129,9 +138,11 @@ function ReviewWorkspace({
   const chapter = review.chapters.find((c) =>
     c.articles.some((a) => a.id === selectedId)
   )
+  const articleIndex = articles.findIndex((item) => item.id === selectedId)
+  const chapterIndex = review.chapters.findIndex((item) => item === chapter)
   const fail = (e: Error) => setToast(errorToast(e.message))
 
-  // Điều chưa rà soát tiếp theo, tính vòng từ Điều đang mở
+  // Find the next unreviewed article, wrapping once through the document.
   const goNext = () => {
     const i = articles.findIndex((a) => a.id === selectedId)
     const next = [...articles.slice(i + 1), ...articles.slice(0, i)].find(
@@ -177,7 +188,9 @@ function ReviewWorkspace({
     checked.length < CHECK_TOTAL && {
       text: `Đối chiếu ${checked.length}/${CHECK_TOTAL} mục`,
     },
-    metaMissing && { text: 'Metadata còn trống' },
+    metaMissing && { text: 'Thông tin văn bản còn thiếu' },
+    editing &&
+      Object.keys(edits).length > 0 && { text: 'Có nội dung sửa chưa lưu' },
   ].filter((b) => !!b)
   const ready = blockers.length === 0
   useEffect(() => {
@@ -186,42 +199,128 @@ function ReviewWorkspace({
 
   return (
     <>
-      <ToolHeader
-        code={review.meta.number}
-        subtitle={review.title}
-        rail={{ steps: RAIL_DOCUMENT, current: 3 }}
-      />
-
-      <div className="mt-6 grid items-start gap-4 lg:grid-cols-[220px_minmax(0,1fr)_300px] lg:gap-6">
-        <div
-          ref={outlineRef}
-          className="lg:sticky lg:top-20 lg:overflow-y-auto lg:overscroll-y-contain"
-        >
-          <StructureTree
-            chapters={review.chapters}
-            selectedId={selectedId}
-            onSelect={select}
-          />
+      <Link
+        to="/knowledge/queue"
+        className="text-fg-muted hover:text-fg-strong mb-5 inline-flex min-h-11 items-center gap-2 text-sm no-underline"
+      >
+        <ArrowLeft size={16} aria-hidden="true" />
+        Về hàng đợi duyệt
+      </Link>
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start gap-2">
+            <h1 className="text-h1 max-w-4xl break-words">{review.title}</h1>
+            <HelpTip label="Về rà soát văn bản">
+              Đối chiếu từng điều với tài liệu gốc, xác nhận nội dung và hoàn
+              tất các mục kiểm tra trước khi duyệt. Nội dung được lập chỉ mục để
+              AI/RAG sử dụng sau khi duyệt thành công.
+            </HelpTip>
+          </div>
+          <p className="text-accent-text num mt-3 text-sm font-medium break-words">
+            {review.meta.number}
+          </p>
         </div>
+        <StatusBadge
+          status={
+            ready
+              ? { label: 'Sẵn sàng duyệt', tone: 'success' }
+              : { label: 'Đang rà soát', tone: 'warning' }
+          }
+        />
+      </header>
 
-        <section className="paper min-w-0 p-5 md:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-fg-strong font-semibold">
-              Nội dung đã bóc tách
-            </h2>
-            <p className="text-fg-muted text-sm">
-              <span className="num">
-                {reviewedArticles}/{total}
-              </span>{' '}
-              Điều đã rà soát · <span className="num">{warnings}</span> mục cần
-              kiểm tra
-            </p>
+      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <section className="paper min-w-0 p-5 shadow-none md:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <h2 className="text-fg-strong text-base font-semibold">
+                Nội dung rà soát
+              </h2>
+              <HelpTip label="Về nội dung bóc tách">
+                Nội dung được bóc tách tự động. Mỗi đoạn cần được đối chiếu với
+                bản gốc. Các đoạn có cảnh báo phải được kiểm tra và xác nhận
+                riêng.
+              </HelpTip>
+            </div>
+            <span className="text-fg-muted num text-sm" aria-live="polite">
+              {reviewedArticles}/{total} điều đã rà soát
+            </span>
+          </div>
+          <progress
+            value={reviewedArticles}
+            max={Math.max(1, total)}
+            aria-label="Tiến độ rà soát các điều"
+            className="accent-success bg-sunken mt-3 h-1.5 w-full overflow-hidden rounded-full"
+          />
+          <div className="mt-5 grid min-w-0 gap-3 sm:grid-cols-2">
+            <CustomSelect
+              floating
+              label="Chương"
+              value={String(chapterIndex)}
+              onChange={(value) => {
+                const first = review.chapters[Number(value)]?.articles[0]
+                if (first) select(first.id)
+              }}
+              options={review.chapters
+                .map((item, index) => ({
+                  value: String(index),
+                  label: item.title || `Phần ${index + 1}`,
+                }))
+                .filter(
+                  (option) =>
+                    review.chapters[Number(option.value)].articles.length > 0
+                )}
+              className="min-w-0 text-sm font-semibold"
+              triggerClassName="border-border-subtle bg-paper mt-1.5 text-sm font-normal"
+            />
+            <CustomSelect
+              floating
+              label="Điều"
+              value={selectedId ?? ''}
+              onChange={select}
+              options={(chapter?.articles ?? []).map((item) => ({
+                value: item.id,
+                label: `Điều ${item.number}. ${item.title} · ${UNIT_STATUS[articleStatus(item)].short}`,
+              }))}
+              className="min-w-0 text-sm font-semibold"
+              triggerClassName="border-border-subtle bg-paper mt-1.5 text-sm font-normal"
+              menuClassName="[&_[role=option]>span]:min-w-0 [&_[role=option]>span]:break-words"
+            />
+          </div>
+          <div className="border-border-subtle mt-3 flex flex-wrap items-center justify-between gap-2 border-b pb-4">
+            <span
+              className={`${warnings > 0 ? 'text-warning' : 'text-fg-muted'} text-xs font-medium`}
+            >
+              {warnings > 0
+                ? `${warnings} mục cần kiểm tra`
+                : 'Không có cảnh báo bóc tách'}
+            </span>
+            <div className="flex gap-1">
+              <button
+                type="button"
+                aria-label="Điều trước"
+                disabled={busy || articleIndex <= 0}
+                onClick={() => select(articles[articleIndex - 1].id)}
+                className="btn btn-ghost px-3"
+              >
+                <ChevronLeft size={16} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label="Điều tiếp"
+                disabled={busy || articleIndex >= total - 1}
+                onClick={() => select(articles[articleIndex + 1].id)}
+                className="btn btn-ghost px-3"
+              >
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            </div>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             {!editing && (
               <MarkUnitsButton
                 units={articles.flatMap((a) => a.units)}
-                label="Đánh dấu cả văn bản đã rà soát"
+                label="Đánh dấu toàn bộ"
                 onMark={(ids) =>
                   state
                     .markManyReviewed(ids)
@@ -233,9 +332,11 @@ function ReviewWorkspace({
             <button
               type="button"
               onClick={goNext}
-              className="btn btn-press btn-secondary"
+              disabled={busy || reviewedArticles === total}
+              className="btn btn-press btn-secondary text-sm"
             >
-              Mục chưa rà soát tiếp theo
+              Điều chưa rà soát tiếp{' '}
+              <ChevronRight size={15} aria-hidden="true" />
             </button>
             {/* Crawled documents have no stored file: sourceUrl falls back to the web page */}
             {review.sourceUrl && review.sourceUrl !== review.webUrl && (
@@ -280,7 +381,8 @@ function ReviewWorkspace({
                   }}
                   className="btn btn-press btn-primary"
                 >
-                  Lưu
+                  <Save size={16} aria-hidden="true" />
+                  Lưu thay đổi
                 </button>
                 <button
                   type="button"
@@ -299,26 +401,16 @@ function ReviewWorkspace({
                 onClick={() => setEditing(true)}
                 className="btn btn-ghost"
               >
-                Sửa đoạn
+                <Pencil size={16} aria-hidden="true" />
+                Sửa nội dung
               </button>
             )}
           </div>
 
-          <div className="bg-sunken rounded-surface mt-5 flex gap-2 p-3 text-sm">
-            <Info size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
-            <div>
-              <p className="text-fg-strong font-semibold">
-                Nội dung bóc tách tự động, chưa được rà soát đầy đủ
-              </p>
-              <p className="text-fg-muted">
-                Đối chiếu với văn bản gốc trước khi duyệt. Sau khi duyệt, nội
-                dung này được chia đoạn và index cho AI/RAG.
-              </p>
-            </div>
-          </div>
-
-          {chapter && (
-            <p className="text-fg-muted mt-5 text-sm">{chapter.title}</p>
+          {article && (
+            <h3 className="text-fg-strong mt-6 text-lg font-semibold break-words">
+              Điều {article.number}. {article.title}
+            </h3>
           )}
           {article && !editing && (
             <MarkArticleReviewed
@@ -345,27 +437,42 @@ function ReviewWorkspace({
 
         <div
           ref={sideRef}
-          className="space-y-4 lg:sticky lg:top-20 lg:overflow-y-auto lg:overscroll-y-contain"
+          className="min-w-0 space-y-4 lg:sticky lg:top-20 lg:overflow-y-auto lg:overscroll-y-contain"
         >
-          <section className="paper p-5">
+          <section className="paper p-5 shadow-none">
             <CrosscheckPanel checked={checked} onToggle={toggleCheck} />
           </section>
-          <section className="paper p-5">
-            <h2 className="text-h2 mb-4">Metadata</h2>
-            <MetaFields value={meta} onChange={setMeta} narrow />
-          </section>
+          <details className="paper group min-w-0 p-5 shadow-none">
+            <summary className="text-fg-strong focus-visible:outline-accent rounded-control flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+              Thông tin văn bản{' '}
+              <ChevronDown
+                size={17}
+                aria-hidden="true"
+                className="shrink-0 transition-transform group-open:rotate-180"
+              />
+            </summary>
+            {metaMissing && (
+              <p className="text-danger text-xs font-medium">
+                Cần bổ sung thông tin trước khi duyệt
+              </p>
+            )}
+            <div className="border-border-subtle mt-3 border-t pt-4">
+              <MetaFields value={meta} onChange={setMeta} narrow />
+            </div>
+          </details>
         </div>
       </div>
 
       <DecisionBar
-        className="-mx-4 mt-12 -mb-12 md:-mx-6 lg:-mx-8"
+        className="border-border-subtle -mx-4 mt-8 -mb-12 border-t shadow-none md:-mx-6 lg:-mx-8"
         blockers={blockers}
         ready={`Đã rà soát ${total}/${total} Điều và đối chiếu đủ ${CHECK_TOTAL} mục`}
         danger={
           <button
             type="button"
             onClick={() => setRejecting(true)}
-            className="btn btn-press bg-danger text-paper"
+            disabled={busy}
+            className="btn btn-press border-danger/20 text-danger hover:bg-danger-soft border bg-transparent"
           >
             Từ chối
           </button>
@@ -377,20 +484,21 @@ function ReviewWorkspace({
               <button
                 type="button"
                 onClick={() => setReprocessing(true)}
+                disabled={busy}
                 className="btn btn-press btn-secondary"
               >
-                Yêu cầu bóc tách lại
+                Bóc tách lại
               </button>
               <HelpTip label="Khi nào nên bóc tách lại">
-                Chạy lại đúng file đã tải lên nên chỉ có tác dụng khi lần trước
-                lỗi tạm thời hoặc bộ bóc tách đã được cập nhật. Nếu file sai,
-                hãy từ chối và tải file khác.
+                Chạy lại đúng tài liệu đã tải lên nên chỉ có tác dụng khi lần
+                trước lỗi tạm thời hoặc bộ bóc tách đã được cập nhật. Nếu tài
+                liệu sai, hãy từ chối và tải tài liệu khác.
               </HelpTip>
             </span>
           )
         }
         primary={{
-          label: busy ? 'Đang duyệt…' : 'Duyệt và index',
+          label: busy ? 'Đang duyệt…' : 'Duyệt và lập chỉ mục',
           disabled: blockers.length > 0 || busy,
           onClick: () => {
             setBusy(true)
@@ -399,7 +507,7 @@ function ReviewWorkspace({
               .then(() => {
                 done()
                 navigate(`/knowledge/documents/${review.documentId}`, {
-                  state: { toast: `Đã duyệt ${meta.number}, đang index` },
+                  state: { toast: `Đã duyệt ${meta.number}, đang lập chỉ mục` },
                 })
               })
               .catch((e: Error) => {
@@ -499,7 +607,7 @@ function MarkUnitsButton({
         setBusy(true)
         onMark(auto.map((u) => u.id)).finally(() => setBusy(false))
       }}
-      className="btn btn-press btn-secondary"
+      className="btn btn-press btn-secondary text-sm font-medium"
     >
       <CheckCheck size={16} aria-hidden="true" />
       {busy ? 'Đang đánh dấu…' : `${label} (${auto.length} đoạn)`}
@@ -520,7 +628,7 @@ function MarkArticleReviewed({
     <div className="mt-3 flex flex-wrap items-center gap-3">
       <MarkUnitsButton
         units={article.units}
-        label="Đánh dấu cả Điều đã rà soát"
+        label="Đánh dấu điều này"
         onMark={onMark}
       />
       {warnings > 0 && (

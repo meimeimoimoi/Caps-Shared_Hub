@@ -11,6 +11,7 @@ import { Check, ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTranslation } from 'react-i18next'
 import { useMotion } from '@/components/ui/motion'
+import { useFloatingControl } from '@/hooks/useFloatingControl'
 import { scrollActiveOption } from './form-control'
 
 export interface SelectOption<T extends string = string> {
@@ -34,6 +35,7 @@ export interface CustomSelectProps<T extends string = string> {
   triggerLeading?: ReactNode
   /** 'sm' is a compact 32px trigger for toolbars; 'md' (default) keeps the 44px touch target */
   size?: 'md' | 'sm'
+  floating?: boolean
   inlineMenu?: boolean
 }
 
@@ -58,6 +60,7 @@ export function CustomSelect<T extends string>({
   triggerLeading,
   size = 'md',
   inlineMenu = false,
+  floating = false,
 }: CustomSelectProps<T>) {
   const { t } = useTranslation('common')
   const id = useId()
@@ -70,6 +73,7 @@ export function CustomSelect<T extends string>({
     disabled: !open,
     replayKey: open ? 1 : 0,
   })
+  useFloatingControl(trigger, menu, open, floating, true)
   const [active, setActive] = useState(0)
   const [keyboardNavigation, setKeyboardNavigation] = useState(false)
   const search = useRef({ text: '', time: 0 })
@@ -89,6 +93,7 @@ export function CustomSelect<T extends string>({
   useLayoutEffect(() => {
     if (!open) return
     const position = () => {
+      if (floating) return
       const rect = trigger.current?.getBoundingClientRect()
       if (!rect) return
       const below = window.innerHeight - rect.bottom - 16
@@ -115,7 +120,7 @@ export function CustomSelect<T extends string>({
       window.removeEventListener('resize', position)
       window.removeEventListener('scroll', position, true)
     }
-  }, [open, options.length])
+  }, [open, options.length, floating])
   useEffect(() => {
     if (!open || !menu.current) return
     // Scroll only the list; scrollIntoView also moves the page and its ancestors.
@@ -224,6 +229,7 @@ export function CustomSelect<T extends string>({
       {open && (
         <ul
           ref={menu}
+          popover={floating ? 'manual' : undefined}
           id={`${id}-list`}
           role="listbox"
           aria-labelledby={`${id}-label`}
@@ -233,7 +239,7 @@ export function CustomSelect<T extends string>({
             menuClassName
           )}
           data-placement={!inlineMenu && placement.above ? 'above' : 'below'}
-          style={inlineMenu ? undefined : {
+          style={inlineMenu || floating ? undefined : {
             top: placement.above ? undefined : 'calc(100% + 8px)',
             bottom: placement.above ? 'calc(100% + 8px)' : undefined,
             maxHeight: placement.maxHeight,
