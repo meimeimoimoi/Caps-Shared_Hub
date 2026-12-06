@@ -64,6 +64,24 @@ public static class AiServiceDtos
         public List<AiCollectionDocumentDto> Documents { get; set; } = [];
     }
 
+    public sealed record AiDocumentChunkDto
+    {
+        public int? ChunkIndex { get; set; }
+        public string? Article { get; set; }
+        public string? Clause { get; set; }
+        public string? Point { get; set; }
+        public string? TextContent { get; set; }
+        public string? EffectiveFrom { get; set; }
+        public string? EffectiveTo { get; set; }
+        public string? Status { get; set; }
+    }
+
+    public sealed record AiDocumentChunksResponseDto
+    {
+        public string KnowledgeDocumentId { get; set; } = string.Empty;
+        public List<AiDocumentChunkDto> Chunks { get; set; } = [];
+    }
+
     public sealed record AiUpdateMetadataResponseDto
     {
         public string Status { get; set; } = string.Empty;

@@ -12,29 +12,14 @@ public sealed record ListCollectionDocumentsQuery;
 public sealed class ListCollectionDocumentsHandler(IngestionDbContext db, IAiServiceClient aiClient)
     : IQueryHandler<ListCollectionDocumentsQuery, IReadOnlyList<CollectionDocumentResponse>>
 {
-    // The shared HttpClient waits 10 min for embedding; a listing should fail fast when ai-service is down
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
-
     public async Task<IReadOnlyList<CollectionDocumentResponse>> HandleAsync(
         ListCollectionDocumentsQuery query,
         CancellationToken ct
     )
     {
-        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        cts.CancelAfter(Timeout);
-        List<Dtos.AiServiceDtos.AiCollectionDocumentDto> vectors;
-        try
-        {
-            vectors = (await aiClient.ListCollectionDocumentsAsync(cts.Token)).Documents;
-        }
-        catch (HttpRequestException)
-        {
-            throw IngestionErrors.AiServiceUnavailable("AI vector service is unavailable.");
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            throw IngestionErrors.AiServiceUnavailable("AI vector service timed out.");
-        }
+        var vectors = (
+            await CollectionAiCall.RunAsync(aiClient.ListCollectionDocumentsAsync, ct)
+        ).Documents;
 
         var ids = vectors
             .Select(v => Guid.TryParse(v.KnowledgeDocumentId, out var id) ? id : Guid.Empty)

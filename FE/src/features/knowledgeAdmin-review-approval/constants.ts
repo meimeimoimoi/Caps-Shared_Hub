@@ -1,3 +1,5 @@
+import type { CollectionDocument } from './api/knowledgeApi'
+
 /* Các bước của quy trình kho tri thức; bấm một bước để lọc bảng văn bản */
 export const PIPELINE = [
   { key: 'collect', label: 'Thu thập', heading: 'Văn bản đã thu thập' },
@@ -114,3 +116,10 @@ export const LIFECYCLE_STATUSES = [
   'REVOKED',
   'ARCHIVED',
 ] as const
+
+/** Shown before deleting vectors that have no stored version */
+export const ORPHAN_DELETE_DESCRIPTION =
+  'Các vector này không có bản ghi trong kho nên sẽ bị xoá hẳn khỏi Qdrant, AI/RAG không dùng được văn bản này nữa. Muốn dùng lại phải nạp lại văn bản. Không hoàn tác được.'
+
+export const collectionLabel = (d: CollectionDocument) =>
+  d.documentNumber ?? d.knowledgeDocumentId

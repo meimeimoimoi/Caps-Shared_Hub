@@ -6,6 +6,8 @@ export const knowledgeKeys = {
   documents: (stage: QueueFilter) =>
     [...knowledgeKeys.all, 'documents', stage] as const,
   collection: () => [...knowledgeKeys.all, 'collection'] as const,
+  collectionChunks: (documentId: string) =>
+    [...knowledgeKeys.all, 'collection', documentId] as const,
   uploads: () => [...knowledgeKeys.all, 'uploads'] as const,
   detail: (documentId: string) =>
     [...knowledgeKeys.all, 'detail', documentId] as const,

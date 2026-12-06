@@ -167,6 +167,22 @@ class KbLifecycleAndProbesTests(unittest.TestCase):
         self.assertEqual(counts, {"a": 2, "b": 1})
         self.assertEqual(mock_qdrant.scroll.call_args_list[1].kwargs["offset"], "next")
 
+    def test_list_document_chunks_returns_ordered_chunks_or_404(self):
+        with patch("app.modules.ingestion.indexer.qdrant_client") as mock_qdrant:
+            mock_qdrant.scroll.return_value = (
+                [
+                    SimpleNamespace(payload={"chunk_index": 1, "text_content": "b"}),
+                    SimpleNamespace(payload={"chunk_index": 0, "text_content": "a"}),
+                ],
+                None,
+            )
+            resp = self.client.get("/api/v1/kb/documents/doc-1/chunks")
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual([c["text_content"] for c in resp.json()["chunks"]], ["a", "b"])
+
+            mock_qdrant.scroll.return_value = ([], None)
+            self.assertEqual(self.client.get("/api/v1/kb/documents/doc-2/chunks").status_code, 404)
+
     def test_update_document_metadata_validation_and_success(self):
         empty_resp = self.client.patch("/api/v1/kb/documents/doc-1/metadata", json={})
         self.assertEqual(empty_resp.status_code, 400)
