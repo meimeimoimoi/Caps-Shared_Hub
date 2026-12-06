@@ -44,3 +44,16 @@ export const SEMANTIC_ROLE: Record<string, string> = {
   tax_rate: 'Thuế suất (%)',
   tax_amount: 'Thuế TNDN phải nộp',
 }
+
+/** Topics offered on the create page; the admin can still type others. shortcut: CIT only, add other taxes here or move to the server when they get templates */
+export const LEGAL_TOPICS = [
+  'quyết toán thuế TNDN',
+  'chi phí được trừ',
+  'thu nhập chịu thuế',
+  'chuyển lỗ',
+  'ưu đãi thuế TNDN',
+  'chuyển nhượng bất động sản',
+  'phân bổ thuế cho đơn vị phụ thuộc',
+  'giao dịch liên kết',
+  'khai bổ sung',
+]

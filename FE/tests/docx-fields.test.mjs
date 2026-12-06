@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   fieldAnchor,
   fieldsFromDocx,
+  formIntro,
   boxRange,
   fillRanges,
 } from '../src/features/knowledgeAdmin-templates/utils/docxFields.ts'
@@ -202,4 +203,24 @@ test('a "Từ … đến …" period becomes two dates, each filling its own day
   assert.equal(fillRanges(line, 'Từ', 3)[0][0], line.indexOf('Từ') + 3)
   assert.equal(fillRanges(line, 'đến', 3)[0][0], line.indexOf('đến') + 4)
   assert.equal(fillRanges(line, 'đến', 3).length, 3)
+})
+
+test('the title and scope line are read from the top of the file, not the circular or the motto', () => {
+  const top = [
+    'Mẫu số: 03/TNDN',
+    '(Kèm theo Thông tư số 89/2026/TT-BTC ngày 30 tháng 6 năm 2026 của Bộ trưởng Bộ Tài chính)',
+    'CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM',
+    'Độc lập - Tự do - Hạnh phúc',
+    'TỜ KHAI QUYẾT TOÁN THUẾ THU NHẬP DOANH NGHIỆP',
+    '(Áp dụng đối với phương pháp doanh thu - chi phí)',
+  ]
+  assert.deepEqual(formIntro(top), {
+    heading: 'Tờ khai quyết toán thuế thu nhập doanh nghiệp',
+    scope: 'Áp dụng đối với phương pháp doanh thu - chi phí',
+  })
+  // 03-2/TNDN: an annex goes with the main return
+  assert.deepEqual(
+    formIntro(['Phụ lục', 'CHUYỂN LỖ', '(Kèm theo tờ khai quyết toán thuế thu nhập doanh nghiệp số 03/TNDN)']),
+    { heading: 'Chuyển lỗ', scope: 'Kèm theo tờ khai quyết toán thuế thu nhập doanh nghiệp số 03/TNDN' }
+  )
 })

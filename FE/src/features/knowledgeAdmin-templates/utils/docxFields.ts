@@ -181,6 +181,23 @@ export function fieldsFromDocx(blocks: DocxBlock[]): FoundField[] {
 }
 
 /**
+ * The form's own name and scope from the top of the file: its first all-caps title ("TỜ KHAI QUYẾT TOÁN…"),
+ * past the national motto, and the bracketed line saying what it applies to or goes with
+ * ("(Áp dụng đối với…)", "(Kèm theo tờ khai… số 03/TNDN)"). The issuing circular's line is not a scope.
+ */
+export function formIntro(blocks: DocxBlock[]) {
+  const texts = blocks.filter((b): b is string => typeof b === 'string')
+  const heading = texts.find(
+    (t) => t.length > 5 && isCaps(t) && !/^cộng ho/i.test(t)
+  )
+  const scope = texts
+    .find((t) => /^\((áp dụng|kèm theo tờ khai)/i.test(t))
+    ?.replace(/^\(|\)$/g, '')
+    .trim()
+  return { heading: heading && sentence(heading.trim()), scope }
+}
+
+/**
  * Where a field sits in the file: the blank the admin chose (`null`: chose none), or while unchosen the blank
  * found under the same name. The anchor is the blank's own object, so a chosen place survives a rename.
  */

@@ -25,6 +25,7 @@ import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
 import {
   FIELD_TYPE,
   FILL_MODE,
+  LEGAL_TOPICS,
   SEMANTIC_ROLE,
   TEMPLATE_CATEGORY,
 } from '../../features/knowledgeAdmin-templates/constants'
@@ -42,6 +43,7 @@ import { parseQuickFields } from '../../features/knowledgeAdmin-templates/utils/
 import {
   fieldAnchor,
   fieldsFromDocx,
+  formIntro,
   type Anchor,
   type FoundField,
 } from '../../features/knowledgeAdmin-templates/utils/docxFields'
@@ -240,6 +242,8 @@ export default function KnowledgeTemplateNewPage() {
   const [changelog, setChangelog] = useState('')
   const [purpose, setPurpose] = useState('')
   const [topics, setTopics] = useState('')
+  // The uploaded form's title and scope line, for the suggested purpose
+  const [intro, setIntro] = useState<ReturnType<typeof formIntro> | null>(null)
   // Coming from a template page: carry its name and description into the next version once loaded
   const [carried, setCarried] = useState(false)
   if (!carried && existing && params.get('code')) {
@@ -428,7 +432,11 @@ export default function KnowledgeTemplateNewPage() {
     setScanState('loading')
     setScan('Đang tìm chỗ trống trong file…')
     renderDocx(f)
-      .then((root) => fieldsFromDocx(docxBlocks(root)))
+      .then((root) => {
+        const blocks = docxBlocks(root)
+        if (run === scanRun.current) setIntro(formIntro(blocks))
+        return fieldsFromDocx(blocks)
+      })
       .then((found) => {
         if (run !== scanRun.current) return
         setBlanks(found)
@@ -498,6 +506,7 @@ export default function KnowledgeTemplateNewPage() {
     setFile(null)
     setBlanks([])
     setScan(null)
+    setIntro(null)
   }
   // Uploaded files belong to the upload start, so declaring by hand drops them
   const chooseStart = (next: Start) => {
@@ -530,6 +539,16 @@ export default function KnowledgeTemplateNewPage() {
     pick(f)
   }
 
+  // One sentence from what the page already knows; the admin edits it from there
+  const name = intro?.heading ?? title.trim()
+  const issuedBy = lines(anchorDocs)
+  const purposeHint = name
+    ? `${name}${code.trim() ? ` (mẫu ${code.trim()})` : ''}${taxYear ? `, năm tính thuế ${taxYear}` : ''}${intro?.scope ? `, ${intro.scope.charAt(0).toLowerCase()}${intro.scope.slice(1)}` : ''}.${issuedBy.length ? ` Ban hành kèm theo ${issuedBy.join(', ')}.` : ''}`
+    : ''
+  const topicLines = lines(topics).map((t) => t.toLowerCase())
+  const topicHints = LEGAL_TOPICS.filter(
+    (t) => !topicLines.includes(t.toLowerCase())
+  )
   // What the preview dialog opened from the side column shows
   const previewBody =
     shown === 'file' && file ? (
@@ -1398,6 +1417,22 @@ export default function KnowledgeTemplateNewPage() {
                         onChange={(e) => setPurpose(e.target.value)}
                         className={areaCls}
                       />
+                      {/* Offered only into an empty box, so it never overwrites what was typed */}
+                      {!purpose.trim() && purposeHint && (
+                        <button
+                          type="button"
+                          onClick={() => setPurpose(purposeHint)}
+                          // A long sentence wraps inside the box instead of running past it
+                          className="btn btn-ghost mt-1 h-auto min-h-8 w-full items-start justify-start px-2 py-1.5 text-left text-sm font-normal whitespace-normal"
+                        >
+                          <Plus
+                            size={14}
+                            aria-hidden="true"
+                            className="mt-0.5 shrink-0"
+                          />
+                          Điền gợi ý: {purposeHint}
+                        </button>
+                      )}
                     </Field>
                   </div>
                   <Field
@@ -1410,6 +1445,26 @@ export default function KnowledgeTemplateNewPage() {
                       onChange={(e) => setTopics(e.target.value)}
                       className={areaCls}
                     />
+                    {topicHints.length > 0 && (
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {topicHints.map((t) => (
+                          <button
+                            key={t}
+                            type="button"
+                            onClick={() =>
+                              setTopics((v) =>
+                                v.trim() ? `${v.trimEnd()}\n${t}` : t
+                              )
+                            }
+                            aria-label={`Thêm chủ đề ${t}`}
+                            className="btn btn-ghost h-7 px-2 text-xs font-normal"
+                          >
+                            <Plus size={12} aria-hidden="true" />
+                            {t}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </Field>
                   <Field
                     label="Văn bản ban hành mẫu"
