@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
 import { Toast } from '@/components/ui/feedback/toast'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
-import { StatusBadge } from '@/components/ui/display/status-badge'
 import { KpiCard } from '@/features/admin-analytics/components/KpiCard'
 import { foldVietnamese } from '@/lib/utils'
 import {
@@ -16,14 +15,15 @@ import { knowledgeKeys } from '../api/queryKeys'
 import {
   collectionLabel,
   ORPHAN_DELETE_DESCRIPTION,
-  STORE_STATUS,
+  yearOf,
+  docTypeOf,
+  DOC_TYPE_ORDER,
 } from '../constants'
 import { DeleteDocumentDialog } from './DeleteDocumentDialog'
 
 const linkCls = 'text-accent-text underline underline-offset-4'
 const selectCls =
   'border-border-control rounded-control shadow-control bg-paper h-control border px-3 text-sm font-normal'
-const ORPHAN = { label: 'Không có metadata', tone: 'danger' } as const
 
 type MetaFilter = 'all' | 'linked' | 'orphan'
 
@@ -31,6 +31,9 @@ type MetaFilter = 'all' | 'linked' | 'orphan'
 export function CollectionPanel({ query }: { query: string }) {
   const qc = useQueryClient()
   const [filter, setFilter] = useState<MetaFilter>('all')
+  // 'all', 'none' (number without a year) or a year
+  const [year, setYear] = useState('all')
+  const [kind, setKind] = useState('all')
   const [deleting, setDeleting] = useState<CollectionDocument | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const collection = useQuery({
@@ -42,10 +45,18 @@ export function CollectionPanel({ query }: { query: string }) {
   const orphans = docs?.filter((d) => d.status === null).length
   const chunks = docs?.reduce((sum, d) => sum + d.chunkCount, 0)
 
+  const years = [...new Set((docs ?? []).map(yearOf).filter(Boolean))]
+    .sort()
+    .reverse()
+  const kinds = DOC_TYPE_ORDER.filter((k) =>
+    (docs ?? []).some((d) => docTypeOf(d) === k)
+  )
   const q = foldVietnamese(query.trim())
   const rows = (docs ?? []).filter(
     (d) =>
       (filter === 'all' || (filter === 'orphan') === (d.status === null)) &&
+      (year === 'all' || yearOf(d) === (year === 'none' ? '' : year)) &&
+      (kind === 'all' || docTypeOf(d) === kind) &&
       (!q ||
         foldVietnamese(d.title ?? '').includes(q) ||
         foldVietnamese(collectionLabel(d)).includes(q))
@@ -75,7 +86,7 @@ export function CollectionPanel({ query }: { query: string }) {
         />
       </div>
 
-      <div className="mt-8">
+      <div className="mt-8 flex flex-wrap gap-4">
         <label className="flex w-fit flex-col gap-1.5 text-sm font-semibold">
           Metadata
           <select
@@ -86,6 +97,37 @@ export function CollectionPanel({ query }: { query: string }) {
             <option value="all">Tất cả</option>
             <option value="linked">Có metadata trong kho</option>
             <option value="orphan">Không có metadata</option>
+          </select>
+        </label>
+        <label className="flex w-fit flex-col gap-1.5 text-sm font-semibold">
+          Năm
+          <select
+            value={year}
+            onChange={(e) => setYear(e.target.value)}
+            className={selectCls}
+          >
+            <option value="all">Tất cả</option>
+            {years.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+            <option value="none">Không rõ năm</option>
+          </select>
+        </label>
+        <label className="flex w-fit flex-col gap-1.5 text-sm font-semibold">
+          Loại văn bản
+          <select
+            value={kind}
+            onChange={(e) => setKind(e.target.value)}
+            className={selectCls}
+          >
+            <option value="all">Tất cả</option>
+            {kinds.map((k) => (
+              <option key={k} value={k}>
+                {k}
+              </option>
+            ))}
           </select>
         </label>
       </div>
@@ -110,16 +152,12 @@ export function CollectionPanel({ query }: { query: string }) {
               <colgroup>
                 <col className="w-52" />
                 <col />
-                <col className="w-48" />
-                <col className="w-24" />
                 <col className="w-20" />
               </colgroup>
               <thead className="bg-sunken text-fg-muted">
                 <tr className="[&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold">
                   <th className="text-left">Số hiệu</th>
                   <th className="text-left">Văn bản</th>
-                  <th className="text-left">Trong kho</th>
-                  <th className="text-right">Chunk</th>
                   <th>
                     <span className="sr-only">Thao tác</span>
                   </th>
@@ -144,19 +182,6 @@ export function CollectionPanel({ query }: { query: string }) {
                         {d.title}
                       </span>
                     </td>
-                    <td>
-                      {d.status ? (
-                        <Link
-                          to={`/knowledge/documents/${d.knowledgeDocumentId}`}
-                          className={linkCls}
-                        >
-                          {STORE_STATUS[d.status] ?? d.status}
-                        </Link>
-                      ) : (
-                        <StatusBadge status={ORPHAN} />
-                      )}
-                    </td>
-                    <td className="num text-right">{d.chunkCount}</td>
                     <td className="text-right">
                       {/* Vectors of a stored version are deleted with that version */}
                       {!d.status && (

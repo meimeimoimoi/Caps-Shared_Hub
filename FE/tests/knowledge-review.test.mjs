@@ -209,3 +209,27 @@ test('a retired version shows as no longer used, with the reasons newest first',
   )
   assert.equal(detail.history[0].actor, 'admin-2')
 })
+
+test('a collection document takes its year from its number, or none', async () => {
+  const { yearOf } = await import('../src/features/knowledgeAdmin-review-approval/constants.ts')
+  assert.equal(yearOf({ documentNumber: '89/2026/TT-BTC' }), '2026')
+  assert.equal(yearOf({ documentNumber: '67/2025/QH15' }), '2025')
+  // A year needs slashes on both sides: no number, or a bare number, gives none
+  assert.equal(yearOf({ documentNumber: null }), '')
+  assert.equal(yearOf({ documentNumber: 'Công văn 2026' }), '')
+})
+
+test('a collection document takes its kind from the code after the last slash of its number', async () => {
+  const { docTypeOf } = await import('../src/features/knowledgeAdmin-review-approval/constants.ts')
+  const kind = (documentNumber, title = '') => docTypeOf({ documentNumber, title })
+  assert.equal(kind('89/2026/TT-BTC'), 'Thông tư')
+  assert.equal(kind('218/2013/NĐ-CP'), 'Nghị định')
+  assert.equal(kind('218/2013/ND-CP'), 'Nghị định')
+  assert.equal(kind('05/VBHN-BTC'), 'VB hợp nhất')
+  assert.equal(kind('12/2015/TTLT-BTC-BKHĐT'), 'Thông tư liên tịch')
+  // A National Assembly number is a law unless the title says resolution
+  assert.equal(kind('67/2025/QH15'), 'Luật')
+  assert.equal(kind('43/2022/QH15', 'Nghị quyết về chính sách tài khóa'), 'Nghị quyết')
+  assert.equal(kind(null), 'Khác')
+  assert.equal(kind('1234/TCT-CS'), 'Khác')
+})

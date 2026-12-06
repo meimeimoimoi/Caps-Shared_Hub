@@ -40,6 +40,7 @@ export function PreviewDialog<V extends string>({
       title={title}
       size="xl"
       onClose={onClose}
+      closeOnBackdrop
       footer={
         // Zoom scales the content in place; full screen lifts it out of the dialog's width limit
         <div className="flex items-center gap-1">
@@ -115,8 +116,9 @@ export function PreviewDialog<V extends string>({
         )}
         <div
           ref={area}
+          // Only the preview scrolls, so the title, Close and tabs stay in view; full screen lifts the cap
           className={cn(
-            'bg-surface-muted mt-4 overflow-auto rounded-lg p-4 md:p-6',
+            'bg-surface-muted mt-4 max-h-[calc(100dvh-18rem)] overflow-auto rounded-lg p-4 md:p-6 [&:fullscreen]:max-h-none',
             !sheet && 'bg-paper border-border border'
           )}
         >

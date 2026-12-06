@@ -123,3 +123,48 @@ export const ORPHAN_DELETE_DESCRIPTION =
 
 export const collectionLabel = (d: CollectionDocument) =>
   d.documentNumber ?? d.knowledgeDocumentId
+
+/** The year in a document number ("89/2026/TT-BTC" → "2026"), or '' when it has none */
+export const yearOf = (d: Pick<CollectionDocument, 'documentNumber'>) =>
+  /\/((?:19|20)\d{2})\//.exec(d.documentNumber ?? '')?.[1] ?? ''
+
+// The code after the last slash names the kind: "89/2026/TT-BTC", "05/VBHN-BTC", "218/2013/NĐ-CP"
+const NUMBER_KINDS: Record<string, string> = {
+  VBHN: 'VB hợp nhất',
+  TTLT: 'Thông tư liên tịch',
+  TT: 'Thông tư',
+  NĐ: 'Nghị định',
+  QĐ: 'Quyết định',
+  NQ: 'Nghị quyết',
+  CT: 'Chỉ thị',
+}
+/** Kinds in the order a filter lists them */
+export const DOC_TYPE_ORDER = [
+  'Luật',
+  'Nghị quyết',
+  'Nghị định',
+  'Thông tư',
+  'Thông tư liên tịch',
+  'Quyết định',
+  'VB hợp nhất',
+  'Chỉ thị',
+  'Khác',
+]
+
+/**
+ * A document's kind from its number; a National Assembly number ("67/2025/QH15") is a law unless its
+ * title says resolution. shortcut: read from the number, ask the server for doc_type if numbers prove unreliable
+ */
+export const docTypeOf = (
+  d: Pick<CollectionDocument, 'documentNumber' | 'title'>
+) => {
+  const code = (d.documentNumber ?? '').split('/').at(-1) ?? ''
+  if (/^QH\d*$/i.test(code))
+    return /^nghị quyết/i.test(d.title ?? '') ? 'Nghị quyết' : 'Luật'
+  const head = code
+    .split('-')[0]
+    .toUpperCase()
+    .replace('ND', 'NĐ')
+    .replace('QD', 'QĐ')
+  return NUMBER_KINDS[head] ?? 'Khác'
+}

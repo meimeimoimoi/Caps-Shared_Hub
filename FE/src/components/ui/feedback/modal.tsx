@@ -15,6 +15,8 @@ interface ModalProps {
   /** Có thì nội dung bọc trong <form>; nút submit trong footer sẽ gọi hàm này */
   onSubmit?: () => void
   preventClose?: boolean
+  /** Close on a click outside the dialog; off by default so a form is not lost by a stray click */
+  closeOnBackdrop?: boolean
   closeLabel?: string
   /** md: confirm dialogs/short forms; lg: list-like content needing width; xl: multi-column detail views */
   size?: 'md' | 'lg' | 'xl'
@@ -32,6 +34,7 @@ export function Modal({
   onClose,
   onSubmit,
   preventClose = false,
+  closeOnBackdrop = false,
   closeLabel,
   size = 'md',
 }: ModalProps) {
@@ -39,6 +42,8 @@ export function Modal({
   const ref = useRef<HTMLDialogElement>(null)
   useDialogMotion(ref)
   const titleId = useId()
+  // A press that starts inside and is released on the backdrop (selecting text) must not close
+  const pressedBackdrop = useRef(false)
   // What opened the dialog, read during the first render: an effect would run again under
   // StrictMode after the dialog already holds focus and record the dialog itself
   const [trigger] = useState(() =>
@@ -100,6 +105,19 @@ export function Modal({
     <dialog
       ref={ref}
       onClose={onClose}
+      onMouseDown={(event) => {
+        pressedBackdrop.current = event.target === event.currentTarget
+      }}
+      onClick={(event) => {
+        // The content fills the dialog's box, so a click landing on the dialog itself is on the backdrop
+        if (
+          closeOnBackdrop &&
+          !preventClose &&
+          pressedBackdrop.current &&
+          event.target === event.currentTarget
+        )
+          onClose()
+      }}
       onCancel={(event) => {
         event.preventDefault()
         if (!preventClose) onClose()
