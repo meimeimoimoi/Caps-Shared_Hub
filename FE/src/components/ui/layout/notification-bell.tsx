@@ -1,5 +1,4 @@
 import { useId, useState } from 'react'
-import { useMotion } from '@/components/ui/motion'
 import { Link } from 'react-router-dom'
 import { Bell, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -15,16 +14,16 @@ export interface ShellNotification {
 
 interface NotificationBellProps {
   notifications: ShellNotification[]
-  /** Kích cỡ nút theo header gọi nó */
+  /** Match the size of the containing header. */
   className?: string
   /** Server-backed read state: called with the ids to mark; without it, read state stays in the browser */
   onMarkRead?: (ids: string[]) => void
   onMarkAllRead?: () => void
 }
 
-// ponytail: trạng thái đã đọc lưu theo trình duyệt; chuyển sang API khi BE có thông báo thật
+// Browser read state is used when server callbacks are unavailable.
 const STORAGE_KEY = 'shared-hub-read-notifications'
-/** Khóa gồm cả nội dung: số đếm đổi (vd. 1 → 2 khiếu nại) thì thông báo lại thành chưa đọc */
+/** Include content so changed aggregate counts become unread again. */
 const keyOf = (n: ShellNotification) => `${n.id}:${n.text}`
 
 function loadRead(): string[] {
@@ -35,7 +34,7 @@ function loadRead(): string[] {
   }
 }
 
-/* Chuông + danh sách thông báo. Popover API gốc: tự đóng khi bấm ra ngoài hoặc Esc */
+/** Native popover handles dismissal; CSS starts entry motion on the opening frame. */
 export function NotificationBell({
   notifications,
   className,
@@ -55,7 +54,7 @@ export function NotificationBell({
       else onMarkRead(items.filter((n) => !n.read).map((n) => n.id))
       return
     }
-    // Chỉ giữ khóa của thông báo còn tồn tại để localStorage không phình mãi
+    // Retain only keys for notifications that still exist.
     const current = new Set(notifications.map(keyOf))
     const next = [...new Set([...read, ...items.map(keyOf)])].filter((k) =>
       current.has(k)
@@ -64,16 +63,10 @@ export function NotificationBell({
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
     } catch {
-      /* Bộ nhớ trình duyệt bị chặn: vẫn đánh dấu trong phiên này */
+      /* Keep session read state if browser storage is blocked. */
     }
   }
 
-  const [open, setOpen] = useState(false)
-  const popupMotion = useMotion({
-    preset: 'popover',
-    disabled: !open,
-    replayKey: open ? 1 : 0,
-  })
   return (
     <>
       <button
@@ -81,7 +74,7 @@ export function NotificationBell({
         popoverTarget={id}
         aria-label={`Thông báo, ${unread.length} chưa đọc`}
         className={cn(
-          'rounded-control text-text-muted hover:bg-surface-muted hover:text-text-strong relative grid size-11 shrink-0 place-items-center',
+          'rounded-control text-text-muted hover:bg-surface-muted hover:text-text-strong focus-visible:ring-accent relative grid size-11 shrink-0 place-items-center outline-none focus-visible:ring-2 focus-visible:ring-inset',
           className
         )}
       >
@@ -92,12 +85,8 @@ export function NotificationBell({
       </button>
       <div
         id={id}
-        ref={popupMotion}
-        onToggle={(event) =>
-          setOpen(event.currentTarget.matches(':popover-open'))
-        }
         popover="auto"
-        className="bg-paper border-hairline rounded-overlay shadow-overlay text-fg fixed inset-auto top-18 right-4 m-0 w-80 max-w-[calc(100vw-32px)] border p-0"
+        className="notification-popover bg-paper border-hairline rounded-overlay shadow-overlay text-fg fixed inset-auto top-18 right-4 m-0 max-h-[calc(100dvh-6rem)] w-80 max-w-[calc(100vw-32px)] overflow-y-auto overscroll-contain border p-0"
       >
         <div className="border-border-subtle flex items-center justify-between gap-3 border-b px-4 py-3">
           <p className="text-fg-strong text-sm font-semibold">Thông báo</p>
@@ -142,7 +131,7 @@ export function NotificationBell({
                     {n.text}
                     {!isRead && <span className="sr-only">, chưa đọc</span>}
                   </Link>
-                  {/* Đánh dấu riêng một thông báo mà không phải mở trang của nó */}
+                  {/* Mark an item read without navigating to its destination. */}
                   {!isRead && (
                     <button
                       type="button"

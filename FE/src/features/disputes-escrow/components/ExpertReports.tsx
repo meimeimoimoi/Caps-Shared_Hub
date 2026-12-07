@@ -1,238 +1,437 @@
-import { useId, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowRight, FilterX, RefreshCw, Search } from 'lucide-react'
+import { hasAnyPermission, Permission, useAuthStore } from '@/features/auth'
+import { PageHeader } from '@/components/ui/layout/page-header'
+import { StatusBadge } from '@/components/ui/display/status-badge'
+import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { LoadError } from '@/components/ui/feedback/load-error'
+import { Pagination } from '@/components/ui/navigation/pagination'
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useFormatters } from '@/hooks/useFormatters'
-import { ApiError } from '@/lib/api-client'
-import { AdminCaseChat } from '@/features/review-case/components/CaseChat'
+import { usePagination } from '@/hooks/usePagination'
+import { useTableSort } from '@/hooks/useTableSort'
+import { foldVietnamese } from '@/lib/utils'
 import { getUsers } from '@/features/user-management/api/usersApi'
 import { usersKeys } from '@/features/user-management/api/queryKeys'
-import type { ManagedUser } from '@/features/user-management/types'
-import { getExpertNames, type ExpertInfo } from '../api/bankReviewApi'
-import {
-  closeExpertReport,
-  getExpertReports,
-  type ExpertReport,
-} from '../api/disputesApi'
+import { getExpertNames } from '../api/bankReviewApi'
+import { getExpertReports, type ExpertReport } from '../api/disputesApi'
 import { disputesKeys } from '../api/queryKeys'
 import { caseCode } from '@/features/review-case/mapper'
+import { ExpertReportDetail } from './ExpertReportDetail'
 
-const MIN_OUTCOME = 10
-
-/**
- * Clients' reports about experts (suspected fraud or abuse). Staff act on their own pages (hold the payout,
- * lock the account), then close the report here with what they did.
- */
+/** Keep the queue compact; investigation and audited closure belong in the detail view. */
 export function ExpertReports() {
   const { t } = useTranslation(['admin', 'common'])
   const format = useFormatters()
   const client = useQueryClient()
-  const [closed, setClosed] = useState(false)
-  const reports = useQuery({
-    queryKey: disputesKeys.reports(closed),
-    queryFn: ({ signal }) => getExpertReports(closed, signal),
+  const user = useAuthStore((state) => state.user)
+  const [params, setParams] = useSearchParams()
+  const [query, setQuery] = useState('')
+  const [status, setStatus] = useState('open')
+  const [snapshot, setSnapshot] = useState<ExpertReport | null>(null)
+  const open = useQuery({
+    queryKey: disputesKeys.reports(false),
+    queryFn: ({ signal }) => getExpertReports(false, signal),
+    refetchInterval: 60000,
+  })
+  const closed = useQuery({
+    queryKey: disputesKeys.reports(true),
+    queryFn: ({ signal }) => getExpertReports(true, signal),
   })
   const names = useQuery({
     queryKey: [...disputesKeys.all, 'expert-names'],
     queryFn: ({ signal }) => getExpertNames(signal),
   })
-  // Who reported, so staff can ask the client for more evidence; same cache as the users page
   const users = useQuery({
     queryKey: usersKeys.all,
     queryFn: ({ signal }) => getUsers(signal),
+    enabled: hasAnyPermission(user, [Permission.UserManage]),
   })
-  const at = (iso: string) =>
-    format.timestamp(iso, 'Asia/Ho_Chi_Minh', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    })
+  const all = [...(open.data ?? []), ...(closed.data ?? [])]
+  const selectedId = params.get('report')
+  const selected =
+    all.find((report) => report.id === selectedId) ??
+    (snapshot?.id === selectedId ? snapshot : null)
+  const expertOf = (report: ExpertReport) =>
+    names.data?.get(report.expertUserId) ?? null
+  const reporterOf = (report: ExpertReport) =>
+    users.data?.find((person) => person.id === report.reporterUserId) ?? null
+  const expertName = (report: ExpertReport) =>
+    expertOf(report)?.name ??
+    users.data?.find((person) => person.id === report.expertUserId)?.name ??
+    '—'
+  const matching = all.filter(
+    (report) =>
+      (status === 'all' ||
+        (status === 'closed' ? !!report.closedAt : !report.closedAt)) &&
+      foldVietnamese(
+        [
+          caseCode(report.reviewCaseId),
+          reporterOf(report)?.name,
+          expertName(report),
+          report.reason,
+        ]
+          .filter(Boolean)
+          .join(' ')
+      ).includes(foldVietnamese(query.trim()))
+  )
+  const sorted = useTableSort(
+    matching,
+    {
+      case: (report) => caseCode(report.reviewCaseId),
+      reporter: (report) => reporterOf(report)?.name ?? '',
+      expert: expertName,
+      created: (report) => Date.parse(report.createdAt),
+    },
+    { key: 'created', direction: 'desc' }
+  )
+  const paged = usePagination(
+    sorted.rows,
+    JSON.stringify([query.trim(), status, sorted.sort])
+  )
+  const loading =
+    status === 'open'
+      ? open.isLoading
+      : status === 'closed'
+        ? closed.isLoading
+        : open.isLoading || closed.isLoading
+  const error =
+    status === 'open'
+      ? open.error
+      : status === 'closed'
+        ? closed.error
+        : (open.error ?? closed.error)
+  const hasCurrentData =
+    status === 'open'
+      ? open.data !== undefined
+      : status === 'closed'
+        ? closed.data !== undefined
+        : open.data !== undefined && closed.data !== undefined
+  const fetching = open.isFetching || closed.isFetching
+  const filtered = !!query.trim() || status !== 'open'
+  const clear = () => {
+    setQuery('')
+    setStatus('open')
+  }
+  const refresh = () =>
+    Promise.all([
+      open.refetch(),
+      closed.refetch(),
+      names.refetch(),
+      ...(hasAnyPermission(user, [Permission.UserManage])
+        ? [users.refetch()]
+        : []),
+    ])
+  const href = (report: ExpertReport) => {
+    const next = new URLSearchParams(params)
+    next.set('report', report.id)
+    return `?${next}`
+  }
+  const back = () => {
+    const next = new URLSearchParams(params)
+    next.delete('report')
+    setParams(next)
+  }
+  const show = (report: ExpertReport) => {
+    setSnapshot(report)
+    const next = new URLSearchParams(params)
+    next.set('report', report.id)
+    setParams(next)
+  }
+  const refreshButton = (
+    <button
+      type="button"
+      onClick={() => void refresh()}
+      disabled={fetching}
+      aria-busy={fetching}
+      className="btn btn-primary min-w-32"
+    >
+      <RefreshCw
+        size={16}
+        className={fetching ? 'animate-spin' : ''}
+        aria-hidden="true"
+      />
+      {t('disputes.ui.refresh')}
+    </button>
+  )
 
+  if (selectedId) {
+    if (selected)
+      return (
+        <ExpertReportDetail
+          key={selected.id}
+          report={selected}
+          expert={expertOf(selected)}
+          expertName={expertName(selected)}
+          reporter={reporterOf(selected)}
+          onBack={back}
+          onRefresh={() => void refresh()}
+          refreshing={fetching}
+          refreshFailed={!!(open.error || closed.error)}
+          onClosed={() =>
+            client.invalidateQueries({
+              queryKey: [...disputesKeys.all, 'reports'],
+            })
+          }
+        />
+      )
+    return (
+      <>
+        <PageHeader title={t('reports.title')} actions={refreshButton} />
+        <div className="paper mt-6 p-6">
+          {open.isLoading || closed.isLoading ? (
+            <p role="status">{t('common:loading')}</p>
+          ) : open.error || closed.error ? (
+            <LoadError error={open.error ?? closed.error} />
+          ) : (
+            <EmptyState title={t('reports.ui.notFound')} />
+          )}
+          <button
+            type="button"
+            onClick={back}
+            className="btn btn-secondary mt-4"
+          >
+            {t('disputes.back')}
+          </button>
+        </div>
+      </>
+    )
+  }
   return (
-    <section className="mt-8" aria-label={t('reports.title')}>
-      <div className="flex flex-wrap items-end gap-3">
+    <>
+      <PageHeader
+        title={t('reports.title')}
+        help={t('reports.help')}
+        actions={refreshButton}
+      />
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <label className="relative min-w-0 flex-1 basis-72">
+          <span className="sr-only">{t('reports.ui.search')}</span>
+          <Search
+            size={18}
+            aria-hidden="true"
+            className="text-fg-muted pointer-events-none absolute top-1/2 left-4 -translate-y-1/2"
+          />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t('reports.ui.search')}
+            className="border-border bg-paper text-fg-strong rounded-control focus-visible:border-accent h-11 w-full border pr-4 pl-11 text-sm focus-visible:outline-none"
+          />
+        </label>
         <CustomSelect
           label={t('disputes.col.status')}
-          value={closed ? 'closed' : 'open'}
-          onChange={(v) => setClosed(v === 'closed')}
+          value={status}
+          onChange={setStatus}
+          floating
           options={[
             { value: 'open', label: t('reports.open') },
             { value: 'closed', label: t('reports.closed') },
+            { value: 'all', label: t('disputes.filters.status.all') },
           ]}
-          className="min-w-40 max-sm:w-full"
+          className="w-full sm:w-56 [&>span]:sr-only"
+          triggerClassName="!h-11 !w-full"
         />
-      </div>
-      {reports.error ? (
-        <LoadError className="mt-6" error={reports.error} />
-      ) : reports.isLoading ? (
-        <p role="status" className="text-fg-muted mt-6">
-          {t('common:loading')}
-        </p>
-      ) : !reports.data?.length ? (
-        <EmptyState title={t(closed ? 'reports.noneClosed' : 'reports.none')} />
-      ) : (
-        <ul className="mt-6 space-y-4" aria-label={t('reports.title')}>
-          {reports.data.map((r) => (
-            <ReportItem
-              key={r.id}
-              report={r}
-              expert={names.data?.get(r.expertUserId) ?? null}
-              reporter={users.data?.find((u) => u.id === r.reporterUserId) ?? null}
-              at={at}
-              onClosed={() =>
-                client.invalidateQueries({
-                  queryKey: [...disputesKeys.all, 'reports'],
-                })
-              }
-            />
-          ))}
-        </ul>
-      )}
-    </section>
-  )
-}
-
-function ReportItem({
-  report: r,
-  expert,
-  reporter,
-  at,
-  onClosed,
-}: {
-  report: ExpertReport
-  expert: ExpertInfo | null
-  reporter: ManagedUser | null
-  at: (iso: string) => string
-  onClosed: () => void
-}) {
-  const { t } = useTranslation(['admin', 'common'])
-  const id = useId()
-  const [outcome, setOutcome] = useState('')
-  const [submitted, setSubmitted] = useState(false)
-  const [showChat, setShowChat] = useState(false)
-  const close = useMutation({
-    mutationFn: () => closeExpertReport(r.reviewCaseId, outcome.trim()),
-    onSuccess: onClosed,
-  })
-  const tooShort = submitted && outcome.trim().length < MIN_OUTCOME
-  // Known codes get staff wording; anything else keeps the server text
-  const known: Record<string, string> = {
-    EXPERT_REPORT_CLOSED: t('reports.errors.EXPERT_REPORT_CLOSED'),
-    REPORT_REASON_INVALID: t('reports.errors.REPORT_REASON_INVALID'),
-  }
-  const serverError = !close.error
-    ? null
-    : close.error instanceof ApiError && close.error.code
-      ? (known[close.error.code] ?? close.error.message)
-      : close.error.message
-
-  return (
-    <li className="paper min-w-0 space-y-4 p-4 [overflow-wrap:anywhere]">
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
-        <dt className="text-fg-muted">{t('reports.expert')}</dt>
-        <dd>{expert?.name ?? <span className="num">{r.expertUserId}</span>}</dd>
-        {/* Only staff see this; the expert is never told who reported them */}
-        <dt className="text-fg-muted">{t('reports.reporter')}</dt>
-        <dd>
-          <Link
-            to={`/admin/users?user=${r.reporterUserId}`}
-            className="underline-offset-2 hover:underline"
+        {filtered && (
+          <button
+            type="button"
+            onClick={clear}
+            title={t('disputes.filters.clear')}
+            aria-label={t('disputes.filters.clear')}
+            className="btn btn-ghost !size-11 !p-0"
           >
-            {reporter ? `${reporter.name} · ${reporter.email}` : r.reporterUserId}
-          </Link>
-        </dd>
-        <dt className="text-fg-muted">{t('disputes.col.caseId')}</dt>
-        <dd className="num">{caseCode(r.reviewCaseId)}</dd>
-        <dt className="text-fg-muted">{t('reports.at')}</dt>
-        <dd className="num">{at(r.createdAt)}</dd>
-        <dt className="text-fg-muted">{t('reports.reason')}</dt>
-        <dd className="text-fg-strong whitespace-pre-wrap">{r.reason}</dd>
-        {r.closedAt && (
+            <FilterX size={20} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      {fetching && !loading && (
+        <p role="status" className="text-fg-muted mt-3 text-sm">
+          {t('reports.ui.refreshing')}
+        </p>
+      )}
+      {error && hasCurrentData && (
+        <p role="alert" className="text-warning mt-3 text-sm">
+          {t('disputes.ui.refreshFailed')}
+        </p>
+      )}
+      <section className="paper mt-5 overflow-hidden" aria-busy={loading}>
+        {loading ? (
+          <table className="w-full">
+            <tbody>
+              <SkeletonRows cols={6} rows={5} />
+            </tbody>
+          </table>
+        ) : error && !hasCurrentData ? (
+          <div className="p-6">
+            <LoadError error={error} />
+          </div>
+        ) : !matching.length ? (
+          <EmptyState
+            title={
+              query.trim()
+                ? t('reports.ui.noMatches')
+                : t(status === 'closed' ? 'reports.noneClosed' : 'reports.none')
+            }
+            actions={
+              filtered ? (
+                <button
+                  type="button"
+                  onClick={clear}
+                  className="btn btn-primary"
+                >
+                  {t('disputes.filters.clear')}
+                </button>
+              ) : undefined
+            }
+          />
+        ) : (
           <>
-            <dt className="text-fg-muted">{t('reports.outcome')}</dt>
-            <dd className="text-fg-strong whitespace-pre-wrap">{r.outcome}</dd>
-            <dt className="text-fg-muted">{t('reports.closedAt')}</dt>
-            <dd className="num">{at(r.closedAt)}</dd>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[1080px] table-fixed text-sm">
+                <caption className="sr-only">{t('reports.title')}</caption>
+                <colgroup>
+                  {[14, 19, 17, 15, 17, 18].map((width, index) => (
+                    <col key={index} style={{ width: `${width}%` }} />
+                  ))}
+                </colgroup>
+                <thead>
+                  <tr className="bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-4 [&>th]:text-left [&>th]:font-semibold [&>th]:whitespace-nowrap">
+                    <SortableTh
+                      column="case"
+                      sort={sorted.sort}
+                      onSort={sorted.onSort}
+                    >
+                      {t('disputes.col.caseId')}
+                    </SortableTh>
+                    <SortableTh
+                      column="reporter"
+                      sort={sorted.sort}
+                      onSort={sorted.onSort}
+                    >
+                      {t('reports.reporter')}
+                    </SortableTh>
+                    <SortableTh
+                      column="expert"
+                      sort={sorted.sort}
+                      onSort={sorted.onSort}
+                    >
+                      {t('reports.expert')}
+                    </SortableTh>
+                    <SortableTh
+                      column="created"
+                      sort={sorted.sort}
+                      onSort={sorted.onSort}
+                    >
+                      {t('reports.ui.created')}
+                    </SortableTh>
+                    <th scope="col">{t('disputes.col.status')}</th>
+                    <th
+                      scope="col"
+                      className="bg-sunken sticky right-0 z-10 !text-right"
+                    >
+                      {t('disputes.col.actions')}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paged.rows.map((report) => (
+                    <tr
+                      key={report.id}
+                      onClick={(event) => {
+                        if (
+                          event.target instanceof Element &&
+                          event.target.closest(
+                            'a,button,input,select,textarea,summary'
+                          )
+                        )
+                          return
+                        if (
+                          event.ctrlKey ||
+                          event.metaKey ||
+                          event.shiftKey ||
+                          event.altKey ||
+                          window.getSelection()?.toString()
+                        )
+                          return
+                        show(report)
+                      }}
+                      className="group border-border-subtle hover:bg-sunken/60 focus-within:bg-sunken/60 cursor-pointer border-t transition-colors [&>td]:px-4 [&>td]:py-5"
+                    >
+                      <td>
+                        <Link
+                          to={href(report)}
+                          onClick={() => setSnapshot(report)}
+                          className="text-fg-strong hover:text-accent-text block truncate font-semibold no-underline"
+                        >
+                          {caseCode(report.reviewCaseId)}
+                        </Link>
+                      </td>
+                      <td>
+                        <span
+                          className="block truncate"
+                          title={reporterOf(report)?.name}
+                        >
+                          {reporterOf(report)?.name ?? '—'}
+                        </span>
+                      </td>
+                      <td>
+                        <span
+                          className="block truncate"
+                          title={expertName(report)}
+                        >
+                          {expertName(report)}
+                        </span>
+                      </td>
+                      <td className="text-fg-muted whitespace-nowrap tabular-nums">
+                        {format.timestamp(
+                          report.createdAt,
+                          'Asia/Ho_Chi_Minh',
+                          { dateStyle: 'medium' }
+                        )}
+                      </td>
+                      <td>
+                        <StatusBadge
+                          showIndicator={false}
+                          status={{
+                            label: t(
+                              report.closedAt
+                                ? 'reports.closed'
+                                : 'reports.open'
+                            ),
+                            tone: report.closedAt ? 'success' : 'warning',
+                          }}
+                        />
+                      </td>
+                      <td className="bg-paper sticky right-0 !pl-0 text-right group-focus-within:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))] group-hover:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))]">
+                        <Link
+                          to={href(report)}
+                          onClick={() => setSnapshot(report)}
+                          className="text-accent-text rounded-control hover:bg-accent-soft focus-visible:bg-accent-soft inline-flex items-center gap-2 px-3 py-2 font-semibold whitespace-nowrap no-underline focus-visible:outline-none"
+                        >
+                          {t('disputes.view')}
+                          <ArrowRight size={16} aria-hidden="true" />
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              page={paged.page}
+              pageSize={paged.pageSize}
+              total={paged.total}
+              onPageChange={paged.setPage}
+              onPageSizeChange={paged.setPageSize}
+            />
           </>
         )}
-      </dl>
-      {/* The evidence is usually already in the case: what the two parties wrote to each other */}
-      <div>
-        <button
-          type="button"
-          aria-expanded={showChat}
-          onClick={() => setShowChat((v) => !v)}
-          className="btn btn-secondary text-sm"
-        >
-          {t(showChat ? 'reports.hideChat' : 'reports.showChat')}
-        </button>
-        {showChat && (
-          <div className="mt-3">
-            <AdminCaseChat caseId={r.reviewCaseId} />
-          </div>
-        )}
-      </div>
-      {!r.closedAt && (
-        <form
-          noValidate
-          className="border-border space-y-3 border-t pt-4"
-          onSubmit={(e) => {
-            e.preventDefault()
-            setSubmitted(true)
-            if (outcome.trim().length >= MIN_OUTCOME && !close.isPending)
-              close.mutate()
-          }}
-        >
-          <div className="flex flex-wrap gap-2 text-sm">
-            <Link to={`/admin/escrow?recipient=${r.expertUserId}`} className="btn btn-secondary no-underline">
-              {t('reports.holdPayout')}
-            </Link>
-            <Link to={`/admin/users?user=${r.expertUserId}`} className="btn btn-secondary no-underline">
-              {t('reports.lockAccount')}
-            </Link>
-            <Link
-              to={`/admin/experts?q=${encodeURIComponent(expert?.email ?? '')}`}
-              className="btn btn-secondary no-underline"
-            >
-              {t('reports.viewExpert')}
-            </Link>
-          </div>
-          <label
-            htmlFor={`${id}-outcome`}
-            className="text-fg-strong block font-semibold"
-          >
-            {t('reports.outcomeLabel')}
-          </label>
-          <textarea
-            id={`${id}-outcome`}
-            rows={2}
-            maxLength={2000}
-            value={outcome}
-            aria-invalid={tooShort}
-            aria-describedby={
-              tooShort || serverError ? `${id}-error` : undefined
-            }
-            onChange={(e) => setOutcome(e.target.value)}
-            className="border-border-control bg-paper w-full resize-y rounded-md border px-3 py-2"
-          />
-          {(tooShort || serverError) && (
-            <p id={`${id}-error`} role="alert" className="text-danger text-sm">
-              {tooShort
-                ? t('reports.outcomeShort', { min: MIN_OUTCOME })
-                : serverError}
-            </p>
-          )}
-          <button
-            type="submit"
-            disabled={close.isPending}
-            className="btn btn-press btn-primary"
-          >
-            {t('reports.close')}
-          </button>
-        </form>
-      )}
-    </li>
+      </section>
+    </>
   )
 }

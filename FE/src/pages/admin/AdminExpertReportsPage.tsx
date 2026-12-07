@@ -10,10 +10,16 @@ export default function AdminExpertReportsPage() {
   const nav = useAdminNav()
   const { t } = useTranslation('admin')
   return (
-    <AdminLayout {...nav} section="expertReports" breadcrumb={t('reports.title')}>
-      <PageHeader title={t('reports.title')} help={t('reports.help')} />
+    <AdminLayout
+      {...nav}
+      section="expertReports"
+      breadcrumb={t('reports.title')}
+    >
       {nav.disputesUnavailable ? (
-        <OperationsUnavailable area="disputes" />
+        <>
+          <PageHeader title={t('reports.title')} help={t('reports.help')} />
+          <OperationsUnavailable area="disputes" />
+        </>
       ) : (
         <ExpertReports />
       )}

@@ -3,7 +3,10 @@
     "searchUser": "Tìm theo tên hoặc email",
     "noAccounts": "Không có tài khoản phù hợp với bộ lọc",
     "actionFailed": "Chưa thực hiện được thao tác. Vui lòng thử lại.",
-    "steps": { "GATE_1": "Điều kiện", "GATE_2": "Năng lực" },
+    "steps": {
+      "GATE_1": "Điều kiện",
+      "GATE_2": "Năng lực"
+    },
     "unclaimed": "Chưa nhận",
     "holdDetails": "Thời hạn xử lý",
     "refresh": "Làm mới",
@@ -533,7 +536,7 @@
   },
   "reports": {
     "title": "Báo cáo chuyên gia",
-    "help": "Khách hàng báo cáo chuyên gia của case mình khi nghi gian lận hoặc lạm dụng. Xử lý ở trang tương ứng (giữ payout, khóa tài khoản), rồi đóng báo cáo kèm kết quả để lưu vết đối soát.",
+    "help": "Khách hàng báo cáo chuyên gia khi nghi ngờ gian lận hoặc lạm dụng trong hồ sơ. Kiểm tra nội dung, tin nhắn và ghi nhận kết quả xử lý trước khi đóng báo cáo.",
     "open": "Đang chờ xử lý",
     "closed": "Đã đóng",
     "none": "Không có báo cáo nào đang chờ.",
@@ -544,9 +547,9 @@
     "reason": "Nội dung",
     "outcome": "Kết quả xử lý",
     "closedAt": "Đóng lúc",
-    "holdPayout": "Giữ payout",
+    "holdPayout": "Giữ khoản chi trả",
     "lockAccount": "Khóa tài khoản",
-    "showChat": "Xem tin nhắn trong case",
+    "showChat": "Xem tin nhắn trong hồ sơ",
     "hideChat": "Ẩn tin nhắn",
     "viewExpert": "Xem chuyên gia",
     "outcomeLabel": "Đã xử lý thế nào",
@@ -555,6 +558,24 @@
     "errors": {
       "EXPERT_REPORT_CLOSED": "Báo cáo này đã được đóng. Tải lại trang.",
       "REPORT_REASON_INVALID": "Ghi từ 10 đến 2.000 ký tự."
+    },
+    "ui": {
+      "search": "Tìm mã hồ sơ, người báo cáo, chuyên gia hoặc nội dung",
+      "created": "Ngày báo cáo",
+      "content": "Nội dung báo cáo",
+      "messages": "Tin nhắn hồ sơ",
+      "processing": "Xử lý báo cáo",
+      "processingHelp": "Thực hiện việc giữ khoản chi trả hoặc quản lý tài khoản ở trang tương ứng, sau đó ghi nhận kết quả và đóng báo cáo tại đây.",
+      "resultLabel": "Kết quả xử lý (bắt buộc)",
+      "resultPlaceholder": "Ghi nhận nội dung đã kiểm tra và biện pháp xử lý.",
+      "related": "Thao tác liên quan",
+      "manageAccount": "Quản lý tài khoản",
+      "confirmTitle": "Xác nhận đóng báo cáo",
+      "confirmBody": "Kết quả xử lý được lưu cùng báo cáo để phục vụ tra cứu và đối soát.",
+      "closeFailed": "Chưa đóng được báo cáo. Vui lòng thử lại.",
+      "noMatches": "Không có báo cáo phù hợp với bộ lọc",
+      "notFound": "Không tìm thấy báo cáo này",
+      "refreshing": "Đang cập nhật báo cáo…"
     }
   },
   "disputes": {
@@ -625,7 +646,7 @@
       "description": "Mô tả",
       "attachment": "Bằng chứng"
     },
-    "auditLog": "Nhật ký hồ sơ (audit log)",
+    "auditLog": "Nhật ký xử lý",
     "decided": "Đã ra quyết định trọng tài",
     "decision": {
       "title": "Quyết định trọng tài",
@@ -683,6 +704,28 @@
       "summary": "Tóm tắt đã giao",
       "noSummary": "Chưa có tóm tắt kết quả.",
       "statementMissed": "Chuyên gia không giải trình trong hạn."
+    },
+    "ui": {
+      "refresh": "Làm mới",
+      "refreshing": "Đang cập nhật danh sách…",
+      "refreshFailed": "Chưa cập nhật được dữ liệu. Đang hiển thị dữ liệu gần nhất.",
+      "information": "Thông tin hồ sơ",
+      "opened": "Ngày mở khiếu nại",
+      "deadline": "Hạn xử lý",
+      "challenge": "Đang khiếu nại",
+      "revision": "Bản chuyên gia sửa",
+      "uphold": "Chấp thuận khiếu nại",
+      "reject": "Bác khiếu nại",
+      "reason": "Lý do quyết định (bắt buộc)",
+      "extensionDays": "+{{days}} ngày làm việc",
+      "extensionOnce": "Chỉ một lần",
+      "extensionNotify": "Khách hàng và chuyên gia sẽ được thông báo về hạn xử lý mới.",
+      "extensionReason": "Lý do gia hạn (bắt buộc)",
+      "extensionPlaceholder": "Ví dụ: Cần thêm thời gian đối chiếu chứng từ bổ sung.",
+      "characterCount": "{{count}} ký tự",
+      "confirmDecision": "Xác nhận quyết định",
+      "previewAllocation": "Phân bổ dự kiến",
+      "reviewReason": "Lý do quyết định"
     }
   },
   "escrow": {
@@ -1052,6 +1095,10 @@
       "leaveBody": "Khung giá và lý do bạn đã nhập sẽ mất.",
       "stay": "Ở lại",
       "leave": "Bỏ thay đổi"
+    },
+    "ui": {
+      "minimum": "Giá tối thiểu",
+      "maximum": "Giá tối đa"
     }
   },
   "users": {
@@ -1405,7 +1452,10 @@
     "gateResult": "Đạt {{passed}}/{{total}} tiêu chí",
     "emptyQueue": "Không có hồ sơ nào ở mục \"{{status}}\".",
     "emptySearch": "Không có hồ sơ nào khớp \"{{query}}\".",
-    "seeEarlier": "Xem hồ sơ đang ở các bước trước"
+    "seeEarlier": "Xem hồ sơ đang ở các bước trước",
+    "ui": {
+      "search": "Tìm theo tên hoặc email người đăng ký"
+    }
   },
   "platformFees": {
     "scenarioLabel": "Tình huống",
@@ -1716,7 +1766,10 @@
     "neverEdited": "Chưa sửa",
     "notSetBefore": "Chưa đặt",
     "reasonMin": "Tối thiểu {{count}} ký tự, nêu vì sao cần đổi.",
-    "otherAdmin": "Quản trị viên khác (#{{id}})"
+    "otherAdmin": "Quản trị viên khác (#{{id}})",
+    "ui": {
+      "otherAdmin": "Quản trị viên khác"
+    }
   },
   "claim": {
     "free": "Chưa ai nhận hồ sơ này",
@@ -1892,8 +1945,8 @@
       "account": "Tài khoản đang bị khóa ({{status}}): xem lý do",
       "violations": "{{count}} điểm vi phạm trong 90 ngày",
       "serviceSuspended": "Có dịch vụ đang tạm ngưng",
-      "disputed": "Case có khiếu nại: xem kết quả",
-      "case": "Case {{id}}"
+      "disputed": "Hồ sơ có khiếu nại: xem kết quả",
+      "case": "Hồ sơ {{id}}"
     },
     "fee": "Thực nhận đủ số tiền (không khấu trừ thuế); phí chuyển khoản {{fee}} do nền tảng chịu",
     "hold": {
@@ -2015,6 +2068,32 @@
     "kind": {
       "expertPayout": "Chi trả chuyên gia",
       "clientRefund": "Hoàn phí khách hàng"
+    },
+    "ui": {
+      "queueTitle": "Lệnh chi và hoàn tiền",
+      "escrowTab": "Tiền ký quỹ",
+      "advanced": "Bộ lọc nâng cao",
+      "refreshing": "Đang cập nhật lệnh chi…",
+      "noMatches": "Không có lệnh chi phù hợp với bộ lọc",
+      "held": "Đang tạm giữ",
+      "attention": "Cần kiểm tra",
+      "reviewBy": "Hạn rà soát",
+      "timing": "Thời hạn xử lý",
+      "transferable": "Được chuyển từ",
+      "completed": "Hoàn tất lúc",
+      "updated": "Cập nhật lúc",
+      "noHistory": "Chưa có nhật ký xử lý.",
+      "processing": "Thao tác xử lý",
+      "reconciliation": "Thông tin đối soát",
+      "viewOrders": "Xem lệnh chi",
+      "splitHelp": "Phân bổ tham khảo theo loại khoản tiền và mức phí hiện có. Xem lệnh chi để đối chiếu số tiền thực tế.",
+      "transferConfirmTitle": "Xác nhận chuyển tiền",
+      "transferConfirmBody": "Kiểm tra số tiền và tài khoản nhận trước khi gửi lệnh chuyển khoản.",
+      "confirmTransfer": "Xác nhận chuyển",
+      "allStatuses": "Tất cả trạng thái",
+      "allKinds": "Tất cả loại lệnh",
+      "channelUnknown": "Chưa tải được cấu hình chuyển tiền. Làm mới để thử lại.",
+      "accountWarning": "Tài khoản nhận tiền cần kiểm tra"
     }
   },
   "bankReview": {
@@ -2061,6 +2140,19 @@
       "notFound": "Không tìm thấy tài khoản, có thể chủ tài khoản đã xóa.",
       "reason": "Cần nhập lý do từ chối (tối đa 500 ký tự).",
       "sessionCheck": "Không kiểm tra được phiên đăng nhập, thử lại sau."
+    },
+    "ui": {
+      "search": "Tìm tên, ngân hàng hoặc số tài khoản trong trang này",
+      "reset": "Đặt lại bộ lọc",
+      "loadError": "Chưa tải được tài khoản. Vui lòng làm mới để thử lại.",
+      "holder": "Chủ tài khoản",
+      "detail": "Xem chi tiết",
+      "detailTitle": "Chi tiết tài khoản",
+      "accountNumber": "Số tài khoản",
+      "reviewedAt": "Xác minh lúc",
+      "confirmVerify": "Xác nhận xác minh",
+      "verifyNotice": "Chỉ xác nhận khi tên chủ tài khoản thực tế tại ngân hàng khớp với người đăng ký. Tài khoản được duyệt sẽ có thể nhận tiền.",
+      "noMatches": "Không có tài khoản phù hợp trong trang này."
     }
   }
 }

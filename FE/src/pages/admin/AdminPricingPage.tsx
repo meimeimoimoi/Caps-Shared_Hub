@@ -16,9 +16,6 @@ import { LoadError } from '@/components/ui/feedback/load-error'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 
-const range = (min: number, max: number) =>
-  `${formatVnd(min)} – ${formatVnd(max)}`
-
 const headCls =
   'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap'
 const rowCls =
@@ -32,7 +29,11 @@ export default function AdminPricingPage() {
   const nav = useAdminNav()
   const queryClient = useQueryClient()
   const fetching =
-    useIsFetching({ predicate: (query) => query.queryKey[0] === 'private' }) > 0
+    useIsFetching({
+      predicate: (query) =>
+        query.queryKey[0] === 'private' &&
+        ['pricing', 'pricing-overview'].includes(String(query.queryKey[2])),
+    }) > 0
   const { t } = useTranslation(['admin', 'common'])
   const user = useAuthStore((s) => s.user)
   const canSetAiBilling =
@@ -63,10 +64,14 @@ export default function AdminPricingPage() {
             onClick={() =>
               void queryClient.refetchQueries({
                 type: 'active',
-                predicate: (query) => query.queryKey[0] === 'private',
+                predicate: (query) =>
+                  query.queryKey[0] === 'private' &&
+                  ['pricing', 'pricing-overview'].includes(
+                    String(query.queryKey[2])
+                  ),
               })
             }
-            className="btn btn-press btn-secondary"
+            className="btn btn-primary"
           >
             <RefreshCw
               size={16}
@@ -118,9 +123,19 @@ export default function AdminPricingPage() {
                     : t('pricing.overview.rangeDefault')}
                 </HelpTip>
               </div>
-              <p className="num text-fg-strong mt-3 text-xl font-semibold sm:text-2xl">
-                {range(data.min, data.max)}
-              </p>
+              <dl className="mt-4 grid gap-4 sm:grid-cols-2 sm:gap-8">
+                {[
+                  [t('pricing.ui.minimum'), data.min],
+                  [t('pricing.ui.maximum'), data.max],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="text-fg-muted text-sm">{label}</dt>
+                    <dd className="num text-fg-strong mt-1 text-xl font-semibold sm:text-2xl">
+                      {formatVnd(Number(value))}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             </div>
             <Link
               to="/admin/experts/policy"
@@ -156,7 +171,7 @@ export default function AdminPricingPage() {
                 <caption className="sr-only">
                   {t('pricing.overview.servicesTitle')}
                 </caption>
-                <thead className="[&_th]:!text-center [&_th>button]:!justify-center [&_th>button]:!text-center">
+                <thead>
                   <tr className={headCls}>
                     <th scope="col" className="text-left">
                       {t('pricing.overview.col.service')}
@@ -164,9 +179,7 @@ export default function AdminPricingPage() {
                     <th scope="col" className="text-right">
                       {t('pricing.overview.col.platform')}
                     </th>
-                    <th scope="col" className="text-left">
-                      {t('pricing.overview.col.range')}
-                    </th>
+
                     <th scope="col" className="text-right">
                       {t('pricing.overview.col.accepting')}
                     </th>
@@ -182,33 +195,25 @@ export default function AdminPricingPage() {
                         {service.serviceName}
                       </td>
                       <td className="num text-right">
-                        <StatusBadge
-                          variant="solid"
-                          showIndicator={false}
-                          status={{
-                            tone:
-                              service.platformPercent == null
-                                ? 'warning'
-                                : 'neutral',
-                            label:
-                              service.platformPercent == null
-                                ? t('pricing.overview.platformNotSet')
-                                : `${service.platformPercent}%`,
-                          }}
-                        />
+                        {service.platformPercent == null ? (
+                          <StatusBadge
+                            showIndicator={false}
+                            status={{
+                              tone: 'warning',
+                              label: t('pricing.overview.platformNotSet'),
+                            }}
+                          />
+                        ) : (
+                          <span className="font-semibold">
+                            {service.platformPercent}%
+                          </span>
+                        )}
                       </td>
-                      <td className="num whitespace-nowrap">
-                        {range(service.min, service.max)}
-                      </td>
+
                       <td className="num text-right">
-                        <StatusBadge
-                          variant="solid"
-                          showIndicator={false}
-                          status={{
-                            tone: 'neutral',
-                            label: String(service.expertsAccepting),
-                          }}
-                        />
+                        <span className="font-medium">
+                          {service.expertsAccepting}
+                        </span>
                       </td>
                       <td
                         className={
@@ -218,7 +223,7 @@ export default function AdminPricingPage() {
                         }
                       >
                         <StatusBadge
-                          variant="solid"
+                          variant="soft"
                           showIndicator={false}
                           status={{
                             tone:
@@ -255,7 +260,7 @@ export default function AdminPricingPage() {
                 <caption className="sr-only">
                   {t('pricing.overview.outsideTitle')}
                 </caption>
-                <thead className="[&_th]:!text-center [&_th>button]:!justify-center [&_th>button]:!text-center">
+                <thead>
                   <tr className={headCls}>
                     <th scope="col" className="text-left">
                       {t('pricing.overview.outsideCol.expert')}
@@ -286,7 +291,7 @@ export default function AdminPricingPage() {
                       </td>
                       <td className="text-warning">
                         <StatusBadge
-                          variant="solid"
+                          variant="soft"
                           showIndicator={false}
                           status={{
                             tone: expert.below ? 'warning' : 'danger',

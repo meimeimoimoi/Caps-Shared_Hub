@@ -1,3 +1,17 @@
+import { useQuery } from '@tanstack/react-query'
+import {
+  ArrowRight,
+  ChevronDown,
+  FilterX,
+  SlidersHorizontal,
+} from 'lucide-react'
+import { getUsers } from '@/features/user-management/api/usersApi'
+import { usersKeys } from '@/features/user-management/api/queryKeys'
+import { hasAnyPermission, Permission, useAuthStore } from '@/features/auth'
+import { EmptyState } from '@/components/ui/feedback/empty-state'
+import { LoadError } from '@/components/ui/feedback/load-error'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
+import { PayoutDetail } from './PayoutDetail'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -27,14 +41,11 @@ import { usePayouts } from '../hooks/usePayouts'
 import { ManualPayoutPanel, type ManualMode } from './ManualPayoutPanel'
 import { caseCode } from '@/features/review-case/mapper'
 
-const headCls =
-  'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold'
-const rowCls = 'border-border-subtle border-t align-top [&>td]:px-4 [&>td]:py-3'
 // Filter labels sit above their control, like the app's selects
 const filterCls = 'flex min-w-0 flex-col gap-1.5 text-sm font-semibold'
 const legendCls = 'text-text-strong mb-1.5 text-sm font-semibold'
 const inputCls =
-  'border-border-control rounded-control shadow-control bg-paper h-control border px-3 text-sm font-normal'
+  'border-border-control rounded-control bg-paper h-11 border px-3 text-sm font-normal focus-visible:border-accent focus-visible:outline-none'
 
 const STATUSES: PayoutStatus[] = [
   'PENDING',
@@ -44,7 +55,7 @@ const STATUSES: PayoutStatus[] = [
 ]
 const TONES = {
   PENDING: 'warning',
-  PROCESSING: 'accent',
+  PROCESSING: 'info',
   SUCCEEDED: 'success',
   FAILED: 'danger',
 } as const
@@ -70,9 +81,23 @@ const stageOf = (p: Payout, now: number): Stage | null => {
 }
 
 /* Transfers owed to experts after an escrow is released; staff send them through PayOS payouts */
-export function PayoutsTable() {
+export function PayoutsTable({
+  onDetailChange,
+}: {
+  onDetailChange?: (open: boolean) => void
+}) {
   const { t } = useTranslation(['admin', 'common'])
   const payouts = usePayouts()
+  const user = useAuthStore((state) => state.user)
+  const directory = useQuery({
+    queryKey: usersKeys.all,
+    queryFn: ({ signal }) => getUsers(signal),
+    enabled: hasAnyPermission(user, [Permission.UserManage]),
+  })
+  const [selected, setSelected] = useState<Payout | null>(null)
+  useEffect(() => {
+    onDetailChange?.(!!selected)
+  }, [selected?.id, onDetailChange])
   // Opened for one expert from another page: scroll past the escrows to the payouts
   const [params] = useSearchParams()
   const sectionRef = useRef<HTMLElement>(null)
@@ -118,7 +143,16 @@ export function PayoutsTable() {
   const manualChannel = payouts.summary?.channelAvailable === false
   const [toast, setToast] = useState<ToastContent | null>(null)
   // Read once per mount: a hold ending while the page is open shows after a refresh
-  const [now] = useState(Date.now)
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const recipientName = (p: Payout) =>
+    directory.data?.find((person) => person.id === p.recipientUserId)?.name ??
+    payouts.names?.get(p.recipientUserId)?.name ??
+    p.holderName ??
+    '—'
   const clearToast = useCallback(() => setToast(null), [])
   const statusLabel = (s: string) =>
     STATUSES.includes(s as PayoutStatus)
@@ -132,23 +166,9 @@ export function PayoutsTable() {
       'mt-1 block text-xs font-semibold underline-offset-2 hover:underline'
     return (
       <>
-        {/* Experts and clients share the queue: say which this is (a client's refund has no 7-day hold) */}
-        <span
-          className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${
-            isRefund(p)
-              ? 'bg-accent-soft text-accent-text'
-              : 'bg-sunken text-fg-muted'
-          }`}
-        >
-          {t(
-            isRefund(p)
-              ? 'payouts.kind.clientRefund'
-              : 'payouts.kind.expertPayout'
-          )}
-        </span>
         {expert?.accountStatus && expert.accountStatus !== 'ACTIVE' && (
           <Link to="/admin/users" className={`${badge} text-danger`}>
-            {t('payouts.signals.account', { status: expert.accountStatus })}
+            {t('payouts.ui.accountWarning')}
           </Link>
         )}
         {(expert?.violationPoints ?? 0) > 0 && (
@@ -170,11 +190,6 @@ export function PayoutsTable() {
           >
             {t('payouts.signals.disputed')}
           </Link>
-        )}
-        {p.reviewCaseId && (
-          <span className="num text-fg-muted mt-1 block text-xs whitespace-nowrap">
-            {t('payouts.signals.case', { id: caseCode(p.reviewCaseId) })}
-          </span>
         )}
       </>
     )
@@ -200,7 +215,7 @@ export function PayoutsTable() {
           : t('payouts.filters.clientNoAccount')
         : (payouts.names?.get(r.recipientUserId)?.name ??
           r.holderName ??
-          r.recipientUserId)
+          t('payouts.col.recipient'))
       const count = r.unsent
         ? t('payouts.filters.unsent', { count: r.unsent })
         : t('payouts.filters.orders', { count: r.total })
@@ -209,7 +224,7 @@ export function PayoutsTable() {
         (client ? null : payouts.names?.get(r.recipientUserId)?.email)
       let label = [who, email, count].filter(Boolean).join(' · ')
       // The search box picks by label, so two people must never share one
-      if (labels.has(label)) label += ` · ${r.recipientUserId.slice(-4)}`
+      if (labels.has(label)) label += ` (${labels.size + 1})`
       labels.add(label)
       return [{ value: r.recipientUserId, label }]
     })
@@ -264,6 +279,7 @@ export function PayoutsTable() {
       s.summary.waitingForAccount > 0 &&
         t('payouts.banner.waiting', { count: s.summary.waitingForAccount }),
     ].filter(Boolean)
+    if (!parts.length && !short) return null
     return (
       <div
         role="status"
@@ -329,7 +345,7 @@ export function PayoutsTable() {
 
   // Advisor 2026-11-28: a hold needs a reason and a review date; lifting it keeps a note
   const holdForm = (p: Payout) => (
-    <div className="flex w-72 flex-col gap-2 text-left">
+    <div className="flex w-full flex-col gap-2 text-left">
       <textarea
         value={holdText}
         onChange={(e) => setHoldText(e.target.value)}
@@ -343,7 +359,7 @@ export function PayoutsTable() {
         aria-label={t(
           p.holdReason ? 'payouts.hold.note' : 'payouts.hold.reason'
         )}
-        className={`${inputCls} h-auto py-2`}
+        className={`${inputCls} !h-auto resize-none py-3`}
       />
       {!p.holdReason && (
         <label className="flex items-center gap-2 text-sm">
@@ -399,8 +415,8 @@ export function PayoutsTable() {
     if (p.holdReason)
       return (
         <Button
-          size="sm"
-          variant="ghost"
+          className="w-full"
+          variant="outline"
           disabled={busy}
           onClick={() => openHold(p)}
         >
@@ -450,20 +466,61 @@ export function PayoutsTable() {
           {t('payouts.hold.open')}
         </Button>
       )
-    if (confirmId === p.id)
+    if (!payouts.summary || payouts.summaryError)
       return (
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button size="sm" onClick={() => run(p, payouts.transfer)}>
-            {t('payouts.confirm', { amount: formatVnd(p.amount) })}
-          </Button>
+        <div className="space-y-3">
+          <p
+            role={payouts.summaryLoading ? 'status' : 'alert'}
+            className="text-warning text-sm"
+          >
+            {payouts.summaryLoading
+              ? t('common:loading')
+              : t('payouts.ui.channelUnknown')}
+          </p>
           <Button
             size="sm"
-            variant="outline"
-            onClick={() => setConfirmId(null)}
+            variant="ghost"
+            disabled={busy}
+            onClick={() => openHold(p)}
           >
-            {t('payouts.cancel')}
+            {t('payouts.hold.open')}
           </Button>
         </div>
+      )
+    if (confirmId === p.id)
+      return (
+        <Modal
+          title={t('payouts.ui.transferConfirmTitle')}
+          onClose={() => setConfirmId(null)}
+          preventClose={busy}
+          footer={
+            <>
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => setConfirmId(null)}
+              >
+                {t('payouts.cancel')}
+              </Button>
+              <Button disabled={busy} onClick={() => run(p, payouts.transfer)}>
+                {t('payouts.ui.confirmTransfer')}
+              </Button>
+            </>
+          }
+        >
+          <div className="bg-sunken/50 border-border-subtle rounded-control mt-5 border p-4">
+            <p className="text-fg-strong text-xl font-semibold tabular-nums">
+              {formatVnd(p.amount)}
+            </p>
+            <p className="text-fg mt-3 text-sm">{recipientName(p)}</p>
+            <p className="text-fg-muted mt-1 text-sm">
+              {p.bankName} •••• {p.accountLast4}
+            </p>
+          </div>
+          <p className="text-fg mt-4 text-sm leading-relaxed">
+            {t('payouts.ui.transferConfirmBody')}
+          </p>
+        </Modal>
       )
     const openManual = (mode: ManualMode) => {
       setHoldId(null)
@@ -522,11 +579,37 @@ export function PayoutsTable() {
     )
   }
 
+  const selectedPayout =
+    selected && (items.find((item) => item.id === selected.id) ?? selected)
+  if (selectedPayout)
+    return (
+      <>
+        <PayoutDetail
+          payout={selectedPayout}
+          recipient={recipientName(selectedPayout)}
+          actions={actions(selectedPayout)}
+          signals={signals(selectedPayout)}
+          stage={stageLine(selectedPayout)}
+          busy={busyId === selectedPayout.id}
+          refreshing={payouts.isFetching || payouts.summaryFetching}
+          refreshFailed={!!(payouts.error || payouts.summaryError)}
+          onBack={() => {
+            setSelected(null)
+            setManual(null)
+            setHoldId(null)
+            setConfirmId(null)
+          }}
+          onRefresh={() => void payouts.refreshList()}
+        />
+        {toast && <Toast message={toast} onDone={clearToast} />}
+      </>
+    )
+
   return (
     <section ref={sectionRef} className="mt-6" aria-labelledby="payouts-title">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h2 id="payouts-title" className="text-h2">
-          {t('payouts.title')}
+        <h2 id="payouts-title" className="font-serif text-xl font-semibold">
+          {t('payouts.ui.queueTitle')}
         </h2>
         {/* Export is for reconciling with the bank statement, by transfer day: its own small dialog, so the
             page shows one date range only (the list filter, by creation day) */}
@@ -537,7 +620,11 @@ export function PayoutsTable() {
       {exportOpen && (
         <Modal
           title={t('payouts.export.title')}
-          description={t('payouts.export.body')}
+          titleAddon={
+            <HelpTip label={t('payouts.export.title')}>
+              {t('payouts.export.body')}
+            </HelpTip>
+          }
           onClose={() => setExportOpen(false)}
           preventClose={exporting}
           footer={
@@ -575,7 +662,7 @@ export function PayoutsTable() {
                 max={exportRange.to || undefined}
                 value={exportRange.from}
                 onChange={(from) => setExportRange((r) => ({ ...r, from }))}
-                inline
+                floating
               />
             </div>
             <div className="flex flex-col gap-1.5 text-sm font-semibold">
@@ -589,7 +676,7 @@ export function PayoutsTable() {
                 min={exportRange.from || undefined}
                 value={exportRange.to}
                 onChange={(to) => setExportRange((r) => ({ ...r, to }))}
-                inline
+                floating
               />
             </div>
           </div>
@@ -597,16 +684,18 @@ export function PayoutsTable() {
       )}
       {banner()}
       {/* Filters in two rows: what and whom, then the ranges as paired fields */}
-      <div className="border-border-subtle mt-4 grid gap-x-4 gap-y-3 border-t pt-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,10rem)_minmax(0,12rem)_minmax(0,1fr)]">
+      <div className="border-border-subtle mt-4 grid gap-x-4 gap-y-3 border-t pt-4 sm:grid-cols-2 lg:grid-cols-[14rem_14rem_minmax(0,1fr)]">
         <CustomSelect
           label={t('payouts.filter')}
           value={payouts.filters.status ?? ''}
           onChange={(value) => payouts.setFilters({ status: value || null })}
           options={[
-            { value: '', label: t('payouts.all') },
+            { value: '', label: t('payouts.ui.allStatuses') },
             ...STATUSES.map((s) => ({ value: s, label: statusLabel(s) })),
           ]}
-          className={filterCls}
+          className={`${filterCls} [&>span]:sr-only`}
+          triggerClassName="!h-11 !w-full"
+          floating
         />
         <CustomSelect
           label={t('payouts.filters.kind')}
@@ -618,18 +707,20 @@ export function PayoutsTable() {
             })
           }
           options={[
-            { value: '', label: t('payouts.all') },
+            { value: '', label: t('payouts.ui.allKinds') },
             { value: 'EXPERT_PAYOUT', label: t('payouts.kind.expertPayout') },
             { value: 'USER_REFUND', label: t('payouts.kind.clientRefund') },
           ]}
-          className={filterCls}
+          className={`${filterCls} [&>span]:sr-only`}
+          triggerClassName="!h-11 !w-full"
+          floating
         />
         {/* Only people the table holds orders for, those still waiting first; experts by name, clients by
             their account holder */}
         {/* Searchable: with many people a plain list is too long to scan. Typing only narrows the list;
             the table filters once a person is picked, and clearing the box shows everyone again */}
         <label className={`${filterCls} sm:col-span-2 lg:col-span-1`}>
-          {t('payouts.filters.recipient')}
+          <span className="sr-only">{t('payouts.filters.recipient')}</span>
           <Combobox
             value={recipientText ?? recipientLabel}
             options={recipientOptions.map((o) => o.label)}
@@ -645,250 +736,248 @@ export function PayoutsTable() {
           />
         </label>
       </div>
-      <div className="mt-3 grid items-end gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-[minmax(22rem,1.4fr)_minmax(13rem,1fr)_auto]">
-        <fieldset className="min-w-0">
-          <legend className={legendCls}>{t('payouts.filters.created')}</legend>
-          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 [&_button]:whitespace-nowrap">
-            <DatePicker
-              id="payouts-from"
-              name="payoutsFrom"
-              errorId="payouts-from-error"
-              max={payouts.filters.toDay || undefined}
-              value={payouts.filters.fromDay ?? ''}
-              onChange={(fromDay) =>
-                payouts.setFilters({ fromDay: fromDay || undefined })
-              }
-            />
-            <span aria-hidden="true" className="text-fg-muted">
-              –
-            </span>
-            <DatePicker
-              id="payouts-to"
-              name="payoutsTo"
-              errorId="payouts-to-error"
-              min={payouts.filters.fromDay || undefined}
-              value={payouts.filters.toDay ?? ''}
-              onChange={(toDay) =>
-                payouts.setFilters({ toDay: toDay || undefined })
-              }
-            />
-          </div>
-          <label htmlFor="payouts-from" className="sr-only">
-            {t('payouts.filters.from')}
-          </label>
-          <label htmlFor="payouts-to" className="sr-only">
-            {t('payouts.filters.to')}
-          </label>
-        </fieldset>
-        <fieldset className="min-w-0">
-          <legend className={legendCls}>{t('payouts.filters.amount')}</legend>
-          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
-            {(['minAmount', 'maxAmount'] as const).map((key, i) => (
-              <Fragment key={key}>
-                {i === 1 && (
-                  <span aria-hidden="true" className="text-fg-muted">
-                    –
-                  </span>
-                )}
-                <div className="relative">
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    step={10000}
-                    aria-label={t(`payouts.filters.${key}`)}
-                    placeholder={t(
-                      key === 'minAmount'
-                        ? 'payouts.filters.minShort'
-                        : 'payouts.filters.maxShort'
-                    )}
-                    value={payouts.filters[key] ?? ''}
-                    onChange={(e) =>
-                      payouts.setFilters({
-                        [key]: e.target.value
-                          ? Number(e.target.value)
-                          : undefined,
-                      })
-                    }
-                    className={`${formControlClassName} num [appearance:textfield] pr-7 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="text-fg-muted pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm"
-                  >
-                    ₫
-                  </span>
-                </div>
-              </Fragment>
-            ))}
-          </div>
-        </fieldset>
-        <Button
-          variant="ghost"
-          disabled={!filtered}
-          onClick={() =>
-            payouts.setFilters({
-              status: null,
-              payoutType: undefined,
-              recipientUserId: undefined,
-              fromDay: undefined,
-              toDay: undefined,
-              minAmount: undefined,
-              maxAmount: undefined,
-            })
-          }
-          className="min-h-11 justify-self-start"
-        >
-          {t('payouts.filters.clear')}
-        </Button>
-      </div>
-      <div className="paper mt-3 overflow-x-auto">
-        <table className="w-full min-w-200 text-sm">
-          <thead>
-            <tr className={headCls}>
-              <th className="text-left">{t('payouts.col.createdAt')}</th>
-              <th className="text-left">{t('payouts.col.recipient')}</th>
-              <th className="text-left">{t('payouts.col.account')}</th>
-              <th className="text-right">{t('payouts.col.amount')}</th>
-              <th className="text-left">{t('payouts.col.status')}</th>
-              <th className="text-right">
-                <span className="sr-only">{t('payouts.col.actions')}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {payouts.isLoading && <SkeletonRows cols={6} />}
-            {items.map((p) => (
-              <tr key={p.id} className={rowCls}>
-                <td className="num whitespace-nowrap">
-                  {formatDateTime(p.createdAt)}
-                </td>
-                <td className="break-all">
-                  {/* Names come from the expert list; a client's refund shows the account holder, else their email; never the raw id */}
-                  {payouts.names?.get(p.recipientUserId)?.name ??
-                    p.holderName ?? (
-                      <span className="text-fg-muted">
-                        {
-                          payouts.recipients?.find(
-                            (r) => r.recipientUserId === p.recipientUserId
-                          )?.email
-                        }
-                      </span>
-                    )}
-                  {signals(p)}
-                </td>
-                <td>
-                  {p.bankName ? (
-                    <>
-                      <p className="text-fg-strong">
-                        {p.bankName}{' '}
-                        <span className="num">•••• {p.accountLast4}</span>
-                      </p>
-                      <p className="text-fg-muted">{p.holderName}</p>
-                    </>
-                  ) : (
-                    <span className="text-warning">
-                      {t(
-                        isRefund(p)
-                          ? 'payouts.noAccountClient'
-                          : 'payouts.noAccount'
-                      )}
+      <details className="group rounded-control border-border-subtle bg-paper mt-4 border">
+        <summary className="flex cursor-pointer list-none items-center gap-2 p-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+          <SlidersHorizontal size={16} aria-hidden="true" />
+          {t('payouts.ui.advanced')}
+          <ChevronDown
+            size={16}
+            aria-hidden="true"
+            className="ml-auto transition-transform group-open:rotate-180"
+          />
+        </summary>
+        <div className="grid items-end gap-x-4 gap-y-3 p-4 pt-0 sm:grid-cols-2 lg:grid-cols-[minmax(22rem,1.4fr)_minmax(13rem,1fr)_auto]">
+          <fieldset className="min-w-0">
+            <legend className={legendCls}>
+              {t('payouts.filters.created')}
+            </legend>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 [&_button]:whitespace-nowrap">
+              <DatePicker
+                id="payouts-from"
+                name="payoutsFrom"
+                errorId="payouts-from-error"
+                max={payouts.filters.toDay || undefined}
+                value={payouts.filters.fromDay ?? ''}
+                onChange={(fromDay) =>
+                  payouts.setFilters({ fromDay: fromDay || undefined })
+                }
+              />
+              <span aria-hidden="true" className="text-fg-muted">
+                –
+              </span>
+              <DatePicker
+                id="payouts-to"
+                name="payoutsTo"
+                errorId="payouts-to-error"
+                min={payouts.filters.fromDay || undefined}
+                value={payouts.filters.toDay ?? ''}
+                onChange={(toDay) =>
+                  payouts.setFilters({ toDay: toDay || undefined })
+                }
+              />
+            </div>
+            <label htmlFor="payouts-from" className="sr-only">
+              {t('payouts.filters.from')}
+            </label>
+            <label htmlFor="payouts-to" className="sr-only">
+              {t('payouts.filters.to')}
+            </label>
+          </fieldset>
+          <fieldset className="min-w-0">
+            <legend className={legendCls}>{t('payouts.filters.amount')}</legend>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+              {(['minAmount', 'maxAmount'] as const).map((key, i) => (
+                <Fragment key={key}>
+                  {i === 1 && (
+                    <span aria-hidden="true" className="text-fg-muted">
+                      –
                     </span>
                   )}
-                </td>
-                <td className="num text-right">{formatVnd(p.amount)}</td>
-                <td>
-                  <StatusBadge
-                    status={{
-                      label: statusLabel(p.status),
-                      tone: TONES[p.status] ?? 'neutral',
+                  <div className="relative">
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      step={10000}
+                      aria-label={t(`payouts.filters.${key}`)}
+                      placeholder={t(
+                        key === 'minAmount'
+                          ? 'payouts.filters.minShort'
+                          : 'payouts.filters.maxShort'
+                      )}
+                      value={payouts.filters[key] ?? ''}
+                      onChange={(e) =>
+                        payouts.setFilters({
+                          [key]: e.target.value
+                            ? Number(e.target.value)
+                            : undefined,
+                        })
+                      }
+                      className={`${formControlClassName} num [appearance:textfield] pr-7 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="text-fg-muted pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm"
+                    >
+                      ₫
+                    </span>
+                  </div>
+                </Fragment>
+              ))}
+            </div>
+          </fieldset>
+          <Button
+            variant="ghost"
+            disabled={!filtered}
+            onClick={() =>
+              payouts.setFilters({
+                status: null,
+                payoutType: undefined,
+                recipientUserId: undefined,
+                fromDay: undefined,
+                toDay: undefined,
+                minAmount: undefined,
+                maxAmount: undefined,
+              })
+            }
+            className="min-h-11 !w-11 justify-self-start !p-0"
+            aria-label={t('payouts.filters.clear')}
+            title={t('payouts.filters.clear')}
+          >
+            <FilterX size={20} aria-hidden="true" />
+          </Button>
+        </div>
+      </details>
+      {payouts.isFetching && !payouts.isLoading && (
+        <p role="status" className="text-fg-muted mt-3 text-sm">
+          {t('payouts.ui.refreshing')}
+        </p>
+      )}
+      {(payouts.error || payouts.summaryError) && payouts.data && (
+        <p role="alert" className="text-warning mt-3 text-sm">
+          {t('disputes.ui.refreshFailed')}
+        </p>
+      )}
+      <div className="paper mt-5 overflow-hidden">
+        {payouts.error && !payouts.data ? (
+          <div className="p-6">
+            <LoadError error={payouts.error} />
+          </div>
+        ) : !payouts.isLoading && !items.length ? (
+          <EmptyState
+            title={filtered ? t('payouts.ui.noMatches') : t('payouts.empty')}
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[1080px] table-fixed text-sm">
+              <caption className="sr-only">{t('payouts.title')}</caption>
+              <colgroup>
+                {[14, 20, 17, 17, 17, 15].map((width, index) => (
+                  <col key={index} style={{ width: `${width}%` }} />
+                ))}
+              </colgroup>
+              <thead>
+                <tr className="bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-4 [&>th]:text-left [&>th]:font-semibold [&>th]:whitespace-nowrap">
+                  <th scope="col">{t('disputes.col.caseId')}</th>
+                  <th scope="col">{t('payouts.col.recipient')}</th>
+                  <th scope="col">{t('payouts.filters.kind')}</th>
+                  <th scope="col">{t('payouts.col.amount')}</th>
+                  <th scope="col">{t('payouts.col.status')}</th>
+                  <th
+                    scope="col"
+                    className="bg-sunken sticky right-0 !text-right"
+                  >
+                    {t('payouts.col.actions')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {payouts.isLoading && <SkeletonRows cols={6} />}
+                {items.map((p) => (
+                  <tr
+                    key={p.id}
+                    onClick={(event) => {
+                      if (
+                        event.target instanceof Element &&
+                        event.target.closest(
+                          'a,button,input,select,textarea,summary'
+                        )
+                      )
+                        return
+                      if (
+                        event.ctrlKey ||
+                        event.metaKey ||
+                        event.shiftKey ||
+                        event.altKey ||
+                        window.getSelection()?.toString() ||
+                        payouts.isPlaceholderData
+                      )
+                        return
+                      setSelected(p)
                     }}
-                  />
-                  {stageLine(p)}
-                  {p.holdReason && p.holdReviewBy && (
-                    <p className="text-warning mt-1 font-semibold">
-                      {t('payouts.hold.label', {
-                        date: formatDateTime(p.holdReviewBy),
-                        reason: p.holdReason,
-                      })}
-                    </p>
-                  )}
-                  {p.transferFee != null && (
-                    <p className="text-fg-muted mt-1">
-                      {t('payouts.fee', { fee: formatVnd(p.transferFee) })}
-                    </p>
-                  )}
-                  {p.completedAt && (
-                    <p className="num text-fg-muted mt-1">
-                      {formatDateTime(p.completedAt)}
-                    </p>
-                  )}
-                  {p.lastError && (
-                    <p className="text-danger mt-1">{p.lastError}</p>
-                  )}
-                  {p.history.length > 0 && (
-                    <details className="mt-2">
-                      <summary className="text-fg-muted cursor-pointer">
-                        {t('payouts.history.title', {
-                          count: p.history.length,
-                        })}
-                      </summary>
-                      <ol className="text-fg-muted mt-1 space-y-1">
-                        {p.history.map((h, i) => (
-                          <li key={i}>
-                            <span className="num">{formatDateTime(h.at)}</span>
-                            {' · '}
-                            {h.status === 'ON_HOLD'
-                              ? t('payouts.hold.historyHeld')
-                              : h.status === 'RELEASED'
-                                ? t('payouts.hold.historyReleased')
-                                : statusLabel(h.status)}
-                            {h.attemptNo > 0 &&
-                              ` · ${t('payouts.history.attempt', { n: h.attemptNo })}`}
-                            {h.accountLast4 && (
-                              <span className="num">
-                                {' '}
-                                · •••• {h.accountLast4}
-                              </span>
-                            )}
-                            {' · '}
-                            {h.actorUserId
-                              ? t('payouts.history.by', { id: h.actorUserId })
-                              : t('payouts.history.system')}
-                            {h.note && (
-                              <span className="break-all"> · {h.note}</span>
-                            )}
-                          </li>
-                        ))}
-                      </ol>
-                    </details>
-                  )}
-                  {p.attemptsExhausted && (
-                    <p className="text-danger mt-1 font-semibold">
-                      {t('payouts.attemptsExhausted', {
-                        count: p.attemptCount,
-                      })}
-                    </p>
-                  )}
-                </td>
-                <td className="text-right">{actions(p)}</td>
-              </tr>
-            ))}
-            {!payouts.isLoading && items.length === 0 && (
-              <tr className="border-border-subtle border-t">
-                <td
-                  colSpan={6}
-                  className="text-fg-muted px-4 py-10 text-center"
-                >
-                  {payouts.error?.message ?? t('payouts.empty')}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-      {total > PAYOUT_PAGE_SIZE && (
-        <div className="mt-3">
+                    className="group border-border-subtle hover:bg-sunken/60 focus-within:bg-sunken/60 cursor-pointer border-t [&>td]:px-4 [&>td]:py-5"
+                  >
+                    <td>
+                      <button
+                        type="button"
+                        onClick={() => setSelected(p)}
+                        disabled={payouts.isPlaceholderData}
+                        className="text-fg-strong hover:text-accent-text block max-w-full truncate text-left font-semibold"
+                      >
+                        {p.reviewCaseId ? caseCode(p.reviewCaseId) : '—'}
+                      </button>
+                    </td>
+                    <td>
+                      <span className="block truncate" title={recipientName(p)}>
+                        {recipientName(p)}
+                      </span>
+                    </td>
+                    <td>
+                      <StatusBadge
+                        showIndicator={false}
+                        status={{
+                          label: t(
+                            isRefund(p)
+                              ? 'payouts.kind.clientRefund'
+                              : 'payouts.kind.expertPayout'
+                          ),
+                          tone: isRefund(p) ? 'info' : 'neutral',
+                        }}
+                      />
+                    </td>
+                    <td className="font-medium whitespace-nowrap tabular-nums">
+                      {formatVnd(p.amount)}
+                    </td>
+                    <td>
+                      <StatusBadge
+                        showIndicator={false}
+                        status={{
+                          label:
+                            p.holdReason && p.status === 'PENDING'
+                              ? t('payouts.ui.held')
+                              : statusLabel(p.status),
+                          tone: TONES[p.status],
+                        }}
+                      />
+                    </td>
+                    <td className="bg-paper sticky right-0 !pl-0 text-right group-focus-within:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))] group-hover:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))]">
+                      <button
+                        type="button"
+                        disabled={payouts.isPlaceholderData}
+                        onClick={() => setSelected(p)}
+                        className="text-accent-text rounded-control hover:bg-accent-soft inline-flex items-center gap-2 py-2 pl-2 font-semibold whitespace-nowrap"
+                      >
+                        {t('disputes.view')}
+                        <ArrowRight size={16} aria-hidden="true" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {total > 0 && (
           <Pagination
             page={payouts.page}
             pageSize={PAYOUT_PAGE_SIZE}
@@ -896,8 +985,8 @@ export function PayoutsTable() {
             onPageChange={payouts.setPage}
             label={t('payouts.title')}
           />
-        </div>
-      )}
+        )}
+      </div>
       {toast && <Toast message={toast} onDone={clearToast} />}
     </section>
   )

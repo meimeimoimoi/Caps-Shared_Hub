@@ -126,19 +126,29 @@ export function CaseChat({
 }
 
 /** The conversation as a system admin reads it to decide a dispute. */
-export function AdminCaseChat({ caseId }: { caseId: string }) {
-  const { t } = useTranslation('reviewCase')
+export function AdminCaseChat({
+  caseId,
+  bare = false,
+}: {
+  caseId: string
+  bare?: boolean
+}) {
+  const { t } = useTranslation(['reviewCase', 'common'])
   const toMessage = useCaseError()
   const messages = useQuery({
     queryKey: ['private', 'admin-case-messages', caseId],
     queryFn: ({ signal }) => listCaseMessagesForAdmin(caseId, signal),
   })
   return (
-    <section className="paper p-5 md:p-6">
-      <h2 className="text-h2">{t('live.chat.titleAdmin')}</h2>
+    <section className={bare ? '' : 'paper p-5 md:p-6'}>
+      {!bare && <h2 className="text-h2">{t('live.chat.titleAdmin')}</h2>}
       {messages.isError ? (
         <p role="alert" className="text-danger mt-3 text-sm">
           {toMessage(messages.error)}
+        </p>
+      ) : messages.isLoading ? (
+        <p role="status" className="text-fg-muted text-sm">
+          {t('common:loading')}
         </p>
       ) : (
         <MessageList messages={messages.data ?? []} />

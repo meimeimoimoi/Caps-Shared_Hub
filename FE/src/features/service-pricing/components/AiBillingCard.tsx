@@ -11,7 +11,7 @@ import { useAiBilling } from '../hooks/usePricing'
 import type { AiBillingSwitch } from '../types'
 
 const inputCls =
-  'border-border-control focus:border-fg-muted rounded-control bg-paper h-11 w-full border px-3 text-sm font-normal outline-none disabled:cursor-wait'
+  'border-border-control focus:border-accent rounded-control bg-paper h-11 w-full border px-3 text-sm font-normal outline-none disabled:cursor-wait'
 
 type FormValues = {
   freeQuotaEnabled: boolean
@@ -175,7 +175,7 @@ export function AiBillingCard() {
 
       {!isLoading && data && form && (
         <>
-          <div className="border-border-subtle mt-5 grid items-start gap-5 border-t pt-5 md:grid-cols-3">
+          <div className="border-border-subtle mt-5 grid items-start gap-6 border-t pt-5 md:grid-cols-3">
             <div className="flex min-w-0 flex-col gap-[7px]">
               <div className="flex min-h-5 items-center gap-2">
                 <label className="text-fg-strong flex cursor-pointer items-center gap-2 text-sm font-semibold">
@@ -287,9 +287,7 @@ export function AiBillingCard() {
               ) : (
                 <Save size={16} aria-hidden="true" />
               )}
-              {savingValues
-                ? t('pricing.aiBilling.saving')
-                : t('pricing.aiBilling.save')}
+              {t('pricing.aiBilling.save')}
             </button>
           </div>
         </>

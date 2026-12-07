@@ -20,6 +20,9 @@ import { useAdminNav } from '@/app/layouts/admin/useAdminNav'
 import { useAuthStore } from '@/features/auth'
 import {
   ClipboardCheck,
+  ChevronDown,
+  History,
+  RefreshCw,
   Hourglass,
   RotateCcw,
   Wallet,
@@ -96,7 +99,7 @@ const MONEY_KEYS: PolicySettingKey[] = ['PricingMinFee', 'PricingMaxFee']
 
 /** Each group has its own icon; the header band is neutral so colour keeps meaning state, not group */
 const GROUP_HEADER = 'bg-sunken text-fg-strong'
-const GROUP_BADGE = 'bg-ink text-paper'
+const GROUP_BADGE = 'bg-accent-soft text-accent-text'
 const GROUP_TONE: Record<
   Group['id'],
   { icon: LucideIcon; header: string; badge: string }
@@ -107,7 +110,7 @@ const GROUP_TONE: Record<
 }
 
 const chip =
-  'num inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap'
+  'num inline-flex items-center gap-1 rounded-control px-2.5 py-1 text-sm font-medium whitespace-nowrap'
 
 // Shortest reason accepted for a policy change, so the audit trail explains it
 const MIN_REASON_LENGTH = 10
@@ -151,7 +154,6 @@ export default function AdminExpertPolicyPage() {
       await qc.invalidateQueries({ queryKey: historyKey })
     },
   })
-
 
   const settings = policy.data ?? []
   const byKey = new Map(settings.map((s) => [s.key, s]))
@@ -264,10 +266,22 @@ export default function AdminExpertPolicyPage() {
       ? ''
       : id === userId
         ? t('admin:expertPolicy.youNamed', { name: userName ?? '' })
-        : t('admin:expertPolicy.otherAdmin', { id: id.slice(0, 8) })
+        : t('admin:expertPolicy.ui.otherAdmin')
 
-  const historySort = useTableSort(history.data ?? [], { time: (r) => Date.parse(r.changedAt), setting: (r) => label(r.key), reason: (r) => r.reason, actor: (r) => actor(r.changedByUserId) }, { key: 'time', direction: 'desc' })
-  const historyPaged = usePagination(historySort.rows, JSON.stringify(historySort.sort))
+  const historySort = useTableSort(
+    history.data ?? [],
+    {
+      time: (r) => Date.parse(r.changedAt),
+      setting: (r) => label(r.key),
+      reason: (r) => r.reason,
+      actor: (r) => actor(r.changedByUserId),
+    },
+    { key: 'time', direction: 'desc' }
+  )
+  const historyPaged = usePagination(
+    historySort.rows,
+    JSON.stringify(historySort.sort)
+  )
   const field = (s: PolicySetting, ariaLabel?: string) => {
     const bad = outOfRange(s)
     const raw = valueOf(s)
@@ -277,7 +291,7 @@ export default function AdminExpertPolicyPage() {
     return (
       <div
         className={cn(
-          'rounded-control bg-paper flex h-9 shrink-0 items-center border transition-colors',
+          'rounded-control bg-paper flex h-11 shrink-0 items-center border transition-colors',
           'focus-within:border-accent focus-within:ring-accent-soft focus-within:ring-2',
           bad
             ? 'border-danger'
@@ -300,7 +314,7 @@ export default function AdminExpertPolicyPage() {
           onChange={(e) => setDraft(s.key, e.target.value)}
           className={cn(
             'num text-fg-strong h-full bg-transparent pl-3 text-right font-semibold outline-none',
-            money ? 'w-28' : 'w-14'
+            money ? 'w-28' : 'w-20'
           )}
         />
         <span className="text-fg-muted pr-3 pl-1.5 text-sm">{unit(s.key)}</span>
@@ -355,28 +369,6 @@ export default function AdminExpertPolicyPage() {
     )
   }
 
-  /** Latest edit among the settings of one row */
-  const updatedCell = (items: PolicySetting[]) => {
-    const last = items
-      .filter((s) => s.updatedAt)
-      .sort((a, b) => (a.updatedAt! < b.updatedAt! ? 1 : -1))[0]
-    if (!last)
-      return (
-        <span className="text-fg-muted">
-          {t('admin:expertPolicy.neverEdited')}
-        </span>
-      )
-    return (
-      <span className="num inline-flex items-center gap-2">
-        <span aria-hidden="true" className="bg-success size-2 rounded-full" />
-        <span className="text-fg">{formatDateTime(last.updatedAt!)}</span>
-        <span className={cn(chip, 'bg-accent-soft text-accent-text')}>
-          {actor(last.updatedByUserId)}
-        </span>
-      </span>
-    )
-  }
-
   const currentNote = (dirty: boolean, text: string) =>
     dirty && (
       <span className={cn(chip, 'bg-warning-soft text-warning')}>
@@ -417,15 +409,9 @@ export default function AdminExpertPolicyPage() {
           </td>
           <td
             data-label={t('admin:expertPolicy.columns.default')}
-            className="num whitespace-nowrap"
+            className="num"
           >
             {defaultCell([s], `${show(s.key, s.defaultValue)} ${u}`)}
-          </td>
-          <td
-            data-label={t('admin:expertPolicy.columns.updated')}
-            className="whitespace-nowrap"
-          >
-            {updatedCell([s])}
           </td>
         </tr>
       )
@@ -458,7 +444,7 @@ export default function AdminExpertPolicyPage() {
             aria-labelledby={`policy-range-${row.range}`}
             className="flex flex-col items-start gap-1"
           >
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {field(lo, label(lo.key))}
               <span aria-hidden="true" className="text-fg-muted">
                 –
@@ -480,18 +466,12 @@ export default function AdminExpertPolicyPage() {
         </td>
         <td
           data-label={t('admin:expertPolicy.columns.default')}
-          className="num whitespace-nowrap"
+          className="num"
         >
           {defaultCell(
             [lo, hi],
             `${show(lo.key, lo.defaultValue)}–${show(hi.key, hi.defaultValue)} ${u}`
           )}
-        </td>
-        <td
-          data-label={t('admin:expertPolicy.columns.updated')}
-          className="whitespace-nowrap"
-        >
-          {updatedCell([lo, hi])}
         </td>
       </tr>
     )
@@ -507,6 +487,26 @@ export default function AdminExpertPolicyPage() {
         title={t('admin:expertPolicy.title')}
         help={t('admin:expertPolicy.help')}
         helpLabel={t('admin:expertPolicy.helpLabel')}
+        actions={
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={policy.isFetching || history.isFetching || hasPending}
+            onClick={() => {
+              void policy.refetch()
+              void history.refetch()
+            }}
+          >
+            <RefreshCw
+              size={17}
+              className={
+                policy.isFetching || history.isFetching ? 'animate-spin' : ''
+              }
+              aria-hidden="true"
+            />
+            {t('listUi.refresh')}
+          </button>
+        }
       />
       {policy.isLoading && (
         <section className="paper mt-8 overflow-x-auto">
@@ -520,74 +520,64 @@ export default function AdminExpertPolicyPage() {
       {policy.error && <LoadError className="paper mt-8 px-4 py-10" />}
 
       {settings.length > 0 && (
-        <div className="mt-8 flex flex-col gap-10">
-          {/* One table for every group, so the columns line up from the first setting to the last */}
-          <section className="paper overflow-x-auto">
-            <table className="stack-table w-full text-sm">
-              <caption className="sr-only">{t('admin:expertPolicy.title')}</caption>
-              <thead className="bg-sunken text-fg-muted text-left">
-                <tr className="border-border border-b [&>th]:px-5 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap">
-                  <th scope="col" className="min-w-64">
-                    {t('admin:expertPolicy.history.setting')}
-                  </th>
-                  <th scope="col">{t('admin:expertPolicy.columns.value')}</th>
-                  <th scope="col">{t('admin:expertPolicy.columns.default')}</th>
-                  <th scope="col">{t('admin:expertPolicy.columns.updated')}</th>
-                </tr>
-              </thead>
-              {GROUPS.map((g) => {
-                const tone = GROUP_TONE[g.id]
-                const Icon = tone.icon
-                return (
-                  <tbody
-                    key={g.id}
-                    aria-labelledby={`policy-group-${g.id}`}
-                    className="divide-border-subtle divide-y"
-                  >
-                    <tr
+        <div className="mt-6 flex flex-col gap-6">
+          <div className="space-y-6">
+            {GROUPS.map((g) => {
+              const Icon = GROUP_TONE[g.id].icon
+              return (
+                <section
+                  key={g.id}
+                  className="paper overflow-hidden"
+                  aria-labelledby={`policy-group-${g.id}`}
+                >
+                  <div className="border-border-subtle flex items-center gap-3 border-b px-5 py-4 md:px-6">
+                    <span
                       className={cn(
-                        'border-border-subtle border-y',
-                        tone.header
+                        'rounded-control flex size-9 shrink-0 items-center justify-center',
+                        GROUP_BADGE
                       )}
                     >
-                      <th
-                        colSpan={4}
-                        scope="rowgroup"
-                        className="px-5 py-2.5 text-left"
-                      >
-                        <span className="flex items-center gap-2">
-                          <span
-                            className={cn(
-                              'rounded-control flex size-6 items-center justify-center',
-                              tone.badge
-                            )}
-                          >
-                            <Icon size={14} aria-hidden="true" />
-                          </span>
-                          <span
-                            id={`policy-group-${g.id}`}
-                            className="text-sm font-semibold"
-                          >
-                            {t(`admin:expertPolicy.groups.${g.id}.title`)}
-                          </span>
-                          <HelpTip
-                            label={t(`admin:expertPolicy.groups.${g.id}.title`)}
-                          >
-                            {t(`admin:expertPolicy.groups.${g.id}.help`)}
-                          </HelpTip>
-                        </span>
-                      </th>
-                    </tr>
-                    {g.rows.map(renderRow)}
-                  </tbody>
-                )
-              })}
-            </table>
-          </section>
+                      <Icon size={19} aria-hidden="true" />
+                    </span>
+                    <h2
+                      id={`policy-group-${g.id}`}
+                      className="font-serif text-xl font-semibold"
+                    >
+                      {t(`admin:expertPolicy.groups.${g.id}.title`)}
+                    </h2>
+                    <HelpTip
+                      label={t(`admin:expertPolicy.groups.${g.id}.title`)}
+                    >
+                      {t(`admin:expertPolicy.groups.${g.id}.help`)}
+                    </HelpTip>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="stack-table block w-full table-fixed text-sm md:table">
+                      <colgroup className="hidden md:table-column-group">
+                        <col className="w-[42%]" />
+                        <col className="w-[34%]" />
+                        <col className="w-[24%]" />
+                      </colgroup>
+                      <thead className="bg-sunken text-fg-muted text-left">
+                        <tr className="[&>th]:px-5 [&>th]:py-3 [&>th]:font-medium">
+                          <th>{t('admin:expertPolicy.history.setting')}</th>
+                          <th>{t('admin:expertPolicy.columns.value')}</th>
+                          <th>{t('admin:expertPolicy.columns.default')}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-border-subtle divide-y">
+                        {g.rows.map(renderRow)}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              )
+            })}
+          </div>
 
           {/* Shown only while editing; pinned to the viewport bottom so it is never scrolled away */}
           {pending.length > 0 && (
-            <div className="bg-ink text-paper rounded-overlay shadow-overlay animate-enter sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+            <div className="bg-paper text-fg-strong border-border-control rounded-overlay shadow-overlay sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 border px-5 py-3">
               <span className="font-semibold">
                 {t('admin:expertPolicy.pending', { count: pending.length })}
               </span>
@@ -595,7 +585,7 @@ export default function AdminExpertPolicyPage() {
                 <button
                   type="button"
                   onClick={askDiscard}
-                  className="btn btn-press text-paper hover:bg-paper/10"
+                  className="btn btn-secondary"
                 >
                   {t('admin:expertPolicy.discard')}
                 </button>
@@ -611,14 +601,27 @@ export default function AdminExpertPolicyPage() {
             </div>
           )}
 
-          <section aria-labelledby="policy-history">
-            <h2 id="policy-history" className="text-h2 mb-4">
-              {t('admin:expertPolicy.historyTitle')}
-            </h2>
-            <div className="paper overflow-x-auto">
+          <details className="paper group" aria-labelledby="policy-history">
+            <summary className="focus-visible:outline-accent flex cursor-pointer list-none items-center gap-3 p-5 md:px-6 [&::-webkit-details-marker]:hidden">
+              <History size={19} className="text-fg-muted" aria-hidden="true" />
+              <h2
+                id="policy-history"
+                className="font-serif text-xl font-semibold"
+              >
+                {t('admin:expertPolicy.historyTitle')}
+              </h2>
+              <ChevronDown
+                size={18}
+                className="ml-auto transition-transform group-open:rotate-180"
+                aria-hidden="true"
+              />
+            </summary>
+            <div className="border-border-subtle overflow-x-auto border-t">
               {history.data?.length ? (
                 <table className="w-full min-w-200 text-sm">
-                  <caption className="sr-only">{t('admin:expertPolicy.historyTitle')}</caption>
+                  <caption className="sr-only">
+                    {t('admin:expertPolicy.historyTitle')}
+                  </caption>
                   <thead className="bg-sunken text-fg-muted text-left">
                     <tr className="border-border border-b [&>th]:px-5 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap">
                       <SortableTh
@@ -727,7 +730,7 @@ export default function AdminExpertPolicyPage() {
                 onPageSizeChange={historyPaged.setPageSize}
               />
             )}
-          </section>
+          </details>
         </div>
       )}
 
@@ -744,7 +747,7 @@ export default function AdminExpertPolicyPage() {
                 type="button"
                 onClick={closeConfirm}
                 disabled={save.isPending}
-                className="btn btn-press btn-ghost"
+                className="btn btn-secondary"
               >
                 {t('common:actions.cancel')}
               </button>
@@ -763,7 +766,9 @@ export default function AdminExpertPolicyPage() {
         >
           <div className="border-border-subtle rounded-control mt-5 overflow-hidden border">
             <table className="w-full text-sm">
-              <caption className="sr-only">{t('admin:expertPolicy.confirmTitle')}</caption>
+              <caption className="sr-only">
+                {t('admin:expertPolicy.confirmTitle')}
+              </caption>
               <thead className="bg-sunken text-fg-muted text-left">
                 <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
                   <th scope="col">{t('admin:expertPolicy.history.setting')}</th>
@@ -806,21 +811,31 @@ export default function AdminExpertPolicyPage() {
             className="mt-5 !mb-0"
             htmlFor="policy-change-reason"
             label={t('admin:expertPolicy.reason')}
-            help={t('admin:expertPolicy.reasonMin', { count: MIN_REASON_LENGTH })}
-            error={reason.trim() && reasonShort ? t('admin:expertPolicy.reasonMin', { count: MIN_REASON_LENGTH }) : undefined}
+            help={t('admin:expertPolicy.reasonMin', {
+              count: MIN_REASON_LENGTH,
+            })}
+            error={
+              reason.trim() && reasonShort
+                ? t('admin:expertPolicy.reasonMin', {
+                    count: MIN_REASON_LENGTH,
+                  })
+                : undefined
+            }
             errorId="policy-reason-error"
           >
             <textarea
               id="policy-change-reason"
-              rows={3}
+              rows={4}
               maxLength={1000}
               autoFocus
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder={t('admin:expertPolicy.reasonPlaceholder')}
               aria-invalid={!!reason.trim() && reasonShort}
-              aria-describedby={reason.trim() && reasonShort ? 'policy-reason-error' : undefined}
-              className="border-border-control rounded-control bg-paper focus:border-accent focus:ring-accent-soft w-full resize-y border px-3 py-2 outline-none focus:ring-2"
+              aria-describedby={
+                reason.trim() && reasonShort ? 'policy-reason-error' : undefined
+              }
+              className="border-border-control rounded-control bg-paper focus:border-accent focus:ring-accent-soft w-full resize-none border px-3 py-2 outline-none focus:ring-2"
             />
           </FormField>
           {saveError && (
@@ -862,7 +877,9 @@ export default function AdminExpertPolicyPage() {
       )}
       {confirmDiscard && (
         <Modal
-          title={t('admin:expertPolicy.discardTitle', { count: pending.length })}
+          title={t('admin:expertPolicy.discardTitle', {
+            count: pending.length,
+          })}
           description={t('admin:expertPolicy.discardBody')}
           onClose={() => setConfirmDiscard(false)}
           footer={

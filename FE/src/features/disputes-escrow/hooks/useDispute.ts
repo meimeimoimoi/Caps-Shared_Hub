@@ -32,9 +32,11 @@ export function useDispute(id: string, enabled = true) {
     dispute: detail.data ?? null,
     isLoading: detail.isLoading,
     error: detail.error,
+    isFetching: detail.isFetching,
+    refetch: detail.refetch,
     decide: async (input: DisputeDecisionInput) => {
       await decideDispute(id, input)
-      // Đổi badge, nhật ký, danh sách và Escrow cùng lúc
+      // Refresh the badge, history, queue and escrow together.
       await qc.invalidateQueries({ queryKey: disputesKeys.all })
     },
     escalate: async (reason: string) => {

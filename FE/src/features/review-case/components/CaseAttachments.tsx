@@ -56,8 +56,10 @@ export function CaseAttachments({
   since,
   until,
   bare = false,
+  presentation = 'default',
   uploadLabel,
 }: {
+  presentation?: 'default' | 'review'
   caseId: string
   /** Only files added at or after this time (a dispute's evidence) */
   since?: string
@@ -96,7 +98,9 @@ export function CaseAttachments({
   const remove = (a: AttachmentDto) => {
     setError(null)
     run(() =>
-      removeCaseAttachment(caseId, a.id).catch((e: unknown) => setError(toMessage(e)))
+      removeCaseAttachment(caseId, a.id).catch((e: unknown) =>
+        setError(toMessage(e))
+      )
     )
   }
   const files = useQuery({
@@ -185,7 +189,9 @@ export function CaseAttachments({
               {mine.length ? (
                 list(mine)
               ) : (
-                <p className="text-fg-muted mt-1 text-sm">{t('live.files.evidence.none')}</p>
+                <p className="text-fg-muted mt-1 text-sm">
+                  {t('live.files.evidence.none')}
+                </p>
               )}
             </div>
           )
@@ -219,13 +225,44 @@ export function CaseAttachments({
   if (bare) return <div>{body}</div>
 
   return (
-    <section className="paper p-5" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`} className="eyebrow font-sans">
+    <section
+      className={presentation === 'review' ? 'paper p-5 md:p-6' : 'paper p-5'}
+      aria-labelledby={`${id}-title`}
+    >
+      <h2
+        id={`${id}-title`}
+        className={
+          presentation === 'review'
+            ? 'font-serif text-xl font-semibold'
+            : 'eyebrow font-sans'
+        }
+      >
         {t('live.files.title')}
       </h2>
       {/* null: a draft written in the app, so there is no file to offer */}
       {sourceFileName !== null && (
-        <div className="mt-3 flex items-center gap-1">
+        <div
+          className={
+            presentation === 'review'
+              ? 'border-border-subtle rounded-control mt-4 flex min-w-0 items-center gap-2 border p-3'
+              : 'mt-3 flex items-center gap-1'
+          }
+        >
+          {presentation === 'review' && (
+            <>
+              <FileText
+                size={20}
+                aria-hidden="true"
+                className="text-accent-text shrink-0"
+              />
+              <span
+                className="text-fg-strong min-w-0 flex-1 truncate text-sm font-medium"
+                title={sourceFileName ?? undefined}
+              >
+                {sourceFileName ?? t('live.files.source')}
+              </span>
+            </>
+          )}
           <button
             type="button"
             onClick={downloadSource}
@@ -235,10 +272,16 @@ export function CaseAttachments({
                 ? `${t('live.files.source')}: ${sourceFileName}`
                 : undefined
             }
-            className="btn btn-secondary w-full min-w-0"
+            className={
+              presentation === 'review'
+                ? 'btn btn-ghost !size-9 shrink-0 !p-0'
+                : 'btn btn-secondary w-full min-w-0'
+            }
           >
             <Download size={16} aria-hidden="true" className="shrink-0" />
-            <span className="truncate">
+            <span
+              className={presentation === 'review' ? 'sr-only' : 'truncate'}
+            >
               {sourceFileName ?? t('live.files.source')}
             </span>
           </button>
@@ -251,61 +294,67 @@ export function CaseAttachments({
 
   function list(items: AttachmentDto[]) {
     return (
-        <ul className="mt-3 space-y-2 text-sm">
-          {items.map((a) => (
-            <li key={a.id} className="flex items-start gap-2">
-              <FileText
-                size={14}
-                aria-hidden="true"
-                className="text-fg-muted mt-1 shrink-0"
-              />
-              <span className="min-w-0 flex-1">
-                <span className="text-fg-strong block break-words">
-                  {a.fileName}
-                </span>
-                {dispute && a.uploadedAt >= dispute.openedAt && (
-                  <span className="text-caption text-warning block font-semibold">
-                    {t('live.files.evidence.duringDispute')}
-                  </span>
-                )}
-                <span className="text-fg-muted text-caption num">
-                  {sizeLabel(a.sizeBytes)} · {f.at(a.uploadedAt)}
-                </span>
+      <ul className="mt-3 space-y-2 text-sm">
+        {items.map((a) => (
+          <li key={a.id} className="flex items-start gap-2">
+            <FileText
+              size={14}
+              aria-hidden="true"
+              className="text-fg-muted mt-1 shrink-0"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="text-fg-strong block break-words">
+                {a.fileName}
               </span>
-              {viewButton(a.id, a.fileName)}
+              {dispute && a.uploadedAt >= dispute.openedAt && (
+                <span className="text-caption text-warning block font-semibold">
+                  {t('live.files.evidence.duringDispute')}
+                </span>
+              )}
+              <span className="text-fg-muted text-caption num">
+                {sizeLabel(a.sizeBytes)} · {f.at(a.uploadedAt)}
+              </span>
+            </span>
+            {viewButton(a.id, a.fileName)}
+            <button
+              type="button"
+              onClick={() => download(a)}
+              aria-label={t('live.files.download', { name: a.fileName })}
+              className="btn btn-ghost !min-h-0 shrink-0 !p-1.5"
+            >
+              <Download size={15} aria-hidden="true" />
+            </button>
+            {removable(a) && (
               <button
                 type="button"
-                onClick={() => download(a)}
-                aria-label={t('live.files.download', { name: a.fileName })}
-                className="btn btn-ghost !min-h-0 shrink-0 !p-1.5"
+                disabled={busy}
+                onClick={() => remove(a)}
+                aria-label={t('live.files.remove', { name: a.fileName })}
+                title={
+                  removeUntilDelivery
+                    ? t('live.files.removeUntilDelivery')
+                    : t('live.files.removeHint', { minutes: REMOVE_MINUTES })
+                }
+                className="btn btn-ghost hover:text-danger !min-h-0 shrink-0 !p-1.5"
               >
-                <Download size={15} aria-hidden="true" />
+                <Trash2 size={15} aria-hidden="true" />
               </button>
-              {removable(a) && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => remove(a)}
-                  aria-label={t('live.files.remove', { name: a.fileName })}
-                  title={
-                    removeUntilDelivery
-                      ? t('live.files.removeUntilDelivery')
-                      : t('live.files.removeHint', { minutes: REMOVE_MINUTES })
-                  }
-                  className="btn btn-ghost hover:text-danger !min-h-0 shrink-0 !p-1.5"
-                >
-                  <Trash2 size={15} aria-hidden="true" />
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
+            )}
+          </li>
+        ))}
+      </ul>
     )
   }
 }
 
 /** Adds files to the case, picked or dropped; any open list of the case's files refreshes. Also used inside the dispute cards. */
-export function EvidenceUpload({ caseId, label }: { caseId: string; label?: string }) {
+export function EvidenceUpload({
+  caseId,
+  label,
+}: {
+  caseId: string
+  label?: string
+}) {
   const { t } = useTranslation('reviewCase')
   const id = useId()
   const toMessage = useCaseError()
@@ -316,7 +365,8 @@ export function EvidenceUpload({ caseId, label }: { caseId: string; label?: stri
     if (files.length === 0) return
     setError(null)
     const tooBig = files.find((f) => f.size > MAX_BYTES)
-    if (tooBig) return setError(`${tooBig.name}: ${t('errors.ATTACHMENT_TOO_LARGE')}`)
+    if (tooBig)
+      return setError(`${tooBig.name}: ${t('errors.ATTACHMENT_TOO_LARGE')}`)
     // One file after another; a refused one (duplicate, wrong type) is reported and the rest still go up
     run(async () => {
       const failed: string[] = []
@@ -338,7 +388,10 @@ export function EvidenceUpload({ caseId, label }: { caseId: string; label?: stri
       <label
         {...drop.props}
         data-dragging={drop.over}
-        className={cn('expert-file-dropzone mt-4', busy && 'cursor-wait opacity-70')}
+        className={cn(
+          'expert-file-dropzone mt-4',
+          busy && 'cursor-wait opacity-70'
+        )}
       >
         <span className="expert-file-dropzone-icon" aria-hidden="true">
           <Upload size={22} strokeWidth={2} />

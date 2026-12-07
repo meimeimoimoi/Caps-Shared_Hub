@@ -10,7 +10,7 @@ import { vietQrPayload } from '../utils/vietqr'
 export type ManualMode = 'info' | 'confirm' | 'fail'
 
 const inputCls =
-  'border-border-control rounded-control shadow-control bg-paper h-control border px-3 text-sm font-normal'
+  'border-border-control rounded-control bg-paper h-11 border px-3 text-sm font-normal focus-visible:border-accent focus-visible:outline-none'
 
 // datetime-local wants local time without a zone
 const localNow = () => {
@@ -42,7 +42,8 @@ export function ManualPayoutPanel({
   const [reason, setReason] = useState('')
   const info = useQuery({
     queryKey: ['private', 'admin', 'payout-manual', payout.id],
-    queryFn: () => getPayoutTransferInfo(payout.id, payout.payoutType === 'USER_REFUND'),
+    queryFn: () =>
+      getPayoutTransferInfo(payout.id, payout.payoutType === 'USER_REFUND'),
     enabled: mode === 'info',
     // The full account number is not kept in the cache once the panel closes
     gcTime: 0,
@@ -74,7 +75,7 @@ export function ManualPayoutPanel({
   if (mode === 'info') {
     const d = info.data
     return (
-      <div className="flex w-80 flex-col gap-2 text-left text-sm">
+      <div className="flex w-full max-w-sm flex-col gap-2 text-left text-sm">
         {info.isLoading && (
           <p className="text-fg-muted">{t('common:loading')}</p>
         )}
@@ -82,7 +83,12 @@ export function ManualPayoutPanel({
         {d && (
           <div className="rounded-control border-border bg-paper self-center border p-2">
             <QRCodeSVG
-              value={vietQrPayload(d.bankBin, d.accountNumber, d.amount, d.description)}
+              value={vietQrPayload(
+                d.bankBin,
+                d.accountNumber,
+                d.amount,
+                d.description
+              )}
               size={180}
               marginSize={1}
               role="img"
@@ -106,7 +112,7 @@ export function ManualPayoutPanel({
 
   if (mode === 'fail')
     return (
-      <div className="flex w-72 flex-col gap-2 text-left">
+      <div className="flex w-full max-w-sm flex-col gap-2 text-left">
         <textarea
           value={reason}
           onChange={(e) => setReason(e.target.value)}
@@ -133,7 +139,7 @@ export function ManualPayoutPanel({
   // Typing the amount again catches a slip between the banking app and this page
   const amountOk = Number(amount) === payout.amount
   return (
-    <div className="flex w-72 flex-col gap-2 text-left text-sm">
+    <div className="flex w-full max-w-sm flex-col gap-2 text-left text-sm">
       <label className="flex flex-col gap-1 font-semibold">
         {t('payouts.manual.bankRef')}
         <input

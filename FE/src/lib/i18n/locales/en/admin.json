@@ -3,7 +3,10 @@
     "searchUser": "Search name or email",
     "noAccounts": "No accounts match these filters",
     "actionFailed": "Could not complete this action. Please try again.",
-    "steps": { "GATE_1": "Eligibility", "GATE_2": "Competency" },
+    "steps": {
+      "GATE_1": "Eligibility",
+      "GATE_2": "Competency"
+    },
     "unclaimed": "Unclaimed",
     "holdDetails": "Review hold period",
     "refresh": "Refresh",
@@ -562,6 +565,24 @@
     "errors": {
       "EXPERT_REPORT_CLOSED": "This report is already closed. Reload the page.",
       "REPORT_REASON_INVALID": "Use 10 to 2,000 characters."
+    },
+    "ui": {
+      "search": "Search by case, reporter, expert or content",
+      "created": "Report date",
+      "content": "Report content",
+      "messages": "Case messages",
+      "processing": "Report resolution",
+      "processingHelp": "Hold a payout or manage the account on its corresponding page, then record the outcome and close this report here.",
+      "resultLabel": "Resolution (required)",
+      "resultPlaceholder": "Record the evidence reviewed and actions taken.",
+      "related": "Related actions",
+      "manageAccount": "Manage account",
+      "confirmTitle": "Confirm report closure",
+      "confirmBody": "The resolution is saved with the report for future reference and reconciliation.",
+      "closeFailed": "Unable to close the report. Please try again.",
+      "noMatches": "No reports match the filters",
+      "notFound": "This report could not be found",
+      "refreshing": "Updating reports…"
     }
   },
   "disputes": {
@@ -692,6 +713,28 @@
       "summary": "Delivered summary",
       "noSummary": "No delivery summary yet.",
       "statementMissed": "The expert did not explain in time."
+    },
+    "ui": {
+      "refresh": "Refresh",
+      "refreshing": "Updating disputes…",
+      "refreshFailed": "Unable to refresh. Showing the latest available data.",
+      "information": "Case information",
+      "opened": "Dispute opened",
+      "deadline": "Decision deadline",
+      "challenge": "Challenged",
+      "revision": "Expert revision",
+      "uphold": "Uphold complaint",
+      "reject": "Reject complaint",
+      "reason": "Decision reason (required)",
+      "extensionDays": "+{{days}} working days",
+      "extensionOnce": "One extension only",
+      "extensionNotify": "The customer and expert will be notified of the new deadline.",
+      "extensionReason": "Extension reason (required)",
+      "extensionPlaceholder": "For example: More time is needed to review additional evidence.",
+      "characterCount": "{{count}} characters",
+      "confirmDecision": "Confirm decision",
+      "previewAllocation": "Estimated allocation",
+      "reviewReason": "Decision reason"
     }
   },
   "escrow": {
@@ -1061,6 +1104,10 @@
       "leaveBody": "The range and reason you entered will be lost.",
       "stay": "Stay",
       "leave": "Discard changes"
+    },
+    "ui": {
+      "minimum": "Minimum price",
+      "maximum": "Maximum price"
     }
   },
   "users": {
@@ -1414,7 +1461,10 @@
     "gateResult": "{{passed}}/{{total}} criteria passed",
     "emptyQueue": "No files under \"{{status}}\".",
     "emptySearch": "No files match \"{{query}}\".",
-    "seeEarlier": "See files at earlier steps"
+    "seeEarlier": "See files at earlier steps",
+    "ui": {
+      "search": "Search applicant name or email"
+    }
   },
   "platformFees": {
     "scenarioLabel": "Scenario",
@@ -1726,7 +1776,10 @@
     "neverEdited": "Never edited",
     "notSetBefore": "Not set",
     "reasonMin": "At least {{count}} characters, saying why the change is needed.",
-    "otherAdmin": "Another admin (#{{id}})"
+    "otherAdmin": "Another admin (#{{id}})",
+    "ui": {
+      "otherAdmin": "Another administrator"
+    }
   },
   "claim": {
     "free": "Nobody has claimed this review",
@@ -2025,6 +2078,32 @@
     "kind": {
       "expertPayout": "Expert payout",
       "clientRefund": "Client refund"
+    },
+    "ui": {
+      "queueTitle": "Payouts and refunds",
+      "escrowTab": "Escrow funds",
+      "advanced": "Advanced filters",
+      "refreshing": "Updating transfers…",
+      "noMatches": "No transfers match the filters",
+      "held": "On hold",
+      "attention": "Needs review",
+      "reviewBy": "Review deadline",
+      "timing": "Transfer timing",
+      "transferable": "Transferable from",
+      "completed": "Completed at",
+      "updated": "Updated at",
+      "noHistory": "No processing history yet.",
+      "processing": "Actions",
+      "reconciliation": "Reconciliation details",
+      "viewOrders": "View transfer orders",
+      "splitHelp": "An estimate based on the fund type and available fee. Check transfer orders for actual amounts.",
+      "transferConfirmTitle": "Confirm transfer",
+      "transferConfirmBody": "Check the amount and recipient account before sending the transfer.",
+      "confirmTransfer": "Confirm transfer",
+      "allStatuses": "All statuses",
+      "allKinds": "All transfer types",
+      "channelUnknown": "Transfer configuration could not be loaded. Refresh to try again.",
+      "accountWarning": "Recipient account needs review"
     }
   },
   "bankReview": {
@@ -2071,6 +2150,19 @@
       "notFound": "Account not found; the owner may have removed it.",
       "reason": "Enter a rejection reason (up to 500 characters).",
       "sessionCheck": "Your session could not be checked; try again later."
+    },
+    "ui": {
+      "search": "Search name, bank or account number on this page",
+      "reset": "Reset filters",
+      "loadError": "Accounts could not be loaded. Refresh to try again.",
+      "holder": "Account holder",
+      "detail": "View details",
+      "detailTitle": "Account details",
+      "accountNumber": "Account number",
+      "reviewedAt": "Reviewed at",
+      "confirmVerify": "Confirm verification",
+      "verifyNotice": "Confirm only when the actual bank account holder matches the registered user. Approved accounts can receive payments.",
+      "noMatches": "No matching accounts on this page."
     }
   }
 }
