@@ -16,6 +16,8 @@ import {
 } from 'lucide-react'
 import { cn, formatDayMonth } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/display/status-badge'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
+import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { Modal } from '@/components/ui/feedback/modal'
 import { Toast } from '@/components/ui/feedback/toast'
 import {
@@ -33,7 +35,7 @@ import {
 import { useManagedTemplate } from '../../features/knowledgeAdmin-templates/hooks/useTemplates'
 import { TemplatePreview } from '../../features/knowledgeAdmin-templates/components/TemplatePreview'
 
-/* Chi tiết mẫu: cấu trúc trường theo phiên bản (bên trái), trạng thái + lịch sử phiên bản (bên phải) */
+/* Template details with versioned fields and publishing controls. */
 export default function KnowledgeTemplatePage() {
   const id = useParams().id!
   const nav = useKnowledgeNav()
@@ -64,11 +66,20 @@ export default function KnowledgeTemplatePage() {
     return (
       <KnowledgeLayout {...layout} breadcrumb={listLink}>
         {isLoading ? (
-          <h1 className="text-h1">Đang tải…</h1>
+          <div
+            role="status"
+            aria-label="Đang tải mẫu văn bản"
+            className="animate-pulse space-y-6"
+          >
+            <div className="bg-sunken h-10 w-2/3 rounded-lg" />
+            <div className="paper h-28" />
+            <div className="paper h-80" />
+            <span className="sr-only">Đang tải mẫu văn bản…</span>
+          </div>
         ) : (
           <EmptyState
             tone="error"
-            title={error ? 'Không tải được mẫu' : `Không tìm thấy mẫu ${id}`}
+            title={error ? 'Không tải được mẫu' : 'Không tìm thấy mẫu văn bản'}
             actions={
               <Link
                 to="/knowledge/templates"
@@ -78,7 +89,8 @@ export default function KnowledgeTemplatePage() {
               </Link>
             }
           >
-            {error?.message}
+            {error &&
+              'Không thể kết nối để tải mẫu văn bản. Vui lòng thử tải lại trang.'}
           </EmptyState>
         )}
       </KnowledgeLayout>
@@ -86,11 +98,11 @@ export default function KnowledgeTemplatePage() {
   }
 
   const current = template.versions[0]
-  // ?v=2 để xem phiên bản cũ; mặc định là phiên bản đang phát hành
+  // The URL preserves the selected version.
   const selected =
     template.versions.find((v) => String(v.version) === params.get('v')) ??
     current
-  // Nhóm trường theo group, giữ thứ tự xuất hiện (Map.groupBy cần lib ES2024, dự án chưa bật)
+  // Preserve field group order without requiring ES2024.
   const needle = query.trim().toLowerCase()
   const groups = new Map<string, typeof selected.fields>()
   for (const f of selected.fields)
@@ -155,13 +167,14 @@ export default function KnowledgeTemplatePage() {
           <p className="text-fg-muted text-sm">
             {TEMPLATE_CATEGORY[template.category] ?? template.category}
           </p>
-          <h1 className="text-h1 mt-1">{template.title}</h1>
-          {template.description && (
-            <p className="text-fg-muted mt-2 max-w-[65ch]">
-              {template.description}
-            </p>
-          )}
-          <div className="mt-3 flex items-center gap-3 text-sm">
+          <div className="mt-1 flex items-center gap-3">
+            <h1 className="text-h1 break-words">{template.title}</h1>
+            <HelpTip label="Về mẫu văn bản">
+              {template.description ||
+                'Quản lý cấu trúc trường và các phiên bản của mẫu. Mỗi bản nháp giữ phiên bản đã chọn khi tạo.'}
+            </HelpTip>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
             <span className="num text-fg-strong font-semibold">
               Phiên bản {current.version}
             </span>
@@ -173,11 +186,11 @@ export default function KnowledgeTemplatePage() {
             <StatusBadge status={TEMPLATE_STATUS[template.status]} />
           </div>
         </div>
-        {/* Xem trước form người dùng ngay tại đây, theo phiên bản đang chọn */}
+        {/* Preview the selected version. */}
         <button
           type="button"
           onClick={() => setPreviewing(true)}
-          className="btn btn-press btn-secondary"
+          className="btn btn-press btn-primary"
         >
           <Eye size={16} aria-hidden="true" />
           Xem trước
@@ -187,21 +200,48 @@ export default function KnowledgeTemplatePage() {
       {/* The side column pins at the spot where it starts, so it stays put while the field list scrolls */}
       <div
         ref={setPinGrid}
-        className="mt-8 grid items-start gap-4 md:gap-6 lg:grid-cols-[minmax(0,1fr)_340px]"
+        className="mt-8 grid items-start gap-4 md:gap-6 xl:grid-cols-[minmax(0,1fr)_320px]"
       >
-        <section className="paper p-5 md:p-6" aria-labelledby="tpl-fields">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="tpl-fields" className="text-h2">
-              Cấu trúc trường · phiên bản {selected.version}
-            </h2>
-            <span className="text-fg-muted text-sm">
-              {selected.fields.length} trường
-            </span>
+        <section
+          className="paper min-w-0 p-5 md:p-6"
+          aria-labelledby="tpl-fields"
+        >
+          <div className="border-border-subtle flex flex-wrap items-center justify-between gap-4 border-b pb-4">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <h2 id="tpl-fields" className="text-h2">
+                Cấu trúc trường
+              </h2>
+              <HelpTip label="Về cấu trúc trường">
+                Chọn phiên bản để xem các trường tương ứng. Mở từng nhóm để xem
+                chi tiết; dấu * là trường bắt buộc.
+              </HelpTip>
+              <span className="text-fg-muted num text-sm whitespace-nowrap">
+                {selected.fields.length} trường ·{' '}
+                {new Set(selected.fields.map((field) => field.group)).size} nhóm
+              </span>
+            </div>
+            <CustomSelect
+              label="Chọn phiên bản"
+              value={String(selected.version)}
+              onChange={(value) => {
+                setParams(
+                  value === String(current.version) ? {} : { v: value },
+                  { replace: true }
+                )
+                setQuery('')
+              }}
+              options={template.versions.map((v) => ({
+                value: String(v.version),
+                label: `Phiên bản ${v.version}${v.taxYear ? ` · ${v.taxYear}` : ''}${v.status === 'DRAFT' ? ' · Bản nháp' : ''}`,
+              }))}
+              className="w-full sm:w-56 [&>span:first-child]:sr-only"
+              floating
+            />
           </div>
           {selected.fileName && (
-            <p className="text-fg-muted mt-1 flex items-center gap-1.5 text-sm">
+            <p className="text-fg-muted mt-3 flex items-center gap-1.5 text-sm">
               <FileText size={14} aria-hidden="true" />
-              File mẫu:{' '}
+              Tệp mẫu:{' '}
               <span className="text-fg-strong break-all">
                 {selected.fileName}
               </span>
@@ -245,25 +285,28 @@ export default function KnowledgeTemplatePage() {
                 <details
                   key={`${group}:${needle}`}
                   open={!manyFields || gi === 0 || Boolean(needle)}
-                  className="border-border-subtle group/grp rounded-xl border"
+                  className="border-border-subtle group/grp overflow-hidden rounded-xl border"
                 >
-                  <summary className="hover:bg-surface-muted flex cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                  <summary className="bg-sunken/50 hover:bg-sunken focus-visible:bg-accent-soft focus-visible:outline-fg-muted flex cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors outline-none group-open/grp:rounded-b-none focus-visible:outline-2 focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden">
                     <ChevronDown
                       size={16}
                       aria-hidden="true"
                       className="text-fg-muted -rotate-90 transition-transform group-open/grp:rotate-0"
                     />
-                    <span className="text-fg-strong min-w-0 flex-1 truncate">
+                    <span className="text-fg-strong min-w-0 flex-1 break-words">
                       {group || 'Chưa đặt nhóm'}
                     </span>
-                    <span className="text-fg-muted num font-normal">
+                    <span className="text-fg-muted num shrink-0 font-normal whitespace-nowrap">
                       {fields.length} trường
                     </span>
                   </summary>
                   <ul className="divide-border-subtle border-border-subtle divide-y border-t px-3 text-sm">
                     {fields.map((f) => (
-                      <li key={f.id} className="flex items-baseline gap-3 py-2">
-                        <div className="min-w-0 flex-1">
+                      <li
+                        key={f.id}
+                        className="hover:bg-sunken/40 flex items-center gap-3 py-3"
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
                           <p className="text-fg-strong">
                             {f.label}
                             {f.required && (
@@ -277,7 +320,7 @@ export default function KnowledgeTemplatePage() {
                             )}
                           </p>
                           {(f.hint || f.pattern || f.maxLength) && (
-                            <p className="text-fg-muted text-caption">
+                            <HelpTip label={`Hướng dẫn ${f.label}`}>
                               {[
                                 f.hint,
                                 f.pattern && `Mẫu: ${f.pattern}`,
@@ -285,7 +328,7 @@ export default function KnowledgeTemplatePage() {
                               ]
                                 .filter(Boolean)
                                 .join(' · ')}
-                            </p>
+                            </HelpTip>
                           )}
                         </div>
                         <span className="bg-surface-muted text-fg-muted text-caption shrink-0 rounded-md px-2 py-0.5">
@@ -305,18 +348,26 @@ export default function KnowledgeTemplatePage() {
           // Set through a variable so the pin and the cap only apply on wide screens
           ref={setPinSide}
           style={{ '--pin': `${pinTop ?? PIN_MIN}px` } as CSSProperties}
-          className="space-y-4 lg:sticky lg:top-(--pin) lg:max-h-[calc(100svh-var(--pin)-16px)] lg:overflow-y-auto lg:overscroll-y-contain"
+          className="space-y-4 xl:sticky xl:top-(--pin) xl:max-h-[calc(100svh-var(--pin)-16px)] xl:overflow-y-auto xl:overscroll-y-contain"
         >
           <section className="paper p-5" aria-labelledby="tpl-status">
-            <h2 id="tpl-status" className="text-h2">
-              Trạng thái
-            </h2>
-            <p className="text-fg-muted mt-2 text-sm">
-              {active
-                ? 'Người dùng đang chọn được mẫu này khi soạn nháp.'
-                : 'Người dùng không tạo được bản nháp mới từ mẫu này.'}{' '}
-              <span className="num">{totalWorkspaces}</span> bản nháp đang dùng.
-            </p>
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="tpl-status" className="text-h3">
+                Quản lý mẫu
+              </h2>
+              <HelpTip label="Về trạng thái mẫu">
+                {active
+                  ? 'Người dùng có thể chọn mẫu này khi soạn nháp.'
+                  : 'Mẫu đang ngưng nhận bản nháp mới.'}{' '}
+                Tạm ngưng mẫu không ảnh hưởng các bản nháp đã tạo.
+              </HelpTip>
+            </div>
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <StatusBadge status={TEMPLATE_STATUS[template.status]} />
+              <span className="num text-fg-muted text-sm">
+                {totalWorkspaces} bản nháp
+              </span>
+            </div>
             {missingFile && (
               <p role="status" className="text-warning mt-3 text-sm">
                 Phiên bản {current.version} chưa có file mẫu nên chưa phát hành
@@ -335,7 +386,9 @@ export default function KnowledgeTemplatePage() {
               disabled={!active && missingFile}
               className={cn(
                 'btn btn-press mt-4 w-full',
-                active ? 'btn-secondary' : 'btn-primary'
+                active
+                  ? 'btn-secondary bg-sunken border-transparent'
+                  : 'btn-primary'
               )}
             >
               {active ? 'Tạm ngưng mẫu' : `${activateLabel} mẫu`}
@@ -344,7 +397,7 @@ export default function KnowledgeTemplatePage() {
             {!draft && !template.draftPending && (
               <Link
                 to={`/knowledge/templates/new?code=${encodeURIComponent(template.code ?? '')}`}
-                className="btn btn-press btn-secondary mt-2 w-full"
+                className="btn btn-press btn-secondary bg-accent-soft text-accent-text mt-2 w-full border-transparent"
               >
                 <FilePlus2 size={16} aria-hidden="true" />
                 Tạo phiên bản {current.version + 1}
@@ -365,7 +418,7 @@ export default function KnowledgeTemplatePage() {
             {draft && (
               <label
                 className={cn(
-                  'btn btn-press btn-secondary mt-2 w-full cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2',
+                  'btn btn-press btn-secondary bg-accent-soft text-accent-text mt-2 w-full cursor-pointer border-transparent has-focus-visible:outline-2 has-focus-visible:outline-offset-2',
                   uploading && 'pointer-events-none opacity-60'
                 )}
               >
@@ -390,10 +443,10 @@ export default function KnowledgeTemplatePage() {
           </section>
 
           <section className="paper p-5" aria-labelledby="tpl-versions">
-            <h2 id="tpl-versions" className="text-h2">
+            <h2 id="tpl-versions" className="text-h3">
               Phiên bản
             </h2>
-            <ul className="mt-3 space-y-1 text-sm">
+            <ul className="mt-4 max-h-80 space-y-2 overflow-y-auto text-sm">
               {template.versions.map((v) => (
                 <li key={v.id}>
                   <button
@@ -405,37 +458,31 @@ export default function KnowledgeTemplatePage() {
                       })
                     }
                     className={cn(
-                      'hover:bg-desk-2 -mx-2 w-[calc(100%+1rem)] rounded px-2 py-2 text-left',
-                      v === selected && 'bg-sunken'
+                      'border-border-subtle focus-visible:outline-accent w-full rounded-lg border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
+                      v === selected
+                        ? 'border-accent/30 bg-accent-soft'
+                        : 'hover:bg-sunken'
                     )}
                   >
-                    <span className="flex items-baseline justify-between gap-2">
-                      <span className="num text-fg-strong font-semibold">
+                    <span className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="num text-fg-strong font-semibold whitespace-nowrap">
                         Phiên bản {v.version}
                         {v.taxYear && (
                           <span className="text-fg-muted ml-2 font-normal">
                             {v.taxYear}
                           </span>
                         )}
-                        {(v.status
-                          ? v.status === 'PUBLISHED'
-                          : v === current) && (
-                          <span className="text-fg-muted ml-2 font-normal">
-                            đang phát hành
-                          </span>
-                        )}
                       </span>
-                      <span className="num text-fg-muted">
-                        {formatDayMonth(v.publishedAt)}
-                      </span>
-                    </span>
-                    <span className="text-fg-muted mt-0.5 block">
-                      {v.changelog}
-                    </span>
-                    <span className="text-fg-muted text-caption mt-0.5 block">
-                      <span className="num">{v.workspaces}</span> bản nháp
-                      {/* The server records no publisher yet; skip the placeholder dash */}
-                      {v.publishedBy !== '—' && ` · ${v.publishedBy}`}
+                      <StatusBadge
+                        status={
+                          v.status === 'DRAFT'
+                            ? { label: 'Bản nháp', tone: 'warning' }
+                            : v.status === 'DEPRECATED' ||
+                                (!v.status && v !== current)
+                              ? { label: 'Đã thay thế', tone: 'neutral' }
+                              : { label: 'Đã phát hành', tone: 'success' }
+                        }
+                      />
                     </span>
                   </button>
                 </li>
@@ -467,7 +514,7 @@ export default function KnowledgeTemplatePage() {
         </div>
       </div>
 
-      {/* Hỏi lại kèm hệ quả: bản nháp đang có giữ nguyên phiên bản đã ghim */}
+      {/* Existing workspaces retain their pinned version. */}
       {previewing && (
         <TemplatePreview
           template={template}

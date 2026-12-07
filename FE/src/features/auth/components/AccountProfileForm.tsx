@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react'
+import { LoaderCircle, Save } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { useTranslation } from 'react-i18next'
 import { FormField } from '@/components/ui/forms/form-field'
 import {
@@ -57,6 +59,7 @@ export function AccountProfileForm() {
     <form
       onSubmit={submit}
       noValidate
+      aria-busy={saving}
       className="mt-5 grid items-start gap-4 sm:grid-cols-2"
     >
       <FormField
@@ -67,6 +70,7 @@ export function AccountProfileForm() {
         errorId="account-name-error"
       >
         <input
+          disabled={saving}
           id="account-name"
           value={name}
           maxLength={128}
@@ -85,6 +89,7 @@ export function AccountProfileForm() {
         errorId="account-phone-error"
       >
         <input
+          disabled={saving}
           id="account-phone"
           type="tel"
           value={phone}
@@ -97,7 +102,13 @@ export function AccountProfileForm() {
       </FormField>
       {/* Actions sit at the right edge of every account card */}
       <div className="flex flex-wrap items-center justify-end gap-3 sm:col-span-2">
-        <span role="status" className="text-fg-muted text-sm">
+        <span
+          role="status"
+          className={cn(
+            'text-sm',
+            message === 'failed' ? 'text-danger' : 'text-success'
+          )}
+        >
           {message === 'saved'
             ? t('accountProfile.saved')
             : message === 'failed'
@@ -110,6 +121,15 @@ export function AccountProfileForm() {
           aria-busy={saving}
           className="btn btn-press btn-primary !h-10 !px-4 !text-sm"
         >
+          {saving ? (
+            <LoaderCircle
+              size={16}
+              className="animate-spin"
+              aria-hidden="true"
+            />
+          ) : (
+            <Save size={16} aria-hidden="true" />
+          )}
           {saving ? t('accountProfile.saving') : t('accountProfile.save')}
         </button>
       </div>

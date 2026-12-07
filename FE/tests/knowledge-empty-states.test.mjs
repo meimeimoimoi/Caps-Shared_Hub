@@ -135,8 +135,8 @@ test('empty document storage offers upload; unmatched search offers clearing the
       setQuery() {},
     }),
   })
-  assert.match(search, /Không có văn bản khớp với tìm kiếm/)
-  assert.match(search, /Xóa tìm kiếm/)
+  assert.match(search, /Không có văn bản phù hợp với bộ lọc/)
+  assert.match(search, /Xóa bộ lọc/)
   assert.doesNotMatch(search, /Chưa có văn bản trong kho/)
 })
 
@@ -229,4 +229,14 @@ test('document detail marks the known indexing failure despite missing earlier t
   assert.match(html, /Chưa ghi nhận thời điểm/)
   assert.match(html, /Thử lập chỉ mục lại/)
   assert.doesNotMatch(html, /internal-document-id/)
+})
+
+
+test('an empty status filter does not claim that the whole store is empty', () => {
+  const html = renderPage('KnowledgeDocumentsPage', {
+    useDocumentStore: () => ({ rows: [], total: 0, query: '', status: 'EXPIRED', setQuery() {}, setStatus() {} }),
+  })
+  assert.match(html, /Không có văn bản phù hợp với bộ lọc/)
+  assert.match(html, /Xóa bộ lọc/)
+  assert.doesNotMatch(html, /Chưa có văn bản trong kho tri thức/)
 })

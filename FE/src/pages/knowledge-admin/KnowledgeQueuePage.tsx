@@ -4,6 +4,7 @@ import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
+  FilterX,
   ArrowRight,
   BadgeCheck,
   CircleCheck,
@@ -225,9 +226,11 @@ export default function KnowledgeQueuePage() {
           <button
             type="button"
             onClick={clearFilters}
-            className="btn btn-secondary"
+            aria-label="Xóa bộ lọc"
+            title="Xóa bộ lọc"
+            className="text-fg-muted hover:text-accent-text hover:bg-accent-soft focus-visible:outline-accent rounded-control inline-flex size-11 shrink-0 items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            Xóa bộ lọc
+            <FilterX size={19} aria-hidden="true" />
           </button>
         )}
       </div>
@@ -249,6 +252,7 @@ export default function KnowledgeQueuePage() {
         empty={
           queue.error?.message ?? (
             <EmptyState
+              appearance="accent"
               title={
                 hasFilters
                   ? 'Không có văn bản phù hợp với bộ lọc'
@@ -256,7 +260,7 @@ export default function KnowledgeQueuePage() {
               }
               icon={
                 <span
-                  className={`rounded-surface inline-flex size-12 items-center justify-center ${failed && !hasFilters ? 'bg-success-soft text-success' : 'bg-sunken text-fg-muted'}`}
+                  className={`rounded-surface inline-flex size-12 items-center justify-center ${failed && !hasFilters ? 'bg-success-soft text-success' : 'bg-accent-soft text-accent-text'}`}
                 >
                   <EmptyIcon size={23} strokeWidth={1.75} aria-hidden="true" />
                 </span>

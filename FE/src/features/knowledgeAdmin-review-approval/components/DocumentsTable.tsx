@@ -1,10 +1,11 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useState, type ReactNode } from 'react'
 import { ArrowRight, CheckCheck, Trash2, TriangleAlert } from 'lucide-react'
 import { formatDate } from '@/lib/utils'
 import { DOCUMENT_STATUS } from '@/lib/constants'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
+import { activateTableRow } from '@/components/ui/navigation/row-navigation'
 import { SOURCE_LABEL } from '../constants'
 import type { KnowledgeDocument } from '../types'
 import { isReviewReady } from '../utils/crosscheckDraft'
@@ -63,6 +64,7 @@ export function DocumentsTable({
   caption,
   queueView = false,
 }: DocumentsTableProps) {
+  const navigate = useNavigate()
   const [approving, setApproving] = useState<string | null>(null)
   const motion = useMotion<HTMLTableSectionElement>({
     preset: 'fade',
@@ -116,10 +118,12 @@ export function DocumentsTable({
             <th className="text-right">Vào hàng đợi</th>
             <th
               className={
-                queueView ? 'bg-sunken sticky right-0 z-10' : undefined
+                queueView
+                  ? 'bg-sunken sticky right-0 z-10 text-right'
+                  : 'text-right'
               }
             >
-              <span className="sr-only">Thao tác</span>
+              Thao tác
             </th>
           </tr>
         </thead>
@@ -127,7 +131,12 @@ export function DocumentsTable({
           {rows.map((d) => (
             <tr
               key={d.id}
-              className={`border-border-subtle border-t [&>td]:px-4 ${queueView ? 'hover:bg-sunken/60 transition-colors [&>td]:py-4' : '[&>td]:py-2'}`}
+              onClick={(event) =>
+                activateTableRow(event, () =>
+                  onOpen ? onOpen(d) : navigate(linkTo(d))
+                )
+              }
+              className={`group border-border-subtle hover:bg-sunken/60 focus-within:bg-sunken/60 cursor-pointer border-t [&>td]:px-4 ${queueView ? 'hover:bg-sunken/60 transition-colors [&>td]:py-4' : '[&>td]:py-2'}`}
             >
               {!queueView && (
                 <td className="num whitespace-nowrap">
@@ -207,7 +216,7 @@ export function DocumentsTable({
                 {formatDate(d.queuedAt)}
               </td>
               <td
-                className={`text-right whitespace-nowrap ${queueView ? 'bg-paper sticky right-0 z-10' : ''}`}
+                className={`text-right whitespace-nowrap ${queueView ? 'bg-paper sticky right-0 z-10 transition-colors group-focus-within:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))] group-hover:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))]' : ''}`}
               >
                 {/* Keep review actions explicit and available from each row. */}
                 {onApprove &&

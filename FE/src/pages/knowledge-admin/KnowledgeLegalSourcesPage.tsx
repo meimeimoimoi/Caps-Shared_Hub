@@ -1,10 +1,13 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowRight, Search } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { FilterX, ArrowRight, Search } from 'lucide-react'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
+import { StatusBadge } from '@/components/ui/display/status-badge'
+import type { StatusMeta } from '@/lib/constants'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
+import { activateTableRow } from '@/components/ui/navigation/row-navigation'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { formatDate } from '@/lib/utils'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
@@ -30,6 +33,17 @@ const validity = (s: LegalSource) =>
     ? `${formatDate(s.latestEffectiveFrom)}${s.latestEffectiveTo ? ` – ${formatDate(s.latestEffectiveTo)}` : ''}`
     : 'Chưa có bản đã duyệt'
 
+/** Compare ISO calendar dates using the reporting timezone, without UTC day shifts. */
+const validityStatus = (source: LegalSource, today: string): StatusMeta => {
+  if (!source.latestEffectiveFrom)
+    return { label: 'Chưa có bản đã duyệt', tone: 'warning' }
+  if (source.latestEffectiveFrom.slice(0, 10) > today)
+    return { label: 'Chưa có hiệu lực', tone: 'info' }
+  if (source.latestEffectiveTo && source.latestEffectiveTo.slice(0, 10) < today)
+    return { label: 'Hết hiệu lực', tone: 'neutral' }
+  return { label: 'Đang có hiệu lực', tone: 'success' }
+}
+
 const relations = (s: LegalSource) => [
   ...s.amends.map(
     (l) =>
@@ -44,6 +58,7 @@ const relations = (s: LegalSource) => [
 /* Legal sources in the knowledge base: search by number or title, open a source to see its amendment tree */
 export default function KnowledgeLegalSourcesPage() {
   const nav = useKnowledgeNav()
+  const navigate = useNavigate()
   const [q, setQ] = useState('')
   const [docType, setDocType] = useState('')
   const [page, setPage] = useState(1)
@@ -51,6 +66,12 @@ export default function KnowledgeLegalSourcesPage() {
   const sources = useLegalSources({ q: search, docType, page })
   const items = sources.data?.items ?? []
   const total = sources.data?.total ?? 0
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date())
 
   const hasFilters = Boolean(q.trim() || docType)
   const clearFilters = () => {
@@ -106,9 +127,11 @@ export default function KnowledgeLegalSourcesPage() {
           <button
             type="button"
             onClick={clearFilters}
-            className="btn btn-secondary"
+            aria-label="Xóa bộ lọc"
+            title="Xóa bộ lọc"
+            className="text-fg-muted hover:text-accent-text hover:bg-accent-soft focus-visible:outline-accent rounded-control inline-flex size-11 shrink-0 items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            Xóa bộ lọc
+            <FilterX size={19} aria-hidden="true" />
           </button>
         )}
       </div>
@@ -137,6 +160,7 @@ export default function KnowledgeLegalSourcesPage() {
         ) : !sources.isLoading && items.length === 0 ? (
           <div className="p-5">
             <EmptyState
+              appearance="accent"
               title={
                 hasFilters
                   ? 'Không có văn bản phù hợp'
@@ -160,7 +184,7 @@ export default function KnowledgeLegalSourcesPage() {
             <colgroup>
               <col />
               <col className="w-40" />
-              <col className="w-44" />
+              <col className="w-52" />
               <col className="w-48" />
               <col className="w-44" />
             </colgroup>
@@ -174,13 +198,16 @@ export default function KnowledgeLegalSourcesPage() {
                     <HelpTip label="Về ngày hiệu lực">
                       Khoảng hiệu lực của phiên bản đã được duyệt gần nhất. Khi
                       chưa có phiên bản được duyệt, ngày hiệu lực chưa được xác
-                      nhận.
+                      nhận. Màu vàng: chưa có bản đã duyệt; xanh dương: chưa đến
+                      ngày hiệu lực; xanh lá: trong khoảng hiệu lực; xám: đã qua
+                      ngày hết hiệu lực. Trạng thái được tính theo ngày tại Việt
+                      Nam.
                     </HelpTip>
                   </span>
                 </th>
                 <th className="text-left">Quan hệ sửa đổi</th>
-                <th className="bg-sunken sticky right-0 z-10">
-                  <span className="sr-only">Thao tác</span>
+                <th className="bg-sunken sticky right-0 z-10 text-right">
+                  Thao tác
                 </th>
               </tr>
             </thead>
@@ -191,7 +218,15 @@ export default function KnowledgeLegalSourcesPage() {
               {items.map((source) => {
                 const links = relations(source)
                 return (
-                  <tr key={source.id} className={rowCls}>
+                  <tr
+                    key={source.id}
+                    onClick={(event) =>
+                      activateTableRow(event, () =>
+                        navigate(`/knowledge/legal-sources/${source.id}`)
+                      )
+                    }
+                    className={`group ${rowCls} focus-within:bg-sunken/60 cursor-pointer`}
+                  >
                     <td className="break-words">
                       <p className="text-fg-strong leading-relaxed font-semibold">
                         {source.title}
@@ -207,13 +242,15 @@ export default function KnowledgeLegalSourcesPage() {
                     <td className="text-fg-muted break-words">
                       {source.issuingAuthority || 'Chưa có thông tin'}
                     </td>
-                    <td className="num text-fg-muted">
-                      {source.latestEffectiveFrom ? (
-                        validity(source)
-                      ) : (
-                        <span className="bg-sunken rounded-control inline-flex px-2 py-1 text-xs font-medium">
-                          Chưa có bản đã duyệt
-                        </span>
+                    <td className="num whitespace-nowrap">
+                      <StatusBadge
+                        status={validityStatus(source, today)}
+                        className="text-xs whitespace-nowrap"
+                      />
+                      {source.latestEffectiveFrom && (
+                        <p className="text-fg-muted mt-1.5 text-xs whitespace-nowrap">
+                          {validity(source)}
+                        </p>
                       )}
                     </td>
                     <td className="text-fg-muted break-words">
@@ -234,7 +271,7 @@ export default function KnowledgeLegalSourcesPage() {
                         'Chưa ghi nhận'
                       )}
                     </td>
-                    <td className="bg-paper sticky right-0 z-10 text-right whitespace-nowrap">
+                    <td className="bg-paper sticky right-0 z-10 text-right whitespace-nowrap transition-colors group-focus-within:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))] group-hover:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))]">
                       <Link
                         to={`/knowledge/legal-sources/${source.id}`}
                         aria-label={`Xem chi tiết ${source.documentNumber}`}

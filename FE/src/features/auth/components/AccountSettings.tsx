@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { cn } from '@/lib/utils'
 import { LogOut } from 'lucide-react'
 import { useTheme } from '@/hooks/useTheme'
 import type { ThemePreference } from '@/lib/theme'
@@ -50,12 +51,27 @@ export function AccountSettings({ role }: { role: AccountRole }) {
 
   // Clients change language and sign out from the header menu, so their page keeps only profile and password
   const sideCards = role !== 'client'
+  const knowledge = role === 'knowledge'
+  const cardClass = knowledge ? 'paper min-w-0 p-5 md:p-6' : sectionClass
+  const titleClass = knowledge ? 'text-h3' : headingClass
 
   return (
     // Without side cards the title and cards share one narrow column, so they line up
-    <div className={sideCards ? 'mx-auto max-w-6xl' : 'mx-auto max-w-3xl'}>
+    <div
+      className={cn(
+        sideCards ? 'mx-auto max-w-6xl' : 'mx-auto max-w-3xl',
+        knowledge &&
+          '[&_input]:border-border-subtle [&_input:focus]:border-fg-muted [&_input:focus-visible]:border-fg-muted [&_button[role=combobox]]:border-border-subtle w-full max-w-none [&_button.btn]:min-h-11 [&_input]:h-12'
+      )}
+    >
       <header className="mb-6 flex items-center gap-2">
-        <h1 className="text-fg-strong font-sans text-2xl font-semibold tracking-tight">
+        <h1
+          className={
+            knowledge
+              ? 'text-h1'
+              : 'text-fg-strong font-sans text-2xl font-semibold tracking-tight'
+          }
+        >
           {t('accountSettings.title')}
         </h1>
         <HelpTip label={t('accountSettings.title')}>
@@ -66,13 +82,15 @@ export function AccountSettings({ role }: { role: AccountRole }) {
       <div
         className={
           sideCards
-            ? 'grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:items-start'
+            ? knowledge
+              ? 'grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]'
+              : 'grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:items-start'
             : ''
         }
       >
         <div className="min-w-0 space-y-5">
-          <section className={sectionClass} aria-labelledby="account-profile">
-            <h2 id="account-profile" className={headingClass}>
+          <section className={cardClass} aria-labelledby="account-profile">
+            <h2 id="account-profile" className={titleClass}>
               {t('accountSettings.profile')}
             </h2>
             {/* Who the account is, next to its picture: name, email and role on one block */}
@@ -109,9 +127,9 @@ export function AccountSettings({ role }: { role: AccountRole }) {
             )}
           </section>
 
-          <section className={sectionClass} aria-labelledby="account-security">
+          <section className={cardClass} aria-labelledby="account-security">
             <div className="flex items-center gap-2">
-              <h2 id="account-security" className={headingClass}>
+              <h2 id="account-security" className={titleClass}>
                 {t('changePassword.title')}
               </h2>
               <HelpTip label={t('changePassword.title')}>
@@ -125,18 +143,18 @@ export function AccountSettings({ role }: { role: AccountRole }) {
         {sideCards && (
           <div className="min-w-0 space-y-5">
             <section
-              className={sectionClass}
+              className={cardClass}
               aria-labelledby="account-preferences"
             >
               <div className="flex items-center gap-2">
-                <h2 id="account-preferences" className={headingClass}>
+                <h2 id="account-preferences" className={titleClass}>
                   {t('accountSettings.preferences')}
                 </h2>
                 <HelpTip label={t('accountSettings.preferences')}>
                   {t('accountSettings.preferencesHint')}
                 </HelpTip>
               </div>
-              {/* Cột hẹp: nhãn trái, ô chọn phải, tự xuống dòng khi không đủ chỗ */}
+              {/* Preferences wrap when the side column has limited width. */}
               <div className="divide-border-subtle mt-2 divide-y [&>div]:flex [&>div]:flex-wrap [&>div]:items-center [&>div]:justify-between [&>div]:gap-3">
                 <Row label={t('accountSettings.language')}>
                   <LanguageSwitcher />
@@ -148,30 +166,41 @@ export function AccountSettings({ role }: { role: AccountRole }) {
                     options={themeOptions}
                     onChange={setPreference}
                     className="relative text-sm [&>span]:sr-only"
-                    // Cùng độ rộng ô Ngôn ngữ (LanguageSwitcher dùng !w-36) cho thẳng hàng
+                    // Match the language control width.
                     triggerClassName="!w-36"
                     menuClassName="!w-44 !rounded-xl !p-1.5"
+                    floating
                   />
                 </Row>
               </div>
             </section>
 
             {account.logout && (
-              <section
-                className={sectionClass}
-                aria-labelledby="account-session"
-              >
-                <h2 id="account-session" className={headingClass}>
-                  {t('accountSettings.session')}
-                </h2>
+              <section className={cardClass} aria-labelledby="account-session">
+                <div className="flex items-center gap-2">
+                  <h2 id="account-session" className={titleClass}>
+                    {t('accountSettings.session')}
+                  </h2>
+                  {knowledge && (
+                    <HelpTip label={t('accountSettings.session')}>
+                      {t('accountSettings.sessionHint')}
+                    </HelpTip>
+                  )}
+                </div>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
-                  <p className="text-fg-muted text-sm">
-                    {t('accountSettings.sessionHint')}
-                  </p>
+                  {!knowledge && (
+                    <p className="text-fg-muted text-sm">
+                      {t('accountSettings.sessionHint')}
+                    </p>
+                  )}
                   <button
                     type="button"
                     onClick={account.logout}
-                    className="btn btn-press btn-secondary"
+                    className={cn(
+                      'btn btn-press btn-secondary',
+                      knowledge &&
+                        'bg-danger-soft text-danger hover:bg-danger-soft/80 w-full border-transparent'
+                    )}
                   >
                     <LogOut size={16} aria-hidden="true" />
                     {t('accountSettings.signOut')}
