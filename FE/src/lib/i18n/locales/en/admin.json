@@ -1,4 +1,22 @@
 {
+  "listUi": {
+    "searchUser": "Search name or email",
+    "noAccounts": "No accounts match these filters",
+    "actionFailed": "Could not complete this action. Please try again.",
+    "steps": { "GATE_1": "Eligibility", "GATE_2": "Competency" },
+    "unclaimed": "Unclaimed",
+    "holdDetails": "Review hold period",
+    "refresh": "Refresh",
+    "clear": "Clear filters",
+    "updating": "Updating list…",
+    "stale": "Could not update the list. Previously loaded data is preserved.",
+    "unnamed": "Unnamed expert",
+    "assigned": "Assigned",
+    "searchExpert": "Search expert name or email",
+    "serviceField": "Service & fields",
+    "actions": "Actions",
+    "details": "View details"
+  },
   "reviewWorkspace": {
     "unnamedApplicant": "Applicant name not provided",
     "reference": "Application reference",
@@ -37,7 +55,7 @@
     "settings": "Settings",
     "users": "Users",
     "expertPolicy": "Expert policy",
-    "assignments": "Review assignments",
+    "assignments": "Review tracking",
     "feesAndPolicy": "Fees & policy",
     "notConnected": "Not connected yet",
     "soonGroup": "Coming soon",
@@ -71,6 +89,24 @@
     "unlocked": "{{email}} unlocked."
   },
   "dashboard": {
+    "ui": {
+      "payoutFailed": "Failed payouts",
+      "payoutCompleted": "Completed payouts",
+      "payoutOther": "Other payouts",
+      "help": "Monitor pending approvals, experts and finances. Each section only requests data you can access.",
+      "refresh": "Refresh",
+      "refreshing": "Updating…",
+      "loading": "Loading overview data…",
+      "slow": "The server is responding slowly. Please wait while the data updates.",
+      "offline": "You are offline. Previously loaded data is preserved; reconnect and refresh.",
+      "partialFailure": "Some data sources could not load. Available figures remain visible.",
+      "ready": "Overview data loaded.",
+      "retry": "Retry",
+      "attentionHelp": "Tasks are shown according to your permissions, with urgent items first. Select a task to continue.",
+      "upcomingFailed": "Could not load scheduled changes. Try refreshing.",
+      "staleGrowth": "Growth figures could not update. Previously loaded charts remain visible.",
+      "growthFailed": "Could not load growth figures. Please try again."
+    },
     "title": "Overview",
     "description": "What needs attention first, and how the platform is doing.",
     "attention": {
@@ -1381,6 +1417,7 @@
     "seeEarlier": "See files at earlier steps"
   },
   "platformFees": {
+    "scenarioLabel": "Scenario",
     "title": "Platform fees",
     "description": "The percent of each request price the platform keeps. Experts set their own prices; requests already sent keep the fee they were sent with. Every change, raise or cut, must be announced ahead as the policy sets, with at most one pending change per service.",
     "service": "Service",
@@ -1487,9 +1524,9 @@
       "lateMore": "Late by more than {{from}}h, up to {{to}}h (excluding weekends and holidays)",
       "cancel": "Undelivered after {{hours}}h (excluding weekends and holidays)",
       "silence": "Client silent for {{days}} working days",
-      "preview": "Split after saving",
+      "preview": "View proposed split",
       "silenceIndependent": "Set on its own; does not follow the platform fee",
-      "previewStale": "Current split (the new value is not valid yet)"
+      "previewStale": "View current split"
     },
     "who": {
       "client": "Client",
@@ -1719,9 +1756,9 @@
     "releaseCancel": "Keep"
   },
   "assignments": {
-    "title": "Review assignments",
-    "helpLabel": "About review assignments",
-    "help": "Open eligibility and competency reviews with the reviewer holding each one. Hand a review to another reviewer when the holder is away or to balance the work; the reason is kept in the review history.",
+    "title": "Review tracking",
+    "helpLabel": "About review tracking",
+    "help": "Reviewers claim reviews themselves. Admins monitor who is handling eligibility and competency reviews and transfer a review only when a handover is needed. The transfer reason is recorded in the review history.",
     "gateFilter": "Review step",
     "gates": {
       "ALL": "Both steps",
@@ -1753,7 +1790,12 @@
       "choose": "Choose a reviewer",
       "reason": "Reason (required)",
       "reasonPlaceholder": "e.g. the current reviewer is on leave until the end of the week",
-      "confirm": "Reassign"
+      "confirm": "Reassign",
+      "shortTitle": "Transfer review",
+      "submitting": "Transferring…",
+      "reviewerFallback": "Reviewer",
+      "loadFailed": "Could not load reviewers.",
+      "noReviewers": "No other reviewers are available to receive this review."
     },
     "errors": {
       "CLAIM_REASSIGN_REASON_REQUIRED": "Give the reason for the reassignment.",

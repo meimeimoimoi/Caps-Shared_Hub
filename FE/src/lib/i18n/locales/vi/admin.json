@@ -1,4 +1,22 @@
 {
+  "listUi": {
+    "searchUser": "Tìm theo tên hoặc email",
+    "noAccounts": "Không có tài khoản phù hợp với bộ lọc",
+    "actionFailed": "Chưa thực hiện được thao tác. Vui lòng thử lại.",
+    "steps": { "GATE_1": "Điều kiện", "GATE_2": "Năng lực" },
+    "unclaimed": "Chưa nhận",
+    "holdDetails": "Thời hạn xử lý",
+    "refresh": "Làm mới",
+    "clear": "Xóa bộ lọc",
+    "updating": "Đang cập nhật danh sách…",
+    "stale": "Chưa cập nhật được danh sách. Dữ liệu đã tải vẫn được giữ lại.",
+    "unnamed": "Chuyên gia chưa cập nhật tên",
+    "assigned": "Đã phân công",
+    "searchExpert": "Tìm theo tên hoặc email chuyên gia",
+    "serviceField": "Dịch vụ & lĩnh vực",
+    "actions": "Thao tác",
+    "details": "Xem chi tiết"
+  },
   "reviewWorkspace": {
     "unnamedApplicant": "Người đăng ký chưa cập nhật tên",
     "reference": "Mã hồ sơ",
@@ -37,7 +55,7 @@
     "settings": "Cấu hình",
     "users": "Người dùng",
     "expertPolicy": "Chính sách chuyên gia",
-    "assignments": "Phân công người chấm",
+    "assignments": "Theo dõi xử lý hồ sơ",
     "feesAndPolicy": "Cấu hình & phí",
     "notConnected": "Chưa kết nối",
     "soonGroup": "Sắp có",
@@ -71,6 +89,24 @@
     "unlocked": "Đã mở khóa {{email}}."
   },
   "dashboard": {
+    "ui": {
+      "payoutFailed": "Chi trả thất bại",
+      "payoutCompleted": "Đã chi trả",
+      "payoutOther": "Chi trả khác",
+      "help": "Theo dõi hồ sơ cần phê duyệt, tình hình chuyên gia và tài chính. Các khối chỉ hiển thị dữ liệu bạn có quyền truy cập.",
+      "refresh": "Làm mới",
+      "refreshing": "Đang cập nhật…",
+      "loading": "Đang tải dữ liệu tổng quan…",
+      "slow": "Máy chủ đang phản hồi chậm. Vui lòng đợi trong khi dữ liệu được cập nhật.",
+      "offline": "Mất kết nối mạng. Dữ liệu đã tải được giữ lại; hãy kết nối lại rồi làm mới.",
+      "partialFailure": "Một số nguồn dữ liệu chưa tải được. Các số liệu đã tải vẫn được hiển thị.",
+      "ready": "Dữ liệu tổng quan đã được tải.",
+      "retry": "Thử lại",
+      "attentionHelp": "Danh sách tổng hợp công việc theo quyền của bạn. Mục cần xử lý gấp được hiển thị trước; nhấn vào từng mục để tiếp tục.",
+      "upcomingFailed": "Chưa tải được lịch thay đổi. Hãy thử làm mới.",
+      "staleGrowth": "Chưa cập nhật được số liệu tăng trưởng. Biểu đồ đang giữ dữ liệu đã tải trước đó.",
+      "growthFailed": "Chưa tải được số liệu tăng trưởng. Vui lòng thử lại."
+    },
     "title": "Tổng quan",
     "description": "Việc cần xử lý trước và tình trạng chung của hệ thống.",
     "attention": {
@@ -835,8 +871,8 @@
       "noAccess": "Tài khoản này chưa có quyền xem khung giá chuyên gia."
     },
     "aiBilling": {
-      "title": "Tính phí AI bằng credit",
-      "help": "Bật: chat và soạn nháp AI trừ credit trong ví; nếu bật lượt miễn phí, mỗi người dùng lượt miễn phí trước. Tắt: mọi người dùng AI miễn phí, không giới hạn. Áp dụng ngay cho lượt dùng tiếp theo.",
+      "title": "Tính phí AI bằng điểm",
+      "help": "Bật: trò chuyện và soạn nháp AI trừ điểm trong ví; nếu bật lượt miễn phí, mỗi người dùng lượt miễn phí trước. Tắt: mọi người dùng AI miễn phí, không giới hạn. Áp dụng ngay cho lượt dùng tiếp theo.",
       "on": "Đang bật",
       "off": "Đang tắt",
       "default": "Đang theo cấu hình máy chủ",
@@ -845,15 +881,15 @@
       "savedOff": "Đã tắt tính phí AI, mọi người dùng AI miễn phí.",
       "failed": "Không lưu được công tắc, vui lòng thử lại.",
       "freeQuotaEnabled": "Dùng lượt miễn phí",
-      "freeQuotaEnabledHelp": "Chỉ áp dụng cho chat AI. Mỗi tài khoản nhận lượt hỏi miễn phí một lần trước khi trừ credit.",
+      "freeQuotaEnabledHelp": "Chỉ áp dụng cho trò chuyện với AI. Mỗi tài khoản nhận lượt hỏi miễn phí một lần trước khi trừ điểm.",
       "initialFreeQuota": "Số lượt miễn phí",
       "initialFreeQuotaHelp": "Tổng số lượt hỏi miễn phí cấp một lần cho mỗi tài khoản, không tự đặt lại.",
       "chatCreditCost": "Giá mỗi câu trả lời",
-      "chatCreditCostHelp": "Credit trừ khi AI trả lời xong. Câu hỏi cần làm rõ hoặc lỗi được hoàn lại.",
+      "chatCreditCostHelp": "điểm trừ khi AI trả lời xong. Câu hỏi cần làm rõ hoặc lỗi được hoàn lại.",
       "draftCreditCost": "Giá mỗi bản nháp",
-      "draftCreditCostHelp": "Credit trừ khi tạo bản nháp AI thành công. Bản nháp lỗi được hoàn lại.",
+      "draftCreditCostHelp": "điểm trừ khi tạo bản nháp AI thành công. Bản nháp lỗi được hoàn lại.",
       "quotaSuffix": "lượt",
-      "creditSuffix": "credit",
+      "creditSuffix": "điểm",
       "save": "Lưu cấu hình",
       "saving": "Đang lưu...",
       "savedConfig": "Đã lưu quota và giá AI.",
@@ -865,7 +901,7 @@
         "label": "Phí rà soát chuyên gia",
         "intro": "Chuyên gia đặt phí rà soát trong khung của từng nhóm mẫu biểu. Thay đổi chỉ áp dụng cho yêu cầu mới, từ ngày hiệu lực."
       },
-      "credit": {
+      "điểm": {
         "label": "Điểm và gói nạp",
         "intro": "Gói nạp điểm để khách trả phí thuê chuyên gia. Dùng trợ lý AI và soạn nháp miễn phí."
       },
@@ -899,7 +935,7 @@
       "scheduledCount": "{{count}} thay đổi đã lên lịch",
       "scheduledLine": "{{group}}: {{range}} từ {{from}}, do {{by}} tạo ngày {{created}}. Có thể hủy trước ngày hiệu lực."
     },
-    "credit": {
+    "điểm": {
       "rates": "Đơn giá",
       "col": {
         "action": "Thao tác",
@@ -923,7 +959,7 @@
       "offSale": "Ngừng bán",
       "recommended": " · gợi ý",
       "note": "Đổi giá gói chỉ áp dụng cho lần nạp mới; điểm đã nạp giữ nguyên.",
-      "aiNote": "Tính phí AI do thẻ \"Tính phí AI bằng credit\" phía trên quyết định. Credit dùng để trả phí thuê chuyên gia và các lượt AI khi bật tính phí."
+      "aiNote": "Tính phí AI do thẻ \"Tính phí AI bằng điểm\" phía trên quyết định. điểm dùng để trả phí thuê chuyên gia và các lượt AI khi bật tính phí."
     },
     "package": {
       "edit": "Sửa {{name}}",
@@ -1372,6 +1408,7 @@
     "seeEarlier": "Xem hồ sơ đang ở các bước trước"
   },
   "platformFees": {
+    "scenarioLabel": "Tình huống",
     "title": "Phí nền tảng",
     "description": "Phần trăm nền tảng giữ lại trên Giá của mỗi yêu cầu. Chuyên gia tự đặt Giá; yêu cầu đã gửi giữ nguyên Phí nền tảng lúc gửi. Mọi thay đổi, tăng hay giảm, phải báo trước theo chính sách và chỉ có một thay đổi đang chờ cho mỗi dịch vụ.",
     "service": "Dịch vụ",
@@ -1478,9 +1515,9 @@
       "lateMore": "Trễ hơn {{from}} giờ, không quá {{to}} giờ (không tính cuối tuần, ngày lễ)",
       "cancel": "Quá {{hours}} giờ (không tính cuối tuần, ngày lễ) chưa giao",
       "silence": "Khách không trả lời {{days}} ngày làm việc",
-      "preview": "Chia tiền sau khi lưu",
+      "preview": "Xem phân bổ dự kiến",
       "silenceIndependent": "Đặt riêng, không đổi theo phí nền tảng",
-      "previewStale": "Chia tiền hiện tại (giá trị mới chưa hợp lệ)"
+      "previewStale": "Xem phân bổ hiện tại"
     },
     "who": {
       "client": "Khách",
@@ -1709,9 +1746,9 @@
     "releaseCancel": "Giữ lại"
   },
   "assignments": {
-    "title": "Phân công người chấm",
-    "helpLabel": "Về phân công người chấm",
-    "help": "Các hồ sơ đang mở ở bước xác minh điều kiện và đánh giá năng lực, kèm người đang giữ. Chuyển hồ sơ cho người đánh giá khác khi người giữ vắng mặt hoặc cần cân đối công việc; lý do được lưu trong lịch sử hồ sơ.",
+    "title": "Theo dõi xử lý hồ sơ",
+    "helpLabel": "Về theo dõi xử lý hồ sơ",
+    "help": "Người chấm tự nhận hồ sơ để đánh giá. Quản trị viên theo dõi người đang xử lý ở bước xác minh điều kiện và đánh giá năng lực; chỉ chuyển người chấm khi cần bàn giao. Lý do chuyển được lưu trong lịch sử hồ sơ.",
     "gateFilter": "Bước đánh giá",
     "gates": {
       "ALL": "Cả hai bước",
@@ -1743,7 +1780,12 @@
       "choose": "Chọn người đánh giá",
       "reason": "Lý do chuyển (bắt buộc)",
       "reasonPlaceholder": "Ví dụ: người đang giữ nghỉ phép đến hết tuần",
-      "confirm": "Chuyển hồ sơ"
+      "confirm": "Chuyển hồ sơ",
+      "shortTitle": "Chuyển người chấm",
+      "submitting": "Đang chuyển…",
+      "reviewerFallback": "Người chấm",
+      "loadFailed": "Chưa tải được danh sách người chấm.",
+      "noReviewers": "Chưa có người chấm khác phù hợp để nhận hồ sơ."
     },
     "errors": {
       "CLAIM_REASSIGN_REASON_REQUIRED": "Ghi lý do chuyển người chấm.",

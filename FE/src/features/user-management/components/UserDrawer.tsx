@@ -1,8 +1,10 @@
+import { USER_ROLE_BADGE_CLASS } from '../constants'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { KeyRound, Lock, LockOpen } from 'lucide-react'
+import { KeyRound, Lock, LockOpen, LoaderCircle } from 'lucide-react'
 import { formatDate, formatDateTime } from '@/lib/utils'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Modal } from '@/components/ui/feedback/modal'
 import { FormField } from '@/components/ui/forms/form-field'
 import { Pagination } from '@/components/ui/navigation/pagination'
@@ -21,7 +23,9 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid gap-2 py-4">
       <dt className="text-fg-muted text-xs font-medium">{label}</dt>
-      <dd className="text-fg-strong min-w-0 font-medium [overflow-wrap:anywhere]">{children}</dd>
+      <dd className="text-fg-strong min-w-0 font-medium [overflow-wrap:anywhere]">
+        {children}
+      </dd>
     </div>
   )
 }
@@ -86,13 +90,140 @@ export function UserDrawer({
     setError(null)
   }
 
+  if (action)
+    return (
+      <Modal
+        title={
+          action === 'reset'
+            ? t('users.action.resetTitle')
+            : t(
+                action === 'lock'
+                  ? 'users.action.lockTitle'
+                  : 'users.action.unlockTitle',
+                { name: user.name }
+              )
+        }
+        titleAddon={
+          <HelpTip label={t('users.col.actions')}>
+            {t(
+              action === 'lock'
+                ? 'users.action.lockBody'
+                : action === 'unlock'
+                  ? 'users.action.unlockBody'
+                  : 'users.action.resetBody',
+              { email: user.email }
+            )}
+          </HelpTip>
+        }
+        onClose={() => setAction(null)}
+        preventClose={busy}
+        onSubmit={run}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setAction(null)}
+              disabled={busy}
+              className="btn btn-press btn-secondary"
+            >
+              {t('users.action.cancel')}
+            </button>
+            <button
+              type="submit"
+              disabled={busy}
+              aria-busy={busy}
+              className={`btn btn-press ${action === 'lock' ? 'btn-danger' : 'btn-primary'}`}
+            >
+              {busy ? (
+                <LoaderCircle
+                  size={16}
+                  className="animate-spin"
+                  aria-hidden="true"
+                />
+              ) : action === 'reset' ? (
+                <KeyRound size={16} aria-hidden="true" />
+              ) : action === 'lock' ? (
+                <Lock size={16} aria-hidden="true" />
+              ) : (
+                <LockOpen size={16} aria-hidden="true" />
+              )}
+              {t(
+                action === 'lock'
+                  ? 'users.action.lockConfirm'
+                  : action === 'unlock'
+                    ? 'users.action.unlockConfirm'
+                    : 'users.action.resetConfirm'
+              )}
+            </button>
+          </>
+        }
+      >
+        <div
+          className={`mt-4 flex items-center gap-3 rounded-lg px-4 py-3 text-sm ${action === 'lock' ? 'bg-danger-soft text-danger' : 'bg-sunken text-fg-strong'}`}
+        >
+          {action === 'reset' ? (
+            <KeyRound size={18} aria-hidden="true" />
+          ) : (
+            <Lock size={18} aria-hidden="true" />
+          )}
+          <span className="min-w-0 font-medium break-words">{user.email}</span>
+        </div>
+        {action === 'lock' && open && openTotal > 0 && (
+          <p
+            role="alert"
+            className="bg-warning-soft text-warning mt-4 rounded-lg px-4 py-3 text-sm"
+          >
+            {t('users.action.lockOpenCases', {
+              count: openTotal,
+              asClient: open.asClient,
+              asExpert: open.asExpert,
+            })}
+            {open.asExpert > 0 && ` ${t('users.action.lockOpenCasesExpert')}`}
+          </p>
+        )}
+        <FormField
+          htmlFor="user-action-reason"
+          label={t(`users.action.${action}Reason`)}
+          help={t(`users.action.${action}ReasonHint`)}
+          className="mt-5 !mb-0"
+        >
+          <textarea
+            id="user-action-reason"
+            rows={4}
+            maxLength={500}
+            value={reason}
+            disabled={busy}
+            onChange={(event) => setReason(event.target.value)}
+            aria-invalid={!!error}
+            aria-describedby={error ? 'user-action-error' : undefined}
+            className="border-border-subtle focus:border-fg-muted bg-paper min-h-28 resize-none rounded-lg border px-3 py-3 text-sm outline-none"
+          />
+        </FormField>
+        <span className="text-fg-muted num mt-2 block text-right text-xs">
+          {reason.length}/500
+        </span>
+        {error && (
+          <p
+            id="user-action-error"
+            role="alert"
+            className="bg-danger-soft text-danger mt-3 rounded-lg px-3 py-2 text-sm"
+          >
+            {error}
+          </p>
+        )}
+      </Modal>
+    )
+
   return (
     <Modal
       size="md"
       preventClose={busy}
       title={
         <span className="flex min-w-0 items-center gap-4">
-          <span aria-hidden="true" className="bg-accent-soft text-accent-text font-num flex size-14 shrink-0 items-center justify-center rounded-full text-lg font-semibold">
+          <span
+            aria-hidden="true"
+            className="bg-accent-soft text-accent-text font-num flex size-11 shrink-0 items-center justify-center rounded-full text-base font-semibold"
+          >
             {initials || 'U'}
           </span>
           <span className="min-w-0 [overflow-wrap:anywhere]">{user.name}</span>
@@ -100,147 +231,81 @@ export function UserDrawer({
       }
       onClose={onClose}
       footer={
-        action ? (
-          <div className="w-full space-y-3">
-            <div>
-              <p className="text-fg-strong font-semibold">
-                {action === 'lock'
-                  ? t('users.action.lockTitle', { name: user.name })
-                  : action === 'unlock'
-                    ? t('users.action.unlockTitle', { name: user.name })
-                    : t('users.action.resetTitle')}
-              </p>
-              <p className="text-fg-muted mt-1 text-sm">
-                {action === 'lock'
-                  ? t('users.action.lockBody')
-                  : action === 'unlock'
-                    ? t('users.action.unlockBody')
-                    : t('users.action.resetBody', { email: user.email })}
-              </p>
-              {action === 'lock' && open && openTotal > 0 && (
-                <p
-                  role="alert"
-                  className="bg-warning-soft text-fg-strong rounded-control mt-3 px-3 py-2 text-sm"
-                >
-                  {t('users.action.lockOpenCases', {
-                    count: openTotal,
-                    asClient: open.asClient,
-                    asExpert: open.asExpert,
-                  })}
-                  {open.asExpert > 0 && ` ${t('users.action.lockOpenCasesExpert')}`}
-                </p>
-              )}
-            </div>
-            {/* Every account action needs a reason; it goes to the audit trail */}
-            <FormField
-              label={t(`users.action.${action}Reason`)}
-              help={t(`users.action.${action}ReasonHint`)}
-              className="!mb-0"
-            >
-              <textarea
-                rows={2}
-                maxLength={500}
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                className="border-border-control rounded-control shadow-control bg-paper resize-y border px-3 py-2 text-base font-normal"
-              />
-            </FormField>
-            {error && (
-              <p role="alert" className="text-danger text-sm">
-                {error}
-              </p>
-            )}
-            <div className="flex flex-wrap justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setAction(null)}
-                disabled={busy}
-                className="btn btn-press btn-secondary"
-              >
-                {t('users.action.cancel')}
-              </button>
-              <button
-                type="button"
-                onClick={run}
-                disabled={busy}
-                className={`btn btn-press ${action === 'lock' ? 'bg-danger text-paper' : 'btn-primary'}`}
-              >
-                {action === 'lock'
-                  ? t('users.action.lockConfirm')
-                  : action === 'unlock'
-                    ? t('users.action.unlockConfirm')
-                    : t('users.action.resetConfirm')}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="flex w-full flex-wrap items-center justify-between gap-3">
-            {locked ? (
-              <button
-                type="button"
-                onClick={() => start('unlock')}
-                className="btn btn-press btn-secondary"
-              >
-                <LockOpen size={16} aria-hidden="true" />
-                {t('users.action.unlock')}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => start('lock')}
-                disabled={isSelf}
-                title={isSelf ? t('users.drawer.self') : undefined}
-                className="btn btn-press btn-secondary text-danger hover:bg-danger-soft"
-              >
-                <Lock size={16} aria-hidden="true" />
-                {t('users.action.lock')}
-              </button>
-            )}
+        <div className="flex w-full flex-wrap items-center justify-between gap-3">
+          {locked ? (
             <button
               type="button"
-              onClick={() => start('reset')}
-              disabled={locked}
-              className="btn btn-press btn-secondary order-first"
+              onClick={() => start('unlock')}
+              className="btn btn-press btn-secondary"
             >
-              <KeyRound size={16} aria-hidden="true" />
-              {t('users.action.reset')}
+              <LockOpen size={16} aria-hidden="true" />
+              {t('users.action.unlock')}
             </button>
-          </div>
-        )
+          ) : (
+            <button
+              type="button"
+              onClick={() => start('lock')}
+              disabled={isSelf}
+              title={isSelf ? t('users.drawer.self') : undefined}
+              className="btn btn-press bg-danger-soft text-danger hover:bg-danger-soft/80 border-transparent"
+            >
+              <Lock size={16} aria-hidden="true" />
+              {t('users.action.lock')}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => start('reset')}
+            disabled={locked}
+            className="btn btn-press btn-secondary order-first"
+          >
+            <KeyRound size={16} aria-hidden="true" />
+            {t('users.action.reset')}
+          </button>
+        </div>
       }
     >
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <StatusBadge
+          showIndicator={false}
           status={{
             ...USER_STATUS[user.status],
             label: t(USER_STATUS[user.status].label),
           }}
         />
-        <ul aria-label={t('users.drawer.role')} className="flex flex-wrap gap-2">
+        <ul
+          aria-label={t('users.drawer.role')}
+          className="flex flex-wrap gap-2"
+        >
           {(user.roles?.length ? user.roles : [user.role]).map((role) => (
-            <li key={role} className="border-border-subtle text-fg rounded-md border px-2.5 py-1 text-xs font-medium">
+            <li
+              key={role}
+              className={`rounded-md border px-2.5 py-1 text-xs font-medium whitespace-nowrap ${USER_ROLE_BADGE_CLASS[role]}`}
+            >
               {t(`users.role.${role}`)}
             </li>
           ))}
         </ul>
       </div>
 
-      <div className="bg-sunken mt-6 rounded-xl px-5">
+      <div className="border-border-subtle mt-5 rounded-lg border px-4">
         <dl className="border-border-subtle grid gap-x-6 border-b text-sm sm:grid-cols-2">
-          <Row label={t('users.drawer.email')}>
-            {user.email}
-          </Row>
+          <Row label={t('users.drawer.email')}>{user.email}</Row>
           <Row label={t('users.drawer.phone')}>
             {user.phone?.trim() || t('users.drawer.notUpdated')}
           </Row>
         </dl>
         <dl className="grid gap-x-6 text-sm sm:grid-cols-2">
           <Row label={t('users.drawer.created')}>
-            <time dateTime={user.createdAt} className="num">{formatDate(user.createdAt)}</time>
+            <time dateTime={user.createdAt} className="num">
+              {formatDate(user.createdAt)}
+            </time>
           </Row>
           <Row label={t('users.drawer.lastLogin')}>
             {user.lastLoginAt ? (
-              <time dateTime={user.lastLoginAt} className="num">{formatDateTime(user.lastLoginAt)}</time>
+              <time dateTime={user.lastLoginAt} className="num">
+                {formatDateTime(user.lastLoginAt)}
+              </time>
             ) : (
               t('users.never')
             )}
@@ -248,7 +313,7 @@ export function UserDrawer({
         </dl>
       </div>
       {user.lockReason && (
-        <dl className="bg-danger-soft text-sm mt-4 rounded-xl px-5">
+        <dl className="bg-danger-soft mt-4 rounded-xl px-5 text-sm">
           <Row label={t('users.drawer.lockReason')}>{user.lockReason}</Row>
           {user.appeal && (
             <Row label={t('users.drawer.appeal')}>
@@ -270,32 +335,34 @@ export function UserDrawer({
       )}
 
       {!!user.history?.length && (
-      <>
-      <h3 className="text-fg-strong mt-6 text-sm font-semibold">
-        {t('users.drawer.history')}
-      </h3>
-      <ol className="mt-2 space-y-2 text-sm">
-        {history.rows.map((h) => (
-          <li
-            key={h.at + h.text}
-            className="grid gap-1 [overflow-wrap:anywhere] sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-4"
-          >
-            <span className="text-fg-muted num">{formatDateTime(h.at)}</span>
-            <span>
-              <span className="text-fg-strong">{h.actor}</span> · {h.text}
-            </span>
-          </li>
-        ))}
-      </ol>
-      {history.pageCount > 1 && (
-        <Pagination
-          page={history.page}
-          pageSize={history.pageSize}
-          total={history.total}
-          onPageChange={history.setPage}
-        />
-      )}
-      </>
+        <>
+          <h3 className="text-fg-strong mt-6 text-sm font-semibold">
+            {t('users.drawer.history')}
+          </h3>
+          <ol className="mt-2 space-y-2 text-sm">
+            {history.rows.map((h) => (
+              <li
+                key={h.at + h.text}
+                className="grid gap-1 [overflow-wrap:anywhere] sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-4"
+              >
+                <span className="text-fg-muted num">
+                  {formatDateTime(h.at)}
+                </span>
+                <span>
+                  <span className="text-fg-strong">{h.actor}</span> · {h.text}
+                </span>
+              </li>
+            ))}
+          </ol>
+          {history.pageCount > 1 && (
+            <Pagination
+              page={history.page}
+              pageSize={history.pageSize}
+              total={history.total}
+              onPageChange={history.setPage}
+            />
+          )}
+        </>
       )}
     </Modal>
   )

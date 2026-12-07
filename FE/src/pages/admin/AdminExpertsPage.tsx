@@ -1,6 +1,6 @@
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useCallback, useState } from 'react'
-import { ListFilter, Tags } from 'lucide-react'
+import { Search, FilterX, RefreshCw, ArrowRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SERVICE_STATUS } from '@/lib/constants'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
@@ -12,7 +12,6 @@ import {
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { TablePager } from '@/components/ui/navigation/table-pager'
 import { AdminLayout } from '@/app/layouts/admin/AdminLayout'
-import { formatDate } from '../../features/expert-vetting/utils/applications'
 import { formatVnd } from '@/lib/format-money'
 import { useAdminNav } from '@/app/layouts/admin/useAdminNav'
 import { useExperts, ALL } from '../../features/expert-vetting/hooks/useExperts'
@@ -22,14 +21,12 @@ import { useTranslation } from 'react-i18next'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { LoadError } from '@/components/ui/feedback/load-error'
 import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 
-// Compact toolbar filters, same look as the review assignments page.
-const filterCls =
-  'inline-flex min-w-0 flex-col items-start text-xs [&>span]:sr-only'
-const filterTriggerCls =
-  '!h-9 !min-h-9 !w-auto !gap-2 !rounded-md !px-3 !py-0 text-sm !shadow-none'
-const MAX_FIELD_TAGS = 2
+// Match the full-width knowledge administration filters.
+const filterCls = 'w-full sm:w-56 [&>span]:sr-only'
+const filterTriggerCls = 'border-border-subtle'
 
 export default function AdminExpertsPage() {
   const nav = useAdminNav()
@@ -38,6 +35,13 @@ export default function AdminExpertsPage() {
   const clearToast = useCallback(() => setToast(null), [])
   const { paged } = experts
   const { t } = useTranslation(['admin', 'common'])
+  const filtered =
+    !!experts.query || experts.status !== ALL || experts.field !== ALL
+  const clearFilters = () => {
+    experts.setQuery('')
+    experts.setStatus(ALL)
+    experts.setField(ALL)
+  }
 
   const statusOptions = [
     { value: ALL, label: t('admin:experts.allStatuses') },
@@ -59,16 +63,44 @@ export default function AdminExpertsPage() {
       section="experts"
       breadcrumb={t('admin:navigation.manageExperts')}
       pendingCount={nav.pendingCount}
-      search={experts.query}
-      onSearchChange={experts.setQuery}
     >
       <PageHeader
         title={t('admin:experts.title')}
         help={t('admin:experts.description')}
         helpLabel={t('admin:experts.helpLabel')}
+        actions={
+          <button
+            type="button"
+            onClick={() => void experts.refetch()}
+            disabled={experts.isFetching}
+            className="btn btn-press btn-primary"
+          >
+            <RefreshCw
+              size={16}
+              className={experts.isFetching ? 'animate-spin' : ''}
+              aria-hidden="true"
+            />
+            {t('admin:listUi.refresh')}
+          </button>
+        }
       />
 
-      <div className="mt-8 mb-4 flex flex-wrap items-center gap-2">
+      <div className="mt-6 mb-5 flex flex-wrap items-center gap-3">
+        <label className="relative min-w-56 flex-1">
+          <span className="sr-only">{t('admin:listUi.searchExpert')}</span>
+          <Search
+            size={18}
+            aria-hidden="true"
+            className="text-fg-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+          />
+          <input
+            type="search"
+            value={experts.query}
+            onChange={(event) => experts.setQuery(event.target.value)}
+            placeholder={t('admin:listUi.searchExpert')}
+            className="bg-paper border-border-subtle focus:border-fg-muted rounded-control h-11 w-full border pr-3 pl-10 text-sm outline-none"
+          />
+        </label>
         <CustomSelect
           label={t('admin:experts.serviceStatus')}
           value={experts.status}
@@ -76,13 +108,7 @@ export default function AdminExpertsPage() {
           onChange={(value) =>
             experts.setStatus(value as Expert['serviceStatus'] | typeof ALL)
           }
-          triggerLeading={
-            <ListFilter
-              size={14}
-              aria-hidden="true"
-              className="text-text-muted"
-            />
-          }
+          floating
           className={filterCls}
           triggerClassName={filterTriggerCls}
         />
@@ -91,24 +117,48 @@ export default function AdminExpertsPage() {
           value={experts.field}
           options={fieldOptions}
           onChange={experts.setField}
-          triggerLeading={
-            <Tags size={14} aria-hidden="true" className="text-text-muted" />
-          }
+          floating
           className={filterCls}
           triggerClassName={filterTriggerCls}
           menuClassName="min-w-64"
         />
-        {!experts.isLoading && !experts.error && (
-          <span className="text-fg-muted ml-auto text-sm" aria-live="polite">
-            {t('admin:experts.expertCount', { count: paged.total })}
-          </span>
+        {filtered && (
+          <button
+            type="button"
+            onClick={clearFilters}
+            aria-label={t('admin:listUi.clear')}
+            title={t('admin:listUi.clear')}
+            className="text-fg-muted hover:text-accent-text hover:bg-accent-soft grid size-11 shrink-0 place-items-center rounded-lg"
+          >
+            <FilterX size={19} aria-hidden="true" />
+          </button>
         )}
       </div>
 
+      <div
+        className="mb-3 flex flex-wrap items-center gap-3 text-sm"
+        role="status"
+      >
+        {experts.isFetching ? (
+          <span className="text-fg-muted inline-flex items-center gap-2">
+            <RefreshCw size={14} className="animate-spin" aria-hidden="true" />
+            {t('admin:listUi.updating')}
+          </span>
+        ) : (
+          !experts.error && (
+            <span className="text-fg-muted">
+              {t('admin:experts.expertCount', { count: paged.total })}
+            </span>
+          )
+        )}
+        {experts.error && paged.rows.length > 0 && (
+          <span className="text-warning">{t('admin:listUi.stale')}</span>
+        )}
+      </div>
       <section className="paper overflow-x-auto">
-        <table className="w-full min-w-230 text-sm">
+        <table className="w-full min-w-200 text-sm">
           <caption className="sr-only">{t('admin:experts.title')}</caption>
-          <thead className="bg-sunken text-fg-muted text-left">
+          <thead className="bg-sunken text-fg-muted text-left [&_th]:!text-center [&_th>button]:!justify-center [&_th>button]:!text-center">
             <tr className="[&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap">
               <SortableTh
                 column="name"
@@ -124,7 +174,6 @@ export default function AdminExpertsPage() {
               >
                 {t('admin:experts.table.service')}
               </SortableTh>
-              <th scope="col">{t('admin:experts.table.field')}</th>
               <th scope="col">{t('admin:experts.table.serviceStatus')}</th>
               <SortableTh
                 className="text-right"
@@ -142,31 +191,43 @@ export default function AdminExpertsPage() {
               >
                 {t('admin:experts.table.activeCases')}
               </SortableTh>
-              <SortableTh
-                className="text-right"
-                column="approvedAt"
-                sort={experts.sort}
-                onSort={experts.onSort}
-              >
-                {t('admin:experts.table.approvedAt')}
-              </SortableTh>
+              <th scope="col" className="bg-sunken sticky right-0 text-right">
+                {t('admin:listUi.actions')}
+              </th>
             </tr>
           </thead>
           <tbody>
             {paged.rows.map((e) => {
-              const extraFields = e.fields.length - MAX_FIELD_TAGS
               const load =
                 e.capacity > 0 ? Math.min(1, e.activeCases / e.capacity) : 0
               return (
                 <tr
                   key={e.id}
                   // The whole row opens the drawer; the name button keeps keyboard access.
-                  onClick={() => experts.select(e.id)}
+                  onClick={(event) => {
+                    if (
+                      event.defaultPrevented ||
+                      event.button !== 0 ||
+                      event.ctrlKey ||
+                      event.metaKey ||
+                      event.shiftKey ||
+                      event.altKey
+                    )
+                      return
+                    if (
+                      event.target instanceof Element &&
+                      event.target.closest(
+                        'button, a, summary, input, [role="button"]'
+                      )
+                    )
+                      return
+                    if (window.getSelection()?.toString()) return
+                    experts.select(e.id)
+                  }}
                   className={cn(
-                    'border-border motion-interactive cursor-pointer border-b last:border-b-0 [&>td]:px-4 [&>td]:py-3',
-                    experts.selected?.id === e.id
-                      ? 'bg-accent-soft'
-                      : 'hover:bg-sunken'
+                    'border-border-subtle bg-paper group cursor-pointer border-b transition-colors last:border-b-0 [&>td]:px-4 [&>td]:py-4',
+                    !experts.selected &&
+                      'hover:bg-sunken focus-within:bg-sunken'
                   )}
                 >
                   <td>
@@ -180,34 +241,33 @@ export default function AdminExpertsPage() {
                     >
                       {e.name}
                     </button>
-                    <div className="text-fg-muted text-xs">{e.email}</div>
                   </td>
-                  <td className="text-fg-strong">{e.serviceName ?? '—'}</td>
                   <td>
-                    <ul
-                      className="flex max-w-72 flex-wrap gap-1.5"
-                      title={e.fields.join(', ')}
-                    >
-                      {e.fields.slice(0, MAX_FIELD_TAGS).map((f) => (
-                        <li
-                          key={f}
-                          className="bg-sunken border-border text-fg rounded-md border px-2 py-0.5 text-xs whitespace-nowrap"
-                        >
-                          {f}
-                        </li>
-                      ))}
-                      {extraFields > 0 && (
-                        <li className="text-fg-muted px-1 py-0.5 text-xs">
-                          +{extraFields}
-                        </li>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="bg-info-soft text-info inline-block max-w-60 truncate rounded-md px-2 py-1 text-sm font-medium"
+                        title={e.serviceName ?? undefined}
+                      >
+                        {e.serviceName ?? '—'}
+                      </span>
+                      {e.fields.length > 0 && (
+                        <HelpTip label={t('admin:experts.table.field')}>
+                          {e.fields.join(', ')}
+                        </HelpTip>
                       )}
-                    </ul>
+                    </div>
                   </td>
                   <td className="whitespace-nowrap">
                     <StatusBadge
+                      showIndicator={false}
                       status={{
-                        tone: SERVICE_STATUS[e.serviceStatus].tone,
-                        label: t(`admin:serviceStatus.${e.serviceStatus}.label`),
+                        tone:
+                          e.serviceStatus === 'ACTIVE'
+                            ? 'success'
+                            : SERVICE_STATUS[e.serviceStatus].tone,
+                        label: t(
+                          `admin:serviceStatus.${e.serviceStatus}.label`
+                        ),
                       }}
                     />
                   </td>
@@ -215,39 +275,70 @@ export default function AdminExpertsPage() {
                     {e.fee === null ? '—' : formatVnd(e.fee)}
                   </td>
                   <td className="text-right">
-                    <span className="num">
-                      {e.activeCases}/{e.capacity}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="bg-sunken mt-1 ml-auto block h-1 w-12 overflow-hidden rounded-full"
-                    >
-                      <span
-                        className={cn(
-                          'block h-full rounded-full',
-                          load >= 1 ? 'bg-warning' : 'bg-accent'
-                        )}
-                        style={{ width: `${load * 100}%` }}
-                      />
-                    </span>
+                    <StatusBadge
+                      showIndicator={false}
+                      className="num font-medium"
+                      status={{
+                        label: `${e.activeCases}/${e.capacity}`,
+                        tone:
+                          e.capacity <= 0 || e.activeCases === 0
+                            ? 'neutral'
+                            : load >= 1
+                              ? 'warning'
+                              : 'success',
+                      }}
+                    />
                   </td>
-                  <td className="num text-fg-muted text-right whitespace-nowrap">
-                    {formatDate(e.approvedAt)}
+                  <td
+                    className={cn(
+                      'bg-paper sticky right-0 text-right transition-colors',
+                      !experts.selected &&
+                        'group-hover:bg-sunken group-focus-within:bg-sunken'
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        experts.select(e.id)
+                      }}
+                      aria-label={`${t('admin:listUi.details')}: ${e.name}`}
+                      className="text-accent-text hover:bg-accent-soft inline-flex min-h-11 items-center gap-2 rounded-lg px-3 font-semibold whitespace-nowrap"
+                    >
+                      {t('admin:listUi.details')}
+                      <ArrowRight size={16} aria-hidden="true" />
+                    </button>
                   </td>
                 </tr>
               )
             })}
-            {experts.isLoading && <SkeletonRows cols={7} />}
+            {experts.isLoading && <SkeletonRows cols={6} />}
             {!experts.isLoading && paged.rows.length === 0 && (
               <tr>
                 <td
-                  colSpan={7}
+                  colSpan={6}
                   className="text-fg-muted px-4 py-10 text-center"
                 >
                   {experts.error ? (
-                    <LoadError />
+                    <LoadError
+                      error={experts.error}
+                      className="[&_.btn-secondary]:bg-accent [&_.btn-secondary]:text-on-accent [&_.btn-secondary]:border-transparent"
+                    />
                   ) : (
-                    <EmptyState title={t('admin:experts.noResults')} />
+                    <EmptyState
+                      title={t('admin:experts.noResults')}
+                      actions={
+                        filtered ? (
+                          <button
+                            type="button"
+                            onClick={clearFilters}
+                            className="btn btn-primary btn-press"
+                          >
+                            {t('admin:listUi.clear')}
+                          </button>
+                        ) : undefined
+                      }
+                    />
                   )}
                 </td>
               </tr>
@@ -278,7 +369,9 @@ export default function AdminExpertsPage() {
                     : t('admin:experts.toast.reinstated')
                 )
               )
-              .catch(() => setToast(errorToast(t('common:states.actionFailed'))))
+              .catch(() =>
+                setToast(errorToast(t('common:states.actionFailed')))
+              )
           }
         />
       )}

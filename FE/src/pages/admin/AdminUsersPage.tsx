@@ -1,6 +1,7 @@
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useCallback, useState } from 'react'
-import { Eye } from 'lucide-react'
+import { Search, FilterX, ArrowRight, RefreshCw } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
@@ -12,6 +13,7 @@ import { useAdminNav } from '@/app/layouts/admin/useAdminNav'
 import {
   ALL,
   USER_ROLES,
+  USER_ROLE_BADGE_CLASS,
   USER_STATUS,
 } from '../../features/user-management/constants'
 import { useUsers } from '../../features/user-management/hooks/useUsers'
@@ -23,7 +25,7 @@ import { isMissingEndpoint } from '@/lib/api-client'
 import { OperationsUnavailable } from '@/features/disputes-escrow/components/OperationsUnavailable'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 
-const filterClassName = 'grid w-full min-w-0 gap-2 text-sm font-semibold sm:w-72'
+const filterClassName = 'w-full sm:w-56 [&>span]:sr-only'
 
 /* User management for every role. Expert-only actions (turning a service on/off) stay on the experts page */
 export default function AdminUsersPage() {
@@ -31,6 +33,12 @@ export default function AdminUsersPage() {
   const { t } = useTranslation('admin')
   const users = useUsers()
   const { paged, selected } = users
+  const filtered = !!users.query || users.role !== ALL || users.status !== ALL
+  const clearFilters = () => {
+    users.setQuery('')
+    users.setRole(ALL)
+    users.setStatus(ALL)
+  }
   const notConnected = isMissingEndpoint(users.error)
   const [toast, setToast] = useState<string | null>(null)
   const clearToast = useCallback(() => setToast(null), [])
@@ -40,174 +48,281 @@ export default function AdminUsersPage() {
   })
 
   return (
-    <AdminLayout
-      {...nav}
-      section="users"
-      breadcrumb={t('users.title')}
-      search={notConnected ? undefined : users.query}
-      onSearchChange={notConnected ? undefined : users.setQuery}
-    >
-      <PageHeader title={t('users.title')} help={t('users.description')} />
+    <AdminLayout {...nav} section="users" breadcrumb={t('users.title')}>
+      <PageHeader
+        title={t('users.title')}
+        help={t('users.description')}
+        actions={
+          <button
+            type="button"
+            onClick={() => void users.refetch()}
+            disabled={users.isFetching}
+            className="btn btn-press btn-primary"
+          >
+            <RefreshCw
+              size={16}
+              className={users.isFetching ? 'animate-spin' : ''}
+              aria-hidden="true"
+            />
+            {t('listUi.refresh')}
+          </button>
+        }
+      />
       {notConnected ? (
         <OperationsUnavailable area="users" />
       ) : (
-      <>
-
-      <section className="paper mt-8">
-        <div className="border-border-subtle flex flex-wrap items-end gap-4 border-b px-5 py-4">
-          <CustomSelect
-            label={t('users.role.label')}
-            value={users.role}
-            onChange={users.setRole}
-            className={filterClassName}
-            options={[
-              { value: ALL, label: t('users.role.all') },
-              ...USER_ROLES.map((value) => ({ value, label: t(`users.role.${value}`) })),
-            ]}
-          />
-          <CustomSelect
-            label={t('users.status.label')}
-            value={users.status}
-            onChange={users.setStatus}
-            className={filterClassName}
-            options={[
-              { value: ALL, label: t('users.status.all') },
-              ...(Object.keys(USER_STATUS) as ManagedUser['status'][]).map(
-                (value) => ({ value, label: t(USER_STATUS[value].label) })
-              ),
-            ]}
-          />
-          {!users.error && !users.isLoading && (
-            <span className="text-fg-muted num ml-auto flex min-h-11 items-center text-sm">
-              {t('users.count', { count: paged.total })}
-            </span>
-          )}
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1120px] table-fixed text-sm">
-
-            <caption className="sr-only">{t('users.title')}</caption>
-            <colgroup>
-              <col className="w-[20%]" />
-              <col className="w-[23%]" />
-              <col className="w-[12%]" />
-              <col className="w-[23%]" />
-              <col className="w-[16%]" />
-              <col className="w-[6%]" />
-            </colgroup>
-            <thead className="bg-sunken text-fg-muted">
-              <tr className="[&>th]:px-4 [&>th]:py-3 [&>th:last-child]:px-2 [&>th]:font-semibold [&>th]:whitespace-nowrap">
-                <SortableTh
-                  className="text-left"
-                  column="name"
-                  sort={users.sort}
-                  onSort={users.onSort}
-                >
-                  {t('users.col.name')}
-                </SortableTh>
-                <SortableTh
-                  className="text-left"
-                  column="email"
-                  sort={users.sort}
-                  onSort={users.onSort}
-                >
-                  {t('users.col.email')}
-                </SortableTh>
-                <SortableTh
-                  className="text-left"
-                  column="phone"
-                  sort={users.sort}
-                  onSort={users.onSort}
-                >
-                  {t('users.drawer.phone')}
-                </SortableTh>
-                <th scope="col" className="text-left">{t('users.col.role')}</th>
-                <th scope="col" className="text-left">{t('users.col.status')}</th>
-                <th scope="col">
-                  <span className="sr-only">{t('users.col.actions')}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.isLoading && <SkeletonRows cols={6} wide={0} />}
-              {paged.rows.map((u) => (
-                <tr
-                  key={u.id}
-                  className="border-border-subtle border-t transition-colors hover:bg-sunken/60 focus-within:bg-sunken/60 [&>td]:px-4 [&>td]:py-3 [&>td:last-child]:px-2"
-                >
-                  <td>
-                    <button
-                      type="button"
-                      onClick={() => users.select(u.id)}
-                      aria-label={t('users.viewLabel', { name: u.name })}
-                      className="text-fg-strong cursor-pointer text-left font-semibold [overflow-wrap:anywhere] hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
-                    >
-                      {u.name}
-                    </button>
-                  </td>
-                  <td className="text-fg-muted [overflow-wrap:anywhere]">{u.email}</td>
-                  <td className="text-fg-muted num [overflow-wrap:anywhere]">
-                    {u.phone?.trim() || t('users.drawer.notUpdated')}
-                  </td>
-                  <td>
-                    <ul className="flex flex-wrap gap-1.5">
-                      {(u.roles?.length ? u.roles : [u.role]).map((role) => (
-                        <li key={role} className="border-border-subtle bg-sunken text-fg rounded-md border px-2 py-1 text-xs font-medium whitespace-nowrap">
-                          {t(`users.role.${role}`)}
-                        </li>
-                      ))}
-                    </ul>
-                  </td>
-                  <td>
-                    <StatusBadge status={statusMeta(u.status)} />
-                    {u.status === 'LOCKED' && u.appeal && !u.appealAnsweredAt && (
-                      <span className="text-warning mt-1 block text-xs font-semibold">
-                        {t('users.appealWaiting')}
-                      </span>
-                    )}
-                  </td>
-                  <td className="text-center">
-                    <button
-                      type="button"
-                      onClick={() => users.select(u.id)}
-                      aria-label={t('users.viewLabel', { name: u.name })}
-                      title={t('users.viewLabel', { name: u.name })}
-                      className="btn btn-press btn-ghost inline-flex size-11 items-center justify-center p-0"
-                    >
-                      <Eye size={18} aria-hidden="true" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {!users.isLoading && paged.rows.length === 0 && (
-                <tr className="border-border-subtle border-t">
-                  <td
-                    colSpan={6}
-                    className="text-fg-muted px-4 py-10 text-center"
-                  >
-                    {users.error ? (
-                      <LoadError error={users.error} />
-                    ) : (
-                      <EmptyState title={t('users.empty')} />
-                    )}
-                  </td>
-                </tr>
+        <>
+          <div className="mt-6 mb-5 flex flex-wrap items-center gap-3">
+            <label className="relative min-w-56 flex-1">
+              <span className="sr-only">{t('listUi.searchUser')}</span>
+              <Search
+                size={18}
+                aria-hidden="true"
+                className="text-fg-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+              />
+              <input
+                type="search"
+                value={users.query}
+                onChange={(event) => users.setQuery(event.target.value)}
+                placeholder={t('listUi.searchUser')}
+                className="border-border-subtle focus:border-fg-muted bg-paper rounded-control h-11 w-full border pr-3 pl-10 text-sm outline-none"
+              />
+            </label>
+            <CustomSelect
+              label={t('users.role.label')}
+              value={users.role}
+              onChange={users.setRole}
+              className={filterClassName}
+              floating
+              options={[
+                { value: ALL, label: t('users.role.all') },
+                ...USER_ROLES.map((value) => ({
+                  value,
+                  label: t(`users.role.${value}`),
+                })),
+              ]}
+            />
+            <CustomSelect
+              label={t('users.status.label')}
+              value={users.status}
+              onChange={users.setStatus}
+              className={filterClassName}
+              floating
+              options={[
+                { value: ALL, label: t('users.status.all') },
+                ...(Object.keys(USER_STATUS) as ManagedUser['status'][]).map(
+                  (value) => ({ value, label: t(USER_STATUS[value].label) })
+                ),
+              ]}
+            />
+            {filtered && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                aria-label={t('listUi.clear')}
+                title={t('listUi.clear')}
+                className="text-fg-muted hover:text-accent-text hover:bg-accent-soft grid size-11 place-items-center rounded-lg"
+              >
+                <FilterX size={19} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          {(users.isFetching || (users.error && paged.rows.length > 0)) && (
+            <div
+              role="status"
+              className="text-fg-muted mb-3 flex items-center gap-2 text-sm"
+            >
+              {users.isFetching ? (
+                <>
+                  <RefreshCw
+                    size={14}
+                    className="animate-spin"
+                    aria-hidden="true"
+                  />
+                  {t('listUi.updating')}
+                </>
+              ) : null}
+              {users.error && paged.rows.length > 0 && (
+                <span className="text-warning">{t('listUi.stale')}</span>
               )}
-            </tbody>
-          </table>
-        </div>
-        {!users.error && (
-          <TablePager
-            paged={paged}
-            onPrev={users.prev}
-            onNext={users.next}
-            onPageChange={users.setPage}
-            onPageSizeChange={users.setPageSize}
-          />
-        )}
-      </section>
-      </>
+            </div>
+          )}
+          <section className="paper">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[1024px] table-fixed text-sm">
+                <caption className="sr-only">{t('users.title')}</caption>
+                <colgroup>
+                  <col className="w-[20%]" />
+                  <col className="w-[26%]" />
+                  <col className="w-[20%]" />
+                  <col className="w-[19%]" />
+                  <col className="w-[15%]" />
+                </colgroup>
+
+                <thead className="bg-sunken text-fg-muted">
+                  <tr className="[&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap">
+                    <SortableTh
+                      className="text-left"
+                      column="name"
+                      sort={users.sort}
+                      onSort={users.onSort}
+                    >
+                      {t('users.col.name')}
+                    </SortableTh>
+                    <SortableTh
+                      className="text-left"
+                      column="email"
+                      sort={users.sort}
+                      onSort={users.onSort}
+                    >
+                      {t('users.col.email')}
+                    </SortableTh>
+                    <th scope="col" className="text-center">
+                      {t('users.col.role')}
+                    </th>
+                    <th scope="col" className="text-center">
+                      {t('users.col.status')}
+                    </th>
+                    <th
+                      scope="col"
+                      className="bg-sunken sticky right-0 text-right"
+                    >
+                      {t('users.col.actions')}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {users.isLoading && <SkeletonRows cols={5} wide={0} />}
+                  {paged.rows.map((u) => (
+                    <tr
+                      key={u.id}
+                      onClick={(event) => {
+                        if (
+                          event.defaultPrevented ||
+                          event.button !== 0 ||
+                          event.ctrlKey ||
+                          event.metaKey ||
+                          event.shiftKey ||
+                          event.altKey
+                        )
+                          return
+                        if (
+                          event.target instanceof Element &&
+                          event.target.closest('button, a, summary, input')
+                        )
+                          return
+                        if (!window.getSelection()?.toString())
+                          users.select(u.id)
+                      }}
+                      className={cn(
+                        'border-border-subtle bg-paper group cursor-pointer border-t transition-colors [&>td]:px-4 [&>td]:py-4',
+                        !selected && 'hover:bg-sunken focus-within:bg-sunken'
+                      )}
+                    >
+                      <td>
+                        <button
+                          type="button"
+                          onClick={() => users.select(u.id)}
+                          aria-label={t('users.viewLabel', { name: u.name })}
+                          title={u.name}
+                          className="text-fg-strong focus-visible:outline-accent block max-w-full cursor-pointer truncate text-left font-semibold hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4"
+                        >
+                          {u.name}
+                        </button>
+                      </td>
+                      <td className="text-fg-muted">
+                        <span className="block truncate" title={u.email}>
+                          {u.email}
+                        </span>
+                      </td>
+                      <td className="text-center">
+                        <ul className="flex flex-wrap justify-center gap-1.5">
+                          {(u.roles?.length ? u.roles : [u.role]).map(
+                            (role) => (
+                              <li
+                                key={role}
+                                className={cn('rounded-md border px-2 py-1 text-xs font-medium whitespace-nowrap', USER_ROLE_BADGE_CLASS[role])}
+                              >
+                                {t(`users.role.${role}`)}
+                              </li>
+                            )
+                          )}
+                        </ul>
+                      </td>
+                      <td className="text-center">
+                        <StatusBadge
+                          showIndicator={false}
+                          status={statusMeta(u.status)}
+                        />
+                        {u.status === 'LOCKED' &&
+                          u.appeal &&
+                          !u.appealAnsweredAt && (
+                            <span className="text-warning mt-1 block text-xs font-semibold">
+                              {t('users.appealWaiting')}
+                            </span>
+                          )}
+                      </td>
+                      <td
+                        className={cn(
+                          'bg-paper sticky right-0 text-right transition-colors',
+                          !selected &&
+                            'group-hover:bg-sunken group-focus-within:bg-sunken'
+                        )}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => users.select(u.id)}
+                          aria-label={t('users.viewLabel', { name: u.name })}
+                          title={t('users.viewLabel', { name: u.name })}
+                          className="text-accent-text hover:bg-accent-soft inline-flex min-h-11 items-center gap-2 rounded-lg py-0 pr-0 pl-3 font-semibold whitespace-nowrap"
+                        >
+                          {t('listUi.details')}
+                          <ArrowRight size={16} aria-hidden="true" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {!users.isLoading && paged.rows.length === 0 && (
+                    <tr className="border-border-subtle border-t">
+                      <td
+                        colSpan={5}
+                        className="text-fg-muted px-4 py-10 text-center"
+                      >
+                        {users.error ? (
+                          <LoadError error={users.error} />
+                        ) : (
+                          <EmptyState
+                            title={t('users.empty')}
+                            actions={
+                              filtered ? (
+                                <button
+                                  type="button"
+                                  onClick={clearFilters}
+                                  className="btn btn-primary btn-press"
+                                >
+                                  {t('listUi.clear')}
+                                </button>
+                              ) : undefined
+                            }
+                          />
+                        )}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            {!users.error && (
+              <TablePager
+                paged={paged}
+                onPrev={users.prev}
+                onNext={users.next}
+                onPageChange={users.setPage}
+                onPageSizeChange={users.setPageSize}
+              />
+            )}
+          </section>
+        </>
       )}
 
       {selected && (
@@ -217,15 +332,13 @@ export default function AdminUsersPage() {
           isSelf={selected.email === users.myEmail}
           onClose={() => users.select(null)}
           onLock={(locked, reason) =>
-            users
-              .setLocked(selected.id, locked, reason)
-              .then(() =>
-                setToast(
-                  t(locked ? 'users.action.locked' : 'users.action.unlocked', {
-                    name: selected.name,
-                  })
-                )
+            users.setLocked(selected.id, locked, reason).then(() =>
+              setToast(
+                t(locked ? 'users.action.locked' : 'users.action.unlocked', {
+                  name: selected.name,
+                })
               )
+            )
           }
           onReset={(reason) =>
             users

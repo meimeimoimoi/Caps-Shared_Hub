@@ -27,6 +27,8 @@ export function useExperts() {
   const {
     data = [],
     isLoading,
+    isFetching,
+    refetch,
     error,
   } = useQuery({
     queryKey: adminKeys.experts(),
@@ -85,6 +87,8 @@ export function useExperts() {
       setPage(0)
     },
     isLoading,
+    isFetching,
+    refetch,
     error,
     selected: experts.find((e) => e.id === selectedId) ?? null,
     select: setSelectedId,

@@ -22,6 +22,8 @@ export default defineConfig({
     url: `http://localhost:${port}`,
     reuseExistingServer: !process.env.CI,
     // The specs walk the demo data; the app defaults to the real API, which CI does not run
-    env: { VITE_EXPERT_DATA_SOURCE: 'mock' },
+    env: {
+      VITE_EXPERT_DATA_SOURCE: process.env.E2E_EXPERT_DATA_SOURCE ?? 'mock',
+    },
   },
 })

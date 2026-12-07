@@ -50,12 +50,17 @@ export function AccountSettings({ role }: { role: AccountRole }) {
 
   // Clients change language and sign out from the header menu, so their page keeps only profile and password
   const sideCards = role !== 'client'
+  const isAdmin = role === 'admin'
+  const cardClass = isAdmin
+    ? 'bg-paper border-border-subtle min-w-0 rounded-sm border p-5 shadow-sm md:p-6'
+    : sectionClass
+  const titleClass = isAdmin ? 'text-fg-strong font-serif text-xl font-semibold' : headingClass
 
   return (
     // Without side cards the title and cards share one narrow column, so they line up
-    <div className={sideCards ? 'mx-auto max-w-6xl' : 'mx-auto max-w-3xl'}>
-      <header className="mb-6 flex items-center gap-2">
-        <h1 className="text-fg-strong font-sans text-2xl font-semibold tracking-tight">
+    <div className={isAdmin ? 'min-w-0' : sideCards ? 'mx-auto max-w-6xl' : 'mx-auto max-w-3xl'}>
+      <header className="mb-6 flex items-center gap-3 md:mb-8">
+        <h1 className={isAdmin ? 'text-h1 text-fg-strong' : 'text-fg-strong font-sans text-2xl font-semibold tracking-tight'}>
           {t('accountSettings.title')}
         </h1>
         <HelpTip label={t('accountSettings.title')}>
@@ -66,13 +71,15 @@ export function AccountSettings({ role }: { role: AccountRole }) {
       <div
         className={
           sideCards
-            ? 'grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:items-start'
+            ? isAdmin
+              ? 'grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start'
+              : 'grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:items-start'
             : ''
         }
       >
         <div className="min-w-0 space-y-5">
-          <section className={sectionClass} aria-labelledby="account-profile">
-            <h2 id="account-profile" className={headingClass}>
+          <section className={cardClass} aria-labelledby="account-profile">
+            <h2 id="account-profile" className={titleClass}>
               {t('accountSettings.profile')}
             </h2>
             {/* Who the account is, next to its picture: name, email and role on one block */}
@@ -92,7 +99,7 @@ export function AccountSettings({ role }: { role: AccountRole }) {
                     {t('accountSettings.readOnlyBody')}
                   </HelpTip>
                 </div>
-                <span className="bg-accent-soft text-accent-text mt-1.5 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold">
+                <span className="bg-accent-soft text-accent-text mt-1.5 inline-flex rounded-control px-2.5 py-0.5 text-xs font-semibold">
                   {t(ROLE_LABEL[role])}
                 </span>
               </AvatarUploader>
@@ -109,9 +116,9 @@ export function AccountSettings({ role }: { role: AccountRole }) {
             )}
           </section>
 
-          <section className={sectionClass} aria-labelledby="account-security">
+          <section className={cardClass} aria-labelledby="account-security">
             <div className="flex items-center gap-2">
-              <h2 id="account-security" className={headingClass}>
+              <h2 id="account-security" className={titleClass}>
                 {t('changePassword.title')}
               </h2>
               <HelpTip label={t('changePassword.title')}>
@@ -125,18 +132,18 @@ export function AccountSettings({ role }: { role: AccountRole }) {
         {sideCards && (
           <div className="min-w-0 space-y-5">
             <section
-              className={sectionClass}
+              className={cardClass}
               aria-labelledby="account-preferences"
             >
               <div className="flex items-center gap-2">
-                <h2 id="account-preferences" className={headingClass}>
+                <h2 id="account-preferences" className={titleClass}>
                   {t('accountSettings.preferences')}
                 </h2>
                 <HelpTip label={t('accountSettings.preferences')}>
                   {t('accountSettings.preferencesHint')}
                 </HelpTip>
               </div>
-              {/* Cột hẹp: nhãn trái, ô chọn phải, tự xuống dòng khi không đủ chỗ */}
+              {/* Wrap preference controls when the sidebar becomes narrow. */}
               <div className="divide-border-subtle mt-2 divide-y [&>div]:flex [&>div]:flex-wrap [&>div]:items-center [&>div]:justify-between [&>div]:gap-3">
                 <Row label={t('accountSettings.language')}>
                   <LanguageSwitcher />
@@ -144,11 +151,12 @@ export function AccountSettings({ role }: { role: AccountRole }) {
                 <Row label={t('accountSettings.theme')}>
                   <CustomSelect
                     label={t('accountSettings.theme')}
+                    floating
                     value={preference}
                     options={themeOptions}
                     onChange={setPreference}
                     className="relative text-sm [&>span]:sr-only"
-                    // Cùng độ rộng ô Ngôn ngữ (LanguageSwitcher dùng !w-36) cho thẳng hàng
+                    // Match the language selector width.
                     triggerClassName="!w-36"
                     menuClassName="!w-44 !rounded-xl !p-1.5"
                   />
@@ -158,16 +166,18 @@ export function AccountSettings({ role }: { role: AccountRole }) {
 
             {account.logout && (
               <section
-                className={sectionClass}
+                className={cardClass}
                 aria-labelledby="account-session"
               >
-                <h2 id="account-session" className={headingClass}>
-                  {t('accountSettings.session')}
-                </h2>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
-                  <p className="text-fg-muted text-sm">
+                <div className="flex items-center gap-2">
+                  <h2 id="account-session" className={titleClass}>
+                    {t('accountSettings.session')}
+                  </h2>
+                  <HelpTip label={t('accountSettings.session')}>
                     {t('accountSettings.sessionHint')}
-                  </p>
+                  </HelpTip>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
                   <button
                     type="button"
                     onClick={account.logout}

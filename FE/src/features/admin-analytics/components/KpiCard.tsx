@@ -1,3 +1,4 @@
+import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
@@ -36,32 +37,50 @@ export function KpiCard(props: {
         : t('dashboard.loading')
   const body = (
     <>
-      <p className="text-fg-muted text-sm">{props.label}</p>
+      <div className="flex items-center gap-2">
+        <p className="text-fg-muted min-w-0 flex-1 text-sm font-medium">
+          {props.label}
+        </p>
+        {props.to && (
+          <ArrowUpRight
+            size={16}
+            className="text-accent-text shrink-0"
+            aria-hidden="true"
+          />
+        )}
+      </div>
       {props.unavailable ? (
         // Not connected is a status, not a figure: no hero numeral or dash
         <p className="text-fg mt-2 text-base font-semibold">
           {t('navigation.notConnected')}
         </p>
       ) : (
-      <p className="text-fg-strong num mt-2 text-3xl leading-none font-semibold tracking-tight">
-        {props.value === undefined ? (
-          <>
-            <span aria-hidden="true">
-              {props.failed ? '—' : '…'}
-            </span>
-            <span className="sr-only">{note}</span>
-          </>
-        ) : (
-          <CountUp
-            value={props.value}
-            format={props.format ?? ((n) => f.number(n))}
-          />
-        )}
-      </p>
+        <p
+          className={cn(
+            'num mt-3 text-3xl leading-none font-semibold tracking-tight',
+            props.warn && !missing
+              ? 'text-warning'
+              : props.failed && missing
+                ? 'text-danger'
+                : 'text-fg-strong'
+          )}
+        >
+          {props.value === undefined ? (
+            <>
+              <span aria-hidden="true">{props.failed ? '—' : '…'}</span>
+              <span className="sr-only">{note}</span>
+            </>
+          ) : (
+            <CountUp
+              value={props.value}
+              format={props.format ?? ((n) => f.number(n))}
+            />
+          )}
+        </p>
       )}
       <p
         className={cn(
-          'text-caption mt-2',
+          'text-caption mt-3',
           props.warn && !missing
             ? 'text-warning font-semibold'
             : 'text-fg-muted'
@@ -72,7 +91,9 @@ export function KpiCard(props: {
       </p>
     </>
   )
-  const frame = props.bare ? 'block px-5 py-4' : 'paper block p-4'
+  const frame = props.bare
+    ? 'block min-w-0 px-5 py-5'
+    : 'paper block min-w-0 p-5'
   return props.to ? (
     <Link
       to={props.to}

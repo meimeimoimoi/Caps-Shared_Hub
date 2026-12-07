@@ -1,3 +1,6 @@
+import { RefreshCw, LoaderCircle, AlertTriangle } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { statsKeys } from '../api/statsApi'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
@@ -20,6 +23,10 @@ export function GrowthSection({
   const f = useFormatters()
   const [granularity, setGranularity] = useState<Granularity>('month')
   const stats = useAdminStats(granularity)
+  const queryClient = useQueryClient()
+  const retry = () => {
+    void queryClient.refetchQueries({ queryKey: statsKeys.all, type: 'active' })
+  }
 
   const periods = stats.data ?? []
   const baseLabel = (p: StatPeriod) =>
@@ -62,19 +69,35 @@ export function GrowthSection({
       maximumFractionDigits: 1,
     })
   const chartProps = {
-    stale: stats.isPlaceholderData,
+    stale: stats.isPlaceholderData || stats.isFetching,
     tableLabel: t('dashboard.growth.table'),
     periodLabel: t('dashboard.growth.period'),
     totalLabel: t('dashboard.growth.total'),
   }
 
   return (
-    <section className="mt-10" aria-labelledby="dash-growth">
+    <section
+      className="mt-8 min-w-0 [&_.paper]:min-w-0"
+      aria-labelledby="dash-growth"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <h2 id="dash-growth" className="text-h2">
             {t('dashboard.growth.title')}
           </h2>
+          {stats.isFetching && (
+            <span
+              role="status"
+              className="text-fg-muted inline-flex size-5 items-center justify-center"
+            >
+              <LoaderCircle
+                size={14}
+                className="animate-spin"
+                aria-hidden="true"
+              />
+              <span className="sr-only">{t('dashboard.ui.refreshing')}</span>
+            </span>
+          )}
           {cur && (
             <HelpTip label={t('dashboard.growth.title')}>
               {t('dashboard.growth.latest', { period: baseLabel(cur) })}
@@ -84,7 +107,7 @@ export function GrowthSection({
         <div
           role="group"
           aria-label={t('dashboard.growth.filterLabel')}
-          className="border-border-control rounded-control inline-flex border p-0.5"
+          className="border-border-subtle bg-paper rounded-control inline-flex border p-0.5"
         >
           {(['month', 'quarter'] as const).map((g) => (
             <button
@@ -93,9 +116,9 @@ export function GrowthSection({
               aria-pressed={granularity === g}
               onClick={() => setGranularity(g)}
               className={cn(
-                'rounded-[calc(var(--radius-control)-2px)] px-3 py-1.5 text-sm transition-colors',
+                'focus-visible:outline-fg-muted rounded-[calc(var(--radius-control)-2px)] px-3 py-1.5 text-sm font-semibold transition-colors outline-none focus-visible:outline-2 focus-visible:-outline-offset-2',
                 granularity === g
-                  ? 'bg-selected text-on-selected font-semibold'
+                  ? 'bg-accent text-on-accent'
                   : 'text-fg-muted hover:text-fg-strong'
               )}
             >
@@ -105,54 +128,61 @@ export function GrowthSection({
         </div>
       </div>
 
-      {cur && prev ? (
+      {stats.error && periods.length > 0 && (
+        <p role="status" className="text-warning mt-3 text-sm">
+          {t('dashboard.ui.staleGrowth')}
+        </p>
+      )}
+      {periods.length > 0 ? (
         <>
-          <div
-            className={cn(
-              'mt-4 grid gap-4 sm:grid-cols-2',
-              !moneyUnavailable && 'xl:grid-cols-4'
-            )}
-          >
-            {[
-              {
-                key: 'platformFee',
-                value: f.money(cur.platformFee),
-                get: (p: StatPeriod) => p.platformFee,
-              },
-              { key: 'gmv', value: f.money(gmv(cur)), get: gmv },
-              {
-                key: 'newUsers',
-                value: f.number(newUsers(cur)),
-                get: newUsers,
-              },
-              {
-                key: 'totalUsers',
-                value: f.number(cur.totalUsers),
-                get: (p: StatPeriod) => p.totalUsers,
-              },
-            ]
-              .filter(
-                (tile) =>
-                  !moneyUnavailable ||
-                  (tile.key !== 'platformFee' && tile.key !== 'gmv')
-              )
-              .map((tile) => (
-              <DeltaTile
-                key={tile.key}
-                label={`${t(
-                  `dashboard.growth.${tile.key as 'platformFee' | 'gmv' | 'newUsers' | 'totalUsers'}`
-                )} · ${baseLabel(cur)}`}
-                newLabel={t('dashboard.growth.firstPeriod')}
-                value={tile.value}
-                current={tile.get(cur)}
-                previous={tile.get(prev)}
-                versus={t('dashboard.growth.versus', {
-                  period: baseLabel(prev),
-                })}
-                formatPercent={percent}
-              />
-            ))}
-          </div>
+          {cur && prev && (
+            <div
+              className={cn(
+                'mt-4 grid gap-4 sm:grid-cols-2',
+                !moneyUnavailable && 'xl:grid-cols-4'
+              )}
+            >
+              {[
+                {
+                  key: 'platformFee',
+                  value: f.money(cur.platformFee),
+                  get: (p: StatPeriod) => p.platformFee,
+                },
+                { key: 'gmv', value: f.money(gmv(cur)), get: gmv },
+                {
+                  key: 'newUsers',
+                  value: f.number(newUsers(cur)),
+                  get: newUsers,
+                },
+                {
+                  key: 'totalUsers',
+                  value: f.number(cur.totalUsers),
+                  get: (p: StatPeriod) => p.totalUsers,
+                },
+              ]
+                .filter(
+                  (tile) =>
+                    !moneyUnavailable ||
+                    (tile.key !== 'platformFee' && tile.key !== 'gmv')
+                )
+                .map((tile) => (
+                  <DeltaTile
+                    key={tile.key}
+                    label={`${t(
+                      `dashboard.growth.${tile.key as 'platformFee' | 'gmv' | 'newUsers' | 'totalUsers'}`
+                    )} · ${baseLabel(cur)}`}
+                    newLabel={t('dashboard.growth.firstPeriod')}
+                    value={tile.value}
+                    current={tile.get(cur)}
+                    previous={tile.get(prev)}
+                    versus={t('dashboard.growth.versus', {
+                      period: baseLabel(prev),
+                    })}
+                    formatPercent={percent}
+                  />
+                ))}
+            </div>
+          )}
 
           {/* Money and users use different units: two charts, never a second Y axis */}
           <div
@@ -162,32 +192,32 @@ export function GrowthSection({
             )}
           >
             {!moneyUnavailable && (
-            <div className="paper p-5">
-              <StackedColumnChart
-                title={t('dashboard.growth.moneyChart')}
-                series={[
-                  {
-                    name: t('dashboard.growth.expertPayout'),
-                    color: 'var(--ui-series-1)',
-                  },
-                  {
-                    name: t('dashboard.growth.platformFee'),
-                    color: 'var(--ui-series-2)',
-                  },
-                  {
-                    name: t('dashboard.growth.refunds'),
-                    color: 'var(--ui-series-3)',
-                  },
-                ]}
-                columns={periods.map((p) => ({
-                  label: periodLabel(p),
-                  tick: tick(p),
-                  values: [p.expertPayout, p.platformFee, p.refunds],
-                }))}
-                format={compactMoney}
-                {...chartProps}
-              />
-            </div>
+              <div className="paper p-5">
+                <StackedColumnChart
+                  title={t('dashboard.growth.moneyChart')}
+                  series={[
+                    {
+                      name: t('dashboard.growth.expertPayout'),
+                      color: 'var(--ui-series-1)',
+                    },
+                    {
+                      name: t('dashboard.growth.platformFee'),
+                      color: 'var(--ui-series-2)',
+                    },
+                    {
+                      name: t('dashboard.growth.refunds'),
+                      color: 'var(--ui-series-3)',
+                    },
+                  ]}
+                  columns={periods.map((p) => ({
+                    label: periodLabel(p),
+                    tick: tick(p),
+                    values: [p.expertPayout, p.platformFee, p.refunds],
+                  }))}
+                  format={compactMoney}
+                  {...chartProps}
+                />
+              </div>
             )}
             <div className="paper p-5">
               <StackedColumnChart
@@ -210,13 +240,47 @@ export function GrowthSection({
           </div>
         </>
       ) : (
-        <p className="paper text-fg-muted mt-4 px-5 py-8 text-sm">
-          {stats.isLoading
-            ? t('dashboard.loading')
-            : stats.error
-              ? t('dashboard.growth.failed')
-              : t('dashboard.growth.notEnough')}
-        </p>
+        <div
+          className="paper mt-4 flex min-h-44 flex-col items-center justify-center gap-4 px-5 py-8 text-center"
+          role={stats.error ? 'alert' : 'status'}
+        >
+          {stats.isLoading ? (
+            <LoaderCircle
+              size={24}
+              className="text-accent-text animate-spin"
+              aria-hidden="true"
+            />
+          ) : stats.error ? (
+            <AlertTriangle
+              size={24}
+              className="text-danger"
+              aria-hidden="true"
+            />
+          ) : null}
+          <p
+            className={cn(
+              'text-sm',
+              stats.error ? 'text-danger font-medium' : 'text-fg-muted'
+            )}
+          >
+            {stats.isLoading
+              ? t('dashboard.loading')
+              : stats.error
+                ? t('dashboard.ui.growthFailed')
+                : t('dashboard.growth.notEnough')}
+          </p>
+          {stats.error && (
+            <button
+              type="button"
+              onClick={retry}
+              disabled={stats.isFetching}
+              className="btn btn-primary btn-press"
+            >
+              <RefreshCw size={16} aria-hidden="true" />
+              {t('dashboard.ui.retry')}
+            </button>
+          )}
+        </div>
       )}
     </section>
   )

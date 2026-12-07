@@ -4,7 +4,18 @@ import { useCallback, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@/lib/api-client'
-import { CalendarDays, History, Pencil } from 'lucide-react'
+import {
+  CalendarDays,
+  History,
+  Pencil,
+  ChevronDown,
+  RefreshCw,
+  LoaderCircle,
+  Percent,
+  BriefcaseBusiness,
+  MessageSquareText,
+  ChartPie,
+} from 'lucide-react'
 import { DatePicker } from '@/components/ui/forms/date-picker'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Modal } from '@/components/ui/feedback/modal'
@@ -110,9 +121,9 @@ interface Share {
 }
 // One hue per party, the same on every row, so a share reads at a glance down the list
 const PARTY_COLOR: Record<Party, string> = {
-  client: 'bg-info',
-  expert: 'bg-accent',
-  platform: 'bg-border-control',
+  client: 'bg-info-soft text-info',
+  expert: 'bg-accent-soft text-accent-text',
+  platform: 'bg-sunken text-fg-strong',
 }
 
 interface ScenarioItem {
@@ -131,34 +142,97 @@ function Scenarios({
   separated?: boolean
 }) {
   const { t } = useTranslation('admin')
-  return (
-    <dl className={separated ? 'divide-border-subtle divide-y text-sm' : 'grid gap-2 text-sm'}>
-      {items.map((item) => (
-        <div key={item.label} className={`grid gap-x-4 gap-y-1 sm:grid-cols-[minmax(9rem,2fr)_3fr] ${separated ? 'py-3' : ''}`}>
-          <dt className="text-fg-muted font-medium">{item.label}</dt>
-          <dd className="min-w-0">
-            {/* The bar shows the split; the list below says it in words for screen readers */}
-            <div aria-hidden="true" className="bg-sunken flex h-2 gap-px overflow-hidden rounded-full">
-              {item.parts
-                .filter((p) => p.percent > 0)
-                .map((p) => (
-                  <span key={p.who} className={PARTY_COLOR[p.who]} style={{ width: `${p.percent}%` }} />
+  if (separated)
+    return (
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full min-w-112 text-sm">
+          <thead className="text-fg-muted bg-sunken/50">
+            <tr>
+              <th
+                scope="col"
+                className="rounded-l-lg px-3 py-3 text-left text-xs font-medium"
+              >
+                {t('platformFees.scenarioLabel')}
+              </th>
+              {(['client', 'expert', 'platform'] as const).map((party) => (
+                <th
+                  key={party}
+                  scope="col"
+                  className="px-3 py-3 text-right text-xs font-medium whitespace-nowrap last:rounded-r-lg"
+                >
+                  {t(`platformFees.who.${party}`)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-border-subtle divide-y">
+            {items.map((item) => (
+              <tr
+                key={item.label}
+                className="hover:bg-sunken/30 transition-colors"
+              >
+                <th scope="row" className="px-3 py-4 text-left font-medium">
+                  <span className="flex items-center gap-2">
+                    <span>{item.label.replace(/\s*\([^)]*\)/g, '')}</span>
+                    {(item.label.includes('(') || item.note) && (
+                      <HelpTip label={item.label}>
+                        {item.label}
+                        {item.note ? ` · ${item.note}` : ''}
+                      </HelpTip>
+                    )}
+                  </span>
+                </th>
+                {(['client', 'expert', 'platform'] as const).map((party) => (
+                  <td key={party} className="px-3 py-4 text-right">
+                    <span
+                      className={`num inline-flex min-w-12 justify-center rounded-md px-2 py-1 text-xs font-semibold ${PARTY_COLOR[party]}`}
+                    >
+                      {item.parts.find((part) => part.who === party)?.percent ??
+                        0}
+                      %
+                    </span>
+                  </td>
                 ))}
-            </div>
-            <ul className="mt-2 grid grid-cols-3 gap-2">
-              {item.parts.map((p) => (
-                <li key={p.who} className={`flex items-center gap-1.5 ${p.percent === 0 ? 'opacity-50' : ''}`}>
-                  <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${PARTY_COLOR[p.who]}`} />
-                  <span className="text-fg-muted truncate">{t(`platformFees.who.${p.who}`)}</span>
-                  <span className="num text-fg-strong ml-auto font-semibold">{p.percent}%</span>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )
+  return (
+    <dl
+      className={
+        separated
+          ? 'divide-border-subtle divide-y text-sm'
+          : 'grid gap-3 text-sm'
+      }
+    >
+      {items.map((item) => (
+        <div
+          key={item.label}
+          className={`flex flex-wrap items-center justify-between gap-3 ${separated ? 'py-4' : ''}`}
+        >
+          <dt className="text-fg-strong flex min-w-0 items-center gap-2 font-medium">
+            <span>{item.label.replace(/\s*\([^)]*\)/g, '')}</span>
+            {(item.label.includes('(') || item.note) && (
+              <HelpTip label={item.label}>
+                {item.label}
+                {item.note ? ` · ${item.note}` : ''}
+              </HelpTip>
+            )}
+          </dt>
+          <dd className="min-w-0">
+            <ul className="flex flex-wrap gap-2">
+              {item.parts.map((part) => (
+                <li
+                  key={part.who}
+                  className={`num inline-flex items-center gap-2 rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap ${PARTY_COLOR[part.who]}`}
+                >
+                  {t(`platformFees.who.${part.who}`)}{' '}
+                  <span className="font-semibold">{part.percent}%</span>
                 </li>
               ))}
             </ul>
-            {item.note && (
-              <span className="text-fg-muted block font-sans text-xs">
-                {item.note}
-              </span>
-            )}
           </dd>
         </div>
       ))}
@@ -171,9 +245,7 @@ function Clauses({ text }: { text: string }) {
   return (
     <ul className="space-y-0.5">
       {text.split(' · ').map((clause) => (
-        <li key={clause}>
-          {clause}
-        </li>
+        <li key={clause}>{clause}</li>
       ))}
     </ul>
   )
@@ -214,7 +286,11 @@ function RuleFields<K extends string>({
   const { t } = useTranslation('common')
   const fieldset = (
     <fieldset className={open ? 'mt-4' : 'mt-2'}>
-      <legend className="flex items-center gap-2 text-sm font-semibold">
+      <legend
+        className={
+          open ? 'sr-only' : 'flex items-center gap-2 text-sm font-semibold'
+        }
+      >
         <span className={open ? undefined : 'sr-only'}>{legend}</span>
         <HelpTip label={t('helpFor', { topic: legend })}>{help}</HelpTip>
       </legend>
@@ -232,7 +308,7 @@ function RuleFields<K extends string>({
               value={draft[field]}
               onChange={(e) => onChange(field, e.target.value)}
               aria-describedby={error ? errorId : undefined}
-              className={`border-border-control rounded-control shadow-control bg-paper border px-3 py-2 text-base font-normal ${error ? 'border-danger' : ''}`}
+              className={`border-border-subtle focus:border-fg-muted rounded-control bg-paper h-11 border px-3 py-2 text-sm font-normal outline-none ${error ? 'border-danger' : ''}`}
             />
           </label>
         ))}
@@ -242,7 +318,11 @@ function RuleFields<K extends string>({
           {error}
         </p>
       ) : (
-        note && <p className="text-fg-strong mt-2 text-sm">{note}</p>
+        note && (
+          <p className="bg-accent-soft text-accent-text mt-3 rounded-md px-3 py-2 text-sm">
+            {note}
+          </p>
+        )
       )}
       {restore && (
         <button
@@ -282,7 +362,8 @@ export default function AdminPlatformFeesPage() {
   const [editing, setEditing] = useState<PlatformFee | null>(null)
   const [scope, setScope] = useState<Scope>('all')
   const [confirmDiscard, setConfirmDiscard] = useState(false)
-  const shows = (part: Exclude<Scope, 'all'>) => scope === 'all' || scope === part
+  const shows = (part: Exclude<Scope, 'all'>) =>
+    scope === 'all' || scope === part
   const [percent, setPercent] = useState('')
   const [late, setLate] = useState<LateDraft>(toDraft(DEFAULT_LATE))
   const [noResponse, setNoResponse] = useState<NoResponseDraft>(
@@ -367,13 +448,13 @@ export default function AdminPlatformFeesPage() {
     ? t('admin:platformFees.rules.wholeNumbers')
     : lateRule.noDeliveryRefundPercent > 100
       ? t('admin:platformFees.rules.noDeliveryOver')
-    : lateRule.cancelHours > MAX_LATE_HOURS
-      ? t('admin:platformFees.rules.maxHours', { max: MAX_LATE_HOURS })
-      : lateRule.cancelHours < lateRule.penaltyHours
-        ? t('admin:platformFees.rules.cancelBeforePenalty')
-        : lateRule.penaltyPercent > 100
-          ? t('admin:platformFees.rules.penaltyOver')
-          : null
+      : lateRule.cancelHours > MAX_LATE_HOURS
+        ? t('admin:platformFees.rules.maxHours', { max: MAX_LATE_HOURS })
+        : lateRule.cancelHours < lateRule.penaltyHours
+          ? t('admin:platformFees.rules.cancelBeforePenalty')
+          : lateRule.penaltyPercent > 100
+            ? t('admin:platformFees.rules.penaltyOver')
+            : null
   const noResponseError = !NO_RESPONSE_FIELDS.every((f) =>
     isWhole(noResponse[f])
   )
@@ -473,7 +554,11 @@ export default function AdminPlatformFeesPage() {
     lateRule: LateRule,
     silence: NoResponseRule
   ): ScenarioItem[] {
-    const split = (client: number, expert: number, platform: number): Share[] => [
+    const split = (
+      client: number,
+      expert: number,
+      platform: number
+    ): Share[] => [
       { who: 'client', percent: client },
       { who: 'expert', percent: expert },
       { who: 'platform', percent: platform },
@@ -575,7 +660,7 @@ export default function AdminPlatformFeesPage() {
       type="button"
       onClick={() => open(row, part)}
       aria-label={`${t(`admin:platformFees.editButtons.${part}`)} · ${row.serviceName}`}
-      className="btn btn-press btn-secondary min-h-9 px-3 text-sm"
+      className="text-accent-text hover:bg-accent-soft inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold"
     >
       <Pencil size={14} aria-hidden="true" />
       {t(`admin:platformFees.editButtons.${part}`)}
@@ -600,15 +685,28 @@ export default function AdminPlatformFeesPage() {
         title={t('admin:platformFees.title')}
         help={t('admin:platformFees.description')}
         helpLabel={t('admin:platformFees.helpLabel')}
+        actions={
+          <button
+            type="button"
+            onClick={() => void query.refetch()}
+            disabled={query.isFetching}
+            className="btn btn-press btn-primary"
+          >
+            <RefreshCw
+              size={16}
+              className={query.isFetching ? 'animate-spin' : ''}
+              aria-hidden="true"
+            />
+            {t('admin:listUi.refresh')}
+          </button>
+        }
       />
 
       <div className="mt-7 grid gap-5">
         {paged.rows.map((row) => (
           <article key={row.serviceCode} className="paper min-w-0">
             <header className="border-border-subtle flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4 sm:px-6">
-              <h2 className="text-h2 text-fg-strong" title={row.serviceCode}>
-                {row.serviceName}
-              </h2>
+              <h2 className="text-h3 text-fg-strong">{row.serviceName}</h2>
               {row.percent != null && (
                 <button
                   type="button"
@@ -623,11 +721,14 @@ export default function AdminPlatformFeesPage() {
                 </button>
               )}
             </header>
-            <div className="grid lg:grid-cols-[minmax(13rem,1fr)_minmax(0,2.4fr)]">
-              <section className="bg-sunken border-border-subtle border-b px-5 py-5 sm:px-6 lg:border-r lg:border-b-0">
-                <h3 className="text-fg-strong text-sm font-semibold">
-                  {t('admin:platformFees.percent')}
-                </h3>
+            <div className="grid xl:grid-cols-[minmax(13rem,1fr)_minmax(0,2.4fr)]">
+              <section className="bg-sunken/30 border-border-subtle flex flex-col border-b px-5 py-5 sm:px-6 xl:border-r xl:border-b-0">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-fg-strong text-sm font-semibold">
+                    {t('admin:platformFees.percent')}
+                  </h3>
+                  {row.percent != null && editButton(row, 'percent')}
+                </div>
                 {row.percent == null ? (
                   <div className="mt-3 flex flex-wrap items-center gap-3">
                     <span className="text-warning text-sm font-semibold">
@@ -646,44 +747,79 @@ export default function AdminPlatformFeesPage() {
                   </div>
                 ) : (
                   <>
-                    <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                      <span className="num text-fg-strong text-3xl font-semibold">
-                        {row.percent}%
-                      </span>
-                      <span className="text-fg-muted text-xs">
-                        {row.percent === DEFAULT_PERCENT
-                          ? t('admin:platformFees.isDefault')
-                          : t('admin:platformFees.defaultIs', { percent: DEFAULT_PERCENT })}
-                      </span>
+                    <dl className="mt-5 grid grid-cols-2 gap-4">
+                      <div>
+                        <dt className="text-fg-muted text-xs">
+                          {t('admin:platformFees.who.platform')}
+                        </dt>
+                        <dd className="num text-fg-strong mt-1 text-3xl font-semibold">
+                          {row.percent}%
+                        </dd>
+                      </div>
+                      <div className="text-right">
+                        <dt className="text-fg-muted text-xs">
+                          {t('admin:platformFees.who.expert')}
+                        </dt>
+                        <dd className="num text-accent-text mt-1 text-3xl font-semibold">
+                          {100 - row.percent}%
+                        </dd>
+                      </div>
+                    </dl>
+                    <div
+                      aria-hidden="true"
+                      className="bg-sunken mt-4 flex h-2 overflow-hidden rounded-full"
+                    >
+                      <span
+                        className="bg-fg-muted/50 h-full"
+                        style={{ width: `${row.percent}%` }}
+                      />
+                      <span
+                        className="bg-accent h-full"
+                        style={{ width: `${100 - row.percent}%` }}
+                      />
                     </div>
-                    <p className="text-fg-muted mt-2 text-sm">
-                      {t('admin:platformFees.expertShareShort', {
-                        percent: 100 - row.percent,
-                      })}
-                    </p>
-                    <div className="mt-4">{editButton(row, 'percent')}</div>
+                    <span className="bg-paper text-fg-muted border-border-subtle mt-4 self-start rounded-md border px-2 py-1 text-xs">
+                      {row.percent === DEFAULT_PERCENT
+                        ? t('admin:platformFees.isDefault')
+                        : t('admin:platformFees.defaultIs', {
+                            percent: DEFAULT_PERCENT,
+                          })}
+                    </span>
                   </>
                 )}
                 {row.effectiveFrom && (
-                  <dl className="border-border-subtle mt-5 border-t pt-4 text-sm">
-                    <dt className="text-fg-muted flex items-center gap-2">
-                      <CalendarDays size={15} aria-hidden="true" />
-                      {t('admin:platformFees.effectiveFrom')}
-                    </dt>
-                    <dd className="num text-fg-strong mt-1 font-medium">
-                      {formatDate(row.effectiveFrom)}
-                    </dd>
-                  </dl>
+                  <div className="mt-5 flex flex-1 flex-col justify-end">
+                    <dl className="border-border-subtle mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-sm">
+                      <dt className="text-fg-muted flex items-center gap-2">
+                        <CalendarDays size={15} aria-hidden="true" />
+                        {t('admin:platformFees.effectiveFrom')}
+                      </dt>
+                      <dd className="num text-fg-strong font-medium whitespace-nowrap">
+                        {formatDate(row.effectiveFrom)}
+                      </dd>
+                    </dl>
+                  </div>
                 )}
               </section>
               <section className="min-w-0 px-5 py-5 sm:px-6">
-                <h3 className="text-fg-strong text-sm font-semibold">
-                  {t('admin:platformFees.splitColumn')}
-                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-fg-strong text-sm font-semibold">
+                    {t('admin:platformFees.splitColumn')}
+                  </h3>
+                  {row.percent != null && (
+                    <div className="flex flex-wrap items-center gap-1">
+                      {editButton(row, 'late')}
+                      {editButton(row, 'noResponse')}
+                    </div>
+                  )}
+                </div>
                 {row.percent == null || !row.late || !row.noResponse ? (
                   <p className="text-fg-muted mt-3">—</p>
                 ) : (
-                  <Scenarios items={scenarios(row.percent, row.late, row.noResponse)} separated />
+                  <Scenarios
+                    items={scenarios(row.percent, row.late, row.noResponse)}
+                    separated
+                  />
                 )}
                 {row.late && lateDrifts(row.late) && (
                   <p className="text-warning mt-2 text-xs font-semibold">
@@ -700,18 +836,14 @@ export default function AdminPlatformFeesPage() {
                     })}
                   </p>
                 )}
-                {row.percent != null && (
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {editButton(row, 'late')}
-                    {editButton(row, 'noResponse')}
-                  </div>
-                )}
               </section>
             </div>
             {row.pending && (
               <div className="border-border-subtle flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3 sm:px-6">
                 <div className="text-sm">
-                  <p className="text-accent-text font-semibold">{t('admin:platformFees.pending')}</p>
+                  <p className="text-accent-text font-semibold">
+                    {t('admin:platformFees.pending')}
+                  </p>
                   <p className="text-fg-muted">
                     {t('admin:platformFees.pendingValue', {
                       percent: row.pending.percent,
@@ -724,7 +856,9 @@ export default function AdminPlatformFeesPage() {
                   className="btn btn-press btn-ghost min-h-9 px-3 text-sm"
                   disabled={cancel.isPending}
                   onClick={() => setWithdrawing(row)}
-                  aria-label={t('admin:platformFees.cancelFor', { name: row.serviceName })}
+                  aria-label={t('admin:platformFees.cancelFor', {
+                    name: row.serviceName,
+                  })}
                 >
                   {t('admin:platformFees.cancelPending')}
                 </button>
@@ -739,11 +873,15 @@ export default function AdminPlatformFeesPage() {
         )}
         {!query.isLoading && rows.length === 0 && (
           <div className="paper text-fg-muted px-5 py-10 text-center">
-            {query.error ? <LoadError error={query.error} /> : <EmptyState title={t('admin:platformFees.empty')} />}
+            {query.error ? (
+              <LoadError error={query.error} />
+            ) : (
+              <EmptyState title={t('admin:platformFees.empty')} />
+            )}
           </div>
         )}
       </div>
-      {!query.isLoading && !query.error && paged.total > 0 && (
+      {!query.isLoading && !query.error && paged.pageCount > 1 && (
         <Pagination
           page={paged.page}
           pageSize={paged.pageSize}
@@ -755,20 +893,22 @@ export default function AdminPlatformFeesPage() {
 
       {editing && (
         <Modal
-          size="xl"
+          size="lg"
           title={
-            scope === 'late' || scope === 'noResponse'
-              ? t('admin:platformFees.dialogPart', {
-                  part: partLabel(scope),
-                  name: editing.serviceName,
-                })
-              : t('admin:platformFees.dialog', { name: editing.serviceName })
+            scope === 'all' ? t('admin:platformFees.title') : partLabel(scope)
           }
+          bodyClassName="[&_input]:border-border-subtle [&_input:focus]:border-fg-muted [&_input:focus-visible]:border-fg-muted [&_button[aria-haspopup]]:border-border-subtle"
           titleAddon={
             <HelpTip label={t('admin:platformFees.helpLabel')}>
-              {needsDate
-                ? t('admin:platformFees.dialogHelp')
-                : t('admin:platformFees.firstFeeHelp')}
+              {scope === 'late'
+                ? t('admin:platformFees.lateHelp', { maxHours: MAX_LATE_HOURS })
+                : scope === 'noResponse'
+                  ? t('admin:platformFees.noResponseHelp', {
+                      maxDays: MAX_NO_RESPONSE_DAYS,
+                    })
+                  : needsDate
+                    ? t('admin:platformFees.dialogHelp')
+                    : t('admin:platformFees.firstFeeHelp')}
             </HelpTip>
           }
           onClose={askClose}
@@ -796,6 +936,13 @@ export default function AdminPlatformFeesPage() {
                   disabled={save.isPending}
                   className="btn btn-press btn-primary"
                 >
+                  {save.isPending && (
+                    <LoaderCircle
+                      size={16}
+                      className="animate-spin"
+                      aria-hidden="true"
+                    />
+                  )}
                   {t('admin:platformFees.confirmSave')}
                 </button>
               </>
@@ -828,6 +975,14 @@ export default function AdminPlatformFeesPage() {
             )
           }
         >
+          <div className="bg-info-soft text-info mt-4 flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-semibold">
+            <BriefcaseBusiness
+              size={18}
+              aria-hidden="true"
+              className="shrink-0"
+            />
+            {editing.serviceName}
+          </div>
           {reviewing ? (
             <table className="mt-4 w-full text-sm">
               <caption className="text-fg-strong mb-2 text-left font-semibold">
@@ -851,48 +1006,50 @@ export default function AdminPlatformFeesPage() {
               </thead>
               <tbody className="[&>tr]:border-border-subtle [&_td]:py-2 [&_td]:pr-4 [&_td]:align-top [&_th]:py-2 [&_th]:pr-4 [&_th]:text-left [&_th]:align-top [&_th]:font-semibold [&>tr]:border-t">
                 {shows('percent') && (
-                <tr
-                  className={
-                    changed.percent ? 'bg-accent-soft' : 'text-fg-muted'
-                  }
-                >
-                  <th scope="row">{t('admin:platformFees.percent')}</th>
-                  <td className="num">
-                    {editing.percent == null ? '—' : `${editing.percent}%`}
-                  </td>
-                  <td className="num text-fg-strong font-semibold">{`${value}%`}</td>
-                </tr>
+                  <tr
+                    className={
+                      changed.percent ? 'bg-accent-soft' : 'text-fg-muted'
+                    }
+                  >
+                    <th scope="row">{t('admin:platformFees.percent')}</th>
+                    <td className="num">
+                      {editing.percent == null ? '—' : `${editing.percent}%`}
+                    </td>
+                    <td className="num text-fg-strong font-semibold">{`${value}%`}</td>
+                  </tr>
                 )}
                 {shows('late') && (
-                <tr
-                  className={changed.late ? 'bg-accent-soft' : 'text-fg-muted'}
-                >
-                  <th scope="row">{t('admin:platformFees.late')}</th>
-                  <td className="num">
-                    <Clauses text={lateText(editing.late)} />
-                  </td>
-                  <td className="num text-fg-strong">
-                    <Clauses text={lateText(lateRule)} />
-                    {lateShareText && (
-                      <p className="text-fg-muted mt-1">{lateShareText}</p>
-                    )}
-                  </td>
-                </tr>
+                  <tr
+                    className={
+                      changed.late ? 'bg-accent-soft' : 'text-fg-muted'
+                    }
+                  >
+                    <th scope="row">{t('admin:platformFees.late')}</th>
+                    <td className="num">
+                      <Clauses text={lateText(editing.late)} />
+                    </td>
+                    <td className="num text-fg-strong">
+                      <Clauses text={lateText(lateRule)} />
+                      {lateShareText && (
+                        <p className="text-fg-muted mt-1">{lateShareText}</p>
+                      )}
+                    </td>
+                  </tr>
                 )}
                 {shows('noResponse') && (
-                <tr
-                  className={
-                    changed.noResponse ? 'bg-accent-soft' : 'text-fg-muted'
-                  }
-                >
-                  <th scope="row">{t('admin:platformFees.noResponse')}</th>
-                  <td className="num">
-                    <Clauses text={noResponseText(editing.noResponse)} />
-                  </td>
-                  <td className="num text-fg-strong">
-                    <Clauses text={noResponseText(noResponseRule)} />
-                  </td>
-                </tr>
+                  <tr
+                    className={
+                      changed.noResponse ? 'bg-accent-soft' : 'text-fg-muted'
+                    }
+                  >
+                    <th scope="row">{t('admin:platformFees.noResponse')}</th>
+                    <td className="num">
+                      <Clauses text={noResponseText(editing.noResponse)} />
+                    </td>
+                    <td className="num text-fg-strong">
+                      <Clauses text={noResponseText(noResponseRule)} />
+                    </td>
+                  </tr>
                 )}
                 <tr className="bg-accent-soft">
                   <th scope="row">
@@ -908,7 +1065,7 @@ export default function AdminPlatformFeesPage() {
                 <tr className="bg-accent-soft">
                   <th scope="row">{t('admin:platformFees.reasonLabel')}</th>
                   <td>—</td>
-                  <td className="text-fg-strong whitespace-pre-wrap wrap-break-word">
+                  <td className="text-fg-strong wrap-break-word whitespace-pre-wrap">
                     {reason.trim()}
                   </td>
                 </tr>
@@ -925,134 +1082,150 @@ export default function AdminPlatformFeesPage() {
                 </p>
               )}
               {shows('percent') && (
-              <div className="mt-4 flex flex-col gap-2 text-sm font-semibold">
-                <label htmlFor="fee-percent">
-                  {t('admin:platformFees.percentLabel', { max: maxPercent })}
-                </label>
-                <input
-                  id="fee-percent"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  value={percent}
-                  onChange={(e) => setPercent(e.target.value)}
-                  aria-invalid={!!percentError}
-                  aria-describedby={
-                    percentError ? 'fee-percent-error' : 'fee-percent-share'
-                  }
-                  className="border-border-control rounded-control shadow-control bg-paper aria-[invalid=true]:border-danger border px-3 py-2 text-base font-normal"
-                />
-                {percentError ? (
-                  <span
-                    id="fee-percent-error"
-                    className="text-danger font-normal"
+                <div className="bg-accent-soft mt-4 flex flex-col gap-3 rounded-xl p-4 text-sm font-semibold">
+                  <label
+                    htmlFor="fee-percent"
+                    className="text-accent-text flex items-center gap-2"
                   >
-                    {percentError}
-                  </span>
-                ) : (
-                  isWhole(percent) && (
+                    <Percent size={17} aria-hidden="true" />
+                    {t('admin:platformFees.percentLabel', { max: maxPercent })}
+                  </label>
+                  <input
+                    id="fee-percent"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={percent}
+                    onChange={(e) => setPercent(e.target.value)}
+                    aria-invalid={!!percentError}
+                    aria-describedby={
+                      percentError ? 'fee-percent-error' : 'fee-percent-share'
+                    }
+                    className="border-border-subtle focus:border-fg-muted rounded-control bg-paper aria-[invalid=true]:border-danger h-11 border px-3 py-2 text-sm font-normal outline-none"
+                  />
+                  {percentError ? (
                     <span
-                      id="fee-percent-share"
-                      className="text-fg-strong font-normal"
+                      id="fee-percent-error"
+                      className="text-danger font-normal"
                     >
-                      {t('admin:platformFees.expertShare', {
-                        percent: Math.max(0, 100 - value),
-                      })}
+                      {percentError}
                     </span>
-                  )
-                )}
-                {percent !== String(DEFAULT_PERCENT) && (
-                  <button
-                    type="button"
-                    onClick={() => setPercent(String(DEFAULT_PERCENT))}
-                    className="text-accent-text self-start text-sm font-semibold underline-offset-4 hover:underline"
-                  >
-                    {t('admin:platformFees.useDefault', {
-                      percent: DEFAULT_PERCENT,
-                    })}
-                  </button>
-                )}
-              </div>
+                  ) : (
+                    isWhole(percent) && (
+                      <span
+                        id="fee-percent-share"
+                        className="text-accent-text bg-paper self-start rounded-md px-3 py-2 text-sm font-semibold"
+                      >
+                        {t('admin:platformFees.expertShare', {
+                          percent: Math.max(0, 100 - value),
+                        })}
+                      </span>
+                    )
+                  )}
+                  {percent !== String(DEFAULT_PERCENT) && (
+                    <button
+                      type="button"
+                      onClick={() => setPercent(String(DEFAULT_PERCENT))}
+                      className="text-accent-text self-start text-sm font-semibold underline-offset-4 hover:underline"
+                    >
+                      {t('admin:platformFees.useDefault', {
+                        percent: DEFAULT_PERCENT,
+                      })}
+                    </button>
+                  )}
+                </div>
               )}
               {shows('late') && (
-              <RuleFields
-                open={scope === 'late'}
-                legend={t('admin:platformFees.late')}
-                help={t('admin:platformFees.lateHelp', {
-                  maxHours: MAX_LATE_HOURS,
-                })}
-                fields={LATE_FIELDS}
-                label={(field) => t(`admin:platformFees.lateFields.${field}`)}
-                draft={late}
-                onChange={(field, text) =>
-                  setLate((d) => ({ ...d, [field]: text }))
-                }
-                error={lateError}
-                note={lateShareText}
-                summary={lateValid ? lateTimeline(lateRule) : ''}
-                restore={
-                  isWhole(late.penaltyPercent) && lateDrifts(lateRule)
-                    ? {
-                        label: t('admin:platformFees.agreed.useLate', {
-                          percent: DEFAULT_LATE.penaltyPercent,
-                        }),
-                        onClick: () =>
-                          setLate((d) => ({
-                            ...d,
-                            penaltyPercent: String(DEFAULT_LATE.penaltyPercent),
-                          })),
-                      }
-                    : undefined
-                }
-              />
+                <RuleFields
+                  open={scope === 'late'}
+                  legend={t('admin:platformFees.late')}
+                  help={t('admin:platformFees.lateHelp', {
+                    maxHours: MAX_LATE_HOURS,
+                  })}
+                  fields={LATE_FIELDS}
+                  label={(field) => t(`admin:platformFees.lateFields.${field}`)}
+                  draft={late}
+                  onChange={(field, text) =>
+                    setLate((d) => ({ ...d, [field]: text }))
+                  }
+                  error={lateError}
+                  note={lateShareText}
+                  summary={lateValid ? lateTimeline(lateRule) : ''}
+                  restore={
+                    isWhole(late.penaltyPercent) && lateDrifts(lateRule)
+                      ? {
+                          label: t('admin:platformFees.agreed.useLate', {
+                            percent: DEFAULT_LATE.penaltyPercent,
+                          }),
+                          onClick: () =>
+                            setLate((d) => ({
+                              ...d,
+                              penaltyPercent: String(
+                                DEFAULT_LATE.penaltyPercent
+                              ),
+                            })),
+                        }
+                      : undefined
+                  }
+                />
               )}
               {shows('noResponse') && (
-              <RuleFields
-                open={scope === 'noResponse'}
-                legend={t('admin:platformFees.noResponse')}
-                help={t('admin:platformFees.noResponseHelp', {
-                  maxDays: MAX_NO_RESPONSE_DAYS,
-                })}
-                fields={NO_RESPONSE_FIELDS}
-                label={(field) =>
-                  t(`admin:platformFees.noResponseFields.${field}`)
-                }
-                draft={noResponse}
-                onChange={(field, text) =>
-                  setNoResponse((d) => ({ ...d, [field]: text }))
-                }
-                error={noResponseError}
-                summary={noResponseValid ? noResponseText(noResponseRule) : ''}
-                restore={
-                  noResponseValid && silenceDrifts(noResponseRule)
-                    ? {
-                        label: t('admin:platformFees.agreed.useSilence', {
-                          refund: DEFAULT_NO_RESPONSE.refundPercent,
-                          expert: DEFAULT_NO_RESPONSE.expertPercent,
-                        }),
-                        onClick: () =>
-                          setNoResponse((d) => ({
-                            ...d,
-                            refundPercent: String(DEFAULT_NO_RESPONSE.refundPercent),
-                            expertPercent: String(DEFAULT_NO_RESPONSE.expertPercent),
-                          })),
-                      }
-                    : undefined
-                }
-                note={t('admin:platformFees.rules.platformKeeps', {
-                  percent: Math.max(
-                    0,
-                    100 -
-                      noResponseRule.refundPercent -
-                      noResponseRule.expertPercent
-                  ),
-                })}
-              />
+                <RuleFields
+                  open={scope === 'noResponse'}
+                  legend={t('admin:platformFees.noResponse')}
+                  help={t('admin:platformFees.noResponseHelp', {
+                    maxDays: MAX_NO_RESPONSE_DAYS,
+                  })}
+                  fields={NO_RESPONSE_FIELDS}
+                  label={(field) =>
+                    t(`admin:platformFees.noResponseFields.${field}`)
+                  }
+                  draft={noResponse}
+                  onChange={(field, text) =>
+                    setNoResponse((d) => ({ ...d, [field]: text }))
+                  }
+                  error={noResponseError}
+                  summary={
+                    noResponseValid ? noResponseText(noResponseRule) : ''
+                  }
+                  restore={
+                    noResponseValid && silenceDrifts(noResponseRule)
+                      ? {
+                          label: t('admin:platformFees.agreed.useSilence', {
+                            refund: DEFAULT_NO_RESPONSE.refundPercent,
+                            expert: DEFAULT_NO_RESPONSE.expertPercent,
+                          }),
+                          onClick: () =>
+                            setNoResponse((d) => ({
+                              ...d,
+                              refundPercent: String(
+                                DEFAULT_NO_RESPONSE.refundPercent
+                              ),
+                              expertPercent: String(
+                                DEFAULT_NO_RESPONSE.expertPercent
+                              ),
+                            })),
+                        }
+                      : undefined
+                  }
+                  note={t('admin:platformFees.rules.platformKeeps', {
+                    percent: Math.max(
+                      0,
+                      100 -
+                        noResponseRule.refundPercent -
+                        noResponseRule.expertPercent
+                    ),
+                  })}
+                />
               )}
               {needsDate && (
                 <div className="border-border-subtle mt-4 flex flex-col gap-2 border-t pt-3 text-sm font-semibold">
                   <span className="flex items-center gap-2">
-                    <label htmlFor="fee-effective-on">
+                    <label
+                      htmlFor="fee-effective-on"
+                      className="text-info flex items-center gap-2"
+                    >
+                      <CalendarDays size={17} aria-hidden="true" />
                       {t('admin:platformFees.effectiveOnLabel')}
                     </label>
                     <HelpTip
@@ -1075,7 +1248,7 @@ export default function AdminPlatformFeesPage() {
                     onChange={setEffectiveOn}
                     error={dateError ?? undefined}
                     errorId="fee-date-error"
-                    inline
+                    floating
                   />
                   {dateError && (
                     <span
@@ -1088,7 +1261,15 @@ export default function AdminPlatformFeesPage() {
                 </div>
               )}
               <div className="border-border-subtle mt-4 flex flex-col gap-2 border-t pt-3 text-sm font-semibold">
-                <label htmlFor="fee-reason">
+                <label
+                  htmlFor="fee-reason"
+                  className="text-fg-strong flex items-center gap-2"
+                >
+                  <MessageSquareText
+                    size={17}
+                    className="text-accent-text"
+                    aria-hidden="true"
+                  />
                   {t('admin:platformFees.reasonLabel')}
                 </label>
                 <textarea
@@ -1098,7 +1279,7 @@ export default function AdminPlatformFeesPage() {
                   maxLength={MAX_REASON_LENGTH}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  className="border-border-control rounded-control shadow-control bg-paper resize-y border px-3 py-2 text-base font-normal"
+                  className="border-border-subtle focus:border-fg-muted rounded-control bg-paper min-h-24 resize-none border px-3 py-3 text-sm font-normal outline-none"
                 />
               </div>
               {/* Every case recomputed from the values being typed, so a change shows its effect on money */}
@@ -1106,19 +1287,27 @@ export default function AdminPlatformFeesPage() {
                 (editing.percent != null &&
                   editing.late &&
                   editing.noResponse)) && (
-                <section
-                  aria-labelledby="fee-preview"
-                  className="border-border-subtle mt-4 border-t pt-3"
-                >
-                  <h3
+                <details className="border-border-subtle bg-sunken/50 group/preview mt-5 rounded-lg border px-4 py-2">
+                  <summary
                     id="fee-preview"
-                    aria-live="polite"
-                    className="text-fg-strong mb-2 text-sm font-semibold"
+                    className="text-fg-strong focus-visible:outline-fg-muted flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold outline-none focus-visible:outline-2 [&::-webkit-details-marker]:hidden"
                   >
-                    {valid
-                      ? t('admin:platformFees.cases.preview')
-                      : t('admin:platformFees.cases.previewStale')}
-                  </h3>
+                    <span className="flex items-center gap-2">
+                      <ChartPie
+                        size={17}
+                        aria-hidden="true"
+                        className="text-accent-text"
+                      />
+                      {valid
+                        ? t('admin:platformFees.cases.preview')
+                        : t('admin:platformFees.cases.previewStale')}
+                    </span>
+                    <ChevronDown
+                      size={16}
+                      aria-hidden="true"
+                      className="text-fg-muted transition-transform group-open/preview:rotate-180"
+                    />
+                  </summary>
                   <div className={valid ? undefined : 'opacity-60'}>
                     <Scenarios
                       items={
@@ -1132,7 +1321,7 @@ export default function AdminPlatformFeesPage() {
                       }
                     />
                   </div>
-                </section>
+                </details>
               )}
               {valid &&
                 editing.percent != null &&
