@@ -56,7 +56,7 @@ export const DOCUMENT_STATUS = {
   INDEXED: { label: 'Đã lập chỉ mục', tone: 'success' },
   INDEX_FAILED: { label: 'Lỗi lập chỉ mục', tone: 'danger' },
   PARSE_FAILED: { label: 'Lỗi bóc tách', tone: 'danger' },
-  REJECTED: { label: 'Từ chối', tone: 'danger' },
+  REJECTED: { label: 'Từ chối', tone: 'neutral' },
   SUPERSEDED: { label: 'Đã thay thế', tone: 'neutral' },
   RETIRED: { label: 'Ngừng sử dụng', tone: 'neutral' },
   EXPIRED: { label: 'Hết hiệu lực', tone: 'neutral' },

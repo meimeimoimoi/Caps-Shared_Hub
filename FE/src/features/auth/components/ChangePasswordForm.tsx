@@ -1,6 +1,14 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Circle, CircleCheck, Eye, EyeOff } from 'lucide-react'
+import {
+  Check,
+  Circle,
+  CircleCheck,
+  Eye,
+  EyeOff,
+  LoaderCircle,
+  KeyRound,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Modal } from '@/components/ui/feedback/modal'
 import { authApi } from '../api/authApi'
@@ -78,8 +86,7 @@ function PasswordInput({
   )
 }
 
-/* Form đổi mật khẩu; dùng chung quy tắc mật khẩu với trang đăng ký (passwordRequirements).
- * Nút luôn bấm được: chưa đủ điều kiện thì nói rõ còn thiếu gì, đủ thì hỏi xác nhận rồi mới gửi. */
+/* Reuse registration rules and explain missing requirements before confirmation. */
 export function ChangePasswordForm() {
   const { t } = useTranslation('auth')
   const [current, setCurrent] = useState('')
@@ -88,7 +95,7 @@ export function ChangePasswordForm() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
-  /** Đã bấm nút mà chưa đủ điều kiện: hiện lý do thay vì khóa nút im lặng */
+  /** Show validation feedback after a submit attempt. */
   const [tried, setTried] = useState(false)
   const [confirming, setConfirming] = useState(false)
 
@@ -109,7 +116,7 @@ export function ChangePasswordForm() {
     authApi
       .changePassword({ currentPassword: current, newPassword: next })
       .then((session) => {
-        // Phiên cũ đã bị thu hồi; dùng phiên mới BE vừa cấp cho thiết bị này
+        // Replace the revoked session with the newly issued session.
         if (session)
           useAuthStore.getState().renewSession(session.user, session.token)
         setCurrent('')
@@ -128,6 +135,7 @@ export function ChangePasswordForm() {
         // Current password alone, then new and repeat side by side, so the card stays short
         className="mt-4 grid gap-4 sm:grid-cols-2"
         noValidate
+        aria-busy={busy}
         onSubmit={(e) => {
           e.preventDefault()
           setDone(false)
@@ -169,7 +177,7 @@ export function ChangePasswordForm() {
           id="new-password-rules"
           aria-label={t('changePassword.rulesLabel')}
           // Small pills that turn green as each rule is met
-          className="flex flex-wrap gap-1.5 sm:col-span-2 sm:flex-nowrap"
+          className="flex flex-wrap gap-1.5 sm:col-span-2"
         >
           {rules.map((r) => (
             <li
@@ -235,14 +243,24 @@ export function ChangePasswordForm() {
           <button
             type="submit"
             disabled={busy}
+            aria-busy={busy}
             className="btn btn-press btn-primary !h-10 !px-4 !text-sm"
           >
+            {busy ? (
+              <LoaderCircle
+                size={16}
+                className="animate-spin"
+                aria-hidden="true"
+              />
+            ) : (
+              <KeyRound size={16} aria-hidden="true" />
+            )}
             {busy ? t('changePassword.submitting') : t('changePassword.submit')}
           </button>
         </div>
       </form>
 
-      {/* Đổi mật khẩu khó hoàn tác: hỏi lại trước khi gửi */}
+      {/* Confirm before changing the password. */}
       {confirming && (
         <Modal
           title={t('changePassword.confirmTitle')}
