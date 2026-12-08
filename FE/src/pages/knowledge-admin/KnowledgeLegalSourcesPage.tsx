@@ -85,7 +85,7 @@ export default function KnowledgeLegalSourcesPage() {
               setPage(1)
             }}
             placeholder="Tìm theo tên hoặc số hiệu văn bản"
-            className="border-fg-muted/30 hover:border-fg-muted/60 focus:border-accent rounded-control bg-paper focus-visible:ring-accent/20 h-11 w-full border pr-3 pl-10 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            className="ui-search-input ui-list-search border-fg-muted/30 hover:border-fg-muted/60 focus:border-accent rounded-control bg-paper focus-visible:ring-accent/20 h-11 w-full border pr-3 pl-10 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
           />
         </label>
         <CustomSelect

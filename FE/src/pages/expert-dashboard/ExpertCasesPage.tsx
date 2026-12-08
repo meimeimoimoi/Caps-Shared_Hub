@@ -1,3 +1,5 @@
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
+import { useTableSort } from '@/hooks/useTableSort'
 import { useExpertPresentation } from '@/features/expert-dashboard/hooks/useExpertPresentation'
 import { statusTone } from '@/features/expert-dashboard/statusTone'
 import { useEffect, useState } from 'react'
@@ -9,14 +11,14 @@ import {
   DashboardSectionState,
   DashboardSkeleton,
 } from '../../features/expert-dashboard/components/DashboardSectionState'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { AlertTriangle, Clock3, Pause, Filter, ArrowRight } from 'lucide-react'
+import { Link, useLocation, useSearchParams, useNavigate } from 'react-router-dom'
+import { Search, FilterX, ArrowRight, RefreshCw } from 'lucide-react'
 import { isExpertDemo } from '@/lib/expert-data-source'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { Pagination } from '@/components/ui/navigation/pagination'
 import { usePagination } from '@/hooks/usePagination'
 import type { WorkStatus } from '../../features/expert-dashboard/types'
-import { Countdown } from '@/features/review-case/components/CaseUi'
+import { caseCode } from '@/features/review-case/mapper'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 
@@ -27,7 +29,6 @@ export default function ExpertCasesPage() {
   const display = useExpertPresentation()
 
   const { t } = useTranslation('expert')
-  const { t: tc } = useTranslation('reviewCase')
 
   const statusFilters: { value: WorkStatus | 'ALL'; label: string }[] = [
     { value: 'ALL', label: t('allStatuses') },
@@ -40,13 +41,15 @@ export default function ExpertCasesPage() {
   ]
 
   const { pathname, search } = useLocation()
+  const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const scope = pathname.endsWith('/queue')
-    ? 'queue'
-    : pathname.endsWith('/active')
-      ? 'active'
-      : 'all'
-  // One title for the section; the tabs above name the queue, active and all views
+  // Preserve existing overview links while keeping one canonical case list.
+  useEffect(() => {
+    if (pathname !== '/expert/queue' && pathname !== '/expert/active') return
+    const next = new URLSearchParams(search)
+    if (pathname === '/expert/queue' && !next.has('status')) next.set('status', 'PENDING_EXPERT_RESPONSE')
+    navigate({ pathname: '/expert/cases', search: next.toString() }, { replace: true })
+  }, [pathname, search, navigate])
   const { t: tn } = useTranslation('navigation')
   const heading = tn('clientCases')
   const context = useExpertContext()
@@ -65,23 +68,18 @@ export default function ExpertCasesPage() {
     dashboard.data && context.data
       ? toDashboardViewModel(dashboard.data, context.data.version)
       : null
-  const scopedItems =
-    model?.queue.status === 'available'
-      ? model.queue.data.items.filter(
-          (item) =>
-            scope === 'all' ||
-            (scope === 'queue'
-              ? item.status === 'PENDING_EXPERT_RESPONSE'
-              : item.status !== 'PENDING_EXPERT_RESPONSE')
-        )
-      : []
-  const filters = statusFilters.filter(
-    (option) => (isExpertDemo || option.value !== 'PAYMENT_CONFIRMED') &&
-      (scope !== 'active' || option.value !== 'PENDING_EXPERT_RESPONSE')
-  )
-  const filter = scope === 'queue'
-    ? 'ALL'
-    : filters.find((option) => option.value === params.get('status'))?.value ?? 'ALL'
+  const scopedItems = model?.queue.status === 'available' ? model.queue.data.items : []
+  const filters = statusFilters.filter((option) => isExpertDemo || option.value !== 'PAYMENT_CONFIRMED')
+  const filter = filters.find((option) => option.value === params.get('status'))?.value ?? 'ALL'
+  const query = params.get('q') ?? ''
+  const service = params.get('service') ?? 'ALL'
+  const deadline = params.get('deadline') ?? 'ALL'
+  const serviceOptions = [
+    { value: 'ALL', label: t('caseList.allServices') },
+    ...Array.from(new Set(scopedItems.map((item) => item.serviceName))).map((name) => ({ value: name, label: name })),
+  ]
+  const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLocaleLowerCase().trim()
+  const filtered = Boolean(query || filter !== 'ALL' || service !== 'ALL' || deadline !== 'ALL')
   // How pressing the expert's own deadline is: 0 overdue, 1 within the reminder hours, 2 otherwise.
   // Waiting on the client or paused never counts: the expert cannot act on it.
   const urgency = (item: (typeof scopedItems)[number]) => {
@@ -92,21 +90,40 @@ export default function ExpertCasesPage() {
   }
   // Stable sort: pressing cases first, the rest keep the server order
   const visibleItems = scopedItems
-    .filter((item) => filter === 'ALL' || item.status === filter)
+    .filter((item) => (filter === 'ALL' || item.status === filter) &&
+      (service === 'ALL' || item.serviceName === service) &&
+      (deadline === 'ALL' || (deadline === 'OVERDUE' ? urgency(item) === 0 : urgency(item) === 1)) &&
+      (!query.trim() || normalize(`${isExpertDemo ? item.id : caseCode(item.id)} ${item.title} ${item.serviceName}`).includes(normalize(query))))
     .sort((a, b) => urgency(a) - urgency(b))
-  const urgentCount = visibleItems.filter((item) => urgency(item) < 2).length
-  const pagination = usePagination(visibleItems, `${scope}:${filter}`)
-  const setFilter = (value: WorkStatus | 'ALL') => {
+  const sorting = useTableSort(visibleItems, {
+    code: (item) => isExpertDemo ? item.id : caseCode(item.id),
+    title: (item) => item.title,
+    status: (item) => statusFilters.find((option) => option.value === item.status)?.label ?? item.status,
+    deadline: (item) => item.deadline.at || null,
+    warning: urgency,
+  })
+  const pagination = usePagination(sorting.rows, JSON.stringify([filter, query, service, deadline, sorting.sort]))
+  const setParam = (key: string, value: string) => {
     setParams((current) => {
-      if (value === 'ALL') current.delete('status')
-      else current.set('status', value)
+      if (value === 'ALL' || !value) current.delete(key)
+      else current.set(key, value)
       return current
     }, { replace: true })
   }
+  const clearFilters = () => setParams((current) => {
+    for (const key of ['q', 'status', 'service', 'deadline']) current.delete(key)
+    return current
+  }, { replace: true })
 
+  const refreshing = dashboard.isFetching || context.isFetching
   return (
-    <>
-      <PageHeader title={heading} className="mb-5" />
+    <div className="ep-client-cases mx-auto max-w-[1360px] tabular-nums [&_h1]:font-sans [&_h1]:text-[30px]! max-sm:[&_h1]:text-[27px]!">
+      <PageHeader title={heading} badge={model?.consistent && model.queue.status === 'available' ? <span className="rounded-lg bg-accent-soft px-3 py-1.5 text-sm font-semibold text-accent-text" title={model.queue.data.hasMore ? t('partialDataset') : undefined}>{t('caseList.count', { count: visibleItems.length })}</span> : undefined} help={t('casesHelp')} className="mb-6" actions={
+        <button type="button" className="btn btn-press btn-primary min-w-[144px]" onClick={refresh} disabled={refreshing} aria-busy={refreshing}>
+          <RefreshCw size={16} aria-hidden="true" className={refreshing ? 'ep-spin' : ''} />
+          {t(refreshing ? 'refreshingOverview' : 'refresh')}
+        </button>
+      } />
       {dashboard.isPending || context.isPending ? (
         <DashboardSkeleton />
       ) : !model ? (
@@ -144,75 +161,69 @@ export default function ExpertCasesPage() {
               </button>
             </div>
           )}
-          <div className="ep-cases-toolbar">
-            {scope !== 'queue' && (
-              <div
-                className="ep-filter-group"
-                style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
-              >
-                <Filter size={15} aria-hidden="true" />
-                <CustomSelect
-                  value={filter}
-                  onChange={(val) => setFilter(val)}
-                  options={filters}
-                  label={t('filterByStatus')}
-                  className="flex items-center gap-2 [&>span]:hidden"
-                  size="sm"
-                  triggerClassName="w-[200px] text-xs"
-                />
-              </div>
-            )}
-            {urgentCount > 0 && (
-              <span className="ep-urgent-note" role="status">
-                <AlertTriangle size={14} aria-hidden="true" />
-                {t('urgentCases', { count: urgentCount })}
-              </span>
-            )}
-            <span className="ep-count-label">
-              {t('shownCount', { total: display.number(visibleItems.length) })}
-              {model.queue.data.hasMore ? ' · ' + t('partialDataset') : ''}
-            </span>
+          <div className="mt-6 mb-5 flex flex-wrap items-center gap-3">
+            <label className="relative min-w-56 flex-1">
+              <span className="sr-only">{t('caseList.search')}</span>
+              <Search size={18} aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-muted" />
+              <input type="search" value={query} onChange={(event) => setParam('q', event.target.value)} placeholder={t('caseList.search')} className="ui-search-input ui-list-search h-11 w-full rounded-control border border-border-subtle bg-paper pr-3 pl-10 text-sm outline-none focus:border-fg-muted" />
+            </label>
+            <CustomSelect label={t('status')} value={filter} onChange={(value) => setParam('status', value)} options={filters} floating className="w-full sm:w-52 [&>span]:sr-only" triggerClassName="border-border-subtle" />
+            <CustomSelect label={t('caseList.service')} value={service} onChange={(value) => setParam('service', value)} options={serviceOptions} floating className="w-full sm:w-56 [&>span]:sr-only" triggerClassName="border-border-subtle" />
+            <CustomSelect label={t('deadline')} value={deadline} onChange={(value) => setParam('deadline', value)} options={[
+              { value: 'ALL', label: t('caseList.allDeadlines') },
+              { value: 'OVERDUE', label: t('overdue') },
+              { value: 'SOON', label: t('dueSoon') },
+            ]} floating className="w-full sm:w-44 [&>span]:sr-only" triggerClassName="border-border-subtle" />
+            {filtered && <button type="button" onClick={clearFilters} aria-label={t('clearFilter')} title={t('clearFilter')} className="grid size-11 shrink-0 place-items-center rounded-lg text-fg-muted hover:bg-accent-soft hover:text-accent-text"><FilterX size={19} aria-hidden="true" /></button>}
           </div>
-          {visibleItems.length === 0 ? (
-            <div className="rounded-xl border border-[var(--ep-border)] bg-[var(--ep-surface)]">
+            <>
+              <div className={`ep-cases-table-wrapper shadow-none ${visibleItems.length > 0 ? 'rounded-b-none border-b-0' : ''}`}>
+                <table className="ep-cases-table">
+                  <thead>
+                    <tr>
+                      <SortableTh column="code" sort={sorting.sort} onSort={sorting.onSort}>{t('caseList.code')}</SortableTh>
+                      <SortableTh column="title" sort={sorting.sort} onSort={sorting.onSort}>{t('caseList.name')}</SortableTh>
+                      <SortableTh column="status" sort={sorting.sort} onSort={sorting.onSort}>{t('status')}</SortableTh>
+                      <SortableTh column="deadline" sort={sorting.sort} onSort={sorting.onSort}>{t('deadline')}</SortableTh>
+                      <SortableTh column="warning" sort={sorting.sort} onSort={sorting.onSort}>{t('caseList.warning')}</SortableTh>
+                      <th scope="col">
+                        {t('caseList.actions')}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleItems.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="cursor-default!">
               <EmptyState
                 title={
-                  filter !== 'ALL'
+                  filtered
                     ? t('noCasesMatchThisFilter')
-                    : t(scope === 'queue' ? 'noPendingRequests' : 'noOpenCases')
+                    : t('noOpenCases')
                 }
                 actions={
-                  filter !== 'ALL' ? (
-                    <button className="ep-button" onClick={() => setFilter('ALL')}>
+                  filtered ? (
+                    <button type="button" className="btn btn-primary btn-press" onClick={clearFilters}>
                       {t('clearFilter')}
                     </button>
                   ) : undefined
                 }
               >
-                {filter === 'ALL' && t('newRequestsAndOngoingReviewsWillAppearHere')}
+                {!filtered && t('newRequestsAndOngoingReviewsWillAppearHere')}
               </EmptyState>
-            </div>
-          ) : (
-            <>
-              <div className="ep-cases-table-wrapper rounded-b-none border-b-0 shadow-none">
-                <table className="ep-cases-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">{t('case')}</th>
-                      <th scope="col">{t('status')}</th>
-                      <th scope="col">{t('deadline')}</th>
-                      <th scope="col">
-                        <span className="sr-only">{t('details')}</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {pagination.rows.map((item) => {
+                        </td>
+                      </tr>
+                    ) : pagination.rows.map((item) => {
                       const level = urgency(item)
                       const overdue = level === 0
                       return (
                         <tr
                           key={item.id}
+                          onClick={(event) => {
+                            if (event.target instanceof Element && event.target.closest('a, button, summary, input')) return
+                            if (window.getSelection()?.toString()) return
+                            navigate(`/expert/cases/${encodeURIComponent(item.id)}`, { state: { expertCaseReturnTo: pathname + search } })
+                          }}
                           className={
                             overdue
                               ? 'ep-row-urgent ep-row-overdue'
@@ -221,75 +232,45 @@ export default function ExpertCasesPage() {
                                 : undefined
                           }
                         >
-                          <td className="ep-case-title whitespace-normal!">
-                            <span className="block font-semibold wrap-anywhere">
-                              {item.title}
-                            </span>
-                            <span className="mt-1 block text-[12px] font-normal wrap-anywhere text-[var(--ep-muted)]">
-                              {item.serviceName}
-                            </span>
+                          <td className="ep-case-code whitespace-nowrap! text-[13px] font-medium text-[var(--ep-muted)]">
+                            {isExpertDemo ? item.id : caseCode(item.id)}
                           </td>
-                          <td>
+                          <td className="ep-case-title whitespace-normal!" data-label={t('case')}>
+                            <Link to={`/expert/cases/${encodeURIComponent(item.id)}`} state={{ expertCaseReturnTo: pathname + search }} className="line-clamp-2 font-semibold hover:text-[var(--ep-accent-text)]! hover:underline underline-offset-4">
+                              {item.title}
+                            </Link>
+                          </td>
+                          <td data-label={t('status')}>
                             <span
-                              className={`ep-status ${statusTone(item.status, overdue)}`}
+                              className={`ep-status ${statusTone(item.status)}`}
                             >
                               {display.status(item.status)}
                             </span>
                           </td>
                           <td className="ep-case-deadline">
-                            <div
-                              className={`ep-deadline ${overdue ? 'ep-text-danger' : ''}`}
-                            >
-                              {item.deadline.paused ? (
-                                <Pause size={13} aria-hidden="true" />
-                              ) : (
-                                <Clock3 size={13} aria-hidden="true" />
-                              )}
-                              <div>
-                                <span>
-                                  {overdue
-                                    ? t('overdueDeadline', {
-                                        kind: display.deadlineKind(
-                                          item.deadline.kind
-                                        ),
-                                      })
-                                    : display.deadlineKind(item.deadline.kind)}
-                                </span>
-                                <time dateTime={item.deadline.at ?? undefined}>
-                                  {display.deadline(
-                                    item.deadline.at,
-                                    model.timezone
-                                  )}
-                                </time>
-                                {/* Time left on the expert's own step; red in the last reminder hours */}
-                                {item.deadline.at &&
-                                  item.deadline.actor === 'EXPERT' &&
-                                  !item.deadline.paused &&
-                                  !overdue && (
-                                    <span className="block font-semibold">
-                                      <Countdown
-                                        dueAt={item.deadline.at}
-                                        urgentMs={URGENT_MS}
-                                      />{' '}
-                                      {tc('countdown.left')}
-                                      {level === 1 && (
-                                        <span className="ep-due-soon">
-                                          {t('dueSoon')}
-                                        </span>
-                                      )}
-                                    </span>
-                                  )}
+                            <div className="flex flex-col items-start gap-1.5">
+                              <div className="flex items-center gap-1.5" title={display.deadlineKind(item.deadline.kind)}>
+                                {item.deadline.at ? (
+                                  <time dateTime={item.deadline.at} aria-label={`${display.deadlineKind(item.deadline.kind)}: ${display.deadline(item.deadline.at, model.timezone)}`} className="inline-flex items-center gap-2 whitespace-nowrap text-[13px]!">
+                                    <span className="font-medium">{display.timestamp(item.deadline.at, model.timezone, { day: '2-digit', month: '2-digit', year: 'numeric' })}</span>
+                                    <span aria-hidden="true" className="text-[var(--ep-muted)]">·</span>
+                                    <span className="text-[13px] text-[var(--ep-muted)]">{display.timestamp(item.deadline.at, model.timezone, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}</span>
+                                  </time>
+                                ) : <span className="text-[var(--ep-muted)]">—</span>}
                               </div>
                             </div>
                           </td>
-                          <td>
+                          <td className="ep-case-warning">
+                            {level < 2 ? <span className={`inline-flex rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap ${overdue ? 'bg-[var(--ep-danger-bg)] text-[var(--ep-danger)]' : 'bg-[var(--ep-warning-bg)] text-[var(--ep-warning)]'}`}>{t(overdue ? 'overdue' : 'dueSoon')}</span> : <span className="text-[var(--ep-muted)]">—</span>}
+                          </td>
+                          <td className="ep-case-open">
                             <Link
                               to={`/expert/cases/${encodeURIComponent(item.id)}`}
                               state={{ expertCaseReturnTo: pathname + search }}
                               aria-label={t('detailsFor', {
                                 title: item.title,
                               })}
-                              className="inline-flex min-h-11 items-center gap-2 text-[13px] font-medium whitespace-nowrap underline-offset-4 hover:underline"
+                              className="inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold whitespace-nowrap text-[var(--ep-accent-text)]! underline-offset-4 hover:underline"
                             >
                               {t('viewDetails')}
                               <ArrowRight size={15} aria-hidden="true" />
@@ -301,18 +282,17 @@ export default function ExpertCasesPage() {
                   </tbody>
                 </table>
               </div>
-              <Pagination
+              {visibleItems.length > 0 && <Pagination
                 page={pagination.page}
                 pageSize={pagination.pageSize}
                 total={pagination.total}
                 onPageChange={pagination.setPage}
                 onPageSizeChange={pagination.setPageSize}
                 label={t('caseListPagination')}
-              />
+              />}
             </>
-          )}
         </>
       )}
-    </>
+    </div>
   )
 }

@@ -1,3 +1,4 @@
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useQuery } from '@tanstack/react-query'
 import {
   ArrowRight,
@@ -88,6 +89,10 @@ export function PayoutsTable({
 }) {
   const { t } = useTranslation(['admin', 'common'])
   const payouts = usePayouts()
+  const sorting = {
+    sort: { key: payouts.filters.sortBy ?? 'due', direction: payouts.filters.sortDescending === false ? 'asc' as const : 'desc' as const },
+    onSort: (key: string) => payouts.setFilters({ sortBy: key, sortDescending: payouts.filters.sortBy === key && payouts.filters.sortDescending === false }),
+  }
   const user = useAuthStore((state) => state.user)
   const directory = useQuery({
     queryKey: usersKeys.all,
@@ -881,7 +886,7 @@ export function PayoutsTable({
                   <th scope="col">{t('disputes.col.caseId')}</th>
                   <th scope="col">{t('payouts.col.recipient')}</th>
                   <th scope="col">{t('payouts.filters.kind')}</th>
-                  <th scope="col">{t('payouts.col.amount')}</th>
+                  <SortableTh column="amount" sort={sorting.sort} onSort={sorting.onSort}>{t('payouts.col.amount')}</SortableTh>
                   <th scope="col">{t('payouts.col.status')}</th>
                   <th
                     scope="col"

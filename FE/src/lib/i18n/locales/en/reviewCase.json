@@ -61,6 +61,7 @@
     "requested": "Requested"
   },
   "countdown": {
+    "remaining": "Time remaining",
     "ms": "{{m}}:{{s}}",
     "hm": "{{h}} h {{m}} min",
     "dh": "{{d}} d {{h}} h",
@@ -897,6 +898,8 @@
       },
       "request": "Client request",
       "responseDue": "Response due",
+      "decisionTitle": "Request decision",
+      "payoutLabel": "Payout on completion",
       "decide": "Accept or decline",
       "accept": "Accept the case",
       "decline": "Decline the request",

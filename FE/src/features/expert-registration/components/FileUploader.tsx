@@ -24,6 +24,8 @@ export interface FileUploaderProps {
   files: EvidenceFile[]
   /** Submitted applications are read-only. */
   disabled?: boolean
+  /** Keep the upload surface mounted during an in-flight action. */
+  keepVisibleWhenDisabled?: boolean
   /** Files used across the whole application and the current limit */
   quota?: UploadQuota
   onFilesSelected: (files: FileList | null) => void
@@ -38,6 +40,7 @@ export function FileUploader({
   error,
   files,
   disabled = false,
+  keepVisibleWhenDisabled = false,
   quota,
   onFilesSelected,
   onRemoveFile,
@@ -87,7 +90,7 @@ export function FileUploader({
     e.preventDefault()
     dragDepth.current = 0
     setDragging(false)
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+    if (!disabled && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       onFilesSelected(e.dataTransfer.files)
     }
   }
@@ -110,13 +113,15 @@ export function FileUploader({
           </span>
         </div>
       )}
-      {!disabled && !full && (
+      {(!disabled || keepVisibleWhenDisabled) && !full && (
         <label
           className={`expert-file-dropzone ${error ? 'expert-file-dropzone--invalid' : ''}`}
           data-dragging={dragging}
+          aria-busy={disabled && keepVisibleWhenDisabled}
+          aria-disabled={disabled}
           onDragEnter={(e) => {
             e.preventDefault()
-            if (!Array.from(e.dataTransfer.types).includes('Files')) return
+            if (disabled || !Array.from(e.dataTransfer.types).includes('Files')) return
             dragDepth.current += 1
             setDragging(true)
           }}
@@ -152,6 +157,7 @@ export function FileUploader({
                     ? t(criterionKey(id)!)
                     : id),
             })}
+            disabled={disabled}
             type="file"
             accept=".pdf,.jpg,.jpeg,.png"
             multiple

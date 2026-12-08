@@ -1,3 +1,5 @@
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
+import { useTableSort } from '@/hooks/useTableSort'
 import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { MyRefundsSection } from '@/features/payouts/components/MyRefundsSection'
@@ -39,7 +41,13 @@ export default function WalletPage() {
   // The API returns the latest movements in one go; show them a page at a time
   const [ledgerPage, setLedgerPage] = useState(1)
   const [ledgerSize, setLedgerSize] = useState(10)
-  const ledgerRows = ledger.slice(
+  const sorting = useTableSort(ledger, {
+    date: (entry) => entry.createdAt,
+    entry: (entry) => t(`wallet.types.${entry.entryType}`),
+    amount: (entry) => entry.amount,
+    balance: (entry) => entry.balanceAfter,
+  })
+  const ledgerRows = sorting.rows.slice(
     (ledgerPage - 1) * ledgerSize,
     ledgerPage * ledgerSize
   )
@@ -199,16 +207,10 @@ export default function WalletPage() {
               <table className="w-full text-sm sm:min-w-[36rem]">
                 <thead className="bg-sunken text-fg-muted text-left">
                   <tr className="[&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap">
-                    <th scope="col" className="max-sm:hidden">
-                      {t('wallet.ledgerCols.date')}
-                    </th>
-                    <th scope="col">{t('wallet.ledgerCols.entry')}</th>
-                    <th scope="col" className="text-right">
-                      {t('wallet.ledgerCols.amount')}
-                    </th>
-                    <th scope="col" className="text-right">
-                      {t('wallet.ledgerCols.balance')}
-                    </th>
+                    <SortableTh column="date" sort={sorting.sort} onSort={(key) => { sorting.onSort(key); setLedgerPage(1) }} className="max-sm:hidden">{t('wallet.ledgerCols.date')}</SortableTh>
+                    <SortableTh column="entry" sort={sorting.sort} onSort={(key) => { sorting.onSort(key); setLedgerPage(1) }}>{t('wallet.ledgerCols.entry')}</SortableTh>
+                    <SortableTh column="amount" sort={sorting.sort} onSort={(key) => { sorting.onSort(key); setLedgerPage(1) }} className="text-right">{t('wallet.ledgerCols.amount')}</SortableTh>
+                    <SortableTh column="balance" sort={sorting.sort} onSort={(key) => { sorting.onSort(key); setLedgerPage(1) }} className="text-right">{t('wallet.ledgerCols.balance')}</SortableTh>
                   </tr>
                 </thead>
                 <tbody>
@@ -262,7 +264,7 @@ export default function WalletPage() {
             </div>
             {/* Below md the ledger reads as cards instead of a scrolling table */}
             <ul className="mt-4 space-y-3 md:hidden">
-              {ledger.map((e) => (
+              {ledgerRows.map((e) => (
                 <li
                   key={e.id}
                   className="border-border bg-paper flex justify-between gap-4 rounded-xl border p-4"
@@ -304,7 +306,7 @@ export default function WalletPage() {
               )}
             </ul>
             {ledger.length > ledgerSize && (
-              <div className="mt-3">
+              <div className="shared-table-footer">
                 <Pagination
                   page={ledgerPage}
                   pageSize={ledgerSize}

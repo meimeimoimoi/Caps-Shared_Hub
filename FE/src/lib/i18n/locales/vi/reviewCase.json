@@ -61,6 +61,7 @@
     "requested": "Gửi yêu cầu"
   },
   "countdown": {
+    "remaining": "Thời gian còn lại",
     "ms": "{{m}}:{{s}}",
     "hm": "{{h}} giờ {{m}} phút",
     "dh": "{{d}} ngày {{h}} giờ",
@@ -895,10 +896,12 @@
       },
       "request": "Yêu cầu của khách hàng",
       "responseDue": "Hạn phản hồi",
+      "decisionTitle": "Xử lý yêu cầu",
+      "payoutLabel": "Thực nhận khi hoàn tất",
       "decide": "Nhận hay từ chối yêu cầu",
       "accept": "Nhận hồ sơ",
       "decline": "Từ chối yêu cầu",
-      "declineEffect": "Case sẽ đóng ở trạng thái chuyên gia từ chối và khách hàng được hoàn toàn bộ phí. Từ chối trước khi nhận case không bị ghi nhận vi phạm.",
+      "declineEffect": "Khách hàng được hoàn toàn bộ phí khi bạn từ chối hồ sơ. Từ chối trước khi nhận không bị ghi nhận vi phạm.",
       "declineReason": "Lý do từ chối",
       "deliverTitle": "Bàn giao kết quả",
       "result": "Kết quả",

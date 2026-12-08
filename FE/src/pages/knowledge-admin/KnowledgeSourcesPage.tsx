@@ -1,3 +1,5 @@
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
+import { useTableSort } from '@/hooks/useTableSort'
 import {
   errorToast,
   type ToastContent,
@@ -67,9 +69,14 @@ export default function KnowledgeSourcesPage() {
             .join(' ')
         ).includes(needle))
   )
+  const sorting = useTableSort(runs, {
+    at: (run) => run.at,
+    trigger: (run) => run.trigger,
+    status: (run) => run.status,
+  })
   const paged = usePagination(
-    runs,
-    JSON.stringify([query.trim(), trigger, status])
+    sorting.rows,
+    JSON.stringify([query.trim(), trigger, status, sorting.sort])
   )
   const hasFilters = Boolean(query.trim() || trigger || status)
   const clearFilters = () => {
@@ -221,7 +228,7 @@ export default function KnowledgeSourcesPage() {
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="Tìm theo thời điểm, người chạy hoặc thông báo"
-                  className="border-fg-muted/30 hover:border-fg-muted/60 focus:border-accent rounded-control bg-paper focus-visible:ring-accent/20 h-11 w-full border pr-3 pl-10 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                  className="ui-search-input ui-list-search border-fg-muted/30 hover:border-fg-muted/60 focus:border-accent rounded-control bg-paper focus-visible:ring-accent/20 h-11 w-full border pr-3 pl-10 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
                 />
               </label>
               <CustomSelect
@@ -303,9 +310,9 @@ export default function KnowledgeSourcesPage() {
                   </colgroup>
                   <thead>
                     <tr className={headCls}>
-                      <th className="text-left">Thời điểm</th>
-                      <th className="text-left">Kiểu chạy</th>
-                      <th className="text-left">Kết quả</th>
+                      <SortableTh column="at" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Thời điểm</SortableTh>
+                      <SortableTh column="trigger" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Kiểu chạy</SortableTh>
+                      <SortableTh column="status" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Kết quả</SortableTh>
                       <th className="text-left">Thông báo</th>
                       <th className="bg-sunken sticky right-0 z-10">
                         <span className="sr-only">Thao tác</span>

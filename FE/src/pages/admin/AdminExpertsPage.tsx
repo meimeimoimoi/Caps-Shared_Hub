@@ -98,7 +98,7 @@ export default function AdminExpertsPage() {
             value={experts.query}
             onChange={(event) => experts.setQuery(event.target.value)}
             placeholder={t('admin:listUi.searchExpert')}
-            className="bg-paper border-border-subtle focus:border-fg-muted rounded-control h-11 w-full border pr-3 pl-10 text-sm outline-none"
+            className="ui-search-input ui-list-search bg-paper border-border-subtle focus:border-fg-muted rounded-control h-11 w-full border pr-3 pl-10 text-sm outline-none"
           />
         </label>
         <CustomSelect

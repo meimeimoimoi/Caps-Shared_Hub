@@ -222,7 +222,7 @@ export function AppHeader({
                   searchTrigger.current?.focus()
                 }
               }}
-              className="text-text-strong placeholder:text-text-muted w-full min-w-0 bg-transparent text-sm outline-none [&::-webkit-search-cancel-button]:hidden"
+              className="ui-search-input text-text-strong placeholder:text-text-muted w-full min-w-0 bg-transparent text-sm outline-none [&::-webkit-search-cancel-button]:hidden"
             />
             {search.value && (
               <button

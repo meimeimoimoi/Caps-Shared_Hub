@@ -13,10 +13,11 @@ interface Envelope<T> {
 /** The signed-in user's payouts, newest first, with paid and unsent totals */
 export async function getMyPayouts(
   page: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  sort?: import('@/lib/table-sort').TableSort
 ): Promise<MyPayoutPage> {
   const res = await api.get<Envelope<MyPayoutPage>>(BASE, {
-    params: { page, pageSize: MY_PAYOUT_PAGE_SIZE },
+    params: { page, pageSize: MY_PAYOUT_PAGE_SIZE, sortBy: sort?.key, sortDescending: sort?.direction !== 'asc' },
     signal,
   })
   return res.data

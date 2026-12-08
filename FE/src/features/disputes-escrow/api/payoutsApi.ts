@@ -72,6 +72,8 @@ export interface PayoutPage {
 
 /** Staff filters on the payout table; empty fields do not filter */
 export interface PayoutFilters {
+  sortBy?: string
+  sortDescending?: boolean
   status: string | null
   recipientUserId?: string
   /** Created on or after this day (YYYY-MM-DD, Vietnam time) */
@@ -103,6 +105,8 @@ export async function getPayouts(
     return { items: [], page, pageSize: PAYOUT_PAGE_SIZE, total: 0 }
   const res = await api.get<Envelope<PayoutPage>>(BASE, {
     params: {
+      sortBy: filters.sortBy,
+      sortDescending: filters.sortDescending,
       status: filters.status ?? undefined,
       page,
       pageSize: PAYOUT_PAGE_SIZE,

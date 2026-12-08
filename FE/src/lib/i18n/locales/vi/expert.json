@@ -1,8 +1,119 @@
 {
+  "bioUi": { "noActiveServices": "Chưa có dịch vụ đang nhận","editorTitle": "Thông tin hiển thị", "previewHelp": "Nội dung xem trước thay đổi theo thông tin bạn nhập. Nhấn Lưu hồ sơ để cập nhật hồ sơ công khai."},
+  "profileUi": { "accountHeading": "Thông tin tài khoản","title": "Hồ sơ của tôi", "restricted": "Chưa được cấp quyền", "namePlaceholder": "Nhập họ và tên hiển thị"},
+  "bankUi": { "numberPlaceholder": "Ví dụ: 1234567890", "holderPlaceholder": "Ví dụ: NGUYEN VAN AN", "removeTitle": "Xóa tài khoản nhận tiền?", "removing": "Đang xóa…","empty": "Chưa liên kết tài khoản ngân hàng", "help": "Tiền chi trả được chuyển vào tài khoản mặc định sau khi được xác minh.", "numberHelp": "Nhập số tài khoản ngân hàng gồm 6–19 chữ số.", "editNumber": "Nhập lại đầy đủ số tài khoản. Tài khoản hiện tại kết thúc bằng {{last4}}; thay đổi cần được xác minh lại.", "holderHelp": "Nhập đúng tên chủ tài khoản đã đăng ký tại ngân hàng.", "continue": "Tiếp tục"},
+  "incomeUi": { "empty": "Chưa có khoản chi trả","help": "Các khoản chi trả từ hồ sơ đã hoàn tất và tài khoản nhận tiền.", "paidHelp": "Tổng các khoản đã chi trả thành công.", "unsentHelp": "Tổng các khoản chưa chi trả, bao gồm đang chờ, đang xử lý và thất bại.", "count": "{{count}} khoản chi trả"},
+  "qualificationReview": { "evidenceTitle": "Minh chứng năng lực", "submitted": "Ngày nộp hồ sơ", "expected": "Dự kiến có kết quả trước" },
+  "qualificationFlow": {
+  "howTo": "Chuẩn bị hồ sơ xét duyệt",
+  "minimum": "Để gửi lần đầu, cần ít nhất một minh chứng được gắn với năng lực. Nút gửi còn phụ thuộc điều kiện do hệ thống xác nhận.",
+  "steps": {
+    "choose": "Chọn năng lực",
+    "attach": "Bổ sung minh chứng",
+    "send": "Kiểm tra và gửi xét duyệt"
+  },
+  "guide": {
+    "choose": "Chọn từng năng lực trong danh sách để xem hướng dẫn và minh chứng đã gắn.",
+    "attach": "Tải tệp hoặc dùng lại tài liệu từ đơn đăng ký. Lưu mô tả nếu có chỉnh sửa.",
+    "send": "Kiểm tra hồ sơ và điều kiện gửi ở cuối phần minh chứng, sau đó xác nhận gửi."
+  },
+  "submitTitle": "Gửi hồ sơ xét duyệt",
+  "coverageHelp": "Số năng lực có minh chứng chỉ phản ánh độ phủ hồ sơ, không phải kết quả đánh giá và không bắt buộc đủ 5 để gửi.",
+  "unsaved": "Bạn còn mô tả chưa lưu. Hãy lưu trước khi gửi hồ sơ.",
+  "newEvidence": "Còn năng lực cần minh chứng mới. Xem yêu cầu được đánh dấu phía trên.",
+  "missing": "Chưa đủ điều kiện gửi. Hãy gắn ít nhất một minh chứng với năng lực và kiểm tra yêu cầu hồ sơ.",
+  "ready": "Hồ sơ đủ điều kiện gửi xét duyệt.",
+  "openUnsaved": "Mở mô tả chưa lưu",
+  "confirmTitle": "Gửi hồ sơ năng lực?",
+  "lockNotice": "Minh chứng sẽ được khóa trong thời gian xét duyệt.",
+  "confirmBody": "Sau khi gửi, minh chứng được khóa trong thời gian đánh giá. Bạn chỉ bổ sung khi có yêu cầu từ người đánh giá.",
+  "evidenceCount": "Minh chứng đã gắn",
+  "sending": "Đang gửi…",
+  "confirmSend": "Xác nhận gửi xét duyệt"
+},
+  "pricingFlow": {
+  "progress": "Tiến trình mở dịch vụ",
+  "help": "Bạn cần được duyệt năng lực và phê duyệt cuối trước khi đặt giá. Giá đã lưu áp dụng ngay, không có bước duyệt giá riêng.",
+  "done": "Đã hoàn tất",
+  "current": "Bước {{current}}/{{total}}",
+  "steps": {
+    "application": "Đơn đăng ký",
+    "competency": "Năng lực dịch vụ",
+    "approval": "Phê duyệt cuối",
+    "price": "Đơn giá",
+    "availability": "Tiếp nhận yêu cầu"
+  },
+  "afterApproval": "Sau khi được phê duyệt, đặt đơn giá rồi bật nhận yêu cầu và thiết lập số hồ sơ có thể tiếp nhận.",
+  "actions": {
+    "complete": "Hoàn thiện năng lực dịch vụ",
+    "track": "Theo dõi năng lực dịch vụ",
+    "openApplication": "Mở đơn đăng ký",
+    "overview": "Về Tổng quan"
+  },
+  "preparing": {
+    "title": "Chưa gửi hồ sơ năng lực",
+    "body": "Đơn đăng ký của bạn đã đạt điều kiện. Hồ sơ năng lực của dịch vụ đang ở bước chuẩn bị nên chưa thể đặt đơn giá.",
+    "task": "Bổ sung minh chứng và gửi hồ sơ trong mục Năng lực dịch vụ để reviewer đánh giá."
+  },
+  "supplement": {
+    "title": "Cần bổ sung hồ sơ năng lực",
+    "body": "Reviewer yêu cầu bổ sung thông tin trước khi tiếp tục đánh giá.",
+    "task": "Mở Năng lực dịch vụ, đọc yêu cầu bổ sung và cập nhật minh chứng."
+  },
+  "review": {
+    "title": "Đang chờ đánh giá năng lực",
+    "body": "Hồ sơ năng lực đã được gửi và đang chờ reviewer đánh giá. Chưa thể đặt đơn giá ở bước này.",
+    "task": "Theo dõi kết quả đánh giá; bạn chỉ cần bổ sung khi có yêu cầu."
+  },
+  "approval": {
+    "title": "Chờ phê duyệt cuối",
+    "body": "Đánh giá năng lực đã đạt. Hồ sơ đang chờ System Admin phê duyệt cuối để mở dịch vụ.",
+    "task": "Theo dõi kết quả phê duyệt trong mục Năng lực dịch vụ."
+  },
+  "application": {
+    "title": "Cần hoàn tất đơn đăng ký",
+    "body": "Đơn đăng ký cần đạt điều kiện trước khi tiếp tục mở dịch vụ.",
+    "task": "Mở Đơn đăng ký để xem trạng thái và yêu cầu cần hoàn thiện."
+  },
+  "inactive": {
+    "title": "Tài khoản chưa hoạt động",
+    "body": "Cấu hình giá chỉ khả dụng khi tài khoản đang hoạt động.",
+    "task": "Kiểm tra trạng thái tài khoản trước khi tiếp tục cấu hình dịch vụ."
+  },
+  "suspended": {
+    "title": "Dịch vụ đang tạm dừng",
+    "body": "Quyền cung cấp dịch vụ đang bị tạm dừng nên bạn chưa thể cấu hình giá.",
+    "task": "Xem trạng thái và thông báo xử lý trong mục Năng lực dịch vụ."
+  },
+  "failed": {
+    "title": "Hồ sơ năng lực chưa đạt",
+    "body": "Hồ sơ chưa đạt yêu cầu chuyên môn nên chưa thể mở cấu hình giá.",
+    "task": "Xem kết quả, lý do và điều kiện đăng ký lại trong mục Năng lực dịch vụ."
+  },
+  "unregistered": {
+    "title": "Chưa đăng ký năng lực dịch vụ",
+    "body": "Bạn cần hoàn thành hồ sơ năng lực cho dịch vụ trước khi đặt đơn giá.",
+    "task": "Mở Năng lực dịch vụ để đăng ký và chuẩn bị minh chứng."
+  }
+},
+  "serviceList": {
+  "reviewAction": "Hồ sơ dịch vụ",
+  "count": "{{count}} dịch vụ",
+  "search": "Tìm theo tên dịch vụ…",
+  "booking": "Tiếp nhận yêu cầu",
+  "all": "Tất cả tình trạng tiếp nhận",
+  "name": "Dịch vụ",
+  "price": "Đơn giá",
+  "noMatch": "Không có dịch vụ khớp bộ lọc",
+  "pricingAction": "Đơn giá",
+  "availabilityAction": "Lịch tiếp nhận"
+},
+  "caseList": {"actions": "Thao tác","warning": "Cảnh báo","code": "Mã hồ sơ", "name": "Tên hồ sơ","count": "{{count}} hồ sơ","search": "Tìm theo mã, tên hồ sơ…", "service": "Dịch vụ", "allServices": "Tất cả dịch vụ", "allDeadlines": "Tất cả thời hạn"},
+  "casesHelp": "Tìm và lọc hồ sơ theo trạng thái, dịch vụ hoặc thời hạn. Hồ sơ quá hạn và sắp đến hạn cần bạn xử lý được ưu tiên trước.",
   "payouts": {
     "title": "Các khoản chi trả",
     "paid": "Đã nhận",
-    "unsent": "Chờ chuyển",
+    "unsent": "Chưa chi trả",
     "recordedOn": "Ngày ghi nhận",
     "case": "Hồ sơ",
     "account": "Tài khoản nhận",
@@ -666,7 +777,7 @@
     },
     "competencies": {
       "C1": "Kiến thức Thuế TNDN phù hợp phạm vi dịch vụ",
-      "C2": "Rà soát và hiệu chỉnh AI Draft",
+      "C2": "Rà soát và hiệu chỉnh bản nháp AI",
       "C3": "Rà soát thông tin và bằng chứng",
       "C4": "Phân tích và áp dụng quy định Thuế TNDN",
       "C5": "Xét đoán nghề nghiệp và kết luận xác minh"
@@ -687,7 +798,7 @@
     "supplementNote": "Giải thích thêm (không bắt buộc nếu đã tải tài liệu)",
     "supplementSubmit": "Gửi bổ sung",
     "supplemented": "Đã gửi bổ sung. Hồ sơ quay lại bước đánh giá năng lực.",
-    "historyTitle": "Lịch sử",
+    "historyTitle": "Lịch sử xét duyệt",
     "expectedBy": "Dự kiến có kết quả trước ngày {{date}}",
     "lockedHelp": "Hồ sơ đang được thẩm định nên chưa sửa được minh chứng. Bạn sửa được khi người đánh giá yêu cầu bổ sung.",
     "nextSteps": {
@@ -786,6 +897,9 @@
       "fromApplication": "Dùng tài liệu từ hồ sơ đăng ký ({{count}})",
       "description": "Mô tả ngắn (không bắt buộc)",
       "descriptionPlaceholder": "Minh chứng trên cho thấy bạn đã làm gì cho năng lực này",
+      "descriptionSaving": "Đang lưu…",
+      "descriptionSaved": "Đã lưu",
+      "descriptionUnsaved": "Chưa lưu",
       "saveDescription": "Lưu mô tả"
     }
   },

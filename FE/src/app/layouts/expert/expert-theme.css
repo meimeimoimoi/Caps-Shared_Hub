@@ -659,6 +659,33 @@
 .ep-case-action small { color: var(--ep-muted); font-size: 11px; }
 .ep-cases-footnote { margin-top: 16px; font-size: 12px; max-width: 70ch; }
 
+/* Client case list keeps table semantics and exposes every field on small screens. */
+.ep-client-cases .ep-status::before { content: none; }
+.ep-client-cases .ep-status { font-size: 12px; padding: 5px 9px; text-transform: none; letter-spacing: normal; }
+.ep-client-cases .ep-cases-table { table-layout: fixed; }
+.ep-client-cases .ep-cases-table th:first-child { width: 14%; }
+.ep-client-cases .ep-cases-table th:nth-child(2) { width: 27%; }
+.ep-client-cases .ep-cases-table th:nth-child(3) { width: 17%; }
+.ep-client-cases .ep-cases-table th:nth-child(4) { width: 20%; }
+.ep-client-cases .ep-cases-table th:nth-child(5) { width: 12%; }
+.ep-client-cases .ep-cases-table th:last-child { width: 10%; }
+.ep-client-cases .ep-cases-table th { padding-inline: 12px; font-size: 12px; text-transform: none; letter-spacing: normal; }
+.ep-client-cases .ep-cases-table td { padding: 18px 12px; overflow-wrap: anywhere; }
+.ep-client-cases .ep-cases-table tbody tr { cursor: pointer; }
+.ep-client-cases .ep-row-urgent td:first-child { box-shadow: none; }
+.ep-client-cases .ep-case-deadline time { font-size: 12px; }
+.ep-client-cases .ep-case-title { max-width: none; }
+@media (max-width: 900px) {
+  .ep-client-cases .ep-cases-table { min-width: 0; }
+  .ep-client-cases .ep-cases-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ep-client-cases .ep-cases-table tbody { display: block; }
+  .ep-client-cases .ep-cases-table tr { display: grid; grid-template-columns: minmax(0, 1fr); padding: 18px; border-bottom: 1px solid var(--ep-border); }
+  .ep-client-cases .ep-cases-table tr:last-child { border-bottom: 0; }
+  .ep-client-cases .ep-cases-table td { display: block; border: 0; padding: 8px 0; }
+  .ep-client-cases .ep-cases-table .ep-case-title { padding-top: 0; }
+  .ep-client-cases .ep-case-open { justify-self: end; padding-bottom: 0 !important; }
+}
+
 /* ---- Responsive ---- */
 @media (max-width: 1199px) {
   .ep-sidebar { width: 216px; }
@@ -1190,3 +1217,8 @@
     transition: none;
   }
 }
+
+/* Keep workflow badges distinct; lateness belongs to its warning column. */
+.ep-client-cases .ep-row-overdue { background: var(--ep-surface); }
+.ep-client-cases .ep-row-overdue:hover { background: var(--ep-surface-raised) !important; }
+.ep-client-cases .ep-row-overdue td:first-child { box-shadow: inset 2px 0 0 var(--ep-danger); }

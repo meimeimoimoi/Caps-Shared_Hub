@@ -29,6 +29,7 @@ import { WorkloadDistribution } from '../../features/expert-dashboard/components
 import type { QueueFilter } from '../../features/expert-dashboard/types'
 import { OverviewReadiness } from '../../features/expert-dashboard/components/OverviewReadiness'
 import { OverviewActivity } from '../../features/expert-dashboard/components/OverviewActivity'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { ApiError } from '@/lib/api-client'
 import { MotionStagger, useMotion } from '@/components/ui/motion'
 
@@ -77,17 +78,18 @@ export default function ExpertDashboardPage() {
   const workloadAvailable = model?.consistent && model.counts.status === 'available'
   const workloadMotion = useMotion<HTMLElement>({ preset: 'reveal', disabled: !workloadAvailable, replayKey: workloadAvailable ? 'loaded' : 'loading' })
   return (
-    <div className="eo-overview tabular-nums">
+    <div className="eo-overview mx-auto max-w-[1360px] tabular-nums [&_h1]:font-sans [&_h2]:font-sans [&_h3]:font-sans">
       <header className="eo-page-heading flex items-center justify-between gap-5 max-[720px]:flex-col max-[720px]:items-start max-[720px]:gap-4 [&_h1]:text-[30px] [&_h1]:[letter-spacing:-0.03em] max-[720px]:[&_h1]:text-[27px] [&_p]:mt-[7px] [&_p]:text-[var(--ep-muted)]">
         <div>
           <h1>{t('overview')}</h1>
         </div>
-        <div className="eo-page-actions flex items-center gap-3 max-[720px]:w-full max-[720px]:justify-end max-[720px]:gap-2">
+        <div className="eo-page-actions flex items-center gap-3 max-[720px]:w-full max-[720px]:justify-start max-[720px]:flex-wrap max-[720px]:gap-2">
           {model && <NotificationsPanel notifications={model.notifications} />}
           <button
-            className="eo-refresh inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg bg-[var(--ep-surface)] bg-none [padding:10px_16px] [font-family:inherit] text-[13px] font-semibold [border:1px_solid_var(--ep-border)] [&:hover:not(:disabled)]:[border-color:var(--ep-border)] [&:hover:not(:disabled)]:bg-[var(--ep-surface-raised)] [&:hover:not(:disabled)]:bg-none"
+            className="eo-refresh inline-flex min-w-[124px] min-h-[42px] items-center justify-center gap-2 rounded-lg bg-[var(--ep-surface)] bg-none [padding:10px_16px] [font-family:inherit] text-[13px] font-semibold [border:1px_solid_var(--ep-border)] [&:hover:not(:disabled)]:[border-color:var(--ep-border)] [&:hover:not(:disabled)]:bg-[var(--ep-surface-raised)] [&:hover:not(:disabled)]:bg-none"
             onClick={refresh}
             disabled={refreshing}
+            aria-busy={refreshing}
           >
             <RefreshCw
               size={16}
@@ -97,7 +99,7 @@ export default function ExpertDashboardPage() {
             {refreshing ? t('refreshingOverview') : t('refresh')}
           </button>
           <Link
-            className="eo-primary-link inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg [border-color:var(--ep-accent)] bg-[var(--ep-surface)] bg-none [padding:10px_16px] [font-family:inherit] text-[13px] font-semibold text-[white]! [background:var(--ep-accent)] [border:1px_solid_var(--ep-border)] [&:hover]:bg-[var(--ep-accent-hover)] [&:hover]:bg-none"
+            className="eo-primary-link inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg [border-color:var(--ep-accent)] bg-[var(--ep-surface)] bg-none [padding:10px_16px] [font-family:inherit] text-[13px] font-semibold text-[var(--ui-on-accent)]! [background:var(--ep-accent)] [border:1px_solid_var(--ep-border)] [&:hover]:bg-[var(--ep-accent-hover)] [&:hover]:bg-none"
             to="/expert/queue"
           >
             {t('workQueue')}
@@ -211,12 +213,17 @@ export default function ExpertDashboardPage() {
               aria-label={t('totalsAcrossAllActiveCases')}
             >
               <div className="eo-workload-caption flex justify-between gap-3 [padding:16px_24px_0] max-[720px]:flex-col max-[720px]:gap-[5px] max-[720px]:[padding:16px_18px_0] [&_>_span]:text-[12px] [&_>_span]:text-[var(--ep-muted)] [&_strong]:text-[13px]">
-                <strong>{t('acrossYourWorkload')}</strong>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base!">{t('acrossYourWorkload')}</h2>
+                  <HelpTip label={t('acrossYourWorkload')}>
+                    {display.demoCopy(model.counts.data.definition)}
+                  </HelpTip>
+                </div>
                 <span>
                   {isExpertDemo ? t('sampleTotals') : t('allActiveCases')}
                 </span>
               </div>
-              <div className="eo-workload-numbers grid grid-cols-[repeat(4,_minmax(0,_1fr))] [padding:20px_8px] max-[720px]:grid-cols-[1fr_1fr] max-[720px]:gap-y-6 [&_.eo-danger-stat_>_strong]:text-[var(--ep-danger)] [&_>_button]:flex [&_>_button]:flex-col [&_>_button]:items-start [&_>_button]:gap-2 [&_>_button]:border-0 [&_>_button]:[padding:0_24px] [&_>_button]:text-left [&_>_button]:text-[var(--ep-ink)] [&_>_button:disabled]:cursor-default [&_>_button]:[background:none] [&_>_button]:[border-right:1px_solid_var(--ep-border)] max-[1251px]:[&_>_button]:[padding:0_18px] [&_>_button_>_span]:text-[13px] [&_>_button_>_span]:text-[var(--ep-muted)] [&_>_button_>_strong]:text-[32px] [&_>_button_>_strong]:[line-height:1.1] [&_>_button_>_strong]:font-[650] [&_>_button_>_strong]:[letter-spacing:-0.02em] max-[720px]:[&_>_button_>_strong]:text-[28px] [&_>_button:hover_small]:text-[var(--ep-accent-text)] [&_>_button:hover_small]:underline [&_>_button:hover_small]:underline-offset-[3px] [&_>_button:last-child]:[border-right:0] max-[720px]:[&_>_button:nth-child(2)]:[border-right:0] [&_>_button[aria-pressed=true]_small]:text-[var(--ep-accent-text)] [&_>_button[aria-pressed=true]_small]:underline [&_>_button[aria-pressed=true]_small]:underline-offset-[3px] [&_small]:inline-flex [&_small]:items-center [&_small]:gap-[5px] [&_small]:text-[11px] [&_small]:text-[var(--ep-muted)]">
+              <div className="eo-workload-numbers grid grid-cols-2 gap-y-5 px-2 py-6 sm:grid-cols-4 [&_>button]:group [&_>button]:mx-2 [&_>button]:flex [&_>button]:min-h-28 [&_>button]:flex-col [&_>button]:items-start [&_>button]:gap-2 [&_>button]:rounded-lg [&_>button]:border-0 [&_>button]:bg-transparent [&_>button]:p-3 [&_>button]:text-left [&_>button]:text-[var(--ep-ink)] [&_>button:hover:not(:disabled)]:bg-[var(--ep-surface-raised)] [&_>button:disabled]:cursor-default [&_>button>span]:text-[13px] [&_>button>span]:text-[var(--ep-muted)] [&_>button>strong]:text-[32px] [&_>button>strong]:font-semibold [&_>button>strong]:leading-tight [&_small]:inline-flex [&_small]:items-center [&_small]:gap-1.5 [&_small]:text-xs [&_small]:text-[var(--ep-accent-text)] [&_.eo-danger-stat>strong]:text-[var(--ep-danger)]">
                 {(
                   [
                     {
@@ -276,16 +283,14 @@ export default function ExpertDashboardPage() {
                   </button>
                 ))}
               </div>
-              <p>{display.demoCopy(model.counts.data.definition)}</p>
             </section>
           )}
-          <MotionStagger className="eo-bottom-grid mt-6 grid grid-cols-[minmax(0,_2.15fr)_minmax(300px,_1fr)] items-start gap-6 max-[1251px]:grid-cols-[minmax(0,_1fr)_300px] max-[1251px]:gap-5 max-[1101px]:grid-cols-[minmax(0,_1fr)]">
+          <MotionStagger className="eo-bottom-grid mt-6 grid grid-cols-[minmax(0,_1.6fr)_minmax(340px,_1fr)] items-start gap-6 max-[1251px]:grid-cols-[minmax(0,_1fr)_300px] max-[1251px]:gap-5 max-[1101px]:grid-cols-[minmax(0,_1fr)]">
+            <div className="grid gap-6 max-[1251px]:gap-5">
             <OverviewActivity
               activity={model.activity}
               timezone={model.timezone}
             />
-            <div className="grid gap-6 max-[1251px]:gap-5">
-            <OverviewReadiness services={context.data?.services ?? []} />
             <ExpertPanel
               className="eo-quality"
               aria-labelledby="quality-heading"
@@ -293,7 +298,7 @@ export default function ExpertDashboardPage() {
               <ExpertPanelHeader>
                 <div>
                   <h2 id="quality-heading">{t('deliveryQuality')}</h2>
-                  {isExpertDemo && <p>{t('sampleMetrics')}</p>}
+                  {isExpertDemo && <span className="mt-2 inline-flex rounded-md bg-[var(--ep-warning-bg)] px-2 py-1 text-xs text-[var(--ep-warning)]">{t('sampleMetrics')}</span>}
                 </div>
                 <CheckCircle2 size={20} aria-hidden="true" />
               </ExpertPanelHeader>
@@ -309,7 +314,7 @@ export default function ExpertDashboardPage() {
                 />
               ) : (
                 <>
-                  <dl className="eo-quality-rows m-0 [padding:0_24px] [&_>_div]:flex [&_>_div]:items-center [&_>_div]:justify-between [&_>_div]:gap-4 [&_>_div]:[padding:15px_0] [&_>_div]:[border-top:1px_solid_var(--ep-border)] [&_dd]:m-0 [&_dd]:text-[18px] [&_dd]:font-semibold [&_dd_small]:ml-[5px] [&_dd_small]:text-[11px] [&_dd_small]:font-normal [&_dd_small]:text-[var(--ep-muted)] [&_dt]:flex [&_dt]:items-center [&_dt]:gap-[9px] [&_dt]:text-[12px] [&_dt]:text-[var(--ep-muted)]">
+                  <dl className="eo-quality-rows m-0 [padding:0_24px] [&_>_div]:flex [&_>_div]:items-center [&_>_div]:justify-between [&_>_div]:gap-4 [&_>_div]:[padding:15px_0] [&_>_div]:[border-top:1px_solid_var(--ep-border)] [&_dd]:m-0 [&_dd]:text-[18px] [&_dd]:font-semibold [&_dd_small]:ml-[5px] [&_dd_small]:text-[11px] [&_dd_small]:font-normal [&_dd_small]:text-[var(--ep-muted)] [&_dt]:flex [&_dt]:items-center [&_dt]:gap-[9px] [&_dt]:text-[13px] [&_dt]:text-[var(--ep-muted)]">
                     <div>
                       <dt>
                         <CheckCircle2 size={16} aria-hidden="true" />
@@ -389,6 +394,7 @@ export default function ExpertDashboardPage() {
               )}
             </ExpertPanel>
             </div>
+            <OverviewReadiness services={context.data?.services ?? []} />
           </MotionStagger>
           {(hasTrend || hasDistribution) && (
             <MotionStagger className="eo-analytics-grid mt-6 grid items-stretch gap-6 lg:grid-cols-[repeat(auto-fit,minmax(300px,1fr))] max-[1251px]:gap-5">

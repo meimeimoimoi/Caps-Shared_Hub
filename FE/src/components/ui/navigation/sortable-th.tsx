@@ -18,13 +18,13 @@ export function SortableTh({
   className = '',
 }: SortableThProps) {
   const { t } = useTranslation('common')
-  if (!sort || !onSort)
+  if (!onSort)
     return (
       <th scope="col" className={className}>
         {children}
       </th>
     )
-  const active = sort.key === column
+  const active = sort?.key === column
   const ascending = active && sort.direction === 'asc'
   const Icon = active ? (ascending ? ArrowUp : ArrowDown) : ArrowUpDown
   return (

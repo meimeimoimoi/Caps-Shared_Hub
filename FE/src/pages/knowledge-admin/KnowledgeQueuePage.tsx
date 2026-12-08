@@ -1,3 +1,4 @@
+import { useTableSort } from '@/hooks/useTableSort'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
@@ -65,9 +66,18 @@ export default function KnowledgeQueuePage() {
           ? document.parseWarnings > 0
           : document.parseWarnings === 0))
   )
+  const sorting = useTableSort(filteredRows, {
+    number: (document) => document.number,
+    title: (document) => document.title,
+    status: (document) => document.status ?? document.stage,
+    version: (document) => document.version?.no,
+    warnings: (document) => document.parseWarnings,
+    effectiveAt: (document) => document.effectiveAt,
+    queuedAt: (document) => document.queuedAt,
+  })
   const paged = usePagination(
-    filteredRows,
-    JSON.stringify([stage, queue.query.trim(), source, warnings])
+    sorting.rows,
+    JSON.stringify([stage, queue.query.trim(), source, warnings, sorting.sort])
   )
   const hasFilters = Boolean(queue.query.trim() || source || warnings)
   const clearFilters = () => {
@@ -178,7 +188,7 @@ export default function KnowledgeQueuePage() {
           {queue.isLoading
             ? 'Đang tải danh sách văn bản.'
             : `${filteredRows.length} văn bản${hasFilters ? ` khớp bộ lọc trên tổng số ${queue.total} văn bản` : ''}.`}{' '}
-          Danh sách được sắp xếp theo thời gian vào hàng đợi, cũ nhất trước.
+          Bấm tiêu đề cột để đổi thứ tự sắp xếp.
         </HelpTip>
       </div>
       <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -194,7 +204,7 @@ export default function KnowledgeQueuePage() {
             value={queue.query}
             onChange={(event) => queue.setQuery(event.target.value)}
             placeholder="Tìm theo tên hoặc số hiệu văn bản"
-            className="border-fg-muted/30 hover:border-fg-muted/60 focus:border-accent rounded-control bg-paper focus-visible:ring-accent/20 h-11 w-full border pr-3 pl-10 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            className="ui-search-input ui-list-search border-fg-muted/30 hover:border-fg-muted/60 focus:border-accent rounded-control bg-paper focus-visible:ring-accent/20 h-11 w-full border pr-3 pl-10 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
           />
         </label>
         <CustomSelect
@@ -233,6 +243,8 @@ export default function KnowledgeQueuePage() {
       </div>
       <DocumentsTable
         rows={paged.rows}
+        sort={sorting.sort}
+        onSort={sorting.onSort}
         queueView
         caption={false}
         // Collection includes all stages; show each document status.

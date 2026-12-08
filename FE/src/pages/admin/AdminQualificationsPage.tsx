@@ -100,7 +100,7 @@ export default function AdminQualificationsPage({
               onChange={(event) => setQuery(event.target.value)}
               aria-label={t('finalApproval.ui.search')}
               placeholder={t('finalApproval.ui.search')}
-              className="placeholder:text-fg-muted text-fg-strong w-full min-w-0 bg-transparent text-sm outline-none"
+              className="ui-search-input ui-list-search placeholder:text-fg-muted text-fg-strong w-full min-w-0 bg-transparent text-sm outline-none"
             />
           </label>
         )}

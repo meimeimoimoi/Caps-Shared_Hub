@@ -1,7 +1,7 @@
 import type { ExpertBio, ExpertBioInput } from '@/features/expert-bio/types'
-import { useState, type InputHTMLAttributes } from 'react'
+import { useDeferredValue, useMemo, useState, type InputHTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowUpRight, Save } from 'lucide-react'
+import { ArrowUpRight, Save, Loader2, Eye } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useExpertContext } from '@/features/expert-context'
 import { ExpertBioView } from '@/features/expert-bio/components/ExpertBioView'
@@ -37,7 +37,7 @@ export default function ExpertBioPage() {
         retry={() => void query.refetch()}
       />
     )
-  return <BioEditor saved={query.data} />
+  return <BioEditor key={query.data.expertId} saved={query.data} />
 }
 
 function BioEditor({ saved }: { saved: ExpertBio }) {
@@ -58,16 +58,16 @@ function BioEditor({ saved }: { saved: ExpertBio }) {
   )
   const update = (key: keyof typeof form, value: string) => {
     setForm((f) => ({ ...f, [key]: value }))
-    mutation.reset()
+    if (mutation.isSuccess || mutation.isError) mutation.reset()
   }
   const toggleField = (code: string) => {
     setExpertise((list) =>
       list.includes(code) ? list.filter((c) => c !== code) : [...list, code]
     )
-    mutation.reset()
+    if (mutation.isSuccess || mutation.isError) mutation.reset()
   }
 
-  const input: ExpertBioInput = {
+  const input = useMemo<ExpertBioInput>(() => ({
     headline: form.headline.trim(),
     location: form.location.trim(),
     yearsOfExperience: Number(form.years) || 0,
@@ -77,7 +77,9 @@ function BioEditor({ saved }: { saved: ExpertBio }) {
       .split('\n')
       .map((s) => s.trim())
       .filter(Boolean),
-  }
+  }), [form, expertise])
+  // Keep text inputs urgent; the larger read-only preview can catch up without blocking keystrokes.
+  const previewInput = useDeferredValue(input)
   const errors = {
     headline: !input.headline
       ? t('bio.errors.headlineRequired')
@@ -126,13 +128,13 @@ function BioEditor({ saved }: { saved: ExpertBio }) {
   }
 
   return (
-    <>
+    <div className="eb-page mx-auto w-full max-w-[1360px]">
       <PageHeader
         title={t('bio.title')}
         help={t('bio.subtitle')}
         actions={
           <Link
-            className="ep-button"
+            className="btn btn-secondary no-underline!"
             to={`/experts/${encodeURIComponent(saved.expertId)}`}
             target="_blank"
           >
@@ -141,28 +143,33 @@ function BioEditor({ saved }: { saved: ExpertBio }) {
           </Link>
         }
       />
-      <div className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+      <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <form
           noValidate
+          className="min-w-0 rounded-xl border border-border-subtle bg-paper p-5 sm:p-6"
           aria-busy={mutation.isPending}
           onSubmit={(e) => {
             e.preventDefault()
+            if (mutation.isPending) return
             setSubmitted(true)
             if (!Object.values(errors).some(Boolean)) mutation.mutate(input)
           }}
         >
+          <div className="mb-5 flex items-center gap-2"><h2 className="text-[17px] font-semibold">{t('bioUi.editorTitle')}</h2><HelpTip label={t('bioUi.editorTitle')}>{t('bio.subtitle')}</HelpTip></div>
           <fieldset
-            className="m-0 grid min-w-0 gap-6 border-0 p-0"
+            className="m-0 grid min-w-0 gap-5 border-0 p-0"
             disabled={mutation.isPending}
           >
             {field('headline', { maxLength: LIMITS.headline })}
-            {field('location', { autoComplete: 'address-level2' })}
-            {field('years', { readOnly: true })}
+            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,.65fr)]">
+              {field('location', { autoComplete: 'address-level2' })}
+              {field('years', { readOnly: true })}
+            </div>
             <div className="epr-field">
               <label htmlFor="bio-bio">{t('bio.fields.bio')}</label>
               <textarea
                 id="bio-bio"
-                rows={7}
+                rows={4}
                 maxLength={LIMITS.bio}
                 value={form.bio}
                 onChange={(e) => update('bio', e.target.value)}
@@ -186,14 +193,14 @@ function BioEditor({ saved }: { saved: ExpertBio }) {
               <legend className="font-semibold">
                 {t('bio.fields.expertise')}
               </legend>
-              <div className="mt-2 grid gap-x-4 sm:grid-cols-2">
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 {FIELD_CODES.map((code) => (
                   <label
                     key={code}
-                    className="flex min-h-11 cursor-pointer items-center gap-2.5"
+                    className={`flex min-h-11 cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-3 text-sm leading-relaxed transition-colors ${expertise.includes(code) ? 'border-accent/25 bg-accent-soft text-accent-text' : 'border-border-subtle text-fg-strong hover:bg-sunken'}`}
                   >
                     <input
-                      className="size-4 shrink-0 accent-[var(--ep-accent)]"
+                      className="mt-0.5 size-4 shrink-0 accent-accent"
                       type="checkbox"
                       checked={expertise.includes(code)}
                       onChange={() => toggleField(code)}
@@ -209,41 +216,33 @@ function BioEditor({ saved }: { saved: ExpertBio }) {
               </label>
               <textarea
                 id="bio-highlights"
-                rows={4}
+                rows={3}
                 value={form.highlights}
                 onChange={(e) => update('highlights', e.target.value)}
                 placeholder={t('bio.help.highlights')}
               />
             </div>
           </fieldset>
-          <div className="epr-form-actions">
+          <div className="mt-6 flex items-center justify-end border-t border-border-subtle pt-4">
             <button
-              className="ep-button ep-button-primary"
+              className="btn btn-primary min-w-36"
               type="submit"
               disabled={mutation.isPending}
             >
-              <Save size={16} aria-hidden="true" />
+              {mutation.isPending ? <Loader2 size={16} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <Save size={16} aria-hidden="true" />}
               {mutation.isPending ? t('bio.saving') : t('bio.save')}
             </button>
           </div>
-          <div className="epr-feedback" aria-live="polite">
-            {mutation.isSuccess && (
-              <p className="epr-success">{t('bio.saved')}</p>
-            )}
+          <div className="min-h-9 pt-2 text-sm" aria-live="polite">
+            {mutation.isSuccess && <p className="m-0! text-sm text-success!">{t('bio.saved')}</p>}
+            {mutation.isError && <p role="alert" className="m-0! text-sm text-danger!">{t('bio.saveFailed')}</p>}
           </div>
-          {mutation.isError && (
-            <p role="alert" className="epr-field-error">
-              {t('bio.saveFailed')}
-            </p>
-          )}
         </form>
-        <section aria-label={t('bio.preview')} className="lg:sticky lg:top-6">
-          <p className="mb-3 text-[12px] font-semibold tracking-wide text-[var(--ep-muted)] uppercase">
-            {t('bio.preview')}
-          </p>
-          <ExpertBioView bio={{ ...saved, ...input }} />
+        <section aria-label={t('bio.preview')} className="eb-preview min-w-0 xl:sticky xl:top-6">
+          <div className="mb-4 flex items-center gap-2"><Eye size={17} aria-hidden="true" className="text-accent-text" /><h2 className="text-[17px] font-semibold">{t('bio.preview')}</h2><HelpTip label={t('bio.preview')}>{t('bioUi.previewHelp')}</HelpTip></div>
+          <ExpertBioView bio={{ ...saved, ...previewInput }} preview />
         </section>
       </div>
-    </>
+    </div>
   )
 }

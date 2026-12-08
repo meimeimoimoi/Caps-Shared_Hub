@@ -119,7 +119,7 @@
   "profile": {
     "back": "Sàn chuyên gia",
     "loading": "Đang tải hồ sơ chuyên gia",
-    "notFound": "Hồ sơ này không còn trên Sàn",
+    "notFound": "Không tìm thấy hồ sơ chuyên gia",
     "unavailable": "Chưa tải được hồ sơ",
     "unavailableBody": "Kết nối đang gián đoạn nên chưa lấy được thông tin chuyên gia. Bạn thử lại sau giây lát.",
     "retry": "Thử lại",
@@ -158,7 +158,6 @@
     "notFoundBody": "Chuyên gia có thể đã tạm ẩn hồ sơ, hoặc đường dẫn không đúng. Bạn có thể chọn một chuyên gia khác đã được xác thực.",
     "missingCrumb": "Không tìm thấy",
     "failedCrumb": "Lỗi tải hồ sơ",
-    "missingCode": "Mã hồ sơ: {{id}}",
     "home": "Về trang chủ",
     "browse": "Về Sàn chuyên gia"
   },

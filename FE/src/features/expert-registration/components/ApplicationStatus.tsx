@@ -1,7 +1,7 @@
 import { Trans, useTranslation } from 'react-i18next'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Check, Clock3 } from 'lucide-react'
+import { ArrowRight, Check, Clock3, RefreshCw } from 'lucide-react'
 import { labels } from '../constants'
 import type { Stage } from '../types'
 import { SupplementForm, type SupplementFormProps } from './SupplementForm'
@@ -15,7 +15,8 @@ export interface EligibilityIssue {
 }
 
 export interface ApplicationStatusProps {
-  profileName: string
+  onRefresh: () => void
+  refreshing: boolean
   stage: Stage
   /** Service whose qualification is furthest along, once the expert is eligible */
   serviceName?: string
@@ -37,9 +38,7 @@ export interface ApplicationStatusProps {
   onRequestSupplement: () => void
 }
 
-const btnBase =
-  'cursor-pointer inline-flex items-center justify-center gap-2 min-h-11 px-[17px] py-[9px] border border-ex-btn-border rounded-md bg-surface text-ex-ink font-semibold transition-[background,border-color,opacity] duration-[var(--motion-feedback)] ease-in-out hover:bg-ex-btn-hover disabled:cursor-not-allowed disabled:opacity-55 motion-reduce:transition-none'
-const btnPrimary = `${btnBase} !bg-ex-accent !border-ex-accent !text-on-accent hover:!bg-ex-accent-hover`
+const btnPrimary = 'btn btn-primary no-underline'
 const noteCls =
   'px-[18px] py-4 bg-ex-note-bg rounded-[5px] my-5 text-sm [&>p:last-child]:mb-0'
 const mutedCls = 'text-[13px] text-ex-muted font-normal'
@@ -98,7 +97,8 @@ const stepBubbleActiveCls =
   'flex items-center justify-center w-6 h-6 border border-ex-accent rounded-full text-xs bg-ex-accent text-on-accent'
 
 export function ApplicationStatus({
-  profileName,
+  onRefresh,
+  refreshing,
   stage,
   eligibilityIssues = [],
   reapplyAt = null,
@@ -146,15 +146,12 @@ export function ApplicationStatus({
     <>
       <PageHeader
         className="expert-status-header"
-        title={t(labels[stage])}
+        title={t('portal.title')}
         help={
           stage === 'eligible' ? t('status.eligibleNext') : t('status.track')
         }
-        badge={
-          <span className="text-sm">
-            {t('dynamic.application', { name: profileName })}
-          </span>
-        }
+        badge={<span className={`inline-flex rounded-md px-2.5 py-1.5 text-xs font-semibold ${tone === 'danger' ? 'bg-danger-soft text-danger' : tone === 'success' ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning'}`}>{t(labels[stage])}</span>}
+        actions={<button type="button" onClick={onRefresh} disabled={refreshing || supplementFormProps.submitting} aria-busy={refreshing} className="btn btn-primary min-w-36"><RefreshCw size={16} aria-hidden="true" className={refreshing ? 'animate-spin motion-reduce:animate-none' : ''} />{t(refreshing ? 'portal.refreshing' : 'portal.refresh')}</button>}
       />
 
       <ol className="expert-status-timeline">
@@ -186,10 +183,6 @@ export function ApplicationStatus({
       <section
         className={`expert-status-action ${terminal ? 'is-terminal' : ''}`}
       >
-        <span className="expert-status-pill" data-tone={tone}>
-          <span className="expert-status-pill-dot" aria-hidden="true" />
-          {t(view.pill)}
-        </span>
         <h2>{t(view.title)}</h2>
         {supplement ? (
           <SupplementForm {...supplementFormProps} />
@@ -301,7 +294,7 @@ export function ApplicationStatus({
                     : t('status.finalDescription')}
             </p>
             {(stage === 'competency' || stage === 'final') && (
-              <Link to="/expert/qualifications" className={btnBase}>
+              <Link to="/expert/qualifications" className={btnPrimary}>
                 {t('status.viewQualifications')}
                 <ArrowRight size={16} />
               </Link>

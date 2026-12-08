@@ -1,3 +1,5 @@
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
+import { useTableSort } from '@/hooks/useTableSort'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { usePageTitle } from '@/hooks/usePageTitle'
@@ -104,7 +106,7 @@ export default function CasesPage() {
     a.localeCompare(b)
   )
   const needle = foldVietnamese(query.trim())
-  const shown = cases
+  const filteredCases = cases
     .filter(
       (c) =>
         match(filter, c) &&
@@ -113,6 +115,14 @@ export default function CasesPage() {
           foldVietnamese([c.title, c.expert.name].join(' ')).includes(needle))
     )
     .sort(compare[sort])
+  const sorting = useTableSort(filteredCases, {
+    title: (item) => item.title,
+    expert: (item) => item.expert.name,
+    status: (item) => item.status,
+    updated: updatedAt,
+    fee: (item) => item.amount,
+  })
+  const shown = sorting.rows
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState<number>(PAGE_SIZE_OPTIONS[0])
   // Clamp when the list shrinks (filter change, a case closing) so the pager never points past the end
@@ -222,7 +232,7 @@ export default function CasesPage() {
               value,
               label: t(`cases.sorts.${value}`),
             }))}
-            onChange={setSort}
+            onChange={(value) => { setSort(value); sorting.reset(); setPage(1) }}
             triggerLeading={
               <ArrowDownUp
                 size={14}
@@ -291,19 +301,11 @@ export default function CasesPage() {
             <table className="w-full text-sm md:min-w-[46rem]">
               <thead className="bg-sunken text-fg-muted text-left">
                 <tr className="[&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap">
-                  <th scope="col">{t('cases.cols.case')}</th>
-                  <th scope="col" className="max-md:hidden">
-                    {t('cases.cols.expert')}
-                  </th>
-                  <th scope="col" className="max-md:hidden">
-                    {t('cases.cols.status')}
-                  </th>
-                  <th scope="col" className="max-md:hidden">
-                    {t('cases.cols.updated')}
-                  </th>
-                  <th scope="col" className="text-right">
-                    {t('cases.cols.fee')}
-                  </th>
+                  <SortableTh column="title" sort={sorting.sort} onSort={(key) => { sorting.onSort(key); setPage(1) }}>{t('cases.cols.case')}</SortableTh>
+                  <SortableTh column="expert" sort={sorting.sort} onSort={(key) => { sorting.onSort(key); setPage(1) }} className="max-md:hidden">{t('cases.cols.expert')}</SortableTh>
+                  <SortableTh column="status" sort={sorting.sort} onSort={(key) => { sorting.onSort(key); setPage(1) }} className="max-md:hidden">{t('cases.cols.status')}</SortableTh>
+                  <SortableTh column="updated" sort={sorting.sort} onSort={(key) => { sorting.onSort(key); setPage(1) }} className="max-md:hidden">{t('cases.cols.updated')}</SortableTh>
+                  <SortableTh column="fee" sort={sorting.sort} onSort={(key) => { sorting.onSort(key); setPage(1) }} className="text-right">{t('cases.cols.fee')}</SortableTh>
                 </tr>
               </thead>
               <tbody>

@@ -1,3 +1,5 @@
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
+import { useTableSort } from '@/hooks/useTableSort'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight, Search, Upload } from 'lucide-react'
@@ -39,6 +41,12 @@ export default function KnowledgeTemplatesPage() {
         (tpl.code ?? '').toLowerCase().includes(needle))
   )
 
+  const sorting = useTableSort(rows, {
+    name: (template) => template.title,
+    version: (template) => template.versions[0]?.version,
+    status: (template) => TEMPLATE_STATUS[template.status].label,
+    published: (template) => template.versions[0]?.publishedAt,
+  })
   return (
     <KnowledgeLayout {...nav} section="templates" breadcrumb="Mẫu văn bản">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -72,7 +80,7 @@ export default function KnowledgeTemplatesPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Tìm theo tên hoặc mã mẫu"
-            className="border-fg-muted/30 hover:border-fg-muted/60 focus:border-accent rounded-control bg-paper h-11 w-full border pr-3 pl-9 text-sm transition-colors focus-visible:outline-none"
+            className="ui-search-input ui-list-search border-fg-muted/30 hover:border-fg-muted/60 focus:border-accent rounded-control bg-paper h-11 w-full border pr-3 pl-9 text-sm transition-colors focus-visible:outline-none"
           />
         </label>
         <CustomSelect
@@ -109,18 +117,18 @@ export default function KnowledgeTemplatesPage() {
         <table className="w-full min-w-200 text-sm">
           <thead>
             <tr className={headCls}>
-              <th className="text-left">Mẫu</th>
-              <th className="text-left">Phiên bản</th>
-              <th className="text-left">Trạng thái</th>
+              <SortableTh column="name" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Mẫu</SortableTh>
+              <SortableTh column="version" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Phiên bản</SortableTh>
+              <SortableTh column="status" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Trạng thái</SortableTh>
               <th className="text-right">Bản nháp đang dùng</th>
-              <th className="text-right">Phát hành</th>
+              <SortableTh column="published" sort={sorting.sort} onSort={sorting.onSort} className="text-right">Phát hành</SortableTh>
               <th className="w-12">
                 <span className="sr-only">Mở</span>
               </th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((tpl) => {
+            {sorting.rows.map((tpl) => {
               const cur = tpl.versions[0]
               return (
                 // The whole row opens the template: the title link stretches over it

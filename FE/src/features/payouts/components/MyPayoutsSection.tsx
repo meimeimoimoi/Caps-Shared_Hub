@@ -1,7 +1,9 @@
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle2, Clock, Wallet } from 'lucide-react'
+import { CheckCircle2, Clock } from 'lucide-react'
 import { useExpertPresentation } from '@/features/expert-dashboard/hooks/useExpertPresentation'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Pagination } from '@/components/ui/navigation/pagination'
 import { useMyPayouts } from '../hooks/useMyPayouts'
 import type { MyPayout } from '../types'
@@ -32,21 +34,21 @@ function payoutState(payout: MyPayout, now: number): PayoutState {
 }
 
 const pillClass: Record<PayoutState, string> = {
-  paid: 'ep-status-ready',
-  processing: 'ep-status-info',
-  failed: 'ep-status-danger',
-  accountNeeded: 'ep-status-danger',
-  held: 'ep-status-paused',
-  holding: 'ep-status-neutral',
-  due: 'ep-status-info',
-  waiting: 'ep-status-info',
-  needsVerifiedAccount: 'ep-status-paused',
+  paid: 'bg-success-soft text-success',
+  processing: 'bg-accent-soft text-accent-text',
+  failed: 'bg-danger-soft text-danger',
+  accountNeeded: 'bg-danger-soft text-danger',
+  held: 'bg-warning-soft text-warning',
+  holding: 'bg-sunken text-fg-muted',
+  due: 'bg-accent-soft text-accent-text',
+  waiting: 'bg-accent-soft text-accent-text',
+  needsVerifiedAccount: 'bg-warning-soft text-warning',
 }
 
 export function MyPayoutsSection() {
   const { t } = useTranslation('expert')
   const display = useExpertPresentation()
-  const { data, isLoading, error, page, setPage } = useMyPayouts()
+  const { data, isLoading, error, page, setPage, sort, onSort } = useMyPayouts()
   // Read once per mount: hold ends are whole days, so a stale clock within a visit is fine
   const [now] = useState(Date.now)
   // API times are full timestamps: show the Vietnam calendar day
@@ -58,8 +60,8 @@ export function MyPayoutsSection() {
     })
 
   const stats = [
-    { label: t('payouts.paid'), value: data?.paidAmount, icon: CheckCircle2 },
-    { label: t('payouts.unsent'), value: data?.unsentAmount, icon: Clock },
+    { label: t('payouts.paid'), value: data?.paidAmount, icon: CheckCircle2, help: t('incomeUi.paidHelp') },
+    { label: t('payouts.unsent'), value: data?.unsentAmount, icon: Clock, help: t('incomeUi.unsentHelp') },
   ]
 
   const rows = (data?.items ?? []).map((payout) => {
@@ -79,17 +81,17 @@ export function MyPayoutsSection() {
 
   return (
     <section aria-labelledby="my-payouts">
-      <div className="ep-services-overview">
-        <div className="ep-perf-grid grid-cols-1! sm:grid-cols-2!">
-          {stats.map((stat, i) => (
+      <div className="mb-6">
+        <div className="grid gap-4 sm:grid-cols-2">
+          {stats.map((stat) => (
             <div
               key={stat.label}
-              className={`ep-perf-card ${i === 0 ? 'ep-perf-highlight' : ''}`}
+              className="rounded-xl border border-border-subtle bg-paper p-5 sm:p-6"
             >
-              <div className="ep-perf-card-top">
-                <stat.icon size={16} aria-hidden="true" /> <span>{stat.label}</span>
+              <div className="flex items-center gap-2 text-sm font-medium text-fg-muted">
+                <stat.icon size={17} aria-hidden="true" className="text-accent-text" /> <span>{stat.label}</span><HelpTip label={stat.label}>{stat.help}</HelpTip>
               </div>
-              <div className="ep-perf-value tabular-nums">
+              <div className="mt-3 text-2xl font-semibold tracking-tight text-fg-strong tabular-nums sm:text-[28px]">
                 {stat.value == null ? '—' : display.money(stat.value)}
               </div>
             </div>
@@ -97,36 +99,34 @@ export function MyPayoutsSection() {
         </div>
       </div>
 
-      <div className="ep-cases-toolbar mt-8">
-        <h2 id="my-payouts" className="text-h3">
-          {t('payouts.title')}
-        </h2>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2"><h2 id="my-payouts" className="font-sans text-[17px]! font-semibold">{t('payouts.title')}</h2><HelpTip label={t('payouts.title')}>{t('payouts.empty')}</HelpTip></div>
+        {data && <span className="text-sm text-fg-muted tabular-nums">{t('incomeUi.count', { count: data.total })}</span>}
       </div>
 
       {rows.length === 0 ? (
-        <p
-          className="rounded-lg border border-[var(--ep-line)] bg-[var(--ep-surface)] p-4 text-sm"
+        <div
+          className="flex min-h-36 flex-col items-center justify-center gap-3 rounded-xl border border-border-subtle bg-paper px-5 py-6 text-center text-sm"
           role={error ? 'alert' : undefined}
         >
+          <span className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent-text"><Clock size={20} aria-hidden="true" /></span>
           {isLoading
             ? t('payouts.loading')
             : error
               ? t('payouts.loadFailed')
-              : t('payouts.empty')}
-        </p>
+              : t('incomeUi.empty')}
+        </div>
       ) : (
-        <>
+        <div className="shared-table-frame">
           {/* Table on wide screens */}
           <div className="ep-cases-table-wrapper max-md:hidden">
             <table className="ep-cases-table">
               <thead>
                 <tr>
-                  <th scope="col">{t('payouts.recordedOn')}</th>
+                  <SortableTh column="createdAt" sort={sort} onSort={onSort}>{t('payouts.recordedOn')}</SortableTh>
                   <th scope="col">{t('payouts.case')}</th>
                   <th scope="col">{t('payouts.account')}</th>
-                  <th scope="col" className="text-right">
-                    {t('amount')}
-                  </th>
+                  <SortableTh column="amount" sort={sort} onSort={onSort} className="text-right">{t('amount')}</SortableTh>
                   <th scope="col">{t('status')}</th>
                   <th scope="col">{t('payouts.paidOn')}</th>
                 </tr>
@@ -140,7 +140,7 @@ export function MyPayoutsSection() {
                       </time>
                     </td>
                     <td>
-                      <span className="ep-resource-id font-mono text-xs">
+                      <span className="font-medium text-sm whitespace-nowrap">
                         {row.payout.reviewCaseId ? caseCode(row.payout.reviewCaseId) : '—'}
                       </span>
                     </td>
@@ -166,7 +166,7 @@ export function MyPayoutsSection() {
                 className="rounded-lg border border-[var(--ep-line)] bg-[var(--ep-surface)] p-4"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <span className="text-sm">{row.account}</span>
+                  <div className="min-w-0"><span className="text-sm font-semibold">{row.payout.reviewCaseId ? caseCode(row.payout.reviewCaseId) : '—'}</span><div className="mt-1 text-xs text-fg-muted break-words">{row.account}</div></div>
                   <span className="text-sm font-semibold whitespace-nowrap tabular-nums">
                     {display.money(row.payout.amount)}
                   </span>
@@ -189,7 +189,7 @@ export function MyPayoutsSection() {
               onPageChange={setPage}
             />
           )}
-        </>
+        </div>
       )}
     </section>
   )
@@ -197,14 +197,7 @@ export function MyPayoutsSection() {
 
 function StatusPill({ state, text }: { state: PayoutState; text: string }) {
   return (
-    <span className={`ep-status ${pillClass[state]}`}>
-      {state === 'paid' ? (
-        <CheckCircle2 size={12} aria-hidden="true" />
-      ) : state === 'processing' ? (
-        <Wallet size={12} aria-hidden="true" />
-      ) : (
-        <Clock size={12} aria-hidden="true" />
-      )}
+    <span className={`inline-flex rounded-md px-2.5 py-1 text-xs font-semibold ${pillClass[state]}`}>
       {text}
     </span>
   )

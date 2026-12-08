@@ -134,6 +134,8 @@ test('payouts send the status filter only when one is chosen', async () => {
   await getPayouts(
     {
       status: 'PENDING',
+      sortBy: 'amount',
+      sortDescending: false,
       recipientUserId: 'u1',
       fromDay: '2026-11-01',
       toDay: '2026-11-30',
@@ -143,6 +145,8 @@ test('payouts send the status filter only when one is chosen', async () => {
     2
   )
   const none = {
+    sortBy: undefined,
+    sortDescending: undefined,
     payoutType: undefined,
     recipientUserId: undefined,
     from: undefined,
@@ -157,6 +161,8 @@ test('payouts send the status filter only when one is chosen', async () => {
       page: 2,
       pageSize: 20,
       ...none,
+      sortBy: 'amount',
+      sortDescending: false,
       recipientUserId: 'u1',
       payoutType: 'USER_REFUND',
       // Vietnam days: the "to" day is included up to its midnight

@@ -102,7 +102,7 @@ export default function AdminLockedAccountsPage() {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder={t('listUi.searchUser')}
-            className="border-border-subtle focus:border-fg-muted bg-paper rounded-control h-11 w-full border pr-3 pl-10 text-sm outline-none"
+            className="ui-search-input ui-list-search border-border-subtle focus:border-fg-muted bg-paper rounded-control h-11 w-full border pr-3 pl-10 text-sm outline-none"
           />
         </label>
         <CustomSelect

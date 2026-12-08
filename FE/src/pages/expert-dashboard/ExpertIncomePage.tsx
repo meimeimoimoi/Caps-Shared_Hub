@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { isExpertDemo } from '@/lib/expert-data-source'
 import { useExpertPresentation } from '@/features/expert-dashboard/hooks/useExpertPresentation'
 import { BankAccountsSection } from '@/features/bank-accounts/components/BankAccountsSection'
@@ -17,6 +18,7 @@ import {
   CheckCircle2,
   Clock,
   DollarSign,
+  RefreshCw,
 } from 'lucide-react'
 
 type TransactionStatus = 'pending' | 'cleared' | 'withdrawn'
@@ -33,6 +35,9 @@ const PAGE_SIZE = 10
 
 export default function ExpertIncomePage() {
   const display = useExpertPresentation()
+  const client = useQueryClient()
+  const fetching = useIsFetching({ predicate: (query) => query.queryKey[0] === 'private' && query.queryKey.some((part) => part === 'payouts' || part === 'bank-accounts') })
+  const refreshIncome = () => client.invalidateQueries({ predicate: (query) => query.queryKey[0] === 'private' && query.queryKey.some((part) => part === 'payouts' || part === 'bank-accounts') })
   const { t } = useTranslation('expert')
   const [sort, setSort] = useState<TableSort>({ key: 'date', direction: 'desc' })
   const [page, setPage] = useState(0)
@@ -62,12 +67,12 @@ export default function ExpertIncomePage() {
 
   if (!isExpertDemo) {
     return (
-      <>
-        <PageHeader title={t('income')} className="mb-6" />
+      <div className="ei-page mx-auto max-w-[1360px]">
+        <PageHeader title={t('income')} help={t('incomeUi.help')} className="mb-6" actions={<button type="button" disabled={fetching > 0} aria-busy={fetching > 0} onClick={() => void refreshIncome()} className="btn btn-primary min-w-36"><RefreshCw size={16} aria-hidden="true" className={fetching ? 'animate-spin motion-reduce:animate-none' : ''} />{t(fetching ? 'refreshingOverview' : 'refresh')}</button>} />
         <MyPayoutsSection />
         {/* Experts need a verified bank account to be paid */}
         <BankAccountsSection ownerKind="EXPERT" />
-      </>
+      </div>
     )
   }
 
