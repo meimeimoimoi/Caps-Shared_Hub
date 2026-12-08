@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
 import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
+import { collectionErrorMessage } from '@/features/knowledgeAdmin-review-approval/utils/collectionError'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import {
   deleteCollectionDocument,
@@ -66,7 +67,7 @@ export default function KnowledgeCollectionDocumentPage() {
               onClick={() => setDeleting(true)}
               className="btn btn-press bg-danger text-paper"
             >
-              Xoá khỏi collection
+              Xóa khỏi dữ liệu AI
             </button>
           ) : undefined
         }
@@ -83,7 +84,9 @@ export default function KnowledgeCollectionDocumentPage() {
               {STORE_STATUS[doc.status] ?? doc.status}
             </Link>
           ) : (
-            <span className="text-danger font-semibold">Không có metadata</span>
+            <span className="text-danger font-semibold">
+              Chưa liên kết với kho
+            </span>
           )}
         </p>
       )}
@@ -93,12 +96,13 @@ export default function KnowledgeCollectionDocumentPage() {
           <p className="text-fg-muted p-4 text-sm">Đang tải…</p>
         ) : chunks.error ? (
           <p className="text-danger p-4 text-sm" role="alert">
-            Không đọc được chunk: {chunks.error.message}
+            Không tải được đoạn nội dung. {collectionErrorMessage(chunks.error)}
           </p>
         ) : (
           <>
             <div className="text-fg-muted px-4 py-3 text-sm">
-              <span className="num">{chunks.data?.length ?? 0}</span> chunk
+              <span className="num">{chunks.data?.length ?? 0}</span> đoạn nội
+              dung
             </div>
             <ol>
               {chunks.data?.map((c, i) => (
@@ -131,7 +135,7 @@ export default function KnowledgeCollectionDocumentPage() {
                 queryKey: knowledgeKeys.collection(),
               })
               navigate('/knowledge/collection', {
-                state: { toast: `Đã xoá ${label} (${vectors} vector)` },
+                state: { toast: `Đã xoá ${label} (${vectors} mục dữ liệu)` },
               })
             })
           }

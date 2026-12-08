@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { cn } from '@/lib/utils'
 import { LogOut } from 'lucide-react'
 import { useTheme } from '@/hooks/useTheme'
 import type { ThemePreference } from '@/lib/theme'
@@ -50,17 +51,34 @@ export function AccountSettings({ role }: { role: AccountRole }) {
 
   // Clients change language and sign out from the header menu, so their page keeps only profile and password
   const sideCards = role !== 'client'
+  const knowledge = role === 'knowledge'
   const isAdmin = role === 'admin'
   const cardClass = isAdmin
     ? 'bg-paper border-border-subtle min-w-0 rounded-sm border p-5 shadow-sm md:p-6'
-    : sectionClass
-  const titleClass = isAdmin ? 'text-fg-strong font-serif text-xl font-semibold' : headingClass
+    : knowledge ? 'paper min-w-0 p-5 md:p-6' : sectionClass
+  const titleClass = isAdmin
+    ? 'text-fg-strong font-serif text-xl font-semibold'
+    : knowledge ? 'text-h3' : headingClass
 
   return (
     // Without side cards the title and cards share one narrow column, so they line up
-    <div className={isAdmin ? 'min-w-0' : sideCards ? 'mx-auto max-w-6xl' : 'mx-auto max-w-3xl'}>
-      <header className="mb-6 flex items-center gap-3 md:mb-8">
-        <h1 className={isAdmin ? 'text-h1 text-fg-strong' : 'text-fg-strong font-sans text-2xl font-semibold tracking-tight'}>
+    <div
+      className={cn(
+        isAdmin ? 'min-w-0' : sideCards ? 'mx-auto max-w-6xl' : 'mx-auto max-w-3xl',
+        knowledge &&
+          '[&_input]:border-border-subtle [&_input:focus]:border-fg-muted [&_input:focus-visible]:border-fg-muted [&_button[role=combobox]]:border-border-subtle w-full max-w-none [&_button.btn]:min-h-11 [&_input]:h-12'
+      )}
+    >
+      <header className={cn("mb-6 flex items-center gap-2", isAdmin && "gap-3 md:mb-8")}>
+        <h1
+          className={
+            isAdmin
+              ? 'text-h1 text-fg-strong'
+              : knowledge
+              ? 'text-h1'
+              : 'text-fg-strong font-sans text-2xl font-semibold tracking-tight'
+          }
+        >
           {t('accountSettings.title')}
         </h1>
         <HelpTip label={t('accountSettings.title')}>
@@ -73,6 +91,8 @@ export function AccountSettings({ role }: { role: AccountRole }) {
           sideCards
             ? isAdmin
               ? 'grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start'
+              : knowledge
+              ? 'grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]'
               : 'grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:items-start'
             : ''
         }
@@ -143,7 +163,7 @@ export function AccountSettings({ role }: { role: AccountRole }) {
                   {t('accountSettings.preferencesHint')}
                 </HelpTip>
               </div>
-              {/* Wrap preference controls when the sidebar becomes narrow. */}
+              {/* Preferences wrap when the side column has limited width. */}
               <div className="divide-border-subtle mt-2 divide-y [&>div]:flex [&>div]:flex-wrap [&>div]:items-center [&>div]:justify-between [&>div]:gap-3">
                 <Row label={t('accountSettings.language')}>
                   <LanguageSwitcher />
@@ -151,24 +171,21 @@ export function AccountSettings({ role }: { role: AccountRole }) {
                 <Row label={t('accountSettings.theme')}>
                   <CustomSelect
                     label={t('accountSettings.theme')}
-                    floating
                     value={preference}
                     options={themeOptions}
                     onChange={setPreference}
                     className="relative text-sm [&>span]:sr-only"
-                    // Match the language selector width.
+                    // Match the language control width.
                     triggerClassName="!w-36"
                     menuClassName="!w-44 !rounded-xl !p-1.5"
+                    floating
                   />
                 </Row>
               </div>
             </section>
 
             {account.logout && (
-              <section
-                className={cardClass}
-                aria-labelledby="account-session"
-              >
+              <section className={cardClass} aria-labelledby="account-session">
                 <div className="flex items-center gap-2">
                   <h2 id="account-session" className={titleClass}>
                     {t('accountSettings.session')}
@@ -181,7 +198,11 @@ export function AccountSettings({ role }: { role: AccountRole }) {
                   <button
                     type="button"
                     onClick={account.logout}
-                    className="btn btn-press btn-secondary"
+                    className={cn(
+                      'btn btn-press btn-secondary',
+                      knowledge &&
+                        'bg-danger-soft text-danger hover:bg-danger-soft/80 w-full border-transparent'
+                    )}
                   >
                     <LogOut size={16} aria-hidden="true" />
                     {t('accountSettings.signOut')}

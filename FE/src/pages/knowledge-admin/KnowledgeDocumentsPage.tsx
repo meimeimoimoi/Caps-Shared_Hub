@@ -1,4 +1,4 @@
-import { Search, Upload } from 'lucide-react'
+import { FilterX, Search, Upload } from 'lucide-react'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
 import { useState } from 'react'
@@ -92,9 +92,11 @@ export default function KnowledgeDocumentsPage() {
               docs.setQuery('')
               docs.setStatus(null)
             }}
-            className="btn btn-secondary"
+            aria-label="Xóa bộ lọc"
+            title="Xóa bộ lọc"
+            className="text-fg-muted hover:text-accent-text hover:bg-accent-soft focus-visible:outline-accent rounded-control inline-flex size-11 shrink-0 items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            Xóa bộ lọc
+            <FilterX size={19} aria-hidden="true" />
           </button>
         )}
       </div>
@@ -110,15 +112,23 @@ export default function KnowledgeDocumentsPage() {
         empty={
           docs.error?.message ?? (
             <EmptyState
-              title={t(q && total > 0 ? 'empty.search' : 'empty.documents')}
+              appearance="accent"
+              title={
+                q || docs.status
+                  ? 'Không có văn bản phù hợp với bộ lọc'
+                  : t('empty.documents')
+              }
               actions={
-                q && total > 0 ? (
+                q || docs.status ? (
                   <button
                     type="button"
-                    onClick={() => docs.setQuery('')}
+                    onClick={() => {
+                      docs.setQuery('')
+                      docs.setStatus(null)
+                    }}
                     className="btn btn-secondary"
                   >
-                    {t('actions.clearSearch')}
+                    Xóa bộ lọc
                   </button>
                 ) : (
                   <Link

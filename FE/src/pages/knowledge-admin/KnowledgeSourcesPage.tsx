@@ -6,9 +6,10 @@ import {
 } from '@/components/ui/feedback/toast-content'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import {
+  FilterX,
   CalendarClock,
   Hand,
   ArrowRight,
@@ -18,6 +19,7 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
+import { activateTableRow } from '@/components/ui/navigation/row-navigation'
 import { Pagination } from '@/components/ui/navigation/pagination'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { usePagination } from '@/hooks/usePagination'
@@ -51,6 +53,7 @@ const triggerIcon = { MANUAL: Hand, SCHEDULED: CalendarClock } as const
 export default function KnowledgeSourcesPage() {
   const { t } = useTranslation('knowledge')
   const nav = useKnowledgeNav()
+  const navigate = useNavigate()
   const collection = useCollection()
   const keywords = useKeywordSet()
   const { data } = collection
@@ -262,9 +265,11 @@ export default function KnowledgeSourcesPage() {
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="btn btn-secondary"
+                  aria-label="Xóa bộ lọc"
+                  title="Xóa bộ lọc"
+                  className="text-fg-muted hover:text-accent-text hover:bg-accent-soft focus-visible:outline-accent rounded-control inline-flex size-11 shrink-0 items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
-                  Xóa bộ lọc
+                  <FilterX size={19} aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -272,6 +277,7 @@ export default function KnowledgeSourcesPage() {
               {runs.length === 0 ? (
                 <div className="p-5">
                   <EmptyState
+                    appearance="accent"
                     title={
                       hasFilters
                         ? 'Không có lượt thu thập phù hợp'
@@ -314,14 +320,23 @@ export default function KnowledgeSourcesPage() {
                       <SortableTh column="trigger" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Kiểu chạy</SortableTh>
                       <SortableTh column="status" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Kết quả</SortableTh>
                       <th className="text-left">Thông báo</th>
-                      <th className="bg-sunken sticky right-0 z-10">
-                        <span className="sr-only">Thao tác</span>
+                      <th className="bg-sunken sticky right-0 z-10 text-right">
+                        Thao tác
                       </th>
                     </tr>
                   </thead>
                   <tbody>
                     {paged.rows.map((run) => (
-                      <tr key={run.id ?? run.at} className={rowCls}>
+                      <tr
+                        key={run.id ?? run.at}
+                        onClick={(event) => {
+                          if (run.id)
+                            activateTableRow(event, () =>
+                              navigate(`/knowledge/sources/runs/${run.id}`)
+                            )
+                        }}
+                        className={`group ${rowCls} ${run.id ? 'focus-within:bg-sunken/60 cursor-pointer' : ''}`}
+                      >
                         <td className="num text-fg-strong font-medium">
                           {formatDateTime(run.at)}
                         </td>
@@ -333,16 +348,9 @@ export default function KnowledgeSourcesPage() {
                         </td>
                         <td className="break-words">
                           {run.status === 'FAILED' ? (
-                            <div className="flex items-start gap-1">
-                              <p className="text-fg-muted line-clamp-2">
-                                {run.note || 'Chưa có thông tin lỗi.'}
-                              </p>
-                              {run.note && (
-                                <HelpTip label="Chi tiết lỗi thu thập">
-                                  {run.note}
-                                </HelpTip>
-                              )}
-                            </div>
+                            <p className="text-fg-muted line-clamp-2">
+                              {run.note || 'Chưa có thông tin lỗi.'}
+                            </p>
                           ) : run.errors > 0 ? (
                             <span className="text-warning inline-flex items-center gap-1.5">
                               <TriangleAlert
@@ -360,7 +368,7 @@ export default function KnowledgeSourcesPage() {
                             </span>
                           )}
                         </td>
-                        <td className="bg-paper sticky right-0 z-10 text-right whitespace-nowrap">
+                        <td className="bg-paper sticky right-0 z-10 text-right whitespace-nowrap transition-colors group-focus-within:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))] group-hover:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))]">
                           {run.id && (
                             <Link
                               to={`/knowledge/sources/runs/${run.id}`}
