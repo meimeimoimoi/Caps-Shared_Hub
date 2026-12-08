@@ -1,3 +1,6 @@
+import { hasAnyPermission, Permission, useAuthStore } from '@/features/auth'
+import { getUsers } from '@/features/user-management/api/usersApi'
+import { usersKeys } from '@/features/user-management/api/queryKeys'
 import { useState } from 'react'
 import {
   keepPreviousData,
@@ -17,6 +20,12 @@ const all = ['private', 'admin', 'disputes-escrow', 'bank-review'] as const
 /** One owner's bank accounts, waiting for staff review first, one page at a time; experts come with their registered names */
 export function useBankReview(owner: BankAccountOwner) {
   const qc = useQueryClient()
+  const user = useAuthStore((state) => state.user)
+  const users = useQuery({
+    queryKey: usersKeys.all,
+    queryFn: ({ signal }) => getUsers(signal),
+    enabled: hasAnyPermission(user, [Permission.UserManage]),
+  })
   const [status, setStatusState] = useState<string | null>('UNVERIFIED')
   const [page, setPage] = useState(1)
   const query = useQuery({
@@ -37,6 +46,7 @@ export function useBankReview(owner: BankAccountOwner) {
   return {
     ...query,
     names: names.data,
+    users: users.data,
     status,
     setStatus: (s: string | null) => {
       setStatusState(s)

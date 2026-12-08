@@ -14,7 +14,7 @@ import {
   type SidebarGroup,
 } from '@/components/ui/layout/app-sidebar'
 import { useTranslation } from 'react-i18next'
-import { useCapabilities, type Capability } from '@/features/expert-context'
+import { useCapabilities, useExpertContext, type Capability } from '@/features/expert-context'
 import { useExpertDashboard } from '@/features/expert-dashboard/hooks/useExpertDashboard'
 import { useWorkspaceHome } from '@/features/auth/hooks/useWorkspaceHome'
 import { EXPERT_SECTIONS } from './ExpertSectionTabs'
@@ -31,6 +31,8 @@ export function ExpertSidebar({
   const { t } = useTranslation('navigation')
   const { pathname } = useLocation()
   const { has } = useCapabilities()
+  const service = useExpertContext().data?.services[0]
+  const pricingPath = service ? `/expert/services/${encodeURIComponent(service.serviceId)}/pricing` : '/expert/services'
   // Applicants use their customer account here; until approved they still belong to the client app
   const { customer } = useWorkspaceHome()
   // Counts like the admin sidebar; a new notification refetches the dashboard, so they stay current
@@ -91,9 +93,8 @@ export function ExpertSidebar({
           <LayoutDashboard size={18} />,
           'cases.work'
         ),
-        // Opens on the requests to accept when there are any, otherwise on the work in progress
         item(
-          waiting > 0 ? '/expert/queue' : '/expert/active',
+          '/expert/cases',
           t('clientCases'),
           <Inbox size={18} />,
           'cases.work',
@@ -108,12 +109,13 @@ export function ExpertSidebar({
       label: t('expertServiceOperations'),
       items: [
         item(
-          '/expert/services',
+          pricingPath,
           t('servicesArea'),
           <Briefcase size={18} />,
           'services.manage',
           0,
-          serviceTabs
+          serviceTabs,
+          '/expert/services'
         ),
         item(
           '/expert/income',

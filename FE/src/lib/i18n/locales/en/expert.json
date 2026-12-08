@@ -1,4 +1,115 @@
 {
+  "bioUi": { "noActiveServices": "No active services yet","editorTitle": "Public information", "previewHelp": "The preview reflects your edits. Save your profile to update the public information."},
+  "profileUi": { "accountHeading": "Account information","title": "My profile", "restricted": "Access restricted", "namePlaceholder": "Enter your display name"},
+  "bankUi": { "numberPlaceholder": "Example: 1234567890", "holderPlaceholder": "Example: NGUYEN VAN AN", "removeTitle": "Remove receiving account?", "removing": "Removing…","empty": "No bank account linked", "help": "Payouts go to the default account after verification.", "numberHelp": "Enter a bank account number with 6–19 digits.", "editNumber": "Re-enter the complete account number. The current account ends in {{last4}}; changes require verification again.", "holderHelp": "Enter the account holder name registered with the bank.", "continue": "Continue"},
+  "incomeUi": { "empty": "No payouts yet","help": "Payouts from completed cases and your receiving accounts.", "paidHelp": "Total successfully paid payouts.", "unsentHelp": "Total unpaid payouts, including pending, processing and failed transfers.", "count": "{{count}} payouts"},
+  "qualificationReview": { "evidenceTitle": "Competency evidence", "submitted": "Submitted at", "expected": "Result expected before" },
+  "qualificationFlow": {
+  "howTo": "Prepare your qualification",
+  "minimum": "The initial submission needs at least one evidence item tied to a competency. Submission also depends on the server-confirmed conditions.",
+  "steps": {
+    "choose": "Choose a competency",
+    "attach": "Add evidence",
+    "send": "Review and submit"
+  },
+  "guide": {
+    "choose": "Choose a competency to view guidance and its evidence.",
+    "attach": "Upload a file, add a link or reuse application files. Save any description changes.",
+    "send": "Check the submission conditions below the evidence editor, then confirm submission."
+  },
+  "submitTitle": "Submit for review",
+  "coverageHelp": "Coverage measures evidence distribution, not review results. All five competencies are not required to submit.",
+  "unsaved": "Save your description changes before submitting.",
+  "newEvidence": "Some competencies still require new evidence. Check the highlighted requirements above.",
+  "missing": "Submission is not available yet. Tie at least one evidence item to a competency and check the application requirements.",
+  "ready": "Your qualification can be submitted for review.",
+  "openUnsaved": "Open unsaved description",
+  "confirmTitle": "Submit qualification?",
+  "lockNotice": "Evidence will be locked during review.",
+  "confirmBody": "Evidence is locked during review after submission. Further evidence can be added when the reviewer requests it.",
+  "evidenceCount": "Linked evidence items",
+  "sending": "Submitting…",
+  "confirmSend": "Confirm submission"
+},
+  "pricingFlow": {
+  "progress": "Service activation progress",
+  "help": "Qualification and final approval are required before pricing. Saved prices apply immediately without a separate price approval.",
+  "done": "Completed",
+  "current": "Step {{current}}/{{total}}",
+  "steps": {
+    "application": "Application",
+    "competency": "Service qualification",
+    "approval": "Final approval",
+    "price": "Pricing",
+    "availability": "Accept requests"
+  },
+  "afterApproval": "After approval, set your price, enable requests and configure case capacity.",
+  "actions": {
+    "complete": "Complete service qualification",
+    "track": "Track service qualification",
+    "openApplication": "Open application",
+    "overview": "Back to overview"
+  },
+  "preparing": {
+    "title": "Qualification not submitted",
+    "body": "Your application is eligible. Service qualification is still being prepared, so pricing is unavailable.",
+    "task": "Add evidence and submit the qualification for review."
+  },
+  "supplement": {
+    "title": "More evidence required",
+    "body": "The reviewer has requested additional information.",
+    "task": "Open qualification, read the request and update your evidence."
+  },
+  "review": {
+    "title": "Qualification under review",
+    "body": "Your qualification has been submitted and is awaiting review.",
+    "task": "Track the result and provide more information only when requested."
+  },
+  "approval": {
+    "title": "Awaiting final approval",
+    "body": "The qualification review passed. System Admin final approval is pending.",
+    "task": "Track final approval in service qualification."
+  },
+  "application": {
+    "title": "Complete your application",
+    "body": "Your application must be eligible before service activation.",
+    "task": "Open your application to check its status and required actions."
+  },
+  "inactive": {
+    "title": "Account is not active",
+    "body": "An active account is required to configure pricing.",
+    "task": "Check your account status before continuing."
+  },
+  "suspended": {
+    "title": "Service is suspended",
+    "body": "Service access is suspended and pricing is unavailable.",
+    "task": "Check the status and notices in service qualification."
+  },
+  "failed": {
+    "title": "Qualification did not pass",
+    "body": "The qualification did not meet the requirements.",
+    "task": "Read the decision and reapplication conditions in service qualification."
+  },
+  "unregistered": {
+    "title": "Service qualification not registered",
+    "body": "Complete service qualification before setting a price.",
+    "task": "Open service qualification to register and prepare evidence."
+  }
+},
+  "serviceList": {
+  "reviewAction": "Service review",
+  "count": "{{count}} services",
+  "search": "Search services…",
+  "booking": "Bookings",
+  "all": "All booking states",
+  "name": "Service",
+  "price": "Price",
+  "noMatch": "No services match your filters",
+  "pricingAction": "Pricing",
+  "availabilityAction": "Availability"
+},
+  "caseList": {"actions": "Actions","warning": "Alert","code": "Case code", "name": "Case name","count": "{{count}} cases","search": "Search case code or name…", "service": "Service", "allServices": "All services", "allDeadlines": "All deadlines"},
+  "casesHelp": "Search and filter cases by status, service or deadline. Overdue and due-soon cases requiring your action appear first.",
   "payouts": {
     "title": "Payouts",
     "paid": "Received",
@@ -689,7 +800,7 @@
     "supplementNote": "Explanation (optional if you uploaded files)",
     "supplementSubmit": "Send supplement",
     "supplemented": "Supplement sent. The qualification is back in competency review.",
-    "historyTitle": "History",
+    "historyTitle": "Review history",
     "expectedBy": "Result expected by {{date}}",
     "lockedHelp": "Your record is being assessed, so its evidence cannot be changed. You can change it when the reviewer asks for more information.",
     "nextSteps": {
@@ -788,6 +899,9 @@
       "fromApplication": "Use files from your application ({{count}})",
       "description": "Short description (optional)",
       "descriptionPlaceholder": "What the evidence shows you did for this competency",
+      "descriptionSaving": "Saving…",
+      "descriptionSaved": "Saved",
+      "descriptionUnsaved": "Unsaved",
       "saveDescription": "Save description"
     }
   },

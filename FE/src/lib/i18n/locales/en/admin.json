@@ -1,4 +1,25 @@
 {
+  "listUi": {
+    "searchUser": "Search name or email",
+    "noAccounts": "No accounts match these filters",
+    "actionFailed": "Could not complete this action. Please try again.",
+    "steps": {
+      "GATE_1": "Eligibility",
+      "GATE_2": "Competency"
+    },
+    "unclaimed": "Unclaimed",
+    "holdDetails": "Review hold period",
+    "refresh": "Refresh",
+    "clear": "Clear filters",
+    "updating": "Updating list…",
+    "stale": "Could not update the list. Previously loaded data is preserved.",
+    "unnamed": "Unnamed expert",
+    "assigned": "Assigned",
+    "searchExpert": "Search expert name or email",
+    "serviceField": "Service & fields",
+    "actions": "Actions",
+    "details": "View details"
+  },
   "reviewWorkspace": {
     "unnamedApplicant": "Applicant name not provided",
     "reference": "Application reference",
@@ -37,7 +58,7 @@
     "settings": "Settings",
     "users": "Users",
     "expertPolicy": "Expert policy",
-    "assignments": "Review assignments",
+    "assignments": "Review tracking",
     "feesAndPolicy": "Fees & policy",
     "notConnected": "Not connected yet",
     "soonGroup": "Coming soon",
@@ -71,6 +92,24 @@
     "unlocked": "{{email}} unlocked."
   },
   "dashboard": {
+    "ui": {
+      "payoutFailed": "Failed payouts",
+      "payoutCompleted": "Completed payouts",
+      "payoutOther": "Other payouts",
+      "help": "Monitor pending approvals, experts and finances. Each section only requests data you can access.",
+      "refresh": "Refresh",
+      "refreshing": "Updating…",
+      "loading": "Loading overview data…",
+      "slow": "The server is responding slowly. Please wait while the data updates.",
+      "offline": "You are offline. Previously loaded data is preserved; reconnect and refresh.",
+      "partialFailure": "Some data sources could not load. Available figures remain visible.",
+      "ready": "Overview data loaded.",
+      "retry": "Retry",
+      "attentionHelp": "Tasks are shown according to your permissions, with urgent items first. Select a task to continue.",
+      "upcomingFailed": "Could not load scheduled changes. Try refreshing.",
+      "staleGrowth": "Growth figures could not update. Previously loaded charts remain visible.",
+      "growthFailed": "Could not load growth figures. Please try again."
+    },
     "title": "Overview",
     "description": "What needs attention first, and how the platform is doing.",
     "attention": {
@@ -526,6 +565,24 @@
     "errors": {
       "EXPERT_REPORT_CLOSED": "This report is already closed. Reload the page.",
       "REPORT_REASON_INVALID": "Use 10 to 2,000 characters."
+    },
+    "ui": {
+      "search": "Search by case, reporter, expert or content",
+      "created": "Report date",
+      "content": "Report content",
+      "messages": "Case messages",
+      "processing": "Report resolution",
+      "processingHelp": "Hold a payout or manage the account on its corresponding page, then record the outcome and close this report here.",
+      "resultLabel": "Resolution (required)",
+      "resultPlaceholder": "Record the evidence reviewed and actions taken.",
+      "related": "Related actions",
+      "manageAccount": "Manage account",
+      "confirmTitle": "Confirm report closure",
+      "confirmBody": "The resolution is saved with the report for future reference and reconciliation.",
+      "closeFailed": "Unable to close the report. Please try again.",
+      "noMatches": "No reports match the filters",
+      "notFound": "This report could not be found",
+      "refreshing": "Updating reports…"
     }
   },
   "disputes": {
@@ -656,6 +713,28 @@
       "summary": "Delivered summary",
       "noSummary": "No delivery summary yet.",
       "statementMissed": "The expert did not explain in time."
+    },
+    "ui": {
+      "refresh": "Refresh",
+      "refreshing": "Updating disputes…",
+      "refreshFailed": "Unable to refresh. Showing the latest available data.",
+      "information": "Case information",
+      "opened": "Dispute opened",
+      "deadline": "Decision deadline",
+      "challenge": "Challenged",
+      "revision": "Expert revision",
+      "uphold": "Uphold complaint",
+      "reject": "Reject complaint",
+      "reason": "Decision reason (required)",
+      "extensionDays": "+{{days}} working days",
+      "extensionOnce": "One extension only",
+      "extensionNotify": "The customer and expert will be notified of the new deadline.",
+      "extensionReason": "Extension reason (required)",
+      "extensionPlaceholder": "For example: More time is needed to review additional evidence.",
+      "characterCount": "{{count}} characters",
+      "confirmDecision": "Confirm decision",
+      "previewAllocation": "Estimated allocation",
+      "reviewReason": "Decision reason"
     }
   },
   "escrow": {
@@ -1025,6 +1104,10 @@
       "leaveBody": "The range and reason you entered will be lost.",
       "stay": "Stay",
       "leave": "Discard changes"
+    },
+    "ui": {
+      "minimum": "Minimum price",
+      "maximum": "Maximum price"
     }
   },
   "users": {
@@ -1378,9 +1461,13 @@
     "gateResult": "{{passed}}/{{total}} criteria passed",
     "emptyQueue": "No files under \"{{status}}\".",
     "emptySearch": "No files match \"{{query}}\".",
-    "seeEarlier": "See files at earlier steps"
+    "seeEarlier": "See files at earlier steps",
+    "ui": {
+      "search": "Search applicant name or email"
+    }
   },
   "platformFees": {
+    "scenarioLabel": "Scenario",
     "title": "Platform fees",
     "description": "The percent of each request price the platform keeps. Experts set their own prices; requests already sent keep the fee they were sent with. Every change, raise or cut, must be announced ahead as the policy sets, with at most one pending change per service.",
     "service": "Service",
@@ -1487,9 +1574,9 @@
       "lateMore": "Late by more than {{from}}h, up to {{to}}h (excluding weekends and holidays)",
       "cancel": "Undelivered after {{hours}}h (excluding weekends and holidays)",
       "silence": "Client silent for {{days}} working days",
-      "preview": "Split after saving",
+      "preview": "View proposed split",
       "silenceIndependent": "Set on its own; does not follow the platform fee",
-      "previewStale": "Current split (the new value is not valid yet)"
+      "previewStale": "View current split"
     },
     "who": {
       "client": "Client",
@@ -1689,7 +1776,10 @@
     "neverEdited": "Never edited",
     "notSetBefore": "Not set",
     "reasonMin": "At least {{count}} characters, saying why the change is needed.",
-    "otherAdmin": "Another admin (#{{id}})"
+    "otherAdmin": "Another admin (#{{id}})",
+    "ui": {
+      "otherAdmin": "Another administrator"
+    }
   },
   "claim": {
     "free": "Nobody has claimed this review",
@@ -1719,9 +1809,9 @@
     "releaseCancel": "Keep"
   },
   "assignments": {
-    "title": "Review assignments",
-    "helpLabel": "About review assignments",
-    "help": "Open eligibility and competency reviews with the reviewer holding each one. Hand a review to another reviewer when the holder is away or to balance the work; the reason is kept in the review history.",
+    "title": "Review tracking",
+    "helpLabel": "About review tracking",
+    "help": "Reviewers claim reviews themselves. Admins monitor who is handling eligibility and competency reviews and transfer a review only when a handover is needed. The transfer reason is recorded in the review history.",
     "gateFilter": "Review step",
     "gates": {
       "ALL": "Both steps",
@@ -1753,7 +1843,12 @@
       "choose": "Choose a reviewer",
       "reason": "Reason (required)",
       "reasonPlaceholder": "e.g. the current reviewer is on leave until the end of the week",
-      "confirm": "Reassign"
+      "confirm": "Reassign",
+      "shortTitle": "Transfer review",
+      "submitting": "Transferring…",
+      "reviewerFallback": "Reviewer",
+      "loadFailed": "Could not load reviewers.",
+      "noReviewers": "No other reviewers are available to receive this review."
     },
     "errors": {
       "CLAIM_REASSIGN_REASON_REQUIRED": "Give the reason for the reassignment.",
@@ -1983,6 +2078,32 @@
     "kind": {
       "expertPayout": "Expert payout",
       "clientRefund": "Client refund"
+    },
+    "ui": {
+      "queueTitle": "Payouts and refunds",
+      "escrowTab": "Escrow funds",
+      "advanced": "Advanced filters",
+      "refreshing": "Updating transfers…",
+      "noMatches": "No transfers match the filters",
+      "held": "On hold",
+      "attention": "Needs review",
+      "reviewBy": "Review deadline",
+      "timing": "Transfer timing",
+      "transferable": "Transferable from",
+      "completed": "Completed at",
+      "updated": "Updated at",
+      "noHistory": "No processing history yet.",
+      "processing": "Actions",
+      "reconciliation": "Reconciliation details",
+      "viewOrders": "View transfer orders",
+      "splitHelp": "An estimate based on the fund type and available fee. Check transfer orders for actual amounts.",
+      "transferConfirmTitle": "Confirm transfer",
+      "transferConfirmBody": "Check the amount and recipient account before sending the transfer.",
+      "confirmTransfer": "Confirm transfer",
+      "allStatuses": "All statuses",
+      "allKinds": "All transfer types",
+      "channelUnknown": "Transfer configuration could not be loaded. Refresh to try again.",
+      "accountWarning": "Recipient account needs review"
     }
   },
   "bankReview": {
@@ -2029,6 +2150,19 @@
       "notFound": "Account not found; the owner may have removed it.",
       "reason": "Enter a rejection reason (up to 500 characters).",
       "sessionCheck": "Your session could not be checked; try again later."
+    },
+    "ui": {
+      "search": "Search name, bank or account number on this page",
+      "reset": "Reset filters",
+      "loadError": "Accounts could not be loaded. Refresh to try again.",
+      "holder": "Account holder",
+      "detail": "View details",
+      "detailTitle": "Account details",
+      "accountNumber": "Account number",
+      "reviewedAt": "Reviewed at",
+      "confirmVerify": "Confirm verification",
+      "verifyNotice": "Confirm only when the actual bank account holder matches the registered user. Approved accounts can receive payments.",
+      "noMatches": "No matching accounts on this page."
     }
   }
 }

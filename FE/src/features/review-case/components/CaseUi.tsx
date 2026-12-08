@@ -4,13 +4,14 @@ import { Paperclip } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useCaseFormat } from '../ui'
 
-/* Lá riêng tự đếm mỗi giây, để trang không vẽ lại theo đồng hồ.
- * onExpire có thể chạy 2 lần trong StrictMode: người gọi phải idempotent. */
+/* A leaf timer updates every second without rerendering the page.
+ * onExpire can run twice in StrictMode; callers must be idempotent. */
 export function Countdown({
   dueAt,
   totalMs,
   urgentMs = 0,
   soonMs = 0,
+  showSeconds = false,
   onExpire,
   className,
 }: {
@@ -19,6 +20,7 @@ export function Countdown({
   urgentMs?: number
   /** When set, amber "due soon" under this many ms left and red once expired */
   soonMs?: number
+  showSeconds?: boolean
   onExpire?: () => void
   className?: string
 }) {
@@ -40,6 +42,8 @@ export function Countdown({
   const pad = (n: number) => String(n).padStart(2, '0')
   const label = expired
     ? t('countdown.expired')
+    : showSeconds
+      ? `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`
     : s < 3600
       ? t('countdown.ms', { m: pad(Math.floor(s / 60)), s: pad(s % 60) })
       : s < 86_400

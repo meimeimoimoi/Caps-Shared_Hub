@@ -150,6 +150,8 @@
   "loadFailed": "Couldn't load the queue. Please try again.",
   "sortLabel": "Sort",
   "sorts": {
+    "submittedAt_asc": "Oldest submitted first",
+    "name_desc": "Name Z–A",
     "queue_asc": "Default order",
     "waiting_desc": "Longest waiting first",
     "submittedAt_desc": "Newest first",

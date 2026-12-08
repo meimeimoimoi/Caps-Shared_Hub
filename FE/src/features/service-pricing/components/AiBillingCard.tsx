@@ -1,3 +1,5 @@
+import { Coins, LoaderCircle, Save } from 'lucide-react'
+import { StatusBadge } from '@/components/ui/display/status-badge'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FormField } from '@/components/ui/forms/form-field'
@@ -9,7 +11,7 @@ import { useAiBilling } from '../hooks/usePricing'
 import type { AiBillingSwitch } from '../types'
 
 const inputCls =
-  'border-border-control rounded-control shadow-control bg-paper h-control w-full border px-3 text-base font-normal disabled:opacity-60'
+  'border-border-control focus:border-accent rounded-control bg-paper h-11 w-full border px-3 text-sm font-normal outline-none disabled:cursor-wait'
 
 type FormValues = {
   freeQuotaEnabled: boolean
@@ -31,6 +33,8 @@ export function AiBillingCard() {
   const { data, isLoading, set, saving } = useAiBilling()
   const [form, setForm] = useState<FormValues | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+  const [action, setAction] = useState<'toggle' | 'save' | null>(null)
+  const savingValues = saving && action === 'save'
 
   useEffect(() => {
     if (data && form === null) setForm(toForm(data))
@@ -54,6 +58,7 @@ export function AiBillingCard() {
   const toggle = () => {
     if (!data || saving) return
     const next = !data.enabled
+    setAction('toggle')
     set({
       enabled: next,
       freeQuotaEnabled: data.freeQuotaEnabled,
@@ -61,13 +66,13 @@ export function AiBillingCard() {
       chatCreditCost: data.chatCreditCost,
       draftCreditCost: data.draftCreditCost,
     })
-      .then((saved) => {
-        setForm(toForm(saved))
+      .then(() => {
         setToast(
           t(next ? 'pricing.aiBilling.saved' : 'pricing.aiBilling.savedOff')
         )
       })
       .catch(() => setToast(t('pricing.aiBilling.failed')))
+      .finally(() => setAction(null))
   }
 
   const saveValues = () => {
@@ -77,19 +82,26 @@ export function AiBillingCard() {
       setToast(t('pricing.aiBilling.invalid'))
       return
     }
+    setAction('save')
     set({ enabled: data.enabled, ...values })
       .then((saved) => {
         setForm(toForm(saved))
         setToast(t('pricing.aiBilling.savedConfig'))
       })
       .catch(() => setToast(t('pricing.aiBilling.failed')))
+      .finally(() => setAction(null))
   }
 
   return (
-    <section className="paper mt-8 p-5">
+    <section className="paper mt-6 overflow-hidden p-5 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2">
-          <h2 id="ai-billing-title" className="text-h2">
+          <Coins
+            size={20}
+            className="text-fg-muted shrink-0"
+            aria-hidden="true"
+          />
+          <h2 id="ai-billing-title" className="text-h3">
             {t('pricing.aiBilling.title')}
           </h2>
           <HelpTip label={t('pricing.aiBilling.title')}>
@@ -117,80 +129,102 @@ export function AiBillingCard() {
             aria-labelledby="ai-billing-title"
             onClick={toggle}
             disabled={saving}
-            className="flex items-center gap-3 disabled:opacity-60"
+            aria-busy={saving && action === 'toggle'}
+            className="focus-visible:bg-sunken flex min-h-11 items-center gap-3 rounded-lg outline-none"
           >
+            <span
+              className="inline-flex size-4 items-center justify-center"
+              aria-hidden="true"
+            >
+              {saving && action === 'toggle' && (
+                <LoaderCircle
+                  size={16}
+                  className="text-fg-muted animate-spin"
+                />
+              )}
+            </span>
             <span
               aria-hidden="true"
               className={cn(
-                'relative h-7 w-12 rounded-full transition-colors',
+                'relative h-5 w-9 shrink-0 rounded-full transition-colors',
                 data.enabled ? 'bg-accent' : 'bg-sunken border-border border'
               )}
             >
               <span
                 className={cn(
-                  'absolute top-1 left-1 size-5 rounded-full bg-white shadow transition-transform',
-                  data.enabled && 'translate-x-5'
+                  'absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow transition-transform',
+                  data.enabled && 'translate-x-4'
                 )}
               />
             </span>
-            <span className="text-fg-strong font-semibold">
-              {t(data.enabled ? 'pricing.aiBilling.on' : 'pricing.aiBilling.off')}
-            </span>
+            <StatusBadge
+              showIndicator={false}
+              className="min-w-22 justify-center"
+              status={{
+                tone: data.enabled ? 'success' : 'neutral',
+                label: t(
+                  data.enabled
+                    ? 'pricing.aiBilling.on'
+                    : 'pricing.aiBilling.off'
+                ),
+              }}
+            />
           </button>
         )}
       </div>
 
       {!isLoading && data && form && (
         <>
-          <div className="border-border-subtle mt-5 grid gap-4 border-t pt-5 sm:grid-cols-2">
-            <FormField
-              label={t('pricing.aiBilling.freeQuotaEnabled')}
-              help={t('pricing.aiBilling.freeQuotaEnabledHelp')}
-              className="!mb-0"
-            >
-              <span className="flex h-control items-center">
-                <input
-                  type="checkbox"
-                  checked={form.freeQuotaEnabled}
-                  onChange={(e) =>
-                    setForm({ ...form, freeQuotaEnabled: e.target.checked })
-                  }
-                  disabled={saving}
-                  className="accent-accent size-4"
-                />
-              </span>
-            </FormField>
-
-            <FormField
-              label={t('pricing.aiBilling.initialFreeQuota')}
-              help={t('pricing.aiBilling.initialFreeQuotaHelp')}
-              className="!mb-0"
-            >
-              <span className="flex items-center gap-2">
+          <div className="border-border-subtle mt-5 grid items-start gap-6 border-t pt-5 md:grid-cols-3">
+            <div className="flex min-w-0 flex-col gap-[7px]">
+              <div className="flex min-h-5 items-center gap-2">
+                <label className="text-fg-strong flex cursor-pointer items-center gap-2 text-sm font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={form.freeQuotaEnabled}
+                    disabled={saving}
+                    onChange={(event) =>
+                      setForm({
+                        ...form,
+                        freeQuotaEnabled: event.target.checked,
+                      })
+                    }
+                    className="app-custom-checkbox shrink-0 focus-visible:!outline-none"
+                  />
+                  {t('pricing.aiBilling.freeQuotaEnabled')}
+                </label>
+                <HelpTip label={t('pricing.aiBilling.freeQuotaEnabled')}>
+                  {t('pricing.aiBilling.freeQuotaEnabledHelp')}{' '}
+                  {t('pricing.aiBilling.initialFreeQuotaHelp')}
+                </HelpTip>
+              </div>
+              <span className="relative block">
                 <input
                   type="number"
                   inputMode="numeric"
                   min={0}
+                  aria-label={t('pricing.aiBilling.initialFreeQuota')}
                   value={form.initialFreeQuota}
-                  onChange={(e) =>
-                    setForm({ ...form, initialFreeQuota: e.target.value })
+                  onChange={(event) =>
+                    setForm({ ...form, initialFreeQuota: event.target.value })
                   }
                   disabled={saving}
-                  className={`${inputCls} num text-right`}
+                  className={`${inputCls} num pr-16`}
                 />
-                <span className="text-fg-muted font-normal">
+                <span className="text-fg-muted border-border pointer-events-none absolute top-1/2 right-0 -translate-y-1/2 border-l px-3 text-xs font-medium">
                   {t('pricing.aiBilling.quotaSuffix')}
                 </span>
               </span>
-            </FormField>
-
+            </div>
             <FormField
               label={t('pricing.aiBilling.chatCreditCost')}
+              htmlFor="ai-chat-cost"
               help={t('pricing.aiBilling.chatCreditCostHelp')}
               className="!mb-0"
             >
-              <span className="flex items-center gap-2">
+              <span className="relative block">
                 <input
+                  id="ai-chat-cost"
                   type="number"
                   inputMode="numeric"
                   min={0}
@@ -199,9 +233,9 @@ export function AiBillingCard() {
                     setForm({ ...form, chatCreditCost: e.target.value })
                   }
                   disabled={saving}
-                  className={`${inputCls} num text-right`}
+                  className={`${inputCls} num pr-16`}
                 />
-                <span className="text-fg-muted font-normal">
+                <span className="text-fg-muted border-border pointer-events-none absolute top-1/2 right-0 -translate-y-1/2 border-l px-3 text-xs font-medium">
                   {t('pricing.aiBilling.creditSuffix')}
                 </span>
               </span>
@@ -209,11 +243,13 @@ export function AiBillingCard() {
 
             <FormField
               label={t('pricing.aiBilling.draftCreditCost')}
+              htmlFor="ai-draft-cost"
               help={t('pricing.aiBilling.draftCreditCostHelp')}
               className="!mb-0"
             >
-              <span className="flex items-center gap-2">
+              <span className="relative block">
                 <input
+                  id="ai-draft-cost"
                   type="number"
                   inputMode="numeric"
                   min={0}
@@ -222,25 +258,36 @@ export function AiBillingCard() {
                     setForm({ ...form, draftCreditCost: e.target.value })
                   }
                   disabled={saving}
-                  className={`${inputCls} num text-right`}
+                  className={`${inputCls} num pr-16`}
                 />
-                <span className="text-fg-muted font-normal">
+                <span className="text-fg-muted border-border pointer-events-none absolute top-1/2 right-0 -translate-y-1/2 border-l px-3 text-xs font-medium">
                   {t('pricing.aiBilling.creditSuffix')}
                 </span>
               </span>
             </FormField>
           </div>
 
-          <div className="mt-4 flex justify-end">
+          <div className="mt-5 flex justify-end">
             <button
               type="button"
               onClick={saveValues}
               disabled={saving}
-              className="btn btn-press btn-primary"
+              aria-busy={savingValues}
+              className={cn(
+                'btn btn-press btn-primary min-w-40',
+                action === 'toggle' && 'disabled:opacity-100'
+              )}
             >
-              {saving
-                ? t('pricing.aiBilling.saving')
-                : t('pricing.aiBilling.save')}
+              {savingValues ? (
+                <LoaderCircle
+                  size={16}
+                  className="animate-spin"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Save size={16} aria-hidden="true" />
+              )}
+              {t('pricing.aiBilling.save')}
             </button>
           </div>
         </>

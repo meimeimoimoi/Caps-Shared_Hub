@@ -7,7 +7,13 @@ using Caps.Common.Domain;
 namespace Caps.Billing.Application.Features.Payouts;
 
 /// <summary>Lists the signed-in user's own payouts, newest first.</summary>
-public sealed record ListMyPayoutsQuery(Guid UserId, int Page, int PageSize);
+public sealed record ListMyPayoutsQuery(
+    Guid UserId,
+    int Page,
+    int PageSize,
+    string? SortBy = null,
+    bool SortDescending = true
+);
 
 /// <summary>The expert's payout page: their transfers plus what was paid and what still waits.</summary>
 public sealed class ListMyPayoutsHandler(IPayoutRepository payouts, WorkCalendar calendar)
@@ -27,7 +33,8 @@ public sealed class ListMyPayoutsHandler(IPayoutRepository payouts, WorkCalendar
             (query.Page - 1) * query.PageSize,
             query.PageSize,
             ct,
-            "createdAt"
+            query.SortBy is "amount" ? "amount" : "createdAt",
+            query.SortDescending
         );
         var sums = await payouts.SumByStatusForAsync(query.UserId, ct);
         var paid = sums.GetValueOrDefault(PayoutStatus.Succeeded);

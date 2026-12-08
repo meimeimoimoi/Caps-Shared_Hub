@@ -52,22 +52,29 @@ export function AccountSettings({ role }: { role: AccountRole }) {
   // Clients change language and sign out from the header menu, so their page keeps only profile and password
   const sideCards = role !== 'client'
   const knowledge = role === 'knowledge'
-  const cardClass = knowledge ? 'paper min-w-0 p-5 md:p-6' : sectionClass
-  const titleClass = knowledge ? 'text-h3' : headingClass
+  const isAdmin = role === 'admin'
+  const cardClass = isAdmin
+    ? 'bg-paper border-border-subtle min-w-0 rounded-sm border p-5 shadow-sm md:p-6'
+    : knowledge ? 'paper min-w-0 p-5 md:p-6' : sectionClass
+  const titleClass = isAdmin
+    ? 'text-fg-strong font-serif text-xl font-semibold'
+    : knowledge ? 'text-h3' : headingClass
 
   return (
     // Without side cards the title and cards share one narrow column, so they line up
     <div
       className={cn(
-        sideCards ? 'mx-auto max-w-6xl' : 'mx-auto max-w-3xl',
+        isAdmin ? 'min-w-0' : sideCards ? 'mx-auto max-w-6xl' : 'mx-auto max-w-3xl',
         knowledge &&
           '[&_input]:border-border-subtle [&_input:focus]:border-fg-muted [&_input:focus-visible]:border-fg-muted [&_button[role=combobox]]:border-border-subtle w-full max-w-none [&_button.btn]:min-h-11 [&_input]:h-12'
       )}
     >
-      <header className="mb-6 flex items-center gap-2">
+      <header className={cn("mb-6 flex items-center gap-2", isAdmin && "gap-3 md:mb-8")}>
         <h1
           className={
-            knowledge
+            isAdmin
+              ? 'text-h1 text-fg-strong'
+              : knowledge
               ? 'text-h1'
               : 'text-fg-strong font-sans text-2xl font-semibold tracking-tight'
           }
@@ -82,7 +89,9 @@ export function AccountSettings({ role }: { role: AccountRole }) {
       <div
         className={
           sideCards
-            ? knowledge
+            ? isAdmin
+              ? 'grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start'
+              : knowledge
               ? 'grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]'
               : 'grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:items-start'
             : ''
@@ -110,7 +119,7 @@ export function AccountSettings({ role }: { role: AccountRole }) {
                     {t('accountSettings.readOnlyBody')}
                   </HelpTip>
                 </div>
-                <span className="bg-accent-soft text-accent-text mt-1.5 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold">
+                <span className="bg-accent-soft text-accent-text mt-1.5 inline-flex rounded-control px-2.5 py-0.5 text-xs font-semibold">
                   {t(ROLE_LABEL[role])}
                 </span>
               </AvatarUploader>
@@ -181,18 +190,11 @@ export function AccountSettings({ role }: { role: AccountRole }) {
                   <h2 id="account-session" className={titleClass}>
                     {t('accountSettings.session')}
                   </h2>
-                  {knowledge && (
-                    <HelpTip label={t('accountSettings.session')}>
-                      {t('accountSettings.sessionHint')}
-                    </HelpTip>
-                  )}
+                  <HelpTip label={t('accountSettings.session')}>
+                    {t('accountSettings.sessionHint')}
+                  </HelpTip>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
-                  {!knowledge && (
-                    <p className="text-fg-muted text-sm">
-                      {t('accountSettings.sessionHint')}
-                    </p>
-                  )}
                   <button
                     type="button"
                     onClick={account.logout}

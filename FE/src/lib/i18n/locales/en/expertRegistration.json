@@ -1,4 +1,5 @@
 {
+  "portal": { "applicationDocuments": "Application documents", "title": "Expert application", "refresh": "Refresh", "refreshing": "Refreshing…" },
   "profileStep": {
     "heading": "Expert profile",
     "moreTitle": "More details",

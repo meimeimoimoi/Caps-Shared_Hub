@@ -7,6 +7,7 @@ import {
 } from './ExpertPanel'
 import type { DashboardDto, WorkStatus } from '../types'
 import type { QueueFilter } from '../types'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { DashboardSectionState } from './DashboardSectionState'
 
 export function WorkloadDistribution({
@@ -76,9 +77,9 @@ export function WorkloadDistribution({
       aria-labelledby="distribution-heading"
     >
       <ExpertPanelHeader>
-        <div>
+        <div className="flex items-center gap-2">
           <h2 id="distribution-heading">{t('workloadMix')}</h2>
-          <p>{t('currentStagesOfTheLoadedCases')}</p>
+          <HelpTip label={t('workloadMix')}>{t('currentStagesOfTheLoadedCases')}</HelpTip>
         </div>
       </ExpertPanelHeader>
       <div className="eo-donut-summary flex items-center gap-[14px] [padding:0_24px_14px] max-[1251px]:flex-col max-[1251px]:gap-1 max-[1251px]:text-center max-[1101px]:flex-row max-[1101px]:text-left [&_.eo-donut-total]:[fill:var(--ep-ink)] [&_.eo-donut-total]:text-[26px] [&_.eo-donut-total]:font-[650] [&_>_div_p]:mt-[6px] [&_>_div_p]:text-[12px] [&_>_div_p]:text-[var(--ep-muted)] [&_>_div_strong]:text-[13px] [&_>_div_strong]:font-semibold [&_svg]:w-34 [&_svg]:min-w-28 [&_svg]:shrink-0 [&_text]:[fill:var(--ep-muted)] [&_text]:[font-family:inherit] [&_text]:text-[10px]">

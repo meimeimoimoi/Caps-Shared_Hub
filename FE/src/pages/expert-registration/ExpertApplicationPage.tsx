@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useEffect } from 'react'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { useFormatters } from '@/hooks/useFormatters'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { FileText, Briefcase, UserRound, ChevronDown } from 'lucide-react'
@@ -51,6 +52,7 @@ export default function ExpertApplicationPage() {
     loading,
     loadFailed,
     reload,
+    refreshing,
   } = useExpertApplication()
   const location = useLocation()
   const navigate = useNavigate()
@@ -229,7 +231,7 @@ export default function ExpertApplicationPage() {
   return (
     <div
       ref={mergeRefs(motionRef, scrollRevealRef)}
-      className={`expert-application ${expertPageCls}`}
+      className={`expert-application ea-page ${expertPageCls}`}
     >
       {/* ── Content (the Expert Portal layout owns <main>) ── */}
       <div className={`${widthCls} ${submitted ? 'expert-status-main' : ''}`}>
@@ -256,7 +258,8 @@ export default function ExpertApplicationPage() {
           <>
             <div className="expert-status-layout">
               <ApplicationStatus
-                profileName={profile.name}
+                onRefresh={() => { void Promise.allSettled([reload(), overview.refetch()]) }}
+                refreshing={refreshing || overview.isFetching}
                 stage={stage}
                 serviceName={serviceStep?.service?.serviceName}
                 eligibilityIssues={eligibilityIssues}
@@ -290,7 +293,7 @@ export default function ExpertApplicationPage() {
               <aside className="expert-status-profile">
                 <div className="expert-status-profile-heading">
                   <FileText size={20} aria-hidden="true" />
-                  <h3>{t('page.submitted')}</h3>
+                  <h3>{t('page.submitted')}</h3><HelpTip label={t('page.submitted')}>{t('documents.countNote')}</HelpTip>
                 </div>
                 <div className="expert-status-applicant">
                   {avatarPreview ? (
@@ -322,7 +325,7 @@ export default function ExpertApplicationPage() {
                   <div>
                     <dt>
                       <FileText size={16} aria-hidden="true" />
-                      {t('documents.countLabel')}
+                      {t('portal.applicationDocuments')}
                     </dt>
                     <dd>
                       {t('counts.selected', {
@@ -334,15 +337,13 @@ export default function ExpertApplicationPage() {
                     </dd>
                   </div>
                 </dl>
-                <p className="expert-status-profile-note">
-                  {t('documents.countNote')}
-                </p>
+
               </aside>
               <details className="expert-status-dossier" id="submitted-dossier">
                 <summary>
                   <span>
                     {t('page.details')}
-                    <small>{t('page.submittedInfo')}</small>
+
                   </span>
                   <ChevronDown size={20} aria-hidden="true" />
                 </summary>

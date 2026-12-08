@@ -512,11 +512,7 @@ function ProfileMissing({
                 </>
               )}
             </div>
-            {notFound && expertId && (
-              <p className="mk-missing-code">
-                {t('profile.missingCode', { id: expertId })}
-              </p>
-            )}
+
           </div>
         </div>
       </header>

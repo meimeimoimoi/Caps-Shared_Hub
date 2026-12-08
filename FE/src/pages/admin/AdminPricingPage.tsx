@@ -1,6 +1,8 @@
+import { useQueryClient, useIsFetching } from '@tanstack/react-query'
+import { StatusBadge } from '@/components/ui/display/status-badge'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowUpRight, Info } from 'lucide-react'
+import { RefreshCw, CheckCircle2, ArrowUpRight } from 'lucide-react'
 import { AdminLayout } from '@/app/layouts/admin/AdminLayout'
 import { useAdminNav } from '@/app/layouts/admin/useAdminNav'
 import { AiBillingCard } from '@/features/service-pricing/components/AiBillingCard'
@@ -14,12 +16,10 @@ import { LoadError } from '@/components/ui/feedback/load-error'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 
-const range = (min: number, max: number) =>
-  `${formatVnd(min)} – ${formatVnd(max)}`
-
 const headCls =
-  'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold'
-const rowCls = 'border-border-subtle border-t [&>td]:px-4 [&>td]:py-3'
+  'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap'
+const rowCls =
+  'border-border-subtle hover:bg-sunken/50 border-t transition-colors [&>td:first-child]:min-w-48 [&>td]:px-4 [&>td]:py-4'
 
 /**
  * Read-only pricing overview. The shared range lives on the expert policy page, the platform's cut on the
@@ -27,6 +27,13 @@ const rowCls = 'border-border-subtle border-t [&>td]:px-4 [&>td]:py-3'
  */
 export default function AdminPricingPage() {
   const nav = useAdminNav()
+  const queryClient = useQueryClient()
+  const fetching =
+    useIsFetching({
+      predicate: (query) =>
+        query.queryKey[0] === 'private' &&
+        ['pricing', 'pricing-overview'].includes(String(query.queryKey[2])),
+    }) > 0
   const { t } = useTranslation(['admin', 'common'])
   const user = useAuthStore((s) => s.user)
   const canSetAiBilling =
@@ -50,6 +57,30 @@ export default function AdminPricingPage() {
       <PageHeader
         title={t('pricing.title')}
         help={t('pricing.overview.intro')}
+        actions={
+          <button
+            type="button"
+            disabled={fetching}
+            onClick={() =>
+              void queryClient.refetchQueries({
+                type: 'active',
+                predicate: (query) =>
+                  query.queryKey[0] === 'private' &&
+                  ['pricing', 'pricing-overview'].includes(
+                    String(query.queryKey[2])
+                  ),
+              })
+            }
+            className="btn btn-primary"
+          >
+            <RefreshCw
+              size={16}
+              className={fetching ? 'animate-spin' : ''}
+              aria-hidden="true"
+            />
+            {t('listUi.refresh')}
+          </button>
+        }
       />
       {/* Workflow serves the paid-AI switch, so it works while the overview loads */}
       {canSetAiBilling && <AiBillingCard />}
@@ -65,23 +96,46 @@ export default function AdminPricingPage() {
         >
           <span className="sr-only">{t('common:loading')}</span>
         </div>
-      ) : error ? (
-        <LoadError className="paper mt-8 px-4 py-10" />
+      ) : error && !data ? (
+        <LoadError
+          error={error}
+          className="paper [&_.btn-secondary]:bg-accent [&_.btn-secondary]:text-on-accent mt-6 px-4 py-10 [&_.btn-secondary]:border-transparent"
+        />
       ) : data ? (
         <>
-          <section className="paper mt-8 flex flex-wrap items-center justify-between gap-4 p-5">
+          {error && (
+            <p
+              role="alert"
+              className="bg-warning-soft text-warning mt-4 rounded-lg px-4 py-3 text-sm"
+            >
+              {t('listUi.stale')}
+            </p>
+          )}
+          <section className="paper mt-6 flex flex-wrap items-center justify-between gap-5 p-5 md:p-6">
             <div>
-              <h2 className="text-h2">{t('pricing.overview.rangeTitle')}</h2>
-              <p className="num text-fg-strong mt-1 text-3xl font-semibold">
-                {range(data.min, data.max)}
-              </p>
-              <p className="text-fg-muted mt-1 text-sm">
-                {data.updatedAt
-                  ? t('pricing.overview.rangeUpdated', {
-                      at: formatDateTime(data.updatedAt),
-                    })
-                  : t('pricing.overview.rangeDefault')}
-              </p>
+              <div className="flex items-center gap-2">
+                <h2 className="text-h3">{t('pricing.overview.rangeTitle')}</h2>
+                <HelpTip label={t('pricing.overview.rangeTitle')}>
+                  {data.updatedAt
+                    ? t('pricing.overview.rangeUpdated', {
+                        at: formatDateTime(data.updatedAt),
+                      })
+                    : t('pricing.overview.rangeDefault')}
+                </HelpTip>
+              </div>
+              <dl className="mt-4 grid gap-4 sm:grid-cols-2 sm:gap-8">
+                {[
+                  [t('pricing.ui.minimum'), data.min],
+                  [t('pricing.ui.maximum'), data.max],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="text-fg-muted text-sm">{label}</dt>
+                    <dd className="num text-fg-strong mt-1 text-xl font-semibold sm:text-2xl">
+                      {formatVnd(Number(value))}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             </div>
             <Link
               to="/admin/experts/policy"
@@ -92,7 +146,7 @@ export default function AdminPricingPage() {
           </section>
 
           <div className="mt-8 flex items-center gap-2">
-            <h2 className="text-h2">{t('pricing.overview.servicesTitle')}</h2>
+            <h2 className="text-h3">{t('pricing.overview.servicesTitle')}</h2>
             <HelpTip label={t('pricing.overview.servicesTitle')}>
               {t('pricing.overview.servicesHelp')}
             </HelpTip>
@@ -125,9 +179,7 @@ export default function AdminPricingPage() {
                     <th scope="col" className="text-right">
                       {t('pricing.overview.col.platform')}
                     </th>
-                    <th scope="col" className="text-left">
-                      {t('pricing.overview.col.range')}
-                    </th>
+
                     <th scope="col" className="text-right">
                       {t('pricing.overview.col.accepting')}
                     </th>
@@ -143,15 +195,25 @@ export default function AdminPricingPage() {
                         {service.serviceName}
                       </td>
                       <td className="num text-right">
-                        {service.platformPercent == null
-                          ? t('pricing.overview.platformNotSet')
-                          : `${service.platformPercent}%`}
+                        {service.platformPercent == null ? (
+                          <StatusBadge
+                            showIndicator={false}
+                            status={{
+                              tone: 'warning',
+                              label: t('pricing.overview.platformNotSet'),
+                            }}
+                          />
+                        ) : (
+                          <span className="font-semibold">
+                            {service.platformPercent}%
+                          </span>
+                        )}
                       </td>
-                      <td className="num whitespace-nowrap">
-                        {range(service.min, service.max)}
-                      </td>
+
                       <td className="num text-right">
-                        {service.expertsAccepting}
+                        <span className="font-medium">
+                          {service.expertsAccepting}
+                        </span>
                       </td>
                       <td
                         className={
@@ -160,7 +222,15 @@ export default function AdminPricingPage() {
                             : 'num text-right'
                         }
                       >
-                        {service.outsideRange}
+                        <StatusBadge
+                          variant="soft"
+                          showIndicator={false}
+                          status={{
+                            tone:
+                              service.outsideRange > 0 ? 'warning' : 'success',
+                            label: String(service.outsideRange),
+                          }}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -170,14 +240,18 @@ export default function AdminPricingPage() {
           )}
 
           <div className="mt-8 flex items-center gap-2">
-            <h2 className="text-h2">{t('pricing.overview.outsideTitle')}</h2>
+            <h2 className="text-h3">{t('pricing.overview.outsideTitle')}</h2>
             <HelpTip label={t('pricing.overview.outsideTitle')}>
               {t('pricing.overview.outsideHelp')}
             </HelpTip>
           </div>
           {outside.length === 0 ? (
-            <section className="paper text-fg-muted mt-3 flex gap-2 px-5 py-4 text-sm">
-              <Info size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+            <section className="paper text-fg mt-3 flex items-center gap-3 px-5 py-4 text-sm">
+              <CheckCircle2
+                size={18}
+                aria-hidden="true"
+                className="text-success shrink-0"
+              />
               <span>{t('pricing.overview.outsideEmpty')}</span>
             </section>
           ) : (
@@ -204,16 +278,30 @@ export default function AdminPricingPage() {
                 </thead>
                 <tbody>
                   {outside.map((expert) => (
-                    <tr key={`${expert.serviceName}-${expert.id}`} className={rowCls}>
+                    <tr
+                      key={`${expert.serviceName}-${expert.id}`}
+                      className={rowCls}
+                    >
                       <td className="text-fg-strong font-semibold">
                         {expert.name}
                       </td>
                       <td>{expert.serviceName}</td>
-                      <td className="num text-right">{formatVnd(expert.fee)}</td>
+                      <td className="num text-right">
+                        {formatVnd(expert.fee)}
+                      </td>
                       <td className="text-warning">
-                        {expert.below
-                          ? t('pricing.overview.outsideBelow')
-                          : t('pricing.overview.outsideAbove')}
+                        <StatusBadge
+                          variant="soft"
+                          showIndicator={false}
+                          status={{
+                            tone: expert.below ? 'warning' : 'danger',
+                            label: t(
+                              expert.below
+                                ? 'pricing.overview.outsideBelow'
+                                : 'pricing.overview.outsideAbove'
+                            ),
+                          }}
+                        />
                       </td>
                     </tr>
                   ))}

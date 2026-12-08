@@ -34,5 +34,6 @@ export function useExpertApplication({ enabled = true } = {}) {
     loading: enabled && !!userId && query.isPending,
     loadFailed: query.isError,
     reload: query.refetch,
+    refreshing: query.isFetching,
   }
 }

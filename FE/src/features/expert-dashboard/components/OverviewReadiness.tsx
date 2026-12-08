@@ -1,12 +1,9 @@
 import { useExpertPresentation } from '@/features/expert-dashboard/hooks/useExpertPresentation'
 import { useTranslation } from 'react-i18next'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { useFormatters } from '@/hooks/useFormatters'
-import {
-  ExpertPanel,
-  ExpertPanelHeader,
-  ExpertPanelFooter,
-} from './ExpertPanel'
-import { ArrowUpRight, CheckCircle2, CircleDashed } from 'lucide-react'
+import { ExpertPanel, ExpertPanelHeader } from './ExpertPanel'
+import { ArrowUpRight, CheckCircle2, CirclePause } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { ServiceReadiness } from '@/features/expert-context'
 
@@ -27,16 +24,19 @@ export function OverviewReadiness({
     >
       <ExpertPanelHeader>
         <div>
-          <h2 id="readiness-heading">{t('serviceReadiness')}</h2>
-          <p>
+          <div className="flex items-center gap-2">
+            <h2 id="readiness-heading">{t('serviceReadiness')}</h2>
+            <HelpTip label={t('serviceReadiness')}>{t('readinessAffectsNewBookingsNotYourExistingWork')}</HelpTip>
+          </div>
+          <span className="mt-2 inline-flex rounded-md bg-[var(--ep-surface-raised)] px-2 py-1 text-xs font-medium">
             {t('readinessCount', {
               open: display.number(open),
               total: display.number(services.length),
             })}
-          </p>
+          </span>
         </div>
         <Link
-          className="eo-row-action inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[7px] border border-[var(--ep-border)] text-[var(--ep-muted)]! [&:hover]:bg-[var(--ui-accent-soft)] [&:hover]:bg-none [&:hover]:text-[var(--ep-accent-text)]!"
+          className="eo-row-action inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[7px] border border-[var(--ep-border)] text-[var(--ep-muted)]! [&:hover]:bg-[var(--ui-accent-soft)] [&:hover]:bg-none [&:hover]:text-[var(--ep-accent-text)]!"
           aria-label={t('manageServices')}
           to="/expert/services"
         >
@@ -56,12 +56,12 @@ export function OverviewReadiness({
                 {service.bookingAllowed ? (
                   <CheckCircle2 size={17} aria-hidden="true" />
                 ) : (
-                  <CircleDashed size={17} aria-hidden="true" />
+                  <CirclePause size={17} aria-hidden="true" className="text-[var(--ep-muted)]!" />
                 )}
                 <h3>{service.serviceName}</h3>
               </div>
               <span
-                className={`eo-status inline-flex rounded-[5px] bg-[var(--ep-surface-raised)] bg-none [padding:4px_8px] text-[10px] font-semibold whitespace-nowrap text-[var(--ep-muted)] ${service.bookingAllowed ? 'eo-status-ready bg-[var(--ep-success-bg)] bg-none text-[var(--ep-success)]' : ''}`}
+                className={`eo-status inline-flex rounded-[5px] bg-[var(--ep-surface-raised)] bg-none [padding:4px_8px] text-xs font-semibold whitespace-nowrap text-[var(--ep-muted)] ${service.bookingAllowed ? 'eo-status-ready bg-[var(--ep-success-bg)] bg-none text-[var(--ep-success)]' : ''}`}
               >
                 {service.bookingAllowed
                   ? t('openForBookings')
@@ -101,9 +101,6 @@ export function OverviewReadiness({
           ))}
         </ul>
       )}
-      <ExpertPanelFooter>
-        {t('readinessAffectsNewBookingsNotYourExistingWork')}
-      </ExpertPanelFooter>
     </ExpertPanel>
   )
 }

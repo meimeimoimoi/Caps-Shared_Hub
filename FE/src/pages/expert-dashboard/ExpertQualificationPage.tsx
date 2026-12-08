@@ -3,7 +3,7 @@ import { PageHeader } from '@/components/ui/layout/page-header'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { FileText, Link2 } from 'lucide-react'
+import { FileText, Link2, RefreshCw, Check, Clock3, CalendarDays, Eye, LockKeyhole } from 'lucide-react'
 import { ApiError } from '@/lib/api-client'
 import { Button } from '@/components/ui/actions/button'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
@@ -52,6 +52,7 @@ export default function ExpertQualificationPage() {
   const { id = '' } = useParams()
   const q = useQualification(id)
   const [note, setNote] = useState('')
+  const [preparationStarted, setPreparationStarted] = useState(false)
   const [message, setMessage] = useState<{
     tone: 'ok' | 'error'
     text: string
@@ -130,23 +131,28 @@ export default function ExpertQualificationPage() {
   // Gate 2 and final approval read as one review to the expert; evidence is locked meanwhile (D4, D5)
   const underReview =
     data.status === 'COMPETENCY_REVIEW' || data.status === 'PENDING_FINAL_APPROVAL'
-  const busy = q.upload.isPending || q.remove.isPending || q.supplement.isPending
+  const busy = q.upload.isPending || q.remove.isPending || q.supplement.isPending || q.addLink.isPending || q.tie.isPending || q.describe.isPending || q.submit.isPending
+
+  const preparationStep = data.canSubmit ? 2 : preparationStarted || data.evidence.some((file) => file.code === 'COMPETENCY') ? 1 : 0
+  const goToPreparationStep = (index: number) => {
+    if (index === 1) setPreparationStarted(true)
+    const target = document.getElementById(['qualification-competencies', 'qualification-evidence-editor', 'qualification-submit'][index])
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }
 
   return (
-    <>
+    <div className="eq-page mx-auto max-w-[1360px] [&_h1]:font-sans [&_h1]:text-[30px]! max-sm:[&_h1]:text-[27px]! [&_h2]:font-sans [&_h2]:text-[17px]! [&_h3]:font-sans">
       <PageHeader
         className="mb-6"
-        title={data.serviceName}
+        title={t('qualifications.titleSingle')}
+        help={data.serviceName}
         badge={
-          <span className="ep-status ep-status-paused">
+          <span className={`inline-flex rounded-md px-2.5 py-1.5 text-xs font-semibold ${data.status === 'APPROVED_FOR_SERVICE' ? 'bg-success-soft text-success' : data.status === 'FAIL' || data.status === 'SUSPENDED' ? 'bg-danger-soft text-danger' : 'bg-warning-soft text-warning'}`}>
             {display.qualification(data.status)}
           </span>
         }
-        actions={
-          <span className="text-sm">
-            {t('qualifications.submittedAt', { date: time(data.submittedAt) })}
-          </span>
-        }
+        actions={<button type="button" onClick={() => void q.refetch()} disabled={q.isFetching || busy} aria-busy={q.isFetching} className="btn btn-primary min-w-[144px]"><RefreshCw size={16} aria-hidden="true" className={q.isFetching ? 'ep-spin' : ''} />{t(q.isFetching ? 'refreshingOverview' : 'refresh')}</button>}
       />
 
       {message && (
@@ -158,26 +164,29 @@ export default function ExpertQualificationPage() {
         </p>
       )}
 
-      <section className="mt-6 rounded-lg border border-[var(--ep-border)] bg-[var(--ep-surface)] p-5">
-        <h2 className="font-semibold text-[var(--ep-ink)]">
-          {t('qualifications.statusTitle')}
-        </h2>
-        <p className="mt-2 text-sm">
-          {data.awaitsNewEvidence
-            ? t('qualifications.newEvidenceRequired')
-            : t(`qualifications.statusHelp.${data.status}`)}
-        </p>
-        {underReview && data.expectedResultBy && (
-          <p className="mt-2 text-sm font-semibold text-[var(--ep-ink)]">
-            {t('qualifications.expectedBy', {
-              date: display.timestamp(data.expectedResultBy, 'Asia/Ho_Chi_Minh', {
-                day: '2-digit',
-                month: '2-digit',
-                year: 'numeric',
-              }),
-            })}
-          </p>
-        )}
+      {preparing && <section className="rounded-xl border border-border-subtle bg-paper p-5 sm:p-6">
+        <div className="mb-5 flex items-center gap-2"><h2 className="font-semibold">{t('qualificationFlow.howTo')}</h2><HelpTip label={t('qualificationFlow.howTo')}>{t('qualificationFlow.minimum')}</HelpTip></div>
+        <ol className="grid gap-0 md:grid-cols-3">
+          {(['choose', 'attach', 'send'] as const).map((step, index) => <li key={step} aria-current={index === preparationStep ? 'step' : undefined} className="relative flex min-w-0 items-start gap-3 pb-6 last:pb-0 md:flex-col md:items-center md:px-3 md:pb-0 md:text-center">
+            {index < 2 && <span aria-hidden="true" className={`absolute top-9 bottom-0 left-[17px] w-0.5 md:top-[17px] md:bottom-auto md:left-[calc(50%+22px)] md:h-0.5 md:w-[calc(100%-44px)] ${index < preparationStep ? 'bg-success/50' : 'bg-border-subtle'}`} />}
+            <button type="button" onClick={() => goToPreparationStep(index)} aria-label={t(`qualificationFlow.steps.${step}`)} className={`relative z-[1] grid size-9 shrink-0 place-items-center rounded-full text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent ${index < preparationStep ? 'bg-success text-white' : index === preparationStep ? 'bg-accent text-on-accent ring-4 ring-accent-soft' : 'border border-border-subtle bg-paper text-fg-muted hover:border-accent'}`}>
+              {index < preparationStep ? <Check size={18} aria-hidden="true" /> : index + 1}
+            </button>
+            <div className="flex items-center gap-2 pt-2 md:pt-3"><button type="button" onClick={() => goToPreparationStep(index)} className={`text-sm underline-offset-4 hover:underline ${index === preparationStep ? 'font-semibold text-accent-text' : index < preparationStep ? 'font-medium text-fg-strong' : 'text-fg-muted'}`}>{t(`qualificationFlow.steps.${step}`)}</button><HelpTip label={t(`qualificationFlow.steps.${step}`)}>{t(`qualificationFlow.guide.${step}`)}</HelpTip></div>
+          </li>)}
+        </ol>
+      </section>}
+
+      {!preparing && <section className="mt-6 rounded-xl border border-border-subtle bg-paper p-5 sm:p-6">
+        <div className="flex items-center gap-2">
+          <h2 className="font-semibold text-fg-strong">{t('qualifications.statusTitle')}</h2>
+          <HelpTip label={t('qualifications.statusTitle')}>{data.awaitsNewEvidence ? t('qualifications.newEvidenceRequired') : t(`qualifications.statusHelp.${data.status}`)}</HelpTip>
+        </div>
+        <dl className="mt-5 grid gap-4 sm:grid-cols-2">
+          <div className="flex items-start gap-3 rounded-lg bg-sunken p-4"><CalendarDays size={19} aria-hidden="true" className="mt-0.5 shrink-0 text-fg-muted" /><div><dt className="text-sm text-fg-muted">{t('qualificationReview.submitted')}</dt><dd className="mt-1 text-sm font-semibold text-fg-strong tabular-nums">{time(data.submittedAt)}</dd></div></div>
+          {underReview && data.expectedResultBy && <div className="flex items-start gap-3 rounded-lg bg-accent-soft p-4"><Clock3 size={19} aria-hidden="true" className="mt-0.5 shrink-0 text-accent-text" /><div><dt className="text-sm text-accent-text">{t('qualificationReview.expected')}</dt><dd className="mt-1 text-sm font-semibold text-fg-strong tabular-nums">{display.timestamp(data.expectedResultBy, 'Asia/Ho_Chi_Minh', { day: '2-digit', month: '2-digit', year: 'numeric' })}</dd></div></div>}
+        </dl>
+        {underReview && <div className="mt-4 flex items-center gap-2 text-sm text-fg-muted"><LockKeyhole size={15} aria-hidden="true" />{t('qualificationFlow.lockNotice')}</div>}
         {data.earliestReapplyAt && (
           <p className="mt-2 text-sm">
             {t('qualifications.reapplyFrom', {
@@ -216,7 +225,7 @@ export default function ExpertQualificationPage() {
             ))}
           </ul>
         )}
-      </section>
+      </section>}
 
       {data.status === 'APPROVED_FOR_SERVICE' && (
         <ServiceNextSteps serviceCode={data.serviceCode} />
@@ -225,8 +234,8 @@ export default function ExpertQualificationPage() {
       {preparing || needsInfo ? (
         <CompetencyEvidenceStep
           data={data}
+          onCompetencySelected={() => setPreparationStarted(true)}
           upload={q.upload}
-          addLink={q.addLink}
           tie={q.tie}
           describe={q.describe}
           remove={q.remove}
@@ -248,13 +257,14 @@ export default function ExpertQualificationPage() {
           }}
         />
       ) : (
-        <section className="mt-6 rounded-lg border border-[var(--ep-border)] bg-[var(--ep-surface)] p-5">
+        <section className="mt-6 rounded-xl border border-border-subtle bg-paper p-5 sm:p-6">
           <div className="flex items-center gap-1.5">
             <h2 className="font-semibold text-[var(--ep-ink)]">
-              {t('qualifications.filesTitle')}
+              {t('qualificationReview.evidenceTitle')}
             </h2>
+            <span className="rounded-md bg-accent-soft px-2 py-1 text-xs font-semibold text-accent-text tabular-nums">{data.evidence.filter((file) => file.code === 'COMPETENCY').length}</span>
             {underReview && (
-              <HelpTip label={t('qualifications.filesTitle')}>
+              <HelpTip label={t('qualificationReview.evidenceTitle')}>
                 {t('qualifications.lockedHelp')}
               </HelpTip>
             )}
@@ -263,17 +273,17 @@ export default function ExpertQualificationPage() {
             {data.evidence
               .filter((e) => e.code === 'COMPETENCY')
               .map((e) => (
-                <li key={e.id} className="py-2">
+                <li key={e.id} className="flex min-w-0 items-center gap-3 py-3">
                   <button
                     type="button"
                     onClick={() => openEvidence(e)}
-                    className="inline-flex min-h-11 items-center gap-2 text-left text-[var(--ep-accent-text)]"
+                    className="group inline-flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left text-sm font-medium text-fg-strong hover:text-accent-text"
                   >
                     {e.sourceUrl ? <Link2 size={15} aria-hidden="true" /> : <FileText size={15} aria-hidden="true" />}
-                    <span>{e.sourceUrl || e.fileName}</span>
+                    <span className="truncate" title={e.sourceUrl || e.fileName}>{e.sourceUrl || e.fileName}</span><Eye size={17} aria-hidden="true" className="ml-auto shrink-0 text-fg-muted group-hover:text-accent-text" />
                   </button>
                   {tiedNames(e.id) && (
-                    <p className="text-[var(--ep-muted)]">{tiedNames(e.id)}</p>
+                    <HelpTip label={t('qualifications.evidence.tiedTo')}>{tiedNames(e.id)}</HelpTip>
                   )}
                 </li>
               ))}
@@ -282,7 +292,7 @@ export default function ExpertQualificationPage() {
       )}
 
       {needsInfo && (
-        <section className="mt-6 rounded-lg border border-[var(--ep-border)] bg-[var(--ep-surface)] p-5">
+        <section className="mt-6 rounded-xl border border-border-subtle bg-paper p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-semibold text-[var(--ep-ink)]">
               {t('qualifications.supplementTitle')}
@@ -328,22 +338,30 @@ export default function ExpertQualificationPage() {
         </section>
       )}
 
-      <section className="mt-6 rounded-lg border border-[var(--ep-border)] bg-[var(--ep-surface)] p-5">
+      {data.history.length > 0 && (
+      <section className="mt-6 rounded-xl border border-border-subtle bg-paper p-5 sm:p-6">
         <h2 className="font-semibold text-[var(--ep-ink)]">
           {t('qualifications.historyTitle')}
         </h2>
-        <ol className="mt-3 divide-y divide-[var(--ep-line)] text-sm">
+        <ol className="mt-4 divide-y divide-border-subtle text-sm">
           {[...data.history].reverse().map((h, i) => (
-            <li key={i} className="grid gap-1 py-2 sm:grid-cols-[150px_1fr]">
-              <span className="text-[var(--ep-muted)]">{time(h.at)}</span>
-              <span>
-                {display.qualification(h.toStatus)}
-                {h.note && ` · ${h.note}`}
-              </span>
+            <li key={`${h.at}-${h.toStatus}-${i}`} className="grid items-start gap-x-6 gap-y-2 py-3 first:pt-0 last:pb-0 sm:grid-cols-[180px_minmax(0,1fr)]">
+              <time dateTime={h.at} className="inline-flex items-center gap-2 py-1 text-fg-muted tabular-nums whitespace-nowrap">
+                <span>{display.timestamp(h.at, 'Asia/Ho_Chi_Minh', { day: '2-digit', month: '2-digit', year: 'numeric' })}</span>
+                <span aria-hidden="true">·</span>
+                <span>{display.timestamp(h.at, 'Asia/Ho_Chi_Minh', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}</span>
+              </time>
+              <div className="min-w-0 space-y-2">
+                <span className={`inline-flex rounded-md px-2.5 py-1 text-xs font-semibold ${h.toStatus === 'APPROVED_FOR_SERVICE' ? 'bg-success-soft text-success' : h.toStatus === 'FAIL' || h.toStatus === 'SUSPENDED' ? 'bg-danger-soft text-danger' : h.toStatus === 'PREPARING' ? 'bg-sunken text-fg-muted' : 'bg-warning-soft text-warning'}`}>
+                  {display.qualification(h.toStatus)}
+                </span>
+                {h.note && <p className="text-sm leading-relaxed whitespace-pre-wrap break-words text-fg-strong!">{h.note}</p>}
+              </div>
             </li>
           ))}
         </ol>
       </section>
-    </>
+      )}
+    </div>
   )
 }

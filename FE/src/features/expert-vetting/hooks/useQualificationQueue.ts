@@ -64,6 +64,8 @@ export function useQualificationQueue(scope: QualificationScope) {
       setPage(1)
     },
     isLoading: list.isLoading,
+    isFetching: list.isFetching || counts.isFetching,
+    refetch: () => Promise.all([list.refetch(), counts.refetch()]),
     error: list.error,
     tab,
     setTab: (t: QualificationTab) => {

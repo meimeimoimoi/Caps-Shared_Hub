@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BadgeCheck, BriefcaseBusiness, MapPin } from 'lucide-react'
+import { BadgeCheck, BriefcaseBusiness, MapPin, Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useFormatters } from '@/hooks/useFormatters'
 import { useFieldLabel } from '@/features/expert-vetting/hooks/useLabels'
@@ -10,11 +10,16 @@ import type { ExpertBio } from '../types'
 export function ExpertBioView({
   bio,
   hideServices = false,
+  preview = false,
 }: {
   bio: ExpertBio
   hideServices?: boolean
+  preview?: boolean
 }) {
   const { t } = useTranslation('expert')
+  const NameHeading = preview ? 'h3' : 'h1'
+  const SectionHeading = preview ? 'h4' : 'h2'
+  const HighlightIcon = preview ? Check : BadgeCheck
   const format = useFormatters()
   const fieldLabel = useFieldLabel()
   // 404 means the expert has no avatar: show initials; kept per URL so a new avatar is tried again
@@ -27,7 +32,7 @@ export function ExpertBioView({
     .toUpperCase()
 
   return (
-    <article className="border-border bg-paper text-fg rounded-xl border">
+    <article className={`border-border bg-paper text-fg rounded-xl border ${preview ? 'eb-preview-card' : ''}`}>
       <header className="border-border flex flex-wrap items-center gap-5 border-b p-6 md:p-8">
         {bio.avatarUrl && bio.avatarUrl !== failedAvatar ? (
           <img
@@ -45,9 +50,9 @@ export function ExpertBioView({
           </span>
         )}
         <div className="min-w-0 flex-1 basis-60">
-          <h1 className="text-fg-strong text-2xl font-semibold tracking-tight">
+          <NameHeading className="text-fg-strong text-2xl font-semibold tracking-tight">
             {bio.displayName}
-          </h1>
+          </NameHeading>
           {bio.headline && (
             <p className="text-fg mt-1 text-[15px]">{bio.headline}</p>
           )}
@@ -69,9 +74,9 @@ export function ExpertBioView({
       <div className="grid gap-8 p-6 md:p-8">
         {bio.bio && (
           <section>
-            <h2 className="text-fg-muted font-sans text-xs font-semibold tracking-wide uppercase">
+            <SectionHeading className="text-fg-muted font-sans text-xs font-semibold tracking-wide uppercase">
               {t('bio.about')}
-            </h2>
+            </SectionHeading>
             <p className="mt-3 max-w-[65ch] text-[15px] leading-relaxed whitespace-pre-line">
               {bio.bio}
             </p>
@@ -79,10 +84,10 @@ export function ExpertBioView({
         )}
         {bio.expertise.length > 0 && (
           <section>
-            <h2 className="text-fg-muted font-sans text-xs font-semibold tracking-wide uppercase">
+            <SectionHeading className="text-fg-muted font-sans text-xs font-semibold tracking-wide uppercase">
               {t('bio.expertise')}
-            </h2>
-            <ul className="mt-3 flex flex-wrap gap-2">
+            </SectionHeading>
+            <ul className="eb-preview-expertise mt-3 flex flex-wrap gap-2">
               {bio.expertise.map((item) => (
                 <li
                   key={item}
@@ -96,13 +101,13 @@ export function ExpertBioView({
         )}
         {bio.highlights.length > 0 && (
           <section>
-            <h2 className="text-fg-muted font-sans text-xs font-semibold tracking-wide uppercase">
+            <SectionHeading className="text-fg-muted font-sans text-xs font-semibold tracking-wide uppercase">
               {t('bio.highlights')}
-            </h2>
+            </SectionHeading>
             <ul className="mt-3 grid gap-2.5">
               {bio.highlights.map((item) => (
                 <li key={item} className="flex gap-2.5 text-[15px]">
-                  <BadgeCheck
+                  <HighlightIcon
                     size={18}
                     aria-hidden="true"
                     className="text-accent-text mt-0.5 shrink-0"
@@ -114,11 +119,11 @@ export function ExpertBioView({
           </section>
         )}
         <section hidden={hideServices}>
-          <h2 className="text-fg-muted font-sans text-xs font-semibold tracking-wide uppercase">
+          <SectionHeading className="text-fg-muted font-sans text-xs font-semibold tracking-wide uppercase">
             {t('bio.services')}
-          </h2>
+          </SectionHeading>
           {bio.services.length === 0 ? (
-            <p className="text-fg-muted mt-3 text-sm">{t('bio.noServices')}</p>
+            <p className="text-fg-muted mt-3 text-sm">{t(preview ? 'bioUi.noActiveServices' : 'bio.noServices')}</p>
           ) : (
             <ul className="divide-border border-border mt-3 divide-y border-y">
               {bio.services.map((service) => (

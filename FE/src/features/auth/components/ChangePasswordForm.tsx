@@ -244,7 +244,7 @@ export function ChangePasswordForm() {
             type="submit"
             disabled={busy}
             aria-busy={busy}
-            className="btn btn-press btn-primary !h-10 !px-4 !text-sm"
+            className="btn btn-press btn-primary !h-10 min-w-40 !px-4 !text-sm"
           >
             {busy ? (
               <LoaderCircle

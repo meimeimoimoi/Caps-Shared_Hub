@@ -1,3 +1,5 @@
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
+import { useTableSort } from '@/hooks/useTableSort'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Info, Upload } from 'lucide-react'
@@ -18,6 +20,10 @@ const actionCls = 'btn btn-press btn-secondary h-9 px-3 text-sm no-underline'
 export default function KnowledgeUploadsPage() {
   const nav = useKnowledgeNav()
   const { uploads, isLoading, error, upload } = useUploads()
+  const sorting = useTableSort(uploads, {
+    fileName: (upload) => upload.fileName,
+    result: (upload) => UPLOAD_RESULT[upload.result].label,
+  })
   const [uploadOpen, setUploadOpen] = useState(false)
   // Hàng đợi chuyển sang đây sau khi tải lên, kèm { toast }
   const { toast, setToast, clearToast } = useNavToast()
@@ -89,8 +95,8 @@ export default function KnowledgeUploadsPage() {
         <table className="w-full min-w-200 text-sm">
           <thead className="bg-sunken text-fg-muted">
             <tr className="[&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold">
-              <th className="text-left">Tệp</th>
-              <th className="text-left">Kết quả</th>
+              <SortableTh column="fileName" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Tệp</SortableTh>
+              <SortableTh column="result" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Kết quả</SortableTh>
               <th className="text-left">Việc cần làm</th>
               <th>
                 <span className="sr-only">Thao tác</span>
@@ -98,7 +104,7 @@ export default function KnowledgeUploadsPage() {
             </tr>
           </thead>
           <tbody>
-            {uploads.map((u) => (
+            {sorting.rows.map((u) => (
               <tr
                 key={u.id}
                 className="border-border-subtle border-t align-top [&>td]:px-4 [&>td]:py-3"

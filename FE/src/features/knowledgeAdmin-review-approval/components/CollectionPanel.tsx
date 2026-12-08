@@ -1,3 +1,5 @@
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
+import { useTableSort } from '@/hooks/useTableSort'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -85,9 +87,14 @@ export function CollectionPanel({
         foldVietnamese(collectionLabel(d)).includes(q))
   )
 
+  const sorting = useTableSort(rows, {
+    title: (document) => document.title,
+    chunks: (document) => document.chunkCount,
+    status: (document) => document.status,
+  })
   const paged = usePagination(
-    rows,
-    JSON.stringify([query.trim(), filter, year, kind])
+    sorting.rows,
+    JSON.stringify([query.trim(), filter, year, kind, sorting.sort])
   )
   const hasFilters = Boolean(
     query.trim() || filter !== 'all' || year !== 'all' || kind !== 'all'
@@ -342,9 +349,9 @@ export function CollectionPanel({
             </colgroup>
             <thead className="bg-sunken text-fg-muted">
               <tr className="[&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap">
-                <th className="text-left">Văn bản</th>
-                <th className="text-right">Số đoạn</th>
-                <th className="text-left">Liên kết với kho</th>
+                <SortableTh column="title" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Văn bản</SortableTh>
+                <SortableTh column="chunks" sort={sorting.sort} onSort={sorting.onSort} className="text-right">Số đoạn</SortableTh>
+                <SortableTh column="status" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Liên kết với kho</SortableTh>
                 <th className="bg-sunken sticky right-0 z-10 text-right">
                   Thao tác
                 </th>

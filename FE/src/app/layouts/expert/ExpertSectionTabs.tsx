@@ -64,7 +64,7 @@ export function ExpertSectionTabs() {
       ? queue.data.items.filter((i) => i.status === 'PENDING_EXPERT_RESPONSE')
           .length
       : 0
-  if (!tabs || tabs.length < 2) return null
+  if (!tabs || tabs.length < 2 || ['/expert/queue', '/expert/active', '/expert/cases', '/expert/services', '/expert/availability'].includes(pathname)) return null
   // Keep only the demo scenario: a status filter belongs to the tab it was set on
   const scenario = new URLSearchParams(search).get('scenario')
   return (

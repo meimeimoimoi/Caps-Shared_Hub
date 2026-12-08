@@ -165,7 +165,6 @@
     "notFoundBody": "The expert may have hidden their profile, or the link is wrong. You can pick another verified expert.",
     "missingCrumb": "Not found",
     "failedCrumb": "Failed to load",
-    "missingCode": "Profile ID: {{id}}",
     "home": "Back to home",
     "browse": "Back to the Marketplace"
   },

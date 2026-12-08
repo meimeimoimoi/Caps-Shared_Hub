@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { LoaderCircle, Save } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTranslation } from 'react-i18next'
+import { LoaderCircle, Save } from 'lucide-react'
 import { FormField } from '@/components/ui/forms/form-field'
 import {
   formatVietnamPhone,
@@ -119,7 +119,7 @@ export function AccountProfileForm() {
           type="submit"
           disabled={saving}
           aria-busy={saving}
-          className="btn btn-press btn-primary !h-10 !px-4 !text-sm"
+          className="btn btn-press btn-primary !h-10 min-w-36 !px-4 !text-sm"
         >
           {saving ? (
             <LoaderCircle

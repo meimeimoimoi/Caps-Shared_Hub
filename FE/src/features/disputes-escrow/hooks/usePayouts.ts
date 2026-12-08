@@ -63,12 +63,16 @@ export function usePayouts() {
     call.finally(() => qc.invalidateQueries({ queryKey: all }))
   return {
     ...query,
+    refreshList: () => qc.invalidateQueries({ queryKey: all }),
     filters,
     setFilters: (next: Partial<PayoutFilters>) => {
       setFiltersState((f) => ({ ...f, ...next }))
       setPage(1)
     },
     summary: summary.data,
+    summaryError: summary.error,
+    summaryFetching: summary.isFetching,
+    summaryLoading: summary.isLoading,
     names: names.data,
     recipients: recipients.data,
     disputedCases: new Set((disputes.data ?? []).map((d) => d.id)),

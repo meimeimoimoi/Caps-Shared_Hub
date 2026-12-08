@@ -1,3 +1,5 @@
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
+import type { TableSort } from '@/lib/table-sort'
 import { Link, useNavigate } from 'react-router-dom'
 import { useState, type ReactNode } from 'react'
 import { ArrowRight, CheckCheck, Trash2, TriangleAlert } from 'lucide-react'
@@ -18,6 +20,8 @@ const queueLink = (d: KnowledgeDocument) =>
     : `/knowledge/documents/${d.id}`
 
 interface DocumentsTableProps {
+  sort?: TableSort
+  onSort?: (key: string) => void
   rows: KnowledgeDocument[]
   /** Content shown when there are no rows, including recovery actions. */
   empty?: ReactNode
@@ -54,6 +58,8 @@ const linkCls = 'text-accent-text underline underline-offset-4'
 
 export function DocumentsTable({
   rows,
+  sort,
+  onSort,
   empty = 'Không có văn bản nào.',
   loading = false,
   linkTo = queueLink,
@@ -109,13 +115,13 @@ export function DocumentsTable({
           <tr
             className={`[&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold ${queueView ? '[&>th]:whitespace-nowrap' : ''}`}
           >
-            {!queueView && <th className="text-left">Số hiệu</th>}
-            <th className="text-left">Văn bản</th>
-            {showStage && <th className="text-left">Trạng thái</th>}
-            <th className="text-left">Phiên bản</th>
-            <th className="text-left">Cảnh báo bóc tách</th>
-            <th className="text-right">Ngày hiệu lực</th>
-            <th className="text-right">Vào hàng đợi</th>
+            {!queueView && <SortableTh column="number" sort={sort} onSort={onSort} className="text-left">Số hiệu</SortableTh>}
+            <SortableTh column="title" sort={sort} onSort={onSort} className="text-left">Văn bản</SortableTh>
+            {showStage && <SortableTh column="status" sort={sort} onSort={onSort} className="text-left">Trạng thái</SortableTh>}
+            <SortableTh column="version" sort={sort} onSort={onSort} className="text-left">Phiên bản</SortableTh>
+            <SortableTh column="warnings" sort={sort} onSort={onSort} className="text-left">Cảnh báo bóc tách</SortableTh>
+            <SortableTh column="effectiveAt" sort={sort} onSort={onSort} className="text-right">Ngày hiệu lực</SortableTh>
+            <SortableTh column="queuedAt" sort={sort} onSort={onSort} className="text-right">Vào hàng đợi</SortableTh>
             <th
               className={
                 queueView

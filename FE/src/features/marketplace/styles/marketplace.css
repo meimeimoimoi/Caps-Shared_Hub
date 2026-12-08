@@ -1456,7 +1456,7 @@
   border-left: 1px solid var(--rule);
 }
 
-/* Hồ sơ không tải được: khối thông báo gọn, ảnh đầu trang mờ hơn để chữ là trọng tâm */
+/* Keep the unavailable-profile state compact and focused on recovery actions. */
 #shub-home.mk .mk-head-missing {
   padding-bottom: clamp(56px, 7vw, 88px);
 }
@@ -1472,22 +1472,24 @@
 #shub-home.mk .mk-missing-icon {
   display: grid;
   place-items: center;
-  width: 64px;
-  height: 64px;
-  margin-bottom: 26px;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 22px;
   border: 1px solid var(--ui-public-accent-ring);
   border-radius: 18px;
   background: var(--ui-public-accent-soft);
   color: var(--accent);
 }
 #shub-home.mk .mk-missing h1 {
-  font-size: clamp(34px, 4vw, 52px);
+  max-width: 21ch;
+  font-size: clamp(32px, 3.5vw, 44px);
   line-height: 1.1;
   text-wrap: balance;
 }
 #shub-home.mk .mk-missing .mk-lead {
   margin-top: 16px;
   max-width: 50ch;
+  text-wrap: pretty;
 }
 #shub-home.mk .mk-missing-actions {
   display: flex;
@@ -1499,15 +1501,7 @@
   min-height: 50px;
   font-size: 16px;
 }
-#shub-home.mk .mk-missing-code {
-  margin-top: 20px;
-  padding: 4px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font-family: var(--font-sans);
-  font-size: 13px;
-  color: var(--text-secondary);
-}
+
 
 /* Gợi ý chuyên gia khác */
 #shub-home.mk .mk-suggest {

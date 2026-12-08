@@ -1,3 +1,6 @@
+import { Search, FilterX, RefreshCw, LoaderCircle } from 'lucide-react'
+import { foldVietnamese } from '@/lib/utils'
+import { StatusBadge } from '@/components/ui/display/status-badge'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -35,6 +38,13 @@ export default function AdminLockedAccountsPage() {
   const nav = useAdminNav()
   const { t } = useTranslation('admin')
   const [filter, setFilter] = useState<Filter>('all')
+  const [search, setSearch] = useState('')
+  const needle = foldVietnamese(search.trim())
+  const filtered = !!search || filter !== 'all'
+  const clearFilters = () => {
+    setSearch('')
+    setFilter('all')
+  }
   const [toast, setToast] = useState<string | null>(null)
   const users = useQuery({
     queryKey: usersKeys.all,
@@ -43,6 +53,9 @@ export default function AdminLockedAccountsPage() {
   const locked = (users.data ?? [])
     .filter((u) => u.status === 'LOCKED')
     .filter((u) => filter === 'all' || stageOf(u) === filter)
+    .filter(
+      (u) => !needle || foldVietnamese(`${u.name} ${u.email}`).includes(needle)
+    )
     .sort(
       (a, b) =>
         ORDER[stageOf(a)] - ORDER[stageOf(b)] ||
@@ -57,8 +70,41 @@ export default function AdminLockedAccountsPage() {
       section="lockedAccounts"
       breadcrumb={t('locked.title')}
     >
-      <PageHeader title={t('locked.title')} help={t('locked.help')} />
-      <div className="mt-8 flex flex-wrap items-end gap-3">
+      <PageHeader
+        title={t('locked.title')}
+        help={t('locked.help')}
+        actions={
+          <button
+            type="button"
+            onClick={() => void users.refetch()}
+            disabled={users.isFetching}
+            className="btn btn-primary btn-press"
+          >
+            <RefreshCw
+              size={16}
+              className={users.isFetching ? 'animate-spin' : ''}
+              aria-hidden="true"
+            />
+            {t('listUi.refresh')}
+          </button>
+        }
+      />
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <label className="relative min-w-56 flex-1">
+          <span className="sr-only">{t('listUi.searchUser')}</span>
+          <Search
+            size={18}
+            aria-hidden="true"
+            className="text-fg-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+          />
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={t('listUi.searchUser')}
+            className="ui-search-input ui-list-search border-border-subtle focus:border-fg-muted bg-paper rounded-control h-11 w-full border pr-3 pl-10 text-sm outline-none"
+          />
+        </label>
         <CustomSelect
           label={t('locked.filter')}
           value={filter}
@@ -66,17 +112,56 @@ export default function AdminLockedAccountsPage() {
           options={(['all', 'waiting', 'answered', 'silent'] as const).map(
             (value) => ({ value, label: t(`locked.filters.${value}`) })
           )}
-          className="min-w-48 max-sm:w-full"
+          className="w-full sm:w-64 [&>span]:sr-only"
+          floating
         />
+        {filtered && (
+          <button
+            type="button"
+            onClick={clearFilters}
+            aria-label={t('listUi.clear')}
+            title={t('listUi.clear')}
+            className="text-fg-muted hover:bg-accent-soft hover:text-accent-text grid size-11 place-items-center rounded-lg"
+          >
+            <FilterX size={19} aria-hidden="true" />
+          </button>
+        )}
       </div>
-      {users.error ? (
-        <LoadError className="mt-6" error={users.error} />
+      {users.isError && users.data && (
+        <p
+          role="alert"
+          className="bg-warning-soft text-warning mt-4 rounded-lg px-4 py-3 text-sm"
+        >
+          {t('listUi.stale')}
+        </p>
+      )}
+      {users.error && !users.data ? (
+        <LoadError className="paper mt-5 px-5 py-10" error={users.error} />
       ) : users.isLoading ? (
-        <p role="status" className="text-fg-muted mt-6">
+        <p
+          role="status"
+          className="paper text-fg-muted mt-5 flex min-h-56 items-center justify-center gap-2"
+        >
+          <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
           {t('locked.loading')}
         </p>
       ) : !locked.length ? (
-        <EmptyState title={t('locked.none')} />
+        <section className="paper mt-5 py-8">
+          <EmptyState
+            title={t(filtered ? 'listUi.noAccounts' : 'locked.none')}
+            actions={
+              filtered ? (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="btn btn-primary btn-press"
+                >
+                  {t('listUi.clear')}
+                </button>
+              ) : undefined
+            }
+          />
+        </section>
       ) : (
         <ul className="mt-6 space-y-4" aria-label={t('locked.title')}>
           {locked.map((u) => (
@@ -134,21 +219,24 @@ function LockedItem({
   }[stage]
 
   return (
-    <li className="paper min-w-0 space-y-4 p-4 [overflow-wrap:anywhere]">
+    <li className="paper min-w-0 space-y-4 p-5 [overflow-wrap:anywhere] md:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-fg-strong text-base font-semibold">
           {u.name}{' '}
           <span className="text-fg-muted font-normal">· {u.email}</span>
         </h2>
-        <span
-          className={
-            stage === 'waiting'
-              ? 'text-warning text-sm font-semibold'
-              : 'text-fg-muted text-sm'
-          }
-        >
-          {label}
-        </span>
+        <StatusBadge
+          showIndicator={false}
+          status={{
+            label,
+            tone:
+              stage === 'waiting'
+                ? 'warning'
+                : stage === 'answered'
+                  ? 'neutral'
+                  : 'info',
+          }}
+        />
       </div>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
         <dt className="text-fg-muted">{t('users.role.label')}</dt>
@@ -202,13 +290,14 @@ function LockedItem({
             tooShort || decide.error ? `${id}-error` : undefined
           }
           onChange={(e) => setMessage(e.target.value)}
-          className="border-border-control bg-paper w-full resize-y rounded-md border px-3 py-2"
+          disabled={decide.isPending}
+          className="border-border-subtle focus:border-fg-muted bg-paper min-h-24 w-full resize-none rounded-lg border px-3 py-3 text-sm outline-none"
         />
         {(tooShort || decide.error) && (
           <p id={`${id}-error`} role="alert" className="text-danger text-sm">
             {tooShort
               ? t('users.action.lockReasonMin', { count: MIN_MESSAGE })
-              : decide.error?.message}
+              : t('listUi.actionFailed')}
           </p>
         )}
         <div className="flex flex-wrap gap-2">
@@ -217,6 +306,13 @@ function LockedItem({
             disabled={decide.isPending}
             className="btn btn-press btn-primary"
           >
+            {decide.isPending && (
+              <LoaderCircle
+                size={16}
+                className="animate-spin"
+                aria-hidden="true"
+              />
+            )}
             {t('locked.unlock')}
           </button>
           {stage === 'waiting' && (

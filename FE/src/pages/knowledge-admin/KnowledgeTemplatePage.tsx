@@ -266,7 +266,7 @@ export default function KnowledgeTemplatePage() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Tìm theo tên hoặc mã trường"
-                className="border-fg-muted/30 hover:border-fg-muted/60 focus:border-accent rounded-control bg-paper h-10 w-full border pr-3 pl-9 text-sm transition-colors focus-visible:outline-none"
+                className="ui-search-input ui-list-search border-fg-muted/30 hover:border-fg-muted/60 focus:border-accent rounded-control bg-paper h-10 w-full border pr-3 pl-9 text-sm transition-colors focus-visible:outline-none"
               />
             </label>
           )}

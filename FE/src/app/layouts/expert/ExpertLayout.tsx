@@ -114,18 +114,6 @@ export function ExpertLayout() {
           <ExpertSectionTabs />
           <Outlet />
         </main>
-        <footer className="ep-footer">
-          {t('demo.footer')}
-          {isExpertDemo && !realDataPage && (
-            <span>
-              {t(
-                interactivePricing
-                  ? 'demo.interactive'
-                  : 'demo.overviewReadOnly'
-              )}
-            </span>
-          )}
-        </footer>
       </div>
     </div>
   )

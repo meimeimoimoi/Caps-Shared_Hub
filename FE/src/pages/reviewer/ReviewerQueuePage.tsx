@@ -1,3 +1,4 @@
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useCallback, useEffect, useId, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -26,15 +27,17 @@ import type { ClaimFilter } from '@/features/expert-vetting/api/reviewQueueApi'
 
 const CLAIM_FILTERS: ClaimFilter[] = ['MINE_OR_UNCLAIMED', 'MINE', 'UNCLAIMED', 'ALL']
 // Server sort keys with direction; "queue" keeps the server's default order
-const SORTS = ['queue:asc', 'waiting:desc', 'submittedAt:desc', 'name:asc', 'years:desc'] as const
-type QueueSort = (typeof SORTS)[number]
+const SORTS = ['queue:asc', 'waiting:desc', 'submittedAt:desc', 'submittedAt:asc', 'name:asc', 'name:desc', 'years:desc'] as const
+type QueueSort = `${'queue' | 'waiting' | 'submittedAt' | 'name' | 'years'}:${'asc' | 'desc'}`
 const SORT_LABELS = {
   'queue:asc': 'sorts.queue_asc',
   'waiting:desc': 'sorts.waiting_desc',
   'submittedAt:desc': 'sorts.submittedAt_desc',
+  'submittedAt:asc': 'sorts.submittedAt_asc',
   'name:asc': 'sorts.name_asc',
+  'name:desc': 'sorts.name_desc',
   'years:desc': 'sorts.years_desc',
-} as const satisfies Record<QueueSort, string>
+} as const satisfies Record<(typeof SORTS)[number], string>
 
 export default function ReviewerQueuePage({ history = false, gate: routeGate = 'ALL' }: { history?: boolean; gate?: 'ALL' | 'GATE_1' | 'GATE_2' }) {
   const { t } = useTranslation('reviewer')
@@ -53,6 +56,10 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
   const [claimFilter, setClaimFilter] = useState<ClaimFilter>('MINE_OR_UNCLAIMED')
   const [sort, setSort] = useState<QueueSort>('queue:asc')
   const [sortBy, sortDirection] = sort.split(':')
+  const sorting = {
+    sort: { key: sortBy, direction: sortDirection as 'asc' | 'desc' },
+    onSort: (key: string) => setSort(`${key}:${sortBy === key && sortDirection === 'asc' ? 'desc' : 'asc'}` as QueueSort),
+  }
   const [toast, setToast] = useState<string | null>(null)
   const clearToast = useCallback(() => setToast(null), [])
   const qc = useQueryClient()
@@ -224,8 +231,8 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
               </colgroup>
               <thead className="bg-surface-muted text-text-muted border-border border-b">
                 <tr>
-                  <th scope="col" className="px-4 py-3 font-medium">{t('applicant')}</th>
-                  <th scope="col" className="px-4 py-3 font-medium">{t('submitted')}</th>
+                  <SortableTh column="name" sort={sorting.sort} onSort={sorting.onSort} className="px-4 py-3 font-medium">{t('applicant')}</SortableTh>
+                  <SortableTh column="submittedAt" sort={sorting.sort} onSort={sorting.onSort} className="px-4 py-3 font-medium">{t('submitted')}</SortableTh>
                   <th scope="col" className="px-4 py-3 font-medium">{t('status')}</th>
                   <th scope="col" className="px-4 py-3 font-medium">{t('holderLabel')}</th>
                   <th scope="col" className="px-4 py-3 text-right font-medium"><span className="sr-only">{t('openReview')}</span></th>

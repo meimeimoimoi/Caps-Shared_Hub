@@ -47,6 +47,9 @@ test('sortable headers expose direction and send the selected column on activati
   assert.match(header.props.children.props['aria-label'], /sortDescending/)
   header.props.children.props.onClick()
   assert.deepEqual(selected, ['amount'])
+  const neutralHeader = SortableTh({ column: 'amount', onSort: (key) => selected.push(key), children: 'Amount' })
+  assert.equal(neutralHeader.props['aria-sort'], 'none')
+  assert.equal(neutralHeader.props.children.type, 'button')
   const staticHeader = SortableTh({ column: 'amount', children: 'Amount' })
   assert.equal(staticHeader.props.children, 'Amount')
   assert.equal(staticHeader.props['aria-sort'], undefined)
@@ -179,4 +182,21 @@ test('escrow retrieval includes every server page before sorting', async () => {
   assert.deepEqual(pages, [1, 2, 3])
   assert.equal(rows.length, 245)
   assert.equal(sortRows(rows, (r) => r.amount, 'desc')[0].amount, 245)
+})
+
+
+test('expert payout sorting is sent to the server with paging and cancellation', async () => {
+  const calls = []
+  const { getMyPayouts } = load('features/payouts/api/payoutsApi.ts', {
+    '@/lib/api-client': { api: { get: async (url, options) => {
+      calls.push({ url, ...options })
+      return { data: { items: [], total: 0 } }
+    } } },
+  })
+  const signal = new AbortController().signal
+  await getMyPayouts(3, signal, { key: 'amount', direction: 'asc' })
+  assert.equal(calls[0].params.sortBy, 'amount')
+  assert.equal(calls[0].params.sortDescending, false)
+  assert.equal(calls[0].params.page, 3)
+  assert.equal(calls[0].signal, signal)
 })

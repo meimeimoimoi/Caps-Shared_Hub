@@ -16,13 +16,14 @@ export function useSortState(initial: TableSort) {
 export function useTableSort<T>(
   items: readonly T[],
   fields: Record<string, (row: T) => SortValue>,
-  initial: TableSort
+  initial: TableSort = { key: '', direction: 'asc' }
 ) {
   const state = useSortState(initial)
   const { i18n } = useTranslation('common')
   const selector = fields[state.sort.key]
   return {
     ...state,
+    reset: () => state.setSort(initial),
     rows: selector
       ? sortRows(items, selector, state.sort.direction, i18n.language)
       : [...items],

@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next'
+import { ChevronDown, Pause, Play } from 'lucide-react'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { useState, type ReactNode } from 'react'
 import { APPLICATION_STATUS, SERVICE_STATUS } from '@/lib/constants'
 import { Modal } from '@/components/ui/feedback/modal'
@@ -32,12 +34,19 @@ function Section({
 }) {
   return (
     <section>
-      <h3 className="text-fg-strong border-border-subtle border-b pb-3 text-base font-semibold">{title}</h3>
+      <h3 className="text-fg-strong border-border-subtle border-b pb-3 text-base font-semibold">
+        {title}
+      </h3>
       <dl className="divide-border-subtle mt-1 divide-y text-sm">
         {rows.map(({ label, value }) => (
-          <div key={label} className="grid gap-1 py-3 sm:grid-cols-[112px_minmax(0,1fr)] sm:gap-4">
+          <div
+            key={label}
+            className="grid gap-1 py-3 sm:grid-cols-[112px_minmax(0,1fr)] sm:gap-4"
+          >
             <dt className="text-fg-muted">{label}</dt>
-            <dd className="text-fg-strong min-w-0 [overflow-wrap:anywhere]">{value}</dd>
+            <dd className="text-fg-strong min-w-0 [overflow-wrap:anywhere]">
+              {value}
+            </dd>
           </div>
         ))}
       </dl>
@@ -47,9 +56,11 @@ function Section({
 
 function Stat({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="min-w-0 px-5 py-4">
+    <div className="min-w-0 px-4 py-3">
       <p className="text-fg-muted text-sm">{label}</p>
-      <div className="text-fg-strong mt-2 text-2xl font-semibold">{children}</div>
+      <div className="text-fg-strong mt-2 text-xl font-semibold">
+        {children}
+      </div>
     </div>
   )
 }
@@ -60,7 +71,7 @@ export function ExpertDrawer({
   onClose,
   onSetServiceStatus,
 }: ExpertDrawerProps) {
-  const { t } = useTranslation('admin')
+  const { t } = useTranslation(['admin', 'common'])
   // Suspend and reinstate go through the same confirmation as the approval panel
   const [access, setAccess] = useState<ServiceAccessAction | null>(null)
   // Keep the service state separate from the expert name.
@@ -72,17 +83,30 @@ export function ExpertDrawer({
 
   return (
     <Modal
-      size="xl"
+      size="lg"
       title={e.name}
+      titleAddon={
+        <HelpTip label={t('experts.helpLabel')}>
+          {t('experts.description')}
+        </HelpTip>
+      }
       onClose={onClose}
       footer={
         <>
+          <button
+            type="button"
+            onClick={onClose}
+            className="btn btn-press btn-secondary"
+          >
+            {t('common:actions.close')}
+          </button>
           {e.serviceStatus !== 'SUSPENDED' && (
             <button
               type="button"
               onClick={() => setAccess('SUSPEND')}
-              className="btn btn-press btn-danger"
+              className="btn btn-press bg-danger-soft text-danger hover:bg-danger-soft/80 border-transparent"
             >
+              <Pause size={16} aria-hidden="true" />
               {t('experts.drawer.suspend')}
             </button>
           )}
@@ -92,6 +116,7 @@ export function ExpertDrawer({
               onClick={() => setAccess('REINSTATE')}
               className="btn btn-press btn-primary"
             >
+              <Play size={16} aria-hidden="true" />
               {t('experts.drawer.resume')}
             </button>
           )}
@@ -115,15 +140,19 @@ export function ExpertDrawer({
 
       <div className="border-border-subtle mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-b pb-5">
         <StatusBadge
+          showIndicator={false}
           status={{
             label: statusLabel,
-            tone: e.serviceStatus === 'ACTIVE' ? 'success' : SERVICE_STATUS[e.serviceStatus].tone,
+            tone:
+              e.serviceStatus === 'ACTIVE'
+                ? 'success'
+                : SERVICE_STATUS[e.serviceStatus].tone,
           }}
         />
-        {statusNote && <span className="text-fg text-sm">{statusNote}</span>}
+        {statusNote && <HelpTip label={statusLabel}>{statusNote}</HelpTip>}
       </div>
 
-      <div className="bg-sunken divide-border-subtle mt-5 grid grid-cols-1 divide-y rounded-xl sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      <div className="bg-sunken/60 divide-border-subtle mt-4 grid grid-cols-1 divide-y rounded-xl sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         <Stat label={t('experts.drawer.fee')}>
           <span className="num">{e.fee === null ? '—' : formatVnd(e.fee)}</span>
         </Stat>
@@ -141,7 +170,7 @@ export function ExpertDrawer({
             <span
               className={cn(
                 'block h-full rounded-full',
-                load >= 1 ? 'bg-warning' : 'bg-accent',
+                load >= 1 ? 'bg-warning' : 'bg-accent'
               )}
               style={{ width: `${load * 100}%` }}
             />
@@ -154,7 +183,7 @@ export function ExpertDrawer({
         </Stat>
       </div>
 
-      <div className="mt-7 grid grid-cols-1 gap-x-8 gap-y-7 md:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
           <Section
             title={t('experts.drawer.info')}
@@ -167,7 +196,7 @@ export function ExpertDrawer({
                     {e.fields.map((f) => (
                       <li
                         key={f}
-                        className="bg-sunken border-border text-fg rounded-md border px-2 py-0.5 text-xs"
+                        className="bg-info-soft text-info rounded-md px-2 py-1 text-xs font-medium"
                       >
                         {f}
                       </li>
@@ -181,7 +210,12 @@ export function ExpertDrawer({
             title={t('experts.drawer.service')}
             rows={[
               ...(e.serviceName
-                ? [{ label: t('experts.drawer.serviceName'), value: e.serviceName }]
+                ? [
+                    {
+                      label: t('experts.drawer.serviceName'),
+                      value: e.serviceName,
+                    },
+                  ]
                 : []),
               { label: t('experts.drawer.schedule'), value: e.schedule },
             ]}
@@ -194,37 +228,45 @@ export function ExpertDrawer({
             rows={[
               {
                 label: t('experts.drawer.result'),
-                value: <StatusBadge status={APPLICATION_STATUS.APPROVED} />,
+                value: (
+                  <StatusBadge
+                    showIndicator={false}
+                    status={APPLICATION_STATUS.APPROVED}
+                  />
+                ),
               },
               { label: t('experts.drawer.reviewer'), value: e.reviewer },
               {
                 label: t('experts.drawer.approvedAt'),
                 value: <span className="num">{formatDate(e.approvedAt)}</span>,
               },
-              {
-                label: t('experts.drawer.application'),
-                // Gate 1 belongs to Authorized Reviewers, so admins see the id without a link
-                value: (
-                  <span className="num text-xs">{e.applicationId ?? e.id}</span>
-                ),
-              },
             ]}
           />
-
         </div>
       </div>
 
       {e.expertId && <ExpertViolationsSection expertId={e.expertId} />}
 
       {history.total > 0 && (
-        <section className="border-border-subtle mt-7 border-t pt-6">
-          <h3 className="text-fg-strong text-base font-semibold">
+        <details className="border-border-subtle group/history mt-6 border-t pt-4">
+          <summary className="text-fg-strong focus-visible:outline-fg-muted flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold outline-none focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
             {t('experts.drawer.history')}
-          </h3>
+            <ChevronDown
+              size={16}
+              aria-hidden="true"
+              className="text-fg-muted transition-transform group-open/history:rotate-180"
+            />
+          </summary>
           <ol className="divide-border-subtle mt-3 divide-y text-sm">
             {history.rows.map((h, i) => (
-              <li key={`${h.at}-${i}`} className="grid gap-2 py-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-5">
-                <time dateTime={h.at} className="text-fg-muted num text-xs leading-6">
+              <li
+                key={`${h.at}-${i}`}
+                className="grid gap-2 py-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-5"
+              >
+                <time
+                  dateTime={h.at}
+                  className="text-fg-muted num text-xs leading-6"
+                >
                   {formatDateTime(h.at)}
                 </time>
                 <div className="min-w-0 [overflow-wrap:anywhere]">
@@ -242,7 +284,7 @@ export function ExpertDrawer({
               onPageChange={history.setPage}
             />
           )}
-        </section>
+        </details>
       )}
     </Modal>
   )

@@ -121,8 +121,8 @@ export function AppSidebar({
                     {item.icon}
                   </span>
                   <span
-                    // Fixed width so text does not shift while collapsing; leave room on the right for a badge.
-                    className={`sidebar-fade line-clamp-2 w-[148px] shrink-0 leading-snug whitespace-normal ${item.badge != null ? 'pr-10' : ''} ${collapsed ? 'opacity-0' : 'opacity-100'}`}
+                    // Keep labels on one line and reserve space for trailing badges or locks.
+                    className={`sidebar-fade min-w-0 flex-1 truncate leading-snug ${item.badge != null ? 'pr-8' : item.lockedHint && item.lockedKind !== 'soon' ? 'pr-5' : ''} ${collapsed ? 'opacity-0' : 'opacity-100'}`}
                   >
                     {item.label}
                     {item.badge != null && collapsed && `, ${item.badge}`}

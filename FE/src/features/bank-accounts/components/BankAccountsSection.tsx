@@ -1,6 +1,9 @@
-import { useCallback, useState } from 'react'
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
+import { useTableSort } from '@/hooks/useTableSort'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Landmark, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Landmark, Pencil, Plus, Trash2, Loader2, Check, ArrowRight } from 'lucide-react'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Modal } from '@/components/ui/feedback/modal'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { Toast } from '@/components/ui/feedback/toast'
@@ -13,7 +16,7 @@ import type {
 } from '../types'
 
 const inputCls =
-  'border-border-control rounded-lg bg-paper h-control w-full border px-3 text-base font-normal focus:border-fg-strong focus:outline-none!'
+  'border-border-control rounded-lg bg-paper h-control w-full border px-3 text-sm font-normal focus:border-border-control focus:outline-none! focus:ring-0 focus:shadow-none!'
 
 // Staff verify each account once; payouts only go to VERIFIED ones
 const STATUS_CLASS: Record<BankAccount['status'], string> = {
@@ -31,6 +34,11 @@ export function BankAccountsSection({
 }) {
   const { t } = useTranslation('expert')
   const { accounts, isLoading, error, add, remove } = useBankAccounts()
+  const sorting = useTableSort(accounts, {
+    bank: (account) => account.bankName,
+    holder: (account) => account.accountHolderName,
+    status: (account) => t(`bankAccounts.status.${account.status}`),
+  })
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<BankAccount | null>(null)
   const [removing, setRemoving] = useState<BankAccount | null>(null)
@@ -53,11 +61,11 @@ export function BankAccountsSection({
   return (
     <section className="mt-8" aria-labelledby="bank-accounts">
       <div className="ep-cases-toolbar">
-        <h3 id="bank-accounts">{t('bankAccounts.title')}</h3>
+        <div className="flex items-center gap-2"><h3 id="bank-accounts">{t('bankAccounts.title')}</h3><HelpTip label={t('bankAccounts.title')}>{t('bankUi.help')}</HelpTip></div>
         <div className="ep-heading-actions">
           <button
             type="button"
-            className="ep-button"
+            className="btn btn-primary"
             disabled={full}
             title={
               full
@@ -75,18 +83,19 @@ export function BankAccountsSection({
         <table className="ep-cases-table">
           <thead>
             <tr>
-              <th>{t('bankAccounts.bank')}</th>
+              <SortableTh column="bank" sort={sorting.sort} onSort={sorting.onSort}>{t('bankAccounts.bank')}</SortableTh>
               <th>{t('bankAccounts.accountNumber')}</th>
-              <th>{t('bankAccounts.holder')}</th>
+              <SortableTh column="holder" sort={sorting.sort} onSort={sorting.onSort}>{t('bankAccounts.holder')}</SortableTh>
+              <SortableTh column="status" sort={sorting.sort} onSort={sorting.onSort}>{t('status')}</SortableTh>
               <th>
-                <span className="sr-only">{t('bankAccounts.actions')}</span>
+                {t('bankAccounts.actions')}
               </th>
             </tr>
           </thead>
           <tbody>
-            {accounts.map((a) => (
+            {sorting.rows.map((a) => (
               <tr key={a.id}>
-                <td className="text-sm font-medium">
+                <td data-label={t('bankAccounts.bank')} className="text-sm font-medium">
                   {a.bankName}
                   {a.isDefault && (
                     <span className="ep-status ep-status-ready ml-2">
@@ -94,11 +103,13 @@ export function BankAccountsSection({
                     </span>
                   )}
                 </td>
-                <td className="font-mono text-xs">•••• {a.accountLast4}</td>
-                <td className="text-xs">
+                <td data-label={t('bankAccounts.accountNumber')} className="text-sm whitespace-nowrap tabular-nums">•••• {a.accountLast4}</td>
+                <td data-label={t('bankAccounts.holder')} className="text-sm">
                   {a.accountHolderName}
+                </td>
+                <td data-label={t('status')} className="text-sm">
                   <span
-                    className={`ep-status ${STATUS_CLASS[a.status] ?? 'ep-status-neutral'} ml-2`}
+                    className={`ep-status ${STATUS_CLASS[a.status] ?? 'ep-status-neutral'}`}
                   >
                     {a.status in STATUS_CLASS
                       ? t(`bankAccounts.status.${a.status}`)
@@ -134,10 +145,11 @@ export function BankAccountsSection({
             ))}
             {accounts.length === 0 && (
               <tr>
-                <td colSpan={4} className="text-xs">
-                  {isLoading
-                    ? t('bankAccounts.loading')
-                    : (error?.message ?? t('bankAccounts.empty'))}
+                <td colSpan={5} className="text-sm">
+                  <div className="flex min-h-28 flex-col items-center justify-center gap-3 px-4 py-5 text-center" role={error ? 'alert' : 'status'}>
+                    <span className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent-text"><Landmark size={20} aria-hidden="true" /></span>
+                    <span>{isLoading ? t('bankAccounts.loading') : error?.message ?? t('bankUi.empty')}</span>
+                  </div>
                 </td>
               </tr>
             )}
@@ -180,35 +192,25 @@ export function BankAccountsSection({
       )}
       {removing && (
         <Modal
-          title={t('bankAccounts.removeTitle', {
-            account: `${removing.bankName} ${removing.accountLast4}`,
-          })}
-          description={t('bankAccounts.removeBody')}
+          title={t('bankUi.removeTitle')}
+          titleAddon={<HelpTip label={t('bankUi.removeTitle')}>{t('bankAccounts.removeBody')}</HelpTip>}
+          bodyClassName="[&_h2]:font-sans [&_h2]:text-xl"
           onClose={() => setRemoving(null)}
-          footer={
-            <>
-              <button
-                type="button"
-                onClick={() => setRemoving(null)}
-                className="btn btn-press btn-secondary"
-              >
-                {t('bankAccounts.cancel')}
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => confirmRemove(removing)}
-                className="btn btn-press bg-danger text-paper"
-              >
-                {t('bankAccounts.removeConfirm')}
-              </button>
-            </>
-          }
-        />
+          preventClose={busy}
+          footer={<button type="button" disabled={busy} aria-busy={busy} onClick={() => confirmRemove(removing)} className="btn bg-danger text-white hover:opacity-90 min-w-40 max-sm:w-full">
+            {busy ? <Loader2 size={16} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <Trash2 size={16} aria-hidden="true" />}{t(busy ? 'bankUi.removing' : 'bankAccounts.removeConfirm')}
+          </button>}
+        >
+          <div className="mt-5 flex items-center gap-3 rounded-lg bg-sunken p-4"><span className="grid size-10 shrink-0 place-items-center rounded-lg bg-paper text-accent-text"><Landmark size={20} aria-hidden="true" /></span><div className="min-w-0"><div className="font-semibold text-sm">{removing.bankName}<span className="ml-2 font-normal text-fg-muted tabular-nums">•••• {removing.accountLast4}</span></div><div className="mt-1 text-sm text-fg-muted break-words">{removing.accountHolderName}</div></div></div>
+        </Modal>
       )}
       {toast && <Toast message={toast} onDone={clearToast} />}
     </section>
   )
+}
+
+function formatAccountNumber(value: string) {
+  return value.replace(/\D/g, '').slice(0, 19)
 }
 
 function AddBankAccountDialog({
@@ -228,24 +230,55 @@ function AddBankAccountDialog({
   const { t } = useTranslation('expert')
   const [bankBin, setBankBin] = useState(editing?.bankBin ?? '')
   const [accountNumber, setAccountNumber] = useState('')
+  const numberInput = useRef<HTMLInputElement>(null)
+  const composingNumber = useRef(false)
+  const numberCaret = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    if (numberCaret.current !== null && numberInput.current === document.activeElement) {
+      numberInput.current?.setSelectionRange(numberCaret.current, numberCaret.current)
+      numberCaret.current = null
+    }
+  })
+  const updateNumber = (input: HTMLInputElement) => {
+    // Leave the IME draft intact until composition ends; formatting it earlier can lose characters.
+    if (composingNumber.current) {
+      setAccountNumber(input.value)
+      return
+    }
+    const digitOffset = input.value.slice(0, input.selectionStart ?? input.value.length).replace(/\D/g, '').length
+    const formatted = formatAccountNumber(input.value)
+    let caret = 0
+    let digits = 0
+    while (caret < formatted.length && digits < digitOffset) {
+      if (/\d/.test(formatted[caret])) digits++
+      caret++
+    }
+    numberCaret.current = caret
+    setAccountNumber(formatted)
+    // A separator-only edit may leave React state unchanged, so also restore the native selection.
+    input.value = formatted
+    input.setSelectionRange(caret, caret)
+  }
   const [holder, setHolder] = useState(editing?.accountHolderName ?? '')
-  const [isDefault, setIsDefault] = useState(false)
+  const [isDefault, setIsDefault] = useState(editing?.isDefault ?? false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // Money goes to this number: show it back once before saving, like a bank app does
   const [checking, setChecking] = useState(false)
 
   const submit = () => {
+    if (busy || composingNumber.current) return
     const bank = BANKS.find((b) => b.bin === bankBin)
     if (!bank) return setError(t('bankAccounts.pickBank'))
+    if (!/^[0-9]{6,19}$/.test(accountNumber.replace(/\D/g, '')) || !holder.trim()) return setError(t('bankAccounts.invalid'))
     if (!checking) return setChecking(true)
     setBusy(true)
     setError(null)
     onSave({
       bankBin: bank.bin,
       bankName: bank.name,
-      accountNumber,
-      accountHolderName: holder,
+      accountNumber: accountNumber.replace(/\D/g, ''),
+      accountHolderName: holder.trim(),
       isDefault: first || isDefault,
     })
       .catch((e: Error) => setError(e.message))
@@ -262,25 +295,28 @@ function AddBankAccountDialog({
             : t('bankAccounts.addTitle')
       }
       size="md"
-      bodyClassName="hide-scrollbar [&_h2]:font-sans [&_h2]:font-semibold"
+      bodyClassName="[&_h2]:font-sans [&_h2]:text-xl [&_h2]:font-semibold"
+      titleAddon={<HelpTip label={t('bankAccounts.title')}>{t(checking ? 'bankAccounts.checkBody' : 'bankUi.help')}</HelpTip>}
       preventClose={busy}
       onClose={onClose}
       onSubmit={submit}
       footer={
         <>
-          <button
+          {checking && <button
             type="button"
-            onClick={checking ? () => setChecking(false) : onClose}
+            onClick={() => setChecking(false)}
             disabled={busy}
-            className="btn btn-press btn-secondary h-9! min-h-9! px-3! text-sm!"
+            className="btn btn-secondary min-h-10 text-sm"
           >
-            {checking ? t('bankAccounts.edit') : t('bankAccounts.cancel')}
-          </button>
+            {t('bankAccounts.edit')}
+          </button>}
           <button
             type="submit"
             disabled={busy || !bankBin}
-            className="btn btn-press btn-primary h-9! min-h-9! px-3! text-sm!"
+            aria-busy={busy}
+            className="btn btn-primary min-h-10 min-w-40 text-sm max-sm:flex-1"
           >
+            {busy ? <Loader2 size={16} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : checking ? <Check size={16} aria-hidden="true" /> : <ArrowRight size={16} aria-hidden="true" />}
             {busy
               ? t('bankAccounts.saving')
               : checking
@@ -289,22 +325,21 @@ function AddBankAccountDialog({
                   : editing
                     ? t('bankAccounts.confirm')
                     : t('bankAccounts.confirmSave')
-                : t('bankAccounts.save')}
+                : t('bankUi.continue')}
           </button>
         </>
       }
     >
       {checking ? (
-        <div className="space-y-4">
-          <p className="text-sm">{t('bankAccounts.checkBody')}</p>
-          <dl className="rounded-control bg-sunken grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 p-4 text-sm">
+        <div className="mt-5 space-y-4">
+          <dl className="rounded-lg bg-sunken grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-4 p-4 text-sm">
             <dt className="text-fg-muted">{t('bankAccounts.bank')}</dt>
             <dd className="text-fg-strong font-semibold">
               {BANKS.find((b) => b.bin === bankBin)?.name}
             </dd>
             <dt className="text-fg-muted">{t('bankAccounts.accountNumber')}</dt>
-            <dd className="num text-fg-strong text-base font-semibold tracking-wider">
-              {accountNumber.replace(/[\s-]/g, '')}
+            <dd className="text-fg-strong text-base font-semibold tabular-nums break-all">
+              {formatAccountNumber(accountNumber)}
             </dd>
             <dt className="text-fg-muted">{t('bankAccounts.holder')}</dt>
             <dd className="text-fg-strong font-semibold">{holder.trim()}</dd>
@@ -319,9 +354,11 @@ function AddBankAccountDialog({
           )}
         </div>
       ) : (
-        <div className="space-y-5 pt-2">
+        <div className="mt-5 space-y-4">
           <CustomSelect
-            inlineMenu
+            floating
+            triggerClassName="aria-expanded:border-border-control! focus-visible:border-border-control! focus:outline-none! focus:shadow-none!"
+            menuClassName="border-0! max-h-[min(13rem,32dvh)]! shadow-lg! [&>li]:min-h-9 [&>li]:py-2 [&>li]:text-sm"
             className="[&>span:first-child]:mb-1.5 [&>span:first-child]:block [&>span:first-child]:text-sm [&>span:first-child]:font-semibold"
             label={t('bankAccounts.bank')}
             placeholder={t('bankAccounts.pickBank')}
@@ -338,20 +375,33 @@ function AddBankAccountDialog({
             triggerLeading={<Landmark size={16} aria-hidden="true" />}
           />
           <label className="flex flex-col gap-1.5 text-sm font-semibold">
-            {t('bankAccounts.accountNumber')}
+            <span className="flex items-center gap-1.5">{t('bankAccounts.accountNumber')}<span className="text-danger">*</span><HelpTip label={t('bankAccounts.accountNumber')}>{editing ? t('bankUi.editNumber', { last4: editing.accountLast4 }) : t('bankUi.numberHelp')}</HelpTip></span>
             <input
               required
+              autoComplete="off"
+              disabled={busy}
+              ref={numberInput}
+              lang="en"
+              spellCheck={false}
+              autoCorrect="off"
+              autoCapitalize="none"
+              placeholder={t('bankUi.numberPlaceholder')}
               inputMode="numeric"
-              pattern="[0-9 \-]{6,24}"
+              pattern="[0-9]{6,19}"
               value={accountNumber}
-              onChange={(e) => setAccountNumber(e.target.value)}
+              onCompositionStart={() => { composingNumber.current = true }}
+              onCompositionEnd={(e) => { composingNumber.current = false; updateNumber(e.currentTarget) }}
+              onChange={(e) => updateNumber(e.currentTarget)}
               className={`${inputCls} num`}
             />
           </label>
           <label className="flex flex-col gap-1.5 text-sm font-semibold">
-            {t('bankAccounts.holder')}
+            <span className="flex items-center gap-1.5">{t('bankAccounts.holder')}<span className="text-danger">*</span><HelpTip label={t('bankAccounts.holder')}>{t('bankUi.holderHelp')}</HelpTip></span>
             <input
               required
+              disabled={busy}
+              autoComplete="off"
+              placeholder={t('bankUi.holderPlaceholder')}
               maxLength={128}
               value={holder}
               onChange={(e) => setHolder(e.target.value)}
@@ -359,9 +409,11 @@ function AddBankAccountDialog({
             />
           </label>
           {!first && (
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex items-center gap-2.5 rounded-lg bg-sunken px-3 py-3 text-sm">
               <input
                 type="checkbox"
+                disabled={busy}
+                className="size-4 accent-accent"
                 checked={isDefault}
                 onChange={(e) => setIsDefault(e.target.checked)}
               />

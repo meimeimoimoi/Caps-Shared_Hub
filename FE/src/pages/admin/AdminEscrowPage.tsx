@@ -1,78 +1,62 @@
-import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useCallback, useState } from 'react'
+import { useQueryClient, useIsFetching } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Download, AlertTriangle } from 'lucide-react'
+import { ArrowRight, Download, FilterX, RefreshCw, Search } from 'lucide-react'
 import { ESCROW_STATUS } from '@/lib/constants'
-import { cn, formatDayMonth } from '@/lib/utils'
 import { formatVnd } from '@/lib/format-money'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
+import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { Toast } from '@/components/ui/feedback/toast'
 import {
   errorToast,
   type ToastContent,
 } from '@/components/ui/feedback/toast-content'
 import { TablePager } from '@/components/ui/navigation/table-pager'
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { AdminLayout } from '@/app/layouts/admin/AdminLayout'
 import { useAdminNav } from '@/app/layouts/admin/useAdminNav'
-import {
-  ESCROW_NEXT_LABEL,
-  TERMINATION_MATRIX,
-} from '../../features/disputes-escrow/constants'
-import {
-  ALL,
-  useEscrows,
-} from '../../features/disputes-escrow/hooks/useEscrows'
-import { EscrowDrawer } from '../../features/disputes-escrow/components/EscrowDrawer'
-import { PayoutsTable } from '../../features/disputes-escrow/components/PayoutsTable'
-import { escrowSplit } from '../../features/disputes-escrow/utils/escrow'
-import type { Escrow } from '../../features/disputes-escrow/types'
+import { ALL, useEscrows } from '@/features/disputes-escrow/hooks/useEscrows'
+import { EscrowDrawer } from '@/features/disputes-escrow/components/EscrowDrawer'
+import { PayoutsTable } from '@/features/disputes-escrow/components/PayoutsTable'
+import { escrowSplit } from '@/features/disputes-escrow/utils/escrow'
+import { disputesKeys } from '@/features/disputes-escrow/api/queryKeys'
+import type { Escrow } from '@/features/disputes-escrow/types'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { LoadError } from '@/components/ui/feedback/load-error'
 import { caseCode } from '@/features/review-case/mapper'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 
-const rowCls = 'border-border-subtle border-t [&>td]:px-4 [&>td]:py-3'
-const headCls =
-  'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold'
-/* Ô tổng chia 3 nhóm theo việc admin cần làm: lỗi (phải xử lý) → tiền đang giữ hộ → đã xong.
- * Không vẽ chart: tiền đang giữ (số tồn) và đã chi/hoàn (cộng dồn) không cộng thành một tổng có nghĩa. */
-const GROUPS = [
-  { key: 'action', statuses: ['PAYOUT_FAILED', 'REFUND_FAILED'] },
-  {
-    key: 'holding',
-    statuses: ['HELD', 'DISPUTE_LOCKED', 'PAYOUT_SCHEDULED', 'REFUND_PENDING'],
-  },
-  { key: 'done', statuses: ['PAID', 'REFUNDED'] },
-] as const
-
-/* Hoàn tiền và chi trả: tổng tiền theo trạng thái (bấm để lọc), bảng khoản tiền, chi tiết từng khoản, file đối soát */
+/** Keep held case funds separate from the transfer orders that settle them. */
 export default function AdminEscrowPage() {
   const nav = useAdminNav()
   const { t } = useTranslation(['admin', 'common'])
-  const escrows = useEscrows()
+  const [view, setView] = useState<'payouts' | 'escrows'>('payouts')
+  const [payoutDetail, setPayoutDetail] = useState(false)
+  const escrows = useEscrows(view === 'escrows')
   const { paged, selected } = escrows
-  // Agreed platform share (2026-11-11); the per-service fee is set on the platform fees page
+  const client = useQueryClient()
+  const payoutFetching = useIsFetching({
+    queryKey: [...disputesKeys.all, 'payouts'],
+  })
+  const escrowFetching = useIsFetching({ queryKey: disputesKeys.escrows() })
+  const fetching = view === 'payouts' ? payoutFetching > 0 : escrowFetching > 0
   const platformShare = 40
   const [retrying, setRetrying] = useState<string | null>(null)
   const [toast, setToast] = useState<ToastContent | null>(null)
   const clearToast = useCallback(() => setToast(null), [])
-
-  const retry = (caseId: string) => {
-    setRetrying(caseId)
+  const retry = (id: string) => {
+    setRetrying(id)
     escrows
-      .retryPayout(caseId)
-      .then(() => setToast(t('escrow.retried', { id: caseCode(caseId) })))
+      .retryPayout(id)
+      .then(() => setToast(t('escrow.retried', { id: caseCode(id) })))
       .catch(() => setToast(errorToast(t('common:states.actionFailed'))))
       .finally(() => setRetrying(null))
   }
-
-  // Một nguồn cho nhãn trạng thái của trang này (nhãn chung trong lib/constants chưa dịch)
-  const statusMeta = (s: Escrow['status']) => ({
-    ...ESCROW_STATUS[s],
-    label: t(`escrow.status.${s}`),
+  const statusMeta = (status: Escrow['status']) => ({
+    ...ESCROW_STATUS[status],
+    label: t(`escrow.status.${status}`),
   })
-
   const exportCsv = () => {
     const cols = [
       'caseId',
@@ -107,7 +91,7 @@ export default function AdminEscrowPage() {
         .join(',')
     })
     const header = cols.map((c) => `"${t(`escrow.csv.${c}`)}"`).join(',')
-    // BOM để Excel đọc đúng tiếng Việt
+    // Include a BOM so Excel recognizes Vietnamese text.
     const url = URL.createObjectURL(
       new Blob(['\uFEFF' + [header, ...lines].join('\n')], {
         type: 'text/csv;charset=utf-8',
@@ -120,289 +104,333 @@ export default function AdminEscrowPage() {
     URL.revokeObjectURL(url)
   }
 
+  if (view === 'escrows' && selected)
+    return (
+      <AdminLayout {...nav} section="escrow" breadcrumb={t('escrow.title')}>
+        <EscrowDrawer
+          key={selected.caseId}
+          escrow={selected}
+          platformShare={platformShare}
+          retrying={retrying === selected.caseId}
+          onRetry={() => retry(selected.caseId)}
+          onMarkRefunded={(ref) =>
+            escrows
+              .markRefunded(selected.caseId, ref)
+              .then(() =>
+                setToast(
+                  t('escrow.refund.done', { id: caseCode(selected.caseId) })
+                )
+              )
+          }
+          onClose={() => escrows.select(null)}
+          onViewPayouts={() => {
+            escrows.select(null)
+            setView('payouts')
+          }}
+        />
+        {toast && <Toast message={toast} onDone={clearToast} />}
+      </AdminLayout>
+    )
+  const filtered = !!escrows.query.trim() || escrows.status !== ALL
+  const clear = () => {
+    escrows.setQuery('')
+    escrows.setStatus(ALL)
+  }
   return (
-    <AdminLayout
-      {...nav}
-      section="escrow"
-      breadcrumb={t('escrow.title')}
-      search={escrows.query}
-      searchLabel={t('escrow.searchLabel')}
-      onSearchChange={escrows.setQuery}
-    >
-      <PageHeader
-        title={t('escrow.title')}
-        help={t('escrow.intro')}
-        actions={
-          <button
-            type="button"
-            onClick={exportCsv}
-            disabled={!escrows.rows.length}
-            className="btn btn-press btn-secondary"
-          >
-            <Download size={16} aria-hidden="true" />
-            {t('escrow.export')}
-          </button>
-        }
-      />
-      {
+    <AdminLayout {...nav} section="escrow" breadcrumb={t('escrow.title')}>
+      {!payoutDetail && (
         <>
-          {/* Total tiles double as filters: click to see that status, click again to clear.
-           * Shown only once the list has loaded, so a pending or failed load never reads as 0 ₫ */}
-          {!escrows.isLoading && !escrows.error && (
-            <div
-              role="group"
-              aria-label={t('escrow.filterLabel')}
-              className="mt-8 flex flex-wrap gap-x-6 gap-y-5"
-            >
-              {GROUPS.map((group) => {
-                const sum = (s: Escrow['status']) =>
-                  escrows.matching
-                    .filter((e) => e.status === s)
-                    .reduce((n, e) => n + e.amount, 0)
-                const count = (s: Escrow['status']) =>
-                  escrows.matching.filter((e) => e.status === s).length
-                // Không có lỗi nào thì ẩn hẳn nhóm "Cần xử lý" cho đỡ nhiễu; trừ khi đang lọc theo nó
-                // (vd. vừa thử lại thành công) để còn ô bấm bỏ lọc
-                if (
-                  group.key === 'action' &&
-                  group.statuses.every((s) => count(s) === 0) &&
-                  !(group.statuses as readonly string[]).includes(escrows.status)
-                )
-                  return null
-                const holding = group.statuses.reduce((n, s) => n + sum(s), 0)
-                return (
-                  <section
-                    key={group.key}
-                    aria-labelledby={`escrow-group-${group.key}`}
-                    className="min-w-64"
-                    // Nhóm nhiều ô thì rộng hơn
-                    style={{ flex: `${group.statuses.length} 1 0` }}
+          <PageHeader
+            title={t('escrow.title')}
+            help={t('escrow.intro')}
+            actions={
+              <>
+                {view === 'escrows' && (
+                  <button
+                    type="button"
+                    disabled={!escrows.rows.length}
+                    onClick={exportCsv}
+                    className="btn btn-secondary"
                   >
-                    <div className="flex items-baseline justify-between gap-3">
-                      <h2
-                        id={`escrow-group-${group.key}`}
-                        className={cn(
-                          'text-sm font-semibold',
-                          group.key === 'action'
-                            ? 'text-danger'
-                            : 'text-fg-strong'
-                        )}
-                      >
-                        {t(`escrow.groups.${group.key}`)}
-                      </h2>
-                      {/* Money groups show their total; the action group is about counts */}
-                      {group.key !== 'action' && (
-                        <span className="text-fg-strong num text-lg font-semibold">
-                          {t('escrow.groups.holdingTotal', {
-                            amount: formatVnd(holding),
-                          })}
-                        </span>
-                      )}
-                    </div>
-                    <div
-                      // Màn rộng: mỗi trạng thái một cột; màn hẹp: xuống dòng thay vì ép số tiền tràn ô
-                      className="mt-2 grid [grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr))] gap-3 lg:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))]"
-                      style={
-                        { '--cols': group.statuses.length } as React.CSSProperties
-                      }
-                    >
-                      {group.statuses.map((s) => {
-                        const active = escrows.status === s
-                        const failed = group.key === 'action' && count(s) > 0
-                        return (
-                          <button
-                            key={s}
-                            type="button"
-                            aria-pressed={active}
-                            onClick={() => escrows.setStatus(active ? ALL : s)}
-                            className={cn(
-                              'paper motion-lift p-4 text-left',
-                              active && 'outline-accent outline-2'
-                            )}
-                          >
-                            <span
-                              className={cn(
-                                'flex items-center gap-1.5 text-sm',
-                                failed
-                                  ? 'text-danger font-semibold'
-                                  : 'text-fg-muted'
-                              )}
-                            >
-                              {/* Icon as well as colour, so a failure is not signalled by colour alone */}
-                              {failed && (
-                                <AlertTriangle size={14} aria-hidden="true" />
-                              )}
-                              {t(`escrow.status.${s}`)}
-                            </span>
-                            <span
-                              className={cn(
-                                'num mt-1 block font-semibold',
-                                // Đã xong thì chữ nhỏ và nhạt hơn: không cần làm gì
-                                group.key === 'done'
-                                  ? 'text-fg text-lg'
-                                  : 'text-xl',
-                                failed
-                                  ? 'text-danger'
-                                  : group.key !== 'done' && 'text-fg-strong'
-                              )}
-                            >
-                              {formatVnd(sum(s))}
-                            </span>
-                            <span className="text-fg-muted num block text-sm">
-                              {t('escrow.items', { count: count(s) })}
-                            </span>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </section>
-                )
-              })}
-            </div>
-          )}
-
-          <section className="paper mt-6 overflow-x-auto">
-            <table className="w-full min-w-200 text-sm">
-              <caption className="sr-only">{t('escrow.title')}</caption>
-              <thead>
-                <tr className={headCls}>
-                  <SortableTh
-                    className="text-left"
-                    column="caseId"
-                    sort={escrows.sort}
-                    onSort={escrows.onSort}
-                  >
-                    {t('escrow.col.caseId')}
-                  </SortableTh>
-                  <SortableTh
-                    className="text-left"
-                    column="client"
-                    sort={escrows.sort}
-                    onSort={escrows.onSort}
-                  >
-                    {t('escrow.col.client')}
-                  </SortableTh>
-                  <SortableTh
-                    className="text-left"
-                    column="expert"
-                    sort={escrows.sort}
-                    onSort={escrows.onSort}
-                  >
-                    {t('escrow.col.expert')}
-                  </SortableTh>
-                  <SortableTh
-                    className="text-right"
-                    column="amount"
-                    sort={escrows.sort}
-                    onSort={escrows.onSort}
-                  >
-                    {t('escrow.col.amount')}
-                  </SortableTh>
-                  <th scope="col" className="text-left">
-                    {t('escrow.col.status')}
-                  </th>
-                  <SortableTh
-                    className="text-right"
-                    column="nextAt"
-                    sort={escrows.sort}
-                    onSort={escrows.onSort}
-                  >
-                    {t('escrow.col.next')}
-                  </SortableTh>
-                  <th scope="col">
-                    <span className="sr-only">{t('escrow.col.actions')}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {escrows.isLoading && <SkeletonRows cols={7} wide={0} />}
-                {paged.rows.map((e) => (
-                  <tr
-                    key={e.caseId}
-                    className={cn(
-                      rowCls,
-                      selected?.caseId === e.caseId && 'bg-accent-soft'
-                    )}
-                  >
-                    <td className="num text-fg-strong">{caseCode(e.caseId)}</td>
-                    <td>{e.client}</td>
-                    <td>{e.expert}</td>
-                    <td className="num text-right">{formatVnd(e.amount)}</td>
-                    <td>
-                      {e.status === 'REFUNDED' && e.termination ? (
-                        <span className="text-fg-muted">
-                          {t('escrow.refunded', {
-                            reason: t(TERMINATION_MATRIX[e.termination].short),
-                            percent: TERMINATION_MATRIX[e.termination].split[0],
-                          })}
-                        </span>
-                      ) : (
-                        <StatusBadge status={statusMeta(e.status)} />
-                      )}
-                    </td>
-                    <td className="text-fg-muted text-right whitespace-nowrap">
-                      {t(e.nextLabel ?? ESCROW_NEXT_LABEL[e.status])}{' '}
-                      <span className="num">{formatDayMonth(e.nextAt)}</span>
-                    </td>
-                    <td className="text-right">
-                      <button
-                        type="button"
-                        onClick={() => escrows.select(e.caseId)}
-                        aria-label={t('escrow.viewLabel', { id: caseCode(e.caseId) })}
-                        className="btn btn-press btn-secondary"
-                      >
-                        {t('escrow.view')}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-                {!escrows.isLoading && paged.rows.length === 0 && (
-                  <tr className="border-border-subtle border-t">
-                    <td
-                      colSpan={7}
-                      className="text-fg-muted px-4 py-10 text-center"
-                    >
-                      {escrows.error ? (
-                        <LoadError />
-                      ) : (
-                        <EmptyState title={t('escrow.noMatch')} />
-                      )}
-                    </td>
-                  </tr>
+                    <Download size={16} aria-hidden="true" />
+                    {t('escrow.export')}
+                  </button>
                 )}
-              </tbody>
-            </table>
-            <TablePager
-              paged={paged}
-              onPrev={escrows.prev}
-              onNext={escrows.next}
-              onPageChange={escrows.setPage}
-              onPageSizeChange={escrows.setPageSize}
-            />
-          </section>
-
-          <PayoutsTable />
-
-          {selected && (
-            <EscrowDrawer
-              key={selected.caseId}
-              escrow={selected}
-              platformShare={platformShare}
-              retrying={retrying === selected.caseId}
-              onRetry={() => retry(selected.caseId)}
-              onMarkRefunded={(ref) =>
-                escrows
-                  .markRefunded(selected.caseId, ref)
-                  .then(() =>
-                    setToast(t('escrow.refund.done', { id: caseCode(selected.caseId) }))
-                  )
-              }
-              onClose={() => escrows.select(null)}
-            />
-          )}
-          {toast && <Toast message={toast} onDone={clearToast} />}
+                <button
+                  type="button"
+                  onClick={() =>
+                    void client.invalidateQueries({
+                      queryKey: disputesKeys.all,
+                    })
+                  }
+                  disabled={fetching}
+                  aria-busy={fetching}
+                  className="btn btn-primary min-w-32"
+                >
+                  <RefreshCw
+                    size={16}
+                    className={fetching ? 'animate-spin' : ''}
+                    aria-hidden="true"
+                  />
+                  {t('disputes.ui.refresh')}
+                </button>
+              </>
+            }
+          />
+          <div
+            role="group"
+            aria-label={t('escrow.title')}
+            className="border-border-subtle mt-6 flex flex-wrap gap-2 border-b pb-3"
+          >
+            {(['payouts', 'escrows'] as const).map((tab) => (
+              <button
+                type="button"
+                key={tab}
+                aria-pressed={view === tab}
+                onClick={() => setView(tab)}
+                className={`rounded-control focus-visible:outline-accent px-4 py-2.5 text-sm font-semibold transition-colors ${view === tab ? 'bg-accent text-on-accent' : 'text-fg hover:bg-sunken'}`}
+              >
+                {t(
+                  tab === 'payouts'
+                    ? 'payouts.ui.queueTitle'
+                    : 'payouts.ui.escrowTab'
+                )}
+              </button>
+            ))}
+          </div>
         </>
-      }
+      )}
+      {view === 'payouts' ? (
+        <PayoutsTable onDetailChange={setPayoutDetail} />
+      ) : (
+        <>
+          {!escrows.isLoading && !escrows.error && (
+            <dl className="paper divide-border-subtle mt-6 grid divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+              {[
+                [
+                  t('escrow.groups.holding'),
+                  escrows.matching
+                    .filter((e) =>
+                      [
+                        'HELD',
+                        'DISPUTE_LOCKED',
+                        'PAYOUT_SCHEDULED',
+                        'REFUND_PENDING',
+                      ].includes(e.status)
+                    )
+                    .reduce((sum, e) => sum + e.amount, 0),
+                ],
+                [
+                  t('escrow.groups.done'),
+                  escrows.matching
+                    .filter((e) => ['PAID', 'REFUNDED'].includes(e.status))
+                    .reduce((sum, e) => sum + e.amount, 0),
+                ],
+              ].map(([label, value]) => (
+                <div key={label} className="min-w-0 p-5">
+                  <dt className="text-fg-muted text-sm">{label}</dt>
+                  <dd className="text-fg-strong mt-2 text-2xl font-semibold tabular-nums">
+                    {formatVnd(Number(value))}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <label className="relative min-w-0 flex-1 basis-72">
+              <span className="sr-only">{t('escrow.searchLabel')}</span>
+              <Search
+                size={18}
+                className="text-fg-muted pointer-events-none absolute top-1/2 left-4 -translate-y-1/2"
+                aria-hidden="true"
+              />
+              <input
+                value={escrows.query}
+                onChange={(e) => escrows.setQuery(e.target.value)}
+                placeholder={t('escrow.searchLabel')}
+                className="border-border bg-paper text-fg-strong rounded-control focus-visible:border-accent h-11 w-full border pr-4 pl-11 text-sm focus-visible:outline-none"
+              />
+            </label>
+            <CustomSelect
+              label={t('payouts.filter')}
+              value={escrows.status}
+              onChange={(value) =>
+                escrows.setStatus(value as Escrow['status'] | typeof ALL)
+              }
+              options={[
+                { value: ALL, label: t('escrow.status.ALL') },
+                ...Object.keys(ESCROW_STATUS).map((value) => ({
+                  value,
+                  label: t(`escrow.status.${value as Escrow['status']}`),
+                })),
+              ]}
+              floating
+              className="w-full sm:w-56 [&>span]:sr-only"
+              triggerClassName="!h-11 !w-full"
+            />
+            {filtered && (
+              <button
+                type="button"
+                onClick={clear}
+                title={t('payouts.filters.clear')}
+                aria-label={t('payouts.filters.clear')}
+                className="btn btn-ghost !size-11 !p-0"
+              >
+                <FilterX size={20} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          {escrows.isFetching && !escrows.isLoading && (
+            <p role="status" className="text-fg-muted mt-3 text-sm">
+              {t('payouts.ui.refreshing')}
+            </p>
+          )}
+          {escrows.error && escrows.rows.length > 0 && (
+            <p role="alert" className="text-warning mt-3 text-sm">
+              {t('disputes.ui.refreshFailed')}
+            </p>
+          )}
+          <section className="paper mt-5 overflow-hidden">
+            {escrows.error && !escrows.rows.length ? (
+              <div className="p-6">
+                <LoadError error={escrows.error} />
+              </div>
+            ) : !escrows.isLoading && !paged.rows.length ? (
+              <EmptyState
+                title={t('escrow.noMatch')}
+                actions={
+                  filtered ? (
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={clear}
+                    >
+                      {t('payouts.filters.clear')}
+                    </button>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[1080px] table-fixed text-sm">
+                    <caption className="sr-only">
+                      {t('payouts.ui.escrowTab')}
+                    </caption>
+                    <colgroup>
+                      {[14, 18, 17, 17, 18, 16].map((width, index) => (
+                        <col key={index} style={{ width: `${width}%` }} />
+                      ))}
+                    </colgroup>
+                    <thead>
+                      <tr className="bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-4 [&>th]:text-left [&>th]:font-semibold [&>th]:whitespace-nowrap">
+                        {[
+                          ['caseId', 'caseId'],
+                          ['client', 'client'],
+                          ['expert', 'expert'],
+                          ['amount', 'amount'],
+                        ].map(([column, label]) => (
+                          <SortableTh
+                            key={column}
+                            column={column}
+                            sort={escrows.sort}
+                            onSort={escrows.onSort}
+                          >
+                            {t(
+                              `escrow.col.${label as 'caseId' | 'client' | 'expert' | 'amount'}`
+                            )}
+                          </SortableTh>
+                        ))}
+                        <th scope="col">{t('escrow.col.status')}</th>
+                        <th
+                          scope="col"
+                          className="bg-sunken sticky right-0 !text-right"
+                        >
+                          {t('escrow.col.actions')}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {escrows.isLoading && <SkeletonRows cols={6} />}
+                      {paged.rows.map((e) => (
+                        <tr
+                          key={e.caseId}
+                          onClick={(event) => {
+                            if (
+                              event.target instanceof Element &&
+                              event.target.closest(
+                                'a,button,input,select,textarea,summary'
+                              )
+                            )
+                              return
+                            if (
+                              event.ctrlKey ||
+                              event.metaKey ||
+                              event.shiftKey ||
+                              event.altKey ||
+                              window.getSelection()?.toString()
+                            )
+                              return
+                            escrows.select(e.caseId)
+                          }}
+                          className="group border-border-subtle hover:bg-sunken/60 focus-within:bg-sunken/60 cursor-pointer border-t [&>td]:px-4 [&>td]:py-5"
+                        >
+                          <td>
+                            <button
+                              type="button"
+                              onClick={() => escrows.select(e.caseId)}
+                              className="text-fg-strong hover:text-accent-text block truncate text-left font-semibold"
+                            >
+                              {caseCode(e.caseId)}
+                            </button>
+                          </td>
+                          <td>
+                            <span className="block truncate" title={e.client}>
+                              {e.client}
+                            </span>
+                          </td>
+                          <td>
+                            <span className="block truncate" title={e.expert}>
+                              {e.expert}
+                            </span>
+                          </td>
+                          <td className="font-medium whitespace-nowrap tabular-nums">
+                            {formatVnd(e.amount)}
+                          </td>
+                          <td>
+                            <StatusBadge
+                              showIndicator={false}
+                              status={statusMeta(e.status)}
+                            />
+                          </td>
+                          <td className="bg-paper sticky right-0 !pl-0 text-right group-focus-within:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))] group-hover:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))]">
+                            <button
+                              type="button"
+                              onClick={() => escrows.select(e.caseId)}
+                              className="text-accent-text rounded-control hover:bg-accent-soft inline-flex items-center gap-2 py-2 pl-2 font-semibold whitespace-nowrap"
+                            >
+                              {t('escrow.view')}
+                              <ArrowRight size={16} aria-hidden="true" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <TablePager
+                  paged={paged}
+                  onPrev={escrows.prev}
+                  onNext={escrows.next}
+                  onPageChange={escrows.setPage}
+                  onPageSizeChange={escrows.setPageSize}
+                />
+              </>
+            )}
+          </section>
+        </>
+      )}
+      {toast && <Toast message={toast} onDone={clearToast} />}
     </AdminLayout>
   )
 }

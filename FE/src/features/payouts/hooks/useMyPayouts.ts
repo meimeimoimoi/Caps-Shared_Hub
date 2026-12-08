@@ -1,12 +1,18 @@
+import type { TableSort } from '@/lib/table-sort'
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { getMyPayouts } from '../api/payoutsApi'
 
 export function useMyPayouts() {
   const [page, setPage] = useState(1)
+  const [sort, setSort] = useState<TableSort>({ key: 'createdAt', direction: 'desc' })
+  const onSort = (key: string) => {
+    setSort((current) => ({ key, direction: current.key === key && current.direction === 'asc' ? 'desc' : 'asc' }))
+    setPage(1)
+  }
   const query = useQuery({
-    queryKey: ['private', 'expert', 'payouts', page],
-    queryFn: ({ signal }) => getMyPayouts(page, signal),
+    queryKey: ['private', 'expert', 'payouts', page, sort],
+    queryFn: ({ signal }) => getMyPayouts(page, signal, sort),
     // Keep the current page on screen while the next one loads
     placeholderData: keepPreviousData,
   })
@@ -16,5 +22,7 @@ export function useMyPayouts() {
     error: query.error,
     page,
     setPage,
+    sort,
+    onSort,
   }
 }

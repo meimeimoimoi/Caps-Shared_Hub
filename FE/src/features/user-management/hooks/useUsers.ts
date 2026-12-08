@@ -4,7 +4,12 @@ import { useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { foldVietnamese, paginate } from '@/lib/utils'
 import { useAccount } from '@/features/auth'
-import { getOpenCases, getUsers, sendPasswordReset, setUserLocked } from '../api/usersApi'
+import {
+  getOpenCases,
+  getUsers,
+  sendPasswordReset,
+  setUserLocked,
+} from '../api/usersApi'
 import { usersKeys } from '../api/queryKeys'
 import { ALL } from '../constants'
 import type { ManagedUser, UserRole } from '../types'
@@ -31,10 +36,14 @@ export function useUsers() {
   const [pageSize, setPageSize] = useState(10)
   // Links from other pages open one account directly: ?user=<id>
   const [params] = useSearchParams()
-  const [selectedId, setSelectedId] = useState<string | null>(params.get('user'))
+  const [selectedId, setSelectedId] = useState<string | null>(
+    params.get('user')
+  )
   const {
     data: users = [],
     isLoading,
+    isFetching,
+    refetch,
     error,
   } = useQuery({
     queryKey: usersKeys.all,
@@ -78,6 +87,8 @@ export function useUsers() {
       setPage(0)
     },
     isLoading,
+    isFetching,
+    refetch,
     error,
     /** Email tài khoản đang đăng nhập: không cho tự khóa chính mình */
     myEmail: me.email,

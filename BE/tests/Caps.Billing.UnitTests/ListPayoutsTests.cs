@@ -117,6 +117,30 @@ public sealed class ListPayoutsTests
         Assert.Equal(1_700_000, page.UnsentAmount);
     }
 
+    [Theory]
+    [InlineData("amount", false, "amount")]
+    [InlineData("amount", true, "amount")]
+    [InlineData("createdAt", false, "createdAt")]
+    [InlineData("unknown", false, "createdAt")]
+    public async Task Expert_sort_is_applied_by_repository_before_paging(
+        string key,
+        bool descending,
+        string expectedKey
+    )
+    {
+        var repository = new Payouts();
+        var expert = Guid.NewGuid();
+        await new ListMyPayoutsHandler(repository, WorkCalendar.WeekendsOnly).HandleAsync(
+            new(expert, 3, 10, key, descending),
+            CancellationToken.None
+        );
+        Assert.Equal(new PayoutFilter(null, expert), repository.Filter);
+        Assert.Equal(expectedKey, repository.SortBy);
+        Assert.Equal(descending, repository.Descending);
+        Assert.Equal(20, repository.Skip);
+        Assert.Equal(10, repository.Take);
+    }
+
     [Fact]
     public async Task An_oversized_page_is_rejected()
     {

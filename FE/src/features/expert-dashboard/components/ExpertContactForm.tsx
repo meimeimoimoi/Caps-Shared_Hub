@@ -1,3 +1,4 @@
+import { Loader2, Save } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '@/lib/api-client'
@@ -33,6 +34,7 @@ export function ExpertContactForm({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (saving) return
     const normalized = normalizeVietnamPhone(contactPhone)
     const next = {
       name: name.trim() ? undefined : t('contact.nameRequired'),
@@ -60,8 +62,9 @@ export function ExpertContactForm({
   }
 
   return (
-    <form onSubmit={submit} noValidate className="mt-2 grid max-w-[560px] gap-4">
+    <form onSubmit={submit} noValidate className="mt-4 grid gap-x-5 gap-y-4 sm:grid-cols-2">
       <FormField
+        className="mb-0!"
         htmlFor="expert-contact-name"
         label={t('fullName')}
         help={t('contact.nameHint')}
@@ -71,6 +74,8 @@ export function ExpertContactForm({
         <input
           id="expert-contact-name"
           value={name}
+          disabled={saving}
+          placeholder={t('profileUi.namePlaceholder')}
           maxLength={128}
           autoComplete="name"
           onChange={(e) => setName(e.target.value)}
@@ -79,6 +84,7 @@ export function ExpertContactForm({
         />
       </FormField>
       <FormField
+        className="mb-0!"
         htmlFor="expert-contact-phone"
         label={t('contact.phone')}
         help={t('contact.phoneHint')}
@@ -87,6 +93,8 @@ export function ExpertContactForm({
       >
         <input
           id="expert-contact-phone"
+          disabled={saving}
+          placeholder="090 123 4567"
           type="tel"
           value={contactPhone}
           maxLength={32}
@@ -95,18 +103,19 @@ export function ExpertContactForm({
           aria-invalid={errors.phone ? true : undefined}
           className={inputCls}
         />
-        <PhoneAccountNotice phone={contactPhone} />
       </FormField>
-      <div className="flex items-center gap-3">
+      <PhoneAccountNotice phone={contactPhone} className="flex items-start gap-2 rounded-lg bg-sunken px-3 py-3 text-xs sm:col-span-2" />
+      <div className="mt-2 flex min-h-11 flex-wrap items-center justify-end gap-3 border-t border-border-subtle pt-4 sm:col-span-2">
         <button
           type="submit"
           disabled={saving}
           aria-busy={saving}
-          className="ep-button ep-button-primary"
+          className="btn btn-primary min-w-36"
         >
+          {saving ? <Loader2 size={16} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <Save size={16} aria-hidden="true" />}
           {saving ? t('contact.saving') : t('contact.save')}
         </button>
-        <span role="status" className="text-[13px] text-[var(--ep-muted)]">
+        <span role="status" className={`order-first mr-auto text-sm ${message === 'failed' ? 'text-danger' : 'text-success'}`}>
           {message === 'saved'
             ? t('contact.saved')
             : message === 'failed'

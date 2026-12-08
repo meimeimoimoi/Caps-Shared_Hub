@@ -7,13 +7,13 @@ import {
   type ReactNode,
   type Ref,
 } from 'react'
-import { Menu, Search } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { ArrowUpRight, Menu, Search, X } from 'lucide-react'
+import { cn, foldVietnamese } from '@/lib/utils'
 import { useTranslation } from 'react-i18next'
 import { useTheme } from '@/hooks/useTheme'
 import { AppAccountMenu } from './app-account-menu'
 import { NotificationBell, type ShellNotification } from './notification-bell'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 
 interface AppHeaderProps {
   context: ReactNode
@@ -57,9 +57,18 @@ export function AppHeader({
     label: t('search.pages'),
   }
   const results = searchLinks.filter((link) =>
-    link.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
+    foldVietnamese(link.label).includes(foldVietnamese(query.trim()))
   )
   const [searchOpen, setSearchOpen] = useState(false)
+  const [activeResult, setActiveResult] = useState(0)
+  const [dismissed, setDismissed] = useState(false)
+  const showResults = !pageSearch && !!query.trim() && !dismissed
+  const choosePage = (to: string) => {
+    setQuery('')
+    setSearchOpen(false)
+    setDismissed(true)
+    navigate(to)
+  }
   const searchId = useId()
   const searchInput = useRef<HTMLInputElement>(null)
   const searchTrigger = useRef<HTMLButtonElement>(null)
@@ -141,11 +150,15 @@ export function AppHeader({
             'relative order-3 col-span-2 xl:order-2 xl:col-span-1',
             searchOpen ? 'block' : 'hidden xl:block'
           )}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget))
+              setDismissed(true)
+          }}
         >
           <label
             id={searchId}
             className={cn(
-              'bg-surface-muted hover:border-border focus-within:border-border-control/60 focus-within:bg-surface order-3 col-span-2 min-h-11 min-w-0 items-center gap-2 rounded-lg border border-transparent px-3 transition-[border-color,background-color] xl:order-2 xl:col-span-1 xl:flex xl:min-h-9',
+              'bg-paper hover:border-border-control focus-within:border-accent focus-within:bg-paper order-3 col-span-2 min-h-11 min-w-0 items-center gap-2 rounded-lg border border-transparent px-3 transition-[border-color,background-color] xl:order-2 xl:col-span-1 xl:flex xl:min-h-10',
               searchOpen ? 'flex' : 'hidden'
             )}
           >
@@ -158,40 +171,117 @@ export function AppHeader({
               ref={searchInput}
               type="search"
               value={search.value}
-              onChange={(event) => search.onChange(event.target.value)}
+              onChange={(event) => {
+                search.onChange(event.target.value)
+                setActiveResult(0)
+                setDismissed(false)
+              }}
+              onFocus={() => setDismissed(false)}
+              role={pageSearch ? undefined : 'combobox'}
+              aria-autocomplete={pageSearch ? undefined : 'list'}
+              aria-expanded={pageSearch ? undefined : showResults}
+              aria-controls={showResults ? `${searchId}-results` : undefined}
+              aria-activedescendant={
+                showResults && results[activeResult]
+                  ? `${searchId}-result-${activeResult}`
+                  : undefined
+              }
               placeholder={search.label}
               aria-label={search.label}
               onKeyDown={(event) => {
+                if (
+                  !pageSearch &&
+                  (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
+                  results.length
+                ) {
+                  event.preventDefault()
+                  setDismissed(false)
+                  setActiveResult(
+                    (current) =>
+                      (current +
+                        (event.key === 'ArrowDown' ? 1 : -1) +
+                        results.length) %
+                      results.length
+                  )
+                }
+                if (
+                  event.key === 'Enter' &&
+                  showResults &&
+                  results[activeResult] &&
+                  !event.nativeEvent.isComposing
+                ) {
+                  event.preventDefault()
+                  choosePage(results[activeResult].to)
+                }
+                if (event.key === 'Escape') {
+                  setDismissed(true)
+                }
                 if (event.key === 'Escape' && searchOpen) {
                   event.preventDefault()
                   setSearchOpen(false)
                   searchTrigger.current?.focus()
                 }
               }}
-              className="text-text-strong placeholder:text-text-muted w-full min-w-0 bg-transparent text-sm outline-none"
+              className="ui-search-input text-text-strong placeholder:text-text-muted w-full min-w-0 bg-transparent text-sm outline-none [&::-webkit-search-cancel-button]:hidden"
             />
+            {search.value && (
+              <button
+                type="button"
+                aria-label={t('actions.clear')}
+                className="text-fg-muted hover:text-accent-text focus-visible:outline-accent grid size-7 shrink-0 place-items-center rounded"
+                onClick={() => {
+                  search.onChange('')
+                  setDismissed(true)
+                  searchInput.current?.focus()
+                }}
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
+            )}
           </label>
-          {!pageSearch && query.trim() && (
-            <div className="bg-surface shadow-overlay absolute top-full right-0 left-0 z-50 mt-2 max-h-64 overflow-y-auto rounded-xl p-1.5">
-              {results.length ? (
-                results.map((link) => (
-                  <Link
-                    key={link.to}
-                    to={link.to}
-                    onClick={() => {
-                      setQuery('')
-                      setSearchOpen(false)
-                    }}
-                    className="text-text-strong hover:bg-accent-soft flex min-h-11 items-center rounded-lg px-3 text-sm"
-                  >
-                    {link.label}
-                  </Link>
-                ))
-              ) : (
-                <p role="status" className="text-text-muted p-3 text-sm">
-                  {t('search.noPages')}
-                </p>
-              )}
+          {showResults && (
+            <div className="bg-paper border-border-subtle shadow-overlay rounded-overlay absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden border motion-safe:animate-[notification-enter_160ms_cubic-bezier(0.16,1,0.3,1)_both]">
+              <div className="text-fg-muted border-border-subtle border-b px-3 py-2 text-xs font-semibold">
+                {t('search.pages')}
+              </div>
+              <div
+                id={`${searchId}-results`}
+                role="listbox"
+                aria-label={search.label}
+                className="max-h-72 overflow-y-auto overscroll-contain p-1.5"
+              >
+                {results.length ? (
+                  results.map((link, index) => (
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={activeResult === index}
+                      id={`${searchId}-result-${index}`}
+                      key={link.to}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onMouseEnter={() => setActiveResult(index)}
+                      onClick={() => choosePage(link.to)}
+                      className={cn(
+                        'focus-visible:outline-accent flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm',
+                        activeResult === index
+                          ? 'bg-accent-soft text-accent-text font-semibold'
+                          : 'text-fg-strong hover:bg-sunken'
+                      )}
+                    >
+                      <span className="min-w-0 break-words">{link.label}</span>
+                      <ArrowUpRight
+                        size={16}
+                        aria-hidden="true"
+                        className="shrink-0"
+                      />
+                    </button>
+                  ))
+                ) : (
+                  <p role="status" className="text-fg-muted p-3 text-sm">
+                    {t('search.noPages')}
+                  </p>
+                )}
+              </div>
             </div>
           )}
         </div>

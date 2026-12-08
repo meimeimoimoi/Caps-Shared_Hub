@@ -26,10 +26,15 @@ public sealed class PayoutsController(ICurrentUser currentUser) : ControllerBase
         [FromServices] IQueryHandler<ListMyPayoutsQuery, MyPayoutPageResponse> handler,
         CancellationToken ct,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] bool sortDescending = true
     )
     {
-        var payouts = await handler.HandleAsync(new(UserId, page, pageSize), ct);
+        var payouts = await handler.HandleAsync(
+            new(UserId, page, pageSize, sortBy, sortDescending),
+            ct
+        );
         return Ok(ApiResponse<MyPayoutPageResponse>.Ok(payouts));
     }
 }

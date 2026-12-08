@@ -1,4 +1,5 @@
 {
+  "portal": { "applicationDocuments": "Tài liệu trong đơn đăng ký", "title": "Đơn đăng ký", "refresh": "Làm mới", "refreshing": "Đang làm mới…" },
   "profileStep": {
     "heading": "Hồ sơ chuyên gia",
     "moreTitle": "Thông tin thêm",

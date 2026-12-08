@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { useEffect, useRef } from 'react'
 import {
-  ArrowLeft,
+  RefreshCw,
   ArrowUpRight,
   CheckCircle2,
   LockKeyhole,
@@ -58,7 +59,7 @@ export default function ExpertSettingsPage() {
   }
 
   const context = useExpertContext()
-  // Ảnh đại diện dùng chung với header Expert (features/auth)
+  // Avatar is shared with the Expert header through the auth feature.
   const account = useAccount('expert')
   const { section = 'account' } = useParams()
   const { search } = useLocation()
@@ -96,22 +97,16 @@ export default function ExpertSettingsPage() {
   const status = statuses[data.accountStatus] ?? data.accountStatus
 
   return (
-    <div className="ep-settings w-full min-w-0 text-[14px] [&_h1]:font-sans! [&_h1]:tracking-[-0.025em] [&_h2]:font-sans! [&_h2]:tracking-[-0.02em] [&_h3]:font-sans!">
-      <Link
-        className="ep-settings-back mb-6 inline-flex items-center gap-2 text-[13px] text-[var(--ep-muted)]! [&:hover]:underline [&:hover]:underline-offset-1"
-        to={{ pathname: '/expert/overview', search }}
-      >
-        <ArrowLeft size={15} aria-hidden="true" />
-        {t('backToWorkspace')}
-      </Link>
+    <div className="ep-settings ep-profile-page mx-auto max-w-[1360px] w-full min-w-0 text-[14px] [&_h1]:font-sans! [&_h1]:tracking-[-0.025em] [&_h2]:font-sans! [&_h2]:tracking-[-0.02em] [&_h3]:font-sans!">
       <PageHeader
-        className="border-b border-[var(--ep-line)] pb-6"
-        title={t('settings')}
+        className="mb-6"
+        title={t('profileUi.title')}
         help={t('manageYourAccountInformationAndWorkspaceAccess')}
+        actions={<button type="button" onClick={() => void context.refetch()} disabled={context.isFetching} aria-busy={context.isFetching} className="btn btn-primary min-w-36"><RefreshCw size={16} aria-hidden="true" className={context.isFetching ? 'animate-spin motion-reduce:animate-none' : ''} />{t(context.isFetching ? 'refreshingOverview' : 'refresh')}</button>}
       />
-      <div className="ep-settings-layout mt-6 grid grid-cols-[224px_minmax(0,_1fr)] items-start gap-8 max-[1101px]:grid-cols-[200px_minmax(0,_1fr)] max-[1101px]:gap-6 max-[768px]:grid-cols-[minmax(0,_1fr)] max-[768px]:gap-5">
+      <div className="ep-settings-layout grid grid-cols-1! gap-6!">
         <nav
-          className="ep-settings-navigation pt-1 max-[768px]:flex max-[768px]:flex-wrap max-[768px]:gap-[6px] max-[768px]:p-0 [&_>_p]:max-w-[25ch] [&_>_p]:[padding:20px_12px] [&_>_p]:text-[12px] [&_>_p]:text-[var(--ep-muted)] max-[768px]:[&_>_p]:hidden"
+          className="ep-settings-navigation flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-border-subtle"
           aria-label={t('settingsSections')}
         >
           {sections.map((entry) => {
@@ -121,7 +116,7 @@ export default function ExpertSettingsPage() {
                 key={entry.id}
                 to={{ pathname: `/expert/settings/${entry.id}`, search }}
                 className={({ isActive }) =>
-                  `mb-1 flex min-h-12 items-center gap-3 rounded-lg px-3 py-3 text-[14px] font-medium no-underline transition-colors focus-visible:outline-2 focus-visible:outline-[var(--ep-accent)] max-[768px]:m-0 ${isActive ? 'bg-[var(--ep-surface-raised)] font-semibold text-[var(--ep-ink)]' : 'text-[var(--ep-muted)] hover:bg-[var(--ep-surface-raised)] hover:text-[var(--ep-ink)]'}`
+                  `relative flex min-h-12 items-center gap-2 border-b-2 px-1 py-3 text-sm no-underline transition-colors focus-visible:outline-2 focus-visible:outline-accent ${isActive ? 'border-accent font-semibold text-accent-text!' : 'border-transparent text-fg-muted! hover:text-fg-strong!'}`
                 }
               >
                 <Icon
@@ -129,7 +124,7 @@ export default function ExpertSettingsPage() {
                   aria-hidden="true"
                   className={
                     entry.id === section
-                      ? 'shrink-0 text-[var(--ep-accent-text)]'
+                      ? 'shrink-0 text-accent-text'
                       : 'shrink-0'
                   }
                 />
@@ -142,11 +137,11 @@ export default function ExpertSettingsPage() {
           className="ep-settings-content min-w-0 rounded-xl bg-[var(--ep-surface)] p-8 ring-1 ring-[var(--ep-line)] max-[1101px]:p-6 max-[768px]:p-5"
           aria-labelledby="settings-section-heading"
         >
-          <header className="pb-6 [&_h2]:text-[22px] [&_h2]:font-semibold [&_h2:focus]:outline-none [&_p]:mt-2 [&_p]:text-[14px] [&_p]:text-[var(--ep-muted)]">
+          <header className="flex items-center gap-2 pb-5 [&_h2]:text-[22px] [&_h2]:font-semibold [&_h2:focus]:outline-none [&_p]:mt-2 [&_p]:text-[14px] [&_p]:text-[var(--ep-muted)]">
             <h2 id="settings-section-heading" ref={heading} tabIndex={-1}>
-              {current.label}
+              {section === 'account' ? t('profileUi.accountHeading') : current.label}
             </h2>
-            <p>{current.description}</p>
+            <HelpTip label={current.label}>{current.description}</HelpTip>
           </header>
           {context.isError && (
             <div
@@ -165,44 +160,18 @@ export default function ExpertSettingsPage() {
           )}
           {section === 'account' && (
             <>
-              <div className="ep-settings-identity flex items-center gap-[18px] [padding:28px_0_12px] max-[768px]:gap-3 max-[768px]:[&_>_div:last-child]:min-w-0 [&_p]:mt-[3px] [&_p]:wrap-anywhere [&_p]:text-[var(--ep-muted)] [&_strong]:text-[17px]">
-                {/* Shared avatar control (features/auth); name and email are in the rows below */}
-                <div>
-                  <AvatarUploader
-                    name={data.displayName}
-                    avatarUrl={account.avatarUrl}
-                    onChange={account.saveAvatar}
-                  />
-                  {isExpertDemo && (
-                    <span className="ep-settings-demo mt-2 inline-block text-[12px] text-[var(--ep-warning)]">
-                      {t('demonstrationAccount')}
-                    </span>
-                  )}
-                </div>
+              <div className="ep-profile-account-layout grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-8">
+              <div className="ep-profile-identity border-b border-border-subtle pb-5 lg:border-b-0 lg:border-r lg:pr-8 lg:pb-0">
+                <AvatarUploader name={data.displayName} avatarUrl={account.avatarUrl} onChange={account.saveAvatar}>
+                  <strong className="block text-base font-semibold">{data.displayName}</strong>
+                  <div className="mt-1 flex min-w-0 items-center gap-2 text-sm text-fg-muted"><span className="break-all">{data.email}</span><HelpTip label={t('emailAddress')}>{t('contact.emailLockedBody')}</HelpTip></div>
+                </AvatarUploader>
+                {isExpertDemo && <span className="mt-2 inline-block text-xs text-warning">{t('demonstrationAccount')}</span>}
               </div>
-              <dl className="ep-settings-rows m-0 [&_>_div]:grid [&_>_div]:grid-cols-[minmax(150px,_1fr)_minmax(0,_1.3fr)] [&_>_div]:gap-6 [&_>_div]:[padding:24px_0] [&_>_div]:[border-bottom:1px_solid_var(--ep-border)] max-[768px]:[&_>_div]:grid-cols-[1fr] max-[768px]:[&_>_div]:gap-[10px] max-[768px]:[&_>_div]:[padding:20px_0] [&_dd]:m-0 [&_dd]:wrap-anywhere [&_dt]:font-semibold [&_dt_small]:mt-[5px] [&_dt_small]:block [&_dt_small]:text-[12px] [&_dt_small]:font-normal [&_dt_small]:text-[var(--ep-muted)]">
-                <div>
-                  <dt>
-                    {t('emailAddress')}
-                    <small>{t('yourAccountContactEmail')}</small>
-                  </dt>
-                  <dd>{data.email}</dd>
-                </div>
-              </dl>
-              <div className="ep-settings-note mt-6 rounded-lg bg-[var(--ep-surface-raised)] bg-none [padding:16px_18px] text-[13px] text-[var(--ep-muted)] [&_p]:mt-1 [&_p]:text-[var(--ep-muted)]">
-                <strong>{t('contact.emailLocked')}</strong>
-                <p>{t('contact.emailLockedBody')}</p>
-              </div>
-              <h3 className="mt-8 text-[15px] font-semibold">
-                {t('contact.title')}
-              </h3>
-              <p className="mt-1 text-[12.5px] text-[var(--ep-muted)]">
-                {t('contact.description')}
-              </p>
+              <div>
+              <div className="flex items-center gap-2"><h3 className="text-[15px] font-semibold">{t('contact.title')}</h3><HelpTip label={t('contact.title')}>{t('contact.description')}</HelpTip></div>
               {data.expertId ? (
                 <ExpertContactForm
-                  // Reset the form when the saved values change
-                  key={`${data.displayName}|${data.phone ?? ''}`}
                   displayName={data.displayName}
                   phone={data.phone}
                   onSaved={() => void context.refetch()}
@@ -212,6 +181,8 @@ export default function ExpertSettingsPage() {
                   {t('contact.noProfileYet')}
                 </p>
               )}
+              </div>
+              </div>
             </>
           )}
           {section === 'expert-profile' && (
@@ -219,17 +190,8 @@ export default function ExpertSettingsPage() {
               <dl className="ep-settings-rows m-0 [&_>_div]:grid [&_>_div]:grid-cols-[minmax(150px,_1fr)_minmax(0,_1.3fr)] [&_>_div]:gap-6 [&_>_div]:[padding:24px_0] [&_>_div]:[border-bottom:1px_solid_var(--ep-border)] max-[768px]:[&_>_div]:grid-cols-[1fr] max-[768px]:[&_>_div]:gap-[10px] max-[768px]:[&_>_div]:[padding:20px_0] [&_dd]:m-0 [&_dd]:wrap-anywhere [&_dt]:font-semibold [&_dt_small]:mt-[5px] [&_dt_small]:block [&_dt_small]:text-[12px] [&_dt_small]:font-normal [&_dt_small]:text-[var(--ep-muted)]">
                 <div>
                   <dt>
-                    {t('expertId')}
-                    <small>{t('yourProfessionalAccountIdentifier')}</small>
-                  </dt>
-                  <dd>{data.expertId}</dd>
-                </div>
-                <div>
-                  <dt>
                     {t('accountStatus')}
-                    <small>
-                      {t('serviceQualificationsAreAssessedSeparately')}
-                    </small>
+                    <HelpTip label={t('accountStatus')}>{t('serviceQualificationsAreAssessedSeparately')}</HelpTip>
                   </dt>
                   <dd>
                     <span
@@ -243,7 +205,7 @@ export default function ExpertSettingsPage() {
               <div className="ep-settings-subheading mt-8 mb-[10px] flex items-start justify-between gap-4 [&_h3]:text-[15px] [&_p]:mt-[5px] [&_p]:text-[12px] [&_p]:text-[var(--ep-muted)]">
                 <div>
                   <h3>{t('registeredServices')}</h3>
-                  <p>{t('bookingReadinessIsSpecificToEachService')}</p>
+                  <HelpTip label={t('registeredServices')}>{t('bookingReadinessIsSpecificToEachService')}</HelpTip>
                 </div>
                 <Link
                   className="ep-settings-text-link inline-flex items-center gap-[5px] [padding:3px_0] text-[12px] whitespace-nowrap text-[var(--ep-accent-text)]! [&:hover]:underline [&:hover]:underline-offset-1"
@@ -303,13 +265,9 @@ export default function ExpertSettingsPage() {
                 <span
                   className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-[12px] font-semibold ${data.portalAccess.allowed ? 'bg-[var(--ep-success-bg)] text-[var(--ep-success)]' : 'bg-[var(--ep-warning-bg)] text-[var(--ep-warning)]'}`}
                 >
-                  <span
-                    aria-hidden="true"
-                    className="size-1.5 rounded-full bg-current"
-                  />
                   {data.portalAccess.allowed
                     ? t('accessGranted')
-                    : 'Restricted'}
+                    : t('profileUi.restricted')}
                 </span>
               </div>
               <div className="mt-8 grid grid-cols-[minmax(0,1fr)_minmax(260px,.55fr)] gap-8 max-[1101px]:grid-cols-1">
@@ -317,11 +275,7 @@ export default function ExpertSettingsPage() {
                   <div className="mb-5 [&_h3]:text-[16px] [&_h3]:font-semibold [&_p]:mt-2 [&_p]:max-w-[60ch] [&_p]:text-[14px] [&_p]:leading-relaxed [&_p]:text-[var(--ep-muted)]">
                     <div>
                       <h3>{t('assignedPermissions')}</h3>
-                      <p>
-                        {t(
-                          'assignedByThePlatformChangesRequireAnAuthorizedAdministrator'
-                        )}
-                      </p>
+                      <HelpTip label={t('assignedPermissions')}>{t('assignedByThePlatformChangesRequireAnAuthorizedAdministrator')}</HelpTip>
                     </div>
                   </div>
                   {data.portalAccess.capabilities.length === 0 ? (
@@ -340,7 +294,7 @@ export default function ExpertSettingsPage() {
                               {permissions[capability] ??
                                 t('additionalWorkspacePermission')}
                             </strong>
-                            <small>{capability}</small>
+
                           </div>
                         </li>
                       ))}
@@ -356,7 +310,7 @@ export default function ExpertSettingsPage() {
                   <strong className="text-[15px] font-semibold">
                     {t('securitySettings')}
                   </strong>
-                  {/* Form đổi mật khẩu dùng chung (features/auth), cùng quy tắc với trang đăng ký */}
+                  {/* Shared password form keeps the same validation as other account pages. */}
                   <ChangePasswordForm />
                 </aside>
               </div>
