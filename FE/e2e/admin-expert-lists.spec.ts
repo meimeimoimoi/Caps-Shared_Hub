@@ -68,7 +68,21 @@ test('assignments filters, clear and transfer dialog remain usable', async ({
       },
     })
   })
-  await page.route('**/api/v1/admin/experts/review-assignments/reviewers', (route) => route.fulfill({ json: { data: [{ userId: 'reviewer-two', email: 'reviewer.two@example.test', lastSeenAt: '2026-12-01' }] } }))
+  await page.route(
+    '**/api/v1/admin/experts/review-assignments/reviewers',
+    (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              userId: 'reviewer-two',
+              email: 'reviewer.two@example.test',
+              lastSeenAt: '2026-12-01',
+            },
+          ],
+        },
+      })
+  )
   await page.goto('/admin/experts/assignments')
   await expect(
     page.getByRole('cell', { name: 'Nguyễn Minh', exact: true })
@@ -103,20 +117,57 @@ test('assignments filters, clear and transfer dialog remain usable', async ({
   await expect(chooser).toBeEnabled()
   const bodyHeight = await dialog.evaluate((element) => element.clientHeight)
   await chooser.click()
-  await expect(page.getByRole('option', { name: 'reviewer.two@example.test', exact: true })).toBeVisible()
-  expect(await dialog.evaluate((element) => element.clientHeight)).toBe(bodyHeight)
-  await page.getByRole('option', { name: 'reviewer.two@example.test', exact: true }).click()
-  await expect(dialog.getByRole('button', { name: 'Chuyển hồ sơ', exact: true })).toBeDisabled()
-  await dialog.getByRole('textbox').fill('Bàn giao hồ sơ do người chấm nghỉ phép')
-  await expect(dialog.getByRole('button', { name: 'Chuyển hồ sơ', exact: true })).toBeEnabled()
+  await expect(
+    page.getByRole('option', { name: 'reviewer.two@example.test', exact: true })
+  ).toBeVisible()
+  expect(await dialog.evaluate((element) => element.clientHeight)).toBe(
+    bodyHeight
+  )
+  await page
+    .getByRole('option', { name: 'reviewer.two@example.test', exact: true })
+    .click()
+  await expect(
+    dialog.getByRole('button', { name: 'Chuyển hồ sơ', exact: true })
+  ).toBeDisabled()
+  await dialog
+    .getByRole('textbox')
+    .fill('Bàn giao hồ sơ do người chấm nghỉ phép')
+  await expect(
+    dialog.getByRole('button', { name: 'Chuyển hồ sơ', exact: true })
+  ).toBeEnabled()
   await page.screenshot({ path: 'test-results/admin-reassign-modal.png' })
-
 })
 
 test('experts search clears and detail action opens the expert', async ({
   page,
 }) => {
   await session(page)
+  await page.route('**/api/v1/admin/experts/managed', (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            id: 'managed-expert',
+            applicationId: 'application-one',
+            expertId: 'expert-one',
+            displayName: 'Nguyễn Minh',
+            email: 'expert@example.test',
+            yearsExperience: 10,
+            fields: [],
+            serviceName: 'Xác minh bởi chuyên gia',
+            status: 'APPROVED_FOR_SERVICE',
+            acceptingRequests: true,
+            fee: 1000000,
+            capacity: 3,
+            activeCases: 0,
+            approvedAt: '2026-12-01',
+            competencyReviewer: 'reviewer@example.test',
+            history: [],
+          },
+        ],
+      },
+    })
+  )
   await page.goto('/admin/experts')
   await expect(
     page.getByRole('button', { name: /^Xem chi tiết:/ }).first()
@@ -141,7 +192,12 @@ test('experts search clears and detail action opens the expert', async ({
     .first()
     .click()
   await expect(page.getByRole('dialog')).toBeVisible()
-  await expect(page.getByRole('dialog').getByRole('button', { name: 'Đóng', exact: true }).last()).toBeVisible()
+  await expect(
+    page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Đóng', exact: true })
+      .last()
+  ).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCSS('opacity', '1')
   await page.screenshot({ path: 'test-results/admin-expert-detail-modal.png' })
   await page.keyboard.press('Escape')

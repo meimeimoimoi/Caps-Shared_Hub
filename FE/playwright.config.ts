@@ -1,8 +1,18 @@
 import { defineConfig } from '@playwright/test'
 
-// Chạy trên Chrome đã cài sẵn (channel), không cần `playwright install`.
+// Use the installed Chrome channel without downloading a separate browser.
 // E2E_PORT: the signed-in specs need an origin the gateway CORS allows (5173); reuses a running dev server.
 const port = process.env.E2E_PORT ?? '4179'
+const apiPort = String(Number(port) + 1)
+// These tests intercept the real API; demo fixtures would bypass their routes.
+const apiSpecs =
+  /admin-(approvals|bank-review|dispute-detail|expert-lists|expert-reports|overview|payouts|platform-fees|policy-pricing|pricing|users)\.spec\.ts/
+const server = (serverPort: string, source: 'mock' | 'api') => ({
+  command: `npm run dev -- --port ${serverPort} --strictPort`,
+  url: `http://localhost:${serverPort}`,
+  reuseExistingServer: !process.env.CI,
+  env: { VITE_EXPERT_DATA_SOURCE: source },
+})
 
 export default defineConfig({
   testDir: 'e2e',
@@ -17,13 +27,13 @@ export default defineConfig({
     timezoneId: 'Asia/Ho_Chi_Minh',
     trace: 'retain-on-failure',
   },
-  webServer: {
-    command: `npm run dev -- --port ${port} --strictPort`,
-    url: `http://localhost:${port}`,
-    reuseExistingServer: !process.env.CI,
-    // The specs walk the demo data; the app defaults to the real API, which CI does not run
-    env: {
-      VITE_EXPERT_DATA_SOURCE: process.env.E2E_EXPERT_DATA_SOURCE ?? 'mock',
+  projects: [
+    { name: 'demo', testIgnore: apiSpecs },
+    {
+      name: 'api',
+      testMatch: apiSpecs,
+      use: { baseURL: `http://localhost:${apiPort}` },
     },
-  },
+  ],
+  webServer: [server(port, 'mock'), server(apiPort, 'api')],
 })

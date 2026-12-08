@@ -35,7 +35,8 @@ test('overview preserves available metrics, retries failures and fits mobile', a
   let growthCalls = 0
   await page.route(/\/api\/v1\//, async (route) => {
     const path = new URL(route.request().url()).pathname
-    if (path.endsWith('/billing/stats') || path.endsWith('/users/stats')) growthCalls++
+    if (path.endsWith('/billing/stats') || path.endsWith('/users/stats'))
+      growthCalls++
     if (path.endsWith('/auth/refresh-token'))
       return route.fulfill({
         json: {
@@ -73,9 +74,7 @@ test('overview preserves available metrics, retries failures and fits mobile', a
     page.getByRole('button', { name: 'Đang cập nhật…', exact: true })
   ).toBeVisible()
   await expect(
-    page
-      .locator('aside a[href="/admin/experts"] [aria-hidden="true"]')
-      .filter({ hasText: '82' })
+    page.locator('main a[href="/admin/experts"]').filter({ hasText: '82' })
   ).toBeVisible()
   await expect(
     page.getByText(
@@ -90,21 +89,31 @@ test('overview preserves available metrics, retries failures and fits mobile', a
     fullPage: true,
   })
   const requestsBeforeSwitch = growthCalls
-  const growthTop = await page.getByRole('heading', { name: 'Tăng trưởng', exact: true }).evaluate((element) => element.getBoundingClientRect().top + window.scrollY)
+  const growthTop = await page
+    .getByRole('heading', { name: 'Tăng trưởng', exact: true })
+    .evaluate((element) => element.getBoundingClientRect().top + window.scrollY)
   await page.getByRole('button', { name: 'Theo quý', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Theo quý', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(
+    page.getByRole('button', { name: 'Theo quý', exact: true })
+  ).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Theo tháng', exact: true }).click()
   expect(growthCalls).toBe(requestsBeforeSwitch)
-  expect(await page.getByRole('heading', { name: 'Tăng trưởng', exact: true }).evaluate((element) => element.getBoundingClientRect().top + window.scrollY)).toBe(growthTop)
-  await expect(page.getByRole('button', { name: 'Theo tháng', exact: true })).toHaveCSS('outline-style', 'none')
+  expect(
+    await page
+      .getByRole('heading', { name: 'Tăng trưởng', exact: true })
+      .evaluate(
+        (element) => element.getBoundingClientRect().top + window.scrollY
+      )
+  ).toBe(growthTop)
+  await expect(
+    page.getByRole('button', { name: 'Theo tháng', exact: true })
+  ).toHaveCSS('outline-style', 'none')
   failStats = true
   const previous = statsCalls
   await page.getByRole('button', { name: 'Làm mới', exact: true }).click()
   await expect.poll(() => statsCalls).toBeGreaterThan(previous)
   await expect(
-    page
-      .locator('aside a[href="/admin/experts"] [aria-hidden="true"]')
-      .filter({ hasText: '82' })
+    page.locator('main a[href="/admin/experts"]').filter({ hasText: '82' })
   ).toBeVisible()
   await page.setViewportSize({ width: 390, height: 844 })
   await expect
