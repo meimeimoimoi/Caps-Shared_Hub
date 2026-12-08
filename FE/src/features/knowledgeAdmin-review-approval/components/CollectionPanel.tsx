@@ -1,13 +1,22 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Search, Trash2 } from 'lucide-react'
+import {
+  FilterX,
+  ArrowRight,
+  Clock3,
+  LoaderCircle,
+  RefreshCw,
+  Search,
+  Trash2,
+} from 'lucide-react'
 import { Toast } from '@/components/ui/feedback/toast'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Pagination } from '@/components/ui/navigation/pagination'
 import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
+import { activateTableRow } from '@/components/ui/navigation/row-navigation'
 import { usePagination } from '@/hooks/usePagination'
 import { foldVietnamese } from '@/lib/utils'
 import {
@@ -23,6 +32,8 @@ import {
   docTypeOf,
   DOC_TYPE_ORDER,
 } from '../constants'
+import { collectionErrorMessage } from '../utils/collectionError'
+import { StatusBadge } from '@/components/ui/display/status-badge'
 import { DeleteDocumentDialog } from './DeleteDocumentDialog'
 
 const linkCls = 'text-accent-text underline underline-offset-4'
@@ -41,6 +52,7 @@ export function CollectionPanel({
   onQueryChange: (value: string) => void
 }) {
   const qc = useQueryClient()
+  const navigate = useNavigate()
   const [filter, setFilter] = useState<MetaFilter>('all')
   // 'all', 'none' (number without a year) or a year
   const [year, setYear] = useState('all')
@@ -89,6 +101,64 @@ export function CollectionPanel({
 
   return (
     <>
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+        <p
+          role="status"
+          aria-live="polite"
+          className="text-fg-muted flex items-center gap-2 text-sm"
+        >
+          {collection.isFetching ? (
+            <LoaderCircle
+              size={15}
+              aria-hidden="true"
+              className="animate-spin motion-reduce:animate-none"
+            />
+          ) : (
+            <Clock3 size={15} aria-hidden="true" />
+          )}
+          {collection.fetchStatus === 'paused'
+            ? 'Đang chờ kết nối mạng…'
+            : collection.isFetching
+              ? docs
+                ? 'Đang cập nhật dữ liệu AI…'
+                : 'Đang tải dữ liệu AI từ máy chủ…'
+              : collection.error && !docs
+                ? docs
+                  ? 'Chưa cập nhật được · đang hiển thị dữ liệu đã tải'
+                  : 'Dữ liệu AI tạm thời chưa khả dụng'
+                : collection.dataUpdatedAt
+                  ? `Cập nhật lúc ${new Date(collection.dataUpdatedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}`
+                  : ''}
+        </p>
+        <button
+          type="button"
+          onClick={() => collection.refetch()}
+          disabled={
+            collection.isFetching || collection.fetchStatus === 'paused'
+          }
+          className="btn btn-secondary"
+        >
+          <RefreshCw
+            size={16}
+            aria-hidden="true"
+            className={
+              collection.isFetching
+                ? 'animate-spin motion-reduce:animate-none'
+                : undefined
+            }
+          />
+          {collection.isFetching ? 'Đang tải…' : 'Làm mới'}
+        </button>
+      </div>
+      {docs && collection.error && (
+        <p
+          role="alert"
+          className="bg-warning-soft text-warning rounded-control mt-3 px-4 py-3 text-sm"
+        >
+          Không thể lấy dữ liệu mới. Danh sách bên dưới thuộc lần tải thành công
+          trước đó.
+        </p>
+      )}
       <dl className="paper divide-border-subtle mt-6 grid divide-y shadow-none sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         {[
           {
@@ -116,14 +186,14 @@ export function CollectionPanel({
             </dt>
             <dd
               className="text-fg-strong num mt-2 text-2xl font-semibold"
-              aria-busy={collection.isLoading}
+              aria-busy={collection.isFetching}
             >
               {collection.isLoading ? (
                 <span
                   className="bg-sunken block h-7 w-16 animate-pulse rounded motion-reduce:animate-none"
                   aria-label="Đang tải số liệu"
                 />
-              ) : collection.error ? (
+              ) : collection.error && !docs ? (
                 '—'
               ) : (
                 stat.value?.toLocaleString('vi-VN')
@@ -187,38 +257,56 @@ export function CollectionPanel({
           <button
             type="button"
             onClick={clearFilters}
-            className="btn btn-secondary"
+            aria-label="Xóa bộ lọc"
+            title="Xóa bộ lọc"
+            className="text-fg-muted hover:text-accent-text hover:bg-accent-soft focus-visible:outline-accent rounded-control inline-flex size-11 shrink-0 items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            Xóa bộ lọc
+            <FilterX size={19} aria-hidden="true" />
           </button>
         )}
       </div>
       <div className="mt-5 flex items-center gap-2">
         <h2 className="text-h2">Văn bản trong dữ liệu AI</h2>
         <HelpTip label="Về danh sách dữ liệu AI">
-          {rows.length} văn bản phù hợp. Tìm kiếm và bộ lọc áp dụng cho toàn bộ
-          danh sách trước khi phân trang. Văn bản chưa liên kết với kho có thể
-          được xóa khỏi dữ liệu tra cứu; văn bản đã liên kết được quản lý tại
-          phiên bản trong kho.
+          {docs
+            ? `${rows.length} văn bản phù hợp.`
+            : 'Số lượng văn bản chỉ hiển thị khi tải dữ liệu thành công.'}{' '}
+          Tìm kiếm và bộ lọc áp dụng cho toàn bộ danh sách trước khi phân trang.
+          Văn bản chưa liên kết với kho có thể được xóa khỏi dữ liệu tra cứu;
+          văn bản đã liên kết được quản lý tại phiên bản trong kho.
         </HelpTip>
       </div>
-      <section className="paper mt-4 overflow-x-auto shadow-none">
-        {collection.error ? (
-          <div className="p-5">
-            <p className="text-danger text-sm" role="alert">
-              Không tải được dữ liệu AI: {collection.error.message}
-            </p>
-            <button
-              type="button"
-              onClick={() => collection.refetch()}
-              className="btn btn-secondary mt-3"
+      <section
+        className="paper mt-4 overflow-x-auto shadow-none"
+        aria-busy={collection.isFetching}
+      >
+        {collection.error && !docs ? (
+          <div className="p-5 [&>[role=alert]]:max-w-none">
+            <EmptyState
+              appearance="accent"
+              tone="error"
+              title="Chưa thể tải dữ liệu tra cứu AI"
+              actions={
+                <button
+                  type="button"
+                  onClick={() => collection.refetch()}
+                  disabled={
+                    collection.isFetching || collection.fetchStatus === 'paused'
+                  }
+                  className="btn btn-primary"
+                >
+                  <RefreshCw size={16} aria-hidden="true" />
+                  Thử lại
+                </button>
+              }
             >
-              Thử lại
-            </button>
+              {collectionErrorMessage(collection.error)}
+            </EmptyState>
           </div>
         ) : !collection.isLoading && rows.length === 0 ? (
           <div className="p-5">
             <EmptyState
+              appearance="accent"
               title={
                 hasFilters
                   ? 'Không có văn bản phù hợp'
@@ -257,8 +345,8 @@ export function CollectionPanel({
                 <th className="text-left">Văn bản</th>
                 <th className="text-right">Số đoạn</th>
                 <th className="text-left">Liên kết với kho</th>
-                <th className="bg-sunken sticky right-0 z-10">
-                  <span className="sr-only">Thao tác</span>
+                <th className="bg-sunken sticky right-0 z-10 text-right">
+                  Thao tác
                 </th>
               </tr>
             </thead>
@@ -267,7 +355,12 @@ export function CollectionPanel({
               {paged.rows.map((d) => (
                 <tr
                   key={d.knowledgeDocumentId}
-                  className="border-border-subtle hover:bg-sunken/60 border-t transition-colors [&>td]:px-4 [&>td]:py-4"
+                  onClick={(event) =>
+                    activateTableRow(event, () =>
+                      navigate(`/knowledge/collection/${d.knowledgeDocumentId}`)
+                    )
+                  }
+                  className="group border-border-subtle hover:bg-sunken/60 focus-within:bg-sunken/60 cursor-pointer border-t transition-colors [&>td]:px-4 [&>td]:py-4"
                 >
                   <td className="break-words">
                     <div className="text-fg-strong leading-relaxed font-semibold">
@@ -284,15 +377,16 @@ export function CollectionPanel({
                     {d.chunkCount.toLocaleString('vi-VN')}
                   </td>
                   <td>
-                    <span
-                      className={
-                        d.status === null ? 'text-warning' : 'text-fg-muted'
+                    <StatusBadge
+                      status={
+                        d.status === null
+                          ? { label: 'Chưa liên kết', tone: 'warning' }
+                          : { label: 'Đã liên kết', tone: 'success' }
                       }
-                    >
-                      {d.status === null ? 'Chưa liên kết' : 'Đã liên kết'}
-                    </span>
+                      className="text-xs"
+                    />
                   </td>
-                  <td className="bg-paper sticky right-0 z-10 text-right whitespace-nowrap">
+                  <td className="bg-paper sticky right-0 z-10 text-right whitespace-nowrap transition-colors group-focus-within:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))] group-hover:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))]">
                     <Link
                       to={`/knowledge/collection/${d.knowledgeDocumentId}`}
                       aria-label={`Xem chi tiết ${collectionLabel(d)}`}
@@ -317,7 +411,7 @@ export function CollectionPanel({
           </table>
         )}
       </section>
-      {!collection.isLoading && !collection.error && rows.length > 0 && (
+      {!collection.isLoading && docs && rows.length > 0 && (
         <Pagination
           page={paged.page}
           pageSize={paged.pageSize}
