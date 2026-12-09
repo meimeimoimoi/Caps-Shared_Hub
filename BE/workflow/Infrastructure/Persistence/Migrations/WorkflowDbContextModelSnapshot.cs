@@ -1249,6 +1249,46 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                     b.ToTable("template_version", "workspace");
                 });
 
+            modelBuilder.Entity("Caps.Workflow.Domain.Workspace.UserTaxProfile", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("BusinessSector")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("business_sector");
+
+                    b.Property<DateOnly?>("DefaultPeriodEnd")
+                        .HasColumnType("date")
+                        .HasColumnName("default_period_end");
+
+                    b.Property<DateOnly?>("DefaultPeriodStart")
+                        .HasColumnType("date")
+                        .HasColumnName("default_period_start");
+
+                    b.Property<string>("RevenueTier")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("revenue_tier");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("user_tax_profiles", "workspace", t =>
+                        {
+                            t.HasCheckConstraint("ck_user_tax_profiles_period", "(default_period_start IS NULL AND default_period_end IS NULL) OR (default_period_start IS NOT NULL AND default_period_end IS NOT NULL AND default_period_start <= default_period_end)");
+
+                            t.HasCheckConstraint("ck_user_tax_profiles_revenue_tier", "revenue_tier IS NULL OR revenue_tier IN ('UNDER_3B', 'FROM_3B_TO_50B', 'OVER_50B')");
+                        });
+                });
+
             modelBuilder.Entity("Caps.Workflow.Infrastructure.Messaging.EventOutboxEntry", b =>
                 {
                     b.Property<Guid>("Id")
