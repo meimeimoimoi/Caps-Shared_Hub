@@ -92,6 +92,19 @@
       "compare": "Comparing the provisions…",
       "write": "Writing a cited answer…",
       "slow": "This question needs a bit longer, please wait…"
+    },
+    "liveStages": {
+      "query_rewrite": "Resolving conversation context…",
+      "scope_routing": "Checking scope and tax period…",
+      "retrieval": "Searching relevant legal documents…",
+      "generation": "Verifying legal basis and drafting answer…"
+    },
+    "suggestedActionsLabel": "Suggested actions",
+    "suggestedActions": {
+      "TRANSFER_TO_DRAFT": "Transfer to draft",
+      "PROVIDE_TAX_PERIOD": "Select tax period",
+      "CONTACT_EXPERT": "Contact a Tax Expert",
+      "CONFIGURE_TAX_PROFILE": "Configure tax profile"
     }
   },
   "composer": {
@@ -99,14 +112,55 @@
     "placeholder": "For example: How much depreciation on a 4-seat car is deductible?",
     "hint": "Enter to send · Shift + Enter for a new line",
     "send": "Send question",
-    "sending": "Sending…"
+    "sending": "Sending…",
+    "attachments": {
+      "add": "Attach documents (PDF, DOCX, PNG, JPG)",
+      "listLabel": "Attached documents",
+      "remove": "Remove file {{fileName}}",
+      "tooMany": "Maximum {{max}} attachments allowed per turn.",
+      "unsupportedType": "File “{{fileName}}” is not a supported format (PDF, DOCX, PNG, JPG).",
+      "emptyFile": "File “{{fileName}}” is empty.",
+      "fileTooLarge": "File “{{fileName}}” exceeds the {{maxMb}} MB limit.",
+      "totalTooLarge": "Total attachment size exceeds the {{maxMb}} MB limit.",
+      "readFailed": "Could not read attachment. Please try again."
+    }
   },
   "errors": {
     "sendFailed": "No answer was received. Your question is still in the box — try sending again.",
     "insufficientCredits": "Insufficient wallet credits for this AI lookup. Please top up your wallet to continue.",
     "transferFailed": "Could not transfer this research context to drafting right now.",
     "deleteFailed": "Couldn't delete the lookup. Please try again.",
-    "deleteAllFailed": "Couldn't delete the history. Please try again."
+    "deleteAllFailed": "Couldn't delete the history. Please try again.",
+    "profileSaveFailed": "Could not save business context. Please try again."
+  },
+  "taxProfile": {
+    "helpLabel": "Default business context",
+    "helpBody": "Your saved default tax period and revenue tier apply automatically to new conversations to reduce clarification prompts. You can still override the tax period for a single question. Business sector is supported in the profile API and intentionally omitted from this quick bar.",
+    "periodLabel": "Tax period",
+    "periodUnset": "No tax period",
+    "periodOverrideBadge": "This question: {{period}}",
+    "clearOverride": "Clear period override",
+    "clearDefault": "Clear default",
+    "presetsLabel": "Quick periods",
+    "presets": {
+      "year": "Year {{year}}",
+      "quarter": "Q{{quarter}}/{{year}}"
+    },
+    "customRangeLabel": "Or pick custom dates",
+    "fromDate": "From date",
+    "toDate": "To date",
+    "applyOnce": "Apply for this question",
+    "saveDefault": "Save as default",
+    "invalidRange": "Please choose valid start and end dates (start date ≤ end date).",
+    "revenueTierLabel": "Revenue tier",
+    "revenueTierUnset": "Revenue tier",
+    "revenueTiers": {
+      "NONE": "Unspecified (clear)",
+      "UNDER_3B": "Under 3B VND/year",
+      "FROM_3B_TO_50B": "3B – 50B VND/year",
+      "OVER_50B": "Over 50B VND/year"
+    },
+    "savedToast": "Default business context saved."
   },
   "draftSuggestion": {
     "title": "Transferred from AI Assistant",

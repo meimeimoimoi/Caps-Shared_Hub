@@ -4,4 +4,6 @@ export const aiAssistantKeys = {
     [...aiAssistantKeys.all(scope), 'conversations'] as const,
   messages: (scope: string, conversationId: string) =>
     [...aiAssistantKeys.all(scope), 'messages', conversationId] as const,
+  profile: (scope: string) =>
+    [...aiAssistantKeys.all(scope), 'profile'] as const,
 }

@@ -2,23 +2,30 @@ import { Fragment, useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   BadgeCheck,
+  CalendarDays,
   Copy,
   FilePenLine,
   FileText,
   MessageCircleQuestion,
+  SlidersHorizontal,
   TriangleAlert,
+  UserCheck,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { MotionReveal, MotionStagger } from '@/components/ui/motion'
-import type { ChatMessage } from '../types'
+import type { ChatStreamStage } from '../api/ai-assistantApi'
+import type { ChatMessage, SuggestedAction, SuggestedActionType } from '../types'
 
 type TranscriptProps = {
   messages: ChatMessage[]
   isSending: boolean
+  activeStage?: ChatStreamStage | null
   isTransferring?: boolean
   onCopy: (text: string) => void
   onTransferDraft?: (messageId: string) => void
+  onContactExpert?: (message: ChatMessage, action: SuggestedAction) => void
+  onOpenTaxContext?: (action: SuggestedAction) => void
 }
 
 const citationAnchor = (messageId: string, index: string | number) =>
@@ -60,17 +67,34 @@ function Question({ message }: { message: ChatMessage }) {
   )
 }
 
-/** Answer card: header (assistant + grounding status), body, cited sources, and footer actions. */
+function SuggestedActionIcon({ type }: { type: SuggestedActionType }) {
+  switch (type) {
+    case 'TRANSFER_TO_DRAFT':
+      return <FilePenLine size={14} aria-hidden="true" />
+    case 'CONTACT_EXPERT':
+      return <UserCheck size={14} aria-hidden="true" />
+    case 'PROVIDE_TAX_PERIOD':
+      return <CalendarDays size={14} aria-hidden="true" />
+    case 'CONFIGURE_TAX_PROFILE':
+      return <SlidersHorizontal size={14} aria-hidden="true" />
+  }
+}
+
+/** Answer card: header (assistant + grounding status), body, cited sources, footer actions, and proactive suggested actions. */
 function Answer({
   message,
   isTransferring,
   onCopy,
   onTransferDraft,
+  onContactExpert,
+  onOpenTaxContext,
 }: {
   message: ChatMessage
   isTransferring?: boolean
   onCopy: (text: string) => void
   onTransferDraft?: (messageId: string) => void
+  onContactExpert?: (message: ChatMessage, action: SuggestedAction) => void
+  onOpenTaxContext?: (action: SuggestedAction) => void
 }) {
   const { t } = useTranslation('aiAssistant')
   const sourcesTitleId = useId()
@@ -81,9 +105,31 @@ function Answer({
     Boolean(onTransferDraft) &&
     message.answerStatus === 'ANSWERED' &&
     !isTransferring
+  const suggestedActions = message.suggestedActions ?? []
+  const hasTransferAction = suggestedActions.some(
+    (action) => action.type === 'TRANSFER_TO_DRAFT'
+  )
+
+  function handleSuggestedActionClick(action: SuggestedAction) {
+    switch (action.type) {
+      case 'TRANSFER_TO_DRAFT':
+        onTransferDraft?.(message.id)
+        break
+      case 'CONTACT_EXPERT':
+        onContactExpert?.(message, action)
+        break
+      case 'PROVIDE_TAX_PERIOD':
+      case 'CONFIGURE_TAX_PROFILE':
+        onOpenTaxContext?.(action)
+        break
+    }
+  }
 
   return (
-    <article aria-label={t('transcript.answer')} className="flex">
+    <article
+      aria-label={t('transcript.answer')}
+      className="flex flex-col gap-2.5"
+    >
       <div className="bg-surface border-border min-w-0 flex-1 overflow-hidden rounded-2xl border shadow-xs">
         <header className="border-border-subtle flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3">
           <span className="text-text-strong text-sm font-semibold">
@@ -186,20 +232,55 @@ function Answer({
             >
               <Copy size={15} aria-hidden="true" />
             </button>
-            {onTransferDraft && message.answerStatus === 'ANSWERED' && (
-              <button
-                type="button"
-                disabled={!canTransfer}
-                onClick={() => onTransferDraft(message.id)}
-                className="motion-interactive text-accent-text hover:bg-accent-soft focus-visible:ring-accent inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
-              >
-                <FilePenLine size={14} aria-hidden="true" />
-                {t('transcript.createDraft')}
-              </button>
-            )}
+            {onTransferDraft &&
+              message.answerStatus === 'ANSWERED' &&
+              !hasTransferAction && (
+                <button
+                  type="button"
+                  disabled={!canTransfer}
+                  onClick={() => onTransferDraft(message.id)}
+                  className="motion-interactive text-accent-text hover:bg-accent-soft focus-visible:ring-accent inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
+                >
+                  <FilePenLine size={14} aria-hidden="true" />
+                  {t('transcript.createDraft')}
+                </button>
+              )}
           </div>
         </footer>
       </div>
+
+      {suggestedActions.length > 0 && (
+        <div
+          role="group"
+          aria-label={t('transcript.suggestedActionsLabel')}
+          className="flex flex-wrap items-center gap-2"
+        >
+          {suggestedActions.map((action, index) => {
+            const isDraftAction = action.type === 'TRANSFER_TO_DRAFT'
+            const isDisabled =
+              isDraftAction && (!onTransferDraft || Boolean(isTransferring))
+            return (
+              <button
+                key={`${action.type}-${index}`}
+                type="button"
+                disabled={isDisabled}
+                onClick={() => handleSuggestedActionClick(action)}
+                className={cn(
+                  'motion-interactive focus-visible:ring-accent inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
+                  isDraftAction
+                    ? 'border-accent/40 bg-accent-soft text-accent-text hover:bg-accent/15'
+                    : 'border-border-control bg-surface text-text-strong hover:bg-surface-muted'
+                )}
+              >
+                <SuggestedActionIcon type={action.type} />
+                {t(`transcript.suggestedActions.${action.type}`, {
+                  defaultValue: action.label,
+                })}
+              </button>
+            )
+          })}
+        </div>
+      )}
     </article>
   )
 }
@@ -213,7 +294,7 @@ const THINKING_STAGES = [
 ] as const
 
 /** Waiting card shaped like an answer: live dots, a stage line and elapsed seconds. */
-function Thinking() {
+function Thinking({ activeStage }: { activeStage?: ChatStreamStage | null }) {
   const { t } = useTranslation('aiAssistant')
   const [seconds, setSeconds] = useState(0)
 
@@ -222,7 +303,10 @@ function Thinking() {
     return () => window.clearInterval(timer)
   }, [])
 
-  const stage = THINKING_STAGES.filter((item) => seconds >= item.after).at(-1)!
+  const fallbackStage = THINKING_STAGES.filter((item) => seconds >= item.after).at(-1)!
+  const stageLabel = activeStage
+    ? t(`transcript.liveStages.${activeStage}`)
+    : t(fallbackStage.key)
 
   return (
     <div className="bg-surface border-border flex items-center gap-3 rounded-2xl border px-5 py-4 shadow-xs">
@@ -236,7 +320,7 @@ function Thinking() {
         ))}
       </span>
       <p role="status" className="text-text-strong min-w-0 flex-1 text-sm font-medium">
-        {t(stage.key)}
+        {stageLabel}
       </p>
       <span
         aria-hidden="true"
@@ -252,9 +336,12 @@ function Thinking() {
 export function Transcript({
   messages,
   isSending,
+  activeStage,
   isTransferring,
   onCopy,
   onTransferDraft,
+  onContactExpert,
+  onOpenTaxContext,
 }: TranscriptProps) {
   const { t } = useTranslation('aiAssistant')
   return (
@@ -275,13 +362,15 @@ export function Transcript({
               isTransferring={isTransferring}
               onCopy={onCopy}
               onTransferDraft={onTransferDraft}
+              onContactExpert={onContactExpert}
+              onOpenTaxContext={onOpenTaxContext}
             />
           )}
         </MotionReveal>
       ))}
       {isSending && (
         <MotionReveal preset="fade">
-          <Thinking />
+          <Thinking activeStage={activeStage} />
         </MotionReveal>
       )}
     </div>
