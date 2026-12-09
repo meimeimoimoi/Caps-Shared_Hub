@@ -28,6 +28,7 @@ DEBUG_KEYS = {
     "attempts",
     "guardrails",
     "refusal_reason",
+    "rewritten_question",
     "timings_ms",
     "log",
 }
@@ -146,9 +147,92 @@ class DebugTraceTests(unittest.TestCase):
         self.assertIn("not_answerable", {v["code"] for v in debug["guardrails"]})
         self.assertEqual(body["answer_status"], "REJECTED")
         self.assertEqual(debug["refusal_reason"], "not_answerable")
-        self.assertTrue({"scope_routing", "retrieval", "generation", "total"} <= set(debug["timings_ms"]))
+        self.assertIsNone(debug["rewritten_question"])
+        self.assertTrue(
+            {"query_rewrite", "scope_routing", "retrieval", "generation", "total"}
+            <= set(debug["timings_ms"])
+        )
         self.assertTrue(any("Chat answer rejected" in line for line in debug["log"]))
         self.assertNotIn(KEY, resp.text)
+
+    def test_debug_trace_records_rewritten_question_and_forwards_effective_inputs(self):
+        rewritten = "Chi phí tiếp khách có được trừ khi tính thuế TNDN năm 2025 không?"
+        captured_calls = {}
+
+        def _fake_analyze(question, tax_period, **kwargs):
+            captured_calls["scope"] = (question, tax_period)
+            return SimpleNamespace(
+                is_cit=True,
+                needs_clarification=False,
+                period_start=SimpleNamespace(isoformat=lambda: "2025-01-01"),
+                period_end=SimpleNamespace(isoformat=lambda: "2025-12-31"),
+            )
+
+        def _fake_retrieve(question, p_start, p_end, **kwargs):
+            captured_calls["retrieve"] = (question, p_start, p_end)
+            return [_fake_hit()]
+
+        def _fake_unavailable(question, retrieved, p_start, p_end):
+            captured_calls["unavailable"] = (question, p_start, p_end)
+            return False
+
+        def _fake_generate(question, retrieved, period_str, **kwargs):
+            captured_calls["generate"] = (question, period_str)
+            return {
+                "answer_status": "ANSWERED",
+                "answer": "Được trừ theo quy định [1].",
+                "citations": [],
+            }
+
+        body = {
+            "question": "Chi phí này tính thế nào?",
+            "history": [
+                {
+                    "role": "user",
+                    "content": "Chi phí tiếp khách năm 2025 có được trừ không?",
+                    "period_start": "2025-01-01",
+                    "period_end": "2025-12-31",
+                },
+                {
+                    "role": "assistant",
+                    "content": "Chi phí tiếp khách được trừ nếu đáp ứng đủ điều kiện.",
+                    "period_start": "2025-01-01",
+                    "period_end": "2025-12-31",
+                },
+            ],
+        }
+        with (
+            patch(
+                "app.modules.rag.query_rewriter.extractor_llm_model",
+                **{
+                    "invoke.return_value": SimpleNamespace(
+                        content=f'{{"is_follow_up": true, "standalone_question": "{rewritten}"}}'
+                    )
+                },
+            ),
+            patch("app.api.routes.ScopeRouter.analyze", side_effect=_fake_analyze),
+            patch("app.api.routes.TemporalRetriever.retrieve_for_chat", side_effect=_fake_retrieve),
+            patch(
+                "app.api.routes.TemporalRetriever.has_unavailable_explicit_document",
+                side_effect=_fake_unavailable,
+            ),
+            patch("app.api.routes.GroundedGenerator.generate_answer", side_effect=_fake_generate),
+        ):
+            resp = self.client.post(
+                "/api/v1/chat/query",
+                json=body,
+                headers={"X-Debug-Trace": "1", "X-Internal-Key": KEY},
+            )
+
+        self.assertEqual(resp.status_code, 200)
+        debug = resp.json()["debug"]
+        self.assertEqual(set(debug), DEBUG_KEYS)
+        self.assertEqual(debug["rewritten_question"], rewritten)
+        self.assertIn("query_rewrite", debug["timings_ms"])
+        self.assertEqual(captured_calls["scope"], (rewritten, "2025-01-01..2025-12-31"))
+        self.assertEqual(captured_calls["retrieve"], (rewritten, "2025-01-01", "2025-12-31"))
+        self.assertEqual(captured_calls["unavailable"], (rewritten, "2025-01-01", "2025-12-31"))
+        self.assertEqual(captured_calls["generate"], (rewritten, "2025-01-01 đến 2025-12-31"))
 
     def test_debug_trace_generates_a_run_id_and_ignores_an_unsafe_one(self):
         resp = self.client.post(
