@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Caps.RagQuery.Dtos;
@@ -5,11 +6,57 @@ namespace Caps.RagQuery.Dtos;
 public static class PythonAiDtos
 {
     /// <summary>
+    /// Single conversation history turn forwarded to the Python AI service (snake_case).
+    /// </summary>
+    public sealed record PythonHistoryTurnDto(
+        [property: JsonPropertyName("role")] string Role,
+        [property: JsonPropertyName("content")] string Content,
+        [property: JsonPropertyName("period_start")] string? PeriodStart = null,
+        [property: JsonPropertyName("period_end")] string? PeriodEnd = null
+    );
+
+    /// <summary>
+    /// Business tax profile context forwarded to the Python AI service (snake_case).
+    /// </summary>
+    public sealed record PythonBusinessContextDto(
+        [property: JsonPropertyName("default_period_start")]
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            string? DefaultPeriodStart = null,
+        [property: JsonPropertyName("default_period_end")]
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            string? DefaultPeriodEnd = null,
+        [property: JsonPropertyName("revenue_tier")]
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            string? RevenueTier = null,
+        [property: JsonPropertyName("business_sector")]
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            string? BusinessSector = null
+    );
+
+    /// <summary>
+    /// Ephemeral chat attachment forwarded to the Python AI service (snake_case).
+    /// </summary>
+    public sealed record PythonChatAttachmentDto(
+        [property: JsonPropertyName("file_name")] string FileName,
+        [property: JsonPropertyName("content_type")] string? ContentType,
+        [property: JsonPropertyName("content_base64")] string ContentBase64
+    );
+
+    /// <summary>
     /// Payload sent to the Python AI service (snake_case).
     /// </summary>
     public sealed record PythonQueryRequest(
         [property: JsonPropertyName("question")] string Question,
-        [property: JsonPropertyName("user_tax_period")] string? UserTaxPeriod
+        [property: JsonPropertyName("user_tax_period")] string? UserTaxPeriod,
+        [property: JsonPropertyName("history")]
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            IReadOnlyList<PythonHistoryTurnDto>? History = null,
+        [property: JsonPropertyName("business_context")]
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            PythonBusinessContextDto? BusinessContext = null,
+        [property: JsonPropertyName("attachments")]
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            IReadOnlyList<PythonChatAttachmentDto>? Attachments = null
     );
 
     /// <summary>
@@ -27,6 +74,15 @@ public static class PythonAiDtos
     );
 
     /// <summary>
+    /// Proactive next-step action returned by the Python AI service (snake_case).
+    /// </summary>
+    public sealed record PythonSuggestedActionDto(
+        [property: JsonPropertyName("type")] string Type,
+        [property: JsonPropertyName("label")] string Label,
+        [property: JsonPropertyName("metadata")] Dictionary<string, JsonElement>? Metadata = null
+    );
+
+    /// <summary>
     /// Response returned by the Python AI service (snake_case).
     /// </summary>
     public sealed record PythonQueryResponse(
@@ -35,6 +91,8 @@ public static class PythonAiDtos
         [property: JsonPropertyName("period_start")] string? PeriodStart,
         [property: JsonPropertyName("period_end")] string? PeriodEnd,
         [property: JsonPropertyName("answer")] string Answer,
-        [property: JsonPropertyName("citations")] IReadOnlyList<PythonCitationDto>? Citations
+        [property: JsonPropertyName("citations")] IReadOnlyList<PythonCitationDto>? Citations,
+        [property: JsonPropertyName("suggested_actions")]
+            IReadOnlyList<PythonSuggestedActionDto>? SuggestedActions = null
     );
 }
