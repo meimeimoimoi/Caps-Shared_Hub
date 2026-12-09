@@ -134,7 +134,11 @@ class ScopeRouter:
     """Determines whether a question is in CIT scope and resolves its applicable tax period."""
 
     @staticmethod
-    def analyze(question: str, user_tax_period: str | None = None) -> ScopeAnalysis:
+    def analyze(
+        question: str,
+        user_tax_period: str | None = None,
+        default_tax_period: str | None = None,
+    ) -> ScopeAnalysis:
         if _is_investment_incentive_question(question):
             return ScopeAnalysis(
                 is_cit=False,
@@ -185,6 +189,7 @@ class ScopeRouter:
         )
         question_period = extract_unique_period_from_question(question_only)
 
+        used_default_period = False
         if clarification_period is not None:
             resolved_period = clarification_period
         elif (
@@ -215,6 +220,11 @@ class ScopeRouter:
                 or analysis.period_end is None
             ):
                 resolved_period = question_period
+                if resolved_period is None:
+                    default_period = parse_tax_period(default_tax_period)
+                    if default_period is not None:
+                        resolved_period = default_period
+                        used_default_period = True
 
         if resolved_period is not None:
             start, end = resolved_period
@@ -224,6 +234,7 @@ class ScopeRouter:
                     "period_end": end,
                     "needs_clarification": False,
                     "clarification_msg": None,
+                    "used_default_period": used_default_period,
                 }
             )
 

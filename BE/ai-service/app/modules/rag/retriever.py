@@ -501,6 +501,7 @@ class TemporalRetriever:
         period_end: str,
         limit: int = _DEFAULT_LIMIT,
         canonical_query: str | None = None,
+        revenue_tier: str | None = None,
     ):
         """Retrieve ranked clauses for chat, preserving mid-period changes, split chunks, siblings and rate brackets."""
         use_canonical = bool(
@@ -558,7 +559,9 @@ class TemporalRetriever:
         selected = select_prompt_chunks(
             search_query, ranked, extra_hits, scorer=_reranker
         )
-        selected = ensure_applicable_rate_clause(search_query, selected, hits)
+        selected = ensure_applicable_rate_clause(
+            search_query, selected, hits, revenue_tier=revenue_tier
+        )
         return ensure_applicable_reduction_clause(search_query, selected, hits)
 
     @staticmethod

@@ -1,5 +1,6 @@
 """Verbatim source quote fallback when grounded generation cannot pass checks."""
 
+from collections.abc import Sequence
 import logging
 
 from app.core.legal_refs import extract_document_numbers
@@ -48,6 +49,7 @@ def _quote_top_source(
     period_str: str,
     reason: str,
     preferred_chunks: list | None = None,
+    applied_assumptions: Sequence[str] | None = None,
 ) -> dict | None:
     """Quote the top chunk verbatim instead of refusing, when it is strongly relevant to the question.
 
@@ -109,6 +111,12 @@ def _quote_top_source(
     answer = _ModelAnswer(conclusion=f'{_QUOTE_FALLBACK_LEAD}\n"{body}"')
     return _outcome(
         AnswerStatus.ANSWERED,
-        _format_three_part_answer(answer, question, [top], period_str),
+        _format_three_part_answer(
+            answer,
+            question,
+            [top],
+            period_str,
+            applied_assumptions=applied_assumptions,
+        ),
         build_citations([top], include_text=True),
     )

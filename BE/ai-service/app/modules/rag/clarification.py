@@ -8,6 +8,7 @@ from app.modules.rag.cit_calculator import (
     CALCULATION_QUESTION_RE,
     _extract_labeled_vnd,
 )
+from app.schemas.chat_dto import BusinessContext
 
 _SECTOR_KEYWORDS = (
     "dịch vụ",
@@ -37,9 +38,13 @@ _YEAR_RE = re.compile(r"\b(?:19|20)\d{2}\b")
 
 
 def detect_missing_case_clarification(
-    question: str, retrieved_chunks: list
+    question: str,
+    retrieved_chunks: list,
+    business_context: BusinessContext | None = None,
 ) -> str | None:
     """Return a clarification prompt when a case-specific CIT question omits mandatory revenue or sector."""
+    has_profile_revenue_tier = bool(business_context and business_context.revenue_tier)
+    has_profile_sector = bool(business_context and business_context.business_sector)
     q_norm = " ".join((question or "").lower().split())
     law_text = " ".join(
         str((hit.payload or {}).get("text_content") or "") for hit in retrieved_chunks
@@ -61,6 +66,7 @@ def detect_missing_case_clarification(
         and has_revenue
         and asks_concrete_tax
         and not any(sec in q_norm for sec in _SECTOR_KEYWORDS)
+        and not has_profile_sector
     ):
         return (
             "Theo quy định, tỷ lệ % thuế TNDN tính trên doanh thu phụ thuộc vào lĩnh vực hoạt động "
@@ -80,6 +86,7 @@ def detect_missing_case_clarification(
         and not has_revenue
         and not has_explicit_rate
         and has_multiple_brackets
+        and not has_profile_revenue_tier
     ):
         rates = ", ".join(f"{r:g}%" for r in sorted(schedule.rates))
         return (
@@ -102,6 +109,7 @@ def detect_missing_case_clarification(
         and not has_revenue
         and not has_explicit_rate
         and not asks_general_rule
+        and not has_profile_revenue_tier
         and (
             ("thuế suất" in q_norm and has_tiered_rates)
             or (
@@ -114,11 +122,20 @@ def detect_missing_case_clarification(
             "Mức thuế suất / ưu đãi giảm thuế TNDN áp dụng phụ thuộc vào quy mô tổng doanh thu năm trước liền kề của doanh nghiệp. "
             "Vui lòng cho biết tổng doanh thu năm trước liền kề của công ty bạn là bao nhiêu?"
         )
-    return _missing_own_case_facts(q_norm, has_rate_brackets=has_tiered_rates)
+    return _missing_own_case_facts(
+        q_norm,
+        has_rate_brackets=has_tiered_rates,
+        has_profile_revenue_tier=has_profile_revenue_tier,
+        has_profile_sector=has_profile_sector,
+    )
 
 
 def _missing_own_case_facts(
-    q_norm: str, *, has_rate_brackets: bool = True
+    q_norm: str,
+    *,
+    has_rate_brackets: bool = True,
+    has_profile_revenue_tier: bool = False,
+    has_profile_sector: bool = False,
 ) -> str | None:
     """Ask for the facts when a question about the user's own case gives no figure or description."""
     if not _OWN_CASE_RE.search(q_norm) or re.search(r"\d", _YEAR_RE.sub(" ", q_norm)):
@@ -134,8 +151,12 @@ def _missing_own_case_facts(
     if re.search(r"\blỗ\b", q_norm):
         return "Để xác định số lỗ được chuyển, vui lòng cho biết số lỗ, năm phát sinh lỗ và thu nhập tính thuế của năm nay."
     # Short questions only: a longer one usually names the project or sector the incentive depends on.
-    if len(q_norm) <= 90 and re.search(
-        r"\b(?:được\s+giảm|giảm\s+thuế|ưu\s+đãi|miễn\s+thuế)\b", q_norm
+    if (
+        len(q_norm) <= 90
+        and not (has_profile_revenue_tier or has_profile_sector)
+        and re.search(
+            r"\b(?:được\s+giảm|giảm\s+thuế|ưu\s+đãi|miễn\s+thuế)\b", q_norm
+        )
     ):
         return (
             "Việc giảm hoặc ưu đãi thuế TNDN phụ thuộc vào doanh thu, ngành nghề và loại ưu đãi. "
@@ -156,7 +177,12 @@ def _missing_own_case_facts(
             "những mức nào",
         )
     )
-    if has_rate_brackets and "thuế suất" in q_norm and not asks_general_rate:
+    if (
+        has_rate_brackets
+        and "thuế suất" in q_norm
+        and not asks_general_rate
+        and not has_profile_revenue_tier
+    ):
         return (
             "Thuế suất thuế TNDN áp dụng phụ thuộc vào tổng doanh thu năm trước liền kề của doanh nghiệp. "
             "Vui lòng cho biết tổng doanh thu năm trước liền kề của doanh nghiệp bạn là bao nhiêu?"

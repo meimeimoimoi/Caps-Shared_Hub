@@ -46,6 +46,40 @@ _AMBIGUOUS_CALC_MARKERS = (
 )
 
 
+GENERAL_RATE_MARKERS = (
+    "phổ thông",
+    "thuế suất chung",
+    "thông thường",
+    "thuế suất cơ bản",
+)
+
+REVENUE_TIER_PROBE_VND: dict[str, float] = {
+    "UNDER_3B": 2_000_000_000.0,
+    "FROM_3B_TO_50B": 10_000_000_000.0,
+    "OVER_50B": 60_000_000_000.0,
+}
+
+REVENUE_TIER_LABELS: dict[str, str] = {
+    "UNDER_3B": "dưới 3 tỷ đồng/năm (không quá 3 tỷ đồng)",
+    "FROM_3B_TO_50B": "từ trên 3 tỷ đến 50 tỷ đồng/năm",
+    "OVER_50B": "trên 50 tỷ đồng/năm",
+}
+
+
+def revenue_tier_probe_vnd(revenue_tier: str | None) -> float | None:
+    """Return a representative VND revenue probe solely for selecting the matching CIT rate bracket."""
+    if not revenue_tier:
+        return None
+    return REVENUE_TIER_PROBE_VND.get(revenue_tier.strip().upper())
+
+
+def revenue_tier_label(revenue_tier: str | None) -> str | None:
+    """Return a human-readable Vietnamese label for a saved BusinessContext revenue tier."""
+    if not revenue_tier:
+        return None
+    return REVENUE_TIER_LABELS.get(revenue_tier.strip().upper())
+
+
 @dataclass
 class CitCalcHint:
     prompt_block: str
@@ -108,7 +142,12 @@ def asks_about_reduction(
     return False
 
 
-def compute_chat_cit_hint(question: str, retrieved_chunks: list) -> CitCalcHint | None:
+def compute_chat_cit_hint(
+    question: str,
+    retrieved_chunks: list,
+    *,
+    revenue_tier: str | None = None,
+) -> CitCalcHint | None:
     """Deterministically compute CIT payable in Python for calculation queries."""
     q_norm = " ".join((question or "").lower().split())
     if not CALCULATION_QUESTION_RE.search(q_norm) or not any(
@@ -171,8 +210,14 @@ def compute_chat_cit_hint(question: str, retrieved_chunks: list) -> CitCalcHint 
     explicit_rate = (
         parse_numeric_scalar(explicit_rate_m.group(1)) if explicit_rate_m else None
     )
+    asks_general_rate = any(marker in q_norm for marker in GENERAL_RATE_MARKERS)
+    rate_probe_revenue = (
+        revenue
+        if revenue is not None
+        else (None if asks_general_rate else revenue_tier_probe_vnd(revenue_tier))
+    )
     rate = resolve_statutory_cit_rate(
-        revenue_vnd=revenue,
+        revenue_vnd=rate_probe_revenue,
         law_text=law_text,
         explicit_rate=explicit_rate,
         allow_standard_without_revenue_when_sme_present=False,

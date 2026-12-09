@@ -109,17 +109,22 @@ def _scaled_amounts(text: str) -> list[float]:
     return amounts
 
 
-def _derived_amounts(question: str, used_chunks: list) -> set[str]:
-    """Money amounts one step of arithmetic away from the question's own figures.
+def _derived_amounts(
+    question: str,
+    used_chunks: list,
+    attachment_text: str | None = None,
+) -> set[str]:
+    """Money amounts one step of arithmetic away from the question's or attachment's own figures.
 
     "3 lần, mỗi lần 3 triệu" gives 9 triệu; "nguyên giá 3 tỷ" against a 1,6 tỷ cap in the law gives
-    1,4 tỷ. Every result uses a question amount, so the law text alone cannot authorize a figure,
+    1,4 tỷ. Every result uses an input amount, so the law text alone cannot authorize a figure,
     and rates are left to the rate checks because only money amounts are derived.
     """
-    q_amounts = _scaled_amounts(question)
+    combined_input = f"{question or ''} {_DOC_NUMBER_SPAN_RE.sub(' ', attachment_text or '')}".strip()
+    q_amounts = _scaled_amounts(combined_input)
     if not q_amounts:
         return set()
-    counts_text = _SCALED_SOURCE_AMOUNT_RE.sub(" ", question.lower())
+    counts_text = _SCALED_SOURCE_AMOUNT_RE.sub(" ", combined_input.lower())
     counts = [
         value
         for tok in NUMBER_TOKEN_RE.findall(counts_text)
@@ -148,6 +153,7 @@ def find_ungrounded_numbers(
     period_str: str = "",
     calc_hint: CitCalcHint | None = None,
     extra_allowed: set[str] | None = None,
+    attachment_text: str | None = None,
 ) -> list[str]:
     """Flag any number, rate, or duration in conclusion not backed by cited chunks or Python calculation.
 
@@ -181,6 +187,16 @@ def find_ungrounded_numbers(
                 parsed * UNIT_SCALE_VND[unit.lower()]
             )
 
+    attachment_clean = _DOC_NUMBER_SPAN_RE.sub(" ", attachment_text or "")
+    attachment_numbers = {
+        normalize_number_token(tok) for tok in NUMBER_TOKEN_RE.findall(attachment_clean)
+    }
+    for raw_amt, unit in _SCALED_SOURCE_AMOUNT_RE.findall(attachment_clean.lower()):
+        if (parsed := parse_numeric_scalar(raw_amt)) is not None:
+            attachment_numbers |= money_representations(
+                parsed * UNIT_SCALE_VND[unit.lower()]
+            )
+
     is_yes_no = bool(_YES_NO_QUESTION_RE.search(question or ""))
     # "Sai. … không phải trong 10 năm" repeats the question's figure to reject it.
     denies_premise = is_yes_no and bool(
@@ -189,7 +205,10 @@ def find_ungrounded_numbers(
     ungrounded: list[str] = [
         f"{date} (ngày không có thật)" for date in invalid_calendar_dates(stripped)
     ]
-    cap_allowed = calc_numbers | _derived_amounts(question_clean, used_chunks)
+    derived = _derived_amounts(
+        question_clean, used_chunks, attachment_text=attachment_clean
+    )
+    cap_allowed = calc_numbers | derived
     for sentence in re.split(r"[.!?\n]+", stripped):
         negated = is_negated_clause(sentence) or (
             denies_premise and bool(_PLAIN_NEGATION_RE.search(sentence))
@@ -220,8 +239,14 @@ def find_ungrounded_numbers(
             if label not in ungrounded:
                 ungrounded.append(label)
 
-    allowed_any = source_numbers | calc_numbers | question_numbers | period_numbers
-    allowed_any |= _derived_amounts(question_clean, used_chunks)
+    allowed_any = (
+        source_numbers
+        | calc_numbers
+        | question_numbers
+        | attachment_numbers
+        | period_numbers
+    )
+    allowed_any |= derived
     for raw_tok in NUMBER_TOKEN_RE.findall(stripped):
         if (
             normalize_number_token(raw_tok) not in allowed_any
@@ -261,6 +286,7 @@ def backfill_sources_for_figures(
     period_str: str = "",
     calc_hint: CitCalcHint | None = None,
     extra_allowed: set[str] | None = None,
+    attachment_text: str | None = None,
 ) -> list | None:
     """Return used chunks plus at most two other retrieved chunks that back every flagged figure, or None.
 
@@ -272,6 +298,7 @@ def backfill_sources_for_figures(
         "period_str": period_str,
         "calc_hint": calc_hint,
         "extra_allowed": extra_allowed,
+        "attachment_text": attachment_text,
     }
     remaining = find_ungrounded_numbers(question, conclusion, used, **kwargs)
     # The general rate can be cited from a bracket clause; the code knows from the law which rate the revenue gets.

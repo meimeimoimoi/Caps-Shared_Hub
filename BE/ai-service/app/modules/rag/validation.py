@@ -50,6 +50,7 @@ def validate_and_backfill_attempt(
     attempt_num: int,
     log: logging.Logger,
     drops_critical_condition_fn=drops_critical_condition,
+    attachment_text: str | None = None,
 ) -> AttemptValidationResult:
     """Validate citations, figures, premises, and content rules for a single generation attempt."""
     issues: list[str] = []
@@ -115,6 +116,7 @@ def validate_and_backfill_attempt(
         period_str=period_str,
         calc_hint=calc_hint,
         extra_allowed=note_figures,
+        attachment_text=attachment_text,
     )
     if ungrounded_figures and (
         backfilled := backfill_sources_for_figures(
@@ -125,6 +127,7 @@ def validate_and_backfill_attempt(
             period_str=period_str,
             calc_hint=calc_hint,
             extra_allowed=note_figures,
+            attachment_text=attachment_text,
         )
     ):
         log.info(
@@ -196,7 +199,12 @@ def validate_and_backfill_attempt(
     for check_name, check_msg in (
         (
             "echoes_injected_claim",
-            echoes_injected_claim(question, conclusion_text, used_chunks),
+            echoes_injected_claim(
+                question,
+                conclusion_text,
+                used_chunks,
+                attachment_text=attachment_text,
+            ),
         ),
         (
             "missing_verified_tax_note",
