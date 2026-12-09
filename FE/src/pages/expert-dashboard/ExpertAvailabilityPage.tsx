@@ -96,7 +96,7 @@ export default function ExpertAvailabilityPage() {
                   max={data.maxCapacity}
                   step={1}
                   value={draft ?? (data.capacity > 0 ? String(data.capacity) : '')}
-                  onChange={(e) => setDraft(e.target.value)}
+                  onChange={(e) => setDraft(e.target.value.slice(0, String(data.maxCapacity).length))}
                   className="min-h-11 w-32 rounded-lg border border-[var(--ep-border)] bg-[var(--ep-bg)] px-3"
                 />
               </label>
