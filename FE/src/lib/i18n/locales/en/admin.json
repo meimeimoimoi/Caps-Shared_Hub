@@ -1144,6 +1144,7 @@
     "never": "Never signed in",
     "view": "View details",
     "viewLabel": "View {{name}}",
+    "expertName": "Expert name: {{name}}",
     "empty": "No accounts match these filters.",
     "drawer": {
       "phone": "Phone number",

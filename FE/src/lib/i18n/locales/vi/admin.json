@@ -1135,6 +1135,7 @@
     "never": "Chưa đăng nhập",
     "view": "Xem chi tiết",
     "viewLabel": "Xem chi tiết {{name}}",
+    "expertName": "Tên chuyên gia: {{name}}",
     "empty": "Không có tài khoản nào khớp bộ lọc.",
     "drawer": {
       "phone": "Số điện thoại",

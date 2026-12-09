@@ -24,6 +24,9 @@ import { LoadError } from '@/components/ui/feedback/load-error'
 import { isMissingEndpoint } from '@/lib/api-client'
 import { OperationsUnavailable } from '@/features/disputes-escrow/components/OperationsUnavailable'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
+import { useQuery } from '@tanstack/react-query'
+import { getExperts } from '@/features/expert-vetting/api/adminApi'
+import { adminKeys } from '@/features/expert-vetting/api/queryKeys'
 
 const filterClassName = 'w-full sm:w-56 [&>span]:sr-only'
 
@@ -33,6 +36,12 @@ export default function AdminUsersPage() {
   const { t } = useTranslation('admin')
   const users = useUsers()
   const { paged, selected } = users
+  // The expert profile keeps its own professional name; show it next to the account name so the two are not confused
+  const { data: experts = [] } = useQuery({
+    queryKey: adminKeys.experts(),
+    queryFn: ({ signal }) => getExperts(signal),
+  })
+  const expertNameByEmail = new Map(experts.map((e) => [e.email.toLowerCase(), e.name]))
   const filtered = !!users.query || users.role !== ALL || users.status !== ALL
   const clearFilters = () => {
     users.setQuery('')
@@ -229,6 +238,14 @@ export default function AdminUsersPage() {
                         >
                           {u.name}
                         </button>
+                        {(() => {
+                          const expertName = expertNameByEmail.get(u.email.toLowerCase())
+                          return expertName && expertName !== u.name ? (
+                            <span className="text-fg-muted block truncate text-xs" title={expertName}>
+                              {t('users.expertName', { name: expertName })}
+                            </span>
+                          ) : null
+                        })()}
                       </td>
                       <td className="text-fg-muted">
                         <span className="block truncate" title={u.email}>
