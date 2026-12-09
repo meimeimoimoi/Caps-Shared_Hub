@@ -2,6 +2,7 @@ using System.Text.Json;
 using Caps.Common.Application;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.Common;
+using Caps.Workflow.Domain.Exceptions;
 using Caps.Workflow.Domain.Workspace;
 using static Caps.Workflow.Application.AiChat.DTOs.ChatDtos;
 
@@ -10,6 +11,110 @@ namespace Caps.Workflow.Application.Features.AiChat;
 /// <summary>Executes one RAG chat turn with quota/credit reservation, clarification rules, and atomic settlement.</summary>
 internal static class ChatTurnRunner
 {
+    private const int MaxAttachmentCount = 3;
+    private const int MaxFileNameLength = 255;
+    private const int MaxContentTypeLength = 128;
+    private const int MaxAttachmentBytes = 5 * 1024 * 1024;
+    private const int MaxTotalAttachmentBytes = 10 * 1024 * 1024;
+    private const int MaxEncodedCharsPerFile = 8_000_000;
+
+    public static IReadOnlyList<RagChatAttachment>? ValidateAndMapAttachments(
+        IReadOnlyList<ChatAttachmentInputDto>? attachments
+    )
+    {
+        if (attachments is null || attachments.Count == 0)
+        {
+            return null;
+        }
+
+        if (attachments.Count > MaxAttachmentCount)
+        {
+            throw WorkflowErrors.InvalidChatAttachment(
+                $"At most {MaxAttachmentCount} attachments are allowed per message."
+            );
+        }
+
+        long totalBytes = 0;
+        var mapped = new List<RagChatAttachment>(attachments.Count);
+
+        foreach (var attachment in attachments)
+        {
+            if (string.IsNullOrWhiteSpace(attachment.FileName))
+            {
+                throw WorkflowErrors.InvalidChatAttachment("Attachment file name is required.");
+            }
+
+            var fileName = attachment.FileName.Trim();
+            if (fileName.Length > MaxFileNameLength)
+            {
+                throw WorkflowErrors.InvalidChatAttachment(
+                    $"Attachment file name '{fileName[..32]}...' exceeds {MaxFileNameLength} characters."
+                );
+            }
+
+            var contentType = string.IsNullOrWhiteSpace(attachment.ContentType)
+                ? null
+                : attachment.ContentType.Trim();
+            if (contentType?.Length > MaxContentTypeLength)
+            {
+                throw WorkflowErrors.InvalidChatAttachment(
+                    $"Attachment '{fileName}' content type exceeds {MaxContentTypeLength} characters."
+                );
+            }
+
+            if (string.IsNullOrWhiteSpace(attachment.ContentBase64))
+            {
+                throw WorkflowErrors.InvalidChatAttachment(
+                    $"Attachment '{fileName}' content cannot be empty."
+                );
+            }
+
+            var encoded = attachment.ContentBase64.Trim();
+            if (encoded.Length > MaxEncodedCharsPerFile)
+            {
+                throw WorkflowErrors.InvalidChatAttachment(
+                    $"Attachment '{fileName}' exceeds the 5 MB per-file size limit."
+                );
+            }
+
+            byte[] decoded;
+            try
+            {
+                decoded = Convert.FromBase64String(encoded);
+            }
+            catch (FormatException)
+            {
+                throw WorkflowErrors.InvalidChatAttachment(
+                    $"Attachment '{fileName}' does not contain valid base64 data."
+                );
+            }
+
+            if (decoded.Length == 0)
+            {
+                throw WorkflowErrors.InvalidChatAttachment($"Attachment '{fileName}' is empty.");
+            }
+
+            if (decoded.Length > MaxAttachmentBytes)
+            {
+                throw WorkflowErrors.InvalidChatAttachment(
+                    $"Attachment '{fileName}' exceeds the 5 MB per-file size limit."
+                );
+            }
+
+            totalBytes += decoded.Length;
+            if (totalBytes > MaxTotalAttachmentBytes)
+            {
+                throw WorkflowErrors.InvalidChatAttachment(
+                    "Total attachment size exceeds the 10 MB per-message limit."
+                );
+            }
+
+            mapped.Add(new RagChatAttachment(fileName, contentType, encoded));
+        }
+
+        return mapped;
+    }
+
     public static async Task<SendChatMessageResultDto> RunAsync(
         Conversation conversation,
         Guid userId,
@@ -26,7 +131,8 @@ internal static class ChatTurnRunner
         Guid? rootQuestionId = null,
         IReadOnlyList<string>? priorClarificationPrompts = null,
         IReadOnlyList<string>? priorUserClarifications = null,
-        IReadOnlyCollection<Guid>? threadQuestionIds = null
+        IReadOnlyCollection<Guid>? threadQuestionIds = null,
+        Func<string, CancellationToken, Task>? onStage = null
     )
     {
         var now = timeProvider.GetUtcNow();
@@ -42,7 +148,9 @@ internal static class ChatTurnRunner
 
         try
         {
-            var ragResponse = await ragQueryClient.QueryAsync(ragRequest, ct);
+            var ragResponse = onStage is null
+                ? await ragQueryClient.QueryAsync(ragRequest, ct)
+                : await ExecuteStreamingQueryAsync(ragQueryClient, ragRequest, onStage, ct);
 
             var settledAt = timeProvider.GetUtcNow();
             var effectiveRootId = rootQuestionId ?? userMessage.Id;
@@ -190,6 +298,23 @@ internal static class ChatTurnRunner
 
             await tx.CommitAsync(ct);
 
+            IReadOnlyList<SuggestedActionDto> suggestedActions;
+            if (aiMessage.AnswerStatus == ChatMessageAnswerStatus.InsufficientInformation)
+            {
+                var metadata = new Dictionary<string, JsonElement>
+                {
+                    ["reason"] = JsonSerializer.SerializeToElement("insufficient_information"),
+                };
+                suggestedActions =
+                [
+                    new SuggestedActionDto("CONTACT_EXPERT", "Liên hệ Chuyên gia tư vấn", metadata),
+                ];
+            }
+            else
+            {
+                suggestedActions = ragResponse.SuggestedActions ?? [];
+            }
+
             var userDto = new ChatMessageDto(
                 userMessage.Id,
                 userMessage.ConversationId,
@@ -221,15 +346,57 @@ internal static class ChatTurnRunner
                 aiMessage.ClarificationRound,
                 aiMessage.ClarificationDeadline,
                 aiMessage.ClosureReason,
-                aiMessage.MissingInformationSummary
+                aiMessage.MissingInformationSummary,
+                suggestedActions
             );
 
-            return new SendChatMessageResultDto(userDto, aiDto);
+            return new SendChatMessageResultDto(userDto, aiDto, suggestedActions);
         }
         catch
         {
             await aiCreditChargeService.ReleaseOnErrorAsync(reservation, "AI chat failed");
             throw;
         }
+    }
+
+    private static async Task<RagQueryResponse> ExecuteStreamingQueryAsync(
+        IRagQueryClient ragQueryClient,
+        RagQueryRequest ragRequest,
+        Func<string, CancellationToken, Task> onStage,
+        CancellationToken ct
+    )
+    {
+        RagQueryResponse? finalResponse = null;
+
+        await foreach (var ev in ragQueryClient.QueryStreamAsync(ragRequest, ct))
+        {
+            if (ev.EventType == "stage" && !string.IsNullOrWhiteSpace(ev.Stage))
+            {
+                await onStage(ev.Stage, ct);
+            }
+            else if (ev.EventType == "result" && ev.Result is not null)
+            {
+                finalResponse = ev.Result;
+            }
+            else if (ev.EventType == "error")
+            {
+                if (ev.ErrorStatus is 400 or 413 or 422)
+                {
+                    var detail = string.IsNullOrWhiteSpace(ev.ErrorMessage)
+                        ? "Invalid chat attachment."
+                        : ev.ErrorMessage;
+                    throw WorkflowErrors.InvalidChatAttachment(detail);
+                }
+
+                throw WorkflowErrors.RagQueryFailed();
+            }
+        }
+
+        if (finalResponse is null)
+        {
+            throw WorkflowErrors.RagQueryFailed();
+        }
+
+        return finalResponse;
     }
 }

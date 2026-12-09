@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Caps.Workflow.Application.AiChat.DTOs;
 
 /// <summary>Data transfer objects for AI legal chat conversations, messages, citations, and draft transfer.</summary>
@@ -31,6 +33,20 @@ public static class ChatDtos
         DateOnly? EffectiveTo
     );
 
+    /// <summary>Proactive next-step action suggested for an AI chat reply.</summary>
+    public sealed record SuggestedActionDto(
+        string Type,
+        string Label,
+        IReadOnlyDictionary<string, JsonElement>? Metadata = null
+    );
+
+    /// <summary>Ephemeral file attachment submitted with a chat message or clarification.</summary>
+    public sealed record ChatAttachmentInputDto(
+        string FileName,
+        string? ContentType,
+        string ContentBase64
+    );
+
     /// <summary>A single user or AI message in a conversation.</summary>
     public sealed record ChatMessageDto(
         Guid Id,
@@ -46,13 +62,15 @@ public static class ChatDtos
         int ClarificationRound = 0,
         DateTimeOffset? ClarificationDeadline = null,
         string? ClosureReason = null,
-        string? MissingInformationSummary = null
+        string? MissingInformationSummary = null,
+        IReadOnlyList<SuggestedActionDto>? SuggestedActions = null
     );
 
     /// <summary>Result of sending or clarifying a chat message, including the user prompt and AI reply.</summary>
     public sealed record SendChatMessageResultDto(
         ChatMessageDto UserMessageDto,
-        ChatMessageDto AiMessageDto
+        ChatMessageDto AiMessageDto,
+        IReadOnlyList<SuggestedActionDto>? SuggestedActions = null
     );
 
     /// <summary>Context payload extracted from an AI chat conversation to initialize a document draft.</summary>
@@ -64,5 +82,14 @@ public static class ChatDtos
         DateOnly? PeriodEnd,
         IReadOnlyList<CitationDto> Citations,
         string InitialDataJson
+    );
+
+    /// <summary>User's default business tax profile applied to new AI chat queries.</summary>
+    public sealed record UserTaxProfileDto(
+        DateOnly? DefaultPeriodStart,
+        DateOnly? DefaultPeriodEnd,
+        string? RevenueTier,
+        string? BusinessSector,
+        DateTimeOffset? UpdatedAt
     );
 }

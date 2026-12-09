@@ -1,3 +1,6 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
 using Caps.Common.Application;
 using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions;
@@ -5,6 +8,8 @@ using Caps.Workflow.Application.Common;
 using Caps.Workflow.Application.Features.AiChat;
 using Caps.Workflow.Domain.Exceptions;
 using Caps.Workflow.Domain.Workspace;
+using Caps.Workflow.Infrastructure.Clients;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Caps.Workflow.UnitTests;
 
@@ -898,6 +903,678 @@ public sealed class AiChatHandlerTests
         Assert.Equal(2, closed.ClarificationRound);
     }
 
+    [Fact]
+    public async Task Send_forwards_up_to_six_recent_history_turns_in_chronological_order_with_user_before_ai_tiebreak()
+    {
+        var store = new Store();
+        var conversation = store.AddConversation(Owner, "Tax question");
+        var period2025Start = new DateOnly(2025, 1, 1);
+        var period2025End = new DateOnly(2025, 12, 31);
+
+        var u1 = ChatMessage.CreateUserMessage(
+            conversation.Id,
+            "Q1",
+            period2025Start,
+            period2025End,
+            Now.AddMinutes(-40)
+        );
+        var a1 = ChatMessage.CreateAiMessage(
+            conversation.Id,
+            "A1",
+            ChatMessageScopeResult.InScope,
+            ChatMessageAnswerStatus.Answered,
+            period2025Start,
+            period2025End,
+            null,
+            Now.AddMinutes(-39),
+            rootQuestionId: u1.Id
+        );
+        var u2 = ChatMessage.CreateUserMessage(
+            conversation.Id,
+            "Q2",
+            period2025Start,
+            period2025End,
+            Now.AddMinutes(-30)
+        );
+        var a2 = ChatMessage.CreateAiMessage(
+            conversation.Id,
+            "A2",
+            ChatMessageScopeResult.InScope,
+            ChatMessageAnswerStatus.Answered,
+            period2025Start,
+            period2025End,
+            null,
+            Now.AddMinutes(-29),
+            rootQuestionId: u2.Id
+        );
+        var u3 = ChatMessage.CreateUserMessage(
+            conversation.Id,
+            "Q3",
+            null,
+            null,
+            Now.AddMinutes(-20)
+        );
+        var a3 = ChatMessage.CreateAiMessage(
+            conversation.Id,
+            "A3",
+            ChatMessageScopeResult.InScope,
+            ChatMessageAnswerStatus.Answered,
+            Jan1,
+            Dec31,
+            null,
+            Now.AddMinutes(-19),
+            rootQuestionId: u3.Id
+        );
+        var sameTimestamp = Now.AddMinutes(-10);
+        var u4 = ChatMessage.CreateUserMessage(conversation.Id, "Q4", Jan1, Dec31, sameTimestamp);
+        var a4 = ChatMessage.CreateAiMessage(
+            conversation.Id,
+            "A4",
+            ChatMessageScopeResult.InScope,
+            ChatMessageAnswerStatus.Answered,
+            Jan1,
+            Dec31,
+            null,
+            sameTimestamp,
+            rootQuestionId: u4.Id
+        );
+
+        // Add A4 before U4 at equal timestamps to verify deterministic User-before-AI ordering.
+        store.Messages.AddRange([u1, a1, u2, a2, u3, a3, a4, u4]);
+
+        await SendHandler(store)
+            .HandleAsync(new(conversation.Id, Owner, "Q5 follow-up?", null, null), default);
+
+        var history = store.LastRagRequest?.History;
+        Assert.NotNull(history);
+        Assert.Equal(6, history.Count);
+        Assert.Equal(
+            [
+                new RagHistoryTurn("user", "Q2", period2025Start, period2025End),
+                new RagHistoryTurn("assistant", "A2", period2025Start, period2025End),
+                new RagHistoryTurn("user", "Q3"),
+                new RagHistoryTurn("assistant", "A3", Jan1, Dec31),
+                new RagHistoryTurn("user", "Q4", Jan1, Dec31),
+                new RagHistoryTurn("assistant", "A4", Jan1, Dec31),
+            ],
+            history
+        );
+    }
+
+    [Fact]
+    public async Task Send_excludes_rejected_and_insufficient_information_turns_and_handles_missing_root_safely()
+    {
+        var store = new Store();
+        var conversation = store.AddConversation(Owner, "Tax question");
+
+        // Index 0 stray rejected AI message with RootQuestionId == null must not throw or drop valid turns.
+        var orphanRejectedAtStart = ChatMessage.CreateAiMessage(
+            conversation.Id,
+            "Orphan rejected",
+            ChatMessageScopeResult.OutOfScope,
+            ChatMessageAnswerStatus.Rejected,
+            null,
+            null,
+            null,
+            Now.AddMinutes(-60),
+            rootQuestionId: null
+        );
+        var u1 = ChatMessage.CreateUserMessage(
+            conversation.Id,
+            "Q1 valid",
+            Jan1,
+            Dec31,
+            Now.AddMinutes(-50)
+        );
+        var a1 = ChatMessage.CreateAiMessage(
+            conversation.Id,
+            "A1 valid",
+            ChatMessageScopeResult.InScope,
+            ChatMessageAnswerStatus.Answered,
+            Jan1,
+            Dec31,
+            null,
+            Now.AddMinutes(-49),
+            rootQuestionId: u1.Id
+        );
+        // Rejected AI message whose predecessor is AI (not User) must not exclude A1.
+        var strayRejectedAfterAi = ChatMessage.CreateAiMessage(
+            conversation.Id,
+            "Stray rejected after AI",
+            ChatMessageScopeResult.OutOfScope,
+            ChatMessageAnswerStatus.Rejected,
+            null,
+            null,
+            null,
+            Now.AddMinutes(-48),
+            rootQuestionId: null
+        );
+        // Legacy rejected pair with RootQuestionId == null: both user and AI turns must be excluded.
+        var u2LegacyRejected = ChatMessage.CreateUserMessage(
+            conversation.Id,
+            "Q2 legacy rejected",
+            null,
+            null,
+            Now.AddMinutes(-40)
+        );
+        var a2LegacyRejected = ChatMessage.CreateAiMessage(
+            conversation.Id,
+            "A2 legacy rejected",
+            ChatMessageScopeResult.OutOfScope,
+            ChatMessageAnswerStatus.Rejected,
+            null,
+            null,
+            null,
+            Now.AddMinutes(-39),
+            rootQuestionId: null
+        );
+        // Clarification thread ending in INSUFFICIENT_INFORMATION: entire thread excluded via RootQuestionId.
+        var u3Insufficient = ChatMessage.CreateUserMessage(
+            conversation.Id,
+            "Q3 insufficient",
+            null,
+            null,
+            Now.AddMinutes(-30)
+        );
+        var a3Clarify = ChatMessage.CreateAiMessage(
+            conversation.Id,
+            "Which year?",
+            ChatMessageScopeResult.InScope,
+            ChatMessageAnswerStatus.NeedClarification,
+            null,
+            null,
+            null,
+            Now.AddMinutes(-29),
+            clarificationRound: 1,
+            rootQuestionId: u3Insufficient.Id
+        );
+        var u3ClarificationReply = ChatMessage.CreateUserMessage(
+            conversation.Id,
+            "Not sure",
+            null,
+            null,
+            Now.AddMinutes(-28),
+            rootQuestionId: u3Insufficient.Id
+        );
+        var a3Insufficient = ChatMessage.CreateInsufficientInformationMessage(
+            conversation.Id,
+            u3Insufficient.Id,
+            2,
+            ChatMessageClosureReason.ClarificationLimitReached,
+            "Missing tax period",
+            null,
+            null,
+            Now.AddMinutes(-27)
+        );
+        var u4 = ChatMessage.CreateUserMessage(
+            conversation.Id,
+            "Q4 valid",
+            Jan1,
+            Dec31,
+            Now.AddMinutes(-10)
+        );
+        var a4 = ChatMessage.CreateAiMessage(
+            conversation.Id,
+            "A4 valid",
+            ChatMessageScopeResult.InScope,
+            ChatMessageAnswerStatus.Answered,
+            Jan1,
+            Dec31,
+            null,
+            Now.AddMinutes(-9),
+            rootQuestionId: u4.Id
+        );
+
+        store.Messages.AddRange([
+            orphanRejectedAtStart,
+            u1,
+            a1,
+            strayRejectedAfterAi,
+            u2LegacyRejected,
+            a2LegacyRejected,
+            u3Insufficient,
+            a3Clarify,
+            u3ClarificationReply,
+            a3Insufficient,
+            u4,
+            a4,
+        ]);
+
+        await SendHandler(store)
+            .HandleAsync(new(conversation.Id, Owner, "Next question?", Jan1, Dec31), default);
+
+        var history = store.LastRagRequest?.History;
+        Assert.NotNull(history);
+        Assert.Equal(
+            [
+                new RagHistoryTurn("user", "Q1 valid", Jan1, Dec31),
+                new RagHistoryTurn("assistant", "A1 valid", Jan1, Dec31),
+                new RagHistoryTurn("user", "Q4 valid", Jan1, Dec31),
+                new RagHistoryTurn("assistant", "A4 valid", Jan1, Dec31),
+            ],
+            history
+        );
+    }
+
+    [Fact]
+    public async Task Send_trims_and_truncates_history_content_and_discards_whitespace_messages()
+    {
+        var store = new Store();
+        var conversation = store.AddConversation(Owner, "Tax question");
+        var blankMessage = ChatMessage.CreateUserMessage(
+            conversation.Id,
+            "   \t\r\n  ",
+            null,
+            null,
+            Now.AddMinutes(-30)
+        );
+        var longUserQuestion = $"  {new string('u', 6_100)}  ";
+        var longUserMessage = ChatMessage.CreateUserMessage(
+            conversation.Id,
+            longUserQuestion,
+            Jan1,
+            Dec31,
+            Now.AddMinutes(-20)
+        );
+        var longAiAnswer = $"  {new string('a', 700)}  ";
+        var longAiMessage = ChatMessage.CreateAiMessage(
+            conversation.Id,
+            longAiAnswer,
+            ChatMessageScopeResult.InScope,
+            ChatMessageAnswerStatus.Answered,
+            Jan1,
+            Dec31,
+            null,
+            Now.AddMinutes(-19),
+            rootQuestionId: longUserMessage.Id
+        );
+        store.Messages.AddRange([blankMessage, longUserMessage, longAiMessage]);
+
+        await SendHandler(store)
+            .HandleAsync(new(conversation.Id, Owner, "Follow-up?", Jan1, Dec31), default);
+
+        var history = store.LastRagRequest?.History;
+        Assert.NotNull(history);
+        Assert.Equal(2, history.Count);
+        Assert.Equal("user", history[0].Role);
+        Assert.Equal(6_000, history[0].Content.Length);
+        Assert.EndsWith("...", history[0].Content);
+        Assert.Equal("assistant", history[1].Role);
+        Assert.Equal(600, history[1].Content.Length);
+        Assert.EndsWith("...", history[1].Content);
+    }
+
+    [Fact]
+    public async Task Clarify_keeps_history_null_even_when_prior_messages_exist()
+    {
+        var store = new Store();
+        var conversation = store.AddConversation(Owner, "Tax question");
+        var priorUser = ChatMessage.CreateUserMessage(
+            conversation.Id,
+            "Prior question",
+            Jan1,
+            Dec31,
+            Now.AddMinutes(-10)
+        );
+        var priorAi = ChatMessage.CreateAiMessage(
+            conversation.Id,
+            "Prior answer",
+            ChatMessageScopeResult.InScope,
+            ChatMessageAnswerStatus.Answered,
+            Jan1,
+            Dec31,
+            null,
+            Now.AddMinutes(-9),
+            rootQuestionId: priorUser.Id
+        );
+        var targetQuestion = ChatMessage.CreateUserMessage(
+            conversation.Id,
+            "Current unclear question",
+            null,
+            null,
+            Now.AddMinutes(-2)
+        );
+        var clarifyPrompt = ChatMessage.CreateAiMessage(
+            conversation.Id,
+            "Which year?",
+            ChatMessageScopeResult.InScope,
+            ChatMessageAnswerStatus.NeedClarification,
+            null,
+            null,
+            null,
+            Now.AddMinutes(-1),
+            clarificationRound: 1,
+            clarificationDeadline: Now.AddHours(24),
+            rootQuestionId: targetQuestion.Id
+        );
+        store.Messages.AddRange([priorUser, priorAi, targetQuestion, clarifyPrompt]);
+
+        await ClarifyHandler(store)
+            .HandleAsync(new(clarifyPrompt.Id, Owner, "Year 2026", Jan1, Dec31), default);
+
+        Assert.Equal("Current unclear question", store.LastRagRequest?.Query);
+        Assert.Equal("Year 2026", store.LastRagRequest?.Clarification);
+        Assert.Null(store.LastRagRequest?.History);
+    }
+
+    [Fact]
+    public async Task RagQueryClient_serializes_history_turns_when_present_and_null_when_absent()
+    {
+        var handler = new CapturingHttpMessageHandler();
+        using var httpClient = new HttpClient(handler)
+        {
+            BaseAddress = new Uri("http://localhost:5200"),
+        };
+        var client = new RagQueryClient(httpClient, NullLogger<RagQueryClient>.Instance);
+
+        var withHistoryRequest = new RagQueryRequest(
+            Guid.NewGuid(),
+            "Follow-up?",
+            Clarification: null,
+            Jan1,
+            Dec31,
+            History:
+            [
+                new RagHistoryTurn("user", "First question", Jan1, Dec31),
+                new RagHistoryTurn("assistant", "First answer"),
+            ]
+        );
+        await client.QueryAsync(withHistoryRequest, default);
+
+        Assert.NotNull(handler.LastRequestBody);
+        using (var doc = JsonDocument.Parse(handler.LastRequestBody))
+        {
+            var history = doc.RootElement.GetProperty("history");
+            Assert.Equal(JsonValueKind.Array, history.ValueKind);
+            Assert.Equal(2, history.GetArrayLength());
+
+            var first = history[0];
+            Assert.Equal("user", first.GetProperty("role").GetString());
+            Assert.Equal("First question", first.GetProperty("content").GetString());
+            Assert.Equal("2026-01-01", first.GetProperty("periodStart").GetString());
+            Assert.Equal("2026-12-31", first.GetProperty("periodEnd").GetString());
+
+            var second = history[1];
+            Assert.Equal("assistant", second.GetProperty("role").GetString());
+            Assert.Equal("First answer", second.GetProperty("content").GetString());
+            Assert.Equal(JsonValueKind.Null, second.GetProperty("periodStart").ValueKind);
+            Assert.Equal(JsonValueKind.Null, second.GetProperty("periodEnd").ValueKind);
+        }
+
+        var withoutHistoryRequest = new RagQueryRequest(
+            Guid.NewGuid(),
+            "Standalone question",
+            Clarification: null,
+            Jan1,
+            Dec31
+        );
+        await client.QueryAsync(withoutHistoryRequest, default);
+
+        Assert.NotNull(handler.LastRequestBody);
+        using (var doc = JsonDocument.Parse(handler.LastRequestBody))
+        {
+            Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("history").ValueKind);
+        }
+    }
+
+    [Fact]
+    public async Task Send_attaches_user_tax_profile_business_context_without_overwriting_null_request_period()
+    {
+        var store = new Store();
+        var conversation = store.AddConversation(Owner, "Tax question");
+        var profileStart = new DateOnly(2025, 1, 1);
+        var profileEnd = new DateOnly(2025, 12, 31);
+        store.TaxProfiles[Owner] = UserTaxProfile.Create(
+            Owner,
+            profileStart,
+            profileEnd,
+            UserTaxProfileRevenueTiers.Under3B,
+            "Software services",
+            Now
+        );
+
+        await SendHandler(store)
+            .HandleAsync(new(conversation.Id, Owner, "What is the CIT rate?", null, null), default);
+
+        var sent = store.LastRagRequest;
+        Assert.NotNull(sent);
+        Assert.Null(sent.PeriodStart);
+        Assert.Null(sent.PeriodEnd);
+        Assert.NotNull(sent.BusinessContext);
+        Assert.Equal(profileStart, sent.BusinessContext.DefaultPeriodStart);
+        Assert.Equal(profileEnd, sent.BusinessContext.DefaultPeriodEnd);
+        Assert.Equal(UserTaxProfileRevenueTiers.Under3B, sent.BusinessContext.RevenueTier);
+        Assert.Equal("Software services", sent.BusinessContext.BusinessSector);
+    }
+
+    [Fact]
+    public async Task Send_explicit_request_period_overrides_profile_default_period_while_keeping_tier_and_sector()
+    {
+        var store = new Store();
+        var conversation = store.AddConversation(Owner, "Tax question");
+        var profileStart = new DateOnly(2025, 1, 1);
+        var profileEnd = new DateOnly(2025, 12, 31);
+        store.TaxProfiles[Owner] = UserTaxProfile.Create(
+            Owner,
+            profileStart,
+            profileEnd,
+            UserTaxProfileRevenueTiers.From3BTo50B,
+            "Logistics",
+            Now
+        );
+
+        await SendHandler(store)
+            .HandleAsync(
+                new(conversation.Id, Owner, "What is the CIT rate?", Jan1, Dec31),
+                default
+            );
+
+        var sent = store.LastRagRequest;
+        Assert.NotNull(sent);
+        Assert.Equal(Jan1, sent.PeriodStart);
+        Assert.Equal(Dec31, sent.PeriodEnd);
+        Assert.NotNull(sent.BusinessContext);
+        Assert.Null(sent.BusinessContext.DefaultPeriodStart);
+        Assert.Null(sent.BusinessContext.DefaultPeriodEnd);
+        Assert.Equal(UserTaxProfileRevenueTiers.From3BTo50B, sent.BusinessContext.RevenueTier);
+        Assert.Equal("Logistics", sent.BusinessContext.BusinessSector);
+    }
+
+    [Fact]
+    public async Task Send_leaves_business_context_null_when_no_profile_or_empty_profile_exists()
+    {
+        var store = new Store();
+        var conversation = store.AddConversation(Owner, "Tax question");
+
+        await SendHandler(store)
+            .HandleAsync(
+                new(conversation.Id, Owner, "Question without profile", null, null),
+                default
+            );
+
+        Assert.NotNull(store.LastRagRequest);
+        Assert.Null(store.LastRagRequest!.BusinessContext);
+
+        store.TaxProfiles[Owner] = UserTaxProfile.Create(Owner, null, null, null, null, Now);
+
+        await SendHandler(store)
+            .HandleAsync(
+                new(conversation.Id, Owner, "Question with blank profile", null, null),
+                default
+            );
+
+        Assert.NotNull(store.LastRagRequest);
+        Assert.Null(store.LastRagRequest!.BusinessContext);
+    }
+
+    [Fact]
+    public async Task Clarify_preserves_business_context_and_respects_effective_period_precedence()
+    {
+        var store = new Store();
+        var conversation = store.AddConversation(Owner, "Tax question");
+        var profileStart = new DateOnly(2025, 1, 1);
+        var profileEnd = new DateOnly(2025, 12, 31);
+        store.TaxProfiles[Owner] = UserTaxProfile.Create(
+            Owner,
+            profileStart,
+            profileEnd,
+            UserTaxProfileRevenueTiers.Under3B,
+            "Retail",
+            Now
+        );
+
+        var rootQuestion = ChatMessage.CreateUserMessage(
+            conversation.Id,
+            "Chi phi nay co duoc tru khong?",
+            null,
+            null,
+            Now.AddMinutes(-2)
+        );
+        var openPrompt = ChatMessage.CreateAiMessage(
+            conversation.Id,
+            "Vui long bo sung chung tu?",
+            ChatMessageScopeResult.InScope,
+            ChatMessageAnswerStatus.NeedClarification,
+            null,
+            null,
+            null,
+            Now.AddMinutes(-1),
+            clarificationRound: 1,
+            clarificationDeadline: Now.AddHours(24),
+            rootQuestionId: rootQuestion.Id
+        );
+        store.Messages.AddRange([rootQuestion, openPrompt]);
+
+        await ClarifyHandler(store)
+            .HandleAsync(new(openPrompt.Id, Owner, "Co hoa don day du", null, null), default);
+
+        var withoutPeriod = store.LastRagRequest;
+        Assert.NotNull(withoutPeriod);
+        Assert.Null(withoutPeriod!.PeriodStart);
+        Assert.Null(withoutPeriod.PeriodEnd);
+        Assert.NotNull(withoutPeriod.BusinessContext);
+        Assert.Equal(profileStart, withoutPeriod.BusinessContext!.DefaultPeriodStart);
+        Assert.Equal(profileEnd, withoutPeriod.BusinessContext.DefaultPeriodEnd);
+        Assert.Equal(UserTaxProfileRevenueTiers.Under3B, withoutPeriod.BusinessContext.RevenueTier);
+        Assert.Equal("Retail", withoutPeriod.BusinessContext.BusinessSector);
+
+        var promptWithPeriod = ChatMessage.CreateAiMessage(
+            conversation.Id,
+            "Vui long bo sung chung tu?",
+            ChatMessageScopeResult.InScope,
+            ChatMessageAnswerStatus.NeedClarification,
+            Jan1,
+            Dec31,
+            null,
+            Now.AddMinutes(-1),
+            clarificationRound: 1,
+            clarificationDeadline: Now.AddHours(24),
+            rootQuestionId: rootQuestion.Id
+        );
+        store.Messages.Add(promptWithPeriod);
+
+        await ClarifyHandler(store)
+            .HandleAsync(new(promptWithPeriod.Id, Owner, "Nam 2026", Jan1, Dec31), default);
+
+        var withPeriod = store.LastRagRequest;
+        Assert.NotNull(withPeriod);
+        Assert.Equal(Jan1, withPeriod!.PeriodStart);
+        Assert.Equal(Dec31, withPeriod.PeriodEnd);
+        Assert.NotNull(withPeriod.BusinessContext);
+        Assert.Null(withPeriod.BusinessContext!.DefaultPeriodStart);
+        Assert.Null(withPeriod.BusinessContext.DefaultPeriodEnd);
+        Assert.Equal(UserTaxProfileRevenueTiers.Under3B, withPeriod.BusinessContext.RevenueTier);
+        Assert.Equal("Retail", withPeriod.BusinessContext.BusinessSector);
+    }
+
+    [Fact]
+    public async Task RagQueryClient_serializes_business_context_when_present_and_null_when_absent()
+    {
+        var handler = new CapturingHttpMessageHandler();
+        using var httpClient = new HttpClient(handler)
+        {
+            BaseAddress = new Uri("http://localhost:5200"),
+        };
+        var client = new RagQueryClient(httpClient, NullLogger<RagQueryClient>.Instance);
+
+        var withContextRequest = new RagQueryRequest(
+            Guid.NewGuid(),
+            "CIT rate?",
+            Clarification: null,
+            PeriodStart: null,
+            PeriodEnd: null,
+            History: null,
+            BusinessContext: new RagBusinessContext(
+                new DateOnly(2025, 1, 1),
+                new DateOnly(2025, 12, 31),
+                UserTaxProfileRevenueTiers.Under3B,
+                "Software"
+            )
+        );
+        await client.QueryAsync(withContextRequest, default);
+
+        Assert.NotNull(handler.LastRequestBody);
+        using (var doc = JsonDocument.Parse(handler.LastRequestBody))
+        {
+            var ctx = doc.RootElement.GetProperty("businessContext");
+            Assert.Equal("2025-01-01", ctx.GetProperty("defaultPeriodStart").GetString());
+            Assert.Equal("2025-12-31", ctx.GetProperty("defaultPeriodEnd").GetString());
+            Assert.Equal(
+                UserTaxProfileRevenueTiers.Under3B,
+                ctx.GetProperty("revenueTier").GetString()
+            );
+            Assert.Equal("Software", ctx.GetProperty("businessSector").GetString());
+        }
+
+        var withoutContextRequest = new RagQueryRequest(
+            Guid.NewGuid(),
+            "CIT rate?",
+            Clarification: null,
+            Jan1,
+            Dec31
+        );
+        await client.QueryAsync(withoutContextRequest, default);
+
+        Assert.NotNull(handler.LastRequestBody);
+        using (var doc = JsonDocument.Parse(handler.LastRequestBody))
+        {
+            Assert.Equal(
+                JsonValueKind.Null,
+                doc.RootElement.GetProperty("businessContext").ValueKind
+            );
+        }
+    }
+
+    private sealed class CapturingHttpMessageHandler : HttpMessageHandler
+    {
+        public string? LastRequestBody { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
+        {
+            LastRequestBody = request.Content is null
+                ? null
+                : await request.Content.ReadAsStringAsync(cancellationToken);
+
+            const string jsonResponse = """
+                {
+                  "content": "Answer",
+                  "scopeResult": "IN_SCOPE",
+                  "answerStatus": "ANSWERED",
+                  "periodStart": "2026-01-01",
+                  "periodEnd": "2026-12-31",
+                  "citations": []
+                }
+                """;
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(jsonResponse, Encoding.UTF8, "application/json"),
+            };
+        }
+    }
+
     private static readonly AiBillingSettings FreeBillingSettings = new() { Enabled = false };
 
     private static readonly AiBillingSettings EnabledBillingSettings = new()
@@ -916,7 +1593,7 @@ public sealed class AiChatHandlerTests
         var billing = settings ?? FreeBillingSettings;
         var time = clock ?? new FixedClock();
         var chargeService = new AiCreditChargeService(store, store, store, store, billing, time);
-        return new(store, store, store, chargeService, store, time);
+        return new(store, store, store, chargeService, store, time, store);
     }
 
     private static ClarifyChatMessage.ClarifyChatMessageHandler ClarifyHandler(
@@ -928,7 +1605,7 @@ public sealed class AiChatHandlerTests
         var billing = settings ?? FreeBillingSettings;
         var time = clock ?? new FixedClock();
         var chargeService = new AiCreditChargeService(store, store, store, store, billing, time);
-        return new(store, store, store, chargeService, store, time);
+        return new(store, store, store, chargeService, store, time, store);
     }
 
     private static ExpireChatClarificationHandler ExpireHandler(
@@ -965,6 +1642,7 @@ public sealed class AiChatHandlerTests
             IAiCredits,
             IAiBillingSwitchRepository,
             IRagQueryClient,
+            IUserTaxProfileRepository,
             IUnitOfWork,
             ITransaction
     {
@@ -972,6 +1650,7 @@ public sealed class AiChatHandlerTests
         public List<ChatMessage> Messages { get; } = [];
         public Dictionary<Guid, AiQuota> Quotas { get; } = [];
         public List<AiUsage> Usages { get; } = [];
+        public Dictionary<Guid, UserTaxProfile> TaxProfiles { get; } = [];
         public AiBillingSwitch? BillingSwitch { get; set; }
 
         public Task<AiBillingSwitch?> FindAsync(CancellationToken ct) =>
@@ -1198,6 +1877,17 @@ public sealed class AiChatHandlerTests
             WalletBalance += WalletHeld;
             WalletHeld = 0;
             ReleaseCalls.Add(aiUsageId);
+            return Task.CompletedTask;
+        }
+
+        Task<UserTaxProfile?> IUserTaxProfileRepository.GetByUserIdAsync(
+            Guid userId,
+            CancellationToken ct
+        ) => Task.FromResult(TaxProfiles.GetValueOrDefault(userId));
+
+        Task IUserTaxProfileRepository.AddAsync(UserTaxProfile profile, CancellationToken ct)
+        {
+            TaxProfiles[profile.UserId] = profile;
             return Task.CompletedTask;
         }
 

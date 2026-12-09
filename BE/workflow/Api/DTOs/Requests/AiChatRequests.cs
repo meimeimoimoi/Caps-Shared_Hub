@@ -6,17 +6,32 @@ public static class AiChatRequests
 {
     public sealed record CreateConversationRequest([MaxLength(200)] string? Title);
 
+    public sealed record ChatAttachmentRequest(
+        [Required, MaxLength(255)] string FileName,
+        [MaxLength(128)] string? ContentType,
+        [Required] string ContentBase64
+    );
+
     public sealed record SendChatMessageRequest(
         [Required, MaxLength(4000)] string Content,
         DateOnly? PeriodStart,
-        DateOnly? PeriodEnd
+        DateOnly? PeriodEnd,
+        IReadOnlyList<ChatAttachmentRequest>? Attachments = null
     );
 
     public sealed record ClarifyChatMessageRequest(
         [Required, MaxLength(2000)] string ClarificationText,
         DateOnly? PeriodStart,
-        DateOnly? PeriodEnd
+        DateOnly? PeriodEnd,
+        IReadOnlyList<ChatAttachmentRequest>? Attachments = null
     );
 
     public sealed record TransferDraftRequest(Guid? MessageId);
+
+    public sealed record UpsertUserTaxProfileRequest(
+        DateOnly? DefaultPeriodStart,
+        DateOnly? DefaultPeriodEnd,
+        [MaxLength(32)] string? RevenueTier,
+        [MaxLength(200)] string? BusinessSector
+    );
 }
