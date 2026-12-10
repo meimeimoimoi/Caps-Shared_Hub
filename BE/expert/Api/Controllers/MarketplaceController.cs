@@ -14,7 +14,7 @@ namespace Caps.Expert.Api.Controllers;
 [ApiController, AllowAnonymous, Route("api/v1/marketplace/experts")]
 public sealed class MarketplaceController : ControllerBase
 {
-    /// <summary>Lists bookable experts, best rated first.</summary>
+    /// <summary>Lists bookable experts in the published recommended order (see 07 section 10A.1).</summary>
     /// <param name="service">Only experts bookable for this service code, e.g. HUMAN_VERIFICATION.</param>
     /// <response code="200">The listed experts (may be empty).</response>
     [HttpGet]

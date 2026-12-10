@@ -8,6 +8,7 @@ namespace Caps.Expert.Application.DTOs.Responses;
 /// Gateway path of the account avatar (auth); 404 when the expert has none, then show initials.
 /// </param>
 /// <param name="FreeSlots">Cases the expert can still accept now; 0 means full (still listed, not bookable).</param>
+/// <param name="IsNew">Approved within 90 days and fewer than 5 ratings: shown with the "new" badge.</param>
 public sealed record MarketplaceExpertResponse(
     string ExpertId,
     string AvatarUrl,
@@ -22,7 +23,8 @@ public sealed record MarketplaceExpertResponse(
     decimal RatingAvg,
     int RatingCount,
     MarketplaceServiceResponse[] Services,
-    int FreeSlots
+    int FreeSlots,
+    bool IsNew
 );
 
 /// <summary>One bookable service of a listed expert.</summary>
@@ -35,4 +37,8 @@ public sealed record MarketplaceServiceResponse(
     long Price,
     int SlaHours,
     DateTimeOffset? ApprovedAt
-);
+)
+{
+    /// <summary>1-based place in the recommended order of this service's listing.</summary>
+    public int Rank { get; init; }
+}

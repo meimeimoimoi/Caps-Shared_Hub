@@ -28,6 +28,7 @@ public sealed class MarketplaceListing(
         CancellationToken ct
     )
     {
+        var now = clock.GetUtcNow();
         var candidates = await qualifications.ListMarketplaceCandidatesAsync(
             serviceCode,
             profileId,
@@ -40,12 +41,11 @@ public sealed class MarketplaceListing(
         var policy = await policies.GetPricingAsync(ct);
         var points = await violations.PointsAsync(
             profileIds,
-            clock.GetUtcNow().AddDays(-ViolationRules.WindowDays),
+            now.AddDays(-ViolationRules.WindowDays),
             ct
         );
         var services = (await catalog.ListActiveAsync(ct)).ToDictionary(x => x.Code);
-
-        return candidates
+        var experts = candidates
             .GroupBy(x => x.ExpertProfile)
             .Select(group =>
             {
@@ -79,9 +79,20 @@ public sealed class MarketplaceListing(
                     })
                     .OfType<MarketplaceServiceResponse>()
                     .ToArray();
-                return offers.Length == 0
-                    ? null
-                    : new MarketplaceExpertResponse(
+                if (offers.Length == 0)
+                {
+                    return null;
+                }
+                var facts = new RankFacts(
+                    profile.Id,
+                    profile.FreeSlots > 0,
+                    points.GetValueOrDefault(profile.Id),
+                    profile.RatingAvg,
+                    profile.RatingCount,
+                    offers.Min(o => o.ApprovedAt)
+                );
+                return new Listed(
+                    new MarketplaceExpertResponse(
                         profile.Id.ToString(),
                         AvatarPath(profile.UserId),
                         ContactText.Hide(profile.DisplayName),
@@ -95,12 +106,45 @@ public sealed class MarketplaceListing(
                         profile.RatingAvg,
                         profile.RatingCount,
                         offers,
-                        profile.FreeSlots
-                    );
+                        profile.FreeSlots,
+                        MarketplaceRanking.IsNew(facts, now)
+                    ),
+                    facts
+                );
             })
-            .OfType<MarketplaceExpertResponse>()
-            .OrderByDescending(x => x.FreeSlots > 0)
-            .ThenByDescending(x => x.RatingAvg)
+            .OfType<Listed>()
             .ToArray();
+
+        // Ranked per service: the page lists one service at a time, so the reserved slots  must hold within it
+        var ranks = experts
+            .SelectMany(x => x.Expert.Services, (x, s) => (Listed: x, s.ServiceCode))
+            .GroupBy(p => p.ServiceCode, p => p.Listed)
+            .SelectMany(g =>
+                MarketplaceRanking
+                    .Order(g.ToArray(), x => x.Facts, now)
+                    .Select((x, i) => (Key: (x.Expert.ExpertId, g.Key), Rank: i + 1))
+            )
+            .ToDictionary(p => p.Key, p => p.Rank);
+
+        var ranked = MarketplaceRanking.Order(experts, x => x.Facts, now);
+        return
+        [
+            .. ranked.Select(x =>
+                x.Expert with
+                {
+                    Services =
+                    [
+                        .. x.Expert.Services.Select(s =>
+                            s with
+                            {
+                                Rank = ranks[(x.Expert.ExpertId, s.ServiceCode)],
+                            }
+                        ),
+                    ],
+                }
+            ),
+        ];
     }
+
+    private sealed record Listed(MarketplaceExpertResponse Expert, RankFacts Facts);
 }
