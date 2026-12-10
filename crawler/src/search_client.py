@@ -623,6 +623,15 @@ def _visit_detail_page(
 
     # --- Metadata + toàn văn từ server action của trang chi tiết ---
     listener.wait_for_detail(config.DETAIL_CONTENT_TIMEOUT_MS, min_count=n_before)
+    if len(listener.detail_payloads) == n_before:
+        # vbpl sometimes serves a half-loaded page (some tabs, no content, no "Tải về") that is fine on reload
+        logger.warning("  [TAI LAI] Trang chi tiet khong tra du lieu: tai lai 1 lan.")
+        _polite_delay()
+        error = _goto(page, item.requested_url)
+        if error:
+            item.download_error = error
+            return item
+        listener.wait_for_detail(config.DETAIL_CONTENT_TIMEOUT_MS, min_count=n_before)
     # The page sends several detail payloads (metadata, provision tree, history...): scan all
     new_payloads = listener.detail_payloads[n_before:]
     detail = next(filter(None, map(find_document_detail, new_payloads)), None)

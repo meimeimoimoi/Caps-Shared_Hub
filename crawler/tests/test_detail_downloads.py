@@ -59,3 +59,38 @@ def test_stops_after_consecutive_timeouts(monkeypatch):
 
     assert search_client._download_files_from_detail(page, "Luật", "1-2026-qh16") == []
     assert page.clicks == config.MAX_CONSECUTIVE_DOWNLOAD_TIMEOUTS
+
+
+class _Listener:
+    """Captures no detail payload on the first load, one on the reload."""
+
+    def __init__(self):
+        self.detail_payloads = []
+        self.loads = 0
+
+    def wait_for_detail(self, timeout_ms, min_count=0):
+        if self.loads > 1:
+            self.detail_payloads.append("{}")
+
+
+def _visit(monkeypatch, listener):
+    def fake_goto(page, url):
+        listener.loads += 1
+
+    monkeypatch.setattr(search_client, "_goto", fake_goto)
+    monkeypatch.setattr(search_client, "_polite_delay", lambda *a: None)
+    monkeypatch.setattr(search_client, "_is_empty_detail_page", lambda page: False)
+    monkeypatch.setattr(search_client, "_read_title_from_dom", lambda page: None)
+    monkeypatch.setattr(search_client, "_read_full_text", lambda page: "text")
+    monkeypatch.setattr(search_client, "_download_files_from_detail", lambda *a, **k: [])
+    monkeypatch.setattr(search_client, "_attach_luoc_do", lambda page, item: item)
+    page = type("P", (), {"url": "u"})()
+    item = search_client.SearchResultItem(title="t", detail_url="u", doc_type="Luật", requested_url="u")
+    return search_client._visit_detail_page(page, listener, item, skip_download=True)
+
+
+def test_reloads_once_when_detail_page_sends_no_payload(monkeypatch):
+    listener = _Listener()
+    _visit(monkeypatch, listener)
+    assert listener.loads == 2
+    assert listener.detail_payloads == ["{}"]
