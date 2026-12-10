@@ -1,3 +1,4 @@
+using Caps.Common.Domain;
 using Caps.Expert.Application.Abstractions;
 using Caps.Expert.Application.DTOs.Responses;
 using Caps.Expert.Domain.Portal;
@@ -83,14 +84,14 @@ public sealed class MarketplaceListing(
                     : new MarketplaceExpertResponse(
                         profile.Id.ToString(),
                         AvatarPath(profile.UserId),
-                        profile.DisplayName,
-                        profile.Title,
-                        profile.Company,
-                        profile.Location,
+                        ContactText.Hide(profile.DisplayName),
+                        ContactText.Hide(profile.Title),
+                        ContactText.Hide(profile.Company),
+                        ContactText.Hide(profile.Location),
                         profile.YearsExperience,
                         profile.Fields,
-                        profile.Bio,
-                        profile.Highlights,
+                        ContactText.Hide(profile.Bio),
+                        ContactText.Hide(profile.Highlights),
                         profile.RatingAvg,
                         profile.RatingCount,
                         offers,
