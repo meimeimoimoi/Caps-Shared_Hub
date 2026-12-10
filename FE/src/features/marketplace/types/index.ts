@@ -5,6 +5,8 @@ export type ServiceOffer = {
   slaHours?: number | null
   /** When Gate 2 + Final Approval made this service bookable. */
   approvedAt: string | null
+  /** Place in this service's recommended order; API only. */
+  rank?: number
 }
 
 export type Availability =
@@ -35,6 +37,8 @@ export type Expert = {
   completedCases: number | null
   /** Gate 1 (expert-level eligibility) PASS date; unknown in API mode. */
   eligibleSince: string | null
+  /** Approved within 90 days with fewer than 5 ratings; API only. */
+  isNew?: boolean
   availability: Availability
   /** Approved offers keyed by service id (fixture id or catalog service code). */
   offers: Partial<Record<string, ServiceOffer>>
@@ -72,7 +76,11 @@ export interface MarketplaceExpertDto {
     /** Delivery SLA in calendar hours from START (service catalog, BR-M27). */
     slaHours: number
     approvedAt: string | null
+    /** 1-based place in this service's recommended order. */
+    rank: number
   }[]
   /** Cases the expert can still accept now; 0 means full (listed, not bookable). */
   freeSlots: number
+  /** Approved within 90 days with fewer than 5 ratings: shown with the "new" badge. */
+  isNew: boolean
 }

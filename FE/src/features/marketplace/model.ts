@@ -58,6 +58,7 @@ export function expertFromDto(dto: MarketplaceExpertDto): Expert {
     reviews: dto.ratingCount,
     completedCases: null,
     eligibleSince: null,
+    isNew: dto.isNew,
     // A full expert stays listed but cannot be requested until an accepted case ends
     availability:
       dto.freeSlots > 0
@@ -70,6 +71,7 @@ export function expertFromDto(dto: MarketplaceExpertDto): Expert {
           // The SLA is not shown: every case is due one working day after acceptance
           price: s.price,
           approvedAt: businessDate(s.approvedAt),
+          rank: s.rank,
         },
       ])
     ),

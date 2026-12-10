@@ -62,7 +62,9 @@
     "sortPrice": "Lowest fee",
     "sortSla": "Fastest delivery",
     "reset": "Clear filters",
-    "slaMax": "Up to {{duration}}"
+    "slaMax": "Up to {{duration}}",
+    "rankingHelpLabel": "How “Recommended” is ordered",
+    "rankingHelp": "Experts taking work come first. Within them, established experts are ordered by fewest violation points in 90 days, then by adjusted rating = (5 × 3 + average × reviews) ÷ (5 + reviews), as if everyone started with five 3-star reviews, so one 5-star review (3.33) cannot outrank forty 4.9-star reviews (4.69). Before you search or filter, places 3, 6 and 9 of every 10 (1–3 places, by share) go to new experts (approved within 90 days, fewer than 5 reviews), rotating daily at 7 a.m. Vietnam time. The “New” label always sits next to the real rating and review count. No paid placement."
   },
   "results": {
     "count_one": "{{count}} expert offers this service",
@@ -86,7 +88,8 @@
     "expert": "Expert",
     "status": "Availability",
     "topics": "Topics handled",
-    "noReviews": "No reviews yet"
+    "noReviews": "No reviews yet",
+    "new": "New, profile approved"
   },
   "sla": {
     "hours_one": "{{count}} hour",

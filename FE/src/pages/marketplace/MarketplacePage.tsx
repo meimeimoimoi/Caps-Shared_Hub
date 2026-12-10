@@ -12,6 +12,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Award, Info, RotateCw, Search, SearchX, Star } from 'lucide-react'
 import { useFormatters } from '@/hooks/useFormatters'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { isExpertDemo } from '@/lib/expert-data-source'
 import { foldVietnamese } from '@/lib/utils'
 import { paginate } from '@/lib/pagination'
@@ -101,6 +102,8 @@ function ExpertRow({
             </p>
           )}
           <p className="mk-meta">
+            {/* Next to the real rating, never instead of it (all reviews stay visible) */}
+            {e.isNew && <span>{t('row.new')}</span>}
             {e.reviews > 0 ? (
               <>
                 <span className="mk-rating">
@@ -268,8 +271,10 @@ export default function MarketplacePage() {
     const byRating = (a: Listing, b: Listing) =>
       b.expert.rating - a.expert.rating || b.expert.reviews - a.expert.reviews
     const sorters: Record<SortKey, (a: Listing, b: Listing) => number> = {
-      // Experts taking work first: availability decides whether a request can be sent.
+      // The server's published order (taking work, violations, adjusted rating, new-expert places);
+      // demo listings carry no rank and fall back to availability, then rating.
       recommended: (a, b) =>
+        (a.offer.rank ?? 0) - (b.offer.rank ?? 0) ||
         Number(canRequest(b.expert)) - Number(canRequest(a.expert)) ||
         byRating(a, b),
       rating: byRating,
@@ -463,6 +468,9 @@ export default function MarketplacePage() {
               }
               options={sortOptions}
             />
+            <HelpTip label={t('filters.rankingHelpLabel')}>
+              {t('filters.rankingHelp')}
+            </HelpTip>
             <label className="mk-switch">
               <input
                 type="checkbox"
