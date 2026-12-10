@@ -20,30 +20,32 @@ test('Bước 1 · gửi yêu cầu từ Sàn tới hồ sơ chờ chuyên gia n
   await page.goto('/experts/1')
   await page.getByRole('button', { name: 'Gửi yêu cầu thẩm định' }).click()
   await expect(page).toHaveURL(/\/cases\/new\?expert=1&service=[\w-]+$/)
-  // Trang hồ sơ cũ còn hiện tới khi trang lazy tải xong; nó cũng có h2 + nút cùng tên, nên chờ h1
+  // Wait for the lazy-loaded request page instead of matching the previous profile.
   await expect(
     page.getByRole('heading', { name: 'Gửi yêu cầu thẩm định', level: 1 })
   ).toBeVisible()
 
-  const submit = page.getByRole('button', { name: 'Gửi yêu cầu thẩm định' })
+  const submit = page.getByRole('button', { name: 'Tiếp tục thanh toán', exact: true })
   await submit.click()
   await expect(
     page.getByText('Xác nhận điều khoản để gửi yêu cầu.')
   ).toBeVisible()
 
+  await page.getByRole('button', { name: 'Chọn tài liệu có sẵn', exact: true }).click()
+  await page.locator('[id$="-document-options"] button').first().click()
   await page.getByRole('checkbox').check()
   await submit.click()
   await expect(page).toHaveURL(/\/cases\/RC-2026-0419$/)
   await expect(heading(page, /Đang chờ .+ nhận yêu cầu/)).toBeVisible()
-  await expect(page.getByText('Chưa thanh toán')).toBeVisible()
+  await expect(page.getByText('Chưa thanh toán', { exact: true })).toBeVisible()
 })
 
 test('Bước 2 · thanh toán trong hạn 24 giờ thì tiền được giữ hộ', async ({
   page,
 }) => {
   await page.goto('/cases/RC-2026-0418')
-  // Payment window is 24 hours from ACCEPT, so the countdown shows hours and minutes
-  await expect(page.getByRole('timer')).toHaveText(/^\d{1,2} giờ \d{1,2} phút$/)
+  // The demo payment window remains 24 hours; the shared clock displays HH:MM:SS.
+  await expect(page.getByRole('timer')).toHaveText(/^\d{2}:\d{2}:\d{2}$/)
 
   await page.getByRole('button', { name: /^Thanh toán 6\.500\.000/ }).click()
   await expect(
@@ -96,7 +98,7 @@ test('Bước 4 · hủy khi đang thẩm định quyết toán 50 / 30 / 20', a
 
   await expect(heading(page, 'Hồ sơ đã chấm dứt')).toBeVisible()
   // The client sees only their refund and what they paid; the expert's and platform's shares stay internal
-  const receipt = page.getByRole('region', { name: 'Quyết toán' })
+  const receipt = page.getByRole('region', { name: 'Quyết toán khoản phí' })
   for (const amount of ['1.100.000', '2.200.000'])
     await expect(receipt).toContainText(amount)
   for (const internal of ['660.000', '440.000'])
@@ -110,13 +112,13 @@ test('Bước 6 · nghiệm thu quyết toán 60 / 40 rồi đánh giá chuyên 
   await page.getByRole('button', { name: 'Nghiệm thu kết quả' }).click()
   await page
     .getByRole('dialog', { name: 'Nghiệm thu kết quả?' })
-    .getByRole('button', { name: 'Nghiệm thu' })
+    .getByRole('button', { name: 'Xác nhận nghiệm thu', exact: true })
     .click()
 
   await expect(heading(page, 'Hồ sơ đã hoàn tất')).toBeVisible()
   // Nothing comes back on acceptance; the expert's 1.500.000 and the platform's 1.000.000 are not shown
-  const receipt = page.getByRole('region', { name: 'Quyết toán' })
-  await expect(receipt).toContainText('Hoàn cho bạn')
+  const receipt = page.getByRole('region', { name: 'Quyết toán khoản phí' })
+  await expect(receipt).toContainText('Khoản hoàn được ghi nhận')
   await expect(receipt).toContainText('2.500.000')
   await expect(receipt).not.toContainText('1.500.000')
   await expect(receipt).not.toContainText('1.000.000')
@@ -148,7 +150,7 @@ test('Bước 6-7 · báo cáo vấn đề giữ nguyên khoản thanh toán', a
   await dialog.getByRole('combobox', { name: 'Loại vấn đề' }).click()
   await page.getByRole('option', { name: 'Thiếu nội dung bàn giao' }).click()
   await dialog
-    .getByRole('textbox', { name: 'Mô tả chi tiết', exact: true })
+    .getByRole('textbox', { name: 'Mô tả chi tiết', exact: false })
     .fill('Kết luận chưa xử lý khoản trích trước chi phí bảo hành.')
   await submit.click()
 
@@ -163,10 +165,10 @@ test('Workspace · tổng quan → hồ sơ → lọc → ví → logo về tran
   page,
 }) => {
   await page.goto('/dashboard')
-  await expect(heading(page, /^Chào /)).toBeVisible()
-  await expect(heading(page, /Việc cần bạn xử lý \(3\)/)).toBeVisible()
+  await expect(heading(page, 'Tổng quan')).toBeVisible()
+  await expect(heading(page, /Việc cần bạn xử lý 3/)).toBeVisible()
 
-  await page.getByRole('link', { name: 'Thanh toán', exact: true }).click()
+  await page.getByRole('region', { name: /Việc cần bạn xử lý/ }).locator('a[href="/cases/RC-2026-0418"]').click()
   await expect(page).toHaveURL(/\/cases\/RC-2026-0418$/)
 
   await page
@@ -175,9 +177,9 @@ test('Workspace · tổng quan → hồ sơ → lọc → ví → logo về tran
     .click()
   await expect(page).toHaveURL(/\/cases$/)
   await page.getByRole('combobox', { name: /^Lọc theo trạng thái/ }).click()
-  await page.getByRole('option', { name: /^Đã đóng/ }).click()
-  await expect(page).toHaveURL(/filter=closed/)
-  await expect(page.getByRole('row')).toHaveCount(4) // tiêu đề + 3 hồ sơ đã đóng
+  await page.getByRole('option', { name: 'Hoàn tất', exact: true }).click()
+  await expect(page).toHaveURL(/filter=COMPLETED/)
+  await expect(page.getByRole('row')).toHaveCount(2) // Header and the completed case.
 
   await page.getByRole('link', { name: 'Ví & điểm' }).click()
   await expect(heading(page, 'Ví & điểm')).toBeVisible()
