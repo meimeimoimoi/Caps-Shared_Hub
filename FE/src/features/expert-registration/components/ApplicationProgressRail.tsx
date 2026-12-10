@@ -1,19 +1,21 @@
-import { useTranslation } from 'react-i18next'
-import { Check, CheckCircle2 } from 'lucide-react'
+import { Trans, useTranslation } from 'react-i18next'
+import { CheckCircle2, ChevronRight } from 'lucide-react'
+import { StatusRail } from '@/components/ui/navigation/status-rail'
 import { useFormatters } from '@/hooks/useFormatters'
-import { EligibilityCriterion } from '../constants'
+import { EligibilityCriterion, PROFILE_STEP, DOCUMENTS_STEP } from '../constants'
 import type { steps as wizardSteps } from '../constants'
 
 /** Server codes of what is still missing before submitting (ExpertProfile.MissingRequirements). */
 const MISSING_LABEL = {
-  phone: 'rail.missing.phone',
-  yearsExperience: 'rail.missing.yearsExperience',
-  fields: 'rail.missing.fields',
-  CV: 'rail.missing.cv',
-  [EligibilityCriterion.legalEligibility]: 'rail.missing.legalEligibility',
+  phone: 'rail.missingEmphasis.phone',
+  yearsExperience: 'rail.missingEmphasis.yearsExperience',
+  fields: 'rail.missingEmphasis.fields',
+  CV: 'rail.missingEmphasis.cv',
+  [EligibilityCriterion.legalEligibility]:
+    'rail.missingEmphasis.legalEligibility',
   [EligibilityCriterion.professionalQualification]:
-    'rail.missing.professionalQualification',
-  commitments: 'rail.missing.commitments',
+    'rail.missingEmphasis.professionalQualification',
+  commitments: 'rail.missingEmphasis.commitments',
 } as const
 
 const missingLabel = (code: string) =>
@@ -57,70 +59,70 @@ export function ApplicationProgressRail({
             })}
           </span>
         </div>
-        <ol className="expert-rail-steps">
-          {steps.map((s, i) => {
-            const state =
-              i === step
-                ? 'current'
-                : i <= Math.max(furthest, step)
-                  ? 'done'
-                  : 'next'
-            return (
-              <li key={s} data-state={state}>
-                <button
-                  type="button"
-                  disabled={i > Math.max(furthest, step)}
-                  onClick={() => onMove(i)}
-                  aria-current={i === step ? 'step' : undefined}
-                  aria-label={t(
-                    state === 'done'
-                      ? 'counts.completedStep'
-                      : 'counts.stepLabel',
-                    { step: format.number(i + 1), label: t(s) }
-                  )}
-                >
-                  <span className="expert-rail-bubble" aria-hidden="true">
-                    {state === 'done' ? (
-                      <Check size={14} strokeWidth={3} />
-                    ) : (
-                      i + 1
-                    )}
-                  </span>
-                  <span className="expert-rail-step-text">
-                    <span className="expert-rail-step-label">{t(s)}</span>
-                    {state !== 'next' && (
-                      <span className="expert-rail-step-state">
-                        {t(
-                          state === 'done'
-                            ? 'rail.stepDone'
-                            : 'rail.stepCurrent'
-                        )}
-                      </span>
-                    )}
-                  </span>
-                </button>
-              </li>
-            )
-          })}
-        </ol>
+        <div className="expert-registration-steps">
+          <StatusRail
+            steps={steps.map((key) => t(key))}
+            current={step}
+            label={t('rail.title')}
+            numbered
+            renderLabel={(label, index) => <button
+              type="button"
+              disabled={index > Math.max(furthest, step)}
+              onClick={() => onMove(index)}
+              aria-label={t(index < step ? 'counts.completedStep' : 'counts.stepLabel', { step: format.number(index + 1), label })}
+            >{label}</button>}
+          />
+        </div>
       </section>
 
-      {missing && <section className="expert-rail-block">
-        <h3 className="expert-rail-subtitle">{t('rail.requirementsTitle')}</h3>
-        {missing.length === 0 ? (
-          <p className="expert-rail-status" data-tone="ok">
-            <CheckCircle2 size={18} aria-hidden="true" />
-            <span>{t('rail.requirementsDone')}</span>
-          </p>
-        ) : (
-          <ul className="expert-rail-missing">
-            {missing.map((code) => {
-              const label = missingLabel(code)
-              return <li key={code}>{label ? t(label) : code}</li>
-            })}
-          </ul>
-        )}
-      </section>}
+      {missing && (
+        <section className="expert-rail-block">
+          <div className="expert-rail-requirements-heading">
+            <h3 className="expert-rail-subtitle">
+              {t('rail.requirementsTitle')}
+            </h3>
+            {missing.length > 0 && (
+              <span className="expert-rail-missing-count">
+                {format.number(missing.length)}
+              </span>
+            )}
+          </div>
+          {missing.length === 0 ? (
+            <p className="expert-rail-status" data-tone="ok">
+              <CheckCircle2 size={18} aria-hidden="true" />
+              <span>{t('rail.requirementsDone')}</span>
+            </p>
+          ) : (
+            <ul className="expert-rail-missing">
+              {missing.map((code) => {
+                const label = missingLabel(code)
+                return (
+                  <li key={code}>
+                    <button type="button" className="expert-rail-requirement-action" onClick={() => onMove(['phone', 'yearsExperience', 'fields', 'CV', 'name'].includes(code) ? PROFILE_STEP : DOCUMENTS_STEP)}>
+                    <span className="expert-rail-requirement-text">
+                      {label ? (
+                        <Trans
+                          ns="expertRegistration"
+                          i18nKey={label}
+                          components={{
+                            strong: (
+                              <strong className="text-accent-text font-semibold" />
+                            ),
+                          }}
+                        />
+                      ) : (
+                        code
+                      )}
+                    </span>
+                    <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-fg-muted" />
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+      )}
     </aside>
   )
 }

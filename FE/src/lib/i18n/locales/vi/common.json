@@ -41,7 +41,8 @@
     "dark": "Chuyển sang giao diện tối"
   },
   "select": {
-    "placeholder": "Chọn một tùy chọn"
+    "placeholder": "Chọn một tùy chọn",
+    "required": "Bắt buộc"
   },
   "form": {
     "help": "Hướng dẫn cho {{label}}"

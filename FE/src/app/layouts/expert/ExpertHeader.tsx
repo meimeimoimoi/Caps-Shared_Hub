@@ -8,8 +8,8 @@ import { useNotifications } from '@/features/notifications'
 import { useTranslation } from 'react-i18next'
 
 const pageKeys = {
-  application: 'expertApplication',
-  qualifications: 'expertQualifications',
+  application: 'expertRegistration',
+  qualifications: 'expertRegistration',
   overview: 'overview',
   queue: 'workQueue',
   active: 'activeCases',
@@ -52,7 +52,7 @@ export function ExpertHeader({
       onMarkAllNotificationsRead={bell.onMarkAllRead}
       onOpenNavigation={openNavigation}
       navigationButtonClassName="min-[960px]:hidden"
-      searchLinks={Object.entries(pageKeys).map(([path, key]) => ({
+      searchLinks={Object.entries(pageKeys).filter(([path]) => path !== 'qualifications').map(([path, key]) => ({
         label: t(`navigation:${key}`),
         to: `/expert/${path}${scenarioSearch}`,
       }))}
