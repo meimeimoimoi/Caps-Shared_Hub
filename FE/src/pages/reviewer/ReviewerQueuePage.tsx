@@ -1,18 +1,18 @@
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/lib/pagination'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useCallback, useEffect, useId, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowDownUp, Eye, Hand, ListFilter, RefreshCw, Search, UserRound } from 'lucide-react'
+import { ArrowDownUp, Eye, Hand, ListFilter as FilterIcon, RefreshCw,  UserRound } from 'lucide-react'
 import { useReviewerQueue, useReviewerSearch } from '@/features/reviewer/useReviewerQueue'
 import { StatusBadge } from '@/components/ui/display/status-badge'
-import { CustomSelect } from '@/components/ui/forms/custom-select'
+import { ListToolbar, ListSearchInput, ListFilter } from '@/components/ui/forms/list-toolbar'
 import { Pagination } from '@/components/ui/navigation/pagination'
 import { Button } from '@/components/ui/actions/button'
 import { useFormatters } from '@/hooks/useFormatters'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useFieldLabel } from '@/features/expert-vetting/hooks/useLabels'
-import { Input } from '@/components/ui/forms/input'
 import { formatDate } from '@/lib/utils'
 import { isOverdue } from '@/features/expert-vetting/hooks/useReviewSlaDays'
 import { Toast } from '@/components/ui/feedback/toast'
@@ -70,7 +70,7 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
     if (!history) saveQueueContext({ gate, search, claim: claimFilter, sortBy, sortDescending: sortDirection === 'desc' })
   }, [history, gate, search, claimFilter, sortBy, sortDirection])
   const filterKey = `${history}:${search}:${gate}:${status}:${claimFilter}:${sort}`
-  const [paging, setPaging] = useState({ key: filterKey, page: 1, pageSize: 10 })
+  const [paging, setPaging] = useState({ key: filterKey, page: 1, pageSize: DEFAULT_PAGE_SIZE })
   const page = paging.key === filterKey ? paging.page : 1
   const { records, total, slaDays, isLoading, isFetching, error, refresh } = useReviewerQueue({
     gate,
@@ -141,56 +141,44 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
       {/* No outer frame: toolbar, cards and pager sit on the page; only the cards carry a border */}
       <section aria-label={title} aria-busy={isLoading} className="space-y-4">
         {/* Search first, then compact dropdown filters; the result count sits at the far end */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-0 flex-1 basis-full sm:max-w-md sm:basis-auto">
-            <label htmlFor={searchId} className="sr-only">{t('searchLabel')}</label>
-            <Search size={15} aria-hidden="true" className="text-text-muted pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2" />
-            <Input id={searchId} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('search')} className="h-9 rounded-md pl-8 text-sm shadow-none" />
-          </div>
+        <ListToolbar className="">
+          <ListSearchInput id={searchId} label={t('searchLabel')} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('search')} className="basis-full sm:basis-64" />
           {!history && (
-            <CustomSelect
+            <ListFilter
               label={t('statusFilter')}
               value={status}
               options={[{ value: 'OPEN', label: t('openOnly') }, { value: 'ALL', label: t('allStatuses') }]}
               onChange={setStatus}
-              triggerLeading={<ListFilter size={14} aria-hidden="true" className="text-text-muted" />}
+              triggerLeading={<FilterIcon size={14} aria-hidden="true" className="text-text-muted" />}
               className="flex min-w-0 flex-col text-xs [&>span]:sr-only"
-              size="sm"
-              triggerClassName="h-9 w-auto px-2.5"
             />
           )}
           {!history && (
-            <CustomSelect
+            <ListFilter
               label={t('claimFilter')}
               value={claimFilter}
               options={CLAIM_FILTERS.map((value) => ({ value, label: t(`claimFilters.${value}`) }))}
               onChange={(value) => setClaimFilter(value as ClaimFilter)}
               triggerLeading={<UserRound size={14} aria-hidden="true" className="text-text-muted" />}
               className="flex min-w-0 flex-col text-xs [&>span]:sr-only"
-              size="sm"
-              triggerClassName="h-9 w-auto px-2.5"
             />
           )}
           {(routeGate === 'ALL' || history) && (
-            <CustomSelect
+            <ListFilter
               label={t('gateFilter')}
               value={gate}
               options={[{ value: 'ALL', label: t('allGates') }, { value: 'GATE_1', label: t('gate1') }, { value: 'GATE_2', label: t('gate2') }]}
               onChange={changeGate}
               className="flex min-w-0 flex-col text-xs [&>span]:sr-only"
-              size="sm"
-              triggerClassName="h-9 w-auto px-2.5"
             />
           )}
-          <CustomSelect
+          <ListFilter
             label={t('sortLabel')}
             value={sort}
             options={SORTS.map((value) => ({ value, label: t(SORT_LABELS[value]) }))}
             onChange={(value) => setSort(value as QueueSort)}
             triggerLeading={<ArrowDownUp size={14} aria-hidden="true" className="text-text-muted" />}
             className="flex min-w-0 flex-col text-xs [&>span]:sr-only"
-            size="sm"
-            triggerClassName="h-9 w-auto px-2.5"
           />
           <div className="ml-auto flex items-center gap-3">
             {!isLoading && !error && <p aria-live="polite" className="text-text-muted text-sm tabular-nums">{t('queueCount', { count: total })}</p>}
@@ -201,7 +189,7 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
           {(query || status !== 'OPEN' || claimFilter !== 'MINE_OR_UNCLAIMED' || sort !== 'queue:asc' || (history && gate !== 'ALL')) && <div className="flex w-full justify-end text-xs">
             <button type="button" onClick={clear} className="text-text-strong focus-visible:ring-[var(--ui-border-strong)] rounded px-1 py-1 font-medium hover:underline focus-visible:ring-2 focus-visible:outline-none">{t('clearFilters')}</button>
           </div>}
-        </div>
+        </ListToolbar>
 
         {isLoading ? (
           <div role="status" className="border-border text-text-muted flex min-h-48 items-center justify-center gap-2 rounded-lg border border-dashed p-8 text-sm">
@@ -316,7 +304,7 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
               total={total}
               onPageChange={(value) => setPaging({ ...paging, key: filterKey, page: value })}
               onPageSizeChange={(size) => setPaging({ key: filterKey, page: 1, pageSize: size })}
-              pageSizeOptions={[10, 20, 50]}
+              pageSizeOptions={PAGE_SIZE_OPTIONS}
               label={t('queuePagination')}
             />
             </div>

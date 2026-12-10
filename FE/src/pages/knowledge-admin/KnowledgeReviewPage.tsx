@@ -1,21 +1,22 @@
+import { KNOWLEDGE_WORKSPACE_CLASS } from '../../features/knowledgeAdmin-review-approval/constants'
 import {
   errorToast,
   type ToastContent,
 } from '@/components/ui/feedback/toast-content'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   CheckCheck,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
   Eye,
   Pencil,
   Save,
+  RotateCcw,
 } from 'lucide-react'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
@@ -27,7 +28,6 @@ import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
 import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
 import { ArticleContent } from '../../features/knowledgeAdmin-review-approval/components/ArticleContent'
 import { CrosscheckPanel } from '../../features/knowledgeAdmin-review-approval/components/CrosscheckPanel'
-import { useFitViewport } from '../../features/knowledgeAdmin-review-approval/hooks/useFitViewport'
 import { MetaFields } from '../../features/knowledgeAdmin-review-approval/components/MetaFields'
 import { RejectDialog } from '../../features/knowledgeAdmin-review-approval/components/RejectDialog'
 import {
@@ -61,6 +61,7 @@ export default function KnowledgeReviewPage() {
 
   return (
     <KnowledgeLayout
+      className={KNOWLEDGE_WORKSPACE_CLASS}
       {...nav}
       section="queue"
       title={review ? `Rà soát ${review.meta.number}` : undefined}
@@ -114,7 +115,6 @@ function ReviewWorkspace({
 }) {
   const navigate = useNavigate()
   const { articles, reviewedArticles, warnings } = state
-  const sideRef = useFitViewport<HTMLDivElement>()
   const [selectedId, setSelectedId] = useState(
     () =>
       articles.find((a) => articleStatus(a) !== 'REVIEWED')?.id ??
@@ -128,6 +128,12 @@ function ReviewWorkspace({
   // Article the admin asked to open while unsaved edits are pending
   const [leaving, setLeaving] = useState<string | null>(null)
   const [meta, setMeta] = useState(review.meta)
+  const sidebarId = useId()
+  const [sideTab, setSideTab] = useState<'crosscheck' | 'metadata'>(() =>
+    Object.values(review.meta).some((value) => !value?.trim())
+      ? 'metadata'
+      : 'crosscheck'
+  )
   const [rejecting, setRejecting] = useState(false)
   const [reprocessing, setReprocessing] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -201,22 +207,24 @@ function ReviewWorkspace({
     <>
       <Link
         to="/knowledge/queue"
-        className="text-fg-muted hover:text-fg-strong mb-5 inline-flex min-h-11 items-center gap-2 text-sm no-underline"
+        className="text-fg-muted hover:text-fg-strong mb-3 inline-flex min-h-11 items-center gap-2 text-sm no-underline"
       >
         <ArrowLeft size={16} aria-hidden="true" />
         Về hàng đợi duyệt
       </Link>
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-1">
+      <header className="border-border-subtle flex flex-wrap items-start justify-between gap-4 border-b pb-6">
+        <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
           <div className="flex items-start gap-2">
-            <h1 className="text-h1 max-w-4xl break-words">{review.title}</h1>
+            <h1 className="text-fg-strong max-w-4xl font-sans text-2xl leading-tight font-semibold break-words sm:text-[28px]">
+              {review.title}
+            </h1>
             <HelpTip label="Về rà soát văn bản">
               Đối chiếu từng điều với tài liệu gốc, xác nhận nội dung và hoàn
               tất các mục kiểm tra trước khi duyệt. Nội dung được lập chỉ mục để
               AI/RAG sử dụng sau khi duyệt thành công.
             </HelpTip>
           </div>
-          <p className="text-accent-text num mt-3 text-sm font-medium break-words">
+          <p className="num text-fg-muted mt-2 text-sm font-medium break-all">
             {review.meta.number}
           </p>
         </div>
@@ -229,244 +237,344 @@ function ReviewWorkspace({
         />
       </header>
 
-      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <section className="paper min-w-0 p-5 shadow-none md:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <h2 className="text-fg-strong text-base font-semibold">
-                Nội dung rà soát
-              </h2>
-              <HelpTip label="Về nội dung bóc tách">
-                Nội dung được bóc tách tự động. Mỗi đoạn cần được đối chiếu với
-                bản gốc. Các đoạn có cảnh báo phải được kiểm tra và xác nhận
-                riêng.
-              </HelpTip>
+      <div className="mt-6 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-stretch">
+        <section className="paper min-w-0 overflow-hidden p-4 shadow-none sm:p-6 xl:flex xl:h-[38rem] xl:flex-col">
+          <div className="shrink-0">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <h2 className="text-fg-strong text-base font-semibold">
+                  Nội dung rà soát
+                </h2>
+                <HelpTip label="Về nội dung bóc tách">
+                  Nội dung được bóc tách tự động. Mỗi đoạn cần được đối chiếu
+                  với bản gốc. Các đoạn có cảnh báo phải được kiểm tra và xác
+                  nhận riêng.
+                </HelpTip>
+              </div>
+              <div className="flex items-center gap-3">
+                <span
+                  className={`num text-xs font-medium ${reviewedArticles === total ? 'text-success' : 'text-fg-muted'}`}
+                  aria-live="polite"
+                >
+                  {reviewedArticles === total && (
+                    <CheckCheck
+                      size={15}
+                      aria-hidden="true"
+                      className="mr-1.5 inline-block"
+                    />
+                  )}
+                  {reviewedArticles}/{total} điều đã rà soát
+                </span>
+                <progress
+                  value={reviewedArticles}
+                  max={Math.max(1, total)}
+                  aria-label="Tiến độ rà soát các điều"
+                  className={`bg-sunken [&::-webkit-progress-bar]:bg-sunken h-1.5 w-20 appearance-none overflow-hidden rounded-full sm:w-28 ${reviewedArticles === total ? '[&::-moz-progress-bar]:bg-success [&::-webkit-progress-value]:bg-success' : '[&::-moz-progress-bar]:bg-accent [&::-webkit-progress-value]:bg-accent'}`}
+                />
+              </div>
             </div>
-            <span className="text-fg-muted num text-sm" aria-live="polite">
-              {reviewedArticles}/{total} điều đã rà soát
-            </span>
-          </div>
-          <progress
-            value={reviewedArticles}
-            max={Math.max(1, total)}
-            aria-label="Tiến độ rà soát các điều"
-            className="accent-success bg-sunken mt-3 h-1.5 w-full overflow-hidden rounded-full"
-          />
-          <div className="mt-5 grid min-w-0 gap-3 sm:grid-cols-2">
-            <CustomSelect
-              floating
-              label="Chương"
-              value={String(chapterIndex)}
-              onChange={(value) => {
-                const first = review.chapters[Number(value)]?.articles[0]
-                if (first) select(first.id)
-              }}
-              options={review.chapters
-                .map((item, index) => ({
-                  value: String(index),
-                  label: item.title || `Phần ${index + 1}`,
-                }))
-                .filter(
-                  (option) =>
-                    review.chapters[Number(option.value)].articles.length > 0
-                )}
-              className="min-w-0 text-sm font-semibold"
-              triggerClassName="border-border-subtle bg-paper mt-1.5 text-sm font-normal"
-            />
-            <CustomSelect
-              floating
-              label="Điều"
-              value={selectedId ?? ''}
-              onChange={select}
-              options={(chapter?.articles ?? []).map((item) => ({
-                value: item.id,
-                label: `Điều ${item.number}. ${item.title} · ${UNIT_STATUS[articleStatus(item)].short}`,
-              }))}
-              className="min-w-0 text-sm font-semibold"
-              triggerClassName="border-border-subtle bg-paper mt-1.5 text-sm font-normal"
-              menuClassName="[&_[role=option]>span]:min-w-0 [&_[role=option]>span]:break-words"
-            />
-          </div>
-          <div className="border-border-subtle mt-3 flex flex-wrap items-center justify-between gap-2 border-b pb-4">
-            <span
-              className={`${warnings > 0 ? 'text-warning' : 'text-fg-muted'} text-xs font-medium`}
-            >
-              {warnings > 0
-                ? `${warnings} mục cần kiểm tra`
-                : 'Không có cảnh báo bóc tách'}
-            </span>
-            <div className="flex gap-1">
-              <button
-                type="button"
-                aria-label="Điều trước"
-                disabled={busy || articleIndex <= 0}
-                onClick={() => select(articles[articleIndex - 1].id)}
-                className="btn btn-ghost px-3"
-              >
-                <ChevronLeft size={16} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                aria-label="Điều tiếp"
-                disabled={busy || articleIndex >= total - 1}
-                onClick={() => select(articles[articleIndex + 1].id)}
-                className="btn btn-ghost px-3"
-              >
-                <ChevronRight size={16} aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {!editing && (
-              <MarkUnitsButton
-                units={articles.flatMap((a) => a.units)}
-                label="Đánh dấu toàn bộ"
-                onMark={(ids) =>
-                  state
-                    .markManyReviewed(ids)
-                    .then(() => setToast('Đã đánh dấu cả văn bản'))
-                    .catch(fail)
-                }
+            <div className="bg-sunken/70 mt-5 grid min-w-0 gap-4 rounded-lg p-4 sm:grid-cols-2">
+              <CustomSelect
+                floating
+                label="Chương"
+                value={String(chapterIndex)}
+                onChange={(value) => {
+                  const first = review.chapters[Number(value)]?.articles[0]
+                  if (first) select(first.id)
+                }}
+                options={review.chapters
+                  .map((item, index) => ({
+                    value: String(index),
+                    label: item.title || `Phần ${index + 1}`,
+                  }))
+                  .filter(
+                    (option) =>
+                      review.chapters[Number(option.value)].articles.length > 0
+                  )}
+                className="min-w-0 text-sm font-semibold"
+                triggerClassName="border-border-subtle bg-paper mt-1.5 text-sm font-normal"
               />
+              <CustomSelect
+                floating
+                label="Điều"
+                value={selectedId ?? ''}
+                onChange={select}
+                options={(chapter?.articles ?? []).map((item) => ({
+                  value: item.id,
+                  label: `Điều ${item.number}. ${item.title} · ${UNIT_STATUS[articleStatus(item)].short}`,
+                }))}
+                className="min-w-0 text-sm font-semibold"
+                triggerClassName="border-border-subtle bg-paper mt-1.5 text-sm font-normal"
+                menuClassName="[&_[role=option]>span]:min-w-0 [&_[role=option]>span]:break-words"
+              />
+            </div>
+            {(warnings > 0 || reviewedArticles < total) && (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span
+                  className={`${warnings > 0 ? 'text-warning' : 'text-fg-muted'} mr-auto text-xs font-medium`}
+                >
+                  {warnings > 0
+                    ? `${warnings} mục cần kiểm tra`
+                    : 'Không có cảnh báo bóc tách'}
+                </span>
+
+                {!editing && (
+                  <MarkUnitsButton
+                    units={articles.flatMap((a) => a.units)}
+                    label="Đánh dấu toàn bộ"
+                    onMark={(ids) =>
+                      state
+                        .markManyReviewed(ids)
+                        .then(() => setToast('Đã đánh dấu cả văn bản'))
+                        .catch(fail)
+                    }
+                  />
+                )}
+                {reviewedArticles < total && (
+                  <button
+                    type="button"
+                    onClick={goNext}
+                    disabled={busy || reviewedArticles === total}
+                    className="btn btn-press btn-secondary text-sm"
+                  >
+                    Điều chưa rà soát tiếp{' '}
+                    <ChevronRight size={15} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             )}
-            <button
-              type="button"
-              onClick={goNext}
-              disabled={busy || reviewedArticles === total}
-              className="btn btn-press btn-secondary text-sm"
-            >
-              Điều chưa rà soát tiếp{' '}
-              <ChevronRight size={15} aria-hidden="true" />
-            </button>
-            {/* Crawled documents have no stored file: sourceUrl falls back to the web page */}
-            {review.sourceUrl && review.sourceUrl !== review.webUrl && (
-              <button
-                type="button"
-                onClick={() =>
-                  openOriginal(review.sourceUrl, review.meta.number).catch(fail)
-                }
-                className="btn btn-ghost"
+            <div className="border-border-subtle mt-3 flex flex-wrap items-center justify-between gap-2 border-b pb-3 lg:flex-nowrap">
+              <nav
+                aria-label="Chuyển điều rà soát"
+                className="flex shrink-0 items-center gap-1"
               >
-                <Eye size={16} aria-hidden="true" />
-                Bản gốc
-              </button>
-            )}
-            {review.webUrl && (
-              <a
-                href={review.webUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-ghost"
-              >
-                <ExternalLink size={16} aria-hidden="true" />
-                Xem trên trang web
-              </a>
-            )}
-            {editing ? (
-              <>
+                <span
+                  className="text-fg-muted num mr-2 text-xs"
+                  aria-live="polite"
+                >
+                  {articleIndex + 1} / {total}
+                </span>
                 <button
                   type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    setBusy(true)
-                    state
-                      .saveEdits(edits)
-                      .then(() => {
+                  aria-label="Điều trước"
+                  disabled={busy || articleIndex <= 0}
+                  onClick={() => select(articles[articleIndex - 1].id)}
+                  className="btn btn-ghost rounded-lg px-3"
+                >
+                  <ChevronLeft size={16} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Điều tiếp"
+                  disabled={busy || articleIndex >= total - 1}
+                  onClick={() => select(articles[articleIndex + 1].id)}
+                  className="btn btn-ghost rounded-lg px-3"
+                >
+                  <ChevronRight size={16} aria-hidden="true" />
+                </button>
+              </nav>
+              <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
+                {/* Crawled documents have no stored file: sourceUrl falls back to the web page */}
+                {review.sourceUrl && review.sourceUrl !== review.webUrl && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openOriginal(review.sourceUrl, review.meta.number).catch(
+                        fail
+                      )
+                    }
+                    className="btn btn-secondary h-10! rounded-lg px-3 text-sm shadow-none"
+                  >
+                    <Eye size={16} aria-hidden="true" />
+                    Bản gốc
+                  </button>
+                )}
+                {review.webUrl && (
+                  <a
+                    href={review.webUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-secondary h-10! rounded-lg px-3 text-sm shadow-none"
+                  >
+                    <ExternalLink size={16} aria-hidden="true" />
+                    Xem trên trang web
+                  </a>
+                )}
+                {editing ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={busy || Object.keys(edits).length === 0}
+                      onClick={() => {
+                        setBusy(true)
+                        state
+                          .saveEdits(edits)
+                          .then(() => {
+                            setEditing(false)
+                            setEdits({})
+                            setToast('Đã lưu đoạn đã sửa')
+                          })
+                          .catch(fail)
+                          .finally(() => setBusy(false))
+                      }}
+                      className="btn btn-press btn-primary h-10! rounded-lg px-3 text-sm shadow-none!"
+                    >
+                      <Save size={16} aria-hidden="true" />
+                      {busy ? 'Đang lưu…' : 'Lưu thay đổi'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
                         setEditing(false)
                         setEdits({})
-                        setToast('Đã lưu đoạn đã sửa')
-                      })
-                      .catch(fail)
-                      .finally(() => setBusy(false))
-                  }}
-                  className="btn btn-press btn-primary"
-                >
-                  <Save size={16} aria-hidden="true" />
-                  Lưu thay đổi
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditing(false)
-                    setEdits({})
-                  }}
-                  className="btn btn-ghost"
-                >
-                  Hủy
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setEditing(true)}
-                className="btn btn-ghost"
-              >
-                <Pencil size={16} aria-hidden="true" />
-                Sửa nội dung
-              </button>
+                      }}
+                      className="btn btn-ghost h-10! rounded-lg px-3 text-sm"
+                    >
+                      Hủy
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setEditing(true)}
+                    className="btn border-accent/15 bg-accent-soft text-accent-text hover:bg-accent/15 h-10! rounded-lg border px-3 text-sm transition-colors"
+                  >
+                    <Pencil size={16} aria-hidden="true" />
+                    Sửa nội dung
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+          <div
+            role="region"
+            aria-label="Nội dung điều đang rà soát"
+            tabIndex={0}
+            className="focus-visible:outline-fg-muted min-h-0 [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:-outline-offset-2 xl:flex-1 xl:overflow-y-auto xl:overscroll-y-auto"
+          >
+            {article && (
+              <h3 className="text-fg-strong mt-6 mb-1 max-w-prose text-lg leading-snug font-semibold break-words">
+                Điều {article.number}. {article.title}
+              </h3>
+            )}
+            {article && !editing && (
+              <MarkArticleReviewed
+                article={article}
+                onMark={(ids) => state.markManyReviewed(ids).catch(fail)}
+              />
+            )}
+            {article && (
+              <div className="mt-3">
+                <ArticleContent
+                  article={article}
+                  editing={editing}
+                  disabled={busy}
+                  edits={edits}
+                  onEdit={(unitId, text) =>
+                    setEdits((previous) => {
+                      const next = { ...previous }
+                      const original = article.units.find(
+                        (unit) => unit.id === unitId
+                      )?.text
+                      if (text === original) delete next[unitId]
+                      else next[unitId] = text
+                      return next
+                    })
+                  }
+                  onMarkReviewed={(unitId) =>
+                    state.markReviewed(unitId).catch(fail)
+                  }
+                />
+              </div>
             )}
           </div>
-
-          {article && (
-            <h3 className="text-fg-strong mt-6 text-lg font-semibold break-words">
-              Điều {article.number}. {article.title}
-            </h3>
-          )}
-          {article && !editing && (
-            <MarkArticleReviewed
-              article={article}
-              onMark={(ids) => state.markManyReviewed(ids).catch(fail)}
-            />
-          )}
-          {article && (
-            <div className="mt-3">
-              <ArticleContent
-                article={article}
-                editing={editing}
-                edits={edits}
-                onEdit={(unitId, text) =>
-                  setEdits((e) => ({ ...e, [unitId]: text }))
-                }
-                onMarkReviewed={(unitId) =>
-                  state.markReviewed(unitId).catch(fail)
-                }
-              />
-            </div>
-          )}
         </section>
 
-        <div
-          ref={sideRef}
-          className="min-w-0 space-y-4 lg:sticky lg:top-20 lg:overflow-y-auto lg:overscroll-y-contain"
+        <aside
+          className="paper min-w-0 overflow-hidden shadow-none"
+          aria-label="Kiểm tra trước khi duyệt"
         >
-          <section className="paper p-5 shadow-none">
+          <div
+            role="tablist"
+            aria-label="Kiểm tra văn bản"
+            className="border-border-subtle flex border-b px-5"
+            onKeyDown={(event) => {
+              if (
+                !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)
+              )
+                return
+              event.preventDefault()
+              const next =
+                event.key === 'Home'
+                  ? 'crosscheck'
+                  : event.key === 'End'
+                    ? 'metadata'
+                    : sideTab === 'crosscheck'
+                      ? 'metadata'
+                      : 'crosscheck'
+              setSideTab(next)
+              document.getElementById(`${sidebarId}-${next}-tab`)?.focus()
+            }}
+          >
+            {(['crosscheck', 'metadata'] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                id={`${sidebarId}-${tab}-tab`}
+                aria-controls={`${sidebarId}-${tab}-panel`}
+                aria-selected={sideTab === tab}
+                tabIndex={sideTab === tab ? 0 : -1}
+                onClick={() => setSideTab(tab)}
+                className={`focus-visible:bg-sunken flex min-h-12 flex-1 items-center justify-center gap-2 border-b-2 px-2 text-sm font-medium transition-colors focus-visible:outline-none ${sideTab === tab ? 'border-accent text-fg-strong' : 'text-fg-muted hover:text-fg-strong border-transparent'}`}
+              >
+                {tab === 'crosscheck' ? 'Đối chiếu' : 'Thông tin'}
+                {tab === 'crosscheck' ? (
+                  <span
+                    className={`num rounded px-1.5 py-0.5 text-xs ${checked.length === CHECK_TOTAL ? 'bg-success-soft text-success' : 'bg-sunken text-fg-muted'}`}
+                  >
+                    {checked.length}/{CHECK_TOTAL}
+                  </span>
+                ) : metaMissing ? (
+                  <span className="text-danger text-xs">Còn thiếu</span>
+                ) : null}
+              </button>
+            ))}
+          </div>
+          <div
+            role="tabpanel"
+            id={`${sidebarId}-crosscheck-panel`}
+            aria-labelledby={`${sidebarId}-crosscheck-tab`}
+            hidden={sideTab !== 'crosscheck'}
+          >
             <CrosscheckPanel checked={checked} onToggle={toggleCheck} />
-          </section>
-          <details className="paper group min-w-0 p-5 shadow-none">
-            <summary className="text-fg-strong focus-visible:outline-accent rounded-control flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
-              Thông tin văn bản{' '}
-              <ChevronDown
-                size={17}
-                aria-hidden="true"
-                className="shrink-0 transition-transform group-open:rotate-180"
-              />
-            </summary>
+          </div>
+          <div
+            role="tabpanel"
+            id={`${sidebarId}-metadata-panel`}
+            aria-labelledby={`${sidebarId}-metadata-tab`}
+            hidden={sideTab !== 'metadata'}
+          >
+            <h2 className="text-fg-strong px-5 py-4 text-base font-semibold">
+              Thông tin văn bản
+            </h2>
             {metaMissing && (
-              <p className="text-danger text-xs font-medium">
+              <p className="text-danger px-5 pb-3 text-xs font-medium">
                 Cần bổ sung thông tin trước khi duyệt
               </p>
             )}
-            <div className="border-border-subtle mt-3 border-t pt-4">
+            <div className="border-border-subtle mx-5 mb-5 border-t pt-5">
               <MetaFields value={meta} onChange={setMeta} narrow />
             </div>
-          </details>
-        </div>
+          </div>
+        </aside>
       </div>
 
       <DecisionBar
-        className="border-border-subtle -mx-4 mt-8 -mb-12 border-t shadow-none md:-mx-6 lg:-mx-8"
+        className="border-border-subtle bg-paper static! mt-4 gap-3! rounded-xl border p-3! shadow-none sm:px-4! [&_button.btn]:h-10! [&_button.btn]:rounded-lg [&_button.btn]:text-sm [&_button.btn]:shadow-none! [&>div]:max-w-full [&>div]:min-w-0 [&>div]:items-center [&>ul]:min-w-0 [&>ul]:flex-1 [&>ul]:basis-full [&>ul]:gap-x-3 [&>ul]:text-xs xl:[&>ul]:basis-auto"
         blockers={blockers}
-        ready={`Đã rà soát ${total}/${total} Điều và đối chiếu đủ ${CHECK_TOTAL} mục`}
+        ready={`Sẵn sàng duyệt · ${total}/${total} điều · ${CHECK_TOTAL}/${CHECK_TOTAL} đối chiếu`}
         danger={
           <button
             type="button"
@@ -480,21 +588,16 @@ function ReviewWorkspace({
         secondary={
           // Ingestion re-parses uploads only (REPROCESS_UPLOAD_ONLY)
           !review.crawled && (
-            <span className="inline-flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setReprocessing(true)}
-                disabled={busy}
-                className="btn btn-press btn-secondary"
-              >
-                Bóc tách lại
-              </button>
-              <HelpTip label="Khi nào nên bóc tách lại">
-                Chạy lại đúng tài liệu đã tải lên nên chỉ có tác dụng khi lần
-                trước lỗi tạm thời hoặc bộ bóc tách đã được cập nhật. Nếu tài
-                liệu sai, hãy từ chối và tải tài liệu khác.
-              </HelpTip>
-            </span>
+            <button
+              type="button"
+              onClick={() => setReprocessing(true)}
+              disabled={busy}
+              title="Chạy lại bước bóc tách cho tài liệu đã tải lên"
+              className="btn btn-press btn-secondary border-border-subtle text-fg-muted hover:bg-sunken"
+            >
+              <RotateCcw size={15} aria-hidden="true" />
+              Bóc tách lại
+            </button>
           )
         }
         primary={{
@@ -537,7 +640,7 @@ function ReviewWorkspace({
       {reprocessing && (
         <RejectDialog
           title={`Bóc tách lại ${review.meta.number}?`}
-          description="Văn bản quay về bước bóc tách. Bóc tách xong, văn bản trở lại hàng đợi Chờ duyệt để rà soát lại."
+          description="Chạy lại đúng tài liệu đã tải lên khi lần trước lỗi tạm thời hoặc bộ bóc tách đã được cập nhật. Văn bản sẽ trở lại hàng đợi để rà soát. Nếu tài liệu sai, hãy từ chối và tải tài liệu khác."
           confirmLabel="Yêu cầu bóc tách lại"
           reasonLabel="Lý do bóc tách lại (bắt buộc)"
           onClose={() => setReprocessing(false)}

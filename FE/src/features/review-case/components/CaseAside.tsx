@@ -1,21 +1,32 @@
+import { CaseDisclosure } from './CaseDisclosure'
 import { useTranslation } from 'react-i18next'
 import { FileText, Lock } from 'lucide-react'
+import { StatusBadge } from '@/components/ui/display/status-badge'
 import { cn } from '@/lib/utils'
 import type { ReviewCase } from '../types'
 import { CLOSED_STATUSES, fundsOf, useCaseFormat } from '../ui'
 
-export function CaseAside({ c }: { c: ReviewCase }) {
+export function CaseAside({
+  c,
+  compact = false,
+}: {
+  c: ReviewCase
+  compact?: boolean
+}) {
   const { t } = useTranslation('reviewCase')
   const f = useCaseFormat()
   const pkg = c.package
   const funds = fundsOf(c)
 
   return (
-    <aside className="min-w-0 space-y-6">
+    <aside className="min-w-0 space-y-5">
       {!c.live && (
         <section className="paper p-5" aria-labelledby="pkg-title">
           <div className="flex items-start justify-between gap-3">
-            <h2 id="pkg-title" className="eyebrow font-sans">
+            <h2
+              id="pkg-title"
+              className="text-fg-strong font-sans text-base font-semibold"
+            >
               {t('package.title')}
             </h2>
             {pkg && (
@@ -73,35 +84,46 @@ export function CaseAside({ c }: { c: ReviewCase }) {
       )}
 
       {/* Nothing was ever charged on a case closed before payment: the fee is already in the header */}
-      {!(funds === 'none' && CLOSED_STATUSES.includes(c.status)) && (
-        <section className="paper p-5" aria-labelledby="funds-title">
-          <h2 id="funds-title" className="eyebrow font-sans">
-            {t('funds.title')}
-          </h2>
-          <p className="num text-fg-strong text-h2 mt-2 font-semibold">
-            {f.money(c.amount)}
-          </p>
-          <p className="mt-1 flex items-center gap-2 text-sm">
-            <span
-              aria-hidden="true"
-              className={cn(
-                'size-2 rounded-full',
-                funds === 'none' && 'bg-border-control',
-                funds === 'held' && 'bg-indicator',
-                funds === 'locked' && 'bg-warning',
-                funds === 'settled' && 'bg-success'
-              )}
+      {!compact &&
+        !(funds === 'none' && CLOSED_STATUSES.includes(c.status)) && (
+          <section
+            className={cn(
+              'paper p-5',
+              compact && 'flex flex-wrap items-center justify-between gap-3'
+            )}
+            aria-labelledby="funds-title"
+          >
+            <h2
+              id="funds-title"
+              className="text-fg-strong font-sans text-base font-semibold"
+            >
+              {t('funds.title')}
+            </h2>
+            {!compact && (
+              <p className="num text-fg-strong text-h2 mt-2 font-semibold">
+                {f.money(c.amount)}
+              </p>
+            )}
+            <StatusBadge
+              status={{
+                label: t(`funds.${funds}`),
+                tone: (
+                  {
+                    none: 'neutral',
+                    held: 'info',
+                    locked: 'warning',
+                    settled: 'success',
+                  } as const
+                )[funds],
+              }}
+              showIndicator={false}
+              className={cn('rounded text-xs', !compact && 'mt-3')}
             />
-            {t(`funds.${funds}`)}
-          </p>
-        </section>
-      )}
+          </section>
+        )}
 
-      <section aria-labelledby="log-title" className="paper p-5">
-        <h2 id="log-title" className="eyebrow font-sans">
-          {t('timeline.title')}
-        </h2>
-        <ol className="border-border mt-4 space-y-4 border-l pl-4">
+      <CaseDisclosure title={t('timeline.title')} defaultOpen={!compact}>
+        <ol className="border-border-subtle mt-4 max-h-80 space-y-4 overflow-y-auto border-l pr-1 pl-4">
           {c.timeline.map((e, i) => (
             <li key={`${e.event}-${e.at}`} className="relative">
               <span
@@ -125,7 +147,7 @@ export function CaseAside({ c }: { c: ReviewCase }) {
             </li>
           ))}
         </ol>
-      </section>
+      </CaseDisclosure>
     </aside>
   )
 }

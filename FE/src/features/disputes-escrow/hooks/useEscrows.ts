@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination'
 import { useTableSort } from '@/hooks/useTableSort'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -30,7 +31,7 @@ export function useEscrows(enabled = true) {
   const [status, setStatusState] = useState<Escrow['status'] | typeof ALL>(ALL)
   const [query, setQueryState] = useState('')
   const [page, setPage] = useState(0)
-  const [pageSize, setPageSize] = useState(10)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const query$ = useQuery({
     queryKey: disputesKeys.escrows(),

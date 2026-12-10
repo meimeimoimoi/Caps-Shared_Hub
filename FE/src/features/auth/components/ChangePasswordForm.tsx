@@ -8,8 +8,11 @@ import {
   EyeOff,
   LoaderCircle,
   KeyRound,
+  Monitor,
+  LogOut,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Modal } from '@/components/ui/feedback/modal'
 import { authApi } from '../api/authApi'
 import { useAuthStore } from '../store/authStore'
@@ -22,14 +25,16 @@ function Field({
   label,
   error,
   children,
+  required = false,
 }: {
   label: string
+  required?: boolean
   error?: string
   children: ReactNode
 }) {
   return (
     <label className="flex min-w-0 flex-col gap-1.5 text-sm font-semibold">
-      {label}
+      <span>{label}{required && <span className="text-danger ml-1" aria-hidden="true">*</span>}</span>
       {children}
       {error && (
         <span role="alert" className="text-danger text-caption font-normal">
@@ -46,11 +51,13 @@ function PasswordInput({
   onChange,
   autoComplete,
   describedBy,
+  disabled = false,
 }: {
   value: string
   onChange: (value: string) => void
   autoComplete: string
   describedBy?: string
+  disabled?: boolean
 }) {
   const { t } = useTranslation('auth')
   const [shown, setShown] = useState(false)
@@ -60,6 +67,7 @@ function PasswordInput({
         type={shown ? 'text' : 'password'}
         autoComplete={autoComplete}
         required
+        disabled={disabled}
         aria-describedby={describedBy}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -74,7 +82,7 @@ function PasswordInput({
             : t('changePassword.showPassword')
         }
         aria-pressed={shown}
-        className="text-fg-muted hover:text-fg-strong focus-visible:text-accent-text absolute inset-y-0 right-0 grid w-10 place-items-center !outline-none"
+        className="text-fg-muted hover:text-fg-strong focus-visible:text-accent-text absolute inset-y-0 right-0 grid w-10 place-items-center rounded-r-lg focus-visible:outline-2 focus-visible:outline-accent"
       >
         {shown ? (
           <EyeOff size={16} aria-hidden="true" />
@@ -87,7 +95,7 @@ function PasswordInput({
 }
 
 /* Reuse registration rules and explain missing requirements before confirmation. */
-export function ChangePasswordForm() {
+export function ChangePasswordForm({ client = false }: { client?: boolean }) {
   const { t } = useTranslation('auth')
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
@@ -110,7 +118,8 @@ export function ChangePasswordForm() {
   ].filter((m): m is string => !!m)
 
   const submit = () => {
-    setConfirming(false)
+    if (busy) return
+    if (!client) setConfirming(false)
     setBusy(true)
     setError(null)
     authApi
@@ -119,6 +128,7 @@ export function ChangePasswordForm() {
         // Replace the revoked session with the newly issued session.
         if (session)
           useAuthStore.getState().renewSession(session.user, session.token)
+        setConfirming(false)
         setCurrent('')
         setNext('')
         setConfirm('')
@@ -138,14 +148,16 @@ export function ChangePasswordForm() {
         aria-busy={busy}
         onSubmit={(e) => {
           e.preventDefault()
+          if (busy) return
           setDone(false)
           if (missing.length) setTried(true)
           else setConfirming(true)
         }}
       >
         <div className="sm:col-span-2 sm:max-w-[calc(50%-0.5rem)]">
-          <Field label={t('changePassword.current')}>
+          <Field required={client} label={t('changePassword.current')}>
             <PasswordInput
+              disabled={busy && client}
               autoComplete="current-password"
               value={current}
               onChange={setCurrent}
@@ -153,10 +165,12 @@ export function ChangePasswordForm() {
           </Field>
         </div>
         <Field
+          required={client}
           label={t('changePassword.new')}
           error={sameAsCurrent ? t('changePassword.sameAsCurrent') : undefined}
         >
           <PasswordInput
+            disabled={busy && client}
             autoComplete="new-password"
             describedBy="new-password-rules"
             value={next}
@@ -164,10 +178,12 @@ export function ChangePasswordForm() {
           />
         </Field>
         <Field
+          required={client}
           label={t('changePassword.confirm')}
           error={mismatch ? t('changePassword.mismatch') : undefined}
         >
           <PasswordInput
+            disabled={busy && client}
             autoComplete="new-password"
             value={confirm}
             onChange={setConfirm}
@@ -224,7 +240,7 @@ export function ChangePasswordForm() {
             </ul>
           </div>
         )}
-        {error && (
+        {error && !confirming && (
           <p role="alert" className="text-danger text-sm sm:col-span-2">
             {error}
           </p>
@@ -239,12 +255,12 @@ export function ChangePasswordForm() {
           </p>
         )}
         {/* The action on the right, like the profile card */}
-        <div className="flex justify-end sm:col-span-2">
+        <div className={cn("flex justify-end sm:col-span-2", client && "border-border-subtle mt-2 border-t pt-4")}>
           <button
             type="submit"
             disabled={busy}
             aria-busy={busy}
-            className="btn btn-press btn-primary !h-10 min-w-40 !px-4 !text-sm"
+            className={cn("btn btn-press btn-primary !h-10 min-w-40 !px-4 !text-sm", client && "min-w-44 max-sm:w-full")}
           >
             {busy ? (
               <LoaderCircle
@@ -255,7 +271,7 @@ export function ChangePasswordForm() {
             ) : (
               <KeyRound size={16} aria-hidden="true" />
             )}
-            {busy ? t('changePassword.submitting') : t('changePassword.submit')}
+            {busy && !client ? t('changePassword.submitting') : t('changePassword.submit')}
           </button>
         </div>
       </form>
@@ -264,27 +280,49 @@ export function ChangePasswordForm() {
       {confirming && (
         <Modal
           title={t('changePassword.confirmTitle')}
-          description={t('changePassword.confirmBody')}
+          bodyClassName={client ? '[&_h2]:font-sans [&_h2]:text-xl' : undefined}
+          description={client ? undefined : t('changePassword.confirmBody')}
+          preventClose={busy}
+          titleAddon={client ? <HelpTip label={t('changePassword.confirmTitle')}>{t('changePassword.sessionHelp')}</HelpTip> : undefined}
           onClose={() => setConfirming(false)}
           footer={
             <>
               <button
                 type="button"
                 onClick={() => setConfirming(false)}
-                className="btn btn-press btn-secondary"
+                disabled={busy}
+                className="btn btn-press btn-secondary disabled:opacity-60"
               >
                 {t('changePassword.cancel')}
               </button>
               <button
                 type="button"
                 onClick={submit}
-                className="btn btn-press btn-primary"
+                disabled={busy}
+                aria-busy={busy}
+                className="btn btn-press btn-primary min-w-44 disabled:opacity-60"
               >
+                {client && (busy ? <LoaderCircle size={17} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <KeyRound size={17} aria-hidden="true" />)}
                 {t('changePassword.submit')}
               </button>
             </>
           }
-        />
+        >
+          {client && (
+            <div className="mt-5 space-y-4">
+              <ul className="border-border-subtle divide-border-subtle divide-y rounded-lg border">
+                {([
+                  { icon: Monitor, key: 'currentSession', tone: 'success' },
+                  { icon: LogOut, key: 'otherSessions', tone: 'accent' },
+                  { icon: KeyRound, key: 'nextSignIn', tone: 'accent' },
+                ] as const).map(({ icon: SessionIcon, key, tone }) => {
+                  return <li key={String(key)} className="flex items-center gap-3 p-4"><span className={tone === 'success' ? 'bg-success-soft text-success grid size-9 shrink-0 place-items-center rounded-lg' : 'bg-accent-soft text-accent-text grid size-9 shrink-0 place-items-center rounded-lg'}><SessionIcon size={19} aria-hidden="true" /></span><span className="text-fg-strong text-sm font-medium">{t(`changePassword.${key}`)}</span></li>
+                })}
+              </ul>
+              {error && <p role="alert" className="text-danger text-sm">{error}</p>}
+            </div>
+          )}
+        </Modal>
       )}
     </>
   )

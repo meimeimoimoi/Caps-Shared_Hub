@@ -360,6 +360,7 @@ export function UserDrawer({
               pageSize={history.pageSize}
               total={history.total}
               onPageChange={history.setPage}
+              onPageSizeChange={history.setPageSize}
             />
           )}
         </>

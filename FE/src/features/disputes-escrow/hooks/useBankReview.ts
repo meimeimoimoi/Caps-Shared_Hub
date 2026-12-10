@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination'
 import { hasAnyPermission, Permission, useAuthStore } from '@/features/auth'
 import { getUsers } from '@/features/user-management/api/usersApi'
 import { usersKeys } from '@/features/user-management/api/queryKeys'
@@ -28,10 +29,11 @@ export function useBankReview(owner: BankAccountOwner) {
   })
   const [status, setStatusState] = useState<string | null>('UNVERIFIED')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const query = useQuery({
-    queryKey: [...all, owner, status, page],
+    queryKey: [...all, owner, status, page, pageSize],
     queryFn: ({ signal }) =>
-      getBankAccountsForReview(status, owner, page, signal),
+      getBankAccountsForReview(status, owner, page, signal, pageSize),
     // Keep the current page on screen while the next one loads
     placeholderData: keepPreviousData,
   })
@@ -54,6 +56,8 @@ export function useBankReview(owner: BankAccountOwner) {
     },
     page,
     setPage,
+    pageSize,
+    setPageSize: (size: number) => {setPageSize(size);setPage(1)},
     verify: (id: string) => reload(verifyBankAccount(id)),
     reject: (id: string, reason: string) =>
       reload(rejectBankAccount(id, reason)),

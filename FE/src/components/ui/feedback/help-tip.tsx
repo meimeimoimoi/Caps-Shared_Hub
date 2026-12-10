@@ -76,6 +76,8 @@ export function HelpTip({ label, children, className = '' }: HelpTipProps) {
       if (!details.open) return
       if (e instanceof KeyboardEvent) {
         if (e.key !== 'Escape') return
+        e.preventDefault()
+        e.stopPropagation()
         details.open = false
         details.querySelector('summary')?.focus()
         return
@@ -97,6 +99,7 @@ export function HelpTip({ label, children, className = '' }: HelpTipProps) {
 
   return (
     <details
+      data-help-tip
       ref={ref}
       onToggle={togglePanel}
       className={`group relative shrink-0 ${className}`}

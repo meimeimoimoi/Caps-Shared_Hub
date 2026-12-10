@@ -122,9 +122,13 @@ function disputeOf(dispute?: DisputeDto | null): ReviewCase['dispute'] {
       new Date(dispute.decideBy).getTime() < Date.now(),
     decideBy: dispute.decideBy,
     statementDueBy: dispute.statementDueBy,
+    expertStatement: dispute.expertStatement,
+    expertStatementAt: dispute.expertStatementAt,
     extended: dispute.extended,
     decision:
-      dispute.status === 'RESOLVED' && dispute.closedAt
+      dispute.status === 'RESOLVED' &&
+      dispute.closedAt &&
+      dispute.refundPct != null
         ? {
             outcome: outcomeOf(dispute.refundPct),
             reason: dispute.resolutionNote ?? '',
@@ -182,7 +186,7 @@ export function toReviewCase(
     },
     due: {
       payment:
-        d.status === 'AWAITING_PAYMENT'
+        ['AWAITING_PAYMENT', 'CANCELLED_UNPAID'].includes(d.status)
           ? (d.paymentDeadline ?? undefined)
           : undefined,
       response:

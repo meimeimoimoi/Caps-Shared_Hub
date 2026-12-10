@@ -1,8 +1,8 @@
 import type { MouseEvent } from 'react'
 
 /** Row activation must not steal nested controls, modified clicks or text selection. */
-export function activateTableRow(
-  event: MouseEvent<HTMLTableRowElement>,
+export function activateTableRow<T extends HTMLElement>(
+  event: MouseEvent<T>,
   activate: () => void
 ) {
   if (

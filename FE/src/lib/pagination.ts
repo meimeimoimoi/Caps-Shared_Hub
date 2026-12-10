@@ -1,3 +1,6 @@
+export const DEFAULT_PAGE_SIZE = 5
+export const PAGE_SIZE_OPTIONS = [5, 10, 20, 50] as const
+
 export interface Paged<T> {
   rows: T[]
   total: number
@@ -11,8 +14,8 @@ export interface Paged<T> {
 }
 
 /** Local pagination; page indices start at zero. Clamp after data changes. */
-export function paginate<T>(all: T[], page: number, size = 10): Paged<T> {
-  const pageSize = Number.isFinite(size) ? Math.max(1, Math.trunc(size)) : 10
+export function paginate<T>(all: T[], page: number, size = DEFAULT_PAGE_SIZE): Paged<T> {
+  const pageSize = Number.isFinite(size) ? Math.max(1, Math.trunc(size)) : DEFAULT_PAGE_SIZE
   const pageCount = Math.max(1, Math.ceil(all.length / pageSize))
   const pageIndex = Math.min(pageCount - 1, Math.max(0, Number.isFinite(page) ? Math.trunc(page) : 0))
   const rows = all.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize)

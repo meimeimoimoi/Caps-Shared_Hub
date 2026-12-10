@@ -39,6 +39,7 @@ const i18n = { t: (key) => `t:${key}` }
 function billing(relative, api) {
   return load(relative, {
     '@/lib/api-client': { api, ApiError },
+    '@/lib/pagination': load('lib/pagination.ts', {}),
     '@/lib/i18n': { i18n },
     '@/lib/expert-data-source': { isExpertDemo: false },
     '../constants': { MAX_ACCOUNTS: 5 },
@@ -155,11 +156,11 @@ test('payouts send the status filter only when one is chosen', async () => {
     maxAmount: undefined,
   }
   assert.deepEqual(params, [
-    { status: undefined, page: 1, pageSize: 20, ...none },
+    { status: undefined, page: 1, pageSize: 5, ...none },
     {
       status: 'PENDING',
       page: 2,
-      pageSize: 20,
+      pageSize: 5,
       ...none,
       sortBy: 'amount',
       sortDescending: false,
@@ -230,7 +231,7 @@ test('bank review lists by status and posts verify and reject with the reason', 
     [
       'get',
       '/api/v1/admin/billing/bank-accounts',
-      { status: 'UNVERIFIED', owner: 'CLIENT', page: 1, pageSize: 20 },
+      { status: 'UNVERIFIED', owner: 'CLIENT', page: 1, pageSize: 5 },
     ],
     ['post', '/api/v1/admin/billing/bank-accounts/a%2F1/verify', undefined],
     [
@@ -288,4 +289,20 @@ test('bank review errors become staff messages', async () => {
   await assert.rejects(verifyBankAccount('a'), {
     message: 't:bankReview.errors.selfReview',
   })
+})
+
+test('payout and bank review page-size choices reach the server', async () => {
+  const requests = []
+  const api = { get: async (url, options) => {
+    requests.push(options.params)
+    return { data: { items: [], total: 0 } }
+  } }
+  const { getPayouts } = billing('features/disputes-escrow/api/payoutsApi.ts', api)
+  const { getBankAccountsForReview } = billing('features/disputes-escrow/api/bankReviewApi.ts', api)
+  await getPayouts({status:null}, 2, undefined, 10)
+  await getBankAccountsForReview(null, 'CLIENT', 3, undefined, 50)
+  assert.equal(requests[0].pageSize, 10)
+  assert.equal(requests[0].page, 2)
+  assert.equal(requests[1].pageSize, 50)
+  assert.equal(requests[1].page, 3)
 })

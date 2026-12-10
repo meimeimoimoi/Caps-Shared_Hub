@@ -1,6 +1,8 @@
+import { KNOWLEDGE_WORKSPACE_CLASS } from '../../features/knowledgeAdmin-review-approval/constants'
+import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { useCallback, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { Plus, RotateCcw, Trash2, ArrowLeft, Save } from 'lucide-react'
 import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
 import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
@@ -27,9 +29,9 @@ const DOC_TYPES = [
 ]
 
 const areaCls =
-  'border-border-control rounded-control shadow-control bg-paper w-full resize-y border px-3 py-2 text-base font-normal'
+  'bg-sunken text-fg-strong focus:bg-paper focus:border-border w-full min-w-0 resize-y rounded-lg border border-transparent px-3 py-3 text-sm leading-relaxed font-normal shadow-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg-muted/20'
 const inputCls =
-  'border-border-control rounded-control shadow-control bg-paper h-control w-full border px-3 text-base font-normal'
+  'bg-sunken text-fg-strong focus:bg-paper focus:border-border h-11 w-full min-w-0 rounded-lg border border-transparent px-3 text-sm font-normal shadow-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg-muted/20'
 
 /** Textareas keep what the admin typed; lists are rebuilt only on save */
 interface GroupDraft {
@@ -57,6 +59,7 @@ export default function KnowledgeCrawlKeywordsPage() {
   return (
     <KnowledgeLayout
       {...nav}
+      className={KNOWLEDGE_WORKSPACE_CLASS}
       section="sources"
       breadcrumb={
         <>
@@ -81,12 +84,27 @@ export default function KnowledgeCrawlKeywordsPage() {
           onSave={keywords.save}
           onReset={() => keywords.reset().then(() => setResets((n) => n + 1))}
         />
+      ) : keywords.isLoading ? (
+        <p role="status" className="paper p-6 text-sm">
+          Đang tải bộ từ khóa…
+        </p>
       ) : (
-        <h1 className="text-h1-tool">
-          {keywords.isLoading
-            ? 'Đang tải…'
-            : (keywords.error?.message ?? 'Không đọc được bộ từ khoá')}
-        </h1>
+        <EmptyState
+          title="Không tải được bộ từ khóa"
+          actions={
+            <button
+              type="button"
+              onClick={() => keywords.refetch()}
+              className="btn btn-secondary"
+            >
+              Thử lại
+            </button>
+          }
+        >
+          <p role="alert">
+            {keywords.error?.message ?? 'Bộ từ khóa hiện chưa khả dụng.'}
+          </p>
+        </EmptyState>
       )}
     </KnowledgeLayout>
   )
@@ -150,19 +168,35 @@ function Editor({
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <Link
+        to="/knowledge/sources"
+        className="text-fg-muted hover:text-fg-strong mb-3 inline-flex min-h-11 items-center gap-2 text-sm no-underline"
+      >
+        <ArrowLeft size={16} aria-hidden="true" /> Về nguồn thu thập
+      </Link>
+      <header className="border-border-subtle flex flex-wrap items-center justify-between gap-4 border-b pb-5">
         <div className="flex items-center gap-2">
-          <h1 className="text-h1">Bộ từ khoá</h1>
+          <h1 className="text-fg-strong font-sans text-2xl leading-tight font-semibold sm:text-[28px]">
+            Bộ từ khóa
+          </h1>
           <HelpTip label="Về Bộ từ khoá">
             Mỗi từ khoá được gửi lên ô tìm kiếm của từng nguồn; chỉ giữ văn bản
             có tên chứa nguyên cụm từ khoá hoặc alias của nhóm. Lượt thu thập
             đang chạy giữ bộ cũ, lần chạy sau dùng bộ mới.
           </HelpTip>
         </div>
-        <p className="text-fg-strong num">{searchCount} lượt tìm</p>
-      </div>
+        <span
+          className="bg-sunken text-fg-muted num rounded-lg px-3 py-1.5 text-xs font-medium"
+          aria-live="polite"
+        >
+          {searchCount} lượt tìm
+        </span>
+      </header>
 
-      <section className="paper mt-8 p-5" aria-labelledby="kw-types">
+      <section
+        className="paper mt-5 p-5 shadow-none"
+        aria-labelledby="kw-types"
+      >
         <TypePicker
           id="kw-types"
           legend="Loại văn bản mặc định"
@@ -173,14 +207,26 @@ function Editor({
         />
       </section>
 
-      <div className="mt-6 space-y-6">
+      <div className="mt-5 space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-fg-strong text-lg font-semibold">Nhóm từ khóa</h2>
+          <span className="bg-sunken text-fg-muted num rounded px-2 py-1 text-xs">
+            {groups.filter((group) => group.enabled).length}/{groups.length}{' '}
+            nhóm đang bật
+          </span>
+        </div>
+        {groups.length === 0 && (
+          <div className="paper text-fg-muted p-5 text-sm">
+            Chưa có nhóm từ khóa. Chọn “Thêm nhóm” để cấu hình.
+          </div>
+        )}
         {groups.map((g) => (
           <section
             key={g.key}
-            className="paper p-5"
+            className="paper p-5 shadow-none"
             aria-label={`Nhóm ${g.name || 'mới'}`}
           >
-            <div className="flex flex-wrap items-end gap-4">
+            <div className="border-border-subtle flex flex-wrap items-end gap-3 border-b pb-4">
               <Field
                 id={`kw-name-${g.key}`}
                 label="Tên nhóm"
@@ -190,15 +236,15 @@ function Editor({
                   id={`kw-name-${g.key}`}
                   value={g.name}
                   onChange={(e) => update(g.key, { name: e.target.value })}
-                  className={`${inputCls} max-w-60`}
+                  className={`${inputCls} sm:w-60`}
                 />
               </Field>
-              <label className="h-control flex cursor-pointer items-center gap-2 text-sm font-semibold">
+              <label className="bg-sunken flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-medium">
                 <input
                   type="checkbox"
                   checked={g.enabled}
                   onChange={(e) => update(g.key, { enabled: e.target.checked })}
-                  className="accent-ink size-4"
+                  className="accent-accent size-4"
                 />
                 Đang bật
               </label>
@@ -207,7 +253,8 @@ function Editor({
                 onClick={() =>
                   setGroups((gs) => gs.filter((x) => x.key !== g.key))
                 }
-                className="btn btn-press btn-ghost ml-auto"
+                aria-label={`Xóa nhóm ${g.name || 'mới'}`}
+                className="btn btn-press btn-ghost text-fg-muted hover:text-danger hover:bg-danger-soft ml-auto h-10! rounded-lg text-sm"
               >
                 <Trash2 size={16} aria-hidden="true" />
                 Xoá nhóm
@@ -221,7 +268,7 @@ function Editor({
               >
                 <textarea
                   id={`kw-terms-${g.key}`}
-                  rows={6}
+                  rows={4}
                   value={g.terms}
                   onChange={(e) => update(g.key, { terms: e.target.value })}
                   className={areaCls}
@@ -234,7 +281,7 @@ function Editor({
               >
                 <textarea
                   id={`kw-aliases-${g.key}`}
-                  rows={6}
+                  rows={4}
                   value={g.aliases}
                   onChange={(e) => update(g.key, { aliases: e.target.value })}
                   className={areaCls}
@@ -247,7 +294,7 @@ function Editor({
               >
                 <textarea
                   id={`kw-require-${g.key}`}
-                  rows={6}
+                  rows={4}
                   value={g.requireAny}
                   onChange={(e) =>
                     update(g.key, { requireAny: e.target.value })
@@ -256,7 +303,7 @@ function Editor({
                 />
               </Field>
             </div>
-            <div className="mt-4">
+            <div className="border-border-subtle mt-4 border-t pt-4">
               <TypePicker
                 id={`kw-group-types-${g.key}`}
                 legend="Loại văn bản riêng"
@@ -284,14 +331,14 @@ function Editor({
               },
             ])
           }
-          className="btn btn-press btn-secondary"
+          className="btn btn-press btn-secondary h-10! rounded-lg text-sm shadow-none"
         >
           <Plus size={16} aria-hidden="true" />
           Thêm nhóm
         </button>
       </div>
 
-      <section className="paper mt-6 p-5">
+      <section className="paper mt-5 p-5 shadow-none">
         <Field
           id="kw-seeds"
           label="Số hiệu lấy chắc chắn"
@@ -299,15 +346,15 @@ function Editor({
         >
           <textarea
             id="kw-seeds"
-            rows={8}
+            rows={4}
             value={seeds}
             onChange={(e) => setSeeds(e.target.value)}
-            className={`${areaCls} max-w-md`}
+            className={`${areaCls} max-w-2xl`}
           />
         </Field>
       </section>
 
-      <div className="decision-bar mt-8 justify-end">
+      <div className="decision-bar border-border-subtle mt-5 flex-wrap justify-end gap-3! rounded-xl border p-3! shadow-none sm:p-4! [&_.btn]:h-10! [&_.btn]:rounded-lg [&_.btn]:text-sm [&_.btn]:shadow-none!">
         {error && (
           <p role="alert" className="text-danger mr-auto text-sm">
             {error}
@@ -317,7 +364,7 @@ function Editor({
           type="button"
           disabled={busy}
           onClick={() => setConfirmReset(true)}
-          className="btn btn-press btn-ghost"
+          className="btn btn-press btn-ghost text-fg-muted mr-auto"
         >
           <RotateCcw size={16} aria-hidden="true" />
           Khôi phục mặc định
@@ -334,7 +381,8 @@ function Editor({
           onClick={save}
           className="btn btn-press btn-primary"
         >
-          {busy ? 'Đang lưu…' : 'Lưu bộ từ khoá'}
+          <Save size={16} aria-hidden="true" />
+          {busy ? 'Đang lưu…' : 'Lưu bộ từ khóa'}
         </button>
       </div>
       {confirmReset && (
@@ -360,7 +408,7 @@ function Field({
   children: ReactNode
 }) {
   return (
-    <div className="flex flex-col gap-1.5 text-sm font-semibold">
+    <div className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
       <div className="flex items-center gap-1.5">
         <label htmlFor={id}>{label}</label>
         <HelpTip label={`Giải thích: ${label}`}>{help}</HelpTip>
@@ -394,9 +442,12 @@ function TypePicker({
         </span>
         <HelpTip label={`Giải thích: ${legend}`}>{help}</HelpTip>
       </div>
-      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+      <div className="mt-3 flex flex-wrap gap-2">
         {options.map((t) => (
-          <label key={t} className="flex cursor-pointer items-center gap-2">
+          <label
+            key={t}
+            className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm transition-colors ${value.includes(t) ? 'bg-accent-soft text-accent-text' : 'bg-sunken text-fg-muted hover:text-fg-strong'}`}
+          >
             <input
               type="checkbox"
               checked={value.includes(t)}
@@ -407,7 +458,7 @@ function TypePicker({
                     : value.filter((x) => x !== t)
                 )
               }
-              className="accent-ink size-4"
+              className="accent-accent size-4"
             />
             {t}
           </label>

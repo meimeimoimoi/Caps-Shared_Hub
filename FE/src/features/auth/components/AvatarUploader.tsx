@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Camera, Check } from 'lucide-react'
+import { Camera, Check, LoaderCircle } from 'lucide-react'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { authApi } from '../api/authApi'
 
@@ -9,14 +9,15 @@ const MAX_BYTES = 2 * 1024 * 1024
 
 interface AvatarUploaderProps {
   name: string
+  client?: boolean
   avatarUrl?: string
-  /** URL ảnh mới sau khi tải lên; null = đã gỡ ảnh */
+  /** Uploaded avatar URL; null removes the picture. */
   onChange: (avatarUrl: string | null) => void
   /** Who the account is (name, email, role), shown between the picture and its buttons */
   children?: ReactNode
 }
 
-/** Chữ viết tắt: 2 chữ đầu của tên, cùng cách tính với AppAccountMenu */
+/** Use the first two name parts, matching AppAccountMenu. */
 const initialsOf = (name: string) =>
   name
     .trim()
@@ -26,12 +27,13 @@ const initialsOf = (name: string) =>
     .join('')
     .toUpperCase()
 
-/* Ảnh đại diện + nút đổi/gỡ; kiểm tra định dạng và dung lượng trước khi tải lên */
+/* Validate avatar type and size before uploading or removing it. */
 export function AvatarUploader({
   name,
   avatarUrl,
   onChange,
   children,
+  client = false,
 }: AvatarUploaderProps) {
   const { t } = useTranslation('auth')
   const input = useRef<HTMLInputElement>(null)
@@ -61,7 +63,7 @@ export function AvatarUploader({
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-4">
+      <div className={client ? "grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-4 sm:flex sm:flex-wrap" : "flex flex-wrap items-center gap-4"}>
         {avatarUrl ? (
           <img
             src={avatarUrl}
@@ -78,7 +80,7 @@ export function AvatarUploader({
         )}
         <div className="min-w-0 flex-1">{children}</div>
         {/* Picture actions at the right edge; the accepted formats sit in the HelpTip */}
-        <div className="flex items-center gap-1.5">
+        <div className={client ? "col-span-2 flex items-center justify-end gap-1.5 sm:col-auto" : "flex items-center gap-1.5"}>
           {avatarUrl && (
             <button
               type="button"
@@ -98,10 +100,10 @@ export function AvatarUploader({
             type="button"
             disabled={busy}
             onClick={() => input.current?.click()}
-            className="btn btn-press btn-secondary h-9 px-3 text-sm"
+            className={`btn btn-press btn-secondary h-9 px-3 text-sm ${client ? 'min-w-36' : ''}`}
           >
-            <Camera size={16} aria-hidden="true" />
-            {busy
+            {busy && client ? <LoaderCircle size={16} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <Camera size={16} aria-hidden="true" />}
+            {busy && !client
               ? t('avatar.uploading')
               : avatarUrl
                 ? t('avatar.change')
@@ -133,7 +135,7 @@ export function AvatarUploader({
         aria-hidden="true"
         onChange={(e) => {
           pick(e.target.files?.[0])
-          e.target.value = '' // cho phép chọn lại cùng file
+          e.target.value = '' // Allow selecting the same file again.
         }}
       />
     </div>

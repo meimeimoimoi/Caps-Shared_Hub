@@ -1,5 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
+import { Pagination } from '@/components/ui/navigation/pagination'
+import { PAGE_SIZE_OPTIONS } from '@/lib/pagination'
+import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { useFormatters } from '@/hooks/useFormatters'
 import { caseCode } from '@/features/review-case/mapper'
 import { useBankAccounts } from '@/features/bank-accounts/hooks/useBankAccounts'
@@ -83,17 +86,18 @@ export function CaseRefundStatus({ caseId }: { caseId: string }) {
 export function MyRefundsSection() {
   const { t } = useTranslation('reviewCase')
   const format = useFormatters()
-  const { data } = useMyPayouts()
+  const { data, isLoading, error, page, setPage, pageSize, setPageSize } = useMyPayouts()
   const stage = useRefundStage()
   const items = data?.items ?? []
-  if (items.length === 0) return null
 
   return (
-    <section aria-labelledby="w-refunds" className="mt-10">
-      <h2 id="w-refunds" className="text-h2">
+    <section aria-labelledby="w-refunds" className="space-y-6">
+      <div>
+      <h2 id="w-refunds" className="text-fg-strong font-sans text-lg font-semibold">
         {t('wallet.refunds.title')}
       </h2>
-      <ul className="paper divide-border-subtle mt-4 divide-y">
+      <ul className="border-border-subtle bg-paper divide-border-subtle mt-3 divide-y rounded-t-xl border">
+        {items.length === 0 && <li><EmptyState tone={error ? 'error' : 'empty'} title={isLoading ? t('live.loading') : error ? t('errors.failed') : t('wallet.refunds.empty')} /></li>}
         {items.map((p) => {
           const s = stage(p)
           return (
@@ -121,6 +125,9 @@ export function MyRefundsSection() {
           )
         })}
       </ul>
+      {(!data || data.total === 0) && <div className="border-border-subtle rounded-b-xl border-b" />}
+      {data && data.total > 0 && <div className="shared-table-footer rounded-b-xl border border-t-0 border-border-subtle bg-paper"><Pagination page={page} pageSize={pageSize} total={data.total} onPageChange={setPage} onPageSizeChange={setPageSize} pageSizeOptions={PAGE_SIZE_OPTIONS} label={t('wallet.refunds.title')} /></div>}
+      </div>
       {/* Where the refunds go; the section is the experts' one, so it takes the expert theme without its layout */}
       <div className="expert-portal !block !min-h-0 !bg-transparent">
         <BankAccountsSection ownerKind="CLIENT" />

@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination'
 import { useSortState } from '@/hooks/useTableSort'
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
@@ -12,7 +13,7 @@ import {
 } from '../api/reviewQueueApi'
 import { QUEUE_TABS, type QueueTab } from '../constants'
 
-const PAGE_SIZE = 10
+const PAGE_SIZE = DEFAULT_PAGE_SIZE
 const statusesOf = (tab: QueueTab) =>
   QUEUE_TABS.find((t) => t.key === tab)?.statuses ?? []
 

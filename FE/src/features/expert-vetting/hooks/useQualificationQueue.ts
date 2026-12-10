@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination'
 import { useSortState } from '@/hooks/useTableSort'
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
@@ -17,7 +18,7 @@ import {
 } from '../constants'
 import type { QualificationScope, QualificationStatus } from '../types'
 
-const PAGE_SIZE = 10
+const PAGE_SIZE = DEFAULT_PAGE_SIZE
 
 export const tabsOf = (scope: QualificationScope) =>
   scope === 'review' ? QUALIFICATION_TABS : APPROVAL_TABS

@@ -1,9 +1,10 @@
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination'
 import { api, ApiError } from '@/lib/api-client'
 import { i18n } from '@/lib/i18n'
 import { isExpertDemo } from '@/lib/expert-data-source'
 
 const BASE = '/api/v1/admin/billing/payouts'
-export const PAYOUT_PAGE_SIZE = 20
+export const PAYOUT_PAGE_SIZE = DEFAULT_PAGE_SIZE
 
 interface Envelope<T> {
   success: boolean
@@ -98,18 +99,19 @@ const nextDay = (day: string) => {
 export async function getPayouts(
   filters: PayoutFilters,
   page: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  pageSize = PAYOUT_PAGE_SIZE
 ): Promise<PayoutPage> {
   // Demo escrows carry their own payout state, so the demo has no separate payout list
   if (isExpertDemo)
-    return { items: [], page, pageSize: PAYOUT_PAGE_SIZE, total: 0 }
+    return { items: [], page, pageSize, total: 0 }
   const res = await api.get<Envelope<PayoutPage>>(BASE, {
     params: {
       sortBy: filters.sortBy,
       sortDescending: filters.sortDescending,
       status: filters.status ?? undefined,
       page,
-      pageSize: PAYOUT_PAGE_SIZE,
+      pageSize,
       recipientUserId: filters.recipientUserId || undefined,
       from: filters.fromDay ? dayStart(filters.fromDay) : undefined,
       to: filters.toDay ? dayStart(nextDay(filters.toDay)) : undefined,

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { Modal } from '@/components/ui/feedback/modal'
-import { CustomSelect } from '@/components/ui/forms/custom-select'
+import { ListFilter } from '@/components/ui/forms/list-toolbar'
 import { LoadError } from '@/components/ui/feedback/load-error'
 import { adminKeys } from '../api/queryKeys'
 import {
@@ -73,7 +73,7 @@ export function PlatformFeeHistory({
         </p>
       ) : (
         <>
-          <CustomSelect
+          <ListFilter
             className="mb-4 grid max-w-xs gap-2 text-sm font-semibold"
             label={t('admin:platformFees.history.filterLabel')}
             value={filter}

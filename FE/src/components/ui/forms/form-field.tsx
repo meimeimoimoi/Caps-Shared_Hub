@@ -12,6 +12,7 @@ export interface FormFieldProps {
   error?: string
   errorId?: string
   htmlFor?: string
+  required?: boolean
 }
 
 export function FormField({
@@ -22,6 +23,7 @@ export function FormField({
   error,
   errorId,
   htmlFor,
+  required = false,
 }: FormFieldProps) {
   const { t } = useTranslation('common')
   return (
@@ -42,7 +44,7 @@ export function FormField({
             !htmlFor && 'flex-1'
           )}
         >
-          <span>{label}</span>
+          <span>{label}{required && <span className="text-danger ml-1" aria-hidden="true">*</span>}</span>
           {!htmlFor && children}
         </label>
         {help && (

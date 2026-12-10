@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination'
 import type {
   AmendmentNode,
   LegalSource,
@@ -57,7 +58,8 @@ export function demoPage(filter: LegalSourceFilter): LegalSourcePage {
         s.title.toLowerCase().includes(q)) &&
       (!filter.docType || s.docType === filter.docType)
   )
-  return { items, page: 1, pageSize: 20, total: items.length }
+  const pageSize = filter.pageSize ?? DEFAULT_PAGE_SIZE
+  return {items:items.slice((filter.page-1)*pageSize,filter.page*pageSize),page:filter.page,pageSize,total:items.length}
 }
 
 export function demoTree(id: string): AmendmentNode {

@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination'
 import { useDraftPresentation } from '@/features/drafting/hooks/useDraftPresentation'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
@@ -14,7 +15,6 @@ import {
   ReadinessBadge,
 } from '@/features/drafting/components/DraftUi'
 
-const PAGE_SIZE = 6
 
 export default function DraftHistoryPage() {
   const display = useDraftPresentation()
@@ -27,8 +27,9 @@ export default function DraftHistoryPage() {
   const query = useHistory(workspaceId)
   const workspace = useWorkspace(workspaceId)
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const total = query.data?.length ?? 0
-  const current = Math.min(page, Math.max(1, Math.ceil(total / PAGE_SIZE)))
+  const current = Math.min(page, Math.max(1, Math.ceil(total / pageSize)))
   // The list comes newest first, so its first entry is the latest draft
   const latestId = query.data?.[0]?.id
   return (
@@ -82,7 +83,7 @@ export default function DraftHistoryPage() {
           </div>
           <ol>
             {query.data
-              .slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
+              .slice((current - 1) * pageSize, current * pageSize)
               .map((draft) => {
                 const href = `/drafts/${workspaceId}/versions/${draft.id}`
                 const latest = draft.id === latestId
@@ -177,13 +178,14 @@ export default function DraftHistoryPage() {
                 )
               })}
           </ol>
-          {total > PAGE_SIZE && (
+          {total > 0 && (
             <div className="border-border-subtle border-t px-5">
               <Pagination
                 page={current}
-                pageSize={PAGE_SIZE}
+                pageSize={pageSize}
                 total={total}
                 onPageChange={setPage}
+                onPageSizeChange={(size) => {setPageSize(size);setPage(1)}}
               />
             </div>
           )}

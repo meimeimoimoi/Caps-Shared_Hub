@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { creditsKeys, getTopupStatus } from '../api/creditsApi'
 import type { Topup } from '../types'
 
-/** Asks billing every 3 s while the payment link can still be paid; a confirmed top-up refreshes the wallet */
+/** Keep checking a pending payment while visible, including a transfer confirmed after link expiry. */
 export function useTopupStatus(topup: Topup | null) {
   const qc = useQueryClient()
   const query = useQuery({
@@ -11,11 +11,7 @@ export function useTopupStatus(topup: Topup | null) {
     queryFn: ({ signal }) => getTopupStatus(topup!.paymentId, signal),
     enabled: Boolean(topup),
     refetchInterval: (q) =>
-      topup &&
-      (q.state.data?.status ?? 'PENDING') === 'PENDING' &&
-      Date.parse(topup.expiresAt) > Date.now()
-        ? 3000
-        : false,
+      topup && (q.state.data?.status ?? 'PENDING') === 'PENDING' ? 3000 : false,
   })
   const status = query.data?.status
   useEffect(() => {

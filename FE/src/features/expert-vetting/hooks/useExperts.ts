@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination'
 import { useTableSort } from '@/hooks/useTableSort'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -20,7 +21,7 @@ export function useExperts() {
   const [params] = useSearchParams()
   const [query, setQueryState] = useState(params.get('q') ?? '')
   const [page, setPage] = useState(0)
-  const [pageSize, setPageSize] = useState(10)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
 
   const qc = useQueryClient()
   const fieldLabel = useFieldLabel()

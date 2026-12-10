@@ -19,11 +19,9 @@ import { useTranslation } from 'react-i18next'
 import { formatDateTime } from '@/lib/utils'
 import { formatVnd } from '@/lib/format-money'
 import { Button } from '@/components/ui/actions/button'
-import { CustomSelect } from '@/components/ui/forms/custom-select'
-import { Combobox } from '@/components/ui/forms/combobox'
+import { ListFilter, ListCombobox, ListDateFilter, ListFilterInput } from '@/components/ui/forms/list-toolbar'
 import { DatePicker } from '@/components/ui/forms/date-picker'
 import { Modal } from '@/components/ui/feedback/modal'
-import { formControlClassName } from '@/components/ui/forms/form-control'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
 import { Toast } from '@/components/ui/feedback/toast'
@@ -34,7 +32,6 @@ import {
 import { Pagination } from '@/components/ui/navigation/pagination'
 import {
   downloadPaidPayoutsCsv,
-  PAYOUT_PAGE_SIZE,
   type Payout,
   type PayoutStatus,
 } from '../api/payoutsApi'
@@ -690,7 +687,7 @@ export function PayoutsTable({
       {banner()}
       {/* Filters in two rows: what and whom, then the ranges as paired fields */}
       <div className="border-border-subtle mt-4 grid gap-x-4 gap-y-3 border-t pt-4 sm:grid-cols-2 lg:grid-cols-[14rem_14rem_minmax(0,1fr)]">
-        <CustomSelect
+        <ListFilter
           label={t('payouts.filter')}
           value={payouts.filters.status ?? ''}
           onChange={(value) => payouts.setFilters({ status: value || null })}
@@ -699,10 +696,8 @@ export function PayoutsTable({
             ...STATUSES.map((s) => ({ value: s, label: statusLabel(s) })),
           ]}
           className={`${filterCls} [&>span]:sr-only`}
-          triggerClassName="!h-11 !w-full"
-          floating
         />
-        <CustomSelect
+        <ListFilter
           label={t('payouts.filters.kind')}
           value={payouts.filters.payoutType ?? ''}
           onChange={(value) =>
@@ -717,8 +712,6 @@ export function PayoutsTable({
             { value: 'USER_REFUND', label: t('payouts.kind.clientRefund') },
           ]}
           className={`${filterCls} [&>span]:sr-only`}
-          triggerClassName="!h-11 !w-full"
-          floating
         />
         {/* Only people the table holds orders for, those still waiting first; experts by name, clients by
             their account holder */}
@@ -726,7 +719,7 @@ export function PayoutsTable({
             the table filters once a person is picked, and clearing the box shows everyone again */}
         <label className={`${filterCls} sm:col-span-2 lg:col-span-1`}>
           <span className="sr-only">{t('payouts.filters.recipient')}</span>
-          <Combobox
+          <ListCombobox
             value={recipientText ?? recipientLabel}
             options={recipientOptions.map((o) => o.label)}
             placeholder={t('payouts.filters.searchRecipient')}
@@ -757,7 +750,7 @@ export function PayoutsTable({
               {t('payouts.filters.created')}
             </legend>
             <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 [&_button]:whitespace-nowrap">
-              <DatePicker
+              <ListDateFilter
                 id="payouts-from"
                 name="payoutsFrom"
                 errorId="payouts-from-error"
@@ -770,7 +763,7 @@ export function PayoutsTable({
               <span aria-hidden="true" className="text-fg-muted">
                 –
               </span>
-              <DatePicker
+              <ListDateFilter
                 id="payouts-to"
                 name="payoutsTo"
                 errorId="payouts-to-error"
@@ -799,7 +792,7 @@ export function PayoutsTable({
                     </span>
                   )}
                   <div className="relative">
-                    <input
+                    <ListFilterInput
                       type="number"
                       inputMode="numeric"
                       min={0}
@@ -818,7 +811,7 @@ export function PayoutsTable({
                             : undefined,
                         })
                       }
-                      className={`${formControlClassName} num [appearance:textfield] pr-7 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
+                      className={`num [appearance:textfield] pr-7 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
                     />
                     <span
                       aria-hidden="true"
@@ -985,9 +978,10 @@ export function PayoutsTable({
         {total > 0 && (
           <Pagination
             page={payouts.page}
-            pageSize={PAYOUT_PAGE_SIZE}
+            pageSize={payouts.pageSize}
             total={total}
             onPageChange={payouts.setPage}
+            onPageSizeChange={payouts.setPageSize}
             label={t('payouts.title')}
           />
         )}

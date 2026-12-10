@@ -1,4 +1,107 @@
 {
+  "expertDetail": {
+    "closed": {
+      "title": "Case closed",
+      "help": "Amounts are actual settlement values, not confirmation of a bank transfer. Unpaid cases have no fee to allocate. Client non-response follows the agreed settlement terms, not an assumed full refund.",
+      "noPayment": "No payment made",
+      "violationTitle": "Violation from this closure",
+      "violationHelp": "Withdrawal after acceptance: 2 points; no delivery by automatic termination: 3 points. Other closure reasons add no points for this closure. These are not the current 90-day total or exemption outcomes; prior late-delivery violations are separate.",
+      "points_one": "+{{count}} violation point",
+      "points_other": "+{{count}} violation points",
+      "noViolation": "No violation from this closure",
+      "reasonDetails": "Reason submitted by the Expert",
+      "reasons": {
+        "withdrawnExpert": "You withdrew after accepting the case",
+        "full": "Request closed because the Expert reached capacity",
+        "suspended": "Request closed because the service is no longer accepting cases",
+        "declined": "The Expert declined before acceptance",
+        "timeout": "Request closed because the Expert did not respond on time",
+        "withdrawnClient": "The client withdrew the request",
+        "unpaid": "Request cancelled because the payment window expired",
+        "undelivered": "Case terminated because the Expert did not deliver within the permitted window",
+        "noResponse": "Case terminated because the client did not provide information on time"
+      }
+    },
+    "completed": {
+      "title": "Case completed",
+      "help": "The expert amount is the actual case settlement, not confirmation of a bank transfer. Late-delivery refunds and fee allocation follow the agreed case terms.",
+      "autoAccepted": "The system automatically accepted the delivery after the client response window ended.",
+      "clientAccepted": "The client accepted the delivered result.",
+      "resultUnknown": "Result data not yet available",
+      "fullResult": "View the full conclusion and citations",
+      "history": "Information requests, extensions and revisions"
+    },
+    "resolved": {
+      "help": "Amounts come from the actual settlement, not confirmation of a bank transfer. A late-delivery refund may still apply when the complaint is rejected.",
+      "pendingDecision": "Loading the decision; insufficient data to determine the outcome.",
+      "clientRefund": "Refund to client",
+      "violationTitle": "Violation under this decision",
+      "violationHelp": "An upheld complaint records 2 violation points; a rejected complaint adds none for this complaint. This is the decision rule, not the current 90-day total or any exemption outcome. Earlier late-delivery violations, if any, are counted separately.",
+      "violationRecorded": "+2 violation points",
+      "noViolation": "No violation from this complaint",
+      "violationUnknown": "Decision data not yet available",
+      "decidedAt": "Decided at {{at}}",
+      "archiveTitle": "Dispute record and evidence"
+    },
+    "dispute": {
+      "noStatement": "No statement was submitted.",
+      "evidenceTitle": "Additional evidence",
+      "complaintTitle": "View the client complaint",
+      "statementHelp": "You can submit one statement before the displayed deadline. It cannot be edited or resubmitted. The dispute team considers statements and evidence; if you miss the deadline, it reviews the existing record.",
+      "evidenceHelp": "Statements and evidence files are submitted separately. Evidence normally closes at the statement deadline. A review extension allows evidence until the new decision deadline, but does not extend the statement window. Existing files remain viewable and downloadable after the deadline.",
+      "nextStatement": "Read the complaint, submit your statement before the deadline, and add supporting files below.",
+      "nextEvidence": "Await the decision. You can still add evidence files within the permitted window.",
+      "nextWait": "Await the decision. Statement and evidence submission windows have closed; submitted content remains available.",
+      "sentBadge": "Submitted",
+      "requiredBadge": "Statement needed",
+      "closedBadge": "Deadline passed",
+      "sendOnce": "You can submit a statement only once. Check it before sending.",
+      "statementLabel": "Statement content",
+      "statementPlaceholder": "Address each complaint, explain your grounds and identify the relevant evidence files…",
+      "statementSent": "Statement submitted. Await the decision and add evidence if the window is still open.",
+      "sentAt": "Sent at {{at}}",
+      "evidenceDue": "Evidence deadline",
+      "evidenceEnded": "Evidence submission closed",
+      "noEvidence": "No additional evidence files yet.",
+      "waitDecision": "The dispute team aims to decide by {{at}}. Shared Hub continues to hold the fee; automatic acceptance is paused."
+    },
+    "information": {
+      "help": "Specify the missing documents and questions for the client. Each case permits up to 2 information requests. The server calculates the response deadline in working days when the request is sent; the exact deadline appears after creation. If the client does not respond on time, the case terminates and the fee follows the agreed terms.",
+      "responseWindow": "The client has {{days}} working days to respond",
+      "responseWindowUnknown": "Response deadline follows the case terms",
+      "paused": "Sending moves the case to Waiting for the client and pauses delivery. Once the client responds, the delivery deadline is extended by the exact time spent waiting.",
+      "placeholder": "List missing documents, points to clarify and specific actions required from the client…",
+      "sent": "Information request sent. The delivery deadline is paused while awaiting the client’s response.",
+      "requestedAt": "Sent at {{at}}"
+    },
+    "withdrawConfirm": {
+      "title": "Withdraw from this accepted case?",
+      "confirm": "Confirm withdrawal",
+      "back": "Continue review",
+      "closed": "The case closes because you withdrew after acceptance",
+      "refund": "Full fee refund to the client",
+      "expertEffect": "You receive no fee for this case and incur 2 violation points for withdrawing after acceptance.",
+      "help": "Shared Hub refunds the full held fee and releases your case slot. Confirming withdrawal does not mean funds have reached the client’s bank account. This violation counts as 2 points in a rolling 90-day window; the total may affect marketplace visibility and service operation under current rules.",
+      "placeholder": "Explain why you cannot continue reviewing this case…",
+      "success": "Withdrawal confirmed. The client receives a full refund; withdrawal after acceptance is recorded as a violation."
+    },
+    "declineConfirm": {
+      "title": "Decline this request?",
+      "confirm": "Confirm decline",
+      "back": "Keep request",
+      "closed": "The case closes as Declined",
+      "refund": "Full fee refund to the client",
+      "expertEffect": "You receive no fee for this case. Declining before acceptance does not record a violation.",
+      "help": "Shared Hub refunds the full held fee to the client. Confirming a decline does not mean funds have reached the client’s bank account. This action declines an unaccepted request; withdrawing from an accepted case has separate violation rules.",
+      "placeholder": "Explain why you cannot accept this review request…"
+    },
+    "fullRefund": "Complaint upheld: the client receives a full refund.",
+    "statement": "Settlement details and statement",
+    "complaint": "Complaint, statement and evidence",
+    "decisionDue": "Expected decision deadline",
+    "amountPending": "Settlement amount not yet available",
+    "files": "Case and delivery files"
+  },
   "pageTitle": "Review case",
   "retry": "Try again",
   "marketplace": "Expert marketplace",
@@ -48,6 +151,11 @@
     "TERMINATED": "Terminated"
   },
   "rail": {
+    "dispute": "Dispute review",
+    "title": "Case progress",
+    "viewDetails": "View current step details",
+    "done": "Completed",
+    "upcoming": "Upcoming",
     "accept": "Expert accepts",
     "payment": "Payment",
     "start": "Start",
@@ -56,6 +164,7 @@
   },
   "meta": {
     "expert": "Expert",
+    "expertUnavailable": "Information unavailable",
     "service": "Service",
     "fee": "Service fee",
     "requested": "Requested"
@@ -78,6 +187,11 @@
   },
   "panel": {
     "PENDING_EXPERT_RESPONSE": {
+      "viewRequest": "Review your submitted request",
+      "viewFiles": "Check case files",
+      "nextStep": "Wait for the expert to respond",
+      "paidNotice": "Not accepted or timed out: full fee refund",
+      "unpaidNotice": "Unpaid · No funds charged",
       "title": "Waiting for {{name}} to accept",
       "body": "The expert is reviewing the service scope, review package and timeline. You don't pay anything yet. Once the expert accepts, you have 24 hours to pay and hold the slot.",
       "due": "Expert response deadline",
@@ -161,6 +275,12 @@
       "warningRefund": "If you do not answer in time the case ends and you get only {{amount}} back."
     },
     "AWAITING_ACCEPTANCE": {
+      "dueAt": "Accept by {{at}}",
+      "reviewFirst": "Review the conclusion, supporting references and delivered files before accepting or reporting an issue.",
+      "reviewTitle": "Review and accept the result",
+      "readConclusion": "Read the conclusion and supporting references",
+      "checkFiles": "Check delivered files",
+      "autoAccept": "If you do not respond before the deadline, the system automatically accepts and settles the case under its terms.",
       "title": "Result delivered: please review and accept",
       "body": "Review the result below, then accept it or report an issue. If you take no action before the deadline, the case is confirmed automatically.",
       "due": "Acceptance deadline",
@@ -174,6 +294,32 @@
       "AUTO_CONFIRMED": "The acceptance window ended, so the case was confirmed and settled automatically."
     },
     "DISPUTED": {
+      "evidenceAndResponse": "View evidence and expert response",
+      "contextTitle": "View complaint, evidence and expert response",
+      "holdCompact": "Shared Hub safely holds the fee",
+      "evidenceShort": "Add documents only if clarification is needed. Already provided everything? Wait for the decision.",
+      "waitShort": "No further action is needed. The case is being reviewed for a decision.",
+      "holdShort": "Shared Hub holds the fee · Automatic acceptance is paused",
+      "viewEvidence": "View and add evidence",
+      "withdrawLabel": "Reached an agreement with the expert?",
+      "withdrawHelp": "Withdraw only when you agree to accept the result. Review the details and fee in the confirmation step before continuing.",
+      "handler": "Dispute review team",
+      "holdNotice": "Shared Hub holds the fee; the expert has not been paid. Automatic acceptance is paused while the dispute is reviewed.",
+      "nextOpen": "Add evidence if anything needs clarification",
+      "evidenceOptional": "Upload relevant documents before the deadline. If you have already provided sufficient evidence, do not resubmit it; follow responses and the decision on this page.",
+      "nextClosed": "Follow the dispute decision",
+      "waitDecision": "The evidence submission period has ended. The dispute review team examines the information received; the fee remains on hold pending a decision.",
+      "evidenceDue": "Evidence deadline",
+      "decisionDue": "Expected decision deadline",
+      "extendedLabel": "Extended",
+      "reportSummary": "Your submitted complaint",
+      "expertResponse": "Expert statement",
+      "noExpertResponse": "No expert statement has been added to the case yet.",
+      "evidenceTitle": "Additional evidence",
+      "evidenceHelp": "Files submitted after the dispute opens are kept separate from the original delivery. You and the expert may submit documents before the deadline; the expert provides the written statement.",
+      "noEvidence": "No additional files have been submitted for this dispute.",
+      "loading": "Loading dispute details…",
+      "loadFailed": "Dispute details could not be loaded. Retry to see the correct deadlines and next steps.",
       "title": "Your complaint is under review",
       "body": "The payment stays on hold and is not paid out to the expert until a decision is made.",
       "issue": "Issue",
@@ -186,6 +332,18 @@
       "decideByExtended": "Decision due by {{at}} (extended once)."
     },
     "RESOLVED": {
+      "contextTitle": "Decision reason and related information",
+      "help": "A dispute decision has been recorded. Review the reason and settled amounts below. An approved refund and a completed bank transfer are separate states.",
+      "upheldFull": "Dispute upheld · full fee refund",
+      "upheldPartial": "Dispute partially upheld",
+      "rejectedTitle": "Dispute rejected",
+      "reasonUnavailable": "The decision reason is not available in the case data.",
+      "nextStep": "The dispute is closed; you do not need to accept the result again. Review the settlement for any refund or allocated fee, and track any refund transfer in Wallet & points.",
+      "viewSettlement": "View refund and fee settlement",
+      "settlementPending": "Settlement data is not available for this case yet. This page will update when the information is received.",
+      "optionalRating": "Rate the expert · Optional",
+      "loadingDecision": "Complete decision details are not available yet. Reload before checking the settlement.",
+      "loadFailed": "The dispute decision could not be loaded. Retry to see the correct outcome and settled amounts.",
       "title": "The dispute has been decided",
       "decision": "Decision",
       "reason": "Reason",
@@ -222,7 +380,7 @@
     "title": "Review result",
     "VERIFIED": "Verified",
     "CANNOT_VERIFY": "Cannot verify",
-    "by": "{{name}} · delivered {{date}}",
+    "deliveredAt": "Delivered {{date}}",
     "verifiedVersion": "Verified version",
     "immutable": "Immutable · linked to case {{id}}",
     "conclusion": "Professional conclusion",
@@ -232,6 +390,16 @@
     "findings": "Findings"
   },
   "settlement": {
+    "details": "Settlement details and statement",
+    "resolvedTitle": "Fee settlement",
+    "resolvedHelp": "Amounts come from this case's recorded settlement. The allocated fee is the amount paid minus the recorded refund, not an additional charge. A completed refund transfer requires separate confirmation.",
+    "recorded": "Settlement recorded",
+    "approvedRefund": "Recorded refund",
+    "allocated": "Allocated fee",
+    "unknownAmount": "Information unavailable",
+    "resolvedPolicy": "Dispute resolution decision",
+    "transferUnknown": "A refund has been recorded, which does not mean it has reached your bank account. Check its transfer status in Wallet & points.",
+    "noRefundResolved": "This settlement records no refund for the case.",
     "title": "Settlement",
     "gross": "Paid",
     "refund": "Refunded to you",
@@ -279,6 +447,10 @@
     "note": "Versions you create after the lock do not replace the package the expert is reviewing."
   },
   "funds": {
+    "lockedByPlatform": "Fee held pending a decision",
+    "lockedHelp": "Shared Hub holds the fee during the dispute. It is allocated or refunded according to the dispute decision and has not yet been paid to the expert.",
+    "heldByPlatform": "Fee held by the platform",
+    "heldHelp": "Shared Hub holds this fee; it has not been paid to the expert. When the case is accepted or ends, the fee is allocated or refunded under the terms agreed when the request was submitted.",
     "title": "Payment",
     "none": "Not paid",
     "held": "Held",
@@ -318,10 +490,34 @@
     }
   },
   "dialogs": {
+    "withdrawDispute": {
+      "warningShort": "Confirming accepts the result. The dispute ends and cannot be reopened.",
+      "refundUnknownShort": "Refund information is unavailable. Review the terms before confirming.",
+      "refundTransferShort": "Track your refund in Wallet & credits; confirmation does not mean an immediate bank transfer.",
+      "paymentTitle": "The held fee will be settled",
+      "paymentBody": "Shared Hub releases the held fee and allocates it to the expert and platform under the acceptance terms agreed when you submitted the request. Any refund follows those acceptance terms, not a dispute decision.",
+      "refundUnknown": "Refund information is unavailable here. Do not assume a full refund; review the case terms before confirming.",
+      "refundTransfer": "Any refund follows the refund process. Confirmation does not mean the bank has received it; track the transfer in Wallet & credits.",
+      "noRefundBody": "Under this case’s acceptance terms, confirming does not return any fee to you.",
+      "finalWarning": "You accept the delivered result and end the dispute review. Confirmation completes the case; you cannot reopen a dispute about this result.",
+      "title": "Withdraw the dispute and accept?",
+      "help": "This withdraws your complaint and accepts the expert's delivery. The fee is settled under acceptance terms, including any applicable acceptance refund, rather than the refund for an upheld dispute.",
+      "back": "Keep dispute open",
+      "confirm": "Withdraw and accept",
+      "completedTitle": "Withdraw the dispute and complete the case"
+    },
     "accept": {
+      "help": "Acceptance confirms that you reviewed the expert's delivery. The fee pays for the review service, regardless of whether the documents could be verified.",
+      "back": "Return to review",
+      "completedTitle": "The case moves to Completed",
+      "paymentTitle": "Shared Hub allocates the fee to the expert and the platform",
+      "paymentBody": "Shared Hub allocates the fee to the expert and the platform under the terms agreed when the request was submitted.",
+      "refundLabel": "Your refund",
+      "noRefundShort": "No refund applies",
+      "finalWarning": "After accepting, you cannot open a dispute about this result. If anything remains unresolved, return to review before confirming.",
       "title": "Accept the result?",
       "body": "The case moves to Completed and the payment is settled at the split fixed at booking. After accepting, you can no longer report an issue.",
-      "confirm": "Accept",
+      "confirm": "Confirm acceptance",
       "noRefund": "Nothing is refunded to you.",
       "lateRefund": "The expert delivered late, so {{amount}} comes back to you."
     },
@@ -341,15 +537,27 @@
       "AWAITING_PAYMENT": {
         "title": "Cancel the review request?",
         "body": "You haven't paid, so you won't be charged. The expert's slot will be released.",
-        "confirm": "Cancel request"
+        "confirm": "Cancel request",
+        "moneySafe": "You will not be charged",
+        "outcome": "The request will close and the expert’s reserved slot will be released."
       },
       "PAYMENT_CONFIRMED": {
         "title": "Cancel before the expert starts?",
         "body": "The expert hasn't started, so you get a 100% refund of your payment.",
         "confirm": "Cancel and refund"
-      }
+      },
+      "paidOutcome": "The request will close. Since the expert has not accepted, your full payment will be refunded.",
+      "fullRefund": "Your refund",
+      "fullRefundUnknown": "100% of the paid fee",
+      "refundTiming": "The refund is transferred to your bank account within 2 business days after the receiving account is verified."
     },
     "report": {
+      "help": "This report opens a dispute about the delivery. Automatic acceptance stops and the dispute review team examines the case. Follow responses and the decision on this case page.",
+      "disputedTitle": "The case moves to Disputed",
+      "heldTitle": "Shared Hub keeps the fee on hold pending a decision",
+      "refundIfApproved": "Refund if the dispute is upheld",
+      "placeholder": "Describe what is missing or unmet, including its location and supporting evidence…",
+      "outcomeWarning": "Submitting a report does not guarantee a refund. If the dispute is rejected, the fee is settled as if you had accepted the result.",
       "title": "Report an issue with the result",
       "body": "The payment stays on hold until a decision. If the administrator upholds the issue you get {{amount}} back; if it is rejected the case settles as if you had accepted.",
       "issue": "Issue type",
@@ -368,6 +576,9 @@
       "bodyHold": "The payment stays on hold until the dispute is decided."
     },
     "reportExpert": {
+      "private": "The expert is not notified about this report",
+      "placeholder": "Describe what happened, when, and the relevant messages…",
+      "required": "Describe at least 20 characters so operations staff can review the report.",
       "title": "Report the expert",
       "body": "Use this if you suspect the expert of fraud or abuse (for example asking to be paid outside the platform, or faking the result). Operations staff will review it; the expert is not told. One report per case.",
       "description": "What happened",
@@ -415,16 +626,18 @@
     "scopeHint": "Optional. Point out what you want the expert to focus on, up to 1,000 characters.",
     "files": "Additional documents",
     "filesHint": "Optional. PDF, Excel or images, up to 20 MB each.",
-    "consent": "I agree to <b>pay now</b>; the fee is <b>held until I accept</b>.",
+    "consent": "I agree to pay and accept the <b>refund terms</b>.",
     "consentHelpLabel": "Payment details",
-    "consentHelp": "Full refund if the expert declines. The fee pays for the review, whatever the outcome.",
+    "consentHelp": "Shared Hub holds the fee until acceptance. You receive a full refund if the expert does not accept. The fee covers the review regardless of its outcome.",
     "consentRequired": "Confirm the terms to send the request.",
     "submit": "Send review request",
     "sending": "Sending…",
     "pendingRefund": {
       "oneBy": "The fee for case {{code}} ({{amount}}) is still refunded separately to your bank account, expected by {{date}}. This request is paid separately through PayOS and does not use that refund.",
       "one": "The fee for case {{code}} ({{amount}}) is still refunded separately to your bank account once your payout account on the Wallet page is verified. This request is paid separately through PayOS and does not use that refund.",
-      "many": "You have {{count}} refunds ({{amount}}) on their way to your bank account; see the Wallet page. This request is paid separately through PayOS and does not use them."
+      "many": "You have {{count}} refunds ({{amount}}) on their way to your bank account; see the Wallet page. This request is paid separately through PayOS and does not use them.",
+      "short": "{{amount}} refund pending · Not deducted from this payment.",
+      "helpLabel": "Pending refund details"
     },
     "submitHold": "Send review request and pay {{amount}}",
     "summary": "Request summary",
@@ -443,10 +656,10 @@
     "backToProfile": "Back to expert profile",
     "terms": {
       "title": "Refunds",
-      "late": "Delivered up to {{hours}} hours late",
-      "noDelivery": "The expert does not deliver",
-      "noResponse": "You do not answer within {{days}} working days",
-      "dispute": "Dispute upheld",
+      "late": "Delivery up to <keyword>{{hours}} hours</keyword> late",
+      "noDelivery": "Expert <keyword>does not deliver</keyword>",
+      "noResponse": "You do not respond within <keyword>{{days}} business days</keyword>",
+      "dispute": "Dispute <keyword>upheld</keyword>",
       "refund": "{{amount}} back",
       "noRefund": "No refund"
     },
@@ -457,7 +670,9 @@
       "pick": "Choose a file to upload",
       "dropTitle": "Drop a PDF, image or Word (.docx) file here",
       "pickShort": "Choose file",
-      "hint": "PDF, JPEG, PNG, WebP or Word (.docx), up to 50 MB. The uploaded file is chosen as the document to review."
+      "hint": "PDF, JPEG, PNG, WebP or Word (.docx), up to 50 MB. The uploaded file is chosen as the document to review.",
+      "readySelected": "Uploaded · Selected for review",
+      "ready": "Uploaded · Select for review"
     },
     "workingDaysLabel": "About working days",
     "workingDays": "Working days leave out Saturdays, Sundays and solar-calendar public holidays. A deadline that falls on a day off moves to the next working day, same time.",
@@ -479,7 +694,18 @@
       "deleteTitle": "Delete this document?",
       "deleteBody": "“{{name}}” and all its versions will be deleted for good and cannot be restored.",
       "deleteConfirm": "Delete document",
-      "deleted": "Deleted “{{name}}”."
+      "deleted": "Deleted “{{name}}”.",
+      "choose": "Choose an existing document"
+    },
+    "retryLoadError": "Unable to load the previous request. Try again to restore its contents.",
+    "retryHint": "Your original document and request are prefilled. Review the current fee and terms before submitting a new request.",
+    "retryOutcome": "Expected outcome",
+    "paymentTotal": "Amount due",
+    "submitPayment": "Continue to payment",
+    "stepsCompact": {
+      "payment": "Pay within <keyword>15 minutes</keyword>",
+      "review": "<keyword>Expert</keyword> accepts the request",
+      "result": "Receive and <keyword>accept the result</keyword>"
     }
   },
   "nav": {
@@ -495,6 +721,11 @@
     "profile": "My account"
   },
   "dashboard": {
+    "ui": {
+      "refresh": "Refresh",
+      "loading": "Loading data…",
+      "loadError": "Some data could not be loaded. Refresh to retry; previously loaded data is kept."
+    },
     "greeting": "Hello {{name}}",
     "lead": "Track your review cases, pending actions and credits.",
     "todo": "Waiting on you",
@@ -531,6 +762,12 @@
     }
   },
   "cases": {
+    "allStatuses": "All statuses",
+    "groupFilter": "Group: {{group}}",
+    "viewDetails": "View details",
+    "actions": "Actions",
+    "openCase": "Open case: {{title}}",
+    "resetFilters": "Clear filters",
     "lead": "Every review request you've sent, from awaiting the expert to final settlement.",
     "new": "Find an expert",
     "filterLabel": "Filter by status",
@@ -648,6 +885,38 @@
     "escrowEmpty": "No payments are on hold.",
     "escrowNote": "Shared Hub <strong>holds review fees</strong> until you accept the result or a dispute is decided.",
     "topup": {
+      "closeSummary": "Closing does not cancel the payment or refund transferred money.",
+      "walletPaidShort": "Credits have been added to your wallet.",
+      "casePaidShort": "The fee is held. Follow the case for the expert’s response.",
+      "paymentHelpShort": "Scan with your banking app or transfer the exact details. If you already transferred, wait for confirmation and do not pay again.",
+      "unknownReturn": "This browser has no tracked payment for the returned link. Check your balance and transaction history; do not pay again if you already transferred.",
+      "notTransferred": "I have not transferred and want a new payment link.",
+      "reuseHelp": "Scan here or open the same payment on PayOS. Closing and reopening resumes this payment instead of automatically creating another link.",
+      "providerPageLabel": "PayOS payment page",
+      "providerPageHelp": "Opens the same transaction on PayOS, the payment processor. No new payment is created.",
+      "creationUncertain": "If you previously opened or paid a link, check its status before creating another payment.",
+      "successTitle": "Payment successful",
+      "failedTitle": "Payment not completed",
+      "expiredTitle": "Payment link expired",
+      "checkStatus": "Check payment",
+      "confirmedAmount": "Confirmed amount",
+      "successCaseNext": "Follow the case to see when the expert accepts. Shared Hub continues to hold the fee under the case terms.",
+      "successWalletNext": "Close this window to view your balance and transaction history in the wallet.",
+      "endedNext": "Do not use the old QR or link. If you have not transferred, you can create a new payment.",
+      "endedTransferred": "Already transferred? Check payment before creating a new link.",
+      "checkFailed": "Unable to check status. Please retry; do not send another transfer if you already paid.",
+      "backCase": "Back to case",
+      "backWallet": "Back to wallet",
+      "closeOnlyWindow": "Only closes this window; it does not cancel the payment.",
+      "closeTransferredFunds": "Closing does not cancel or refund money you have already transferred.",
+      "linkValidUntil": "Payment link valid until",
+      "closeAlreadyTransferred": "Already transferred? Wait for confirmation; do not pay again.",
+      "closePaymentHelp": "Reopening resumes the tracked payment. The system checks its status before allowing a replacement.",
+      "paymentHelpLabel": "Payment guidance",
+      "pendingLabel": "Awaiting payment confirmation",
+      "transferHelp": "Already transferred? Wait for confirmation; do not pay again.",
+      "createHelp": "Create a payment first, then scan the QR code or transfer through PayOS. Credits are added only after payment is confirmed.",
+      "suggested": "Suggested amounts",
       "open": "Top up credits",
       "title": "Top up credits with PayOS",
       "caseTitle": "Pay with PayOS",
@@ -665,7 +934,7 @@
       "accountNumber": "Account number",
       "note": "Transfer note",
       "expiresIn": "Expires in",
-      "openPayos": "Open the PayOS payment page",
+      "openPayos": "Open payment page",
       "amountLabel": "Amount",
       "scanHint": "Scan with your banking app",
       "copyShort": "Copy",
@@ -675,10 +944,9 @@
       "paid": "Payment received, the credits are in your wallet.",
       "casePaid": "Payment received. Shared Hub holds the fee until you accept the result.",
       "caseWaiting": "Waiting for PayOS to confirm. The case goes to the expert as soon as the money arrives; for a manual transfer keep the exact transfer note.",
-      "confirmCloseTitle": "Close before paying?",
-      "confirmClose": "You have not paid yet. The link is valid until {{time}}; if you close now, reopening creates a new link.",
-      "stay": "Stay",
-      "closeAnyway": "Close anyway",
+      "confirmCloseTitle": "Close the payment window?",
+      "stay": "Keep tracking",
+      "closeAnyway": "Close window",
       "failed": "The payment could not be started. Create a new one.",
       "expired": "The payment has expired. If you already transferred, the credits still arrive when PayOS confirms.",
       "again": "Create a new payment",
@@ -687,6 +955,7 @@
     },
     "ledgerEmpty": "No movements yet.",
     "refunds": {
+      "empty": "No refunds yet.",
       "title": "Refunds",
       "case": "Case",
       "needAccount": "Waiting for you to add a payout account below",
@@ -710,7 +979,17 @@
     "commentHint": "Optional. Up to 1,000 characters.",
     "required": "Choose a star rating to submit.",
     "submit": "Submit rating",
-    "yours": "Your rating"
+    "yours": "Your rating",
+    "commentOptional": "Comment (optional)",
+    "commentPlaceholder": "Share your experience and thoughts on the delivered result…",
+    "selectStars": "Choose a rating",
+    "levels": {
+      "1": "Very dissatisfied",
+      "2": "Dissatisfied",
+      "3": "Neutral",
+      "4": "Satisfied",
+      "5": "Very satisfied"
+    }
   },
   "files": {
     "choose": "Choose files",
@@ -770,6 +1049,18 @@
   },
   "live": {
     "reportTitle": "Suspect the expert of fraud or abuse?",
+    "moreActions": "More actions",
+    "reportDelivery": "Report a delivery issue",
+    "originalRequest": "Original request",
+    "delivery": {
+      "disputedTitle": "Result under review",
+      "archivedTitle": "Previous result and delivered files",
+      "title": "Expert delivery",
+      "files": "Files sent by the expert",
+      "originalFiles": "Your source documents and files",
+      "noFiles": "The expert did not attach separate files. The delivered content is shown in the review result above."
+    },
+    "reviewScope": "Review scope",
     "reportExpert": "Report the expert",
     "loading": "Loading the case",
     "theExpert": "The expert",
@@ -815,6 +1106,11 @@
       }
     },
     "chat": {
+      "online": "Active in this conversation",
+      "offline": "Away from this conversation",
+      "connecting": "Connection status unavailable",
+      "typing": "{{name}} is typing…",
+      "minimize": "Minimize conversation",
       "title": "Conversation with the expert",
       "label": "Message",
       "placeholder": "Type a message…",
@@ -826,6 +1122,7 @@
       "titleAdmin": "Conversation between the parties"
     },
     "files": {
+      "loading": "Loading files…",
       "title": "Attachments",
       "empty": "No shared files yet.",
       "add": "Add a file",
@@ -855,7 +1152,8 @@
         "none": "No files.",
         "closed": "The time to add evidence has ended; the admin decides on the files already here.",
         "duringDispute": "Added during the dispute",
-        "attachAnswer": "Attach supporting documents"
+        "attachAnswer": "Attach supporting documents",
+        "dropTitle": "Drag and drop supporting documents here"
       },
       "remove": "Remove {{name}}",
       "removeHint": "You can remove it within {{minutes}} minutes of uploading, before any dispute.",
@@ -880,6 +1178,8 @@
     },
     "expert": {
       "status": {
+        "PAYMENT_CONFIRMED": "Payment confirmed, awaiting start",
+        "CANCELLED": "Cancelled",
         "AWAITING_PAYMENT": "Awaiting client payment",
         "PENDING_EXPERT_RESPONSE": "Your response needed",
         "IN_REVIEW": "In review",
@@ -949,6 +1249,13 @@
       "actionFailed": "The action did not go through.",
       "dismissError": "Dismiss",
       "confirmDeliver": {
+        "confirm": "Confirm handover",
+        "help": "The client can accept or report an issue before the deadline. Without a response, the case is automatically accepted. A dispute pauses automatic acceptance and Shared Hub continues to hold the fee pending resolution. Settlement follows the agreed case terms; delivery does not mean funds have reached your bank account.",
+        "nextTitle": "The case moves to Awaiting acceptance",
+        "nextBody": "The client receives your conclusion, citations and deliverables for review.",
+        "feeTitle": "Shared Hub continues to hold the fee",
+        "feeBody": "The fee is not settled immediately. Client or automatic acceptance triggers allocation under the case terms.",
+        "finalWarning": "You cannot edit the submitted result after handover.",
         "title": "Deliver the result?",
         "body": "The result goes to the client for review. Check the summary and citations before you deliver.",
         "edited": "Fields changed",
@@ -974,6 +1281,20 @@
     }
   },
   "extension": {
+    "currentDeadline": "Current delivery deadline",
+    "help": "Each case allows one extension request for 1–2 working days, submitted before delivery is due. Only client acceptance adds the days to the currently applicable deadline, using the case working calendar. Late and automatic cancellation thresholds follow the new deadline.",
+    "reasonLabel": "Reason for the client",
+    "reasonPlaceholder": "Explain why more time is needed and what remains to be completed…",
+    "ifAccepted": "Client accepts:",
+    "acceptedEffect_one": "Add {{count}} working day to the applicable deadline.",
+    "acceptedEffect_other": "Add {{count}} working days to the applicable deadline.",
+    "ifDeclined": "Client declines or has not responded:",
+    "unchangedEffect": "The delivery deadline stays unchanged and the clock keeps running.",
+    "pendingBadge": "Awaiting client response",
+    "acceptedBadge": "Accepted",
+    "declinedBadge": "Declined",
+    "requestDetails": "Reason and request time",
+    "requestedAt": "Sent at {{at}}",
     "title": "Delivery extension",
     "days": "Ask for",
     "dayOption_one": "{{count}} working day",

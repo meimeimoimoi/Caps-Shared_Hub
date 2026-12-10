@@ -1,10 +1,21 @@
-import { useCallback, useEffect, useState } from 'react'
+import { CaseDisclosure } from './CaseDisclosure'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useLocation } from 'react-router-dom'
-import { ArrowLeft, CircleAlert, Flag, SearchX } from 'lucide-react'
-import { DecisionBar } from '@/components/ui/actions/decision-bar'
+import {
+  ArrowLeft,
+  ChevronDown,
+  CircleAlert,
+  Ellipsis,
+  Flag,
+  SearchX,
+} from 'lucide-react'
 import { Toast } from '@/components/ui/feedback/toast'
 import { StatusRail } from '@/components/ui/navigation/status-rail'
+import { PageHeader } from '@/components/ui/layout/page-header'
+import { StatusBadge } from '@/components/ui/display/status-badge'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
+import { CASE_STATUS } from '@/lib/constants'
 import { useAuthStore } from '@/features/auth'
 import {
   createCasePayment,
@@ -16,11 +27,11 @@ import { TopupDialog } from '@/features/credits/components/TopupDialog'
 import { useCaseError, useCaseRun, useLiveCase } from '../hooks/useReviewCases'
 import { ExtensionStatus } from './CaseExtension'
 import type { CaseStatus } from '../types'
-import { useCaseFormat } from '../ui'
+import { CLOSED_STATUSES, fundsOf, useCaseFormat } from '../ui'
 import { CaseAside } from './CaseAside'
 import { CaseAttachments } from './CaseAttachments'
 import { RevisedContentView } from './RevisedContentView'
-import { CaseChat } from './CaseChat'
+import { FloatingCaseChat } from './CaseChat'
 import {
   AcceptDialog,
   ChallengeDialog,
@@ -65,6 +76,12 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
   const {
     dto,
     view: c,
+    expertName,
+    expertAvatar,
+    expertPending,
+    disputePending,
+    disputeError: disputeLoadError,
+    refetchDispute,
     isPending,
     notFound,
     isError,
@@ -77,10 +94,24 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
     (useLocation().state as { pay?: boolean } | null)?.pay
   )
   const [dialog, setDialog] = useState<
-    'accept' | 'earlyCancel' | 'report' | 'reportExpert' | 'pay' | null
+    | 'accept'
+    | 'earlyCancel'
+    | 'report'
+    | 'reportExpert'
+    | 'pay'
+    | 'withdrawDispute'
+    | null
   >(openPay ? 'pay' : null)
   const [toast, setToast] = useState<string | null>(null)
-  const expire = useCallback(() => void refetch(), [refetch])
+  const [reportError, setReportError] = useState<string | null>(null)
+  const [acceptError, setAcceptError] = useState<string | null>(null)
+  const [disputeError, setDisputeError] = useState<string | null>(null)
+  const [withdrawError, setWithdrawError] = useState<string | null>(null)
+  const expire = useCallback(() => {
+    void refetch()
+    if (dto?.status === 'DISPUTED' || dto?.status === 'RESOLVED')
+      void refetchDispute()
+  }, [refetch, refetchDispute, dto?.status])
 
   useEffect(() => {
     // Clients know a case by its title; the internal code never shows in the UI
@@ -163,6 +194,10 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
     })
 
   const actions: PanelActions = {
+    accept: () => {
+      setAcceptError(null)
+      setDialog('accept')
+    },
     busy,
     pay: () => setDialog('pay'),
     answer: (text) =>
@@ -174,17 +209,20 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
     requestEarlyCancel: () => setDialog('earlyCancel'),
     rate: (stars, comment) =>
       perform(() => reviewCaseActions.rate(caseId, stars, comment), 'rated'),
-    withdrawDispute: () =>
-      perform(
-        () => reviewCaseActions.withdrawDispute(caseId),
-        'disputeWithdrawn'
-      ),
+    withdrawDispute: () => {
+      setWithdrawError(null)
+      setDialog('withdrawDispute')
+    },
   }
 
+  const collapsedDelivery = ['DISPUTED', 'RESOLVED', 'COMPLETED'].includes(c.status)
+  const DeliveryContainer = collapsedDelivery ? 'details' : 'section'
+  const SettlementContainer = c.status === 'COMPLETED' ? CaseDisclosure : 'div'
+
   return (
-    <>
+    <div className="[&_.paper]:border-border-subtle min-w-0 [&_.paper]:rounded-xl [&_.paper]:border [&_.paper]:shadow-none [&_h2]:font-sans [&_h3]:font-sans">
       <nav
-        aria-label="Breadcrumb"
+        aria-label={t('nav.cases')}
         className="text-fg-muted mb-6 flex items-center gap-2 text-sm"
       >
         <Link
@@ -205,37 +243,136 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
 
       {/* The case is named by its title, with who, how much and when on one quiet line */}
       <header>
-        <h1 className="text-h1 text-fg-strong max-w-[36ch] font-sans font-semibold tracking-tight break-words">
-          {c.title}
-        </h1>
-        <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-3 text-sm">
+        <PageHeader
+          actions={
+            !REPORT_HIDDEN.includes(c.status) ? (
+              <CaseReportMenu
+                onReportIssue={
+                  c.status === 'AWAITING_ACCEPTANCE'
+                    ? () => {
+                        setDisputeError(null)
+                        setDialog('report')
+                      }
+                    : undefined
+                }
+                busy={busy}
+                onReport={() => {
+                  setReportError(null)
+                  setDialog('reportExpert')
+                }}
+              />
+            ) : undefined
+          }
+          title={c.title}
+          className="[&_h1]:max-w-[42ch] [&_h1]:font-sans [&_h1]:text-[30px]! [&_h1]:leading-snug [&_h1]:break-words max-sm:[&_h1]:text-2xl!"
+          badge={
+            <StatusBadge
+              status={{
+                label: t(`status.${c.status}`),
+                tone: CASE_STATUS[c.status].tone,
+              }}
+              showIndicator={false}
+              className="rounded-md border border-current/20 px-3 py-1.5 text-sm font-semibold"
+            />
+          }
+        />
+        <dl className="border-border-subtle mt-4 flex flex-wrap gap-x-8 gap-y-3 border-b pb-4 text-sm">
           {[
-            [t('meta.expert'), c.expert.name],
+            [
+              t('meta.expert'),
+              expertName ||
+                (expertPending
+                  ? t('common:loading')
+                  : t('meta.expertUnavailable')),
+            ],
             [t('meta.fee'), f.money(c.amount)],
             [t('meta.requested'), f.at(c.requestedAt)],
           ].map(([label, value]) => (
             <div key={label} className="grid gap-1">
               <dt className="text-fg-muted">{label}</dt>
-              <dd className="text-fg-strong num font-semibold">{value}</dd>
+              <dd className="text-fg-strong num flex flex-wrap items-center gap-2 font-semibold">
+                {value}
+                {label === t('meta.fee') &&
+                  !(
+                    fundsOf(c) === 'none' && CLOSED_STATUSES.includes(c.status)
+                  ) && (
+                    <StatusBadge
+                      showIndicator={false}
+                      status={{
+                        label: t(
+                          fundsOf(c) === 'held'
+                            ? 'funds.heldByPlatform'
+                            : fundsOf(c) === 'locked'
+                              ? 'funds.lockedByPlatform'
+                              : `funds.${fundsOf(c)}`
+                        ),
+                        tone: (
+                          {
+                            none: 'neutral',
+                            held: 'info',
+                            locked: 'warning',
+                            settled: 'success',
+                          } as const
+                        )[fundsOf(c)],
+                      }}
+                      className="rounded text-xs font-medium"
+                    />
+                  )}
+                {label === t('meta.fee') &&
+                  ['held', 'locked'].includes(fundsOf(c)) && (
+                    <HelpTip
+                      label={t(
+                        fundsOf(c) === 'held'
+                          ? 'funds.heldByPlatform'
+                          : 'funds.lockedByPlatform'
+                      )}
+                    >
+                      {t(
+                        fundsOf(c) === 'held'
+                          ? 'funds.heldHelp'
+                          : 'funds.lockedHelp'
+                      )}
+                    </HelpTip>
+                  )}
+              </dd>
             </div>
           ))}
         </dl>
         {c.status !== 'CANCELLED_UNPAID' && (
-          <div className="mt-6">
+          <div className="mt-7 pb-2 [&_.rail-dot]:!size-5 [&_.rail-dot-current]:!-mt-1 [&_.rail-dot-current]:!size-7 [&_.rail-track]:!top-0.5 [&_li>span:last-child]:!text-sm sm:[&_li>span:last-child]:!text-base">
             <StatusRail
               size="lg"
-              steps={RAIL.map((k) => t(`rail.${k}`))}
+              steps={RAIL.map((k) =>
+                t(
+                  ['DISPUTED', 'RESOLVED'].includes(c.status) &&
+                    k === 'acceptance'
+                    ? 'rail.dispute'
+                    : `rail.${k}`
+                )
+              )}
               current={RAIL_STEP[c.status] ?? 0}
               label={t(`status.${c.status}`)}
+              pulseCurrent={[
+                'AWAITING_PAYMENT',
+                'PENDING_EXPERT_RESPONSE',
+                'IN_REVIEW',
+                'AWAITING_USER_INFORMATION',
+                'AWAITING_ACCEPTANCE',
+                'DISPUTED',
+              ].includes(c.status)}
             />
           </div>
         )}
       </header>
 
-      <div className="mt-7 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="min-w-0 space-y-6">
+      <div className="mt-6 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div id="case-current-work" className="min-w-0 scroll-mt-24 space-y-5">
+          {c.status === 'AWAITING_ACCEPTANCE' && (
+            <CasePanel c={c} actions={actions} />
+          )}
           {dto.extension && dto.status === 'IN_REVIEW' && (
             <ExtensionStatus
+              deliveryDeadline={dto.deliveryDeadline}
               extension={dto.extension}
               busy={busy}
               onDecide={(accept) =>
@@ -246,117 +383,222 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
               }
             />
           )}
-          <CasePanel c={c} actions={actions} />
-          {c.settlement && (
+          {c.status !== 'AWAITING_ACCEPTANCE' &&
+            (['DISPUTED', 'RESOLVED'].includes(c.status) && !c.dispute ? (
+              <section className="paper p-5 md:p-6">
+                {disputePending && !disputeLoadError ? (
+                  <p role="status" className="text-fg">
+                    {t(
+                      c.status === 'RESOLVED'
+                        ? 'panel.RESOLVED.loadingDecision'
+                        : 'panel.DISPUTED.loading'
+                    )}
+                  </p>
+                ) : (
+                  <div role="alert" className="space-y-3">
+                    <p className="text-danger">
+                      {t(
+                        c.status === 'RESOLVED'
+                          ? 'panel.RESOLVED.loadFailed'
+                          : 'panel.DISPUTED.loadFailed'
+                      )}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void refetchDispute()}
+                      className="btn btn-secondary"
+                    >
+                      {t('retry')}
+                    </button>
+                  </div>
+                )}
+              </section>
+            ) : (
+              <CasePanel c={c} actions={actions} resolvedSettlement={
+                c.status === 'RESOLVED' && c.dispute?.decision && c.settlement ? (
+                  <SettlementReceipt
+                    bare
+                    caseId={c.id}
+                    amount={c.amount}
+                    settlement={c.settlement}
+                    code={c.code ?? ''}
+                    serviceName={c.serviceName}
+                    paidAt={dto.paidAt}
+                  />
+                ) : undefined
+              } />
+            ))}
+          {c.settlement && c.status !== 'RESOLVED' && (
+            <SettlementContainer title={c.status === 'COMPLETED' ? t('settlement.resolvedTitle') : undefined}>
             <SettlementReceipt
+              bare={c.status === 'COMPLETED'}
               caseId={c.id}
               amount={c.amount}
               settlement={c.settlement}
-              code={c.code ?? c.id}
+              code={c.code ?? ''}
               serviceName={c.serviceName}
               paidAt={dto.paidAt}
             />
+            </SettlementContainer>
           )}
           {c.result && (
-            <ReviewResultView
-              result={c.result}
-              caseId={c.code ?? c.id}
-              expert={c.expert}
-            />
+            <DeliveryContainer
+              aria-labelledby="case-delivery-title"
+              className={collapsedDelivery ? "paper group space-y-4 p-5 md:p-6" : "space-y-4"}
+            >
+              {collapsedDelivery ? (
+                <summary id="case-delivery-title" className="text-fg-strong focus:outline-none focus-visible:outline-accent flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-base font-semibold focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
+                  {t(c.status === 'DISPUTED' ? 'live.delivery.disputedTitle' : 'live.delivery.archivedTitle')}
+                  <ChevronDown size={18} aria-hidden="true" className="text-fg-muted transition-transform group-open:rotate-180" />
+                </summary>
+              ) : (
+                <h2
+                  id="case-delivery-title"
+                  className="text-fg-strong font-sans text-xl font-semibold"
+                >
+                  {t('live.delivery.title')}
+                </h2>
+              )}
+              <ReviewResultView
+                result={c.result}
+                caseId={c.code ?? ''}
+                expert={c.expert}
+              />
+              {dto.sourceContent && dto.revisedContent && (
+                <RevisedContentView
+                  source={dto.sourceContent}
+                  revised={dto.revisedContent}
+                />
+              )}
+              <div id="expert-delivery-files" className="scroll-mt-24">
+                <CaseAttachments
+                  caseId={caseId}
+                  presentation="review"
+                  party="expert"
+                  title={t('live.delivery.files')}
+                  sourceFileName={null}
+                  requesterUserId={dto.requesterUserId}
+                  until={c.dispute?.openedAt}
+                />
+              </div>
+            </DeliveryContainer>
           )}
-          {dto.sourceContent && dto.revisedContent && (
+          {!c.result && dto.sourceContent && dto.revisedContent && (
             <RevisedContentView
               source={dto.sourceContent}
               revised={dto.revisedContent}
             />
           )}
-          <section className="paper border-border rounded-xl border p-6 shadow-none md:p-8">
-            <h2 className="eyebrow font-sans">{t('live.request')}</h2>
-            <p className="text-fg-strong mt-2 max-w-[65ch] break-words whitespace-pre-wrap">
-              {c.problemDescription}
-            </p>
+
+
+          {CHAT_STATUSES.includes(c.status) && (
+            <FloatingCaseChat
+              key={caseId}
+              caseId={caseId}
+              peerName={expertName}
+              peerAvatar={expertAvatar}
+            />
+          )}
+        </div>
+        <div className="[&_.paper]:border-border min-w-0 space-y-5 [&_.paper]:rounded-xl [&_.paper]:border [&_.paper]:shadow-none">
+          <div id="case-files" className="scroll-mt-24">
+            <CaseAttachments
+              party={c.result ? 'client' : undefined}
+              title={c.result ? t('live.delivery.originalFiles') : undefined}
+              presentation="review"
+              caseId={caseId}
+              until={c.dispute?.openedAt}
+              canRemove={
+                UPLOAD_STATUSES.includes(c.status) && c.status !== 'DISPUTED'
+              }
+              requesterUserId={dto.requesterUserId}
+              sourceFileName={
+                dto.sourceContent ? null : (dto.sourceFileName ?? undefined)
+              }
+            />
+          </div>
+          <CaseDisclosure id="case-original-request" title={t('live.originalRequest')}>
+            <div className="border-border-subtle mt-4 border-t pt-4">
+              <h3 className="text-fg-muted text-xs font-semibold">
+                {t('live.reviewScope')}
+              </h3>
+              {(c.problemDescription ?? '')
+                .split('\n')
+                .filter((line) => line.trim())
+                .map((line, index) => (
+                  <p
+                    key={index}
+                    className={
+                      index === 0
+                        ? 'text-fg-strong mt-2 text-sm leading-relaxed font-semibold break-words'
+                        : 'text-fg mt-2 text-sm leading-relaxed break-words'
+                    }
+                  >
+                    {line}
+                  </p>
+                ))}
+            </div>
             {c.expectedOutcome && (
-              <>
-                <h3 className="eyebrow mt-5 font-sans">{t('live.expected')}</h3>
-                <p className="text-fg-strong mt-2 max-w-[65ch] break-words whitespace-pre-wrap">
+              <div className="bg-info-soft mt-4 rounded-lg p-3.5">
+                <h3 className="text-info font-sans text-xs font-semibold">
+                  {t('live.expected')}
+                </h3>
+                <p className="text-fg-strong mt-2 text-sm leading-relaxed font-medium break-words whitespace-pre-wrap">
                   {c.expectedOutcome}
                 </p>
-              </>
+              </div>
             )}
-          </section>
-          {CHAT_STATUSES.includes(c.status) && (
-            <CaseChat caseId={caseId} role="CLIENT" />
-          )}
-          {/* Fraud or abuse goes to operations staff, not into the case; the expert is not told */}
-          {!REPORT_HIDDEN.includes(c.status) && (
-            <section className="paper flex flex-wrap items-center justify-between gap-3 p-6 md:p-8">
-              <h2 className="eyebrow font-sans">{t('live.reportTitle')}</h2>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => setDialog('reportExpert')}
-                className="btn btn-press btn-secondary text-danger inline-flex items-center gap-2"
-              >
-                <Flag size={16} aria-hidden="true" />
-                {t('live.reportExpert')}
-              </button>
-            </section>
-          )}
-        </div>
-        <div className="[&_.paper]:border-border min-w-0 space-y-6 [&_.paper]:rounded-xl [&_.paper]:border [&_.paper]:shadow-none">
-          <CaseAside c={c} />
-          <CaseAttachments
-            caseId={caseId}
-            until={c.dispute?.openedAt}
-            canRemove={
-              UPLOAD_STATUSES.includes(c.status) && c.status !== 'DISPUTED'
-            }
-            requesterUserId={dto.requesterUserId}
-            sourceFileName={
-              dto.sourceContent ? null : (dto.sourceFileName ?? undefined)
-            }
-          />
+          </CaseDisclosure>
+          <CaseAside c={c} compact />
         </div>
       </div>
-
-      {c.status === 'AWAITING_ACCEPTANCE' && (
-        <DecisionBar
-          className="rounded-surface shadow-overlay mt-10"
-          blockers={[]}
-          secondary={
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setDialog('report')}
-              className="btn btn-press btn-secondary"
-            >
-              {t('panel.AWAITING_ACCEPTANCE.report')}
-            </button>
-          }
-          primary={{
-            label: t('panel.AWAITING_ACCEPTANCE.accept'),
-            onClick: () => setDialog('accept'),
-          }}
-        />
-      )}
 
       {dialog === 'pay' && c.status === 'AWAITING_PAYMENT' && (
         <TopupDialog
           onClose={() => setDialog(null)}
           casePayment={{
+            caseId,
             create: () => createCasePayment(caseId),
             // The fee is already held in escrow; pay only moves the case to the expert
             onPaid: () => perform(() => reviewCaseActions.pay(caseId), 'paid'),
           }}
         />
       )}
-      {dialog === 'accept' && (
+      {dialog === 'withdrawDispute' && c.status === 'DISPUTED' && (
         <AcceptDialog
+          withdrawDispute
+          busy={busy}
+          error={withdrawError}
           refund={c.clientTerms?.acceptRefund}
           onClose={() => setDialog(null)}
-          onConfirm={() =>
-            perform(() => reviewCaseActions.confirm(caseId), 'accepted')
-          }
+          onConfirm={() => {
+            setWithdrawError(null)
+            run(() => reviewCaseActions.withdrawDispute(caseId), {
+              onSuccess: () => {
+                setDialog(null)
+                setToast(t('toast.disputeWithdrawn'))
+              },
+              onError: (error) => setWithdrawError(toMessage(error)),
+            })
+          }}
+        />
+      )}
+      {dialog === 'accept' && (
+        <AcceptDialog
+          busy={busy}
+          error={acceptError}
+          refund={c.clientTerms?.acceptRefund}
+          onClose={() => setDialog(null)}
+          onConfirm={() => {
+            setAcceptError(null)
+            run(() => reviewCaseActions.confirm(caseId), {
+              onSuccess: () => {
+                setDialog(null)
+                setToast(t('toast.accepted'))
+              },
+              onError: (error) => setAcceptError(toMessage(error)),
+            })
+          }}
         />
       )}
       {dialog === 'earlyCancel' &&
@@ -364,6 +606,8 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
           c.status === 'AWAITING_PAYMENT') && (
           <EarlyCancelDialog
             stage={c.status}
+            amount={c.amount}
+            busy={busy}
             live
             onClose={() => setDialog(null)}
             onConfirm={() =>
@@ -376,26 +620,141 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
         )}
       {dialog === 'report' && (
         <ReportDialog
+          busy={busy}
+          error={disputeError}
           disputeRefund={c.clientTerms?.disputeRefund}
           onClose={() => setDialog(null)}
-          onSubmit={(issue, description) =>
-            perform(
-              () => openCaseDispute(caseId, issue, description),
-              'disputed'
-            )
-          }
+          onSubmit={(issue, description) => {
+            setDisputeError(null)
+            run(() => openCaseDispute(caseId, issue, description), {
+              onSuccess: () => {
+                setDialog(null)
+                setToast(t('toast.disputed'))
+              },
+              onError: (error) => setDisputeError(toMessage(error)),
+            })
+          }}
         />
       )}
       {dialog === 'reportExpert' && (
         <ChallengeDialog
           kind="reportExpert"
+          busy={busy}
+          error={reportError}
           onClose={() => setDialog(null)}
-          onSubmit={(reason) =>
-            perform(() => reportCaseExpert(caseId, reason), 'expertReported')
-          }
+          onSubmit={(reason) => {
+            setReportError(null)
+            run(() => reportCaseExpert(caseId, reason), {
+              onSuccess: () => {
+                setDialog(null)
+                setToast(t('toast.expertReported'))
+              },
+              onError: (error) => setReportError(toMessage(error)),
+            })
+          }}
         />
       )}
       {toast && <Toast message={toast} onDone={() => setToast(null)} />}
-    </>
+    </div>
+  )
+}
+
+/** A secondary action stays out of the case's primary response flow. */
+function CaseReportMenu({
+  busy,
+  onReport,
+  onReportIssue,
+}: {
+  busy: boolean
+  onReport: () => void
+  onReportIssue?: () => void
+}) {
+  const { t } = useTranslation('reviewCase')
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const action = useRef<HTMLButtonElement>(null)
+  const id = useId()
+  useEffect(() => {
+    if (!open) return
+    const dismiss = (event: PointerEvent) => {
+      if (event.target instanceof Node && !root.current?.contains(event.target))
+        setOpen(false)
+    }
+    document.addEventListener('pointerdown', dismiss)
+    return () => document.removeEventListener('pointerdown', dismiss)
+  }, [open])
+  return (
+    <div
+      ref={root}
+      className="relative"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node))
+          setOpen(false)
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation()
+          setOpen(false)
+          trigger.current?.focus()
+        }
+      }}
+    >
+      <button
+        ref={trigger}
+        type="button"
+        aria-label={t('live.moreActions')}
+        title={t('live.moreActions')}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((value) => !value)}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown') {
+            event.preventDefault()
+            setOpen(true)
+            requestAnimationFrame(() => action.current?.focus())
+          }
+        }}
+        className="border-accent/30 bg-accent-soft/60 text-accent-text hover:border-accent hover:bg-accent-soft focus-visible:outline-accent grid size-11 place-items-center rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+      >
+        <Ellipsis size={24} strokeWidth={2.5} aria-hidden="true" />
+      </button>
+      {open && (
+        <div
+          id={id}
+          className="border-border-subtle bg-paper absolute top-full right-0 z-20 mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-lg border p-1.5 shadow-lg"
+        >
+          {onReportIssue && (
+            <button
+              ref={action}
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setOpen(false)
+                trigger.current?.focus()
+                onReportIssue()
+              }}
+              className="text-fg-strong hover:bg-sunken focus-visible:outline-accent flex min-h-11 w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium focus-visible:outline-2 disabled:opacity-60"
+            >
+              <CircleAlert size={16} aria-hidden="true" />
+              {t('live.reportDelivery')}
+            </button>
+          )}
+          <button
+            ref={onReportIssue ? undefined : action}
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setOpen(false)
+              onReport()
+            }}
+            className="text-danger hover:bg-danger-soft focus-visible:outline-accent flex min-h-11 w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium focus-visible:outline-2 disabled:opacity-60"
+          >
+            <Flag size={16} aria-hidden="true" />
+            {t('live.reportExpert')}
+          </button>
+        </div>
+      )}
+    </div>
   )
 }

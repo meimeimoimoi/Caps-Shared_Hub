@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useOutletContext } from 'react-router-dom'
 import { adminKeys } from '@/features/expert-vetting/api/queryKeys'
@@ -68,7 +69,7 @@ export function useReviewerQueue({
   mode = 'OPEN',
   search = '',
   page = 1,
-  pageSize = 10,
+  pageSize = DEFAULT_PAGE_SIZE,
   claim,
   sortBy,
   sortDescending,

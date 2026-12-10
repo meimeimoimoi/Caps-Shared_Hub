@@ -44,17 +44,17 @@ export function Countdown({
     ? t('countdown.expired')
     : showSeconds
       ? `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`
-    : s < 3600
-      ? t('countdown.ms', { m: pad(Math.floor(s / 60)), s: pad(s % 60) })
-      : s < 86_400
-        ? t('countdown.hm', {
-            h: Math.floor(s / 3600),
-            m: Math.floor((s % 3600) / 60),
-          })
-        : t('countdown.dh', {
-            d: Math.floor(s / 86_400),
-            h: Math.floor((s % 86_400) / 3600),
-          })
+      : s < 3600
+        ? t('countdown.ms', { m: pad(Math.floor(s / 60)), s: pad(s % 60) })
+        : s < 86_400
+          ? t('countdown.hm', {
+              h: Math.floor(s / 3600),
+              m: Math.floor((s % 3600) / 60),
+            })
+          : t('countdown.dh', {
+              d: Math.floor(s / 86_400),
+              h: Math.floor((s % 86_400) / 3600),
+            })
 
   return (
     <>
@@ -63,12 +63,16 @@ export function Countdown({
         className={cn(
           'num',
           left < urgentMs && 'text-danger',
-          soonMs > 0 && (expired ? 'text-danger' : left <= soonMs && 'text-warning'),
+          soonMs > 0 &&
+            (expired ? 'text-danger' : left <= soonMs && 'text-warning'),
           className
         )}
       >
         {label}
-        {soonMs > 0 && !expired && left <= soonMs && ` · ${t('countdown.soon')}`}
+        {soonMs > 0 &&
+          !expired &&
+          left <= soonMs &&
+          ` · ${t('countdown.soon')}`}
       </span>
       {totalMs && (
         <span aria-hidden="true" className="progress mt-3 block">
@@ -87,18 +91,33 @@ export function Deadline({
   dueAt,
   onExpire,
   soonMs,
+  presentation = 'default',
 }: {
   label: string
   dueAt: string
   onExpire?: () => void
   soonMs?: number
+  presentation?: 'default' | 'clock'
 }) {
   const { t } = useTranslation('reviewCase')
   const f = useCaseFormat()
+  if (presentation === 'clock') {
+    return (
+      <div className="border-border-subtle bg-sunken/50 flex h-full flex-col justify-center rounded-lg border px-4 py-4 text-center">
+        <p className="text-fg-muted text-sm font-medium">{label}</p>
+        <p className="text-accent-text my-1 text-2xl leading-tight font-semibold tabular-nums">
+          <Countdown dueAt={dueAt} onExpire={onExpire} showSeconds />
+        </p>
+        <p className="text-fg-muted num text-xs">
+          {f.at(dueAt)}
+        </p>
+      </div>
+    )
+  }
   return (
-    <div className="border-indicator border-l-2 pl-4">
-      <p className="eyebrow">{label}</p>
-      <p className="text-fg-strong text-h2 mt-1 font-semibold">
+    <div className="border-accent/15 bg-accent-soft rounded-lg border p-4">
+      <p className="text-accent-text text-sm font-semibold">{label}</p>
+      <p className="text-fg-strong mt-2 text-xl font-semibold">
         <Countdown dueAt={dueAt} onExpire={onExpire} soonMs={soonMs} />{' '}
         <span className="text-fg-muted text-sm font-normal">
           {t('countdown.left')}

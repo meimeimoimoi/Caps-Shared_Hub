@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, FilterX, RefreshCw, Search } from 'lucide-react'
+import { ArrowRight, FilterX, RefreshCw } from 'lucide-react'
 import { hasAnyPermission, Permission, useAuthStore } from '@/features/auth'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
-import { CustomSelect } from '@/components/ui/forms/custom-select'
+import { ListToolbar, ListSearchInput, ListFilter } from '@/components/ui/forms/list-toolbar'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { LoadError } from '@/components/ui/feedback/load-error'
 import { Pagination } from '@/components/ui/navigation/pagination'
@@ -209,33 +209,18 @@ export function ExpertReports() {
         help={t('reports.help')}
         actions={refreshButton}
       />
-      <div className="mt-6 flex flex-wrap items-center gap-3">
-        <label className="relative min-w-0 flex-1 basis-72">
-          <span className="sr-only">{t('reports.ui.search')}</span>
-          <Search
-            size={18}
-            aria-hidden="true"
-            className="text-fg-muted pointer-events-none absolute top-1/2 left-4 -translate-y-1/2"
-          />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('reports.ui.search')}
-            className="border-border bg-paper text-fg-strong rounded-control focus-visible:border-accent h-11 w-full border pr-4 pl-11 text-sm focus-visible:outline-none"
-          />
-        </label>
-        <CustomSelect
+      <ListToolbar className="mt-6">
+        <ListSearchInput label={t('reports.ui.search')} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('reports.ui.search')} className="basis-72" />
+        <ListFilter
           label={t('disputes.col.status')}
           value={status}
           onChange={setStatus}
-          floating
           options={[
             { value: 'open', label: t('reports.open') },
             { value: 'closed', label: t('reports.closed') },
             { value: 'all', label: t('disputes.filters.status.all') },
           ]}
           className="w-full sm:w-56 [&>span]:sr-only"
-          triggerClassName="!h-11 !w-full"
         />
         {filtered && (
           <button
@@ -248,7 +233,7 @@ export function ExpertReports() {
             <FilterX size={20} aria-hidden="true" />
           </button>
         )}
-      </div>
+      </ListToolbar>
       {fetching && !loading && (
         <p role="status" className="text-fg-muted mt-3 text-sm">
           {t('reports.ui.refreshing')}

@@ -16,6 +16,12 @@ interface MetaFieldsProps {
 /** Shared document metadata controls; dates remain ISO values for the API. */
 export function MetaFields({ value, onChange, narrow }: MetaFieldsProps) {
   const id = useId()
+  const controlCls = narrow
+    ? 'bg-sunken text-fg-strong placeholder:text-fg-muted h-11 w-full rounded-lg border-0! px-3 text-sm font-normal shadow-none! transition-colors hover:bg-sunken/70 focus:outline-none! focus-visible:ring-2! focus-visible:ring-fg-muted/20!'
+    : inputCls
+  const labelCls = narrow
+    ? 'text-fg-muted text-xs font-medium'
+    : 'text-sm font-semibold'
   const set = (key: keyof UploadMeta) => (next: string) =>
     onChange({ ...value, [key]: next })
   const pair = narrow ? 'grid gap-4' : 'grid gap-4 sm:grid-cols-2'
@@ -25,7 +31,7 @@ export function MetaFields({ value, onChange, narrow }: MetaFieldsProps) {
     placeholder: string
   ) => (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={`${id}-${key}`} className="text-sm font-semibold">
+      <label htmlFor={`${id}-${key}`} className={labelCls}>
         {label}{' '}
         <span className="text-accent-text" aria-hidden="true">
           *
@@ -37,13 +43,19 @@ export function MetaFields({ value, onChange, narrow }: MetaFieldsProps) {
         value={value[key] ?? ''}
         onChange={(event) => set(key)(event.target.value)}
         placeholder={placeholder}
-        className={inputCls}
+        className={controlCls}
       />
     </div>
   )
 
   return (
-    <div className="space-y-4">
+    <div
+      className={
+        narrow
+          ? '[&>div>div>div>button]:bg-sunken! [&>div>div>div>button]:focus-visible:ring-fg-muted/20! space-y-5 [&>div>div>div>button]:rounded-lg [&>div>div>div>button]:border-0!'
+          : 'space-y-4'
+      }
+    >
       {value.title !== undefined &&
         textField('title', 'Tên văn bản', 'Nhập tên đầy đủ của văn bản')}
       <div className={pair}>
@@ -51,17 +63,22 @@ export function MetaFields({ value, onChange, narrow }: MetaFieldsProps) {
         <CustomSelect
           floating
           label="Loại văn bản *"
+          className={
+            narrow
+              ? '[&>span]:text-fg-muted [&>span]:text-xs [&>span]:font-medium'
+              : undefined
+          }
           value={value.docType}
           onChange={set('docType')}
           placeholder="Chọn loại văn bản"
           options={DOC_TYPES.map((type) => ({ value: type, label: type }))}
-          triggerClassName={inputCls}
+          triggerClassName={controlCls}
         />
       </div>
       {textField('issuer', 'Cơ quan ban hành', 'Ví dụ: Bộ Tài chính')}
       <div className={pair}>
         <div className="[&>div>button]:border-border-subtle [&>div>button]:bg-paper [&>div>button]:text-fg-strong [&>div>button]:focus-visible:ring-fg-muted/20 [&>div>button]:focus:!border-border-subtle [&_button:focus-visible]:!outline-fg-muted flex flex-col gap-1.5 [&>div>button]:shadow-none [&>div>button]:focus:!shadow-none [&>div>button]:focus:!outline-none [&>div>button]:focus-visible:ring-2 [&>div>button]:focus-visible:outline-none">
-          <label htmlFor={`${id}-issued`} className="text-sm font-semibold">
+          <label htmlFor={`${id}-issued`} className={labelCls}>
             Ngày ban hành{' '}
             <span className="text-accent-text" aria-hidden="true">
               *
@@ -79,7 +96,7 @@ export function MetaFields({ value, onChange, narrow }: MetaFieldsProps) {
           />
         </div>
         <div className="[&>div>button]:border-border-subtle [&>div>button]:bg-paper [&>div>button]:text-fg-strong [&>div>button]:focus-visible:ring-fg-muted/20 [&>div>button]:focus:!border-border-subtle [&_button:focus-visible]:!outline-fg-muted flex flex-col gap-1.5 [&>div>button]:shadow-none [&>div>button]:focus:!shadow-none [&>div>button]:focus:!outline-none [&>div>button]:focus-visible:ring-2 [&>div>button]:focus-visible:outline-none">
-          <label htmlFor={`${id}-effective`} className="text-sm font-semibold">
+          <label htmlFor={`${id}-effective`} className={labelCls}>
             Ngày hiệu lực{' '}
             <span className="text-accent-text" aria-hidden="true">
               *

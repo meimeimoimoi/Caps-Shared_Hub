@@ -1,3 +1,4 @@
+import { ListSearchInput } from '@/components/ui/forms/list-toolbar'
 import {
   useCallback,
   useLayoutEffect,
@@ -11,7 +12,7 @@ import {
   Eye,
   FilePlus2,
   FileText,
-  Search,
+
   Upload,
 } from 'lucide-react'
 import { cn, formatDayMonth } from '@/lib/utils'
@@ -254,21 +255,7 @@ export default function KnowledgeTemplatePage() {
             </p>
           )}
           {selected.fields.length > 10 && (
-            <label className="relative mt-4 block">
-              <span className="sr-only">Tìm trường</span>
-              <Search
-                size={16}
-                aria-hidden="true"
-                className="text-fg-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
-              />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Tìm theo tên hoặc mã trường"
-                className="ui-search-input ui-list-search border-fg-muted/30 hover:border-fg-muted/60 focus:border-accent rounded-control bg-paper h-10 w-full border pr-3 pl-9 text-sm transition-colors focus-visible:outline-none"
-              />
-            </label>
+            <ListSearchInput label="Tìm trường" className="mt-4" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm theo tên hoặc mã trường" />
           )}
           {selected.fields.length === 0 ? (
             <p className="text-fg-muted mt-4 text-sm">

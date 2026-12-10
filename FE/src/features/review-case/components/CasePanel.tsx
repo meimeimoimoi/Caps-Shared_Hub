@@ -2,31 +2,38 @@ import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import {
+  ArrowDown,
   CircleSlash,
+  Clock3,
   Check,
   Hourglass,
-  Info,
+  LoaderCircle,
   Scale,
   ShieldCheck,
   Star,
   TriangleAlert,
 } from 'lucide-react'
+import {
+  CaseStatusCard as Frame,
+  CaseStatusLayout,
+  CaseStatusNotice,
+  CaseStatusActions,
+  CaseReviewLinks,
+} from './CaseStatusCard'
 import { FormField } from '@/components/ui/forms/form-field'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { DISPUTE_SLA_DAYS } from '@/features/disputes-escrow/constants'
 import { cn } from '@/lib/utils'
 import type { ReviewCase, TaskCode } from '../types'
-import { Countdown, Deadline, FilePicker } from './CaseUi'
+import { Deadline, FilePicker } from './CaseUi'
 import { CaseAttachments, EvidenceUpload } from './CaseAttachments'
 import { useAuthStore } from '@/features/auth'
 import { CaseRefundStatus } from '@/features/payouts/components/MyRefundsSection'
 import { caseText, evidenceOpen, fieldClass, useCaseFormat } from '../ui'
 
 const TASKS: TaskCode[] = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6']
-// Payment window of the case; a single payOS link lasts 15 minutes and can be recreated
-const PAYMENT_WINDOW_MS = 24 * 3_600_000
-const LIVE_PAYMENT_WINDOW_MS = 15 * 60_000
-
 export interface PanelActions {
+  accept?: () => void
   /** An action is running: its buttons wait */
   busy?: boolean
   pay: () => void
@@ -41,48 +48,6 @@ export interface PanelActions {
   withdrawDispute?: () => void
 }
 
-function Frame({
-  who,
-  title,
-  icon,
-  expired = false,
-  children,
-}: {
-  who: string
-  title: string
-  icon?: ReactNode
-  expired?: boolean
-  children: ReactNode
-}) {
-  return (
-    <section
-      className={cn(
-        'paper p-6 md:p-8',
-        expired && 'border-border rounded-xl border shadow-none'
-      )}
-      aria-labelledby="case-next"
-    >
-      <p
-        className={cn(
-          'eyebrow flex items-center gap-2',
-          expired &&
-            'bg-warning-soft text-warning w-fit rounded-md px-2.5 py-1.5'
-        )}
-      >
-        {icon}
-        {who}
-      </p>
-      <h2
-        id="case-next"
-        className="text-h2 text-fg-strong mt-2 max-w-[40ch] font-serif"
-      >
-        {title}
-      </h2>
-      <div className="mt-4 space-y-6">{children}</div>
-    </section>
-  )
-}
-
 const Body = ({
   children,
   className,
@@ -94,9 +59,11 @@ const Body = ({
 export function CasePanel({
   c,
   actions,
+  resolvedSettlement,
 }: {
   c: ReviewCase
   actions: PanelActions
+  resolvedSettlement?: ReactNode
 }) {
   // The client is the viewer here, so their files group as the client's
   const me = useAuthStore((s) => s.user?.id)
@@ -118,7 +85,8 @@ export function CasePanel({
     <button
       type="button"
       onClick={actions.requestCancel}
-      className="btn btn-ghost text-danger hover:text-danger -ml-4"
+      disabled={actions.busy}
+      className="btn btn-secondary disabled:opacity-60"
     >
       {t('panel.IN_REVIEW.cancel')}
     </button>
@@ -128,29 +96,71 @@ export function CasePanel({
     <button
       type="button"
       onClick={actions.requestEarlyCancel}
-      className="btn btn-ghost text-danger hover:text-danger -ml-4"
+      disabled={actions.busy}
+      className="btn btn-secondary disabled:opacity-60"
     >
       {label}
     </button>
+  )
+
+  const reviewLinks = c.live ? (
+    <CaseReviewLinks
+      links={[
+        {
+          target: '#case-original-request',
+          label: t('panel.PENDING_EXPERT_RESPONSE.viewRequest'),
+        },
+        {
+          target: '#case-files',
+          label: t('panel.PENDING_EXPERT_RESPONSE.viewFiles'),
+        },
+      ]}
+    />
+  ) : (
+    <Body>{t('live.originalRequest')}</Body>
   )
 
   switch (c.status) {
     case 'PENDING_EXPERT_RESPONSE':
       return (
         <Frame
-          who={who.expert}
           title={t('panel.PENDING_EXPERT_RESPONSE.title', { name })}
-          icon={<Hourglass size={13} aria-hidden="true" />}
+          help={copy('PENDING_EXPERT_RESPONSE.body')}
         >
-          <Body>{copy('PENDING_EXPERT_RESPONSE.body')}</Body>
-          {c.due?.response && (
-            <Deadline
-              label={t('panel.PENDING_EXPERT_RESPONSE.due')}
-              dueAt={c.due.response}
-              onExpire={actions.expire}
-            />
-          )}
-          {earlyCancelButton(t('panel.PENDING_EXPERT_RESPONSE.cancel'))}
+          <CaseStatusLayout
+            aside={
+              c.due?.response && (
+                <Deadline
+                  presentation="clock"
+                  label={t('panel.PENDING_EXPERT_RESPONSE.due')}
+                  dueAt={c.due.response}
+                  onExpire={actions.expire}
+                />
+              )
+            }
+          >
+            {reviewLinks}
+          </CaseStatusLayout>
+          <div className="bg-warning-soft text-warning flex items-center gap-2 rounded-lg p-3 text-sm leading-relaxed">
+            <ShieldCheck size={18} aria-hidden="true" className="shrink-0" />
+            <span>
+              {t(
+                c.live
+                  ? 'panel.PENDING_EXPERT_RESPONSE.paidNotice'
+                  : 'panel.PENDING_EXPERT_RESPONSE.unpaidNotice'
+              )}
+            </span>
+          </div>
+          <CaseStatusActions>
+            <button
+              type="button"
+              disabled={actions.busy}
+              onClick={actions.requestEarlyCancel}
+              className="btn btn-secondary ml-auto disabled:opacity-60 max-sm:w-full"
+            >
+              {t('panel.PENDING_EXPERT_RESPONSE.cancel')}
+            </button>
+          </CaseStatusActions>
         </Frame>
       )
 
@@ -180,35 +190,94 @@ export function CasePanel({
             }
           )}
         >
-          <Body className="text-fg-muted">
-            {expired && c.live ? (
-              <Trans
-                ns="reviewCase"
-                i18nKey="live.panel.CANCELLED_UNPAID.body"
-                components={{
-                  strong: <strong className="text-fg-strong font-semibold" />,
-                }}
-              />
+          <div
+            className={
+              expired
+                ? 'grid items-stretch gap-5 sm:grid-cols-[minmax(0,1fr)_14rem]'
+                : undefined
+            }
+          >
+            {expired ? (
+              reviewLinks
             ) : (
-              copy(c.expertWithdrew ? 'EXPERT_WITHDREW.body' : `${k}.body`)
+              <Body className="bg-warning-soft text-warning rounded-lg p-4 text-sm leading-relaxed">
+                {expired && c.live ? (
+                  <Trans
+                    ns="reviewCase"
+                    i18nKey="live.panel.CANCELLED_UNPAID.body"
+                    components={{
+                      strong: (
+                        <strong className="text-fg-strong font-semibold" />
+                      ),
+                    }}
+                  />
+                ) : (
+                  copy(c.expertWithdrew ? 'EXPERT_WITHDREW.body' : `${k}.body`)
+                )}
+              </Body>
             )}
-          </Body>
+            {expired && (
+              <div className="border-border-subtle bg-sunken/50 flex flex-col items-center justify-center rounded-lg border px-4 py-4 text-center">
+                <p className="text-fg-muted text-sm font-medium">
+                  {t('panel.AWAITING_PAYMENT.timer')}
+                </p>
+                <p className="text-danger my-1 flex items-center gap-2 text-xl font-semibold">
+                  <Clock3 size={20} aria-hidden="true" />
+                  {t('countdown.expired')}
+                </p>
+                {c.due?.payment && (
+                  <time
+                    dateTime={c.due.payment}
+                    className="text-fg-muted num text-xs"
+                  >
+                    {f.at(c.due.payment)}
+                  </time>
+                )}
+              </div>
+            )}
+          </div>
+          {expired && (
+            <div className="bg-warning-soft text-warning flex items-start gap-2 rounded-lg p-3 text-sm leading-relaxed">
+              <TriangleAlert
+                size={18}
+                aria-hidden="true"
+                className="mt-0.5 shrink-0"
+              />
+              <div>
+                {c.live ? (
+                  <Trans
+                    ns="reviewCase"
+                    i18nKey="live.panel.CANCELLED_UNPAID.body"
+                    components={{
+                      strong: (
+                        <strong className="text-fg-strong font-semibold" />
+                      ),
+                    }}
+                  />
+                ) : (
+                  copy('CANCELLED_UNPAID.body')
+                )}
+              </div>
+            </div>
+          )}
           {c.declineReason && (
             <Body className="text-fg-muted text-sm">
               {t('live.declineReason', { reason: c.declineReason })}
             </Body>
           )}
-          {c.live && <CaseRefundStatus caseId={c.id} />}
+          {c.live && !c.settlement && <CaseRefundStatus caseId={c.id} />}
           {/* Its own line: next to the verdict text it read as part of the sentence */}
-          <div className="flex flex-wrap gap-2">
-            {/* An unpaid case goes back to the same expert; any other link keeps the document for the next booking */}
+          <CaseStatusActions>
+            {/* Retry directly with the original document and request, using current booking terms. */}
             <Link
               to={
                 k === 'CANCELLED_UNPAID' && c.rebook && !c.expertWithdrew
-                  ? `/experts/${encodeURIComponent(c.rebook.expertId)}?${rebookParams}`
+                  ? c.rebook.service
+                    ? `/cases/new?expert=${encodeURIComponent(c.rebook.expertId)}&${rebookParams}&retry=${encodeURIComponent(c.id)}`
+                    : `/experts/${encodeURIComponent(c.rebook.expertId)}?${rebookParams}`
                   : `/marketplace${rebookParams ? `?${rebookParams}` : ''}`
               }
-              className="btn btn-press btn-primary"
+              className="btn btn-press btn-primary order-2"
             >
               {t(`panel.${k}.cta`)}
             </Link>
@@ -220,65 +289,63 @@ export function CasePanel({
                 {t('panel.DECLINED_BY_EXPERT.cta')}
               </Link>
             )}
-          </div>
+          </CaseStatusActions>
         </Frame>
       )
     }
 
     case 'AWAITING_PAYMENT':
       return (
-        <Frame who={who.you} title={t('panel.AWAITING_PAYMENT.title')}>
-          <Body>{copy('AWAITING_PAYMENT.body', { name })}</Body>
-          <div className="bg-sunken rounded-surface grid gap-6 p-5 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] md:p-6">
-            <div>
-              <p className="eyebrow">{t('panel.AWAITING_PAYMENT.timer')}</p>
-              <p className="text-fg-strong mt-1 text-[2.5rem] leading-none font-semibold tracking-tight">
-                {c.due?.payment && (
-                  <Countdown
-                    dueAt={c.due.payment}
-                    totalMs={
-                      c.live ? LIVE_PAYMENT_WINDOW_MS : PAYMENT_WINDOW_MS
-                    }
-                    urgentMs={c.live ? 3 * 60_000 : 2 * 3_600_000}
-                    onExpire={actions.expire}
-                  />
-                )}
-              </p>
-            </div>
-            <div className="sm:border-border sm:border-l sm:pl-6">
-              <p className="eyebrow">{t('panel.AWAITING_PAYMENT.amount')}</p>
-              <p className="num text-fg-strong text-h2 mt-1 font-semibold">
+        <Frame
+          who={who.you}
+          title={t('panel.AWAITING_PAYMENT.title')}
+          help={copy('AWAITING_PAYMENT.body', { name })}
+        >
+          <CaseStatusLayout
+            aside={
+              c.due?.payment && (
+                <Deadline
+                  presentation="clock"
+                  label={t('panel.AWAITING_PAYMENT.timer')}
+                  dueAt={c.due.payment}
+                  onExpire={actions.expire}
+                />
+              )
+            }
+          >
+            <div className="border-border-subtle flex h-full flex-col justify-center rounded-lg border p-5">
+              <div className="flex items-center gap-2">
+                <span className="text-fg text-sm">
+                  {t('panel.AWAITING_PAYMENT.amount')}
+                </span>
+                <HelpTip label={t('panel.AWAITING_PAYMENT.amount')}>
+                  {copy('AWAITING_PAYMENT.method')}
+                </HelpTip>
+              </div>
+              <p className="num text-fg-strong mt-2 text-3xl font-semibold">
                 {f.money(c.amount)}
               </p>
-              <p className="text-fg-muted text-sm">
-                {copy('AWAITING_PAYMENT.method')}
-              </p>
             </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          </CaseStatusLayout>
+          <CaseStatusNotice>
+            {t('panel.AWAITING_PAYMENT.escrow')}
+          </CaseStatusNotice>
+          {!c.live && (
+            <HelpTip label={t('panel.AWAITING_PAYMENT.title')}>
+              {t('panel.AWAITING_PAYMENT.link')}
+            </HelpTip>
+          )}
+          <CaseStatusActions>
+            {earlyCancelButton(t('panel.AWAITING_PAYMENT.cancel'))}
             <button
               type="button"
               onClick={actions.pay}
               disabled={actions.busy}
-              className="btn btn-press btn-primary disabled:opacity-60"
+              className="btn btn-primary min-w-44 disabled:opacity-60"
             >
               {t('panel.AWAITING_PAYMENT.cta', { amount: f.money(c.amount) })}
             </button>
-            <p className="text-fg-muted flex items-start gap-2 text-sm">
-              <ShieldCheck
-                size={16}
-                aria-hidden="true"
-                className="text-success mt-0.5 shrink-0"
-              />
-              {t('panel.AWAITING_PAYMENT.escrow')}
-            </p>
-          </div>
-          {!c.live && (
-            <p className="text-fg-muted text-sm">
-              {t('panel.AWAITING_PAYMENT.link')}
-            </p>
-          )}
-          {earlyCancelButton(t('panel.AWAITING_PAYMENT.cancel'))}
+          </CaseStatusActions>
         </Frame>
       )
 
@@ -289,15 +356,26 @@ export function CasePanel({
           title={t('panel.PAYMENT_CONFIRMED.title')}
           icon={<Hourglass size={13} aria-hidden="true" />}
         >
-          <Body>{t('panel.PAYMENT_CONFIRMED.body')}</Body>
-          {c.due?.start && (
-            <Deadline
-              label={t('panel.PAYMENT_CONFIRMED.due')}
-              dueAt={c.due.start}
-              onExpire={actions.expire}
-            />
-          )}
-          {earlyCancelButton(t('panel.PAYMENT_CONFIRMED.cancel'))}
+          <CaseStatusLayout
+            aside={
+              c.due?.start && (
+                <Deadline
+                  presentation="clock"
+                  label={t('panel.PAYMENT_CONFIRMED.due')}
+                  dueAt={c.due.start}
+                  onExpire={actions.expire}
+                />
+              )
+            }
+          >
+            {reviewLinks}
+          </CaseStatusLayout>
+          <CaseStatusNotice>
+            {t('panel.PAYMENT_CONFIRMED.body')}
+          </CaseStatusNotice>
+          <CaseStatusActions>
+            {earlyCancelButton(t('panel.PAYMENT_CONFIRMED.cancel'))}
+          </CaseStatusActions>
         </Frame>
       )
 
@@ -306,39 +384,43 @@ export function CasePanel({
       // After the delivery deadline the countdown switches to the grace period
       const deliveryDue = c.due?.grace ?? c.due?.delivery
       return (
-        <Frame who={who.expert} title={t('panel.IN_REVIEW.title')}>
-          <Body>{t('panel.IN_REVIEW.body')}</Body>
+        <Frame
+          title={t('panel.IN_REVIEW.title')}
+          help={t('panel.IN_REVIEW.body')}
+        >
+          <CaseStatusLayout
+            aside={
+              deliveryDue && (
+                <Deadline
+                  presentation="clock"
+                  label={t(
+                    c.overdue ? 'panel.IN_REVIEW.grace' : 'panel.IN_REVIEW.due'
+                  )}
+                  dueAt={deliveryDue}
+                  onExpire={actions.expire}
+                />
+              )
+            }
+          >
+            {reviewLinks}
+          </CaseStatusLayout>
           {c.overdue && (
-            <p className="para-check text-warning flex items-start gap-2 text-sm">
-              <TriangleAlert
-                size={15}
-                aria-hidden="true"
-                className="mt-0.5 shrink-0"
-              />
+            <CaseStatusNotice tone="warning">
               {t('panel.IN_REVIEW.overdue')}
-            </p>
-          )}
-          {deliveryDue && (
-            <Deadline
-              label={t(
-                c.overdue ? 'panel.IN_REVIEW.grace' : 'panel.IN_REVIEW.due'
-              )}
-              dueAt={deliveryDue}
-              onExpire={actions.expire}
-            />
+            </CaseStatusNotice>
           )}
           {c.clientTerms && (
-            <p className="text-fg text-sm">
+            <CaseStatusNotice tone="warning">
               {t('panel.IN_REVIEW.lateTerms', {
                 hours: c.clientTerms.latePenaltyHours,
                 late: f.money(c.clientTerms.lateRefund),
                 none: f.money(c.clientTerms.noDeliveryRefund),
               })}
-            </p>
+            </CaseStatusNotice>
           )}
           {!c.live && (
             <div>
-              <h3 className="eyebrow">{t('panel.IN_REVIEW.progress')}</h3>
+              <h3 className="text-fg-strong text-sm font-semibold">{t('panel.IN_REVIEW.progress')}</h3>
               <ol className="mt-3 grid gap-x-8 sm:grid-cols-2">
                 {TASKS.map((k) => {
                   const state = c.tasks.includes(k)
@@ -401,7 +483,9 @@ export function CasePanel({
               <p className="mnote mnote-cite mt-2">{c.infoRequest.response}</p>
             </details>
           )}
-          {cancelButton}
+          {cancelButton && (
+            <CaseStatusActions>{cancelButton}</CaseStatusActions>
+          )}
         </Frame>
       )
     }
@@ -410,15 +494,22 @@ export function CasePanel({
       return (
         <Frame who={who.you} title={t('panel.AWAITING_USER_INFORMATION.title')}>
           {c.infoRequest && (
-            <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_auto]">
-              <div className="mnote mnote-edit !text-base">
-                <span className="mnote-label text-accent-text !text-sm">
-                  {t('panel.AWAITING_USER_INFORMATION.from', {
-                    name,
-                    date: f.at(c.infoRequest.sentAt),
-                  })}
+            <CaseStatusLayout
+              aside={
+                c.due?.info && (
+                  <Deadline
+                    presentation="clock"
+                    label={t('panel.AWAITING_USER_INFORMATION.due')}
+                    dueAt={c.due.info}
+                    onExpire={actions.expire}
+                  />
+                )
+              }
+            >
+              <div className="border-accent/25 bg-accent-soft/60 flex min-w-0 flex-col justify-center rounded-lg border p-4 text-sm leading-relaxed sm:p-5">
+                <span className="text-fg-strong block text-base leading-relaxed font-semibold break-words whitespace-pre-wrap sm:text-lg">
+                  {c.infoRequest.message}
                 </span>
-                <span className="text-fg-strong">{c.infoRequest.message}</span>
                 {!!c.infoRequest.items?.length && (
                   <>
                     <span className="text-fg-muted mt-2 text-sm">
@@ -432,21 +523,9 @@ export function CasePanel({
                   </>
                 )}
               </div>
-              {c.due?.info && (
-                <Deadline
-                  label={t('panel.AWAITING_USER_INFORMATION.due')}
-                  dueAt={c.due.info}
-                  onExpire={actions.expire}
-                />
-              )}
-            </div>
+            </CaseStatusLayout>
           )}
-          <p className="para-check text-warning flex items-start gap-2 text-sm">
-            <TriangleAlert
-              size={15}
-              aria-hidden="true"
-              className="mt-0.5 shrink-0"
-            />
+          <CaseStatusNotice tone="warning">
             {c.clientTerms
               ? c.clientTerms.noResponseRefund > 0
                 ? t('panel.AWAITING_USER_INFORMATION.warningRefund', {
@@ -454,151 +533,423 @@ export function CasePanel({
                   })
                 : t('panel.AWAITING_USER_INFORMATION.warningNoRefund')
               : copy('AWAITING_USER_INFORMATION.warning')}
-          </p>
+          </CaseStatusNotice>
           <InfoResponseForm
             caseId={c.id}
             live={c.live}
             busy={actions.busy}
             onSubmit={actions.answer}
           />
-          {cancelButton}
+          {cancelButton && (
+            <CaseStatusActions>{cancelButton}</CaseStatusActions>
+          )}
         </Frame>
       )
 
     case 'AWAITING_ACCEPTANCE':
       return (
-        <Frame who={who.you} title={t('panel.AWAITING_ACCEPTANCE.title')}>
-          <Body>{t('panel.AWAITING_ACCEPTANCE.body')}</Body>
-          {c.due?.acceptance && (
-            <Deadline
-              label={t('panel.AWAITING_ACCEPTANCE.due')}
-              dueAt={c.due.acceptance}
-              onExpire={actions.expire}
+        <Frame
+          who={who.you}
+          title={t('panel.AWAITING_ACCEPTANCE.reviewTitle')}
+          help={t('panel.AWAITING_ACCEPTANCE.principle')}
+        >
+          <CaseStatusLayout
+            aside={
+              c.due?.acceptance && (
+                <Deadline
+                  presentation="clock"
+                  label={t('panel.AWAITING_ACCEPTANCE.due')}
+                  dueAt={c.due.acceptance}
+                  onExpire={actions.expire}
+                />
+              )
+            }
+          >
+            <CaseReviewLinks
+              links={[
+                {
+                  target: '#result-title',
+                  label: t('panel.AWAITING_ACCEPTANCE.readConclusion'),
+                },
+                ...(c.live
+                  ? [
+                      {
+                        target: '#expert-delivery-files',
+                        label: t('panel.AWAITING_ACCEPTANCE.checkFiles'),
+                      },
+                    ]
+                  : []),
+              ]}
             />
+          </CaseStatusLayout>
+          <CaseStatusNotice tone="warning">
+            {t('panel.AWAITING_ACCEPTANCE.autoAccept')}
+          </CaseStatusNotice>
+          {actions.accept && (
+            <CaseStatusActions>
+              <button
+                type="button"
+                onClick={actions.accept}
+                disabled={actions.busy}
+                className="btn btn-press btn-primary min-w-40 disabled:opacity-60 max-sm:w-full"
+              >
+                <Check size={17} aria-hidden="true" />
+                {t('panel.AWAITING_ACCEPTANCE.accept')}
+              </button>
+            </CaseStatusActions>
           )}
-          <p className="text-fg-muted flex items-start gap-2 text-sm">
-            <Info size={15} aria-hidden="true" className="mt-0.5 shrink-0" />
-            {t('panel.AWAITING_ACCEPTANCE.principle')}
-          </p>
         </Frame>
       )
 
     case 'COMPLETED':
       return (
         <Frame who={who.closed} title={t('panel.COMPLETED.title')}>
-          <Body className="verdict verdict-refund">
+          <CaseStatusNotice tone="success">
             {t(
               c.settlement?.rule === 'AUTO_CONFIRMED'
                 ? 'panel.COMPLETED.AUTO_CONFIRMED'
                 : 'panel.COMPLETED.USER_ACCEPTED'
             )}
-          </Body>
-          <Rating rating={c.rating} onRate={actions.rate} />
+          </CaseStatusNotice>
+          <Rating rating={c.rating} onRate={actions.rate} busy={actions.busy} />
         </Frame>
       )
 
-    case 'DISPUTED':
+    case 'DISPUTED': {
+      const dispute = c.dispute
+      const open = Boolean(dispute && evidenceOpen(dispute))
+      const evidenceDue = dispute?.extended
+        ? dispute.decideBy
+        : dispute?.statementDueBy
       return (
         <Frame
-          who={who.admin}
+          who={t('panel.DISPUTED.handler')}
           title={t('panel.DISPUTED.title')}
+          help={t('panel.DISPUTED.escalation')}
           icon={<Scale size={13} aria-hidden="true" />}
         >
-          <Body className="verdict verdict-waiting">
-            {t('panel.DISPUTED.body')}
-          </Body>
-          {c.dispute && (
-            <dl className="grid gap-x-8 gap-y-4 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
-              <dt className="text-fg-muted">{t('panel.DISPUTED.issue')}</dt>
-              <dd className="text-fg-strong font-semibold">
-                {c.dispute.issue
-                  ? t(`dialogs.report.issues.${c.dispute.issue}`)
-                  : t('panel.TERMINATED.challengeIssue')}
-              </dd>
-              <dt className="text-fg-muted">
-                {t('panel.DISPUTED.description')}
-              </dt>
-              <dd className="text-fg-strong max-w-[65ch]">
-                {c.dispute.description}
-              </dd>
-              <dt className="text-fg-muted">{t('panel.DISPUTED.opened')}</dt>
-              <dd className="num text-fg-strong">{f.at(c.dispute.openedAt)}</dd>
-            </dl>
-          )}
-          <p className="text-fg-muted max-w-[65ch] text-sm">
-            {c.dispute?.decisionLate
-              ? t('panel.DISPUTED.late')
-              : c.dispute?.decideBy
-                ? t(
-                    c.dispute.extended
-                      ? 'panel.DISPUTED.decideByExtended'
-                      : 'panel.DISPUTED.decideBy',
-                    {
-                      at: f.at(c.dispute.decideBy),
-                    }
-                  )
-                : t('panel.DISPUTED.sla', { days: DISPUTE_SLA_DAYS })}{' '}
-            {t('panel.DISPUTED.escalation')}
-          </p>
-          {c.live && c.dispute && (
-            // Evidence sits under the dispute, apart from the files of the review itself
-            <CaseAttachments
-              bare
-              caseId={c.id}
-              since={c.dispute.openedAt}
-              requesterUserId={me}
-              canUpload={evidenceOpen(c.dispute)}
-              uploadLabel={t('live.files.evidence.add')}
+          <CaseStatusLayout
+            aside={
+              open && evidenceDue ? (
+                <Deadline
+                  presentation="clock"
+                  label={t('panel.DISPUTED.evidenceDue')}
+                  dueAt={evidenceDue}
+                  onExpire={actions.expire}
+                />
+              ) : dispute?.decideBy ? (
+                <Deadline
+                  presentation="clock"
+                  label={t('panel.DISPUTED.decisionDue')}
+                  dueAt={dispute.decideBy}
+                  onExpire={actions.expire}
+                />
+              ) : (
+                <div className="bg-sunken/60 flex flex-col justify-center rounded-lg px-4 py-3">
+                  <span className="text-fg-muted text-sm">
+                    {t('panel.DISPUTED.decisionDue')}
+                  </span>
+                  <strong className="text-fg-strong num mt-1 text-base">
+                    {dispute?.decideBy
+                      ? f.at(dispute.decideBy)
+                      : t('panel.DISPUTED.sla', { days: DISPUTE_SLA_DAYS })}
+                  </strong>
+                </div>
+              )
+            }
+          >
+            <CaseReviewLinks
+              links={[
+                {
+                  target: '#dispute-report',
+                  label: t('panel.DISPUTED.reportSummary'),
+                },
+                ...(c.live
+                  ? [
+                      {
+                        target: '#dispute-evidence',
+                        label: t('panel.DISPUTED.evidenceAndResponse'),
+                      },
+                    ]
+                  : []),
+              ]}
             />
+          </CaseStatusLayout>
+          {dispute?.decideBy && open && (
+            <div className="text-fg flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span>{t('panel.DISPUTED.decisionDue')}</span>
+              <span className="num text-fg-strong font-medium">
+                {f.at(dispute.decideBy)}
+                {dispute.extended && (
+                  <span className="bg-info-soft text-info ml-2 rounded px-2 py-1 text-xs">
+                    {t('panel.DISPUTED.extendedLabel')}
+                  </span>
+                )}
+              </span>
+            </div>
           )}
-          {c.live && c.dispute && !evidenceOpen(c.dispute) && (
-            <p className="text-fg-muted text-sm">
-              {t('live.files.evidence.closed')}
+          {dispute?.decisionLate && (
+            <p
+              role="status"
+              className="bg-warning-soft text-warning rounded-lg p-3 text-sm leading-relaxed"
+            >
+              {t('panel.DISPUTED.late')}
             </p>
           )}
-          {actions.withdrawDispute && (
-            <button
-              type="button"
-              disabled={actions.busy}
-              onClick={actions.withdrawDispute}
-              className="btn btn-press btn-secondary disabled:opacity-60"
-            >
-              {t('live.withdrawDispute')}
-            </button>
-          )}
+          <details
+            data-dispute-context
+            className="border-border-subtle group border-t pt-3 [&:not([open])]:hidden"
+          >
+            <summary className="text-fg-strong focus-visible:outline-accent flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold focus:outline-none focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
+              {t('panel.DISPUTED.contextTitle')}
+              <ArrowDown
+                size={16}
+                aria-hidden="true"
+                className="text-fg-muted transition-transform group-open:rotate-180"
+              />
+            </summary>
+            <div className="mt-3 space-y-4">
+              {dispute && (
+                <details
+                  id="dispute-report"
+                  className="border-border-subtle border-t pt-3"
+                >
+                  <summary className="text-fg-strong min-h-11 cursor-pointer text-sm font-semibold focus:outline-none focus-visible:outline-2">
+                    {t('panel.DISPUTED.reportSummary')}
+                  </summary>
+                  <dl className="mt-3 space-y-3 text-sm">
+                    <div>
+                      <dt className="text-fg-muted">
+                        {t('panel.DISPUTED.issue')}
+                      </dt>
+                      <dd className="text-fg-strong mt-1 font-semibold">
+                        {dispute.issue
+                          ? t(`dialogs.report.issues.${dispute.issue}`)
+                          : t('panel.TERMINATED.challengeIssue')}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-fg-muted">
+                        {t('panel.DISPUTED.description')}
+                      </dt>
+                      <dd className="text-fg-strong mt-2 leading-relaxed break-words whitespace-pre-wrap">
+                        {dispute.description}
+                      </dd>
+                    </div>
+                    <div className="flex flex-wrap justify-between gap-2">
+                      <dt className="text-fg-muted">
+                        {t('panel.DISPUTED.opened')}
+                      </dt>
+                      <dd className="num">{f.at(dispute.openedAt)}</dd>
+                    </div>
+                  </dl>
+                </details>
+              )}
+              {c.live && dispute && (
+                <details
+                  id="dispute-evidence"
+                  className="border-border-subtle scroll-mt-24 border-t pt-3"
+                >
+                  <summary className="text-fg-strong min-h-11 cursor-pointer text-sm font-semibold focus:outline-none focus-visible:outline-2">
+                    {t('panel.DISPUTED.evidenceTitle')}
+                  </summary>
+                  <div className="mb-2">
+                    <HelpTip label={t('panel.DISPUTED.evidenceTitle')}>
+                      {t('panel.DISPUTED.evidenceHelp')}
+                    </HelpTip>
+                  </div>
+                  <CaseAttachments
+                    bare
+                    presentation="review"
+                    uploadPresentation="panel"
+                    sourceFileName={null}
+                    emptyMessage={t('panel.DISPUTED.noEvidence')}
+                    caseId={c.id}
+                    since={dispute.openedAt}
+                    requesterUserId={me}
+                    canUpload={open}
+                    uploadLabel={t('live.files.evidence.add')}
+                  />
+                </details>
+              )}
+              <details
+                aria-labelledby="dispute-expert-response"
+                className="border-border-subtle border-t pt-3"
+              >
+                <summary
+                  id="dispute-expert-response"
+                  className="text-fg-strong min-h-11 cursor-pointer text-sm font-semibold focus:outline-none focus-visible:outline-2"
+                >
+                  {t('panel.DISPUTED.expertResponse')}
+                </summary>
+                {dispute?.expertStatement ? (
+                  <div className="bg-sunken/60 mt-3 rounded-lg p-4">
+                    <p className="text-fg-strong text-sm leading-relaxed break-words whitespace-pre-wrap">
+                      {dispute.expertStatement}
+                    </p>
+                    {dispute.expertStatementAt && (
+                      <time
+                        dateTime={dispute.expertStatementAt}
+                        className="text-fg-muted num mt-2 block text-xs"
+                      >
+                        {f.at(dispute.expertStatementAt)}
+                      </time>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-fg mt-3 text-sm">
+                    {t('panel.DISPUTED.noExpertResponse')}
+                  </p>
+                )}
+              </details>
+            </div>
+          </details>
+          <div className="bg-warning-soft text-warning flex items-center gap-2 rounded-lg p-3 text-sm leading-relaxed">
+            <ShieldCheck size={18} aria-hidden="true" className="shrink-0" />
+            <span>{t('panel.DISPUTED.holdShort')}</span>
+            <HelpTip label={t('panel.DISPUTED.holdCompact')}>
+              {t('panel.DISPUTED.holdNotice')}
+            </HelpTip>
+          </div>
+          <CaseStatusActions>
+            {actions.withdrawDispute && (
+              <div className="ml-auto flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={actions.busy}
+                  onClick={actions.withdrawDispute}
+                  className="btn btn-primary disabled:opacity-60"
+                >
+                  {t('live.withdrawDispute')}
+                </button>
+                <HelpTip label={t('live.withdrawDispute')}>
+                  {t('panel.DISPUTED.withdrawHelp')}
+                </HelpTip>
+              </div>
+            )}
+          </CaseStatusActions>
         </Frame>
       )
+    }
 
     case 'RESOLVED': {
-      const d = c.dispute?.decision
+      const decision = c.dispute?.decision
+      const verdict =
+        decision?.outcome === 'RESOLVE_REFUND_USER'
+          ? 'upheldFull'
+          : decision?.outcome === 'RESOLVE_PARTIAL'
+            ? 'upheldPartial'
+            : 'rejectedTitle'
       return (
-        <Frame who={who.closed} title={t('panel.RESOLVED.title')}>
-          {d && (
-            <dl className="grid gap-x-8 gap-y-4 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
-              <dt className="text-fg-muted">{t('panel.RESOLVED.decision')}</dt>
-              <dd className="verdict text-fg-strong font-semibold">
-                {/* Said from the client's side, with the money it means for them */}
-                {d.outcome === 'RESOLVE_PAY_EXPERT'
-                  ? t('panel.RESOLVED.rejected')
-                  : t('panel.RESOLVED.upheld', {
-                      amount: f.money(c.settlement?.amounts?.clientRefund ?? 0),
-                    })}
-              </dd>
-              <dt className="text-fg-muted">{t('panel.RESOLVED.reason')}</dt>
-              <dd className="text-fg-strong max-w-[65ch]">{d.reason}</dd>
-              {d.decidedBy && (
-                <>
-                  <dt className="text-fg-muted">
-                    {t('panel.RESOLVED.decidedBy')}
-                  </dt>
-                  <dd className="text-fg-strong">{d.decidedBy}</dd>
-                </>
+        <Frame
+          who={who.closed}
+          title={t('panel.RESOLVED.title')}
+          help={t('panel.RESOLVED.help')}
+        >
+          {decision ? (
+            <>
+              <div
+                className={cn(
+                  'flex items-start gap-3 rounded-lg p-4',
+                  decision.outcome === 'RESOLVE_PAY_EXPERT'
+                    ? 'bg-sunken'
+                    : 'bg-success-soft'
+                )}
+              >
+                <ShieldCheck
+                  size={24}
+                  aria-hidden="true"
+                  className={cn(
+                    'mt-0.5 shrink-0',
+                    decision.outcome === 'RESOLVE_PAY_EXPERT'
+                      ? 'text-fg-muted'
+                      : 'text-success'
+                  )}
+                />
+                <div>
+                  <p className="text-fg-strong text-lg font-semibold">
+                    {t(`panel.RESOLVED.${verdict}`)}
+                  </p>
+                  <time
+                    dateTime={decision.decidedAt}
+                    className="text-fg num mt-2 block text-sm"
+                  >
+                    {f.at(decision.decidedAt)}
+                  </time>
+                </div>
+              </div>
+              {resolvedSettlement}
+              {!c.settlement && (
+                <p role="status" className="text-fg text-sm">
+                  {t('panel.RESOLVED.settlementPending')}
+                </p>
               )}
-              <dt className="text-fg-muted">{t('panel.RESOLVED.decidedAt')}</dt>
-              <dd className="num text-fg-strong">{f.at(d.decidedAt)}</dd>
-            </dl>
+              <details className="border-border-subtle group border-t pt-3">
+                <summary className="text-fg-strong focus-visible:outline-accent flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold focus:outline-none focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
+                  {t('panel.RESOLVED.contextTitle')}
+                  <ArrowDown
+                    size={16}
+                    aria-hidden="true"
+                    className="text-fg-muted transition-transform group-open:rotate-180"
+                  />
+                </summary>
+                <div className="mt-3 space-y-4">
+                  <details className="border-border-subtle group border-t pt-4">
+                    <summary className="text-fg-strong focus-visible:outline-accent flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-semibold focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2">
+                      {t('panel.RESOLVED.reason')}
+                      <ArrowDown
+                        size={16}
+                        aria-hidden="true"
+                        className="text-fg-muted transition-transform group-open:rotate-180"
+                      />
+                    </summary>
+                    <p className="text-fg-strong mt-3 text-base leading-relaxed break-words whitespace-pre-wrap">
+                      {decision.reason || t('panel.RESOLVED.reasonUnavailable')}
+                    </p>
+                  </details>
+                  <details className="border-border-subtle group border-t pt-4">
+                    <summary className="text-fg-strong focus-visible:outline-border-control flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold focus:outline-none focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
+                      {t('panel.DISPUTED.reportSummary')}
+                      <ArrowDown
+                        size={16}
+                        aria-hidden="true"
+                        className="text-fg-muted transition-transform group-open:rotate-180"
+                      />
+                    </summary>
+                    <p className="text-fg-strong mt-3 text-sm leading-relaxed break-words whitespace-pre-wrap">
+                      {c.dispute?.description}
+                    </p>
+                  </details>
+                  <details className="border-border-subtle group border-t pt-4">
+                    <summary className="text-fg-strong focus-visible:outline-border-control flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold focus:outline-none focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
+                      {t('panel.RESOLVED.optionalRating')}
+                      <ArrowDown
+                        size={16}
+                        aria-hidden="true"
+                        className="text-fg-muted transition-transform group-open:rotate-180"
+                      />
+                    </summary>
+                    <div className="mt-4">
+                      <Rating rating={c.rating} onRate={actions.rate} busy={actions.busy} />
+                    </div>
+                  </details>
+                </div>
+              </details>
+            </>
+          ) : (
+            <div className="space-y-3">
+              <p role="status" className="text-fg">
+                {t('panel.RESOLVED.loadingDecision')}
+              </p>
+              <button
+                type="button"
+                onClick={actions.expire}
+                className="btn btn-secondary"
+              >
+                {t('retry')}
+              </button>
+            </div>
           )}
-          <Rating rating={c.rating} onRate={actions.rate} />
         </Frame>
       )
     }
@@ -613,9 +964,9 @@ export function CasePanel({
           : 'UNPAID'
       return (
         <Frame who={who.closed} title={t(`panel.CANCELLED.${k}.title`)}>
-          <Body className="verdict verdict-refund">
+          <CaseStatusNotice tone="success">
             {t(`panel.CANCELLED.${k}.body`)}
-          </Body>
+          </CaseStatusNotice>
         </Frame>
       )
     }
@@ -625,40 +976,46 @@ export function CasePanel({
       const challenge = c.dispute?.kind === 'USER_NON_RESPONSE_CHALLENGE'
       return (
         <Frame who={who.closed} title={t('panel.TERMINATED.title')}>
-          <Body
-            className={cn(
-              'verdict',
+          <CaseStatusNotice
+            tone={
               rule === 'EXPERT_ABANDON' || rule === 'SYSTEM_ERROR'
-                ? 'verdict-refund'
-                : 'verdict-negative'
-            )}
+                ? 'success'
+                : 'danger'
+            }
           >
             {copy(`TERMINATED.${rule}`)}
-          </Body>
-          {rule === 'USER_NON_RESPONSE' && !c.settlement && !challenge && (
-            <>
-              <Body>{t('panel.TERMINATED.challengeBody')}</Body>
-              {c.due?.challenge && (
-                <Deadline
-                  label={t('panel.TERMINATED.challengeDue')}
-                  dueAt={c.due.challenge}
-                  onExpire={actions.expire}
-                />
-              )}
-              <button
-                type="button"
-                onClick={actions.requestChallenge}
-                className="btn btn-press btn-secondary"
-              >
-                {t('panel.TERMINATED.challenge')}
-              </button>
-            </>
-          )}
+          </CaseStatusNotice>
+          {rule === 'USER_NON_RESPONSE' &&
+            !c.settlement &&
+            !challenge &&
+            actions.requestChallenge && (
+              <>
+                <Body>{t('panel.TERMINATED.challengeBody')}</Body>
+                {c.due?.challenge && (
+                  <Deadline
+                    presentation="clock"
+                    label={t('panel.TERMINATED.challengeDue')}
+                    dueAt={c.due.challenge}
+                    onExpire={actions.expire}
+                  />
+                )}
+                <CaseStatusActions>
+                  <button
+                    type="button"
+                    onClick={actions.requestChallenge}
+                    disabled={actions.busy}
+                    className="btn btn-press btn-secondary disabled:opacity-60"
+                  >
+                    {t('panel.TERMINATED.challenge')}
+                  </button>
+                </CaseStatusActions>
+              </>
+            )}
           {challenge && c.dispute && !c.dispute.decision && (
             <>
-              <Body className="verdict verdict-waiting">
+              <CaseStatusNotice>
                 {t('panel.TERMINATED.challengeOpen')}
-              </Body>
+              </CaseStatusNotice>
               <dl className="grid gap-x-8 gap-y-4 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
                 <dt className="text-fg-muted">
                   {t('panel.DISPUTED.description')}
@@ -706,9 +1063,27 @@ function InfoResponseForm({
   }
 
   return (
-    <form noValidate onSubmit={submit} className="border-border border-t pt-6">
+    <form noValidate onSubmit={submit} className="space-y-5">
+      {live && (
+        // Supporting documents go on the case file with who added them and when, so a later dispute can weigh them
+        <div className="space-y-2">
+          <h3 className="text-fg-strong text-sm font-semibold">
+            {t('live.files.evidence.attachAnswer')}
+          </h3>
+          <EvidenceUpload
+            caseId={caseId}
+            presentation="panel"
+            label={t('live.files.evidence.attachAnswer')}
+          />
+        </div>
+      )}
       <FormField
         label={t('panel.AWAITING_USER_INFORMATION.response')}
+        className={
+          live
+            ? "[&_label>span]:after:text-danger [&_label>span]:after:ml-1 [&_label>span]:after:content-['*']"
+            : undefined
+        }
         htmlFor={`${id}-text`}
         help={t('panel.AWAITING_USER_INFORMATION.responseHint')}
         error={
@@ -722,7 +1097,9 @@ function InfoResponseForm({
       >
         <textarea
           id={`${id}-text`}
-          rows={5}
+          rows={3}
+          required={live}
+          aria-required={live}
           maxLength={2000}
           value={text}
           aria-invalid={error}
@@ -731,7 +1108,10 @@ function InfoResponseForm({
             setText(e.target.value)
             setError(false)
           }}
-          className={cn(fieldClass, 'resize-y')}
+          className={cn(
+            fieldClass,
+            'focus:!border-accent focus-visible:!outline-accent resize-y rounded-lg !shadow-none focus:!shadow-none focus:!outline-none focus-visible:!outline-2 focus-visible:!outline-offset-2'
+          )}
         />
       </FormField>
       {!live && (
@@ -749,22 +1129,15 @@ function InfoResponseForm({
           />
         </FormField>
       )}
-      {live && (
-        // Supporting documents go on the case file with who added them and when, so a later dispute can weigh them
-        <div className="mb-6">
-          <EvidenceUpload
-            caseId={caseId}
-            label={t('live.files.evidence.attachAnswer')}
-          />
-        </div>
-      )}
-      <button
-        type="submit"
-        disabled={busy}
-        className="btn btn-press btn-primary disabled:opacity-60"
-      >
-        {t('panel.AWAITING_USER_INFORMATION.submit')}
-      </button>
+      <CaseStatusActions>
+        <button
+          type="submit"
+          disabled={busy}
+          className="btn btn-press btn-primary min-w-36 disabled:opacity-60 max-sm:w-full"
+        >
+          {t('panel.AWAITING_USER_INFORMATION.submit')}
+        </button>
+      </CaseStatusActions>
     </form>
   )
 }
@@ -789,7 +1162,9 @@ function Stars({ n }: { n: number }) {
 function Rating({
   rating,
   onRate,
+  busy = false,
 }: {
+  busy?: boolean
   rating: ReviewCase['rating']
   onRate: (stars: number, comment: string) => void
 }) {
@@ -797,12 +1172,13 @@ function Rating({
   const id = useId()
   const [stars, setStars] = useState(0)
   const [comment, setComment] = useState('')
+  const [hovered, setHovered] = useState(0)
   const [error, setError] = useState(false)
 
   if (rating)
     return (
-      <div className="border-border border-t pt-6">
-        <h3 className="eyebrow">{t('rating.yours')}</h3>
+      <div className="space-y-4">
+        <h3 className="text-fg-strong text-sm font-semibold">{t('rating.yours')}</h3>
         <div className="mt-2 flex items-center gap-3">
           <Stars n={rating.stars} />
           <span className="text-fg-strong text-sm font-semibold">
@@ -818,28 +1194,29 @@ function Rating({
   return (
     <form
       noValidate
-      className="border-border border-t pt-6"
+      className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault()
+        if (busy) return
         if (!stars) return setError(true)
         onRate(stars, comment.trim())
       }}
     >
-      <fieldset aria-describedby={error ? `${id}-error` : `${id}-hint`}>
+      <fieldset disabled={busy} aria-describedby={error ? `${id}-error` : undefined}>
         <legend className="text-fg-strong font-semibold">
-          {t('rating.title')}
+          <span className="inline-flex items-center gap-2">{t('rating.title')}<span className="text-danger" aria-hidden="true">*</span><HelpTip label={t('rating.title')}>{t('rating.hint')}</HelpTip></span>
         </legend>
-        <p id={`${id}-hint`} className="text-fg-muted mt-1 text-sm">
-          {t('rating.hint')}
-        </p>
-        <div className="mt-3 flex gap-1">
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="flex gap-1" onMouseLeave={() => setHovered(0)}>
           {[1, 2, 3, 4, 5].map((n) => (
             <label
               key={n}
-              className="has-[:focus-visible]:outline-ink relative cursor-pointer rounded p-1 has-[:focus-visible]:outline-2"
+              onMouseEnter={() => setHovered(n)}
+              className="has-[:focus-visible]:bg-accent-soft relative grid size-11 cursor-pointer place-items-center rounded-lg transition-colors hover:bg-accent-soft has-disabled:cursor-wait"
             >
               <input
                 type="radio"
+                required
                 name={`${id}-stars`}
                 value={n}
                 checked={stars === n}
@@ -853,14 +1230,16 @@ function Rating({
                 size={28}
                 aria-hidden="true"
                 className={
-                  n <= stars
-                    ? 'fill-indicator text-indicator'
-                    : 'text-border-control hover:text-indicator'
+                  n <= (hovered || stars)
+                    ? 'fill-accent text-accent-text'
+                    : 'text-border-control'
                 }
               />
               <span className="sr-only">{t('rating.star', { count: n })}</span>
             </label>
           ))}
+        </div>
+        <span aria-live="polite" className="text-accent-text text-sm font-semibold">{(hovered || stars) > 0 ? t(`rating.levels.${(hovered || stars) as 1 | 2 | 3 | 4 | 5}`) : t('rating.selectStars')}</span>
         </div>
         {error && (
           <p
@@ -873,7 +1252,7 @@ function Rating({
         )}
       </fieldset>
       <FormField
-        label={t('rating.comment')}
+        label={t('rating.commentOptional')}
         htmlFor={`${id}-comment`}
         help={t('rating.commentHint')}
         className="mt-5"
@@ -882,14 +1261,17 @@ function Rating({
           id={`${id}-comment`}
           rows={3}
           maxLength={1000}
+          disabled={busy}
+          placeholder={t('rating.commentPlaceholder')}
           value={comment}
           onChange={(e) => setComment(e.target.value)}
           className={cn(fieldClass, 'resize-y')}
         />
       </FormField>
-      <button type="submit" className="btn btn-press btn-secondary">
+      <CaseStatusActions><button type="submit" disabled={busy} aria-busy={busy} className="btn btn-press btn-primary min-w-36 disabled:opacity-60 max-sm:w-full">
+        {busy && <LoaderCircle size={16} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}
         {t('rating.submit')}
-      </button>
+      </button></CaseStatusActions>
     </form>
   )
 }

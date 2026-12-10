@@ -107,6 +107,7 @@ function renderPage(name, overrides = {}) {
         ? path.join(root, specifier.slice(2))
         : path.resolve(path.dirname(filename), specifier)
       const resolved = [
+        ...(path.extname(target) ? [target] : []),
         target + '.tsx',
         target + '.ts',
         path.join(target, 'index.ts'),

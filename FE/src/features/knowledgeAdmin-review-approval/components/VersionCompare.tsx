@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { DOCUMENT_STATUS, type StatusMeta } from '@/lib/constants'
 import { StatusBadge } from '@/components/ui/display/status-badge'
+import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { CHANGE_LABEL } from '../constants'
 import type { ArticleChange, Clause } from '../types'
 
@@ -21,8 +22,10 @@ function ClauseLine({ c }: { c: Clause }) {
     )
   if (c.change === 'added')
     return (
-      <p className="border-ink border-l-2 pl-2">
-        <span className="text-caption mr-2 font-semibold">Thêm</span>
+      <p className="bg-success-soft/50 rounded-control px-3 py-2">
+        <span className="text-success text-caption mr-2 font-semibold">
+          Thêm
+        </span>
         <ins className="text-revised">{c.text}</ins>
       </p>
     )
@@ -37,12 +40,12 @@ function VersionCard(props: {
   missing: string
 }) {
   return (
-    <section className="paper min-w-0">
-      <div className="border-border-subtle flex items-center justify-between gap-3 border-b px-4 py-3">
+    <section className="paper min-w-0 overflow-hidden shadow-none">
+      <div className="border-border-subtle bg-sunken/50 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
         <h3 className="text-fg-strong text-sm font-semibold">{props.title}</h3>
         <StatusBadge status={props.status} />
       </div>
-      <div className="space-y-3 p-4">
+      <div className="space-y-4 p-5 leading-relaxed break-words md:p-6">
         {props.clauses ? (
           <>
             <p className="text-fg-strong font-semibold">{props.heading}</p>
@@ -58,7 +61,7 @@ function VersionCard(props: {
   )
 }
 
-/* Danh sách Điều có thay đổi bên trái; bấm một Điều để so 2 phiên bản cạnh nhau */
+/** Select a changed article to compare both versions side by side. */
 export function VersionCompare({
   changes,
   prevVersion,
@@ -68,8 +71,8 @@ export function VersionCompare({
   const current = changes.find((c) => c.article === article)
 
   const list: ReactNode = (
-    <nav aria-label="Điều có thay đổi">
-      <p className="text-fg-muted text-caption mb-2 font-semibold">
+    <nav aria-label="Điều có thay đổi" className="min-w-0 md:sticky md:top-20">
+      <p className="text-fg-strong mb-3 text-sm font-semibold">
         Điều có thay đổi
       </p>
       <ul className="space-y-1">
@@ -80,10 +83,10 @@ export function VersionCompare({
               aria-current={c.article === article ? 'true' : undefined}
               onClick={() => setArticle(c.article)}
               className={cn(
-                'rounded-control flex w-full items-center justify-between px-2 py-1.5 text-left text-sm',
+                'rounded-control focus-visible:outline-accent flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
                 c.article === article
                   ? 'bg-accent-soft text-fg-strong font-semibold'
-                  : 'hover:bg-desk-2'
+                  : 'hover:bg-sunken'
               )}
             >
               Điều {c.article}
@@ -97,11 +100,15 @@ export function VersionCompare({
     </nav>
   )
 
+  if (changes.length === 0) {
+    return <EmptyState title="Không có điều khoản thay đổi" />
+  }
+
   return (
-    <div className="grid items-start gap-4 md:grid-cols-[140px_1fr] md:gap-6">
+    <div className="grid items-start gap-4 md:grid-cols-[180px_minmax(0,1fr)] md:gap-6">
       {list}
       {current && (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid min-w-0 gap-4 xl:grid-cols-2">
           <VersionCard
             title={`Phiên bản ${prevVersion} · đang dùng`}
             status={DOCUMENT_STATUS.INDEXED}
