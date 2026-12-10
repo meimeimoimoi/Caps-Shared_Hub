@@ -7,7 +7,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { sortRows } from '../src/lib/table-sort.ts'
-import { paginate } from '../src/lib/pagination.ts'
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS, paginate } from '../src/lib/pagination.ts'
 
 const require = createRequire(import.meta.url)
 const root = fileURLToPath(new URL('../src/', import.meta.url))
@@ -188,6 +188,7 @@ test('escrow retrieval includes every server page before sorting', async () => {
 test('expert payout sorting is sent to the server with paging and cancellation', async () => {
   const calls = []
   const { getMyPayouts } = load('features/payouts/api/payoutsApi.ts', {
+    '@/lib/pagination': { DEFAULT_PAGE_SIZE },
     '@/lib/api-client': { api: { get: async (url, options) => {
       calls.push({ url, ...options })
       return { data: { items: [], total: 0 } }
@@ -198,5 +199,17 @@ test('expert payout sorting is sent to the server with paging and cancellation',
   assert.equal(calls[0].params.sortBy, 'amount')
   assert.equal(calls[0].params.sortDescending, false)
   assert.equal(calls[0].params.page, 3)
+  assert.equal(calls[0].params.pageSize, 5)
   assert.equal(calls[0].signal, signal)
+})
+
+test('lists default to five rows and preserve explicit page-size choices', () => {
+  const rows = Array.from({length:12}, (_, index) => index + 1)
+  assert.deepEqual(PAGE_SIZE_OPTIONS, [5,10,20,50])
+  assert.deepEqual(paginate(rows, 0).rows, [1,2,3,4,5])
+  assert.deepEqual(paginate(rows, 1).rows, [6,7,8,9,10])
+  assert.deepEqual(paginate(rows, 2).rows, [11,12])
+  assert.equal(paginate(rows, 0, 10).rows.length, 10)
+  assert.equal(paginate(rows, 9, 50).pageIndex, 0)
+  assert.equal(paginate(rows, 0, NaN).pageSize, 5)
 })

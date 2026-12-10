@@ -59,7 +59,7 @@ export function BankAccountsSection({
   }
 
   return (
-    <section className="mt-8" aria-labelledby="bank-accounts">
+    <section className={ownerKind === 'CLIENT' ? 'mt-6 [&_h3]:font-sans [&_h3]:text-lg [&_h3]:font-semibold [&_.ep-cases-table-wrapper]:rounded-xl [&_.ep-cases-table-wrapper]:shadow-none [&_.ep-cases-table]:text-sm [&_.ep-cases-table_th]:whitespace-nowrap [&_.ep-status-paused]:before:hidden [&_.ep-status-ready]:before:hidden [&_.ep-status-danger]:before:hidden' : 'mt-8'} aria-labelledby="bank-accounts">
       <div className="ep-cases-toolbar">
         <div className="flex items-center gap-2"><h3 id="bank-accounts">{t('bankAccounts.title')}</h3><HelpTip label={t('bankAccounts.title')}>{t('bankUi.help')}</HelpTip></div>
         <div className="ep-heading-actions">
@@ -79,7 +79,7 @@ export function BankAccountsSection({
           </button>
         </div>
       </div>
-      <div className="ep-cases-table-wrapper">
+      <div className={ownerKind === 'CLIENT' ? 'ep-cases-table-wrapper max-md:hidden' : 'ep-cases-table-wrapper'}>
         <table className="ep-cases-table">
           <thead>
             <tr>
@@ -156,6 +156,28 @@ export function BankAccountsSection({
           </tbody>
         </table>
       </div>
+
+      {ownerKind === 'CLIENT' && (
+        <ul className="mt-3 space-y-3 md:hidden">
+          {accounts.map((account) => (
+            <li key={account.id} className="border-border-subtle bg-paper space-y-3 rounded-xl border p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-fg-strong font-semibold">{account.bankName}</span>
+                <span className={STATUS_CLASS[account.status]}>{t(`bankAccounts.status.${account.status}`)}</span>
+              </div>
+              <p className="text-fg-strong text-sm">•••• {account.accountLast4}</p>
+              <p className="text-fg text-sm break-words">{account.accountHolderName}</p>
+              {account.isDefault && <span className="bg-accent-soft text-accent-text inline-flex rounded px-2 py-1 text-xs font-medium">{t('bankAccounts.default')}</span>}
+              {account.rejectionReason && <p className="text-danger text-sm">{account.rejectionReason}</p>}
+              <div className="border-border-subtle flex justify-end gap-2 border-t pt-3">
+                <button type="button" className="ep-button !min-h-11 !min-w-11" onClick={() => setEditing(account)} aria-label={t('bankAccounts.editLabel', { account: `${account.bankName} ${account.accountLast4}` })}><Pencil size={17} aria-hidden="true" /></button>
+                <button type="button" className="ep-button !min-h-11 !min-w-11" onClick={() => setRemoving(account)} aria-label={t('bankAccounts.removeLabel', { account: `${account.bankName} ${account.accountLast4}` })}><Trash2 size={17} aria-hidden="true" /></button>
+              </div>
+            </li>
+          ))}
+          {accounts.length === 0 && <li className="border-border-subtle bg-paper rounded-xl border p-5 text-sm" role={error ? 'alert' : 'status'}>{isLoading ? t('bankAccounts.loading') : error?.message ?? t('bankUi.empty')}</li>}
+        </ul>
+      )}
 
       {adding && (
         <AddBankAccountDialog

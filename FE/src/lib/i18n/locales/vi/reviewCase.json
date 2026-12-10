@@ -1,4 +1,107 @@
 {
+  "expertDetail": {
+    "closed": {
+      "title": "Hồ sơ đã đóng",
+      "help": "Các khoản tiền là kết quả quyết toán thực tế, không phải xác nhận đã chuyển về ngân hàng. Hồ sơ chưa thanh toán không có khoản phí để phân bổ. Hồ sơ chấm dứt vì khách không phản hồi được quyết toán theo điều khoản đã chốt, không mặc định hoàn toàn bộ phí.",
+      "noPayment": "Không phát sinh thanh toán",
+      "violationTitle": "Vi phạm do đóng hồ sơ",
+      "violationHelp": "Rút sau khi nhận: 2 điểm; không bàn giao đến mốc tự chấm dứt: 3 điểm. Các lý do đóng còn lại không phát sinh điểm do lần đóng này. Đây không phải tổng điểm 90 ngày hay kết quả miễn trừ; vi phạm trễ hạn trước đó tính riêng.",
+      "points_one": "+{{count}} điểm vi phạm",
+      "points_other": "+{{count}} điểm vi phạm",
+      "noViolation": "Không phát sinh vi phạm do lần đóng này",
+      "reasonDetails": "Lý do chuyên gia đã gửi",
+      "reasons": {
+        "withdrawnchuyên gia": "Bạn đã rút khỏi hồ sơ sau khi nhận",
+        "full": "Yêu cầu đóng do chuyên gia đã đủ số hồ sơ đang nhận",
+        "suspended": "Yêu cầu đóng do dịch vụ không còn được nhận hồ sơ",
+        "declined": "chuyên gia đã từ chối yêu cầu trước khi nhận",
+        "timeout": "Yêu cầu đóng do chuyên gia không phản hồi đúng hạn",
+        "withdrawnClient": "Khách hàng đã rút yêu cầu",
+        "unpaid": "Yêu cầu đã hủy do hết hạn thanh toán",
+        "undelivered": "Hồ sơ chấm dứt do chuyên gia không bàn giao đúng thời hạn cho phép",
+        "noResponse": "Hồ sơ chấm dứt do khách không bổ sung thông tin đúng hạn"
+      }
+    },
+    "completed": {
+      "title": "Hồ sơ đã hoàn tất",
+      "help": "Khoản Expert nhận là số tiền quyết toán thực tế của hồ sơ, không phải xác nhận đã chuyển về ngân hàng. Trường hợp bàn giao trễ, khoản hoàn cho khách và việc phân bổ phí tuân theo điều khoản đã chốt.",
+      "autoAccepted": "Hệ thống tự nghiệm thu sau khi hết hạn khách phản hồi.",
+      "clientAccepted": "Khách hàng đã nghiệm thu kết quả bàn giao.",
+      "resultUnknown": "Chưa có dữ liệu kết quả",
+      "fullResult": "Xem đầy đủ kết luận và căn cứ",
+      "history": "Lịch sử bổ sung, gia hạn và bản chỉnh sửa"
+    },
+    "resolved": {
+      "help": "Số tiền hiển thị là kết quả quyết toán do hệ thống trả về, không phải xác nhận đã chuyển về ngân hàng. Tiền hoàn cho khách có thể áp dụng theo quy tắc bàn giao trễ kể cả khi khiếu nại bị bác bỏ.",
+      "pendingDecision": "Đang tải kết quả xử lý; chưa đủ dữ liệu để kết luận.",
+      "clientRefund": "Hoàn lại cho khách",
+      "violationTitle": "Vi phạm theo quyết định",
+      "violationHelp": "Khiếu nại được chấp thuận ghi nhận 2 điểm vi phạm; bị bác bỏ không phát sinh điểm do khiếu nại này. Đây là điểm theo quyết định, không phải tổng điểm hiện tại trong 90 ngày hay kết quả miễn trừ. Vi phạm bàn giao trễ trước đó (nếu có) được tính riêng.",
+      "violationRecorded": "+2 điểm vi phạm",
+      "noViolation": "Không phát sinh vi phạm do khiếu nại",
+      "violationUnknown": "Chưa có dữ liệu quyết định",
+      "decidedAt": "Quyết định lúc {{at}}",
+      "archiveTitle": "Hồ sơ và bằng chứng tranh chấp"
+    },
+    "dispute": {
+      "noStatement": "Không có giải trình đã gửi.",
+      "evidenceTitle": "Bằng chứng bổ sung",
+      "complaintTitle": "Xem nội dung khách khiếu nại",
+      "statementHelp": "Bạn được gửi một giải trình trước hạn hiển thị. Sau khi gửi không thể chỉnh sửa hoặc gửi lại. Bộ phận giải quyết khiếu nại sẽ xem giải trình và bằng chứng để ra quyết định; nếu hết hạn mà chưa gửi, họ xem xét dựa trên hồ sơ hiện có.",
+      "evidenceHelp": "Giải trình và tệp bằng chứng được gửi riêng. Thông thường hạn tải bằng chứng trùng hạn giải trình. Nếu bộ phận xử lý gia hạn xem xét, có thể bổ sung tệp đến hạn xử lý mới, nhưng hạn giải trình không thay đổi. Tệp đã gửi vẫn xem và tải được sau khi hết hạn.",
+      "nextStatement": "Đọc nội dung khiếu nại, gửi giải trình trước hạn và bổ sung tệp chứng minh bên dưới.",
+      "nextEvidence": "Theo dõi quyết định xử lý. Bạn vẫn có thể bổ sung tệp bằng chứng trong thời hạn cho phép.",
+      "nextWait": "Chờ quyết định xử lý. Hạn gửi giải trình và bổ sung bằng chứng đã kết thúc; các nội dung đã gửi vẫn xem được.",
+      "sentBadge": "Đã gửi",
+      "requiredBadge": "Cần giải trình",
+      "closedBadge": "Đã hết hạn",
+      "sendOnce": "Giải trình chỉ được gửi một lần. Kiểm tra nội dung trước khi gửi.",
+      "statementLabel": "Nội dung giải trình",
+      "statementPlaceholder": "Trả lời từng điểm khách khiếu nại, nêu căn cứ và chỉ rõ tệp bằng chứng liên quan…",
+      "statementSent": "Đã gửi giải trình. Theo dõi quyết định và bổ sung bằng chứng nếu còn trong hạn.",
+      "sentAt": "Đã gửi lúc {{at}}",
+      "evidenceDue": "Hạn bổ sung bằng chứng",
+      "evidenceEnded": "Đã hết hạn bổ sung bằng chứng",
+      "noEvidence": "Chưa có tệp bằng chứng bổ sung.",
+      "waitDecision": "Bộ phận giải quyết khiếu nại dự kiến xử lý trước {{at}}. Shared Hub tiếp tục giữ phí; tự nghiệm thu đang tạm dừng."
+    },
+    "information": {
+      "help": "Nêu rõ chứng từ còn thiếu và nội dung cần khách làm rõ. Mỗi hồ sơ được yêu cầu bổ sung tối đa 2 lần. Thời hạn phản hồi được tính theo ngày làm việc và do hệ thống xác định khi gửi; hạn cụ thể hiển thị sau khi yêu cầu được tạo. Nếu khách không trả lời đúng hạn, hồ sơ chấm dứt và phí được xử lý theo điều khoản đã chốt.",
+      "responseWindow": "Khách có {{days}} ngày làm việc để phản hồi",
+      "responseWindowUnknown": "Hạn phản hồi theo điều khoản hồ sơ",
+      "paused": "Khi gửi, hồ sơ chuyển sang Chờ khách bổ sung và tạm dừng hạn bàn giao. Khi khách trả lời, hạn bàn giao được cộng bù đúng thời gian chờ.",
+      "placeholder": "Liệt kê chứng từ còn thiếu, nội dung cần làm rõ và yêu cầu cụ thể với khách…",
+      "sent": "Đã gửi yêu cầu bổ sung. Hạn bàn giao tạm dừng trong khi chờ khách phản hồi.",
+      "requestedAt": "Đã gửi lúc {{at}}"
+    },
+    "withdrawConfirm": {
+      "title": "Rút khỏi hồ sơ đã nhận?",
+      "confirm": "Xác nhận rút khỏi hồ sơ",
+      "back": "Tiếp tục thẩm định",
+      "closed": "Hồ sơ đóng do bạn rút sau khi nhận",
+      "refund": "Hoàn 100% phí cho khách",
+      "expertEffect": "Bạn không nhận phí hồ sơ này và bị ghi nhận 2 điểm vi phạm do rút sau khi nhận.",
+      "help": "Shared Hub hoàn toàn bộ phí đang giữ cho khách và giải phóng suất nhận hồ sơ của bạn. Xác nhận rút không đồng nghĩa tiền đã về tài khoản ngân hàng của khách. Vi phạm này được tính 2 điểm trong cửa sổ 90 ngày; tổng điểm có thể ảnh hưởng khả năng hiển thị và hoạt động dịch vụ theo quy định hiện hành.",
+      "placeholder": "Nêu rõ lý do bạn không thể tiếp tục thẩm định hồ sơ này…",
+      "success": "Đã rút khỏi hồ sơ. Khách được hoàn toàn bộ phí; ghi nhận vi phạm rút sau khi nhận."
+    },
+    "declineConfirm": {
+      "title": "Từ chối yêu cầu?",
+      "confirm": "Xác nhận từ chối",
+      "back": "Giữ yêu cầu",
+      "closed": "Hồ sơ đóng với trạng thái Đã từ chối",
+      "refund": "Hoàn 100% phí cho khách",
+      "expertEffect": "Bạn không nhận phí hồ sơ này. Từ chối trước khi nhận hồ sơ không bị ghi nhận vi phạm.",
+      "help": "Shared Hub hoàn toàn bộ khoản phí đang giữ cho khách hàng. Việc xác nhận từ chối không đồng nghĩa tiền đã về tài khoản ngân hàng của khách. Đây là từ chối yêu cầu chưa nhận; rút khỏi hồ sơ đã nhận có quy tắc vi phạm riêng.",
+      "placeholder": "Nêu rõ lý do bạn chưa thể nhận thẩm định hồ sơ này…"
+    },
+    "fullRefund": "Khiếu nại được chấp thuận: khách hàng được hoàn toàn bộ phí.",
+    "statement": "Chi tiết và bảng quyết toán",
+    "complaint": "Khiếu nại, giải trình và bằng chứng",
+    "decisionDue": "Hạn xử lý dự kiến",
+    "amountPending": "Chưa có số tiền quyết toán",
+    "files": "Tệp hồ sơ và tệp bàn giao"
+  },
   "pageTitle": "Hồ sơ thẩm định",
   "retry": "Thử lại",
   "marketplace": "Sàn chuyên gia",
@@ -48,6 +151,11 @@
     "TERMINATED": "Đã chấm dứt"
   },
   "rail": {
+    "dispute": "Giải quyết tranh chấp",
+    "title": "Tiến trình hồ sơ",
+    "viewDetails": "Xem chi tiết bước hiện tại",
+    "done": "Đã hoàn thành",
+    "upcoming": "Chưa đến bước này",
     "accept": "Chuyên gia nhận",
     "payment": "Thanh toán",
     "start": "Bắt đầu",
@@ -56,6 +164,7 @@
   },
   "meta": {
     "expert": "Chuyên gia",
+    "expertUnavailable": "Chưa có thông tin",
     "service": "Dịch vụ",
     "fee": "Phí dịch vụ",
     "requested": "Gửi yêu cầu"
@@ -78,6 +187,11 @@
   },
   "panel": {
     "PENDING_EXPERT_RESPONSE": {
+      "viewRequest": "Xem lại yêu cầu đã gửi",
+      "viewFiles": "Kiểm tra tệp hồ sơ",
+      "nextStep": "Bạn chỉ cần chờ chuyên gia phản hồi",
+      "paidNotice": "Từ chối hoặc hết hạn nhận: hoàn 100% phí",
+      "unpaidNotice": "Chưa thanh toán · Chưa bị trừ tiền",
       "title": "Đang chờ {{name}} nhận yêu cầu",
       "body": "Chuyên gia đang xem phạm vi dịch vụ, gói hồ sơ và thời hạn thực hiện. Bạn chưa phải thanh toán. Khi chuyên gia nhận, bạn có 24 giờ để thanh toán giữ lịch.",
       "due": "Hạn chuyên gia phản hồi",
@@ -166,7 +280,13 @@
       "due": "Hạn nghiệm thu",
       "accept": "Nghiệm thu kết quả",
       "report": "Báo cáo vấn đề",
-      "principle": "Phí trả cho hoạt động thẩm định của chuyên gia, không phụ thuộc việc hồ sơ đạt VERIFIED."
+      "principle": "Phí trả cho hoạt động thẩm định của chuyên gia, không phụ thuộc kết luận hồ sơ có được xác minh hay không.",
+      "dueAt": "Nghiệm thu trước {{at}}",
+      "reviewFirst": "Kiểm tra kết luận chuyên môn, căn cứ và tệp bàn giao trước khi nghiệm thu hoặc báo cáo vấn đề.",
+      "reviewTitle": "Kiểm tra và nghiệm thu kết quả",
+      "readConclusion": "Đọc kết luận và căn cứ thẩm định",
+      "checkFiles": "Kiểm tra tệp bàn giao",
+      "autoAccept": "Hết hạn mà bạn chưa phản hồi, hệ thống tự nghiệm thu và quyết toán theo điều khoản hồ sơ."
     },
     "COMPLETED": {
       "title": "Hồ sơ đã hoàn tất",
@@ -174,18 +294,56 @@
       "AUTO_CONFIRMED": "Hết hạn nghiệm thu, hệ thống tự xác nhận hoàn tất và quyết toán."
     },
     "DISPUTED": {
+      "evidenceAndResponse": "Xem bằng chứng và giải trình",
+      "contextTitle": "Xem khiếu nại, bằng chứng và giải trình",
+      "holdCompact": "Phí được Shared Hub giữ an toàn",
+      "evidenceShort": "Chỉ bổ sung nếu còn tài liệu cần làm rõ. Đã gửi đủ? Bạn chỉ cần chờ quyết định.",
+      "waitShort": "Bộ phận giải quyết khiếu nại đang xem xét hồ sơ.",
+      "holdShort": "Phí đang được Shared Hub giữ · Tự nghiệm thu đã tạm dừng",
+      "viewEvidence": "Xem và bổ sung bằng chứng",
+      "withdrawLabel": "Bạn đã thống nhất với chuyên gia?",
+      "withdrawHelp": "Chỉ rút khiếu nại khi bạn đồng ý nghiệm thu kết quả. Hãy kiểm tra thông tin và khoản phí trong bước xác nhận trước khi tiếp tục.",
+      "handler": "Bộ phận giải quyết khiếu nại",
+      "holdNotice": "Shared Hub đang giữ khoản phí, chưa chi trả cho chuyên gia. Tự nghiệm thu đã tạm dừng trong thời gian giải quyết khiếu nại.",
+      "nextOpen": "Bổ sung bằng chứng nếu còn thông tin cần làm rõ",
+      "evidenceOptional": "Tải lên tài liệu liên quan trước thời hạn. Nếu đã cung cấp đủ bằng chứng, bạn không cần gửi lại; hãy theo dõi phản hồi và quyết định trong hồ sơ.",
+      "nextClosed": "Bạn chỉ cần chờ quyết định",
+      "waitDecision": "Thời hạn bổ sung bằng chứng đã kết thúc. Bộ phận giải quyết khiếu nại xem xét các thông tin đã nhận; khoản phí tiếp tục được giữ chờ quyết định.",
+      "evidenceDue": "Hạn bổ sung bằng chứng",
+      "decisionDue": "Hạn xử lý dự kiến",
+      "extendedLabel": "Đã gia hạn",
+      "reportSummary": "Nội dung khiếu nại đã gửi",
+      "expertResponse": "Giải trình của chuyên gia",
+      "noExpertResponse": "Chưa có giải trình của chuyên gia trong hồ sơ.",
+      "evidenceTitle": "Bằng chứng bổ sung",
+      "evidenceHelp": "Các tệp nộp từ khi mở khiếu nại được lưu riêng với hồ sơ bàn giao ban đầu. Bạn và chuyên gia có thể bổ sung tài liệu trong thời hạn; phần giải trình bằng văn bản do chuyên gia gửi.",
+      "noEvidence": "Chưa có tệp bổ sung cho khiếu nại này.",
+      "loading": "Đang tải thông tin khiếu nại…",
+      "loadFailed": "Chưa tải được thông tin khiếu nại. Hãy thử lại để xem đúng thời hạn và bước xử lý tiếp theo.",
       "title": "Khiếu nại đang được xem xét",
       "body": "Khoản thanh toán được giữ nguyên, chưa chi trả cho chuyên gia cho tới khi có quyết định.",
       "issue": "Vấn đề",
       "description": "Nội dung",
       "opened": "Gửi lúc",
-      "sla": "Dispute Admin phản hồi trong {{days}} ngày làm việc.",
+      "sla": "Dự kiến {{days}} ngày làm việc",
       "escalation": "Nếu tranh chấp cần đánh giá chuyên môn, hồ sơ được chuyển tới chuyên gia thẩm định độc lập; quản trị viên không thay thế kết luận chuyên môn.",
       "late": "Quyết định đang chậm hơn dự kiến; khoản tiền vẫn được giữ an toàn và bạn sẽ được báo ngay khi có quyết định.",
       "decideBy": "Hạn ra quyết định: {{at}}.",
       "decideByExtended": "Hạn ra quyết định: {{at}} (đã gia hạn một lần)."
     },
     "RESOLVED": {
+      "contextTitle": "Lý do quyết định và thông tin liên quan",
+      "help": "Quyết định giải quyết khiếu nại đã được ghi nhận. Xem lý do và số tiền quyết toán bên dưới. Khoản hoàn được duyệt và việc tiền đã chuyển về tài khoản là hai trạng thái khác nhau.",
+      "upheldFull": "Chấp thuận khiếu nại · hoàn toàn bộ phí",
+      "upheldPartial": "Chấp thuận một phần khiếu nại",
+      "rejectedTitle": "Không chấp thuận khiếu nại",
+      "reasonUnavailable": "Chưa có nội dung giải thích quyết định trong dữ liệu hồ sơ.",
+      "nextStep": "Khiếu nại đã kết thúc, bạn không cần nghiệm thu lại. Kiểm tra phần quyết toán để biết khoản hoàn hoặc phí được phân bổ; nếu có khoản hoàn, theo dõi chuyển khoản tại Ví & điểm.",
+      "viewSettlement": "Xem khoản hoàn và phí quyết toán",
+      "settlementPending": "Chưa có dữ liệu quyết toán cho hồ sơ này. Trang sẽ cập nhật khi nhận được thông tin.",
+      "optionalRating": "Đánh giá chuyên gia · Không bắt buộc",
+      "loadingDecision": "Chưa có đầy đủ thông tin quyết định xử lý. Hãy tải lại trước khi kiểm tra quyết toán.",
+      "loadFailed": "Chưa tải được quyết định xử lý khiếu nại. Hãy thử lại để xem kết quả và khoản quyết toán chính xác.",
       "title": "Tranh chấp đã có quyết định",
       "decision": "Quyết định",
       "reason": "Lý do",
@@ -222,7 +380,7 @@
     "title": "Kết quả thẩm định",
     "VERIFIED": "Đã xác minh",
     "CANNOT_VERIFY": "Không thể xác minh",
-    "by": "{{name}} · bàn giao {{date}}",
+    "deliveredAt": "Bàn giao {{date}}",
     "verifiedVersion": "Phiên bản đã xác minh",
     "immutable": "Bất biến · liên kết hồ sơ {{id}}",
     "conclusion": "Kết luận chuyên môn",
@@ -232,6 +390,16 @@
     "findings": "Phát hiện"
   },
   "settlement": {
+    "details": "Chi tiết quyết toán và chứng từ",
+    "resolvedTitle": "Quyết toán khoản phí",
+    "resolvedHelp": "Số tiền lấy từ kết quả quyết toán của hồ sơ. Phần phí đã phân bổ là khoản đã thanh toán trừ khoản hoàn được ghi nhận; không phải khoản thu thêm. Việc tiền hoàn đã về tài khoản cần được xác nhận bằng trạng thái chuyển khoản.",
+    "recorded": "Đã ghi nhận quyết toán",
+    "approvedRefund": "Khoản hoàn được ghi nhận",
+    "allocated": "Phí đã được phân bổ",
+    "unknownAmount": "Chưa có thông tin",
+    "resolvedPolicy": "Quyết định giải quyết khiếu nại",
+    "transferUnknown": "Khoản hoàn đã được ghi nhận, chưa đồng nghĩa tiền đã về tài khoản. Kiểm tra trạng thái chuyển khoản trong Ví & điểm.",
+    "noRefundResolved": "Quyết toán không ghi nhận khoản hoàn cho hồ sơ này.",
     "title": "Quyết toán",
     "gross": "Đã thanh toán",
     "refund": "Hoàn cho bạn",
@@ -279,6 +447,10 @@
     "note": "Phiên bản bạn tạo sau thời điểm khóa không thay thế gói chuyên gia đang thẩm định."
   },
   "funds": {
+    "lockedByPlatform": "Nền tảng giữ phí chờ quyết định",
+    "lockedHelp": "Shared Hub giữ khoản phí trong thời gian tranh chấp. Phí được phân bổ hoặc hoàn lại theo quyết định giải quyết khiếu nại; chưa được chi trả cho chuyên gia.",
+    "heldByPlatform": "Nền tảng đang giữ phí",
+    "heldHelp": "Shared Hub đang giữ khoản phí này, chưa chuyển cho chuyên gia. Khi hồ sơ được nghiệm thu hoặc kết thúc, phí được phân bổ hoặc hoàn lại theo điều khoản đã chốt lúc gửi yêu cầu.",
     "title": "Khoản thanh toán",
     "none": "Chưa thanh toán",
     "held": "Đang giữ hộ",
@@ -318,10 +490,34 @@
     }
   },
   "dialogs": {
+    "withdrawDispute": {
+      "warningShort": "Xác nhận là đồng ý nghiệm thu. Khiếu nại kết thúc và không thể mở lại.",
+      "refundUnknownShort": "Chưa có dữ liệu khoản hoàn. Kiểm tra điều khoản trước khi xác nhận.",
+      "refundTransferShort": "Theo dõi khoản hoàn tại Ví & điểm; tiền không về ngân hàng ngay khi xác nhận.",
+      "paymentTitle": "Khoản phí đang giữ sẽ được quyết toán",
+      "paymentBody": "Shared Hub kết thúc việc giữ phí và phân bổ cho chuyên gia, nền tảng theo điều khoản nghiệm thu đã chốt khi gửi yêu cầu. Khoản hoàn cho bạn (nếu có) áp dụng theo điều khoản nghiệm thu, không theo kết quả xét khiếu nại.",
+      "refundUnknown": "Chưa có dữ liệu khoản hoàn để hiển thị tại đây. Không mặc định rằng bạn được hoàn toàn bộ phí; hãy kiểm tra điều khoản hồ sơ trước khi xác nhận.",
+      "refundTransfer": "Khoản hoàn được xử lý theo quy trình hoàn tiền. Xác nhận không có nghĩa tiền đã về ngân hàng; bạn theo dõi chuyển khoản tại Ví & điểm.",
+      "noRefundBody": "Theo điều khoản nghiệm thu của hồ sơ này, bạn không được hoàn phí khi xác nhận.",
+      "finalWarning": "Bạn đồng ý nhận kết quả đã bàn giao và dừng việc xem xét khiếu nại. Sau khi xác nhận, hồ sơ Hoàn tất và bạn không thể mở lại khiếu nại về kết quả này.",
+      "title": "Rút khiếu nại và nghiệm thu?",
+      "help": "Thao tác này rút khiếu nại và chấp nhận kết quả chuyên gia đã bàn giao. Khoản phí được quyết toán giống như khi bạn nghiệm thu; khoản hoàn áp dụng theo điều khoản nghiệm thu, không phải khoản hoàn nếu khiếu nại được chấp thuận.",
+      "back": "Giữ khiếu nại",
+      "confirm": "Rút khiếu nại và nghiệm thu",
+      "completedTitle": "Rút khiếu nại và chuyển hồ sơ sang Hoàn tất"
+    },
     "accept": {
+      "help": "Nghiệm thu xác nhận bạn đã kiểm tra nội dung chuyên gia bàn giao. Phí thanh toán cho hoạt động thẩm định, không phụ thuộc kết luận hồ sơ có được xác minh hay không.",
+      "back": "Quay lại kiểm tra",
+      "completedTitle": "Hồ sơ chuyển sang Hoàn tất",
+      "paymentTitle": "Shared Hub phân bổ phí cho chuyên gia và nền tảng",
+      "paymentBody": "Shared Hub phân bổ phí cho chuyên gia và nền tảng theo điều khoản đã chốt khi gửi yêu cầu.",
+      "refundLabel": "Khoản hoàn cho bạn",
+      "noRefundShort": "Không có khoản hoàn",
+      "finalWarning": "Sau khi nghiệm thu, bạn không thể mở khiếu nại về kết quả này. Nếu còn vấn đề, hãy quay lại kiểm tra trước khi xác nhận.",
       "title": "Nghiệm thu kết quả?",
       "body": "Hồ sơ chuyển sang Hoàn tất và khoản thanh toán được quyết toán theo tỷ lệ đã chốt lúc đặt. Sau khi nghiệm thu, bạn không thể báo cáo vấn đề.",
-      "confirm": "Nghiệm thu",
+      "confirm": "Xác nhận nghiệm thu",
       "noRefund": "Bạn không được hoàn khoản nào.",
       "lateRefund": "Chuyên gia bàn giao trễ nên bạn được hoàn {{amount}}."
     },
@@ -341,15 +537,27 @@
       "AWAITING_PAYMENT": {
         "title": "Hủy yêu cầu thẩm định?",
         "body": "Bạn chưa thanh toán nên không bị trừ tiền. Lịch của chuyên gia sẽ được giải phóng.",
-        "confirm": "Hủy yêu cầu"
+        "confirm": "Hủy yêu cầu",
+        "moneySafe": "Bạn không bị trừ tiền",
+        "outcome": "Yêu cầu sẽ đóng và lịch chuyên gia được giải phóng."
       },
       "PAYMENT_CONFIRMED": {
         "title": "Hủy trước khi chuyên gia bắt đầu?",
         "body": "Chuyên gia chưa bắt đầu nên bạn được hoàn 100% khoản đã thanh toán.",
         "confirm": "Hủy và hoàn tiền"
-      }
+      },
+      "paidOutcome": "Yêu cầu sẽ đóng. Chuyên gia chưa nhận nên toàn bộ phí được hoàn lại cho bạn.",
+      "fullRefund": "Khoản hoàn cho bạn",
+      "fullRefundUnknown": "100% phí đã thanh toán",
+      "refundTiming": "Tiền được chuyển về tài khoản ngân hàng trong 2 ngày làm việc sau khi tài khoản nhận tiền được xác minh."
     },
     "report": {
+      "help": "Báo cáo này mở khiếu nại về kết quả bàn giao. Hệ thống dừng tự nghiệm thu và chuyển hồ sơ cho bộ phận giải quyết khiếu nại xem xét. Bạn có thể theo dõi phản hồi và quyết định ngay trong hồ sơ.",
+      "disputedTitle": "Hồ sơ chuyển sang Đang tranh chấp",
+      "heldTitle": "Shared Hub tiếp tục giữ phí chờ quyết định",
+      "refundIfApproved": "Hoàn nếu khiếu nại được chấp thuận",
+      "placeholder": "Nêu nội dung còn thiếu hoặc chưa đáp ứng, kèm vị trí và bằng chứng liên quan…",
+      "outcomeWarning": "Gửi báo cáo không đồng nghĩa với được hoàn tiền. Nếu khiếu nại bị bác bỏ, phí được quyết toán như khi bạn nghiệm thu.",
       "title": "Báo cáo vấn đề với kết quả",
       "body": "Khoản thanh toán được giữ nguyên cho tới khi có quyết định. Quản trị viên chấp thuận khiếu nại thì bạn được hoàn {{amount}}; bác bỏ thì quyết toán như khi bạn nghiệm thu.",
       "issue": "Loại vấn đề",
@@ -361,17 +569,20 @@
         "PROFESSIONAL_JUDGMENT": "Không đồng ý với kết luận chuyên môn"
       },
       "description": "Mô tả chi tiết",
-      "descriptionHint": "Nêu cụ thể nội dung, vị trí trong kết quả và bằng chứng liên quan.",
+      "descriptionHint": "Nêu cụ thể nội dung chưa đáp ứng, vị trí trong kết quả và bằng chứng liên quan (20–2.000 ký tự).",
       "issueRequired": "Chọn loại vấn đề.",
-      "descriptionRequired": "Mô tả tối thiểu 20 ký tự để Dispute Admin có đủ thông tin xem xét.",
+      "descriptionRequired": "Vui lòng mô tả ít nhất 20 ký tự để bộ phận giải quyết khiếu nại có đủ thông tin xem xét.",
       "submit": "Gửi khiếu nại",
       "bodyHold": "Khoản thanh toán được giữ nguyên cho tới khi có quyết định giải quyết tranh chấp."
     },
     "reportExpert": {
+      "private": "Chuyên gia không được thông báo về báo cáo này",
+      "placeholder": "Mô tả sự việc, thời điểm và tin nhắn liên quan…",
+      "required": "Vui lòng mô tả ít nhất 20 ký tự để bộ phận vận hành có đủ thông tin xem xét.",
       "title": "Báo cáo chuyên gia",
       "body": "Dùng khi bạn nghi chuyên gia gian lận hoặc lạm dụng (ví dụ đòi thanh toán ngoài nền tảng, giả mạo kết quả). Bộ phận vận hành sẽ xem xét; chuyên gia không được thông báo. Mỗi hồ sơ báo cáo một lần.",
       "description": "Điều gì đã xảy ra",
-      "descriptionHint": "Mô tả cụ thể, nêu thời điểm hoặc tin nhắn liên quan trong case (20 đến 2.000 ký tự). Quản trị viên sẽ đối chiếu với tin nhắn và tệp của case.",
+      "descriptionHint": "Mô tả sự việc và thời điểm xảy ra, nêu tin nhắn liên quan nếu có (20–2.000 ký tự). Bộ phận vận hành sẽ đối chiếu với tin nhắn và tài liệu đính kèm trong hồ sơ.",
       "submit": "Gửi báo cáo"
     },
     "challenge": {
@@ -415,9 +626,9 @@
     "scopeHint": "Không bắt buộc. Nêu điểm bạn muốn chuyên gia tập trung, tối đa 1.000 ký tự.",
     "files": "Tài liệu bổ sung",
     "filesHint": "Không bắt buộc. PDF, Excel hoặc ảnh chụp, tối đa 20 MB mỗi tệp.",
-    "consent": "Tôi đồng ý <b>thanh toán ngay</b>, phí được <b>giữ hộ tới khi nghiệm thu</b>.",
+    "consent": "Tôi đồng ý thanh toán và <b>điều khoản hoàn tiền</b>.",
     "consentHelpLabel": "Chi tiết thanh toán",
-    "consentHelp": "Hoàn 100% nếu chuyên gia không nhận. Phí trả cho việc thẩm định, không phụ thuộc kết quả.",
+    "consentHelp": "Shared Hub giữ phí tới khi nghiệm thu. Hoàn 100% nếu chuyên gia không nhận. Phí trả cho việc thẩm định, không phụ thuộc kết quả.",
     "consentRequired": "Xác nhận điều khoản để gửi yêu cầu.",
     "submit": "Gửi yêu cầu thẩm định",
     "sending": "Đang gửi…",
@@ -425,7 +636,9 @@
     "pendingRefund": {
       "oneBy": "Phí hồ sơ {{code}} ({{amount}}) vẫn được hoàn riêng về tài khoản ngân hàng của bạn, dự kiến trước {{date}}. Yêu cầu này thanh toán riêng qua PayOS, không trừ vào khoản hoàn đó.",
       "one": "Phí hồ sơ {{code}} ({{amount}}) vẫn được hoàn riêng về tài khoản ngân hàng của bạn sau khi tài khoản nhận tiền ở trang Ví được xác minh. Yêu cầu này thanh toán riêng qua PayOS, không trừ vào khoản hoàn đó.",
-      "many": "Bạn còn {{count}} khoản hoàn ({{amount}}) đang được chuyển riêng về tài khoản ngân hàng, xem chi tiết ở trang Ví. Yêu cầu này thanh toán riêng qua PayOS, không trừ vào các khoản hoàn đó."
+      "many": "Bạn còn {{count}} khoản hoàn ({{amount}}) đang được chuyển riêng về tài khoản ngân hàng, xem chi tiết ở trang Ví. Yêu cầu này thanh toán riêng qua PayOS, không trừ vào các khoản hoàn đó.",
+      "short": "{{amount}} đang chờ hoàn · Không trừ vào lần thanh toán này.",
+      "helpLabel": "Chi tiết khoản hoàn đang chờ"
     },
     "summary": "Tóm tắt yêu cầu",
     "priceOnRequest": "Báo giá sau",
@@ -443,10 +656,10 @@
     "backToProfile": "Về hồ sơ chuyên gia",
     "terms": {
       "title": "Tiền hoàn lại",
-      "late": "Bàn giao trễ tới {{hours}} giờ",
-      "noDelivery": "Chuyên gia không bàn giao",
-      "noResponse": "Bạn không bổ sung trong {{days}} ngày làm việc",
-      "dispute": "Khiếu nại được chấp thuận",
+      "late": "Bàn giao trễ tới <keyword>{{hours}} giờ</keyword>",
+      "noDelivery": "Chuyên gia <keyword>không bàn giao</keyword>",
+      "noResponse": "Bạn không bổ sung trong <keyword>{{days}} ngày làm việc</keyword>",
+      "dispute": "Khiếu nại <keyword>được chấp thuận</keyword>",
       "refund": "Hoàn {{amount}}",
       "noRefund": "Không hoàn"
     },
@@ -457,7 +670,9 @@
       "pick": "Chọn tệp để tải lên",
       "dropTitle": "Kéo thả tệp PDF, ảnh hoặc Word (.docx) vào đây",
       "pickShort": "Chọn tệp",
-      "hint": "PDF, JPEG, PNG, WebP hoặc Word (.docx), tối đa 50 MB. Tệp tải lên được chọn làm hồ sơ cần thẩm định."
+      "hint": "PDF, JPEG, PNG, WebP hoặc Word (.docx), tối đa 50 MB. Tệp tải lên được chọn làm hồ sơ cần thẩm định.",
+      "readySelected": "Đã tải lên · Đang chọn để gửi thẩm định",
+      "ready": "Đã tải lên · Chọn để gửi thẩm định"
     },
     "workingDaysLabel": "Về ngày làm việc",
     "workingDays": "Ngày làm việc không tính thứ Bảy, Chủ nhật và các ngày lễ dương lịch. Hạn rơi vào ngày nghỉ được dời sang ngày làm việc kế tiếp, cùng giờ.",
@@ -479,7 +694,18 @@
       "deleteTitle": "Xóa tài liệu này?",
       "deleteBody": "“{{name}}” và mọi phiên bản của nó sẽ bị xóa vĩnh viễn, không khôi phục được.",
       "deleteConfirm": "Xóa tài liệu",
-      "deleted": "Đã xóa “{{name}}”."
+      "deleted": "Đã xóa “{{name}}”.",
+      "choose": "Chọn tài liệu có sẵn"
+    },
+    "retryLoadError": "Không tải được yêu cầu cũ. Vui lòng thử lại để giữ đúng nội dung đã gửi.",
+    "retryHint": "Hồ sơ và nội dung cũ đã được điền sẵn. Kiểm tra lại phí dịch vụ và điều khoản hiện tại trước khi gửi yêu cầu mới.",
+    "retryOutcome": "Kết quả mong muốn",
+    "paymentTotal": "Cần thanh toán",
+    "submitPayment": "Tiếp tục thanh toán",
+    "stepsCompact": {
+      "payment": "Thanh toán trong <keyword>15 phút</keyword>",
+      "review": "<keyword>Chuyên gia</keyword> nhận hồ sơ",
+      "result": "Nhận <keyword>kết quả</keyword> và <keyword>nghiệm thu</keyword>"
     }
   },
   "nav": {
@@ -495,6 +721,11 @@
     "profile": "Tài khoản của tôi"
   },
   "dashboard": {
+    "ui": {
+      "refresh": "Làm mới",
+      "loading": "Đang tải dữ liệu…",
+      "loadError": "Một phần dữ liệu chưa tải được. Bạn có thể làm mới để thử lại; dữ liệu đã tải vẫn được giữ nguyên."
+    },
     "greeting": "Chào {{name}}",
     "lead": "Theo dõi hồ sơ thẩm định, việc cần xử lý và điểm trong ví của bạn.",
     "todo": "Việc cần bạn xử lý",
@@ -531,6 +762,12 @@
     }
   },
   "cases": {
+    "allStatuses": "Tất cả trạng thái",
+    "groupFilter": "Nhóm: {{group}}",
+    "viewDetails": "Xem chi tiết",
+    "actions": "Thao tác",
+    "openCase": "Mở hồ sơ: {{title}}",
+    "resetFilters": "Xóa bộ lọc",
     "lead": "Mọi yêu cầu thẩm định bạn đã gửi, từ lúc chờ chuyên gia nhận tới khi quyết toán.",
     "new": "Tìm chuyên gia",
     "filterLabel": "Lọc theo trạng thái",
@@ -647,6 +884,38 @@
     "escrowEmpty": "Không có khoản nào đang được giữ hộ.",
     "escrowNote": "Shared Hub <strong>giữ hộ phí thẩm định</strong> tới khi bạn nghiệm thu hoặc có quyết định tranh chấp.",
     "topup": {
+      "closeSummary": "Đóng cửa sổ không hủy giao dịch hoặc hoàn lại tiền đã chuyển.",
+      "walletPaidShort": "Điểm đã được cộng vào ví.",
+      "casePaidShort": "Phí đang được giữ. Bạn có thể theo dõi hồ sơ để xem phản hồi của chuyên gia.",
+      "paymentHelpShort": "Quét mã bằng ứng dụng ngân hàng hoặc chuyển đúng thông tin. Nếu đã chuyển tiền, chờ xác nhận và không chuyển lại.",
+      "unknownReturn": "Không tìm thấy mã thanh toán đang theo dõi trong trình duyệt này. Hãy kiểm tra số dư và lịch sử giao dịch; nếu đã chuyển tiền, không thanh toán lại chỉ vì vừa quay về từ PayOS.",
+      "notTransferred": "Tôi chưa chuyển tiền và muốn tạo mã mới.",
+      "reuseHelp": "Quét QR tại đây hoặc mở cùng mã trên PayOS. Đóng rồi mở lại sẽ tiếp tục giao dịch này, không tự tạo mã khác.",
+      "providerPageLabel": "Trang thanh toán PayOS",
+      "providerPageHelp": "Mở cùng giao dịch trên PayOS, đơn vị xử lý thanh toán. Không tạo giao dịch mới.",
+      "creationUncertain": "Nếu đã mở hoặc chuyển tiền cho một mã trước đó, hãy kiểm tra trạng thái trước khi tạo thêm thanh toán.",
+      "successTitle": "Thanh toán thành công",
+      "failedTitle": "Thanh toán chưa thành công",
+      "expiredTitle": "Mã thanh toán đã hết hạn",
+      "checkStatus": "Kiểm tra thanh toán",
+      "confirmedAmount": "Số tiền đã xác nhận",
+      "successCaseNext": "Theo dõi hồ sơ để biết khi chuyên gia nhận yêu cầu. Phí tiếp tục được Shared Hub giữ theo điều khoản hồ sơ.",
+      "successWalletNext": "Bạn có thể đóng cửa sổ để xem số dư và lịch sử giao dịch trong ví.",
+      "endedNext": "Không sử dụng QR hoặc liên kết cũ nữa. Nếu chưa chuyển tiền, bạn có thể tạo thanh toán mới.",
+      "endedTransferred": "Đã chuyển tiền? Kiểm tra thanh toán trước khi tạo mã mới.",
+      "checkFailed": "Chưa kiểm tra được trạng thái. Vui lòng thử lại; không chuyển tiền thêm nếu bạn đã thanh toán.",
+      "backCase": "Về hồ sơ",
+      "backWallet": "Về ví",
+      "closeOnlyWindow": "Chỉ đóng cửa sổ, không hủy giao dịch thanh toán.",
+      "closeTransferredFunds": "Khoản tiền đã chuyển không bị hủy hoặc hoàn lại khi bạn đóng cửa sổ.",
+      "linkValidUntil": "Liên kết còn hiệu lực đến",
+      "closeAlreadyTransferred": "Đã chuyển tiền? Chờ xác nhận, không chuyển lại.",
+      "closePaymentHelp": "Mở lại sẽ tiếp tục mã đang theo dõi. Hệ thống kiểm tra trạng thái trước khi cho tạo mã mới.",
+      "paymentHelpLabel": "Hướng dẫn thanh toán",
+      "pendingLabel": "Chờ xác nhận thanh toán",
+      "transferHelp": "Đã chuyển tiền? Chờ xác nhận, không chuyển lại.",
+      "createHelp": "Tạo mã thanh toán trước, sau đó quét QR hoặc chuyển khoản qua PayOS. Điểm chỉ được cộng khi giao dịch được xác nhận thành công.",
+      "suggested": "Chọn nhanh số tiền",
       "open": "Nạp điểm",
       "title": "Nạp điểm qua PayOS",
       "caseTitle": "Thanh toán qua PayOS",
@@ -664,7 +933,7 @@
       "accountNumber": "Số tài khoản",
       "note": "Nội dung chuyển khoản",
       "expiresIn": "Hết hạn sau",
-      "openPayos": "Mở trang thanh toán PayOS",
+      "openPayos": "Mở trang thanh toán",
       "amountLabel": "Số tiền",
       "scanHint": "Quét bằng ứng dụng ngân hàng",
       "copyShort": "Sao chép",
@@ -674,10 +943,9 @@
       "paid": "Đã nhận thanh toán, điểm đã được cộng vào ví.",
       "casePaid": "Đã nhận thanh toán. Phí được Shared Hub giữ hộ tới khi bạn nghiệm thu.",
       "caseWaiting": "Đang chờ PayOS xác nhận. Hồ sơ được gửi tới chuyên gia ngay khi nhận được tiền; chuyển khoản tay thì giữ đúng nội dung chuyển khoản.",
-      "confirmCloseTitle": "Đóng khi chưa thanh toán?",
-      "confirmClose": "Bạn chưa thanh toán xong. Link còn hiệu lực đến {{time}}; đóng lúc này thì khi mở lại sẽ tạo link mới.",
-      "stay": "Ở lại",
-      "closeAnyway": "Vẫn đóng",
+      "confirmCloseTitle": "Đóng cửa sổ thanh toán?",
+      "stay": "Tiếp tục theo dõi",
+      "closeAnyway": "Đóng cửa sổ",
       "failed": "Không tạo được giao dịch. Vui lòng tạo thanh toán mới.",
       "expired": "Thanh toán đã hết hạn. Nếu bạn đã chuyển khoản, điểm vẫn được cộng khi PayOS xác nhận.",
       "again": "Tạo thanh toán mới",
@@ -686,6 +954,7 @@
     },
     "ledgerEmpty": "Chưa có giao dịch nào.",
     "refunds": {
+      "empty": "Chưa có khoản hoàn tiền.",
       "title": "Khoản hoàn tiền",
       "case": "Hồ sơ",
       "needAccount": "Chờ bạn thêm tài khoản nhận tiền bên dưới",
@@ -708,7 +977,17 @@
     "commentHint": "Không bắt buộc. Tối đa 1.000 ký tự.",
     "required": "Chọn số sao để gửi đánh giá.",
     "submit": "Gửi đánh giá",
-    "yours": "Đánh giá của bạn"
+    "yours": "Đánh giá của bạn",
+    "commentOptional": "Nhận xét (không bắt buộc)",
+    "commentPlaceholder": "Chia sẻ về chất lượng kết quả và trải nghiệm làm việc…",
+    "selectStars": "Chọn số sao",
+    "levels": {
+      "1": "Rất không hài lòng",
+      "2": "Chưa hài lòng",
+      "3": "Bình thường",
+      "4": "Hài lòng",
+      "5": "Rất hài lòng"
+    }
   },
   "files": {
     "choose": "Chọn tệp",
@@ -768,6 +1047,18 @@
   },
   "live": {
     "reportTitle": "Nghi chuyên gia gian lận hoặc lạm dụng?",
+    "moreActions": "Thao tác khác",
+    "reportDelivery": "Báo cáo vấn đề kết quả",
+    "originalRequest": "Yêu cầu ban đầu",
+    "delivery": {
+      "disputedTitle": "Kết quả đang được xem xét",
+      "archivedTitle": "Kết quả và tệp bàn giao trước đó",
+      "title": "Chuyên gia đã bàn giao",
+      "files": "Tệp chuyên gia gửi",
+      "originalFiles": "Hồ sơ và tệp bạn gửi",
+      "noFiles": "Chuyên gia không đính kèm tệp riêng. Nội dung bàn giao được thể hiện trong kết quả thẩm định ở trên."
+    },
+    "reviewScope": "Nội dung cần thẩm định",
     "reportExpert": "Báo cáo chuyên gia",
     "loading": "Đang tải hồ sơ",
     "theExpert": "Chuyên gia",
@@ -813,6 +1104,11 @@
       }
     },
     "chat": {
+      "online": "Đang hoạt động trong cuộc trò chuyện",
+      "offline": "Hiện không có trong cuộc trò chuyện",
+      "connecting": "Chưa xác định trạng thái kết nối",
+      "typing": "{{name}} đang nhập…",
+      "minimize": "Thu gọn cuộc trò chuyện",
       "title": "Trao đổi với chuyên gia",
       "label": "Nội dung tin nhắn",
       "placeholder": "Nhập tin nhắn…",
@@ -824,6 +1120,7 @@
       "titleAdmin": "Trao đổi giữa hai bên"
     },
     "files": {
+      "loading": "Đang tải tệp…",
       "title": "Tệp đính kèm",
       "empty": "Chưa có tệp trao đổi.",
       "add": "Thêm tệp",
@@ -853,7 +1150,8 @@
         "none": "Chưa có tệp.",
         "closed": "Đã hết hạn nộp bằng chứng; quản trị viên quyết định dựa trên các tệp hiện có.",
         "duringDispute": "Nộp khi tranh chấp",
-        "attachAnswer": "Đính kèm chứng từ"
+        "attachAnswer": "Đính kèm chứng từ",
+        "dropTitle": "Kéo thả chứng từ vào đây"
       },
       "remove": "Gỡ {{name}}",
       "removeHint": "Gỡ được trong {{minutes}} phút sau khi tải lên, trước khi có khiếu nại.",
@@ -878,6 +1176,8 @@
     },
     "expert": {
       "status": {
+        "PAYMENT_CONFIRMED": "Đã thanh toán, chờ bắt đầu",
+        "CANCELLED": "Đã hủy",
         "AWAITING_PAYMENT": "Chờ khách thanh toán",
         "PENDING_EXPERT_RESPONSE": "Chờ bạn phản hồi",
         "IN_REVIEW": "Đang thẩm định",
@@ -947,6 +1247,13 @@
       "actionFailed": "Thao tác chưa thực hiện được.",
       "dismissError": "Đóng",
       "confirmDeliver": {
+        "confirm": "Xác nhận bàn giao",
+        "help": "Khách hàng có thể nghiệm thu hoặc báo cáo vấn đề trước hạn. Hết hạn mà chưa phản hồi, hồ sơ được tự nghiệm thu. Nếu có khiếu nại, việc tự nghiệm thu tạm dừng và khoản phí tiếp tục được Shared Hub giữ để chờ xử lý. Quyết toán theo điều khoản đã chốt của hồ sơ; bàn giao không đồng nghĩa tiền đã chuyển về tài khoản ngân hàng.",
+        "nextTitle": "Hồ sơ chuyển sang Chờ nghiệm thu",
+        "nextBody": "Khách hàng nhận kết luận, căn cứ và nội dung bàn giao để kiểm tra.",
+        "feeTitle": "Shared Hub tiếp tục giữ phí",
+        "feeBody": "Phí chưa được quyết toán ngay. Khi khách nghiệm thu hoặc hệ thống tự nghiệm thu, phí được phân bổ theo điều khoản hồ sơ.",
+        "finalWarning": "Sau khi bàn giao, bạn không thể chỉnh sửa kết quả đã gửi.",
         "title": "Bàn giao kết quả?",
         "body": "Kết quả sẽ được gửi cho khách hàng xem xét. Hãy kiểm tra tóm tắt và trích dẫn trước khi bàn giao.",
         "edited": "Số trường đã sửa",
@@ -972,6 +1279,20 @@
     }
   },
   "extension": {
+    "currentDeadline": "Hạn bàn giao đang áp dụng",
+    "help": "Mỗi hồ sơ được xin gia hạn một lần, thêm 1–2 ngày làm việc và phải gửi trước hạn bàn giao. Chỉ khi khách đồng ý, hệ thống mới cộng số ngày vào hạn bàn giao đang áp dụng, theo lịch làm việc của hồ sơ. Mốc tính trễ và tự hủy được điều chỉnh theo hạn mới.",
+    "reasonLabel": "Lý do gửi khách",
+    "reasonPlaceholder": "Nêu lý do cần thêm thời gian và phần việc cần hoàn thành…",
+    "ifAccepted": "Khách đồng ý:",
+    "acceptedEffect_one": "Cộng thêm {{count}} ngày làm việc vào hạn đang áp dụng.",
+    "acceptedEffect_other": "Cộng thêm {{count}} ngày làm việc vào hạn đang áp dụng.",
+    "ifDeclined": "Khách từ chối hoặc chưa trả lời:",
+    "unchangedEffect": "Giữ nguyên hạn bàn giao; thời gian vẫn tiếp tục chạy.",
+    "pendingBadge": "Chờ khách phản hồi",
+    "acceptedBadge": "Đã đồng ý",
+    "declinedBadge": "Đã từ chối",
+    "requestDetails": "Lý do và thời điểm gửi",
+    "requestedAt": "Đã gửi lúc {{at}}",
     "title": "Gia hạn bàn giao",
     "days": "Xin thêm",
     "dayOption_one": "{{count}} ngày làm việc",

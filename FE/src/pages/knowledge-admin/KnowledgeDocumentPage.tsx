@@ -1,3 +1,4 @@
+import { KNOWLEDGE_WORKSPACE_CLASS } from '../../features/knowledgeAdmin-review-approval/constants'
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -10,6 +11,8 @@ import {
   ChevronLeft,
   ChevronRight,
   FileText,
+  Database,
+  Clock3,
   RotateCcw,
   Trash2,
 } from 'lucide-react'
@@ -49,7 +52,8 @@ type Tab = (typeof tabs)[number]['key']
 
 const headCls =
   'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold'
-const rowCls = 'border-border-subtle border-t [&>td]:px-4 [&>td]:py-3'
+const rowCls =
+  'border-border-subtle hover:bg-sunken/50 border-t transition-colors [&>td]:px-4 [&>td]:py-4'
 
 export default function KnowledgeDocumentPage() {
   const { t } = useTranslation(['knowledge', 'common'])
@@ -69,6 +73,7 @@ export default function KnowledgeDocumentPage() {
 
   return (
     <KnowledgeLayout
+      className={KNOWLEDGE_WORKSPACE_CLASS}
       {...nav}
       section="documents"
       breadcrumb={
@@ -181,21 +186,23 @@ function DocumentView({
     <>
       <Link
         to="/knowledge/documents"
-        className="text-fg-muted hover:text-fg-strong mb-5 inline-flex min-h-11 items-center gap-2 text-sm no-underline"
+        className="text-fg-muted hover:text-fg-strong mb-3 inline-flex min-h-11 items-center gap-2 text-sm no-underline"
       >
         <ArrowLeft size={16} aria-hidden="true" /> Về danh sách phiên bản
       </Link>
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-1">
+      <header className="border-border-subtle flex flex-wrap items-start justify-between gap-4 border-b pb-6">
+        <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
           <div className="flex items-start gap-2">
-            <h1 className="text-h1 max-w-4xl break-words">{doc.title}</h1>
+            <h1 className="text-fg-strong max-w-4xl font-sans text-2xl leading-tight font-semibold break-words sm:text-[28px]">
+              {doc.title}
+            </h1>
             <HelpTip label="Về phiên bản văn bản">
               Theo dõi nội dung, các phiên bản và tiến trình xử lý của văn bản.
               Văn bản chỉ được AI/RAG sử dụng sau khi được duyệt và lập chỉ mục
               thành công.
             </HelpTip>
           </div>
-          <p className="text-accent-text num mt-3 text-sm font-medium break-words">
+          <p className="num text-fg-muted mt-2 text-sm font-medium break-all">
             {doc.number}
           </p>
         </div>
@@ -223,16 +230,16 @@ function DocumentView({
           {fileError}
         </p>
       )}
-      {doc.legalSourceId && (
-        <Link
-          to={`/knowledge/legal-sources/${doc.legalSourceId}`}
-          className="text-accent-text mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold no-underline"
-        >
-          Xem hiệu lực và quan hệ sửa đổi{' '}
-          <ArrowUpRight size={16} aria-hidden="true" />
-        </Link>
-      )}
-      <div className="paper mt-6 overflow-hidden p-5 shadow-none md:p-6">
+      <section
+        className="paper mt-5 overflow-hidden p-5 shadow-none md:p-6"
+        aria-label="Tiến trình xử lý văn bản"
+      >
+        <div className="border-border-subtle mb-5 flex items-center gap-2 border-b pb-4">
+          <Clock3 size={18} aria-hidden="true" className="text-fg-muted" />
+          <h2 className="text-fg-strong text-base font-semibold">
+            Tiến trình xử lý
+          </h2>
+        </div>
         <DocumentTimeline
           timeline={doc.timeline}
           currentStep={
@@ -248,71 +255,15 @@ function DocumentView({
           }
           failedStep={doc.indexError ? 4 : undefined}
         />
-      </div>
+      </section>
 
-      <div className="mt-5 grid items-stretch gap-5 lg:grid-cols-2">
-        <RagStatus
-          rag={doc.rag}
-          indexError={doc.indexError}
-          onRetry={onRetry}
-        />
-        <section className="paper min-w-0 p-5 shadow-none">
-          <div className="flex items-center gap-2">
-            <h2 className="text-fg-strong text-base font-semibold">
-              Thông tin văn bản
-            </h2>
-            <HelpTip label="Về thông tin văn bản">
-              Thông tin nhận diện và hiệu lực của phiên bản hiện hành. Xem quan
-              hệ sửa đổi, bổ sung tại Văn bản pháp luật.
-            </HelpTip>
-          </div>
-          <dl className="mt-4 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
-            {[
-              ['Loại văn bản', doc.docType],
-              ['Cơ quan ban hành', doc.issuer],
-              ['Phiên bản hiện hành', String(doc.currentVersion)],
-              [
-                'Hiệu lực từ',
-                doc.effectiveFrom
-                  ? formatDate(doc.effectiveFrom)
-                  : 'Chưa xác định',
-              ],
-            ].map(([label, value]) => (
-              <div key={label} className="min-w-0">
-                <dt className="text-fg-muted">{label}</dt>
-                <dd className="text-fg-strong num mt-1 font-medium break-words">
-                  {value || 'Chưa có thông tin'}
-                </dd>
-              </div>
-            ))}
-          </dl>
-          {doc.status && EDITABLE.includes(doc.status) && (
-            <details className="group border-border-subtle mt-4 border-t pt-2">
-              <summary className="text-accent-text focus-visible:outline-accent rounded-control flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
-                Cập nhật hiệu lực và trạng thái
-                <ChevronDown
-                  size={16}
-                  aria-hidden="true"
-                  className="transition-transform group-open:rotate-180"
-                />
-              </summary>
-              <MetadataEditor
-                key={`${doc.status}-${doc.effectiveFrom}`}
-                doc={doc}
-                onSave={onUpdateMetadata}
-                onSaved={setRetireToast}
-              />
-            </details>
-          )}
-        </section>
-      </div>
-      <div className="mt-6">
-        <div className="min-w-0">
+      <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="paper min-w-0 overflow-hidden shadow-none">
           <div
             role="tablist"
             aria-label="Thông tin văn bản"
             onKeyDown={onTabKey}
-            className="border-border-subtle mb-4 flex gap-6 overflow-x-auto border-b"
+            className="border-border-subtle flex gap-4 overflow-x-auto border-b px-5 sm:gap-6"
           >
             {tabs.map(({ key, label }) => (
               <button
@@ -328,10 +279,15 @@ function DocumentView({
                   'focus-visible:outline-accent min-h-12 border-b-2 px-1 text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2',
                   tab === key
                     ? 'border-indicator text-fg-strong font-semibold'
-                    : 'text-fg-muted border-transparent'
+                    : 'text-fg-muted hover:text-fg-strong border-transparent'
                 )}
               >
                 {label}
+                {key === 'versions' && (
+                  <span className="bg-sunken text-fg-muted num ml-2 rounded px-1.5 py-0.5 text-xs">
+                    {doc.versions.length}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -340,6 +296,8 @@ function DocumentView({
             role="tabpanel"
             id={`panel-${tab}`}
             aria-labelledby={`tab-${tab}`}
+            tabIndex={0}
+            className="focus-visible:outline-fg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 [&_.paper]:rounded-none! [&_.paper]:border-0! [&_.paper]:shadow-none!"
           >
             {tab === 'content' &&
               (article ? (
@@ -393,7 +351,7 @@ function DocumentView({
                     </div>
                     <nav
                       aria-label="Chuyển điều"
-                      className="flex flex-wrap items-center justify-between gap-2"
+                      className="flex flex-wrap items-center justify-between gap-3"
                     >
                       <span
                         className="text-fg-muted text-sm"
@@ -427,7 +385,7 @@ function DocumentView({
                       </div>
                     </nav>
                   </div>
-                  <div className="p-5 md:p-6">
+                  <div className="mx-auto max-w-4xl p-5 md:p-8">
                     <h3 className="text-fg-strong mb-5 text-lg font-semibold break-words">
                       Điều {article.number}. {article.title}
                     </h3>
@@ -451,10 +409,29 @@ function DocumentView({
                     </tr>
                   </thead>
                   <tbody>
+                    {doc.versions.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={5}
+                          className="text-fg-muted px-5 py-10 text-center"
+                        >
+                          Chưa có phiên bản được ghi nhận.
+                        </td>
+                      </tr>
+                    )}
                     {doc.versions.map((v) => (
                       <tr key={v.no} className={rowCls}>
-                        <td className="text-fg-strong num font-semibold">
-                          {v.no}
+                        <td className="text-fg-strong font-medium">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="num whitespace-nowrap">
+                              Phiên bản {v.no}
+                            </span>
+                            {v.no === doc.currentVersion && (
+                              <span className="bg-accent-soft text-accent-text rounded px-2 py-0.5 text-xs font-medium">
+                                Hiện hành
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="num text-right">
                           {formatDate(v.collectedAt)}
@@ -521,6 +498,74 @@ function DocumentView({
             )}
           </div>
         </div>
+        <aside
+          aria-label="Thông tin và trạng thái văn bản"
+          className="min-w-0 space-y-5"
+        >
+          <section className="paper min-w-0 p-5 shadow-none">
+            <div className="flex items-center gap-2">
+              <h2 className="text-fg-strong text-base font-semibold">
+                Thông tin văn bản
+              </h2>
+              <HelpTip label="Về thông tin văn bản">
+                Thông tin nhận diện và hiệu lực của phiên bản hiện hành. Xem
+                quan hệ sửa đổi, bổ sung tại Văn bản pháp luật.
+              </HelpTip>
+            </div>
+            <dl className="border-border-subtle mt-4 grid gap-x-6 gap-y-4 border-t pt-4 text-sm sm:grid-cols-2">
+              {[
+                ['Loại văn bản', doc.docType],
+                ['Cơ quan ban hành', doc.issuer],
+                ['Phiên bản hiện hành', String(doc.currentVersion)],
+                [
+                  'Hiệu lực từ',
+                  doc.effectiveFrom
+                    ? formatDate(doc.effectiveFrom)
+                    : 'Chưa xác định',
+                ],
+              ].map(([label, value]) => (
+                <div key={label} className="min-w-0">
+                  <dt className="text-fg-muted text-xs">{label}</dt>
+                  <dd className="text-fg-strong num mt-1 font-medium break-words">
+                    {value || 'Chưa có thông tin'}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {doc.legalSourceId && (
+              <Link
+                to={`/knowledge/legal-sources/${doc.legalSourceId}`}
+                className="text-accent-text border-border-subtle mt-4 inline-flex min-h-11 w-full items-center gap-2 border-t pt-3 text-sm font-semibold no-underline"
+              >
+                Xem hiệu lực và quan hệ sửa đổi{' '}
+                <ArrowUpRight size={16} aria-hidden="true" />
+              </Link>
+            )}
+            {doc.status && EDITABLE.includes(doc.status) && (
+              <details className="group border-border-subtle mt-4 border-t pt-2">
+                <summary className="text-accent-text focus-visible:outline-accent rounded-control flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+                  Cập nhật hiệu lực và trạng thái
+                  <ChevronDown
+                    size={16}
+                    aria-hidden="true"
+                    className="transition-transform group-open:rotate-180"
+                  />
+                </summary>
+                <MetadataEditor
+                  key={`${doc.status}-${doc.effectiveFrom}`}
+                  doc={doc}
+                  onSave={onUpdateMetadata}
+                  onSaved={setRetireToast}
+                />
+              </details>
+            )}
+          </section>
+          <RagStatus
+            rag={doc.rag}
+            indexError={doc.indexError}
+            onRetry={onRetry}
+          />
+        </aside>
       </div>
       <div className="border-border-subtle mt-6 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
         <div className="flex items-center gap-2">
@@ -750,21 +795,44 @@ function RagStatus({
         </HelpTip>
       </div>
       {steps ? (
-        <ul className="mt-4 grid gap-x-5 gap-y-2 text-sm sm:grid-cols-2">
-          {steps.map((s) => (
-            <li key={s.label} className="flex gap-2 py-2.5">
-              <Check
+        <>
+          <div className="bg-success-soft/60 mt-4 flex items-center gap-2 rounded-lg px-3 py-3 text-sm">
+            <Check
+              size={16}
+              aria-hidden="true"
+              className="text-success shrink-0"
+            />
+            <span className="text-success font-medium">Đã lập chỉ mục</span>
+            <span className="text-fg-muted num ml-auto text-xs">
+              {rag?.chunkCount} đoạn
+            </span>
+          </div>
+          <details className="group mt-2">
+            <summary className="text-fg-muted hover:text-fg-strong focus-visible:outline-fg-muted flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded text-sm focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
+              Chi tiết xử lý
+              <ChevronDown
                 size={16}
                 aria-hidden="true"
-                className="text-success mt-0.5 shrink-0"
+                className="transition-transform group-open:rotate-180"
               />
-              <div>
-                <p className="text-fg-strong font-semibold">{s.label}</p>
-                <p className="text-fg-muted num text-caption">{s.detail}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
+            </summary>
+            <ul className="border-border-subtle grid gap-x-5 gap-y-2 border-t pt-2 text-sm">
+              {steps.map((s) => (
+                <li key={s.label} className="flex gap-2 py-2.5">
+                  <Check
+                    size={16}
+                    aria-hidden="true"
+                    className="text-success mt-0.5 shrink-0"
+                  />
+                  <div>
+                    <p className="text-fg-strong font-semibold">{s.label}</p>
+                    <p className="text-fg-muted num text-caption">{s.detail}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </>
       ) : indexError ? (
         <div role="alert" className="mt-4 space-y-3 text-sm">
           <p className="text-danger bg-danger-soft rounded-control inline-flex px-2 py-1 text-xs font-medium">
@@ -816,9 +884,16 @@ function RagStatus({
           </button>
         </div>
       ) : (
-        <p className="text-fg-muted mt-3 text-sm">
-          Phiên bản này chưa có dữ liệu sẵn sàng cho AI/RAG tra cứu.
-        </p>
+        <div className="bg-sunken mt-4 flex items-start gap-3 rounded-lg p-4">
+          <Database
+            size={18}
+            aria-hidden="true"
+            className="text-fg-muted mt-0.5 shrink-0"
+          />
+          <p className="text-fg-muted text-sm leading-relaxed">
+            Phiên bản này chưa có dữ liệu sẵn sàng cho AI/RAG tra cứu.
+          </p>
+        </div>
       )}
     </section>
   )

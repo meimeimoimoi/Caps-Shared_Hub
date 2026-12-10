@@ -1,9 +1,9 @@
+import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useCallback, useState } from 'react'
-import { Search, FilterX, RefreshCw, ArrowRight } from 'lucide-react'
+import { FilterX, RefreshCw, ArrowRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SERVICE_STATUS } from '@/lib/constants'
-import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { Toast } from '@/components/ui/feedback/toast'
 import {
   errorToast,
@@ -26,7 +26,6 @@ import { EmptyState } from '@/components/ui/feedback/empty-state'
 
 // Match the full-width knowledge administration filters.
 const filterCls = 'w-full sm:w-56 [&>span]:sr-only'
-const filterTriggerCls = 'border-border-subtle'
 
 export default function AdminExpertsPage() {
   const nav = useAdminNav()
@@ -85,42 +84,27 @@ export default function AdminExpertsPage() {
         }
       />
 
-      <div className="mt-6 mb-5 flex flex-wrap items-center gap-3">
-        <label className="relative min-w-56 flex-1">
-          <span className="sr-only">{t('admin:listUi.searchExpert')}</span>
-          <Search
-            size={18}
-            aria-hidden="true"
-            className="text-fg-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
-          />
-          <input
-            type="search"
+      <ListToolbar className="mt-6 mb-5">
+        <ListSearchInput label={t('admin:listUi.searchExpert')} className="min-w-56 flex-1"
             value={experts.query}
             onChange={(event) => experts.setQuery(event.target.value)}
             placeholder={t('admin:listUi.searchExpert')}
-            className="ui-search-input ui-list-search bg-paper border-border-subtle focus:border-fg-muted rounded-control h-11 w-full border pr-3 pl-10 text-sm outline-none"
-          />
-        </label>
-        <CustomSelect
+           />
+        <ListFilter
           label={t('admin:experts.serviceStatus')}
           value={experts.status}
           options={statusOptions}
           onChange={(value) =>
             experts.setStatus(value as Expert['serviceStatus'] | typeof ALL)
           }
-          floating
           className={filterCls}
-          triggerClassName={filterTriggerCls}
         />
-        <CustomSelect
+        <ListFilter
           label={t('admin:experts.field')}
           value={experts.field}
           options={fieldOptions}
           onChange={experts.setField}
-          floating
           className={filterCls}
-          triggerClassName={filterTriggerCls}
-          menuClassName="min-w-64"
         />
         {filtered && (
           <button
@@ -133,7 +117,7 @@ export default function AdminExpertsPage() {
             <FilterX size={19} aria-hidden="true" />
           </button>
         )}
-      </div>
+      </ListToolbar>
 
       <div
         className="mb-3 flex flex-wrap items-center gap-3 text-sm"

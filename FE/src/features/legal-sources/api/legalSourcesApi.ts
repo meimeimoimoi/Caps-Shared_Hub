@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination'
 import { api } from '@/lib/api-client'
 import { isKnowledgeDemo } from '@/lib/knowledge-data-source'
 import type {
@@ -8,7 +9,7 @@ import type {
 
 const fixtures = () => import('./fixtures')
 const BASE = '/api/v1/knowledge/sources'
-export const PAGE_SIZE = 20
+export const PAGE_SIZE = DEFAULT_PAGE_SIZE
 
 interface Envelope<T> {
   success: boolean
@@ -27,7 +28,7 @@ export async function listLegalSources(
       q: filter.q.trim() || undefined,
       docType: filter.docType || undefined,
       page: filter.page,
-      pageSize: PAGE_SIZE,
+      pageSize: filter.pageSize ?? PAGE_SIZE,
     },
     signal,
   })

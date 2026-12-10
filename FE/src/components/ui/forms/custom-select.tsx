@@ -1,3 +1,4 @@
+import { usePopupPresence } from '@/components/ui/motion/use-popup-presence'
 import {
   useEffect,
   useLayoutEffect,
@@ -68,12 +69,13 @@ export function CustomSelect<T extends string>({
   const trigger = useRef<HTMLButtonElement>(null)
   const [placement, setPlacement] = useState({ above: false, maxHeight: 288 })
   const [open, setOpen] = useState(false)
+  const present = usePopupPresence(open)
   const menu = useMotion<HTMLUListElement>({
     preset: 'popover',
     disabled: !open,
     replayKey: open ? 1 : 0,
   })
-  useFloatingControl(trigger, menu, open, floating, true)
+  useFloatingControl(trigger, menu, present, floating, true)
   const [active, setActive] = useState(0)
   const [keyboardNavigation, setKeyboardNavigation] = useState(false)
   const search = useRef({ text: '', time: 0 })
@@ -226,9 +228,12 @@ export function CustomSelect<T extends string>({
           )}
         />
       </button>
-      {open && (
+      {present && (
         <ul
           ref={menu}
+          data-popup-open={open}
+          inert={!open}
+          aria-hidden={!open}
           popover={floating ? 'manual' : undefined}
           id={`${id}-list`}
           role="listbox"

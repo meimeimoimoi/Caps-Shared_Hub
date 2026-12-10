@@ -1,3 +1,5 @@
+import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/lib/pagination'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useTableSort } from '@/hooks/useTableSort'
 import { useId, useState } from 'react'
@@ -5,17 +7,16 @@ import { useTranslation } from 'react-i18next'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  ArrowDownUp,
-  ListFilter,
+  ArrowRight,
+  FilterX,
+  RefreshCw,
   FolderSearch,
-  Search,
+
   Store,
-  UserRound,
 } from 'lucide-react'
-import { CustomSelect } from '@/components/ui/forms/custom-select'
-import { Input } from '@/components/ui/forms/input'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
-import { HelpTip } from '@/components/ui/feedback/help-tip'
+import { PageHeader } from '@/components/ui/layout/page-header'
+import { activateTableRow } from '@/components/ui/navigation/row-navigation'
 import { Pagination } from '@/components/ui/navigation/pagination'
 import type { Tone } from '@/lib/constants'
 import { cn, foldVietnamese } from '@/lib/utils'
@@ -35,8 +36,6 @@ import type {
 const unreadOf = (list: CaseUnread[] | undefined, id: string) =>
   list?.find((u) => u.reviewCaseId === id)?.unreadCount ?? 0
 
-const PAGE_SIZE_OPTIONS = [10, 20, 50] as const
-
 // The list shows a short label in a soft colour per kind: waiting on you, in progress, done, closed
 const LIST_TONE: Record<CaseStatus, Exclude<Tone, 'plain'>> = {
   AWAITING_PAYMENT: 'warning',
@@ -44,8 +43,8 @@ const LIST_TONE: Record<CaseStatus, Exclude<Tone, 'plain'>> = {
   AWAITING_ACCEPTANCE: 'warning',
   DISPUTED: 'warning',
   PENDING_EXPERT_RESPONSE: 'accent',
-  PAYMENT_CONFIRMED: 'accent',
-  IN_REVIEW: 'accent',
+  PAYMENT_CONFIRMED: 'info',
+  IN_REVIEW: 'info',
   COMPLETED: 'success',
   RESOLVED: 'success',
   CANCELLED_UNPAID: 'neutral',
@@ -74,29 +73,43 @@ const compare: Record<Sort, (a: ReviewCase, b: ReviewCase) => number> = {
   feeLow: (a, b) => a.amount - b.amount,
 }
 
-const FILTERS = ['all', 'action', 'active', 'closed'] as const
-type Filter = (typeof FILTERS)[number]
+const STATUS_FILTERS = Object.keys(LIST_TONE) as CaseStatus[]
+const GROUP_FILTERS = ['action', 'active', 'closed'] as const
+type Filter = 'all' | CaseStatus | (typeof GROUP_FILTERS)[number]
 
 const match = (f: Filter, c: ReviewCase) =>
   f === 'all' ||
+  (STATUS_FILTERS.includes(f as CaseStatus) && c.status === f) ||
   (f === 'action' && ACTION_STATUSES.includes(c.status)) ||
   (f === 'closed' && CLOSED_STATUSES.includes(c.status)) ||
   (f === 'active' &&
     !ACTION_STATUSES.includes(c.status) &&
     !CLOSED_STATUSES.includes(c.status))
 
-/* Lịch sử yêu cầu thẩm định; bộ lọc nằm trên URL để Back/chia sẻ link giữ đúng tab */
+/** Client case history; URL filters preserve the selected view on shared links. */
 export default function CasesPage() {
   const { t } = useTranslation('reviewCase')
   const f = useCaseFormat()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const raw = params.get('filter')
-  const filter: Filter = FILTERS.includes(raw as Filter)
-    ? (raw as Filter)
-    : 'all'
+  const filter: Filter =
+    raw === 'all' ||
+    STATUS_FILTERS.includes(raw as CaseStatus) ||
+    GROUP_FILTERS.includes(raw as (typeof GROUP_FILTERS)[number])
+      ? (raw as Filter)
+      : 'all'
   // ponytail: the API returns every case and the filters run here; add server paging if lists grow past a few hundred
   const { cases, isPending, isError, refetch } = useClientCases()
+  const [refreshing, setRefreshing] = useState(false)
+  const refresh = async () => {
+    setRefreshing(true)
+    try {
+      await refetch()
+    } finally {
+      setRefreshing(false)
+    }
+  }
   const unread = useCaseUnread().data
   const searchId = useId()
   const [query, setQuery] = useState('')
@@ -112,19 +125,21 @@ export default function CasesPage() {
         match(filter, c) &&
         (expert === 'all' || c.expert.name === expert) &&
         (!needle ||
-          foldVietnamese([c.title, c.expert.name].join(' ')).includes(needle))
+          foldVietnamese(
+            [c.title, c.serviceName, c.expert.name].join(' ')
+          ).includes(needle))
     )
     .sort(compare[sort])
   const sorting = useTableSort(filteredCases, {
     title: (item) => item.title,
     expert: (item) => item.expert.name,
-    status: (item) => item.status,
+    status: (item) => t(`status.${item.status}`),
     updated: updatedAt,
     fee: (item) => item.amount,
   })
   const shown = sorting.rows
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState<number>(PAGE_SIZE_OPTIONS[0])
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE)
   // Clamp when the list shrinks (filter change, a case closing) so the pager never points past the end
   const current = Math.min(
     page,
@@ -135,73 +150,96 @@ export default function CasesPage() {
   usePageTitle(t('nav.cases'))
 
   return (
-    <>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex items-center gap-2">
-          <h1 className="font-serif text-2xl leading-tight">
-            {t('nav.cases')}
-          </h1>
-          <HelpTip label={t('nav.cases')}>{t('cases.lead')}</HelpTip>
-        </div>
-        <Link
-          to="/marketplace"
-          className="btn btn-press btn-primary !h-10 !px-4 !text-sm"
-        >
-          <Store size={17} aria-hidden="true" />
-          {t('cases.new')}
-        </Link>
-      </div>
-
+    <div className="tabular-nums [&_h1]:font-sans [&_h1]:text-[30px]! max-sm:[&_h1]:text-[27px]!">
+      <PageHeader
+        title={t('nav.cases')}
+        help={t('cases.lead')}
+        badge={
+          !isPending && (!isError || cases.length) ? (
+            <span
+              role="status"
+              className="bg-accent-soft text-accent-text rounded-lg px-3 py-1.5 text-sm font-semibold"
+            >
+              {t('cases.resultCount', { count: shown.length })}
+            </span>
+          ) : undefined
+        }
+        actions={
+          <>
+            <Link to="/marketplace" className="btn btn-secondary">
+              <Store size={17} aria-hidden="true" />
+              {t('cases.new')}
+            </Link>
+            <button
+              type="button"
+              className="btn btn-primary min-w-32"
+              onClick={() => void refresh()}
+              disabled={refreshing}
+              aria-busy={refreshing}
+            >
+              <RefreshCw
+                size={16}
+                aria-hidden="true"
+                className={
+                  refreshing
+                    ? 'animate-spin motion-reduce:animate-none'
+                    : undefined
+                }
+              />
+              {t('dashboard.ui.refresh')}
+            </button>
+          </>
+        }
+      />
       {/* Search first, then compact dropdowns; the result count sits at the far end */}
       {cases.length > 0 && (
-        <div className="mt-8 flex flex-wrap items-center gap-2">
-          <div className="relative min-w-0 flex-1 basis-full sm:max-w-sm sm:basis-auto">
-            <label htmlFor={searchId} className="sr-only">
-              {t('cases.searchLabel')}
-            </label>
-            <Search
-              size={15}
-              aria-hidden="true"
-              className="text-fg-muted pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2"
-            />
-            <Input
+        <ListToolbar className="mt-6 mb-5">
+          <ListSearchInput label={t('cases.searchLabel')} className="min-w-56 flex-1"
               id={searchId}
-              type="search"
               value={query}
               onChange={(event) => {
                 setQuery(event.target.value)
                 setPage(1)
               }}
               placeholder={t('cases.searchPlaceholder')}
-              className="h-8 rounded-md pl-8 text-sm shadow-none"
-            />
-          </div>
-          <CustomSelect
+             />
+          <ListFilter
             label={t('cases.filterLabel')}
             value={filter}
-            options={FILTERS.map((k) => ({
-              value: k,
-              label: `${t(`cases.filters.${k}`)} (${cases.filter((c) => match(k, c)).length})`,
-            }))}
+            options={[
+              { value: 'all' as Filter, label: t('cases.allStatuses') },
+              ...STATUS_FILTERS.filter(
+                (status) =>
+                  status === filter ||
+                  cases.some((item) => item.status === status)
+              ).map((status) => ({
+                value: status as Filter,
+                label: t(`status.${status}`),
+              })),
+              ...(GROUP_FILTERS.includes(
+                filter as (typeof GROUP_FILTERS)[number]
+              )
+                ? [
+                    {
+                      value: filter,
+                      label: t('cases.groupFilter', {
+                        group: t(
+                          `cases.filters.${filter as (typeof GROUP_FILTERS)[number]}`
+                        ),
+                      }),
+                    },
+                  ]
+                : []),
+            ]}
             onChange={(k) => {
               // The status stays in the URL so Back and shared links keep it
               setParams(k === 'all' ? {} : { filter: k }, { replace: true })
               setPage(1)
             }}
-            triggerLeading={
-              <ListFilter
-                size={14}
-                aria-hidden="true"
-                className="text-fg-muted"
-              />
-            }
-            className="flex min-w-0 flex-col text-xs [&>span]:sr-only"
-            size="sm"
-            triggerClassName="w-auto px-2.5"
-            menuClassName="right-auto w-max min-w-full [&_li]:whitespace-nowrap"
+            className="w-full sm:w-64 [&>span]:sr-only"
           />
           {experts.length > 1 && (
-            <CustomSelect
+            <ListFilter
               label={t('cases.expertFilter')}
               value={expert}
               options={[
@@ -212,171 +250,277 @@ export default function CasesPage() {
                 setExpert(value)
                 setPage(1)
               }}
-              triggerLeading={
-                <UserRound
-                  size={14}
-                  aria-hidden="true"
-                  className="text-fg-muted"
-                />
-              }
-              className="flex min-w-0 flex-col text-xs [&>span]:sr-only"
-              size="sm"
-              triggerClassName="w-auto min-w-52 px-2.5"
-              menuClassName="right-auto w-max min-w-full [&_li]:whitespace-nowrap"
+              className="w-full sm:w-52 [&>span]:sr-only"
             />
           )}
-          <CustomSelect
+          <ListFilter
             label={t('cases.sortLabel')}
             value={sort}
             options={SORTS.map((value) => ({
               value,
               label: t(`cases.sorts.${value}`),
             }))}
-            onChange={(value) => { setSort(value); sorting.reset(); setPage(1) }}
-            triggerLeading={
-              <ArrowDownUp
-                size={14}
-                aria-hidden="true"
-                className="text-fg-muted"
-              />
-            }
-            className="flex min-w-0 flex-col text-xs [&>span]:sr-only"
-            size="sm"
-            triggerClassName="w-auto px-2.5"
-          />
-          <p
-            aria-live="polite"
-            className="text-fg-muted ml-auto text-sm tabular-nums"
-          >
-            {t('cases.resultCount', { count: shown.length })}
-          </p>
-        </div>
-      )}
-
-      {isPending ? (
-        <div
-          role="status"
-          aria-label={t('live.loading')}
-          className="bg-sunken mt-6 h-40 rounded motion-safe:animate-pulse"
-        />
-      ) : isError ? (
-        <div className="paper mt-6">
-          <EmptyState
-            tone="error"
-            title={t('errors.failed')}
-            actions={
-              <button
-                type="button"
-                onClick={() => void refetch()}
-                className="btn btn-secondary"
-              >
-                {t('retry')}
-              </button>
-            }
-          />
-        </div>
-      ) : shown.length === 0 ? (
-        <div className="paper mt-6">
-          <EmptyState
-            icon={
-              <FolderSearch
-                size={28}
-                aria-hidden="true"
-                className="text-fg-muted"
-              />
-            }
-            title={
-              !cases.length
-                ? t('cases.emptyAll')
-                : needle || expert !== 'all'
-                  ? t('cases.emptySearch')
-                  : t('cases.empty')
-            }
-          />
-        </div>
-      ) : (
-        <div className="paper mt-6">
-          {/* Only the table clips to the corners: clipping the card would cut off the page-size menu */}
-          <div className="overflow-x-auto rounded-t-[inherit]">
-            <table className="w-full text-sm md:min-w-[46rem]">
-              <thead className="bg-sunken text-fg-muted text-left">
-                <tr className="[&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap">
-                  <SortableTh column="title" sort={sorting.sort} onSort={(key) => { sorting.onSort(key); setPage(1) }}>{t('cases.cols.case')}</SortableTh>
-                  <SortableTh column="expert" sort={sorting.sort} onSort={(key) => { sorting.onSort(key); setPage(1) }} className="max-md:hidden">{t('cases.cols.expert')}</SortableTh>
-                  <SortableTh column="status" sort={sorting.sort} onSort={(key) => { sorting.onSort(key); setPage(1) }} className="max-md:hidden">{t('cases.cols.status')}</SortableTh>
-                  <SortableTh column="updated" sort={sorting.sort} onSort={(key) => { sorting.onSort(key); setPage(1) }} className="max-md:hidden">{t('cases.cols.updated')}</SortableTh>
-                  <SortableTh column="fee" sort={sorting.sort} onSort={(key) => { sorting.onSort(key); setPage(1) }} className="text-right">{t('cases.cols.fee')}</SortableTh>
-                </tr>
-              </thead>
-              <tbody>
-                {pageRows.map((c) => (
-                  <tr
-                    key={c.id}
-                    // The whole row opens the case; the title link keeps it reachable by keyboard
-                    onClick={(event) => {
-                      if ((event.target as HTMLElement).closest('a')) return
-                      navigate(`/cases/${c.id}`)
-                    }}
-                    className="border-border-subtle hover:bg-sunken/60 cursor-pointer border-t [&>td]:px-4 [&>td]:py-3.5"
-                  >
-                    <td className="max-w-[24rem] max-md:max-w-[14rem]">
-                      {/* Clients know a case by its title and service, not its internal code */}
-                      <Link
-                        to={`/cases/${c.id}`}
-                        className="group flex min-w-0 flex-col"
-                      >
-                        <span className="flex min-w-0 items-center gap-2">
-                          <span className="text-fg-strong group-hover:text-accent-text truncate font-semibold">
-                            {c.title}
-                          </span>
-                          {unreadOf(unread, c.id) > 0 && (
-                            <span className="num bg-ink text-paper shrink-0 rounded-full px-2 text-xs">
-                              {t('live.unread', {
-                                count: unreadOf(unread, c.id),
-                              })}
-                            </span>
-                          )}
-                        </span>
-                      </Link>
-                      <span className="mt-1.5 block md:hidden">
-                        <CaseStatusPill status={c.status} />
-                      </span>
-                    </td>
-                    <td className="text-fg whitespace-nowrap max-md:hidden">
-                      {c.expert.name}
-                    </td>
-                    <td className="max-md:hidden">
-                      <CaseStatusPill status={c.status} />
-                    </td>
-                    <td className="num text-fg-muted whitespace-nowrap max-md:hidden">
-                      {f.at(c.timeline[0].at)}
-                    </td>
-                    <td className="num text-fg-strong text-right font-semibold whitespace-nowrap">
-                      {f.money(c.amount)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <Pagination
-            page={current}
-            pageSize={pageSize}
-            total={shown.length}
-            pageSizeOptions={PAGE_SIZE_OPTIONS}
-            onPageChange={(next) => {
-              setPage(next)
-              window.scrollTo({ top: 0, behavior: 'smooth' })
-            }}
-            onPageSizeChange={(size) => {
-              setPageSize(size)
+            onChange={(value) => {
+              setSort(value)
+              sorting.reset()
               setPage(1)
             }}
-            label={t('cases.pagination')}
+            className="w-full sm:w-52 xl:hidden [&>span]:sr-only"
           />
-        </div>
+          {(needle ||
+            expert !== 'all' ||
+            filter !== 'all' ||
+            sort !== 'newest' ||
+            sorting.sort.key) && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                setQuery('')
+                setExpert('all')
+                setSort('newest')
+                sorting.reset()
+                setParams({}, { replace: true })
+                setPage(1)
+              }}
+            >
+              <FilterX size={16} aria-hidden="true" />
+              {t('cases.resetFilters')}
+            </button>
+          )}
+        </ListToolbar>
       )}
-    </>
+
+      <div
+        className={cn(
+          'border-border-subtle bg-paper rounded-xl border',
+          !cases.length && 'mt-6'
+        )}
+      >
+        {isError && cases.length > 0 && (
+          <div
+            role="alert"
+            className="border-danger/30 bg-danger-soft text-danger flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3 text-sm"
+          >
+            <span>{t('errors.failed')}</span>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => void refetch()}
+            >
+              {t('retry')}
+            </button>
+          </div>
+        )}
+        {isPending ? (
+          <div
+            role="status"
+            aria-label={t('live.loading')}
+            className="bg-sunken m-5 h-40 rounded-lg motion-safe:animate-pulse"
+          />
+        ) : isError && cases.length === 0 ? (
+          <div className="min-w-0">
+            <EmptyState
+              tone="error"
+              title={t('errors.failed')}
+              actions={
+                <button
+                  type="button"
+                  onClick={() => void refetch()}
+                  className="btn btn-secondary"
+                >
+                  {t('retry')}
+                </button>
+              }
+            />
+          </div>
+        ) : shown.length === 0 ? (
+          <div className="min-w-0">
+            <EmptyState
+              icon={
+                <FolderSearch
+                  size={28}
+                  aria-hidden="true"
+                  className="text-fg-muted"
+                />
+              }
+              title={
+                !cases.length
+                  ? t('cases.emptyAll')
+                  : needle || expert !== 'all'
+                    ? t('cases.emptySearch')
+                    : t('cases.empty')
+              }
+              actions={
+                cases.length ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => {
+                      setQuery('')
+                      setExpert('all')
+                      setParams({}, { replace: true })
+                      setPage(1)
+                    }}
+                  >
+                    {t('cases.resetFilters')}
+                  </button>
+                ) : (
+                  <Link to="/marketplace" className="btn btn-primary">
+                    {t('cases.new')}
+                  </Link>
+                )
+              }
+            />
+          </div>
+        ) : (
+          <div className="min-w-0">
+            {/* Only the table clips to the corners: clipping the card would cut off the page-size menu */}
+            <div className="overflow-x-auto rounded-t-xl">
+              <table className="w-full table-fixed text-[13px] max-xl:block">
+                <thead className="bg-sunken text-fg-muted text-left max-xl:sr-only">
+                  <tr className="[&>th]:px-3 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap">
+                    <SortableTh
+                      column="title"
+                      className="w-[29%]"
+                      sort={sorting.sort}
+                      onSort={(key) => {
+                        sorting.onSort(key)
+                        setPage(1)
+                      }}
+                    >
+                      {t('cases.cols.case')}
+                    </SortableTh>
+                    <SortableTh
+                      column="expert"
+                      sort={sorting.sort}
+                      onSort={(key) => {
+                        sorting.onSort(key)
+                        setPage(1)
+                      }}
+                      className="w-[13%]"
+                    >
+                      {t('cases.cols.expert')}
+                    </SortableTh>
+                    <SortableTh
+                      column="status"
+                      sort={sorting.sort}
+                      onSort={(key) => {
+                        sorting.onSort(key)
+                        setPage(1)
+                      }}
+                      className="w-[16%]"
+                    >
+                      {t('cases.cols.status')}
+                    </SortableTh>
+                    <SortableTh
+                      column="updated"
+                      sort={sorting.sort}
+                      onSort={(key) => {
+                        sorting.onSort(key)
+                        setPage(1)
+                      }}
+                      className="w-[15%]"
+                    >
+                      {t('cases.cols.updated')}
+                    </SortableTh>
+                    <SortableTh
+                      column="fee"
+                      sort={sorting.sort}
+                      onSort={(key) => {
+                        sorting.onSort(key)
+                        setPage(1)
+                      }}
+                      className="w-[13%] text-right"
+                    >
+                      {t('cases.cols.fee')}
+                    </SortableTh>
+                    <th scope="col" className="w-[14%]">
+                      {t('cases.actions')}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="max-xl:block">
+                  {pageRows.map((c) => (
+                    <tr
+                      key={c.id}
+                      // The whole row opens the case; the title link keeps it reachable by keyboard
+                      onClick={(event) =>
+                        activateTableRow(event, () =>
+                          navigate(`/cases/${c.id}`)
+                        )
+                      }
+                      className="border-border-subtle hover:bg-sunken/40 cursor-pointer border-t transition-colors max-xl:grid max-xl:grid-cols-2 max-xl:gap-x-4 max-xl:p-4 [&>td]:px-3 [&>td]:py-[18px] max-xl:[&>td]:px-0 max-xl:[&>td]:py-2"
+                    >
+                      <td className="max-xl:col-span-2">
+                        {/* Clients know a case by its title and service, not its internal code */}
+                        <Link
+                          to={`/cases/${c.id}`}
+                          className="group flex min-w-0 flex-col"
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <span
+                              className="text-fg-strong group-hover:text-accent-text line-clamp-2 font-semibold"
+                              title={c.title}
+                            >
+                              {c.title}
+                            </span>
+                            {unreadOf(unread, c.id) > 0 && (
+                              <span className="num bg-ink text-paper shrink-0 rounded-full px-2 text-xs">
+                                {t('live.unread', {
+                                  count: unreadOf(unread, c.id),
+                                })}
+                              </span>
+                            )}
+                          </span>
+                        </Link>
+                      </td>
+                      <td className="text-fg-muted truncate max-xl:col-span-2">
+                        {c.expert.name}
+                      </td>
+                      <td>
+                        <CaseStatusPill status={c.status} />
+                      </td>
+                      <td className="text-fg-muted whitespace-nowrap max-xl:text-right">
+                        {c.timeline[0] ? f.at(c.timeline[0].at) : '—'}
+                      </td>
+                      <td className="num text-fg-strong text-right font-semibold whitespace-nowrap max-xl:text-left">
+                        {f.money(c.amount)}
+                      </td>
+                      <td className="max-xl:text-right">
+                        <Link
+                          to={`/cases/${c.id}`}
+                          aria-label={t('cases.openCase', { title: c.title })}
+                          className="text-accent-text focus-visible:outline-accent inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold whitespace-nowrap underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                        >
+                          {t('cases.viewDetails')}
+                          <ArrowRight size={15} aria-hidden="true" />
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              page={current}
+              pageSize={pageSize}
+              total={shown.length}
+              pageSizeOptions={PAGE_SIZE_OPTIONS}
+              onPageChange={(next) => {
+                setPage(next)
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+              }}
+              onPageSizeChange={(size) => {
+                setPageSize(size)
+                setPage(1)
+              }}
+              label={t('cases.pagination')}
+            />
+          </div>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -388,13 +532,11 @@ function CaseStatusPill({ status }: { status: CaseStatus }) {
     <span
       title={full}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap',
+        'inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium whitespace-nowrap max-xl:max-w-full max-xl:whitespace-normal',
         toneClass[LIST_TONE[status]]
       )}
     >
-      <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-      <span aria-hidden="true">{t(`cases.statusShort.${status}`)}</span>
-      <span className="sr-only">{full}</span>
+      {full}
     </span>
   )
 }

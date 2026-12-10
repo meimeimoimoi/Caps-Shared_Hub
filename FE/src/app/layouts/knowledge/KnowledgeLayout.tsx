@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils'
 import { useTranslation } from 'react-i18next'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
@@ -38,6 +39,7 @@ interface KnowledgeLayoutProps {
   /** Bỏ trống thì ẩn ô tìm kiếm */
   search?: string
   onSearchChange?: (value: string) => void
+  className?: string
   children: ReactNode
 }
 
@@ -52,6 +54,7 @@ export function KnowledgeLayout({
   search,
   onSearchChange,
   children,
+  className,
 }: KnowledgeLayoutProps) {
   const { t } = useTranslation('common')
   const [expanded, setExpanded] = useState(true)
@@ -157,7 +160,7 @@ export function KnowledgeLayout({
   const closeDrawer = () => drawer.current?.close()
 
   return (
-    <div className="bg-desk text-fg min-h-svh">
+    <div className={cn('bg-desk text-fg min-h-svh', className)}>
       <a
         href="#knowledge-main"
         className="focus:bg-paper sr-only z-50 focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:p-3"

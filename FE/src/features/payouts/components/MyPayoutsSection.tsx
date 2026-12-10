@@ -48,7 +48,7 @@ const pillClass: Record<PayoutState, string> = {
 export function MyPayoutsSection() {
   const { t } = useTranslation('expert')
   const display = useExpertPresentation()
-  const { data, isLoading, error, page, setPage, sort, onSort } = useMyPayouts()
+  const { data, isLoading, error, page, setPage, pageSize, setPageSize, sort, onSort } = useMyPayouts()
   // Read once per mount: hold ends are whole days, so a stale clock within a visit is fine
   const [now] = useState(Date.now)
   // API times are full timestamps: show the Vietnam calendar day
@@ -184,9 +184,10 @@ export function MyPayoutsSection() {
           {data && (
             <Pagination
               page={page}
-              pageSize={data.pageSize}
+              pageSize={pageSize}
               total={data.total}
               onPageChange={setPage}
+              onPageSizeChange={setPageSize}
             />
           )}
         </div>

@@ -18,6 +18,7 @@ interface ModalProps {
   /** Close on a click outside the dialog; off by default so a form is not lost by a stray click */
   closeOnBackdrop?: boolean
   closeLabel?: string
+  showCloseButton?: boolean
   /** md: confirm dialogs/short forms; lg: list-like content needing width; xl: multi-column detail views */
   size?: 'md' | 'lg' | 'xl'
 }
@@ -36,6 +37,7 @@ export function Modal({
   preventClose = false,
   closeOnBackdrop = false,
   closeLabel,
+  showCloseButton = true,
   size = 'md',
 }: ModalProps) {
   const { t } = useTranslation('common')
@@ -80,15 +82,17 @@ export function Modal({
             </h2>
             {titleAddon}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={closeLabel ?? t('actions.close')}
-            disabled={preventClose}
-            className="btn btn-ghost -mt-1 -mr-2 px-2"
-          >
-            <X size={18} aria-hidden="true" />
-          </button>
+          {showCloseButton && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={closeLabel ?? t('actions.close')}
+              disabled={preventClose}
+              className="btn btn-ghost -mt-1 -mr-2 px-2"
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          )}
         </div>
         {description && <p className="mt-2">{description}</p>}
         {children}

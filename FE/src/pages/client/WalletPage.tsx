@@ -1,6 +1,11 @@
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/lib/pagination'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useTableSort } from '@/hooks/useTableSort'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { paymentReturn } from '@/features/credits/hooks/paymentSession'
+import { ChevronDown, Plus } from 'lucide-react'
+import { PageHeader } from '@/components/ui/layout/page-header'
 import { Trans, useTranslation } from 'react-i18next'
 import { MyRefundsSection } from '@/features/payouts/components/MyRefundsSection'
 import { usePageTitle } from '@/hooks/usePageTitle'
@@ -28,8 +33,7 @@ const PAYMENT_TONE = {
   CANCELLED: 'plain',
 } as const satisfies Record<PaymentTransaction['status'], StatusMeta['tone']>
 
-/* Ví & credit của client: số dư, gói nạp + đơn giá (cấu hình Admin), sổ credit, giao dịch thanh toán PayOS, phí thẩm định đang giữ hộ.
- * ponytail: gói/đơn giá đọc thẳng từ fixture Admin; cần endpoint công khai khi BE có. */
+// Package availability and pricing come from the existing admin fixtures until a public API is available.
 export default function WalletPage() {
   const { t } = useTranslation('reviewCase')
   const { t: tc } = useTranslation('client')
@@ -40,7 +44,7 @@ export default function WalletPage() {
   const ledger = payments.data?.ledger ?? []
   // The API returns the latest movements in one go; show them a page at a time
   const [ledgerPage, setLedgerPage] = useState(1)
-  const [ledgerSize, setLedgerSize] = useState(10)
+  const [ledgerSize, setLedgerSize] = useState(DEFAULT_PAGE_SIZE)
   const sorting = useTableSort(ledger, {
     date: (entry) => entry.createdAt,
     entry: (entry) => t(`wallet.types.${entry.entryType}`),
@@ -51,9 +55,40 @@ export default function WalletPage() {
     (ledgerPage - 1) * ledgerSize,
     ledgerPage * ledgerSize
   )
+  const [paymentPage, setPaymentPage] = useState(1)
+  const [paymentSize, setPaymentSize] = useState(DEFAULT_PAGE_SIZE)
+  const transactions = payments.data?.payments ?? []
+  const paymentSorting = useTableSort(transactions, {
+    date: (entry) => entry.createdAt,
+    purpose: (entry) => tc(`credits.purpose.${entry.purpose}`),
+    amount: (entry) => entry.amount,
+    status: (entry) => tc(`credits.paymentStatus.${entry.status}`),
+  })
+  const paymentRows = paymentSorting.rows.slice((paymentPage - 1) * paymentSize, paymentPage * paymentSize)
   const { creditPackages } = mockPricing
+  const packagesAvailable = creditPackages.some((p) => p.onSale && p.price != null)
+  const PackagesContainer = packagesAvailable ? 'section' : 'details'
   // null = closed; 0 = opened without a package, the user types the amount
   const [topupAmount, setTopupAmount] = useState<number | null>(null)
+  const [unknownPaymentReturn, setUnknownPaymentReturn] = useState(false)
+  const location = useLocation()
+  const navigate = useNavigate()
+  useEffect(() => {
+    const orderCode = new URLSearchParams(location.search).get('orderCode')
+    if (!orderCode) return
+    const recovered = paymentReturn(orderCode)
+    if (recovered) setUnknownPaymentReturn(false)
+    if (recovered?.scope.startsWith('case:')) {
+      navigate(`/cases/${encodeURIComponent(recovered.scope.slice(5))}`, { replace: true, state: { pay: true } })
+    } else if (recovered?.scope === 'wallet') {
+      setTopupAmount(recovered.payment.amount)
+      navigate(location.pathname, { replace: true })
+    } else {
+      setUnknownPaymentReturn(true)
+    }
+  }, [location.search, location.pathname, navigate])
+  const [heldPage, setHeldPage] = useState(1)
+  const [heldSize, setHeldSize] = useState(DEFAULT_PAGE_SIZE)
   const clientCases = useClientCases()
   const held = clientCases.cases.filter((c) =>
     ['held', 'locked'].includes(fundsOf(c))
@@ -78,23 +113,16 @@ export default function WalletPage() {
 
   return (
     <>
-      <div className="flex items-center gap-2">
-        <h1 className="text-fg-strong font-sans text-2xl leading-tight font-semibold tracking-tight">
-          {t('nav.wallet')}
-        </h1>
-        <HelpTip label={t('nav.wallet')}>
-          <p>{t('wallet.lead')}</p>
-          <p className="mt-2">
-            <Trans ns="reviewCase" i18nKey="wallet.aiFree" />
-          </p>
-        </HelpTip>
-      </div>
+      <PageHeader className="[&_h1]:font-sans [&_h1]:text-3xl [&_h1]:font-semibold" title={t('nav.wallet')} help={<><p>{t('wallet.lead')}</p><p className="mt-2"><Trans ns="reviewCase" i18nKey="wallet.aiFree" /></p></>} actions={
+        <button type="button" onClick={() => setTopupAmount(0)} className="btn btn-primary"><Plus size={18} aria-hidden="true" />{t('wallet.topup.open')}</button>
+      } />
 
+      {unknownPaymentReturn && <div role="status" className="bg-info-soft text-info mt-5 rounded-lg p-4 text-sm">{t('wallet.topup.unknownReturn')}</div>}
       <section
         aria-label={t('wallet.available')}
-        className="border-border bg-paper mt-5 grid gap-4 rounded-xl border p-4 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] md:p-5"
+        className="mt-6 grid gap-5 sm:grid-cols-2"
       >
-        <div className="bg-accent-soft min-w-0 rounded-lg p-4 md:p-5">
+        <div className="border-accent/20 bg-accent-soft min-w-0 rounded-xl border p-5 md:p-6">
           <p className="text-accent-text text-sm font-semibold">
             {t('wallet.available')}
           </p>
@@ -109,41 +137,67 @@ export default function WalletPage() {
               </span>
             )}
           </p>
-          <button
-            type="button"
-            onClick={() => setTopupAmount(0)}
-            className="btn btn-press btn-primary mt-5 !h-10 !px-4 !text-sm"
-          >
-            {t('wallet.topup.open')}
-          </button>
         </div>
-        <div className="bg-surface-muted rounded-lg p-4 md:p-5">
+        <div className="border-border-subtle bg-paper rounded-xl border p-5 md:p-6">
           <div className="flex items-center gap-1.5">
             <p className="text-fg-muted text-sm font-semibold">
               {t('wallet.held')}
             </p>
             <HelpTip label={t('wallet.held')}>{t('wallet.heldHint')}</HelpTip>
           </div>
-          <p className="num text-fg-strong mt-2 text-xl font-semibold">
+          <p className="num text-fg-strong mt-3 text-3xl font-semibold">
             {wallet ? t('wallet.unit', { count: wallet.held }) : '—'}
           </p>
         </div>
       </section>
 
-      <div
-        className={cn(
-          'mt-7 grid items-start gap-6',
-          held.length > 0 && 'lg:grid-cols-[minmax(0,1fr)_19rem]'
+        {held.length > 0 && (
+          <details className="client-wallet-disclosure group border-border-subtle bg-paper mt-5 min-w-0 rounded-xl border p-5">
+            <summary className="text-fg-strong focus:outline-none focus-visible:outline-accent flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-semibold focus-visible:outline-2 [&::-webkit-details-marker]:hidden"><span id="w-escrow" className="flex min-w-0 flex-wrap items-center gap-2">{t('wallet.escrow')} <span onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}><HelpTip label={t('wallet.escrow')}><Trans ns="reviewCase" i18nKey="wallet.escrowNote" /></HelpTip></span><span className="bg-accent-soft text-accent-text shrink-0 rounded px-2 py-1 text-xs">{held.length}</span></span><span className="flex items-center gap-3"><span className="num text-sm">{f.money(held.reduce((sum, c) => sum + c.amount, 0))}</span><ChevronDown size={18} aria-hidden="true" className="transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" /></span></summary>
+            <section aria-labelledby="w-escrow">
+              <ul className="mt-3 grid gap-x-6 lg:grid-cols-2">
+                {held.slice((heldPage - 1) * heldSize, heldPage * heldSize).map((c) => (
+                  <li
+                    key={c.code ?? c.id}
+                    className="border-border-subtle border-b py-3 text-sm"
+                  >
+                    <Link
+                      to={`/cases/${c.id}`}
+                      className="hover:bg-sunken focus-visible:outline-accent flex min-h-14 items-center justify-between gap-4 rounded-lg p-2 focus-visible:outline-2"
+                    >
+                      <span className="min-w-0">
+                        <span className="text-fg-strong block truncate font-semibold">
+                          {c.title}
+                        </span>
+                        <span className="text-fg-muted block truncate">
+                          {t(`status.${c.status}`)}
+                        </span>
+                      </span>
+                      <span className="num text-fg-strong shrink-0 font-semibold">
+                        {f.money(c.amount)}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-3"><Pagination page={heldPage} pageSize={heldSize} total={held.length} onPageChange={setHeldPage} onPageSizeChange={(size) => { setHeldSize(size); setHeldPage(1) }} pageSizeOptions={PAGE_SIZE_OPTIONS} label={t('wallet.escrow')} /></div>
+            </section>
+          </details>
         )}
-      >
+      <div className="mt-7">
         <div className="min-w-0 space-y-7">
-          <section aria-labelledby="w-packages">
-            <h2
+          <PackagesContainer aria-labelledby="w-packages" className={packagesAvailable ? undefined : 'client-wallet-disclosure group border-border-subtle bg-paper rounded-xl border p-5'}>
+            {!packagesAvailable ? (
+              <summary id="w-packages" className="text-fg-strong focus:outline-none focus-visible:outline-accent flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-sans text-lg font-semibold focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
+                <span>{t('wallet.packages')}</span>
+                <span className="text-fg-muted flex items-center gap-3 text-sm font-normal">{t('wallet.priceTbd')}<ChevronDown size={18} aria-hidden="true" className="transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" /></span>
+              </summary>
+            ) : <h2
               id="w-packages"
               className="text-fg-strong font-sans text-lg font-semibold"
             >
               {t('wallet.packages')}
-            </h2>
+            </h2>}
             <ul className="mt-4 grid gap-4 sm:grid-cols-3">
               {[...creditPackages]
                 .filter((p) => p.onSale)
@@ -167,12 +221,9 @@ export default function WalletPage() {
                         </span>
                       )}
                     </p>
-                    <p className="num text-fg-strong text-h2 mt-3 font-semibold">
-                      {t('wallet.unit', { count: p.credits })}
-                    </p>
                     <p
                       className={cn(
-                        'num text-sm font-medium',
+                        'num mt-3 text-sm font-medium',
                         p.price == null ? 'text-warning' : 'text-fg-strong'
                       )}
                     >
@@ -187,14 +238,14 @@ export default function WalletPage() {
                       title={
                         p.price == null ? t('wallet.buyUnavailable') : undefined
                       }
-                      className="btn btn-press btn-primary mt-5"
+                      className="btn btn-press btn-primary mt-5 min-h-11"
                     >
                       {t('wallet.buy')}
                     </button>
                   </li>
                 ))}
             </ul>
-          </section>
+          </PackagesContainer>
 
           <section aria-labelledby="w-ledger">
             <h2
@@ -203,7 +254,8 @@ export default function WalletPage() {
             >
               {t('wallet.ledger')}
             </h2>
-            <div className="border-border bg-paper mt-3 overflow-x-auto rounded-xl border max-md:hidden">
+            <div className="border-border bg-paper mt-3 rounded-xl border max-md:hidden">
+              <div className="overflow-x-auto rounded-t-xl">
               <table className="w-full text-sm sm:min-w-[36rem]">
                 <thead className="bg-sunken text-fg-muted text-left">
                   <tr className="[&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap">
@@ -261,6 +313,8 @@ export default function WalletPage() {
                   )}
                 </tbody>
               </table>
+              </div>
+              {ledger.length > 0 && <div className="shared-table-footer"><Pagination page={ledgerPage} pageSize={ledgerSize} total={ledger.length} onPageChange={setLedgerPage} onPageSizeChange={(size) => { setLedgerSize(size); setLedgerPage(1) }} pageSizeOptions={PAGE_SIZE_OPTIONS} label={t('wallet.ledger')} /></div>}
             </div>
             {/* Below md the ledger reads as cards instead of a scrolling table */}
             <ul className="mt-4 space-y-3 md:hidden">
@@ -305,8 +359,8 @@ export default function WalletPage() {
                 </li>
               )}
             </ul>
-            {ledger.length > ledgerSize && (
-              <div className="shared-table-footer">
+            {ledger.length > 0 && (
+              <div className="shared-table-footer md:hidden">
                 <Pagination
                   page={ledgerPage}
                   pageSize={ledgerSize}
@@ -316,7 +370,7 @@ export default function WalletPage() {
                     setLedgerSize(size)
                     setLedgerPage(1)
                   }}
-                  pageSizeOptions={[10, 20, 50]}
+                  pageSizeOptions={PAGE_SIZE_OPTIONS}
                   label={t('wallet.ledger')}
                 />
               </div>
@@ -330,22 +384,19 @@ export default function WalletPage() {
             >
               {tc('credits.paymentsTitle')}
             </h2>
-            <div className="border-border bg-paper mt-3 overflow-x-auto rounded-xl border max-md:hidden">
+            <div className="border-border bg-paper mt-3 rounded-xl border max-md:hidden">
+              <div className="overflow-x-auto rounded-t-xl">
               <table className="w-full text-sm sm:min-w-[36rem]">
                 <thead className="bg-sunken text-fg-muted text-left">
                   <tr className="[&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap">
-                    <th scope="col" className="max-sm:hidden">
-                      {tc('credits.col.time')}
-                    </th>
-                    <th scope="col">{tc('credits.col.purpose')}</th>
-                    <th scope="col" className="text-right">
-                      {tc('credits.col.amount')}
-                    </th>
-                    <th scope="col">{tc('credits.col.status')}</th>
+                    <SortableTh column="date" sort={paymentSorting.sort} onSort={(key) => { paymentSorting.onSort(key); setPaymentPage(1) }}>{tc('credits.col.time')}</SortableTh>
+                    <SortableTh column="purpose" sort={paymentSorting.sort} onSort={(key) => { paymentSorting.onSort(key); setPaymentPage(1) }}>{tc('credits.col.purpose')}</SortableTh>
+                    <SortableTh column="amount" sort={paymentSorting.sort} onSort={(key) => { paymentSorting.onSort(key); setPaymentPage(1) }} className="text-right">{tc('credits.col.amount')}</SortableTh>
+                    <SortableTh column="status" sort={paymentSorting.sort} onSort={(key) => { paymentSorting.onSort(key); setPaymentPage(1) }}>{tc('credits.col.status')}</SortableTh>
                   </tr>
                 </thead>
                 <tbody>
-                  {payments.data?.payments?.map((p) => (
+                  {paymentRows.map((p) => (
                     <tr
                       key={p.id}
                       className="border-border-subtle border-t [&>td]:px-4 [&>td]:py-3"
@@ -368,6 +419,7 @@ export default function WalletPage() {
                             label: tc(`credits.paymentStatus.${p.status}`),
                             tone: PAYMENT_TONE[p.status],
                           }}
+                          showIndicator={false}
                         />
                       </td>
                     </tr>
@@ -384,9 +436,11 @@ export default function WalletPage() {
                   )}
                 </tbody>
               </table>
+              </div>
+              {transactions.length > 0 && <div className="shared-table-footer"><Pagination page={paymentPage} pageSize={paymentSize} total={transactions.length} onPageChange={setPaymentPage} onPageSizeChange={(size) => { setPaymentSize(size); setPaymentPage(1) }} pageSizeOptions={PAGE_SIZE_OPTIONS} label={tc('credits.paymentsTitle')} /></div>}
             </div>
             <ul className="mt-4 space-y-3 md:hidden">
-              {payments.data?.payments?.map((p) => (
+              {paymentRows.map((p) => (
                 <li
                   key={p.id}
                   className="border-border bg-paper space-y-2 rounded-xl border p-4"
@@ -406,6 +460,7 @@ export default function WalletPage() {
                         label: tc(`credits.paymentStatus.${p.status}`),
                         tone: PAYMENT_TONE[p.status],
                       }}
+                      showIndicator={false}
                     />
                   </div>
                 </li>
@@ -425,51 +480,11 @@ export default function WalletPage() {
                 </li>
               )}
             </ul>
+            {transactions.length > 0 && <div className="shared-table-footer md:hidden"><Pagination page={paymentPage} pageSize={paymentSize} total={transactions.length} onPageChange={setPaymentPage} onPageSizeChange={(size) => { setPaymentSize(size); setPaymentPage(1) }} pageSizeOptions={PAGE_SIZE_OPTIONS} label={tc('credits.paymentsTitle')} /></div>}
           </section>
         </div>
 
-        {held.length > 0 && (
-          <aside className="border-border bg-paper min-w-0 rounded-xl border p-5">
-            <section aria-labelledby="w-escrow">
-              <div className="flex items-center gap-2">
-                <h2
-                  id="w-escrow"
-                  className="text-fg-strong font-sans text-sm font-semibold"
-                >
-                  {t('wallet.escrow')}
-                </h2>
-                <HelpTip label={t('wallet.escrow')}>
-                  <Trans ns="reviewCase" i18nKey="wallet.escrowNote" />
-                </HelpTip>
-              </div>
-              <ul className="mt-3">
-                {held.map((c) => (
-                  <li
-                    key={c.code ?? c.id}
-                    className="border-border-subtle border-b py-3 text-sm"
-                  >
-                    <Link
-                      to={`/cases/${c.id}`}
-                      className="hover:text-accent-text flex justify-between gap-4"
-                    >
-                      <span className="min-w-0">
-                        <span className="text-fg-strong block truncate font-semibold">
-                          {c.title}
-                        </span>
-                        <span className="text-fg-muted block truncate">
-                          {t(`status.${c.status}`)}
-                        </span>
-                      </span>
-                      <span className="num text-fg-strong shrink-0 font-semibold">
-                        {f.money(c.amount)}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          </aside>
-        )}
+
       </div>
 
       {!isExpertDemo && (

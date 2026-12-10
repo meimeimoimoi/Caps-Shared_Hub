@@ -1,10 +1,11 @@
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination'
 import { api, ApiError } from '@/lib/api-client'
 import { i18n } from '@/lib/i18n'
 import { isExpertDemo } from '@/lib/expert-data-source'
 
 const BASE = '/api/v1/admin/billing/bank-accounts'
 const MANAGED_EXPERTS = '/api/v1/admin/experts/managed'
-export const BANK_REVIEW_PAGE_SIZE = 20
+export const BANK_REVIEW_PAGE_SIZE = DEFAULT_PAGE_SIZE
 
 interface Envelope<T> {
   success: boolean
@@ -47,16 +48,17 @@ export async function getBankAccountsForReview(
   status: string | null,
   owner: BankAccountOwner,
   page: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  pageSize = BANK_REVIEW_PAGE_SIZE
 ): Promise<ReviewBankAccountPage> {
   if (isExpertDemo)
-    return { items: [], page, pageSize: BANK_REVIEW_PAGE_SIZE, total: 0 }
+    return { items: [], page, pageSize, total: 0 }
   const res = await api.get<Envelope<ReviewBankAccountPage>>(BASE, {
     params: {
       status: status ?? undefined,
       owner,
       page,
-      pageSize: BANK_REVIEW_PAGE_SIZE,
+      pageSize,
     },
     signal,
   })

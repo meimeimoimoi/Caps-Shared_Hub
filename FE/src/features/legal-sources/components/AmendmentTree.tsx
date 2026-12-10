@@ -15,25 +15,39 @@ export function AmendmentTree({
   return (
     <li>
       <div
-        className={cn('rounded-control px-3 py-2', current && 'bg-accent-soft')}
-      >
-        {node.relationType && (
-          <p className="text-fg-muted text-caption">
-            {RELATION_LABEL[node.relationType] ?? node.relationType}
-          </p>
+        className={cn(
+          'rounded-lg border p-4',
+          current
+            ? 'border-accent/20 bg-accent-soft/50'
+            : 'border-border-subtle bg-sunken/50'
         )}
+      >
+        <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-fg-muted">{node.docType}</span>
+          {current && (
+            <span className="bg-accent-soft text-accent-text rounded px-2 py-0.5 font-medium">
+              Đang xem
+            </span>
+          )}
+          {node.relationType && (
+            <span className="bg-paper text-fg-muted rounded px-2 py-0.5">
+              {RELATION_LABEL[node.relationType] ?? node.relationType}
+            </span>
+          )}
+        </div>
         <Link
           to={`/knowledge/legal-sources/${node.id}`}
           aria-current={current ? 'page' : undefined}
-          className="text-fg-strong num font-semibold underline-offset-4 hover:underline"
+          className="text-fg-strong focus-visible:outline-accent num rounded text-sm font-semibold break-words underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           {node.documentNumber}
         </Link>
-        <span className="text-fg-muted"> · {node.docType}</span>
-        <p className="text-fg text-sm">{node.title}</p>
+        <p className="text-fg mt-1 text-sm leading-relaxed break-words">
+          {node.title}
+        </p>
       </div>
       {node.children.length > 0 && (
-        <ul className="border-border-subtle ml-4 border-l pl-3">
+        <ul className="border-border-subtle mt-3 ml-2 space-y-3 border-l pl-3 sm:ml-4 sm:pl-5">
           {node.children.map((child) => (
             <AmendmentTree key={child.id} node={child} currentId={currentId} />
           ))}

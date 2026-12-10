@@ -14,7 +14,8 @@ test('collection localizes server errors and preserves its last successful data 
   await expect(page.getByText('AI vector service is unavailable.', { exact: false })).toHaveCount(0)
   fail = false
   await page.getByRole('button', { name: 'Thử lại', exact: true }).click()
-  await expect(page.getByRole('cell', { name: 'Thông tư kiểm tra 01/2026/TT-BTC' })).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'Thông tư kiểm tra', exact: true })).toBeVisible()
+  await expect(page.getByRole('cell', { name: '01/2026/TT-BTC', exact: true })).toBeVisible()
   fail = true
   await page.getByRole('button', { name: 'Làm mới', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('lần tải thành công trước đó')

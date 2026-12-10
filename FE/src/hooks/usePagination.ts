@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { paginate } from '../lib/pagination'
+import { DEFAULT_PAGE_SIZE, paginate } from '../lib/pagination'
 
-export function usePagination<T>(items: T[], resetKey = '', initialPageSize = 10) {
+export function usePagination<T>(items: T[], resetKey = '', initialPageSize = DEFAULT_PAGE_SIZE) {
   const [pageSize, setPageSize] = useState(initialPageSize)
   const [selection, setSelection] = useState({ key: resetKey, index: 0 })
   if (selection.key !== resetKey) {

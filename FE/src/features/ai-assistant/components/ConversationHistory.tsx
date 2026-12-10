@@ -1,3 +1,4 @@
+import { ListSearchInput } from '@/components/ui/forms/list-toolbar'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -5,7 +6,7 @@ import {
   MessageSquareText,
   PanelLeftClose,
   Plus,
-  Search,
+
   Trash2,
   ListX,
   X,
@@ -173,35 +174,20 @@ export function ConversationHistory({
           {t('history.newQuestion')}
         </button>
 
-        <label
-          htmlFor={searchId}
-          className="bg-surface/60 border-border/70 focus-within:border-border-control/60 focus-within:bg-surface flex h-9 items-center gap-2 rounded-lg border px-3 transition-[border-color,background-color]"
-        >
-          <Search
-            size={15}
-            aria-hidden="true"
-            className="text-text-muted shrink-0"
-          />
-          <span className="sr-only">{t('history.searchLabel')}</span>
-          <input
+<ListSearchInput label={t('history.searchLabel')}
             ref={searchInput}
             id={searchId}
-            type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === 'Escape' && query) {
-                // Clear the search first instead of closing the mobile drawer
                 event.preventDefault()
                 event.stopPropagation()
                 setQuery('')
               }
             }}
             placeholder={t('history.searchPlaceholder')}
-            // Hide the browser's own clear button (a boxed blue × on Windows); ours matches the app
-            className="text-text-strong placeholder:text-text-muted w-full min-w-0 bg-transparent text-sm outline-none [&::-webkit-search-cancel-button]:appearance-none"
-          />
-          {query && (
+           endAction={query && (
             <button
               type="button"
               onClick={() => {
@@ -210,12 +196,11 @@ export function ConversationHistory({
               }}
               aria-label={t('history.clearSearch')}
               title={t('history.clearSearch')}
-              className="motion-interactive text-text-muted hover:bg-sunken hover:text-text-strong focus-visible:ring-accent -mr-1.5 flex size-6 shrink-0 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none"
+              className="motion-interactive text-text-muted hover:bg-sunken hover:text-text-strong focus-visible:ring-accent flex size-10 shrink-0 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none"
             >
               <X size={14} aria-hidden="true" />
             </button>
-          )}
-        </label>
+          )} />
       </div>
 
       <nav

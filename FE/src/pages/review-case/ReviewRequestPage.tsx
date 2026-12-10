@@ -1,3 +1,4 @@
+import { ListSearchInput } from '@/components/ui/forms/list-toolbar'
 import { useCallback, useId, useState, type FormEvent } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { usePageTitle } from '@/hooks/usePageTitle'
@@ -5,20 +6,22 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
+  CircleCheck,
+  ChevronDown,
+  CreditCard,
+  LoaderCircle,
   CircleAlert,
   FilePlus2,
   FileText,
   FileUp,
-  Search,
-  Sparkles,
+
   Trash2,
   Upload,
-  X,
 } from 'lucide-react'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
-import { Input } from '@/components/ui/forms/input'
 import { FormField } from '@/components/ui/forms/form-field'
 import { DatePicker } from '@/components/ui/forms/date-picker'
+import { PageHeader } from '@/components/ui/layout/page-header'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Modal } from '@/components/ui/feedback/modal'
 import { Toast } from '@/components/ui/feedback/toast'
@@ -39,6 +42,7 @@ import {
   createReviewCase,
   deleteDocument,
   getBookingTerms,
+  getReviewCase,
   getDocumentVersions,
   getMyDocuments,
   listReviewCases,
@@ -95,6 +99,12 @@ export default function ReviewRequestPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const expertId = params.get('expert') ?? undefined
+  const retryId = params.get('retry')
+  const retryRequest = useQuery({
+    queryKey: ['private', 'review-request-retry', retryId],
+    queryFn: ({ signal }) => getReviewCase(retryId!, signal),
+    enabled: Boolean(retryId) && !isExpertDemo,
+  })
   const query = usePublicExpert(expertId)
   const bio = query.data
   const service = bio?.services.find(
@@ -182,7 +192,7 @@ export default function ReviewRequestPage() {
         }))
   const drafts = isExpertDemo ? REVIEWABLE_DRAFTS : [...picked, ...listed]
   const [docQuery, setDocQuery] = useState('')
-  const shownListed = listed.filter((d) =>
+  const shownDocuments = drafts.filter((d) => d.id !== uploaded?.id).filter((d) =>
     d.name.toLowerCase().includes(docQuery.trim().toLowerCase())
   )
   const [periodStart, setPeriodStart] = useState(`${TAX_YEAR}-01-01`)
@@ -192,7 +202,8 @@ export default function ReviewRequestPage() {
   const toMessage = useCaseError()
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
-  const [draftId, setDraftId] = useState<string>(drafts[0]?.id ?? '')
+  const [draftId, setDraftId] = useState<string>(retryId ? versionId ?? '' : '')
+  const [documentsOpen, setDocumentsOpen] = useState(false)
   // A listed document loads its versions once chosen; the client picks one, the newest is preselected
   const chosenListed = listed.find((d) => d.id === draftId)
   const versions = useQuery({
@@ -207,7 +218,10 @@ export default function ReviewRequestPage() {
   const chosenVersion = chosenListed
     ? (pickedVersions[chosenListed.documentId] ?? versions?.[0]?.id)
     : undefined
-  const [scope, setScope] = useState('')
+  const [editedScope, setScope] = useState<string | null>(null)
+  const scope = editedScope ?? retryRequest.data?.problemDescription ?? ''
+  const [editedOutcome, setOutcome] = useState<string | null>(null)
+  const expectedOutcome = editedOutcome ?? retryRequest.data?.expectedOutcome ?? ''
   const [consent, setConsent] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const draftError = submitted && !draftId
@@ -273,6 +287,7 @@ export default function ReviewRequestPage() {
   const submit = (e: FormEvent) => {
     e.preventDefault()
     setSubmitted(true)
+    if (retryId && !retryRequest.data && !isExpertDemo) return
     if (!draftId || !consent) return
     if (isExpertDemo) return navigate(`/cases/${DEMO_CASES[0].id}`)
     const chosen = drafts.find((d) => d.id === draftId)
@@ -292,7 +307,7 @@ export default function ReviewRequestPage() {
       expertProfileId: expertId,
       serviceCode: service.serviceId,
       problemDescription: scope.trim(),
-      expectedOutcome: null,
+      expectedOutcome: expectedOutcome.trim() || null,
       expectedFee: service.price == null ? null : Number(service.price),
     })
       .then((c) => navigate(`/cases/${c.id}`, { state: { pay: true } }))
@@ -308,9 +323,9 @@ export default function ReviewRequestPage() {
   const profileHref = `/experts/${expertId ?? ''}`
 
   return (
-    <>
+    <div className="[&_.paper]:border-border-subtle min-w-0 [&_.paper]:rounded-xl [&_.paper]:border [&_.paper]:shadow-none [&_h2]:font-sans [&_h3]:font-sans">
       <nav
-        aria-label="Breadcrumb"
+        aria-label={t('request.title')}
         className="text-fg-muted mb-6 flex flex-wrap items-center gap-2 text-sm"
       >
         <Link
@@ -334,11 +349,16 @@ export default function ReviewRequestPage() {
         </span>
       </nav>
 
-      {query.isPending ? (
+      {retryId && !isExpertDemo && retryRequest.isError ? (
+        <div role="alert" className="paper mx-auto max-w-lg p-8 text-center">
+          <p className="text-fg-strong font-semibold">{t('request.retryLoadError')}</p>
+          <button type="button" className="btn btn-primary mt-6" onClick={() => void retryRequest.refetch()}>{t('retry')}</button>
+        </div>
+      ) : query.isPending || (retryId && !isExpertDemo && retryRequest.isPending) ? (
         <div
           role="status"
           aria-label={t('common:loading')}
-          className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]"
+          className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]"
         >
           {[0, 1].map((i) => (
             <div key={i} className="paper space-y-4 p-8">
@@ -378,23 +398,25 @@ export default function ReviewRequestPage() {
         </div>
       ) : (
         <>
-          <div className="mb-8 flex items-center gap-2">
-            <h1 className="font-serif text-2xl leading-tight">
-              {t('request.title')}
-            </h1>
-            <HelpTip label={t('request.title')}>{t('request.lead')}</HelpTip>
-          </div>
-          <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+          <PageHeader
+            title={t('request.title')}
+            help={t(retryId ? 'request.retryHint' : 'request.lead')}
+            className="mb-6 [&_h1]:font-sans [&_h1]:text-[30px]! max-sm:[&_h1]:text-[27px]!"
+          />
+
+          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
             <form
               noValidate
               onSubmit={submit}
-              className="paper min-w-0 p-6 md:p-10"
+              className="min-w-0 space-y-5"
             >
+              <div className="paper p-5 md:p-6">
               <fieldset
                 aria-describedby={draftError ? `${id}-draft-error` : undefined}
               >
-                <legend className="text-fg-strong mb-3 text-sm font-semibold">
+                <legend className="text-fg-strong mb-4 font-sans text-base font-semibold">
                   {t('request.drafts')}
+                  <span className="text-danger ml-1" aria-hidden="true">*</span>
                 </legend>
                 {drafts.length === 0 ? (
                   <div className="border-border-control rounded-surface border border-dashed p-6 text-center">
@@ -406,265 +428,99 @@ export default function ReviewRequestPage() {
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {drafts
-                      .filter((d) => !('latest' in d))
-                      .map((d) => (
-                        <label
-                          key={d.id}
-                          className={cn(
-                            'rounded-surface flex cursor-pointer items-start gap-3 border px-4 py-3 transition-colors',
-                            draftId === d.id
-                              ? 'border-accent bg-accent-soft/60'
-                              : 'border-border hover:border-border-control'
-                          )}
+                    <div className="space-y-3">
+                      <div
+                        onBlur={(event) => {
+                          if (!event.currentTarget.contains(event.relatedTarget)) setDocumentsOpen(false)
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Escape') {
+                            event.preventDefault()
+                            setDocumentsOpen(false)
+                            event.currentTarget.querySelector<HTMLButtonElement>('[aria-expanded]')?.focus()
+                          }
+                        }}
+                      >
+                        <button
+                          type="button"
+                          aria-expanded={documentsOpen}
+                          aria-controls={`${id}-document-options`}
+                          onClick={() => setDocumentsOpen((open) => !open)}
+                          className="text-fg-strong hover:bg-sunken flex min-h-14 w-full items-center gap-3 rounded-lg border-0 px-4 py-3 text-left text-sm focus-visible:!outline-none focus-visible:!shadow-none focus-visible:bg-accent-soft"
                         >
-                          <input
-                            type="radio"
-                            name="draft"
-                            value={d.id}
-                            checked={draftId === d.id}
-                            onChange={() => setDraftId(d.id)}
-                            className="accent-accent mt-1 size-4 shrink-0"
-                          />
-                          <span className="min-w-0">
-                            <span className="text-fg-strong block font-semibold">
-                              {d.name}
-                            </span>
-                            {'aiDraft' in d && (
-                              <>
-                                <span className="text-fg-muted num mt-0.5 block text-sm">
-                                  {t('request.draftMeta', {
-                                    aiDraft: d.aiDraft,
-                                    snapshot: d.snapshot,
-                                    template: d.template,
-                                  })}
-                                </span>
-                                <span className="text-fg-muted mt-0.5 block text-sm">
-                                  {t('request.draftCounts', {
-                                    citations: d.citations,
-                                    documents: d.documents,
-                                  })}
-                                </span>
-                              </>
-                            )}
-                          </span>
-                          {/* A file uploaded by mistake: deleted for good, not only taken off this request */}
-                          {uploaded?.id === d.id && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.preventDefault()
-                                setToDelete({
-                                  documentId: uploaded.documentId,
-                                  name: d.name,
-                                })
-                              }}
-                              aria-label={t('request.myDocs.delete', {
-                                name: d.name,
-                              })}
-                              title={t('request.myDocs.delete', {
-                                name: d.name,
-                              })}
-                              className="btn btn-ghost ml-auto !min-h-0 shrink-0 !p-1.5"
-                            >
-                              <X size={16} aria-hidden="true" />
-                            </button>
-                          )}
-                        </label>
-                      ))}
-                    {listed.length > 0 && (
-                      // The client's own documents: one compact, scrollable box instead of a card each
-                      <div className="rounded-surface border-border border">
-                        <div className="border-border-subtle flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-                          <span className="text-fg-strong flex items-center gap-2 text-sm font-semibold">
-                            {t('request.myDocs.title')}
-                            <span className="num bg-sunken text-fg rounded-full px-2 text-xs font-medium">
-                              {listed.length}
-                            </span>
-                            <HelpTip label={t('request.myDocs.title')}>
-                              {t('request.myDocs.help')}
-                            </HelpTip>
-                          </span>
-                          {listed.length > 5 && (
-                            <div className="relative w-full sm:w-60">
-                              <Search
-                                size={15}
-                                aria-hidden="true"
-                                className="text-fg-muted pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2"
-                              />
-                              <Input
-                                type="search"
-                                value={docQuery}
-                                onChange={(e) => setDocQuery(e.target.value)}
-                                placeholder={t('request.myDocs.search')}
-                                aria-label={t('request.myDocs.search')}
-                                className="h-8 rounded-md pl-8 text-sm shadow-none"
-                              />
+                          <FileText size={19} className="text-accent-text shrink-0" aria-hidden="true" />
+                          <span className="min-w-0 flex-1 break-words font-medium">{drafts.find((d) => d.id === draftId)?.name ?? t('request.myDocs.choose')}</span>
+                          <ChevronDown size={18} className={cn('text-accent-text shrink-0 transition-transform duration-300 motion-reduce:transition-none', documentsOpen && 'rotate-180')} aria-hidden="true" />
+                        </button>
+                        <div
+                          id={`${id}-document-options`}
+                          inert={!documentsOpen}
+                          className={cn('grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none', documentsOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}
+                        >
+                          <div className="min-h-0 overflow-hidden">
+                            <div className="py-3">
+                              <ListSearchInput label={t('request.myDocs.search')} value={docQuery} onChange={(event) => setDocQuery(event.target.value)} placeholder={t('request.myDocs.search')} />
                             </div>
-                          )}
-                        </div>
-                        <ul className="divide-border-subtle max-h-72 divide-y overflow-y-auto">
-                          {shownListed.map((d) => (
-                            <li key={d.id}>
-                              <label
-                                className={cn(
-                                  'flex cursor-pointer items-center gap-3 border-l-2 px-4 py-2.5 transition-colors',
-                                  draftId === d.id
-                                    ? 'border-accent bg-accent-soft/60'
-                                    : 'hover:bg-sunken border-transparent'
-                                )}
-                              >
-                                <input
-                                  type="radio"
-                                  name="draft"
-                                  value={d.id}
-                                  checked={draftId === d.id}
-                                  onChange={() => setDraftId(d.id)}
-                                  className="accent-accent size-4 shrink-0"
-                                />
-                                {/* An AI draft and an uploaded file look different at a glance */}
-                                <span
-                                  aria-hidden="true"
-                                  className={cn(
-                                    'grid size-8 shrink-0 place-items-center rounded-lg',
-                                    d.doc.source === 'TEMPLATE'
-                                      ? 'bg-accent-soft text-accent-text'
-                                      : 'bg-sunken text-fg-muted'
-                                  )}
-                                >
-                                  {d.doc.source === 'TEMPLATE' ? (
-                                    <Sparkles size={15} />
-                                  ) : (
-                                    <FileText size={15} />
-                                  )}
-                                </span>
-                                <span className="min-w-0 flex-1">
-                                  <span
-                                    title={d.name}
-                                    className="text-fg-strong block truncate text-sm font-medium"
-                                  >
-                                    {d.name}
-                                  </span>
-                                  <span className="text-fg-muted num block text-xs">
-                                    {t(
-                                      d.doc.source === 'TEMPLATE'
-                                        ? 'request.myDocs.ai'
-                                        : 'request.myDocs.upload'
-                                    )}
-                                    {/* The date tells two files of the same name apart */}
-                                    {d.doc.createdAt &&
-                                      ` · ${f.at(d.doc.createdAt)}`}
-                                    {d.doc.periodStart &&
-                                      d.doc.periodEnd &&
-                                      ` · ${
-                                        fullYear(
-                                          d.doc.periodStart,
-                                          d.doc.periodEnd
-                                        )
-                                          ? t('request.myDocs.year', {
-                                              year: fullYear(
-                                                d.doc.periodStart,
-                                                d.doc.periodEnd
-                                              ),
-                                            })
-                                          : t('request.myDocs.period', {
-                                              from: dayOf(d.doc.periodStart),
-                                              to: dayOf(d.doc.periodEnd),
-                                            })
-                                      }`}
-                                  </span>
-                                </span>
-                                {/* Only uploads can be deleted here; an AI draft is managed on its own page */}
-                                {d.doc.source === 'EXTERNAL_FILE' && (
+                            <ul className="max-h-64 overflow-y-auto overscroll-contain p-1">
+                              {shownDocuments.map((d) => {
+                                const doc = listed.find((item) => item.id === d.id)?.doc
+                                return (
+                                <li key={d.id}>
                                   <button
                                     type="button"
-                                    onClick={(e) => {
-                                      e.preventDefault()
-                                      setToDelete({
-                                        documentId: d.documentId,
-                                        name: d.name,
-                                      })
+                                    aria-pressed={draftId === d.id}
+                                    onClick={(event) => {
+                                      setDraftId(d.id)
+                                      setDocQuery('')
+                                      setDocumentsOpen(false)
+                                      event.currentTarget.closest('[id]')?.parentElement?.querySelector<HTMLButtonElement>('[aria-expanded]')?.focus()
                                     }}
-                                    aria-label={t('request.myDocs.delete', {
-                                      name: d.name,
-                                    })}
-                                    title={t('request.myDocs.delete', {
-                                      name: d.name,
-                                    })}
-                                    className="btn btn-ghost text-fg-muted hover:text-danger !min-h-0 shrink-0 !p-1.5"
+                                    className={cn('hover:bg-accent-soft focus-visible:bg-accent-soft flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left', draftId === d.id && 'bg-accent-soft')}
                                   >
-                                    <Trash2 size={15} aria-hidden="true" />
+                                    <FileText size={18} className="text-fg-muted shrink-0" aria-hidden="true" />
+                                    <span className="min-w-0 flex-1">
+                                      <span className="text-fg-strong block break-words text-sm font-medium">{d.name}</span>
+                                      {doc && <span className="text-fg-muted mt-1 block text-xs">
+                                        {t(doc.source === 'TEMPLATE' ? 'request.myDocs.ai' : 'request.myDocs.upload')}
+                                        {doc.createdAt && ` · ${f.at(doc.createdAt)}`}
+                                        {doc.periodStart && doc.periodEnd && ` · ${fullYear(doc.periodStart, doc.periodEnd) ? t('request.myDocs.year', { year: fullYear(doc.periodStart, doc.periodEnd) }) : t('request.myDocs.period', { from: dayOf(doc.periodStart), to: dayOf(doc.periodEnd) })}`}
+                                      </span>}
+                                    </span>
+                                    {draftId === d.id && <CircleCheck size={18} className="text-accent-text shrink-0" aria-hidden="true" />}
                                   </button>
-                                )}
-                              </label>
-                              {draftId === d.id &&
-                                versions &&
-                                versions.length > 1 && (
-                                  <div className="bg-accent-soft/60 border-accent border-l-2 px-4 pb-3 pl-11">
-                                    <CustomSelect
-                                      label={t('request.myDocs.version')}
-                                      value={chosenVersion ?? ''}
-                                      options={versions.map((v, i) => ({
-                                        value: v.id,
-                                        label:
-                                          t('request.myDocs.versionOption', {
-                                            no: v.versionNo,
-                                            // AI_DRAFT, EXTERNAL_FILE or EXPERT_REVIEWED (DocumentVersion.VersionType)
-                                            kind: t(
-                                              v.versionType === 'EXTERNAL_FILE'
-                                                ? 'request.myDocs.upload'
-                                                : v.versionType ===
-                                                    'EXPERT_REVIEWED'
-                                                  ? 'request.myDocs.expertReviewed'
-                                                  : 'request.myDocs.ai'
-                                            ),
-                                            at: f.at(v.createdAt),
-                                          }) +
-                                          (i === 0
-                                            ? ` · ${t('request.myDocs.newest')}`
-                                            : ''),
-                                      }))}
-                                      onChange={(value) =>
-                                        setPickedVersions((picked) => ({
-                                          ...picked,
-                                          [d.documentId]: value,
-                                        }))
-                                      }
-                                      className="[&>span]:text-fg-muted flex flex-col gap-1 text-xs"
-                                      size="sm"
-                                    />
-                                  </div>
-                                )}
-                              {draftId === d.id && versions?.length === 0 && (
-                                <p className="text-danger bg-accent-soft/60 border-accent border-l-2 px-4 pb-3 pl-11 text-xs">
-                                  {t('request.noVersion')}
-                                </p>
-                              )}
-                            </li>
-                          ))}
-                          {shownListed.length === 0 && (
-                            <li className="text-fg-muted px-4 py-3 text-sm">
-                              {t('request.myDocs.none')}
-                            </li>
-                          )}
-                        </ul>
+                                </li>
+                              )})}
+                              {shownDocuments.length === 0 && <li className="text-fg-muted px-3 py-4 text-sm">{t('request.myDocs.none')}</li>}
+                            </ul>
+                          </div>
+                        </div>
                       </div>
-                    )}
+                        {chosenListed && versions && versions.length > 1 && (
+                          <CustomSelect
+                            label={t('request.myDocs.version')}
+                            value={chosenVersion ?? ''}
+                            options={versions.map((v, i) => ({ value: v.id, label: t('request.myDocs.versionOption', { no: v.versionNo, kind: t(v.versionType === 'EXTERNAL_FILE' ? 'request.myDocs.upload' : v.versionType === 'EXPERT_REVIEWED' ? 'request.myDocs.expertReviewed' : 'request.myDocs.ai'), at: f.at(v.createdAt) }) + (i === 0 ? ` · ${t('request.myDocs.newest')}` : '') }))}
+                            onChange={(value) => setPickedVersions((picked) => ({ ...picked, [chosenListed.documentId]: value }))}
+                          />
+                        )}
+                        {chosenListed && versions?.length === 0 && <p className="text-danger text-sm" role="alert">{t('request.noVersion')}</p>}
+                    </div>
                   </div>
                 )}
                 {!isExpertDemo && (
                   <div className="mt-6 space-y-3">
-                    <p className="text-fg-strong flex items-center gap-2 text-sm font-semibold">
+                    <div className="text-fg-strong flex items-center gap-2 text-sm font-semibold">
                       {t('request.upload.title')}
                       <HelpTip label={t('request.upload.title')}>
                         {t('request.upload.hint')}
                       </HelpTip>
-                    </p>
+                    </div>
                     <div className="grid gap-3 sm:grid-cols-2">
                       {/* The app's own calendar (Vietnamese, dd/mm/yyyy), not the browser's; a tax period may end in the future */}
                       <div className="text-fg space-y-1 text-sm">
                         <label htmlFor={`${id}-period-start`}>
                           {t('request.upload.periodStart')}
+                          <span className="text-danger ml-1" aria-hidden="true">*</span>
                         </label>
                         <DatePicker
                           id={`${id}-period-start`}
@@ -678,6 +534,7 @@ export default function ReviewRequestPage() {
                       <div className="text-fg space-y-1 text-sm">
                         <label htmlFor={`${id}-period-end`}>
                           {t('request.upload.periodEnd')}
+                          <span className="text-danger ml-1" aria-hidden="true">*</span>
                         </label>
                         <DatePicker
                           id={`${id}-period-end`}
@@ -692,12 +549,11 @@ export default function ReviewRequestPage() {
                     </div>
                     <label
                       {...drop.props}
-                      // Same drop zone as the template upload in knowledge admin: a soft panel, no dashed frame
                       className={cn(
-                        'group flex w-full cursor-pointer flex-col items-center justify-center gap-4 rounded-xl px-5 py-10 text-center transition-colors sm:py-12',
+                        'group focus-within:outline-accent flex w-full cursor-pointer flex-col items-center justify-center gap-4 rounded-xl px-5 py-10 text-center transition-colors focus-within:outline-2 focus-within:outline-offset-2 sm:py-12',
                         drop.over
                           ? 'bg-accent-soft'
-                          : 'bg-surface-muted hover:bg-accent-soft/60'
+                          : 'bg-accent-soft/60 hover:bg-accent-soft'
                       )}
                     >
                       <span className="border-border bg-paper text-accent-text grid size-14 place-items-center rounded-xl border">
@@ -706,7 +562,7 @@ export default function ReviewRequestPage() {
                       <span className="text-fg-strong text-base font-semibold">
                         {drop.over
                           ? t('live.files.dropHere')
-                          : t('request.upload.dropTitle')}
+                          : t('live.files.evidence.dropTitle')}
                       </span>
                       <span className="btn btn-primary group-has-[:focus-visible]:underline">
                         <Upload size={16} aria-hidden="true" />
@@ -714,9 +570,16 @@ export default function ReviewRequestPage() {
                           ? t('live.files.uploading')
                           : t('request.upload.pickShort')}
                       </span>
+                      <span
+                        id={`${id}-upload-hint`}
+                        className="text-fg rounded-md px-3 py-1 text-sm leading-relaxed font-medium"
+                      >
+                        {t('live.files.hint')}
+                      </span>
                       <input
                         type="file"
                         accept={ACCEPT}
+                        aria-describedby={`${id}-upload-hint`}
                         disabled={uploading || !periodStart || !periodEnd}
                         onChange={(e) => {
                           upload(e.target.files?.[0])
@@ -725,6 +588,28 @@ export default function ReviewRequestPage() {
                         className="sr-only"
                       />
                     </label>
+                    <div aria-live="polite" aria-atomic="true">
+                      {uploading ? (
+                        <div role="status" className="text-accent-text flex items-center gap-2 rounded-lg bg-accent-soft p-4 text-sm font-medium">
+                          <LoaderCircle size={18} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                          {t('live.files.uploading')}
+                        </div>
+                      ) : uploaded && (
+                        <div className={cn('flex items-center gap-3 rounded-lg border p-4', draftId === uploaded.id ? 'border-success/30 bg-success-soft' : 'border-border-subtle')}>
+                          <input type="radio" name="draft" id={`${id}-uploaded`} checked={draftId === uploaded.id} onChange={() => setDraftId(uploaded.id)} className="accent-accent size-4 shrink-0" />
+                          <label htmlFor={`${id}-uploaded`} className="min-w-0 flex-1 cursor-pointer">
+                            <span className="text-fg-strong block break-words text-sm font-semibold">{uploaded.name}</span>
+                            <span className="text-success mt-1 flex items-center gap-1.5 text-sm">
+                              <CircleCheck size={15} aria-hidden="true" />
+                              {t(draftId === uploaded.id ? 'request.upload.readySelected' : 'request.upload.ready')}
+                            </span>
+                          </label>
+                          <button type="button" className="btn btn-ghost shrink-0" aria-label={t('request.myDocs.delete', { name: uploaded.name })} onClick={() => setToDelete({ documentId: uploaded.documentId, name: uploaded.name })}>
+                            <Trash2 size={17} aria-hidden="true" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
                     {uploadError && (
                       <p role="alert" className="text-danger text-sm">
                         {uploadError}
@@ -746,6 +631,7 @@ export default function ReviewRequestPage() {
               <div className="mt-8">
                 <FormField
                   label={t('request.scope')}
+                  required={!isExpertDemo}
                   htmlFor={`${id}-scope`}
                   help={t('request.scopeHint')}
                   error={scopeError ? t('live.scopeRequired') : undefined}
@@ -753,6 +639,7 @@ export default function ReviewRequestPage() {
                 >
                   <textarea
                     id={`${id}-scope`}
+                    required={!isExpertDemo}
                     rows={4}
                     maxLength={1000}
                     value={scope}
@@ -761,9 +648,23 @@ export default function ReviewRequestPage() {
                       scopeError ? `${id}-scope-error` : undefined
                     }
                     onChange={(e) => setScope(e.target.value)}
-                    className={cn(fieldClass, 'resize-y')}
+                    className={cn(
+                      fieldClass,
+                      'resize-y rounded-lg !shadow-none focus:!border-border-control focus:!outline-none focus-visible:!outline-none focus:!shadow-none focus-visible:!shadow-none'
+                    )}
                   />
                 </FormField>
+                {retryRequest.data?.expectedOutcome && (
+                  <FormField label={t('request.retryOutcome')} htmlFor={`${id}-outcome`}>
+                    <textarea
+                      id={`${id}-outcome`}
+                      rows={3}
+                      value={expectedOutcome}
+                      onChange={(e) => setOutcome(e.target.value)}
+                      className={cn(fieldClass, 'resize-y rounded-lg !shadow-none focus:!border-border-control focus:!outline-none focus-visible:!outline-none focus:!shadow-none focus-visible:!shadow-none')}
+                    />
+                  </FormField>
+                )}
                 {isExpertDemo && (
                   <FormField
                     label={t('request.files')}
@@ -775,21 +676,16 @@ export default function ReviewRequestPage() {
                 )}
               </div>
 
+              </div>
               {/* What comes back in each case: the case on the left, the amount on the right, so it scans */}
               {terms && (
-                <section
-                  aria-labelledby={`${id}-terms`}
-                  className="rounded-control border-border mt-8 border text-sm"
-                >
-                  <h3
-                    id={`${id}-terms`}
-                    className="text-fg-strong flex items-center gap-2 px-4 pt-3.5 pb-2 font-semibold"
-                  >
+                <section aria-labelledby={`${id}-terms`} className="paper p-5 text-sm md:p-6">
+                  <h2 id={`${id}-terms`} className="text-fg-strong mb-3 flex items-center gap-2 text-base font-semibold">
                     {t('request.terms.title')}
                     <HelpTip label={t('request.workingDaysLabel')}>
                       {t('request.workingDays')}
                     </HelpTip>
-                  </h3>
+                  </h2>
                   <dl className="divide-border-subtle divide-y">
                     {(
                       [
@@ -811,13 +707,13 @@ export default function ReviewRequestPage() {
                     ).map(([label, amount]) => (
                       <div
                         key={label}
-                        className="flex items-baseline justify-between gap-4 px-4 py-2.5"
+                        className="flex flex-wrap items-baseline justify-between gap-2 py-3"
                       >
-                        <dt className="text-fg">{label}</dt>
+                        <dt className="text-fg"><Trans defaults={label} components={{ keyword: <span className="text-accent-text" /> }} /></dt>
                         <dd
                           className={cn(
                             'num shrink-0 text-right font-semibold',
-                            amount > 0 ? 'text-fg-strong' : 'text-danger'
+                            'text-accent-text'
                           )}
                         >
                           {amount > 0
@@ -831,10 +727,12 @@ export default function ReviewRequestPage() {
                   </dl>
                 </section>
               )}
+
+              <div className="paper flex flex-wrap items-center justify-between gap-4 p-5 md:p-6">
               {/* One line to agree to; the refund and outcome details sit in the HelpTip, outside the label so
                   opening it does not tick the box */}
-              <div className="rounded-control border-border mt-6 flex items-center gap-2 border p-4 text-sm">
-                <label className="flex flex-1 cursor-pointer items-start gap-3">
+              <div className="flex min-w-0 flex-1 basis-64 items-center gap-2 text-sm">
+                <label className="flex cursor-pointer items-start gap-3">
                   <input
                     type="checkbox"
                     checked={consent}
@@ -850,7 +748,7 @@ export default function ReviewRequestPage() {
                       t={t}
                       i18nKey="request.consent"
                       components={{
-                        b: <strong className="text-fg-strong font-semibold" />,
+                        b: <strong className="text-accent-text font-semibold no-underline" />,
                       }}
                     />
                   </span>
@@ -863,72 +761,65 @@ export default function ReviewRequestPage() {
                 <p
                   id={`${id}-consent-error`}
                   role="alert"
-                  className="text-danger mt-2 text-sm"
+                  className="text-danger order-3 w-full text-sm"
                 >
                   {t('request.consentRequired')}
                 </p>
               )}
 
-              {!isExpertDemo && <PendingRefundNote />}
               {sendError && (
                 <p role="alert" className="text-danger mt-4 text-sm">
                   {sendError}
                 </p>
               )}
-              <div className="mt-8 flex justify-end">
+              <div className="shrink-0 max-sm:w-full">
                 <button
                   type="submit"
                   disabled={sending}
                   aria-busy={sending}
-                  className="btn btn-press btn-primary disabled:opacity-60 max-sm:w-full"
+                  className="btn btn-press btn-primary min-h-11 disabled:opacity-60 max-sm:h-auto max-sm:w-full max-sm:py-3 max-sm:text-center max-sm:whitespace-normal"
                 >
-                  {sending
-                    ? t('request.sending')
-                    : fee == null
-                      ? t('request.submit')
-                      : t('request.submitHold', { amount: f.money(fee) })}
+                  {sending ? (
+                    <LoaderCircle
+                      size={16}
+                      aria-hidden="true"
+                      className="shrink-0 animate-spin motion-reduce:animate-none"
+                    />
+                  ) : (
+                    <CreditCard
+                      size={18}
+                      aria-hidden="true"
+                      className="shrink-0"
+                    />
+                  )}
+                  <span className="min-w-0">
+                    {t(fee == null ? 'request.submit' : 'request.submitPayment')}
+                  </span>
                 </button>
+              </div>
               </div>
             </form>
 
-            <aside className="min-w-0 space-y-6 max-lg:order-first">
+            <aside className="min-w-0 space-y-5 max-xl:order-first">
               <section className="paper p-5" aria-labelledby="req-summary">
-                <h2 id="req-summary" className="eyebrow font-sans">
-                  {t('request.summary')}
-                </h2>
-                <div className="mt-4 flex items-center gap-3">
+                <div className="flex items-center gap-3">
                   <Initials
                     text={initialsOf(bio.displayName)}
                     color="var(--color-accent-soft)"
                     className="!text-accent-text"
                   />
-                  <div className="min-w-0">
-                    <p className="text-fg-strong font-semibold">
-                      {bio.displayName}
-                    </p>
-                    <p className="text-fg-muted truncate text-sm">
-                      {bio.headline}
-                    </p>
-                  </div>
+                  <h2 id="req-summary" className="text-fg-strong min-w-0 break-words font-sans text-base font-semibold">
+                    {bio.displayName}
+                  </h2>
                 </div>
-                {/* The service as a tag, the fee in an accent band: the two facts the client checks before paying */}
-                <dl className="mt-5 space-y-3 text-sm">
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-fg-muted shrink-0">
-                      {t('meta.service')}
-                    </dt>
-                    <dd className="bg-sunken text-fg-strong min-w-0 truncate rounded-full px-2.5 py-0.5 text-xs font-medium">
-                      {service.serviceName}
-                    </dd>
-                  </div>
-                  <div className="rounded-control bg-accent-soft flex items-baseline justify-between gap-4 px-4 py-3">
-                    <dt className="text-accent-text font-semibold">
+                <dl className="border-border-subtle mt-4 border-t pt-4 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <dt className="text-fg flex items-center gap-1.5">
                       {t('meta.fee')}
+                      {!isExpertDemo && <PendingRefundNote iconOnly />}
                     </dt>
-                    <dd className="num text-accent-text text-h2 font-semibold">
-                      {service.price == null
-                        ? t('request.priceOnRequest')
-                        : f.money(Number(service.price))}
+                    <dd className="num text-accent-text text-xl font-semibold">
+                      {service.price == null ? t('request.priceOnRequest') : f.money(Number(service.price))}
                     </dd>
                   </div>
                 </dl>
@@ -936,35 +827,28 @@ export default function ReviewRequestPage() {
 
               <section aria-labelledby="req-next" className="paper p-5">
                 <div className="flex items-center gap-2">
-                  <h2 id="req-next" className="eyebrow font-sans">
+                  <h2 id="req-next" className="text-fg-strong font-sans text-base font-semibold">
                     {t('request.nextTitle')}
                   </h2>
-                  <HelpTip label={t('request.workingDaysLabel')}>
-                    {t('request.workingDays')}
+                  <HelpTip label={t('request.nextTitle')}>
+                    <ol>
+                      {(['s1', 's2', 's3'] as const).map((key) => (
+                        <li key={key}>
+                          <Trans t={t} i18nKey={`request.steps.${key}`} components={{ b: <strong /> }} />
+                          {' · '}{t(`request.steps.${key}Note`)}
+                        </li>
+                      ))}
+                    </ol>
+                    <p>{t('request.workingDays')}</p>
                   </HelpTip>
                 </div>
-                <ol className="mt-4 space-y-4">
-                  {(['s1', 's2', 's3'] as const).map((k, i) => (
-                    <li key={k} className="flex gap-3 text-sm">
-                      <span className="num border-border-control text-fg-strong grid size-6 shrink-0 place-items-center rounded-full border text-xs font-semibold">
-                        {i + 1}
+                <ol className="divide-border-subtle mt-3 divide-y">
+                  {(['payment', 'review', 'result'] as const).map((key, index) => (
+                    <li key={key} className="flex items-center gap-3 py-3 last:pb-0">
+                      <span className="bg-accent-soft text-accent-text grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums" aria-hidden="true">
+                        {index + 1}
                       </span>
-                      <span className="pt-0.5">
-                        <span className="text-fg-strong block">
-                          <Trans
-                            t={t}
-                            i18nKey={`request.steps.${k}`}
-                            components={{
-                              b: (
-                                <strong className="text-accent-text font-semibold" />
-                              ),
-                            }}
-                          />
-                        </span>
-                        <span className="text-fg-muted block text-xs">
-                          {t(`request.steps.${k}Note`)}
-                        </span>
-                      </span>
+                      <span className="text-fg-strong text-sm font-medium"><Trans t={t} i18nKey={`request.stepsCompact.${key}`} components={{ keyword: <span className="text-accent-text" /> }} /></span>
                     </li>
                   ))}
                 </ol>
@@ -1003,6 +887,6 @@ export default function ReviewRequestPage() {
         />
       )}
       {toast && <Toast message={toast} onDone={clearToast} />}
-    </>
+    </div>
   )
 }

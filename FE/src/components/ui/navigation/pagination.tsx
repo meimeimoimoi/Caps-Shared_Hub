@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { paginationPages } from '@/lib/pagination'
+import { paginationPages, DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/lib/pagination'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { useTranslation } from 'react-i18next'
 import { useFormatters } from '@/hooks/useFormatters'
@@ -25,7 +25,7 @@ export function Pagination({
   total,
   onPageChange,
   onPageSizeChange,
-  pageSizeOptions = [5, 10, 20, 50],
+  pageSizeOptions = PAGE_SIZE_OPTIONS,
   showPages = true,
   label,
 }: PaginationProps) {
@@ -38,7 +38,7 @@ export function Pagination({
   const to = Math.min(current * size, total)
   const previous = t('pagination.previous')
   const next = t('pagination.next')
-  const options = [...new Set([...pageSizeOptions, size])]
+  const options = [...new Set([DEFAULT_PAGE_SIZE, ...pageSizeOptions, size])]
     .filter((value) => value > 0)
     .sort((a, b) => a - b)
 

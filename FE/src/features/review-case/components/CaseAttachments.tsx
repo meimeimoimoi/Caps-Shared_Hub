@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 import { useFileDrop } from '../hooks/useFileDrop'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
-import { Download, Eye, FileText, Trash2, Upload } from 'lucide-react'
+import { Download, Eye, FileText, FileUp, Trash2, Upload } from 'lucide-react'
 import { ApiError } from '@/lib/api-client'
 import { useAuthStore } from '@/features/auth'
 import {
@@ -58,9 +58,17 @@ export function CaseAttachments({
   bare = false,
   presentation = 'default',
   uploadLabel,
+  party,
+  title,
+  uploadPresentation,
+  emptyMessage,
 }: {
   presentation?: 'default' | 'review'
   caseId: string
+  party?: 'client' | 'expert'
+  title?: string
+  uploadPresentation?: 'default' | 'panel'
+  emptyMessage?: string
   /** Only files added at or after this time (a dispute's evidence) */
   since?: string
   /** Only files added before this time (the review's files, apart from a dispute's evidence) */
@@ -108,7 +116,12 @@ export function CaseAttachments({
     queryFn: ({ signal }) => listCaseAttachments(caseId, scope, signal),
   })
   const shown = files.data?.filter(
-    (a) => (!since || a.uploadedAt >= since) && (!until || a.uploadedAt < until)
+    (a) =>
+      (!since || a.uploadedAt >= since) &&
+      (!until || a.uploadedAt < until) &&
+      (!party ||
+        (Boolean(clientId) &&
+          (a.uploadedBy === clientId) === (party === 'client')))
   )
 
   // The source document (when there is one) then the listed files, for previous and next in the viewer
@@ -165,12 +178,30 @@ export function CaseAttachments({
 
   const body = (
     <>
-      {clientId && shown?.length ? (
+      {files.isPending ? (
+        <p role="status" className="text-fg mt-3 text-sm">
+          {t('live.files.loading')}
+        </p>
+      ) : files.isError ? (
+        <div role="alert" className="mt-3 space-y-2">
+          <p className="text-danger text-sm">{toMessage(files.error)}</p>
+          <button
+            type="button"
+            onClick={() => void files.refetch()}
+            className="btn btn-secondary"
+          >
+            {t('retry')}
+          </button>
+        </div>
+      ) : party && shown?.length ? (
+        list(shown)
+      ) : clientId && shown?.length ? (
         // One group per party, so the expert's returned files never mix with the client's documents
         (['client', 'expert'] as const).map((party, i) => {
           const mine = shown.filter(
             (a) => (a.uploadedBy === clientId) === (party === 'client')
           )
+          if (presentation === 'review' && mine.length === 0) return null
           return (
             <div
               key={party}
@@ -198,10 +229,21 @@ export function CaseAttachments({
         })
       ) : shown?.length ? (
         list(shown)
-      ) : (
-        <p className="text-fg-muted mt-2 text-sm">{t('live.files.empty')}</p>
+      ) : presentation === 'review' && sourceFileName !== null ? null : (
+        <p className="text-fg mt-3 text-sm leading-relaxed">
+          {emptyMessage ??
+            t(
+              party === 'expert' ? 'live.delivery.noFiles' : 'live.files.empty'
+            )}
+        </p>
       )}
-      {canUpload && <EvidenceUpload caseId={caseId} label={uploadLabel} />}
+      {canUpload && (
+        <EvidenceUpload
+          caseId={caseId}
+          label={uploadLabel}
+          presentation={uploadPresentation}
+        />
+      )}
       {error && (
         <p role="alert" className="text-danger mt-2 text-sm">
           {error}
@@ -237,7 +279,7 @@ export function CaseAttachments({
             : 'eyebrow font-sans'
         }
       >
-        {t('live.files.title')}
+        {title ?? t('live.files.title')}
       </h2>
       {/* null: a draft written in the app, so there is no file to offer */}
       {sourceFileName !== null && (
@@ -351,9 +393,11 @@ export function CaseAttachments({
 export function EvidenceUpload({
   caseId,
   label,
+  presentation = 'default',
 }: {
   caseId: string
   label?: string
+  presentation?: 'default' | 'panel'
 }) {
   const { t } = useTranslation('reviewCase')
   const id = useId()
@@ -389,26 +433,53 @@ export function EvidenceUpload({
         {...drop.props}
         data-dragging={drop.over}
         className={cn(
-          'expert-file-dropzone mt-4',
+          presentation === 'panel'
+            ? 'group border-accent/25 bg-accent-soft hover:border-accent/50 focus-within:outline-accent flex w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border px-5 py-6 text-center transition-colors focus-within:outline-2 focus-within:outline-offset-2'
+            : 'expert-file-dropzone mt-4',
           busy && 'cursor-wait opacity-70'
         )}
       >
-        <span className="expert-file-dropzone-icon" aria-hidden="true">
-          <Upload size={22} strokeWidth={2} />
-        </span>
-        <span className="expert-file-dropzone-text">
-          <strong>
-            {busy
-              ? t('live.files.uploading')
-              : drop.over
+        {presentation === 'panel' ? (
+          <>
+            <span className="border-border bg-paper text-accent-text grid size-14 place-items-center rounded-xl border">
+              <FileUp size={28} aria-hidden="true" />
+            </span>
+            <span className="text-fg-strong text-base font-semibold">
+              {drop.over
                 ? t('live.files.dropHere')
-                : (label ?? t('live.files.add'))}
-          </strong>
-          <span>{t('live.files.orDrop')}</span>
-        </span>
-        <span id={`${id}-hint`} className="expert-file-dropzone-formats">
-          {t('live.files.hint')}
-        </span>
+                : t('live.files.evidence.dropTitle')}
+            </span>
+            <span className="btn btn-primary min-w-32" aria-live="polite">
+              <Upload size={16} aria-hidden="true" />
+              {busy ? t('live.files.uploading') : t('request.upload.pickShort')}
+            </span>
+            <span
+              id={`${id}-hint`}
+              className="text-fg rounded-md px-3 py-1 text-sm leading-relaxed font-medium"
+            >
+              {t('live.files.hint')}
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="expert-file-dropzone-icon" aria-hidden="true">
+              <Upload size={22} strokeWidth={2} />
+            </span>
+            <span className="expert-file-dropzone-text">
+              <strong>
+                {busy
+                  ? t('live.files.uploading')
+                  : drop.over
+                    ? t('live.files.dropHere')
+                    : (label ?? t('live.files.add'))}
+              </strong>
+              <span>{t('live.files.orDrop')}</span>
+            </span>
+            <span id={`${id}-hint`} className="expert-file-dropzone-formats">
+              {t('live.files.hint')}
+            </span>
+          </>
+        )}
         <input
           type="file"
           multiple
