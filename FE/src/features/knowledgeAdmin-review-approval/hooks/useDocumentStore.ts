@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { foldVietnamese } from '@/lib/utils'
@@ -14,9 +15,10 @@ export function useDocumentStore(initialQuery = '') {
   const [query, setQuery] = useState(initialQuery)
   const [status, setStatusState] = useState<string | null>(null)
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const documents = useQuery({
-    queryKey: [...knowledgeKeys.all, 'store', status, page],
-    queryFn: ({ signal }) => getDocumentPage(status, page, signal),
+    queryKey: [...knowledgeKeys.all, 'store', status, page, pageSize],
+    queryFn: ({ signal }) => getDocumentPage(status, page, signal, pageSize),
   })
   const refreshAll = () => qc.invalidateQueries({ queryKey: knowledgeKeys.all })
 
@@ -39,6 +41,8 @@ export function useDocumentStore(initialQuery = '') {
     },
     page,
     setPage,
+    pageSize,
+    setPageSize: (size: number) => {setPageSize(size);setPage(1)},
     total: documents.data?.total ?? 0,
     rows,
     isLoading: documents.isLoading,

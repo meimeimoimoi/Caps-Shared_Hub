@@ -1,3 +1,9 @@
+import { KNOWLEDGE_WORKSPACE_CLASS } from '../../features/knowledgeAdmin-review-approval/constants'
+import {
+  ListSearchInput,
+  ListFilter,
+  ListToolbar,
+} from '@/components/ui/forms/list-toolbar'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useTableSort } from '@/hooks/useTableSort'
 import {
@@ -15,10 +21,8 @@ import {
   ArrowRight,
   ArrowUpRight,
   Play,
-  Search,
   TriangleAlert,
 } from 'lucide-react'
-import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { activateTableRow } from '@/components/ui/navigation/row-navigation'
 import { Pagination } from '@/components/ui/navigation/pagination'
 import { StatusBadge } from '@/components/ui/display/status-badge'
@@ -110,10 +114,17 @@ export default function KnowledgeSourcesPage() {
   }
 
   return (
-    <KnowledgeLayout {...nav} section="sources" breadcrumb="Nguồn thu thập">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <KnowledgeLayout
+      {...nav}
+      className={KNOWLEDGE_WORKSPACE_CLASS}
+      section="sources"
+      breadcrumb="Nguồn thu thập"
+    >
+      <div className="border-border-subtle flex flex-wrap items-start justify-between gap-4 border-b pb-5">
         <div className="flex items-center gap-2">
-          <h1 className="text-h1">Nguồn thu thập</h1>
+          <h1 className="text-fg-strong font-sans text-2xl leading-tight font-semibold sm:text-[28px]">
+            Nguồn thu thập
+          </h1>
           <HelpTip label="Về Nguồn thu thập">
             Văn bản mới hoặc có thay đổi sẽ được bóc tách và đưa vào hàng đợi
             duyệt. Văn bản không đổi được bỏ qua.
@@ -123,7 +134,7 @@ export default function KnowledgeSourcesPage() {
           type="button"
           onClick={runNow}
           disabled={!canRun}
-          className="btn btn-press btn-primary"
+          className="btn btn-press btn-primary rounded-lg text-sm shadow-none"
         >
           <Play size={16} aria-hidden="true" />
           {running ? 'Đang chạy…' : 'Chạy thu thập ngay'}
@@ -131,11 +142,33 @@ export default function KnowledgeSourcesPage() {
       </div>
 
       {!data ? (
-        <p className="text-fg-muted mt-12">
-          {collection.isLoading ? 'Đang tải…' : collection.error?.message}
-        </p>
+        <div className="paper mt-5 p-6">
+          {collection.isLoading ? (
+            <p role="status" className="text-fg-muted text-sm">
+              Đang tải nguồn thu thập…
+            </p>
+          ) : (
+            <EmptyState
+              title="Không tải được nguồn thu thập"
+              actions={
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="btn btn-secondary"
+                >
+                  Thử lại
+                </button>
+              }
+            >
+              <p role="alert">
+                {collection.error?.message ??
+                  'Dữ liệu nguồn thu thập hiện chưa khả dụng.'}
+              </p>
+            </EmptyState>
+          )}
+        </div>
       ) : (
-        <div className="mt-8 space-y-6">
+        <div className="mt-5 space-y-5">
           {data.schedule && (
             <ScheduleCard
               key={data.schedule.frequency}
@@ -155,6 +188,9 @@ export default function KnowledgeSourcesPage() {
                 <h2 className="text-fg-strong text-base font-semibold">
                   Nguồn dữ liệu
                 </h2>
+                <span className="bg-sunken text-fg-muted num rounded px-2 py-1 text-xs font-medium">
+                  {data.sources.length} nguồn
+                </span>
                 <HelpTip label="Về danh sách nguồn">
                   Danh sách nguồn được cấu hình sẵn. Mỗi trang cần trình thu
                   thập riêng. Văn bản được tìm theo bộ từ khóa đã lưu.
@@ -167,7 +203,10 @@ export default function KnowledgeSourcesPage() {
                     className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="text-fg-strong text-sm font-semibold">
+                      <p
+                        title={source.name}
+                        className="text-fg-strong truncate text-sm font-semibold"
+                      >
                         {source.name}
                       </p>
                       {source.url ? (
@@ -175,9 +214,10 @@ export default function KnowledgeSourcesPage() {
                           href={source.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-accent-text mt-1 inline-flex min-h-9 items-center gap-1.5 text-sm break-all underline underline-offset-4"
+                          title={source.url}
+                          className="text-accent-text mt-1 inline-flex min-h-9 max-w-full items-center gap-1.5 text-sm underline underline-offset-4"
                         >
-                          {source.url}
+                          <span className="truncate">{source.url}</span>
                           <ArrowUpRight
                             size={14}
                             aria-hidden="true"
@@ -193,6 +233,7 @@ export default function KnowledgeSourcesPage() {
                     </div>
                     <StatusBadge
                       status={SOURCE_STATUS[source.status]}
+                      showIndicator={false}
                       className="text-xs"
                     />
                   </li>
@@ -211,30 +252,31 @@ export default function KnowledgeSourcesPage() {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-h2">Lịch sử thu thập</h2>
+              <h2 className="text-fg-strong font-sans text-lg font-semibold">
+                Lịch sử thu thập
+              </h2>
+              <span
+                aria-live="polite"
+                className="bg-sunken text-fg-muted num rounded px-2 py-1 text-xs font-medium"
+              >
+                {runs.length} lượt chạy
+              </span>
               <HelpTip label="Về lịch sử thu thập">
                 {runs.length} lượt chạy phù hợp. Lọc theo kiểu chạy, kết quả
                 hoặc tìm theo thời điểm, người chạy và thông báo. Mở chi tiết để
                 xem tiến trình và văn bản đã thu thập.
               </HelpTip>
             </div>
-            <div className="mt-5 flex flex-wrap items-center gap-3">
-              <label className="relative min-w-60 flex-1">
-                <span className="sr-only">Tìm lượt thu thập</span>
-                <Search
-                  size={18}
-                  aria-hidden="true"
-                  className="text-fg-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
-                />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Tìm theo thời điểm, người chạy hoặc thông báo"
-                  className="ui-search-input ui-list-search border-fg-muted/30 hover:border-fg-muted/60 focus:border-accent rounded-control bg-paper focus-visible:ring-accent/20 h-11 w-full border pr-3 pl-10 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                />
-              </label>
-              <CustomSelect
+            <ListToolbar className="paper [&_.list-filter-trigger]:bg-sunken! [&_.list-filter-trigger]:focus-visible:ring-fg-muted/20 mt-4 p-3 shadow-none sm:p-4 [&_.list-filter-trigger]:rounded-lg [&_.list-filter-trigger]:border-0! [&_.list-filter-trigger]:shadow-none! [&_.list-filter-trigger]:focus-visible:ring-2">
+              <ListSearchInput
+                label="Tìm lượt thu thập"
+                className="min-w-0 basis-full sm:flex-1 sm:basis-64"
+                inputClassName="bg-sunken! border-0! rounded-lg! shadow-none! focus-visible:ring-2! focus-visible:ring-fg-muted/20!"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Tìm theo thời điểm, người chạy hoặc thông báo"
+              />
+              <ListFilter
                 label="Kiểu chạy"
                 value={trigger}
                 onChange={setTrigger}
@@ -246,9 +288,8 @@ export default function KnowledgeSourcesPage() {
                   })),
                 ]}
                 className="w-full sm:w-48 [&>span:first-child]:sr-only"
-                triggerClassName="rounded-control bg-paper border-fg-muted/30 hover:border-fg-muted/60 text-sm font-normal"
               />
-              <CustomSelect
+              <ListFilter
                 label="Kết quả"
                 value={status}
                 onChange={setStatus}
@@ -259,7 +300,6 @@ export default function KnowledgeSourcesPage() {
                   { value: 'FAILED', label: 'Thất bại' },
                 ]}
                 className="w-full sm:w-48 [&>span:first-child]:sr-only"
-                triggerClassName="rounded-control bg-paper border-fg-muted/30 hover:border-fg-muted/60 text-sm font-normal"
               />
               {hasFilters && (
                 <button
@@ -267,12 +307,12 @@ export default function KnowledgeSourcesPage() {
                   onClick={clearFilters}
                   aria-label="Xóa bộ lọc"
                   title="Xóa bộ lọc"
-                  className="text-fg-muted hover:text-accent-text hover:bg-accent-soft focus-visible:outline-accent rounded-control inline-flex size-11 shrink-0 items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className="text-fg-muted hover:text-accent-text hover:bg-accent-soft focus-visible:outline-accent inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
-                  <FilterX size={19} aria-hidden="true" />
+                  <FilterX size={16} aria-hidden="true" /> Xóa bộ lọc
                 </button>
               )}
-            </div>
+            </ListToolbar>
             <section className="paper mt-4 overflow-x-auto shadow-none">
               {runs.length === 0 ? (
                 <div className="p-5">
@@ -307,6 +347,9 @@ export default function KnowledgeSourcesPage() {
                 </div>
               ) : (
                 <table className="w-full min-w-240 table-fixed text-sm">
+                  <caption className="sr-only">
+                    Lịch sử thu thập và kết quả từng lượt chạy
+                  </caption>
                   <colgroup>
                     <col className="w-44" />
                     <col className="w-40" />
@@ -316,9 +359,30 @@ export default function KnowledgeSourcesPage() {
                   </colgroup>
                   <thead>
                     <tr className={headCls}>
-                      <SortableTh column="at" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Thời điểm</SortableTh>
-                      <SortableTh column="trigger" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Kiểu chạy</SortableTh>
-                      <SortableTh column="status" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Kết quả</SortableTh>
+                      <SortableTh
+                        column="at"
+                        sort={sorting.sort}
+                        onSort={sorting.onSort}
+                        className="text-left"
+                      >
+                        Thời điểm
+                      </SortableTh>
+                      <SortableTh
+                        column="trigger"
+                        sort={sorting.sort}
+                        onSort={sorting.onSort}
+                        className="text-left"
+                      >
+                        Kiểu chạy
+                      </SortableTh>
+                      <SortableTh
+                        column="status"
+                        sort={sorting.sort}
+                        onSort={sorting.onSort}
+                        className="text-left"
+                      >
+                        Kết quả
+                      </SortableTh>
                       <th className="text-left">Thông báo</th>
                       <th className="bg-sunken sticky right-0 z-10 text-right">
                         Thao tác
@@ -348,7 +412,10 @@ export default function KnowledgeSourcesPage() {
                         </td>
                         <td className="break-words">
                           {run.status === 'FAILED' ? (
-                            <p className="text-fg-muted line-clamp-2">
+                            <p
+                              title={run.note || 'Chưa có thông tin lỗi.'}
+                              className="text-fg-muted line-clamp-2"
+                            >
                               {run.note || 'Chưa có thông tin lỗi.'}
                             </p>
                           ) : run.errors > 0 ? (
@@ -423,9 +490,9 @@ function RunTrigger({
 }) {
   const Icon = triggerIcon[trigger]
   return (
-    <span className="text-fg-muted inline-flex items-center gap-1.5">
+    <span className="text-fg-muted inline-flex max-w-full min-w-0 items-start gap-1.5">
       <Icon size={14} aria-hidden="true" className="shrink-0" />
-      <span className="text-fg">
+      <span className="text-fg min-w-0 break-words">
         {RUN_TRIGGER[trigger]}
         {actor && ` · ${actor}`}
       </span>
@@ -445,6 +512,7 @@ function RunResult({ run }: { run: CollectionRun }) {
               ? { label: 'Thất bại', tone: 'danger' }
               : { label: 'Thành công', tone: 'success' }
         }
+        showIndicator={false}
         className="text-xs"
       />
       {status !== 'FAILED' && (

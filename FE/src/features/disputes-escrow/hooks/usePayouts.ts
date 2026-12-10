@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
@@ -33,9 +34,10 @@ export function usePayouts() {
     recipientUserId: params.get('recipient') || undefined,
   })
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const query = useQuery({
-    queryKey: [...all, filters, page],
-    queryFn: ({ signal }) => getPayouts(filters, page, signal),
+    queryKey: [...all, filters, page, pageSize],
+    queryFn: ({ signal }) => getPayouts(filters, page, signal, pageSize),
     // Keep the current page on screen while the next one loads
     placeholderData: keepPreviousData,
   })
@@ -78,6 +80,8 @@ export function usePayouts() {
     disputedCases: new Set((disputes.data ?? []).map((d) => d.id)),
     page,
     setPage,
+    pageSize,
+    setPageSize: (size: number) => {setPageSize(size);setPage(1)},
     transfer: (id: string) => reload(transferPayout(id)),
     refresh: (id: string) => reload(refreshPayout(id)),
     hold: (id: string, reason: string, days: number) =>

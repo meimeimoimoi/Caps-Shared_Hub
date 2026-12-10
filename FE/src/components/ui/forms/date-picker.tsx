@@ -1,3 +1,4 @@
+import { usePopupPresence } from '@/components/ui/motion/use-popup-presence'
 import { useEffect, useId, useRef, useState } from 'react'
 import {
   CalendarDays,
@@ -68,9 +69,10 @@ export function DatePicker({
   const isOutOfRange = (date: Date) =>
     iso(date) < iso(minDate) || (maxDate !== null && iso(date) > iso(maxDate))
   const [open, setOpen] = useState(false)
+  const present = usePopupPresence(open)
   const popupMotion = useMotion({ preset: 'popover', disabled: !open, replayKey: open ? 1 : 0 })
   const [view, setView] = useState<'days' | 'months' | 'years'>('days')
-  useFloatingControl(trigger, popupMotion, open, floating, false, view)
+  useFloatingControl(trigger, popupMotion, present, floating, false, view)
   const [cursor, setCursor] = useState(today)
   const year = cursor.getFullYear()
   const month = cursor.getMonth()
@@ -198,11 +200,14 @@ export function DatePicker({
           aria-hidden="true"
         />
       </button>
-      {open && (
+      {present && (
         <div
           popover={floating ? 'manual' : undefined}
           id={popupId}
           ref={popupMotion}
+          data-popup-open={open}
+          inert={!open}
+          aria-hidden={!open}
           data-date-picker-panel
           role="dialog"
           aria-label={t('calendar.chooseDate')}

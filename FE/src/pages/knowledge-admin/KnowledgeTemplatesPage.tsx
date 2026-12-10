@@ -1,9 +1,9 @@
+import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useTableSort } from '@/hooks/useTableSort'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronRight, Search, Upload } from 'lucide-react'
-import { CustomSelect } from '@/components/ui/forms/custom-select'
+import { ChevronRight, Upload } from 'lucide-react'
 import { cn, formatDayMonth } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
@@ -17,11 +17,10 @@ import { useTemplates } from '../../features/knowledgeAdmin-templates/hooks/useT
 
 // Filter selects sit in the search row, so their visible label is hidden (the label stays for screen readers)
 const filterCls = 'w-48 [&>span:first-child]:sr-only'
-const triggerCls =
-  'rounded-control bg-paper border-fg-muted/30 hover:border-fg-muted/60 text-sm font-normal'
 const rowCls = 'border-border-subtle border-t [&>td]:px-4 [&>td]:py-3'
-const headCls =
-  'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold'
+const headCls = 'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold'
+
+
 
 /* Danh sách mẫu soạn nháp: mỗi dòng là một mẫu với phiên bản đang phát hành */
 export default function KnowledgeTemplatesPage() {
@@ -67,23 +66,13 @@ export default function KnowledgeTemplatesPage() {
         </Link>
       </div>
 
-      <div className="mt-8 flex flex-wrap items-center gap-3">
-        <label className="relative min-w-60 flex-1">
-          <span className="sr-only">Tìm mẫu</span>
-          <Search
-            size={16}
-            aria-hidden="true"
-            className="text-fg-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
-          />
-          <input
-            type="search"
+      <ListToolbar className="mt-8">
+        <ListSearchInput label="Tìm mẫu" className="min-w-60 flex-1"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Tìm theo tên hoặc mã mẫu"
-            className="ui-search-input ui-list-search border-fg-muted/30 hover:border-fg-muted/60 focus:border-accent rounded-control bg-paper h-11 w-full border pr-3 pl-9 text-sm transition-colors focus-visible:outline-none"
-          />
-        </label>
-        <CustomSelect
+           />
+        <ListFilter
           label="Nhóm"
           value={category}
           onChange={setCategory}
@@ -95,9 +84,8 @@ export default function KnowledgeTemplatesPage() {
             })),
           ]}
           className={filterCls}
-          triggerClassName={triggerCls}
         />
-        <CustomSelect
+        <ListFilter
           label="Trạng thái"
           value={status}
           onChange={setStatus}
@@ -109,9 +97,8 @@ export default function KnowledgeTemplatesPage() {
             })),
           ]}
           className={filterCls}
-          triggerClassName={triggerCls}
         />
-      </div>
+      </ListToolbar>
 
       <section className="paper mt-4 overflow-x-auto">
         <table className="w-full min-w-200 text-sm">

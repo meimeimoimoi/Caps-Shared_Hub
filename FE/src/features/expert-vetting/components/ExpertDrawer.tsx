@@ -282,6 +282,7 @@ export function ExpertDrawer({
               pageSize={history.pageSize}
               total={history.total}
               onPageChange={history.setPage}
+              onPageSizeChange={history.setPageSize}
             />
           )}
         </details>

@@ -1,5 +1,6 @@
 using Caps.Workflow.Api.Realtime;
 using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Application.Common;
 using Microsoft.AspNetCore.SignalR;
 
 namespace Caps.Workflow.Api.Configuration;
@@ -14,6 +15,7 @@ public static class WorkflowRealtimeSetup
     public static IServiceCollection AddWorkflowRealtime(this IServiceCollection services)
     {
         services.AddSignalR();
+        services.AddSingleton<CaseChatActivity>();
         services.AddSingleton<IUserIdProvider, SubUserIdProvider>();
         services.AddSingleton<ICaseChatNotifier, SignalRCaseChatNotifier>();
         return services;

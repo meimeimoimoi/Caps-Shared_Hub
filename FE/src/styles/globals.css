@@ -3264,19 +3264,6 @@ html:has(dialog:modal) { overflow: hidden; }
 }
 
 /* Consistent list-search focus and native clear controls across workspaces. */
-.ui-list-search {
-  border-color: var(--ui-border);
-  color: var(--ui-text-strong);
-  caret-color: var(--ui-accent-text);
-  transition: border-color 150ms ease, box-shadow 150ms ease;
-}
-.ui-list-search:hover { border-color: var(--ui-border-control); }
-.ui-list-search:focus {
-  border-color: var(--ui-border-control);
-  outline: none;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-accent) 16%, transparent);
-}
-.ui-list-search::placeholder { color: var(--ui-text-muted); }
 .ui-search-input::-webkit-search-cancel-button {
   -webkit-appearance: none;
   appearance: none;
@@ -3291,9 +3278,6 @@ html:has(dialog:modal) { overflow: hidden; }
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 6 12 12M18 6 6 18'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
 }
 .ui-search-input::-webkit-search-cancel-button:hover { color: var(--ui-accent-text); }
-@media (prefers-reduced-motion: reduce) {
-  .ui-list-search { transition: none; }
-}
 
 /* Match the knowledge admin selection cards without changing shared upload behavior. */
 .eq-page .expert-file-uploader { margin-bottom: 0; }
@@ -3484,4 +3468,119 @@ html:has(dialog:modal) { overflow: hidden; }
   :is(section, div):has(> table):has(+ ul + .shared-table-footer) { border-radius: 12px 12px 0 0; border-bottom: 0; }
   .shared-table-footer { margin-top: 0 !important; }
   .shared-table-footer > .shared-pagination { border: 1px solid var(--ui-border-subtle); }
+}
+
+/* Wallet disclosures retain native keyboard behavior while animating their content. */
+@supports (interpolate-size: allow-keywords) {
+  .client-wallet-disclosure { interpolate-size: allow-keywords; }
+  .client-wallet-disclosure::details-content {
+    block-size: 0;
+    opacity: 0;
+    overflow: clip;
+    transition: block-size 220ms ease-out, opacity 180ms ease-out, content-visibility 220ms allow-discrete;
+  }
+  .client-wallet-disclosure[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+    overflow: visible;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .client-wallet-disclosure::details-content { transition: none; }
+}
+
+/* Shared list controls: thin focus borders, solid surfaces and consistent touch targets. */
+.list-search-input,
+.list-filter > button[role='combobox'],
+.list-filter-input,
+.list-date-filter > div > button {
+  min-height: 44px !important;
+  height: 44px !important;
+  width: 100%;
+  border: 1px solid var(--ui-border) !important;
+  border-radius: 8px !important;
+  background: var(--ui-paper, var(--ui-surface)) !important;
+  color: var(--ui-text-strong) !important;
+  font-family: var(--font-sans);
+  font-size: 14px !important;
+  font-weight: 400 !important;
+  box-shadow: none !important;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.list-filter-input { padding: 0 12px; }
+.list-combobox input.list-filter-input { padding-right: 40px !important; }
+.list-search-input { padding: 0 12px 0 40px !important; caret-color: var(--ui-accent-text); }
+.list-search-input[data-end-action='true'] { padding-right: 48px !important; }
+.list-search-input::placeholder { color: var(--ui-text-muted); opacity: 1; }
+.list-search-input:focus,
+.list-filter > button[role='combobox']:focus,
+.list-filter > button[role='combobox'][aria-expanded='true'],
+.list-filter-input:focus,
+.list-date-filter > div > button:focus {
+  border-color: var(--ui-accent) !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+.list-search-input:focus-visible,
+.list-filter > button[role='combobox']:focus-visible,
+.list-filter-input:focus-visible,
+.list-date-filter > div > button:focus-visible {
+  outline: 2px solid var(--ui-accent-text) !important;
+  outline-offset: 3px;
+}
+.list-filter-menu {
+  min-width: 0 !important;
+  background: var(--ui-paper, var(--ui-surface)) !important;
+  color: var(--ui-text-strong) !important;
+  border: 1px solid var(--ui-border) !important;
+  border-radius: 8px !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .list-search-input, .list-filter > button[role='combobox'] { transition: none; }
+}
+
+/* Shared popup exits keep controls inert while their closing motion completes. */
+[data-popup-open] {
+  transition: opacity 160ms ease-out, transform 160ms ease-out;
+}
+[data-popup-open='false'] {
+  opacity: 0;
+  transform: translateY(-4px) scale(.99);
+  pointer-events: none;
+}
+
+/* Client and Expert controls retain neutral edges and visible keyboard focus. */
+:is(.client-portal, .expert-portal) :is(input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='hidden']):not([type='range']), textarea, select, button[role='combobox'], button[aria-haspopup='dialog']):is(:focus, :focus-visible, [aria-expanded='true']) {
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: var(--ui-border-control) !important;
+  background-color: var(--ui-surface-muted) !important;
+}
+:is(.client-portal, .expert-portal) :is(input, textarea, select, button[role='combobox'])[aria-invalid='true'] {
+  border-color: var(--ui-danger) !important;
+}
+:is(.client-portal, .expert-portal) summary:is(:focus, :focus-visible) {
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: var(--ui-border-control) !important;
+  background-color: var(--ui-surface-muted) !important;
+}
+:is(.client-portal, .expert-portal) details:not([data-help-tip]) {
+  interpolate-size: allow-keywords;
+}
+:is(.client-portal, .expert-portal) details:not([data-help-tip])::details-content {
+  height: 0;
+  opacity: 0;
+  overflow: clip;
+  transition: height 260ms ease-out, opacity 200ms ease-out, content-visibility 260ms allow-discrete;
+}
+:is(.client-portal, .expert-portal) details[open]:not([data-help-tip])::details-content {
+  height: auto;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-popup-open],
+  :is(.client-portal, .expert-portal) details:not([data-help-tip])::details-content {
+    transition: none;
+  }
 }

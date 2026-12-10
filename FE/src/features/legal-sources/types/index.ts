@@ -44,4 +44,5 @@ export interface LegalSourceFilter {
   docType: string
   /** Starts at 1 */
   page: number
+  pageSize?: number
 }

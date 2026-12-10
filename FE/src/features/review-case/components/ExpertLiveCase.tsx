@@ -1,8 +1,17 @@
+import { CaseDisclosure } from './CaseDisclosure'
 import { useCallback, useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ExtensionForm, ExtensionStatus } from './CaseExtension'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, CircleX } from 'lucide-react'
+import {
+  ArrowLeft,
+  CircleX,
+  FileCheck2,
+  Send,
+  ShieldCheck,
+  Wallet,
+  LoaderCircle,
+} from 'lucide-react'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Toast } from '@/components/ui/feedback/toast'
 import { Modal } from '@/components/ui/feedback/modal'
@@ -12,13 +21,24 @@ import { caseCode } from '../mapper'
 import { caseText, evidenceOpen, fieldClass, useCaseFormat } from '../ui'
 import { CaseAttachments } from './CaseAttachments'
 import { CaseChat } from './CaseChat'
-import { Countdown } from './CaseUi'
-import { useFormatters } from '@/hooks/useFormatters'
+import { Deadline } from './CaseUi'
+import {
+  CaseStatusCard,
+  CaseStatusLayout,
+  CaseStatusActions,
+  CaseStatusNotice,
+  CaseReviewLinks,
+} from './CaseStatusCard'
 import { RevisedContentView } from './RevisedContentView'
 import { SettlementStatement } from './SettlementStatement'
 import { useSettlementReason } from '../hooks/useSettlementReason'
 import { fieldText } from './fieldText'
 import { cn } from '@/lib/utils'
+
+const expertFieldClass = cn(
+  fieldClass,
+  'outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/20'
+)
 
 const MAX_TEXT = 4000
 // Mirrors ReviewCase.MaxCitations / MaxCitationLength on the server
@@ -34,19 +54,22 @@ const UPLOAD_STATUSES = [...CHAT_STATUSES, 'DISPUTED']
 
 /** A required text and one button; used for every action that needs the expert's words. */
 // Expert-side deadlines turn amber within the last 24 hours
-const DUE_SOON_MS = 24 * 60 * 60 * 1000
 
 function TextAction({
   label,
   submit,
   busy,
   danger,
+  primary = false,
+  placeholder,
   onSubmit,
 }: {
   label: string
   submit: string
   busy: boolean
   danger?: boolean
+  primary?: boolean
+  placeholder?: string
   onSubmit: (text: string) => void
 }) {
   const id = useId()
@@ -63,27 +86,37 @@ function TextAction({
         htmlFor={id}
         className="text-fg-strong block text-sm font-semibold"
       >
-        {label}
+        {label}{' '}
+        <span className="text-danger" aria-hidden="true">
+          *
+        </span>
       </label>
       <textarea
         id={id}
+        placeholder={placeholder}
         required
         rows={3}
         maxLength={MAX_TEXT}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        className={cn(fieldClass, 'resize-y')}
+        className={cn(expertFieldClass, 'resize-y')}
       />
-      <button
-        type="submit"
-        disabled={busy || !text.trim()}
-        className={cn(
-          'btn btn-press disabled:opacity-60',
-          danger ? 'bg-danger text-paper hover:opacity-90' : 'btn-secondary'
-        )}
-      >
-        {submit}
-      </button>
+      <CaseStatusActions>
+        <button
+          type="submit"
+          disabled={busy || !text.trim()}
+          className={cn(
+            'btn btn-press disabled:opacity-60',
+            danger
+              ? 'bg-danger text-paper hover:opacity-90'
+              : primary
+                ? 'btn-primary'
+                : 'btn-secondary'
+          )}
+        >
+          {submit}
+        </button>
+      </CaseStatusActions>
     </form>
   )
 }
@@ -238,7 +271,7 @@ function DeliverForm({
                     setFields({ ...fields, [key]: e.target.value })
                   }
                   className={cn(
-                    fieldClass,
+                    expertFieldClass,
                     'field-sizing-content min-h-11 resize-y disabled:line-through disabled:opacity-60',
                     edited && 'border-accent'
                   )}
@@ -269,7 +302,10 @@ function DeliverForm({
             htmlFor={`${id}-summary`}
             className="text-fg-strong block text-sm font-semibold"
           >
-            {t('live.expert.summary')}
+            {t('live.expert.summary')}{' '}
+            <span className="text-danger" aria-hidden="true">
+              *
+            </span>
           </label>
           <HelpTip label={t('live.expert.summaryHelpLabel')}>
             {t('live.expert.summaryHelp')}
@@ -282,7 +318,7 @@ function DeliverForm({
           maxLength={MAX_TEXT}
           value={summary}
           onChange={(e) => setSummary(e.target.value)}
-          className={cn(fieldClass, 'resize-y')}
+          className={cn(expertFieldClass, 'resize-y')}
         />
       </div>
       {cannot && (
@@ -291,7 +327,10 @@ function DeliverForm({
             htmlFor={`${id}-reason`}
             className="text-fg-strong block text-sm font-semibold"
           >
-            {t('live.expert.cannotVerifyReason')}
+            {t('live.expert.cannotVerifyReason')}{' '}
+            <span className="text-danger" aria-hidden="true">
+              *
+            </span>
           </label>
           <textarea
             id={`${id}-reason`}
@@ -300,7 +339,7 @@ function DeliverForm({
             maxLength={MAX_TEXT}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            className={cn(fieldClass, 'resize-y')}
+            className={cn(expertFieldClass, 'resize-y')}
           />
         </div>
       )}
@@ -310,7 +349,12 @@ function DeliverForm({
             htmlFor={`${id}-citations`}
             className="text-fg-strong block text-sm font-semibold"
           >
-            {t('live.expert.citations')}
+            {t('live.expert.citations')}{' '}
+            {!cannot && (
+              <span className="text-danger" aria-hidden="true">
+                *
+              </span>
+            )}
           </label>
           <HelpTip label={t('live.expert.citationsHelpLabel')}>
             {t('live.expert.citationsHelp')}
@@ -322,7 +366,7 @@ function DeliverForm({
           rows={3}
           value={citeText}
           onChange={(e) => setCiteText(e.target.value)}
-          className={cn(fieldClass, 'resize-y')}
+          className={cn(expertFieldClass, 'resize-y')}
         />
       </div>
       <fieldset className="space-y-2">
@@ -352,15 +396,8 @@ function DeliverForm({
           {t('live.expert.missing', { items: missing.join(', ') })}
         </p>
       )}
-      <div className="flex flex-wrap gap-3">
+      <CaseStatusActions>
         {/* Always looks clickable: a greyed-out button read as "no button"; a click says what is missing */}
-        <button
-          type="submit"
-          disabled={busy}
-          className="btn btn-press btn-primary disabled:opacity-60"
-        >
-          {t('live.expert.deliver')}
-        </button>
         {source && (
           <button
             type="button"
@@ -371,25 +408,42 @@ function DeliverForm({
             {t('live.expert.saveDraft')}
           </button>
         )}
-      </div>
+        <button
+          type="submit"
+          disabled={busy}
+          className="btn btn-press btn-primary disabled:opacity-60"
+        >
+          {t('live.expert.deliver')}
+        </button>
+      </CaseStatusActions>
       {confirming && (
         <Modal
           title={t('live.expert.confirmDeliver.title')}
+          bodyClassName="[&_h2]:font-sans [&_h2]:text-xl"
+          preventClose={busy}
+          titleAddon={
+            <HelpTip label={t('live.expert.confirmDeliver.title')}>
+              {t('live.expert.confirmDeliver.help')}
+            </HelpTip>
+          }
           onClose={() => setConfirming(false)}
           footer={
             <>
               <button
                 type="button"
-                className="btn btn-press btn-secondary"
+                className="btn btn-press btn-secondary max-sm:w-full"
                 onClick={() => setConfirming(false)}
+                disabled={busy}
               >
                 {t('live.expert.confirmDeliver.back')}
               </button>
               <button
                 type="button"
                 disabled={busy}
-                className="btn btn-press btn-primary disabled:opacity-60"
+                className="btn btn-press btn-primary min-w-44 disabled:opacity-60 max-sm:w-full"
+                aria-busy={busy}
                 onClick={() => {
+                  if (busy) return
                   setConfirming(false)
                   onSubmit(
                     result,
@@ -400,15 +454,41 @@ function DeliverForm({
                   )
                 }}
               >
-                {t('live.expert.deliver')}
+                <Send size={17} aria-hidden="true" />
+                {t('live.expert.confirmDeliver.confirm')}
               </button>
             </>
           }
         >
-          <p className="text-fg-strong text-sm">
-            {t('live.expert.confirmDeliver.body')}
-          </p>
-          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          <div className="border-border-subtle divide-border-subtle mt-5 divide-y rounded-lg border">
+            <div className="flex items-start gap-3 p-4">
+              <span className="bg-accent-soft text-accent-text grid size-9 shrink-0 place-items-center rounded-lg">
+                <FileCheck2 size={19} aria-hidden="true" />
+              </span>
+              <div className="min-w-0 space-y-1">
+                <h3 className="text-fg-strong text-sm font-semibold">
+                  {t('live.expert.confirmDeliver.nextTitle')}
+                </h3>
+                <p className="text-fg text-sm leading-relaxed">
+                  {t('live.expert.confirmDeliver.nextBody')}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3 p-4">
+              <span className="bg-info-soft text-info grid size-9 shrink-0 place-items-center rounded-lg">
+                <ShieldCheck size={19} aria-hidden="true" />
+              </span>
+              <div className="min-w-0 space-y-1">
+                <h3 className="text-fg-strong text-sm font-semibold">
+                  {t('live.expert.confirmDeliver.feeTitle')}
+                </h3>
+                <p className="text-fg text-sm leading-relaxed">
+                  {t('live.expert.confirmDeliver.feeBody')}
+                </p>
+              </div>
+            </div>
+          </div>
+          <dl className="bg-sunken/60 mt-4 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-3 rounded-lg p-4 text-sm">
             <dt>{t('live.expert.result')}</dt>
             <dd className="font-semibold">{t(`result.${result}`)}</dd>
             {source && (
@@ -428,6 +508,11 @@ function DeliverForm({
             <dt>{t('live.expert.citations')}</dt>
             <dd className="num font-semibold">{citations.length}</dd>
           </dl>
+          <div className="mt-4">
+            <CaseStatusNotice tone="warning">
+              {t('live.expert.confirmDeliver.finalWarning')}
+            </CaseStatusNotice>
+          </div>
         </Modal>
       )}
     </form>
@@ -437,42 +522,56 @@ function DeliverForm({
 // Mirrors ReviewCase.MaxInfoRequests in the workflow service
 const MAX_INFO_REQUESTS = 2
 
-const Card = ({
+function Card({
   title,
   help,
   children,
+  anchor,
+  collapsed = false,
 }: {
   title: string
   help?: string
   children: React.ReactNode
-}) => (
-  <section className="paper space-y-4 rounded-xl border border-border-subtle p-5 shadow-none sm:p-6">
-    <h2 className="inline-flex items-center gap-2 font-sans text-[17px] font-semibold">
-      {title}
-      {help && <HelpTip label={title}>{help}</HelpTip>}
-    </h2>
-    {children}
-  </section>
-)
-
-/** The header timer stays above the case status; other steps can reuse the summary. */
-function ExpertDeadline({ label, dueAt, onExpire, soonMs, compact = false }: { label: string; dueAt: string; onExpire?: () => void; soonMs?: number; compact?: boolean }) {
-  const format = useFormatters()
-  const { t } = useTranslation('reviewCase')
+  anchor?: string
+  collapsed?: boolean
+}) {
+  const id = useId()
+  if (collapsed)
+    return (
+      <details
+        id={anchor}
+        className="paper border-border-subtle scroll-mt-24 rounded-xl border p-5 md:p-6"
+      >
+        <summary className="text-fg-strong focus-visible:outline-accent cursor-pointer text-base font-semibold">
+          {title}
+        </summary>
+        <div className="mt-5 space-y-4">{children}</div>
+      </details>
+    )
   return (
-    <section aria-label={label} className={compact ? 'w-full space-y-2.5' : 'space-y-3 rounded-xl border border-border-subtle bg-paper p-4'}>
-      <div className="flex w-full flex-col items-center justify-center gap-1.5 rounded-lg bg-[var(--ui-accent)] px-4 py-3 text-[var(--ui-on-accent)]">
-        <span className="text-xs leading-relaxed font-medium">{t('countdown.remaining')}</span>
-        <Countdown dueAt={dueAt} onExpire={onExpire} showSeconds soonMs={compact ? 0 : soonMs} className="shrink-0 whitespace-nowrap text-[22px] leading-tight font-semibold tabular-nums text-[var(--ui-on-accent)]!" />
-      </div>
-      {!compact && (
-      <time dateTime={dueAt} className="flex items-center gap-2 text-xs tabular-nums text-fg-muted">
-        <span>{format.timestamp(dueAt, 'Asia/Ho_Chi_Minh', { day: '2-digit', month: '2-digit', year: 'numeric' })}</span>
-        <span aria-hidden="true">·</span>
-        <span>{format.timestamp(dueAt, 'Asia/Ho_Chi_Minh', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}</span>
-      </time>
-      )}
-    </section>
+    <CaseStatusCard title={title} help={help} headingId={id} anchor={anchor}>
+      {children}
+    </CaseStatusCard>
+  )
+}
+
+function ExpertDeadline({
+  label,
+  dueAt,
+  onExpire,
+}: {
+  label: string
+  dueAt: string
+  onExpire?: () => void
+  soonMs?: number
+}) {
+  return (
+    <Deadline
+      label={label}
+      dueAt={dueAt}
+      onExpire={onExpire}
+      presentation="clock"
+    />
   )
 }
 
@@ -492,24 +591,41 @@ export function ExpertLiveCase({
   const { t } = useTranslation(['reviewCase', 'common'])
   const tr = t as unknown as (key: string, options?: object) => string
   const f = useCaseFormat()
-  const format = useFormatters()
   const settlementReason = useSettlementReason()
-  const { dto, dispute, view, isPending, isFetching, notFound, refetch } =
-    useLiveCase(caseId)
+  const {
+    dto,
+    dispute,
+    disputeError,
+    refetchDispute,
+    view,
+    isPending,
+    isFetching,
+    notFound,
+    refetch,
+  } = useLiveCase(caseId)
   // A decided dispute: rejected keeps the expert's share (green), upheld refunded the client from it (red)
   const disputeOutcome =
-    dispute?.status === 'RESOLVED'
+    dispute?.status === 'RESOLVED' && dispute.refundPct != null
       ? (dispute.refundPct ?? 0) > 0
         ? ('upheld' as const)
         : ('rejected' as const)
       : null
+  const decisionLabel = disputeOutcome
+    ? dispute?.refundPct === 100
+      ? t('expertDetail.fullRefund')
+      : t(`settlement.dispute.${disputeOutcome}`)
+    : null
   const { run, busy } = useCaseRun()
   const toMessage = useCaseError()
   const [toast, setToast] = useState<string | null>(null)
-  const [declineOpen, setDeclineOpen] = useState(false)
-  const [declineError, setDeclineError] = useState<string | null>(null)
-  const [declineReason, setDeclineReason] = useState('')
-  const declineReasonId = useId()
+  const [exitMode, setExitMode] = useState<'decline' | 'withdraw' | null>(null)
+  const exitCopy =
+    exitMode === 'withdraw'
+      ? 'expertDetail.withdrawConfirm'
+      : 'expertDetail.declineConfirm'
+  const [exitError, setExitError] = useState<string | null>(null)
+  const [exitReason, setExitReason] = useState('')
+  const exitReasonId = useId()
   // Failed actions stay on screen until dismissed or the next action succeeds
   const [actionError, setActionError] = useState<string | null>(null)
   const expire = useCallback(() => void refetch(), [refetch])
@@ -527,7 +643,12 @@ export function ExpertLiveCase({
       <div className="ep-empty">
         <h1>{t(notFound ? 'notFound.title' : 'errors.failed')}</h1>
         {!notFound && (
-          <button type="button" className="ep-button mb-3" onClick={expire} disabled={isFetching}>
+          <button
+            type="button"
+            className="ep-button mb-3"
+            onClick={expire}
+            disabled={isFetching}
+          >
             {t('retry')}
           </button>
         )}
@@ -537,7 +658,10 @@ export function ExpertLiveCase({
       </div>
     )
 
-  const perform = (action: () => Promise<unknown>, success = t('live.expert.saved')) =>
+  const perform = (
+    action: () => Promise<unknown>,
+    success = t('live.expert.saved')
+  ) =>
     run(action, {
       onSuccess: () => {
         setActionError(null)
@@ -581,13 +705,149 @@ export function ExpertLiveCase({
       : view.due?.acceptance
         ? { at: view.due.acceptance, label: t('panel.AWAITING_ACCEPTANCE.due') }
         : null
+  const statementOpen =
+    dto.status === 'DISPUTED' &&
+    dispute &&
+    !dispute.expertStatement &&
+    new Date(dispute.statementDueBy).getTime() > Date.now()
+  const evidenceDeadline = dispute?.extended
+    ? dispute.decideBy
+    : dispute?.statementDueBy
+  const completed =
+    dto.status === 'COMPLETED' || dto.status === 'AUTO_CONFIRMED'
+  const closed = [
+    'EXPERT_DECLINED',
+    'EXPERT_TIMEOUT',
+    'WITHDRAWN',
+    'CANCELLED_UNPAID',
+    'TERMINATED',
+    'DELIVERY_OVERDUE',
+  ].includes(dto.status)
+  const closedReason =
+    dto.status === 'EXPERT_DECLINED'
+      ? dto.acceptedAt
+        ? 'withdrawnExpert'
+        : dto.declineReason === 'EXPERT_FULL'
+          ? 'full'
+          : dto.declineReason === 'SERVICE_SUSPENDED'
+            ? 'suspended'
+            : 'declined'
+      : dto.status === 'EXPERT_TIMEOUT'
+        ? 'timeout'
+        : dto.status === 'WITHDRAWN'
+          ? 'withdrawnClient'
+          : dto.status === 'CANCELLED_UNPAID'
+            ? 'unpaid'
+            : dto.status === 'DELIVERY_OVERDUE'
+              ? 'undelivered'
+              : 'noResponse'
+  const closedPoints =
+    dto.status === 'DELIVERY_OVERDUE'
+      ? 3
+      : dto.status === 'EXPERT_DECLINED' && dto.acceptedAt
+        ? 2
+        : 0
+  const archived = completed || closed
+  const HistoryContainer = archived ? CaseDisclosure : 'div'
+  const hasHistory = Boolean(
+    (dto.sourceContent && dto.revisedContent) ||
+    dto.extension ||
+    dto.infoRequests?.some((q) => q.response)
+  )
+  const DisputeContainer = dto.status === 'DISPUTED' ? 'div' : 'details'
+  const statusDeadline =
+    dto.status === 'DISPUTED' && dispute
+      ? {
+          at: statementOpen ? dispute.statementDueBy : dispute.decideBy,
+          label: t(
+            statementOpen
+              ? 'live.expert.statementDue'
+              : 'expertDetail.decisionDue'
+          ),
+        }
+      : dto.status === 'AWAITING_USER_INFORMATION' && open
+        ? { at: open.dueAt, label: t('panel.AWAITING_USER_INFORMATION.due') }
+        : view.due?.payment && dto.status === 'AWAITING_PAYMENT'
+          ? { at: view.due.payment, label: t('panel.AWAITING_PAYMENT.timer') }
+          : headerDeadline
+  const reviewLinks =
+    dto.status === 'DISPUTED' && dispute
+      ? [
+          {
+            target: '#expert-complaint',
+            label: t('expertDetail.dispute.complaintTitle'),
+          },
+          { target: '#expert-statement', label: t('live.expert.statement') },
+          {
+            target: '#expert-evidence',
+            label: t('expertDetail.dispute.evidenceTitle'),
+          },
+        ]
+      : [
+          ...(dto.status === 'DISPUTED' && dispute
+            ? [
+                {
+                  target: '#expert-evidence',
+                  label: t('expertDetail.dispute.evidenceTitle'),
+                },
+              ]
+            : []),
+          ...(dto.status === 'IN_REVIEW' && asked < MAX_INFO_REQUESTS
+            ? [
+                {
+                  target: '#expert-ask-information',
+                  label: t('live.expert.askTitle'),
+                },
+              ]
+            : []),
+          ...(dto.status === 'IN_REVIEW'
+            ? [
+                {
+                  target: '#expert-delivery',
+                  label: t('live.expert.deliverTitle'),
+                },
+              ]
+            : []),
+          ...(open && dto.status === 'AWAITING_USER_INFORMATION'
+            ? [
+                {
+                  target: '#expert-info-request',
+                  label: t('live.expert.waitingTitle'),
+                },
+              ]
+            : []),
+          ...(dto.status === 'DISPUTED' && dispute
+            ? [
+                {
+                  target: '#expert-statement',
+                  label: t(
+                    statementOpen
+                      ? 'live.expert.statement'
+                      : 'expertDetail.complaint'
+                  ),
+                },
+              ]
+            : []),
+          ...(dto.settlement
+            ? [{ target: '#expert-settlement', label: t('settlement.title') }]
+            : []),
+          ...(dto.reviewSummary && !dto.settlement
+            ? [{ target: '#expert-result', label: t('result.title') }]
+            : []),
+          {
+            target: '#expert-original-request',
+            label: t('live.expert.request'),
+          },
+          { target: '#expert-case-files', label: t('expertDetail.files') },
+        ]
   const descriptionLines = dto.problemDescription.split('\n')
-  const requestBody = descriptionLines.length > 1 && descriptionLines[0].trim() === view.title
-    ? descriptionLines.slice(1).join('\n').trim() || dto.problemDescription
-    : dto.problemDescription
+  const requestBody =
+    descriptionLines.length > 1 && descriptionLines[0].trim() === view.title
+      ? descriptionLines.slice(1).join('\n').trim() || dto.problemDescription
+      : dto.problemDescription
 
   return (
-    <div className="ep-live-case mx-auto max-w-[1360px] text-sm [&_h1]:font-sans [&_h2]:font-sans [&_h3]:font-sans [&_.paper]:rounded-xl [&_.paper]:shadow-none [&_.eyebrow]:text-[13px] [&_.eyebrow]:font-semibold [&_.eyebrow]:normal-case [&_.eyebrow]:tracking-normal">
+    <div className="ep-live-case mx-auto max-w-[1360px] text-sm [&_.eyebrow]:text-[13px] [&_.eyebrow]:font-semibold [&_.eyebrow]:tracking-normal [&_.eyebrow]:normal-case [&_.paper]:rounded-xl [&_.paper]:shadow-none [&_h1]:font-sans [&_h2]:font-sans [&_h3]:font-sans">
       <Link
         to={returnTo}
         className="text-fg-muted mb-5 inline-flex items-center gap-2 text-sm"
@@ -595,25 +855,38 @@ export function ExpertLiveCase({
         <ArrowLeft size={16} aria-hidden="true" />
         {returnLabel}
       </Link>
-      <header className="mb-6 grid items-center gap-6 rounded-xl border border-border-subtle bg-paper p-5 md:grid-cols-[minmax(0,1fr)_210px] md:gap-8 md:p-6">
+      <header className="border-border-subtle bg-paper mb-6 grid items-center gap-6 rounded-xl border p-5 md:gap-8 md:p-6">
         <div className="min-w-0">
-          <h1 className="font-sans text-[25px] leading-[1.4] font-semibold break-words max-sm:text-[22px]">{view.title}</h1>
+          <h1 className="font-sans text-[25px] leading-[1.4] font-semibold break-words max-sm:text-[22px]">
+            {view.title}
+          </h1>
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]">
-            <span className="rounded-md bg-sunken px-2 py-1 font-medium tabular-nums">{caseCode(dto.id)}</span>
-            <span className="text-fg-muted">{t('meta.fee')} <strong className="ml-1.5 font-semibold text-fg-strong tabular-nums">{f.money(dto.fee)}</strong></span>
-            {headerDeadline && <span className="inline-flex items-center gap-2 border-l border-border-subtle pl-5 text-fg-muted">
-              <time dateTime={headerDeadline.at} title={headerDeadline.label} className="inline-flex items-center gap-2 tabular-nums">
-                <span>{format.timestamp(headerDeadline.at, 'Asia/Ho_Chi_Minh', { day: '2-digit', month: '2-digit', year: 'numeric' })}</span><span aria-hidden="true">·</span><span>{format.timestamp(headerDeadline.at, 'Asia/Ho_Chi_Minh', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}</span>
-              </time>
-            </span>}
-        <span className={cn('ep-status shrink-0 normal-case! tracking-normal! before:hidden!', dto.status === 'PENDING_EXPERT_RESPONSE' ? 'ep-status-accent' : dto.status === 'IN_REVIEW' ? 'ep-status-info' : dto.status === 'DISPUTED' ? 'ep-status-danger' : dto.status === 'AWAITING_USER_INFORMATION' ? 'ep-status-paused' : 'ep-status-neutral')}>
-          {tr(`live.expert.status.${dto.status}`)}
-        </span>
+            <span className="bg-sunken rounded-md px-2 py-1 font-medium tabular-nums">
+              {caseCode(dto.id)}
+            </span>
+            <span className="text-fg-muted">
+              {t('meta.fee')}{' '}
+              <strong className="text-fg-strong ml-1.5 font-semibold tabular-nums">
+                {f.money(dto.fee)}
+              </strong>
+            </span>
+            <span
+              className={cn(
+                'ep-status max-w-full shrink-0 tracking-normal! break-words whitespace-normal! normal-case! before:hidden!',
+                dto.status === 'PENDING_EXPERT_RESPONSE'
+                  ? 'ep-status-accent'
+                  : dto.status === 'IN_REVIEW'
+                    ? 'ep-status-info'
+                    : dto.status === 'DISPUTED'
+                      ? 'ep-status-danger'
+                      : dto.status === 'AWAITING_USER_INFORMATION'
+                        ? 'ep-status-paused'
+                        : 'ep-status-neutral'
+              )}
+            >
+              {tr(`live.expert.status.${dto.status}`)}
+            </span>
           </div>
-        </div>
-        <div className="flex min-w-0 flex-col items-start gap-3 border-t border-border-subtle pt-5 md:border-t-0 md:border-l md:pt-0 md:pl-6">
-          {headerDeadline && <ExpertDeadline compact label={headerDeadline.label} dueAt={headerDeadline.at} onExpire={expire} />}
-
         </div>
       </header>
       {actionError && (
@@ -622,7 +895,9 @@ export function ExpertLiveCase({
           className="border-danger bg-danger-soft text-danger mb-6 flex items-start justify-between gap-4 rounded border px-4 py-3 text-sm"
         >
           <p>
-            <span className="font-semibold">{t('live.expert.actionFailed')}</span>{' '}
+            <span className="font-semibold">
+              {t('live.expert.actionFailed')}
+            </span>{' '}
             {actionError}
           </p>
           <button
@@ -637,44 +912,645 @@ export function ExpertLiveCase({
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-6">
-          <Card title={t('live.expert.request')}>
-            <p className="text-fg-strong max-w-[65ch] break-words whitespace-pre-wrap">
-              {requestBody}
-            </p>
-            {dto.expectedOutcome && (
-              <div>
-                <h3 className="eyebrow font-sans">{t('live.expected')}</h3>
-                <p className="text-fg-strong mt-1 max-w-[65ch] break-words whitespace-pre-wrap">
-                  {dto.expectedOutcome}
-                </p>
-              </div>
+          {dto.status === 'PENDING_EXPERT_RESPONSE' && (
+            <Card title={t('live.expert.decisionTitle')}>
+              <CaseStatusLayout
+                aside={
+                  statusDeadline && (
+                    <ExpertDeadline
+                      label={statusDeadline.label}
+                      dueAt={statusDeadline.at}
+                      onExpire={expire}
+                    />
+                  )
+                }
+              >
+                <CaseReviewLinks links={reviewLinks} />
+              </CaseStatusLayout>
+              {dto.expertTerms && (
+                <dl className="border-border-subtle border-b pb-5">
+                  <dt className="text-fg-muted text-xs font-medium">
+                    {t('live.expert.payoutLabel')}
+                  </dt>
+                  <dd className="text-fg-strong mt-2 text-[24px] leading-tight font-semibold tabular-nums">
+                    {f.money(dto.expertTerms.payout)}
+                  </dd>
+                </dl>
+              )}
+              <CaseStatusActions>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setExitError(null)
+                    setExitReason('')
+                    setExitMode('decline')
+                  }}
+                  className="btn bg-danger-soft text-danger hover:bg-danger/15 focus-visible:outline-danger inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border-0 px-4 text-sm font-semibold shadow-none transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
+                >
+                  <CircleX size={16} aria-hidden="true" />
+                  {t('live.expert.decline')}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    perform(
+                      () => a.accept(caseId),
+                      t('live.expert.acceptedFeedback')
+                    )
+                  }
+                  className="btn btn-press btn-primary min-h-11 shadow-none! disabled:opacity-60"
+                >
+                  {t('live.expert.accept')}
+                </button>
+              </CaseStatusActions>
+            </Card>
+          )}
+          {dto.status !== 'PENDING_EXPERT_RESPONSE' &&
+            dto.status !== 'RESOLVED' &&
+            !archived && (
+              <Card title={tr(`live.expert.status.${dto.status}`)}>
+                <CaseStatusLayout
+                  aside={
+                    statusDeadline && (
+                      <ExpertDeadline
+                        label={statusDeadline.label}
+                        dueAt={statusDeadline.at}
+                        onExpire={expire}
+                      />
+                    )
+                  }
+                >
+                  <CaseReviewLinks links={reviewLinks} />
+                </CaseStatusLayout>
+                {dto.status === 'DISPUTED' && dispute && (
+                  <CaseStatusNotice tone={statementOpen ? 'warning' : 'info'}>
+                    {t(
+                      statementOpen
+                        ? 'expertDetail.dispute.nextStatement'
+                        : evidenceOpen(dispute)
+                          ? 'expertDetail.dispute.nextEvidence'
+                          : 'expertDetail.dispute.nextWait'
+                    )}
+                  </CaseStatusNotice>
+                )}
+                {open && dto.status === 'AWAITING_USER_INFORMATION' && (
+                  <CaseStatusNotice>
+                    {t('live.expert.deliveryPaused')}
+                  </CaseStatusNotice>
+                )}
+                {lateRule && deliveryUrgent && dto.status === 'IN_REVIEW' && (
+                  <CaseStatusNotice tone="warning">{lateRule}</CaseStatusNotice>
+                )}
+              </Card>
             )}
-          </Card>
-          <div className="[&_h2]:text-[17px] [&_h2]:font-semibold">
-          <CaseAttachments
-            presentation="review"
-            caseId={caseId}
-            until={dispute?.openedAt}
-            canUpload={UPLOAD_STATUSES.includes(dto.status) && dto.status !== 'DISPUTED'}
-            canRemove={UPLOAD_STATUSES.includes(dto.status) && dto.status !== 'DISPUTED'}
-            removeUntilDelivery={
-              dto.status === 'IN_REVIEW' || dto.status === 'AWAITING_USER_INFORMATION'
-            }
-            requesterUserId={dto.requesterUserId}
-            // A draft written in the app has content and no file; an unnamed upload keeps the generic button
-            sourceFileName={dto.sourceContent ? null : (dto.sourceFileName ?? undefined)}
-          />
-          </div>
-
+          {closed && (
+            <Card
+              anchor="expert-settlement"
+              title={t('expertDetail.closed.title')}
+              help={t('expertDetail.closed.help')}
+            >
+              <CaseStatusNotice tone={closedPoints ? 'warning' : 'info'}>
+                <strong className="text-base">
+                  {tr(`expertDetail.closed.reasons.${closedReason}`)}
+                </strong>
+              </CaseStatusNotice>
+              <dl className="grid gap-3 sm:grid-cols-2">
+                <div className="bg-accent-soft rounded-lg p-4">
+                  <dt className="text-accent-text text-sm font-medium">
+                    {t('settlement.expert')}
+                  </dt>
+                  <dd className="text-fg-strong mt-2 text-xl font-semibold break-words tabular-nums">
+                    {dto.settlement?.expertAmount == null
+                      ? t(
+                          dto.status === 'CANCELLED_UNPAID' && !dto.paidAt
+                            ? 'expertDetail.closed.noPayment'
+                            : 'expertDetail.amountPending'
+                        )
+                      : f.money(dto.settlement.expertAmount)}
+                  </dd>
+                </div>
+                <div className="bg-sunken/60 rounded-lg p-4">
+                  <dt className="text-fg text-sm font-medium">
+                    {t('expertDetail.resolved.clientRefund')}
+                  </dt>
+                  <dd className="text-fg-strong mt-2 text-xl font-semibold break-words tabular-nums">
+                    {dto.settlement?.clientRefund == null
+                      ? t(
+                          dto.status === 'CANCELLED_UNPAID' && !dto.paidAt
+                            ? 'expertDetail.closed.noPayment'
+                            : 'expertDetail.amountPending'
+                        )
+                      : f.money(dto.settlement.clientRefund)}
+                  </dd>
+                </div>
+              </dl>
+              <div className="border-border-subtle flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+                <span className="text-fg-strong flex items-center gap-2 text-sm font-semibold">
+                  {t('expertDetail.closed.violationTitle')}
+                  <HelpTip label={t('expertDetail.closed.violationTitle')}>
+                    {t('expertDetail.closed.violationHelp')}
+                  </HelpTip>
+                </span>
+                <span
+                  className={cn(
+                    'rounded-md px-3 py-2 text-sm font-semibold',
+                    closedPoints
+                      ? 'bg-danger-soft text-danger'
+                      : 'bg-success-soft text-success'
+                  )}
+                >
+                  {closedPoints
+                    ? t('expertDetail.closed.points', { count: closedPoints })
+                    : t('expertDetail.closed.noViolation')}
+                </span>
+              </div>
+              {dto.declineReason &&
+                ![
+                  'EXPERT_FULL',
+                  'SERVICE_SUSPENDED',
+                  'EXPERT_WITHDREW',
+                  'CLIENT_WITHDREW',
+                ].includes(dto.declineReason) && (
+                  <details>
+                    <summary className="text-fg-strong focus-visible:outline-accent cursor-pointer text-sm font-semibold">
+                      {t('expertDetail.closed.reasonDetails')}
+                    </summary>
+                    <p className="text-fg mt-3 break-words whitespace-pre-wrap">
+                      {dto.declineReason}
+                    </p>
+                  </details>
+                )}
+              {dto.settlement && (
+                <details>
+                  <summary className="text-fg-strong focus-visible:outline-accent cursor-pointer text-sm font-semibold">
+                    {t('expertDetail.statement')}
+                  </summary>
+                  <div className="mt-3 space-y-3">
+                    <p className="text-fg text-sm">
+                      {settlementReason(dto.settlement.refundReason)}
+                    </p>
+                    <SettlementStatement
+                      role="EXPERT"
+                      code={caseCode(dto.id)}
+                      serviceName={view.serviceName}
+                      fee={dto.fee}
+                      paidAt={dto.paidAt}
+                      settlement={dto.settlement}
+                    />
+                  </div>
+                </details>
+              )}
+            </Card>
+          )}
+          {completed && (
+            <Card
+              anchor="expert-settlement"
+              title={t('expertDetail.completed.title')}
+              help={t('expertDetail.completed.help')}
+            >
+              <CaseStatusNotice tone="success">
+                {t(
+                  dto.status === 'AUTO_CONFIRMED'
+                    ? 'expertDetail.completed.autoAccepted'
+                    : 'expertDetail.completed.clientAccepted'
+                )}
+              </CaseStatusNotice>
+              <CaseStatusLayout
+                aside={
+                  <dl className="bg-accent-soft flex h-full flex-col justify-center rounded-lg p-4">
+                    <dt className="text-accent-text text-sm font-medium">
+                      {t('settlement.expert')}
+                    </dt>
+                    <dd className="text-fg-strong mt-2 text-2xl font-semibold break-words tabular-nums">
+                      {dto.settlement?.expertAmount == null
+                        ? t('expertDetail.amountPending')
+                        : f.money(dto.settlement.expertAmount)}
+                    </dd>
+                  </dl>
+                }
+              >
+                <div className="space-y-3">
+                  <span
+                    className={cn(
+                      'inline-flex rounded-md px-3 py-1.5 text-sm font-semibold',
+                      dto.result === 'VERIFIED'
+                        ? 'bg-success-soft text-success'
+                        : 'bg-warning-soft text-warning'
+                    )}
+                  >
+                    {dto.result
+                      ? t(`result.${dto.result}`)
+                      : t('expertDetail.completed.resultUnknown')}
+                  </span>
+                  {dto.reviewSummary && (
+                    <p className="text-fg-strong line-clamp-3 text-base leading-relaxed break-words whitespace-pre-wrap">
+                      {dto.reviewSummary}
+                    </p>
+                  )}
+                  {dto.deliveredAt && (
+                    <time
+                      dateTime={dto.deliveredAt}
+                      className="text-fg block text-sm"
+                    >
+                      {t(
+                        lateHours > 0
+                          ? 'live.expert.deliveredLate'
+                          : 'live.expert.deliveredOnTime',
+                        { time: f.at(dto.deliveredAt), hours: lateHours }
+                      )}
+                    </time>
+                  )}
+                </div>
+              </CaseStatusLayout>
+              {dto.settlement?.clientRefund != null &&
+                dto.settlement.clientRefund > 0 && (
+                  <div className="bg-sunken/60 flex flex-wrap justify-between gap-3 rounded-lg p-3 text-sm">
+                    <span>{t('expertDetail.resolved.clientRefund')}</span>
+                    <strong className="tabular-nums">
+                      {f.money(dto.settlement.clientRefund)}
+                    </strong>
+                  </div>
+                )}
+              <CaseReviewLinks
+                links={[
+                  ...(dto.reviewSummary
+                    ? [
+                        {
+                          target: '#expert-result',
+                          label: t('expertDetail.completed.fullResult'),
+                        },
+                      ]
+                    : []),
+                  {
+                    target: '#expert-case-files',
+                    label: t('expertDetail.files'),
+                  },
+                ]}
+              />
+              {dto.settlement && (
+                <details>
+                  <summary className="text-fg-strong focus-visible:outline-accent cursor-pointer text-sm font-semibold">
+                    {t('expertDetail.statement')}
+                  </summary>
+                  <div className="mt-3 space-y-3">
+                    <p className="text-fg text-sm">
+                      {settlementReason(dto.settlement.refundReason)}
+                    </p>
+                    <SettlementStatement
+                      role="EXPERT"
+                      code={caseCode(dto.id)}
+                      serviceName={view.serviceName}
+                      fee={dto.fee}
+                      paidAt={dto.paidAt}
+                      settlement={dto.settlement}
+                    />
+                  </div>
+                </details>
+              )}
+            </Card>
+          )}
+          {dto.status === 'RESOLVED' && (
+            <Card
+              anchor="expert-settlement"
+              title={t('panel.RESOLVED.title')}
+              help={t('expertDetail.resolved.help')}
+            >
+              <CaseStatusNotice
+                tone={
+                  disputeOutcome === 'upheld'
+                    ? 'warning'
+                    : disputeOutcome === 'rejected'
+                      ? 'success'
+                      : 'info'
+                }
+              >
+                <strong className="text-base">
+                  {disputeOutcome
+                    ? decisionLabel
+                    : t(
+                        disputeError
+                          ? 'panel.RESOLVED.loadFailed'
+                          : 'expertDetail.resolved.pendingDecision'
+                      )}
+                </strong>
+              </CaseStatusNotice>
+              {disputeError && (
+                <button
+                  type="button"
+                  onClick={() => void refetchDispute()}
+                  className="btn btn-secondary"
+                >
+                  {t('retry')}
+                </button>
+              )}
+              <dl className="grid gap-3 sm:grid-cols-2">
+                <div className="bg-accent-soft rounded-lg p-4">
+                  <dt className="text-accent-text text-sm font-medium">
+                    {t('settlement.expert')}
+                  </dt>
+                  <dd className="text-fg-strong mt-2 text-2xl font-semibold break-words tabular-nums">
+                    {dto.settlement?.expertAmount == null
+                      ? t('expertDetail.amountPending')
+                      : f.money(dto.settlement.expertAmount)}
+                  </dd>
+                </div>
+                <div className="bg-sunken/60 rounded-lg p-4">
+                  <dt className="text-fg text-sm font-medium">
+                    {t('expertDetail.resolved.clientRefund')}
+                  </dt>
+                  <dd className="text-fg-strong mt-2 text-2xl font-semibold break-words tabular-nums">
+                    {dto.settlement?.clientRefund == null
+                      ? t('expertDetail.amountPending')
+                      : f.money(dto.settlement.clientRefund)}
+                  </dd>
+                </div>
+              </dl>
+              <div className="border-border-subtle flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+                <span className="text-fg-strong flex items-center gap-2 text-sm font-semibold">
+                  {t('expertDetail.resolved.violationTitle')}
+                  <HelpTip label={t('expertDetail.resolved.violationTitle')}>
+                    {t('expertDetail.resolved.violationHelp')}
+                  </HelpTip>
+                </span>
+                <span
+                  className={cn(
+                    'rounded-md px-3 py-2 text-sm font-semibold',
+                    disputeOutcome === 'upheld'
+                      ? 'bg-danger-soft text-danger'
+                      : disputeOutcome === 'rejected'
+                        ? 'bg-success-soft text-success'
+                        : 'bg-sunken text-fg'
+                  )}
+                >
+                  {t(
+                    disputeOutcome === 'upheld'
+                      ? 'expertDetail.resolved.violationRecorded'
+                      : disputeOutcome === 'rejected'
+                        ? 'expertDetail.resolved.noViolation'
+                        : 'expertDetail.resolved.violationUnknown'
+                  )}
+                </span>
+              </div>
+              {dispute?.closedAt && (
+                <time
+                  dateTime={dispute.closedAt}
+                  className="text-fg block text-sm"
+                >
+                  {t('expertDetail.resolved.decidedAt', {
+                    at: f.at(dispute.closedAt),
+                  })}
+                </time>
+              )}
+              {dispute?.resolutionNote && (
+                <details>
+                  <summary className="text-fg-strong focus-visible:outline-accent cursor-pointer text-sm font-semibold">
+                    {t('panel.RESOLVED.reason')}
+                  </summary>
+                  <p className="text-fg mt-3 break-words whitespace-pre-wrap">
+                    {dispute.resolutionNote}
+                  </p>
+                </details>
+              )}
+              {dto.settlement && (
+                <details>
+                  <summary className="text-fg-strong focus-visible:outline-accent cursor-pointer text-sm font-semibold">
+                    {t('expertDetail.statement')}
+                  </summary>
+                  <div className="mt-3">
+                    <SettlementStatement
+                      role="EXPERT"
+                      code={caseCode(dto.id)}
+                      serviceName={view.serviceName}
+                      fee={dto.fee}
+                      paidAt={dto.paidAt}
+                      settlement={dto.settlement}
+                    />
+                  </div>
+                </details>
+              )}
+            </Card>
+          )}
+          {dispute && (
+            <Card
+              anchor="expert-dispute"
+              title={t(
+                dispute?.status === 'RESOLVED'
+                  ? 'expertDetail.resolved.archiveTitle'
+                  : 'panel.DISPUTED.title'
+              )}
+            >
+              <DisputeContainer className="space-y-5">
+                {dto.status !== 'DISPUTED' && (
+                  <summary className="text-fg-strong focus-visible:outline-accent cursor-pointer font-semibold">
+                    {t('expertDetail.complaint')}
+                  </summary>
+                )}
+                <details
+                  id="expert-complaint"
+                  className="border-border-subtle scroll-mt-24 border-b pb-4"
+                >
+                  <summary className="text-fg-strong focus-visible:outline-accent cursor-pointer font-semibold">
+                    {t('expertDetail.dispute.complaintTitle')}
+                  </summary>
+                  <div className="mt-3 space-y-2">
+                    <p className="text-fg-strong font-semibold">
+                      {caseText(`dialogs.report.issues.${dispute.reason}`) ??
+                        dispute.reason}
+                    </p>
+                    <p className="text-fg break-words whitespace-pre-wrap">
+                      {dispute.description}
+                    </p>
+                  </div>
+                </details>
+                <div id="expert-statement" className="scroll-mt-24 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-fg-strong flex items-center gap-2 text-base font-semibold">
+                      {t('live.expert.statement')}
+                      <HelpTip label={t('live.expert.statement')}>
+                        {t('expertDetail.dispute.statementHelp')}
+                      </HelpTip>
+                    </h3>
+                    <span
+                      className={cn(
+                        'rounded-md px-2.5 py-1.5 text-xs font-semibold',
+                        dispute.expertStatement
+                          ? 'bg-success-soft text-success'
+                          : statementOpen
+                            ? 'bg-warning-soft text-warning'
+                            : 'bg-sunken text-fg'
+                      )}
+                    >
+                      {t(
+                        dispute.expertStatement
+                          ? 'expertDetail.dispute.sentBadge'
+                          : statementOpen
+                            ? 'expertDetail.dispute.requiredBadge'
+                            : 'expertDetail.dispute.closedBadge'
+                      )}
+                    </span>
+                  </div>
+                  {dispute.expertStatement ? (
+                    <div className="bg-sunken/60 space-y-3 rounded-lg p-4">
+                      <p className="text-fg-strong break-words whitespace-pre-wrap">
+                        {dispute.expertStatement}
+                      </p>
+                      {dispute.expertStatementAt && (
+                        <time
+                          dateTime={dispute.expertStatementAt}
+                          className="text-fg-muted block text-xs"
+                        >
+                          {t('expertDetail.dispute.sentAt', {
+                            at: f.at(dispute.expertStatementAt),
+                          })}
+                        </time>
+                      )}
+                    </div>
+                  ) : statementOpen ? (
+                    <>
+                      <CaseStatusNotice tone="warning">
+                        {t('expertDetail.dispute.sendOnce')}
+                      </CaseStatusNotice>
+                      <TextAction
+                        label={t('expertDetail.dispute.statementLabel')}
+                        placeholder={t(
+                          'expertDetail.dispute.statementPlaceholder'
+                        )}
+                        submit={t('live.expert.sendStatement')}
+                        primary
+                        busy={busy}
+                        onSubmit={(m) =>
+                          perform(
+                            () => addDisputeStatement(caseId, m),
+                            t('expertDetail.dispute.statementSent')
+                          )
+                        }
+                      />
+                    </>
+                  ) : (
+                    <CaseStatusNotice>
+                      {t(
+                        dto.status === 'DISPUTED'
+                          ? 'live.expert.statementClosed'
+                          : 'expertDetail.dispute.noStatement'
+                      )}
+                    </CaseStatusNotice>
+                  )}
+                </div>
+                <div
+                  id="expert-evidence"
+                  className="border-border-subtle scroll-mt-24 space-y-4 border-t pt-5"
+                >
+                  <h3 className="text-fg-strong flex items-center gap-2 text-base font-semibold">
+                    {t('expertDetail.dispute.evidenceTitle')}
+                    <HelpTip label={t('expertDetail.dispute.evidenceTitle')}>
+                      {t('expertDetail.dispute.evidenceHelp')}
+                    </HelpTip>
+                  </h3>
+                  {dto.status === 'DISPUTED' && evidenceDeadline && (
+                    <div className="bg-sunken/60 flex flex-wrap items-center justify-between gap-3 rounded-lg p-3 text-sm">
+                      <span>
+                        {t(
+                          evidenceOpen(dispute)
+                            ? 'expertDetail.dispute.evidenceDue'
+                            : 'expertDetail.dispute.evidenceEnded'
+                        )}
+                      </span>
+                      <time
+                        dateTime={evidenceDeadline}
+                        className="text-fg-strong font-semibold tabular-nums"
+                      >
+                        {f.at(evidenceDeadline)}
+                      </time>
+                    </div>
+                  )}
+                  <CaseAttachments
+                    bare
+                    caseId={caseId}
+                    since={dispute.openedAt}
+                    requesterUserId={dto.requesterUserId}
+                    canUpload={
+                      dto.status === 'DISPUTED' && evidenceOpen(dispute)
+                    }
+                    uploadLabel={t('live.files.evidence.add')}
+                    uploadPresentation="panel"
+                    emptyMessage={t('expertDetail.dispute.noEvidence')}
+                  />
+                  {dto.status === 'DISPUTED' && !evidenceOpen(dispute) && (
+                    <CaseStatusNotice>
+                      {t('live.files.evidence.closed')}
+                    </CaseStatusNotice>
+                  )}
+                </div>
+                {dto.status === 'DISPUTED' && (
+                  <CaseStatusNotice>
+                    {new Date(dispute.decideBy).getTime() < Date.now()
+                      ? t('live.expert.decisionLate')
+                      : t('expertDetail.dispute.waitDecision', {
+                          at: f.at(dispute.decideBy),
+                        })}
+                  </CaseStatusNotice>
+                )}
+              </DisputeContainer>
+            </Card>
+          )}
+          {dto.settlement && dto.status !== 'RESOLVED' && !archived && (
+            <section
+              id="expert-settlement"
+              className="paper border-border-subtle scroll-mt-24 space-y-4 rounded-xl border p-5 text-sm md:p-6"
+            >
+              <h2 className="text-fg-strong text-xl font-semibold">
+                {t('settlement.title')}
+              </h2>
+              <dl className="mt-3 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <dt className="text-fg-muted">{t('settlement.expert')}</dt>
+                  <dd
+                    className={cn(
+                      'num text-2xl font-semibold',
+                      disputeOutcome === 'rejected'
+                        ? 'text-success'
+                        : disputeOutcome === 'upheld'
+                          ? 'text-danger'
+                          : 'text-fg-strong'
+                    )}
+                  >
+                    {dto.settlement.expertAmount == null
+                      ? t('expertDetail.amountPending')
+                      : f.money(dto.settlement.expertAmount)}
+                  </dd>
+                </div>
+              </dl>
+              {!disputeOutcome && (
+                <p className="text-fg text-sm">
+                  {settlementReason(dto.settlement.refundReason)}
+                </p>
+              )}
+              <details>
+                <summary className="text-fg-strong focus-visible:outline-accent cursor-pointer font-semibold">
+                  {t('expertDetail.statement')}
+                </summary>
+                <div className="mt-3">
+                  <SettlementStatement
+                    role="EXPERT"
+                    code={caseCode(dto.id)}
+                    serviceName={view.serviceName}
+                    fee={dto.fee}
+                    paidAt={dto.paidAt}
+                    settlement={dto.settlement}
+                  />{' '}
+                </div>
+              </details>
+            </section>
+          )}{' '}
           {dto.status === 'IN_REVIEW' && (
             <Card
+              anchor="expert-delivery"
               title={t('live.expert.deliverTitle')}
               // Far from the deadline the late rule is reference only; close to it, it becomes the warning below
               help={lateRule && !deliveryUrgent ? lateRule : undefined}
             >
-              {lateRule && deliveryUrgent && (
-                <p className="para-check text-warning text-sm">{lateRule}</p>
-              )}
               <DeliverForm
                 busy={busy}
                 source={dto.sourceContent}
@@ -709,92 +1585,132 @@ export function ExpertLiveCase({
               />
             </Card>
           )}
-
-          {/* Right under the delivery form: it is what the client receives with the result */}
-          {dto.sourceContent && dto.revisedContent && (
-            <RevisedContentView
-              source={dto.sourceContent}
-              revised={dto.revisedContent}
-            />
+          {(!archived || hasHistory) && (
+            <HistoryContainer
+              title={archived ? t('expertDetail.completed.history') : undefined}
+              className={
+                archived
+                  ? 'paper border-border-subtle space-y-5 rounded-xl border p-5 md:p-6'
+                  : 'space-y-6'
+              }
+            >
+              {/* Right under the delivery form: it is what the client receives with the result */}
+              {dto.sourceContent && dto.revisedContent && (
+                <RevisedContentView
+                  source={dto.sourceContent}
+                  revised={dto.revisedContent}
+                />
+              )}
+              {dto.status === 'IN_REVIEW' && !dto.extension && (
+                <Card title={t('extension.title')}>
+                  <ExtensionForm
+                    deliveryDeadline={dto.deliveryDeadline}
+                    busy={busy}
+                    onSubmit={(days, reason) =>
+                      perform(
+                        () => a.requestExtension(caseId, days, reason),
+                        t('extension.requestedFeedback')
+                      )
+                    }
+                  />
+                </Card>
+              )}
+              {dto.extension && (
+                <Card title={t('extension.title')}>
+                  <ExtensionStatus
+                    bare
+                    extension={dto.extension}
+                    deliveryDeadline={dto.deliveryDeadline}
+                  />
+                </Card>
+              )}
+              {dto.status === 'IN_REVIEW' && asked < MAX_INFO_REQUESTS && (
+                <Card
+                  anchor="expert-ask-information"
+                  title={t('live.expert.askTitle')}
+                  help={t('expertDetail.information.help')}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-fg-strong text-sm font-medium">
+                      {dto.expertTerms?.noResponseDays != null
+                        ? t('expertDetail.information.responseWindow', {
+                            days: dto.expertTerms.noResponseDays,
+                          })
+                        : t('expertDetail.information.responseWindowUnknown')}
+                    </span>
+                    <span className="bg-accent-soft text-accent-text rounded-md px-2.5 py-1.5 text-xs font-semibold">
+                      {t('live.expert.askLeft', {
+                        left: MAX_INFO_REQUESTS - asked,
+                        max: MAX_INFO_REQUESTS,
+                      })}
+                    </span>
+                  </div>
+                  <CaseStatusNotice>
+                    {t('expertDetail.information.paused')}
+                  </CaseStatusNotice>
+                  <TextAction
+                    label={t('live.expert.askLabel')}
+                    primary
+                    placeholder={t('expertDetail.information.placeholder')}
+                    submit={t('live.expert.ask')}
+                    busy={busy}
+                    onSubmit={(m) =>
+                      perform(
+                        () => a.requestInformation(caseId, m),
+                        t('expertDetail.information.sent')
+                      )
+                    }
+                  />
+                </Card>
+              )}
+              {open && (
+                <Card
+                  anchor="expert-info-request"
+                  title={t('live.expert.waitingTitle')}
+                >
+                  <p className="bg-accent-soft text-fg-strong rounded-lg p-4 text-base leading-relaxed font-semibold break-words whitespace-pre-wrap">
+                    {open.message}
+                  </p>
+                  <div className="text-fg text-sm">
+                    <time dateTime={open.createdAt}>
+                      {t('expertDetail.information.requestedAt', {
+                        at: f.at(open.createdAt),
+                      })}
+                    </time>
+                  </div>
+                </Card>
+              )}
+              {dto.infoRequests?.some((q) => q.response) && (
+                <Card title={t('live.expert.answers')}>
+                  <ul className="space-y-4">
+                    {dto.infoRequests
+                      .filter((q) => q.response)
+                      .map((q) => (
+                        <li key={q.id}>
+                          <div className="mnote mnote-edit !text-base">
+                            <span className="mnote-label text-accent-text !text-sm">
+                              {t('live.expert.asked')}
+                            </span>
+                            <span className="text-fg-strong font-semibold break-words">
+                              {q.message}
+                            </span>
+                          </div>
+                          <p className="text-fg-strong mt-3 break-words whitespace-pre-wrap">
+                            {q.response}
+                          </p>
+                        </li>
+                      ))}
+                  </ul>
+                </Card>
+              )}
+            </HistoryContainer>
           )}
-
-          {dto.status === 'IN_REVIEW' && !dto.extension && (
-            <Card title={t('extension.title')}>
-              <ExtensionForm
-                busy={busy}
-                onSubmit={(days, reason) =>
-                  perform(
-                    () => a.requestExtension(caseId, days, reason),
-                    t('extension.requestedFeedback')
-                  )
-                }
-              />
-            </Card>
-          )}
-
-          {dto.extension && (
-            <Card title={t('extension.title')}>
-              <ExtensionStatus extension={dto.extension} />
-            </Card>
-          )}
-
-          {dto.status === 'IN_REVIEW' && asked < MAX_INFO_REQUESTS && (
-            <Card title={t('live.expert.askTitle')}>
-              <p className="text-fg text-sm">
-                {t('live.expert.askLeft', {
-                  left: MAX_INFO_REQUESTS - asked,
-                  max: MAX_INFO_REQUESTS,
-                })}
-              </p>
-              <TextAction
-                label={t('live.expert.askLabel')}
-                submit={t('live.expert.ask')}
-                busy={busy}
-                onSubmit={(m) => perform(() => a.requestInformation(caseId, m))}
-              />
-            </Card>
-          )}
-
-          {open && (
-            <Card title={t('live.expert.waitingTitle')}>
-              <p className="text-fg-strong break-words whitespace-pre-wrap">
-                {open.message}
-              </p>
-              <ExpertDeadline
-                label={t('panel.AWAITING_USER_INFORMATION.due')}
-                dueAt={open.dueAt}
-                onExpire={expire}
-              />
-              <p className="text-fg text-sm">{t('live.expert.deliveryPaused')}</p>
-            </Card>
-          )}
-
-          {dto.infoRequests?.some((q) => q.response) && (
-            <Card title={t('live.expert.answers')}>
-              <ul className="space-y-4">
-                {dto.infoRequests
-                  .filter((q) => q.response)
-                  .map((q) => (
-                    <li key={q.id}>
-                      <div className="mnote mnote-edit !text-base">
-                        <span className="mnote-label text-accent-text !text-sm">
-                          {t('live.expert.asked')}
-                        </span>
-                        <span className="text-fg-strong font-semibold break-words">
-                          {q.message}
-                        </span>
-                      </div>
-                      <p className="text-fg-strong mt-3 break-words whitespace-pre-wrap">
-                        {q.response}
-                      </p>
-                    </li>
-                  ))}
-              </ul>
-            </Card>
-          )}
-
           {dto.reviewSummary && (
-            <Card title={t('result.title')}>
+            <Card
+              collapsed={archived}
+              anchor="expert-result"
+              title={t('result.title')}
+            >
               <p className="text-fg-strong font-semibold">
                 {t(`result.${dto.result ?? 'VERIFIED'}`)}
               </p>
@@ -829,211 +1745,210 @@ export function ExpertLiveCase({
               )}
             </Card>
           )}
-
-          {dispute && (
-            <Card
-              title={t(disputeOutcome ? 'panel.RESOLVED.title' : 'panel.DISPUTED.title')}
-            >
-              <p className="text-fg-strong font-semibold">
-                {caseText(`dialogs.report.issues.${dispute.reason}`) ??
-                  dispute.reason}
-              </p>
-              <p className="text-fg-strong break-words whitespace-pre-wrap">
-                {dispute.description}
-              </p>
-              {dispute.expertStatement ? (
-                <div>
-                  <h3 className="eyebrow font-sans">
-                    {t('live.expert.statement')}
-                  </h3>
-                  <p className="text-fg-strong mt-1 break-words whitespace-pre-wrap">
-                    {dispute.expertStatement}
-                  </p>
-                </div>
-              ) : (
-                dto.status === 'DISPUTED' &&
-                (new Date(dispute.statementDueBy).getTime() > Date.now() ? (
-                  <>
-                    <ExpertDeadline
-                      label={t('live.expert.statementDue')}
-                soonMs={DUE_SOON_MS}
-                      dueAt={dispute.statementDueBy}
-                      onExpire={expire}
-                    />
-                    <TextAction
-                      label={t('live.expert.statement')}
-                      submit={t('live.expert.sendStatement')}
-                      busy={busy}
-                      onSubmit={(m) =>
-                        perform(() => addDisputeStatement(caseId, m))
-                      }
-                    />
-                  </>
-                ) : (
-                  <p className="text-fg-muted mt-3 text-sm">
-                    {t('live.expert.statementClosed')}
-                  </p>
-                ))
-              )}
-              {dto.status === 'DISPUTED' && (
-                <p className="text-fg-muted text-sm">
-                  {new Date(dispute.decideBy).getTime() < Date.now()
-                    ? t('live.expert.decisionLate')
-                    : t(dispute.extended ? 'panel.DISPUTED.decideByExtended' : 'panel.DISPUTED.decideBy', {
-                        at: f.at(dispute.decideBy),
-                      })}
-                </p>
-              )}
-              {/* Evidence sits under the dispute, apart from the files of the review itself */}
-              <CaseAttachments
-                bare
-                caseId={caseId}
-                since={dispute.openedAt}
-                requesterUserId={dto.requesterUserId}
-                canUpload={dto.status === 'DISPUTED' && evidenceOpen(dispute)}
-                uploadLabel={t('live.files.evidence.add')}
-              />
-              {dto.status === 'DISPUTED' && !evidenceOpen(dispute) && (
-                <p className="text-fg-muted text-sm">{t('live.files.evidence.closed')}</p>
-              )}
-              {disputeOutcome && (
-                // Labelled like the statement above, so the decision is not read as one more remark
-                <div>
-                  <h3 className="eyebrow font-sans">{t('live.expert.decision')}</h3>
-                  <p
-                    className={cn(
-                      'mt-1 font-semibold',
-                      disputeOutcome === 'rejected' ? 'text-success' : 'text-danger'
-                    )}
-                  >
-                    {t(`settlement.dispute.${disputeOutcome}`)}
-                  </p>
-                  {dispute.resolutionNote && (
-                    <p className="text-fg mt-1 break-words whitespace-pre-wrap">
-                      <span className="text-fg-muted">{t('panel.RESOLVED.reason')}: </span>
-                      {dispute.resolutionNote}
-                    </p>
-                  )}
-                </div>
-              )}
-            </Card>
-          )}
-
           {canWithdraw && (
-            <details className="paper p-6">
-              <summary className="text-danger cursor-pointer font-semibold">
+            <div className="paper border-border-subtle flex flex-wrap items-center justify-end gap-2 rounded-xl border p-5">
+              <HelpTip label={t('live.expert.withdraw')}>
+                {t('expertDetail.withdrawConfirm.help')}
+              </HelpTip>
+              <button
+                type="button"
+                disabled={busy}
+                className="btn btn-secondary text-danger hover:enabled:bg-danger-soft max-sm:w-full"
+                onClick={() => {
+                  setExitError(null)
+                  setExitReason('')
+                  setExitMode('withdraw')
+                }}
+              >
+                <CircleX size={17} aria-hidden="true" />
                 {t('live.expert.withdraw')}
-              </summary>
-              <p className="text-fg-muted mt-3 text-sm">
-                {t('live.expert.withdrawHint')}
-              </p>
-              <div className="mt-3">
-                <TextAction
-                  label={t('live.expert.withdrawReason')}
-                  submit={t('live.expert.withdraw')}
-                  busy={busy}
-                  danger
-                  onSubmit={(r) => perform(() => a.expertWithdraw(caseId, r))}
-                />
-              </div>
-            </details>
+              </button>
+            </div>
           )}
         </div>
 
         {/* Chat sits beside the work instead of below every form, so the client's messages stay in view */}
         <aside className="min-w-0 space-y-6">
-          {dto.status === 'PENDING_EXPERT_RESPONSE' && (
-            <Card title={t('live.expert.decisionTitle')}>
-              {dto.expertTerms && (
-                <dl className="border-b border-border-subtle pb-5">
-                  <dt className="text-xs font-medium text-fg-muted">{t('live.expert.payoutLabel')}</dt>
-                  <dd className="mt-2 text-[24px] leading-tight font-semibold text-fg-strong tabular-nums">{f.money(dto.expertTerms.payout)}</dd>
-                </dl>
+          <CaseDisclosure id="expert-original-request" title={t('live.expert.request')}>
+            <div className="mt-4 space-y-4">
+              <p className="text-fg-strong max-w-[65ch] break-words whitespace-pre-wrap">
+                {requestBody}
+              </p>
+              {dto.expectedOutcome && (
+                <div>
+                  <h3 className="text-fg-strong text-sm font-semibold">
+                    {t('live.expected')}
+                  </h3>
+                  <p className="text-fg-strong mt-1 max-w-[65ch] break-words whitespace-pre-wrap">
+                    {dto.expectedOutcome}
+                  </p>
+                </div>
               )}
-              <div className="grid gap-2.5 pt-1">
-                <button type="button" disabled={busy} onClick={() => perform(() => a.accept(caseId), t('live.expert.acceptedFeedback'))} className="btn btn-press btn-primary min-h-11 w-full shadow-none! disabled:opacity-60">
-                  {t('live.expert.accept')}
-                </button>
-                <button type="button" disabled={busy} onClick={() => { setDeclineError(null); setDeclineReason(''); setDeclineOpen(true) }} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border-0 bg-danger-soft px-4 text-sm font-semibold text-danger outline-none shadow-none transition-colors hover:bg-danger/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:opacity-60">
-                  <CircleX size={16} aria-hidden="true" />
-                  {t('live.expert.decline')}
-                </button>
-              </div>
-            </Card>
-          )}
+            </div>
+          </CaseDisclosure>
+          <div
+            id="expert-case-files"
+            className="scroll-mt-24 [&_h2]:text-[17px] [&_h2]:font-semibold"
+          >
+            <CaseAttachments
+              presentation="review"
+              caseId={caseId}
+              until={dispute?.openedAt}
+              canUpload={
+                UPLOAD_STATUSES.includes(dto.status) &&
+                dto.status !== 'DISPUTED'
+              }
+              canRemove={
+                UPLOAD_STATUSES.includes(dto.status) &&
+                dto.status !== 'DISPUTED'
+              }
+              removeUntilDelivery={
+                dto.status === 'IN_REVIEW' ||
+                dto.status === 'AWAITING_USER_INFORMATION'
+              }
+              requesterUserId={dto.requesterUserId}
+              // A draft written in the app has content and no file; an unnamed upload keeps the generic button
+              sourceFileName={
+                dto.sourceContent ? null : (dto.sourceFileName ?? undefined)
+              }
+            />
+          </div>
 
           {CHAT_STATUSES.includes(dto.status) && (
             <CaseChat caseId={caseId} role="EXPERT" />
           )}
-          {dto.settlement && (
-            <section className="paper p-5 text-sm">
-              <h2 className="eyebrow font-sans">{t('settlement.title')}</h2>
-              <dl className="mt-3 space-y-2">
-                <div className="flex justify-between gap-4">
-                  <dt className="text-fg-muted">{t('settlement.expert')}</dt>
-                  <dd
-                    className={cn(
-                      'num font-semibold',
-                      disputeOutcome === 'rejected'
-                        ? 'text-success'
-                        : disputeOutcome === 'upheld'
-                          ? 'text-danger'
-                          : 'text-fg-strong'
-                    )}
-                  >
-                    {f.money(dto.settlement.expertAmount ?? 0)}
-                  </dd>
-                </div>
-              </dl>
-              <p className="text-fg-muted mt-2 text-xs">{settlementReason(dto.settlement.refundReason)}</p>
-              {/* The colour alone does not say why; one line names the decision */}
-              {disputeOutcome && (
-                <p
-                  className={cn(
-                    'mt-2 text-xs',
-                    disputeOutcome === 'rejected' ? 'text-success' : 'text-danger'
-                  )}
-                >
-                  {t(`settlement.dispute.${disputeOutcome}`)}
-                </p>
-              )}
-              <SettlementStatement
-                role="EXPERT"
-                code={caseCode(dto.id)}
-                serviceName={view.serviceName}
-                fee={dto.fee}
-                paidAt={dto.paidAt}
-                settlement={dto.settlement}
-              />
-            </section>
-          )}
-
         </aside>
       </div>
-      {declineOpen && (
+      {exitMode && (
         <Modal
-          title={t('live.expert.decline')}
-          titleAddon={<HelpTip label={t('live.expert.decline')}>{t('live.expert.declineEffect')}</HelpTip>}
-          onClose={() => setDeclineOpen(false)}
+          title={t(`${exitCopy}.title`)}
+          titleAddon={
+            <HelpTip label={t(`${exitCopy}.title`)}>
+              {t(`${exitCopy}.help`)}
+            </HelpTip>
+          }
+          onClose={() => setExitMode(null)}
           preventClose={busy}
-          bodyClassName="space-y-5"
+          bodyClassName="space-y-5 [&_h2]:font-sans [&_h2]:text-xl"
           onSubmit={() => {
-            if (!declineReason.trim() || busy) return
-            setDeclineError(null)
-            run(() => a.decline(caseId, declineReason.trim()), {
-              onSuccess: () => { setDeclineOpen(false); setActionError(null); setToast(t('live.expert.declinedFeedback')) },
-              onError: (error) => setDeclineError(toMessage(error)),
-            })
+            if (!exitReason.trim() || busy) return
+            setExitError(null)
+            run(
+              () =>
+                exitMode === 'withdraw'
+                  ? a.expertWithdraw(caseId, exitReason.trim())
+                  : a.decline(caseId, exitReason.trim()),
+              {
+                onSuccess: () => {
+                  setExitMode(null)
+                  setActionError(null)
+                  setToast(
+                    t(
+                      exitMode === 'withdraw'
+                        ? 'expertDetail.withdrawConfirm.success'
+                        : 'live.expert.declinedFeedback'
+                    )
+                  )
+                },
+                onError: (error) => setExitError(toMessage(error)),
+              }
+            )
           }}
-          footer={<>
-            <button type="submit" disabled={busy || !declineReason.trim()} aria-busy={busy} className="btn min-w-44 bg-danger text-white hover:enabled:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">{t('live.expert.decline')}</button>
-          </>}
+          footer={
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setExitMode(null)}
+                className="btn btn-secondary max-sm:w-full"
+              >
+                {t(`${exitCopy}.back`)}
+              </button>
+              <button
+                type="submit"
+                disabled={busy || !exitReason.trim()}
+                aria-busy={busy}
+                className="btn bg-danger min-w-44 text-white hover:enabled:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 max-sm:w-full"
+              >
+                {busy ? (
+                  <LoaderCircle
+                    size={17}
+                    aria-hidden="true"
+                    className="animate-spin motion-reduce:animate-none"
+                  />
+                ) : (
+                  <CircleX size={17} aria-hidden="true" />
+                )}
+                {t(`${exitCopy}.confirm`)}
+              </button>
+            </>
+          }
         >
-          {declineError && <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">{declineError}</p>}
+          {exitError && (
+            <p
+              role="alert"
+              className="bg-danger-soft text-danger rounded-lg px-3 py-2 text-sm"
+            >
+              {exitError}
+            </p>
+          )}
+          <div className="border-border-subtle divide-border-subtle divide-y rounded-lg border">
+            <div className="flex items-center gap-3 p-4">
+              <span className="bg-danger-soft text-danger grid size-9 shrink-0 place-items-center rounded-lg">
+                <CircleX size={19} aria-hidden="true" />
+              </span>
+              <p className="text-fg-strong text-sm font-semibold">
+                {t(`${exitCopy}.closed`)}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+              <span className="flex items-center gap-3">
+                <span className="bg-accent-soft text-accent-text grid size-9 shrink-0 place-items-center rounded-lg">
+                  <Wallet size={19} aria-hidden="true" />
+                </span>
+                <span className="text-fg-strong text-sm font-semibold">
+                  {t(`${exitCopy}.refund`)}
+                </span>
+              </span>
+              <strong className="text-accent-text text-lg tabular-nums">
+                {f.money(dto.fee)}
+              </strong>
+            </div>
+          </div>
+          <CaseStatusNotice tone={exitMode === 'withdraw' ? 'warning' : 'info'}>
+            {t(`${exitCopy}.expertEffect`)}
+          </CaseStatusNotice>
           <div className="space-y-2">
-            <label htmlFor={declineReasonId} className="block text-sm font-semibold text-fg-strong">{t('live.expert.declineReason')} <span aria-hidden="true" className="text-danger">*</span></label>
-            <textarea id={declineReasonId} required rows={4} maxLength={MAX_TEXT} value={declineReason} disabled={busy} onChange={(event) => setDeclineReason(event.target.value)} className="w-full resize-y rounded-lg border border-border-control bg-paper px-3 py-3 text-sm text-fg-strong outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/20 disabled:opacity-60" />
-            <div aria-hidden="true" className="text-right text-xs text-fg-muted tabular-nums">{declineReason.length}/{MAX_TEXT}</div>
+            <label
+              htmlFor={exitReasonId}
+              className="text-fg-strong block text-sm font-semibold"
+            >
+              {t(
+                exitMode === 'withdraw'
+                  ? 'live.expert.withdrawReason'
+                  : 'live.expert.declineReason'
+              )}{' '}
+              <span aria-hidden="true" className="text-danger">
+                *
+              </span>
+            </label>
+            <textarea
+              id={exitReasonId}
+              placeholder={t(`${exitCopy}.placeholder`)}
+              required
+              rows={4}
+              maxLength={MAX_TEXT}
+              value={exitReason}
+              disabled={busy}
+              onChange={(event) => setExitReason(event.target.value)}
+              className="border-border-control bg-paper text-fg-strong focus:border-accent focus-visible:ring-accent/20 w-full resize-y rounded-lg border px-3 py-3 text-sm outline-none focus-visible:ring-2 disabled:opacity-60"
+            />
+            <div
+              aria-hidden="true"
+              className="text-fg-muted text-right text-xs tabular-nums"
+            >
+              {exitReason.length}/{MAX_TEXT}
+            </div>
           </div>
         </Modal>
       )}

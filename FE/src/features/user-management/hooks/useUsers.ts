@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination'
 import { useTableSort } from '@/hooks/useTableSort'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -33,7 +34,7 @@ export function useUsers() {
   )
   const [query, setQueryState] = useState('')
   const [page, setPage] = useState(0)
-  const [pageSize, setPageSize] = useState(10)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   // Links from other pages open one account directly: ?user=<id>
   const [params] = useSearchParams()
   const [selectedId, setSelectedId] = useState<string | null>(

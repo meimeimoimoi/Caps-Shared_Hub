@@ -1,3 +1,4 @@
+import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useTableSort } from '@/hooks/useTableSort'
 import { useExpertPresentation } from '@/features/expert-dashboard/hooks/useExpertPresentation'
@@ -12,9 +13,8 @@ import {
   DashboardSkeleton,
 } from '../../features/expert-dashboard/components/DashboardSectionState'
 import { Link, useLocation, useSearchParams, useNavigate } from 'react-router-dom'
-import { Search, FilterX, ArrowRight, RefreshCw } from 'lucide-react'
+import { FilterX, ArrowRight, RefreshCw } from 'lucide-react'
 import { isExpertDemo } from '@/lib/expert-data-source'
-import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { Pagination } from '@/components/ui/navigation/pagination'
 import { usePagination } from '@/hooks/usePagination'
 import type { WorkStatus } from '../../features/expert-dashboard/types'
@@ -161,21 +161,17 @@ export default function ExpertCasesPage() {
               </button>
             </div>
           )}
-          <div className="mt-6 mb-5 flex flex-wrap items-center gap-3">
-            <label className="relative min-w-56 flex-1">
-              <span className="sr-only">{t('caseList.search')}</span>
-              <Search size={18} aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-muted" />
-              <input type="search" value={query} onChange={(event) => setParam('q', event.target.value)} placeholder={t('caseList.search')} className="ui-search-input ui-list-search h-11 w-full rounded-control border border-border-subtle bg-paper pr-3 pl-10 text-sm outline-none focus:border-fg-muted" />
-            </label>
-            <CustomSelect label={t('status')} value={filter} onChange={(value) => setParam('status', value)} options={filters} floating className="w-full sm:w-52 [&>span]:sr-only" triggerClassName="border-border-subtle" />
-            <CustomSelect label={t('caseList.service')} value={service} onChange={(value) => setParam('service', value)} options={serviceOptions} floating className="w-full sm:w-56 [&>span]:sr-only" triggerClassName="border-border-subtle" />
-            <CustomSelect label={t('deadline')} value={deadline} onChange={(value) => setParam('deadline', value)} options={[
+          <ListToolbar className="mt-6 mb-5">
+            <ListSearchInput label={t('caseList.search')} className="min-w-56 flex-1" value={query} onChange={(event) => setParam('q', event.target.value)} placeholder={t('caseList.search')}  />
+            <ListFilter label={t('status')} value={filter} onChange={(value) => setParam('status', value)} options={filters} className="w-full sm:w-52 [&>span]:sr-only" />
+            <ListFilter label={t('caseList.service')} value={service} onChange={(value) => setParam('service', value)} options={serviceOptions} className="w-full sm:w-56 [&>span]:sr-only" />
+            <ListFilter label={t('deadline')} value={deadline} onChange={(value) => setParam('deadline', value)} options={[
               { value: 'ALL', label: t('caseList.allDeadlines') },
               { value: 'OVERDUE', label: t('overdue') },
               { value: 'SOON', label: t('dueSoon') },
-            ]} floating className="w-full sm:w-44 [&>span]:sr-only" triggerClassName="border-border-subtle" />
+            ]} className="w-full sm:w-44 [&>span]:sr-only" />
             {filtered && <button type="button" onClick={clearFilters} aria-label={t('clearFilter')} title={t('clearFilter')} className="grid size-11 shrink-0 place-items-center rounded-lg text-fg-muted hover:bg-accent-soft hover:text-accent-text"><FilterX size={19} aria-hidden="true" /></button>}
-          </div>
+          </ListToolbar>
             <>
               <div className={`ep-cases-table-wrapper shadow-none ${visibleItems.length > 0 ? 'rounded-b-none border-b-0' : ''}`}>
                 <table className="ep-cases-table">

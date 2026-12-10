@@ -1,8 +1,9 @@
+import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
 import { useQuery } from '@tanstack/react-query'
 import { getUsers } from '@/features/user-management/api/usersApi'
 import { usersKeys } from '@/features/user-management/api/queryKeys'
 import { hasAnyPermission, Permission, useAuthStore } from '@/features/auth'
-import { ArrowRight, FilterX, RefreshCw, Search } from 'lucide-react'
+import { ArrowRight, FilterX, RefreshCw } from 'lucide-react'
 import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useTableSort } from '@/hooks/useTableSort'
@@ -14,7 +15,6 @@ import { Pagination } from '@/components/ui/navigation/pagination'
 import { usePagination } from '@/hooks/usePagination'
 import { cn } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/display/status-badge'
-import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { Toast } from '@/components/ui/feedback/toast'
 import { AdminLayout } from '@/app/layouts/admin/AdminLayout'
@@ -199,44 +199,31 @@ export default function AdminDisputesPage() {
         <OperationsUnavailable area="disputes" />
       ) : (
         <>
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <label className="relative min-w-0 flex-1 basis-72">
-              <span className="sr-only">{t('disputes.filters.search')}</span>
-              <Search
-                size={18}
-                aria-hidden="true"
-                className="text-fg-muted pointer-events-none absolute top-1/2 left-4 -translate-y-1/2"
-              />
-              <input
+          <ListToolbar className="mt-6">
+            <ListSearchInput label={t('disputes.filters.search')} className="min-w-0 flex-1 basis-72"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t('disputes.filters.search')}
-                className="border-border bg-paper text-fg-strong rounded-control focus-visible:border-accent h-11 w-full border pr-4 pl-11 text-sm focus-visible:outline-none"
-              />
-            </label>
-            <CustomSelect
+               />
+            <ListFilter
               label={t('disputes.col.status')}
               value={status}
               onChange={setStatus}
-              floating
               options={statuses.map((value) => ({
                 value,
                 label: t(`disputes.filters.status.${value}`),
               }))}
               className="w-full sm:w-52 [&>span]:sr-only"
-              triggerClassName="!h-11 !w-full"
             />
-            <CustomSelect
+            <ListFilter
               label={t('disputes.filters.deadline')}
               value={sla}
               onChange={setSla}
-              floating
               options={deadlines.map((value) => ({
                 value,
                 label: t(`disputes.filters.sla.${value}`),
               }))}
               className="w-full sm:w-52 [&>span]:sr-only"
-              triggerClassName="!h-11 !w-full"
             />
             {hasFilters && (
               <button
@@ -249,7 +236,7 @@ export default function AdminDisputesPage() {
                 <FilterX size={20} aria-hidden="true" />
               </button>
             )}
-          </div>
+          </ListToolbar>
           {isFetching && !isLoading && (
             <p role="status" className="text-fg-muted mt-3 text-sm">
               {t('disputes.ui.refreshing')}

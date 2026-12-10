@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from '../../lib/pagination.ts'
 import type { CollectionDocument } from './api/knowledgeApi'
 
 /* Các bước của quy trình kho tri thức; bấm một bước để lọc bảng văn bản */
@@ -110,7 +111,7 @@ export const STORE_STATUS: Record<string, string> = {
   ARCHIVED: 'Lưu trữ',
 }
 
-export const DOCUMENT_PAGE_SIZE = 20
+export const DOCUMENT_PAGE_SIZE = DEFAULT_PAGE_SIZE
 
 /** Lifecycle statuses an indexed document can be moved to */
 export const LIFECYCLE_STATUSES = [
@@ -171,3 +172,7 @@ export const docTypeOf = (
     .replace('QD', 'QĐ')
   return NUMBER_KINDS[head] ?? 'Khác'
 }
+
+/** Match the calm canvas and softly outlined panels used by case acceptance. */
+export const KNOWLEDGE_WORKSPACE_CLASS =
+  "bg-desk-2 [&_main]:mx-auto [&_main]:max-w-[1440px] [&_main]:text-sm [&_main_.paper]:rounded-xl [&_main_.paper]:border [&_main_.paper]:border-border-subtle [&_main_.paper]:shadow-none [&_main_h2]:font-sans [&_main_h2]:text-lg [&_main_h2]:leading-snug [&_main_h3]:font-sans"

@@ -10,7 +10,7 @@ import { DemoBanner } from '@/components/ui/feedback/demo-banner'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { TablePager } from '@/components/ui/navigation/table-pager'
 import { sortRows, type TableSort } from '@/lib/table-sort'
-import { paginate } from '@/lib/pagination'
+import { DEFAULT_PAGE_SIZE, paginate } from '@/lib/pagination'
 
 import {
   ArrowDownRight,
@@ -31,7 +31,6 @@ interface Transaction {
   status: TransactionStatus
 }
 
-const PAGE_SIZE = 10
 
 export default function ExpertIncomePage() {
   const display = useExpertPresentation()
@@ -41,6 +40,7 @@ export default function ExpertIncomePage() {
   const { t } = useTranslation('expert')
   const [sort, setSort] = useState<TableSort>({ key: 'date', direction: 'desc' })
   const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
 
   // Demo figures only; real income data is not connected yet
   const transactions = useMemo<Transaction[]>(
@@ -63,7 +63,7 @@ export default function ExpertIncomePage() {
       ),
     [transactions, sort]
   )
-  const paged = paginate(sorted, page, PAGE_SIZE)
+  const paged = paginate(sorted, page, pageSize)
 
   if (!isExpertDemo) {
     return (
@@ -224,6 +224,7 @@ export default function ExpertIncomePage() {
         onPrev={() => setPage((p) => p - 1)}
         onNext={() => setPage((p) => p + 1)}
         onPageChange={(next) => setPage(next - 1)}
+        onPageSizeChange={(size) => {setPageSize(size);setPage(0)}}
       />
     </>
   )

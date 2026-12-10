@@ -595,3 +595,28 @@ export const mockComparisons: Record<string, VersionComparison> = {
     ],
   },
 }
+
+/** Local display samples, never persisted to the knowledge store. */
+export const mockCollectionDocuments: import('./knowledgeApi').CollectionDocument[] = [
+  { knowledgeDocumentId: 'sample-ai-01', documentNumber: '78/2014/TT-BTC', title: '[Mẫu] Hướng dẫn thi hành Luật Thuế thu nhập doanh nghiệp', chunkCount: 312, status: 'INDEXED' },
+  { knowledgeDocumentId: 'sample-ai-02', documentNumber: '132/2020/NĐ-CP', title: '[Mẫu] Quy định quản lý thuế đối với doanh nghiệp có giao dịch liên kết và trách nhiệm kê khai, xác định giá giao dịch liên kết', chunkCount: 186, status: 'INDEXED' },
+  { knowledgeDocumentId: 'sample-ai-03', documentNumber: '96/2015/TT-BTC', title: '[Mẫu] Hướng dẫn về thuế thu nhập doanh nghiệp', chunkCount: 94, status: null },
+  { knowledgeDocumentId: 'sample-ai-04', documentNumber: '38/2019/QH14', title: '[Mẫu] Luật Quản lý thuế', chunkCount: 458, status: 'INDEXED' },
+  { knowledgeDocumentId: 'sample-ai-05', documentNumber: '123/2020/NĐ-CP', title: '[Mẫu] Quy định về hóa đơn, chứng từ', chunkCount: 224, status: null },
+  { knowledgeDocumentId: 'sample-ai-06', documentNumber: '80/2021/TT-BTC', title: '[Mẫu] Hướng dẫn thi hành một số điều của Luật Quản lý thuế và quy định chi tiết một số điều của Nghị định số 126/2020/NĐ-CP', chunkCount: 367, status: 'INDEXED' },
+  { knowledgeDocumentId: 'sample-ai-07', documentNumber: '67/2025/QH15', title: '[Mẫu] Luật Thuế thu nhập doanh nghiệp', chunkCount: 148, status: null },
+  { knowledgeDocumentId: 'sample-ai-08', documentNumber: null, title: '[Mẫu] Tài liệu thu thập chưa có số hiệu văn bản', chunkCount: 23, status: null },
+]
+
+/** Illustrative passages for previewing the detail layout, not legal reference content. */
+export function mockCollectionChunks(documentId: string): import('./knowledgeApi').CollectionChunk[] {
+  if (!mockCollectionDocuments.some((document) => document.knowledgeDocumentId === documentId)) return []
+  return [
+    'Phạm vi điều chỉnh: đoạn minh họa cách hiển thị nội dung được thu thập và chia nhỏ để tra cứu.',
+    'Đối tượng áp dụng: dữ liệu mẫu phục vụ kiểm tra bố cục, không phải nội dung pháp luật chính thức.',
+    'Thông tin kê khai gồm hồ sơ, kỳ kê khai và các tài liệu liên quan. Đoạn này minh họa phần nội dung dài hơn khi đọc chi tiết.',
+    'Ví dụ về nội dung có nhiều dòng:\n1. Chuẩn bị thông tin.\n2. Kiểm tra dữ liệu.\n3. Đối chiếu với tài liệu gốc.',
+    'Đoạn minh họa có phân cấp theo Điều, Khoản và Điểm để kiểm tra nhãn vị trí trong văn bản.',
+    'Thông tin hiệu lực và liên kết với phiên bản trong kho được hiển thị theo dữ liệu của từng văn bản.',
+  ].map((text, index) => ({ chunkIndex: index + 1, article: `Điều ${Math.floor(index / 2) + 1}`, clause: `Khoản ${index % 2 + 1}`, point: index === 4 ? 'Điểm a' : null, textContent: `[Dữ liệu mẫu] ${text}`, effectiveFrom: null, effectiveTo: null, status: 'SAMPLE' }))
+}

@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import {
   useMutation,
   useQueries,
@@ -95,7 +95,12 @@ export function useLiveCase(id: string) {
     queryFn: ({ signal }) => getCaseDispute(id, signal),
     enabled: dto?.status === 'DISPUTED' || dto?.status === 'RESOLVED',
     retry: noRetryOn404,
+    refetchInterval: dto?.status === 'DISPUTED' ? 30_000 : false,
   })
+  useEffect(() => {
+    if (dto?.status === 'RESOLVED' && dispute.data?.status === 'OPEN')
+      void dispute.refetch()
+  }, [dto?.status, dispute.data?.status, dispute.refetch])
   const expert = useQuery({
     ...expertQuery(dto?.expertProfileId ?? ''),
     enabled: Boolean(dto),
@@ -116,6 +121,12 @@ export function useLiveCase(id: string) {
     dto,
     view,
     dispute: dispute.data,
+    disputePending: dispute.isPending,
+    disputeError: dispute.isError,
+    refetchDispute: dispute.refetch,
+    expertName: expert.data?.displayName?.trim(),
+    expertAvatar: expert.data?.avatarUrl ?? undefined,
+    expertPending: expert.isPending,
     isPending: detail.isPending,
     isFetching: detail.isFetching,
     notFound: detail.error instanceof ApiError && detail.error.status === 404,

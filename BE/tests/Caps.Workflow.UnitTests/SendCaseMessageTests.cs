@@ -14,6 +14,31 @@ public sealed class SendCaseMessageTests
     private static readonly Guid ExpertProfile = Guid.NewGuid();
 
     [Fact]
+    public async Task Chat_activity_access_returns_only_the_other_participant()
+    {
+        var reviewCase = InReview();
+        var access = new GetCaseChatAccessHandler(new FakeCases(reviewCase));
+        Assert.Equal(Expert, await access.HandleAsync(new(Client, reviewCase.Id), default));
+        Assert.Equal(Client, await access.HandleAsync(new(Expert, reviewCase.Id), default));
+        await Assert.ThrowsAsync<Caps.Common.Domain.AppException>(() =>
+            access.HandleAsync(new(Guid.NewGuid(), reviewCase.Id), default)
+        );
+    }
+
+    [Fact]
+    public async Task Chat_activity_rejects_closed_and_missing_cases()
+    {
+        var reviewCase = Completed();
+        var access = new GetCaseChatAccessHandler(new FakeCases(reviewCase));
+        await Assert.ThrowsAsync<Caps.Common.Domain.AppException>(() =>
+            access.HandleAsync(new(Client, reviewCase.Id), default)
+        );
+        await Assert.ThrowsAsync<Caps.Common.Domain.AppException>(() =>
+            access.HandleAsync(new(Client, Guid.NewGuid()), default)
+        );
+    }
+
+    [Fact]
     public async Task A_saved_message_is_pushed_to_both_parties()
     {
         var reviewCase = InReview();

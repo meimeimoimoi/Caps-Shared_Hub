@@ -14,7 +14,7 @@ const inputCls =
   'border-border-control bg-paper text-fg-strong h-10 w-full rounded-lg border px-3 text-sm font-normal focus-visible:border-accent focus-visible:outline-none! aria-invalid:border-danger'
 
 /* Name and phone of the signed-in account (every role uses the same API). The email stays read-only. */
-export function AccountProfileForm() {
+export function AccountProfileForm({ client = false }: { client?: boolean }) {
   const { t } = useTranslation('auth')
   const user = useAuthStore((s) => s.user)
   const updateUser = useAuthStore((s) => s.updateUser)
@@ -28,6 +28,7 @@ export function AccountProfileForm() {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (saving) return
     // The phone is optional for an account; when given it must be a valid Vietnamese number
     const normalized = phone.trim() ? normalizeVietnamPhone(phone) : null
     const next = {
@@ -63,7 +64,7 @@ export function AccountProfileForm() {
       className="mt-5 grid items-start gap-4 sm:grid-cols-2"
     >
       <FormField
-        className="mb-0! [&>div:first-child]:min-h-7"
+        className={cn('mb-0! [&>div:first-child]:min-h-7', client && "[&_label>span]:after:ml-1 [&_label>span]:after:text-danger [&_label>span]:after:content-['*']")}
         htmlFor="account-name"
         label={t('accountSettings.fullName')}
         error={errors.name}
@@ -72,6 +73,8 @@ export function AccountProfileForm() {
         <input
           disabled={saving}
           id="account-name"
+          required
+          aria-describedby={errors.name ? 'account-name-error' : undefined}
           value={name}
           maxLength={128}
           autoComplete="name"
@@ -92,6 +95,7 @@ export function AccountProfileForm() {
           disabled={saving}
           id="account-phone"
           type="tel"
+          aria-describedby={errors.phone ? 'account-phone-error' : undefined}
           value={phone}
           maxLength={32}
           autoComplete="tel"
@@ -101,7 +105,7 @@ export function AccountProfileForm() {
         />
       </FormField>
       {/* Actions sit at the right edge of every account card */}
-      <div className="flex flex-wrap items-center justify-end gap-3 sm:col-span-2">
+      <div className={cn("flex flex-wrap items-center justify-end gap-3 sm:col-span-2", client && "border-border-subtle mt-2 border-t pt-4")}>
         <span
           role="status"
           className={cn(
@@ -119,7 +123,7 @@ export function AccountProfileForm() {
           type="submit"
           disabled={saving}
           aria-busy={saving}
-          className="btn btn-press btn-primary !h-10 min-w-36 !px-4 !text-sm"
+          className={cn("btn btn-press btn-primary !h-10 min-w-36 !px-4 !text-sm", client && "min-w-44 max-sm:w-full")}
         >
           {saving ? (
             <LoaderCircle
@@ -130,7 +134,7 @@ export function AccountProfileForm() {
           ) : (
             <Save size={16} aria-hidden="true" />
           )}
-          {saving ? t('accountProfile.saving') : t('accountProfile.save')}
+          {saving && !client ? t('accountProfile.saving') : t('accountProfile.save')}
         </button>
       </div>
     </form>

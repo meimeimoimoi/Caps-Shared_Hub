@@ -76,11 +76,17 @@ export function DocumentsTable({
     preset: 'fade',
     replayKey: rows.map((row) => row.id).join(','),
   })
-  if (!loading && rows.length === 0) {
+  if (!queueView && !loading && rows.length === 0) {
     return <section className="paper mt-4 p-4 text-center">{empty}</section>
   }
   return (
-    <section className="paper mt-4 overflow-x-auto">
+    <section
+      className={
+        queueView
+          ? 'border-border-subtle bg-paper mt-5 overflow-x-auto rounded-xl border'
+          : 'paper mt-4 overflow-x-auto'
+      }
+    >
       {caption !== false && (
         <div className="text-fg-muted flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
           {caption ?? (
@@ -96,44 +102,98 @@ export function DocumentsTable({
       <table
         className={
           queueView
-            ? 'w-full min-w-256 table-fixed text-sm'
+            ? `w-full ${showStage ? 'min-w-[75rem]' : 'min-w-[66rem]'} table-fixed text-[13px]`
             : 'w-full min-w-200 text-sm'
         }
       >
         {queueView && (
           <colgroup>
             <col />
-            {showStage && <col className="w-44" />}
-            <col className="w-22" />
+            {showStage && <col className="w-36" />}
+            <col className="w-32" />
+            <col className="w-44" />
             <col className="w-36" />
-            <col className="w-28" />
-            <col className="w-28" />
+            <col className="w-36" />
             <col className={onApprove ? 'w-64' : onDelete ? 'w-56' : 'w-44'} />
           </colgroup>
         )}
         <thead className="bg-sunken text-fg-muted">
           <tr
-            className={`[&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold ${queueView ? '[&>th]:whitespace-nowrap' : ''}`}
+            className={`[&>th]:px-3 [&>th]:py-3 [&>th]:font-semibold ${queueView ? '[&>th]:whitespace-nowrap' : ''}`}
           >
-            {!queueView && <SortableTh column="number" sort={sort} onSort={onSort} className="text-left">Số hiệu</SortableTh>}
-            <SortableTh column="title" sort={sort} onSort={onSort} className="text-left">Văn bản</SortableTh>
-            {showStage && <SortableTh column="status" sort={sort} onSort={onSort} className="text-left">Trạng thái</SortableTh>}
-            <SortableTh column="version" sort={sort} onSort={onSort} className="text-left">Phiên bản</SortableTh>
-            <SortableTh column="warnings" sort={sort} onSort={onSort} className="text-left">Cảnh báo bóc tách</SortableTh>
-            <SortableTh column="effectiveAt" sort={sort} onSort={onSort} className="text-right">Ngày hiệu lực</SortableTh>
-            <SortableTh column="queuedAt" sort={sort} onSort={onSort} className="text-right">Vào hàng đợi</SortableTh>
-            <th
-              className={
-                queueView
-                  ? 'bg-sunken sticky right-0 z-10 text-right'
-                  : 'text-right'
-              }
+            {!queueView && (
+              <SortableTh
+                column="number"
+                sort={sort}
+                onSort={onSort}
+                className="text-left"
+              >
+                Số hiệu
+              </SortableTh>
+            )}
+            <SortableTh
+              column="title"
+              sort={sort}
+              onSort={onSort}
+              className="text-left"
             >
+              Văn bản
+            </SortableTh>
+            {showStage && (
+              <SortableTh
+                column="status"
+                sort={sort}
+                onSort={onSort}
+                className="text-left"
+              >
+                Trạng thái
+              </SortableTh>
+            )}
+            <SortableTh
+              column="version"
+              sort={sort}
+              onSort={onSort}
+              className="text-left"
+            >
+              Phiên bản
+            </SortableTh>
+            <SortableTh
+              column="warnings"
+              sort={sort}
+              onSort={onSort}
+              className="text-left"
+            >
+              Cảnh báo bóc tách
+            </SortableTh>
+            <SortableTh
+              column="effectiveAt"
+              sort={sort}
+              onSort={onSort}
+              className="text-right"
+            >
+              Ngày hiệu lực
+            </SortableTh>
+            <SortableTh
+              column="queuedAt"
+              sort={sort}
+              onSort={onSort}
+              className="text-right"
+            >
+              Vào hàng đợi
+            </SortableTh>
+            <th className={queueView ? 'bg-sunken text-right' : 'text-right'}>
               Thao tác
             </th>
           </tr>
         </thead>
         <tbody ref={motion}>
+          {queueView && !loading && rows.length === 0 && (
+            <tr className="border-border-subtle border-t">
+              <td colSpan={showStage ? 7 : 6} className="px-4 py-6 text-center">
+                {empty}
+              </td>
+            </tr>
+          )}
           {rows.map((d) => (
             <tr
               key={d.id}
@@ -161,34 +221,36 @@ export function DocumentsTable({
                   )}
                 </td>
               )}
-              <td className={queueView ? 'break-words' : undefined}>
-                <div className="text-fg-strong leading-relaxed font-semibold">
+              <td className="min-w-0">
+                <div title={d.title} className="text-fg-strong truncate leading-relaxed font-semibold">
                   {d.title}
                 </div>
                 {queueView && (
-                  <div className="mt-1">
+                  <div className="mt-1 min-w-0">
                     {onOpen ? (
                       <button
                         type="button"
                         onClick={() => onOpen(d)}
-                        className={`${linkCls} text-left`}
+                        title={d.number}
+                        className={`${linkCls} block w-full truncate text-left`}
                       >
                         {d.number}
                       </button>
                     ) : (
-                      <Link to={linkTo(d)} className={linkCls}>
+                      <Link to={linkTo(d)} title={d.number} className={`${linkCls} block truncate`}>
                         {d.number}
                       </Link>
                     )}
                   </div>
                 )}
-                <div className="text-fg-muted mt-1">
+                {!queueView && <div className="text-fg-muted mt-1">
                   {d.docType} · {SOURCE_LABEL[d.source]}
-                </div>
+                </div>}
               </td>
               {showStage && (
                 <td className={queueView ? undefined : 'whitespace-nowrap'}>
                   <StatusBadge
+                    showIndicator={false}
                     status={documentStatus(d)}
                     className="text-xs whitespace-nowrap [&>span]:shrink-0"
                   />
@@ -221,9 +283,7 @@ export function DocumentsTable({
               <td className="num text-right whitespace-nowrap">
                 {formatDate(d.queuedAt)}
               </td>
-              <td
-                className={`text-right whitespace-nowrap ${queueView ? 'bg-paper sticky right-0 z-10 transition-colors group-focus-within:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))] group-hover:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))]' : ''}`}
-              >
+              <td className="text-right whitespace-nowrap">
                 {/* Keep review actions explicit and available from each row. */}
                 {onApprove &&
                 linkTo === queueLink &&
@@ -236,9 +296,9 @@ export function DocumentsTable({
                       setApproving(d.id)
                       onApprove(d).finally(() => setApproving(null))
                     }}
-                    className="btn btn-press bg-success text-paper"
+                    className="text-accent-text hover:bg-accent-soft focus-visible:outline-accent rounded-lg inline-flex min-h-10 shrink-0 items-center justify-center gap-2 px-3 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
                   >
-                    <CheckCheck size={16} aria-hidden="true" />
+                    <CheckCheck size={16} aria-hidden="true" className="shrink-0" />
                     {approving === d.id
                       ? 'Đang duyệt…'
                       : 'Duyệt và lập chỉ mục'}

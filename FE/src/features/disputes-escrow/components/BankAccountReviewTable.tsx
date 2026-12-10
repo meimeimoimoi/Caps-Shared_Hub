@@ -1,3 +1,4 @@
+import { ListSearchInput, ListFilter } from '@/components/ui/forms/list-toolbar'
 import { useCallback, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useTranslation } from 'react-i18next'
@@ -7,8 +8,7 @@ import {
   FilterX,
   LoaderCircle,
   RefreshCw,
-  Search,
-} from 'lucide-react'
+  } from 'lucide-react'
 import { foldVietnamese, formatDateTime } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
@@ -16,10 +16,8 @@ import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Modal } from '@/components/ui/feedback/modal'
 import { Toast } from '@/components/ui/feedback/toast'
 import { type ToastContent } from '@/components/ui/feedback/toast-content'
-import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { Pagination } from '@/components/ui/navigation/pagination'
 import {
-  BANK_REVIEW_PAGE_SIZE,
   type BankAccountOwner,
   type BankReviewStatus,
   type ReviewBankAccount,
@@ -113,28 +111,17 @@ export function BankAccountReviewTable({
     <section className="mt-6 min-w-0" aria-label={t(`${copy}.title`)}>
       {!asPage && <h2 className="text-h2 mb-5">{t(`${copy}.title`)}</h2>}
       <div className="mb-5 grid items-center gap-3 sm:grid-cols-[minmax(0,1fr)_240px_auto]">
-        <label className="border-border-control bg-paper rounded-control focus-within:border-accent flex h-11 min-w-0 items-center gap-3 border px-4">
-          <Search
-            size={19}
-            className="text-fg-muted shrink-0"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
+        <ListSearchInput className="min-w-0"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             aria-label={t('bankReview.ui.search')}
             placeholder={t('bankReview.ui.search')}
-            className="text-fg-strong placeholder:text-fg-muted w-full min-w-0 bg-transparent text-sm outline-none"
-          />
-        </label>
-        <CustomSelect
+           />
+        <ListFilter
           value={review.status ?? ''}
           onChange={(v) => review.setStatus(v || null)}
           label={t('bankReview.filter')}
-          floating
           className="[&>span]:sr-only"
-          triggerClassName="!h-11 !min-h-11"
           options={[
             { value: '', label: t('bankReview.all') },
             ...STATUSES.map((value) => ({
@@ -275,16 +262,17 @@ export function BankAccountReviewTable({
             </tbody>
           </table>
         </div>
-        {total > BANK_REVIEW_PAGE_SIZE && (
+        {total > 0 && (
           <div className="border-border-subtle border-t p-4">
             <Pagination
               page={review.page}
-              pageSize={BANK_REVIEW_PAGE_SIZE}
+              pageSize={review.pageSize}
               total={total}
               onPageChange={(page) => {
                 setQuery('')
                 review.setPage(page)
               }}
+              onPageSizeChange={(size) => {setQuery('');review.setPageSize(size)}}
               label={t(`${copy}.title`)}
             />
           </div>

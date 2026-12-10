@@ -1,12 +1,12 @@
+import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
 import { useCallback, useState } from 'react'
 import { useQueryClient, useIsFetching } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ArrowRight, Download, FilterX, RefreshCw, Search } from 'lucide-react'
+import { ArrowRight, Download, FilterX, RefreshCw, } from 'lucide-react'
 import { ESCROW_STATUS } from '@/lib/constants'
 import { formatVnd } from '@/lib/format-money'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
-import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { Toast } from '@/components/ui/feedback/toast'
 import {
   errorToast,
@@ -236,22 +236,13 @@ export default function AdminEscrowPage() {
               ))}
             </dl>
           )}
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <label className="relative min-w-0 flex-1 basis-72">
-              <span className="sr-only">{t('escrow.searchLabel')}</span>
-              <Search
-                size={18}
-                className="text-fg-muted pointer-events-none absolute top-1/2 left-4 -translate-y-1/2"
-                aria-hidden="true"
-              />
-              <input
+          <ListToolbar className="mt-6">
+            <ListSearchInput label={t('escrow.searchLabel')} className="min-w-0 flex-1 basis-72"
                 value={escrows.query}
                 onChange={(e) => escrows.setQuery(e.target.value)}
                 placeholder={t('escrow.searchLabel')}
-                className="border-border bg-paper text-fg-strong rounded-control focus-visible:border-accent h-11 w-full border pr-4 pl-11 text-sm focus-visible:outline-none"
-              />
-            </label>
-            <CustomSelect
+               />
+            <ListFilter
               label={t('payouts.filter')}
               value={escrows.status}
               onChange={(value) =>
@@ -264,9 +255,7 @@ export default function AdminEscrowPage() {
                   label: t(`escrow.status.${value as Escrow['status']}`),
                 })),
               ]}
-              floating
               className="w-full sm:w-56 [&>span]:sr-only"
-              triggerClassName="!h-11 !w-full"
             />
             {filtered && (
               <button
@@ -279,7 +268,7 @@ export default function AdminEscrowPage() {
                 <FilterX size={20} aria-hidden="true" />
               </button>
             )}
-          </div>
+          </ListToolbar>
           {escrows.isFetching && !escrows.isLoading && (
             <p role="status" className="text-fg-muted mt-3 text-sm">
               {t('payouts.ui.refreshing')}

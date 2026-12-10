@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
-import { LogOut } from 'lucide-react'
+import { LogOut, ShieldCheck, UserRound } from 'lucide-react'
 import { useTheme } from '@/hooks/useTheme'
 import type { ThemePreference } from '@/lib/theme'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
@@ -51,6 +51,7 @@ export function AccountSettings({ role }: { role: AccountRole }) {
 
   // Clients change language and sign out from the header menu, so their page keeps only profile and password
   const sideCards = role !== 'client'
+  const client = role === 'client'
   const knowledge = role === 'knowledge'
   const isAdmin = role === 'admin'
   const cardClass = isAdmin
@@ -64,7 +65,8 @@ export function AccountSettings({ role }: { role: AccountRole }) {
     // Without side cards the title and cards share one narrow column, so they line up
     <div
       className={cn(
-        isAdmin ? 'min-w-0' : sideCards ? 'mx-auto max-w-6xl' : 'mx-auto max-w-3xl',
+        isAdmin ? 'min-w-0' : sideCards ? 'mx-auto max-w-6xl' : 'w-full min-w-0',
+        client && '[&_input]:h-12 [&_input]:border-border-subtle [&_input:focus]:border-accent [&_input:focus]:outline-none [&_input:focus-visible]:ring-2 [&_input:focus-visible]:ring-accent/20 [&_button.btn]:min-h-11',
         knowledge &&
           '[&_input]:border-border-subtle [&_input:focus]:border-fg-muted [&_input:focus-visible]:border-fg-muted [&_button[role=combobox]]:border-border-subtle w-full max-w-none [&_button.btn]:min-h-11 [&_input]:h-12'
       )}
@@ -76,7 +78,7 @@ export function AccountSettings({ role }: { role: AccountRole }) {
               ? 'text-h1 text-fg-strong'
               : knowledge
               ? 'text-h1'
-              : 'text-fg-strong font-sans text-2xl font-semibold tracking-tight'
+              : client ? 'text-fg-strong font-sans text-3xl font-semibold tracking-tight' : 'text-fg-strong font-sans text-2xl font-semibold tracking-tight'
           }
         >
           {t('accountSettings.title')}
@@ -97,14 +99,16 @@ export function AccountSettings({ role }: { role: AccountRole }) {
             : ''
         }
       >
-        <div className="min-w-0 space-y-5">
+        <div className={client ? "grid min-w-0 gap-5 xl:grid-cols-2 xl:items-start" : "min-w-0 space-y-5"}>
           <section className={cardClass} aria-labelledby="account-profile">
-            <h2 id="account-profile" className={titleClass}>
-              {t('accountSettings.profile')}
-            </h2>
+            <div className="flex items-center gap-3">
+              {client && <span className="bg-accent-soft text-accent-text grid size-10 shrink-0 place-items-center rounded-xl"><UserRound size={20} aria-hidden="true" /></span>}
+              <h2 id="account-profile" className={titleClass}>{t('accountSettings.profile')}</h2>
+            </div>
             {/* Who the account is, next to its picture: name, email and role on one block */}
             <div className="border-border-subtle mt-4 border-b pb-5">
               <AvatarUploader
+                client={client}
                 name={account.name}
                 avatarUrl={account.avatarUrl}
                 onChange={account.saveAvatar}
@@ -119,7 +123,7 @@ export function AccountSettings({ role }: { role: AccountRole }) {
                     {t('accountSettings.readOnlyBody')}
                   </HelpTip>
                 </div>
-                <span className="bg-accent-soft text-accent-text mt-1.5 inline-flex rounded-control px-2.5 py-0.5 text-xs font-semibold">
+                <span className="bg-accent-soft text-accent-text mt-1.5 inline-flex whitespace-nowrap rounded-control px-2.5 py-0.5 text-xs font-semibold">
                   {t(ROLE_LABEL[role])}
                 </span>
               </AvatarUploader>
@@ -132,12 +136,13 @@ export function AccountSettings({ role }: { role: AccountRole }) {
                 </span>
               </Row>
             ) : (
-              <AccountProfileForm />
+              <AccountProfileForm client={client} />
             )}
           </section>
 
           <section className={cardClass} aria-labelledby="account-security">
             <div className="flex items-center gap-2">
+              {client && <span className="bg-accent-soft text-accent-text grid size-10 shrink-0 place-items-center rounded-xl"><ShieldCheck size={20} aria-hidden="true" /></span>}
               <h2 id="account-security" className={titleClass}>
                 {t('changePassword.title')}
               </h2>
@@ -145,7 +150,7 @@ export function AccountSettings({ role }: { role: AccountRole }) {
                 {t('changePassword.description')}
               </HelpTip>
             </div>
-            <ChangePasswordForm />
+            <ChangePasswordForm client={client} />
           </section>
         </div>
 

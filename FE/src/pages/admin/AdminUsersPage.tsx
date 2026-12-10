@@ -1,12 +1,12 @@
+import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useCallback, useState } from 'react'
-import { Search, FilterX, ArrowRight, RefreshCw } from 'lucide-react'
+import { FilterX, ArrowRight, RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
 import { Toast } from '@/components/ui/feedback/toast'
-import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { TablePager } from '@/components/ui/navigation/table-pager'
 import { AdminLayout } from '@/app/layouts/admin/AdminLayout'
 import { useAdminNav } from '@/app/layouts/admin/useAdminNav'
@@ -81,28 +81,17 @@ export default function AdminUsersPage() {
         <OperationsUnavailable area="users" />
       ) : (
         <>
-          <div className="mt-6 mb-5 flex flex-wrap items-center gap-3">
-            <label className="relative min-w-56 flex-1">
-              <span className="sr-only">{t('listUi.searchUser')}</span>
-              <Search
-                size={18}
-                aria-hidden="true"
-                className="text-fg-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
-              />
-              <input
-                type="search"
+          <ListToolbar className="mt-6 mb-5">
+            <ListSearchInput label={t('listUi.searchUser')} className="min-w-56 flex-1"
                 value={users.query}
                 onChange={(event) => users.setQuery(event.target.value)}
                 placeholder={t('listUi.searchUser')}
-                className="ui-search-input ui-list-search border-border-subtle focus:border-fg-muted bg-paper rounded-control h-11 w-full border pr-3 pl-10 text-sm outline-none"
-              />
-            </label>
-            <CustomSelect
+               />
+            <ListFilter
               label={t('users.role.label')}
               value={users.role}
               onChange={users.setRole}
               className={filterClassName}
-              floating
               options={[
                 { value: ALL, label: t('users.role.all') },
                 ...USER_ROLES.map((value) => ({
@@ -111,12 +100,11 @@ export default function AdminUsersPage() {
                 })),
               ]}
             />
-            <CustomSelect
+            <ListFilter
               label={t('users.status.label')}
               value={users.status}
               onChange={users.setStatus}
               className={filterClassName}
-              floating
               options={[
                 { value: ALL, label: t('users.status.all') },
                 ...(Object.keys(USER_STATUS) as ManagedUser['status'][]).map(
@@ -135,7 +123,7 @@ export default function AdminUsersPage() {
                 <FilterX size={19} aria-hidden="true" />
               </button>
             )}
-          </div>
+          </ListToolbar>
           {(users.isFetching || (users.error && paged.rows.length > 0)) && (
             <div
               role="status"

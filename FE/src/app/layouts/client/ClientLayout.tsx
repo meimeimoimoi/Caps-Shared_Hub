@@ -48,7 +48,7 @@ export function ClientLayout() {
   const closeDrawer = () => drawer.current?.close()
 
   return (
-    <div className="bg-desk-2 text-fg min-h-svh">
+    <div className="client-portal bg-desk-2 text-fg min-h-svh">
       <aside
         className={`sidebar-rail bg-sidebar fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-black py-6 md:flex ${expanded ? 'w-60 px-4' : 'w-20 px-3'}`}
       >

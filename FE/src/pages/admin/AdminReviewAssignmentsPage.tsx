@@ -1,3 +1,5 @@
+import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/lib/pagination'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useSortState } from '@/hooks/useTableSort'
 import { useCallback, useState } from 'react'
@@ -8,12 +10,11 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { Search, FilterX, RefreshCw, ArrowRight } from 'lucide-react'
+import { FilterX, RefreshCw, ArrowRight } from 'lucide-react'
 import { ApiError } from '@/lib/api-client'
 import { APPLICATION_STATUS, QUALIFICATION_STATUS } from '@/lib/constants'
 import { AdminLayout } from '@/app/layouts/admin/AdminLayout'
 import { useAdminNav } from '@/app/layouts/admin/useAdminNav'
-import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { Toast } from '@/components/ui/feedback/toast'
 import {
   errorToast,
@@ -80,7 +81,7 @@ export default function AdminReviewAssignmentsPage() {
   const sorting = useSortState({ key: 'queue', direction: 'asc' })
   const [gate, setGate] = useState<GateFilter>('ALL')
   const [claim, setClaim] = useState<ClaimFilter>('ALL')
-  const [paging, setPaging] = useState({ key: '', page: 1, pageSize: 10 })
+  const [paging, setPaging] = useState({ key: '', page: 1, pageSize: DEFAULT_PAGE_SIZE })
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search, 300)
   const filterKey = JSON.stringify([
@@ -175,23 +176,13 @@ export default function AdminReviewAssignmentsPage() {
         }
       />
 
-      <div className="mt-6 mb-5 flex flex-wrap items-center gap-3">
-        <label className="relative min-w-56 flex-1">
-          <span className="sr-only">{t('admin:assignments.searchLabel')}</span>
-          <Search
-            size={18}
-            aria-hidden="true"
-            className="text-fg-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
-          />
-          <input
-            type="search"
+      <ListToolbar className="mt-6 mb-5">
+        <ListSearchInput label={t('admin:assignments.searchLabel')} className="min-w-56 flex-1"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder={t('admin:assignments.searchLabel')}
-            className="ui-search-input ui-list-search bg-paper border-border-subtle focus:border-fg-muted rounded-control h-11 w-full border pr-3 pl-10 text-sm outline-none"
-          />
-        </label>
-        <CustomSelect
+           />
+        <ListFilter
           label={t('admin:assignments.gateFilter')}
           value={gate}
           options={(Object.keys(GATES) as GateFilter[]).map((value) => ({
@@ -200,10 +191,8 @@ export default function AdminReviewAssignmentsPage() {
           }))}
           onChange={(value) => setGate(value as GateFilter)}
           className="w-full sm:w-52 [&>span]:sr-only"
-          floating
-          triggerClassName="border-border-subtle"
         />
-        <CustomSelect
+        <ListFilter
           label={t('admin:assignments.claimFilter')}
           value={claim}
           options={CLAIMS.map((value) => ({
@@ -212,8 +201,6 @@ export default function AdminReviewAssignmentsPage() {
           }))}
           onChange={(value) => setClaim(value as ClaimFilter)}
           className="w-full sm:w-52 [&>span]:sr-only"
-          floating
-          triggerClassName="border-border-subtle"
         />
         {filtered && (
           <button
@@ -226,7 +213,7 @@ export default function AdminReviewAssignmentsPage() {
             <FilterX size={19} aria-hidden="true" />
           </button>
         )}
-      </div>
+      </ListToolbar>
       {list.isFetching && (
         <p
           role="status"
@@ -423,7 +410,7 @@ export default function AdminReviewAssignmentsPage() {
             onPageSizeChange={(size) =>
               setPaging({ key: filterKey, page: 1, pageSize: size })
             }
-            pageSizeOptions={[10, 20, 50]}
+            pageSizeOptions={PAGE_SIZE_OPTIONS}
             label={t('admin:assignments.pagination')}
           />
         </div>

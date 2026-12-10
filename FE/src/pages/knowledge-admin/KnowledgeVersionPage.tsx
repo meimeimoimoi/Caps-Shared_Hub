@@ -1,8 +1,9 @@
+import { KNOWLEDGE_WORKSPACE_CLASS } from '../../features/knowledgeAdmin-review-approval/constants'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Info } from 'lucide-react'
+import { ArrowLeft, Info } from 'lucide-react'
 import { formatDateTime } from '@/lib/utils'
 import { RAIL_DOCUMENT } from '@/lib/constants'
 import { ToolHeader } from '@/components/ui/layout/tool-header'
@@ -34,7 +35,7 @@ export default function KnowledgeVersionPage() {
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  // Xong thì về hàng đợi; toast hiện ở đó qua location.state
+  // Return to the queue with a navigation toast after success.
   const run = (action: Promise<unknown>, toast: string) => {
     setBusy(true)
     setActionError(null)
@@ -48,7 +49,12 @@ export default function KnowledgeVersionPage() {
 
   if (!c) {
     return (
-      <KnowledgeLayout {...nav} section="queue" breadcrumb={queueLink}>
+      <KnowledgeLayout
+        className={KNOWLEDGE_WORKSPACE_CLASS}
+        {...nav}
+        section="queue"
+        breadcrumb={queueLink}
+      >
         {isLoading ? (
           <p role="status">{t('common:loading')}</p>
         ) : (
@@ -77,6 +83,7 @@ export default function KnowledgeVersionPage() {
 
   return (
     <KnowledgeLayout
+      className={KNOWLEDGE_WORKSPACE_CLASS}
       {...nav}
       section="queue"
       breadcrumb={
@@ -88,13 +95,21 @@ export default function KnowledgeVersionPage() {
         </>
       }
     >
-      <ToolHeader
-        code={c.number}
-        subtitle={`${c.title} · phiên bản ${c.version}`}
-        rail={{ steps: RAIL_DOCUMENT, current: 1 }}
-      />
+      <Link
+        to="/knowledge/queue"
+        className="text-fg-muted hover:text-fg-strong mb-3 inline-flex min-h-11 items-center gap-2 text-sm no-underline"
+      >
+        <ArrowLeft size={16} aria-hidden="true" /> Về hàng đợi duyệt
+      </Link>
+      <div className="[&_h1]:font-sans [&_h1]:text-2xl sm:[&_h1]:text-3xl">
+        <ToolHeader
+          code={c.number}
+          subtitle={`${c.title} · phiên bản ${c.version}`}
+          rail={{ steps: RAIL_DOCUMENT, current: 1 }}
+        />
+      </div>
 
-      <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
+      <div className="border-border-subtle bg-paper rounded-surface mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 border p-4 text-sm">
         <span>
           <span className="num">{count('MODIFIED')}</span> Điều sửa
         </span>
@@ -108,12 +123,12 @@ export default function KnowledgeVersionPage() {
           Thu thập {c.collectedBy === 'AUTO' ? 'tự động' : 'thủ công'}{' '}
           <span className="num">{formatDateTime(c.collectedAt)}</span>
         </span>
-        <div className="ml-auto flex gap-2">
+        <div className="flex w-full flex-wrap gap-2 2xl:ml-auto 2xl:w-auto">
           <button
             type="button"
             disabled={busy}
             onClick={() => setRejecting(true)}
-            className="btn btn-press bg-danger text-paper"
+            className="btn btn-press border-danger/20 text-danger hover:bg-danger-soft border bg-transparent"
           >
             Từ chối phiên bản {c.version}
           </button>
@@ -138,7 +153,7 @@ export default function KnowledgeVersionPage() {
         </p>
       )}
 
-      <div className="bg-sunken rounded-surface mt-6 flex gap-2 p-3 text-sm">
+      <div className="border-border-subtle bg-paper rounded-surface mt-4 flex gap-3 border p-4 text-sm">
         <Info size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
         <div>
           <p className="text-fg-strong font-semibold">

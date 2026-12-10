@@ -132,6 +132,8 @@ export interface ReviewCase {
     decideBy?: string
     /** Evidence closes then, unless the admin extended */
     statementDueBy?: string
+    expertStatement?: string | null
+    expertStatementAt?: string | null
     extended?: boolean
     decision?: {
       outcome: Extract<SettlementRule, `RESOLVE_${string}`>

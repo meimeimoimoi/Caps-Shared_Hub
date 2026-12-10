@@ -8,6 +8,7 @@ interface ArticleContentProps {
   article: ReviewArticle
   /** Render editable text for each unit. */
   editing?: boolean
+  disabled?: boolean
   edits?: Record<string, string>
   onEdit?: (unitId: string, text: string) => void
   /** Omit for read-only content without review actions. */
@@ -18,12 +19,15 @@ interface ArticleContentProps {
 export function ArticleContent({
   article,
   editing = false,
+  disabled = false,
   edits = {},
   onEdit,
   onMarkReviewed,
 }: ArticleContentProps) {
   return (
-    <div className="space-y-5">
+    <div
+      className={onMarkReviewed ? 'divide-border-subtle divide-y' : 'space-y-4'}
+    >
       {/* A one-line article has no clauses: the parser keeps its whole text in the title */}
       {article.units.length === 0 && (
         <p className="text-base">{article.title}</p>
@@ -33,7 +37,7 @@ export function ArticleContent({
           key={u.id}
           className={cn(
             onMarkReviewed
-              ? 'border-border-subtle rounded-control border p-4'
+              ? 'py-5 first:pt-3 last:pb-0'
               : u.status === 'AUTO'
                 ? 'para-ai'
                 : u.status === 'WARNING'
@@ -53,22 +57,24 @@ export function ArticleContent({
                       ? 'warning'
                       : 'info',
               }}
+              showIndicator={u.status !== 'REVIEWED'}
               className="text-xs"
             />
           </div>
           {editing ? (
             <textarea
               aria-label={`Nội dung ${u.label}`}
-              rows={u.heading ? 2 : 3}
+              rows={2}
+              disabled={disabled}
               value={edits[u.id] ?? u.text}
               onChange={(e) => onEdit?.(u.id, e.target.value)}
-              className="border-border-subtle rounded-control bg-paper focus:border-accent focus-visible:ring-accent/20 mt-3 w-full resize-y border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+              className="border-border bg-sunken/40 focus:border-accent focus:bg-paper focus-visible:ring-accent/15 mt-3 block [field-sizing:content] min-h-24 w-full resize-y rounded-lg border px-4 py-3 text-sm leading-relaxed transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
             />
           ) : (
             <p
               className={cn(
-                'mt-3 leading-relaxed break-words',
-                u.heading ? 'text-fg-strong text-lg font-semibold' : 'text-base'
+                'mt-2 max-w-prose leading-[1.85] break-words',
+                u.heading ? 'text-fg-strong text-base font-semibold' : 'text-sm'
               )}
             >
               {u.text}

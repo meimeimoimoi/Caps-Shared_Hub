@@ -1,3 +1,4 @@
+import { ListSearchInput, ListFilter } from '@/components/ui/forms/list-toolbar'
 import {
   useCallback,
   useDeferredValue,
@@ -9,13 +10,12 @@ import {
 } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Award, Info, RotateCw, Search, SearchX, Star } from 'lucide-react'
+import { Award, Info, RotateCw, SearchX, Star } from 'lucide-react'
 import { useFormatters } from '@/hooks/useFormatters'
-import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { isExpertDemo } from '@/lib/expert-data-source'
 import { foldVietnamese } from '@/lib/utils'
-import { paginate } from '@/lib/pagination'
+import { DEFAULT_PAGE_SIZE, paginate } from '@/lib/pagination'
 import { Pagination } from '@/components/ui/navigation/pagination'
 import { MarketplaceFrame } from '@/features/marketplace/components/MarketplaceFrame'
 import {
@@ -47,7 +47,6 @@ const FEE_LIMITS = [1_000_000, 2_000_000, 5_000_000] as const
 // Years are kept as approved at Gate 1, so this filters on verified experience
 const YEAR_MINS = [3, 5, 10] as const
 const EMPTY: MarketplaceData = { services: [], experts: [] }
-const PAGE_SIZE = 10
 
 function ExpertRow({
   listing: { expert: e, offer },
@@ -335,10 +334,11 @@ export default function MarketplacePage() {
       : []),
   ]
   // The page lives in the URL, so "back to the marketplace" from a profile lands on the same page
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const pageParam = Number(params.get('page') ?? 1) - 1
   const paged = useMemo(
-    () => paginate(shown, pageParam, PAGE_SIZE),
-    [shown, pageParam]
+    () => paginate(shown, pageParam, pageSize),
+    [shown, pageParam, pageSize]
   )
   const goToPage = (page: number) => {
     setFilters({ page: page > 1 ? String(page) : '' })
@@ -462,29 +462,22 @@ export default function MarketplacePage() {
       <main className="mk-work" id="mk-results" tabIndex={-1}>
         <div className="wrap">
           <form
-            className="mk-tools"
+            className="mk-tools border-0! bg-transparent! p-0! shadow-none!"
             role="search"
             aria-label={t('filters.label')}
             onSubmit={(event) => event.preventDefault()}
           >
-            <label className="mk-search">
-              <span className="sr-only">{t('filters.search')}</span>
-              <Search size={18} aria-hidden="true" />
-              <input
-                type="search"
+            <ListSearchInput label={t('filters.search')} className="min-w-0 flex-1"
                 value={search}
                 placeholder={t('filters.searchPlaceholder')}
                 onChange={(event) => {
                   const value = event.target.value
                   setSearch(value)
                 }}
-              />
-            </label>
+               />
             {showSla && (
-              <CustomSelect
+              <ListFilter
                 className="mk-select"
-                triggerClassName="mk-select-trigger"
-                menuClassName="mk-select-menu"
                 label={t('filters.sla')}
                 value={String(slaMax)}
                 onChange={(value) =>
@@ -495,10 +488,8 @@ export default function MarketplacePage() {
                 options={slaOptions}
               />
             )}
-            <CustomSelect
+            <ListFilter
               className="mk-select"
-              triggerClassName="mk-select-trigger"
-              menuClassName="mk-select-menu"
               label={t('filters.fee')}
               value={String(feeMax)}
               onChange={(value) =>
@@ -508,10 +499,8 @@ export default function MarketplacePage() {
               }
               options={feeOptions}
             />
-            <CustomSelect
+            <ListFilter
               className="mk-select"
-              triggerClassName="mk-select-trigger"
-              menuClassName="mk-select-menu"
               label={t('filters.years')}
               value={String(yearsMin)}
               onChange={(value) =>
@@ -521,10 +510,8 @@ export default function MarketplacePage() {
               }
               options={yearOptions}
             />
-            <CustomSelect
+            <ListFilter
               className="mk-select"
-              triggerClassName="mk-select-trigger"
-              menuClassName="mk-select-menu"
               label={t('filters.sort')}
               value={sort}
               onChange={(value) =>
@@ -632,9 +619,10 @@ export default function MarketplacePage() {
               {paged.pageCount > 1 && (
                 <Pagination
                   page={paged.pageIndex + 1}
-                  pageSize={PAGE_SIZE}
+                  pageSize={pageSize}
                   total={paged.total}
                   onPageChange={goToPage}
+                  onPageSizeChange={(size) => { setPageSize(size); setFilters({page:''}) }}
                 />
               )}
             </div>

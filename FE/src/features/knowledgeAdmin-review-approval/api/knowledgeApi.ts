@@ -186,16 +186,17 @@ export async function getDocuments(
 export async function getDocumentPage(
   status: string | null,
   page: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  pageSize = DOCUMENT_PAGE_SIZE
 ): Promise<{ items: KnowledgeDocument[]; total: number }> {
   if (isKnowledgeDemo) {
     const docs = (await fixtures()).mockDocuments
-    return { items: structuredClone(docs), total: docs.length }
+    return { items: structuredClone(docs.slice((page - 1) * pageSize, page * pageSize)), total: docs.length }
   }
   const params = new URLSearchParams([
     ...(status ? [['status', status]] : []),
     ['page', String(page)],
-    ['pageSize', String(DOCUMENT_PAGE_SIZE)],
+    ['pageSize', String(pageSize)],
   ])
   const res = await api.get<Envelope<Page<DocumentSummaryDto>>>(DOCUMENTS, {
     params,

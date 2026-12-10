@@ -69,17 +69,20 @@ export function CreditFlowChart({ ledger }: { ledger: CreditLedgerEntry[] }) {
   const names = SERIES.map((s) => t(`dashboard.charts.${s.key}`))
 
   return (
-    <figure className="paper p-5" aria-labelledby={`${id}-title`}>
-      <div className="flex items-center gap-1.5">
-        <figcaption id={`${id}-title`} className="text-h2">
+    <figure
+      className="paper min-w-0 p-5 md:p-6"
+      aria-labelledby={`${id}-title`}
+    >
+      <figcaption className="flex items-center gap-1.5">
+        <h2 id={`${id}-title`} className="text-h2">
           {t('dashboard.charts.creditTitle')}
-        </figcaption>
+        </h2>
         <HelpTip label={t('dashboard.charts.creditTitle')}>
           {t('dashboard.charts.creditHelp')}
         </HelpTip>
-      </div>
+      </figcaption>
       {/* Two series: a legend always, so identity never rests on colour alone */}
-      <ul className="text-fg-muted text-caption mt-2 flex flex-wrap gap-x-4 gap-y-1">
+      <ul className="text-fg-muted mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
         {SERIES.map((s, k) => (
           <li key={s.key} className="flex items-center gap-1.5">
             <span
@@ -201,24 +204,24 @@ export function CreditFlowChart({ ledger }: { ledger: CreditLedgerEntry[] }) {
           </div>
 
           {/* The numbers as a table, for screen readers and exact values */}
-          <details className="motion-details mt-3 text-sm">
-            <summary className="text-fg-muted text-caption cursor-pointer">
+          <details className="motion-details border-border-subtle mt-5 border-t pt-3 text-sm">
+            <summary className="text-fg-strong hover:text-accent-text cursor-pointer px-3 py-2 font-semibold">
               {t('dashboard.charts.showTable')}
             </summary>
-            <table className="text-caption mt-2 w-full">
+            <table className="mt-3 w-full text-sm">
               <caption className="sr-only">
                 {t('dashboard.charts.creditTitle')}
               </caption>
               <thead>
-                <tr className="text-fg-muted text-left">
-                  <th scope="col" className="py-1 font-medium">
+                <tr className="bg-sunken text-fg-strong text-left">
+                  <th scope="col" className="px-3 py-2 font-semibold">
                     {t('dashboard.charts.month')}
                   </th>
                   {names.map((n) => (
                     <th
                       key={n}
                       scope="col"
-                      className="py-1 text-right font-medium"
+                      className="px-3 py-2 text-right font-semibold"
                     >
                       {n}
                     </th>
@@ -231,11 +234,14 @@ export function CreditFlowChart({ ledger }: { ledger: CreditLedgerEntry[] }) {
                     key={col.date.toISOString()}
                     className="border-border-subtle border-t"
                   >
-                    <th scope="row" className="py-1 text-left font-normal">
+                    <th scope="row" className="px-3 py-2 text-left font-normal">
                       {full.format(col.date)}
                     </th>
                     {col.values.map((value, k) => (
-                      <td key={SERIES[k].key} className="num py-1 text-right">
+                      <td
+                        key={SERIES[k].key}
+                        className="num px-3 py-2 text-right"
+                      >
                         {number(value)}
                       </td>
                     ))}

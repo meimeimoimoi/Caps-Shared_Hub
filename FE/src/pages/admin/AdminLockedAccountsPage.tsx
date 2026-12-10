@@ -1,4 +1,5 @@
-import { Search, FilterX, RefreshCw, LoaderCircle } from 'lucide-react'
+import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
+import { FilterX, RefreshCw, LoaderCircle } from 'lucide-react'
 import { foldVietnamese } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { useId, useState } from 'react'
@@ -7,7 +8,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AdminLayout } from '@/app/layouts/admin/AdminLayout'
 import { useAdminNav } from '@/app/layouts/admin/useAdminNav'
 import { PageHeader } from '@/components/ui/layout/page-header'
-import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { LoadError } from '@/components/ui/feedback/load-error'
 import { Toast } from '@/components/ui/feedback/toast'
@@ -89,23 +89,13 @@ export default function AdminLockedAccountsPage() {
           </button>
         }
       />
-      <div className="mt-6 flex flex-wrap items-center gap-3">
-        <label className="relative min-w-56 flex-1">
-          <span className="sr-only">{t('listUi.searchUser')}</span>
-          <Search
-            size={18}
-            aria-hidden="true"
-            className="text-fg-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
-          />
-          <input
-            type="search"
+      <ListToolbar className="mt-6">
+        <ListSearchInput label={t('listUi.searchUser')} className="min-w-56 flex-1"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder={t('listUi.searchUser')}
-            className="ui-search-input ui-list-search border-border-subtle focus:border-fg-muted bg-paper rounded-control h-11 w-full border pr-3 pl-10 text-sm outline-none"
-          />
-        </label>
-        <CustomSelect
+           />
+        <ListFilter
           label={t('locked.filter')}
           value={filter}
           onChange={setFilter}
@@ -113,7 +103,6 @@ export default function AdminLockedAccountsPage() {
             (value) => ({ value, label: t(`locked.filters.${value}`) })
           )}
           className="w-full sm:w-64 [&>span]:sr-only"
-          floating
         />
         {filtered && (
           <button
@@ -126,7 +115,7 @@ export default function AdminLockedAccountsPage() {
             <FilterX size={19} aria-hidden="true" />
           </button>
         )}
-      </div>
+      </ListToolbar>
       {users.isError && users.data && (
         <p
           role="alert"

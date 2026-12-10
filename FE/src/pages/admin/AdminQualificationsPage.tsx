@@ -1,7 +1,7 @@
+import { ListSearchInput, ListFilter } from '@/components/ui/forms/list-toolbar'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { FilterX, ListFilter, RefreshCw, Search } from 'lucide-react'
-import { CustomSelect } from '@/components/ui/forms/custom-select'
+import { FilterX, ListFilter as FilterIcon, RefreshCw, } from 'lucide-react'
 import { AdminLayout } from '@/app/layouts/admin/AdminLayout'
 import { useAdminNav } from '@/app/layouts/admin/useAdminNav'
 import { QualificationsTable } from '../../features/expert-vetting/components/QualificationsTable'
@@ -88,23 +88,14 @@ export default function AdminQualificationsPage({
         }
       >
         {!review && (
-          <label className="border-border-control bg-paper focus-within:border-accent rounded-control flex min-h-11 min-w-0 shrink-0 flex-1 items-center gap-3 border px-4">
-            <Search
-              size={19}
-              className="text-fg-muted shrink-0"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
+          <ListSearchInput className="min-w-0 shrink-0 flex-1"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               aria-label={t('finalApproval.ui.search')}
               placeholder={t('finalApproval.ui.search')}
-              className="ui-search-input ui-list-search placeholder:text-fg-muted text-fg-strong w-full min-w-0 bg-transparent text-sm outline-none"
-            />
-          </label>
+             />
         )}
-        <CustomSelect
+        <ListFilter
           label={t('pendingExperts.filterAria')}
           value={tab}
           options={tabsOf(scope).map(({ key, showCount }) => ({
@@ -116,20 +107,17 @@ export default function AdminQualificationsPage({
           }))}
           onChange={setTab}
           triggerLeading={
-            <ListFilter
+            <FilterIcon
               size={14}
               aria-hidden="true"
               className="text-text-muted"
             />
           }
-          floating
           className={
             review
               ? 'inline-flex min-w-0 flex-col items-start text-xs [&>span]:sr-only'
               : 'w-full sm:w-72 [&>span]:sr-only'
           }
-          size={review ? 'sm' : 'md'}
-          triggerClassName={review ? 'w-auto' : '!h-11'}
         />
         {!review && (query || tab !== tabsOf(scope)[0].key) && (
           <button
