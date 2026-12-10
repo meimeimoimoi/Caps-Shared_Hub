@@ -1,0 +1,74 @@
+/* Route entrances, dialogs and controls already use the shared motion system.
+ * Keep async content and tab changes quiet, without moving reading surfaces. */
+@keyframes knowledge-content-in {
+  from {
+    opacity: 0.65;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes knowledge-selection-in {
+  from {
+    opacity: 0.4;
+    scale: 1 0.45;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+.knowledge-workspace main :where(.paper, [role='tabpanel']) {
+  animation: knowledge-content-in var(--motion-feedback)
+    var(--motion-ease-enter);
+}
+
+.knowledge-workspace main :where(tbody > tr) {
+  animation: knowledge-content-in var(--motion-feedback)
+    var(--motion-ease-enter);
+  transition: background-color var(--motion-feedback) ease;
+}
+
+.knowledge-workspace :where(nav a[aria-current='page'])::before {
+  animation: knowledge-selection-in var(--motion-feedback)
+    var(--motion-ease-enter);
+}
+
+.knowledge-workspace main :where([role='tab'], summary) {
+  transition:
+    color var(--motion-feedback) ease,
+    background-color var(--motion-feedback) ease,
+    border-color var(--motion-feedback) ease;
+}
+
+/* Animate disclosure content only; HelpTip owns its top-layer popup motion. */
+@supports (interpolate-size: allow-keywords) {
+  .knowledge-workspace main details:not([data-help-tip]) {
+    interpolate-size: allow-keywords;
+  }
+  .knowledge-workspace main details:not([data-help-tip])::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size var(--motion-feedback) var(--motion-ease-enter),
+      content-visibility var(--motion-feedback) allow-discrete;
+  }
+  .knowledge-workspace
+    main
+    details:not([data-help-tip])[open]::details-content {
+    block-size: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .knowledge-workspace main :where(.paper, [role='tabpanel'], tbody > tr),
+  .knowledge-workspace :where(nav a[aria-current='page'])::before {
+    animation: none;
+  }
+  .knowledge-workspace main :where([role='tab'], summary, tbody > tr),
+  .knowledge-workspace main details:not([data-help-tip])::details-content {
+    transition-duration: var(--motion-reduced);
+  }
+}
