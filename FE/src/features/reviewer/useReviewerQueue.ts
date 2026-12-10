@@ -1,6 +1,5 @@
 import { DEFAULT_PAGE_SIZE } from '@/lib/pagination'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useOutletContext } from 'react-router-dom'
 import { adminKeys } from '@/features/expert-vetting/api/queryKeys'
 import {
   countOf,
@@ -17,6 +16,7 @@ const openApplications = ['SUBMITTED', 'NEED_MORE_INFORMATION']
 const openQualifications = ['COMPETENCY_REVIEW', 'NEED_MORE_INFORMATION']
 
 type Mode = 'OPEN' | 'ALL' | 'HISTORY'
+export type ReviewerStatusFilter = 'ALL' | 'PENDING_REVIEW' | 'NEED_MORE_INFORMATION'
 
 const statusesFor = (gate: string, mode: Mode) => ({
   applicationStatuses:
@@ -73,7 +73,9 @@ export function useReviewerQueue({
   claim,
   sortBy,
   sortDescending,
+  status = 'ALL',
 }: {
+  status?: ReviewerStatusFilter
   gate?: string
   mode?: Mode
   search?: string
@@ -85,8 +87,11 @@ export function useReviewerQueue({
   sortBy?: string
   sortDescending?: boolean
 } = {}) {
+  const scoped = statusesFor(gate, mode)
+  const matchesStatus = (value: string) => status === 'ALL' || (status === 'PENDING_REVIEW' ? ['SUBMITTED', 'COMPETENCY_REVIEW'].includes(value) : value === status)
   const params = {
-    ...statusesFor(gate, mode),
+    applicationStatuses: scoped.applicationStatuses.filter(matchesStatus),
+    qualificationStatuses: scoped.qualificationStatuses.filter(matchesStatus),
     search,
     page,
     pageSize,
@@ -121,8 +126,4 @@ export function useReviewerCounts() {
     GATE_1: countOf(data?.availableApplications ?? data?.applications, openApplications),
     GATE_2: countOf(data?.availableQualifications ?? data?.qualifications, openQualifications),
   }
-}
-
-export function useReviewerSearch() {
-  return useOutletContext<{ query: string; setQuery: (query: string) => void }>()
 }

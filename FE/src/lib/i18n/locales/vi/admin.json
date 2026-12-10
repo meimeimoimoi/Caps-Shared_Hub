@@ -389,6 +389,8 @@
     },
     "submission": {
       "title": "Cam kết · bản nộp lần {{number}} · {{date}}",
+      "compactTitle": "Cam kết đã xác nhận",
+      "version": "Bản nộp lần {{number}}",
       "agreed": "Đã cam kết:",
       "earlier": "Các lần nộp trước: {{dates}}"
     },
@@ -446,6 +448,14 @@
       "missing": "Thiếu",
       "inconsistent": "Không nhất quán",
       "results": "Kết quả AI sàng lọc",
+      "runDetails": "Chi tiết lượt sàng lọc",
+      "reviewFocus": "Cần kiểm tra",
+      "manualReview": "Đối chiếu thủ công",
+      "manualTitle": "AI chưa thể xử lý hồ sơ",
+      "manualBody": "Đối chiếu tài liệu gốc và ghi nhận kết quả kiểm tra. Bạn vẫn có thể đánh giá hồ sơ.",
+      "inspectOriginal": "Mở tài liệu gốc để đối chiếu",
+      "resolvedToggle": "Điểm đã xử lý ({{count}})",
+      "noOpenPoints": "Không còn điểm cần kiểm tra.",
       "helpLabel": "Về AI sàng lọc",
       "help": "AI chạy nội bộ để trích xuất thông tin từ CV (không đọc giấy tờ tùy thân, chứng chỉ hay file bổ sung; không tự kết luận Đạt hay Không đạt). Các điểm kiểm tra phải được xử lý trước khi kết luận Gate 1.",
       "overview": "Tổng quan",
@@ -1260,7 +1270,9 @@
       "byDeclaration": "Đạt theo cam kết"
     },
     "progress": "Đã đánh giá {{done}}/{{total}}",
-    "readyShort": "Đã đánh giá đủ, sẵn sàng kết luận"
+    "readyShort": "Đã đánh giá đủ, sẵn sàng kết luận",
+    "awaitingConclusion": "Chưa thể kết luận",
+    "confirmConclusion": "Xác nhận kết quả"
   },
   "qualifications": {
     "title": "Đánh giá năng lực theo dịch vụ",

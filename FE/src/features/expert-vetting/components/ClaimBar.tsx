@@ -4,6 +4,7 @@ import { Hand, LockKeyhole, Undo2, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/actions/button'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { useFormatters } from '@/hooks/useFormatters'
+import { cn } from '@/lib/utils'
 import type { ReviewClaim } from '../types'
 
 const HOUR_MS = 3_600_000
@@ -13,6 +14,7 @@ const HOUR_MS = 3_600_000
  * another reviewer (read only). Time left uses the server's expiry, never the browser clock alone.
  */
 export function ClaimBar({
+  className,
   current,
   canClaim,
   claimable,
@@ -20,6 +22,7 @@ export function ClaimBar({
   onClaim,
   onRelease,
 }: {
+  className?: string
   current: ReviewClaim | null
   canClaim: boolean
   /** The review waits for a decision or for the expert; otherwise nothing is shown */
@@ -54,7 +57,7 @@ export function ClaimBar({
 
   if (!current) {
     return (
-      <div className="border-border bg-surface flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3">
+      <div className={cn('border-border bg-surface flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3', className)}>
         <Hand size={16} aria-hidden="true" className="text-text-muted shrink-0" />
         <div className="text-text-strong flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium">
           {t('claim.free')}
@@ -71,7 +74,7 @@ export function ClaimBar({
 
   if (current.heldByMe) {
     return (
-      <div className="flex flex-wrap items-center gap-2 py-2">
+      <div className={cn('flex flex-wrap items-center gap-2 py-2', className)}>
         <UserRound size={15} aria-hidden="true" className="text-text-muted shrink-0" />
         <div className="text-text-strong flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 text-xs font-medium">
           {t('claim.mine')}
@@ -111,7 +114,7 @@ export function ClaimBar({
   }
 
   return (
-    <div className="border-border bg-surface-muted flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3">
+    <div className={cn('border-border bg-surface-muted flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3', className)}>
       <LockKeyhole size={16} aria-hidden="true" className="text-text-muted shrink-0" />
       <div className="text-text-strong flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium">
         {t('claim.heldBy', { holder: current.holderEmail ?? t('claim.someone') })}

@@ -7,6 +7,7 @@ import { useCompetencyLabel } from '../hooks/useLabels'
 import type { CompetencyAssessment, CompetencyOutcome } from '../types'
 
 interface CompetencyDecisionDialogProps {
+  reviewer?: boolean
   expertName: string
   serviceName: string
   outcome: CompetencyOutcome
@@ -18,6 +19,7 @@ interface CompetencyDecisionDialogProps {
 
 /* Confirms the Gate 2 outcome derived from the per-competency results */
 export function CompetencyDecisionDialog({
+  reviewer = false,
   expertName,
   serviceName,
   outcome,
@@ -28,22 +30,21 @@ export function CompetencyDecisionDialog({
 }: CompetencyDecisionDialogProps) {
   const [note, setNote] = useState('')
   const cfg = COMPETENCY_OUTCOME[outcome]
-  const { t } = useTranslation(['admin', 'common'])
+  const { t } = useTranslation(['admin', 'common', 'reviewer'])
   const label = useCompetencyLabel()
 
   return (
     <Modal
-      title={t('admin:competency.dialog.title', {
-        name: expertName,
-        service: serviceName,
-      })}
-      description={t(`admin:${cfg.notice}`)}
+      title={reviewer ? t('reviewer:competencyDecisionTitle', { name: expertName }) : t('admin:competency.dialog.title', { name: expertName, service: serviceName })}
+      description={reviewer ? t(`reviewer:competencyNotices.${outcome}`) : t(`admin:${cfg.notice}`)}
+      preventClose={reviewer && submitting}
       onClose={onCancel}
-      onSubmit={() => onConfirm(note)}
+      onSubmit={() => { if (!submitting) onConfirm(note) }}
       footer={
         <>
           <button
             type="button"
+            disabled={reviewer && submitting}
             onClick={onCancel}
             className="btn btn-press btn-secondary"
           >
@@ -62,6 +63,8 @@ export function CompetencyDecisionDialog({
         </>
       }
     >
+      <details open={reviewer ? undefined : true} className={reviewer ? 'motion-details mt-4 border-t border-border-subtle pt-3' : undefined}>
+        <summary className={reviewer ? 'cursor-pointer text-sm font-medium text-fg-strong' : 'hidden'}>{t('reviewer:assessmentSummary', { count: assessments.length })}</summary>
       <ul className="bg-sunken rounded-surface divide-border-subtle mt-4 divide-y px-3 text-sm">
         {assessments.map((a) => (
           <li key={a.code} className="py-2">
@@ -86,6 +89,7 @@ export function CompetencyDecisionDialog({
           </li>
         ))}
       </ul>
+      </details>
       <label className="mt-5 flex flex-col gap-2 text-sm font-semibold">
         {t('admin:competency.dialog.noteLabel')}
         <textarea

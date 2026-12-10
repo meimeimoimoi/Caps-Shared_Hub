@@ -395,6 +395,8 @@
     },
     "submission": {
       "title": "Statements · submission {{number}} · {{date}}",
+      "compactTitle": "Confirmed statements",
+      "version": "Submission {{number}}",
       "agreed": "Agreed:",
       "earlier": "Earlier submissions: {{dates}}"
     },
@@ -453,6 +455,14 @@
       "missing": "Missing",
       "inconsistent": "Inconsistent",
       "results": "AI Screening Results",
+      "runDetails": "Screening run details",
+      "reviewFocus": "Needs review",
+      "manualReview": "Manual review",
+      "manualTitle": "AI could not process this application",
+      "manualBody": "Check the original documents and record your findings. You can still assess the application.",
+      "inspectOriginal": "Open the original document to verify",
+      "resolvedToggle": "Resolved points ({{count}})",
+      "noOpenPoints": "No points left to check.",
       "helpLabel": "About AI screening",
       "help": "Runs internal Ollama models to extract structured fields from CVs only (never reads identity documents, certificates, or supplement files; never recommends pass/fail). All open screening points must be resolved before concluding Gate 1.",
       "overview": "Overview",
@@ -1269,7 +1279,9 @@
       "byDeclaration": "Passed by statement"
     },
     "progress": "{{done}}/{{total}} assessed",
-    "readyShort": "All assessed, ready to decide"
+    "readyShort": "All assessed, ready to decide",
+    "awaitingConclusion": "Not ready to conclude",
+    "confirmConclusion": "Confirm outcome"
   },
   "qualifications": {
     "title": "Competency review by service",
