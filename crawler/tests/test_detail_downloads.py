@@ -1,7 +1,8 @@
-"""vbpl "Tải về" tab: stop clicking once buttons keep failing to start a download."""
+"""vbpl detail pages: download-button cutoff, reload of half-loaded pages, concurrent page pool."""
 
+import asyncio
 import sys
-from contextlib import contextmanager
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -11,17 +12,21 @@ import config  # noqa: E402
 from src import search_client  # noqa: E402
 
 
+async def _noop(*args, **kwargs):
+    return None
+
+
 class _Buttons:
     def __init__(self, n):
         self.n = n
 
-    def count(self):
+    async def count(self):
         return self.n
 
     def nth(self, i):
         return self
 
-    def evaluate(self, script):
+    async def evaluate(self, script):
         pass
 
 
@@ -44,8 +49,8 @@ class _NoDownloadPage:
     def locator(self, selector):
         return _Pane(self.n)
 
-    @contextmanager
-    def expect_download(self, timeout):
+    @asynccontextmanager
+    async def expect_download(self, timeout):
         self.clicks += 1
         yield None
         raise search_client.PlaywrightTimeoutError("no download")
@@ -53,11 +58,15 @@ class _NoDownloadPage:
 
 def test_stops_after_consecutive_timeouts(monkeypatch):
     files = [{"name": f"f{i}.pdf", "info": ""} for i in range(25)]
-    monkeypatch.setattr(search_client, "_list_detail_files", lambda page: files)
-    monkeypatch.setattr(search_client, "_polite_delay", lambda *a: None)
+
+    async def list_files(page):
+        return files
+
+    monkeypatch.setattr(search_client, "_list_detail_files", list_files)
+    monkeypatch.setattr(search_client, "_polite_delay", _noop)
     page = _NoDownloadPage(len(files))
 
-    assert search_client._download_files_from_detail(page, "Luật", "1-2026-qh16") == []
+    assert asyncio.run(search_client._download_files_from_detail(page, "Luật", "1-2026-qh16")) == []
     assert page.clicks == config.MAX_CONSECUTIVE_DOWNLOAD_TIMEOUTS
 
 
@@ -68,25 +77,37 @@ class _Listener:
         self.detail_payloads = []
         self.loads = 0
 
-    def wait_for_detail(self, timeout_ms, min_count=0):
+    async def wait_for_detail(self, timeout_ms, min_count=0):
         if self.loads > 1:
             self.detail_payloads.append("{}")
 
 
 def _visit(monkeypatch, listener):
-    def fake_goto(page, url):
+    async def fake_goto(page, url):
         listener.loads += 1
 
+    async def full_text(page):
+        return "text"
+
+    async def no_empty_page(page):
+        return False
+
+    async def no_files(*args, **kwargs):
+        return []
+
+    async def no_luoc_do(page, item):
+        return item
+
     monkeypatch.setattr(search_client, "_goto", fake_goto)
-    monkeypatch.setattr(search_client, "_polite_delay", lambda *a: None)
-    monkeypatch.setattr(search_client, "_is_empty_detail_page", lambda page: False)
-    monkeypatch.setattr(search_client, "_read_title_from_dom", lambda page: None)
-    monkeypatch.setattr(search_client, "_read_full_text", lambda page: "text")
-    monkeypatch.setattr(search_client, "_download_files_from_detail", lambda *a, **k: [])
-    monkeypatch.setattr(search_client, "_attach_luoc_do", lambda page, item: item)
+    monkeypatch.setattr(search_client, "_polite_delay", _noop)
+    monkeypatch.setattr(search_client, "_is_empty_detail_page", no_empty_page)
+    monkeypatch.setattr(search_client, "_read_title_from_dom", _noop)
+    monkeypatch.setattr(search_client, "_read_full_text", full_text)
+    monkeypatch.setattr(search_client, "_download_files_from_detail", no_files)
+    monkeypatch.setattr(search_client, "_attach_luoc_do", no_luoc_do)
     page = type("P", (), {"url": "u"})()
     item = search_client.SearchResultItem(title="t", detail_url="u", doc_type="Luật", requested_url="u")
-    return search_client._visit_detail_page(page, listener, item, skip_download=True)
+    return asyncio.run(search_client._visit_detail_page(page, listener, item, skip_download=True))
 
 
 def test_reloads_once_when_detail_page_sends_no_payload(monkeypatch):
@@ -94,3 +115,36 @@ def test_reloads_once_when_detail_page_sends_no_payload(monkeypatch):
     _visit(monkeypatch, listener)
     assert listener.loads == 2
     assert listener.detail_payloads == ["{}"]
+
+
+class _Context:
+    async def close(self):
+        pass
+
+
+def test_pool_keeps_order_caps_pages_and_isolates_failures(monkeypatch):
+    sessions = []
+    running = {"now": 0, "max": 0}
+
+    async def new_session(browser):
+        sessions.append(object())
+        return _Context(), sessions[-1], None
+
+    async def work(page, listener, i, value):
+        running["now"] += 1
+        running["max"] = max(running["max"], running["now"])
+        await asyncio.sleep(0.01 * (5 - value))  # later inputs finish first
+        running["now"] -= 1
+        if value == 2:
+            raise RuntimeError("boom")
+        return value * 10
+
+    monkeypatch.setattr(search_client, "_new_session", new_session)
+    monkeypatch.setattr(search_client, "_polite_delay", _noop)
+    monkeypatch.setattr(config, "CRAWL_CONCURRENCY", 2)
+
+    results = asyncio.run(search_client._run_pool(None, [0, 1, 2, 3, 4], work, "T"))
+
+    assert results == [0, 10, None, 30, 40]
+    assert len(sessions) == 2
+    assert running["max"] == 2

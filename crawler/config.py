@@ -184,6 +184,10 @@ REQUEST_HEADERS = {
 DELAY_MIN_SECONDS = 2.0
 DELAY_MAX_SECONDS = 5.0
 
+# vbpl pages open at the same time (detail pages, "Lược đồ", number searches); each still waits
+# the delay above between documents. vbpl has bot protection: raise slowly and watch for blocks.
+CRAWL_CONCURRENCY = max(1, int(os.environ.get("CRAWL_CONCURRENCY", "3")))
+
 # Timeout cho mỗi request (giây)
 REQUEST_TIMEOUT = 30
 PLAYWRIGHT_TIMEOUT_MS = 30_000  # 30 giây, đơn vị milliseconds cho Playwright
