@@ -796,17 +796,26 @@ async def _read_luoc_do(page: Page, doc_id: str) -> dict:
     details: List[dict] = []
     vbhns: List[List[dict]] = []
 
+    def own_id(req) -> bool:
+        m = _SINGLE_ID_BODY_RE.fullmatch(req.post_data or "") if req.method == "POST" else None
+        return bool(m) and m.group(1) == doc_id
+
     async def handle(route):
         req = route.request
-        m = _SINGLE_ID_BODY_RE.fullmatch(req.post_data or "") if req.method == "POST" else None
-        if not m:
-            return await route.continue_()
-        if m.group(1) != doc_id:
+        if req.method == "POST" and _SINGLE_ID_BODY_RE.fullmatch(req.post_data or "") and not own_id(req):
             # The tab also loads the full text of every related document: not needed
             return await route.abort()
-        # Read the body here: with many responses the CDP buffer evicts it before the listener
-        resp = await route.fetch()
-        text = fix_mojibake((await resp.body()).decode("utf-8", errors="replace"))
+        # Let the browser send it: route.fetch() replays it outside the browser and vbpl's bot wall answers 403
+        await route.continue_()
+
+    async def on_response(response: Response):
+        if not (_LUOC_DO_URL_RE.search(response.url) and own_id(response.request)):
+            return
+        try:
+            text = fix_mojibake((await response.body()).decode("utf-8", errors="replace"))
+        except Exception as e:  # noqa: BLE001 - body evicted from the CDP buffer: the retry reloads it
+            logger.debug(f"  [LUOC DO] khong doc duoc payload: {e}")
+            return
         relations = find_document_relations(text, config.RELATION_TYPES)
         if relations is not None:
             found.append(relations)
@@ -816,9 +825,9 @@ async def _read_luoc_do(page: Page, doc_id: str) -> dict:
         vbhn = find_vbhn_list(text)
         if vbhn is not None:
             vbhns.append(vbhn)
-        await route.fulfill(response=resp)
 
     await page.route(_LUOC_DO_URL_RE, handle)
+    page.on("response", on_response)
     try:
         # The tab sometimes loads without firing its server actions: retry once from a blank page
         for attempt in range(2):
@@ -847,6 +856,7 @@ async def _read_luoc_do(page: Page, doc_id: str) -> dict:
         logger.warning(f"  [LUOC DO] Loi: {e}")
         return {"relations": None, "detail": None, "vbhn": []}
     finally:
+        page.remove_listener("response", on_response)
         await page.unroute(_LUOC_DO_URL_RE, handle)
     result = {
         "relations": found[0] if found else None,
