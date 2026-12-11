@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, Download, LoaderCircle } from 'lucide-react'
 import { Modal } from '@/components/ui/feedback/modal'
+import { blockedShortcut, devtoolsLookOpen } from './viewGuard'
 
 /** One file of the case the viewer may open: its name, the type the server detected, and how to fetch it. */
 export interface PreviewFile {
@@ -28,25 +29,67 @@ const kindOf = (type: string, name: string): Kind => {
   return 'other'
 }
 
+
+/**
+ * The expert viewing a client's file: blocks the DevTools, save and print shortcuts, and covers the file on
+ * Print Screen or while DevTools look docked open. A browser cannot really stop a capture (Snipping Tool, a
+ * phone camera, DevTools opened from the menu, keys pressed inside the PDF viewer), so this only deters.
+ */
+function useViewOnlyGuard(active: boolean) {
+  const [reason, setReason] = useState<'screenshot' | 'devtools' | null>(null)
+  useEffect(() => {
+    if (!active) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (blockedShortcut(e)) e.preventDefault()
+    }
+    // Windows sends no keydown for Print Screen; by keyup the copy is on the clipboard, so overwrite it
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key !== 'PrintScreen') return
+      navigator.clipboard?.writeText('').catch(() => undefined)
+      setReason('screenshot')
+    }
+    // shortcut: a page zoom other than 100% also widens the gap, so it reads as DevTools; check the zoom then
+    const checkDevtools = () => {
+      const open = devtoolsLookOpen(window)
+      setReason((r) => (open ? 'devtools' : r === 'devtools' ? null : r))
+    }
+    checkDevtools()
+    window.addEventListener('keydown', onKeyDown, true)
+    window.addEventListener('keyup', onKeyUp, true)
+    window.addEventListener('resize', checkDevtools)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true)
+      window.removeEventListener('keyup', onKeyUp, true)
+      window.removeEventListener('resize', checkDevtools)
+    }
+  }, [active])
+  return { reason: active ? reason : null, dismiss: () => setReason(null) }
+}
+
 /** Shows a case file inside the page (PDF, image or Word), with previous and next across the case's files. */
 export function FilePreview({
   files,
   index,
   onIndex,
   onDownload,
+  canDownload = () => true,
   onClose,
 }: {
   files: PreviewFile[]
   index: number
   onIndex: (index: number) => void
   onDownload: (file: PreviewFile) => void
+  /** False shows the file without a download (the expert viewing the client's files); defaults to true */
+  canDownload?: (file: PreviewFile) => boolean
   onClose: () => void
 }) {
   const { t } = useTranslation('reviewCase')
   const file = files[index]
+  const downloadable = canDownload(file)
   const [shown, setShown] = useState<{ key: string; value: Shown }>()
   const current: Shown = shown?.key === file.key ? shown.value : { state: 'loading' }
   const docxBox = useRef<HTMLDivElement>(null)
+  const guard = useViewOnlyGuard(!downloadable)
   // Callers build the list each render; only another file should fetch again
   const latest = useRef(file)
   useEffect(() => {
@@ -100,6 +143,7 @@ export function FilePreview({
       title={file.name}
       size="xl"
       onClose={onClose}
+      closeOnBackdrop
       footer={
         <>
           {files.length > 1 && (
@@ -127,14 +171,32 @@ export function FilePreview({
               </button>
             </>
           )}
-          <button type="button" onClick={() => onDownload(file)} className="btn btn-primary">
-            <Download size={16} aria-hidden="true" />
-            {t('live.files.downloadThis')}
-          </button>
+          {downloadable && (
+            <button type="button" onClick={() => onDownload(file)} className="btn btn-primary">
+              <Download size={16} aria-hidden="true" />
+              {t('live.files.downloadThis')}
+            </button>
+          )}
         </>
       }
     >
-      <div className="bg-sunken flex h-[70dvh] items-center justify-center overflow-auto rounded-md">
+      <div className="bg-sunken relative flex h-[70dvh] items-center justify-center overflow-auto rounded-md">
+        {/* Covers the file instead of unmounting it, so a rendered Word file survives the warning */}
+        {guard.reason && (
+          <div
+            role="alert"
+            className="bg-sunken absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 p-6 text-center"
+          >
+            <p className="text-danger max-w-md text-sm font-medium">
+              {t(`live.files.guard.${guard.reason}`)}
+            </p>
+            {guard.reason === 'screenshot' && (
+              <button type="button" onClick={guard.dismiss} className="btn btn-secondary">
+                {t('live.files.guard.resume')}
+              </button>
+            )}
+          </div>
+        )}
         {current.state === 'loading' ? (
           <LoaderCircle
             size={24}
@@ -146,9 +208,20 @@ export function FilePreview({
             {t('live.files.previewFailed')}
           </p>
         ) : current.kind === 'pdf' ? (
-          <iframe title={file.name} src={current.url} className="h-full w-full border-0" />
+          <iframe
+            title={file.name}
+            // Chromium's viewer then hides its save and print buttons; it deters, it cannot stop a copy
+            src={downloadable ? current.url : `${current.url}#toolbar=0`}
+            className="h-full w-full border-0"
+          />
         ) : current.kind === 'image' ? (
-          <img src={current.url} alt={file.name} className="max-h-full max-w-full object-contain" />
+          <img
+            src={current.url}
+            alt={file.name}
+            draggable={downloadable}
+            onContextMenu={downloadable ? undefined : (e) => e.preventDefault()}
+            className="max-h-full max-w-full object-contain"
+          />
         ) : current.kind === 'docx' ? (
           <div ref={docxBox} className="bg-paper h-full w-full overflow-auto p-4" />
         ) : (

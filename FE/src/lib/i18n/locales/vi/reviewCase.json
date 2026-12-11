@@ -1136,6 +1136,11 @@
       "previewLoading": "Đang mở tệp",
       "previewFailed": "Không mở được tệp này. Hãy tải về để xem.",
       "previewUnsupported": "Không xem trước được loại tệp này. Hãy tải về để xem.",
+      "guard": {
+        "screenshot": "Không được chụp màn hình tài liệu của khách hàng. Hành vi này vi phạm nghĩa vụ bảo mật trong Thỏa thuận hợp tác.",
+        "devtools": "Hãy đóng công cụ dành cho nhà phát triển (DevTools) và đưa mức thu phóng của trình duyệt về 100% để tiếp tục xem tài liệu.",
+        "resume": "Tiếp tục xem"
+      },
       "source": "Tải hồ sơ gốc",
       "sourceName": "ho-so-goc",
       "noSource": "Hồ sơ này được soạn trong ứng dụng nên không có tệp gốc để tải.",

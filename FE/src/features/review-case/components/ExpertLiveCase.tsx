@@ -421,6 +421,7 @@ function DeliverForm({
           title={t('live.expert.confirmDeliver.title')}
           bodyClassName="[&_h2]:font-sans [&_h2]:text-xl"
           preventClose={busy}
+          closeOnBackdrop
           titleAddon={
             <HelpTip label={t('live.expert.confirmDeliver.title')}>
               {t('live.expert.confirmDeliver.help')}
@@ -1467,6 +1468,7 @@ export function ExpertLiveCase({
                   )}
                   <CaseAttachments
                     bare
+                    viewOnly
                     caseId={caseId}
                     since={dispute.openedAt}
                     requesterUserId={dto.requesterUserId}
@@ -1792,6 +1794,7 @@ export function ExpertLiveCase({
           >
             <CaseAttachments
               presentation="review"
+              viewOnly
               caseId={caseId}
               until={dispute?.openedAt}
               canUpload={
@@ -1829,6 +1832,8 @@ export function ExpertLiveCase({
           }
           onClose={() => setExitMode(null)}
           preventClose={busy}
+          // A typed reason is not thrown away by a stray click outside
+          closeOnBackdrop={!exitReason.trim()}
           bodyClassName="space-y-5 [&_h2]:font-sans [&_h2]:text-xl"
           onSubmit={() => {
             if (!exitReason.trim() || busy) return

@@ -52,6 +52,7 @@ export function CaseAttachments({
   removeUntilDelivery = false,
   requesterUserId,
   dispute,
+  viewOnly = false,
   sourceFileName,
   since,
   until,
@@ -88,6 +89,8 @@ export function CaseAttachments({
   requesterUserId?: string
   /** For the arbiter: files split by party, and those added once the dispute opened are marked */
   dispute?: { clientUserId: string; openedAt: string }
+  /** The expert: files they did not add (the client's) open only in the viewer, never as a download */
+  viewOnly?: boolean
 }) {
   const { t } = useTranslation('reviewCase')
   const f = useCaseFormat()
@@ -98,6 +101,7 @@ export function CaseAttachments({
   const clientId = dispute?.clientUserId ?? requesterUserId
   const me = useAuthStore((s) => s.user?.id)
   const { run, busy } = useCaseRun()
+  const downloadable = (a: AttachmentDto) => !viewOnly || a.uploadedBy === me
   const removable = (a: AttachmentDto) =>
     canRemove &&
     a.uploadedBy === me &&
@@ -259,6 +263,10 @@ export function CaseAttachments({
             if (a) download(a)
             else downloadSource()
           }}
+          canDownload={(x) => {
+            const a = shown?.find((s) => s.id === x.key)
+            return a ? downloadable(a) : !viewOnly
+          }}
           onClose={() => setViewing(null)}
         />
       )}
@@ -307,12 +315,16 @@ export function CaseAttachments({
           )}
           <button
             type="button"
-            onClick={downloadSource}
+            onClick={viewOnly ? () => setViewing('source') : downloadSource}
             title={sourceFileName}
             aria-label={
-              sourceFileName
-                ? `${t('live.files.source')}: ${sourceFileName}`
-                : undefined
+              viewOnly
+                ? t('live.files.preview', {
+                    name: sourceFileName ?? t('live.files.sourceName'),
+                  })
+                : sourceFileName
+                  ? `${t('live.files.source')}: ${sourceFileName}`
+                  : undefined
             }
             className={
               presentation === 'review'
@@ -320,14 +332,24 @@ export function CaseAttachments({
                 : 'btn btn-secondary w-full min-w-0'
             }
           >
-            <Download size={16} aria-hidden="true" className="shrink-0" />
+            {viewOnly ? (
+              <Eye size={16} aria-hidden="true" className="shrink-0" />
+            ) : (
+              <Download size={16} aria-hidden="true" className="shrink-0" />
+            )}
             <span
               className={presentation === 'review' ? 'sr-only' : 'truncate'}
             >
-              {sourceFileName ?? t('live.files.source')}
+              {sourceFileName ??
+                (viewOnly
+                  ? t('live.files.preview', {
+                      name: t('live.files.sourceName'),
+                    })
+                  : t('live.files.source'))}
             </span>
           </button>
-          {viewButton('source', sourceFileName ?? t('live.files.source'))}
+          {!viewOnly &&
+            viewButton('source', sourceFileName ?? t('live.files.source'))}
         </div>
       )}
       {body}
@@ -358,14 +380,16 @@ export function CaseAttachments({
               </span>
             </span>
             {viewButton(a.id, a.fileName)}
-            <button
-              type="button"
-              onClick={() => download(a)}
-              aria-label={t('live.files.download', { name: a.fileName })}
-              className="btn btn-ghost !min-h-0 shrink-0 !p-1.5"
-            >
-              <Download size={15} aria-hidden="true" />
-            </button>
+            {downloadable(a) && (
+              <button
+                type="button"
+                onClick={() => download(a)}
+                aria-label={t('live.files.download', { name: a.fileName })}
+                className="btn btn-ghost !min-h-0 shrink-0 !p-1.5"
+              >
+                <Download size={15} aria-hidden="true" />
+              </button>
+            )}
             {removable(a) && (
               <button
                 type="button"

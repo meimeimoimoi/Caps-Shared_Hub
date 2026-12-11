@@ -1138,6 +1138,11 @@
       "previewLoading": "Opening the file",
       "previewFailed": "This file could not be opened. Download it to view it.",
       "previewUnsupported": "This file type cannot be previewed. Download it to view it.",
+      "guard": {
+        "screenshot": "Do not take screenshots of the client's documents. Doing so breaches the confidentiality duty in the partnership agreement.",
+        "devtools": "Close the developer tools (DevTools) and set the browser zoom to 100% to keep viewing the document.",
+        "resume": "Keep viewing"
+      },
       "source": "Download the original file",
       "sourceName": "original-document",
       "noSource": "This document was written in the app, so there is no original file to download.",
