@@ -10,7 +10,7 @@ export function createDashboardFixture(scenario: string): DashboardDto {
     completed: scenario === 'empty' ? 0 : [2, 2, 3, 3, 2, 1, 1, 3, 3, 2, 4, 2, 1, 2, 4, 3, 3, 4, 2, 2, 2, 4, 3, 5, 3, 4, 2, 3][index],
   }))
   const item = (id: string, title: string, status: WorkItem['status'], hours: number, kind: string, priority: number, actor: 'EXPERT' | 'USER' = 'EXPERT', paused = false): WorkItem => ({
-    id, title, status, serviceName: 'CIT draft verification', priority,
+    id, title, status, serviceName: 'CIT draft verification', priority, createdAt: at(-24 * (priority + 1)),
     deadline: { kind, at: at(hours), actor, paused, overdue: hours < 0 && !paused && actor === 'EXPERT' },
     nextAction: { code: status === 'AWAITING_ACCEPTANCE' ? 'VIEW_DELIVERY' : 'OPEN_CASE', label: status === 'PENDING_EXPERT_RESPONSE' ? 'Review request' : status === 'PAYMENT_CONFIRMED' ? 'Start review' : actor === 'USER' ? 'Wait for user response' : 'Open case', actor },
   })

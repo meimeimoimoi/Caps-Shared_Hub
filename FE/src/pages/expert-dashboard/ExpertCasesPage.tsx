@@ -88,13 +88,13 @@ export default function ExpertCasesPage() {
     if (d.overdue) return 0
     return Date.parse(d.at) - now < URGENT_MS ? 1 : 2
   }
-  // Stable sort: pressing cases first, the rest keep the server order
+  // Newest request first; the warning column still sorts the pressing ones to the top
   const visibleItems = scopedItems
     .filter((item) => (filter === 'ALL' || item.status === filter) &&
       (service === 'ALL' || item.serviceName === service) &&
       (deadline === 'ALL' || (deadline === 'OVERDUE' ? urgency(item) === 0 : urgency(item) === 1)) &&
       (!query.trim() || normalize(`${isExpertDemo ? item.id : caseCode(item.id)} ${item.title} ${item.serviceName}`).includes(normalize(query))))
-    .sort((a, b) => urgency(a) - urgency(b))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const sorting = useTableSort(visibleItems, {
     code: (item) => isExpertDemo ? item.id : caseCode(item.id),
     title: (item) => item.title,
