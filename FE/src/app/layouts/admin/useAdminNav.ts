@@ -119,9 +119,8 @@ export function useAdminNav(enabled = true) {
   ).length
   const open = (canSeeDisputes ? disputes.data ?? [] : []).filter((d) => !d.resolvedAt)
   const overdueDisputes = open.filter((d) => disputeHoursLeft(d, now) === 0).length
-  const nearestHours = open.length
-    ? Math.min(...open.map((d) => disputeHoursLeft(d, now)))
-    : 0
+  // Overdue ones have their own line; this one counts down the rest, so it never says "0 hours left"
+  const pendingHours = open.map((d) => disputeHoursLeft(d, now)).filter((h) => h > 0)
   const payoutFailed = (canSeeEscrows ? escrows.data ?? [] : []).filter(
     (e) => e.status === 'PAYOUT_FAILED'
   ).length
@@ -141,11 +140,11 @@ export function useAdminNav(enabled = true) {
       to: '/admin/disputes',
       tone: 'warning' as const,
     },
-    open.length > 0 && {
+    pendingHours.length > 0 && {
       id: 'disputes',
       text: t('dashboard.attention.dispute', {
-        count: open.length,
-        hours: nearestHours,
+        count: pendingHours.length,
+        hours: Math.min(...pendingHours),
       }),
       to: '/admin/disputes',
       tone: 'warning' as const,

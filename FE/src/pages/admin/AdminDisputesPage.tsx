@@ -127,6 +127,8 @@ export default function AdminDisputesPage() {
   const statusBadge = (d: DisputeRow) => (
     <StatusBadge
       showIndicator={false}
+      // Long labels such as "escalated to expert review" wrap instead of spilling into the next column
+      className="whitespace-normal"
       status={
         d.resolvedAt
           ? { label: t('disputes.resolved'), tone: 'success' }
@@ -162,7 +164,7 @@ export default function AdminDisputesPage() {
       aria-label={t('disputes.viewLabel', {
         id: d.code ?? (d.id.startsWith('HS-') ? d.id : '—'),
       })}
-      className="text-accent-text rounded-control hover:bg-accent-soft focus-visible:bg-accent-soft inline-flex items-center gap-2 px-3 py-2 font-semibold whitespace-nowrap no-underline focus-visible:outline-none"
+      className="text-accent-text rounded-control hover:bg-accent-soft focus-visible:bg-accent-soft -mr-3 inline-flex items-center gap-2 px-3 py-2 font-semibold whitespace-nowrap no-underline focus-visible:outline-none"
     >
       {t('disputes.view')}
       <ArrowRight size={16} aria-hidden="true" />
@@ -183,7 +185,7 @@ export default function AdminDisputesPage() {
               onClick={() => void refetch()}
               disabled={isFetching}
               aria-busy={isFetching}
-              className="btn btn-primary min-w-32"
+              className="btn btn-secondary min-w-32"
             >
               <RefreshCw
                 size={16}
@@ -278,15 +280,15 @@ export default function AdminDisputesPage() {
             ) : (
               <>
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[1440px] table-fixed text-sm">
+                  <table className="w-full min-w-[1100px] table-fixed text-sm">
                     <caption className="sr-only">{t('disputes.title')}</caption>
                     <colgroup>
-                      <col className="w-[12%]" />
-                      <col className="w-[14%]" />
-                      <col className="w-[13%]" />
+                      <col className="w-[11%]" />
+                      <col className="w-[11%]" />
+                      <col className="w-[11%]" />
                       <col className="w-[17%]" />
-                      <col className="w-[12%]" />
-                      <col className="w-[12%]" />
+                      <col className="w-[11%]" />
+                      <col className="w-[19%]" />
                       <col className="w-[8%]" />
                       <col className="w-[12%]" />
                     </colgroup>
@@ -344,7 +346,7 @@ export default function AdminDisputesPage() {
                               return
                             navigate(`/admin/disputes/${d.id}`)
                           }}
-                          className="border-border-subtle hover:bg-sunken/60 focus-within:bg-sunken/60 cursor-pointer border-t transition-colors [&>td]:px-4 [&>td]:py-5"
+                          className="border-border-subtle hover:bg-sunken/60 focus-within:bg-sunken/60 cursor-pointer border-t transition-colors [&>td]:px-4 [&>td]:py-4"
                         >
                           <td>
                             <Link

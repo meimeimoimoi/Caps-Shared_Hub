@@ -150,7 +150,7 @@ export function BankAccountReviewTable({
             onClick={() => void review.refetch()}
             disabled={review.isFetching}
             aria-busy={review.isFetching}
-            className="btn btn-primary !h-11"
+            className="btn btn-secondary !h-11"
           >
             <RefreshCw
               size={17}

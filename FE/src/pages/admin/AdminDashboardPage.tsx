@@ -215,7 +215,7 @@ export default function AdminDashboardPage() {
             onClick={refresh}
             disabled={fetching || !online}
             aria-busy={fetching}
-            className="btn btn-press btn-primary"
+            className="btn btn-press btn-secondary"
           >
             <RefreshCw
               size={16}
@@ -348,19 +348,16 @@ export default function AdminDashboardPage() {
                     <Link
                       to={n.to}
                       className={cn(
-                        'group motion-interactive flex items-center gap-4 px-5 py-3.5 no-underline md:px-6',
-                        urgent
-                          ? 'bg-warning-soft/50 hover:bg-warning-soft'
-                          : 'hover:bg-desk-2'
+                        // Urgency shows in the icon only: tinting every row highlights nothing
+                        'group motion-interactive hover:bg-desk-2 flex items-center gap-4 px-5 py-3.5 no-underline md:px-6'
                       )}
                     >
                       <span
                         aria-hidden="true"
                         className={cn(
                           'rounded-control grid size-9 shrink-0 place-items-center',
-                          urgent
-                            ? 'bg-paper text-warning shadow-control'
-                            : 'bg-sunken text-fg-muted'
+                          'bg-sunken',
+                          urgent ? 'text-warning' : 'text-fg-muted'
                         )}
                       >
                         {urgent ? (
@@ -369,12 +366,7 @@ export default function AdminDashboardPage() {
                           <CircleDot size={18} />
                         )}
                       </span>
-                      <span
-                        className={cn(
-                          'text-fg-strong min-w-0 flex-1 text-base',
-                          urgent ? 'font-semibold' : 'font-medium'
-                        )}
-                      >
+                      <span className="text-fg-strong min-w-0 flex-1 text-base font-medium">
                         {n.text}
                       </span>
                       <span

@@ -149,7 +149,7 @@ export function ExpertReports() {
       onClick={() => void refresh()}
       disabled={fetching}
       aria-busy={fetching}
-      className="btn btn-primary min-w-32"
+      className="btn btn-secondary min-w-32"
     >
       <RefreshCw
         size={16}
@@ -396,7 +396,7 @@ export function ExpertReports() {
                         <Link
                           to={href(report)}
                           onClick={() => setSnapshot(report)}
-                          className="text-accent-text rounded-control hover:bg-accent-soft focus-visible:bg-accent-soft inline-flex items-center gap-2 px-3 py-2 font-semibold whitespace-nowrap no-underline focus-visible:outline-none"
+                          className="text-accent-text rounded-control hover:bg-accent-soft focus-visible:bg-accent-soft -mr-3 inline-flex items-center gap-2 px-3 py-2 font-semibold whitespace-nowrap no-underline focus-visible:outline-none"
                         >
                           {t('disputes.view')}
                           <ArrowRight size={16} aria-hidden="true" />

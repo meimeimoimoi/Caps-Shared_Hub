@@ -1,19 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { getUsers } from '@/features/user-management/api/usersApi'
 import { usersKeys } from '@/features/user-management/api/queryKeys'
+import { getExperts } from '@/features/expert-vetting/api/adminApi'
+import { adminKeys } from '@/features/expert-vetting/api/queryKeys'
 import { hasAnyPermission, Permission, useAuthStore } from '@/features/auth'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import {
-  ArrowLeft,
-  RefreshCw,
-  MessageSquareText,
-  UserRound,
-  CalendarDays,
-  History,
-  ChevronDown,
-} from 'lucide-react'
+import { ArrowLeft, RefreshCw, History, ChevronDown } from 'lucide-react'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { useFormatters } from '@/hooks/useFormatters'
 import { StatusBadge } from '@/components/ui/display/status-badge'
@@ -40,6 +34,12 @@ export default function AdminDisputeDetailPage() {
     queryKey: usersKeys.all,
     queryFn: ({ signal }) => getUsers(signal),
     enabled: hasAnyPermission(user, [Permission.UserManage]),
+  })
+  // The expert's email lives on the managed expert list, which only expert approvers can read
+  const experts = useQuery({
+    queryKey: adminKeys.experts(),
+    queryFn: ({ signal }) => getExperts(signal),
+    enabled: hasAnyPermission(user, [Permission.ExpertApprove]),
   })
   const { dispute, isLoading, error, isFetching, refetch, decide, escalate } =
     useDispute(id, !nav.disputesUnavailable)
@@ -99,6 +99,14 @@ export default function AdminDisputeDetailPage() {
     (person) =>
       person.id === dispute.clientUserId || person.email === dispute.client
   )
+  // Seeded or older profiles carry no email of their own: fall back to the account's
+  const managedExpert = experts.data?.find(
+    (e) => e.expertId === dispute.expertProfileId
+  )
+  const expertEmail =
+    managedExpert?.email ||
+    directory.data?.find((person) => person.id === managedExpert?.expertUserId)
+      ?.email
   const customerName =
     customer?.name ??
     (dispute.client?.includes('@') ? '—' : (dispute.client ?? '—'))
@@ -183,13 +191,14 @@ export default function AdminDisputeDetailPage() {
                     customerName,
                     customer?.email ?? dispute.client,
                   ],
-                  [t('disputes.meta.expert'), dispute.expert ?? '—', undefined],
+                  [
+                    t('disputes.meta.expert'),
+                    dispute.expert ?? '—',
+                    expertEmail,
+                  ],
                 ].map(([label, name, email]) => (
                   <div key={label} className="min-w-0 p-5 md:p-6">
-                    <div className="text-fg-muted flex items-center gap-2 text-sm">
-                      <UserRound size={16} aria-hidden="true" />
-                      {label}
-                    </div>
+                    <div className="text-fg-muted text-sm">{label}</div>
                     <p className="text-fg-strong mt-2 text-base font-semibold break-words">
                       {name}
                     </p>
@@ -209,10 +218,7 @@ export default function AdminDisputeDetailPage() {
                     : []),
                 ].map(([label, date]) => (
                   <div key={label}>
-                    <dt className="text-fg-muted flex items-center gap-2">
-                      <CalendarDays size={15} aria-hidden="true" />
-                      {label}
-                    </dt>
+                    <dt className="text-fg-muted">{label}</dt>
                     <dd className="text-fg-strong mt-1.5 font-medium tabular-nums">
                       {timestamp(date)}
                     </dd>
@@ -259,12 +265,8 @@ export default function AdminDisputeDetailPage() {
 
             <section className="paper overflow-hidden">
               <div className="p-5 md:p-6">
-                <h2 className="flex items-center gap-2 font-serif text-xl font-semibold">
-                  <MessageSquareText
-                    size={19}
-                    className="text-accent-text"
-                    aria-hidden="true"
-                  />
+                {/* No icon: sibling section headings carry none */}
+                <h2 className="font-serif text-xl font-semibold">
                   {t('disputes.complaint.title')}
                 </h2>
                 <dl className="divide-border-subtle mt-3 divide-y text-sm">
