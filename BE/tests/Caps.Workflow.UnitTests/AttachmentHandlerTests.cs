@@ -101,7 +101,8 @@ public sealed class AttachmentHandlerTests
         var file = await new OpenAttachmentHandler(
             run.Cases,
             run.Attachments,
-            run.Storage
+            run.Storage,
+            TimeProvider.System
         ).HandleAsync(new(Expert, run.Case.Id, Guid.Parse(uploaded.Id)), default);
 
         Assert.Equal(FileSignature.Pdf, file.ContentType);
@@ -117,10 +118,12 @@ public sealed class AttachmentHandlerTests
         var run = new Run();
 
         var e = await Assert.ThrowsAsync<AppException>(() =>
-            new OpenAttachmentHandler(run.Cases, run.Attachments, run.Storage).HandleAsync(
-                new(Client, run.Case.Id, Guid.NewGuid()),
-                default
-            )
+            new OpenAttachmentHandler(
+                run.Cases,
+                run.Attachments,
+                run.Storage,
+                TimeProvider.System
+            ).HandleAsync(new(Client, run.Case.Id, Guid.NewGuid()), default)
         );
 
         Assert.Equal("ATTACHMENT_NOT_FOUND", e.Code);
@@ -131,7 +134,12 @@ public sealed class AttachmentHandlerTests
     {
         var run = new Run();
         var key = run.UploadedSource("""{"fileName":"tax.pdf","contentType":"application/pdf"}""");
-        var handler = new OpenSourceFileHandler(run.Cases, run.Attachments, run.Storage);
+        var handler = new OpenSourceFileHandler(
+            run.Cases,
+            run.Attachments,
+            run.Storage,
+            TimeProvider.System
+        );
 
         var file = await handler.HandleAsync(new(Expert, run.Case.Id), default);
         var forAdmin = await handler.HandleAsync(new(null, run.Case.Id), default);
@@ -153,7 +161,8 @@ public sealed class AttachmentHandlerTests
         var file = await new OpenSourceFileHandler(
             run.Cases,
             run.Attachments,
-            run.Storage
+            run.Storage,
+            TimeProvider.System
         ).HandleAsync(new(Client, run.Case.Id), default);
 
         Assert.Equal(
@@ -176,10 +185,12 @@ public sealed class AttachmentHandlerTests
         );
 
         var e = await Assert.ThrowsAsync<AppException>(() =>
-            new OpenSourceFileHandler(run.Cases, run.Attachments, run.Storage).HandleAsync(
-                new(Expert, run.Case.Id),
-                default
-            )
+            new OpenSourceFileHandler(
+                run.Cases,
+                run.Attachments,
+                run.Storage,
+                TimeProvider.System
+            ).HandleAsync(new(Expert, run.Case.Id), default)
         );
 
         Assert.Equal("ATTACHMENT_NOT_FOUND", e.Code);
@@ -192,22 +203,65 @@ public sealed class AttachmentHandlerTests
         run.UploadedSource("{}");
 
         var e = await Assert.ThrowsAsync<AppException>(() =>
-            new OpenSourceFileHandler(run.Cases, run.Attachments, run.Storage).HandleAsync(
-                new(Guid.NewGuid(), run.Case.Id),
-                default
-            )
+            new OpenSourceFileHandler(
+                run.Cases,
+                run.Attachments,
+                run.Storage,
+                TimeProvider.System
+            ).HandleAsync(new(Guid.NewGuid(), run.Case.Id), default)
         );
 
         Assert.Equal("REVIEW_CASE_NOT_FOUND", e.Code);
     }
 
+    [Theory]
+    [InlineData(6, true)]
+    [InlineData(8, false)]
+    public async Task The_expert_loses_the_files_a_week_after_the_case_closes(
+        int completedDaysAgo,
+        bool expertOpens
+    )
+    {
+        var run = new Run(completedDaysAgo: completedDaysAgo);
+        run.UploadedSource("{}");
+        var handler = new OpenSourceFileHandler(
+            run.Cases,
+            run.Attachments,
+            run.Storage,
+            TimeProvider.System
+        );
+
+        var forClient = await handler.HandleAsync(new(Client, run.Case.Id), default);
+        var forExpert = await Record.ExceptionAsync(() =>
+            handler.HandleAsync(new(Expert, run.Case.Id), default)
+        );
+
+        Assert.Equal("document-v1", forClient.FileName);
+        if (expertOpens)
+        {
+            Assert.Null(forExpert);
+        }
+        else
+        {
+            Assert.Equal("ATTACHMENT_NOT_FOUND", Assert.IsType<AppException>(forExpert).Code);
+        }
+    }
+
     private sealed class Run
     {
-        public Run(bool saveFails = false, int existing = 0, bool disputedLongAgo = false)
+        public Run(
+            bool saveFails = false,
+            int existing = 0,
+            bool disputedLongAgo = false,
+            int? completedDaysAgo = null
+        )
         {
             var now = TimeProvider.System.GetUtcNow();
             // A dispute opened 10 days ago: its statement window has long ended
-            var start = disputedLongAgo ? now.AddDays(-10) : now;
+            var start =
+                completedDaysAgo is { } days ? now.AddDays(-days)
+                : disputedLongAgo ? now.AddDays(-10)
+                : now;
             Case = ReviewCase
                 .Request(
                     Client,
@@ -222,7 +276,21 @@ public sealed class AttachmentHandlerTests
                 .Case;
             Case.ConfirmPayment(start);
             Case.Accept(ExpertProfile, Expert, start);
-            if (disputedLongAgo)
+            if (completedDaysAgo is not null)
+            {
+                Case.Deliver(
+                    ExpertProfile,
+                    Expert,
+                    ReviewCase.Verified,
+                    "Done",
+                    null,
+                    ["Article 9, CIT Law"],
+                    true,
+                    start.AddHours(1)
+                );
+                Case.Confirm(Client, start.AddHours(2));
+            }
+            else if (disputedLongAgo)
             {
                 Case.Deliver(
                     ExpertProfile,

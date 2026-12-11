@@ -13,7 +13,8 @@ public sealed record OpenSourceFileQuery(Guid? UserId, Guid ReviewCaseId);
 public sealed class OpenSourceFileHandler(
     IReviewCaseRepository cases,
     IReviewAttachmentRepository attachments,
-    IObjectStorage storage
+    IObjectStorage storage,
+    TimeProvider clock
 ) : IQueryHandler<OpenSourceFileQuery, AttachmentFile>
 {
     public async Task<AttachmentFile> HandleAsync(OpenSourceFileQuery query, CancellationToken ct)
@@ -23,7 +24,7 @@ public sealed class OpenSourceFileHandler(
             ?? throw WorkflowErrors.ReviewCaseNotFound();
         if (query.UserId is { } userId)
         {
-            reviewCase.EnsureVisibleTo(userId);
+            reviewCase.EnsureFilesOpenableBy(userId, clock.GetUtcNow());
         }
         var version = await attachments.FindSourceAsync(reviewCase.SourceVersionId, ct);
         if (version?.FileUrl is not { } key)
