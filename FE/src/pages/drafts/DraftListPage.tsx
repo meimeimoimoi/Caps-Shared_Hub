@@ -187,7 +187,7 @@ export default function DraftListPage() {
   }
 
   return (
-    <div className="tabular-nums [&_h1]:font-sans [&_h1]:text-[30px]! max-sm:[&_h1]:text-[27px]!">
+    <div className="tabular-nums [&_h1]:font-sans [&_h1]:text-[30px]! max-sm:[&_h1]:text-[24px]!">
       <PageHeader
         title={t('yourDraftWorkspaces')}
         help={t(
@@ -196,7 +196,7 @@ export default function DraftListPage() {
         badge={
           query.data ? (
             <span
-              className="bg-accent-soft text-accent-text rounded-lg px-3 py-1.5 text-sm font-semibold"
+              className="bg-sunken text-fg-muted rounded-lg px-2.5 py-1 text-xs font-medium"
               role="status"
             >
               {t('listUiDraftCount', { count: rows.length })}
@@ -234,7 +234,8 @@ export default function DraftListPage() {
           </>
         }
       />
-      {Boolean(query.data?.length) && (
+      {/* Shown while loading too, so the list does not jump down when the toolbar appears */}
+      {(query.isPending || Boolean(query.data?.length)) && (
         <ListToolbar className="mt-6 mb-5">
           <ListSearchInput label={t('findAWorkspace')} className="min-w-56 flex-1"
               id={searchId}

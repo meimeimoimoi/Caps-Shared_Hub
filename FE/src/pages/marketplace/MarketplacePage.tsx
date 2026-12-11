@@ -389,6 +389,12 @@ export default function MarketplacePage() {
             </dl>
           </div>
 
+          {/* Holds the service tabs' space while experts load, so the results below do not jump */}
+          {query.isPending && (
+            <div className="mk-services" aria-hidden="true">
+              <div className="mk-services-wait" />
+            </div>
+          )}
           {catalog.length > 0 && (
             <fieldset className="mk-services">
               <legend>{t('services.label')}</legend>
@@ -467,7 +473,7 @@ export default function MarketplacePage() {
             aria-label={t('filters.label')}
             onSubmit={(event) => event.preventDefault()}
           >
-            <ListSearchInput label={t('filters.search')} className="min-w-0 flex-1"
+            <ListSearchInput label={t('filters.search')} className="min-w-0 flex-[1_1_260px]"
                 value={search}
                 placeholder={t('filters.searchPlaceholder')}
                 onChange={(event) => {

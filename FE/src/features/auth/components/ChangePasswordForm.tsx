@@ -52,12 +52,14 @@ function PasswordInput({
   autoComplete,
   describedBy,
   disabled = false,
+  invalid = false,
 }: {
   value: string
   onChange: (value: string) => void
   autoComplete: string
   describedBy?: string
   disabled?: boolean
+  invalid?: boolean
 }) {
   const { t } = useTranslation('auth')
   const [shown, setShown] = useState(false)
@@ -69,6 +71,7 @@ function PasswordInput({
         required
         disabled={disabled}
         aria-describedby={describedBy}
+        aria-invalid={invalid || undefined}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className={cn(inputCls, 'pr-10')}
@@ -116,6 +119,12 @@ export function ChangePasswordForm({ client = false }: { client?: boolean }) {
     confirm !== next && t('changePassword.mismatch'),
     sameAsCurrent && t('changePassword.sameAsCurrent'),
   ].filter((m): m is string => !!m)
+  // Per input, in DOM order: current, new, repeat
+  const invalid = [
+    !current,
+    rules.some((r) => !r.met) || sameAsCurrent,
+    confirm !== next,
+  ]
 
   const submit = () => {
     if (busy) return
@@ -150,8 +159,13 @@ export function ChangePasswordForm({ client = false }: { client?: boolean }) {
           e.preventDefault()
           if (busy) return
           setDone(false)
-          if (missing.length) setTried(true)
-          else setConfirming(true)
+          if (missing.length) {
+            setTried(true)
+            // Move focus to the first field that needs fixing
+            e.currentTarget
+              .querySelectorAll('input')
+              [invalid.indexOf(true)]?.focus()
+          } else setConfirming(true)
         }}
       >
         <div className="sm:col-span-2 sm:max-w-[calc(50%-0.5rem)]">
@@ -159,6 +173,7 @@ export function ChangePasswordForm({ client = false }: { client?: boolean }) {
             <PasswordInput
               disabled={busy && client}
               autoComplete="current-password"
+              invalid={tried && invalid[0]}
               value={current}
               onChange={setCurrent}
             />
@@ -173,6 +188,7 @@ export function ChangePasswordForm({ client = false }: { client?: boolean }) {
             disabled={busy && client}
             autoComplete="new-password"
             describedBy="new-password-rules"
+            invalid={tried && invalid[1]}
             value={next}
             onChange={setNext}
           />
@@ -185,6 +201,7 @@ export function ChangePasswordForm({ client = false }: { client?: boolean }) {
           <PasswordInput
             disabled={busy && client}
             autoComplete="new-password"
+            invalid={tried && invalid[2]}
             value={confirm}
             onChange={setConfirm}
           />

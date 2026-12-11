@@ -16,6 +16,7 @@ import { PageHeader } from '@/components/ui/layout/page-header'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { CASE_STATUS } from '@/lib/constants'
+import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/features/auth'
 import {
   createCasePayment,
@@ -390,7 +391,15 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
           )}
           {c.status !== 'AWAITING_ACCEPTANCE' &&
             (['DISPUTED', 'RESOLVED'].includes(c.status) && !c.dispute ? (
-              <section className="paper p-5 md:p-6">
+              <section
+                // While loading, hold about the decision card's height so the page below does not jump
+                className={cn(
+                  'paper p-5 md:p-6',
+                  disputePending &&
+                    !disputeLoadError &&
+                    'min-h-[35rem] md:min-h-[30rem] lg:min-h-96'
+                )}
+              >
                 {disputePending && !disputeLoadError ? (
                   <p role="status" className="text-fg">
                     {t(
@@ -711,7 +720,7 @@ function CaseReportMenu({
         aria-label={t('live.moreActions')}
         title={t('live.moreActions')}
         aria-expanded={open}
-        aria-controls={id}
+        aria-controls={open ? id : undefined}
         onClick={() => setOpen((value) => !value)}
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown') {

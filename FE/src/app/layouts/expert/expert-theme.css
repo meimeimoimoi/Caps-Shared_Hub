@@ -684,6 +684,8 @@
   .ep-client-cases .ep-cases-table td { display: block; border: 0; padding: 8px 0; }
   .ep-client-cases .ep-cases-table .ep-case-title { padding-top: 0; }
   .ep-client-cases .ep-case-open { justify-self: end; padding-bottom: 0 !important; }
+  /* Deadline and warning are bare dates or dashes once the header is gone, so they keep their column name */
+  .ep-client-cases .ep-cases-table :is(.ep-case-deadline, .ep-case-warning)::before { content: attr(data-label); display: block; margin-bottom: 4px; font-size: 12px; color: var(--ep-muted); }
 }
 
 /* ---- Responsive ---- */

@@ -1898,3 +1898,18 @@
       'act act';
   }
 }
+
+/* Loading stand-in for the service tabs: measured heights of the loaded tabs per layout */
+#shub-home.mk .mk-services-wait {
+  height: 290px;
+}
+@media (max-width: 1080px) {
+  #shub-home.mk .mk-services-wait {
+    height: 330px;
+  }
+}
+@media (max-width: 860px) {
+  #shub-home.mk .mk-services-wait {
+    height: 301px;
+  }
+}

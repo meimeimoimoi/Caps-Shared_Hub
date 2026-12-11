@@ -1,6 +1,6 @@
 {
   "bioUi": { "noActiveServices": "No active services yet","editorTitle": "Public information", "previewHelp": "The preview reflects your edits. Save your profile to update the public information."},
-  "profileUi": { "accountHeading": "Account information","title": "My profile", "restricted": "Access restricted", "namePlaceholder": "Enter your display name"},
+  "profileUi": { "accountHeading": "Account information","restricted": "Access restricted", "namePlaceholder": "Enter your display name"},
   "bankUi": { "numberPlaceholder": "Example: 1234567890", "holderPlaceholder": "Example: NGUYEN VAN AN", "removeTitle": "Remove receiving account?", "removing": "Removing…","empty": "No bank account linked", "help": "Payouts go to the default account after verification.", "numberHelp": "Enter a bank account number with 6–19 digits.", "editNumber": "Re-enter the complete account number. The current account ends in {{last4}}; changes require verification again.", "holderHelp": "Enter the account holder name registered with the bank.", "continue": "Continue"},
   "incomeUi": { "empty": "No payouts yet","help": "Payouts from completed cases and your receiving accounts.", "paidHelp": "Total successfully paid payouts.", "unsentHelp": "Total unpaid payouts, including pending, processing and failed transfers.", "count": "{{count}} payouts"},
   "qualificationReview": { "evidenceTitle": "Competency evidence", "submitted": "Submitted at", "expected": "Result expected before" },

@@ -152,7 +152,7 @@ export default function ExpertQualificationPage() {
             {display.qualification(data.status)}
           </span>
         }
-        actions={<button type="button" onClick={() => void q.refetch()} disabled={q.isFetching || busy} aria-busy={q.isFetching} className="btn btn-primary min-w-[144px]"><RefreshCw size={16} aria-hidden="true" className={q.isFetching ? 'ep-spin' : ''} />{t(q.isFetching ? 'refreshingOverview' : 'refresh')}</button>}
+        actions={<button type="button" onClick={() => void q.refetch()} disabled={q.isFetching || busy} aria-busy={q.isFetching} className="btn btn-secondary min-w-[144px]"><RefreshCw size={16} aria-hidden="true" className={q.isFetching ? 'ep-spin' : ''} />{t(q.isFetching ? 'refreshingOverview' : 'refresh')}</button>}
       />
 
       {message && (
@@ -262,7 +262,7 @@ export default function ExpertQualificationPage() {
             <h2 className="font-semibold text-[var(--ep-ink)]">
               {t('qualificationReview.evidenceTitle')}
             </h2>
-            <span className="rounded-md bg-accent-soft px-2 py-1 text-xs font-semibold text-accent-text tabular-nums">{data.evidence.filter((file) => file.code === 'COMPETENCY').length}</span>
+            <span className="rounded-md bg-sunken px-2 py-1 text-xs font-medium text-fg-muted tabular-nums">{data.evidence.filter((file) => file.code === 'COMPETENCY').length}</span>
             {underReview && (
               <HelpTip label={t('qualificationReview.evidenceTitle')}>
                 {t('qualifications.lockedHelp')}

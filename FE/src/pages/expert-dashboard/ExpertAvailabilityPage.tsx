@@ -146,7 +146,10 @@ export default function ExpertAvailabilityPage() {
               </p>
             ) : (
               <ul className="mt-3 divide-y divide-[var(--ep-line)]">
-                {data.services.map((s) => (
+                {data.services.map((s) => {
+                  // A suspended or unapproved service takes no requests, whatever the saved switch says
+                  const on = s.acceptingRequests && s.canTurnOn
+                  return (
                   <li
                     key={s.serviceCode}
                     className="flex flex-wrap items-center justify-between gap-3 py-3"
@@ -162,23 +165,23 @@ export default function ExpertAvailabilityPage() {
                     <button
                       type="button"
                       role="switch"
-                      aria-checked={s.acceptingRequests}
+                      aria-checked={on}
                       aria-label={s.serviceName}
-                      disabled={busy || (!s.acceptingRequests && !s.canTurnOn)}
+                      disabled={busy || !s.canTurnOn}
                       onClick={() => {
                         setError(null)
                         toggle.mutate(
                           {
                             serviceCode: s.serviceCode,
-                            accepting: !s.acceptingRequests,
+                            accepting: !on,
                           },
                           { onError: fail }
                         )
                       }}
                       className="inline-flex min-h-11 cursor-pointer items-center gap-3 text-sm text-[var(--ep-ink)] disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      <span className="w-28 text-right">
-                        {s.acceptingRequests
+                      <span className="min-w-28 text-right whitespace-nowrap">
+                        {on
                           ? t('availabilityPage.accepting')
                           : t('availabilityPage.notAccepting')}
                       </span>
@@ -186,20 +189,21 @@ export default function ExpertAvailabilityPage() {
                       <span
                         aria-hidden="true"
                         className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ${
-                          s.acceptingRequests
+                          on
                             ? 'bg-[var(--ep-accent)]'
                             : 'bg-[color-mix(in_srgb,var(--ep-muted)_40%,transparent)]'
                         }`}
                       >
                         <span
                           className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${
-                            s.acceptingRequests ? 'translate-x-5' : 'translate-x-0'
+                            on ? 'translate-x-5' : 'translate-x-0'
                           }`}
                         />
                       </span>
                     </button>
                   </li>
-                ))}
+                  )
+                })}
               </ul>
             )}
           </section>

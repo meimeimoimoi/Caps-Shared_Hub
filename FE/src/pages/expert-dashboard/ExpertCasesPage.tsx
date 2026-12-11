@@ -118,8 +118,8 @@ export default function ExpertCasesPage() {
   const refreshing = dashboard.isFetching || context.isFetching
   return (
     <div className="ep-client-cases mx-auto max-w-[1360px] tabular-nums [&_h1]:font-sans [&_h1]:text-[30px]! max-sm:[&_h1]:text-[27px]!">
-      <PageHeader title={heading} badge={model?.consistent && model.queue.status === 'available' ? <span className="rounded-lg bg-accent-soft px-3 py-1.5 text-sm font-semibold text-accent-text" title={model.queue.data.hasMore ? t('partialDataset') : undefined}>{t('caseList.count', { count: visibleItems.length })}</span> : undefined} help={t('casesHelp')} className="mb-6" actions={
-        <button type="button" className="btn btn-press btn-primary min-w-[144px]" onClick={refresh} disabled={refreshing} aria-busy={refreshing}>
+      <PageHeader title={heading} badge={model?.consistent && model.queue.status === 'available' ? <span className="rounded-lg bg-sunken px-2.5 py-1 text-xs font-medium text-fg-muted" title={model.queue.data.hasMore ? t('partialDataset') : undefined}>{t('caseList.count', { count: visibleItems.length })}</span> : undefined} help={t('casesHelp')} className="mb-6" actions={
+        <button type="button" className="btn btn-press btn-secondary min-w-[144px]" onClick={refresh} disabled={refreshing} aria-busy={refreshing}>
           <RefreshCw size={16} aria-hidden="true" className={refreshing ? 'ep-spin' : ''} />
           {t(refreshing ? 'refreshingOverview' : 'refresh')}
         </button>
@@ -243,7 +243,7 @@ export default function ExpertCasesPage() {
                               {display.status(item.status)}
                             </span>
                           </td>
-                          <td className="ep-case-deadline">
+                          <td className="ep-case-deadline" data-label={t('deadline')}>
                             <div className="flex flex-col items-start gap-1.5">
                               <div className="flex items-center gap-1.5" title={display.deadlineKind(item.deadline.kind)}>
                                 {item.deadline.at ? (
@@ -256,7 +256,7 @@ export default function ExpertCasesPage() {
                               </div>
                             </div>
                           </td>
-                          <td className="ep-case-warning">
+                          <td className="ep-case-warning" data-label={t('caseList.warning')}>
                             {level < 2 ? <span className={`inline-flex rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap ${overdue ? 'bg-[var(--ep-danger-bg)] text-[var(--ep-danger)]' : 'bg-[var(--ep-warning-bg)] text-[var(--ep-warning)]'}`}>{t(overdue ? 'overdue' : 'dueSoon')}</span> : <span className="text-[var(--ep-muted)]">—</span>}
                           </td>
                           <td className="ep-case-open">

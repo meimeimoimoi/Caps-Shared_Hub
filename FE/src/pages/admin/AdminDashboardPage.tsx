@@ -182,6 +182,16 @@ export default function AdminDashboardPage() {
   // does not; only an account that cannot read those stats is told the money side is unchecked
   const moneyUnchecked = !!nav.payoutAlertsUnchecked && !canSeeMoney
   const busy = attention.length > 0
+  // Keep the work panel's column until the first load settles, so the ledger beside it does not
+  // jump from full width to the side column when the queues arrive (CLS 0.3 before)
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    // Settled = nothing fetching for a moment; queries start a tick after mount and in waves
+    if (fetching || settled) return
+    const id = window.setTimeout(() => setSettled(true), 400)
+    return () => window.clearTimeout(id)
+  }, [fetching, settled])
+  const showWork = busy || !settled
   // Key figures share one ledger panel beside the work list, so missing permissions leave no holes
   const hasLedger = canReview || canApprove || canSeeMoney
   // Calendar days until a scheduled change; both sides as UTC midnights of local dates
@@ -226,7 +236,9 @@ export default function AdminDashboardPage() {
           </button>
         }
       />
-      {(fetching || failed || !online) && (
+      {/* A normal load is shown by the refresh button's spinner; the banner only appears when the
+          load is slow or broken, so it does not push the page down and back on every fetch */}
+      {((fetching && slow) || failed || !online) && (
         <div
           role="status"
           aria-live="polite"
@@ -283,12 +295,14 @@ export default function AdminDashboardPage() {
         className={cn(
           'mt-5 grid items-start gap-5 [&_.paper]:min-w-0',
           hasLedger &&
-            busy &&
-            'xl:grid-cols-[minmax(0,1fr)_minmax(300px,0.8fr)]'
+            showWork &&
+            'xl:grid-cols-[minmax(0,1fr)_minmax(300px,0.8fr)]',
+          // Roughly the loaded height, so the growth section below does not slide down as rows arrive
+          !settled && 'min-h-[30rem]'
         )}
       >
         {/* Only actionable work needs a dedicated panel. */}
-        {busy && (
+        {showWork && (
           <section
             className={cn(
               'paper overflow-hidden',

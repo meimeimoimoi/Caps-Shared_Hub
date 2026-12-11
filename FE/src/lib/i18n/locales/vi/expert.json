@@ -1,6 +1,6 @@
 {
   "bioUi": { "noActiveServices": "Chưa có dịch vụ đang nhận","editorTitle": "Thông tin hiển thị", "previewHelp": "Nội dung xem trước thay đổi theo thông tin bạn nhập. Nhấn Lưu hồ sơ để cập nhật hồ sơ công khai."},
-  "profileUi": { "accountHeading": "Thông tin tài khoản","title": "Hồ sơ của tôi", "restricted": "Chưa được cấp quyền", "namePlaceholder": "Nhập họ và tên hiển thị"},
+  "profileUi": { "accountHeading": "Thông tin tài khoản","restricted": "Chưa được cấp quyền", "namePlaceholder": "Nhập họ và tên hiển thị"},
   "bankUi": { "numberPlaceholder": "Ví dụ: 1234567890", "holderPlaceholder": "Ví dụ: NGUYEN VAN AN", "removeTitle": "Xóa tài khoản nhận tiền?", "removing": "Đang xóa…","empty": "Chưa liên kết tài khoản ngân hàng", "help": "Tiền chi trả được chuyển vào tài khoản mặc định sau khi được xác minh.", "numberHelp": "Nhập số tài khoản ngân hàng gồm 6–19 chữ số.", "editNumber": "Nhập lại đầy đủ số tài khoản. Tài khoản hiện tại kết thúc bằng {{last4}}; thay đổi cần được xác minh lại.", "holderHelp": "Nhập đúng tên chủ tài khoản đã đăng ký tại ngân hàng.", "continue": "Tiếp tục"},
   "incomeUi": { "empty": "Chưa có khoản chi trả","help": "Các khoản chi trả từ hồ sơ đã hoàn tất và tài khoản nhận tiền.", "paidHelp": "Tổng các khoản đã chi trả thành công.", "unsentHelp": "Tổng các khoản chưa chi trả, bao gồm đang chờ, đang xử lý và thất bại.", "count": "{{count}} khoản chi trả"},
   "qualificationReview": { "evidenceTitle": "Minh chứng năng lực", "submitted": "Ngày nộp hồ sơ", "expected": "Dự kiến có kết quả trước" },

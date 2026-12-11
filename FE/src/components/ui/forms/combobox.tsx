@@ -101,7 +101,7 @@ export function Combobox({
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={expanded}
-        aria-controls={listId}
+        aria-controls={present ? listId : undefined}
         aria-activedescendant={
           expanded && active >= 0 ? `${listId}-${active}` : undefined
         }
