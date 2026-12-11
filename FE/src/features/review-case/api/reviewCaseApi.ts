@@ -17,6 +17,12 @@ const unwrap = <T>(p: Promise<Envelope<T>>) => p.then((r) => r.data)
 const act = (id: string, path: string, body?: unknown) =>
   unwrap(api.post<Envelope<ReviewCaseDto>>(`${base}/${id}/${path}`, body))
 
+/**
+ * Version of the service contract shown at /contract. Bump it with ReviewCase.ContractVersion in the backend
+ * whenever the contract text changes; a booking with any other version is refused with CONTRACT_NOT_AGREED.
+ */
+export const SERVICE_CONTRACT_VERSION = '1.0'
+
 export interface NewReviewCase {
   documentId: string
   sourceVersionId: string
@@ -26,6 +32,8 @@ export interface NewReviewCase {
   expectedOutcome: string | null
   /** The price the client saw; the backend refuses with PRICE_CHANGED when it no longer matches */
   expectedFee?: number | null
+  /** The contract version the client ticked to agree to; stored on the case as evidence */
+  contractVersion: string
 }
 
 export const listReviewCases = (signal?: AbortSignal) =>
@@ -155,9 +163,12 @@ export interface DocumentVersionOption {
 /** A document's versions, newest first, so the exact version is chosen rather than assumed (BR-D19). */
 export const getDocumentVersions = (documentId: string, signal?: AbortSignal) =>
   unwrap(
-    api.get<Envelope<DocumentVersionOption[]>>(`/api/v1/documents/${documentId}/versions`, {
-      signal,
-    })
+    api.get<Envelope<DocumentVersionOption[]>>(
+      `/api/v1/documents/${documentId}/versions`,
+      {
+        signal,
+      }
+    )
   ).then((versions) => [...versions].sort((a, b) => b.versionNo - a.versionNo))
 
 /** Uploads the client's own file as a new document so it can be sent for expert review. */

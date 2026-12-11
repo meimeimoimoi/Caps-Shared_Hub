@@ -326,6 +326,7 @@
     "guidance": "Review your information carefully before submitting your formal application.",
     "ai": "AI supports screening. Authorized reviewers assess eligibility and service competency. A System Admin performs final approval.",
     "confirm": "I certify that the information provided in this application is accurate and complete.",
+    "agreement": "I agree to the <link>expert partnership agreement</link>.",
     "aiHelpLabel": "Who reviews your application"
   },
   "supplement": {

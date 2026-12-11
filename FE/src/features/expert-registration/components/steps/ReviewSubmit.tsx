@@ -1,10 +1,14 @@
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { CircleAlert, TriangleAlert } from 'lucide-react'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { formControlClassName as inputCls } from '@/components/ui/forms/form-control'
 import type { EvidenceFile, Profile } from '../../types'
 import type { Declaration } from '../../api/applicationApi'
-import { DOCUMENTS_STEP, PROFILE_STEP, REAPPLY_NOTICE_ID } from '../../constants'
+import {
+  DOCUMENTS_STEP,
+  PROFILE_STEP,
+  REAPPLY_NOTICE_ID,
+} from '../../constants'
 import { eligibilityCriterionKey } from '../../hooks/useApplicationLifecycle'
 import { RegistrationSummary } from './RegistrationSummary'
 
@@ -68,15 +72,36 @@ export function ReviewSubmit({
       </div>
 
       {changeLabels.length > 0 && (
-        <div id={REAPPLY_NOTICE_ID} tabIndex={-1} className="expert-pro-notice expert-pro-notice--warn outline-none" role="status">
-          <TriangleAlert size={16} aria-hidden="true" className="expert-pro-notice-icon" />
+        <div
+          id={REAPPLY_NOTICE_ID}
+          tabIndex={-1}
+          className="expert-pro-notice expert-pro-notice--warn outline-none"
+          role="status"
+        >
+          <TriangleAlert
+            size={16}
+            aria-hidden="true"
+            className="expert-pro-notice-icon"
+          />
           <div>
-            <p>{t('dynamic.changeBeforeReapply', { criteria: changeLabels.join(', ') })}</p>
+            <p>
+              {t('dynamic.changeBeforeReapply', {
+                criteria: changeLabels.join(', '),
+              })}
+            </p>
             <div className="mt-2 flex flex-wrap gap-3">
-              <button type="button" className="font-semibold underline" onClick={() => onEditStep(PROFILE_STEP)}>
+              <button
+                type="button"
+                className="font-semibold underline"
+                onClick={() => onEditStep(PROFILE_STEP)}
+              >
                 {t('reapply.editProfile')}
               </button>
-              <button type="button" className="font-semibold underline" onClick={() => onEditStep(DOCUMENTS_STEP)}>
+              <button
+                type="button"
+                className="font-semibold underline"
+                onClick={() => onEditStep(DOCUMENTS_STEP)}
+              >
                 {t('reapply.addEvidence')}
               </button>
             </div>
@@ -145,6 +170,26 @@ export function ReviewSubmit({
                 />
                 <span className="text-text-strong text-[14.5px] leading-relaxed font-medium">
                   {d.text}
+                  {/* The partnership agreement is formed by this tick at submission; the link does not tick the box */}
+                  {d.code === 'ACCURACY' && (
+                    <>
+                      {' '}
+                      <Trans
+                        t={t}
+                        i18nKey="review.agreement"
+                        components={{
+                          link: (
+                            <a
+                              href="/expert-agreement"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="rounded-sm underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+                            />
+                          ),
+                        }}
+                      />
+                    </>
+                  )}
                 </span>
               </label>
             </div>

@@ -14,7 +14,6 @@ import {
   FilePlus2,
   FileText,
   FileUp,
-
   Trash2,
   Upload,
 } from 'lucide-react'
@@ -46,6 +45,7 @@ import {
   getDocumentVersions,
   getMyDocuments,
   listReviewCases,
+  SERVICE_CONTRACT_VERSION,
   uploadDocument,
   type UploadedDocument,
 } from '@/features/review-case/api/reviewCaseApi'
@@ -192,9 +192,9 @@ export default function ReviewRequestPage() {
         }))
   const drafts = isExpertDemo ? REVIEWABLE_DRAFTS : [...picked, ...listed]
   const [docQuery, setDocQuery] = useState('')
-  const shownDocuments = drafts.filter((d) => d.id !== uploaded?.id).filter((d) =>
-    d.name.toLowerCase().includes(docQuery.trim().toLowerCase())
-  )
+  const shownDocuments = drafts
+    .filter((d) => d.id !== uploaded?.id)
+    .filter((d) => d.name.toLowerCase().includes(docQuery.trim().toLowerCase()))
   const [periodStart, setPeriodStart] = useState(`${TAX_YEAR}-01-01`)
   const [periodEnd, setPeriodEnd] = useState(`${TAX_YEAR}-12-31`)
   const [uploading, setUploading] = useState(false)
@@ -202,7 +202,9 @@ export default function ReviewRequestPage() {
   const toMessage = useCaseError()
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
-  const [draftId, setDraftId] = useState<string>(retryId ? versionId ?? '' : '')
+  const [draftId, setDraftId] = useState<string>(
+    retryId ? (versionId ?? '') : ''
+  )
   const [documentsOpen, setDocumentsOpen] = useState(false)
   // A listed document loads its versions once chosen; the client picks one, the newest is preselected
   const chosenListed = listed.find((d) => d.id === draftId)
@@ -221,7 +223,8 @@ export default function ReviewRequestPage() {
   const [editedScope, setScope] = useState<string | null>(null)
   const scope = editedScope ?? retryRequest.data?.problemDescription ?? ''
   const [editedOutcome, setOutcome] = useState<string | null>(null)
-  const expectedOutcome = editedOutcome ?? retryRequest.data?.expectedOutcome ?? ''
+  const expectedOutcome =
+    editedOutcome ?? retryRequest.data?.expectedOutcome ?? ''
   const [consent, setConsent] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const draftError = submitted && !draftId
@@ -309,6 +312,8 @@ export default function ReviewRequestPage() {
       problemDescription: scope.trim(),
       expectedOutcome: expectedOutcome.trim() || null,
       expectedFee: service.price == null ? null : Number(service.price),
+      // Sent only once the consent box is ticked (checked above)
+      contractVersion: SERVICE_CONTRACT_VERSION,
     })
       .then((c) => navigate(`/cases/${c.id}`, { state: { pay: true } }))
       .catch((err: unknown) => {
@@ -351,10 +356,19 @@ export default function ReviewRequestPage() {
 
       {retryId && !isExpertDemo && retryRequest.isError ? (
         <div role="alert" className="paper mx-auto max-w-lg p-8 text-center">
-          <p className="text-fg-strong font-semibold">{t('request.retryLoadError')}</p>
-          <button type="button" className="btn btn-primary mt-6" onClick={() => void retryRequest.refetch()}>{t('retry')}</button>
+          <p className="text-fg-strong font-semibold">
+            {t('request.retryLoadError')}
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary mt-6"
+            onClick={() => void retryRequest.refetch()}
+          >
+            {t('retry')}
+          </button>
         </div>
-      ) : query.isPending || (retryId && !isExpertDemo && retryRequest.isPending) ? (
+      ) : query.isPending ||
+        (retryId && !isExpertDemo && retryRequest.isPending) ? (
         <div
           role="status"
           aria-label={t('common:loading')}
@@ -405,282 +419,442 @@ export default function ReviewRequestPage() {
           />
 
           <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
-            <form
-              noValidate
-              onSubmit={submit}
-              className="min-w-0 space-y-5"
-            >
+            <form noValidate onSubmit={submit} className="min-w-0 space-y-5">
               <div className="paper p-5 md:p-6">
-              <fieldset
-                aria-describedby={draftError ? `${id}-draft-error` : undefined}
-              >
-                <legend className="text-fg-strong mb-4 font-sans text-base font-semibold">
-                  {t('request.drafts')}
-                  <span className="text-danger ml-1" aria-hidden="true">*</span>
-                </legend>
-                {drafts.length === 0 ? (
-                  <div className="border-border-control rounded-surface border border-dashed p-6 text-center">
-                    <p className="text-fg-muted">{t('request.noDrafts')}</p>
-                    <Link to="/drafts" className="btn btn-secondary mt-4">
-                      <FilePlus2 size={16} aria-hidden="true" />
-                      {t('request.noDraftsCta')}
-                    </Link>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
+                <fieldset
+                  aria-describedby={
+                    draftError ? `${id}-draft-error` : undefined
+                  }
+                >
+                  <legend className="text-fg-strong mb-4 font-sans text-base font-semibold">
+                    {t('request.drafts')}
+                    <span className="text-danger ml-1" aria-hidden="true">
+                      *
+                    </span>
+                  </legend>
+                  {drafts.length === 0 ? (
+                    <div className="border-border-control rounded-surface border border-dashed p-6 text-center">
+                      <p className="text-fg-muted">{t('request.noDrafts')}</p>
+                      <Link to="/drafts" className="btn btn-secondary mt-4">
+                        <FilePlus2 size={16} aria-hidden="true" />
+                        {t('request.noDraftsCta')}
+                      </Link>
+                    </div>
+                  ) : (
                     <div className="space-y-3">
-                      <div
-                        onBlur={(event) => {
-                          if (!event.currentTarget.contains(event.relatedTarget)) setDocumentsOpen(false)
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Escape') {
-                            event.preventDefault()
-                            setDocumentsOpen(false)
-                            event.currentTarget.querySelector<HTMLButtonElement>('[aria-expanded]')?.focus()
-                          }
-                        }}
-                      >
-                        <button
-                          type="button"
-                          aria-expanded={documentsOpen}
-                          aria-controls={`${id}-document-options`}
-                          onClick={() => setDocumentsOpen((open) => !open)}
-                          className="text-fg-strong hover:bg-sunken flex min-h-14 w-full items-center gap-3 rounded-lg border-0 px-4 py-3 text-left text-sm focus-visible:!outline-none focus-visible:!shadow-none focus-visible:bg-accent-soft"
-                        >
-                          <FileText size={19} className="text-accent-text shrink-0" aria-hidden="true" />
-                          <span className="min-w-0 flex-1 break-words font-medium">{drafts.find((d) => d.id === draftId)?.name ?? t('request.myDocs.choose')}</span>
-                          <ChevronDown size={18} className={cn('text-accent-text shrink-0 transition-transform duration-300 motion-reduce:transition-none', documentsOpen && 'rotate-180')} aria-hidden="true" />
-                        </button>
+                      <div className="space-y-3">
                         <div
-                          id={`${id}-document-options`}
-                          inert={!documentsOpen}
-                          className={cn('grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none', documentsOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}
+                          onBlur={(event) => {
+                            if (
+                              !event.currentTarget.contains(event.relatedTarget)
+                            )
+                              setDocumentsOpen(false)
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Escape') {
+                              event.preventDefault()
+                              setDocumentsOpen(false)
+                              event.currentTarget
+                                .querySelector<HTMLButtonElement>(
+                                  '[aria-expanded]'
+                                )
+                                ?.focus()
+                            }
+                          }}
                         >
-                          <div className="min-h-0 overflow-hidden">
-                            <div className="py-3">
-                              <ListSearchInput label={t('request.myDocs.search')} value={docQuery} onChange={(event) => setDocQuery(event.target.value)} placeholder={t('request.myDocs.search')} />
+                          <button
+                            type="button"
+                            aria-expanded={documentsOpen}
+                            aria-controls={`${id}-document-options`}
+                            onClick={() => setDocumentsOpen((open) => !open)}
+                            className="text-fg-strong hover:bg-sunken focus-visible:bg-accent-soft flex min-h-14 w-full items-center gap-3 rounded-lg border-0 px-4 py-3 text-left text-sm focus-visible:!shadow-none focus-visible:!outline-none"
+                          >
+                            <FileText
+                              size={19}
+                              className="text-accent-text shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span className="min-w-0 flex-1 font-medium break-words">
+                              {drafts.find((d) => d.id === draftId)?.name ??
+                                t('request.myDocs.choose')}
+                            </span>
+                            <ChevronDown
+                              size={18}
+                              className={cn(
+                                'text-accent-text shrink-0 transition-transform duration-300 motion-reduce:transition-none',
+                                documentsOpen && 'rotate-180'
+                              )}
+                              aria-hidden="true"
+                            />
+                          </button>
+                          <div
+                            id={`${id}-document-options`}
+                            inert={!documentsOpen}
+                            className={cn(
+                              'grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none',
+                              documentsOpen
+                                ? 'grid-rows-[1fr] opacity-100'
+                                : 'grid-rows-[0fr] opacity-0'
+                            )}
+                          >
+                            <div className="min-h-0 overflow-hidden">
+                              <div className="py-3">
+                                <ListSearchInput
+                                  label={t('request.myDocs.search')}
+                                  value={docQuery}
+                                  onChange={(event) =>
+                                    setDocQuery(event.target.value)
+                                  }
+                                  placeholder={t('request.myDocs.search')}
+                                />
+                              </div>
+                              <ul className="max-h-64 overflow-y-auto overscroll-contain p-1">
+                                {shownDocuments.map((d) => {
+                                  const doc = listed.find(
+                                    (item) => item.id === d.id
+                                  )?.doc
+                                  return (
+                                    <li key={d.id}>
+                                      <button
+                                        type="button"
+                                        aria-pressed={draftId === d.id}
+                                        onClick={(event) => {
+                                          setDraftId(d.id)
+                                          setDocQuery('')
+                                          setDocumentsOpen(false)
+                                          event.currentTarget
+                                            .closest('[id]')
+                                            ?.parentElement?.querySelector<HTMLButtonElement>(
+                                              '[aria-expanded]'
+                                            )
+                                            ?.focus()
+                                        }}
+                                        className={cn(
+                                          'hover:bg-accent-soft focus-visible:bg-accent-soft flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left',
+                                          draftId === d.id && 'bg-accent-soft'
+                                        )}
+                                      >
+                                        <FileText
+                                          size={18}
+                                          className="text-fg-muted shrink-0"
+                                          aria-hidden="true"
+                                        />
+                                        <span className="min-w-0 flex-1">
+                                          <span className="text-fg-strong block text-sm font-medium break-words">
+                                            {d.name}
+                                          </span>
+                                          {doc && (
+                                            <span className="text-fg-muted mt-1 block text-xs">
+                                              {t(
+                                                doc.source === 'TEMPLATE'
+                                                  ? 'request.myDocs.ai'
+                                                  : 'request.myDocs.upload'
+                                              )}
+                                              {doc.createdAt &&
+                                                ` · ${f.at(doc.createdAt)}`}
+                                              {doc.periodStart &&
+                                                doc.periodEnd &&
+                                                ` · ${fullYear(doc.periodStart, doc.periodEnd) ? t('request.myDocs.year', { year: fullYear(doc.periodStart, doc.periodEnd) }) : t('request.myDocs.period', { from: dayOf(doc.periodStart), to: dayOf(doc.periodEnd) })}`}
+                                            </span>
+                                          )}
+                                        </span>
+                                        {draftId === d.id && (
+                                          <CircleCheck
+                                            size={18}
+                                            className="text-accent-text shrink-0"
+                                            aria-hidden="true"
+                                          />
+                                        )}
+                                      </button>
+                                    </li>
+                                  )
+                                })}
+                                {shownDocuments.length === 0 && (
+                                  <li className="text-fg-muted px-3 py-4 text-sm">
+                                    {t('request.myDocs.none')}
+                                  </li>
+                                )}
+                              </ul>
                             </div>
-                            <ul className="max-h-64 overflow-y-auto overscroll-contain p-1">
-                              {shownDocuments.map((d) => {
-                                const doc = listed.find((item) => item.id === d.id)?.doc
-                                return (
-                                <li key={d.id}>
-                                  <button
-                                    type="button"
-                                    aria-pressed={draftId === d.id}
-                                    onClick={(event) => {
-                                      setDraftId(d.id)
-                                      setDocQuery('')
-                                      setDocumentsOpen(false)
-                                      event.currentTarget.closest('[id]')?.parentElement?.querySelector<HTMLButtonElement>('[aria-expanded]')?.focus()
-                                    }}
-                                    className={cn('hover:bg-accent-soft focus-visible:bg-accent-soft flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left', draftId === d.id && 'bg-accent-soft')}
-                                  >
-                                    <FileText size={18} className="text-fg-muted shrink-0" aria-hidden="true" />
-                                    <span className="min-w-0 flex-1">
-                                      <span className="text-fg-strong block break-words text-sm font-medium">{d.name}</span>
-                                      {doc && <span className="text-fg-muted mt-1 block text-xs">
-                                        {t(doc.source === 'TEMPLATE' ? 'request.myDocs.ai' : 'request.myDocs.upload')}
-                                        {doc.createdAt && ` · ${f.at(doc.createdAt)}`}
-                                        {doc.periodStart && doc.periodEnd && ` · ${fullYear(doc.periodStart, doc.periodEnd) ? t('request.myDocs.year', { year: fullYear(doc.periodStart, doc.periodEnd) }) : t('request.myDocs.period', { from: dayOf(doc.periodStart), to: dayOf(doc.periodEnd) })}`}
-                                      </span>}
-                                    </span>
-                                    {draftId === d.id && <CircleCheck size={18} className="text-accent-text shrink-0" aria-hidden="true" />}
-                                  </button>
-                                </li>
-                              )})}
-                              {shownDocuments.length === 0 && <li className="text-fg-muted px-3 py-4 text-sm">{t('request.myDocs.none')}</li>}
-                            </ul>
                           </div>
                         </div>
-                      </div>
                         {chosenListed && versions && versions.length > 1 && (
                           <CustomSelect
                             label={t('request.myDocs.version')}
                             value={chosenVersion ?? ''}
-                            options={versions.map((v, i) => ({ value: v.id, label: t('request.myDocs.versionOption', { no: v.versionNo, kind: t(v.versionType === 'EXTERNAL_FILE' ? 'request.myDocs.upload' : v.versionType === 'EXPERT_REVIEWED' ? 'request.myDocs.expertReviewed' : 'request.myDocs.ai'), at: f.at(v.createdAt) }) + (i === 0 ? ` · ${t('request.myDocs.newest')}` : '') }))}
-                            onChange={(value) => setPickedVersions((picked) => ({ ...picked, [chosenListed.documentId]: value }))}
+                            options={versions.map((v, i) => ({
+                              value: v.id,
+                              label:
+                                t('request.myDocs.versionOption', {
+                                  no: v.versionNo,
+                                  kind: t(
+                                    v.versionType === 'EXTERNAL_FILE'
+                                      ? 'request.myDocs.upload'
+                                      : v.versionType === 'EXPERT_REVIEWED'
+                                        ? 'request.myDocs.expertReviewed'
+                                        : 'request.myDocs.ai'
+                                  ),
+                                  at: f.at(v.createdAt),
+                                }) +
+                                (i === 0
+                                  ? ` · ${t('request.myDocs.newest')}`
+                                  : ''),
+                            }))}
+                            onChange={(value) =>
+                              setPickedVersions((picked) => ({
+                                ...picked,
+                                [chosenListed.documentId]: value,
+                              }))
+                            }
                           />
                         )}
-                        {chosenListed && versions?.length === 0 && <p className="text-danger text-sm" role="alert">{t('request.noVersion')}</p>}
-                    </div>
-                  </div>
-                )}
-                {!isExpertDemo && (
-                  <div className="mt-6 space-y-3">
-                    <div className="text-fg-strong flex items-center gap-2 text-sm font-semibold">
-                      {t('request.upload.title')}
-                      <HelpTip label={t('request.upload.title')}>
-                        {t('request.upload.hint')}
-                      </HelpTip>
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      {/* The app's own calendar (Vietnamese, dd/mm/yyyy), not the browser's; a tax period may end in the future */}
-                      <div className="text-fg space-y-1 text-sm">
-                        <label htmlFor={`${id}-period-start`}>
-                          {t('request.upload.periodStart')}
-                          <span className="text-danger ml-1" aria-hidden="true">*</span>
-                        </label>
-                        <DatePicker
-                          id={`${id}-period-start`}
-                          name="periodStart"
-                          errorId={`${id}-period-start-error`}
-                          max={periodEnd || null}
-                          value={periodStart}
-                          onChange={setPeriodStart}
-                        />
-                      </div>
-                      <div className="text-fg space-y-1 text-sm">
-                        <label htmlFor={`${id}-period-end`}>
-                          {t('request.upload.periodEnd')}
-                          <span className="text-danger ml-1" aria-hidden="true">*</span>
-                        </label>
-                        <DatePicker
-                          id={`${id}-period-end`}
-                          name="periodEnd"
-                          errorId={`${id}-period-end-error`}
-                          min={periodStart || undefined}
-                          max={null}
-                          value={periodEnd}
-                          onChange={setPeriodEnd}
-                        />
+                        {chosenListed && versions?.length === 0 && (
+                          <p className="text-danger text-sm" role="alert">
+                            {t('request.noVersion')}
+                          </p>
+                        )}
                       </div>
                     </div>
-                    <label
-                      {...drop.props}
-                      className={cn(
-                        'group focus-within:outline-accent flex w-full cursor-pointer flex-col items-center justify-center gap-4 rounded-xl px-5 py-10 text-center transition-colors focus-within:outline-2 focus-within:outline-offset-2 sm:py-12',
-                        drop.over
-                          ? 'bg-accent-soft'
-                          : 'bg-accent-soft/60 hover:bg-accent-soft'
-                      )}
-                    >
-                      <span className="border-border bg-paper text-accent-text grid size-14 place-items-center rounded-xl border">
-                        <FileUp size={28} aria-hidden="true" />
-                      </span>
-                      <span className="text-fg-strong text-base font-semibold">
-                        {drop.over
-                          ? t('live.files.dropHere')
-                          : t('live.files.evidence.dropTitle')}
-                      </span>
-                      <span className="btn btn-primary group-has-[:focus-visible]:underline">
-                        <Upload size={16} aria-hidden="true" />
-                        {uploading
-                          ? t('live.files.uploading')
-                          : t('request.upload.pickShort')}
-                      </span>
-                      <span
-                        id={`${id}-upload-hint`}
-                        className="text-fg rounded-md px-3 py-1 text-sm leading-relaxed font-medium"
-                      >
-                        {t('live.files.hint')}
-                      </span>
-                      <input
-                        type="file"
-                        accept={ACCEPT}
-                        aria-describedby={`${id}-upload-hint`}
-                        disabled={uploading || !periodStart || !periodEnd}
-                        onChange={(e) => {
-                          upload(e.target.files?.[0])
-                          e.target.value = ''
-                        }}
-                        className="sr-only"
-                      />
-                    </label>
-                    <div aria-live="polite" aria-atomic="true">
-                      {uploading ? (
-                        <div role="status" className="text-accent-text flex items-center gap-2 rounded-lg bg-accent-soft p-4 text-sm font-medium">
-                          <LoaderCircle size={18} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                          {t('live.files.uploading')}
-                        </div>
-                      ) : uploaded && (
-                        <div className={cn('flex items-center gap-3 rounded-lg border p-4', draftId === uploaded.id ? 'border-success/30 bg-success-soft' : 'border-border-subtle')}>
-                          <input type="radio" name="draft" id={`${id}-uploaded`} checked={draftId === uploaded.id} onChange={() => setDraftId(uploaded.id)} className="accent-accent size-4 shrink-0" />
-                          <label htmlFor={`${id}-uploaded`} className="min-w-0 flex-1 cursor-pointer">
-                            <span className="text-fg-strong block break-words text-sm font-semibold">{uploaded.name}</span>
-                            <span className="text-success mt-1 flex items-center gap-1.5 text-sm">
-                              <CircleCheck size={15} aria-hidden="true" />
-                              {t(draftId === uploaded.id ? 'request.upload.readySelected' : 'request.upload.ready')}
+                  )}
+                  {!isExpertDemo && (
+                    <div className="mt-6 space-y-3">
+                      <div className="text-fg-strong flex items-center gap-2 text-sm font-semibold">
+                        {t('request.upload.title')}
+                        <HelpTip label={t('request.upload.title')}>
+                          {t('request.upload.hint')}
+                        </HelpTip>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {/* The app's own calendar (Vietnamese, dd/mm/yyyy), not the browser's; a tax period may end in the future */}
+                        <div className="text-fg space-y-1 text-sm">
+                          <label htmlFor={`${id}-period-start`}>
+                            {t('request.upload.periodStart')}
+                            <span
+                              className="text-danger ml-1"
+                              aria-hidden="true"
+                            >
+                              *
                             </span>
                           </label>
-                          <button type="button" className="btn btn-ghost shrink-0" aria-label={t('request.myDocs.delete', { name: uploaded.name })} onClick={() => setToDelete({ documentId: uploaded.documentId, name: uploaded.name })}>
-                            <Trash2 size={17} aria-hidden="true" />
-                          </button>
+                          <DatePicker
+                            id={`${id}-period-start`}
+                            name="periodStart"
+                            errorId={`${id}-period-start-error`}
+                            max={periodEnd || null}
+                            value={periodStart}
+                            onChange={setPeriodStart}
+                          />
                         </div>
+                        <div className="text-fg space-y-1 text-sm">
+                          <label htmlFor={`${id}-period-end`}>
+                            {t('request.upload.periodEnd')}
+                            <span
+                              className="text-danger ml-1"
+                              aria-hidden="true"
+                            >
+                              *
+                            </span>
+                          </label>
+                          <DatePicker
+                            id={`${id}-period-end`}
+                            name="periodEnd"
+                            errorId={`${id}-period-end-error`}
+                            min={periodStart || undefined}
+                            max={null}
+                            value={periodEnd}
+                            onChange={setPeriodEnd}
+                          />
+                        </div>
+                      </div>
+                      <label
+                        {...drop.props}
+                        className={cn(
+                          'group focus-within:outline-accent flex w-full cursor-pointer flex-col items-center justify-center gap-4 rounded-xl px-5 py-10 text-center transition-colors focus-within:outline-2 focus-within:outline-offset-2 sm:py-12',
+                          drop.over
+                            ? 'bg-accent-soft'
+                            : 'bg-accent-soft/60 hover:bg-accent-soft'
+                        )}
+                      >
+                        <span className="border-border bg-paper text-accent-text grid size-14 place-items-center rounded-xl border">
+                          <FileUp size={28} aria-hidden="true" />
+                        </span>
+                        <span className="text-fg-strong text-base font-semibold">
+                          {drop.over
+                            ? t('live.files.dropHere')
+                            : t('live.files.evidence.dropTitle')}
+                        </span>
+                        <span className="btn btn-primary group-has-[:focus-visible]:underline">
+                          <Upload size={16} aria-hidden="true" />
+                          {uploading
+                            ? t('live.files.uploading')
+                            : t('request.upload.pickShort')}
+                        </span>
+                        <span
+                          id={`${id}-upload-hint`}
+                          className="text-fg rounded-md px-3 py-1 text-sm leading-relaxed font-medium"
+                        >
+                          {t('live.files.hint')}
+                        </span>
+                        <input
+                          type="file"
+                          accept={ACCEPT}
+                          aria-describedby={`${id}-upload-hint`}
+                          disabled={uploading || !periodStart || !periodEnd}
+                          onChange={(e) => {
+                            upload(e.target.files?.[0])
+                            e.target.value = ''
+                          }}
+                          className="sr-only"
+                        />
+                      </label>
+                      <div aria-live="polite" aria-atomic="true">
+                        {uploading ? (
+                          <div
+                            role="status"
+                            className="text-accent-text bg-accent-soft flex items-center gap-2 rounded-lg p-4 text-sm font-medium"
+                          >
+                            <LoaderCircle
+                              size={18}
+                              className="animate-spin motion-reduce:animate-none"
+                              aria-hidden="true"
+                            />
+                            {t('live.files.uploading')}
+                          </div>
+                        ) : (
+                          uploaded && (
+                            <div
+                              className={cn(
+                                'flex items-center gap-3 rounded-lg border p-4',
+                                draftId === uploaded.id
+                                  ? 'border-success/30 bg-success-soft'
+                                  : 'border-border-subtle'
+                              )}
+                            >
+                              <input
+                                type="radio"
+                                name="draft"
+                                id={`${id}-uploaded`}
+                                checked={draftId === uploaded.id}
+                                onChange={() => setDraftId(uploaded.id)}
+                                className="accent-accent size-4 shrink-0"
+                              />
+                              <label
+                                htmlFor={`${id}-uploaded`}
+                                className="min-w-0 flex-1 cursor-pointer"
+                              >
+                                <span className="text-fg-strong block text-sm font-semibold break-words">
+                                  {uploaded.name}
+                                </span>
+                                <span className="text-success mt-1 flex items-center gap-1.5 text-sm">
+                                  <CircleCheck size={15} aria-hidden="true" />
+                                  {t(
+                                    draftId === uploaded.id
+                                      ? 'request.upload.readySelected'
+                                      : 'request.upload.ready'
+                                  )}
+                                </span>
+                              </label>
+                              <button
+                                type="button"
+                                className="btn btn-ghost shrink-0"
+                                aria-label={t('request.myDocs.delete', {
+                                  name: uploaded.name,
+                                })}
+                                onClick={() =>
+                                  setToDelete({
+                                    documentId: uploaded.documentId,
+                                    name: uploaded.name,
+                                  })
+                                }
+                              >
+                                <Trash2 size={17} aria-hidden="true" />
+                              </button>
+                            </div>
+                          )
+                        )}
+                      </div>
+                      {uploadError && (
+                        <p role="alert" className="text-danger text-sm">
+                          {uploadError}
+                        </p>
                       )}
                     </div>
-                    {uploadError && (
-                      <p role="alert" className="text-danger text-sm">
-                        {uploadError}
-                      </p>
-                    )}
-                  </div>
-                )}
-                {draftError && (
-                  <p
-                    id={`${id}-draft-error`}
-                    role="alert"
-                    className="text-danger mt-2 text-sm"
-                  >
-                    {t('request.draftRequired')}
-                  </p>
-                )}
-              </fieldset>
+                  )}
+                  {draftError && (
+                    <p
+                      id={`${id}-draft-error`}
+                      role="alert"
+                      className="text-danger mt-2 text-sm"
+                    >
+                      {t('request.draftRequired')}
+                    </p>
+                  )}
+                </fieldset>
 
-              <div className="mt-8">
-                <FormField
-                  label={t('request.scope')}
-                  required={!isExpertDemo}
-                  htmlFor={`${id}-scope`}
-                  help={t('request.scopeHint')}
-                  error={scopeError ? t('live.scopeRequired') : undefined}
-                  errorId={`${id}-scope-error`}
-                >
-                  <textarea
-                    id={`${id}-scope`}
+                <div className="mt-8">
+                  <FormField
+                    label={t('request.scope')}
                     required={!isExpertDemo}
-                    rows={4}
-                    maxLength={1000}
-                    value={scope}
-                    aria-invalid={scopeError}
-                    aria-describedby={
-                      scopeError ? `${id}-scope-error` : undefined
-                    }
-                    onChange={(e) => setScope(e.target.value)}
-                    className={cn(
-                      fieldClass,
-                      'resize-y rounded-lg !shadow-none focus:!border-border-control focus:!outline-none focus-visible:!outline-none focus:!shadow-none focus-visible:!shadow-none'
-                    )}
-                  />
-                </FormField>
-                {retryRequest.data?.expectedOutcome && (
-                  <FormField label={t('request.retryOutcome')} htmlFor={`${id}-outcome`}>
+                    htmlFor={`${id}-scope`}
+                    help={t('request.scopeHint')}
+                    error={scopeError ? t('live.scopeRequired') : undefined}
+                    errorId={`${id}-scope-error`}
+                  >
                     <textarea
-                      id={`${id}-outcome`}
-                      rows={3}
-                      value={expectedOutcome}
-                      onChange={(e) => setOutcome(e.target.value)}
-                      className={cn(fieldClass, 'resize-y rounded-lg !shadow-none focus:!border-border-control focus:!outline-none focus-visible:!outline-none focus:!shadow-none focus-visible:!shadow-none')}
+                      id={`${id}-scope`}
+                      required={!isExpertDemo}
+                      rows={4}
+                      maxLength={1000}
+                      value={scope}
+                      aria-invalid={scopeError}
+                      aria-describedby={
+                        scopeError ? `${id}-scope-error` : undefined
+                      }
+                      onChange={(e) => setScope(e.target.value)}
+                      className={cn(
+                        fieldClass,
+                        'focus:!border-border-control resize-y rounded-lg !shadow-none focus:!shadow-none focus:!outline-none focus-visible:!shadow-none focus-visible:!outline-none'
+                      )}
                     />
                   </FormField>
-                )}
-                {isExpertDemo && (
-                  <FormField
-                    label={t('request.files')}
-                    htmlFor={`${id}-files`}
-                    help={t('request.filesHint')}
-                  >
-                    <FilePicker id={`${id}-files`} />
-                  </FormField>
-                )}
-              </div>
-
+                  {retryRequest.data?.expectedOutcome && (
+                    <FormField
+                      label={t('request.retryOutcome')}
+                      htmlFor={`${id}-outcome`}
+                    >
+                      <textarea
+                        id={`${id}-outcome`}
+                        rows={3}
+                        value={expectedOutcome}
+                        onChange={(e) => setOutcome(e.target.value)}
+                        className={cn(
+                          fieldClass,
+                          'focus:!border-border-control resize-y rounded-lg !shadow-none focus:!shadow-none focus:!outline-none focus-visible:!shadow-none focus-visible:!outline-none'
+                        )}
+                      />
+                    </FormField>
+                  )}
+                  {isExpertDemo && (
+                    <FormField
+                      label={t('request.files')}
+                      htmlFor={`${id}-files`}
+                      help={t('request.filesHint')}
+                    >
+                      <FilePicker id={`${id}-files`} />
+                    </FormField>
+                  )}
+                </div>
               </div>
               {/* What comes back in each case: the case on the left, the amount on the right, so it scans */}
               {terms && (
-                <section aria-labelledby={`${id}-terms`} className="paper p-5 text-sm md:p-6">
-                  <h2 id={`${id}-terms`} className="text-fg-strong mb-3 flex items-center gap-2 text-base font-semibold">
+                <section
+                  aria-labelledby={`${id}-terms`}
+                  className="paper p-5 text-sm md:p-6"
+                >
+                  <h2
+                    id={`${id}-terms`}
+                    className="text-fg-strong mb-3 flex items-center gap-2 text-base font-semibold"
+                  >
                     {t('request.terms.title')}
                     <HelpTip label={t('request.workingDaysLabel')}>
                       {t('request.workingDays')}
@@ -709,7 +883,14 @@ export default function ReviewRequestPage() {
                         key={label}
                         className="flex flex-wrap items-baseline justify-between gap-2 py-3"
                       >
-                        <dt className="text-fg"><Trans defaults={label} components={{ keyword: <span className="text-accent-text" /> }} /></dt>
+                        <dt className="text-fg">
+                          <Trans
+                            defaults={label}
+                            components={{
+                              keyword: <span className="text-accent-text" />,
+                            }}
+                          />
+                        </dt>
                         <dd
                           className={cn(
                             'num shrink-0 text-right font-semibold',
@@ -729,74 +910,87 @@ export default function ReviewRequestPage() {
               )}
 
               <div className="paper flex flex-wrap items-center justify-between gap-4 p-5 md:p-6">
-              {/* One line to agree to; the refund and outcome details sit in the HelpTip, outside the label so
+                {/* One line to agree to; the refund and outcome details sit in the HelpTip, outside the label so
                   opening it does not tick the box */}
-              <div className="flex min-w-0 flex-1 basis-64 items-center gap-2 text-sm">
-                <label className="flex cursor-pointer items-start gap-3">
-                  <input
-                    type="checkbox"
-                    checked={consent}
-                    onChange={(e) => setConsent(e.target.checked)}
-                    aria-invalid={consentError}
-                    aria-describedby={
-                      consentError ? `${id}-consent-error` : undefined
-                    }
-                    className="app-custom-checkbox mt-0.5 shrink-0 focus-visible:!outline-none"
-                  />
-                  <span>
-                    <Trans
-                      t={t}
-                      i18nKey="request.consent"
-                      components={{
-                        b: <strong className="text-accent-text font-semibold no-underline" />,
-                      }}
+                <div className="flex min-w-0 flex-1 basis-64 items-center gap-2 text-sm">
+                  <label className="flex cursor-pointer items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={consent}
+                      onChange={(e) => setConsent(e.target.checked)}
+                      aria-invalid={consentError}
+                      aria-describedby={
+                        consentError ? `${id}-consent-error` : undefined
+                      }
+                      className="app-custom-checkbox mt-0.5 shrink-0 focus-visible:!outline-none"
                     />
-                  </span>
-                </label>
-                <HelpTip label={t('request.consentHelpLabel')}>
-                  {t('request.consentHelp')}
-                </HelpTip>
-              </div>
-              {consentError && (
-                <p
-                  id={`${id}-consent-error`}
-                  role="alert"
-                  className="text-danger order-3 w-full text-sm"
-                >
-                  {t('request.consentRequired')}
-                </p>
-              )}
+                    <span>
+                      <Trans
+                        t={t}
+                        i18nKey="request.consent"
+                        components={{
+                          b: (
+                            <strong className="text-accent-text font-semibold no-underline" />
+                          ),
+                          // An interactive child: clicking it opens the contract without ticking the box
+                          contract: (
+                            <a
+                              href="/contract"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-accent-text focus-visible:outline-accent-text rounded-sm font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+                            />
+                          ),
+                        }}
+                      />
+                    </span>
+                  </label>
+                  <HelpTip label={t('request.consentHelpLabel')}>
+                    {t('request.consentHelp')}
+                  </HelpTip>
+                </div>
+                {consentError && (
+                  <p
+                    id={`${id}-consent-error`}
+                    role="alert"
+                    className="text-danger order-3 w-full text-sm"
+                  >
+                    {t('request.consentRequired')}
+                  </p>
+                )}
 
-              {sendError && (
-                <p role="alert" className="text-danger mt-4 text-sm">
-                  {sendError}
-                </p>
-              )}
-              <div className="shrink-0 max-sm:w-full">
-                <button
-                  type="submit"
-                  disabled={sending}
-                  aria-busy={sending}
-                  className="btn btn-press btn-primary min-h-11 disabled:opacity-60 max-sm:h-auto max-sm:w-full max-sm:py-3 max-sm:text-center max-sm:whitespace-normal"
-                >
-                  {sending ? (
-                    <LoaderCircle
-                      size={16}
-                      aria-hidden="true"
-                      className="shrink-0 animate-spin motion-reduce:animate-none"
-                    />
-                  ) : (
-                    <CreditCard
-                      size={18}
-                      aria-hidden="true"
-                      className="shrink-0"
-                    />
-                  )}
-                  <span className="min-w-0">
-                    {t(fee == null ? 'request.submit' : 'request.submitPayment')}
-                  </span>
-                </button>
-              </div>
+                {sendError && (
+                  <p role="alert" className="text-danger mt-4 text-sm">
+                    {sendError}
+                  </p>
+                )}
+                <div className="shrink-0 max-sm:w-full">
+                  <button
+                    type="submit"
+                    disabled={sending}
+                    aria-busy={sending}
+                    className="btn btn-press btn-primary min-h-11 disabled:opacity-60 max-sm:h-auto max-sm:w-full max-sm:py-3 max-sm:text-center max-sm:whitespace-normal"
+                  >
+                    {sending ? (
+                      <LoaderCircle
+                        size={16}
+                        aria-hidden="true"
+                        className="shrink-0 animate-spin motion-reduce:animate-none"
+                      />
+                    ) : (
+                      <CreditCard
+                        size={18}
+                        aria-hidden="true"
+                        className="shrink-0"
+                      />
+                    )}
+                    <span className="min-w-0">
+                      {t(
+                        fee == null ? 'request.submit' : 'request.submitPayment'
+                      )}
+                    </span>
+                  </button>
+                </div>
               </div>
             </form>
 
@@ -808,7 +1002,10 @@ export default function ReviewRequestPage() {
                     color="var(--color-accent-soft)"
                     className="!text-accent-text"
                   />
-                  <h2 id="req-summary" className="text-fg-strong min-w-0 break-words font-sans text-base font-semibold">
+                  <h2
+                    id="req-summary"
+                    className="text-fg-strong min-w-0 font-sans text-base font-semibold break-words"
+                  >
                     {bio.displayName}
                   </h2>
                 </div>
@@ -819,7 +1016,9 @@ export default function ReviewRequestPage() {
                       {!isExpertDemo && <PendingRefundNote iconOnly />}
                     </dt>
                     <dd className="num text-accent-text text-xl font-semibold">
-                      {service.price == null ? t('request.priceOnRequest') : f.money(Number(service.price))}
+                      {service.price == null
+                        ? t('request.priceOnRequest')
+                        : f.money(Number(service.price))}
                     </dd>
                   </div>
                 </dl>
@@ -827,15 +1026,23 @@ export default function ReviewRequestPage() {
 
               <section aria-labelledby="req-next" className="paper p-5">
                 <div className="flex items-center gap-2">
-                  <h2 id="req-next" className="text-fg-strong font-sans text-base font-semibold">
+                  <h2
+                    id="req-next"
+                    className="text-fg-strong font-sans text-base font-semibold"
+                  >
                     {t('request.nextTitle')}
                   </h2>
                   <HelpTip label={t('request.nextTitle')}>
                     <ol>
                       {(['s1', 's2', 's3'] as const).map((key) => (
                         <li key={key}>
-                          <Trans t={t} i18nKey={`request.steps.${key}`} components={{ b: <strong /> }} />
-                          {' · '}{t(`request.steps.${key}Note`)}
+                          <Trans
+                            t={t}
+                            i18nKey={`request.steps.${key}`}
+                            components={{ b: <strong /> }}
+                          />
+                          {' · '}
+                          {t(`request.steps.${key}Note`)}
                         </li>
                       ))}
                     </ol>
@@ -843,14 +1050,30 @@ export default function ReviewRequestPage() {
                   </HelpTip>
                 </div>
                 <ol className="divide-border-subtle mt-3 divide-y">
-                  {(['payment', 'review', 'result'] as const).map((key, index) => (
-                    <li key={key} className="flex items-center gap-3 py-3 last:pb-0">
-                      <span className="bg-accent-soft text-accent-text grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums" aria-hidden="true">
-                        {index + 1}
-                      </span>
-                      <span className="text-fg-strong text-sm font-medium"><Trans t={t} i18nKey={`request.stepsCompact.${key}`} components={{ keyword: <span className="text-accent-text" /> }} /></span>
-                    </li>
-                  ))}
+                  {(['payment', 'review', 'result'] as const).map(
+                    (key, index) => (
+                      <li
+                        key={key}
+                        className="flex items-center gap-3 py-3 last:pb-0"
+                      >
+                        <span
+                          className="bg-accent-soft text-accent-text grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums"
+                          aria-hidden="true"
+                        >
+                          {index + 1}
+                        </span>
+                        <span className="text-fg-strong text-sm font-medium">
+                          <Trans
+                            t={t}
+                            i18nKey={`request.stepsCompact.${key}`}
+                            components={{
+                              keyword: <span className="text-accent-text" />,
+                            }}
+                          />
+                        </span>
+                      </li>
+                    )
+                  )}
                 </ol>
               </section>
             </aside>

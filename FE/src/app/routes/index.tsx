@@ -23,9 +23,15 @@ import { AccountSettings, Permission } from '@/features/auth'
 import { DraftLayout } from '../layouts/drafts/DraftLayout'
 import { ClientLayout } from '../layouts/client/ClientLayout'
 const ReviewerLayout = lazy(() => import('../layouts/reviewer/ReviewerLayout'))
-const ReviewerQueuePage = lazy(() => import('@/pages/reviewer/ReviewerQueuePage'))
-const ReviewerAssessmentPage = lazy(() => import('@/pages/reviewer/ReviewerAssessmentPage'))
-const ReviewerHistoryPage = lazy(() => import('@/pages/reviewer/ReviewerHistoryPage'))
+const ReviewerQueuePage = lazy(
+  () => import('@/pages/reviewer/ReviewerQueuePage')
+)
+const ReviewerAssessmentPage = lazy(
+  () => import('@/pages/reviewer/ReviewerAssessmentPage')
+)
+const ReviewerHistoryPage = lazy(
+  () => import('@/pages/reviewer/ReviewerHistoryPage')
+)
 const DraftListPage = lazy(() => import('@/pages/drafts/DraftListPage'))
 const DraftTemplatePage = lazy(() => import('@/pages/drafts/DraftTemplatePage'))
 const DraftTemplateDetailPage = lazy(
@@ -244,7 +250,12 @@ function ReviewerHome() {
   const [params] = useSearchParams()
   const gate = params.get('gate')
   if (gate === 'GATE_1' || gate === 'GATE_2') {
-    return <Navigate to={gate === 'GATE_1' ? '/reviewer/gate-1' : '/reviewer/gate-2'} replace />
+    return (
+      <Navigate
+        to={gate === 'GATE_1' ? '/reviewer/gate-1' : '/reviewer/gate-2'}
+        replace
+      />
+    )
   }
   return <ReviewerQueuePage />
 }
@@ -274,12 +285,20 @@ const router = createBrowserRouter(
       <Route path="/login" element={<LoginPage />} />
       <Route path="/terms" element={<LegalPage kind="terms" />} />
       <Route path="/privacy" element={<LegalPage kind="privacy" />} />
+      <Route path="/contract" element={<LegalPage kind="contract" />} />
+      <Route
+        path="/expert-agreement"
+        element={<LegalPage kind="expert-agreement" />}
+      />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/appeal" element={<AppealPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
       {/* Experts sign up on the same page as customers (first step: choose the role) */}
-      <Route path="/expert/register" element={<Navigate to="/register" replace />} />
+      <Route
+        path="/expert/register"
+        element={<Navigate to="/register" replace />}
+      />
       {/* Asked once after a Google sign-in created the account, or after verifying on another device */}
       <Route element={<CustomerRoute />}>
         <Route path="/welcome" element={<WelcomePage />} />
@@ -382,15 +401,24 @@ const router = createBrowserRouter(
           element={<AdminDisputeDetailPage />}
         />
         <Route path="/admin/escrow" element={<AdminEscrowPage />} />
-        <Route path="/admin/bank-accounts" element={<AdminBankAccountsPage />} />
+        <Route
+          path="/admin/bank-accounts"
+          element={<AdminBankAccountsPage />}
+        />
         <Route
           path="/admin/refund-accounts"
           element={<AdminRefundAccountsPage />}
         />
         <Route path="/admin/pricing" element={<AdminPricingPage />} />
         <Route path="/admin/users" element={<AdminUsersPage />} />
-        <Route path="/admin/expert-reports" element={<AdminExpertReportsPage />} />
-        <Route path="/admin/users/locked" element={<AdminLockedAccountsPage />} />
+        <Route
+          path="/admin/expert-reports"
+          element={<AdminExpertReportsPage />}
+        />
+        <Route
+          path="/admin/users/locked"
+          element={<AdminLockedAccountsPage />}
+        />
         <Route path="/admin" element={<AdminDashboardPage />} />
       </Route>
       {/* Knowledge base management */}

@@ -324,6 +324,7 @@
     "guidance": "Kiểm tra kỹ thông tin trước khi nộp hồ sơ chính thức.",
     "ai": "AI hỗ trợ sàng lọc. Người đánh giá được ủy quyền đánh giá điều kiện tham gia và năng lực dịch vụ. Quản trị viên hệ thống thực hiện phê duyệt cuối cùng.",
     "confirm": "Tôi xác nhận thông tin cung cấp trong hồ sơ này là chính xác và đầy đủ.",
+    "agreement": "Tôi đồng ý <link>Thỏa thuận hợp tác với chuyên gia</link>.",
     "aiHelpLabel": "Ai đánh giá hồ sơ của bạn"
   },
   "supplement": {
