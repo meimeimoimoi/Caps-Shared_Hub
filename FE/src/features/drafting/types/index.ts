@@ -197,4 +197,6 @@ export interface DraftApi {
   exportResult(id: string, ctx: RequestContext): Promise<ExportResult>
   review(id: string, key: string, ctx: RequestContext): Promise<ReviewReceipt>
   reset(ctx: RequestContext): Promise<void>
+  /** Deletes the draft; refused (WORKFLOW_DOCUMENT_IN_USE) once a review case uses it */
+  remove(id: string, ctx: RequestContext): Promise<void>
 }

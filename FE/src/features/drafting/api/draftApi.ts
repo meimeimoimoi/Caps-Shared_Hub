@@ -27,4 +27,5 @@ export const draftApi: DraftApi = {
   exportResult: async (...args) => (await adapter()).exportResult(...args),
   review: async (...args) => (await adapter()).review(...args),
   reset: async (...args) => (await adapter()).reset(...args),
+  remove: async (...args) => (await adapter()).remove(...args),
 }

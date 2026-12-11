@@ -408,6 +408,9 @@ export const httpDraftApi: DraftApi = {
       409
     )
   },
+  remove: async (id, ctx) => {
+    await api.del(docPath(id), { signal: ctx.signal })
+  },
   reset: async () => {
     throw new ApiError('Demo reset is unavailable in API mode.', 403)
   },

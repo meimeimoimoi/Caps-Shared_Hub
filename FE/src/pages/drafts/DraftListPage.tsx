@@ -9,10 +9,12 @@ import {
   History,
   FilterX,
   RefreshCw,
+  Trash2,
 } from 'lucide-react'
 import { Pagination } from '@/components/ui/navigation/pagination'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
+import { Modal } from '@/components/ui/feedback/modal'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import type { StatusMeta } from '@/lib/constants'
 import { activateTableRow } from '@/components/ui/navigation/row-navigation'
@@ -25,7 +27,10 @@ import { cn, foldVietnamese } from '@/lib/utils'
 import {
   useWorkspaces,
   useDraftHref,
+  useDraftAction,
 } from '@/features/drafting/hooks/useDrafting'
+import { draftApi } from '@/features/drafting/api/draftApi'
+import { useDraftPresentation } from '@/features/drafting/hooks/useDraftPresentation'
 import {
   DraftLink,
   DraftLoading,
@@ -61,8 +66,67 @@ const STAGE_TONE: Record<Stage, StatusMeta['tone']> = {
   empty: 'neutral',
 }
 
-/** One draft per row: title, stage, quiet metadata, one main action and history. */
-function DraftRow({ workspace }: { workspace: Workspace }) {
+/** Asks before deleting a draft; the server refuses one a review case uses, and that reason is shown here. */
+function DeleteDraftDialog({
+  workspace,
+  onClose,
+}: {
+  workspace: Workspace
+  onClose: () => void
+}) {
+  const { t } = useTranslation('drafting')
+  const { t: tc } = useTranslation('common')
+  const display = useDraftPresentation()
+  const remove = useDraftAction((_: void, ctx) =>
+    draftApi.remove(workspace.id, ctx)
+  )
+  return (
+    <Modal
+      title={t('listDeleteTitle')}
+      description={t('listDeleteBody', { title: workspace.title })}
+      preventClose={remove.isPending}
+      closeOnBackdrop
+      onClose={onClose}
+      footer={
+        <>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={remove.isPending}
+            className="btn btn-secondary"
+          >
+            {tc('actions.cancel')}
+          </button>
+          <button
+            type="button"
+            onClick={() => remove.mutate(undefined, { onSuccess: onClose })}
+            disabled={remove.isPending}
+            aria-busy={remove.isPending}
+            className="btn btn-danger"
+          >
+            <Trash2 size={16} aria-hidden="true" />
+            {t('listDeleteConfirm')}
+          </button>
+        </>
+      }
+    >
+      {remove.error && (
+        <p role="alert" className="text-danger mt-3 text-sm">
+          {display.error(remove.error)}
+        </p>
+      )}
+    </Modal>
+  )
+}
+
+/** One draft per row: title, stage, quiet metadata, one main action, history and delete. */
+function DraftRow({
+  workspace,
+  onDelete,
+}: {
+  workspace: Workspace
+  onDelete: () => void
+}) {
   const { t } = useTranslation('drafting')
   const format = useFormatters()
   const stage = stageOf(workspace)
@@ -128,13 +192,24 @@ function DraftRow({ workspace }: { workspace: Workspace }) {
         </DraftLink>
       </td>
       <td className="max-xl:text-right">
-        <DraftLink
-          to={main.to}
-          className="focus-visible:outline-accent !min-h-11 gap-2 text-[13px] font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
-          {main.label}
-          <ArrowRight size={15} aria-hidden="true" />
-        </DraftLink>
+        <div className="inline-flex items-center gap-1">
+          <DraftLink
+            to={main.to}
+            className="focus-visible:outline-accent !min-h-11 gap-2 text-[13px] font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            {main.label}
+            <ArrowRight size={15} aria-hidden="true" />
+          </DraftLink>
+          <button
+            type="button"
+            onClick={onDelete}
+            aria-label={t('listDeleteLabel', { title: workspace.title })}
+            title={t('listDeleteLabel', { title: workspace.title })}
+            className="btn btn-ghost hover:text-danger !min-h-11 shrink-0 !p-2"
+          >
+            <Trash2 size={16} aria-hidden="true" />
+          </button>
+        </div>
       </td>
     </tr>
   )
@@ -148,6 +223,8 @@ export default function DraftListPage() {
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE)
   const [search, setSearch] = useState('')
   const [stage, setStage] = useState('all')
+  // Outside the table, so a click inside the dialog never reaches the row's open-on-click
+  const [deleting, setDeleting] = useState<Workspace | null>(null)
   const searchId = useId()
   const needle = foldVietnamese(search.trim())
   const filtered = (query.data ?? []).filter(
@@ -406,7 +483,11 @@ export default function DraftListPage() {
                     </tr>
                   ) : (
                     pageRows.map((workspace) => (
-                      <DraftRow key={workspace.id} workspace={workspace} />
+                      <DraftRow
+                        key={workspace.id}
+                        workspace={workspace}
+                        onDelete={() => setDeleting(workspace)}
+                      />
                     ))
                   )}
                 </tbody>
@@ -429,6 +510,12 @@ export default function DraftListPage() {
           </>
         )}
       </div>
+      {deleting && (
+        <DeleteDraftDialog
+          workspace={deleting}
+          onClose={() => setDeleting(null)}
+        />
+      )}
     </div>
   )
 }
