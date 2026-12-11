@@ -1123,6 +1123,8 @@
     },
     "files": {
       "loading": "Loading files…",
+      "showMore": "Show {{count}} more",
+      "showLess": "Show less",
       "title": "Attachments",
       "empty": "No shared files yet.",
       "add": "Add a file",
@@ -1240,7 +1242,7 @@
       "saved": "Saved.",
       "statementDue": "Statement due",
       "statementClosed": "The statement window has ended. The administrator will decide on the evidence at hand.",
-      "askLeft": "{{left}} of {{max}} questions left for this case.",
+      "askLeft": "{{left}} of {{max}} questions left",
       "deliveryPaused": "The delivery deadline is paused until the client answers and moves by exactly the time waited.",
       "deliveredOnTime": "Delivered {{time}} · on time",
       "deliveredLate": "Delivered {{time}} · {{hours}} h late",

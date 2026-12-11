@@ -90,8 +90,9 @@ export function ReviewResultView({
       <div className="border-border-subtle mt-5 grid gap-5 border-t pt-5">
         <div className="space-y-6">
           {result.outcome === 'VERIFIED' ? (
-            <div className="border-success bg-success-soft/40 rounded-r-lg border-l-4 px-5 py-4">
-              <h3 className="text-success text-xs font-semibold tracking-wide uppercase">
+            // Same plain heading + text as the other sections; the header badge already says verified
+            <div>
+              <h3 className="text-fg-strong text-sm font-semibold">
                 {t('result.conclusion')}
               </h3>
               <p className="text-fg-strong mt-2 text-base leading-relaxed wrap-break-word whitespace-pre-wrap">

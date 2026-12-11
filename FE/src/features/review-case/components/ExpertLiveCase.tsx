@@ -1638,16 +1638,17 @@ export function ExpertLiveCase({
                           })
                         : t('expertDetail.information.responseWindowUnknown')}
                     </span>
-                    <span className="bg-accent-soft text-accent-text rounded-md px-2.5 py-1.5 text-xs font-semibold">
+                    <span className="text-fg-muted num text-sm">
                       {t('live.expert.askLeft', {
                         left: MAX_INFO_REQUESTS - asked,
                         max: MAX_INFO_REQUESTS,
                       })}
                     </span>
                   </div>
-                  <CaseStatusNotice>
+                  {/* Plain text, not a tinted box nested in the card */}
+                  <p className="text-fg text-sm leading-relaxed">
                     {t('expertDetail.information.paused')}
-                  </CaseStatusNotice>
+                  </p>
                   <TextAction
                     label={t('live.expert.askLabel')}
                     primary
@@ -1768,7 +1769,13 @@ export function ExpertLiveCase({
         </div>
 
         {/* Chat sits beside the work instead of below every form, so the client's messages stay in view */}
-        <aside className="min-w-0 space-y-6">
+        {/* Without chat the column is short: keep it in view beside the long work column instead of leaving empty space */}
+        <aside
+          className={cn(
+            'min-w-0 space-y-6',
+            !CHAT_STATUSES.includes(dto.status) && 'lg:sticky lg:top-24'
+          )}
+        >
           <CaseDisclosure id="expert-original-request" title={t('live.expert.request')}>
             <div className="mt-4 space-y-4">
               <p className="text-fg-strong max-w-[65ch] break-words whitespace-pre-wrap">

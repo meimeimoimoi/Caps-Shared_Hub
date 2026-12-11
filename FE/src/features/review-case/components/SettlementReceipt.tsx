@@ -6,6 +6,7 @@ import { SettlementStatement } from './SettlementStatement'
 import { useSettlementReason } from '../hooks/useSettlementReason'
 import { useCaseRefundLine } from '@/features/payouts/hooks/useCaseRefundLine'
 import { Link } from 'react-router-dom'
+import { ChevronDown } from 'lucide-react'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 
 /* The client's settlement receipt: what came back to them out of what they paid. The expert's and the
@@ -101,13 +102,14 @@ export function SettlementReceipt({
           ))}
         </dl>
         {actualRefund != null && actualRefund > 0 ? (
-          <div className="bg-info-soft mt-4 rounded-lg p-4 text-sm">
-            <p className="text-info leading-relaxed">
+          // Transfer status is a quiet line under the figures, not a second tinted box
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+            <p className="text-fg leading-relaxed">
               {refundLine ?? t('settlement.transferUnknown')}
             </p>
             <Link
               to="/wallet"
-              className="text-accent-text mt-3 inline-flex min-h-10 items-center rounded-md font-semibold underline underline-offset-4"
+              className="text-accent-text inline-flex min-h-10 items-center rounded-md font-medium underline underline-offset-4"
             >
               {t('wallet.refunds.open')}
             </Link>
@@ -117,11 +119,16 @@ export function SettlementReceipt({
             {t('settlement.noRefundResolved')}
           </p>
         ) : null}
-        <details className="border-border-subtle mt-4 border-t pt-3">
-          <summary className="text-fg-strong focus-visible:outline-accent min-h-11 cursor-pointer text-sm font-semibold focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2">
+        <details className="group border-border-subtle mt-4 border-t pt-3">
+          <summary className="text-fg-strong focus-visible:outline-accent flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
             {t('settlement.details')}
+            <ChevronDown
+              size={18}
+              aria-hidden="true"
+              className="text-fg-muted shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+            />
           </summary>
-          <dl className="border-border-subtle mt-5 space-y-3 border-t pt-4 text-sm">
+          <dl className="mt-3 space-y-3 text-sm">
             <div className="flex flex-wrap justify-between gap-2">
               <dt className="text-fg-muted">{t('settlement.policy')}</dt>
               <dd className="text-fg-strong font-medium">

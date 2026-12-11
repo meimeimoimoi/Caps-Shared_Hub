@@ -134,7 +134,7 @@ export function CaseReviewLinks({
 }) {
   const id = useId()
   return (
-    <div className="border-border-subtle flex h-full flex-col justify-center gap-1 rounded-lg border p-3">
+    <div className="-mx-2 flex h-full flex-col justify-center gap-1">
       {links.map(({ target, label }, index) => (
         <a
           key={`${id}-${target}`}

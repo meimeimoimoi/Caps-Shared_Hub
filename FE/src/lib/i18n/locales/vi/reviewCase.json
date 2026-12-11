@@ -1121,6 +1121,8 @@
     },
     "files": {
       "loading": "Đang tải tệp…",
+      "showMore": "Xem thêm {{count}} tệp",
+      "showLess": "Thu gọn",
       "title": "Tệp đính kèm",
       "empty": "Chưa có tệp trao đổi.",
       "add": "Thêm tệp",
@@ -1238,7 +1240,7 @@
       "saved": "Đã lưu.",
       "statementDue": "Hạn giải trình",
       "statementClosed": "Đã hết hạn giải trình. Quản trị viên sẽ quyết định dựa trên bằng chứng hiện có.",
-      "askLeft": "Còn {{left}}/{{max}} lần hỏi cho hồ sơ này.",
+      "askLeft": "Còn {{left}}/{{max}} lần hỏi",
       "deliveryPaused": "Hạn bàn giao tạm dừng tới khi khách trả lời và được cộng bù đúng thời gian chờ.",
       "deliveredOnTime": "Bàn giao lúc {{time}} · đúng hạn",
       "deliveredLate": "Bàn giao lúc {{time}} · trễ {{hours}} giờ",

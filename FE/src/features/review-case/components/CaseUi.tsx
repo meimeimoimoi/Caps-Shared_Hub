@@ -103,7 +103,8 @@ export function Deadline({
   const f = useCaseFormat()
   if (presentation === 'clock') {
     return (
-      <div className="border-border-subtle bg-sunken/50 flex h-full flex-col justify-center rounded-lg border px-4 py-4 text-center">
+      // A divider, not a box: the clock always sits inside a card (CaseStatusLayout aside)
+      <div className="border-border-subtle flex h-full flex-col justify-center border-t pt-4 text-center sm:border-t-0 sm:border-l sm:pt-0 sm:pl-5">
         <p className="text-fg-muted text-sm font-medium">{label}</p>
         <p className="text-accent-text my-1 text-2xl leading-tight font-semibold tabular-nums">
           <Countdown dueAt={dueAt} onExpire={onExpire} showSeconds />
