@@ -335,6 +335,7 @@
   "errorUnavailable": "Phiên bản hoặc bản nháp này không khả dụng. Chưa mở bản thay thế.",
   "errorConflict": "Lần lưu đã thay đổi. Dữ liệu cục bộ được giữ nguyên; so sánh với lần lưu hiện có trước khi tiếp tục.",
   "errorQuoteExpired": "Báo phí xuất đã hết hạn. Tải lại báo phí trước khi xác nhận lại.",
+  "errorReviewNotAccepted": "Hãy chấp nhận kết quả của chuyên gia trên hồ sơ rà soát trước khi tải bản đã sửa.",
   "errorInsufficientCredit": "Không đủ điểm demo. Chưa tạo bản xuất và chưa trừ điểm.",
   "demoAssessmentFailed": "Đánh giá mô phỏng thất bại. Thử đánh giá lại mà không tạo lại bản nháp này.",
   "demoGroundingMissing": "Thiếu kiến thức căn cứ phù hợp.",

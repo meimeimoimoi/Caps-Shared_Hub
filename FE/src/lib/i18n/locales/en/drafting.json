@@ -335,6 +335,7 @@
   "errorUnavailable": "This version or workspace is unavailable. No substitute has been opened.",
   "errorConflict": "The saved revision changed. Your local input is kept; compare with the saved revision before continuing.",
   "errorQuoteExpired": "The export quote expired. Reload the quote before confirming again.",
+  "errorReviewNotAccepted": "Accept the expert's result on the review case before downloading the revised version.",
   "errorInsufficientCredit": "Insufficient demo credits. No artifact was created and no credits were charged.",
   "demoAssessmentFailed": "The simulated assessment failed. Retry without regenerating this draft.",
   "demoGroundingMissing": "Applicable grounded knowledge is missing.",

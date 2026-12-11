@@ -126,6 +126,13 @@ public static class WorkflowErrors
             "No snapshot found. Please create an input snapshot before generating an AI draft."
         );
 
+    public static AppException ReviewResultNotAccepted() =>
+        new(
+            ErrorType.Conflict,
+            "REVIEW_RESULT_NOT_ACCEPTED",
+            "Accept the expert's result before downloading the revised version."
+        );
+
     public static AppException DocumentVersionNotFound(Guid id) =>
         new(
             ErrorType.NotFound,
