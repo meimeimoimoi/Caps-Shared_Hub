@@ -948,7 +948,7 @@
     },
     "violations": {
       "title": "Violations",
-      "help": "Late +1, withdrew after accepting +2, never delivered +3. Points count for the last {{days}} days: 6 hide you from the marketplace, 9 suspend every service. For force majeure (illness, bereavement, disaster, a platform outage) ask for an excuse within 2 days and email the evidence to the administrator.",
+      "help": "Late +1, withdrew after accepting +2, never delivered +3. Points count for the last {{days}} days: 6 hide you from the marketplace, 9 suspend every service. For force majeure (illness, bereavement, disaster, a platform outage) ask for an excuse within 2 days and attach the evidence to the request.",
       "points_one": "{{count}} point / {{days}} days",
       "points_other": "{{count}} points / {{days}} days",
       "none": "You have no violations.",
@@ -965,7 +965,7 @@
       "yourRequest": "You asked: {{text}}",
       "ask": "Ask for a force-majeure excuse",
       "reason": "Reason (required)",
-      "evidence": "Attach the hospital note, outage notice… The administrator reviews them to decide.",
+      "evidence": "Attach the hospital note, outage notice… if you have one. You can ask only once per violation; a request without grounds may be declined.",
       "send": "Send request",
       "failed": "Couldn't send. Try again.",
       "errors": {

@@ -946,7 +946,7 @@
     },
     "violations": {
       "title": "Vi phạm",
-      "help": "Giao trễ +1, nhận rồi tự hủy +2, không bàn giao +3. Điểm tính trong {{days}} ngày gần nhất: đủ 6 điểm bạn bị ẩn khỏi Sàn, đủ 9 điểm mọi dịch vụ tự tạm ngưng. Bất khả kháng (ốm đau, tang, thiên tai, sự cố hệ thống) thì xin miễn trong 2 ngày và gửi bằng chứng qua email cho quản trị viên.",
+      "help": "Giao trễ +1, nhận rồi tự hủy +2, không bàn giao +3. Điểm tính trong {{days}} ngày gần nhất: đủ 6 điểm bạn bị ẩn khỏi Sàn, đủ 9 điểm mọi dịch vụ tự tạm ngưng. Bất khả kháng (ốm đau, tang, thiên tai, sự cố hệ thống) thì xin miễn trong 2 ngày, kèm tệp bằng chứng ngay trong đơn.",
       "points_one": "{{count}} điểm / {{days}} ngày",
       "points_other": "{{count}} điểm / {{days}} ngày",
       "none": "Bạn chưa có vi phạm.",
@@ -963,7 +963,7 @@
       "yourRequest": "Bạn đã xin miễn: {{text}}",
       "ask": "Xin miễn do bất khả kháng",
       "reason": "Lý do (bắt buộc)",
-      "evidence": "Đính kèm giấy nhập viện, thông báo mất điện… Quản trị viên xem tệp để duyệt đơn.",
+      "evidence": "Đính kèm giấy nhập viện, thông báo mất điện… nếu có. Mỗi vi phạm chỉ gửi đơn được một lần; đơn thiếu căn cứ có thể bị từ chối.",
       "send": "Gửi yêu cầu",
       "failed": "Chưa gửi được. Hãy thử lại.",
       "errors": {
