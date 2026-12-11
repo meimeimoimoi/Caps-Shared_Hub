@@ -182,6 +182,9 @@ Gửi dạng `multipart/form-data`:
 - Số hiệu đã có (khớp chính xác): thêm version mới (`versionNo` lớn nhất + 1) và **giữ nguyên** `docType`, `title`,
   `issuingAuthority` đã lưu của nguồn; giá trị gửi lên cho 3 field này bị bỏ qua. Các ngày thì lưu theo từng version.
 - File giống hệt (cùng SHA-256) một file đã upload thì bị từ chối.
+- Văn bản phải thuộc phạm vi bộ từ khóa thu thập (bộ từ khóa chỉnh ở trang Nguồn dữ liệu): `title` chứa một từ khóa
+  hoặc bí danh của nhóm đang bật (khớp chuỗi con, không phân biệt hoa thường), hoặc `documentNumber` nằm trong danh
+  sách số hiệu (seed). Không thì bị từ chối ngay, chưa lưu gì và không vào hàng đợi duyệt (`DOCUMENT_OUT_OF_SCOPE`).
 
 Response **200**, `data` là bản tóm tắt của văn bản (các field giải thích ở `GET /documents/pending`), lúc này
 `hasContent: false`:
@@ -204,7 +207,7 @@ Response **200**, `data` là bản tóm tắt của văn bản (các field giả
 }
 ```
 
-Lỗi: 400 `FILE_REQUIRED`, `FILE_TOO_LARGE`, `FILE_INVALID_TYPE`, `INVALID_EFFECTIVE_PERIOD`; 409 `DOCUMENT_DUPLICATE`.
+Lỗi: 400 `FILE_REQUIRED`, `FILE_TOO_LARGE`, `FILE_INVALID_TYPE`, `INVALID_EFFECTIVE_PERIOD`, `DOCUMENT_OUT_OF_SCOPE`; 409 `DOCUMENT_DUPLICATE`.
 
 ### GET `/documents?status=INDEX_FAILED&page=1&pageSize=20`
 
@@ -476,6 +479,7 @@ trước khi kích hoạt crawl hoặc upload.
 | `FILE_INVALID_TYPE` | 400 | File không phải PDF hoặc DOCX |
 | `INVALID_EFFECTIVE_PERIOD` | 400 | `effectiveFrom` sau `effectiveTo` |
 | `DOCUMENT_DUPLICATE` | 409 | File đã được upload trước đó |
+| `DOCUMENT_OUT_OF_SCOPE` | 400 | Tiêu đề không chứa từ khóa của nhóm đang bật và số hiệu không phải seed |
 | `DOCUMENT_NOT_FOUND` | 404 | Không có văn bản với id này |
 | `DOCUMENT_FILE_NOT_STORED` | 404 | Văn bản crawl, không có file gốc |
 | `DOCUMENT_NOT_PENDING` | 409 | Văn bản đã được quyết định |

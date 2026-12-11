@@ -8,6 +8,28 @@ public sealed class KeywordSetsTests
     private static KeywordGroup Group(string name, bool enabled = true, params string[] terms) =>
         new(name, enabled, terms, [], [], []);
 
+    private static readonly KeywordSet Scope = new(
+        ["Thông tư"],
+        [
+            new KeywordGroup("core", true, ["thuế thu nhập doanh nghiệp"], ["thuế TNDN"], [], []),
+            new KeywordGroup("off", false, ["an toàn giao thông"], [], [], []),
+        ],
+        ["80/2021/TT-BTC"]
+    );
+
+    [Theory]
+    [InlineData("Luật Thuế  thu nhập doanh nghiệp", "1/2020/TT-BTC", true)] // case and spacing do not matter
+    [InlineData("Hướng dẫn thuế TNDN năm 2024", "2/2020/TT-BTC", true)] // alias
+    [InlineData("Hướng dẫn một số điều", "80/2021/tt-btc", true)] // seed number, any case
+    [InlineData("Hướng dẫn một số điều", "80/2021/TT-BTC ", true)] // seed number, stray space
+    [InlineData("Quy định về an toàn giao thông", "3/2020/TT-BGTVT", false)] // group is disabled
+    [InlineData("Hướng dẫn một số điều", "5/2020/TT-BTC", false)] // no keyword, not a seed
+    public void Upload_scope_follows_the_crawl_keyword_set(
+        string title,
+        string number,
+        bool inScope
+    ) => Assert.Equal(inScope, KeywordSets.IsInScope(Scope, title, number));
+
     [Fact]
     public void Default_set_is_embedded_and_crawlable()
     {

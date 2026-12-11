@@ -49,9 +49,11 @@ interface Page<T> {
 const notConnected = (what: string) =>
   new Error(`Chức năng ${what} chưa được kết nối với máy chủ.`)
 
-// Conflicts an admin can hit from the review and queue screens; the API text is English
+// Errors an admin can hit from the review, queue and upload screens; the API text is English
 const CONFLICTS: Record<string, string> = {
   DOCUMENT_NOT_PENDING: 'Văn bản đã được duyệt hoặc từ chối trước đó.',
+  DOCUMENT_OUT_OF_SCOPE:
+    'Văn bản ngoài phạm vi kho tri thức: tiêu đề không chứa từ khóa của nhóm đang bật và số hiệu không có trong danh sách số hiệu. Nhập đủ tiêu đề trích yếu hoặc bổ sung bộ từ khóa ở Nguồn dữ liệu.',
   DOCUMENT_NOT_PARSED:
     'Văn bản chưa bóc tách xong nên chưa duyệt được. Kiểm tra crawler worker rồi thử lại.',
   DOCUMENT_PARSE_FAILED: 'Văn bản bóc tách lỗi nên không thể index.',
@@ -585,7 +587,7 @@ export async function uploadDocument(
       e instanceof ApiError
         ? rejectedResult(file.name, meta.number, e.code, at)
         : null
-    if (!rejected) throw e
+    if (!rejected) throw explain(e)
     sessionUploads.unshift(rejected)
   }
 }

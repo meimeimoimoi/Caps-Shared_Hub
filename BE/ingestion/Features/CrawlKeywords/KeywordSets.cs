@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Caps.Ingestion.Data;
@@ -122,6 +123,35 @@ public static partial class KeywordSets
         var saved = row is null ? null : JsonSerializer.Deserialize<KeywordSet>(row.Value, Json);
         return (saved ?? Default, saved is null ? null : row);
     }
+
+    /// <summary>
+    /// Whether an uploaded document is within the knowledge scope: its title contains a term or alias of an enabled
+    /// group, or its number is a seed. This is the crawler's title rule without its whole-word check
+    /// (crawler/src/keywords.py title_matches); a group's requireAny is not applied, the text is not parsed yet.
+    /// </summary>
+    public static bool IsInScope(KeywordSet set, string title, string documentNumber)
+    {
+        var number = NumberKey(documentNumber);
+        if (set.Seeds.Any(x => NumberKey(x) == number))
+            return true;
+        var name = Fold(title);
+        // shortcut: substring match ("chuyển giá" also matches "chuyển giáo"), match whole words if off-scope uploads get through
+        return set
+            .Groups.Where(g => g.Enabled)
+            .SelectMany(g => g.Terms.Concat(g.Aliases))
+            .Select(Fold)
+            .Any(term => term.Length > 0 && name.Contains(term, StringComparison.Ordinal));
+    }
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Spaces();
+
+    /// <summary>Same key as the crawler's doc_number_key: "82/2025/NĐ-CP" ~ "82/2025/nđ-cp " ~ "82/2025/ND-CP".</summary>
+    private static string NumberKey(string number) =>
+        Spaces().Replace(number, "").ToUpperInvariant().Replace('Đ', 'D');
+
+    private static string Fold(string text) =>
+        Spaces().Replace(text.Normalize(NormalizationForm.FormC), " ").Trim().ToLowerInvariant();
 
     private static List<string> Clean(IReadOnlyList<string>? items, string field)
     {

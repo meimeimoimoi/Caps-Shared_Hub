@@ -5,6 +5,7 @@ using Caps.Ingestion.Constants;
 using Caps.Ingestion.Data;
 using Caps.Ingestion.DTOs.Responses;
 using Caps.Ingestion.Entities;
+using Caps.Ingestion.Features.CrawlKeywords;
 using Caps.Ingestion.Messaging;
 using Caps.Ingestion.Storage;
 using MassTransit;
@@ -28,7 +29,8 @@ public sealed record UploadDocumentCommand(
 
 /// <summary>
 /// Stores the file as a new PENDING version of its legal source (created when the number is new) and asks the
-/// crawler worker to split it into articles. The same file (by SHA-256) is accepted only once.
+/// crawler worker to split it into articles. The same file (by SHA-256) is accepted only once, and only a document
+/// within the scope of the crawl keyword set (<see cref="KeywordSets.IsInScope"/>) is accepted.
 /// </summary>
 public sealed class UploadDocumentHandler(
     IngestionDbContext db,
@@ -43,10 +45,14 @@ public sealed class UploadDocumentHandler(
         CancellationToken ct
     )
     {
-        // Reject a bad file before touching the database
+        // Reject a bad or out-of-scope document before storing anything
         var contentType = DocumentFiles.Validate(command.Content);
         if (command.EffectiveFrom > command.EffectiveTo)
             throw IngestionErrors.InvalidEffectivePeriod();
+        // Only what the crawl keyword set covers reaches the review queue
+        var (keywords, _) = await KeywordSets.LoadAsync(db, ct);
+        if (!KeywordSets.IsInScope(keywords, command.Title, command.DocumentNumber))
+            throw IngestionErrors.DocumentOutOfScope();
         var fileHash = Convert.ToHexString(SHA256.HashData(command.Content)).ToLowerInvariant();
 
         await using var tx = await unitOfWork.BeginTransactionAsync(ct);

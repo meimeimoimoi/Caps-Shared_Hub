@@ -100,6 +100,13 @@ public static class IngestionErrors
     public static AppException DocumentDuplicate() =>
         new(ErrorType.Conflict, "DOCUMENT_DUPLICATE", "This file has already been uploaded.");
 
+    public static AppException DocumentOutOfScope() =>
+        new(
+            ErrorType.Validation,
+            "DOCUMENT_OUT_OF_SCOPE",
+            "The title has no term of an enabled keyword group and the number is not a seed; fix the title or extend the keyword set."
+        );
+
     public static AppException SourceNotFound() =>
         new(ErrorType.NotFound, "SOURCE_NOT_FOUND", "Legal source not found.");
 
