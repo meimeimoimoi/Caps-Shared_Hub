@@ -88,9 +88,9 @@ function ExpertRow({
         <Avatar src={e.avatar} text={e.initials} />
         <div className="mk-who-text">
           <div className="mk-name-row">
-            <h3 className="mk-name">
+            <h2 className="mk-name">
               <Link to={profile}>{e.name}</Link>
-            </h3>
+            </h2>
             <VerifiedBadge
               eligibleSince={e.eligibleSince}
               approvedAt={offer.approvedAt}

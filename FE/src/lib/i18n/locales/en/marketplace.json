@@ -191,11 +191,5 @@
     "loading": "Loading services…",
     "unavailable": "Could not connect to the marketplace.",
     "empty": "No public services yet."
-  },
-  "breadcrumb": {
-    "label": "Breadcrumb",
-    "dashboard": "Overview",
-    "marketplace": "Expert marketplace",
-    "profile": "Expert profile"
   }
 }

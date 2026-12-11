@@ -292,7 +292,8 @@
   .mk-service-facts
   > span:first-child
   b {
-  color: var(--accent-ink);
+  /* accent-ink is 4.4:1 on the paper card; the darker app accent clears 4.5:1 */
+  color: var(--ui-accent-hover);
 }
 
 /* Hồ sơ dùng lại đầu trang tối, không có ảnh và bộ chọn */
@@ -1306,13 +1307,10 @@
   width: auto;
 }
 /* Fee on top, then delivery and status as small labelled cells side by side */
+/* Plain section, not a box: it already sits inside the .mk-request card */
 #shub-home.mk .mk-quote {
   display: grid;
   gap: 4px;
-  padding: 20px;
-  border: 1px solid var(--rule-soft);
-  border-radius: 14px;
-  background: var(--paper);
 }
 #shub-home.mk .mk-quote-label {
   font-size: 13px;
@@ -1367,7 +1365,7 @@
 #shub-home.mk .mk-quote .mk-avail-text small {
   padding: 2px 8px;
   border-radius: 999px;
-  background: var(--sheet);
+  background: var(--paper);
   font-size: 13px;
   font-weight: 600;
 }
