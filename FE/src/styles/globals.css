@@ -173,6 +173,18 @@
 
 @layer base {
 
+  /* Avoid a lone word on the last line of body text; browsers without support wrap as before */
+  p,
+  li {
+    text-wrap: pretty;
+  }
+
+  /* The browser default placeholder grey is under 4.5:1 on white; scoped rules below still win */
+  ::placeholder {
+    color: var(--ui-text-muted);
+    opacity: 1;
+  }
+
   /* Every password field has its own show/hide button; hide Edge's built-in eye so there are not two */
   input::-ms-reveal,
   input::-ms-clear {
@@ -1452,10 +1464,9 @@
   text-underline-offset: 4px;
 }
 
+/* The verdict's colored text and icon carry the result; no side-tab border */
 @utility verdict {
   display: inline-flex; flex-direction: column; gap: 2px;
-  padding: 2px 0 2px 12px;
-  border-left: 3px solid var(--verdict-color, var(--color-ink));
 }
 @utility verdict-waiting  { --verdict-color: var(--color-indicator); }
 @utility verdict-refund   { --verdict-color: var(--color-success); }

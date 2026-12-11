@@ -164,7 +164,7 @@ export default function AdminReviewAssignmentsPage() {
             type="button"
             onClick={() => void list.refetch()}
             disabled={list.isFetching}
-            className="btn btn-press btn-primary"
+            className="btn btn-press btn-secondary"
           >
             <RefreshCw
               size={16}

@@ -72,7 +72,7 @@ export default function AdminExpertsPage() {
             type="button"
             onClick={() => void experts.refetch()}
             disabled={experts.isFetching}
-            className="btn btn-press btn-primary"
+            className="btn btn-press btn-secondary"
           >
             <RefreshCw
               size={16}

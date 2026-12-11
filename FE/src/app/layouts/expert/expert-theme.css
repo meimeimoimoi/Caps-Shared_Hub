@@ -664,11 +664,11 @@
 .ep-client-cases .ep-status { font-size: 12px; padding: 5px 9px; text-transform: none; letter-spacing: normal; }
 .ep-client-cases .ep-cases-table { table-layout: fixed; }
 .ep-client-cases .ep-cases-table th:first-child { width: 14%; }
-.ep-client-cases .ep-cases-table th:nth-child(2) { width: 27%; }
 .ep-client-cases .ep-cases-table th:nth-child(3) { width: 17%; }
 .ep-client-cases .ep-cases-table th:nth-child(4) { width: 20%; }
 .ep-client-cases .ep-cases-table th:nth-child(5) { width: 12%; }
-.ep-client-cases .ep-cases-table th:last-child { width: 10%; }
+/* Fixed width fits the nowrap "view details" link plus padding; the title column takes what is left. */
+.ep-client-cases .ep-cases-table th:last-child { width: 136px; }
 .ep-client-cases .ep-cases-table th { padding-inline: 12px; font-size: 12px; text-transform: none; letter-spacing: normal; }
 .ep-client-cases .ep-cases-table td { padding: 18px 12px; overflow-wrap: anywhere; }
 .ep-client-cases .ep-cases-table tbody tr { cursor: pointer; }

@@ -690,7 +690,7 @@ export default function AdminPlatformFeesPage() {
             type="button"
             onClick={() => void query.refetch()}
             disabled={query.isFetching}
-            className="btn btn-press btn-primary"
+            className="btn btn-press btn-secondary"
           >
             <RefreshCw
               size={16}

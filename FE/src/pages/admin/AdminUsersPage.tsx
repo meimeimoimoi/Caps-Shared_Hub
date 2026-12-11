@@ -66,7 +66,7 @@ export default function AdminUsersPage() {
             type="button"
             onClick={() => void users.refetch()}
             disabled={users.isFetching}
-            className="btn btn-press btn-primary"
+            className="btn btn-press btn-secondary"
           >
             <RefreshCw
               size={16}

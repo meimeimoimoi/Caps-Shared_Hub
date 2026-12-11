@@ -78,7 +78,7 @@ export default function AdminLockedAccountsPage() {
             type="button"
             onClick={() => void users.refetch()}
             disabled={users.isFetching}
-            className="btn btn-primary btn-press"
+            className="btn btn-secondary btn-press"
           >
             <RefreshCw
               size={16}

@@ -15,7 +15,7 @@ interface ProfileTabProps {
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="min-w-0">
-      <h2 className="text-text-muted mb-2 !font-sans !text-xs font-medium tracking-wide uppercase">{title}</h2>
+      <h2 className="text-text-muted mb-2 !font-sans !text-sm font-medium">{title}</h2>
       {children}
     </section>
   )
@@ -50,15 +50,16 @@ export function ProfileTab({ detail, onOpenDocument }: ProfileTabProps) {
   return (
     <div className="space-y-6">
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="border-border rounded-lg border p-3">
+      {/* Plain stats, not cards: the tab already sits inside the detail panel */}
+      <div className="divide-border grid gap-4 sm:grid-cols-2 sm:divide-x">
+        <div>
           <p className="text-text-muted text-xs">{t('detail.profile.years')}</p>
           <p className="text-text-strong mt-1 text-lg font-semibold tabular-nums">{t('detail.meta.years', { count: detail.years })}</p>
           <p className={cn('mt-0.5 text-xs', meetsMinimum ? 'text-success' : 'text-danger')}>
             {t(meetsMinimum ? 'detail.profile.aboveMinimum' : 'detail.profile.belowMinimum', { min: detail.minYearsExperience })}
           </p>
         </div>
-        <div className="border-border min-w-0 rounded-lg border p-3">
+        <div className="min-w-0 sm:pl-4">
           <p className="text-text-muted text-xs">{t('detail.profile.fields')}</p>
           {detail.fields.length ? (
             <ul className="mt-1.5 flex flex-wrap gap-1.5">

@@ -165,7 +165,7 @@ export default function AdminEscrowPage() {
                   }
                   disabled={fetching}
                   aria-busy={fetching}
-                  className="btn btn-primary min-w-32"
+                  className="btn btn-secondary min-w-32"
                 >
                   <RefreshCw
                     size={16}
