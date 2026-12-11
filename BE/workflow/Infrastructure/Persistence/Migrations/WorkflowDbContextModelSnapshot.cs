@@ -263,6 +263,11 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("accepted_at");
 
+                    b.Property<string>("AgreedContractVersion")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("agreed_contract_version");
+
                     b.Property<string>("CannotVerifyReason")
                         .HasColumnType("text")
                         .HasColumnName("cannot_verify_reason");

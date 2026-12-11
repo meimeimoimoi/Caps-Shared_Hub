@@ -18,6 +18,12 @@ public sealed partial class ReviewCase
     /// <summary>An upheld dispute returns this share to the client; the platform keeps the rest (meeting of 2026-11-11).</summary>
     public const short DisputeUpheldRefundPct = 50;
 
+    /// <summary>
+    /// Service contract a client agrees to when booking (FE page /contract). Bump it together with the FE's
+    /// SERVICE_CONTRACT_VERSION whenever the contract text changes, so a client on an old page reloads first.
+    /// </summary>
+    public const string ContractVersion = "1.0";
+
     public const int MaxTurnaroundHours = 720;
     public const int MaxNoResponseDays = 30;
     public const int MaxPlatformFeePct = 99;
@@ -136,6 +142,12 @@ public sealed partial class ReviewCase
 
     public string ProblemDescription { get; private set; } = default!;
     public string? ExpectedOutcome { get; private set; }
+
+    /// <summary>
+    /// Contract version the client agreed to when booking, i.e. at CreatedAt; the opening status history row names
+    /// the client. Null for cases booked before the agreement was recorded.
+    /// </summary>
+    public string? AgreedContractVersion { get; private set; }
     public string Status { get; private set; } = ReviewCaseStatus.AwaitingPayment;
     public string? Result { get; private set; }
     public string? CannotVerifyReason { get; private set; }
@@ -188,9 +200,16 @@ public sealed partial class ReviewCase
         ReviewOffer offer,
         string? problemDescription,
         string? expectedOutcome,
+        string? contractVersion,
         DateTimeOffset now
     )
     {
+        // No booking without agreeing to the contract in force; one agreed on an outdated page is refused too
+        if (contractVersion != ContractVersion)
+        {
+            throw WorkflowErrors.ContractNotAgreed();
+        }
+
         // The offer comes from the expert service; never trust it blindly
         if (
             offer.Fee <= 0
@@ -242,6 +261,7 @@ public sealed partial class ReviewCase
             NoDeliveryRefundPct = offer.NoDeliveryRefundPct,
             ProblemDescription = RequiredText(problemDescription, "Problem description"),
             ExpectedOutcome = OptionalText(expectedOutcome, "Expected outcome"),
+            AgreedContractVersion = contractVersion,
             PaymentDeadline = now + PaymentWindow,
             // The column is NOT NULL: latest possible deadline until payment sets the real one
             ResponseDeadline = now + PaymentWindow + ResponseWindow,

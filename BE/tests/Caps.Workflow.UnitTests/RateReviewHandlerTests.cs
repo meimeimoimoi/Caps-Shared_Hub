@@ -63,6 +63,7 @@ public sealed class RateReviewHandlerTests
                 Offers.Sample(ExpertProfile, Expert),
                 "Check my CIT return",
                 null,
+                ReviewCase.ContractVersion,
                 now
             )
             .Case;

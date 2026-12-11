@@ -146,6 +146,7 @@ public sealed class AdminDisputeHandlerTests
                     Offers.Sample(ExpertProfile, Expert),
                     "Check my CIT return",
                     null,
+                    ReviewCase.ContractVersion,
                     T0.AddHours(-2)
                 )
                 .Case;

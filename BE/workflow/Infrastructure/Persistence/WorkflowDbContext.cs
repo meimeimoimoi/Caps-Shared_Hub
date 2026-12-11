@@ -405,6 +405,9 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
             e.Property(x => x.ReminderSentAt).HasColumnName("reminder_sent_at");
             e.Property(x => x.InfoRequestCount).HasColumnName("info_request_count");
             e.Property(x => x.ProblemDescription).HasColumnName("problem_description").IsRequired();
+            e.Property(x => x.AgreedContractVersion)
+                .HasColumnName("agreed_contract_version")
+                .HasMaxLength(16);
             e.Property(x => x.ExpectedOutcome).HasColumnName("expected_outcome");
             e.Property(x => x.Status)
                 .HasColumnName("status")

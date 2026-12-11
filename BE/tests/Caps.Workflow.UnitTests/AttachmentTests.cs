@@ -252,6 +252,7 @@ public sealed class AttachmentTests
                 Offers.Sample(ExpertProfile, Expert),
                 "Check my CIT return",
                 null,
+                ReviewCase.ContractVersion,
                 Now.AddHours(-2)
             )
             .Case;

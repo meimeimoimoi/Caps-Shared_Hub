@@ -79,6 +79,7 @@ public sealed class SendCaseMessageTests
                 Offers.Sample(ExpertProfile, Expert),
                 "Check my CIT return",
                 null,
+                ReviewCase.ContractVersion,
                 Now
             )
             .Case;

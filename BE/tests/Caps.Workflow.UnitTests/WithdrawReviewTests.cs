@@ -98,6 +98,7 @@ public sealed class WithdrawReviewTests
                 Offers.Sample(ExpertProfile, Expert),
                 "Check my CIT return",
                 null,
+                ReviewCase.ContractVersion,
                 Now.AddMinutes(-5)
             )
             .Case;

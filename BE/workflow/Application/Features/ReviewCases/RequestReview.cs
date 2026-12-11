@@ -17,6 +17,7 @@ public sealed record RequestReviewCommand(
     string ServiceCode,
     string? ProblemDescription,
     string? ExpectedOutcome,
+    string? ContractVersion,
     long? ExpectedFee = null
 );
 
@@ -76,6 +77,7 @@ public sealed class RequestReviewHandler(
             offer,
             command.ProblemDescription,
             command.ExpectedOutcome,
+            command.ContractVersion,
             clock.GetUtcNow()
         );
         cases.Add(reviewCase);

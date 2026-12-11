@@ -22,7 +22,21 @@ public sealed class RequestReviewTests
         var response = await Handler(cases, new FakeUnitOfWork()).HandleAsync(Command(), default);
 
         Assert.Equal(ReviewCaseStatus.AwaitingPayment, response.Status);
-        Assert.Single(cases.Added);
+        Assert.Equal(ReviewCase.ContractVersion, Assert.Single(cases.Added).AgreedContractVersion);
+    }
+
+    [Fact]
+    public async Task A_booking_without_agreeing_to_the_contract_is_not_booked()
+    {
+        var cases = new FakeCases();
+
+        var e = await Assert.ThrowsAsync<AppException>(() =>
+            Handler(cases, new FakeUnitOfWork())
+                .HandleAsync(Command() with { ContractVersion = null }, default)
+        );
+
+        Assert.Equal("CONTRACT_NOT_AGREED", e.Code);
+        Assert.Empty(cases.Added);
     }
 
     [Fact]
@@ -85,7 +99,8 @@ public sealed class RequestReviewTests
             ExpertProfile,
             "HUMAN_VERIFICATION",
             "Check my CIT return",
-            null
+            null,
+            ReviewCase.ContractVersion
         );
 
     private static RequestReviewHandler Handler(

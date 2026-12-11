@@ -11,7 +11,8 @@ public sealed record RequestReviewRequest(
     string ServiceCode,
     string? ProblemDescription,
     string? ExpectedOutcome,
-    long? ExpectedFee = null
+    long? ExpectedFee = null,
+    string? ContractVersion = null
 )
 {
     public RequestReviewCommand ToCommand(Guid userId, string? email) =>
@@ -24,6 +25,7 @@ public sealed record RequestReviewRequest(
             ServiceCode,
             ProblemDescription,
             ExpectedOutcome,
+            ContractVersion,
             ExpectedFee
         );
 }

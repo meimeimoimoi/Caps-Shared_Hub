@@ -106,6 +106,7 @@ public sealed class PayReviewTests
                 Offers.Sample(Guid.NewGuid(), Guid.NewGuid()),
                 "Check my CIT return",
                 null,
+                ReviewCase.ContractVersion,
                 at ?? TimeProvider.System.GetUtcNow()
             )
             .Case;

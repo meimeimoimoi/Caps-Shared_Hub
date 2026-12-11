@@ -211,6 +211,7 @@ public sealed class ExpireReviewCaseTests
                 Offers.Sample(ExpertProfile, Expert),
                 "Check my CIT return",
                 null,
+                ReviewCase.ContractVersion,
                 T0
             )
             .Case;

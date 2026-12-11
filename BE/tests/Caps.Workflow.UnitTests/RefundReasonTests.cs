@@ -23,6 +23,7 @@ public sealed class RefundReasonTests
                 Offers.Sample(Expert, ExpertUser),
                 "Check my CIT return",
                 null,
+                ReviewCase.ContractVersion,
                 Now.AddHours(-2)
             )
             .Case;

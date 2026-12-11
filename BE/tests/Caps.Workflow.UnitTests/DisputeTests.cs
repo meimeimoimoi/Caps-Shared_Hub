@@ -23,6 +23,7 @@ public sealed class DisputeTests
                 Offers.Sample(Expert, ExpertUser),
                 "Check my CIT return",
                 null,
+                ReviewCase.ContractVersion,
                 Now.AddHours(-2)
             )
             .Case;
@@ -386,6 +387,7 @@ public sealed class DisputeTests
                 Offers.Sample(Expert, ExpertUser),
                 "Check my CIT return",
                 null,
+                ReviewCase.ContractVersion,
                 Now.AddHours(-2)
             )
             .Case;

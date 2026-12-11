@@ -175,6 +175,7 @@ public sealed class CaseDetailsTests
                 Offers.Sample(ExpertProfile, Expert),
                 "Check my CIT return",
                 null,
+                ReviewCase.ContractVersion,
                 Now.AddHours(-3)
             )
             .Case;

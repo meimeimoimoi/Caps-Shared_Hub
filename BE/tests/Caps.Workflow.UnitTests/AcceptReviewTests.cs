@@ -122,6 +122,7 @@ public sealed class AcceptReviewTests
                 Offers.Sample(ExpertProfile, Expert),
                 "Check my CIT return",
                 null,
+                ReviewCase.ContractVersion,
                 TimeProvider.System.GetUtcNow()
             )
             .Case;

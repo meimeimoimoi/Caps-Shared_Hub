@@ -41,6 +41,7 @@ public sealed class ReviewCaseTests
                 ),
                 "Check my CIT return",
                 null,
+                ReviewCase.ContractVersion,
                 Now
             )
             .Case;
@@ -107,6 +108,7 @@ public sealed class ReviewCaseTests
             offer,
             "  Check my CIT return  ",
             "   ",
+            ReviewCase.ContractVersion,
             Now
         );
 
@@ -120,9 +122,35 @@ public sealed class ReviewCaseTests
         Assert.Equal("expert@caps.test", reviewCase.ExpertEmail);
         // Kept so suspending the service refunds only that service's waiting requests
         Assert.Equal("HUMAN_VERIFICATION", reviewCase.ServiceCode);
+        // Evidence of the agreement: the contract version on the case, the client and time on the opening row
+        Assert.Equal(ReviewCase.ContractVersion, reviewCase.AgreedContractVersion);
+        Assert.Equal(Client, opened.ActorUserId);
+        Assert.Equal(Now, opened.CreatedAt);
         Assert.Null(opened.FromStatus);
         Assert.Equal(ReviewCaseStatus.AwaitingPayment, opened.ToStatus);
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("0.9")]
+    public void Booking_needs_the_contract_version_in_force(string? version) =>
+        Assert.Equal(
+            "CONTRACT_NOT_AGREED",
+            Errors.CodeOf(() =>
+                ReviewCase.Request(
+                    Client,
+                    "client@caps.test",
+                    Guid.NewGuid(),
+                    Guid.NewGuid(),
+                    Offers.Sample(Expert, ExpertUser),
+                    "Check my CIT return",
+                    null,
+                    version,
+                    Now
+                )
+            )
+        );
 
     [Theory]
     [InlineData(0, 20, 48)]
@@ -148,6 +176,7 @@ public sealed class ReviewCaseTests
                     Offers.Sample(Expert, ExpertUser),
                     text,
                     null,
+                    ReviewCase.ContractVersion,
                     Now
                 )
             )
@@ -544,6 +573,7 @@ public sealed class ReviewCaseTests
                     Offers.Sample(Expert, ExpertUser),
                     "Check my CIT return",
                     null,
+                    ReviewCase.ContractVersion,
                     Now
                 )
             )
