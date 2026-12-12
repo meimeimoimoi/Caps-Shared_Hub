@@ -60,7 +60,7 @@ export function ExpertiseSelect({
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-controls={listId}
+        aria-controls={open ? listId : undefined}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
         onClick={() => setOpen((o) => !o)}

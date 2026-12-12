@@ -25,7 +25,8 @@ export function EmptyState({
   const isError = tone === 'error'
   return (
     <div
-      role={isError ? 'alert' : undefined}
+      // status: a filter that empties the list is read out, not only shown
+      role={isError ? 'alert' : 'status'}
       className={cn(
         'mx-auto flex flex-col items-center gap-4 px-4 py-8 text-center',
         appearance === 'accent' ? 'max-w-none' : 'max-w-lg'

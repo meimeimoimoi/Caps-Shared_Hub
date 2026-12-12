@@ -378,7 +378,7 @@ export default function ExpertDashboardPage() {
                       </dd>
                     </div>
                   </dl>
-                  <div className="eo-month-summary flex flex-col gap-[5px] bg-[var(--ep-success-bg)] bg-none [padding:16px_24px] text-[12px] text-[var(--ep-success)] [border-top:1px_solid_var(--ep-border)] [&_span]:text-[11px] [&_span]:text-[var(--ep-success)]">
+                  <div className="eo-month-summary flex flex-col gap-[5px] bg-[var(--ep-success-bg)] bg-none [padding:16px_24px] text-[13px] text-[var(--ep-success)] [border-top:1px_solid_var(--ep-border)] [&_span]:text-[12px] [&_span]:text-[var(--ep-success)]">
                     <strong>
                       {t('completedThisMonth', {
                         total: display.number(performance.completedThisMonth),

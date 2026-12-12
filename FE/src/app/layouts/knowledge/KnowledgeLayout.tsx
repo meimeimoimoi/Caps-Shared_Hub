@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { useDialogMotion } from '@/components/ui/motion'
 import { useAccount } from '@/features/auth'
+import { KNOWLEDGE_WORKSPACE_CLASS } from '@/features/knowledgeAdmin-review-approval/constants'
 import { AppHeader } from '@/components/ui/layout/app-header'
 import {
   AppSidebar,
@@ -54,7 +55,7 @@ export function KnowledgeLayout({
   search,
   onSearchChange,
   children,
-  className,
+  className = KNOWLEDGE_WORKSPACE_CLASS,
 }: KnowledgeLayoutProps) {
   const { t } = useTranslation('common')
   const [expanded, setExpanded] = useState(true)

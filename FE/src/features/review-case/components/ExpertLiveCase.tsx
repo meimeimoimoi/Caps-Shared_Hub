@@ -173,10 +173,13 @@ function DeliverForm({
   const missing = [
     !summary.trim() && t('live.expert.summary'),
     cannot && !reason.trim() && t('live.expert.cannotVerifyReason'),
-    ((!cannot && citations.length === 0) ||
-      citations.length > MAX_CITATIONS ||
+    !cannot && citations.length === 0 && t('live.expert.citations'),
+    (citations.length > MAX_CITATIONS ||
       citations.some((c) => c.length > MAX_CITATION_LENGTH)) &&
-      t('live.expert.citations'),
+      t('live.expert.citationsLimit', {
+        max: MAX_CITATIONS,
+        length: MAX_CITATION_LENGTH,
+      }),
     tasks.some((k) => !checked.includes(k)) &&
       t('live.expert.missingAttest', { count: tasks.length }),
   ].filter((x): x is string => Boolean(x))
@@ -595,6 +598,7 @@ export function ExpertLiveCase({
   const {
     dto,
     dispute,
+    disputePending,
     disputeError,
     refetchDispute,
     view,
@@ -630,7 +634,17 @@ export function ExpertLiveCase({
   const [actionError, setActionError] = useState<string | null>(null)
   const expire = useCallback(() => void refetch(), [refetch])
 
-  if (isPending)
+  // First load waits for the dispute too: it adds blocks above the fold. Once shown the page stays,
+  // so a case that turns disputed later does not drop what the expert is typing
+  const loading =
+    isPending ||
+    (['DISPUTED', 'RESOLVED'].includes(dto?.status ?? '') &&
+      disputePending &&
+      !disputeError)
+  const [shown, setShown] = useState(false)
+  if (!loading && !shown) setShown(true)
+
+  if (isPending || (loading && !shown))
     return (
       <div
         role="status"
@@ -892,7 +906,8 @@ export function ExpertLiveCase({
       {actionError && (
         <div
           role="alert"
-          className="border-danger bg-danger-soft text-danger mb-6 flex items-start justify-between gap-4 rounded border px-4 py-3 text-sm"
+          // Sticky: the forms that can fail sit far below the top of the page
+          className="border-danger bg-danger-soft text-danger sticky top-20 z-10 mb-6 flex items-start justify-between gap-4 rounded border px-4 py-3 text-sm"
         >
           <p>
             <span className="font-semibold">
@@ -928,7 +943,7 @@ export function ExpertLiveCase({
                 <CaseReviewLinks links={reviewLinks} />
               </CaseStatusLayout>
               {dto.expertTerms && (
-                <dl className="border-border-subtle border-b pb-5">
+                <dl>
                   <dt className="text-fg-muted text-xs font-medium">
                     {t('live.expert.payoutLabel')}
                   </dt>
@@ -1016,7 +1031,7 @@ export function ExpertLiveCase({
                   {tr(`expertDetail.closed.reasons.${closedReason}`)}
                 </strong>
               </CaseStatusNotice>
-              <dl className="grid gap-3 sm:grid-cols-2">
+              <dl>
                 <div className="bg-accent-soft rounded-lg p-4">
                   <dt className="text-accent-text text-sm font-medium">
                     {t('settlement.expert')}
@@ -1029,20 +1044,6 @@ export function ExpertLiveCase({
                             : 'expertDetail.amountPending'
                         )
                       : f.money(dto.settlement.expertAmount)}
-                  </dd>
-                </div>
-                <div className="bg-sunken/60 rounded-lg p-4">
-                  <dt className="text-fg text-sm font-medium">
-                    {t('expertDetail.resolved.clientRefund')}
-                  </dt>
-                  <dd className="text-fg-strong mt-2 text-xl font-semibold break-words tabular-nums">
-                    {dto.settlement?.clientRefund == null
-                      ? t(
-                          dto.status === 'CANCELLED_UNPAID' && !dto.paidAt
-                            ? 'expertDetail.closed.noPayment'
-                            : 'expertDetail.amountPending'
-                        )
-                      : f.money(dto.settlement.clientRefund)}
                   </dd>
                 </div>
               </dl>
@@ -1164,15 +1165,6 @@ export function ExpertLiveCase({
                   )}
                 </div>
               </CaseStatusLayout>
-              {dto.settlement?.clientRefund != null &&
-                dto.settlement.clientRefund > 0 && (
-                  <div className="bg-sunken/60 flex flex-wrap justify-between gap-3 rounded-lg p-3 text-sm">
-                    <span>{t('expertDetail.resolved.clientRefund')}</span>
-                    <strong className="tabular-nums">
-                      {f.money(dto.settlement.clientRefund)}
-                    </strong>
-                  </div>
-                )}
               <CaseReviewLinks
                 links={[
                   ...(dto.reviewSummary
@@ -1245,7 +1237,7 @@ export function ExpertLiveCase({
                   {t('retry')}
                 </button>
               )}
-              <dl className="grid gap-3 sm:grid-cols-2">
+              <dl>
                 <div className="bg-accent-soft rounded-lg p-4">
                   <dt className="text-accent-text text-sm font-medium">
                     {t('settlement.expert')}
@@ -1254,16 +1246,6 @@ export function ExpertLiveCase({
                     {dto.settlement?.expertAmount == null
                       ? t('expertDetail.amountPending')
                       : f.money(dto.settlement.expertAmount)}
-                  </dd>
-                </div>
-                <div className="bg-sunken/60 rounded-lg p-4">
-                  <dt className="text-fg text-sm font-medium">
-                    {t('expertDetail.resolved.clientRefund')}
-                  </dt>
-                  <dd className="text-fg-strong mt-2 text-2xl font-semibold break-words tabular-nums">
-                    {dto.settlement?.clientRefund == null
-                      ? t('expertDetail.amountPending')
-                      : f.money(dto.settlement.clientRefund)}
                   </dd>
                 </div>
               </dl>
@@ -1366,12 +1348,12 @@ export function ExpertLiveCase({
                 </details>
                 <div id="expert-statement" className="scroll-mt-24 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-fg-strong flex items-center gap-2 text-base font-semibold">
-                      {t('live.expert.statement')}
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-fg-strong text-base font-semibold">{t('live.expert.statement')}</h3>
                       <HelpTip label={t('live.expert.statement')}>
                         {t('expertDetail.dispute.statementHelp')}
                       </HelpTip>
-                    </h3>
+                    </div>
                     <span
                       className={cn(
                         'rounded-md px-2.5 py-1.5 text-xs font-semibold',
@@ -1442,12 +1424,12 @@ export function ExpertLiveCase({
                   id="expert-evidence"
                   className="border-border-subtle scroll-mt-24 space-y-4 border-t pt-5"
                 >
-                  <h3 className="text-fg-strong flex items-center gap-2 text-base font-semibold">
-                    {t('expertDetail.dispute.evidenceTitle')}
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-fg-strong text-base font-semibold">{t('expertDetail.dispute.evidenceTitle')}</h3>
                     <HelpTip label={t('expertDetail.dispute.evidenceTitle')}>
                       {t('expertDetail.dispute.evidenceHelp')}
                     </HelpTip>
-                  </h3>
+                  </div>
                   {dto.status === 'DISPUTED' && evidenceDeadline && (
                     <div className="bg-sunken/60 flex flex-wrap items-center justify-between gap-3 rounded-lg p-3 text-sm">
                       <span>
@@ -1638,16 +1620,17 @@ export function ExpertLiveCase({
                           })
                         : t('expertDetail.information.responseWindowUnknown')}
                     </span>
-                    <span className="bg-accent-soft text-accent-text rounded-md px-2.5 py-1.5 text-xs font-semibold">
+                    <span className="text-fg-muted num text-sm">
                       {t('live.expert.askLeft', {
                         left: MAX_INFO_REQUESTS - asked,
                         max: MAX_INFO_REQUESTS,
                       })}
                     </span>
                   </div>
-                  <CaseStatusNotice>
+                  {/* Plain text, not a tinted box nested in the card */}
+                  <p className="text-fg text-sm leading-relaxed">
                     {t('expertDetail.information.paused')}
-                  </CaseStatusNotice>
+                  </p>
                   <TextAction
                     label={t('live.expert.askLabel')}
                     primary
@@ -1768,7 +1751,13 @@ export function ExpertLiveCase({
         </div>
 
         {/* Chat sits beside the work instead of below every form, so the client's messages stay in view */}
-        <aside className="min-w-0 space-y-6">
+        {/* Without chat the column is short: keep it in view beside the long work column instead of leaving empty space */}
+        <aside
+          className={cn(
+            'min-w-0 space-y-6',
+            !CHAT_STATUSES.includes(dto.status) && 'lg:sticky lg:top-24'
+          )}
+        >
           <CaseDisclosure id="expert-original-request" title={t('live.expert.request')}>
             <div className="mt-4 space-y-4">
               <p className="text-fg-strong max-w-[65ch] break-words whitespace-pre-wrap">

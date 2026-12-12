@@ -321,6 +321,7 @@ function PricingEditor({
                   type="text"
                   inputMode="numeric"
                   autoComplete="off"
+                  maxLength={String(limits.maxFee).length}
                   value={input.fee}
                   onChange={(event) => update('fee', event.target.value)}
                   aria-invalid={Boolean(errors.fee)}

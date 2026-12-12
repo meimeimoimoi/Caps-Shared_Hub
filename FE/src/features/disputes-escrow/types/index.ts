@@ -57,6 +57,8 @@ export interface Dispute {
   /** The uploaded document's name (null: a draft written in the app; undefined: unknown) */
   sourceFileName?: string | null
   expert?: string
+  /** The expert profile id: finds the expert's email on the admin expert list */
+  expertProfileId?: string
   /** Server deadline; when set it replaces the 48-hour rule computed here */
   decideBy?: string
   /** Fee held for the case (VND) and the platform fee frozen at booking */

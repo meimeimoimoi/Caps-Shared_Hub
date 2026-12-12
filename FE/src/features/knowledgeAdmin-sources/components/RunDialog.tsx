@@ -2,6 +2,7 @@ import { Check, Minus, Play, Plus } from 'lucide-react'
 import { useId, useState } from 'react'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Modal } from '@/components/ui/feedback/modal'
+import { revealOnMount } from '@/lib/utils'
 import type { CollectionSource, RunInput } from '../types'
 
 const inputCls =
@@ -54,6 +55,7 @@ export function RunDialog({
       }
       onClose={onClose}
       preventClose={busy}
+      noValidate
       onSubmit={() => {
         setTried(true)
         if (
@@ -271,13 +273,19 @@ export function RunDialog({
             ))}
           </div>
           {tried && topError && (
-            <p id={`${id}-top-error`} role="alert" className="text-danger mt-2">
+            <p
+              ref={revealOnMount}
+              id={`${id}-top-error`}
+              role="alert"
+              className="text-danger mt-2"
+            >
               {topError}
             </p>
           )}
         </fieldset>
         {error && (
           <p
+            ref={revealOnMount}
             role="alert"
             className="text-danger bg-danger-soft rounded-control p-3"
           >

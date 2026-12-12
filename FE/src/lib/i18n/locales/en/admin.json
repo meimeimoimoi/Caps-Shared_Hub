@@ -50,7 +50,7 @@
     "operations": "Operations",
     "complaints": "Complaints",
     "payouts": "Payouts",
-    "bankAccounts": "Payout account verification",
+    "bankAccounts": "Payout accounts",
     "refundAccounts": "Refund accounts",
     "pricing": "Pricing Framework",
     "system": "System",
@@ -62,7 +62,7 @@
     "feesAndPolicy": "Fees & policy",
     "notConnected": "Not connected yet",
     "soonGroup": "Coming soon",
-    "excuseRequests": "Violation excuse requests",
+    "excuseRequests": "Excuse requests",
     "lockedAccounts": "Locked accounts",
     "expertReports": "Expert reports"
   },
@@ -222,7 +222,7 @@
     "field": "Field",
     "allFields": "All fields",
     "table": {
-      "owner": "Expert",
+      "expert": "Expert",
       "field": "Field",
       "serviceStatus": "Service Status",
       "reviewFee": "Price per request",
@@ -373,7 +373,7 @@
       "ai": "AI Screening",
       "history": "History"
     },
-    "notFound": "Application {{id}} not found",
+    "notFound": "Application not found",
     "backToList": "Back to list",
     "tabAria": "Application Info",
     "meta": {
@@ -458,7 +458,6 @@
       "overview": "Overview",
       "checked": "{{count}} file(s) checked",
       "flags": "{{count}} open point(s)",
-      "allReviewed": "all resolved",
       "noFlags": "no open screening points.",
       "reviewed": "Resolved",
       "viewDetail": "View AI screening details",
@@ -503,9 +502,9 @@
       "assignGroupLabel": "Assign to criterion group",
       "chooseGroup": "Select group…",
       "extractedTitle": "Extracted document fields",
-      "extractedHelp": "Displays only fields extracted by AI from CVs (never reads EV-01..EV-05, supplement files, or external links).",
+      "extractedHelp": "Displays only fields extracted by AI from CVs (never reads the files of each requirement, supplement files, or external links).",
       "noExtractions": "No extracted document fields yet.",
-      "unreadableDetail": "Unreadable document ({{reason}}). Open the file to inspect directly.",
+      "unreadableDetail": "Unreadable document. Open the file to inspect directly.",
       "fieldFullName": "Name on document",
       "fieldDocType": "Document type",
       "fieldDerivedYears": "Derived tax & accounting years",
@@ -931,7 +930,7 @@
       "updated": "Updated {{at}}",
       "saved": "AI charging is on.",
       "savedOff": "AI charging is off; everyone uses AI free.",
-      "failed": "The switch could not be saved. Please try again.",
+      "failed": "The AI settings could not be saved. Please try again.",
       "freeQuotaEnabled": "Use free quota",
       "freeQuotaEnabledHelp": "AI chat only. Each account gets free questions once before credits are charged.",
       "initialFreeQuota": "Free questions",
@@ -945,7 +944,7 @@
       "save": "Save settings",
       "saving": "Saving...",
       "savedConfig": "AI quota and costs saved.",
-      "invalid": "Quota and costs must be non-negative whole numbers."
+      "invalid": "Quota and costs must be non-negative whole numbers and cannot be empty."
     },
     "tabsLabel": "Pricing settings",
     "tabs": {
@@ -1144,6 +1143,7 @@
     "never": "Never signed in",
     "view": "View details",
     "viewLabel": "View {{name}}",
+    "expertName": "Expert name: {{name}}",
     "empty": "No accounts match these filters.",
     "drawer": {
       "phone": "Phone number",
@@ -1447,8 +1447,6 @@
     "accessTitle": "Service status",
     "suspendIntro": "Suspending hides this service from the Marketplace and stops new requests; running cases continue. The expert's other services are not affected.",
     "reinstateIntro": "Reinstate so the expert can offer this service again.",
-    "suspendNoteLabel": "Reason for suspension (required)",
-    "reinstateNoteLabel": "Note (optional)",
     "suspend": "Suspend service",
     "reinstate": "Reinstate service",
     "confirmApproveTitle": "Approve {{service}}?",
@@ -2117,7 +2115,7 @@
     "empty": "No accounts.",
     "col": {
       "createdAt": "Added",
-      "expert": "Expert",
+      "owner": "Expert",
       "account": "Account",
       "holder": "Holder (as entered)",
       "status": "Status",

@@ -270,6 +270,7 @@ interface ManagedExpert {
   id: string
   applicationId: string
   expertId: string
+  expertUserId: string
   displayName: string | null
   email: string | null
   yearsExperience: number | null
@@ -322,6 +323,7 @@ const toExpert = (m: ManagedExpert): Expert => ({
   id: m.id,
   applicationId: m.applicationId,
   expertId: m.expertId,
+  expertUserId: m.expertUserId,
   name: m.displayName ?? m.email ?? m.id,
   email: m.email ?? '',
   fields: m.fields,

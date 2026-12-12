@@ -5,10 +5,7 @@ import { FilterX, RefreshCw, ArrowRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SERVICE_STATUS } from '@/lib/constants'
 import { Toast } from '@/components/ui/feedback/toast'
-import {
-  errorToast,
-  type ToastContent,
-} from '@/components/ui/feedback/toast-content'
+import type { ToastContent } from '@/components/ui/feedback/toast-content'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { TablePager } from '@/components/ui/navigation/table-pager'
 import { AdminLayout } from '@/app/layouts/admin/AdminLayout'
@@ -72,7 +69,7 @@ export default function AdminExpertsPage() {
             type="button"
             onClick={() => void experts.refetch()}
             disabled={experts.isFetching}
-            className="btn btn-press btn-primary"
+            className="btn btn-press btn-secondary"
           >
             <RefreshCw
               size={16}
@@ -142,7 +139,7 @@ export default function AdminExpertsPage() {
       <section className="paper overflow-x-auto">
         <table className="w-full min-w-200 text-sm">
           <caption className="sr-only">{t('admin:experts.title')}</caption>
-          <thead className="bg-sunken text-fg-muted text-left [&_th]:!text-center [&_th>button]:!justify-center [&_th>button]:!text-center">
+          <thead className="bg-sunken text-fg-muted text-left">
             <tr className="[&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap">
               <SortableTh
                 column="name"
@@ -352,9 +349,6 @@ export default function AdminExpertsPage() {
                     ? t('admin:experts.toast.suspended')
                     : t('admin:experts.toast.reinstated')
                 )
-              )
-              .catch(() =>
-                setToast(errorToast(t('common:states.actionFailed')))
               )
           }
         />

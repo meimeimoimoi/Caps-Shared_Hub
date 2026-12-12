@@ -231,7 +231,7 @@ export default function KnowledgeDashboardPage() {
             className={`min-w-0 p-5 ${index > 0 ? 'sm:border-border-subtle sm:border-l' : ''}`}
           >
             <div className="flex items-center gap-1.5">
-              <h2 className="text-fg-muted text-sm font-medium">
+              <h2 className="text-fg-muted text-sm! font-medium">
                 {metric.label}
               </h2>
               <HelpTip label={`Về ${metric.label.toLowerCase()}`}>

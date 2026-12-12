@@ -16,6 +16,7 @@ import { useFieldLabel } from '@/features/expert-vetting/hooks/useLabels'
 import { formatDate } from '@/lib/utils'
 import { isOverdue } from '@/features/expert-vetting/hooks/useReviewSlaDays'
 import { Toast } from '@/components/ui/feedback/toast'
+import { errorToast, type ToastContent } from '@/components/ui/feedback/toast-content'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { ApiError } from '@/lib/api-client'
@@ -54,13 +55,15 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
   const [status, setStatus] = useState('OPEN')
   // Default: what this reviewer can work on (held by them or by nobody)
   const [claimFilter, setClaimFilter] = useState<ClaimFilter>('MINE_OR_UNCLAIMED')
-  const [sort, setSort] = useState<QueueSort>('queue:asc')
+  // The queue's own order puts the longest wait first; a history reads newest first
+  const defaultSort: QueueSort = history ? 'submittedAt:desc' : 'queue:asc'
+  const [sort, setSort] = useState<QueueSort>(defaultSort)
   const [sortBy, sortDirection] = sort.split(':')
   const sorting = {
     sort: { key: sortBy, direction: sortDirection as 'asc' | 'desc' },
     onSort: (key: string) => setSort(`${key}:${sortBy === key && sortDirection === 'asc' ? 'desc' : 'asc'}` as QueueSort),
   }
-  const [toast, setToast] = useState<string | null>(null)
+  const [toast, setToast] = useState<ToastContent | null>(null)
   const clearToast = useCallback(() => setToast(null), [])
   const qc = useQueryClient()
   // Paging, search and status filtering run on the server; the search waits for typing to pause
@@ -92,7 +95,7 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
     if (history) setHistoryGate('ALL')
     setStatus('OPEN')
     setClaimFilter('MINE_OR_UNCLAIMED')
-    setSort('queue:asc')
+    setSort(defaultSort)
   }
   const searchId = useId()
   const title = t(history ? 'history' : gate === 'GATE_1' ? 'gate1' : gate === 'GATE_2' ? 'gate2' : 'queue')
@@ -108,9 +111,11 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
     onSuccess: (_, row) => navigate(reviewPath(row)),
     onError: (e: unknown) => {
       setToast(
-        e instanceof ApiError && e.code === 'REVIEW_CLAIMED'
-          ? t('claimTaken')
-          : t('claimFailed')
+        errorToast(
+          e instanceof ApiError && e.code === 'REVIEW_CLAIMED'
+            ? t('claimTaken')
+            : t('claimFailed')
+        )
       )
       void qc.invalidateQueries({ queryKey: adminKeys.queueAll() })
     },
@@ -160,7 +165,7 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
               options={CLAIM_FILTERS.map((value) => ({ value, label: t(`claimFilters.${value}`) }))}
               onChange={(value) => setClaimFilter(value as ClaimFilter)}
               triggerLeading={<UserRound size={14} aria-hidden="true" className="text-text-muted" />}
-              className="flex min-w-0 flex-col text-xs [&>span]:sr-only"
+              className="flex min-w-0 flex-col text-xs sm:w-64 [&>span]:sr-only"
             />
           )}
           {(routeGate === 'ALL' || history) && (
@@ -186,7 +191,7 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
               <RefreshCw size={14} aria-hidden="true" className={isFetching ? 'animate-spin motion-reduce:animate-none' : ''} />
             </button>
           </div>
-          {(query || status !== 'OPEN' || claimFilter !== 'MINE_OR_UNCLAIMED' || sort !== 'queue:asc' || (history && gate !== 'ALL')) && <div className="flex w-full justify-end text-xs">
+          {(query || status !== 'OPEN' || claimFilter !== 'MINE_OR_UNCLAIMED' || sort !== defaultSort || (history && gate !== 'ALL')) && <div className="flex w-full justify-end text-xs">
             <button type="button" onClick={clear} className="text-text-strong focus-visible:ring-[var(--ui-border-strong)] rounded px-1 py-1 font-medium hover:underline focus-visible:ring-2 focus-visible:outline-none">{t('clearFilters')}</button>
           </div>}
         </ListToolbar>
@@ -214,7 +219,7 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
                 <col className="w-[20%]" />
                 <col className="w-[18%]" />
                 <col className="w-[26%]" />
-                <col className="w-[14%]" />
+                {!history && <col className="w-[14%]" />}
                 <col className="w-[22%]" />
               </colgroup>
               <thead className="bg-surface-muted text-text-muted border-border border-b">
@@ -222,13 +227,15 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
                   <SortableTh column="name" sort={sorting.sort} onSort={sorting.onSort} className="px-4 py-3 font-medium">{t('applicant')}</SortableTh>
                   <SortableTh column="submittedAt" sort={sorting.sort} onSort={sorting.onSort} className="px-4 py-3 font-medium">{t('submitted')}</SortableTh>
                   <th scope="col" className="px-4 py-3 font-medium">{t('status')}</th>
-                  <th scope="col" className="px-4 py-3 font-medium">{t('holderLabel')}</th>
+                  {!history && <th scope="col" className="px-4 py-3 font-medium">{t('holderLabel')}</th>}
                   <th scope="col" className="px-4 py-3 text-right font-medium"><span className="sr-only">{t('openReview')}</span></th>
                 </tr>
               </thead>
               <tbody className="divide-border divide-y">
               {rows.map((row) => {
                 const fields = (row.fields ?? []).slice(0, 2).map(fieldLabel).join(', ')
+                // Time spent waiting for the expert to supplement does not count against the reviewer
+                const overdue = row.claimable && isOverdue(waitedDays(row.submittedAt), slaDays)
                 return (
                   <tr key={`${row.gate}:${row.id}`} className="hover:bg-surface-muted/50 focus-within:bg-surface-muted/50 transition-colors">
                     <td className="px-4 py-3 align-middle">
@@ -236,17 +243,19 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
                       <div className="flex flex-wrap items-center gap-2">
                         <h2
                           className="text-text-strong min-w-0 truncate !font-sans !text-sm font-semibold"
-                          title={[row.gate === 'GATE_2' ? row.serviceLabel : '', t('yearsExperience', { count: row.years }), fields].filter(Boolean).join(' · ')}
+                          title={[row.name, t('yearsExperience', { count: row.years }), fields].filter(Boolean).join(' · ')}
                         >{row.name}</h2>
                         {row.isReapplication && <span className="bg-surface-muted text-text-muted rounded px-1.5 py-0.5 text-xs">{t('reapplication')}</span>}
                       </div>
+                      {/* One expert has one Gate 2 row per service: the name alone cannot tell them apart */}
+                      {row.serviceLabel && <p className="text-text-muted mt-0.5 truncate" title={row.serviceLabel}>{row.serviceLabel}</p>}
                     </div>
                     </td>
                     <td className="text-text-muted px-4 py-3 align-middle text-xs leading-relaxed tabular-nums">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <time dateTime={row.submittedAt} className="text-text whitespace-nowrap text-xs">{formatDate(row.submittedAt)}</time>
                         {row.open && (
-                          <span className={`whitespace-nowrap ${isOverdue(waitedDays(row.submittedAt), slaDays) ? 'text-warning font-medium' : ''}`}>
+                          <span className={`whitespace-nowrap ${overdue ? 'text-warning font-medium' : ''}`}>
                             <span aria-hidden="true" className="text-text-muted mr-2">·</span>
                             {waited(row.submittedAt)}
                           </span>
@@ -254,20 +263,16 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
                       </div>
                     </td>
                     <td className="px-4 py-3 align-middle">
-                      <div className="grid grid-cols-[128px_max-content] items-center justify-items-start gap-1.5 [&>*]:inline-flex [&>*]:min-h-6 [&>*]:items-center [&>*]:justify-center [&>*]:!text-xs [&>*]:whitespace-nowrap [&>*:first-child]:w-full">
+                      <div className="flex flex-wrap items-center gap-1.5 [&>*]:inline-flex [&>*]:min-h-6 [&>*]:items-center [&>*]:justify-center [&>*]:!text-xs [&>*]:whitespace-nowrap [&>*:first-child]:min-w-32">
                         <StatusBadge status={row.statusMeta} />
-                        {row.open && isOverdue(waitedDays(row.submittedAt), slaDays) && (
+                        {overdue && (
                           <span className="bg-warning/15 text-warning rounded px-1.5 py-0.5 text-xs font-medium">{t('overdue', { days: slaDays })}</span>
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 align-middle">
-                      {!history && (
-                        <p className="text-text-muted mt-1 flex min-w-0 items-center gap-1 text-xs">
-                          <span className={row.heldByMe ? 'text-text-strong truncate font-medium' : 'truncate'}>{holder(row)}</span>
-                        </p>
-                      )}
-                    </td>
+                    {!history && (
+                      <td className={`truncate px-4 py-3 align-middle text-xs ${row.heldByMe ? 'text-text-strong font-medium' : 'text-text-muted'}`} title={holder(row)}>{holder(row)}</td>
+                    )}
                     <td className="px-4 py-3 align-middle">
                     <div className="flex items-center justify-end gap-2">
                     {!history && row.claimable && !row.held && (

@@ -204,6 +204,7 @@
   },
   "states": {
     "loadFailed": "Không tải được dữ liệu. Kiểm tra kết nối rồi thử lại.",
+    "rateLimited": "Hệ thống đang nhận quá nhiều yêu cầu. Đợi một phút rồi thử lại.",
     "actionFailed": "Không thực hiện được thao tác. Hãy thử lại.",
     "notAvailable": "Chức năng này chưa mở. Dữ liệu sẽ hiện ở đây khi chức năng hoạt động."
   },

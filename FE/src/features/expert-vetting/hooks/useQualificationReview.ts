@@ -121,6 +121,8 @@ export function useQualificationReview(
     isLoading: detailQuery.isLoading,
     error: detailQuery.error,
     detail,
+    /** The reviewer changed something that is not sent yet */
+    dirty: Object.keys(edits).length > 0,
     assessments,
     setResult: (code: string, result: CompetencyResult) =>
       update(code, { result }),

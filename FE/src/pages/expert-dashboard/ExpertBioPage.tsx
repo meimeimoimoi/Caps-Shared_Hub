@@ -152,7 +152,9 @@ function BioEditor({ saved }: { saved: ExpertBio }) {
             e.preventDefault()
             if (mutation.isPending) return
             setSubmitted(true)
-            if (!Object.values(errors).some(Boolean)) mutation.mutate(input)
+            const bad = Object.entries(errors).find(([, error]) => error)?.[0]
+            if (bad) document.getElementById(`bio-${bad}`)?.focus()
+            else mutation.mutate(input)
           }}
         >
           <div className="mb-5 flex items-center gap-2"><h2 className="text-[17px] font-semibold">{t('bioUi.editorTitle')}</h2><HelpTip label={t('bioUi.editorTitle')}>{t('bio.subtitle')}</HelpTip></div>

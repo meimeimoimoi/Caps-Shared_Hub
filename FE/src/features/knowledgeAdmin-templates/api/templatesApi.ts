@@ -1,4 +1,4 @@
-import { api } from '@/lib/api-client'
+import { api } from '@/lib/knowledge-api'
 import { isKnowledgeDemo } from '@/lib/knowledge-data-source'
 import type { ManagedTemplate, NewTemplateInput } from '../types'
 import {
@@ -147,7 +147,7 @@ export async function createTemplate(
     // Saving again overwrites the same draft, so a retry after a failed upload is safe
     await uploadTemplateFile(id, file).catch((err: Error) => {
       throw new Error(
-        `Đã lưu các trường nhưng chưa tải được file mẫu (${err.message}). Bấm Tạo mẫu lần nữa để thử lại.`
+        `Đã lưu các trường nhưng chưa tải được file mẫu. ${err.message} Bấm Tạo mẫu lần nữa để thử lại.`
       )
     })
   }

@@ -192,7 +192,7 @@ export function StackedColumnChart({
 
       {/* Bảng số: bản tương đương cho trình đọc màn hình và khi cần số chính xác */}
       <details className="motion-details mt-3 text-sm">
-        <summary className="text-fg-muted text-caption cursor-pointer">
+        <summary className="text-fg-muted text-caption cursor-pointer py-1">
           {tableLabel}
         </summary>
         <div className="mt-2 overflow-x-auto">

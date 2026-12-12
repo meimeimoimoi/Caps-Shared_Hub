@@ -100,9 +100,9 @@ export default function ExpertSettingsPage() {
     <div className="ep-settings ep-profile-page mx-auto max-w-[1360px] w-full min-w-0 text-[14px] [&_h1]:font-sans! [&_h1]:tracking-[-0.025em] [&_h2]:font-sans! [&_h2]:tracking-[-0.02em] [&_h3]:font-sans!">
       <PageHeader
         className="mb-6"
-        title={t('profileUi.title')}
+        title={t('settings')}
         help={t('manageYourAccountInformationAndWorkspaceAccess')}
-        actions={<button type="button" onClick={() => void context.refetch()} disabled={context.isFetching} aria-busy={context.isFetching} className="btn btn-primary min-w-36"><RefreshCw size={16} aria-hidden="true" className={context.isFetching ? 'animate-spin motion-reduce:animate-none' : ''} />{t(context.isFetching ? 'refreshingOverview' : 'refresh')}</button>}
+        actions={<button type="button" onClick={() => void context.refetch()} disabled={context.isFetching} aria-busy={context.isFetching} className="btn btn-secondary min-w-36"><RefreshCw size={16} aria-hidden="true" className={context.isFetching ? 'animate-spin motion-reduce:animate-none' : ''} />{t(context.isFetching ? 'refreshingOverview' : 'refresh')}</button>}
       />
       <div className="ep-settings-layout grid grid-cols-1! gap-6!">
         <nav

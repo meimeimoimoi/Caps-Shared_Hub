@@ -150,7 +150,7 @@ export default function CasesPage() {
   usePageTitle(t('nav.cases'))
 
   return (
-    <div className="tabular-nums [&_h1]:font-sans [&_h1]:text-[30px]! max-sm:[&_h1]:text-[27px]!">
+    <div className="tabular-nums [&_h1]:font-sans [&_h1]:text-[30px]! max-sm:[&_h1]:text-[24px]!">
       <PageHeader
         title={t('nav.cases')}
         help={t('cases.lead')}
@@ -158,7 +158,7 @@ export default function CasesPage() {
           !isPending && (!isError || cases.length) ? (
             <span
               role="status"
-              className="bg-accent-soft text-accent-text rounded-lg px-3 py-1.5 text-sm font-semibold"
+              className="bg-sunken text-fg-muted rounded-lg px-2.5 py-1 text-xs font-medium"
             >
               {t('cases.resultCount', { count: shown.length })}
             </span>
@@ -166,13 +166,13 @@ export default function CasesPage() {
         }
         actions={
           <>
-            <Link to="/marketplace" className="btn btn-secondary">
+            <Link to="/marketplace" className="btn btn-primary">
               <Store size={17} aria-hidden="true" />
               {t('cases.new')}
             </Link>
             <button
               type="button"
-              className="btn btn-primary min-w-32"
+              className="btn btn-secondary min-w-32"
               onClick={() => void refresh()}
               disabled={refreshing}
               aria-busy={refreshing}
@@ -192,7 +192,8 @@ export default function CasesPage() {
         }
       />
       {/* Search first, then compact dropdowns; the result count sits at the far end */}
-      {cases.length > 0 && (
+      {/* Shown while loading too, so the list does not jump down when the toolbar appears */}
+      {(isPending || cases.length > 0) && (
         <ListToolbar className="mt-6 mb-5">
           <ListSearchInput label={t('cases.searchLabel')} className="min-w-56 flex-1"
               id={searchId}

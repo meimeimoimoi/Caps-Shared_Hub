@@ -49,7 +49,7 @@ export default function KnowledgeDocumentsPage() {
               </span>
             ) : undefined
           }
-          help={`${total} phiên bản trong danh sách theo trạng thái đã chọn. Mỗi lần thu thập tự động hoặc tải lên tạo một phiên bản. Theo dõi tiến trình duyệt và lập chỉ mục tại đây. Tìm kiếm áp dụng cho trang hiện tại. Xem hiệu lực và quan hệ sửa đổi tại Văn bản pháp luật.`}
+          help={`${total} phiên bản trong danh sách theo trạng thái đã chọn. Mỗi lần thu thập tự động hoặc tải lên tạo một phiên bản. Theo dõi tiến trình duyệt và lập chỉ mục tại đây. Tìm kiếm áp dụng cho 100 phiên bản mới nhất. Xem hiệu lực và quan hệ sửa đổi tại Văn bản pháp luật.`}
           actions={
             <button
               type="button"

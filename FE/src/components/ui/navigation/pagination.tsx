@@ -69,7 +69,7 @@ export function Pagination({
             }))}
             label={t('pagination.rows')}
             className="flex items-center gap-2 !text-[var(--pager-ink)] @min-[40rem]:border-l @min-[40rem]:border-[var(--pager-line)] @min-[40rem]:pl-5 [&>span]:whitespace-nowrap [&>span]:text-[var(--pager-muted)]"
-            triggerClassName="!w-20 !bg-[var(--pager-surface)] !text-[var(--pager-ink)] !border-[var(--pager-line)] !shadow-none hover:!border-[var(--ui-accent)]"
+            triggerClassName="!w-20 !bg-[var(--pager-surface)] !text-[var(--pager-ink)] !border-[var(--pager-line)] !shadow-none hover:!border-[var(--ui-accent)] focus-visible:!border-[var(--ui-accent)] focus-visible:!shadow-[0_0_0_2px_var(--ui-accent)]"
             menuClassName="!left-auto !bottom-full !top-auto !mt-0 !mb-2 !w-20 !bg-[var(--pager-surface)] !text-[var(--pager-ink)] !border-[var(--pager-line)] [&_[role=option]]:min-h-10 [&_[role=option][data-active=true]]:!bg-[var(--pager-hover)] [&_[role=option][aria-selected=true]]:font-semibold"
           />
         )}

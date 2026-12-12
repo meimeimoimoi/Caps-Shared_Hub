@@ -50,8 +50,8 @@
     "operations": "Vận hành",
     "complaints": "Khiếu nại",
     "payouts": "Hoàn tiền và chi trả",
-    "bankAccounts": "Xác minh tài khoản ngân hàng",
-    "refundAccounts": "Tài khoản nhận hoàn tiền",
+    "bankAccounts": "Xác minh tài khoản",
+    "refundAccounts": "Tài khoản hoàn tiền",
     "pricing": "Khung giá dịch vụ",
     "system": "Hệ thống",
     "accounts": "Tài khoản",
@@ -62,7 +62,7 @@
     "feesAndPolicy": "Cấu hình & phí",
     "notConnected": "Chưa kết nối",
     "soonGroup": "Sắp có",
-    "excuseRequests": "Đơn xin miễn vi phạm",
+    "excuseRequests": "Đơn miễn vi phạm",
     "lockedAccounts": "Tài khoản bị khóa",
     "expertReports": "Báo cáo chuyên gia"
   },
@@ -147,7 +147,7 @@
     "escrow": "Dòng tiền ký quỹ",
     "money": {
       "held": "Đang giữ chờ nghiệm thu",
-      "payoutPending": "Chờ chi trả cho chuyên gia",
+      "payoutPending": "Chờ chi trả chuyên gia",
       "payoutOther": "Chi trả {{status}}",
       "refunded": "Đã hoàn tiền"
     },
@@ -367,7 +367,7 @@
       "ai": "AI sàng lọc",
       "history": "Lịch sử"
     },
-    "notFound": "Không tìm thấy hồ sơ {{id}}",
+    "notFound": "Không tìm thấy hồ sơ này",
     "backToList": "Quay lại danh sách",
     "tabAria": "Thông tin hồ sơ",
     "meta": {
@@ -451,7 +451,6 @@
       "overview": "Tổng quan",
       "checked": "{{count}} tệp đã kiểm tra",
       "flags": "{{count}} điểm đang mở",
-      "allReviewed": "đã xử lý toàn bộ",
       "noFlags": "không có điểm cần kiểm tra.",
       "reviewed": "Đã xử lý",
       "viewDetail": "Xem chi tiết AI sàng lọc",
@@ -496,9 +495,9 @@
       "assignGroupLabel": "Xếp vào nhóm tiêu chí",
       "chooseGroup": "Chọn nhóm…",
       "extractedTitle": "Dữ liệu trích xuất theo tài liệu",
-      "extractedHelp": "Chỉ hiển thị các trường AI trích xuất được từ CV (không đọc EV-01..EV-05, file bổ sung hay liên kết ngoài).",
+      "extractedHelp": "Chỉ hiển thị các trường AI trích xuất được từ CV (không đọc giấy tờ của từng điều kiện, file bổ sung hay liên kết ngoài).",
       "noExtractions": "Chưa có tài liệu nào được trích xuất.",
-      "unreadableDetail": "Không đọc được nội dung ({{reason}}). Reviewer vui lòng mở xem tài liệu trực tiếp.",
+      "unreadableDetail": "Không đọc được nội dung. Vui lòng mở xem tài liệu trực tiếp.",
       "fieldFullName": "Họ tên trên tài liệu",
       "fieldDocType": "Loại tài liệu",
       "fieldDerivedYears": "Số năm thuế – kế toán suy ra",
@@ -686,7 +685,7 @@
       "RESOLVE_PAY_EXPERT": {
         "label": "Bác khiếu nại · chi trả chuyên gia",
         "hint": "Khiếu nại không có căn cứ; chuyên gia làm đúng, đủ trách nhiệm",
-        "split": "Không hoàn · chuyên gia nhận Giá trừ Phí nền tảng của dịch vụ"
+        "split": "Không hoàn · chuyên gia nhận phí rà soát sau khi trừ phí nền tảng"
       }
     },
     "introCount_other": "{{count}} khiếu nại đang chờ trọng tài.",
@@ -922,7 +921,7 @@
       "updated": "Cập nhật {{at}}",
       "saved": "Đã bật tính phí AI.",
       "savedOff": "Đã tắt tính phí AI, mọi người dùng AI miễn phí.",
-      "failed": "Không lưu được công tắc, vui lòng thử lại.",
+      "failed": "Chưa lưu được cấu hình AI. Vui lòng thử lại.",
       "freeQuotaEnabled": "Dùng lượt miễn phí",
       "freeQuotaEnabledHelp": "Chỉ áp dụng cho trò chuyện với AI. Mỗi tài khoản nhận lượt hỏi miễn phí một lần trước khi trừ điểm.",
       "initialFreeQuota": "Số lượt miễn phí",
@@ -935,8 +934,8 @@
       "creditSuffix": "điểm",
       "save": "Lưu cấu hình",
       "saving": "Đang lưu...",
-      "savedConfig": "Đã lưu quota và giá AI.",
-      "invalid": "Quota và giá phải là số nguyên không âm."
+      "savedConfig": "Đã lưu số lượt miễn phí và giá AI.",
+      "invalid": "Số lượt và giá phải là số nguyên không âm, không để trống."
     },
     "tabsLabel": "Cấu hình giá",
     "tabs": {
@@ -944,7 +943,7 @@
         "label": "Phí rà soát chuyên gia",
         "intro": "Chuyên gia đặt phí rà soát trong khung của từng nhóm mẫu biểu. Thay đổi chỉ áp dụng cho yêu cầu mới, từ ngày hiệu lực."
       },
-      "điểm": {
+      "credit": {
         "label": "Điểm và gói nạp",
         "intro": "Gói nạp điểm để khách trả phí thuê chuyên gia. Dùng trợ lý AI và soạn nháp miễn phí."
       },
@@ -978,7 +977,7 @@
       "scheduledCount": "{{count}} thay đổi đã lên lịch",
       "scheduledLine": "{{group}}: {{range}} từ {{from}}, do {{by}} tạo ngày {{created}}. Có thể hủy trước ngày hiệu lực."
     },
-    "điểm": {
+    "credit": {
       "rates": "Đơn giá",
       "col": {
         "action": "Thao tác",
@@ -1135,6 +1134,7 @@
     "never": "Chưa đăng nhập",
     "view": "Xem chi tiết",
     "viewLabel": "Xem chi tiết {{name}}",
+    "expertName": "Tên chuyên gia: {{name}}",
     "empty": "Không có tài khoản nào khớp bộ lọc.",
     "drawer": {
       "phone": "Số điện thoại",
@@ -1438,8 +1438,6 @@
     "accessTitle": "Trạng thái dịch vụ",
     "suspendIntro": "Tạm ngưng ẩn dịch vụ này khỏi sàn chuyên gia và không nhận yêu cầu mới; hồ sơ đang thực hiện vẫn tiếp tục. Dịch vụ khác của chuyên gia không bị ảnh hưởng.",
     "reinstateIntro": "Mở lại để chuyên gia tiếp tục cung cấp dịch vụ này.",
-    "suspendNoteLabel": "Lý do tạm ngưng (bắt buộc)",
-    "reinstateNoteLabel": "Ghi chú (không bắt buộc)",
     "suspend": "Tạm ngưng dịch vụ",
     "reinstate": "Mở lại dịch vụ",
     "confirmApproveTitle": "Phê duyệt {{service}}?",

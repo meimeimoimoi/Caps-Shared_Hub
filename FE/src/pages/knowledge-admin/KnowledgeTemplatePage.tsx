@@ -15,7 +15,7 @@ import {
 
   Upload,
 } from 'lucide-react'
-import { cn, formatDayMonth } from '@/lib/utils'
+import { cn, formatDate } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
@@ -90,8 +90,7 @@ export default function KnowledgeTemplatePage() {
               </Link>
             }
           >
-            {error &&
-              'Không thể kết nối để tải mẫu văn bản. Vui lòng thử tải lại trang.'}
+            {error?.message}
           </EmptyState>
         )}
       </KnowledgeLayout>
@@ -134,13 +133,15 @@ export default function KnowledgeTemplatePage() {
   const pickFile = (file: File | undefined) => {
     if (!file) return
     if (!file.name.toLowerCase().endsWith('.docx')) {
-      setToast('Chỉ nhận file Word .docx')
+      setToast(errorToast('Chỉ nhận file Word .docx'))
       return
     }
     setUploading(true)
     uploadFile(file)
       .then(() => setToast(`Đã tải file mẫu lên phiên bản ${current.version}`))
-      .catch((e: Error) => setToast(`Chưa tải được file mẫu (${e.message})`))
+      .catch((e: Error) =>
+        setToast(errorToast(`Chưa tải được file mẫu. ${e.message}`))
+      )
       .finally(() => setUploading(false))
   }
 
@@ -487,7 +488,7 @@ export default function KnowledgeTemplatePage() {
                 {template.history.map((h) => (
                   <li key={h.at + h.text} className="flex gap-3">
                     <span className="num text-fg-muted w-12 shrink-0">
-                      {formatDayMonth(h.at)}
+                      {formatDate(h.at)}
                     </span>
                     <span>
                       <span className="text-fg-strong">{h.actor}</span> ·{' '}
@@ -539,7 +540,7 @@ export default function KnowledgeTemplatePage() {
                           : `Đã ${activateLabel.toLowerCase()} mẫu`
                       )
                     )
-                    .catch((e: Error) => setToast(e.message))
+                    .catch((e: Error) => setToast(errorToast(e.message)))
                 }}
                 className="btn btn-press btn-primary"
               >

@@ -162,7 +162,7 @@ export function ReassignDialog({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder={t('admin:assignments.dialog.reasonPlaceholder')}
-            className="border-border-subtle focus:border-fg-muted rounded-control bg-paper min-h-28 resize-none border px-3 py-3 text-sm font-normal outline-none disabled:opacity-60"
+            className="border-border-control focus:border-fg-muted rounded-control bg-paper min-h-28 resize-none border px-3 py-3 text-sm font-normal outline-none disabled:opacity-60"
           />
           <span className="num text-fg-muted text-right text-xs font-normal">
             {reason.length}/{MAX_REASON}

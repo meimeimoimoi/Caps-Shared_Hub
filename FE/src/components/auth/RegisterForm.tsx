@@ -479,7 +479,7 @@ export function RegisterForm({
           </span>
         </form>
 
-        <div className="my-3 flex items-center gap-4 text-[11.5px] font-medium tracking-[0.08em] text-white/35 uppercase">
+        <div className="my-3 flex items-center gap-4 text-xs font-medium text-white/65">
           <span aria-hidden="true" className="h-px flex-1 bg-white/10" />
           {t('register.continueWith')}
           <span aria-hidden="true" className="h-px flex-1 bg-white/10" />

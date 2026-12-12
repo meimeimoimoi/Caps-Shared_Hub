@@ -907,6 +907,11 @@
 #shub-home .light .label {
   color: var(--ink-2);
 }
+/* Accent words in headings on light sections: the bright accent is 2:1 there, the ink shade
+   reaches 4:1 (large text needs 3:1). Higher specificity than the per-section em rules below */
+#shub-home .light:is(section, div) :is(h2, h3) em {
+  color: var(--ui-home-accent-ink);
+}
 #shub-home .sec h2 {
   font-size: var(--s-h2);
 }
@@ -1736,7 +1741,8 @@
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.06em;
-  color: var(--accent);
+  /* 13px numbers on the light FAQ: orange was 2.2:1, the muted ink passes 4.5:1 */
+  color: var(--ink-2);
   width: 24px;
 }
 #shub-home .faq-list .q {
@@ -1942,7 +1948,7 @@
   font-weight: 500;
   color: var(--text-primary);
 }
-#shub-home .foot-col h3 {
+#shub-home .foot-col h2 {
   font-family: var(--font-sans);
   font-size: 13px;
   font-weight: 600;

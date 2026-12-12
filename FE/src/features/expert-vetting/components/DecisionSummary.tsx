@@ -228,7 +228,6 @@ export function AiSummaryCard({
   const { t } = useTranslation('admin')
   const { checkedFileCount, points } = screening
   const resolved = points.filter((p) => p.status !== 'OPEN')
-  const allResolved = points.length > 0 && resolved.length === points.length
 
   return (
     <section className="paper p-5 md:p-6">
@@ -239,14 +238,9 @@ export function AiSummaryCard({
       <p className="text-fg-muted mt-1 text-sm">
         {t(`detail.aiScreening.runStatus.${screening.status}`)} ·{' '}
         {t('detail.aiScreening.checked', { count: checkedFileCount })} ·{' '}
-        {points.length ? (
-          <>
-            {t('detail.aiScreening.flags', { count: points.length })}
-            {allResolved && `, ${t('detail.aiScreening.allReviewed')}`}.
-          </>
-        ) : (
-          t('detail.aiScreening.noFlags')
-        )}
+        {points.length
+          ? t('detail.aiScreening.reviewedCount', { done: resolved.length, total: points.length })
+          : t('detail.aiScreening.noFlags')}
       </p>
       {resolved.length > 0 && (
         <ul className="border-border-subtle mt-3 space-y-2 border-t pt-3 text-sm">

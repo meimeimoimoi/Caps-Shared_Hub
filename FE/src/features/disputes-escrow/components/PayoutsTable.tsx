@@ -310,35 +310,38 @@ export function PayoutsTable({
   }
 
   const run = (p: Payout, call: (id: string) => Promise<Payout>) => {
-    setConfirmId(null)
-    setManual(null)
     setBusyId(p.id)
     call(p.id)
-      .then((next) =>
+      .then((next) => {
+        // Closed only once saved: a refused save keeps what staff typed
+        setManual(null)
         setToast(
           next.status === 'FAILED'
             ? errorToast(t('payouts.result.FAILED'))
             : t(`payouts.result.${next.status}`)
         )
-      )
+      })
       .catch((e: Error) =>
         setToast(errorToast(e.message || t('common:states.actionFailed')))
       )
-      .finally(() => setBusyId(null))
+      .finally(() => {
+        setConfirmId(null)
+        setBusyId(null)
+      })
   }
 
   const submitHold = (p: Payout) => {
-    setHoldId(null)
     setBusyId(p.id)
     const call = p.holdReason
       ? payouts.release(p.id, holdText)
       : payouts.hold(p.id, holdText, holdDays)
     call
-      .then(() =>
+      .then(() => {
+        setHoldId(null)
         setToast(
           t(p.holdReason ? 'payouts.hold.released' : 'payouts.hold.held')
         )
-      )
+      })
       .catch((e: Error) =>
         setToast(errorToast(e.message || t('common:states.actionFailed')))
       )
@@ -401,18 +404,21 @@ export function PayoutsTable({
 
   const actions = (p: Payout) => {
     const busy = busyId === p.id
-    if (holdId === p.id) return holdForm(p)
+    if (holdId === p.id)
+      return <fieldset disabled={busy}>{holdForm(p)}</fieldset>
     if (manual?.id === p.id)
       return (
-        <ManualPayoutPanel
-          payout={p}
-          mode={manual.mode}
-          onConfirm={(ref, amount, at) =>
-            run(p, (id) => payouts.confirmManual(id, ref, amount, at))
-          }
-          onFail={(reason) => run(p, (id) => payouts.failManual(id, reason))}
-          onClose={() => setManual(null)}
-        />
+        <fieldset disabled={busy}>
+          <ManualPayoutPanel
+            payout={p}
+            mode={manual.mode}
+            onConfirm={(ref, amount, at) =>
+              run(p, (id) => payouts.confirmManual(id, ref, amount, at))
+            }
+            onFail={(reason) => run(p, (id) => payouts.failManual(id, reason))}
+            onClose={() => setManual(null)}
+          />
+        </fieldset>
       )
     if (p.holdReason)
       return (
@@ -867,7 +873,7 @@ export function PayoutsTable({
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1080px] table-fixed text-sm">
+            <table className="w-full min-w-[960px] table-fixed text-sm">
               <caption className="sr-only">{t('payouts.title')}</caption>
               <colgroup>
                 {[14, 20, 17, 17, 17, 15].map((width, index) => (

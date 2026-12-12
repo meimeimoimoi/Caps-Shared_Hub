@@ -43,7 +43,9 @@ export function ClaimBar({
     const hours = Math.max(0, (new Date(iso).getTime() - now) / HOUR_MS)
     return hours >= 48
       ? format.relativeTime(Math.floor(hours / 24), 'day', { numeric: 'always' })
-      : format.relativeTime(Math.max(1, Math.floor(hours)), 'hour', { numeric: 'always' })
+      : hours >= 1
+        ? format.relativeTime(Math.floor(hours), 'hour', { numeric: 'always' })
+        : format.relativeTime(Math.max(1, Math.floor(hours * 60)), 'minute', { numeric: 'always' })
   }
 
   const help = (
@@ -86,7 +88,7 @@ export function ClaimBar({
         {confirmRelease ? (
           <div role="group" aria-label={t('claim.releaseConfirm')} className="flex flex-wrap items-center gap-2">
             <span className="text-text-strong text-sm">{t('claim.releaseConfirm')}</span>
-            <Button size="sm" variant="outline" disabled={pending} onClick={() => setConfirmRelease(false)}>
+            <Button autoFocus size="sm" variant="outline" disabled={pending} onClick={() => setConfirmRelease(false)}>
               {t('claim.releaseCancel')}
             </Button>
             <Button

@@ -81,7 +81,7 @@ export function CriterionScreeningPoints({
           <button
             type="button"
             onClick={onOpenAiTab}
-            className="text-text-strong text-xs underline underline-offset-4"
+            className="text-text-strong min-h-6 text-xs underline underline-offset-4"
           >
             {t('detail.aiScreening.viewDetail')}
           </button>

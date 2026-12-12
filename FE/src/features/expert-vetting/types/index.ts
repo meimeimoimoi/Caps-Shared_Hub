@@ -399,6 +399,8 @@ export interface Expert {
   applicationId?: string
   /** Expert profile id (violation points); absent in demo fixtures */
   expertId?: string
+  /** The expert's account id; absent in demo fixtures */
+  expertUserId?: string
   /** Service name; absent in demo fixtures */
   serviceName?: string
   name: string

@@ -173,6 +173,18 @@
 
 @layer base {
 
+  /* Avoid a lone word on the last line of body text; browsers without support wrap as before */
+  p,
+  li {
+    text-wrap: pretty;
+  }
+
+  /* The browser default placeholder grey is under 4.5:1 on white; scoped rules below still win */
+  ::placeholder {
+    color: var(--ui-text-muted);
+    opacity: 1;
+  }
+
   /* Every password field has its own show/hide button; hide Edge's built-in eye so there are not two */
   input::-ms-reveal,
   input::-ms-clear {
@@ -1452,10 +1464,9 @@
   text-underline-offset: 4px;
 }
 
+/* The verdict's colored text and icon carry the result; no side-tab border */
 @utility verdict {
   display: inline-flex; flex-direction: column; gap: 2px;
-  padding: 2px 0 2px 12px;
-  border-left: 3px solid var(--verdict-color, var(--color-ink));
 }
 @utility verdict-waiting  { --verdict-color: var(--color-indicator); }
 @utility verdict-refund   { --verdict-color: var(--color-success); }
@@ -1493,7 +1504,8 @@
   &:active { transform: translateY(1px) scale(0.98); box-shadow: var(--shadow-pressed); }
 }
 @utility btn-primary {
-  background: var(--color-accent); color: var(--color-paper);
+  /* on-accent, not paper: paper turns dark in the dark theme and the label drops to 3.7:1 */
+  background: var(--color-accent); color: var(--color-on-accent);
   box-shadow: var(--shadow-accent);
   &:hover { background: var(--color-accent-hover); }
   &:active { background: var(--color-accent-active); }
@@ -3220,7 +3232,8 @@ html:has(dialog:modal) { overflow: hidden; }
 .expert-portal .expert-application .expert-wizard :is(input:not([type='checkbox']):not([type='file']):not([type='radio']), .expert-select-trigger, button[id^='profile-']) { min-height: 40px !important; height: 40px; }
 .expert-portal .expert-application .expert-wizard textarea { padding: 10px 12px; }
 .expert-portal .expert-application .expert-wizard :is(input, textarea, .expert-select-trigger, button[id^='profile-']):focus-visible { background-color: var(--ui-accent-soft) !important; }
-.expert-portal .expert-application .expert-wizard :is(button, a):focus-visible { outline: none !important; box-shadow: none !important; background-color: var(--ui-accent-soft); }
+/* Outline, not only the tint: link-style buttons keep a transparent background, so the tint alone never showed */
+.expert-portal .expert-application .expert-wizard :is(button, a):focus-visible { outline: 2px solid var(--ui-accent-text) !important; outline-offset: 2px !important; box-shadow: none !important; background-color: var(--ui-accent-soft); }
 .expert-portal .expert-application .expert-wizard button { border: 0 !important; }
 .expert-portal .expert-application .expert-doc-nav .expert-pro-tab { outline: none !important; box-shadow: none !important; min-height: 58px; padding: 10px; }
 .expert-portal .expert-application .expert-doc-nav-label { font-size: 13px; }
@@ -3564,6 +3577,11 @@ html:has(dialog:modal) { overflow: hidden; }
   box-shadow: none !important;
   border-color: var(--ui-border-control) !important;
   background-color: var(--ui-surface-muted) !important;
+}
+/* Keyboard focus must stay visible (WCAG 2.4.7): the neutral rules above left no visible change */
+:is(.client-portal, .expert-portal) :is(input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='hidden']):not([type='range']), textarea, select, button[role='combobox'], button[aria-haspopup='dialog'], summary):focus-visible {
+  border-color: var(--ui-accent) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-accent) 22%, transparent) !important;
 }
 :is(.client-portal, .expert-portal) details:not([data-help-tip]) {
   interpolate-size: allow-keywords;

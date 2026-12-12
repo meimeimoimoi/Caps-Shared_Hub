@@ -30,7 +30,7 @@ export function RejectDialog({
       title={title}
       description={description}
       onClose={onClose}
-      // Native validation catches empty input; trimming also rejects whitespace.
+      noValidate
       onSubmit={() => {
         if (busy) return
         if (!reason.trim()) {

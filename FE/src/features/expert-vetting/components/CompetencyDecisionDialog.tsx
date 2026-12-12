@@ -12,6 +12,8 @@ interface CompetencyDecisionDialogProps {
   outcome: CompetencyOutcome
   assessments: CompetencyAssessment[]
   submitting: boolean
+  /** Note of an attempt the server refused, so it is not typed again */
+  initialNote?: string
   onCancel: () => void
   onConfirm: (note: string) => void
 }
@@ -23,10 +25,11 @@ export function CompetencyDecisionDialog({
   outcome,
   assessments,
   submitting,
+  initialNote = '',
   onCancel,
   onConfirm,
 }: CompetencyDecisionDialogProps) {
-  const [note, setNote] = useState('')
+  const [note, setNote] = useState(initialNote)
   const cfg = COMPETENCY_OUTCOME[outcome]
   const { t } = useTranslation(['admin', 'common'])
   const label = useCompetencyLabel()

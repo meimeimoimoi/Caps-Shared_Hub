@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CircleX, RotateCcw } from 'lucide-react'
-import { formatDateTime } from '@/lib/utils'
+import { formatDateTime, revealOnMount } from '@/lib/utils'
 import { DOCUMENT_STATUS } from '@/lib/constants'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { Modal } from '@/components/ui/feedback/modal'
@@ -154,6 +154,7 @@ export function FailureDrawer({ doc, onClose, onRetry }: FailureDrawerProps) {
         </section>
         {error && (
           <p
+            ref={revealOnMount}
             role="alert"
             className="text-danger bg-danger-soft rounded-control p-3 text-sm break-words"
           >

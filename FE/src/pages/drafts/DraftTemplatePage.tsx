@@ -355,7 +355,7 @@ export default function DraftTemplatePage() {
   )
 
   return (
-    <div className="tabular-nums [&_h1]:font-sans [&_h1]:text-[30px]! max-sm:[&_h1]:text-[27px]!">
+    <div className="tabular-nums [&_h1]:font-sans [&_h1]:text-[30px]! max-sm:[&_h1]:text-[24px]!">
       <PageHeader
         title={t('listUiTitle')}
         help={t('listUiTemplateHelp')}
@@ -363,7 +363,7 @@ export default function DraftTemplatePage() {
           query.data ? (
             <span
               role="status"
-              className="bg-accent-soft text-accent-text rounded-lg px-3 py-1.5 text-sm font-semibold"
+              className="bg-sunken text-fg-muted rounded-lg px-2.5 py-1 text-xs font-medium"
             >
               {t('listUiTemplateCount', { count: visible.length })}
             </span>
@@ -409,7 +409,8 @@ export default function DraftTemplatePage() {
           </div>
         </div>
       )}
-      {groups.length > 0 && (
+      {/* Shown while loading too, so the list does not jump down when the toolbar appears */}
+      {(query.isPending || groups.length > 0) && (
         <ListToolbar className="mt-6 mb-5">
           <ListSearchInput label={t('searchTemplates')} className="min-w-56 flex-1"
               id={searchId}

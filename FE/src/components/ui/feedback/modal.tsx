@@ -14,6 +14,8 @@ interface ModalProps {
   onClose: () => void
   /** Có thì nội dung bọc trong <form>; nút submit trong footer sẽ gọi hàm này */
   onSubmit?: () => void
+  /** For forms that show their own messages: the browser's follow its language, not the page's */
+  noValidate?: boolean
   preventClose?: boolean
   /** Close on a click outside the dialog; off by default so a form is not lost by a stray click */
   closeOnBackdrop?: boolean
@@ -34,6 +36,7 @@ export function Modal({
   footer,
   onClose,
   onSubmit,
+  noValidate,
   preventClose = false,
   closeOnBackdrop = false,
   closeLabel,
@@ -132,6 +135,7 @@ export function Modal({
     >
       {onSubmit ? (
         <form
+          noValidate={noValidate}
           className="flex min-h-0 flex-col"
           onSubmit={(e) => {
             e.preventDefault()

@@ -2,7 +2,7 @@ import { useCallback, useState, type KeyboardEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { ApiError } from '@/lib/api-client'
+import { ApiError, isMissingEndpoint } from '@/lib/api-client'
 import {
   APPLICATION_RAIL_STEP,
   APPLICATION_STATUS,
@@ -20,6 +20,7 @@ import { getEvidenceFile } from '../../features/expert-vetting/api/adminApi'
 import { AiScreeningTab } from '../../features/expert-vetting/components/AiScreeningTab'
 import { NextReviewBar } from '@/features/reviewer/NextReviewBar'
 import { ClaimBar } from '../../features/expert-vetting/components/ClaimBar'
+import { LeaveReviewGuard } from '../../features/expert-vetting/components/LeaveReviewGuard'
 import { DecisionDialog } from '../../features/expert-vetting/components/DecisionDialog'
 import { EligibilityDecisionPanel } from '../../features/expert-vetting/components/EligibilityDecisionPanel'
 import { EligibilityReview } from '../../features/expert-vetting/components/EligibilityReview'
@@ -59,7 +60,7 @@ const isDecisionError = (code?: string): code is DecisionError =>
 type TabKey = 'profile' | 'documents' | 'ai' | 'history'
 
 export default function AdminApplicationDetailPage({ embedded = false }: { embedded?: boolean }) {
-  const { t } = useTranslation(['admin', 'common'])
+  const { t } = useTranslation(['admin', 'common', 'reviewer'])
   const { id = '' } = useParams()
   const nav = useAdminNav(!embedded)
   const review = useApplicationReview(id)
@@ -80,6 +81,7 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
   const tab: TabKey = chosenTab ?? (detail?.screening && !embedded ? 'ai' : 'profile')
   const [docKey, setDocKey] = useState<string>()
   const [confirming, setConfirming] = useState(false)
+  const [refusedNote, setRefusedNote] = useState('')
   const [toast, setToast] = useState<ToastContent | null>(null)
   const clearToast = useCallback(() => setToast(null), [])
   const listPath = '/reviewer/gate-1'
@@ -89,7 +91,7 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
       to={listPath}
       className="text-fg-muted hover:text-fg-strong inline-flex min-h-10 items-center gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-4"
     >
-      <ArrowLeft size={16} aria-hidden="true" />{t('admin:navigation.pendingExperts')}
+      <ArrowLeft size={16} aria-hidden="true" />{t('reviewer:gate1')}
     </Link>
   )
 
@@ -105,11 +107,11 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
         <h1 className="text-h1" aria-live="polite">
           {review.isLoading
             ? t('common:loading')
-            : review.error
+            : review.error && !isMissingEndpoint(review.error)
               ? t('common:states.loadFailed')
-              : t('admin:detail.notFound', { id })}
+              : t('admin:detail.notFound')}
         </h1>
-        {review.error && <LoadError className="paper mt-6 px-4 py-8" />}
+        {review.error && !isMissingEndpoint(review.error) && <LoadError className="paper mt-6 px-4 py-8" />}
         <Link
           to={listPath}
           className="text-accent-text mt-3 inline-block underline"
@@ -145,7 +147,12 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
     e instanceof ApiError && (e.code === 'REVIEW_CLAIMED' || e.code === 'REVIEW_NOT_CLAIMED')
       ? t(`admin:claim.errors.${e.code}`)
       : t('admin:claim.errors.failed')
-  const takeClaim = () => void claim.claim().catch((e: unknown) => setToast(errorToast(claimError(e))))
+  const takeClaim = () =>
+    void claim
+      .claim()
+      // Taken back after a release: the offer to move on no longer applies
+      .then(() => setHandedOff(false))
+      .catch((e: unknown) => setToast(errorToast(claimError(e))))
   const releaseClaim = () =>
     void claim
       .release()
@@ -167,6 +174,7 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
       })
       .catch((e: unknown) => {
         setConfirming(false)
+        setRefusedNote(note)
         setToast(errorToast(errorText(e)))
       })
   }
@@ -309,7 +317,7 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
                 type="button"
                 role="tab"
                 id={`tab-${key}`}
-                aria-controls={`panel-${key}`}
+                aria-controls={tab === key ? `panel-${key}` : undefined}
                 aria-selected={tab === key}
                 tabIndex={tab === key ? 0 : -1}
                 onClick={() => setTab(key)}
@@ -345,9 +353,13 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
                 canResolve={!readOnly && detail.canDecide}
                 busy={review.screeningBusy}
                 onResolveChecked={(pointId, reason) =>
-                  review
-                    .resolvePoint(pointId, 'CHECKED', reason)
-                    .catch((e: unknown) => setToast(errorToast(claimError(e))))
+                  review.resolvePoint(pointId, 'CHECKED', reason).then(
+                    () => true,
+                    (e: unknown) => {
+                      setToast(errorToast(claimError(e)))
+                      return false
+                    }
+                  )
                 }
                 onUseForSupplement={(point) =>
                   review
@@ -439,10 +451,12 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
           outcome={review.outcome}
           assessments={review.assessments}
           submitting={review.deciding}
+          initialNote={refusedNote}
           onCancel={() => setConfirming(false)}
           onConfirm={(note) => void finish(note)}
         />
       )}
+      <LeaveReviewGuard dirty={review.dirty && claim.heldByMe} />
       {toast && <Toast message={toast} onDone={clearToast} />}
     </ReviewPageLayout>
   )

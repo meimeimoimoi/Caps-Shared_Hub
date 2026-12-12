@@ -12,12 +12,15 @@ import {
   getExcuseRequests,
 } from '@/features/expert-vetting/api/adminApi'
 import { adminKeys } from '@/features/expert-vetting/api/queryKeys'
-import { ExcuseDialog } from '@/features/expert-vetting/components/ExpertViolationsSection'
+import {
+  DeclineExcuseDialog,
+  ExcuseDialog,
+} from '@/features/expert-vetting/components/ExpertViolationsSection'
 import { ExcuseFiles } from '@/features/expert-vetting/components/ExcuseFiles'
 import type { ExcuseRequest } from '@/features/expert-vetting/types'
 import { foldVietnamese, formatDateTime } from '@/features/expert-vetting/utils/applications'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
-import { Modal } from '@/components/ui/feedback/modal'
+import { ListSearchInput } from '@/components/ui/forms/list-toolbar'
 import { caseCode } from '@/features/review-case/mapper'
 
 /** Force-majeure excuse requests from experts, oldest first: read the reason and evidence, then excuse or decline. */
@@ -30,10 +33,7 @@ export default function AdminExcuseRequestsPage() {
     queryFn: ({ signal }) => getExcuseRequests(signal),
   })
   const [excusing, setExcusing] = useState<ExcuseRequest | null>(null)
-  // Declining keeps the violation points, so it is confirmed first
   const [declining, setDeclining] = useState<ExcuseRequest | null>(null)
-  const [busy, setBusy] = useState<string | null>(null)
-  const [failed, setFailed] = useState(false)
   const [query, setQuery] = useState('')
 
   // Both decisions take the request off the queue and change the expert's points shown elsewhere
@@ -42,20 +42,6 @@ export default function AdminExcuseRequestsPage() {
       qc.invalidateQueries({ queryKey: adminKeys.excuseRequests() }),
       qc.invalidateQueries({ queryKey: adminKeys.violations(r.expertProfileId) }),
     ])
-
-  const decline = async (r: ExcuseRequest) => {
-    setBusy(r.violation.reviewCaseId)
-    setFailed(false)
-    try {
-      await declineExcuse(r.expertProfileId, r.violation.reviewCaseId)
-      await refresh(r)
-      setDeclining(null)
-    } catch {
-      setFailed(true)
-    } finally {
-      setBusy(null)
-    }
-  }
 
   const all = requests.data ?? []
   // Short queue: filter here by expert name, email or case code (what the email and the drawer show)
@@ -72,10 +58,7 @@ export default function AdminExcuseRequestsPage() {
     <AdminLayout
       {...nav}
       section="excuseRequests"
-      breadcrumb={t('navigation.excuseRequests')}
-      search={query}
-      searchLabel={t('excuseRequests.search')}
-      onSearchChange={setQuery}
+      breadcrumb={t('excuseRequests.title')}
     >
       <PageHeader
         title={t('excuseRequests.title')}
@@ -89,21 +72,25 @@ export default function AdminExcuseRequestsPage() {
           )
         }
       />
-      {failed && (
-        <p role="alert" className="text-danger mt-4 text-sm">
-          {t('experts.violations.failed')}
-        </p>
-      )}
+      <ListSearchInput
+        label={t('excuseRequests.search')}
+        className="mt-6"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder={t('excuseRequests.search')}
+      />
 
-      <section className="bg-paper border-border-subtle mt-8 overflow-x-auto rounded-xl border">
+      <section className="bg-paper border-border-subtle mt-5 overflow-x-auto rounded-xl border">
         <table className="w-full min-w-[760px] text-left text-sm">
           <thead className="text-fg-muted border-border-subtle border-b text-xs">
             <tr>
-              <th className="px-4 py-3 font-medium">{t('excuseRequests.expert')}</th>
-              <th className="px-4 py-3 font-medium">{t('excuseRequests.violation')}</th>
-              <th className="px-4 py-3 font-medium">{t('excuseRequests.request')}</th>
-              <th className="px-4 py-3 font-medium">{t('excuseRequests.requestedAt')}</th>
-              <th className="px-4 py-3" />
+              <th scope="col" className="px-4 py-3 font-medium">{t('excuseRequests.expert')}</th>
+              <th scope="col" className="px-4 py-3 font-medium">{t('excuseRequests.violation')}</th>
+              <th scope="col" className="px-4 py-3 font-medium">{t('excuseRequests.request')}</th>
+              <th scope="col" className="px-4 py-3 font-medium">{t('excuseRequests.requestedAt')}</th>
+              <th scope="col" className="px-4 py-3 text-right font-medium">
+                {t('listUi.actions')}
+              </th>
             </tr>
           </thead>
           <tbody className="divide-border-subtle divide-y">
@@ -145,10 +132,10 @@ export default function AdminExcuseRequestsPage() {
                     {v.excuseRequestedAt && formatDateTime(v.excuseRequestedAt)}
                   </td>
                   <td className="px-4 py-3">
-                    <div className="flex flex-wrap justify-end gap-2">
+                    <div className="flex justify-end gap-2">
                       <button
                         type="button"
-                        disabled={busy === v.reviewCaseId || usedUp}
+                        disabled={usedUp}
                         title={usedUp ? t('excuseRequests.limitReachedHint') : undefined}
                         onClick={() => setExcusing(r)}
                         className="btn btn-press btn-primary disabled:cursor-not-allowed disabled:opacity-60"
@@ -157,9 +144,8 @@ export default function AdminExcuseRequestsPage() {
                       </button>
                       <button
                         type="button"
-                        disabled={busy === v.reviewCaseId}
                         onClick={() => setDeclining(r)}
-                        className="btn btn-press btn-secondary disabled:opacity-60"
+                        className="btn btn-press btn-secondary"
                       >
                         {t('experts.violations.decline')}
                       </button>
@@ -173,7 +159,7 @@ export default function AdminExcuseRequestsPage() {
               <tr>
                 <td colSpan={5} className="text-fg-muted px-4 py-10 text-center">
                   {requests.isError ? (
-                    <LoadError />
+                    <LoadError error={requests.error} />
                   ) : all.length > 0 ? (
                     <EmptyState title={t('excuseRequests.noResults')} />
                   ) : (
@@ -187,34 +173,13 @@ export default function AdminExcuseRequestsPage() {
       </section>
 
       {declining && (
-        <Modal
-          title={t('experts.violations.declineTitle', {
-            name: declining.expertName ?? '—',
-          })}
-          description={t('experts.violations.declineBody')}
-          preventClose={busy === declining.violation.reviewCaseId}
+        <DeclineExcuseDialog
+          expertName={declining.expertName ?? '—'}
+          onConfirm={async () => {
+            await declineExcuse(declining.expertProfileId, declining.violation.reviewCaseId)
+            await refresh(declining)
+          }}
           onClose={() => setDeclining(null)}
-          footer={
-            <>
-              <button
-                type="button"
-                autoFocus
-                disabled={busy === declining.violation.reviewCaseId}
-                onClick={() => setDeclining(null)}
-                className="btn btn-press btn-secondary"
-              >
-                {t('common:actions.cancel')}
-              </button>
-              <button
-                type="button"
-                disabled={busy === declining.violation.reviewCaseId}
-                onClick={() => void decline(declining)}
-                className="btn btn-press btn-danger disabled:opacity-60"
-              >
-                {t('experts.violations.decline')}
-              </button>
-            </>
-          }
         />
       )}
       {excusing && (

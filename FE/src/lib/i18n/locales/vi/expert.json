@@ -1,6 +1,6 @@
 {
   "bioUi": { "noActiveServices": "Chưa có dịch vụ đang nhận","editorTitle": "Thông tin hiển thị", "previewHelp": "Nội dung xem trước thay đổi theo thông tin bạn nhập. Nhấn Lưu hồ sơ để cập nhật hồ sơ công khai."},
-  "profileUi": { "accountHeading": "Thông tin tài khoản","title": "Hồ sơ của tôi", "restricted": "Chưa được cấp quyền", "namePlaceholder": "Nhập họ và tên hiển thị"},
+  "profileUi": { "accountHeading": "Thông tin tài khoản","restricted": "Chưa được cấp quyền", "namePlaceholder": "Nhập họ và tên hiển thị"},
   "bankUi": { "numberPlaceholder": "Ví dụ: 1234567890", "holderPlaceholder": "Ví dụ: NGUYEN VAN AN", "removeTitle": "Xóa tài khoản nhận tiền?", "removing": "Đang xóa…","empty": "Chưa liên kết tài khoản ngân hàng", "help": "Tiền chi trả được chuyển vào tài khoản mặc định sau khi được xác minh.", "numberHelp": "Nhập số tài khoản ngân hàng gồm 6–19 chữ số.", "editNumber": "Nhập lại đầy đủ số tài khoản. Tài khoản hiện tại kết thúc bằng {{last4}}; thay đổi cần được xác minh lại.", "holderHelp": "Nhập đúng tên chủ tài khoản đã đăng ký tại ngân hàng.", "continue": "Tiếp tục"},
   "incomeUi": { "empty": "Chưa có khoản chi trả","help": "Các khoản chi trả từ hồ sơ đã hoàn tất và tài khoản nhận tiền.", "paidHelp": "Tổng các khoản đã chi trả thành công.", "unsentHelp": "Tổng các khoản chưa chi trả, bao gồm đang chờ, đang xử lý và thất bại.", "count": "{{count}} khoản chi trả"},
   "qualificationReview": { "evidenceTitle": "Minh chứng năng lực", "submitted": "Ngày nộp hồ sơ", "expected": "Dự kiến có kết quả trước" },
@@ -417,7 +417,6 @@
   "yourProfessionalAccountAndServices": "Tài khoản chuyên môn và dịch vụ của bạn.",
   "accessPermissions": "Truy cập và quyền hạn",
   "yourAccessToTheExpertWorkspace": "Quyền truy cập không gian chuyên gia của bạn.",
-  "expertApplication": "Hồ sơ đăng ký",
   "capabilityApplication": "Xem và nộp hồ sơ đăng ký",
   "capabilityServicesManage": "Quản lý dịch vụ, giá và lịch nhận việc",
   "capabilityPublicProfile": "Quản lý hồ sơ công khai",
@@ -929,6 +928,7 @@
     "capacityHelp": "Mỗi hồ sơ nhận vào phải bàn giao trong 1 ngày làm việc, tức trước đúng giờ đó của ngày làm việc kế tiếp. Thứ Bảy, Chủ nhật và ngày lễ không tính: nhận 15:00 thứ Sáu thì hạn là 15:00 thứ Hai, gặp ngày lễ thì lùi thêm. Chỉ đặt số hồ sơ bạn làm kịp. Dùng chung cho mọi dịch vụ, từ 1 đến {{max}}; chỗ được trả lại khi hồ sơ kết thúc.",
     "capacityLabel": "Số hồ sơ tối đa",
     "save": "Lưu",
+    "saved": "Đã lưu số hồ sơ.",
     "capacityUnset": "Bạn chưa đặt số hồ sơ, nên chưa hiện trên Marketplace.",
     "capacityUsage": "Đang làm {{active}}/{{capacity}} hồ sơ · mỗi hồ sơ hạn 1 ngày làm việc, không tính T7, CN, ngày lễ.",
     "capacityFull": "Đang làm {{active}}/{{capacity}} hồ sơ: đã đủ chỗ. Marketplace hiện Hết chỗ cho tới khi một hồ sơ kết thúc.",
@@ -946,7 +946,7 @@
     },
     "violations": {
       "title": "Vi phạm",
-      "help": "Giao trễ +1, nhận rồi tự hủy +2, không bàn giao +3. Điểm tính trong {{days}} ngày gần nhất: đủ 6 điểm bạn bị ẩn khỏi Sàn, đủ 9 điểm mọi dịch vụ tự tạm ngưng. Bất khả kháng (ốm đau, tang, thiên tai, sự cố hệ thống) thì xin miễn trong 2 ngày và gửi bằng chứng qua email cho quản trị viên.",
+      "help": "Giao trễ +1, nhận rồi tự hủy +2, không bàn giao +3. Điểm tính trong {{days}} ngày gần nhất: đủ 6 điểm bạn bị ẩn khỏi Sàn, đủ 9 điểm mọi dịch vụ tự tạm ngưng. Bất khả kháng (ốm đau, tang, thiên tai, sự cố hệ thống) thì xin miễn trong 2 ngày, kèm tệp bằng chứng ngay trong đơn.",
       "points_one": "{{count}} điểm / {{days}} ngày",
       "points_other": "{{count}} điểm / {{days}} ngày",
       "none": "Bạn chưa có vi phạm.",
@@ -963,7 +963,7 @@
       "yourRequest": "Bạn đã xin miễn: {{text}}",
       "ask": "Xin miễn do bất khả kháng",
       "reason": "Lý do (bắt buộc)",
-      "evidence": "Đính kèm giấy nhập viện, thông báo mất điện… Quản trị viên xem tệp để duyệt đơn.",
+      "evidence": "Đính kèm giấy nhập viện, thông báo mất điện… nếu có. Mỗi vi phạm chỉ gửi đơn được một lần; đơn thiếu căn cứ có thể bị từ chối.",
       "send": "Gửi yêu cầu",
       "failed": "Chưa gửi được. Hãy thử lại.",
       "errors": {

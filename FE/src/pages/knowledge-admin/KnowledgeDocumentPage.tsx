@@ -76,6 +76,7 @@ export default function KnowledgeDocumentPage() {
       className={KNOWLEDGE_WORKSPACE_CLASS}
       {...nav}
       section="documents"
+      title={doc?.number}
       breadcrumb={
         <>
           <Link to="/knowledge/documents" className="hover:text-fg-strong">
@@ -271,7 +272,8 @@ function DocumentView({
                 type="button"
                 role="tab"
                 id={`tab-${key}`}
-                aria-controls={`panel-${key}`}
+                // Only the open tab's panel is in the page
+                aria-controls={tab === key ? `panel-${key}` : undefined}
                 aria-selected={tab === key}
                 tabIndex={tab === key ? 0 : -1}
                 onClick={() => setTab(key)}

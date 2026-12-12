@@ -30,11 +30,21 @@ export default function ExpertAvailabilityPage() {
         : t('availabilityPage.errors.failed')
     )
 
-  const submit = (e: FormEvent) => {
+  const count = Number(draft)
+  const invalid =
+    draft != null &&
+    !(Number.isInteger(count) && count >= 1 && count <= (data?.maxCapacity ?? 0))
+
+  const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (draft == null) return
+    if (invalid) {
+      setError(t('availabilityPage.errors.CAPACITY_INVALID', { max: data?.maxCapacity }))
+      e.currentTarget.querySelector('input')?.focus()
+      return
+    }
     setError(null)
-    capacity.mutate(Number(draft), {
+    capacity.mutate(count, {
       onSuccess: () => setDraft(null),
       onError: fail,
     })
@@ -44,12 +54,12 @@ export default function ExpertAvailabilityPage() {
     <>
       <div className="ep-page-heading">
         <div>
-          <h1 className="inline-flex items-center gap-2">
-            {t('availabilityPage.title')}
+          <div className="inline-flex items-center gap-2">
+            <h1>{t('availabilityPage.title')}</h1>
             <HelpTip label={t('availabilityPage.title')}>
               {t('availabilityPage.description')}
             </HelpTip>
-          </h1>
+          </div>
         </div>
       </div>
 
@@ -75,13 +85,15 @@ export default function ExpertAvailabilityPage() {
       {data && (
         <>
           <section className="mt-6 rounded-lg border border-[var(--ep-border)] bg-[var(--ep-surface)] p-5">
-            <h2 className="inline-flex items-center gap-2 font-semibold text-[var(--ep-ink)]">
-              {t('availabilityPage.capacityTitle')}
+            <div className="inline-flex items-center gap-2">
+              <h2 className="font-semibold text-[var(--ep-ink)]">{t('availabilityPage.capacityTitle')}</h2>
               <HelpTip label={t('availabilityPage.capacityTitle')}>
                 {t('availabilityPage.capacityHelp', { max: data.maxCapacity })}
               </HelpTip>
-            </h2>
+            </div>
             <form
+              // Our own message: the browser's is in the browser's language, not the page's
+              noValidate
               onSubmit={submit}
               className="mt-4 flex flex-wrap items-end gap-3 text-sm"
             >
@@ -92,11 +104,12 @@ export default function ExpertAvailabilityPage() {
                   name="capacity"
                   inputMode="numeric"
                   required
+                  aria-invalid={(Boolean(error) && invalid) || undefined}
                   min={1}
                   max={data.maxCapacity}
                   step={1}
                   value={draft ?? (data.capacity > 0 ? String(data.capacity) : '')}
-                  onChange={(e) => setDraft(e.target.value)}
+                  onChange={(e) => setDraft(e.target.value.slice(0, String(data.maxCapacity).length))}
                   className="min-h-11 w-32 rounded-lg border border-[var(--ep-border)] bg-[var(--ep-bg)] px-3"
                 />
               </label>
@@ -108,6 +121,9 @@ export default function ExpertAvailabilityPage() {
                 <Save size={16} aria-hidden="true" />
                 {t('availabilityPage.save')}
               </Button>
+              <span role="status" className="text-success leading-10">
+                {capacity.isSuccess && draft == null && t('availabilityPage.saved')}
+              </span>
             </form>
             <p
               className="mt-4 text-sm"
@@ -134,19 +150,22 @@ export default function ExpertAvailabilityPage() {
           </section>
 
           <section className="mt-6 rounded-lg border border-[var(--ep-border)] bg-[var(--ep-surface)] p-5">
-            <h2 className="inline-flex items-center gap-2 font-semibold text-[var(--ep-ink)]">
-              {t('availabilityPage.servicesTitle')}
+            <div className="inline-flex items-center gap-2">
+              <h2 className="font-semibold text-[var(--ep-ink)]">{t('availabilityPage.servicesTitle')}</h2>
               <HelpTip label={t('availabilityPage.servicesTitle')}>
                 {t('availabilityPage.servicesHelp')}
               </HelpTip>
-            </h2>
+            </div>
             {data.services.length === 0 ? (
               <p className="mt-3 text-sm text-[var(--ep-muted)]">
                 {t('availabilityPage.noServices')}
               </p>
             ) : (
               <ul className="mt-3 divide-y divide-[var(--ep-line)]">
-                {data.services.map((s) => (
+                {data.services.map((s) => {
+                  // A suspended or unapproved service takes no requests, whatever the saved switch says
+                  const on = s.acceptingRequests && s.canTurnOn
+                  return (
                   <li
                     key={s.serviceCode}
                     className="flex flex-wrap items-center justify-between gap-3 py-3"
@@ -162,23 +181,23 @@ export default function ExpertAvailabilityPage() {
                     <button
                       type="button"
                       role="switch"
-                      aria-checked={s.acceptingRequests}
+                      aria-checked={on}
                       aria-label={s.serviceName}
-                      disabled={busy || (!s.acceptingRequests && !s.canTurnOn)}
+                      disabled={busy || !s.canTurnOn}
                       onClick={() => {
                         setError(null)
                         toggle.mutate(
                           {
                             serviceCode: s.serviceCode,
-                            accepting: !s.acceptingRequests,
+                            accepting: !on,
                           },
                           { onError: fail }
                         )
                       }}
                       className="inline-flex min-h-11 cursor-pointer items-center gap-3 text-sm text-[var(--ep-ink)] disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      <span className="w-28 text-right">
-                        {s.acceptingRequests
+                      <span className="min-w-28 text-right whitespace-nowrap">
+                        {on
                           ? t('availabilityPage.accepting')
                           : t('availabilityPage.notAccepting')}
                       </span>
@@ -186,20 +205,21 @@ export default function ExpertAvailabilityPage() {
                       <span
                         aria-hidden="true"
                         className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ${
-                          s.acceptingRequests
+                          on
                             ? 'bg-[var(--ep-accent)]'
                             : 'bg-[color-mix(in_srgb,var(--ep-muted)_40%,transparent)]'
                         }`}
                       >
                         <span
                           className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${
-                            s.acceptingRequests ? 'translate-x-5' : 'translate-x-0'
+                            on ? 'translate-x-5' : 'translate-x-0'
                           }`}
                         />
                       </span>
                     </button>
                   </li>
-                ))}
+                  )
+                })}
               </ul>
             )}
           </section>
