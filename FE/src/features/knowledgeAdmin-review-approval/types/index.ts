@@ -99,6 +99,8 @@ export interface DocumentReview {
   meta: UploadMeta
   title: string
   chapters: { title: string; articles: ReviewArticle[] }[]
+  /** Topic terms the parsed text never mentions; empty = on topic */
+  offTopicTerms?: string[]
 }
 
 export interface ApproveInput {

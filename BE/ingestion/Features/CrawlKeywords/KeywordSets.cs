@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Caps.Ingestion.Data;
@@ -122,6 +123,74 @@ public static partial class KeywordSets
         var saved = row is null ? null : JsonSerializer.Deserialize<KeywordSet>(row.Value, Json);
         return (saved ?? Default, saved is null ? null : row);
     }
+
+    /// <summary>
+    /// Whether an uploaded document is within the knowledge scope: its title contains a term or alias of an enabled
+    /// group, or its number is a seed. This is the crawler's title rule without its whole-word check
+    /// (crawler/src/keywords.py title_matches); a group's requireAny is not applied, the text is not parsed yet.
+    /// </summary>
+    public static bool IsInScope(KeywordSet set, string title, string documentNumber) =>
+        IsSeed(set, documentNumber) || TitleGroups(set, title).Any();
+
+    /// <summary>
+    /// The requireAny terms a parsed upload never mentions, so the reviewer is warned it may be off topic (the
+    /// crawler's on_topic rule). Empty when the number is a seed, a group the title matches has no requireAny, or
+    /// the title or text mentions one of the terms.
+    /// </summary>
+    public static IReadOnlyList<string> MissingTopicTerms(
+        KeywordSet set,
+        string title,
+        string documentNumber,
+        string text
+    )
+    {
+        var groups = TitleGroups(set, title).ToList();
+        if (
+            IsSeed(set, documentNumber)
+            || groups.Count == 0
+            || groups.Any(g => g.RequireAny.Count == 0)
+        )
+        {
+            return [];
+        }
+        var required = groups
+            .SelectMany(g => g.RequireAny)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var haystack = Fold($"{title} {text}");
+        return required.Any(t => haystack.Contains(Fold(t), StringComparison.Ordinal))
+            ? []
+            : required;
+    }
+
+    private static bool IsSeed(KeywordSet set, string documentNumber)
+    {
+        var number = NumberKey(documentNumber);
+        return set.Seeds.Any(x => NumberKey(x) == number);
+    }
+
+    /// <summary>Enabled groups with a term or alias in the title.</summary>
+    private static IEnumerable<KeywordGroup> TitleGroups(KeywordSet set, string title)
+    {
+        var name = Fold(title);
+        // shortcut: substring match ("chuyển giá" also matches "chuyển giáo"), match whole words if off-scope uploads get through
+        return set.Groups.Where(g =>
+            g.Enabled
+            && g.Terms.Concat(g.Aliases)
+                .Select(Fold)
+                .Any(term => term.Length > 0 && name.Contains(term, StringComparison.Ordinal))
+        );
+    }
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Spaces();
+
+    /// <summary>Same key as the crawler's doc_number_key: "82/2025/NĐ-CP" ~ "82/2025/nđ-cp " ~ "82/2025/ND-CP".</summary>
+    private static string NumberKey(string number) =>
+        Spaces().Replace(number, "").ToUpperInvariant().Replace('Đ', 'D');
+
+    private static string Fold(string text) =>
+        Spaces().Replace(text.Normalize(NormalizationForm.FormC), " ").Trim().ToLowerInvariant();
 
     private static List<string> Clean(IReadOnlyList<string>? items, string field)
     {

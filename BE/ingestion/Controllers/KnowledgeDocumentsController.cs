@@ -284,10 +284,11 @@ public sealed class KnowledgeDocumentsController(ICurrentUser currentUser) : Con
     /// <remarks>
     /// file: PDF or DOCX up to 20 MB, checked by its content. documentNumber, docType and title describe the
     /// legal source; a number already stored adds a new version and keeps the stored metadata. The document is
-    /// PENDING without content until the crawler worker has split it into articles (hasContent).
+    /// PENDING without content until the crawler worker has split it into articles (hasContent). Nothing is stored
+    /// unless the title has a term of an enabled crawl keyword group or the number is a seed.
     /// </remarks>
     /// <response code="200">The new document version.</response>
-    /// <response code="400">Invalid fields, FILE_REQUIRED, FILE_TOO_LARGE, FILE_INVALID_TYPE or INVALID_EFFECTIVE_PERIOD.</response>
+    /// <response code="400">Invalid fields, FILE_REQUIRED, FILE_TOO_LARGE, FILE_INVALID_TYPE, INVALID_EFFECTIVE_PERIOD or DOCUMENT_OUT_OF_SCOPE (the title has no enabled keyword and the number is not a seed).</response>
     /// <response code="403">Missing the KnowledgeManage permission.</response>
     /// <response code="409">DOCUMENT_DUPLICATE: the same file was already uploaded.</response>
     [HttpPost("upload")]
