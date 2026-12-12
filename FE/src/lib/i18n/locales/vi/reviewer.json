@@ -77,7 +77,7 @@
   "cooldown": "Ngày sớm nhất được nộp lại: {{date}}. Cần bằng chứng mới hoặc cập nhật; quyết định này vẫn được giữ trong lịch sử.",
   "sameApplication": "Yêu cầu bổ sung được xử lý trong cùng hồ sơ và giai đoạn hiện tại.",
   "discardTitle": "Rời màn hình đánh giá?",
-  "discardBody": "Các thay đổi chưa lưu sẽ bị bỏ. Lưu nháp demo để giữ lại trong phiên làm việc này.",
+  "discardBody": "Kết quả và ghi chú chưa gửi sẽ mất. Hệ thống chỉ lưu khi bạn kết luận.",
   "stay": "Tiếp tục đánh giá",
   "required": "Bắt buộc trước khi ghi quyết định.",
   "resetTitle": "Đặt lại dữ liệu demo?",

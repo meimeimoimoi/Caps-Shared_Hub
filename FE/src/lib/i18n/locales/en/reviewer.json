@@ -77,7 +77,7 @@
   "cooldown": "Earliest reapplication: {{date}}. New or updated evidence is required; this decision remains in history.",
   "sameApplication": "More information requested in the same application and review stage.",
   "discardTitle": "Leave this review?",
-  "discardBody": "Unsaved assessment changes will be discarded. Save your demo draft to retain them during this session.",
+  "discardBody": "Results and notes not sent yet will be lost. They are only saved when you conclude.",
   "stay": "Continue reviewing",
   "required": "Required before recording a decision.",
   "resetTitle": "Reset the demo data?",

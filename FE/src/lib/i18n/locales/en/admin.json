@@ -373,7 +373,7 @@
       "ai": "AI Screening",
       "history": "History"
     },
-    "notFound": "Application {{id}} not found",
+    "notFound": "Application not found",
     "backToList": "Back to list",
     "tabAria": "Application Info",
     "meta": {
@@ -458,7 +458,6 @@
       "overview": "Overview",
       "checked": "{{count}} file(s) checked",
       "flags": "{{count}} open point(s)",
-      "allReviewed": "all resolved",
       "noFlags": "no open screening points.",
       "reviewed": "Resolved",
       "viewDetail": "View AI screening details",
@@ -503,9 +502,9 @@
       "assignGroupLabel": "Assign to criterion group",
       "chooseGroup": "Select group…",
       "extractedTitle": "Extracted document fields",
-      "extractedHelp": "Displays only fields extracted by AI from CVs (never reads EV-01..EV-05, supplement files, or external links).",
+      "extractedHelp": "Displays only fields extracted by AI from CVs (never reads the files of each requirement, supplement files, or external links).",
       "noExtractions": "No extracted document fields yet.",
-      "unreadableDetail": "Unreadable document ({{reason}}). Open the file to inspect directly.",
+      "unreadableDetail": "Unreadable document. Open the file to inspect directly.",
       "fieldFullName": "Name on document",
       "fieldDocType": "Document type",
       "fieldDerivedYears": "Derived tax & accounting years",

@@ -122,7 +122,7 @@ export function AppSidebar({
                   </span>
                   <span
                     // Keep labels on one line and reserve space for trailing badges or locks.
-                    className={`sidebar-fade min-w-0 flex-1 truncate leading-snug ${item.badge != null ? 'pr-8' : item.lockedHint && item.lockedKind !== 'soon' ? 'pr-5' : ''} ${collapsed ? 'opacity-0' : 'opacity-100'}`}
+                    className={`sidebar-fade min-w-0 flex-1 truncate leading-snug ${item.badge != null ? 'pr-7' : item.lockedHint && item.lockedKind !== 'soon' ? 'pr-5' : ''} ${collapsed ? 'opacity-0' : 'opacity-100'}`}
                   >
                     {item.label}
                     {item.badge != null && collapsed && `, ${item.badge}`}

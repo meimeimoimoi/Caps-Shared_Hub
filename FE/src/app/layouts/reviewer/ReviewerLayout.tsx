@@ -161,7 +161,7 @@ function ReviewerShell() {
           }}
           search={
             isQueue || isHistory
-              ? { value: query, onChange: setQuery, label: t('search') }
+              ? { value: query, onChange: setQuery, label: t('searchLabel') }
               : undefined
           }
           searchLinks={groups

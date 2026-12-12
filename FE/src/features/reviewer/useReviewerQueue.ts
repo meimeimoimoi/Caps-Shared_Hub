@@ -33,7 +33,8 @@ const statusesFor = (gate: string, mode: Mode) => ({
       : mode === 'OPEN'
         ? openQualifications
         : mode === 'HISTORY'
-          ? qualificationStatuses.filter((status) => status !== 'COMPETENCY_REVIEW')
+          ? // PREPARING: the expert has not sent anything to review yet, so there is no decision to show
+            qualificationStatuses.filter((status) => status !== 'COMPETENCY_REVIEW' && status !== 'PREPARING')
           : qualificationStatuses,
 })
 

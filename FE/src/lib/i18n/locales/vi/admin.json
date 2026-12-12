@@ -367,7 +367,7 @@
       "ai": "AI sàng lọc",
       "history": "Lịch sử"
     },
-    "notFound": "Không tìm thấy hồ sơ {{id}}",
+    "notFound": "Không tìm thấy hồ sơ này",
     "backToList": "Quay lại danh sách",
     "tabAria": "Thông tin hồ sơ",
     "meta": {
@@ -451,7 +451,6 @@
       "overview": "Tổng quan",
       "checked": "{{count}} tệp đã kiểm tra",
       "flags": "{{count}} điểm đang mở",
-      "allReviewed": "đã xử lý toàn bộ",
       "noFlags": "không có điểm cần kiểm tra.",
       "reviewed": "Đã xử lý",
       "viewDetail": "Xem chi tiết AI sàng lọc",
@@ -496,9 +495,9 @@
       "assignGroupLabel": "Xếp vào nhóm tiêu chí",
       "chooseGroup": "Chọn nhóm…",
       "extractedTitle": "Dữ liệu trích xuất theo tài liệu",
-      "extractedHelp": "Chỉ hiển thị các trường AI trích xuất được từ CV (không đọc EV-01..EV-05, file bổ sung hay liên kết ngoài).",
+      "extractedHelp": "Chỉ hiển thị các trường AI trích xuất được từ CV (không đọc giấy tờ của từng điều kiện, file bổ sung hay liên kết ngoài).",
       "noExtractions": "Chưa có tài liệu nào được trích xuất.",
-      "unreadableDetail": "Không đọc được nội dung ({{reason}}). Reviewer vui lòng mở xem tài liệu trực tiếp.",
+      "unreadableDetail": "Không đọc được nội dung. Vui lòng mở xem tài liệu trực tiếp.",
       "fieldFullName": "Họ tên trên tài liệu",
       "fieldDocType": "Loại tài liệu",
       "fieldDerivedYears": "Số năm thuế – kế toán suy ra",

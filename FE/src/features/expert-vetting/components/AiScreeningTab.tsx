@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
-import { useFieldLabel } from '../hooks/useLabels'
+import { useEvidenceGroupLabel, useFieldLabel } from '../hooks/useLabels'
 import type {
   ApplicationDocument,
   ScreeningPoint,
@@ -25,7 +25,8 @@ interface AiScreeningTabProps {
   documents: ApplicationDocument[]
   canResolve: boolean
   busy: boolean
-  onResolveChecked: (pointId: string, reason: string) => Promise<unknown>
+  /** Resolves to false when saving failed, so the typed reason is kept */
+  onResolveChecked: (pointId: string, reason: string) => Promise<boolean>
   onUseForSupplement: (point: ScreeningPoint) => Promise<unknown>
   onReopenPoint: (pointId: string) => Promise<unknown>
   onRetry: () => Promise<unknown>
@@ -79,6 +80,7 @@ export function AiScreeningTab({
 }: AiScreeningTabProps) {
   const { t } = useTranslation('admin')
   const fieldLabel = useFieldLabel()
+  const groupLabel = useEvidenceGroupLabel()
   const [checkingPointId, setCheckingPointId] = useState<string | null>(null)
   const [reasonDraft, setReasonDraft] = useState('')
   const [reasonError, setReasonError] = useState<string | null>(null)
@@ -105,7 +107,7 @@ export function AiScreeningTab({
       return
     }
     setReasonError(null)
-    await onResolveChecked(pointId, trimmed)
+    if (!(await onResolveChecked(pointId, trimmed))) return
     setCheckingPointId(null)
     setReasonDraft('')
   }
@@ -116,7 +118,7 @@ export function AiScreeningTab({
         <div className="para-ai">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-fg-strong text-base font-semibold">{t('detail.aiScreening.results')}</h2>
+              <h2 className="text-fg-strong !font-sans text-base font-semibold">{t('detail.aiScreening.results')}</h2>
               <HelpTip label={t('detail.aiScreening.helpLabel')}>
                 {t('detail.aiScreening.help')}
               </HelpTip>
@@ -245,15 +247,15 @@ export function AiScreeningTab({
                       >
                         {t(`detail.aiScreening.source.${point.source}`)}
                       </span>
-                      {point.evidenceCode && (
+                      {point.evidenceCode && groupLabel(point.evidenceCode) && (
                         <span className="bg-surface-muted text-text-muted rounded px-1.5 py-0.5 text-xs font-medium">
-                          {point.evidenceCode}
+                          {groupLabel(point.evidenceCode)}
                         </span>
                       )}
                       {point.targetCriterion &&
                         point.targetCriterion !== point.evidenceCode && (
                           <span className="bg-surface-muted text-text-muted rounded px-1.5 py-0.5 text-xs font-medium">
-                            {point.targetCriterion}
+                            {groupLabel(point.targetCriterion)}
                           </span>
                         )}
                     </div>
@@ -326,7 +328,7 @@ export function AiScreeningTab({
                             </option>
                             {GROUP_OPTIONS.map((code) => (
                               <option key={code} value={code}>
-                                {code}
+                                {groupLabel(code)}
                               </option>
                             ))}
                           </select>
@@ -371,6 +373,9 @@ export function AiScreeningTab({
                       <label className="text-text-strong block text-xs font-medium">
                         {t('detail.aiScreening.reasonLabel')}
                         <textarea
+                          autoFocus
+                          required
+                          aria-invalid={!!reasonError}
                           rows={2}
                           maxLength={1000}
                           value={reasonDraft}
@@ -380,7 +385,7 @@ export function AiScreeningTab({
                         />
                       </label>
                       {reasonError && (
-                        <p className="text-danger text-xs">{reasonError}</p>
+                        <p role="alert" className="text-danger text-xs">{reasonError}</p>
                       )}
                       <div className="flex flex-wrap gap-2">
                         <button
@@ -409,7 +414,7 @@ export function AiScreeningTab({
                         type="button"
                         disabled={busy}
                         onClick={() => void onReopenPoint(point.id)}
-                        className="text-text-muted hover:text-text-strong inline-flex items-center gap-1 text-xs underline underline-offset-4"
+                        className="text-text-muted hover:text-text-strong inline-flex min-h-6 items-center gap-1 text-xs underline underline-offset-4"
                       >
                         <Undo2 size={12} aria-hidden="true" />
                         {t('detail.aiScreening.reopenPoint')}
@@ -454,11 +459,11 @@ export function AiScreeningTab({
                         className="text-text-muted shrink-0"
                       />
                       <span className="bg-surface-muted text-text-strong rounded px-1.5 py-0.5 text-xs font-medium">
-                        {ext.evidenceCode}
+                        {groupLabel(ext.evidenceCode)}
                       </span>
                       {ext.assignedGroup && (
                         <span className="bg-accent/10 text-accent-text rounded px-1.5 py-0.5 text-xs font-medium">
-                          → {ext.assignedGroup}
+                          → {groupLabel(ext.assignedGroup)}
                         </span>
                       )}
                       <span className="text-text-strong truncate font-medium">
@@ -470,7 +475,7 @@ export function AiScreeningTab({
                         <button
                           type="button"
                           onClick={() => onOpenDocument(docKey)}
-                          className="text-text-strong text-xs underline underline-offset-4"
+                          className="text-text-strong min-h-6 text-xs underline underline-offset-4"
                         >
                           {t('detail.documents.view')}
                         </button>
@@ -485,9 +490,7 @@ export function AiScreeningTab({
 
                   {ext.isUnreadable && (
                     <p className="text-warning mt-2 text-xs">
-                      {t('detail.aiScreening.unreadableDetail', {
-                        reason: ext.unreadableReason ?? 'UNREADABLE',
-                      })}
+                      {t('detail.aiScreening.unreadableDetail')}
                     </p>
                   )}
 

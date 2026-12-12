@@ -55,9 +55,9 @@ export function ProfileTab({ detail, onOpenDocument }: ProfileTabProps) {
         <div>
           <p className="text-text-muted text-xs">{t('detail.profile.years')}</p>
           <p className="text-text-strong mt-1 text-lg font-semibold tabular-nums">{t('detail.meta.years', { count: detail.years })}</p>
-          <p className={cn('mt-0.5 text-xs', meetsMinimum ? 'text-success' : 'text-danger')}>
+          {detail.minYearsExperience > 0 && <p className={cn('mt-0.5 text-xs', meetsMinimum ? 'text-success' : 'text-danger')}>
             {t(meetsMinimum ? 'detail.profile.aboveMinimum' : 'detail.profile.belowMinimum', { min: detail.minYearsExperience })}
-          </p>
+          </p>}
         </div>
         <div className="min-w-0 sm:pl-4">
           <p className="text-text-muted text-xs">{t('detail.profile.fields')}</p>

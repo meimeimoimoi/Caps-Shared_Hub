@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import type { ApplicationDocument } from '../types'
 import { documentKey } from '../utils/applications'
-import { useEligibilityLabel } from '../hooks/useLabels'
+import { useEvidenceGroupLabel } from '../hooks/useLabels'
 
 interface EvidenceListProps {
   documents: ApplicationDocument[]
@@ -22,16 +22,7 @@ const isLink = (d: ApplicationDocument) => !!d.sourceUrl && /^https?:\/\//i.test
 /** Uploaded files and public links of an application, named by the requirement they support. */
 export function EvidenceList({ documents, onOpen, showGroup = true, selectedKey, onSelect, emptyText }: EvidenceListProps) {
   const { t } = useTranslation('admin')
-  const label = useEligibilityLabel()
-  // Internal codes (EV-01, C1…) are never shown: only a readable group name
-  const group = (d: ApplicationDocument) =>
-    d.code === 'CV'
-      ? t('detail.documents.cv')
-      : d.code === 'SUPPLEMENT'
-        ? t('detail.documents.supplement')
-        : label(d.code) !== d.code
-          ? label(d.code)
-          : ''
+  const group = useEvidenceGroupLabel()
   if (documents.length === 0) {
     return <p className="border-border text-text-muted rounded-md border border-dashed px-3 py-3 text-sm">{emptyText}</p>
   }
@@ -55,7 +46,7 @@ export function EvidenceList({ documents, onOpen, showGroup = true, selectedKey,
               ) : (
                 <p className="text-text-strong truncate text-sm font-medium" title={d.name}>{d.name}</p>
               )}
-              {showGroup && group(d) && <p className="text-text-muted truncate text-xs">{group(d)}</p>}
+              {showGroup && group(d.code) && <p className="text-text-muted truncate text-xs">{group(d.code)}</p>}
             </div>
             {onOpen && (d.evidenceId || isLink(d)) && (
               <button type="button" onClick={() => onOpen(d)} className="border-border text-text-strong hover:bg-surface-muted focus-visible:ring-[var(--ui-border-strong)] inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none">
