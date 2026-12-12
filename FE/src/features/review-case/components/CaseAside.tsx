@@ -141,6 +141,11 @@ export function CaseAside({
               >
                 {t(`timeline.events.${e.event}`)}
               </p>
+              {e.contractVersion && (
+                <p className="text-fg-muted text-caption">
+                  {t('timeline.contract', { version: e.contractVersion })}
+                </p>
+              )}
               <p className="text-fg-muted text-caption num">
                 {t(`timeline.actors.${e.actor}`)} · {f.at(e.at)}
               </p>

@@ -11,6 +11,9 @@ namespace Caps.Workflow.Application.DTOs.Responses;
 /// Name of the file the client uploaded as the document under review; null for a draft written in the app.
 /// Only the case detail fills it.
 /// </param>
+/// <param name="AgreedContractVersion">
+/// Service contract version the client agreed to when booking; null for cases booked before it was recorded.
+/// </param>
 public sealed record ReviewCaseResponse(
     string Id,
     string Status,
@@ -47,7 +50,8 @@ public sealed record ReviewCaseResponse(
     ExpertTermsResponse? ExpertTerms,
     DateTimeOffset UpdatedAt,
     DateTimeOffset CreatedAt,
-    string? SourceFileName = null
+    string? SourceFileName = null,
+    string? AgreedContractVersion = null
 )
 {
     /// <summary>
@@ -143,7 +147,8 @@ public sealed record ReviewCaseResponse(
                 : null,
             c.UpdatedAt,
             c.CreatedAt,
-            sourceFileName
+            sourceFileName,
+            c.AgreedContractVersion
         );
     }
 

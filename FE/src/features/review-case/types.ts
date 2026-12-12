@@ -150,7 +150,13 @@ export interface ReviewCase {
     amounts?: SettlementAmounts
   }
   rating?: { stars: number; comment: string; at: string }
-  timeline: { at: string; actor: Actor; event: TimelineEvent }[]
+  timeline: {
+    at: string
+    actor: Actor
+    event: TimelineEvent
+    /** On the booking entry: the service contract version agreed to */
+    contractVersion?: string
+  }[]
   updatedAt?: string
 }
 
@@ -264,6 +270,8 @@ export interface ReviewCaseDto {
   expertTerms?: ExpertTerms | null
   updatedAt: string
   createdAt: string
+  /** Service contract version the client agreed to when booking; null for cases booked before it was recorded */
+  agreedContractVersion?: string | null
 }
 
 export type TimelineEvent =

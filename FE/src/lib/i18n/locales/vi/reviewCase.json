@@ -459,6 +459,7 @@
   },
   "timeline": {
     "title": "Nhật ký hồ sơ",
+    "contract": "Đồng ý Hợp đồng cung cấp dịch vụ phiên bản {{version}}",
     "actors": {
       "USER": "Bạn",
       "EXPERT": "Chuyên gia",

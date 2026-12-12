@@ -459,6 +459,7 @@
   },
   "timeline": {
     "title": "Case log",
+    "contract": "Agreed to service contract version {{version}}",
     "actors": {
       "USER": "You",
       "EXPERT": "Expert",

@@ -31,6 +31,18 @@ public sealed class ReviewCaseResponseTests
     }
 
     [Fact]
+    public void Both_sides_see_the_contract_version_agreed_at_booking()
+    {
+        Assert.Equal(
+            (ReviewCase.ContractVersion, ReviewCase.ContractVersion),
+            (
+                ReviewCaseResponse.From(InReview(), Client).AgreedContractVersion,
+                ReviewCaseResponse.From(InReview(), Expert).AgreedContractVersion
+            )
+        );
+    }
+
+    [Fact]
     public void The_expert_sees_only_their_payout()
     {
         var response = ReviewCaseResponse.From(InReview(), Expert);
