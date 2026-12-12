@@ -26,12 +26,12 @@ export function MyViolationsSection() {
   return (
     <section className="mt-6 rounded-lg border border-[var(--ep-border)] bg-[var(--ep-surface)] p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="inline-flex items-center gap-2 font-semibold text-[var(--ep-ink)]">
-          {t('availabilityPage.violations.title')}
+        <div className="inline-flex items-center gap-2">
+          <h2 className="font-semibold text-[var(--ep-ink)]">{t('availabilityPage.violations.title')}</h2>
           <HelpTip label={t('availabilityPage.violations.title')}>
             {t('availabilityPage.violations.help', { days: data.windowDays })}
           </HelpTip>
-        </h2>
+        </div>
         <p className="num text-sm font-semibold text-[var(--ep-ink)]">
           {t('availabilityPage.violations.points', { count: data.points, days: data.windowDays })}
         </p>
@@ -141,7 +141,7 @@ function Row({
           <button
             type="button"
             aria-expanded={open}
-            aria-controls={panelId}
+            aria-controls={open ? panelId : undefined}
             onClick={() => setOpen((o) => !o)}
             className="btn btn-press btn-secondary whitespace-nowrap"
           >

@@ -222,7 +222,7 @@
     "field": "Field",
     "allFields": "All fields",
     "table": {
-      "owner": "Expert",
+      "expert": "Expert",
       "field": "Field",
       "serviceStatus": "Service Status",
       "reviewFee": "Price per request",
@@ -2118,7 +2118,7 @@
     "empty": "No accounts.",
     "col": {
       "createdAt": "Added",
-      "expert": "Expert",
+      "owner": "Expert",
       "account": "Account",
       "holder": "Holder (as entered)",
       "status": "Status",

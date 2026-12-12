@@ -191,7 +191,8 @@
 .ep-button:active:not(:disabled) { background: var(--ep-surface-raised); transform: translateY(1px); }
 .ep-button-primary {
   background: var(--ep-accent);
-  color: var(--ep-surface) !important;
+  /* on-accent: surface turns dark in the dark theme and the label drops to 3.7:1 */
+  color: var(--ui-on-accent) !important;
   border: none;
   box-shadow: 0 4px 14px color-mix(in srgb, var(--ui-accent) 30.0%, transparent), inset 0 1px 0 color-mix(in srgb, var(--ui-sidebar-foreground) 20.0%, transparent);
 }

@@ -7,14 +7,15 @@ import { DEFAULT_HOME } from '@/features/auth/utils/returnPath'
 import { useNotifications } from '@/features/notifications'
 import { useTranslation } from 'react-i18next'
 
+// Same labels as the sidebar, so the header names the page the way the menu does
 const pageKeys = {
-  application: 'expertApplication',
-  qualifications: 'expertQualifications',
+  application: 'tabs.application',
+  qualifications: 'tabs.qualifications',
   overview: 'overview',
   queue: 'workQueue',
   active: 'activeCases',
-  cases: 'pages.cases',
-  services: 'myServices',
+  cases: 'clientCases',
+  services: 'servicesArea',
   availability: 'availability',
   income: 'income',
   bio: 'publicProfile',

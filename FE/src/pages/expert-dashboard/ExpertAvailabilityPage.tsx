@@ -30,11 +30,21 @@ export default function ExpertAvailabilityPage() {
         : t('availabilityPage.errors.failed')
     )
 
-  const submit = (e: FormEvent) => {
+  const count = Number(draft)
+  const invalid =
+    draft != null &&
+    !(Number.isInteger(count) && count >= 1 && count <= (data?.maxCapacity ?? 0))
+
+  const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (draft == null) return
+    if (invalid) {
+      setError(t('availabilityPage.errors.CAPACITY_INVALID', { max: data?.maxCapacity }))
+      e.currentTarget.querySelector('input')?.focus()
+      return
+    }
     setError(null)
-    capacity.mutate(Number(draft), {
+    capacity.mutate(count, {
       onSuccess: () => setDraft(null),
       onError: fail,
     })
@@ -44,12 +54,12 @@ export default function ExpertAvailabilityPage() {
     <>
       <div className="ep-page-heading">
         <div>
-          <h1 className="inline-flex items-center gap-2">
-            {t('availabilityPage.title')}
+          <div className="inline-flex items-center gap-2">
+            <h1>{t('availabilityPage.title')}</h1>
             <HelpTip label={t('availabilityPage.title')}>
               {t('availabilityPage.description')}
             </HelpTip>
-          </h1>
+          </div>
         </div>
       </div>
 
@@ -75,13 +85,15 @@ export default function ExpertAvailabilityPage() {
       {data && (
         <>
           <section className="mt-6 rounded-lg border border-[var(--ep-border)] bg-[var(--ep-surface)] p-5">
-            <h2 className="inline-flex items-center gap-2 font-semibold text-[var(--ep-ink)]">
-              {t('availabilityPage.capacityTitle')}
+            <div className="inline-flex items-center gap-2">
+              <h2 className="font-semibold text-[var(--ep-ink)]">{t('availabilityPage.capacityTitle')}</h2>
               <HelpTip label={t('availabilityPage.capacityTitle')}>
                 {t('availabilityPage.capacityHelp', { max: data.maxCapacity })}
               </HelpTip>
-            </h2>
+            </div>
             <form
+              // Our own message: the browser's is in the browser's language, not the page's
+              noValidate
               onSubmit={submit}
               className="mt-4 flex flex-wrap items-end gap-3 text-sm"
             >
@@ -92,6 +104,7 @@ export default function ExpertAvailabilityPage() {
                   name="capacity"
                   inputMode="numeric"
                   required
+                  aria-invalid={(Boolean(error) && invalid) || undefined}
                   min={1}
                   max={data.maxCapacity}
                   step={1}
@@ -108,6 +121,9 @@ export default function ExpertAvailabilityPage() {
                 <Save size={16} aria-hidden="true" />
                 {t('availabilityPage.save')}
               </Button>
+              <span role="status" className="text-success leading-10">
+                {capacity.isSuccess && draft == null && t('availabilityPage.saved')}
+              </span>
             </form>
             <p
               className="mt-4 text-sm"
@@ -134,12 +150,12 @@ export default function ExpertAvailabilityPage() {
           </section>
 
           <section className="mt-6 rounded-lg border border-[var(--ep-border)] bg-[var(--ep-surface)] p-5">
-            <h2 className="inline-flex items-center gap-2 font-semibold text-[var(--ep-ink)]">
-              {t('availabilityPage.servicesTitle')}
+            <div className="inline-flex items-center gap-2">
+              <h2 className="font-semibold text-[var(--ep-ink)]">{t('availabilityPage.servicesTitle')}</h2>
               <HelpTip label={t('availabilityPage.servicesTitle')}>
                 {t('availabilityPage.servicesHelp')}
               </HelpTip>
-            </h2>
+            </div>
             {data.services.length === 0 ? (
               <p className="mt-3 text-sm text-[var(--ep-muted)]">
                 {t('availabilityPage.noServices')}

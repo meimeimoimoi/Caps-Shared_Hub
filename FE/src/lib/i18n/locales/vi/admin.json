@@ -944,7 +944,7 @@
         "label": "Phí rà soát chuyên gia",
         "intro": "Chuyên gia đặt phí rà soát trong khung của từng nhóm mẫu biểu. Thay đổi chỉ áp dụng cho yêu cầu mới, từ ngày hiệu lực."
       },
-      "điểm": {
+      "credit": {
         "label": "Điểm và gói nạp",
         "intro": "Gói nạp điểm để khách trả phí thuê chuyên gia. Dùng trợ lý AI và soạn nháp miễn phí."
       },
@@ -978,7 +978,7 @@
       "scheduledCount": "{{count}} thay đổi đã lên lịch",
       "scheduledLine": "{{group}}: {{range}} từ {{from}}, do {{by}} tạo ngày {{created}}. Có thể hủy trước ngày hiệu lực."
     },
-    "điểm": {
+    "credit": {
       "rates": "Đơn giá",
       "col": {
         "action": "Thao tác",
