@@ -1097,7 +1097,11 @@ export default function KnowledgeTemplateNewPage() {
                                 <button
                                   type="button"
                                   aria-expanded={open === f.key}
-                                  aria-controls={`field-${f.key}-more`}
+                                  aria-controls={
+                                    open === f.key
+                                      ? `field-${f.key}-more`
+                                      : undefined
+                                  }
                                   onClick={() =>
                                     setOpen(open === f.key ? null : f.key)
                                   }

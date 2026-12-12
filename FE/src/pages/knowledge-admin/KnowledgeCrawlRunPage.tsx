@@ -93,6 +93,7 @@ export default function KnowledgeCrawlRunPage() {
     <KnowledgeLayout
       {...nav}
       section="sources"
+      title="Lượt thu thập"
       breadcrumb={
         <>
           <Link

@@ -86,10 +86,11 @@ function renderPage(name, overrides = {}) {
         }
       if (specifier === '@/components/ui/navigation/pagination')
         return { Pagination: () => null }
+      if (specifier === '@/lib/knowledge-data-source')
+        return { isKnowledgeDemo: false }
       if (specifier === '@/lib/utils')
         return {
           cn: (...args) => args.filter(Boolean).join(' '),
-          formatDayMonth: () => 'date',
           formatDateTime: () => 'date',
           formatDate: () => 'date',
           foldVietnamese: (value) => value.toLowerCase(),
