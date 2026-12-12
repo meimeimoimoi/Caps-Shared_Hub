@@ -4,17 +4,21 @@ import {
   LayoutDashboard,
   Inbox,
   Briefcase,
+  SlidersHorizontal,
   CreditCard,
   IdCard,
   FileText,
-  BadgeCheck,
 } from 'lucide-react'
 import {
   AppSidebar,
   type SidebarGroup,
 } from '@/components/ui/layout/app-sidebar'
 import { useTranslation } from 'react-i18next'
-import { useCapabilities, useExpertContext, type Capability } from '@/features/expert-context'
+import {
+  useCapabilities,
+  useExpertContext,
+  type Capability,
+} from '@/features/expert-context'
 import { useExpertDashboard } from '@/features/expert-dashboard/hooks/useExpertDashboard'
 import { useWorkspaceHome } from '@/features/auth/hooks/useWorkspaceHome'
 import { EXPERT_SECTIONS } from './ExpertSectionTabs'
@@ -32,15 +36,22 @@ export function ExpertSidebar({
   const { pathname } = useLocation()
   const { has } = useCapabilities()
   const service = useExpertContext().data?.services[0]
-  const pricingPath = service ? `/expert/services/${encodeURIComponent(service.serviceId)}/pricing` : '/expert/services'
+  const pricingPath = service
+    ? `/expert/services/${encodeURIComponent(service.serviceId)}/pricing`
+    : '/expert/services'
   // Applicants use their customer account here; until approved they still belong to the client app
   const { customer } = useWorkspaceHome()
   // Counts like the admin sidebar; a new notification refetches the dashboard, so they stay current
   const dashboard = useExpertDashboard().data
-  const work = dashboard?.queue.status === 'available' ? dashboard.queue.data.items : []
-  const waiting = work.filter((i) => i.status === 'PENDING_EXPERT_RESPONSE').length
+  const work =
+    dashboard?.queue.status === 'available' ? dashboard.queue.data.items : []
+  const waiting = work.filter(
+    (i) => i.status === 'PENDING_EXPERT_RESPONSE'
+  ).length
   // Cases the expert has to move: write the review, or answer a dispute
-  const toDo = work.filter((i) => i.status === 'IN_REVIEW' || i.status === 'DISPUTED').length
+  const toDo = work.filter(
+    (i) => i.status === 'IN_REVIEW' || i.status === 'DISPUTED'
+  ).length
   // Items whose capability the server has not granted yet stay visible but locked.
   // An item stays active on every page of its section (see ExpertSectionTabs) and on their detail pages.
   const item = (
@@ -102,27 +113,18 @@ export function ExpertSidebar({
           caseTabs,
           '/expert/cases'
         ),
-      ],
-    },
-    {
-      id: 'business',
-      label: t('expertServiceOperations'),
-      items: [
-        item(
-          pricingPath,
-          t('servicesArea'),
-          <Briefcase size={18} />,
-          'services.manage',
-          0,
-          serviceTabs,
-          '/expert/services'
-        ),
         item(
           '/expert/income',
           t('income'),
           <CreditCard size={18} />,
           'income.view'
         ),
+      ],
+    },
+    {
+      id: 'expert-profile',
+      label: t('expertProfileGroup'),
+      items: [
         ...(has('profile.public')
           ? [
               item(
@@ -135,15 +137,33 @@ export function ExpertSidebar({
           : []),
         item(
           '/expert/application',
-          t('tabs.application'),
+          t('expertRegistration'),
           <FileText size={18} />,
-          'application.view'
+          'application.view',
+          0,
+          [{ to: '/expert/application' }, { to: '/expert/qualifications' }],
+          '/expert/qualifications'
+        ),
+      ],
+    },
+    {
+      id: 'expert-setup',
+      label: t('expertSetupGroup'),
+      items: [
+        item(
+          pricingPath,
+          t('expertPricing'),
+          <Briefcase size={18} />,
+          'services.manage',
+          0,
+          [serviceTabs[0]],
+          '/expert/services'
         ),
         item(
-          '/expert/qualifications',
-          t('tabs.qualifications'),
-          <BadgeCheck size={18} />,
-          'application.view'
+          '/expert/availability',
+          t('expertAvailability'),
+          <SlidersHorizontal size={18} />,
+          'services.manage'
         ),
       ],
     },

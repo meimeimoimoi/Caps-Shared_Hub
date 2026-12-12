@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { QUALIFICATION_STATUS } from '@/lib/constants'
 import { StatusBadge } from '@/components/ui/display/status-badge'
+import { ReviewerStatusBadge } from '@/features/reviewer/ReviewerStatusBadge'
 import { useCompetencyLabel } from '../hooks/useLabels'
 import type { QualificationDetail } from '../types'
 import { formatDate, formatDateTime } from '../utils/applications'
@@ -9,8 +10,10 @@ import { formatDate, formatDateTime } from '../utils/applications'
 /* Latest Gate 2 result: per-competency results, notes and cited files */
 export function CompetencyResultCard({
   detail,
+  reviewer = false,
 }: {
   detail: QualificationDetail
+  reviewer?: boolean
 }) {
   const { t } = useTranslation('admin')
   const label = useCompetencyLabel()
@@ -23,7 +26,7 @@ export function CompetencyResultCard({
     <section className="paper p-5 md:p-6">
       <h2 className="text-h2">{t('competency.resultTitle')}</h2>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <StatusBadge status={QUALIFICATION_STATUS[detail.status]} />
+        {reviewer ? <ReviewerStatusBadge code={detail.status} gate="GATE_2" /> : <StatusBadge status={QUALIFICATION_STATUS[detail.status]} />}
         {detail.decidedAt && (
           <span className="text-fg-muted num text-sm">
             {t('eligibility.decidedAt', {

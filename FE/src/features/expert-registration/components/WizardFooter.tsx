@@ -9,12 +9,14 @@ import {
   ListChecks,
 } from 'lucide-react'
 import { REVIEW_STEP } from '../constants'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 
 export interface WizardFooterProps {
   step: number
   /** Editing a section from the review step: the primary action saves and goes back to review */
   returnToReview?: boolean
   submitting: boolean
+  uploading?: boolean
   /** More information was requested: the last step resubmits instead of submitting */
   supplementing?: boolean
   draftSaved: boolean
@@ -28,6 +30,7 @@ export function WizardFooter({
   step,
   returnToReview = false,
   submitting,
+  uploading = false,
   supplementing = false,
   draftSaved,
   status,
@@ -48,8 +51,9 @@ export function WizardFooter({
           {draftSaved ? <CheckCircle2 size={15} /> : <Save size={15} />}
           {draftSaved ? t('actions.saved') : t('actions.save')}
         </button>
+        <HelpTip label={t('actions.save')}>{t('wizard.draftHelp')}</HelpTip>
         <span role="status" className="text-ex-muted text-[13px] leading-snug">
-          {draftSaved ? t('messages.draftSaved') : status}
+          {uploading ? t('wizard.uploadPending') : draftSaved ? t('messages.draftSaved') : status}
         </span>
       </div>
       <div className="expert-footer-right">
@@ -58,7 +62,7 @@ export function WizardFooter({
             type="button"
             className="expert-footer-btn expert-footer-back"
             onClick={onBack}
-            disabled={submitting}
+            disabled={submitting || uploading}
           >
             <ArrowLeft size={16} />
             {t('actions.back')}
@@ -66,7 +70,8 @@ export function WizardFooter({
         )}
         <button
           className={`expert-footer-btn expert-footer-continue ${step === REVIEW_STEP && submitting ? 'expert-footer-continue--loading' : ''}`}
-          disabled={submitting}
+          disabled={submitting || uploading}
+          type="submit"
           aria-busy={step === REVIEW_STEP && submitting}
         >
           {step === REVIEW_STEP && submitting && (

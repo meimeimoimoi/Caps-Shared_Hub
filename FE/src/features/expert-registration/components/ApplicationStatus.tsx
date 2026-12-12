@@ -1,10 +1,15 @@
 import { Trans, useTranslation } from 'react-i18next'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Check, Clock3, RefreshCw } from 'lucide-react'
-import { labels } from '../constants'
+import { ArrowRight, Clock3, RefreshCw } from 'lucide-react'
+import { labels, registrationPhase } from '../constants'
+import { RegistrationJourney } from './RegistrationJourney'
 import type { Stage } from '../types'
 import { SupplementForm, type SupplementFormProps } from './SupplementForm'
+import type { Qualification, QualificationStatus } from '@/features/expert-qualifications/types'
+import { COMPETENCY_CODES } from '@/features/expert-qualifications/constants'
+import { ApprovedSetup, type ApprovedSetupState } from './ApprovedSetup'
+import { Gate1Status, Gate1Results, gate1State, type Gate1StatusProps } from './Gate1Status'
 
 /** Gate 1 requirement to supplement or not met, with the reviewer's note */
 export interface EligibilityIssue {
@@ -18,8 +23,21 @@ export interface ApplicationStatusProps {
   onRefresh: () => void
   refreshing: boolean
   stage: Stage
+  applicationStatus?: string | null
+  gate1?: Gate1StatusProps
   /** Service whose qualification is furthest along, once the expert is eligible */
   serviceName?: string
+  approvedSetup?: ApprovedSetupState
+
+  qualificationState?: {
+    id: string
+    status: QualificationStatus
+    canRegister: boolean
+    reapplyDate?: string | null
+    data?: Qualification
+    loading: boolean
+    failed: boolean
+  }
   eligibilityIssues?: EligibilityIssue[]
   /** Formatted earliest date for a new application after NOT_ELIGIBLE */
   reapplyAt?: string | null
@@ -30,8 +48,6 @@ export interface ApplicationStatusProps {
   rounds?: { used: number; max: number }
   supplement: boolean
   terminal: boolean
-  timeline: string[]
-  progress: number
   history: string[]
   supplementFormProps: SupplementFormProps
   /** Stage preview control: only in dev demo mode */
@@ -42,8 +58,6 @@ const btnPrimary = 'btn btn-primary no-underline'
 const noteCls =
   'px-[18px] py-4 bg-ex-note-bg rounded-[5px] my-5 text-sm [&>p:last-child]:mb-0'
 const mutedCls = 'text-[13px] text-ex-muted font-normal'
-const stepBubbleCls =
-  'flex items-center justify-center w-6 h-6 border border-ex-step-border rounded-full text-xs'
 type Phase =
   | 'terminal'
   | 'supplement'
@@ -93,13 +107,13 @@ function IssueList({
   )
 }
 
-const stepBubbleActiveCls =
-  'flex items-center justify-center w-6 h-6 border border-ex-accent rounded-full text-xs bg-ex-accent text-on-accent'
+
 
 export function ApplicationStatus({
   onRefresh,
   refreshing,
   stage,
+  applicationStatus,
   eligibilityIssues = [],
   reapplyAt = null,
   decidedAt = null,
@@ -107,14 +121,35 @@ export function ApplicationStatus({
   rounds,
   supplement,
   terminal,
-  timeline,
-  progress,
   history,
   supplementFormProps,
   onRequestSupplement,
   serviceName = '',
+  qualificationState,
+  approvedSetup,
+  gate1,
 }: ApplicationStatusProps) {
   const { t } = useTranslation('expertRegistration')
+  const { t: expertT } = useTranslation('expert')
+  const qualificationStatus = qualificationState?.data?.status ?? qualificationState?.status
+  const qualificationOutcome = qualificationStatus === 'PREPARING' || qualificationStatus === 'FAIL' || qualificationStatus === 'SUSPENDED'
+    ? qualificationStatus
+    : undefined
+  const outcomeData = qualificationOutcome ? qualificationState?.data : undefined
+  // Suspension reasons are access events; DecisionNote may still contain the old review result.
+  const outcomeNote = qualificationOutcome === 'SUSPENDED'
+    ? outcomeData?.history.findLast((event) => event.toStatus === 'SUSPENDED')?.note
+    : outcomeData?.decisionNote
+  // Detail is authoritative when the overview has not caught up with a review change.
+  const needsCompetencyEvidence = qualificationStatus === 'NEED_MORE_INFORMATION'
+  const competencySupplement = needsCompetencyEvidence ? qualificationState : undefined
+  const qualificationData = competencySupplement?.data
+  const newEvidenceRequired = qualificationData?.awaitsNewEvidence ?? false
+  const competencyIssues = qualificationData?.competencies.filter((item) =>
+    newEvidenceRequired
+      ? qualificationData.newEvidenceRequiredFor.includes(item.code)
+      : item.result === 'NEED_MORE_INFORMATION'
+  ) ?? []
 
   const visibleHistory = history.filter((entry) => !/demo/i.test(entry))
   const toSupplement = eligibilityIssues.filter(
@@ -140,51 +175,114 @@ export function ApplicationStatus({
                 ? 'eligibility'
                 : 'review'
   const view = PHASE_VIEW[phase]
-  const tone = view.tone
+  const showGate1 = !!gate1 && !qualificationStatus && ['eligibility', 'screening', 'additional', 'ineligible', 'eligible'].includes(stage)
+  const gate1Phase = gate1 ? gate1State(gate1.application.status) : 'waiting'
+  const tone = qualificationOutcome === 'FAIL' || qualificationOutcome === 'SUSPENDED'
+    ? 'danger'
+    : competencySupplement || qualificationOutcome === 'PREPARING' ? 'warning' : view.tone
 
   return (
     <>
       <PageHeader
         className="expert-status-header"
-        title={t('portal.title')}
+        title={t('journey.title')}
         help={
-          stage === 'eligible' ? t('status.eligibleNext') : t('status.track')
+          qualificationOutcome ? t(`gate2Status.${qualificationOutcome}.next`) : stage === 'eligible' ? t('status.eligibleNext') : t('status.track')
         }
-        badge={<span className={`inline-flex rounded-md px-2.5 py-1.5 text-xs font-semibold ${tone === 'danger' ? 'bg-danger-soft text-danger' : tone === 'success' ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning'}`}>{t(labels[stage])}</span>}
+        badge={<span className={`inline-flex rounded-md px-2.5 py-1.5 text-xs font-semibold ${tone === 'danger' ? 'bg-danger-soft text-danger' : tone === 'success' ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning'}`}>{showGate1 ? t(`gate1.${gate1Phase}.badge`) : qualificationOutcome ? t(`gate2Status.${qualificationOutcome}.badge`) : competencySupplement ? t('gate2Supplement.badge') : t(labels[stage])}</span>}
         actions={<button type="button" onClick={onRefresh} disabled={refreshing || supplementFormProps.submitting} aria-busy={refreshing} className="btn btn-primary min-w-36"><RefreshCw size={16} aria-hidden="true" className={refreshing ? 'animate-spin motion-reduce:animate-none' : ''} />{t(refreshing ? 'portal.refreshing' : 'portal.refresh')}</button>}
       />
 
-      <ol className="expert-status-timeline">
-        {timeline.map((s, i) => (
-          <li
-            key={s}
-            className={`expert-status-stage ${i < progress ? 'is-complete' : i === progress ? 'is-current' : ''}`}
-            aria-current={i === progress ? 'step' : undefined}
-          >
-            <span
-              className={`mb-2 max-md:mb-0 ${i <= progress ? stepBubbleActiveCls : stepBubbleCls}`}
-            >
-              {i < progress ? <Check size={14} /> : i + 1}
-            </span>
-            {s}
-            {i === progress && (
-              <small className="text-ex-muted block max-md:ml-auto">
-                {terminal
-                  ? t('status.notApproved')
-                  : stage === 'approved'
-                    ? t('status.approved')
-                    : t('status.current')}
-              </small>
-            )}
-          </li>
-        ))}
-      </ol>
+      <div className="col-span-full">
+        <RegistrationJourney
+          phase={registrationPhase(applicationStatus, qualificationStatus ?? (stage === 'approved' ? 'APPROVED_FOR_SERVICE' : stage === 'competency' || stage === 'final' ? 'COMPETENCY_REVIEW' : null))}
+          qualificationId={qualificationState?.id}
+          attention={qualificationOutcome === 'SUSPENDED' ? 'suspended' : qualificationOutcome === 'FAIL' || stage === 'ineligible' ? 'failed' : competencySupplement || stage === 'additional' ? 'supplement' : undefined}
+        />
+      </div>
 
       <section
-        className={`expert-status-action ${terminal ? 'is-terminal' : ''}`}
+        className={`expert-status-action ${terminal ? 'is-terminal' : ''} ${showGate1 && gate1Phase === 'waiting' ? 'is-awaiting-review' : ''}`}
       >
-        <h2>{t(view.title)}</h2>
-        {supplement ? (
+        <h2>{showGate1 ? t(`gate1.${gate1Phase}.title`) : qualificationOutcome ? t(`gate2Status.${qualificationOutcome}.title`) : competencySupplement ? t(newEvidenceRequired ? 'gate2Supplement.newEvidenceTitle' : 'gate2Supplement.title') : t(view.title)}</h2>
+        {showGate1 && gate1 ? <Gate1Status {...gate1} /> : qualificationOutcome && qualificationState ? (
+          <>
+            <p>{t(`gate2Status.${qualificationOutcome}.next`)}</p>
+            {qualificationState.loading ? <p role="status">{t('gate2Status.loading')}</p>
+              : qualificationState.failed ? <p role="alert">{t('gate2Status.loadFailed')}</p>
+              : outcomeData && (
+                <div className="my-5 space-y-4">
+                  {qualificationOutcome === 'PREPARING' ? (
+                    <ol className="!m-0 list-decimal space-y-2 !pl-5 marker:font-semibold marker:text-accent-text">
+                      <li>{t('gate2Status.PREPARING.evidence')}</li>
+                      <li>{t('gate2Status.PREPARING.submit')}</li>
+                    </ol>
+                  ) : (
+                    <>
+                      <div className="rounded-lg bg-sunken p-4">
+                        <h3 className="!mb-2 text-sm font-semibold">{t('gate2Status.reason')}</h3>
+                        <p className="!mb-0 whitespace-pre-wrap break-words">{outcomeNote?.trim() || t('gate2Status.noReason')}</p>
+                      </div>
+                      {qualificationOutcome === 'FAIL' && <ul className="!m-0 list-none divide-y divide-border-subtle !p-0">
+                        {outcomeData.competencies.filter((item) => item.result === 'FAIL').map((item) => (
+                          <li key={item.code} className="py-3">
+                            <strong className="text-accent-text">{COMPETENCY_CODES.includes(item.code as typeof COMPETENCY_CODES[number]) ? expertT(`qualifications.competencies.${item.code as typeof COMPETENCY_CODES[number]}`) : item.code}</strong>
+                            {item.note?.trim() && <p className="!mt-2 !mb-0 whitespace-pre-wrap break-words">{item.note}</p>}
+                          </li>
+                        ))}
+                      </ul>}
+                    </>
+                  )}
+                </div>
+              )}
+            {qualificationOutcome === 'FAIL' && (
+              <div className="my-4 rounded-lg bg-accent-soft p-4">
+                {qualificationState.reapplyDate && <p className="!mb-2 font-semibold tabular-nums">{t('gate2Status.FAIL.reapplyFrom', { date: qualificationState.reapplyDate })}</p>}
+                <p className="!mb-0">{t(qualificationState.canRegister ? 'gate2Status.FAIL.canReapply' : 'gate2Status.FAIL.wait')}</p>
+              </div>
+            )}
+            <div className="mt-5 flex flex-wrap justify-end gap-3">
+              <Link to={`/expert/qualifications/${encodeURIComponent(qualificationState.id)}`} className={qualificationOutcome === 'PREPARING' ? btnPrimary : 'btn btn-secondary no-underline'}>
+                {t(qualificationOutcome === 'PREPARING' ? 'gate2Status.PREPARING.action' : 'gate2Status.details')}<ArrowRight size={16} aria-hidden="true" />
+              </Link>
+              {qualificationOutcome === 'FAIL' && qualificationState.canRegister && (
+                <Link to="/expert/qualifications" className={btnPrimary}>{t('gate2Status.FAIL.action')}<ArrowRight size={16} aria-hidden="true" /></Link>
+              )}
+            </div>
+          </>
+        ) : competencySupplement ? (
+          <>
+            {competencySupplement.loading ? (
+              <p role="status">{t('gate2Supplement.loading')}</p>
+            ) : competencySupplement.failed ? (
+              <p role="alert">{t('gate2Supplement.loadFailed')}</p>
+            ) : qualificationData ? (
+              <div className="my-5 space-y-4">
+                {qualificationData.decisionNote?.trim() && (
+                  <div className="rounded-lg bg-accent-soft p-4">
+                    <h3 className="!mb-2 text-sm font-semibold">{t('gate2Supplement.reviewerNote')}</h3>
+                    <p className="!mb-0 whitespace-pre-wrap break-words">{qualificationData.decisionNote}</p>
+                  </div>
+                )}
+                {competencyIssues.length > 0 && (
+                  <ul className="!m-0 list-none divide-y divide-border-subtle !p-0">
+                    {competencyIssues.map((item) => (
+                      <li key={item.code} className="py-3 first:pt-0">
+                        <strong className="text-accent-text">{COMPETENCY_CODES.includes(item.code as typeof COMPETENCY_CODES[number]) ? expertT(`qualifications.competencies.${item.code as typeof COMPETENCY_CODES[number]}`) : item.code}</strong>
+                        {item.note?.trim() && <p className="!mt-2 !mb-0 whitespace-pre-wrap break-words">{item.note}</p>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : null}
+            <div className="mt-5 flex justify-end">
+              <Link to={`/expert/qualifications/${encodeURIComponent(competencySupplement.id)}`} className={btnPrimary}>
+                {t('gate2Supplement.action')}<ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            </div>
+          </>
+        ) : supplement ? (
           <SupplementForm {...supplementFormProps} />
         ) : stage === 'additional' ? (
           <>
@@ -266,8 +364,7 @@ export function ApplicationStatus({
                 components={{ service: <strong /> }}
               />
             </p>
-            <p>{t('status.priceNext')}</p>
-            <div className={noteCls}>{t('status.priceDisconnected')}</div>
+            <ApprovedSetup setup={approvedSetup} />
           </>
         ) : stage === 'eligible' ? (
           <>
@@ -302,6 +399,9 @@ export function ApplicationStatus({
           </>
         )}
         {!terminal &&
+          !showGate1 &&
+          !qualificationOutcome &&
+          !competencySupplement &&
           !supplement &&
           stage !== 'additional' &&
           stage !== 'approved' &&
@@ -311,15 +411,16 @@ export function ApplicationStatus({
               <span>{t('status.noAction')}</span>
             </div>
           )}
+        {!showGate1 && gate1?.application.status === 'ELIGIBLE' && <Gate1Results application={gate1.application} />}
         {visibleHistory.length > 0 && (
-          <section className="expert-status-activity">
-            <h3>{t('status.history')}</h3>
+          <details className="motion-details expert-status-activity">
+            <summary className="min-h-11 cursor-pointer text-sm font-semibold">{t('status.history')}</summary>
             <ol>
               {[...visibleHistory].reverse().map((h, i) => (
                 <li key={i}>{h}</li>
               ))}
             </ol>
-          </section>
+          </details>
         )}
       </section>
     </>

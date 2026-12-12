@@ -64,7 +64,7 @@ export function ListSearchInput({
         data-end-action={endAction ? 'true' : undefined}
         className={cn(
           'ui-search-input list-search-input',
-          endAction && '[&::-webkit-search-cancel-button]:appearance-none',
+          endAction && '[&::-webkit-search-cancel-button]:hidden!',
           inputClassName
         )}
       />

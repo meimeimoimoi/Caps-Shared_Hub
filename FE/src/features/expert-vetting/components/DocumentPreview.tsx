@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import type { ApplicationDocument } from '../types'
 
 interface DocumentPreviewProps {
+  hideTitle?: boolean
+  compact?: boolean
   document: ApplicationDocument
   index: number
   total: number
@@ -22,7 +24,7 @@ type Preview =
 const isLink = (d: ApplicationDocument) => !!d.sourceUrl && /^https?:\/\//i.test(d.sourceUrl)
 
 /** Shows the selected file inside the page (image or PDF), so the reviewer never leaves the review. */
-export function DocumentPreview({ document: doc, index, total, onPrevious, onNext, loadFile, onOpenFile }: DocumentPreviewProps) {
+export function DocumentPreview({ compact = false, hideTitle = false, document: doc, index, total, onPrevious, onNext, loadFile, onOpenFile }: DocumentPreviewProps) {
   const { t } = useTranslation('admin')
   const link = isLink(doc)
   const evidenceId = link ? undefined : doc.evidenceId
@@ -62,8 +64,8 @@ export function DocumentPreview({ document: doc, index, total, onPrevious, onNex
 
   return (
     <section aria-label={doc.name} className="border-border overflow-hidden rounded-md border">
-      <header className="border-border flex items-center gap-2 border-b px-3 py-2">
-        <p className="text-text-strong min-w-0 flex-1 truncate text-sm font-medium" title={doc.name}>{doc.name}</p>
+      <header className={`border-border flex items-center gap-2 border-b px-3 py-2 ${compact ? 'flex-wrap' : ''}`}>
+        {!hideTitle && <p className={`text-text-strong min-w-0 flex-1 text-sm font-medium ${compact ? 'basis-full break-words !mb-1' : 'truncate'}`} title={doc.name}>{doc.name}</p>}
         <span className="text-text-muted shrink-0 text-xs tabular-nums">{index + 1}/{total}</span>
         <button type="button" className={stepButton} disabled={index === 0} onClick={onPrevious} aria-label={t('detail.documents.previous')} title={t('detail.documents.previous')}>
           <ChevronLeft size={15} aria-hidden="true" />
@@ -100,7 +102,7 @@ export function DocumentPreview({ document: doc, index, total, onPrevious, onNex
           <img src={preview.url} alt={doc.name} className="max-h-[80vh] w-full object-contain" />
         ) : preview.kind === 'pdf' ? (
           // Fit the page to the width and keep an A4 frame, so the page fills the viewer instead of floating in it
-          <iframe src={`${preview.url}#view=FitH`} title={doc.name} className="aspect-[210/297] max-h-[80vh] w-full" />
+          <iframe src={`${preview.url}#view=FitH${compact ? '&toolbar=0&navpanes=0' : ''}`} title={doc.name} className={`w-full ${compact ? 'h-[65vh]' : 'aspect-[210/297] max-h-[80vh]'}`} />
         ) : (
           <div className="flex flex-col items-center gap-3 p-6 text-center">
             <FileText size={22} aria-hidden="true" className="text-text-muted" />

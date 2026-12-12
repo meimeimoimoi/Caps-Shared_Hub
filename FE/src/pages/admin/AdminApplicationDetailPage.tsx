@@ -1,5 +1,8 @@
+import { ReviewerAssessmentHeader } from '@/features/reviewer/ReviewerAssessmentHeader'
+import { readQueueContext, queueBackLink } from '@/features/reviewer/queueContext'
+import { useMotion } from '@/components/ui/motion'
 import { useCallback, useState, type KeyboardEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ApiError } from '@/lib/api-client'
@@ -38,7 +41,6 @@ import { useAdminNav } from '@/app/layouts/admin/useAdminNav'
 import { useApplicationReview } from '../../features/expert-vetting/hooks/useApplicationReview'
 import { useReviewClaim } from '../../features/expert-vetting/hooks/useReviewClaim'
 import { useTranslation } from 'react-i18next'
-import { StatusBadge } from '@/components/ui/display/status-badge'
 import { LoadError } from '@/components/ui/feedback/load-error'
 
 const DECISION_ERRORS = [
@@ -59,8 +61,9 @@ const isDecisionError = (code?: string): code is DecisionError =>
 type TabKey = 'profile' | 'documents' | 'ai' | 'history'
 
 export default function AdminApplicationDetailPage({ embedded = false }: { embedded?: boolean }) {
-  const { t } = useTranslation(['admin', 'common'])
+  const { t } = useTranslation(['admin', 'common', 'reviewer'])
   const { id = '' } = useParams()
+  const [params] = useSearchParams()
   const nav = useAdminNav(!embedded)
   const review = useApplicationReview(id)
   const { detail, status } = review
@@ -75,21 +78,23 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
       : []),
     { key: 'history', label: t('admin:detail.tabs.history') },
   ] as const
-  const [chosenTab, setTab] = useState<TabKey>()
+  const [chosenTab, setTab] = useState<TabKey | undefined>(() => embedded && params.get('tab') === 'history' ? 'history' : undefined)
   // Reviewers start from the applicant's own record so the AI suggestion does not anchor the assessment
   const tab: TabKey = chosenTab ?? (detail?.screening && !embedded ? 'ai' : 'profile')
   const [docKey, setDocKey] = useState<string>()
   const [confirming, setConfirming] = useState(false)
   const [toast, setToast] = useState<ToastContent | null>(null)
   const clearToast = useCallback(() => setToast(null), [])
-  const listPath = '/reviewer/gate-1'
+  const referenceMotion = useMotion<HTMLDivElement>({ preset: 'reveal', replayKey: `${detail?.id}:${tab}`, disabled: !embedded })
+  const [queueContext] = useState(readQueueContext)
+  const listPath = embedded ? queueBackLink(queueContext, 'GATE_1', params.get('returnTo')) : '/reviewer/gate-1'
 
   const listLink = (
     <Link
       to={listPath}
       className="text-fg-muted hover:text-fg-strong inline-flex min-h-10 items-center gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-4"
     >
-      <ArrowLeft size={16} aria-hidden="true" />{t('admin:navigation.pendingExperts')}
+      <ArrowLeft size={16} aria-hidden="true" />{embedded ? t('reviewer:backToQueue') : t('admin:navigation.pendingExperts')}
     </Link>
   )
 
@@ -259,17 +264,7 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
       )}
 
       {embedded && (
-        <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-2">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-h2 text-fg-strong break-words">{detail.name}</h1>
-            <StatusBadge status={APPLICATION_STATUS[status]} />
-          </div>
-          <dl className="text-text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-xs [&>div+div]:before:mr-2 [&>div+div]:before:content-['·']">
-            {jobTitle && <div><dt className="sr-only">{t('detail.meta.jobTitle')}</dt><dd className="inline">{jobTitle}</dd></div>}
-            <div><dt className="sr-only">{t('detail.meta.experience')}</dt><dd className="inline tabular-nums">{years}</dd></div>
-            <div><dt className="inline">{t('detail.meta.submitted')} </dt><dd className="inline tabular-nums">{formatDate(detail.submittedAt)}</dd></div>
-          </dl>
-        </header>
+        <ReviewerAssessmentHeader name={detail.name} gate="GATE_1" statusCode={status} status={APPLICATION_STATUS[status]} submittedAt={detail.submittedAt} years={detail.years} role={jobTitle} />
       )}
 
       {embedded && handedOff && (
@@ -279,6 +274,7 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
       )}
       <div className={embedded ? 'mt-2' : 'mt-5'}>
         <ClaimBar
+          className={embedded ? "bg-paper border-border-subtle rounded-xl border px-5 py-4" : undefined}
           current={claim.current}
           canClaim={claim.canClaim}
           claimable={detail.canDecide}
@@ -292,16 +288,16 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
           editor. Once decided, the columns stay fixed: the record is read on the left and the short result card
           does not jump in width when switching tabs. */}
       {/* Both columns share the row height: the assessment sets it and the reference panel scrolls inside it */}
-      <div className={cn('mt-5 grid items-start gap-5 xl:items-stretch', decided ? 'xl:grid-cols-[minmax(0,1.25fr)_minmax(320px,0.75fr)]' : tab === 'documents' ? 'xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]' : 'xl:grid-cols-[minmax(300px,0.8fr)_minmax(0,1.2fr)]')}>
-        {/* Reference information stays available beside the assessment; it scrolls inside the viewport */}
+      <div className={cn('mt-5 grid items-start gap-5', !embedded && 'xl:items-stretch', embedded ? 'xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : decided ? 'xl:grid-cols-[minmax(0,1.25fr)_minmax(320px,0.75fr)]' : tab === 'documents' ? 'xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]' : 'xl:grid-cols-[minmax(300px,0.8fr)_minmax(0,1.2fr)]')}>
+        {/* Reviewer panels follow page scrolling; the Admin panel retains its internal scrolling. */}
         {/* While assessing, the panel takes the editor's height and scrolls inside it. Once decided it shows
             everything at its own height and the result card beside it stretches to match, so nothing scrolls */}
-        <div className={cn('border-border bg-surface order-2 min-w-0 overflow-hidden rounded-lg border xl:order-1 xl:flex xl:flex-col', !decided && 'xl:h-0 xl:min-h-full')}>
+        <div className={cn('border-border bg-surface order-2 min-w-0 overflow-hidden rounded-lg border xl:flex xl:flex-col', embedded ? 'xl:order-2' : 'xl:order-1', !embedded && !decided && 'xl:h-0 xl:min-h-full')}>
           <div
             role="tablist"
             aria-label={t('admin:detail.tabAria')}
             onKeyDown={onTabKey}
-            className="border-border flex shrink-0 gap-4 overflow-x-auto border-b px-4"
+            className={cn('border-border flex shrink-0 border-b', embedded ? 'gap-0 px-0' : 'gap-4 overflow-x-auto px-4')}
           >
             {tabs.map(({ key, label }) => (
               <button
@@ -315,6 +311,7 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
                 onClick={() => setTab(key)}
                 className={cn(
                   '-mb-px min-h-11 shrink-0 border-b-2 px-0.5 text-sm whitespace-nowrap transition-colors focus-visible:!outline-none focus-visible:text-text-strong focus-visible:underline focus-visible:underline-offset-4',
+                  embedded && 'flex min-w-0 flex-1 basis-0 items-center justify-center px-1 duration-150 hover:bg-surface-muted hover:text-accent-text focus-visible:bg-surface-muted focus-visible:!no-underline',
                   tab === key
                     ? 'border-text-strong text-fg-strong font-medium'
                     : 'text-fg-muted border-transparent'
@@ -332,14 +329,16 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
           </div>
 
           <div
+            ref={referenceMotion}
             role="tabpanel"
             id={`panel-${tab}`}
             aria-labelledby={`tab-${tab}`}
             tabIndex={0}
-            className={cn('p-4 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent/50', !decided && 'xl:min-h-0 xl:flex-1 xl:overflow-y-auto')}
+            className={cn('p-4 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent/50', !embedded && !decided && 'xl:min-h-0 xl:flex-1 xl:overflow-y-auto')}
           >
             {tab === 'ai' && detail.screening && (
               <AiScreeningTab
+                compact={embedded}
                 screening={detail.screening}
                 documents={detail.documents}
                 canResolve={!readOnly && detail.canDecide}
@@ -375,6 +374,7 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
             {tab === 'profile' && (
               <ProfileTab
                 detail={detail}
+                directOpen={embedded}
                 onOpenDocument={(key) => {
                   setDocKey(key)
                   setTab('documents')
@@ -383,6 +383,7 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
             )}
             {tab === 'documents' && (
               <DocumentsTab
+                compact={embedded}
                 key={docKey}
                 documents={detail.documents}
                 submissions={detail.submissions ?? []}
@@ -391,15 +392,15 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
                 loadFile={(evidenceId) => getEvidenceFile(detail.id, evidenceId)}
               />
             )}
-            {tab === 'history' && <HistoryTab variant="panel" history={history} />}
+            {tab === 'history' && <HistoryTab reviewer={embedded} variant="panel" history={history} />}
           </div>
         </div>
 
         {/* The primary workspace is wider than the reference panel. */}
         {decided ? (
-          <div className="order-1 space-y-4 md:space-y-6 xl:order-2 xl:flex xl:flex-col">
+          <div className={cn('order-1 space-y-4 md:space-y-6 xl:flex xl:flex-col', embedded ? 'xl:order-1' : 'xl:order-2')}>
             {/* Stretches to the reference panel's height so both cards end on the same line */}
-            <DecisionCard detail={detail} className="xl:flex-1" />
+            <DecisionCard reviewer={embedded} detail={detail} className="xl:flex-1" />
             {detail.screening && (
               <AiSummaryCard
                 screening={detail.screening}
@@ -408,8 +409,9 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
             )}
           </div>
         ) : (
-          <div className="order-1 min-w-0 xl:order-2 xl:flex xl:min-h-[36rem] xl:flex-col">
+          <div className={cn('order-1 min-w-0 xl:flex xl:min-h-[36rem] xl:flex-col', embedded ? 'xl:order-1' : 'xl:order-2')}>
             <EligibilityReview
+              directOpen={embedded}
               key={detail.id}
               detail={detail}
               assessments={review.assessments}
@@ -422,6 +424,7 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
               onOpenAiTab={() => setTab('ai')}
             />
         <EligibilityDecisionPanel
+          compact={embedded}
           outcome={review.outcome}
           blockers={blockers}
           disabled={!review.canDecide || readOnly}
@@ -435,6 +438,7 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
 
       {confirming && (
         <DecisionDialog
+          reviewer={embedded}
           applicantName={detail.name}
           outcome={review.outcome}
           assessments={review.assessments}

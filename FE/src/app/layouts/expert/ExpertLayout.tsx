@@ -28,7 +28,7 @@ export function ExpertLayout() {
   const { t } = useTranslation(['common', 'navigation'])
   const location = useLocation()
   // The application always uses the real API, so it never shows the demo banner
-  const realDataPage = location.pathname === PATHS.expertApplication
+  const realDataPage = location.pathname === PATHS.expertApplication || location.pathname === '/expert/qualifications' || location.pathname.startsWith('/expert/qualifications/')
   const interactivePricing = /^\/expert\/services\/[^/]+\/pricing$/.test(
     location.pathname
   )

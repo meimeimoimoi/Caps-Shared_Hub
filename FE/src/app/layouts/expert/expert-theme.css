@@ -1222,3 +1222,394 @@
 .ep-client-cases .ep-row-overdue { background: var(--ep-surface); }
 .ep-client-cases .ep-row-overdue:hover { background: var(--ep-surface-raised) !important; }
 .ep-client-cases .ep-row-overdue td:first-child { box-shadow: inset 2px 0 0 var(--ep-danger); }
+
+/* Keep the initial application aligned with Client disclosures despite legacy portal rules. */
+.expert-portal .expert-application.ea-profile-first .expert-profile-optional { padding: 16px 24px; border: 1px solid var(--ui-border); background: var(--ui-surface); border-radius: 16px; }
+.expert-portal .expert-application.ea-profile-first .expert-profile-optional > summary { min-height: 40px; padding: 0; border: 0; background: transparent; }
+.expert-portal .expert-application.ea-profile-first .expert-profile-optional > div { padding: 20px 0 0; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard-heading-title { font-family: var(--font-sans) !important; font-size: 30px !important; font-weight: 600 !important; }
+@media (max-width: 1100px) {
+  .ea-profile-first .expert-progress-rail .expert-rail-block { display: none; }
+  .ea-profile-first .expert-progress-rail .expert-rail-steps { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+  .ea-profile-first .expert-rail-steps li::after { display: none; }
+  .ea-profile-first .expert-rail-steps button { gap: 6px; }
+  .ea-profile-first .expert-rail-step-label { font-size: 12px; }
+  .ea-profile-first .expert-rail-step-state { display: none; }
+}
+@media (max-width: 640px) {
+  .expert-portal .expert-application.ea-profile-first .expert-profile-optional { padding: 16px; }
+  .expert-portal .expert-application.ea-profile-first .expert-wizard-heading-title { font-size: 26px !important; }
+}
+/* Registration groups follow the order in which an applicant completes the form. */
+.expert-portal .expert-application.ea-profile-first .registration-group-title { margin: 0 0 16px !important; font-family: inherit !important; font-size: 14px !important; font-weight: 600; color: var(--ui-text-muted); }
+.expert-portal .expert-application.ea-profile-first .registration-group-divider { margin-top: 8px !important; padding-top: 20px; border-top: 1px solid var(--ui-border); }
+.expert-portal .expert-application.ea-profile-first .registration-cv-section { margin-top: 8px; padding-top: 20px; border-top: 1px solid var(--ui-border); }
+.expert-portal .expert-application.ea-profile-first .registration-cv-section .expert-file-uploader { margin-bottom: 0; }
+.expert-portal .expert-application.ea-profile-first .registration-page-heading { margin-bottom: 0; }
+/* One control frame prevents legacy input and phone-autofill styles from splitting the surface. */
+.expert-portal .expert-application.ea-profile-first .expert-wizard .expert-profile-step .expert-pro-section .expert-form-field > div:first-child { min-height: 28px; align-items: center; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .expert-profile-step .expert-pro-section .expert-form-field label { font-size: 14px; line-height: 1.5; font-weight: 500; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .expert-profile-step .expert-pro-section :is(input:not([type='file']):not([type='checkbox']):not([type='radio']):not([type='tel']), .expert-select-trigger, .expert-profile-phone) {
+  --registration-control-bg: var(--ui-surface);
+  box-sizing: border-box;
+  height: 48px !important;
+  min-height: 48px !important;
+  border: 1px solid var(--ui-border-control) !important;
+  border-radius: 10px !important;
+  background: var(--registration-control-bg) !important;
+  color: var(--ui-text-strong);
+  font-size: 14px !important;
+  line-height: 1.5;
+  outline: none !important;
+  box-shadow: none !important;
+}
+.expert-portal .expert-application.ea-profile-first .expert-wizard .expert-profile-step .expert-pro-section :is(input, .expert-select-trigger):focus-visible,
+.expert-portal .expert-application.ea-profile-first .expert-wizard .expert-profile-step .expert-pro-section .expert-profile-phone:focus-within { --registration-control-bg: var(--ui-surface-muted); border-color: var(--ui-text-muted) !important; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .expert-profile-step .expert-pro-section .expert-profile-phone { padding-inline: 14px; gap: 12px; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .expert-profile-step .expert-pro-section .expert-profile-phone > input:not([type='file']) {
+  --registration-control-bg: inherit;
+  height: 46px !important;
+  min-height: 46px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-box-shadow: none !important;
+}
+.expert-portal .expert-application.ea-profile-first .expert-wizard .expert-profile-step .expert-pro-section .expert-profile-phone > input:is(:autofill, :-webkit-autofill) { -webkit-box-shadow: 0 0 0 1000px var(--registration-control-bg) inset !important; box-shadow: 0 0 0 1000px var(--registration-control-bg) inset !important; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .expert-profile-step .expert-pro-section :is(input,.expert-select-trigger)[aria-invalid='true'],
+.expert-portal .expert-application.ea-profile-first .expert-wizard .expert-profile-step .expert-pro-section .expert-profile-phone:has(input[aria-invalid='true']) { border-color: var(--ui-danger) !important; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .expert-profile-step #registration-required-heading { font-size: 20px !important; line-height: 1.4; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .expert-profile-step .registration-group-title { color: var(--ui-text-strong); }
+/* Centered CV upload follows the Client drop zone, with feedback directly below. */
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-cv-section .expert-file-dropzone {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  min-height: 240px; padding: 24px; border: 1px solid transparent; border-radius: 16px; background: var(--ui-accent-soft); text-align: center;
+}
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-cv-section .expert-file-dropzone:is(:hover,:focus-within) { border-color: transparent; background: var(--ui-accent-soft); }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-cv-section .expert-file-dropzone[data-dragging='true'] { border-color: var(--ui-accent); background: var(--ui-surface-muted); }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-cv-section .expert-file-dropzone-icon { order: 1; display: grid; place-items: center; flex: none; width: 52px; height: 52px; border: 1px solid var(--ui-border); border-radius: 12px; background: var(--ui-surface); color: var(--ui-accent-text); }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-cv-section .expert-file-dropzone-text { order: 2; display: block; text-align: center; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-cv-section .expert-file-dropzone-text strong { font-size: 18px; font-weight: 600; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-cv-section .expert-file-dropzone-formats { order: 4; margin: 4px 0 0; color: var(--ui-text-muted); font-size: 14px; line-height: 1.6; text-align: center; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-cv-section .registration-cv-choose { order: 3; min-height: 48px !important; padding: 10px 20px; font-size: 16px !important; white-space: nowrap; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-cv-section .expert-file-list { margin-top: 12px; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-cv-section .expert-file-item { padding: 14px 16px; border: 1px solid var(--ui-border); border-radius: 12px; background: var(--ui-surface); }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-cv-section .expert-file-item-name { white-space: normal; overflow-wrap: anywhere; font-weight: 600; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-cv-section .expert-file-item-meta { color: var(--ui-success); }
+@media (max-width: 640px) {
+  .expert-portal .expert-application.ea-profile-first .expert-wizard .registration-cv-section .expert-file-dropzone { min-height: 240px; padding: 20px 16px; }
+}
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-cv-section .registration-cv-choose { text-decoration: none !important; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-cv-section .expert-file-dropzone--invalid { border-color: var(--ui-danger) !important; }
+/* Optional profile fields share the same control geometry as the required section. */
+.expert-portal .expert-application.ea-profile-first .expert-wizard .expert-profile-optional > summary:is(:focus,:focus-visible) { background: transparent !important; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-optional-photo { display: flex; gap: 16px; align-items: center; margin: 0 0 24px; padding: 0 0 20px; border-bottom: 1px solid var(--ui-border); }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-optional-photo .expert-photo-preview,
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-optional-photo .expert-photo-placeholder { width: 64px; height: 64px; flex: 0 0 64px; box-shadow: none; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-optional-photo .expert-photo-details { display: grid; flex: 1; min-width: 0; grid-template-columns: minmax(0,1fr) auto; align-items: center; column-gap: 12px; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-optional-photo .expert-photo-description { grid-column: 1; font-size: 12px; margin: 4px 0 0; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-optional-photo .expert-photo-actions { grid-column: 2; grid-row: 1 / 3; margin: 0; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-optional-photo .expert-photo-upload { min-height: 44px; padding: 10px 14px; border: 1px solid var(--ui-border-control) !important; border-radius: 10px; color: var(--ui-text-strong); background: var(--ui-surface); text-decoration: none; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .expert-profile-optional .expert-form-field > div:first-child { min-height: 28px; align-items: center; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .expert-profile-optional .expert-form-field label { font-size: 14px; font-weight: 500; line-height: 1.5; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .expert-profile-optional :is(#profile-birth,#profile-location,#profile-title,#profile-bio,#experience-highlights) { min-height: 48px !important; height: 48px; border: 1px solid var(--ui-border-control) !important; border-radius: 10px !important; background: var(--ui-surface) !important; outline: none !important; box-shadow: none !important; color: var(--ui-text-strong); font-size: 14px !important; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .expert-profile-optional :is(#profile-birth,#profile-location,#profile-title,#profile-bio,#experience-highlights):is(:focus,:focus-visible) { border-color: var(--ui-text-muted) !important; background: var(--ui-surface-muted) !important; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .expert-profile-optional :is(#profile-birth,#profile-location,#profile-title,#profile-bio,#experience-highlights)[aria-invalid='true'] { border-color: var(--ui-danger) !important; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .expert-profile-optional :is(#profile-bio,#experience-highlights) { height: auto; min-height: 128px !important; padding: 12px 14px; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-optional-narratives { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-optional-narratives > div { min-width: 0; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-optional-narratives .expert-form-field { margin-bottom: 8px; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-optional-narratives .expert-bio-count { margin: 0 !important; font-size: 12px; }
+@media (max-width: 767px) {
+  .expert-portal .expert-application.ea-profile-first .expert-wizard .registration-optional-narratives { grid-template-columns: minmax(0,1fr); }
+  .expert-portal .expert-application.ea-profile-first .expert-wizard .registration-optional-photo .expert-photo-details { grid-template-columns: minmax(0,1fr); gap: 8px; }
+  .expert-portal .expert-application.ea-profile-first .expert-wizard .registration-optional-photo .expert-photo-actions { grid-column: 1; grid-row: auto; }
+}
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-optional-photo .expert-photo-preview { width: 64px; height: 64px; min-width: 64px; aspect-ratio: 1; border-radius: 50%; overflow: hidden; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-optional-photo .expert-photo-preview > img { display: block; width: 100%; height: 100%; aspect-ratio: 1; object-fit: cover; object-position: center; border: 0; border-radius: 50%; box-shadow: none; }
+.expert-portal .expert-application.ea-profile-first .expert-progress-rail .expert-rail-missing li { color: var(--ui-text-strong); }
+.expert-portal .expert-application.ea-profile-first .expert-progress-rail .expert-rail-missing strong { color: var(--ui-accent-text); font-weight: 600; }
+/* Keep rich-text emphasis inline: each requirement has one icon and one text block. */
+.expert-portal .expert-application .expert-progress-rail { padding: 20px; gap: 20px; border-radius: 16px; }
+.expert-portal .expert-application .expert-rail-head { align-items: center; margin-bottom: 18px; }
+.expert-portal .expert-application .expert-rail-title { font-size: 16px; }
+.expert-portal .expert-application .expert-rail-count { padding: 4px 8px; border-radius: 7px; background: var(--ui-surface-muted); font-size: 12px; }
+.expert-portal .expert-application .expert-rail-steps { gap: 4px; }
+.expert-portal .expert-application .expert-rail-steps button { min-height: 60px; padding: 10px; gap: 10px; border-radius: 10px; }
+.expert-portal .expert-application .expert-rail-steps li[data-state='current'] > button { background: transparent; border: 0; box-shadow: none; }
+.expert-portal .expert-application .expert-rail-steps li[data-state='current'] .expert-rail-bubble { background: var(--ui-accent); border-color: var(--ui-accent); color: var(--ui-on-accent); }
+.expert-portal .expert-application .expert-rail-bubble { box-sizing: border-box; width: 28px; height: 28px; flex: 0 0 28px; }
+.expert-portal .expert-application .expert-rail-steps li:not(:last-child)::after { left: 24px; top: 38px; bottom: -14px; width: 1px; transform: translateX(-50%); background: var(--ui-border); }
+.expert-portal .expert-application .expert-rail-steps li[data-state='done']:not(:last-child)::after { left: 24px; width: 2px; background: var(--ui-accent); }
+.expert-portal .expert-application .expert-rail-step-text { padding-top: 2px; gap: 3px; }
+.expert-portal .expert-application .expert-rail-step-label { line-height: 1.5; font-size: 13px; }
+.expert-portal .expert-application .expert-rail-step-state { font-size: 12px; }
+.expert-portal .expert-application .expert-rail-steps button:focus-visible { outline: none; background: var(--ui-surface-muted); }
+.expert-portal .expert-application .expert-rail-steps button:hover .expert-rail-step-label { text-decoration: none; }
+.expert-portal .expert-application .expert-rail-requirements-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.expert-portal .expert-application .expert-rail-requirements-heading .expert-rail-subtitle { margin: 0; color: var(--ui-text-strong); font-size: 13px; font-weight: 600; }
+.expert-portal .expert-application .expert-rail-missing-count { padding: 2px 7px; border-radius: 6px; background: var(--ui-accent-soft); color: var(--ui-accent-text); font-size: 12px; font-weight: 600; }
+.expert-portal .expert-application .expert-rail-missing { gap: 12px; }
+.expert-portal .expert-application .expert-rail-missing li { display: flex; align-items: flex-start; gap: 9px; text-align: left; }
+.expert-portal .expert-application .expert-rail-missing li::before { display: none; }
+.expert-portal .expert-application .expert-rail-requirement-icon { flex: 0 0 14px; margin-top: 3px; color: var(--ui-text-muted); }
+.expert-portal .expert-application .expert-rail-requirement-text { display: block; min-width: 0; flex: 1; line-height: 1.65; text-align: left; overflow-wrap: anywhere; }
+@media (max-width: 1100px) {
+  .expert-portal .expert-application .expert-rail-steps button { padding: 8px 4px; }
+  .expert-portal .expert-application .expert-rail-steps li::after { display: none; }
+}
+
+/* State motion follows the active step without adding a tinted panel or halo. */
+.expert-portal .expert-application .expert-rail-bubble { transition: color 220ms ease-out, background-color 220ms ease-out, border-color 220ms ease-out; }
+.expert-portal .expert-application .expert-rail-steps li[data-state='current'] .expert-rail-bubble { animation: expert-registration-step-enter 320ms cubic-bezier(.16,1,.3,1); }
+.expert-portal .expert-application .expert-rail-steps li[data-state='current'] .expert-rail-step-text { animation: expert-registration-step-label 260ms ease-out; }
+.expert-portal .expert-application .expert-rail-step-state { display: inline-flex; align-items: center; gap: 6px; }
+.expert-portal .expert-application .expert-rail-steps li[data-state='current'] .expert-rail-step-state::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: expert-registration-step-signal 2s ease-in-out infinite; }
+.expert-portal .expert-application .expert-rail-steps li[data-state='done'] .expert-rail-bubble > svg { animation: expert-registration-step-enter 240ms ease-out; }
+@keyframes expert-registration-step-enter { from { transform: scale(.82); opacity: .55; } to { transform: scale(1); opacity: 1; } }
+@keyframes expert-registration-step-label { from { transform: translateX(4px); opacity: .6; } to { transform: translateX(0); opacity: 1; } }
+@keyframes expert-registration-step-signal { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
+@media (max-width: 1100px) { .expert-portal .expert-application.ea-profile-first .expert-rail-step-state { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .expert-portal .expert-application .expert-rail-steps .expert-rail-bubble,
+  .expert-portal .expert-application .expert-rail-steps .expert-rail-bubble > svg,
+  .expert-portal .expert-application .expert-rail-steps .expert-rail-step-text,
+  .expert-portal .expert-application .expert-rail-steps .expert-rail-step-state::before { animation: none !important; transition: none !important; }
+}
+/* Supporting evidence uses the same Client cards and upload surface as the initial step. */
+.expert-portal .expert-application.ea-documents-step .expert-application-layout { grid-template-columns: minmax(0,1fr) 280px; gap: 24px; }
+.expert-portal .expert-application.ea-documents-step .registration-page-heading { display: flex; align-items: center; gap: 8px; padding-bottom: 24px; }
+.expert-portal .expert-application.ea-documents-step .expert-wizard-heading-title { font-family: var(--font-sans) !important; font-size: 30px !important; font-weight: 600 !important; }
+.expert-portal .expert-application.ea-documents-step .expert-evidence-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 0 0 20px; padding: 18px 20px; border: 1px solid var(--ui-border); border-radius: 16px; background: var(--ui-surface); }
+.expert-portal .expert-application.ea-documents-step .expert-doc-nav-summary { margin: 0; font-size: 14px; color: var(--ui-text-strong); }
+.expert-portal .expert-application.ea-documents-step .expert-doc-nav-progress { flex: 1 1 140px; width: auto; height: 6px; margin: 0; }
+.expert-portal .expert-application.ea-documents-step .expert-pro-tabs-container { display: grid !important; grid-template-columns: minmax(0,1fr) !important; gap: 20px; }
+.expert-portal .expert-application.ea-documents-step .expert-doc-nav { position: static; width: auto; padding: 0; border: 0; background: transparent; }
+.expert-portal .expert-application.ea-documents-step .expert-doc-nav .expert-pro-tab-list { display: grid !important; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; padding: 0; }
+.expert-portal .expert-application.ea-documents-step .expert-doc-nav .expert-pro-tab { display: grid; grid-template-columns: 20px minmax(0,1fr); gap: 6px 8px; min-height: 100px; margin: 0; padding: 14px; border: 1px solid var(--ui-border) !important; border-radius: 12px; background: var(--ui-surface); text-align: left; outline: none !important; box-shadow: none !important; }
+.expert-portal .expert-application.ea-documents-step .expert-doc-nav .expert-pro-tab[aria-selected='true'] { background: var(--ui-accent-soft); }
+.expert-portal .expert-application.ea-documents-step .expert-doc-nav .expert-pro-tab:focus-visible { border-color: var(--ui-text-muted) !important; }
+.expert-portal .expert-application.ea-documents-step .expert-doc-nav-label { font-size: 13px; font-weight: 600; line-height: 1.5; }
+.expert-portal .expert-application.ea-documents-step .expert-doc-nav-count { grid-column: 2; color: var(--ui-text-muted); font-size: 12px; }
+.expert-portal .expert-application.ea-documents-step .expert-evidence-panel { min-width: 0; margin: 0; padding: 24px !important; border: 1px solid var(--ui-border); border-radius: 16px; background: var(--ui-surface); }
+.expert-portal .expert-application.ea-documents-step .expert-pro-section-header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 20px; }
+.expert-portal .expert-application.ea-documents-step .expert-pro-section-title { margin: 0 !important; font-family: inherit !important; font-size: 18px !important; font-weight: 600; }
+.registration-evidence-badge { border-radius: 6px; padding: 3px 8px; font-size: 12px; font-weight: 500; }
+.expert-portal .expert-application.ea-documents-step .expert-file-dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; min-height: 280px; padding: 28px 20px; border: 1px solid transparent; border-radius: 16px; background: var(--ui-accent-soft); text-align: center; }
+.expert-portal .expert-application.ea-documents-step .expert-file-dropzone:is(:hover,:focus-within) { outline: none; border-color: transparent; background: var(--ui-accent-soft); }
+.expert-portal .expert-application.ea-documents-step .expert-file-dropzone[data-dragging='true'] { border-color: var(--ui-accent); }
+.expert-portal .expert-application.ea-documents-step .expert-file-dropzone-icon { order: 1; width: 64px; height: 64px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-surface); }
+.expert-portal .expert-application.ea-documents-step .expert-file-dropzone-text { order: 2; display: block; }
+.expert-portal .expert-application.ea-documents-step .expert-file-dropzone-text > strong { display: block; min-height: 0; padding: 0; background: transparent; color: var(--ui-text-strong); font-size: 17px; }
+.expert-portal .expert-application.ea-documents-step .registration-cv-choose { order: 3; min-height: 48px !important; padding: 12px 20px; text-decoration: none; }
+.expert-portal .expert-application.ea-documents-step .expert-file-dropzone-formats { order: 4; font-size: 13px; color: var(--ui-text-muted); }
+.expert-portal .expert-application.ea-documents-step .expert-file-list { margin: 14px 0 0; }
+.expert-portal .expert-application.ea-documents-step .expert-file-item { padding: 14px; border: 1px solid var(--ui-border); border-radius: 12px; background: var(--ui-surface); }
+.expert-portal .expert-application.ea-documents-step .expert-file-item-name { white-space: normal; overflow-wrap: anywhere; font-weight: 600; }
+.expert-portal .expert-application.ea-documents-step .registration-evidence-link > summary { display: flex; align-items: center; min-height: 44px; padding: 0; color: var(--ui-accent-text); font-size: 13px; text-decoration: none; outline: none !important; }
+.registration-evidence-link .registration-link-chevron { margin-left: auto; transition: transform 260ms ease-out; }
+.registration-evidence-link[open] .registration-link-chevron { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .registration-evidence-link .registration-link-chevron { transition: none; } }
+.expert-portal .expert-application.ea-documents-step .registration-evidence-link > div { padding-top: 12px; }
+.expert-portal .expert-application.ea-documents-step .registration-evidence-link input { min-height: 48px !important; border: 1px solid var(--ui-border-control) !important; border-radius: 10px; background: var(--ui-surface) !important; }
+.expert-portal .expert-application.ea-documents-step .registration-evidence-link input:focus-visible { outline: none !important; box-shadow: none !important; border-color: var(--ui-text-muted) !important; }
+.expert-portal .expert-application.ea-documents-step .expert-evidence-commitment { margin-top: 20px; padding: 20px; border: 1px solid var(--ui-border); border-radius: 16px; background: var(--ui-surface); }
+.expert-portal .expert-application.ea-documents-step .expert-evidence-commitment-heading h3 { margin: 0 !important; font-family: inherit !important; font-size: 16px !important; }
+.expert-portal .expert-application.ea-documents-step .expert-wizard-footer { margin-top: 20px; padding: 20px; border: 1px solid var(--ui-border); border-radius: 16px; background: var(--ui-surface); }
+@media (max-width: 1100px) { .expert-portal .expert-application.ea-documents-step .expert-application-layout { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 640px) {
+  .expert-portal .expert-application.ea-documents-step .expert-doc-nav .expert-pro-tab-list { grid-template-columns: minmax(0,1fr) !important; }
+  .expert-portal .expert-application.ea-documents-step .expert-doc-nav .expert-pro-tab { min-height: 64px; }
+  .expert-portal .expert-application.ea-documents-step .expert-evidence-panel { padding: 20px 16px !important; }
+}
+@media (max-width: 1100px) {
+  .expert-portal .expert-application.ea-documents-step .expert-progress-rail .expert-rail-steps { display: grid !important; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+  .expert-portal .expert-application.ea-documents-step .expert-rail-steps button { gap: 6px; padding: 8px 0; }
+  .expert-portal .expert-application.ea-documents-step .expert-rail-step-label { font-size: 12px; }
+  .expert-portal .expert-application.ea-documents-step .expert-rail-step-state { display: none; }
+}
+
+/* Registration reuses the same status rail as Client case details. */
+.expert-portal .registration-journey { margin: 28px 0; padding: 12px 0 4px; border: 0; background: transparent; box-shadow: none; }
+.expert-portal .registration-journey .rail { margin: 0 !important; padding: 0 !important; list-style: none; }
+.expert-portal .registration-journey .rail-dot { width: 20px; height: 20px; }
+.expert-portal .registration-journey .rail-dot-current { width: 28px; height: 28px; margin-top: -4px; }
+.expert-portal .registration-journey .rail-track { top: 2px; }
+.expert-portal .registration-journey .rail > li > span:last-child { max-width: 24ch; margin-top: 12px; padding: 0 10px; font-size: 14px; line-height: 1.5; text-wrap: balance; }
+.expert-portal .registration-journey-link { color: inherit !important; font-weight: inherit; text-decoration: none !important; }
+.expert-portal .registration-journey-link:hover { color: var(--ui-accent-text) !important; }
+.expert-portal .registration-journey-link:focus-visible { outline: 2px solid var(--ui-text-muted); outline-offset: 5px; border-radius: 3px; }
+.expert-portal .registration-journey li[aria-current='step'] > span:last-child { font-weight: 700; color: var(--ui-text-strong); }
+@media (max-width: 767px) {
+  .expert-portal .registration-journey { margin: 20px 0 24px; padding: 8px 0; }
+  .expert-portal .registration-journey .rail { flex-direction: column; }
+  .expert-portal .registration-journey .rail > li { flex-direction: row; align-items: flex-start; min-height: 56px; width: 100%; text-align: left; }
+  .expert-portal .registration-journey .rail > li:last-child { min-height: 28px; }
+  .expert-portal .registration-journey .rail-dot { flex-shrink: 0; }
+  .expert-portal .registration-journey .rail-dot-current { margin-left: -4px; margin-right: -4px; }
+  .expert-portal .registration-journey .rail-track { top: 24px; bottom: 4px; left: 9px; width: 0; height: auto; margin-top: 0; border-top: 0; border-left: 2px dashed var(--color-border-control); }
+  .expert-portal .registration-journey .rail-track-done { border-left: 3px solid var(--color-track-fill); }
+  .expert-portal .registration-journey .rail > li > span:last-child { max-width: none; margin-top: -2px; padding-left: 20px; text-wrap: pretty; }
+}
+
+/* The wizard fieldset must not inherit the global form-section margin. */
+.expert-portal .expert-application .expert-wizard > form > fieldset { margin: 0 !important; }
+
+/* The in-form steps share Client status dots and stay readable in a narrow rail. */
+.expert-portal .expert-progress-rail .expert-registration-steps { padding: 12px 4px 4px; }
+.expert-portal .expert-registration-steps .rail { flex-direction: column; margin: 0 !important; padding: 0 !important; list-style: none; }
+.expert-portal .expert-registration-steps .rail > li { flex-direction: row; align-items: flex-start; width: 100%; min-height: 60px; text-align: left; }
+.expert-portal .expert-registration-steps .rail > li:last-child { min-height: 40px; }
+.expert-portal .expert-registration-steps .rail-dot { flex-shrink: 0; width: 20px; height: 20px; margin-top: 10px; }
+.expert-portal .expert-registration-steps .rail-dot-current { width: 28px; height: 28px; margin: 6px -4px 0; }
+.expert-portal .expert-registration-steps .rail-track { top: 34px; bottom: -6px; left: 9px; width: 0; height: auto; margin-top: 0; border-top: 0; border-left: 2px dashed var(--color-border-control); }
+.expert-portal .expert-registration-steps .rail-track-done { border-left: 3px solid var(--color-track-fill); }
+.expert-portal .expert-registration-steps .rail > li > span:last-child { flex: 1; min-width: 0; margin: 0; padding: 0 0 0 16px; font-size: 14px; }
+.expert-portal .expert-registration-steps button { display: block; width: 100%; min-height: 40px; padding: 8px 0; border: 0; background: transparent; color: inherit; font: inherit; line-height: 1.5; text-align: left; text-decoration: none !important; cursor: pointer; }
+.expert-portal .expert-registration-steps button:disabled { opacity: 1; cursor: default; }
+.expert-portal .expert-registration-steps button:not(:disabled):hover { color: var(--ui-accent-text); }
+.expert-portal .expert-registration-steps button:focus-visible { outline: 2px solid var(--ui-text-muted); outline-offset: 3px; border-radius: 4px; }
+.expert-portal .expert-registration-steps li[aria-current='step'] > span:last-child { font-weight: 700; color: var(--ui-text-strong); }
+
+/* Missing requirements are actionable rows, not unchecked form controls. */
+.expert-portal .expert-application .expert-rail-missing { gap: 0; }
+.expert-portal .expert-application .expert-rail-missing li + li { border-top: 1px solid var(--ui-border); }
+.expert-portal .expert-application .expert-rail-requirement-action { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 10px 2px; border: 0; border-radius: 6px; background: transparent; color: var(--ui-text-strong); font: inherit; font-size: 13px; text-align: left; cursor: pointer; transition: background-color 160ms; }
+.expert-portal .expert-application .expert-rail-requirement-action:hover { background: var(--ui-surface-muted); }
+.expert-portal .expert-application .expert-rail-requirement-action:focus-visible { outline: 2px solid var(--ui-text-muted); outline-offset: 2px; }
+.expert-portal .expert-application .expert-rail-requirement-text { line-height: 1.5; }
+@media (prefers-reduced-motion: reduce) { .expert-portal .expert-application .expert-rail-requirement-action { transition: none; } }
+
+/* Numbered in-form steps stay static to distinguish them from the overall journey. */
+.expert-portal .expert-registration-steps .rail-dot-numbered { display: grid; place-items: center; width: 26px; height: 26px; margin: 7px -3px 0; border: 1px solid var(--ui-border-control); background: var(--ui-surface); box-shadow: none; color: var(--ui-text-muted); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.expert-portal .expert-registration-steps .rail-dot-numbered.rail-dot-current { border-color: var(--ui-accent); background: var(--ui-accent); color: var(--ui-on-accent); }
+.expert-portal .expert-registration-steps .rail-dot-numbered.rail-dot-done { border-color: var(--ui-accent); background: var(--ui-accent-soft); color: var(--ui-accent-text); }
+
+/* Keep the CV picker focused through its pressed color rather than a surrounding ring. */
+.expert-portal .expert-file-uploader .registration-cv-choose:is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; border-color: transparent !important; }
+
+/* The complete centered upload surface is a pointer target; the picker button remains keyboard accessible. */
+.expert-portal .expert-file-dropzone[data-clickable='true'] { cursor: pointer; transition: background-color 160ms ease; }
+.expert-portal .expert-application.ea-profile-first .expert-wizard .registration-cv-section .expert-file-dropzone[data-clickable='true']:hover { background: color-mix(in srgb, var(--ui-accent-soft) 88%, var(--ui-accent) 12%); }
+@media (prefers-reduced-motion: reduce) { .expert-portal .expert-file-dropzone[data-clickable='true'] { transition: none; } }
+
+/* A single segmented control keeps evidence navigation separate from its content card. */
+.expert-portal .expert-application.ea-documents-step .expert-pro-tabs-container { overflow-anchor: none; gap: 16px; }
+.expert-portal .expert-application.ea-documents-step .expert-doc-nav .expert-pro-tab-list { gap: 4px; padding: 6px; border: 0; border-radius: 14px; background: var(--ui-surface); }
+.expert-portal .expert-application.ea-documents-step .expert-doc-nav .expert-pro-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 68px; padding: 10px 14px; border: 0 !important; border-radius: 10px; outline: none !important; box-shadow: none !important; background: transparent; text-align: center; transition: background-color 160ms ease, color 160ms ease; }
+.expert-portal .expert-application.ea-documents-step .expert-doc-nav .expert-pro-tab:is(:hover,:focus-visible) { border: 0 !important; outline: none !important; box-shadow: none !important; background: var(--ui-surface-muted); }
+.expert-portal .expert-application.ea-documents-step .expert-doc-nav .expert-pro-tab[aria-selected='true'],
+.expert-portal .expert-application.ea-documents-step .expert-doc-nav .expert-pro-tab[aria-selected='true']:is(:hover,:focus-visible) { background: var(--ui-accent-soft); color: var(--ui-accent-text); }
+.expert-portal .expert-application.ea-documents-step .expert-doc-nav-label { max-width: 100%; color: var(--ui-text-strong); font-size: 14px; font-weight: 600; line-height: 1.5; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.expert-portal .expert-application.ea-documents-step .expert-doc-nav .expert-pro-tab[aria-selected='true'] .expert-doc-nav-label { color: var(--ui-accent-text); font-weight: 700; }
+.expert-portal .expert-application.ea-documents-step .expert-doc-nav-count { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 12px; line-height: 1.5; text-align: center; }
+.expert-portal .expert-application.ea-documents-step .expert-pro-tab[data-has-files] .expert-doc-nav-count { color: var(--ui-success); }
+.expert-portal .expert-application.ea-documents-step .expert-evidence-panel { min-height: 440px; }
+@media (prefers-reduced-motion: reduce) { .expert-portal .expert-application.ea-documents-step .expert-doc-nav .expert-pro-tab { transition: none; } }
+
+/* Review guidance uses a clear paper surface instead of blending into the warm page canvas. */
+.expert-portal .expert-review-submit-note { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 20px; padding: 18px 20px; border: 1px solid var(--ui-border); border-radius: 12px; background: var(--ui-surface); color: var(--ui-text-strong); }
+.expert-portal .expert-review-submit-note > svg { flex-shrink: 0; margin-top: 2px; color: var(--ui-accent-text); }
+.expert-portal .expert-review-submit-note > p { flex: 1; min-width: 0; margin: 0; max-width: none; font-size: 14px; line-height: 1.65; color: inherit; text-wrap: pretty; }
+.expert-portal .expert-review-submit-note strong { color: var(--ui-accent-text); font-weight: 600; }
+
+/* A short declaration stays visible; explanatory guidance is available without gating consent by scroll. */
+.expert-commitment-modal dialog { max-width: 760px !important; }
+.expert-commitment-modal .expert-commitment-body { padding: 24px !important; mask-image: none !important; animation: none !important; }
+.expert-commitment-modal .expert-commitment-body h2 { font-family: var(--font-sans); font-size: 23px !important; line-height: 1.35; }
+.expert-commitment-statement { margin: 20px 0 !important; max-width: none; color: var(--ui-text-strong); font-size: 14px; line-height: 1.7; white-space: pre-wrap; }
+.expert-commitment-overview { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; padding: 18px 0; border-top: 1px solid var(--ui-border); border-bottom: 1px solid var(--ui-border); }
+.expert-commitment-overview > div { display: grid; grid-template-columns: 20px minmax(0,1fr); column-gap: 8px; row-gap: 6px; }
+.expert-commitment-overview svg { color: var(--ui-accent-text); }
+.expert-commitment-overview strong { font-size: 14px; color: var(--ui-text-strong); }
+.expert-commitment-overview p { grid-column: 2; margin: 0; color: var(--ui-text-muted); font-size: 13px; line-height: 1.6; }
+.expert-commitment-full { margin-top: 16px; }
+.expert-commitment-full > summary { display: flex; align-items: center; justify-content: space-between; min-height: 40px; cursor: pointer; color: var(--ui-accent-text); font-size: 13px; font-weight: 600; list-style: none; }
+.expert-commitment-full > summary::-webkit-details-marker { display: none; }
+.expert-commitment-full[open] > summary svg { transform: rotate(180deg); }
+.expert-commitment-full .expert-commitment-details { margin-top: 16px; gap: 20px; }
+.expert-commitment-modal .expert-commitment-details h3 { font-size: 14px !important; }
+.expert-commitment-modal .expert-commitment-details li { font-size: 13px; line-height: 1.6; }
+/* Review sections expose their own edit action and hide empty optional document groups. */
+.expert-portal .expert-pro-review .expert-registration-summary { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.expert-portal .expert-pro-review .expert-registration-summary .expert-pro-section { margin: 0; padding: 20px !important; border: 1px solid var(--ui-border) !important; border-radius: 14px; background: var(--ui-surface); }
+.expert-portal .expert-pro-review .expert-pro-section-header { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+.expert-portal .expert-pro-review .expert-pro-section-title { margin: 0 !important; font-size: 16px !important; }
+.expert-portal .expert-pro-review .expert-summary-edit { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px !important; margin-left: auto; padding: 7px 12px; border: 0; border-radius: 8px; background: var(--ui-surface-muted); color: var(--ui-text-strong); font-size: 13px !important; font-weight: 600; text-decoration: none !important; }
+.expert-portal .expert-pro-review .expert-summary-edit:hover { background: var(--ui-accent-soft); color: var(--ui-accent-text); }
+.expert-portal .expert-pro-review .expert-summary-edit[aria-expanded='true'] { background: var(--ui-accent); color: var(--ui-on-accent); }
+.expert-portal .expert-pro-review .expert-review-detail { grid-template-columns: minmax(0,1fr); gap: 4px; padding: 9px 0; }
+.expert-portal .expert-pro-review .expert-review-detail dd { font-size: 14px; }
+.expert-portal .expert-pro-review .expert-summary-personal .expert-review-detail:first-child dd,
+.expert-portal .expert-pro-review .expert-summary-experience .expert-review-detail:first-child dd { font-weight: 700; color: var(--ui-text-strong); }
+.expert-portal .expert-pro-review .expert-review-tags { gap: 5px; }
+.expert-portal .expert-pro-review .expert-review-tags > span { padding: 3px 7px; border: 0; border-radius: 5px; background: var(--ui-surface-muted); }
+.expert-portal .expert-pro-review .expert-summary-documents { display: block; grid-column: 1 / -1; }
+.expert-portal .expert-pro-review .expert-doc-group-head { display: flex; align-items: center; gap: 10px; }
+.expert-portal .expert-pro-review .expert-doc-group-head h4 { flex: 1; margin: 0; font-size: 14px; }
+.expert-portal .expert-pro-review .expert-doc-group-head .expert-summary-edit { margin-left: 0; flex-shrink: 0; }
+.expert-portal .expert-pro-review .expert-doc-row { padding: 10px 0; }
+
+/* Each document group keeps its label, count and edit action above the files. */
+.expert-portal .expert-pro-review .expert-summary-documents .expert-doc-list { border-top: 0; }
+.expert-portal .expert-pro-review .expert-summary-documents .expert-doc-group { display: block; padding: 14px 0; border-bottom: 0; }
+.expert-portal .expert-pro-review .expert-summary-documents .expert-doc-group + .expert-doc-group { border-top: 1px solid var(--ui-border); }
+.expert-portal .expert-pro-review .expert-summary-documents .expert-doc-group-head { align-items: center; justify-content: flex-start; flex-wrap: nowrap; gap: 10px; padding: 0 0 8px; }
+.expert-portal .expert-pro-review .expert-summary-documents .expert-doc-group-head h4 { flex: 0 1 auto; font-size: 14px !important; line-height: 1.5; }
+.expert-portal .expert-pro-review .expert-summary-documents .expert-doc-group-head > span:not(.expert-doc-commitment) { padding: 2px 7px; border-radius: 5px; background: var(--ui-surface-muted); }
+.expert-portal .expert-pro-review .expert-summary-documents .expert-doc-group-head .expert-summary-edit { min-width: 72px; min-height: 34px !important; margin-left: auto; padding: 6px 10px; background: transparent; color: var(--ui-accent-text); }
+.expert-portal .expert-pro-review .expert-summary-documents .expert-doc-group-head .expert-summary-edit:hover { background: var(--ui-accent-soft); }
+.expert-portal .expert-pro-review .expert-summary-documents .expert-doc-group ul { min-width: 0; margin: 0; padding: 0; }
+.expert-portal .expert-pro-review .expert-summary-documents .expert-doc-row { min-height: 54px; gap: 10px; padding: 8px; background: transparent; border-radius: 8px; transition: background-color 160ms ease; }
+.expert-portal .expert-pro-review .expert-summary-documents .expert-doc-row:has(.expert-doc-preview:not(:disabled)):hover { background: var(--ui-surface-muted); }
+.expert-portal .expert-pro-review .expert-summary-documents .expert-doc-info { gap: 2px; }
+.expert-portal .expert-pro-review .expert-summary-documents .expert-doc-row + .expert-doc-row { margin-top: 4px; }
+.expert-portal .expert-pro-review .expert-summary-documents .expert-doc-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
+.expert-portal .expert-pro-review .expert-summary-documents .expert-doc-icon { width: 34px; height: 38px; background: var(--ui-accent-soft); color: var(--ui-accent-text); }
+.expert-portal .expert-pro-review .expert-summary-documents .expert-doc-open { justify-content: center; min-width: 72px; min-height: 34px; padding: 6px 10px; border: 0; background: transparent; font-size: 13px; font-weight: 600; text-decoration: none; }
+.expert-portal .expert-pro-review .expert-summary-documents .expert-doc-open:hover:not(:disabled) { background: var(--ui-accent-soft); }
+.expert-portal .expert-pro-review .expert-summary-documents .expert-doc-consent { display: block; padding-bottom: 0; }
+.expert-portal .expert-pro-review .expert-summary-documents .expert-doc-consent .expert-doc-group-head { flex-wrap: nowrap; }
+.expert-portal .expert-pro-review .expert-summary-documents .expert-doc-consent h4 { flex: 1; }
+.expert-summary-documents .expert-doc-preview { display: block; align-self: flex-start; max-width: 100%; padding: 0; border: 0; border-radius: 3px; background: transparent; text-align: left; cursor: pointer; text-decoration: none; transition: color 160ms ease; }
+.expert-summary-documents .expert-doc-preview:hover:not(:disabled) { color: var(--ui-accent-text); }
+.expert-summary-documents .expert-doc-preview:focus-visible { outline: 2px solid var(--ui-border-control); outline-offset: 4px; }
+.expert-summary-documents .expert-doc-preview:disabled { cursor: default; opacity: .6; }
+.expert-portal .expert-pro-review .expert-summary-documents .expert-doc-preview { min-height: 0 !important; height: auto; margin: 0 !important; padding: 0 !important; font-size: 14px; font-weight: 600; line-height: 1.45; box-shadow: none; }
+.expert-portal .expert-pro-review .expert-summary-documents .expert-doc-meta { margin: 0 !important; font-size: 12px; line-height: 1.4; }
+.expert-portal .expert-application .registration-page-heading { display: flex; align-items: center; justify-content: flex-start; gap: 8px; }
+.expert-portal .expert-application .registration-page-heading > .expert-wizard-heading { flex: 0 1 auto; width: auto; margin: 0; }
+.expert-portal .expert-application .expert-review-toolbar { justify-content: flex-start; gap: 8px; }
+.expert-portal .expert-application .expert-review-toolbar > h2 { margin: 0 !important; padding: 0; }
+.expert-portal .expert-application .expert-registration-title-help { margin: 0; align-self: center; }
+.expert-portal .expert-application .expert-registration-title-help > summary { width: 28px; height: 28px; min-height: 0; margin: 0 !important; color: var(--ui-text-muted) !important; background: transparent !important; border-color: transparent !important; }
+.expert-portal .expert-application .expert-registration-title-help[open] > summary,
+.expert-portal .expert-application .expert-registration-title-help > summary:hover { color: var(--ui-accent-text) !important; background: transparent !important; }
+
+/* One title row owns alignment across the three wizard steps, above legacy heading rules. */
+.expert-portal .expert-application .expert-registration-title-row { display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: flex-start !important; gap: 8px !important; }
+.expert-portal .expert-application .expert-registration-title-row > .expert-wizard-heading { flex: 0 1 auto; width: auto; margin: 0 !important; padding: 0 !important; }
+.expert-portal .expert-application .expert-registration-title-row > :is(h1,h2),
+.expert-portal .expert-application .expert-registration-title-row > .expert-wizard-heading > :is(h1,h2) { margin: 0 !important; padding: 0 !important; }
+.expert-portal .expert-application .expert-registration-title-row > .expert-registration-title-help { flex: 0 0 28px; width: 28px; height: 28px; margin: 0 !important; padding: 0 !important; align-self: center !important; }
+.expert-portal .expert-application .expert-registration-title-row > .expert-registration-title-help > summary { display: flex !important; align-items: center; justify-content: center; width: 28px !important; height: 28px !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; }
+
+/* Submitted applications prioritize the waiting state and keep the dossier secondary. */
+.expert-portal .expert-status-layout .is-awaiting-review { padding: 26px !important; }
+.expert-portal .expert-status-layout .is-awaiting-review > h2 { margin: 0 0 12px !important; font-size: 23px !important; line-height: 1.35; }
+.expert-portal .expert-status-layout .is-awaiting-review > p { margin: 0 !important; font-size: 14px; line-height: 1.7; color: var(--ui-text-muted); }
+.expert-portal .expert-status-layout .is-awaiting-review > dl { display: inline-flex; align-items: center; gap: 12px; margin: 20px 0 0; padding: 10px 14px; border-radius: 8px; background: var(--ui-surface-muted); }
+.expert-portal .expert-status-layout .is-awaiting-review > dl dd { margin: 0 !important; }
+.expert-portal .expert-status-layout .is-awaiting-review .expert-status-activity { margin-top: 22px; border-top: 1px solid var(--ui-border); padding-top: 10px; }
+.expert-portal .expert-status-layout .is-awaiting-review .expert-status-activity > summary { color: var(--ui-text-muted); }
+.expert-portal .expert-status-profile { padding: 24px !important; }
+.expert-portal .expert-status-profile-heading h3 { font-size: 16px !important; }
+.expert-portal .expert-status-applicant { padding: 18px 0; }
+.expert-portal .expert-status-facts > div { padding: 12px 0; border-bottom: 0; }
+.expert-portal .expert-status-dossier.expert-pro-review { padding: 0 24px 0 !important; border: 1px solid var(--ui-border) !important; border-radius: 14px; background: var(--ui-surface); }
+.expert-portal .expert-application .expert-status-dossier.expert-pro-review > summary { display: flex !important; align-items: center; min-height: 64px; margin: 0 !important; padding: 16px 0 !important; border: 0 !important; border-radius: 0; font-size: 16px !important; background: transparent !important; box-shadow: none !important; list-style: none; }
+.expert-portal .expert-application .expert-status-dossier.expert-pro-review > summary:is(:hover,:focus,:focus-visible) { background: transparent !important; }
+.expert-portal .expert-application .expert-status-dossier.expert-pro-review > summary > svg { flex-shrink: 0; color: var(--ui-text-muted); }
+.expert-portal .expert-status-dossier.expert-pro-review .expert-registration-summary { padding-bottom: 24px; }
+.expert-portal .expert-status-dossier.expert-pro-review .expert-registration-summary .expert-pro-section { padding: 18px !important; }

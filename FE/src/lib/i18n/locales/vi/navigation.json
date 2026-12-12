@@ -1,4 +1,5 @@
 {
+  "expertRegistration": "Đăng ký chuyên gia",
   "expertWork": "Công việc",
   "expertReadiness": "Hồ sơ và năng lực",
   "expertServiceOperations": "Vận hành dịch vụ",
@@ -63,7 +64,7 @@
   "expertQualifications": "Đánh giá năng lực",
   "lockedUntilApproved": "Mở sau khi hồ sơ được duyệt",
   "myServices": "Dịch vụ của tôi",
-  "availability": "Nhận việc",
+  "availability": "Nhận hồ sơ & sức chứa",
   "income": "Thu nhập",
   "publicProfile": "Hồ sơ công khai",
   "clientCases": "Hồ sơ khách",
@@ -102,5 +103,10 @@
   "accountGroup": "Tài khoản",
   "draftingGroup": "Soạn thảo",
   "reviewGroup": "Thẩm định",
-  "backToClient": "Về trang khách hàng"
+  "backToClient": "Về trang khách hàng",
+  "expertProfileGroup": "Hồ sơ chuyên gia",
+  "expertSetupGroup": "Thiết lập hoạt động",
+  "expertCompetency": "Năng lực chuyên môn",
+  "expertPricing": "Phí & thời gian bàn giao",
+  "expertAvailability": "Nhận hồ sơ & sức chứa"
 }

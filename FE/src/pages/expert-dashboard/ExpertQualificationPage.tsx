@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
+import { RegistrationJourney } from '@/features/expert-registration/components/RegistrationJourney'
+import { registrationPhase } from '@/features/expert-registration/constants'
 import { useTranslation } from 'react-i18next'
 import { FileText, Link2, RefreshCw, Check, Clock3, CalendarDays, Eye, LockKeyhole } from 'lucide-react'
 import { ApiError } from '@/lib/api-client'
@@ -16,6 +18,8 @@ import {
   useQualification,
   type QualificationFile,
 } from '@/features/expert-qualifications'
+
+import { applicantQualificationHistory, isQualificationUnderReview, supplementBlocker } from '@/features/expert-qualifications/constants'
 
 type CompetencyCode = (typeof COMPETENCY_CODES)[number]
 const isCompetencyCode = (code: string): code is CompetencyCode =>
@@ -48,9 +52,12 @@ const isActionError = (code?: string): code is ActionError =>
 /** One competency assessment: evidence by competency while preparing or supplementing, results and history */
 export default function ExpertQualificationPage() {
   const { t } = useTranslation('expert')
+  const { t: registrationT } = useTranslation('expertRegistration')
   const display = useExpertPresentation()
   const { id = '' } = useParams()
   const q = useQualification(id)
+  const supplementLock = useRef(false)
+  const [editorState, setEditorState] = useState({ dirty: false, pending: false })
   const [note, setNote] = useState('')
   const [preparationStarted, setPreparationStarted] = useState(false)
   const [message, setMessage] = useState<{
@@ -116,6 +123,8 @@ export default function ExpertQualificationPage() {
       .map((s) => competencyName(s.code))
       .join(', ')
   const supplement = () => {
+    if (supplementLock.current || supplementBlocker(data, note, editorState.dirty, busy || editorState.pending)) return
+    supplementLock.current = true
     setMessage(null)
     q.supplement.mutate(note, {
       onSuccess: () => {
@@ -123,15 +132,18 @@ export default function ExpertQualificationPage() {
         setMessage({ tone: 'ok', text: t('qualifications.supplemented') })
       },
       onError: fail,
+      onSettled: () => { supplementLock.current = false },
     })
   }
   const issues = data.competencies.filter((c) => c.result !== 'PASS')
   const needsInfo = data.status === 'NEED_MORE_INFORMATION'
   const preparing = data.status === 'PREPARING'
   // Gate 2 and final approval read as one review to the expert; evidence is locked meanwhile (D4, D5)
-  const underReview =
-    data.status === 'COMPETENCY_REVIEW' || data.status === 'PENDING_FINAL_APPROVAL'
+  const underReview = isQualificationUnderReview(data.status)
   const busy = q.upload.isPending || q.remove.isPending || q.supplement.isPending || q.addLink.isPending || q.tie.isPending || q.describe.isPending || q.submit.isPending
+
+  const blocker = supplementBlocker(data, note, editorState.dirty, busy || editorState.pending)
+  const history = applicantQualificationHistory(data)
 
   const preparationStep = data.canSubmit ? 2 : preparationStarted || data.evidence.some((file) => file.code === 'COMPETENCY') ? 1 : 0
   const goToPreparationStep = (index: number) => {
@@ -145,7 +157,7 @@ export default function ExpertQualificationPage() {
     <div className="eq-page mx-auto max-w-[1360px] [&_h1]:font-sans [&_h1]:text-[30px]! max-sm:[&_h1]:text-[27px]! [&_h2]:font-sans [&_h2]:text-[17px]! [&_h3]:font-sans">
       <PageHeader
         className="mb-6"
-        title={t('qualifications.titleSingle')}
+        title={registrationT('journey.title')}
         help={data.serviceName}
         badge={
           <span className={`inline-flex rounded-md px-2.5 py-1.5 text-xs font-semibold ${data.status === 'APPROVED_FOR_SERVICE' ? 'bg-success-soft text-success' : data.status === 'FAIL' || data.status === 'SUSPENDED' ? 'bg-danger-soft text-danger' : 'bg-warning-soft text-warning'}`}>
@@ -154,6 +166,9 @@ export default function ExpertQualificationPage() {
         }
         actions={<button type="button" onClick={() => void q.refetch()} disabled={q.isFetching || busy} aria-busy={q.isFetching} className="btn btn-primary min-w-[144px]"><RefreshCw size={16} aria-hidden="true" className={q.isFetching ? 'ep-spin' : ''} />{t(q.isFetching ? 'refreshingOverview' : 'refresh')}</button>}
       />
+
+      <RegistrationJourney phase={registrationPhase('ELIGIBLE', data.status)} qualificationId={data.id} attention={data.status === 'NEED_MORE_INFORMATION' ? 'supplement' : data.status === 'FAIL' ? 'failed' : data.status === 'SUSPENDED' ? 'suspended' : undefined} />
+      <div className="mb-4"><Link to="/expert/application" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-text hover:underline">{registrationT('journey.overview')}</Link></div>
 
       {message && (
         <p
@@ -179,7 +194,7 @@ export default function ExpertQualificationPage() {
 
       {!preparing && <section className="mt-6 rounded-xl border border-border-subtle bg-paper p-5 sm:p-6">
         <div className="flex items-center gap-2">
-          <h2 className="font-semibold text-fg-strong">{t('qualifications.statusTitle')}</h2>
+          <h2 className="font-semibold text-fg-strong">{display.qualification(data.status)}</h2>
           <HelpTip label={t('qualifications.statusTitle')}>{data.awaitsNewEvidence ? t('qualifications.newEvidenceRequired') : t(`qualifications.statusHelp.${data.status}`)}</HelpTip>
         </div>
         <dl className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -194,12 +209,12 @@ export default function ExpertQualificationPage() {
             })}
           </p>
         )}
-        {data.decisionNote && (
+        {!underReview && data.decisionNote && (
           <p className="mt-2 text-sm whitespace-pre-line">
             {data.decisionNote}
           </p>
         )}
-        {data.competencies.length > 0 && (
+        {!underReview && data.competencies.length > 0 && (
           <ul className="mt-4 divide-y divide-[var(--ep-line)] text-sm">
             {(needsInfo ? issues : data.competencies).map((c) => (
               <li key={c.code} className="py-2.5">
@@ -233,7 +248,9 @@ export default function ExpertQualificationPage() {
 
       {preparing || needsInfo ? (
         <CompetencyEvidenceStep
+          key={data.id}
           data={data}
+          onReadinessChange={setEditorState}
           onCompetencySelected={() => setPreparationStarted(true)}
           upload={q.upload}
           tie={q.tie}
@@ -326,10 +343,11 @@ export default function ExpertQualificationPage() {
               {t('qualifications.errors.EMAIL_NOT_VERIFIED')}
             </p>
           )}
+          {blocker && <p role="status" className="mt-3 text-sm text-fg-muted">{t(`gate2Ux.blockers.${blocker}`)}</p>}
           <div className="mt-4 flex justify-end">
             <Button
               className="min-h-11"
-              disabled={busy || !data.canSupplement}
+              disabled={!!blocker}
               onClick={supplement}
             >
               {t('qualifications.supplementSubmit')}
@@ -338,13 +356,13 @@ export default function ExpertQualificationPage() {
         </section>
       )}
 
-      {data.history.length > 0 && (
-      <section className="mt-6 rounded-xl border border-border-subtle bg-paper p-5 sm:p-6">
-        <h2 className="font-semibold text-[var(--ep-ink)]">
+      {history.length > 0 && (
+      <details className="motion-details mt-6 rounded-xl border border-border-subtle bg-paper p-5 sm:p-6">
+        <summary className="cursor-pointer font-semibold text-fg-strong">
           {t('qualifications.historyTitle')}
-        </h2>
+        </summary>
         <ol className="mt-4 divide-y divide-border-subtle text-sm">
-          {[...data.history].reverse().map((h, i) => (
+          {[...history].reverse().map((h, i) => (
             <li key={`${h.at}-${h.toStatus}-${i}`} className="grid items-start gap-x-6 gap-y-2 py-3 first:pt-0 last:pb-0 sm:grid-cols-[180px_minmax(0,1fr)]">
               <time dateTime={h.at} className="inline-flex items-center gap-2 py-1 text-fg-muted tabular-nums whitespace-nowrap">
                 <span>{display.timestamp(h.at, 'Asia/Ho_Chi_Minh', { day: '2-digit', month: '2-digit', year: 'numeric' })}</span>
@@ -360,7 +378,7 @@ export default function ExpertQualificationPage() {
             </li>
           ))}
         </ol>
-      </section>
+      </details>
       )}
     </div>
   )

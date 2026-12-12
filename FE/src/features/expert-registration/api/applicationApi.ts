@@ -123,7 +123,7 @@ export const evidenceCode = (criterion: string) =>
 export const criterionOf = (code: string): string | undefined =>
   CRITERION_BY_CODE[code]
 
-/** Màn trạng thái của ứng viên dùng các giai đoạn (Stage) chi tiết hơn trạng thái BE */
+/** Applicant-facing phases; screening runs are internal and never block eligibility review. */
 export function stageOf(status: ApplicationStatus): Stage {
   switch (status) {
     case 'NEED_MORE_INFORMATION':
@@ -138,9 +138,9 @@ export function stageOf(status: ApplicationStatus): Stage {
       return 'approved'
     case 'REJECTED':
       return 'failed'
-    // Only when AI screening exists; until then a submitted application goes straight to Gate 1
+    // Older responses may contain this status; applicants still see eligibility review.
     case 'AI_SCREENING':
-      return 'screening'
+      return 'eligibility'
     default:
       return 'eligibility'
   }

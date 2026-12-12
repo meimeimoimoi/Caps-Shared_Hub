@@ -5,6 +5,14 @@ import { BrandLogo } from '@/components/ui/display/brand-logo'
 import brandMark from '@/assets/logo-icon.svg'
 import { useTranslation } from 'react-i18next'
 
+export interface SidebarChild {
+  id: string
+  to: string
+  label: string
+  active?: boolean
+  badge?: ReactNode
+}
+
 export interface SidebarItem {
   id: string
   to?: string
@@ -12,6 +20,8 @@ export interface SidebarItem {
   icon: ReactNode
   active?: boolean
   badge?: ReactNode
+  /** Always-visible text navigation below the parent when expanded. */
+  children?: SidebarChild[]
   /** Locked item (no `to`): shows a lock and explains when it opens */
   lockedHint?: string
   /** 'soon': not connected yet; the item sits in its own "soon" group, so it shows no lock */
@@ -112,6 +122,8 @@ export function AppSidebar({
               </div>
             )}
             {group.items.map((item) => {
+              const childActive = item.children?.some((child) => child.active)
+              const active = item.active || (collapsed && childActive)
               const content = (
                 <>
                   <span
@@ -145,20 +157,20 @@ export function AppSidebar({
                         className="bg-indicator absolute top-2 right-2 size-2 rounded-full"
                       />
                     ) : (
-                      <span className={`absolute top-1/2 right-3.5 inline-flex h-5 min-w-6 -translate-y-1/2 items-center justify-center px-1.5 font-sans text-[11px] leading-none font-medium tabular-nums ${badgeVariant === 'muted' ? 'bg-indicator rounded-md text-[var(--ui-on-accent)]' : 'bg-indicator rounded-full text-[var(--ui-on-accent)]'}`}>
+                      <span className={`absolute top-1/2 right-3.5 inline-flex h-5 min-w-6 -translate-y-1/2 items-center justify-center px-1.5 font-sans text-[11px] leading-none font-medium tabular-nums ${item.children?.length && !active ? 'rounded-md bg-white/10 text-[var(--ui-sidebar-text)]' : badgeVariant === 'muted' ? 'bg-indicator rounded-md text-[var(--ui-on-accent)]' : 'bg-indicator rounded-full text-[var(--ui-on-accent)]'}`}>
                         {item.badge}
                       </span>
                     ))}
                 </>
               )
-              const className = `relative flex min-h-11 items-center gap-3 overflow-hidden rounded-[10px] py-3 text-sm whitespace-nowrap transition-[color,background-color,padding] duration-[var(--motion-exit)] ease-[var(--motion-ease-enter)] focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white/45 ${collapsed ? 'pr-2 pl-[18px]' : 'px-3.5'} ${item.active ? 'bg-white/10 font-semibold !text-white before:absolute before:inset-y-3 before:left-0 before:w-[3px] before:rounded-r before:bg-[var(--ui-indicator)]' : 'font-medium !text-[var(--ui-sidebar-text)]'} ${item.to ? 'hover:bg-white/10 hover:!text-white' : 'w-full cursor-not-allowed text-left opacity-55'}`
-              return item.to ? (
+              const className = `relative flex min-h-11 items-center gap-3 overflow-hidden rounded-[10px] py-3 text-sm whitespace-nowrap transition-[color,background-color,padding] duration-[var(--motion-exit)] ease-[var(--motion-ease-enter)] focus-visible:!outline-2 focus-visible:!outline-offset-[-2px] focus-visible:!outline-white/45 ${collapsed ? 'pr-2 pl-[18px]' : 'px-3.5'} ${active ? 'bg-white/10 font-semibold !text-white before:absolute before:inset-y-3 before:left-0 before:w-[3px] before:rounded-r before:bg-[var(--ui-indicator)]' : childActive ? 'font-semibold !text-white' : 'font-medium !text-[var(--ui-sidebar-text)]'} ${item.to ? 'hover:bg-white/10 hover:!text-white' : 'w-full cursor-not-allowed text-left opacity-55'}`
+              const itemElement = item.to ? (
                 <Link
                   key={item.id}
                   to={item.to}
                   onClick={onNavigate}
                   title={item.lockedHint ? `${item.label} · ${item.lockedHint}` : item.label}
-                  aria-current={item.active ? 'page' : undefined}
+                  aria-current={active ? 'page' : undefined}
                   className={className}
                 >
                   {content}
@@ -173,6 +185,27 @@ export function AppSidebar({
                 >
                   {content}
                 </button>
+              )
+              if (!item.children?.length) return itemElement
+              return (
+                <div key={item.id}>
+                  {itemElement}
+                  {!collapsed && (
+                    <ul aria-label={item.label} className="mt-1.5 mb-3 ml-5 space-y-0.5 border-l border-white/15 pl-3">
+                      {item.children.map((child) => (
+                        <li key={child.id}>
+                          <Link to={child.to} onClick={onNavigate} title={child.label}
+                            aria-current={child.active ? 'page' : undefined}
+                            className={`flex min-h-11 items-center gap-2 rounded-lg px-2.5 py-2 text-sm leading-5 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/45 ${child.active ? 'bg-white/10 font-semibold text-white' : 'text-[var(--ui-sidebar-text)]'}`}
+                          >
+                            <span className="min-w-0 flex-1 whitespace-normal">{child.label}</span>
+                            {child.badge != null && <span className={`inline-flex h-5 min-w-6 shrink-0 items-center justify-center rounded-md px-1.5 text-[11px] font-medium tabular-nums ${child.active ? 'bg-indicator text-[var(--ui-on-accent)]' : 'bg-white/10 text-[var(--ui-sidebar-text)]'}`}>{child.badge}</span>}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               )
             })}
           </div>

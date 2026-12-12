@@ -2,24 +2,18 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '@/lib/api-client'
 import { useFormatters } from '@/hooks/useFormatters'
-import { criterionKey, labels } from '../constants'
+import { eligibilityCriterionKey, labels } from '../constants'
 import type { Stage } from '../types'
 import type { RegistrationMessage } from '../types/messages'
 import {
   applicationApi,
-  criterionOf,
   stageOf,
   SUPPLEMENT_CODE,
   type ApplicationStatus,
   type ExpertApplication,
 } from '../api/applicationApi'
 
-/** i18n key of a Gate 1 criterion label (EV-01…EV-06) */
-export function eligibilityCriterionKey(code: string) {
-  return code === 'EV-06'
-    ? 'criteria.experience'
-    : criterionKey(criterionOf(code) ?? '')
-}
+export { eligibilityCriterionKey } from '../constants'
 
 /** Maps API errors to the shared i18n messages of the expert registration page */
 export function messageFor(e: unknown): RegistrationMessage {
@@ -46,6 +40,8 @@ export function messageFor(e: unknown): RegistrationMessage {
         return { key: 'messages.materialChange' }
       case 'ALREADY_ELIGIBLE':
         return { key: 'messages.alreadyEligible' }
+      case 'REAPPLY_TOO_EARLY':
+        return { key: 'gate1.reapplyTooEarly' }
       case 'EVIDENCE_INVALID_TYPE':
       case 'EVIDENCE_TOO_LARGE':
         return { key: 'validation.file' }
@@ -63,7 +59,7 @@ export function messageFor(e: unknown): RegistrationMessage {
 const STATUS_LABEL: Record<ApplicationStatus, Stage> = {
   DRAFT: 'screening',
   SUBMITTED: 'eligibility',
-  AI_SCREENING: 'screening',
+  AI_SCREENING: 'eligibility',
   NEED_MORE_INFORMATION: 'additional',
   NOT_ELIGIBLE: 'ineligible',
   ELIGIBLE: 'eligible',
@@ -83,7 +79,6 @@ export function useApplicationLifecycle({
 }: UseApplicationLifecycleProps) {
   const { t } = useTranslation('expertRegistration')
   const format = useFormatters()
-  // Chỉ dùng ở chế độ demo khi dev: xem thử giao diện các giai đoạn, không đổi dữ liệu thật
 
   const [supplement, setSupplement] = useState(false)
   const [supplementFile, setSupplementFile] = useState<File | null>(null)
@@ -105,7 +100,7 @@ export function useApplicationLifecycle({
   const stage: Stage = application ? stageOf(application.status) : 'screening'
 
   const history = (application?.history ?? [])
-    .filter((h) => h.fromStatus != null)
+    .filter((h) => h.fromStatus != null && h.toStatus !== 'AI_SCREENING')
     .map((h) => {
       const when = format.timestamp(h.at, 'Asia/Ho_Chi_Minh')
       const label = t(labels[STATUS_LABEL[h.toStatus]])

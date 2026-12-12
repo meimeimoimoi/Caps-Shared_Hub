@@ -1,6 +1,146 @@
 {
-  "portal": { "applicationDocuments": "Application documents", "title": "Expert application", "refresh": "Refresh", "refreshing": "Refreshing…" },
+  "gate1": {
+    "refreshFailed": "Could not refresh the latest status. Previously loaded data is retained; select Refresh to retry.",
+    "submittedAt": "Latest submission",
+    "decidedAt": "Decision on {{date}}",
+    "reviewerNote": "Reviewer’s note",
+    "completed": "View requirements already met",
+    "met": "Met",
+    "notApplicable": "Not required for the applicable scope",
+    "noNote": "No detailed note has been provided. Refresh to check for updates.",
+    "reapplyFrom": "Earliest reapplication: {{date}}",
+    "preparingDraft": "Preparing your application…",
+    "draftCreated": "A reapplication draft is ready. Update the details and evidence for the unmet requirements before submitting.",
+    "reapplyTooEarly": "You cannot reapply yet. Refresh to check the date recorded by the system.",
+    "waiting": {
+      "title": "Waiting for eligibility review",
+      "badge": "Eligibility review pending",
+      "next": "Please wait for review. We will notify you of the result or any request for more information."
+    },
+    "supplement": {
+      "title": "Complete the requested requirements",
+      "badge": "More information needed",
+      "next": "Complete the reviewer’s requests below, then resubmit the same application. Your existing details and uploaded files are retained.",
+      "action": "Supplement application",
+      "unavailable": "You cannot supplement the application right now. Refresh to update your available actions."
+    },
+    "failed": {
+      "title": "Eligibility requirements not met",
+      "badge": "Eligibility not met",
+      "next": "Review the unmet requirements and prepare updated details or evidence before reapplying.",
+      "canReapply": "You can start a reapplication. Update every unmet requirement; the previous application is retained for reference.",
+      "wait": "You cannot reapply yet. You can prepare updated details or new evidence for the unmet requirements while waiting.",
+      "action": "Prepare a reapplication"
+    },
+    "passed": {
+      "title": "Eligibility requirements met",
+      "badge": "Eligibility met",
+      "next": "Continue preparing evidence for competency review. Meeting eligibility requirements does not yet allow you to receive client cases.",
+      "action": "Continue preparing evidence"
+    }
+  },
+  "wizard": {
+    "confirmTitle": "Submit application for review?",
+    "confirmBody": "After submission, you can only edit or add information when the reviewer requests it.",
+    "keepEditing": "Continue editing",
+    "unsaved": "Unsaved changes…",
+    "uploadPending": "Files are uploading. Please wait before changing steps or submitting.",
+    "missingRequired": "Required information is still missing. Check the marked items.",
+    "submitted": "Application submitted. You can track the review on this page.",
+    "beforeSubmit": "Submit your application for eligibility review. After submission, you can edit or supplement it only when the reviewer requests it.",
+    "draftHelp": "Saving a draft keeps your entered details; files are saved as soon as their uploads succeed. You can continue later without submitting for review. Confirm the declarations again in a new session. Wait for the saved status before closing the page.",
+    "beforeSubmitEmphasis": "After submission, you can <strong>edit or add information only when the reviewer requests it</strong>."
+  },
+  "journey": {
+    "title": "Expert registration",
+    "progress": "Expert registration progress",
+    "overview": "Registration overview",
+    "help": "Complete your application → eligibility review → competency review → set up case intake.",
+    "steps": {
+      "application": "Complete application",
+      "eligibility": "Eligibility review",
+      "evidence": "Prepare competency evidence",
+      "review": "Competency review",
+      "setup": "Set up case intake"
+    },
+    "attention": {
+      "supplement": "More information needed",
+      "failed": "Requirements not met",
+      "suspended": "Suspended"
+    }
+  },
+  "approvedSetup": {
+    "loading": "Checking the remaining setup steps…",
+    "loadFailed": "Could not load your activity status. Refresh to check again.",
+    "ready": "You are ready to receive new cases.",
+    "notReady": "Setup is complete, but you are not currently eligible to receive new cases. Check your activity status before accepting requests.",
+    "pricing": "Set fees and delivery time",
+    "availability": "Set up case intake",
+    "manage": "Manage case intake",
+    "noAccess": "You do not currently have permission to change case intake settings. Refresh to update your access.",
+    "savedFee": "Saved fee",
+    "delivery": "Delivery deadline",
+    "deliveryValue": "1 working day after accepting a case",
+    "openCases": "Open client cases"
+  },
+  "gate2Status": {
+    "loading": "Loading competency application details…",
+    "loadFailed": "Could not load the details. Refresh to retry or open the application.",
+    "reason": "Reason",
+    "noReason": "No reason has been provided in the application.",
+    "details": "View application details",
+    "PREPARING": {
+      "badge": "Preparing evidence",
+      "title": "Prepare competency evidence",
+      "next": "You meet the eligibility requirements. Complete your evidence and submit it for competency review.",
+      "evidence": "Choose existing evidence or upload files, then link them to the relevant competencies.",
+      "submit": "At least one evidence item must be linked to a competency before submission. Competency descriptions are optional.",
+      "action": "Continue preparing evidence"
+    },
+    "FAIL": {
+      "badge": "Competency requirements not met",
+      "title": "Competency application did not pass",
+      "next": "Review the unmet competencies and prepare new evidence before reapplying.",
+      "reapplyFrom": "Earliest reapplication date: {{date}}",
+      "canReapply": "You can now reapply. The new application needs new evidence for each unmet competency.",
+      "wait": "You cannot reapply under the current conditions. You can still review the decision and prepare new evidence.",
+      "action": "Reapply for competency review"
+    },
+    "SUSPENDED": {
+      "badge": "Activity suspended",
+      "title": "Your expert activity is suspended",
+      "next": "You cannot receive new requests. Review the suspension reason below; only an administrator can reinstate activity. You do not need a new registration application."
+    }
+  },
+  "gate2Supplement": {
+    "badge": "Evidence needed",
+    "title": "Additional competency evidence needed",
+    "newEvidenceTitle": "New evidence needed for reapplication",
+    "reviewerNote": "Reviewer’s request",
+    "action": "Add evidence",
+    "loading": "Loading the reviewer’s request…",
+    "loadFailed": "Could not load the request. Refresh to retry or open the competency application."
+  },
+  "portal": {
+    "applicationDocuments": "Application documents",
+    "title": "Expert application",
+    "refresh": "Refresh",
+    "refreshing": "Refreshing…"
+  },
   "profileStep": {
+    "dropCv": "Drop your CV here",
+    "chooseCv": "Choose file",
+    "selectedCv": "Selected CVs",
+    "pageTitle": "Expert application",
+    "contactTitle": "Contact information",
+    "experienceTitle": "Professional experience",
+    "cvSource": "CV source",
+    "uploadCv": "Upload CV",
+    "linkCv": "Use a link",
+    "expertiseHelp": "Corporate income tax is required for verification on this platform and stays selected. Other fields are optional.",
+    "requiredTitle": "Application information",
+    "requiredHint": "Required information",
+    "optional": "Optional",
     "heading": "Expert profile",
     "moreTitle": "More details",
     "moreHint": "Optional, makes your profile more complete"
@@ -29,7 +169,7 @@
     "phoneRequired": "Please enter your phone number.",
     "phoneInvalid": "Use a Vietnamese number.",
     "expertise": "Select at least one area of expertise.",
-    "cv": "Upload your CV or add a public CV link to continue.",
+    "cv": "Upload your CV file to continue.",
     "duplicateCv": "This file or link is already in your application. Please choose a document with different content.",
     "file": "This file selection could not be added. Choose PDF, JPG or PNG files, each no larger than 10 MB.",
     "confirmed": "Confirm that your application is accurate before continuing.",
@@ -291,13 +431,16 @@
     "cvRequired": "Curriculum vitae (CV) *",
     "issueCount": "{{count}} details to complete",
     "yearsHelp": "Total years you have worked directly in tax or accounting, in whole years. Shared Hub's current policy requires at least {{min}} years.",
-    "cvHelp": "Your CV is self-declared and helps the reviewer check your experience. Professional evidence is uploaded in the next step."
+    "cvHelp": "Your CV is self-declared and helps the reviewer check your experience. Professional evidence is uploaded in the next step.",
+    "requiredExpertise": "Required"
   },
   "documents": {
+    "dropHere": "Drop supporting files here",
+    "filesForGroup": "Files for {{group}}",
     "supplementRequested": "Needs more information",
     "supplementNote": "The reviewer asked for more: {{note}}",
     "lockedGroup": "This group was not asked for more information, so it is locked.",
-    "sectionTitle": "Evidence of eligibility and expertise",
+    "sectionTitle": "Eligibility documents",
     "navigationTitle": "Choose an evidence group",
     "navigationHint": "Two required groups and one optional group.",
     "optional": "Optional",
@@ -305,7 +448,7 @@
     "required": "required",
     "requiredGroup": "This group requires at least one uploaded file or saved link before continuing.",
     "declaredGroup": "You confirm this with a statement when you submit; upload a file if you have one.",
-    "heading": "Supporting documents",
+    "heading": "Eligibility documents",
     "categories": "Evidence categories",
     "evidence": "Provide relevant supporting evidence. Accepted document types and applicability must be confirmed by the eligibility policy.",
     "empty": "No documents selected.",
@@ -319,14 +462,17 @@
     "countNote": "Selected documents are awaiting verification. File count does not indicate approval.",
     "lead": "Add your legal and professional evidence, then read and accept the commitment below. You can save a draft and finish later.",
     "none": "None yet",
-    "groupsDone": "{{done}} of {{total}} required conditions completed"
+    "groupsDone": "{{done}} of {{total}} required conditions completed",
+    "developmentTab": "Continuing education"
   },
   "review": {
     "heading": "Review and submit",
     "guidance": "Review your information carefully before submitting your formal application.",
     "ai": "AI supports screening. Authorized reviewers assess eligibility and service competency. A System Admin performs final approval.",
     "confirm": "I certify that the information provided in this application is accurate and complete.",
-    "aiHelpLabel": "Who reviews your application"
+    "aiHelpLabel": "Who reviews your application",
+    "submitHelp": "Check your details and attached files. Choose Edit to update a section; your application is sent for review only after you confirm submission.",
+    "documentsTitle": "CV and uploaded documents"
   },
   "supplement": {
     "guidance": "Provide a replacement document or an explanation as requested by the reviewer.",
@@ -397,7 +543,7 @@
   },
   "stepper": {
     "profile": "Profile",
-    "documents": "Evidence",
+    "documents": "Eligibility",
     "review": "Submit"
   },
   "verifyEmail": {
@@ -423,12 +569,21 @@
     "action": "Enter code"
   },
   "rail": {
+    "missingEmphasis": {
+      "fields": "<strong>Areas of expertise</strong>",
+      "phone": "<strong>Phone number</strong>",
+      "yearsExperience": "Years of <strong>experience</strong>",
+      "cv": "<strong>CV</strong> file",
+      "legalEligibility": "Evidence of <strong>legal eligibility</strong>",
+      "professionalQualification": "<strong>Tax professional qualification</strong>",
+      "commitments": "<strong>Ethics and confidentiality</strong> commitment"
+    },
     "title": "Application progress",
     "emailVerified": "Email verified",
     "emailUnverified": "Email not verified",
     "emailSentTo": "We sent a 6-digit code to",
     "verify": "Enter verification code",
-    "requirementsTitle": "Needed to submit",
+    "requirementsTitle": "Still to complete",
     "requirementsDone": "All required information is in",
     "missing": {
       "phone": "Phone number",
@@ -441,7 +596,7 @@
     },
     "stepCount": "Step {{current}} of {{total}}",
     "stepCurrent": "In progress",
-    "stepDone": "Saved",
+    "stepDone": "Viewed",
     "fileLimit": "Until verified, the application holds up to {{max}} files."
   },
   "helpFor": "About {{label}}",
@@ -482,14 +637,15 @@
     "privacy3": "<b>Notify Shared Hub</b> of any <b>incident or suspected information exposure</b> so it can be addressed.",
     "read": "Read the commitment",
     "later": "Later",
-    "accept": "I have read and agree",
+    "accept": "Accept commitment",
     "open": "Read and confirm the commitment",
     "scrollToAccept": "Read to the end to agree",
     "reviewAgain": "Review",
     "withdraw": "Withdraw agreement",
     "close": "Close",
     "accepted": "Commitment accepted",
-    "pending": "Commitment not accepted"
+    "pending": "Commitment not accepted",
+    "details": "View detailed guidance"
   },
   "reapply": {
     "editProfile": "Edit your details",

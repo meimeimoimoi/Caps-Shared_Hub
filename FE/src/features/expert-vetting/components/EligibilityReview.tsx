@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, Circle, CircleAlert, CircleSlash, FileCheck2, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Circle, CircleAlert, CircleSlash, FileCheck2, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
@@ -10,6 +10,7 @@ import { useEligibilityLabel } from '../hooks/useLabels'
 import { CriterionDeclarations, CriterionEvidence, CriterionPrevious, CriterionScreeningPoints } from './CriterionContext'
 
 interface EligibilityReviewProps {
+  directOpen?: boolean
   detail: ApplicationDetail
   assessments: EligibilityAssessment[]
   disabled: boolean
@@ -40,6 +41,7 @@ const chipStyle: Record<EligibilityResult, string> = {
 }
 
 interface CriterionRowProps {
+  number?: number
   item: EligibilityAssessment
   label: string
   active: boolean
@@ -48,7 +50,7 @@ interface CriterionRowProps {
 }
 
 /** One row of the checklist: status icon, criterion, and the result once one is chosen */
-function CriterionRow({ item, label, active, byDeclaration, onSelect }: CriterionRowProps) {
+function CriterionRow({ item, label, active, byDeclaration, onSelect, number }: CriterionRowProps) {
   const { t } = useTranslation('admin')
   const done = isComplete(item)
   const Icon = byDeclaration ? FileCheck2 : done ? Check : item.result ? CircleAlert : Circle
@@ -63,8 +65,10 @@ function CriterionRow({ item, label, active, byDeclaration, onSelect }: Criterio
           : 'text-text-muted'
   return (
     <li>
-      <button type="button" aria-current={active ? 'step' : undefined} aria-controls="criterion-editor" onClick={onSelect} className={cn('focus-visible:ring-accent relative flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none', active ? 'bg-accent-soft text-accent-text font-semibold' : 'text-text hover:bg-surface-muted')}>
-        <Icon size={16} aria-hidden="true" className={cn('shrink-0', iconTone)} />
+      <button type="button" aria-current={active ? 'step' : undefined} aria-controls="criterion-editor" onClick={onSelect} className={cn('focus-visible:ring-accent relative flex min-h-12 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none', active ? 'bg-accent-soft text-accent-text font-semibold' : 'text-text hover:bg-surface-muted')}>
+        <span aria-hidden="true" className={cn('grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold', active ? 'bg-accent text-white' : done ? 'bg-success/10' : 'bg-surface-muted text-text-muted')}>
+          {number && !done ? number : <Icon size={14} className={active ? 'text-white' : iconTone} />}
+        </span>
         <span className="min-w-0 flex-1 leading-5">{label}</span>
         {byDeclaration ? (
           <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-xs font-medium', chipStyle.PASS)}>{t('eligibility.declarations.chip')}</span>
@@ -79,7 +83,7 @@ function CriterionRow({ item, label, active, byDeclaration, onSelect }: Criterio
 }
 
 /** A visible checklist keeps navigation separate from the focused assessment editor. */
-export function EligibilityReview({ detail, assessments, disabled, onResult, onNote, onShowDocument, onOpenAiTab, setAsideNote, onRestoreNote }: EligibilityReviewProps) {
+export function EligibilityReview({ directOpen = false, detail, assessments, disabled, onResult, onNote, onShowDocument, onOpenAiTab, setAsideNote, onRestoreNote }: EligibilityReviewProps) {
   const { t } = useTranslation('admin')
   const label = useEligibilityLabel()
   // EV-04/EV-05 pass on the agreed statement; the reviewer only reads them, so they are listed apart
@@ -134,8 +138,8 @@ export function EligibilityReview({ detail, assessments, disabled, onResult, onN
   }
 
   return (
-    <section aria-labelledby="eligibility-title" className="border-border bg-surface overflow-hidden rounded-lg border xl:flex xl:flex-1 xl:flex-col">
-      <header className="border-border border-b px-4 py-3.5">
+    <section aria-labelledby="eligibility-title" className="border-border bg-surface overflow-hidden rounded-xl border xl:flex xl:flex-1 xl:flex-col">
+      <header className="border-border border-b px-5 py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1.5">
             <h2 id="eligibility-title" className="text-text-strong !font-sans !text-base font-semibold">{t('eligibility.title')}</h2>
@@ -166,21 +170,20 @@ export function EligibilityReview({ detail, assessments, disabled, onResult, onN
         </select>
       </label>
       <nav aria-label={t('reviewWorkspace.criteriaNavigation')} className="border-border hidden border-b px-3 py-3 sm:block">
-        <p className="text-text-muted px-4 pt-1 pb-1.5 text-xs font-medium">{t('eligibility.groups.toAssess')}</p>
         <ul className="grid grid-cols-2 gap-1">
-          {toAssess.map((item) => (
-            <CriterionRow key={item.code} item={item} label={label(item.code)} active={item.code === assessment.code} byDeclaration={false} onSelect={() => moveTo(item.code)} />
+          {toAssess.map((item, index) => (
+            <CriterionRow key={item.code} number={index + 1} item={item} label={label(item.code)} active={item.code === assessment.code} byDeclaration={false} onSelect={() => moveTo(item.code)} />
           ))}
         </ul>
         {passedByDeclaration.length > 0 && (
-          <>
-            <p className="text-text-muted border-border mt-2 border-t px-4 pt-3 pb-1.5 text-xs font-medium">{t('eligibility.groups.byDeclaration')}</p>
+          <details className="motion-details border-border mt-2 border-t pt-2" open={!directOpen || declared || undefined}>
+            <summary className="text-text-muted flex min-h-10 cursor-pointer list-none items-center gap-2 px-3 text-xs font-medium [&::-webkit-details-marker]:hidden"><FileCheck2 size={15} className="text-success" aria-hidden="true" />{t('eligibility.groups.byDeclaration')}<span className="tabular-nums">({passedByDeclaration.length})</span><ChevronDown size={15} className="ml-auto" aria-hidden="true" /></summary>
             <ul className="grid grid-cols-2 gap-1">
               {passedByDeclaration.map((item) => (
                 <CriterionRow key={item.code} item={item} label={label(item.code)} active={item.code === assessment.code} byDeclaration={item.result === 'PASS'} onSelect={() => moveTo(item.code)} />
               ))}
             </ul>
-          </>
+          </details>
         )}
       </nav>
 
@@ -213,7 +216,7 @@ export function EligibilityReview({ detail, assessments, disabled, onResult, onN
           points={(detail.screening?.points ?? []).filter((p) => p.targetCriterion === assessment.code)}
           onOpenAiTab={onOpenAiTab}
         />
-        {(evidence.length > 0 || declarations.length === 0) && <CriterionEvidence documents={evidence} onShowDocument={onShowDocument} />}
+        {(evidence.length > 0 || declarations.length === 0) && <CriterionEvidence directOpen={directOpen} documents={evidence} onShowDocument={onShowDocument} />}
         {experience && <p className="bg-surface-muted text-text mb-5 rounded-lg p-4 text-sm leading-6">{t('eligibility.experienceHint', { years: detail.years, min: detail.minYearsExperience })}{belowMinimum && ` ${t('eligibility.experienceBelow')}`}</p>}
         <CriterionPrevious before={before} />
 
@@ -227,7 +230,7 @@ export function EligibilityReview({ detail, assessments, disabled, onResult, onN
               const selected = assessment.result === result
               const { Icon, selected: selectedStyle } = resultStyle[result]
               return (
-                <label key={result} className={cn('flex min-h-11 items-center gap-2 rounded-md border px-3 py-2 text-sm leading-5 transition-colors has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-current', locked || disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer', selected ? `${selectedStyle} font-medium` : 'border-border text-text hover:bg-surface-muted')}>
+                <label key={result} className={cn('flex min-h-12 items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm leading-5 transition-colors has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-current', locked || disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer', selected ? `${selectedStyle} font-medium` : 'border-border text-text hover:bg-surface-muted')}>
                   {/* The icon carries the state; the native radio stays for keyboard and screen readers */}
                   <input type="radio" name={`result-${assessment.code}`} checked={selected} disabled={locked} onChange={() => onResult(assessment.code, result)} className="sr-only" />
                   <Icon size={16} aria-hidden="true" className={cn('shrink-0', !selected && 'text-text-muted')} />
@@ -236,10 +239,10 @@ export function EligibilityReview({ detail, assessments, disabled, onResult, onN
               )
             })}
           </div>
-          <label htmlFor={`note-${assessment.code}`} className="text-text-strong mt-5 block text-sm font-medium">{required ? t('eligibility.noteRequired') : t('eligibility.noteOptional')}</label>
-          <textarea key={assessment.code} id={`note-${assessment.code}`} required={required} rows={4} maxLength={2000} value={assessment.note} onChange={(event) => onNote(assessment.code, event.target.value)} aria-describedby={missingNote ? 'criterion-note-hint' : undefined} placeholder={required ? t('eligibility.notePlaceholder') : t('reviewWorkspace.optionalNotePlaceholder')} className={cn('bg-surface-muted text-text placeholder:text-text-muted focus-visible:ring-accent/40 mt-2 min-h-28 w-full resize-y rounded-lg border border-transparent px-3 py-3 text-sm leading-6 focus-visible:ring-2 focus-visible:outline-none', missingNote ? 'border-warning' : 'border-border-control')} />
+          <div className="mt-5 flex items-center gap-1.5"><label htmlFor={`note-${assessment.code}`} className="text-text-strong text-sm font-medium">{required ? t('eligibility.noteRequired') : t('eligibility.noteOptional')}</label><HelpTip label={required ? t('eligibility.noteRequired') : t('eligibility.noteOptional')}>{t('reviewWorkspace.noteVisibility')}</HelpTip></div>
+          <textarea key={assessment.code} id={`note-${assessment.code}`} required={required} rows={3} maxLength={2000} value={assessment.note} onChange={(event) => onNote(assessment.code, event.target.value)} aria-describedby={missingNote ? 'criterion-note-hint' : undefined} placeholder={required ? t('eligibility.notePlaceholder') : t('reviewWorkspace.optionalNotePlaceholder')} className={cn('bg-surface text-text placeholder:text-text-muted mt-2 min-h-24 w-full resize-y rounded-lg border px-3 py-3 text-sm leading-6 focus-visible:ring-2 focus-visible:ring-border-subtle focus-visible:outline-none disabled:bg-surface-muted', missingNote ? 'border-warning' : 'border-border')} />
           <div className="mt-2 flex items-start justify-between gap-3 text-xs leading-5">
-            <span id="criterion-note-hint" className={missingNote ? 'text-warning' : 'text-text-muted'}>{missingNote ? t('reviewWorkspace.noteHint') : t('reviewWorkspace.noteVisibility')}</span>
+            <span id="criterion-note-hint" className="text-warning">{missingNote ? t('reviewWorkspace.noteHint') : null}</span>
             <span className="text-text-muted shrink-0 tabular-nums">{assessment.note.length}/2000</span>
           </div>
           {assessment.result === 'PASS' && setAsideNote?.(assessment.code) && (

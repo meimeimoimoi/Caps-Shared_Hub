@@ -18,6 +18,18 @@ export const PROFILE_STEP = 0
 export const DOCUMENTS_STEP = 1
 export const REVIEW_STEP = 2
 
+export const registrationJourneySteps = ['application', 'eligibility', 'evidence', 'review', 'setup'] as const
+export type RegistrationPhase = (typeof registrationJourneySteps)[number]
+
+/** Presentation only: final approval stays inside competency review for the applicant. */
+export function registrationPhase(applicationStatus?: string | null, qualificationStatus?: string | null): RegistrationPhase {
+  if (qualificationStatus === 'APPROVED_FOR_SERVICE' || qualificationStatus === 'SUSPENDED') return 'setup'
+  if (['COMPETENCY_REVIEW', 'PENDING_FINAL_APPROVAL', 'FAIL'].includes(qualificationStatus ?? '')) return 'review'
+  if (['PREPARING', 'NEED_MORE_INFORMATION'].includes(qualificationStatus ?? '') || applicationStatus === 'ELIGIBLE') return 'evidence'
+  if (['SUBMITTED', 'NEED_MORE_INFORMATION', 'NOT_ELIGIBLE'].includes(applicationStatus ?? '')) return 'eligibility'
+  return 'application'
+}
+
 /** Element id of the review step's warning listing failed criteria still without a change */
 export const REAPPLY_NOTICE_ID = 'reapply-changes'
 
@@ -30,6 +42,12 @@ export const EligibilityCriterion = {
   confidentiality: 'EV-05',
   taxAccountingExperience: 'EV-06',
 } as const
+
+/** Applicant-readable names for the six eligibility requirements. */
+export function eligibilityCriterionKey(code: string) {
+  const keys = { 'EV-01': 'criteria.legal', 'EV-02': 'criteria.qualifications', 'EV-03': 'criteria.development', 'EV-04': 'criteria.ethics', 'EV-05': 'criteria.confidentiality', 'EV-06': 'criteria.experience' } as const
+  return keys[code as keyof typeof keys]
+}
 
 /** Groups proven by the professional conduct statement at submission; a file is optional */
 export const DECLARED_CRITERIA: readonly string[] = [

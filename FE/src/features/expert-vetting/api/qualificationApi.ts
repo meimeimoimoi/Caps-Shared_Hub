@@ -171,6 +171,9 @@ function toDetail(q: ReviewQualification): QualificationDetail {
     history: q.history.map((h) => {
       const label = QUALIFICATION_STATUS[h.toStatus]?.label ?? h.toStatus
       return {
+        statusCode: h.toStatus,
+        statusGate: 'GATE_2' as const,
+        statusNote: h.note,
         at: h.at,
         actor: h.bySystem ? SYSTEM_ACTOR : h.byApplicant ? name : '',
         text: h.note ? `${label}: ${h.note}` : `${label}.`,

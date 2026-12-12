@@ -27,7 +27,7 @@ const qualificationKeys = {
   PREPARING: 'preparingEvidence',
   COMPETENCY_REVIEW: 'competencyReview',
   NEED_MORE_INFORMATION: 'needMoreEvidence',
-  PENDING_FINAL_APPROVAL: 'awaitingFinalApproval',
+  PENDING_FINAL_APPROVAL: 'competencyReview',
   APPROVED_FOR_SERVICE: 'approvedForService',
   SUSPENDED: 'suspendedForService',
   FAIL: 'competencyFailed',
@@ -48,6 +48,7 @@ const reasonCodes = [
   'PRICING_IN_REVIEW',
   'REQUESTS_TURNED_OFF',
   'CAPACITY_NOT_SET',
+  'AVAILABILITY_PENDING',
   'ACCOUNT_INACTIVE',
   'VIOLATION_POINTS',
 ] as const
