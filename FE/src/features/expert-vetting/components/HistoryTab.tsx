@@ -4,16 +4,19 @@ import { SYSTEM_ACTOR } from '../constants'
 import type { HistoryEntry } from '../types'
 import { formatDateTime } from '../utils/applications'
 import { useFormatters } from '@/hooks/useFormatters'
+import { ReviewerStatusBadge } from '@/features/reviewer/ReviewerStatusBadge'
 
 /** Newest first, as a timeline. `panel` drops the card and heading when it already sits in a tab panel. */
 export function HistoryTab({
   history,
   title,
   variant = 'card',
+  reviewer = false,
 }: {
   history: HistoryEntry[]
   title?: string
   variant?: 'card' | 'panel'
+  reviewer?: boolean
 }) {
   const { t } = useTranslation('admin')
   const format = useFormatters()
@@ -38,7 +41,8 @@ export function HistoryTab({
                   <span className="min-w-0 break-words">{entry.actor === SYSTEM_ACTOR ? t('detail.history.system') : entry.actor || t('detail.history.reviewer')}</span>
                   <time dateTime={entry.at} className="shrink-0 tabular-nums">{format.timestamp(entry.at, 'Asia/Ho_Chi_Minh', { hour: '2-digit', minute: '2-digit' })}</time>
                 </div>
-                <p className={cn('!m-0 break-words text-sm leading-relaxed [text-wrap:pretty]', newest ? 'font-medium text-text-strong' : 'text-text')}>{entry.text}</p>
+                {reviewer && entry.statusCode && entry.statusGate && <ReviewerStatusBadge code={entry.statusCode} gate={entry.statusGate} className="mb-1" />}
+                {!(reviewer && entry.statusCode) ? <p className={cn('!m-0 break-words text-sm leading-relaxed [text-wrap:pretty]', newest ? 'font-medium text-text-strong' : 'text-text')}>{entry.text}</p> : entry.statusNote && <p className="!m-0 break-words text-sm leading-relaxed text-text">{entry.statusNote}</p>}
               </div>
             </li>
           })}

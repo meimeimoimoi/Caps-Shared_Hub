@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, Clock3, FilterX, Hand, RefreshCw, UserRound, X } from 'lucide-react'
 import { useReviewerQueue, type ReviewerStatusFilter } from '@/features/reviewer/useReviewerQueue'
-import { StatusBadge } from '@/components/ui/display/status-badge'
+import { ReviewerStatusBadge } from '@/features/reviewer/ReviewerStatusBadge'
 import { ListToolbar, ListSearchInput, ListFilter } from '@/components/ui/forms/list-toolbar'
 import { Pagination } from '@/components/ui/navigation/pagination'
 import { Button } from '@/components/ui/actions/button'
@@ -122,7 +122,7 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
   const holder = (row: (typeof records)[number]) =>
     row.heldByMe ? t('holderMe') : row.held ? (row.holderEmail ?? t('holderSomeone')) : t('holderNone')
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 font-sans tabular-nums [&_h1]:font-sans [&_h1]:text-[30px]! max-sm:[&_h1]:text-[27px]!">
+    <div className="mx-auto min-w-0 w-full max-w-7xl space-y-6 font-sans tabular-nums [&_h1]:font-sans [&_h1]:text-[30px]! max-sm:[&_h1]:text-[27px]!">
       <PageHeader
         title={title}
         help={<><p>{description}</p>{!history && <p className="mt-2">{t('countScope')}</p>}</>}
@@ -222,12 +222,12 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
           </div>
         ) : total ? (
           <>
-            <div className="border-border-subtle bg-paper @container rounded-xl border">
+            <div className="border-border-subtle bg-paper min-w-0 w-full max-w-full rounded-xl border">
             {/* Clip only the table so the page-size menu can open above the footer. */}
-            <div className="overflow-x-auto rounded-t-xl">
-            <table className="w-full table-fixed text-left text-[13px] @max-[68rem]:block">
+            <div className="relative min-w-0 w-full max-w-full overflow-x-auto rounded-t-xl">
+            <table className="relative w-full min-w-[72rem] text-left text-[13px]">
               <caption className="sr-only">{title}</caption>
-              <thead className="bg-sunken text-fg-muted @max-[68rem]:sr-only">
+              <thead className="bg-sunken text-fg-muted">
                 <tr className="[&>th]:px-3 [&>th]:py-3 [&>th]:font-medium">
                   <SortableTh column="name" sort={sorting.sort} onSort={sorting.onSort} className={showStage ? 'w-[16%]' : 'w-[24%]'}>{t('applicant')}</SortableTh>
                   {showStage && <th scope="col" className="w-[16%]">{t('gateFilter')}</th>}
@@ -238,7 +238,7 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
                   <th scope="col" className="w-[22%] text-right"><span className="inline-block w-32 text-left">{t('actions')}</span></th>
                 </tr>
               </thead>
-              <tbody className="@max-[68rem]:block">
+              <tbody>
               {rows.map((row) => {
                 const fields = (row.fields ?? []).slice(0, 2).map(fieldLabel).join(', ')
                 const overdue = row.open && isOverdue(waitedDays(row.submittedAt), slaDays)
@@ -246,9 +246,9 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
                   <tr
                     key={`${row.gate}:${row.id}`}
                     onClick={(event) => activateTableRow(event, () => navigate(reviewPath(row)))}
-                    className="border-border-subtle hover:bg-sunken/40 focus-within:bg-sunken/40 cursor-pointer border-t transition-colors @max-[68rem]:grid @max-[68rem]:grid-cols-2 @max-[68rem]:gap-x-4 @max-[68rem]:p-4 [&>td]:px-3 [&>td]:py-3 [&>td]:align-middle @max-[68rem]:[&>td]:px-0 @max-[68rem]:[&>td]:py-2"
+                    className="border-border-subtle hover:bg-sunken/40 focus-within:bg-sunken/40 cursor-pointer border-t transition-colors [&>td]:px-3 [&>td]:py-3 [&>td]:align-middle"
                   >
-                    <td className="@max-[68rem]:col-span-2">
+                    <td>
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <Link
                           to={reviewPath(row)}
@@ -259,17 +259,14 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
                       </div>
                     </td>
                     {showStage && (
-                      <td className="text-fg-muted @max-[68rem]:col-span-2 @max-[68rem]:order-1">
-                        <span className="mb-1 block text-xs @min-[68rem]:sr-only">{t('gateFilter')}</span>
+                      <td className="text-fg-muted">
                         <span>{t(row.gate === 'GATE_1' ? 'gate1' : 'gate2')}</span>
                       </td>
                     )}
-                    <td className="text-fg-muted @max-[68rem]:order-3">
-                      <span className="mb-1 block text-xs @min-[68rem]:sr-only">{t('submitted')}</span>
+                    <td className="text-fg-muted">
                       <time dateTime={row.submittedAt} className="text-fg-strong whitespace-nowrap">{formatDate(row.submittedAt)}</time>
                     </td>
-                    <td className="text-fg-muted @max-[68rem]:order-4 @max-[68rem]:text-right">
-                      <span className="mb-1 block text-xs @min-[68rem]:sr-only">{t('waitingTime')}</span>
+                    <td className="text-fg-muted">
                       {row.open && Number.isFinite(waitedDays(row.submittedAt)) ? (
                         <span
                           title={overdue ? t('overdue', { days: slaDays }) : undefined}
@@ -280,22 +277,18 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
                         </span>
                       ) : <span aria-label={t('notApplicable')}>—</span>}
                     </td>
-                    <td className="@max-[68rem]:col-span-2 @max-[68rem]:order-2">
-                      <StatusBadge
-                        status={row.claimable && row.statusMeta.tone === 'neutral' ? { ...row.statusMeta, tone: 'info' } : row.statusMeta}
-                        className="rounded-md px-2.5 py-1 text-xs font-medium whitespace-normal"
-                      />
+                    <td className="">
+                      <ReviewerStatusBadge code={row.status} gate={row.gate} fallback={row.statusMeta} />
                     </td>
                     {!history && (
-                      <td className="@max-[68rem]:order-5">
-                        <span className="text-fg-muted mb-1 block text-xs @min-[68rem]:sr-only">{t('holderLabel')}</span>
+                      <td>
                         <span title={holder(row)} className={`inline-flex max-w-full items-center gap-1.5 ${row.heldByMe ? 'text-fg-strong font-medium' : 'text-fg-muted'}`}>
                           {row.heldByMe && <UserRound size={14} aria-hidden="true" className="text-accent-text shrink-0" />}
                           <span className="truncate">{holder(row)}</span>
                         </span>
                       </td>
                     )}
-                    <td className="@max-[68rem]:col-span-2 @max-[68rem]:order-6">
+                    <td className="">
                       <div className="grid grid-cols-[72px_128px] items-center justify-end gap-2">
                         {!history && row.claimable && !row.held && (
                           <Button

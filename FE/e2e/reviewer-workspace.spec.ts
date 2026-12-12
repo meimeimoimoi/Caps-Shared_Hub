@@ -58,6 +58,25 @@ test('nested sidebar preserves counts and full labels, including collapse and re
   await page.screenshot({ path: 'test-results/reviewer-sidebar-nested-desktop.png', fullPage: true, animations: 'disabled' })
 })
 
+test('desktop queue remains a table and scrolls within its own frame', async ({ page }) => {
+  await session(page)
+  for (const width of [1280, 1600]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/reviewer')
+    const table = page.getByRole('table')
+    await expect(table.getByRole('row').nth(1)).toBeVisible()
+    await expect(table).toHaveCSS('display', 'table')
+    await expect(table.getByRole('row').nth(1)).toHaveCSS('display', 'table-row')
+    const sizes = await table.evaluate((element) => {
+      const frame = element.parentElement!
+      return { page: document.documentElement.scrollWidth, viewport: document.documentElement.clientWidth, frame: frame.clientWidth, content: frame.scrollWidth, overflow: getComputedStyle(frame).overflowX }
+    })
+    expect(sizes.page).toBeLessThanOrEqual(sizes.viewport + 1)
+    expect(sizes.overflow).toBe('auto')
+    if (width === 1280) expect(sizes.content).toBeGreaterThan(sizes.frame)
+  }
+})
+
 test('filters and page survive reload, detail return and browser back', async ({ page }) => {
   await session(page)
   const href = '/reviewer/gate-1?q=Minh&claim=MINE&sort=submittedAt%3Adesc&page=2&size=5'
@@ -117,7 +136,9 @@ for (const gate of ['gate-1', 'gate-2']) {
     await expect(modal).toBeVisible()
     await expect(modal).toHaveCSS('opacity', '1')
     await expect(modal).toContainText(gate === 'gate-1' ? 'Xác minh bởi chuyên gia' : 'phê duyệt cuối cùng')
-    await expect(modal.locator('details')).not.toHaveAttribute('open', '')
+    for (const disclosure of await modal.locator('details').all()) {
+      await expect(disclosure).not.toHaveAttribute('open', '')
+    }
     await page.screenshot({ path: `test-results/reviewer-${gate}-decision-desktop.png`, fullPage: true, animations: 'disabled' })
     await modal.getByRole('button', { name: 'Hủy', exact: true }).click()
     await expect(modal).not.toBeVisible()

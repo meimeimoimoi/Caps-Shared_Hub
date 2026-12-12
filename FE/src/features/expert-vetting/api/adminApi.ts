@@ -145,6 +145,9 @@ function toDetail(a: ReviewApplication): ApplicationDetail {
     history: a.history.map((h) => {
       const label = APPLICATION_STATUS[h.toStatus]?.label ?? h.toStatus
       return {
+        statusCode: h.toStatus,
+        statusGate: 'GATE_1' as const,
+        statusNote: h.note,
         at: h.at,
         actor: h.bySystem ? SYSTEM_ACTOR : h.byApplicant ? name : '',
         // A status name is a label, not a sentence: no trailing full stop

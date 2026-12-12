@@ -100,6 +100,13 @@
   "recordedAt": "Recorded at",
   "failedCriteria": "Failed requirements / competencies",
   "assessments": "Assessment records",
+  "approvedStatus": "Approved",
+  "passedCriteria": "Passed / not applicable criteria ({{count}})",
+  "eligibilityNextSteps": {
+    "ELIGIBLE": "Next: the expert prepares evidence for the professional competency review.",
+    "NEED_MORE_INFORMATION": "Waiting for the expert to provide the information requested below.",
+    "NOT_ELIGIBLE": "The application does not meet participation requirements. Review the reasons below."
+  },
   "statuses": {
     "PENDING_REVIEW": "Awaiting review",
     "NEED_MORE_INFORMATION": "More information requested",
@@ -185,6 +192,17 @@
   "professionalRole": "Professional role",
   "assessmentSummary": "View results for {{count}} criteria",
   "competencyDecisionTitle": "Confirm competency review: {{name}}",
+  "competencyConfirmTitle": "Confirm competency outcome?",
+  "competencyOutcomeLabels": {
+    "PENDING_FINAL_APPROVAL": "Competency assessment passed",
+    "NEED_MORE_INFORMATION": "Additional evidence required",
+    "FAIL": "Competency assessment failed"
+  },
+  "competencyNextSteps": {
+    "PENDING_FINAL_APPROVAL": "The application moves to final approval. The expert cannot accept client cases yet.",
+    "NEED_MORE_INFORMATION": "The application waits for the expert to supplement evidence following your notes, then returns for competency review.",
+    "FAIL": "The assessment ends with a Fail result and does not proceed to final approval."
+  },
   "competencyNotices": {
     "PENDING_FINAL_APPROVAL": "The passing assessment is forwarded to the system administrator for final approval. This action does not enable the expert to accept cases.",
     "NEED_MORE_INFORMATION": "The expert must supplement the evidence for the recorded criteria. The application remains in professional competency review.",

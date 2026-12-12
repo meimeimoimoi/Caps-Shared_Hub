@@ -264,7 +264,7 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
       )}
 
       {embedded && (
-        <ReviewerAssessmentHeader name={detail.name} gate="GATE_1" status={APPLICATION_STATUS[status]} submittedAt={detail.submittedAt} years={detail.years} role={jobTitle} />
+        <ReviewerAssessmentHeader name={detail.name} gate="GATE_1" statusCode={status} status={APPLICATION_STATUS[status]} submittedAt={detail.submittedAt} years={detail.years} role={jobTitle} />
       )}
 
       {embedded && handedOff && (
@@ -392,7 +392,7 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
                 loadFile={(evidenceId) => getEvidenceFile(detail.id, evidenceId)}
               />
             )}
-            {tab === 'history' && <HistoryTab variant="panel" history={history} />}
+            {tab === 'history' && <HistoryTab reviewer={embedded} variant="panel" history={history} />}
           </div>
         </div>
 
@@ -400,7 +400,7 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
         {decided ? (
           <div className={cn('order-1 space-y-4 md:space-y-6 xl:flex xl:flex-col', embedded ? 'xl:order-1' : 'xl:order-2')}>
             {/* Stretches to the reference panel's height so both cards end on the same line */}
-            <DecisionCard detail={detail} className="xl:flex-1" />
+            <DecisionCard reviewer={embedded} detail={detail} className="xl:flex-1" />
             {detail.screening && (
               <AiSummaryCard
                 screening={detail.screening}

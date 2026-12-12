@@ -257,7 +257,7 @@ export default function AdminQualificationDetailPage({
       }
     >
       {embedded ? (
-        <ReviewerAssessmentHeader name={expertName} gate="GATE_2" status={QUALIFICATION_STATUS[detail.status]} submittedAt={detail.submittedAt} years={expert.years} />
+        <ReviewerAssessmentHeader name={expertName} gate="GATE_2" statusCode={detail.status} status={QUALIFICATION_STATUS[detail.status]} submittedAt={detail.submittedAt} years={expert.years} />
       ) : (
       <ToolHeader
         // The expert's name, not the internal id: the id stays in the URL only
@@ -348,9 +348,9 @@ export default function AdminQualificationDetailPage({
                 {embedded ? (
                   <details className="motion-details border-t border-border-subtle pt-4">
                     <summary className="!flex min-h-11 cursor-pointer items-center !border-0 !bg-transparent !p-0 text-sm font-medium text-fg-strong !shadow-none !outline-none">{t('reviewer:eligibilityReference')}</summary>
-                    <div className="mt-3"><DecisionCard detail={expert} /></div>
+                    <div className="mt-3"><DecisionCard reviewer={embedded} detail={expert} /></div>
                   </details>
-                ) : <DecisionCard detail={expert} />}
+                ) : <DecisionCard reviewer={embedded} detail={expert} />}
               </>
             )}
             {tab === 'documents' && (
@@ -365,13 +365,13 @@ export default function AdminQualificationDetailPage({
                 loadFile={(evidenceId) => getQualificationFile(scope, detail.id, evidenceId)}
               />
             )}
-            {tab === 'history' && <HistoryTab variant="panel" history={history} />}
+            {tab === 'history' && <HistoryTab reviewer={embedded} variant="panel" history={history} />}
           </div>
         </div>
 
         {isApproval ? (
           <div className="order-1 space-y-4 md:space-y-6 xl:order-2">
-            <CompetencyResultCard detail={detail} />
+            <CompetencyResultCard reviewer={embedded} detail={detail} />
             <FinalApprovalPanel
               key={detail.status}
               detail={detail}
@@ -385,7 +385,7 @@ export default function AdminQualificationDetailPage({
           </div>
         ) : decided ? (
           <div className={embedded ? 'order-1 xl:order-1' : 'order-1 xl:order-2'}>
-            <CompetencyResultCard detail={detail} />
+            <CompetencyResultCard reviewer={embedded} detail={detail} />
           </div>
         ) : (
           <div className={cn('order-1 min-w-0 space-y-4', embedded ? 'xl:order-1' : 'xl:order-2')}>

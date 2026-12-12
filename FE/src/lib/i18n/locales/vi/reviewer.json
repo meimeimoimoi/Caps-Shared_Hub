@@ -98,6 +98,13 @@
   "recordedAt": "Thời điểm ghi nhận",
   "failedCriteria": "Điều kiện / năng lực chưa đạt",
   "assessments": "Bản ghi đánh giá",
+  "approvedStatus": "Đã phê duyệt",
+  "passedCriteria": "Tiêu chí đã đạt / không áp dụng ({{count}})",
+  "eligibilityNextSteps": {
+    "ELIGIBLE": "Bước tiếp theo: chuyên gia chuẩn bị minh chứng để xét duyệt năng lực chuyên môn.",
+    "NEED_MORE_INFORMATION": "Đang chờ chuyên gia bổ sung theo các yêu cầu bên dưới.",
+    "NOT_ELIGIBLE": "Hồ sơ không đủ điều kiện tham gia. Xem lý do đánh giá bên dưới."
+  },
   "statuses": {
     "PENDING_REVIEW": "Chờ đánh giá",
     "NEED_MORE_INFORMATION": "Đã yêu cầu bổ sung",
@@ -182,6 +189,17 @@
   "professionalRole": "Công việc",
   "assessmentSummary": "Xem kết quả {{count}} tiêu chí",
   "competencyDecisionTitle": "Xác nhận xét duyệt năng lực: {{name}}",
+  "competencyConfirmTitle": "Xác nhận kết quả năng lực?",
+  "competencyOutcomeLabels": {
+    "PENDING_FINAL_APPROVAL": "Đạt năng lực chuyên môn",
+    "NEED_MORE_INFORMATION": "Yêu cầu bổ sung minh chứng",
+    "FAIL": "Không đạt năng lực chuyên môn"
+  },
+  "competencyNextSteps": {
+    "PENDING_FINAL_APPROVAL": "Hồ sơ chuyển sang chờ phê duyệt cuối cùng. Chuyên gia chưa được nhận hồ sơ khách.",
+    "NEED_MORE_INFORMATION": "Hồ sơ chuyển sang chờ chuyên gia bổ sung theo ghi chú của bạn, sau đó được xét duyệt lại ở vòng năng lực.",
+    "FAIL": "Kết thúc vòng đánh giá với kết quả Không đạt; hồ sơ không chuyển sang phê duyệt cuối cùng."
+  },
   "competencyNotices": {
     "PENDING_FINAL_APPROVAL": "Kết quả đạt sẽ được chuyển đến quản trị viên hệ thống để phê duyệt cuối cùng. Thao tác này chưa cấp quyền nhận hồ sơ cho chuyên gia.",
     "NEED_MORE_INFORMATION": "Chuyên gia cần bổ sung minh chứng theo các tiêu chí đã ghi nhận. Hồ sơ tiếp tục ở vòng năng lực chuyên môn.",

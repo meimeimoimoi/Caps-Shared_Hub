@@ -158,7 +158,7 @@ function ReviewerShell() {
           id="reviewer-main"
           tabIndex={-1}
           // Skip-link target only: clicking empty space focuses it, which must not draw a focus ring
-          className="mx-auto w-full max-w-[1440px] px-4 py-8 outline-none sm:px-6 lg:px-8"
+          className="mx-auto min-w-0 w-full max-w-[1440px] px-4 py-8 outline-none sm:px-6 lg:px-8"
         >
           <Outlet />
         </main>

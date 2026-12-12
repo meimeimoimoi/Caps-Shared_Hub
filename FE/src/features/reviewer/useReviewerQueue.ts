@@ -41,6 +41,7 @@ const toRecord = (row: ReviewQueueRow) => {
   const gate1 = row.gate === 'GATE_1'
   return {
     id: row.id,
+    status: row.status,
     gate: row.gate,
     name: row.displayName ?? row.applicantUserId,
     years: row.yearsExperience ?? 0,
