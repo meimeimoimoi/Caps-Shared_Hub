@@ -302,7 +302,7 @@ export default function AdminEscrowPage() {
             ) : (
               <>
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[1080px] table-fixed text-sm">
+                  <table className="w-full min-w-[960px] table-fixed text-sm">
                     <caption className="sr-only">
                       {t('payouts.ui.escrowTab')}
                     </caption>

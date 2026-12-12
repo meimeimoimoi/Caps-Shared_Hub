@@ -168,7 +168,7 @@ export function BankAccountReviewTable({
       )}
       <div className="paper overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1040px] table-fixed text-sm">
+          <table className="w-full min-w-[960px] table-fixed text-sm">
             <colgroup>
               {[19, 22, 21, 21, 17].map((w, i) => (
                 <col key={i} style={{ width: `${w}%` }} />

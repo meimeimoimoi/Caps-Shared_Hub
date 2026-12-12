@@ -12,10 +12,9 @@ import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { LoadError } from '@/components/ui/feedback/load-error'
 import { Pagination } from '@/components/ui/navigation/pagination'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
-import { useFormatters } from '@/hooks/useFormatters'
 import { usePagination } from '@/hooks/usePagination'
 import { useTableSort } from '@/hooks/useTableSort'
-import { foldVietnamese } from '@/lib/utils'
+import { foldVietnamese, formatDate } from '@/lib/utils'
 import { getUsers } from '@/features/user-management/api/usersApi'
 import { usersKeys } from '@/features/user-management/api/queryKeys'
 import { getExpertNames } from '../api/bankReviewApi'
@@ -27,7 +26,6 @@ import { ExpertReportDetail } from './ExpertReportDetail'
 /** Keep the queue compact; investigation and audited closure belong in the detail view. */
 export function ExpertReports() {
   const { t } = useTranslation(['admin', 'common'])
-  const format = useFormatters()
   const client = useQueryClient()
   const user = useAuthStore((state) => state.user)
   const [params, setParams] = useSearchParams()
@@ -277,7 +275,7 @@ export function ExpertReports() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1080px] table-fixed text-sm">
+              <table className="w-full min-w-[960px] table-fixed text-sm">
                 <caption className="sr-only">{t('reports.title')}</caption>
                 <colgroup>
                   {[14, 19, 17, 15, 17, 18].map((width, index) => (
@@ -373,11 +371,7 @@ export function ExpertReports() {
                         </span>
                       </td>
                       <td className="text-fg-muted whitespace-nowrap tabular-nums">
-                        {format.timestamp(
-                          report.createdAt,
-                          'Asia/Ho_Chi_Minh',
-                          { dateStyle: 'medium' }
-                        )}
+                        {formatDate(report.createdAt)}
                       </td>
                       <td>
                         <StatusBadge

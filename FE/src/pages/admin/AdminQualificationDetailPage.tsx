@@ -173,7 +173,6 @@ export default function AdminQualificationDetailPage({
         setTab('history')
         setToast(t(`admin:finalApproval.toast.${action}`))
       })
-      .catch((e: unknown) => setToast(errorToast(errorText(e))))
 
   const claimError = (e: unknown) =>
     e instanceof ApiError && (e.code === 'REVIEW_CLAIMED' || e.code === 'REVIEW_NOT_CLAIMED')
@@ -205,8 +204,8 @@ export default function AdminQualificationDetailPage({
         setToast(t(`admin:${COMPETENCY_OUTCOME[outcome].toast}`))
       })
       .catch((e: unknown) => {
-        setRefusedNote(note)
         setConfirming(false)
+        setRefusedNote(note)
         setToast(errorToast(errorText(e)))
       })
   }
@@ -376,6 +375,7 @@ export default function AdminQualificationDetailPage({
             <FinalApprovalPanel
               key={detail.status}
               detail={detail}
+              expertName={expertName}
               isGate2Reviewer={
                 !!userId && userId === detail.competencyReviewerUserId
               }
@@ -412,7 +412,7 @@ export default function AdminQualificationDetailPage({
 
       {confirming && (
         <CompetencyDecisionDialog
-          expertName={expert.name}
+          expertName={expertName}
           serviceName={detail.serviceName}
           outcome={review.outcome}
           assessments={review.assessments}

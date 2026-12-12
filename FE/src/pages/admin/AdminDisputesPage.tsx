@@ -280,20 +280,20 @@ export default function AdminDisputesPage() {
             ) : (
               <>
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[1100px] table-fixed text-sm">
+                  <table className="w-full min-w-[960px] table-fixed text-sm">
                     <caption className="sr-only">{t('disputes.title')}</caption>
                     <colgroup>
+                      <col className="w-[13%]" />
                       <col className="w-[11%]" />
                       <col className="w-[11%]" />
-                      <col className="w-[11%]" />
-                      <col className="w-[17%]" />
-                      <col className="w-[11%]" />
-                      <col className="w-[19%]" />
-                      <col className="w-[8%]" />
                       <col className="w-[12%]" />
+                      <col className="w-[14%]" />
+                      <col className="w-[15%]" />
+                      <col className="w-[10%]" />
+                      <col className="w-[14%]" />
                     </colgroup>
                     <thead>
-                      <tr className="bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-4 [&>th]:text-left [&>th]:font-semibold [&>th]:whitespace-nowrap">
+                      <tr className="bg-sunken text-fg-muted [&>th]:px-3 [&>th]:py-4 [&>th]:text-left [&>th]:font-semibold [&>th]:whitespace-nowrap">
                         <SortableTh
                           column="caseId"
                           sort={tableSort.sort}
@@ -346,7 +346,7 @@ export default function AdminDisputesPage() {
                               return
                             navigate(`/admin/disputes/${d.id}`)
                           }}
-                          className="border-border-subtle hover:bg-sunken/60 focus-within:bg-sunken/60 cursor-pointer border-t transition-colors [&>td]:px-4 [&>td]:py-4"
+                          className="border-border-subtle hover:bg-sunken/60 focus-within:bg-sunken/60 cursor-pointer border-t transition-colors [&>td]:px-3 [&>td]:py-4"
                         >
                           <td>
                             <Link

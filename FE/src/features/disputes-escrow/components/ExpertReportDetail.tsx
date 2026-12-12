@@ -16,7 +16,7 @@ import { PageHeader } from '@/components/ui/layout/page-header'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Modal } from '@/components/ui/feedback/modal'
-import { useFormatters } from '@/hooks/useFormatters'
+import { formatDateTime } from '@/lib/utils'
 import { ApiError } from '@/lib/api-client'
 import { AdminCaseChat } from '@/features/review-case/components/CaseChat'
 import { caseCode } from '@/features/review-case/mapper'
@@ -49,7 +49,6 @@ export function ExpertReportDetail({
   onClosed: () => Promise<unknown>
 }) {
   const { t } = useTranslation(['admin', 'common'])
-  const format = useFormatters()
   const id = useId()
   const [outcome, setOutcome] = useState('')
   const [submitted, setSubmitted] = useState(false)
@@ -74,11 +73,6 @@ export function ExpertReportDetail({
       : close.error
         ? t('reports.ui.closeFailed')
         : null
-  const at = (iso: string) =>
-    format.timestamp(iso, 'Asia/Ho_Chi_Minh', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    })
   return (
     <div className="mx-auto w-full max-w-[1440px] min-w-0">
       <button
@@ -174,7 +168,7 @@ export function ExpertReportDetail({
                 <div key={label}>
                   <dt className="text-fg-muted">{label}</dt>
                   <dd className="text-fg-strong mt-1.5 font-medium tabular-nums">
-                    {at(date)}
+                    {formatDateTime(date)}
                   </dd>
                 </div>
               ))}

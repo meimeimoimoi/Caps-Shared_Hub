@@ -9,7 +9,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, RefreshCw, History, ChevronDown } from 'lucide-react'
 import { PageHeader } from '@/components/ui/layout/page-header'
-import { useFormatters } from '@/hooks/useFormatters'
+import { formatDateTime } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { Toast } from '@/components/ui/feedback/toast'
 import { AdminLayout } from '@/app/layouts/admin/AdminLayout'
@@ -45,7 +45,6 @@ export default function AdminDisputeDetailPage() {
     useDispute(id, !nav.disputesUnavailable)
   const { t } = useTranslation(['admin', 'common'])
   const [now, setNow] = useState(() => Date.now())
-  const format = useFormatters()
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000)
     return () => window.clearInterval(timer)
@@ -110,11 +109,6 @@ export default function AdminDisputeDetailPage() {
   const customerName =
     customer?.name ??
     (dispute.client?.includes('@') ? '—' : (dispute.client ?? '—'))
-  const timestamp = (value: string) =>
-    format.timestamp(value, 'Asia/Ho_Chi_Minh', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    })
 
   return (
     <AdminLayout
@@ -220,7 +214,7 @@ export default function AdminDisputeDetailPage() {
                   <div key={label}>
                     <dt className="text-fg-muted">{label}</dt>
                     <dd className="text-fg-strong mt-1.5 font-medium tabular-nums">
-                      {timestamp(date)}
+                      {formatDateTime(date)}
                     </dd>
                   </div>
                 ))}

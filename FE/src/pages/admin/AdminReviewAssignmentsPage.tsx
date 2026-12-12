@@ -214,7 +214,7 @@ export default function AdminReviewAssignmentsPage() {
           </button>
         )}
       </ListToolbar>
-      {list.isFetching && (
+      {list.isFetching && !list.isLoading && (
         <p
           role="status"
           className="text-fg-muted mb-3 flex items-center gap-2 text-sm"
@@ -234,7 +234,7 @@ export default function AdminReviewAssignmentsPage() {
       <div className="paper overflow-x-auto">
         <table className="w-full min-w-200 text-sm">
           <caption className="sr-only">{t('admin:assignments.title')}</caption>
-          <thead className="bg-sunken text-fg-muted text-left [&_th]:!text-center [&_th>button]:!justify-center [&_th>button]:!text-center">
+          <thead className="bg-sunken text-fg-muted text-left">
             <tr className="[&>th]:whitespace-nowrap">
               <SortableTh
                 className="px-4 py-3 font-semibold"
@@ -261,7 +261,10 @@ export default function AdminReviewAssignmentsPage() {
               <th scope="col" className="px-4 py-3 font-semibold">
                 {t('admin:assignments.columns.holder')}
               </th>
-              <th scope="col" className="px-4 py-3">
+              <th
+                scope="col"
+                className="bg-sunken sticky right-0 px-4 py-3 text-right font-semibold"
+              >
                 {t('admin:assignments.columns.actions')}
               </th>
             </tr>
@@ -331,7 +334,7 @@ export default function AdminReviewAssignmentsPage() {
                   {row.claimedByUserId ? (
                     <div className="flex items-center gap-2">
                       <span
-                        className="text-fg-strong block max-w-52 truncate"
+                        className="text-fg-strong block max-w-44 truncate 2xl:max-w-72"
                         title={row.claimedByEmail ?? undefined}
                       >
                         {row.claimedByEmail ?? t('admin:listUi.assigned')}

@@ -1,36 +1,36 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Modal } from '@/components/ui/feedback/modal'
+import { ApiError } from '@/lib/api-client'
+import { i18n } from '@/lib/i18n'
 import type { ServiceAccessAction } from '../types'
 
 interface ServiceAccessDialogProps {
   action: ServiceAccessAction
   expertName: string
   serviceName?: string
-  /** Note typed elsewhere (the approval panel); without it the dialog asks for one itself */
-  note?: string
+  /** Rejects when the server refuses; the reason stays in the dialog next to the error */
   onConfirm: (note: string) => Promise<unknown> | void
   onClose: () => void
 }
 
 /**
  * The one confirmation for suspending or reinstating an expert's service, used by the
- * approval panel and the expert drawer: same scope wording, same note rule, focus on Cancel.
+ * approval panel and the expert drawer: same scope wording, same note rule.
  */
 export function ServiceAccessDialog({
   action,
   expertName,
   serviceName,
-  note: givenNote,
   onConfirm,
   onClose,
 }: ServiceAccessDialogProps) {
   const { t } = useTranslation(['admin', 'common'])
-  const [note, setNote] = useState(givenNote ?? '')
+  const [note, setNote] = useState('')
   const [tried, setTried] = useState(false)
   const [pending, setPending] = useState(false)
   const suspend = action === 'SUSPEND'
-  const askNote = givenNote === undefined
+  const [error, setError] = useState<string | null>(null)
   // Both suspending and reopening keep the reason for the audit trail
   const noteMissing = !note.trim()
   const service = serviceName ?? t('serviceAccess.thisService')
@@ -39,9 +39,19 @@ export function ServiceAccessDialog({
     setTried(true)
     if (noteMissing || pending) return
     setPending(true)
+    setError(null)
     try {
       await onConfirm(note.trim())
       onClose()
+    } catch (e) {
+      // Stay open so the typed reason is not lost
+      const code = e instanceof ApiError ? e.code : undefined
+      const key = `competency.errors.${code}`
+      setError(
+        code && i18n.exists(key, { ns: 'admin' })
+          ? (i18n.t(key as never, { ns: 'admin' }) as string)
+          : t('common:states.actionFailed')
+      )
     } finally {
       setPending(false)
     }
@@ -65,7 +75,6 @@ export function ServiceAccessDialog({
         <>
           <button
             type="button"
-            autoFocus={!askNote}
             onClick={onClose}
             disabled={pending}
             className="btn btn-press btn-secondary"
@@ -85,38 +94,32 @@ export function ServiceAccessDialog({
         </>
       }
     >
-      {askNote ? (
-        <label className="mt-4 flex flex-col gap-2 text-sm font-semibold">
-          {suspend
-            ? t('serviceAccess.noteRequired')
-            : t('serviceAccess.reinstateNoteRequired')}
-          <textarea
-            rows={3}
-            maxLength={2000}
-            autoFocus
-            value={note}
-            aria-invalid={tried && noteMissing}
-            aria-describedby={tried && noteMissing ? 'access-note-error' : undefined}
-            onChange={(e) => setNote(e.target.value)}
-            className="border-border-control rounded-control shadow-control bg-paper aria-[invalid=true]:border-danger resize-y border px-3 py-2 text-base font-normal"
-          />
-          {tried && noteMissing && (
-            <span id="access-note-error" className="text-danger font-normal">
-              {suspend
-                ? t('serviceAccess.noteMissing')
-                : t('serviceAccess.reinstateNoteMissing')}
-            </span>
-          )}
-        </label>
-      ) : (
-        note.trim() && (
-          <div className="bg-sunken rounded-surface mt-4 p-3 text-sm">
-            <div className="text-fg-strong font-semibold">
-              {t('finalApproval.confirmNote')}
-            </div>
-            <p className="mt-1 break-words whitespace-pre-wrap">{note}</p>
-          </div>
-        )
+      <label className="mt-4 flex flex-col gap-2 text-sm font-semibold">
+        {suspend
+          ? t('serviceAccess.noteRequired')
+          : t('serviceAccess.reinstateNoteRequired')}
+        <textarea
+          rows={3}
+          maxLength={2000}
+          autoFocus
+          value={note}
+          aria-invalid={tried && noteMissing}
+          aria-describedby={tried && noteMissing ? 'access-note-error' : undefined}
+          onChange={(e) => setNote(e.target.value)}
+          className="border-border-control rounded-control shadow-control bg-paper aria-[invalid=true]:border-danger resize-y border px-3 py-2 text-base font-normal"
+        />
+        {tried && noteMissing && (
+          <span id="access-note-error" className="text-danger font-normal">
+            {suspend
+              ? t('serviceAccess.noteMissing')
+              : t('serviceAccess.reinstateNoteMissing')}
+          </span>
+        )}
+      </label>
+      {error && (
+        <p role="alert" className="text-danger mt-3 text-sm">
+          {error}
+        </p>
       )}
     </Modal>
   )

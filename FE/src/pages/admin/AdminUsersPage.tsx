@@ -124,7 +124,7 @@ export default function AdminUsersPage() {
               </button>
             )}
           </ListToolbar>
-          {(users.isFetching || (users.error && paged.rows.length > 0)) && (
+          {((users.isFetching && !users.isLoading) || (users.error && paged.rows.length > 0)) && (
             <div
               role="status"
               className="text-fg-muted mb-3 flex items-center gap-2 text-sm"
@@ -146,7 +146,7 @@ export default function AdminUsersPage() {
           )}
           <section className="paper">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1024px] table-fixed text-sm">
+              <table className="w-full min-w-[960px] table-fixed text-sm">
                 <caption className="sr-only">{t('users.title')}</caption>
                 <colgroup>
                   <col className="w-[20%]" />

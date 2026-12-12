@@ -50,8 +50,8 @@
     "operations": "Vận hành",
     "complaints": "Khiếu nại",
     "payouts": "Hoàn tiền và chi trả",
-    "bankAccounts": "Xác minh tài khoản ngân hàng",
-    "refundAccounts": "Tài khoản nhận hoàn tiền",
+    "bankAccounts": "Xác minh tài khoản",
+    "refundAccounts": "Tài khoản hoàn tiền",
     "pricing": "Khung giá dịch vụ",
     "system": "Hệ thống",
     "accounts": "Tài khoản",
@@ -62,7 +62,7 @@
     "feesAndPolicy": "Cấu hình & phí",
     "notConnected": "Chưa kết nối",
     "soonGroup": "Sắp có",
-    "excuseRequests": "Đơn xin miễn vi phạm",
+    "excuseRequests": "Đơn miễn vi phạm",
     "lockedAccounts": "Tài khoản bị khóa",
     "expertReports": "Báo cáo chuyên gia"
   },
@@ -147,7 +147,7 @@
     "escrow": "Dòng tiền ký quỹ",
     "money": {
       "held": "Đang giữ chờ nghiệm thu",
-      "payoutPending": "Chờ chi trả cho chuyên gia",
+      "payoutPending": "Chờ chi trả chuyên gia",
       "payoutOther": "Chi trả {{status}}",
       "refunded": "Đã hoàn tiền"
     },
@@ -685,7 +685,7 @@
       "RESOLVE_PAY_EXPERT": {
         "label": "Bác khiếu nại · chi trả chuyên gia",
         "hint": "Khiếu nại không có căn cứ; chuyên gia làm đúng, đủ trách nhiệm",
-        "split": "Không hoàn · chuyên gia nhận Giá trừ Phí nền tảng của dịch vụ"
+        "split": "Không hoàn · chuyên gia nhận phí rà soát sau khi trừ phí nền tảng"
       }
     },
     "introCount_other": "{{count}} khiếu nại đang chờ trọng tài.",
@@ -921,7 +921,7 @@
       "updated": "Cập nhật {{at}}",
       "saved": "Đã bật tính phí AI.",
       "savedOff": "Đã tắt tính phí AI, mọi người dùng AI miễn phí.",
-      "failed": "Không lưu được công tắc, vui lòng thử lại.",
+      "failed": "Chưa lưu được cấu hình AI. Vui lòng thử lại.",
       "freeQuotaEnabled": "Dùng lượt miễn phí",
       "freeQuotaEnabledHelp": "Chỉ áp dụng cho trò chuyện với AI. Mỗi tài khoản nhận lượt hỏi miễn phí một lần trước khi trừ điểm.",
       "initialFreeQuota": "Số lượt miễn phí",
@@ -934,8 +934,8 @@
       "creditSuffix": "điểm",
       "save": "Lưu cấu hình",
       "saving": "Đang lưu...",
-      "savedConfig": "Đã lưu quota và giá AI.",
-      "invalid": "Quota và giá phải là số nguyên không âm."
+      "savedConfig": "Đã lưu số lượt miễn phí và giá AI.",
+      "invalid": "Số lượt và giá phải là số nguyên không âm, không để trống."
     },
     "tabsLabel": "Cấu hình giá",
     "tabs": {
@@ -1438,8 +1438,6 @@
     "accessTitle": "Trạng thái dịch vụ",
     "suspendIntro": "Tạm ngưng ẩn dịch vụ này khỏi sàn chuyên gia và không nhận yêu cầu mới; hồ sơ đang thực hiện vẫn tiếp tục. Dịch vụ khác của chuyên gia không bị ảnh hưởng.",
     "reinstateIntro": "Mở lại để chuyên gia tiếp tục cung cấp dịch vụ này.",
-    "suspendNoteLabel": "Lý do tạm ngưng (bắt buộc)",
-    "reinstateNoteLabel": "Ghi chú (không bắt buộc)",
     "suspend": "Tạm ngưng dịch vụ",
     "reinstate": "Mở lại dịch vụ",
     "confirmApproveTitle": "Phê duyệt {{service}}?",

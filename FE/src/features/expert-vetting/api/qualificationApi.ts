@@ -1,5 +1,6 @@
 import { api } from '@/lib/api-client'
 import { QUALIFICATION_STATUS } from '@/lib/constants'
+import { i18n } from '@/lib/i18n'
 import { SYSTEM_ACTOR } from '../constants'
 import type {
   CompetencyCheck,
@@ -170,9 +171,14 @@ function toDetail(q: ReviewQualification): QualificationDetail {
     // Empty actor = a reviewer; the history tab shows a generic label
     history: q.history.map((h) => {
       const label = QUALIFICATION_STATUS[h.toStatus]?.label ?? h.toStatus
+      // Only a System Admin decides the final approval and opens or suspends the service
+      const byAdmin =
+        h.fromStatus === 'PENDING_FINAL_APPROVAL' ||
+        h.toStatus === 'APPROVED_FOR_SERVICE' ||
+        h.toStatus === 'SUSPENDED'
       return {
         at: h.at,
-        actor: h.bySystem ? SYSTEM_ACTOR : h.byApplicant ? name : '',
+        actor: h.bySystem ? SYSTEM_ACTOR : h.byApplicant ? name : byAdmin ? i18n.t('experts.actor.admin', { ns: 'admin' }) : '',
         text: h.note ? `${label}: ${h.note}` : `${label}.`,
       }
     }),

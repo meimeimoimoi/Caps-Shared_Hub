@@ -50,7 +50,7 @@
     "operations": "Operations",
     "complaints": "Complaints",
     "payouts": "Payouts",
-    "bankAccounts": "Payout account verification",
+    "bankAccounts": "Payout accounts",
     "refundAccounts": "Refund accounts",
     "pricing": "Pricing Framework",
     "system": "System",
@@ -62,7 +62,7 @@
     "feesAndPolicy": "Fees & policy",
     "notConnected": "Not connected yet",
     "soonGroup": "Coming soon",
-    "excuseRequests": "Violation excuse requests",
+    "excuseRequests": "Excuse requests",
     "lockedAccounts": "Locked accounts",
     "expertReports": "Expert reports"
   },
@@ -930,7 +930,7 @@
       "updated": "Updated {{at}}",
       "saved": "AI charging is on.",
       "savedOff": "AI charging is off; everyone uses AI free.",
-      "failed": "The switch could not be saved. Please try again.",
+      "failed": "The AI settings could not be saved. Please try again.",
       "freeQuotaEnabled": "Use free quota",
       "freeQuotaEnabledHelp": "AI chat only. Each account gets free questions once before credits are charged.",
       "initialFreeQuota": "Free questions",
@@ -944,7 +944,7 @@
       "save": "Save settings",
       "saving": "Saving...",
       "savedConfig": "AI quota and costs saved.",
-      "invalid": "Quota and costs must be non-negative whole numbers."
+      "invalid": "Quota and costs must be non-negative whole numbers and cannot be empty."
     },
     "tabsLabel": "Pricing settings",
     "tabs": {
@@ -1447,8 +1447,6 @@
     "accessTitle": "Service status",
     "suspendIntro": "Suspending hides this service from the Marketplace and stops new requests; running cases continue. The expert's other services are not affected.",
     "reinstateIntro": "Reinstate so the expert can offer this service again.",
-    "suspendNoteLabel": "Reason for suspension (required)",
-    "reinstateNoteLabel": "Note (optional)",
     "suspend": "Suspend service",
     "reinstate": "Reinstate service",
     "confirmApproveTitle": "Approve {{service}}?",

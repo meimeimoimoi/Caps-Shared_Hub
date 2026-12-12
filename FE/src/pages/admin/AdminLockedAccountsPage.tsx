@@ -1,6 +1,6 @@
 import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
 import { FilterX, RefreshCw, LoaderCircle } from 'lucide-react'
-import { foldVietnamese } from '@/lib/utils'
+import { foldVietnamese, formatDateTime } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -11,7 +11,6 @@ import { PageHeader } from '@/components/ui/layout/page-header'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { LoadError } from '@/components/ui/feedback/load-error'
 import { Toast } from '@/components/ui/feedback/toast'
-import { useFormatters } from '@/hooks/useFormatters'
 import { useAccount } from '@/features/auth'
 import {
   getUsers,
@@ -171,7 +170,6 @@ function LockedItem({
   onDone: (message: string) => void
 }) {
   const { t } = useTranslation('admin')
-  const format = useFormatters()
   const me = useAccount('admin')
   const client = useQueryClient()
   const id = useId()
@@ -194,13 +192,7 @@ function LockedItem({
     if (message.trim().length >= MIN_MESSAGE && !decide.isPending)
       decide.mutate(keep)
   }
-  const at = (iso?: string) =>
-    iso
-      ? format.timestamp(iso, 'Asia/Ho_Chi_Minh', {
-          dateStyle: 'medium',
-          timeStyle: 'short',
-        })
-      : '—'
+  const at = (iso?: string) => (iso ? formatDateTime(iso) : '—')
   const label = {
     waiting: t('locked.appealed'),
     answered: t('locked.answered'),
@@ -280,7 +272,7 @@ function LockedItem({
           }
           onChange={(e) => setMessage(e.target.value)}
           disabled={decide.isPending}
-          className="border-border-subtle focus:border-fg-muted bg-paper min-h-24 w-full resize-none rounded-lg border px-3 py-3 text-sm outline-none"
+          className="border-border-control focus:border-fg-muted bg-paper min-h-24 w-full resize-none rounded-lg border px-3 py-3 text-sm outline-none"
         />
         {(tooShort || decide.error) && (
           <p id={`${id}-error`} role="alert" className="text-danger text-sm">
