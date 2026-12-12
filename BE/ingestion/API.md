@@ -185,6 +185,8 @@ Gửi dạng `multipart/form-data`:
 - Văn bản phải thuộc phạm vi bộ từ khóa thu thập (bộ từ khóa chỉnh ở trang Nguồn dữ liệu): `title` chứa một từ khóa
   hoặc bí danh của nhóm đang bật (khớp chuỗi con, không phân biệt hoa thường), hoặc `documentNumber` nằm trong danh
   sách số hiệu (seed). Không thì bị từ chối ngay, chưa lưu gì và không vào hàng đợi duyệt (`DOCUMENT_OUT_OF_SCOPE`).
+- Sau khi worker bóc tách: nếu tiêu đề khớp nhóm có `requireAny` mà tiêu đề lẫn nội dung không nhắc cụm nào trong đó,
+  văn bản vẫn vào hàng đợi nhưng có `metadata.scope = { "missingAny": [...] }` để người duyệt thấy cảnh báo.
 
 Response **200**, `data` là bản tóm tắt của văn bản (các field giải thích ở `GET /documents/pending`), lúc này
 `hasContent: false`:

@@ -30,6 +30,35 @@ public sealed class KeywordSetsTests
         bool inScope
     ) => Assert.Equal(inScope, KeywordSets.IsInScope(Scope, title, number));
 
+    private static readonly KeywordSet Topics = new(
+        ["Thông tư"],
+        [
+            new KeywordGroup("core", true, ["thuế TNDN"], [], [], []),
+            new KeywordGroup(
+                "topic",
+                true,
+                ["ưu đãi thuế"],
+                [],
+                ["thu nhập doanh nghiệp", "TNDN"],
+                []
+            ),
+        ],
+        ["80/2021/TT-BTC"]
+    );
+
+    [Theory]
+    [InlineData("Ưu đãi thuế nhập khẩu", "1/2020/TT-BTC", "Điều 1. Thuế suất nhập khẩu", true)] // never mentions CIT
+    [InlineData("Ưu đãi thuế", "2/2020/TT-BTC", "Điều 1. Miễn thuế tndn cho dự án", false)] // text mentions it
+    [InlineData("Ưu đãi thuế TNDN", "3/2020/TT-BTC", "Điều 1. Thuế suất", false)] // core group has no requireAny
+    [InlineData("Ưu đãi thuế nhập khẩu", "80/2021/TT-BTC", "Điều 1. Thuế suất", false)] // seed
+    public void Parsed_upload_is_flagged_when_it_never_mentions_the_topic(
+        string title,
+        string number,
+        string text,
+        bool flagged
+    ) =>
+        Assert.Equal(flagged, KeywordSets.MissingTopicTerms(Topics, title, number, text).Count > 0);
+
     [Fact]
     public void Default_set_is_embedded_and_crawlable()
     {

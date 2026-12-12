@@ -17,6 +17,7 @@ import {
   Pencil,
   Save,
   RotateCcw,
+  TriangleAlert,
 } from 'lucide-react'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
@@ -227,6 +228,19 @@ function ReviewWorkspace({
           <p className="num text-fg-muted mt-2 text-sm font-medium break-all">
             {review.meta.number}
           </p>
+          {!!review.offTopicTerms?.length && (
+            <p
+              role="status"
+              className="text-warning mt-3 inline-flex items-start gap-1.5 text-sm"
+            >
+              <TriangleAlert
+                size={16}
+                aria-hidden="true"
+                className="mt-0.5 shrink-0"
+              />
+              {`Nội dung không nhắc tới ${review.offTopicTerms.map((x) => `“${x}”`).join(' hoặc ')}. Văn bản có thể ngoài phạm vi kho tri thức; kiểm tra trước khi duyệt.`}
+            </p>
+          )}
         </div>
         <StatusBadge
           status={

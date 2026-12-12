@@ -129,18 +129,57 @@ public static partial class KeywordSets
     /// group, or its number is a seed. This is the crawler's title rule without its whole-word check
     /// (crawler/src/keywords.py title_matches); a group's requireAny is not applied, the text is not parsed yet.
     /// </summary>
-    public static bool IsInScope(KeywordSet set, string title, string documentNumber)
+    public static bool IsInScope(KeywordSet set, string title, string documentNumber) =>
+        IsSeed(set, documentNumber) || TitleGroups(set, title).Any();
+
+    /// <summary>
+    /// The requireAny terms a parsed upload never mentions, so the reviewer is warned it may be off topic (the
+    /// crawler's on_topic rule). Empty when the number is a seed, a group the title matches has no requireAny, or
+    /// the title or text mentions one of the terms.
+    /// </summary>
+    public static IReadOnlyList<string> MissingTopicTerms(
+        KeywordSet set,
+        string title,
+        string documentNumber,
+        string text
+    )
+    {
+        var groups = TitleGroups(set, title).ToList();
+        if (
+            IsSeed(set, documentNumber)
+            || groups.Count == 0
+            || groups.Any(g => g.RequireAny.Count == 0)
+        )
+        {
+            return [];
+        }
+        var required = groups
+            .SelectMany(g => g.RequireAny)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var haystack = Fold($"{title} {text}");
+        return required.Any(t => haystack.Contains(Fold(t), StringComparison.Ordinal))
+            ? []
+            : required;
+    }
+
+    private static bool IsSeed(KeywordSet set, string documentNumber)
     {
         var number = NumberKey(documentNumber);
-        if (set.Seeds.Any(x => NumberKey(x) == number))
-            return true;
+        return set.Seeds.Any(x => NumberKey(x) == number);
+    }
+
+    /// <summary>Enabled groups with a term or alias in the title.</summary>
+    private static IEnumerable<KeywordGroup> TitleGroups(KeywordSet set, string title)
+    {
         var name = Fold(title);
         // shortcut: substring match ("chuyển giá" also matches "chuyển giáo"), match whole words if off-scope uploads get through
-        return set
-            .Groups.Where(g => g.Enabled)
-            .SelectMany(g => g.Terms.Concat(g.Aliases))
-            .Select(Fold)
-            .Any(term => term.Length > 0 && name.Contains(term, StringComparison.Ordinal));
+        return set.Groups.Where(g =>
+            g.Enabled
+            && g.Terms.Concat(g.Aliases)
+                .Select(Fold)
+                .Any(term => term.Length > 0 && name.Contains(term, StringComparison.Ordinal))
+        );
     }
 
     [GeneratedRegex(@"\s+")]
