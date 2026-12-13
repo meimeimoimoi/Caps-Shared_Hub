@@ -1,11 +1,13 @@
+import { ReviewerAssessmentHeader } from '@/features/reviewer/ReviewerAssessmentHeader'
+import { readQueueContext, queueBackLink } from '@/features/reviewer/queueContext'
+import { useMotion } from '@/components/ui/motion'
 import { useCallback, useState, type KeyboardEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { ApiError } from '@/lib/api-client'
 import { QUALIFICATION_STATUS } from '@/lib/constants'
 import { ToolHeader } from '@/components/ui/layout/tool-header'
-import { StatusBadge } from '@/components/ui/display/status-badge'
 import { Toast } from '@/components/ui/feedback/toast'
 import {
   errorToast,
@@ -20,6 +22,7 @@ import { ClaimBar } from '../../features/expert-vetting/components/ClaimBar'
 import { CompetencyDecisionDialog } from '../../features/expert-vetting/components/CompetencyDecisionDialog'
 import { CompetencyResultCard } from '../../features/expert-vetting/components/CompetencyResultCard'
 import { CompetencyReview } from '../../features/expert-vetting/components/CompetencyReview'
+import { documentKey } from '../../features/expert-vetting/utils/applications'
 import { DecisionCard } from '../../features/expert-vetting/components/DecisionSummary'
 import { DocumentsTab } from '../../features/expert-vetting/components/DocumentsTab'
 import { FinalApprovalPanel } from '../../features/expert-vetting/components/FinalApprovalPanel'
@@ -27,7 +30,6 @@ import { FinalApprovalReturnNotice } from '../../features/expert-vetting/compone
 import { HistoryTab } from '../../features/expert-vetting/components/HistoryTab'
 import { ProfileTab } from '../../features/expert-vetting/components/ProfileTab'
 import { COMPETENCY_OUTCOME } from '../../features/expert-vetting/constants'
-import { formatDate } from '../../features/expert-vetting/utils/applications'
 import { useQualificationReview } from '../../features/expert-vetting/hooks/useQualificationReview'
 import { useReviewClaim } from '../../features/expert-vetting/hooks/useReviewClaim'
 import type {
@@ -81,8 +83,9 @@ export default function AdminQualificationDetailPage({
   scope?: QualificationScope
   embedded?: boolean
 }) {
-  const { t } = useTranslation(['admin', 'common'])
+  const { t } = useTranslation(['admin', 'common', 'reviewer'])
   const { id = '' } = useParams()
+  const [params] = useSearchParams()
   const nav = useAdminNav(!embedded)
   const review = useQualificationReview(id, scope)
   const userId = useAuthStore((s) => s.user?.id)
@@ -91,19 +94,21 @@ export default function AdminQualificationDetailPage({
   const [handedOff, setHandedOff] = useState(false)
   const isApproval = scope === 'approval'
   const section = isApproval ? 'approvals' : 'competency'
-  const listPath = isApproval
+  const [queueContext] = useState(readQueueContext)
+  const listPath = embedded ? queueBackLink(queueContext, 'GATE_2', params.get('returnTo')) : isApproval
     ? '/admin/experts/approvals'
     : '/reviewer/gate-2'
   const { detail } = review
-  const [tab, setTab] = useState<TabKey>('profile')
+  const [tab, setTab] = useState<TabKey>(() => embedded && params.get('tab') === 'history' ? 'history' : 'profile')
   const [docKey, setDocKey] = useState<string>()
   const [confirming, setConfirming] = useState(false)
   const [toast, setToast] = useState<ToastContent | null>(null)
   const clearToast = useCallback(() => setToast(null), [])
+  const referenceMotion = useMotion<HTMLDivElement>({ preset: 'reveal', replayKey: `${detail?.id}:${tab}`, disabled: !embedded })
 
   const listLink = (
     <Link to={listPath} className="text-fg-muted hover:text-fg-strong">
-      {isApproval
+      {embedded ? t('reviewer:backToQueue') : isApproval
         ? t('admin:navigation.finalApproval')
         : t('admin:navigation.competencyReview')}
     </Link>
@@ -216,8 +221,14 @@ export default function AdminQualificationDetailPage({
   const expertName = !expert.name.trim() || /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(expert.name)
     ? t('admin:reviewWorkspace.unnamedApplicant')
     : expert.name
-  // Show a file in the document viewer of the reference panel, beside the form
+  // Reviewer opens originals separately without losing the active competency.
   const showDocument = (key: string) => {
+    if (embedded) {
+      const file = expert.documents.find((item) => documentKey(item) === key)
+      if (file?.sourceUrl && /^https?:\/\//i.test(file.sourceUrl)) window.open(file.sourceUrl, '_blank', 'noopener,noreferrer')
+      else if (file?.evidenceId) openFile(file.evidenceId)
+      return
+    }
     setDocKey(key)
     setTab('documents')
     requestAnimationFrame(() => document.getElementById('panel-documents')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
@@ -246,17 +257,7 @@ export default function AdminQualificationDetailPage({
       }
     >
       {embedded ? (
-        <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-2">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-h2 text-fg-strong break-words">{expertName}</h1>
-            <StatusBadge status={QUALIFICATION_STATUS[detail.status]} />
-          </div>
-          <dl className="text-text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-xs [&>div+div]:before:mr-2 [&>div+div]:before:content-['·']">
-            <div><dt className="sr-only">{t('admin:competency.serviceLabel')}</dt><dd className="text-text-strong inline font-medium">{detail.serviceName}</dd></div>
-            <div><dt className="sr-only">{t('admin:detail.meta.experience')}</dt><dd className="inline tabular-nums">{years}</dd></div>
-            <div><dt className="inline">{t('admin:detail.meta.submitted')} </dt><dd className="inline tabular-nums">{formatDate(detail.submittedAt)}</dd></div>
-          </dl>
-        </header>
+        <ReviewerAssessmentHeader name={expertName} gate="GATE_2" statusCode={detail.status} status={QUALIFICATION_STATUS[detail.status]} submittedAt={detail.submittedAt} years={expert.years} />
       ) : (
       <ToolHeader
         // The expert's name, not the internal id: the id stays in the URL only
@@ -283,6 +284,7 @@ export default function AdminQualificationDetailPage({
       {!isApproval && (
         <div className={embedded ? 'mt-2' : 'mt-5'}>
           <ClaimBar
+          className={embedded ? "bg-paper border-border-subtle rounded-xl border px-5 py-4" : undefined}
             current={claim.current}
             canClaim={claim.canClaim}
             claimable={detail.canDecide}
@@ -293,14 +295,14 @@ export default function AdminQualificationDetailPage({
         </div>
       )}
 
-      <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(300px,0.8fr)_minmax(0,1.2fr)]">
-        {/* Reference panel: profile, documents with the in-page viewer, history */}
-        <div className="border-border bg-surface order-2 min-w-0 overflow-hidden rounded-lg border xl:sticky xl:top-6 xl:order-1">
+      <div className={cn('mt-5 grid items-start gap-5', embedded ? 'xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : 'xl:grid-cols-[minmax(300px,0.8fr)_minmax(0,1.2fr)]')}>
+        {/* Reviewer references scroll with the page; Admin retains its existing sticky panel. */}
+        <div className={cn('border-border bg-surface order-2 min-w-0 overflow-hidden rounded-xl border', embedded ? 'xl:order-2' : 'xl:sticky xl:top-6 xl:order-1')}>
           <div
             role="tablist"
             aria-label={t('admin:detail.tabAria')}
             onKeyDown={onTabKey}
-            className="border-border flex gap-4 overflow-x-auto border-b px-4"
+            className={cn('border-border flex border-b', embedded ? 'gap-0 px-0' : 'gap-4 overflow-x-auto px-4')}
           >
             {TABS.map((key) => (
               <button
@@ -314,6 +316,7 @@ export default function AdminQualificationDetailPage({
                 onClick={() => setTab(key)}
                 className={cn(
                   '-mb-px min-h-11 shrink-0 border-b-2 px-0.5 text-sm whitespace-nowrap transition-colors',
+                  embedded && 'flex min-w-0 flex-1 basis-0 items-center justify-center px-1 duration-150 hover:bg-surface-muted hover:text-accent-text focus-visible:!outline-none focus-visible:bg-surface-muted',
                   tab === key
                     ? 'border-text-strong text-fg-strong font-medium'
                     : 'text-fg-muted border-transparent'
@@ -325,6 +328,7 @@ export default function AdminQualificationDetailPage({
             ))}
           </div>
           <div
+            ref={referenceMotion}
             role="tabpanel"
             id={`panel-${tab}`}
             aria-labelledby={`tab-${tab}`}
@@ -334,16 +338,24 @@ export default function AdminQualificationDetailPage({
               <>
                 <ProfileTab
                   detail={expert}
+                  directOpen={embedded}
+                  showEligibilityThreshold={!embedded}
                   onOpenDocument={(key) => {
                     setDocKey(key)
                     setTab('documents')
                   }}
                 />
-                <DecisionCard detail={expert} />
+                {embedded ? (
+                  <details className="motion-details border-t border-border-subtle pt-4">
+                    <summary className="!flex min-h-11 cursor-pointer items-center !border-0 !bg-transparent !p-0 text-sm font-medium text-fg-strong !shadow-none !outline-none">{t('reviewer:eligibilityReference')}</summary>
+                    <div className="mt-3"><DecisionCard reviewer={embedded} detail={expert} /></div>
+                  </details>
+                ) : <DecisionCard reviewer={embedded} detail={expert} />}
               </>
             )}
             {tab === 'documents' && (
               <DocumentsTab
+                compact={embedded}
                 key={docKey}
                 documents={expert.documents}
                 initialCode={docKey}
@@ -353,13 +365,13 @@ export default function AdminQualificationDetailPage({
                 loadFile={(evidenceId) => getQualificationFile(scope, detail.id, evidenceId)}
               />
             )}
-            {tab === 'history' && <HistoryTab variant="panel" history={history} />}
+            {tab === 'history' && <HistoryTab reviewer={embedded} variant="panel" history={history} />}
           </div>
         </div>
 
         {isApproval ? (
           <div className="order-1 space-y-4 md:space-y-6 xl:order-2">
-            <CompetencyResultCard detail={detail} />
+            <CompetencyResultCard reviewer={embedded} detail={detail} />
             <FinalApprovalPanel
               key={detail.status}
               detail={detail}
@@ -372,13 +384,14 @@ export default function AdminQualificationDetailPage({
             />
           </div>
         ) : decided ? (
-          <div className="order-1 xl:order-2">
-            <CompetencyResultCard detail={detail} />
+          <div className={embedded ? 'order-1 xl:order-1' : 'order-1 xl:order-2'}>
+            <CompetencyResultCard reviewer={embedded} detail={detail} />
           </div>
         ) : (
-          <div className="order-1 min-w-0 space-y-4 xl:order-2">
+          <div className={cn('order-1 min-w-0 space-y-4', embedded ? 'xl:order-1' : 'xl:order-2')}>
             {detail.lastReturn && <FinalApprovalReturnNotice value={detail.lastReturn} />}
             <CompetencyReview
+              reviewer={embedded}
               assessments={review.assessments}
               documents={expert.documents}
               previous={detail.competencies}
@@ -399,6 +412,7 @@ export default function AdminQualificationDetailPage({
 
       {confirming && (
         <CompetencyDecisionDialog
+          reviewer={embedded}
           expertName={expert.name}
           serviceName={detail.serviceName}
           outcome={review.outcome}

@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { RegistrationJourney } from '@/features/expert-registration/components/RegistrationJourney'
+import { registrationPhase } from '@/features/expert-registration/constants'
+import { ApprovedSetup } from '@/features/expert-registration/components/ApprovedSetup'
 import { DemoBanner } from '@/components/ui/feedback/demo-banner'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
@@ -15,6 +18,7 @@ import { useTranslation } from 'react-i18next'
 import {
   useExpertContext,
   type ServiceReadiness,
+  type ExpertContext,
 } from '@/features/expert-context'
 import { useExpertPresentation } from '@/features/expert-dashboard/hooks/useExpertPresentation'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
@@ -63,6 +67,7 @@ export default function ExpertPricingPage() {
         {t('pricing.loading')}
       </div>
     )
+  if (context.isError && !context.data) return <div role="alert" className="rounded-xl bg-paper p-6"><p>{t('pricing.loadFailed')}</p><button type="button" className="btn btn-secondary mt-4" onClick={() => void context.refetch()}>{t('pricing.retry')}</button></div>
   if (!service)
     return (
       <>
@@ -78,6 +83,7 @@ export default function ExpertPricingPage() {
       expertId={context.data!.expertId ?? ''}
       activeAccount={context.data!.accountStatus === 'ACTIVE'}
       applicationStatus={context.data!.applicationStatus}
+      contextState={context.data!}
     />
   )
 }
@@ -87,11 +93,13 @@ function PricingService({
   expertId,
   activeAccount,
   applicationStatus,
+  contextState,
 }: {
   service: ServiceReadiness
   expertId: string
   activeAccount: boolean
   applicationStatus: string | null
+  contextState: ExpertContext
 }) {
   const { t } = useTranslation('expert')
   const location = useLocation()
@@ -114,6 +122,7 @@ function PricingService({
           {qualified ? t('approvedForService') : !activeAccount ? t('pricingFlow.inactive.title') : service.qualificationStatus ? display.qualification(service.qualificationStatus) : t('pricingFlow.unregistered.title')}
         </span>}
       />
+      {contextState.stage === 'SERVICE_SETUP' && <><RegistrationJourney phase="setup" /><section className="rounded-xl border border-border-subtle bg-paper p-5 sm:p-6"><h2 className="font-semibold">{t('setupActivation.title')}</h2><ApprovedSetup currentStep="pricing" setup={{ serviceCode: service.serviceId, context: contextState, loading: false, failed: false }} /></section></>}
       {!qualified ? (
         <PricingReadiness service={service} applicationStatus={applicationStatus} activeAccount={activeAccount} />
       ) : query.isError ? (
@@ -149,34 +158,17 @@ function PricingReadiness({ service, applicationStatus, activeAccount }: { servi
     service.qualificationStatus === 'PREPARING' ? 'preparing' :
     service.qualificationStatus === 'NEED_MORE_INFORMATION' ? 'supplement' :
     service.qualificationStatus === 'COMPETENCY_REVIEW' ? 'review' :
-    service.qualificationStatus === 'PENDING_FINAL_APPROVAL' ? 'approval' :
+    service.qualificationStatus === 'PENDING_FINAL_APPROVAL' ? 'review' :
     service.qualificationStatus === 'SUSPENDED' ? 'suspended' :
     service.qualificationStatus === 'FAIL' ? 'failed' : 'unregistered'
-  const current = !eligible ? 0 : state === 'approval' ? 2 : state === 'inactive' && service.qualificationStatus === 'APPROVED_FOR_SERVICE' ? 3 : 1
-  const steps = ['application', 'competency', 'approval', 'price', 'availability'] as const
   const nextPath = state === 'application' ? '/expert/application' : state === 'inactive' ? '/expert/overview' : '/expert/qualifications'
   const actionKey = state === 'preparing' || state === 'supplement' || state === 'unregistered' ? 'complete' : state === 'application' ? 'openApplication' : state === 'inactive' ? 'overview' : 'track'
   return (
     <section className="overflow-hidden rounded-xl border border-border-subtle bg-paper">
-      <div className="border-b border-border-subtle px-5 py-5 sm:px-6">
-        <div className="mb-5 flex items-center gap-2">
-          <h2 className="text-base! font-semibold">{t('pricingFlow.progress')}</h2>
-          <HelpTip label={t('pricingFlow.progress')}>{t('pricingFlow.help')}</HelpTip>
-        </div>
-        <ol className="grid gap-0 md:grid-cols-5">
-          {steps.map((step, index) => <li key={step} aria-current={index === current ? 'step' : undefined} className="relative flex min-w-0 items-start gap-3 pb-7 last:pb-0 md:flex-col md:items-center md:gap-3 md:px-2 md:pb-0 md:text-center">
-            {index < steps.length - 1 && <span aria-hidden="true" className={`absolute top-9 bottom-0 left-[17px] w-0.5 md:top-[17px] md:bottom-auto md:left-[calc(50%+22px)] md:h-0.5 md:w-[calc(100%-44px)] ${index < current ? 'bg-success/50' : 'bg-border-subtle'}`} />}
-            <span className={`relative z-[1] grid size-9 shrink-0 place-items-center rounded-full text-sm font-semibold ${index < current ? 'bg-success text-white' : index === current ? 'bg-accent text-on-accent ring-4 ring-accent-soft' : 'border border-border-subtle bg-paper text-fg-muted'}`}>
-              {index < current ? <CheckCircle2 size={18} aria-hidden="true" /> : index + 1}
-              {index < current && <span className="sr-only">{t('pricingFlow.done')}</span>}
-            </span>
-            <span className={`pt-2 text-[13px] leading-relaxed md:pt-0 ${index === current ? 'font-semibold text-accent-text' : index < current ? 'font-medium text-fg-strong' : 'text-fg-muted'}`}>{t(`pricingFlow.steps.${step}`)}</span>
-          </li>)}
-        </ol>
-      </div>
+      <RegistrationJourney phase={registrationPhase(applicationStatus, service.qualificationStatus)} />
       <div className="grid items-start gap-6 px-5 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_auto]">
         <div className="min-w-0 space-y-4">
-          <div className="flex flex-wrap items-center gap-3"><h2 className="text-lg! font-semibold">{t(`pricingFlow.${state}.title`)}</h2><span className="rounded-md bg-accent-soft px-2 py-1 text-xs font-semibold text-accent-text">{t('pricingFlow.current', { current: current + 1, total: steps.length })}</span></div>
+          <div className="flex flex-wrap items-center gap-3"><h2 className="text-lg! font-semibold">{t(`pricingFlow.${state}.title`)}</h2></div>
           <p className="max-w-[70ch] text-sm leading-relaxed text-fg-strong!">{t(`pricingFlow.${state}.body`)}</p>
           <ul className="max-w-[70ch] list-disc space-y-2 pl-4 text-sm leading-relaxed text-fg">
             <li>{t(`pricingFlow.${state}.task`)}</li>

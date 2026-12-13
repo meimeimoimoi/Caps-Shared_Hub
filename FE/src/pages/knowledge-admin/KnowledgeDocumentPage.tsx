@@ -208,6 +208,28 @@ function DocumentView({
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {current && <StatusBadge status={DOCUMENT_STATUS[current.status]} />}
+          <HelpTip label="Về quản lý phiên bản">
+            Ngừng sử dụng giữ lại bản ghi và lịch sử nhưng không cho AI tra cứu.
+            Xóa văn bản cần xác nhận và nhập lý do.
+          </HelpTip>
+          {current?.status === 'INDEXED' && (
+            <button
+              type="button"
+              onClick={() => setRetiring(true)}
+              className="btn btn-secondary"
+            >
+              Ngừng sử dụng phiên bản
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setDeleting(true)}
+            aria-label={`Xóa văn bản ${doc.number}`}
+            className="text-danger hover:bg-danger-soft focus-visible:outline-danger rounded-control inline-flex min-h-11 items-center gap-2 px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            <Trash2 size={16} aria-hidden="true" />
+            Xóa văn bản
+          </button>
           {doc.hasFile && (
             <button
               type="button"
@@ -566,35 +588,6 @@ function DocumentView({
             onRetry={onRetry}
           />
         </aside>
-      </div>
-      <div className="border-border-subtle mt-6 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-        <div className="flex items-center gap-2">
-          <span className="text-fg-muted text-sm">Quản lý phiên bản</span>
-          <HelpTip label="Về quản lý phiên bản">
-            Ngừng sử dụng giữ lại bản ghi và lịch sử nhưng không cho AI/RAG tra
-            cứu. Xóa văn bản cần xác nhận và nhập lý do.
-          </HelpTip>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {current?.status === 'INDEXED' && (
-            <button
-              type="button"
-              onClick={() => setRetiring(true)}
-              className="btn btn-secondary"
-            >
-              Ngừng sử dụng phiên bản
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setDeleting(true)}
-            aria-label={`Xóa văn bản ${doc.number}`}
-            className="text-danger hover:bg-danger-soft focus-visible:outline-danger rounded-control inline-flex min-h-11 items-center gap-2 px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            <Trash2 size={16} aria-hidden="true" />
-            Xóa văn bản
-          </button>
-        </div>
       </div>
       {retiring && (
         <RejectDialog

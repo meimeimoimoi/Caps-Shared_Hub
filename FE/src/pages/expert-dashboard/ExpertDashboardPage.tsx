@@ -1,37 +1,32 @@
-import { useExpertPresentation } from '@/features/expert-dashboard/hooks/useExpertPresentation'
+import { OverviewReadiness } from '@/features/expert-dashboard/components/OverviewReadiness'
 import { useTranslation } from 'react-i18next'
-import {
-  ExpertPanel,
-  ExpertPanelHeader,
-} from '../../features/expert-dashboard/components/ExpertPanel'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   RefreshCw,
-  ArrowUpRight,
   ArrowRight,
-  AlertTriangle,
-  CalendarDays,
-  CheckCircle2,
   Clock3,
-  Star,
+  CheckCircle2,
+  Inbox,
+  FileCheck2,
+  TriangleAlert,
 } from 'lucide-react'
 import { useExpertContext } from '@/features/expert-context'
 import { isExpertDemo } from '@/lib/expert-data-source'
-import { useExpertDashboard } from '../../features/expert-dashboard/hooks/useExpertDashboard'
-import { toDashboardViewModel } from '../../features/expert-dashboard/utils/toDashboardViewModel'
+import { ApiError } from '@/lib/api-client'
+import { PageHeader } from '@/components/ui/layout/page-header'
+import { StatusBadge } from '@/components/ui/display/status-badge'
+import { CaseDisclosure } from '@/features/review-case/components/CaseDisclosure'
+import { Countdown } from '@/features/review-case/components/CaseUi'
+import { useExpertPresentation } from '@/features/expert-dashboard/hooks/useExpertPresentation'
+import { useExpertDashboard } from '@/features/expert-dashboard/hooks/useExpertDashboard'
+import { toDashboardViewModel } from '@/features/expert-dashboard/utils/toDashboardViewModel'
 import {
   DashboardSectionState,
   DashboardSkeleton,
-} from '../../features/expert-dashboard/components/DashboardSectionState'
-import { NotificationsPanel } from '../../features/expert-dashboard/components/NotificationsPanel'
-import { ReviewTrendChart } from '../../features/expert-dashboard/components/ReviewTrendChart'
-import { WorkloadDistribution } from '../../features/expert-dashboard/components/WorkloadDistribution'
-import type { QueueFilter } from '../../features/expert-dashboard/types'
-import { OverviewReadiness } from '../../features/expert-dashboard/components/OverviewReadiness'
-import { OverviewActivity } from '../../features/expert-dashboard/components/OverviewActivity'
-import { HelpTip } from '@/components/ui/feedback/help-tip'
-import { ApiError } from '@/lib/api-client'
-import { MotionStagger, useMotion } from '@/components/ui/motion'
+} from '@/features/expert-dashboard/components/DashboardSectionState'
+import { ReviewTrendChart } from '@/features/expert-dashboard/components/ReviewTrendChart'
+import { OverviewCharts } from '@/features/expert-dashboard/components/OverviewCharts'
+import type { QueueFilter } from '@/features/expert-dashboard/types'
 
 export default function ExpertDashboardPage() {
   const display = useExpertPresentation()
@@ -42,7 +37,9 @@ export default function ExpertDashboardPage() {
   const dashboard = useExpertDashboard()
   const location = useLocation()
   const navigate = useNavigate()
-  const returnState = { expertCaseReturnTo: location.pathname + location.search }
+  const returnState = {
+    expertCaseReturnTo: location.pathname + location.search,
+  }
   const refresh = () => {
     void context.refetch()
     void dashboard.refetch()
@@ -65,61 +62,62 @@ export default function ExpertDashboardPage() {
     dashboard.data && context.data
       ? toDashboardViewModel(dashboard.data, context.data.version)
       : null
-  const actionable = model?.queue.status === 'available'
-    ? model.queue.data.items.filter((item) => item.deadline.actor === 'EXPERT' && !item.deadline.paused)
-    : []
-  const attention = actionable.find((item) => item.deadline.overdue) ??
-    actionable.find((item) => item.status === 'PENDING_EXPERT_RESPONSE') ??
-    actionable[0]
-  const hasTrend = model?.analytics?.status === 'available' && model.analytics.data.daily.length > 0
-  const hasDistribution = model?.queue.status === 'available' && model.queue.data.items.length > 0
+  const actionable =
+    model?.queue.status === 'available'
+      ? model.queue.data.items
+          .filter(
+            (item) => item.deadline.actor === 'EXPERT' && !item.deadline.paused
+          )
+          .toSorted(
+            (a, b) =>
+              Number(b.deadline.overdue) - Number(a.deadline.overdue) ||
+              (a.deadline.at
+                ? Date.parse(a.deadline.at) || Infinity
+                : Infinity) -
+                (b.deadline.at
+                  ? Date.parse(b.deadline.at) || Infinity
+                  : Infinity) ||
+              a.priority - b.priority
+          )
+      : []
   const performance =
     model?.performance.status === 'available' ? model.performance.data : null
-  const workloadAvailable = model?.consistent && model.counts.status === 'available'
-  const workloadMotion = useMotion<HTMLElement>({ preset: 'reveal', disabled: !workloadAvailable, replayKey: workloadAvailable ? 'loaded' : 'loading' })
+  const hasTrend =
+    model?.analytics?.status === 'available' &&
+    model.analytics.data.daily.length > 0
   return (
-    <div className="eo-overview mx-auto max-w-[1360px] tabular-nums [&_h1]:font-sans [&_h2]:font-sans [&_h3]:font-sans">
-      <header className="eo-page-heading flex items-center justify-between gap-5 max-[720px]:flex-col max-[720px]:items-start max-[720px]:gap-4 [&_h1]:text-[30px] [&_h1]:[letter-spacing:-0.03em] max-[720px]:[&_h1]:text-[27px] [&_p]:mt-[7px] [&_p]:text-[var(--ep-muted)]">
-        <div>
-          <h1>{t('overview')}</h1>
-        </div>
-        <div className="eo-page-actions flex items-center gap-3 max-[720px]:w-full max-[720px]:justify-start max-[720px]:flex-wrap max-[720px]:gap-2">
-          {model && <NotificationsPanel notifications={model.notifications} />}
-          <button
-            className="eo-refresh inline-flex min-w-[124px] min-h-[42px] items-center justify-center gap-2 rounded-lg bg-[var(--ep-surface)] bg-none [padding:10px_16px] [font-family:inherit] text-[13px] font-semibold [border:1px_solid_var(--ep-border)] [&:hover:not(:disabled)]:[border-color:var(--ep-border)] [&:hover:not(:disabled)]:bg-[var(--ep-surface-raised)] [&:hover:not(:disabled)]:bg-none"
-            onClick={refresh}
-            disabled={refreshing}
-            aria-busy={refreshing}
-          >
-            <RefreshCw
-              size={16}
-              aria-hidden="true"
-              className={refreshing ? 'ep-spin' : ''}
-            />
-            {refreshing ? t('refreshingOverview') : t('refresh')}
-          </button>
-          <Link
-            className="eo-primary-link inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg [border-color:var(--ep-accent)] bg-[var(--ep-surface)] bg-none [padding:10px_16px] [font-family:inherit] text-[13px] font-semibold text-[var(--ui-on-accent)]! [background:var(--ep-accent)] [border:1px_solid_var(--ep-border)] [&:hover]:bg-[var(--ep-accent-hover)] [&:hover]:bg-none"
-            to="/expert/queue"
-          >
-            {t('workQueue')}
-            <ArrowUpRight size={16} aria-hidden="true" />
-          </Link>
-        </div>
-      </header>
-      {model && (
-        <div className="eo-snapshot mt-3 mb-6 flex flex-wrap items-center gap-[8px_12px] text-[12px] text-[var(--ep-muted)]">
-          <CalendarDays size={14} aria-hidden="true" />
-          <time dateTime={model.generatedAt}>
-            {display.deadline(model.generatedAt, model.timezone)}
-          </time>
-          {isExpertDemo && (
-            <span className="eo-demo-label rounded bg-[var(--ep-warning-bg)] bg-none [padding:3px_8px] text-[var(--ep-warning)]">
-              {t('demoData')}
-            </span>
-          )}
-        </div>
-      )}
+    <div className="mx-auto grid max-w-[1360px] gap-6 font-sans tabular-nums [&_h1]:font-sans [&_h2]:font-sans [&_h3]:font-sans">
+      <PageHeader
+        title={t('overview')}
+        badge={
+          isExpertDemo ? (
+            <span className="badge">{t('demoData')}</span>
+          ) : undefined
+        }
+        actions={
+          <>
+            <button
+              className="btn btn-secondary"
+              onClick={refresh}
+              disabled={refreshing}
+              aria-busy={refreshing}
+            >
+              <RefreshCw
+                size={18}
+                aria-hidden="true"
+                className={
+                  refreshing ? 'animate-spin motion-reduce:animate-none' : ''
+                }
+              />
+              {t('refresh')}
+            </button>
+            <Link className="btn btn-primary" to="/expert/cases">
+              {t('overviewUi.allCases')}
+              <ArrowRight size={18} aria-hidden="true" />
+            </Link>
+          </>
+        }
+      />
       {dashboard.isPending || context.isPending ? (
         <DashboardSkeleton />
       ) : dashboard.error instanceof ApiError &&
@@ -166,75 +164,26 @@ export default function ExpertDashboardPage() {
               </button>
             </div>
           )}
-          {attention && (
-            <div
-              className={`eo-attention mb-4 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3.5 rounded-[10px] border border-[var(--ep-border)] px-4 py-3.5 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-5 ${attention.deadline.overdue ? 'bg-[var(--ep-danger-bg)]' : 'bg-[var(--ep-surface)]'}`}
-            >
-              {attention.deadline.overdue ? (
-                <AlertTriangle size={19} aria-hidden="true" className="text-danger" />
-              ) : (
-                <Clock3 size={19} aria-hidden="true" className="text-[var(--ep-accent-text)]" />
-              )}
-              <div className="min-w-0">
-                <strong className="text-[13px]">
-                  {t(attention.deadline.overdue
-                    ? 'anOverdueCaseNeedsYourAttention'
-                    : 'nextCaseToHandle')}
-                </strong>
-                <p className="mt-1! break-words text-xs text-fg-muted">
-                  {attention.title}
-                  {attention.deadline.at && (
-                    <> · <time dateTime={attention.deadline.at}>
-                      {display.deadline(attention.deadline.at, model.timezone)}
-                    </time></>
-                  )}
-                </p>
-              </div>
-              <Link
-                className="col-start-2 inline-flex min-h-11 w-fit items-center gap-2 text-xs font-semibold underline underline-offset-4 sm:col-start-3"
-                to={`/expert/cases/${encodeURIComponent(attention.id)}`}
-                state={returnState}
+          <section className="" aria-labelledby="totals-heading">
+            <h2 id="totals-heading" className="sr-only">
+              {t('acrossYourWorkload')}
+            </h2>
+            {model.counts.status !== 'available' ? (
+              <DashboardSectionState
+                title={t('workloadTotalsUnavailable')}
+                message={model.counts.message}
+                retry={refresh}
+              />
+            ) : (
+              <div
+                className={`grid gap-3 sm:gap-4 ${model.counts.data.readyToStart !== null ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}
               >
-                {t('viewCase')}
-                <ArrowUpRight size={16} aria-hidden="true" />
-              </Link>
-            </div>
-          )}
-          {model.counts.status !== 'available' ? (
-            <DashboardSectionState
-              title={t('workloadTotalsUnavailable')}
-              message={model.counts.message}
-              retry={refresh}
-            />
-          ) : (
-            <section
-              ref={workloadMotion}
-              className="eo-workload-strip [margin:24px_0_16px] overflow-hidden rounded-xl border border-[var(--ep-border)] bg-[var(--ep-surface)] bg-none [&_>_p]:bg-[var(--ep-surface-raised)] [&_>_p]:bg-none [&_>_p]:[padding:10px_24px] [&_>_p]:text-[11px] [&_>_p]:text-[var(--ep-muted)] [&_>_p]:[border-top:1px_solid_var(--ep-border)] max-[720px]:[&_>_p]:[padding:12px_18px]"
-              aria-label={t('totalsAcrossAllActiveCases')}
-            >
-              <div className="eo-workload-caption flex justify-between gap-3 [padding:16px_24px_0] max-[720px]:flex-col max-[720px]:gap-[5px] max-[720px]:[padding:16px_18px_0] [&_>_span]:text-[12px] [&_>_span]:text-[var(--ep-muted)] [&_strong]:text-[13px]">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base!">{t('acrossYourWorkload')}</h2>
-                  <HelpTip label={t('acrossYourWorkload')}>
-                    {display.demoCopy(model.counts.data.definition)}
-                  </HelpTip>
-                </div>
-                <span>
-                  {isExpertDemo ? t('sampleTotals') : t('allActiveCases')}
-                </span>
-              </div>
-              <div className="eo-workload-numbers grid grid-cols-2 gap-y-5 px-2 py-6 sm:grid-cols-4 [&_>button]:group [&_>button]:mx-2 [&_>button]:flex [&_>button]:min-h-28 [&_>button]:flex-col [&_>button]:items-start [&_>button]:gap-2 [&_>button]:rounded-lg [&_>button]:border-0 [&_>button]:bg-transparent [&_>button]:p-3 [&_>button]:text-left [&_>button]:text-[var(--ep-ink)] [&_>button:hover:not(:disabled)]:bg-[var(--ep-surface-raised)] [&_>button:disabled]:cursor-default [&_>button>span]:text-[13px] [&_>button>span]:text-[var(--ep-muted)] [&_>button>strong]:text-[32px] [&_>button>strong]:font-semibold [&_>button>strong]:leading-tight [&_small]:inline-flex [&_small]:items-center [&_small]:gap-1.5 [&_small]:text-xs [&_small]:text-[var(--ep-accent-text)] [&_.eo-danger-stat>strong]:text-[var(--ep-danger)]">
                 {(
                   [
                     {
                       label: t('awaitingResponse'),
                       value: model.counts.data.pendingResponse,
                       filter: 'PENDING_EXPERT_RESPONSE',
-                    },
-                    {
-                      label: t('readyToStart'),
-                      value: model.counts.data.readyToStart,
-                      filter: 'PAYMENT_CONFIRMED',
                     },
                     {
                       label: t('inReview'),
@@ -246,173 +195,300 @@ export default function ExpertDashboardPage() {
                       value: model.counts.data.overdue,
                       filter: 'OVERDUE',
                     },
-                  ] as const
+                    ...(model.counts.data.readyToStart !== null
+                      ? [
+                          {
+                            label: t('readyToStart'),
+                            value: model.counts.data.readyToStart,
+                            filter: 'PAYMENT_CONFIRMED',
+                          },
+                        ]
+                      : []),
+                  ] as {
+                    label: string
+                    value: number
+                    filter: QueueFilter
+                  }[]
                 ).map((stat) => (
                   <button
                     key={stat.filter}
-                    disabled={stat.value === null}
-                    aria-label={
-                      stat.value === null
-                        ? undefined
-                        : t('viewCasesByStatus', {
-                            status: stat.label,
-                            total: display.number(stat.value),
-                          })
-                    }
-                    onClick={() =>
-                      openCases(stat.filter)
-                    }
-                    className={
-                      stat.filter === 'OVERDUE' && (stat.value ?? 0) > 0
-                        ? 'eo-danger-stat'
-                        : ''
-                    }
+                    onClick={() => openCases(stat.filter)}
+                    className="group border-border-subtle bg-paper hover:border-accent-text/40 focus-visible:bg-accent-soft relative flex min-h-32 flex-col justify-center gap-2 rounded-2xl border px-5 py-5 text-left transition-colors focus-visible:outline-none motion-reduce:transition-none sm:px-6"
                   >
-                    <span>{stat.label}</span>
-                    {stat.value === null ? (
-                      <small>{t('overviewMetricUnavailable')}</small>
-                    ) : (
-                      <>
-                        <strong>{display.number(stat.value)}</strong>
-                        <small>
-                          {t('viewCasesInQueue')}
-                          <ArrowRight size={12} aria-hidden="true" />
-                        </small>
-                      </>
-                    )}
+                    <span
+                      className={`absolute top-5 right-5 hidden rounded-xl p-2.5 sm:block ${stat.filter === 'OVERDUE' ? 'bg-danger-soft text-danger' : 'bg-accent-soft text-accent-text'}`}
+                    >
+                      {stat.filter === 'OVERDUE' ? (
+                        <TriangleAlert size={20} aria-hidden="true" />
+                      ) : stat.filter === 'PENDING_EXPERT_RESPONSE' ? (
+                        <Inbox size={20} aria-hidden="true" />
+                      ) : (
+                        <FileCheck2 size={20} aria-hidden="true" />
+                      )}
+                    </span>
+                    <span className="text-fg-muted text-sm sm:pr-12">
+                      {stat.label}
+                    </span>
+                    <strong
+                      className={`block text-3xl ${stat.filter === 'OVERDUE' && stat.value > 0 ? 'text-danger' : 'text-fg-strong'}`}
+                    >
+                      {display.number(stat.value)}
+                    </strong>
                   </button>
                 ))}
               </div>
-            </section>
+            )}
+          </section>
+
+          {context.data && !context.data.services[0]?.bookingAllowed && (
+            <OverviewReadiness context={context.data} />
           )}
-          <MotionStagger className="eo-bottom-grid mt-6 grid grid-cols-[minmax(0,_1.6fr)_minmax(340px,_1fr)] items-start gap-6 max-[1251px]:grid-cols-[minmax(0,_1fr)_300px] max-[1251px]:gap-5 max-[1101px]:grid-cols-[minmax(0,_1fr)]">
-            <div className="grid gap-6 max-[1251px]:gap-5">
-            <OverviewActivity
-              activity={model.activity}
+          <div className="grid gap-6">
+            <div className="grid min-w-0 gap-6">
+              <CaseDisclosure
+                className="!rounded-2xl !shadow-none"
+                title={
+                  <span className="flex items-center gap-2">
+                    <span>{t('overviewUi.actionable')}</span>
+                    {model.queue.status === 'available' && (
+                      <span className="bg-accent-soft text-accent-text rounded-lg px-2.5 py-1 text-sm">
+                        {display.number(actionable.length)}
+                        {model.queue.data.hasMore ? '+' : ''}
+                      </span>
+                    )}
+                  </span>
+                }
+              >
+                {model.queue.status !== 'available' ? (
+                  <DashboardSectionState
+                    title={t('overviewUi.queueUnavailable')}
+                    message={model.queue.message}
+                    retry={refresh}
+                  />
+                ) : actionable.length === 0 ? (
+                  <div className="border-border flex items-center gap-3 border-t px-6 py-10">
+                    <CheckCircle2
+                      className="text-success shrink-0"
+                      size={24}
+                      aria-hidden="true"
+                    />
+                    <p>
+                      {t(
+                        model.queue.data.hasMore
+                          ? 'overviewUi.noLoadedWork'
+                          : 'overviewUi.noWork'
+                      )}
+                    </p>
+                  </div>
+                ) : (
+                  <ul className="divide-border border-border divide-y border-t">
+                    {actionable.slice(0, 5).map((item) => (
+                      <li key={item.id}>
+                        <Link
+                          to={`/expert/cases/${encodeURIComponent(item.id)}`}
+                          state={returnState}
+                          className="group hover:bg-accent-soft/40 focus-visible:bg-accent-soft grid gap-4 px-5 py-5 transition-colors focus-visible:outline-none motion-reduce:transition-none sm:grid-cols-[minmax(0,1fr)_minmax(280px,0.8fr)] sm:items-center sm:px-6"
+                        >
+                          <div className="min-w-0">
+                            <h3 className="text-fg-strong group-hover:text-accent-text text-base font-semibold break-words">
+                              {display.demoCopy(item.title)}
+                            </h3>
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                              <StatusBadge
+                                status={{
+                                  label: display.status(item.status),
+                                  tone:
+                                    item.status === 'PENDING_EXPERT_RESPONSE'
+                                      ? 'warning'
+                                      : 'info',
+                                }}
+                                showIndicator={false}
+                              />
+                              {item.deadline.overdue && (
+                                <span className="text-danger text-sm font-semibold">
+                                  {t('overdue')}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-between gap-4">
+                            <div className="text-fg-muted min-w-0 text-sm">
+                              <span className="flex items-center gap-1.5">
+                                <Clock3 size={15} aria-hidden="true" />
+                                {display.deadlineKind(item.deadline.kind)}
+                              </span>
+                              {item.deadline.at &&
+                              Number.isFinite(Date.parse(item.deadline.at)) ? (
+                                <>
+                                  <Countdown
+                                    dueAt={item.deadline.at}
+                                    showSeconds
+                                    className="text-accent-text mt-1 block text-lg font-semibold"
+                                  />
+                                  <time
+                                    dateTime={item.deadline.at}
+                                    className="mt-1 block text-xs"
+                                  >
+                                    {display.deadline(
+                                      item.deadline.at,
+                                      model.timezone
+                                    )}
+                                  </time>
+                                </>
+                              ) : (
+                                <span>{t('noDeadlineSupplied')}</span>
+                              )}
+                            </div>
+                            <span className="text-accent-text inline-flex items-center gap-2 text-sm font-semibold">
+                              {t(
+                                item.status === 'PENDING_EXPERT_RESPONSE'
+                                  ? 'overviewUi.reviewRequest'
+                                  : 'viewCase'
+                              )}
+                              <ArrowRight size={17} aria-hidden="true" />
+                            </span>
+                          </div>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {(actionable.length > 5 ||
+                  (model.queue.status === 'available' &&
+                    model.queue.data.hasMore)) && (
+                  <div className="border-border border-t p-4 text-right">
+                    <button
+                      className="btn btn-secondary"
+                      onClick={() => openCases('EXPERT')}
+                    >
+                      {t('overviewUi.viewAllWork')}
+                      <ArrowRight size={16} aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+              </CaseDisclosure>
+            </div>
+          </div>
+          <OverviewCharts queue={model.queue} generatedAt={model.generatedAt} />
+          {hasTrend && (
+            <ReviewTrendChart
+              analytics={model.analytics}
               timezone={model.timezone}
             />
-            <ExpertPanel
-              className="eo-quality"
-              aria-labelledby="quality-heading"
-            >
-              <ExpertPanelHeader>
-                <div>
-                  <h2 id="quality-heading">{t('deliveryQuality')}</h2>
-                  {isExpertDemo && <span className="mt-2 inline-flex rounded-md bg-[var(--ep-warning-bg)] px-2 py-1 text-xs text-[var(--ep-warning)]">{t('sampleMetrics')}</span>}
-                </div>
-                <CheckCircle2 size={20} aria-hidden="true" />
-              </ExpertPanelHeader>
-              {!performance ? (
-                <DashboardSectionState
-                  title={t('performanceUnavailable')}
-                  message={
-                    model.performance.status !== 'available'
-                      ? model.performance.message
-                      : t('performanceMetricsWereNotSupplied')
-                  }
-                  retry={refresh}
-                />
-              ) : (
-                <>
-                  <dl className="eo-quality-rows m-0 [padding:0_24px] [&_>_div]:flex [&_>_div]:items-center [&_>_div]:justify-between [&_>_div]:gap-4 [&_>_div]:[padding:15px_0] [&_>_div]:[border-top:1px_solid_var(--ep-border)] [&_dd]:m-0 [&_dd]:text-[18px] [&_dd]:font-semibold [&_dd_small]:ml-[5px] [&_dd_small]:text-[11px] [&_dd_small]:font-normal [&_dd_small]:text-[var(--ep-muted)] [&_dt]:flex [&_dt]:items-center [&_dt]:gap-[9px] [&_dt]:text-[13px] [&_dt]:text-[var(--ep-muted)]">
-                    <div>
-                      <dt>
-                        <CheckCircle2 size={16} aria-hidden="true" />
-                        {t('ontimeDelivery')}
-                      </dt>
-                      <dd>
-                        {display.number(performance.onTimeDeliveryRate / 100, {
-                          style: 'percent',
-                          minimumFractionDigits: 1,
-                          maximumFractionDigits: 1,
-                        })}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>
-                        <Clock3 size={16} aria-hidden="true" />
-                        {t('averageResponse')}
-                      </dt>
-                      <dd>
-                        {t('hoursValue', {
-                          value: display.number(performance.avgResponseHours, {
-                            minimumFractionDigits: 1,
-                            maximumFractionDigits: 1,
-                          }),
-                        })}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>
-                        <Clock3 size={16} aria-hidden="true" />
-                        {t('averageReview')}
-                      </dt>
-                      <dd>
-                        {t('daysValue', {
-                          value: display.number(performance.avgReviewDays, {
-                            minimumFractionDigits: 1,
-                            maximumFractionDigits: 1,
-                          }),
-                        })}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>
-                        <Star size={16} aria-hidden="true" />
-                        {t('clientSatisfaction')}
-                      </dt>
-                      <dd>
-                        {performance.satisfactionScore === null ? (
-                          <span className="text-[13px] font-normal whitespace-nowrap text-[var(--ep-muted)]">
-                            {t('notAvailable')}
-                          </span>
-                        ) : (
-                          <>
-                            {display.number(performance.satisfactionScore, {
-                              minimumFractionDigits: 1,
-                              maximumFractionDigits: 1,
-                            })}
-                            <small>/ 5</small>
-                          </>
-                        )}
-                      </dd>
-                    </div>
-                  </dl>
-                  <div className="eo-month-summary flex flex-col gap-[5px] bg-[var(--ep-success-bg)] bg-none [padding:16px_24px] text-[12px] text-[var(--ep-success)] [border-top:1px_solid_var(--ep-border)] [&_span]:text-[11px] [&_span]:text-[var(--ep-success)]">
-                    <strong>
-                      {t('completedThisMonth', {
-                        total: display.number(performance.completedThisMonth),
-                      })}
-                    </strong>
-                    <span>
-                      {t('completedLastMonth', {
-                        total: display.number(performance.completedLastMonth),
-                      })}
-                    </span>
-                  </div>
-                </>
-              )}
-            </ExpertPanel>
-            </div>
-            <OverviewReadiness services={context.data?.services ?? []} />
-          </MotionStagger>
-          {(hasTrend || hasDistribution) && (
-            <MotionStagger className="eo-analytics-grid mt-6 grid items-stretch gap-6 lg:grid-cols-[repeat(auto-fit,minmax(300px,1fr))] max-[1251px]:gap-5">
-              {hasTrend && (
-                <ReviewTrendChart
-                  analytics={model.analytics}
-                  timezone={model.timezone}
-                />
-              )}
-              {hasDistribution && (
-                <WorkloadDistribution
-                  queue={model.queue}
-                  filter="ALL"
-                  setFilter={openCases}
-                />
-              )}
-            </MotionStagger>
           )}
+          <div className="grid items-start gap-6 lg:grid-cols-2">
+            <div className="grid min-w-0 gap-6">
+              <CaseDisclosure
+                className="!rounded-2xl !shadow-none"
+                title={t('recentActivity')}
+                defaultOpen
+              >
+                {model.activity.status !== 'available' ? (
+                  <p className="text-fg-muted pt-4 text-sm">
+                    {display.demoCopy(model.activity.message)}
+                  </p>
+                ) : (
+                  <ol className="divide-border mt-4 divide-y">
+                    {model.activity.data.events.slice(0, 3).map((event) => (
+                      <li key={event.id} className="py-3">
+                        {event.caseId ? (
+                          <Link
+                            className="hover:text-accent-text font-medium"
+                            to={`/expert/cases/${encodeURIComponent(event.caseId)}`}
+                            state={returnState}
+                          >
+                            {display.demoCopy(event.title)}
+                          </Link>
+                        ) : (
+                          <span className="font-medium">
+                            {display.demoCopy(event.title)}
+                          </span>
+                        )}
+                        <time
+                          dateTime={event.timestamp}
+                          className="text-fg-muted mt-1 block text-xs"
+                        >
+                          {display.deadline(event.timestamp, model.timezone)}
+                        </time>
+                      </li>
+                    ))}
+                    {model.activity.data.events.length === 0 && (
+                      <li className="text-fg-muted py-3 text-sm">
+                        {t('overviewUi.noActivity')}
+                      </li>
+                    )}
+                  </ol>
+                )}
+              </CaseDisclosure>
+            </div>
+            <div className="grid min-w-0 gap-6">
+              <CaseDisclosure
+                className="!rounded-2xl !shadow-none"
+                title={t('deliveryQuality')}
+              >
+                {performance ? (
+                  <dl className="divide-border mt-4 divide-y text-sm">
+                    {[
+                      [
+                        t('completedThisMonth', {
+                          total: display.number(performance.completedThisMonth),
+                        }),
+                        null,
+                      ],
+                      [
+                        t('ontimeDelivery'),
+                        display.number(performance.onTimeDeliveryRate / 100, {
+                          style: 'percent',
+                          maximumFractionDigits: 1,
+                        }),
+                      ],
+                      [
+                        t('averageResponse'),
+                        t('hoursValue', {
+                          value: display.number(performance.avgResponseHours, {
+                            maximumFractionDigits: 1,
+                          }),
+                        }),
+                      ],
+                      [
+                        t('averageReview'),
+                        t('daysValue', {
+                          value: display.number(performance.avgReviewDays, {
+                            maximumFractionDigits: 1,
+                          }),
+                        }),
+                      ],
+                      [
+                        t('clientSatisfaction'),
+                        performance.satisfactionScore === null
+                          ? t('notAvailable')
+                          : `${display.number(performance.satisfactionScore, { maximumFractionDigits: 1 })} / 5`,
+                      ],
+                    ].map(([label, value]) => (
+                      <div
+                        key={label}
+                        className="flex justify-between gap-3 py-3"
+                      >
+                        <dt>{label}</dt>
+                        {value && (
+                          <dd className="shrink-0 font-semibold">{value}</dd>
+                        )}
+                      </div>
+                    ))}
+                  </dl>
+                ) : (
+                  <p className="text-fg-muted pt-4 text-sm">
+                    {model.performance.status !== 'available'
+                      ? display.demoCopy(model.performance.message)
+                      : t('performanceUnavailable')}
+                  </p>
+                )}
+              </CaseDisclosure>
+              {context.data?.services[0]?.bookingAllowed && (
+                <OverviewReadiness context={context.data} />
+              )}
+            </div>
+          </div>
         </>
       )}
     </div>

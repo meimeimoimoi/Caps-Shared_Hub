@@ -21,6 +21,8 @@ const isCompetencyCode = (code: string): code is CompetencyCode =>
 export function useCompetencyLabel() {
   const { t } = useTranslation('admin')
   return {
+    shortName: (code: string) =>
+      isCompetencyCode(code) ? t(`competency.shortNames.${code}`) : code,
     name: (code: string) =>
       isCompetencyCode(code) ? t(`competency.names.${code}`) : code,
     hint: (code: string) =>

@@ -387,6 +387,9 @@ export interface CompetencyDecisionInput {
 
 /** actor = 'AI' cho thao tác của hệ thống AI, còn lại là tên người */
 export interface HistoryEntry {
+  statusCode?: string
+  statusGate?: 'GATE_1' | 'GATE_2'
+  statusNote?: string | null
   at: string
   actor: string
   text: string

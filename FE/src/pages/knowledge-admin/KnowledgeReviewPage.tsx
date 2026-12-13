@@ -273,83 +273,85 @@ function ReviewWorkspace({
                 />
               </div>
             </div>
-            <div className="bg-sunken/70 mt-5 grid min-w-0 gap-4 rounded-lg p-4 sm:grid-cols-2">
-              <CustomSelect
-                floating
-                label="Chương"
-                value={String(chapterIndex)}
-                onChange={(value) => {
-                  const first = review.chapters[Number(value)]?.articles[0]
-                  if (first) select(first.id)
-                }}
-                options={review.chapters
-                  .map((item, index) => ({
-                    value: String(index),
-                    label: item.title || `Phần ${index + 1}`,
-                  }))
-                  .filter(
-                    (option) =>
-                      review.chapters[Number(option.value)].articles.length > 0
-                  )}
-                className="min-w-0 text-sm font-semibold"
-                triggerClassName="border-border-subtle bg-paper mt-1.5 text-sm font-normal"
-              />
-              <CustomSelect
-                floating
-                label="Điều"
-                value={selectedId ?? ''}
-                onChange={select}
-                options={(chapter?.articles ?? []).map((item) => ({
-                  value: item.id,
-                  label: `Điều ${item.number}. ${item.title} · ${UNIT_STATUS[articleStatus(item)].short}`,
-                }))}
-                className="min-w-0 text-sm font-semibold"
-                triggerClassName="border-border-subtle bg-paper mt-1.5 text-sm font-normal"
-                menuClassName="[&_[role=option]>span]:min-w-0 [&_[role=option]>span]:break-words"
-              />
-            </div>
-            {(warnings > 0 || reviewedArticles < total) && (
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <span
-                  className={`${warnings > 0 ? 'text-warning' : 'text-fg-muted'} mr-auto text-xs font-medium`}
-                >
-                  {warnings > 0
-                    ? `${warnings} mục cần kiểm tra`
-                    : 'Không có cảnh báo bóc tách'}
-                </span>
-
-                {!editing && (
-                  <MarkUnitsButton
-                    units={articles.flatMap((a) => a.units)}
-                    label="Đánh dấu toàn bộ"
-                    onMark={(ids) =>
-                      state
-                        .markManyReviewed(ids)
-                        .then(() => setToast('Đã đánh dấu cả văn bản'))
-                        .catch(fail)
-                    }
-                  />
-                )}
-                {reviewedArticles < total && (
-                  <button
-                    type="button"
-                    onClick={goNext}
-                    disabled={busy || reviewedArticles === total}
-                    className="btn btn-press btn-secondary text-sm"
-                  >
-                    Điều chưa rà soát tiếp{' '}
-                    <ChevronRight size={15} aria-hidden="true" />
-                  </button>
-                )}
+            <div className="bg-sunken/70 mt-5 rounded-lg p-4">
+              <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+                <CustomSelect
+                  floating
+                  label="Chương"
+                  value={String(chapterIndex)}
+                  onChange={(value) => {
+                    const first = review.chapters[Number(value)]?.articles[0]
+                    if (first) select(first.id)
+                  }}
+                  options={review.chapters
+                    .map((item, index) => ({
+                      value: String(index),
+                      label: item.title || `Phần ${index + 1}`,
+                    }))
+                    .filter(
+                      (option) =>
+                        review.chapters[Number(option.value)].articles.length >
+                        0
+                    )}
+                  className="min-w-0 text-sm font-semibold"
+                  triggerClassName="border-border-subtle bg-paper mt-1.5 text-sm font-normal"
+                />
+                <CustomSelect
+                  floating
+                  label="Điều"
+                  value={selectedId ?? ''}
+                  onChange={select}
+                  options={(chapter?.articles ?? []).map((item) => ({
+                    value: item.id,
+                    label: `Điều ${item.number}. ${item.title} · ${UNIT_STATUS[articleStatus(item)].short}`,
+                  }))}
+                  className="min-w-0 text-sm font-semibold"
+                  triggerClassName="border-border-subtle bg-paper mt-1.5 text-sm font-normal"
+                  menuClassName="[&_[role=option]>span]:min-w-0 [&_[role=option]>span]:break-words"
+                />
               </div>
-            )}
+              {(warnings > 0 || reviewedArticles < total) && (
+                <div className="border-border-subtle mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
+                  {warnings > 0 && (
+                    <span className="bg-warning-soft text-warning rounded px-2 py-1 text-xs font-medium">
+                      {warnings} mục cần kiểm tra
+                    </span>
+                  )}
+
+                  {!editing && (
+                    <MarkUnitsButton
+                      units={articles.flatMap((a) => a.units)}
+                      label="Đánh dấu toàn bộ"
+                      className="border-border-subtle! h-10! rounded-lg px-3! text-xs! shadow-none!"
+                      onMark={(ids) =>
+                        state
+                          .markManyReviewed(ids)
+                          .then(() => setToast('Đã đánh dấu cả văn bản'))
+                          .catch(fail)
+                      }
+                    />
+                  )}
+                  {reviewedArticles < total && (
+                    <button
+                      type="button"
+                      onClick={goNext}
+                      disabled={busy || reviewedArticles === total}
+                      className="btn btn-press border-accent/15 bg-accent-soft text-accent-text hover:bg-accent/15 ml-auto h-10! rounded-lg border px-3 text-xs shadow-none"
+                    >
+                      Điều chưa rà soát tiếp{' '}
+                      <ChevronRight size={15} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
             <div className="border-border-subtle mt-3 flex flex-wrap items-center justify-between gap-2 border-b pb-3 lg:flex-nowrap">
               <nav
                 aria-label="Chuyển điều rà soát"
                 className="flex shrink-0 items-center gap-1"
               >
                 <span
-                  className="text-fg-muted num mr-2 text-xs"
+                  className="text-fg-muted num bg-sunken rounded-lg px-2.5 py-2 text-xs"
                   aria-live="polite"
                 >
                   {articleIndex + 1} / {total}
@@ -359,7 +361,7 @@ function ReviewWorkspace({
                   aria-label="Điều trước"
                   disabled={busy || articleIndex <= 0}
                   onClick={() => select(articles[articleIndex - 1].id)}
-                  className="btn btn-ghost rounded-lg px-3"
+                  className="btn btn-ghost h-10! w-10! rounded-lg px-0!"
                 >
                   <ChevronLeft size={16} aria-hidden="true" />
                 </button>
@@ -368,7 +370,7 @@ function ReviewWorkspace({
                   aria-label="Điều tiếp"
                   disabled={busy || articleIndex >= total - 1}
                   onClick={() => select(articles[articleIndex + 1].id)}
-                  className="btn btn-ghost rounded-lg px-3"
+                  className="btn btn-ghost h-10! w-10! rounded-lg px-0!"
                 >
                   <ChevronRight size={16} aria-hidden="true" />
                 </button>
@@ -694,7 +696,9 @@ function MarkUnitsButton({
   units,
   label,
   onMark,
+  className = '',
 }: {
+  className?: string
   units: DocumentReview['chapters'][number]['articles'][number]['units']
   label: string
   onMark: (unitIds: string[]) => Promise<unknown>
@@ -710,7 +714,7 @@ function MarkUnitsButton({
         setBusy(true)
         onMark(auto.map((u) => u.id)).finally(() => setBusy(false))
       }}
-      className="btn btn-press btn-secondary text-sm font-medium"
+      className={`btn btn-press btn-secondary text-sm font-medium ${className}`}
     >
       <CheckCheck size={16} aria-hidden="true" />
       {busy ? 'Đang đánh dấu…' : `${label} (${auto.length} đoạn)`}

@@ -6,11 +6,13 @@ import {
   CircleCheck,
   CircleSlash,
   CircleX,
+  ChevronDown,
   TriangleAlert,
   X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { APPLICATION_STATUS } from '@/lib/constants'
+import { ReviewerStatusBadge } from '@/features/reviewer/ReviewerStatusBadge'
 import { EXPERIENCE_CODE } from '../constants'
 import { useEligibilityLabel } from '../hooks/useLabels'
 import type {
@@ -65,12 +67,14 @@ const CARD = 'border-border bg-surface flex flex-col rounded-lg border p-5'
 export function DecisionCard({
   detail,
   className = '',
+  reviewer = false,
 }: {
   detail: ApplicationDetail
   /** Extra layout classes, e.g. to stretch to the height of the panel beside it */
   className?: string
+  reviewer?: boolean
 }) {
-  const { t } = useTranslation('admin')
+  const { t } = useTranslation(['admin', 'reviewer'])
   const label = useEligibilityLabel()
   const { cls, Icon } = verdict[detail.status] ?? {
     cls: 'verdict-waiting text-fg-muted',
@@ -103,6 +107,33 @@ export function DecisionCard({
     (a, b) => rank(a.result) - rank(b.result)
   )
   const byStatement = detail.declarationPassedCriteria ?? []
+
+  if (reviewer) {
+    const nextStepKey = detail.status === 'ELIGIBLE' ? 'reviewer:eligibilityNextSteps.ELIGIBLE'
+      : detail.status === 'NEED_MORE_INFORMATION' ? 'reviewer:eligibilityNextSteps.NEED_MORE_INFORMATION'
+        : detail.status === 'NOT_ELIGIBLE' ? 'reviewer:eligibilityNextSteps.NOT_ELIGIBLE' : null
+    const attention = rows.filter((row) => row.result === 'FAIL' || row.result === 'NEED_MORE_INFORMATION')
+    const passed = rows.filter((row) => row.result === 'PASS' || row.result === 'NOT_APPLICABLE')
+    const renderRows = (items: typeof rows) => <ul className="!m-0 list-none divide-y divide-border-subtle !p-0">{items.map((criterion) => {
+      const result = resultChip[criterion.result]
+      const Mark = result.Icon
+      return <li key={criterion.code} className="py-3">
+        <div className="flex items-start gap-2.5"><Mark size={17} aria-hidden="true" className={cn('mt-0.5 shrink-0', result.text)} /><span className="min-w-0 flex-1 text-sm leading-relaxed text-fg-strong">{label(criterion.code)}</span><span className={cn('shrink-0 text-xs leading-6', result.text)}>{t(`eligibility.results.${criterion.result}`)}</span></div>
+        {criterion.code === EXPERIENCE_CODE && criterion.appliedMinYearsExperience != null && <p className="!mt-1 !mb-0 pl-7 text-xs leading-relaxed text-fg-muted">{t('eligibility.experienceMeta', { years: detail.years, min: criterion.appliedMinYearsExperience })}</p>}
+        {criterion.result === 'PASS' && byStatement.includes(criterion.code) && !criterion.note && <p className="!mt-1 !mb-0 pl-7 text-xs leading-relaxed text-fg-muted">{t('eligibility.declarations.meta')}</p>}
+        {criterion.note && <p className="!mt-1 !mb-0 whitespace-pre-line pl-7 text-sm leading-relaxed text-fg-muted">{criterion.note}</p>}
+      </li>
+    })}</ul>
+    return <section className={cn('rounded-xl border border-border bg-surface p-5', className)}>
+      <div className="flex items-center justify-between gap-3"><h2 className="!m-0 !font-sans !text-base font-semibold">{t('eligibility.resultTitle')}</h2><span className="text-xs tabular-nums text-fg-muted">{t('eligibility.summary', { met, total })}</span></div>
+      <div className="my-4 flex flex-wrap items-center justify-between gap-3"><ReviewerStatusBadge code={detail.status} gate="GATE_1" />{detail.decidedAt && <time dateTime={detail.decidedAt} className="text-xs tabular-nums text-fg-muted">{t('eligibility.decidedAt', { time: formatDateTime(detail.decidedAt) })}</time>}</div>
+      {nextStepKey && <p className="!m-0 border-t border-border-subtle pt-4 text-sm leading-relaxed text-fg-strong">{t(nextStepKey)}</p>}
+      {detail.decisionNote && <div className="mt-4"><h3 className="!m-0 !font-sans !text-xs font-medium text-fg-muted">{t('eligibility.overallNote')}</h3><p className="!mb-0 !mt-1 whitespace-pre-line text-sm leading-relaxed">{detail.decisionNote}</p></div>}
+      {attention.length > 0 && <div className="mt-4 border-t border-border-subtle pt-2">{renderRows(attention)}</div>}
+      {passed.length > 0 && <details className="motion-details mt-4 border-t border-border-subtle pt-1"><summary className="!flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 !border-0 !bg-transparent !px-0 text-sm font-medium !shadow-none !outline-none hover:!text-accent-text [&::-webkit-details-marker]:hidden">{t('reviewer:passedCriteria', { count: passed.length })}<ChevronDown size={16} aria-hidden="true" /></summary>{renderRows(passed)}</details>}
+      {detail.earliestReapplyAt && <p className="!mb-0 !mt-4 flex items-center gap-2 text-sm text-fg-muted"><CalendarClock size={16} aria-hidden="true" />{t('eligibility.reapplyAt', { date: formatDate(detail.earliestReapplyAt) })}</p>}
+    </section>
+  }
 
   return (
     <section className={cn(CARD, className)}>

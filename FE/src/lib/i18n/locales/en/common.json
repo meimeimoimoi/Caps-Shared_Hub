@@ -41,7 +41,8 @@
     "dark": "Switch to dark theme"
   },
   "select": {
-    "placeholder": "Select an option"
+    "placeholder": "Select an option",
+    "required": "Required"
   },
   "form": {
     "help": "Help for {{label}}"

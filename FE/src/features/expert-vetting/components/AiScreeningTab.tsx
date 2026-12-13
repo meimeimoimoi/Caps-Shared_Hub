@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Check,
+  ChevronDown,
   Clock,
   Eye,
   FileText,
@@ -21,6 +22,7 @@ import type {
 import { documentKey, formatDateTime } from '../utils/applications'
 
 interface AiScreeningTabProps {
+  compact?: boolean
   screening: ScreeningRun
   documents: ApplicationDocument[]
   canResolve: boolean
@@ -76,15 +78,20 @@ export function AiScreeningTab({
   onRetry,
   onAssignSupplementGroup,
   onOpenDocument,
+  compact = false,
 }: AiScreeningTabProps) {
   const { t } = useTranslation('admin')
   const fieldLabel = useFieldLabel()
   const [checkingPointId, setCheckingPointId] = useState<string | null>(null)
   const [reasonDraft, setReasonDraft] = useState('')
   const [reasonError, setReasonError] = useState<string | null>(null)
+  const [showResolved, setShowResolved] = useState(false)
 
   const totalPoints = screening.points.length
   const resolvedCount = screening.points.filter((p) => p.status !== 'OPEN').length
+  const visiblePoints = compact
+    ? [...screening.points.filter((point) => point.status === 'OPEN'), ...(showResolved ? screening.points.filter((point) => point.status !== 'OPEN') : [])]
+    : screening.points
 
   const findDocKey = (evidenceId: string | null) => {
     if (!evidenceId) return null
@@ -111,16 +118,20 @@ export function AiScreeningTab({
   }
 
   return (
-    <div className="space-y-6">
-      <section className="border-border border-b pb-4">
-        <div className="para-ai">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className={compact ? 'flex flex-col gap-4' : 'space-y-6'}>
+      {compact && <header className="flex items-center justify-between gap-3 border-b border-border-subtle pb-3">
+        <div className="flex items-center gap-2"><h2 className="!m-0 !font-sans !text-base font-semibold">{t('detail.aiScreening.reviewFocus')}</h2><span className="rounded-md bg-accent-soft px-2 py-0.5 text-sm font-semibold tabular-nums text-accent-text">{screening.points.filter((point) => point.status === 'OPEN').length}</span><HelpTip label={t('detail.aiScreening.reviewFocus')}>{t('detail.aiScreening.help')}</HelpTip></div>
+        <span className={cn('shrink-0 rounded-md px-2 py-1 text-xs', screening.status === 'FAILED' ? 'bg-surface-muted text-text-muted' : runStatusTone[screening.status])}>{t(screening.status === 'FAILED' ? 'detail.aiScreening.manualReview' : `detail.aiScreening.runStatus.${screening.status}`)}</span>
+      </header>}
+      {(!compact || (screening.canRetry && canResolve) || screening.status === 'RUNNING' || screening.status === 'SKIPPED') && <section className={compact ? '' : 'border-border border-b pb-4'}>
+        <div className={compact ? '' : 'para-ai'}>
+          <div className={cn('flex flex-wrap items-start justify-between gap-3', compact && '[&>div]:hidden')}>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-fg-strong text-base font-semibold">{t('detail.aiScreening.results')}</h2>
               <HelpTip label={t('detail.aiScreening.helpLabel')}>
                 {t('detail.aiScreening.help')}
               </HelpTip>
-              <span className="badge-ai">{t('detail.aiScreening.suggestionBadge')}</span>
+              {!compact && <span className="badge-ai">{t('detail.aiScreening.suggestionBadge')}</span>}
               <span
                 className={cn(
                   'rounded-full px-2 py-0.5 text-xs font-medium',
@@ -143,6 +154,8 @@ export function AiScreeningTab({
             )}
           </div>
 
+          {!compact && <details open className="motion-details mt-2">
+          <summary className="!flex min-h-8 cursor-pointer list-none items-center gap-2 !border-0 !bg-transparent !p-0 text-xs text-text-muted !shadow-none !outline-none [&::-webkit-details-marker]:hidden">{t('detail.aiScreening.runDetails')}<ChevronDown size={14} aria-hidden="true" /></summary>
           <div className="text-fg-muted mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs">
             <span className="num">
               {t('detail.aiScreening.runMeta', {
@@ -159,6 +172,7 @@ export function AiScreeningTab({
               </span>
             )}
           </div>
+          </details>}
 
           {screening.status === 'RUNNING' && (
             <p className="bg-surface-muted text-text mt-3 flex items-center gap-2 rounded-md px-3 py-2 text-xs">
@@ -166,7 +180,7 @@ export function AiScreeningTab({
               {t('detail.aiScreening.runningNotice')}
             </p>
           )}
-          {screening.status === 'FAILED' && (
+          {screening.status === 'FAILED' && !compact && (
             <p className="border-danger/30 bg-danger/10 text-danger mt-3 flex items-center gap-2 rounded-md border px-3 py-2 text-xs">
               <TriangleAlert size={14} aria-hidden="true" className="shrink-0" />
               {t('detail.aiScreening.failedNotice')}
@@ -178,7 +192,7 @@ export function AiScreeningTab({
             </p>
           )}
 
-          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+          {!compact && <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
             <span>
               {t('detail.aiScreening.checked', {
                 count: screening.checkedFileCount,
@@ -198,27 +212,29 @@ export function AiScreeningTab({
                 total: totalPoints,
               })}
             </span>
-          </div>
+          </div>}
         </div>
-      </section>
+      </section>}
 
-      <section aria-labelledby="screening-points-heading" className="space-y-3">
-        <div className="flex items-center gap-1.5">
+      <section aria-label={compact ? t('detail.aiScreening.reviewFocus') : undefined} aria-labelledby={compact ? undefined : 'screening-points-heading'} className="space-y-3">
+        {!compact && <div className="flex items-center gap-1.5">
           <h3 id="screening-points-heading" className="text-fg-strong text-sm font-semibold">
             {t('detail.aiScreening.pointsTitle')}
           </h3>
           <HelpTip label={t('detail.aiScreening.pointsTitle')}>
             {t('detail.aiScreening.pointsHelp')}
           </HelpTip>
-        </div>
+        </div>}
 
         {screening.points.length === 0 ? (
           <p className="border-border text-text-muted rounded-lg border border-dashed px-4 py-4 text-sm">
             {t('detail.aiScreening.noPoints')}
           </p>
         ) : (
-          <ul className="divide-border divide-y">
-            {screening.points.map((point) => {
+          <>
+          {compact && screening.points.every((point) => point.status !== 'OPEN') && <p role="status" className="flex items-center gap-2 py-2 text-sm text-success"><Check size={16} aria-hidden="true" />{t('detail.aiScreening.noOpenPoints')}</p>}
+          <ul className={compact ? '!m-0 flex list-none flex-col gap-3 !p-0' : 'divide-border divide-y'}>
+            {visiblePoints.map((point) => {
               const docKey = findDocKey(point.evidenceId)
               const isOpen = point.status === 'OPEN'
               const isEditingReason = checkingPointId === point.id
@@ -227,15 +243,16 @@ export function AiScreeningTab({
                 <li
                   key={point.id}
                   className={cn(
-                    'py-4',
+                    compact ? 'flex flex-col rounded-xl border border-border-subtle p-4 [&>div]:order-3 [&>div]:!pl-0 [&>div]:!ml-0' : 'py-4',
                     isOpen
                       ? 'text-text-strong'
                       : 'text-text-muted'
                   )}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
+                  {compact && <div className="!order-0 flex flex-wrap items-start justify-between gap-2"><h3 className="!m-0 min-w-0 flex-1 !font-sans !text-sm font-semibold leading-relaxed text-text-strong">{point.code === 'SYS_AI_SCREENING_FAILED' ? t('detail.aiScreening.manualTitle') : point.code === 'SYS_UNREADABLE_OR_SCAN' ? t('detail.aiScreening.inspectOriginal') : point.title}</h3>{!isOpen && <span className="inline-flex items-center gap-1 text-xs text-success"><Check size={14} aria-hidden="true" />{t(`detail.aiScreening.pointStatus.${point.status}`)}</span>}</div>}
+                  <div className={cn('flex flex-wrap items-center justify-between gap-2', compact && '!order-2 mt-2', compact && !docKey && 'hidden')}>
+                    <div className={cn('flex flex-wrap items-center gap-2', compact && 'hidden')}>
+                      {!compact && <span
                         className={cn(
                           'rounded-full px-2 py-0.5 text-xs font-semibold',
                           point.source === 'AI'
@@ -244,13 +261,13 @@ export function AiScreeningTab({
                         )}
                       >
                         {t(`detail.aiScreening.source.${point.source}`)}
-                      </span>
-                      {point.evidenceCode && (
+                      </span>}
+                      {!compact && point.evidenceCode && (
                         <span className="bg-surface-muted text-text-muted rounded px-1.5 py-0.5 text-xs font-medium">
                           {point.evidenceCode}
                         </span>
                       )}
-                      {point.targetCriterion &&
+                      {!compact && point.targetCriterion &&
                         point.targetCriterion !== point.evidenceCode && (
                           <span className="bg-surface-muted text-text-muted rounded px-1.5 py-0.5 text-xs font-medium">
                             {point.targetCriterion}
@@ -265,10 +282,10 @@ export function AiScreeningTab({
                           className="text-text-muted hover:bg-accent-soft hover:text-accent-text inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent"
                         >
                           <Eye size={13} aria-hidden="true" />
-                          {t('detail.documents.view')}
+                          {compact ? documents.find((file) => documentKey(file) === docKey)?.name ?? t('detail.documents.view') : t('detail.documents.view')}
                         </button>
                       )}
-                      <span
+                      {!compact && <span
                         className={cn(
                           'rounded-full px-2 py-0.5 text-xs font-medium',
                           isOpen
@@ -277,11 +294,11 @@ export function AiScreeningTab({
                         )}
                       >
                         {t(`detail.aiScreening.pointStatus.${point.status}`)}
-                      </span>
+                      </span>}
                     </div>
                   </div>
 
-                  <p className="text-text-strong mt-2 flex items-center gap-2 text-sm font-semibold">
+                  {!compact && <p className="text-text-strong mt-2 flex items-center gap-2 text-sm font-semibold">
                     {isOpen ? (
                       <TriangleAlert
                         size={15}
@@ -296,9 +313,9 @@ export function AiScreeningTab({
                       />
                     )}
                     {point.title}
-                  </p>
-                  <p className="text-text mt-1 pl-6 text-sm leading-6">
-                    {point.detail}
+                  </p>}
+                  <p className={compact ? 'order-1 !mt-2 !mb-0 text-sm leading-relaxed text-text-muted [text-wrap:pretty]' : 'text-text mt-1 pl-6 text-sm leading-6'}>
+                    {compact && point.code === 'SYS_AI_SCREENING_FAILED' ? t('detail.aiScreening.manualBody') : point.detail}
                   </p>
 
                   {point.code === 'SYS_UNCLASSIFIED_SUPPLEMENT' &&
@@ -335,8 +352,8 @@ export function AiScreeningTab({
                     )}
 
                   {!isOpen && point.resolutionReason && (
-                    <div className="bg-surface-muted mt-3 ml-6 rounded-md px-3 py-2 text-xs leading-5">
-                      <span className="text-text-strong font-medium">
+                    <div className={compact ? 'mt-3 border-t border-border-subtle pt-3 text-sm leading-relaxed' : 'bg-surface-muted mt-3 ml-6 rounded-md px-3 py-2 text-xs leading-5'}>
+                      <span className={compact ? 'mb-1 block text-xs font-medium text-text-muted' : 'text-text-strong font-medium'}>
                         {t('detail.aiScreening.resolutionReason')}:{' '}
                       </span>
                       <span className="text-text whitespace-pre-line">
@@ -420,19 +437,22 @@ export function AiScreeningTab({
               )
             })}
           </ul>
+          </>
         )}
+        {compact && resolvedCount > 0 && <button type="button" onClick={() => setShowResolved((value) => !value)} aria-expanded={showResolved} className="flex min-h-10 w-full items-center justify-between gap-3 rounded-lg px-2 text-sm text-text-muted hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-border-subtle">{t('detail.aiScreening.resolvedToggle', { count: resolvedCount })}<ChevronDown size={16} aria-hidden="true" className={showResolved ? 'rotate-180' : ''} /></button>}
       </section>
 
-      <section aria-labelledby="extracted-facts-heading" className="space-y-3">
-        <div className="flex items-center gap-1.5">
-          <h3 id="extracted-facts-heading" className="text-fg-strong text-sm font-semibold">
+      <details open={!compact || undefined} className="motion-details !m-0 !pb-0 border-t border-border-subtle pt-2">
+        <summary className="!m-0 !flex min-h-10 cursor-pointer list-none items-center gap-1.5 !border-0 !bg-transparent !p-0 !shadow-none !outline-none [&::-webkit-details-marker]:hidden">
+          <h3 id="extracted-facts-heading" className="!m-0 text-fg-strong !font-sans !text-sm font-semibold">
             {t('detail.aiScreening.extractedTitle')}
           </h3>
           <HelpTip label={t('detail.aiScreening.extractedTitle')}>
             {t('detail.aiScreening.extractedHelp')}
           </HelpTip>
-        </div>
-
+          <ChevronDown size={16} aria-hidden="true" className="ml-auto text-text-muted" />
+        </summary>
+        <div className="pt-3">
         {screening.extractions.length === 0 ? (
           <p className="border-border text-text-muted rounded-lg border border-dashed px-4 py-4 text-sm">
             {t('detail.aiScreening.noExtractions')}
@@ -601,7 +621,8 @@ export function AiScreeningTab({
             })}
           </div>
         )}
-      </section>
+        </div>
+      </details>
     </div>
   )
 }
