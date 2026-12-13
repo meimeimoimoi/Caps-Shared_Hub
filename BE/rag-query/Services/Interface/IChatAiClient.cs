@@ -8,4 +8,9 @@ public interface IChatAiClient
         RagQueryRequest request,
         CancellationToken cancellationToken = default
     );
+
+    IAsyncEnumerable<RagStreamEventDto> QueryStreamAsync(
+        RagQueryRequest request,
+        CancellationToken cancellationToken = default
+    );
 }

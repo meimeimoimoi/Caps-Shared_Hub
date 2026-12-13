@@ -24,9 +24,17 @@ import { useAuth } from '@/features/auth/hooks/useAuth'
 import { AssistantWelcome } from '@/features/ai-assistant/components/AssistantWelcome'
 import { ChatComposer } from '@/features/ai-assistant/components/ChatComposer'
 import { ConversationHistory } from '@/features/ai-assistant/components/ConversationHistory'
+import {
+  TaxContextBar,
+  type TaxContextBarHandle,
+} from '@/features/ai-assistant/components/TaxContextBar'
 import { Transcript } from '@/features/ai-assistant/components/Transcript'
 import { isAiAssistantDemo } from '@/features/ai-assistant/api/dataSource'
 import { useAiAssistant } from '@/features/ai-assistant/hooks/useAiAssistant'
+import type {
+  SuggestedAction,
+  UpdateUserTaxProfileInput,
+} from '@/features/ai-assistant/types'
 
 export default function AiAssistantPage() {
   const { t } = useTranslation(['aiAssistant', 'common', 'navigation'])
@@ -34,20 +42,30 @@ export default function AiAssistantPage() {
   const {
     question,
     setQuestion,
+    attachments,
+    setAttachments,
     messages,
     conversationTitle,
     handleSend,
     handleNewConversation,
     isSending,
+    activeStage,
     isTransferring,
     handleTransferDraft,
     error,
+    errorDetail,
     conversations,
     handleSelectConversation,
     handleDeleteConversation,
     handleDeleteAllConversations,
     isDeleting,
     activeConversationId,
+    taxProfile,
+    isLoadingTaxProfile,
+    isSavingTaxProfile,
+    updateTaxProfile,
+    periodOverride,
+    setPeriodOverride,
   } = useAiAssistant()
 
   const user = useAuthStore((state) => state.user)
@@ -68,6 +86,7 @@ export default function AiAssistantPage() {
   const historyTrigger = useRef<HTMLButtonElement>(null)
   const focusTriggerOnCollapse = useRef(false)
   const composer = useRef<HTMLTextAreaElement>(null)
+  const taxContextBarRef = useRef<TaxContextBarHandle>(null)
   const scrollArea = useRef<HTMLDivElement>(null)
   useDialogMotion(navDrawer, 'drawer-left')
 
@@ -145,6 +164,31 @@ export default function AiAssistantPage() {
     }
   }
 
+  async function handleSaveTaxProfile(input: UpdateUserTaxProfileInput) {
+    try {
+      await updateTaxProfile(input)
+      setToast(t('aiAssistant:taxProfile.savedToast'))
+    } catch (err) {
+      setToast(errorToast(t('aiAssistant:errors.profileSaveFailed')))
+      throw err
+    }
+  }
+
+  function handleContactExpert() {
+    navigate('/marketplace')
+  }
+
+  function handleOpenTaxContext(action: SuggestedAction) {
+    if (
+      action.type === 'CONFIGURE_TAX_PROFILE' &&
+      action.metadata?.field === 'revenue_tier'
+    ) {
+      taxContextBarRef.current?.focusRevenueTier()
+      return
+    }
+    taxContextBarRef.current?.openPeriodPicker()
+  }
+
   const isEmpty = messages.length === 0 && !isSending
   const composerProps = {
     ref: composer,
@@ -152,7 +196,21 @@ export default function AiAssistantPage() {
     onChange: setQuestion,
     onSend: handleSend,
     isSending,
-    error: error ? t(`aiAssistant:${error}`) : null,
+    attachments,
+    onAttachmentsChange: setAttachments,
+    error: errorDetail ?? (error ? t(`aiAssistant:${error}`) : null),
+    contextBar: (
+      <TaxContextBar
+        ref={taxContextBarRef}
+        taxProfile={taxProfile}
+        isLoading={isLoadingTaxProfile}
+        isBusy={isSending || isSavingTaxProfile}
+        disabled={!isAiAssistantDemo && !user}
+        periodOverride={periodOverride}
+        onPeriodOverrideChange={setPeriodOverride}
+        onSaveProfile={handleSaveTaxProfile}
+      />
+    ),
   }
 
   function collapseHistory() {
@@ -357,9 +415,12 @@ export default function AiAssistantPage() {
                 <Transcript
                   messages={messages}
                   isSending={isSending}
+                  activeStage={activeStage}
                   isTransferring={isTransferring}
                   onCopy={copyAnswer}
                   onTransferDraft={isAiAssistantDemo ? undefined : onTransferDraft}
+                  onContactExpert={handleContactExpert}
+                  onOpenTaxContext={handleOpenTaxContext}
                 />
               )}
             </div>

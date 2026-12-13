@@ -197,7 +197,8 @@ class DraftEvalV1Tests(unittest.TestCase):
 
     def test_sh04_period_without_template_is_rejected(self):
         snapshot = {**COMPANY, "taxYear": 2025, "expenseDescription": "Tiền phạt vi phạm hành chính", "amount": 5_000_000}
-        resp, mock_llm = self._draft(snapshot, {**snapshot}, [_hit(RATE_LAW)], period_year=2025)
+        with patch.object(settings, "DRAFT_SUPPORTED_TAX_YEARS", "2026"):
+            resp, mock_llm = self._draft(snapshot, {**snapshot}, [_hit(RATE_LAW)], period_year=2025)
         self.assertEqual(resp.status_code, 422)
         mock_llm.invoke.assert_not_called()
 

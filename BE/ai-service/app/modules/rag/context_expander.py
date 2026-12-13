@@ -13,7 +13,9 @@ from app.core.legal_params import (
 from app.modules.rag.cit_calculator import (
     CALC_INTENT_KEYWORDS,
     CALCULATION_QUESTION_RE,
+    GENERAL_RATE_MARKERS,
     _extract_labeled_vnd,
+    revenue_tier_probe_vnd,
 )
 from app.modules.rag.reranker import (
     _format_hit_for_rerank,
@@ -494,7 +496,9 @@ def fetch_neighbour_points(
 def _is_personal_tax_article(hit: object) -> bool:
     payload = getattr(hit, "payload", None) or {}
     text = str(payload.get("text_content") or "")
-    title_source = " ".join(str(payload.get(k) or "") for k in ("article", "text_content"))
+    title_source = " ".join(
+        str(payload.get(k) or "") for k in ("article", "text_content")
+    )
     match = _ARTICLE_TITLE_RE.search(title_source)
     if match:
         title = match.group(1)
@@ -654,7 +658,11 @@ def select_prompt_chunks(
         return _apply_prompt_budget(ranked_hits + fresh)
 
     is_general_principle_q = bool(
-        re.search(r"\b(?:điều\s+kiện|nguyên\s+tắc|quy\s+định\s+chung)\b", question or "", re.IGNORECASE)
+        re.search(
+            r"\b(?:điều\s+kiện|nguyên\s+tắc|quy\s+định\s+chung)\b",
+            question or "",
+            re.IGNORECASE,
+        )
     )
     kept: list = []
     for hit, probability in zip(fresh, probabilities):
@@ -723,8 +731,14 @@ def _defines_rate_for(hit: object, rate: float, revenue: float) -> bool:
     )
 
 
-def ensure_applicable_rate_clause(question: str, selected: list, pool: list) -> list:
-    """Keep the rate clause that applies to the stated revenue, stated rate, or general rate."""
+def ensure_applicable_rate_clause(
+    question: str,
+    selected: list,
+    pool: list,
+    *,
+    revenue_tier: str | None = None,
+) -> list:
+    """Keep the rate clause that applies to the stated revenue, stated rate, revenue tier, or general rate."""
     q_norm = " ".join((question or "").lower().split())
     is_calc = bool(
         CALCULATION_QUESTION_RE.search(q_norm)
@@ -742,6 +756,8 @@ def ensure_applicable_rate_clause(question: str, selected: list, pool: list) -> 
 
     revenue = _extract_labeled_vnd(q_norm, _REVENUE_LABEL)
     stated_match = _STATED_RATE_RE.search(q_norm)
+    asks_general_rate = any(marker in q_norm for marker in GENERAL_RATE_MARKERS)
+    tier_revenue = None if asks_general_rate else revenue_tier_probe_vnd(revenue_tier)
     selected_keys = {_hit_key(hit) for hit in selected}
 
     if revenue is not None:
@@ -756,6 +772,17 @@ def ensure_applicable_rate_clause(question: str, selected: list, pool: list) -> 
         # match the clause defining that rate dynamically rather than forcing the general rate.
         stated_rate = float(stated_match.group(1).replace(",", "."))
         matches = lambda h: _defines_stated_rate(h, stated_rate)
+    elif tier_revenue is not None:
+        rate = rate_for_revenue(
+            parse_rate_schedule(" ".join(_chunk_text(h) for h in rate_chunks)),
+            tier_revenue,
+        )
+        if rate is not None:
+            matches = lambda h: _defines_rate_for(h, rate, tier_revenue)
+        elif is_rate_q:
+            matches = lambda h: _is_rate_definition_chunk(h)[0]
+        else:
+            return selected
     elif is_rate_q:
         # General tax-rate question without revenue or stated rate:
         # ensure the general rate definition clause is present in selected.
@@ -822,6 +849,7 @@ def ensure_applicable_reduction_clause(
     result.append(reduction_hits[0])
     return result
 
+
 def applicable_rate_clauses(revenue: float, pool: list) -> list:
     """Rate clauses in the pool that state the rate for this revenue, laws first.
 
@@ -831,15 +859,21 @@ def applicable_rate_clauses(revenue: float, pool: list) -> list:
     rate_chunks = [hit for hit in pool if any(_is_rate_definition_chunk(hit))]
     if not rate_chunks:
         return []
-    rate = rate_for_revenue(parse_rate_schedule(" ".join(_chunk_text(h) for h in rate_chunks)), revenue)
+    rate = rate_for_revenue(
+        parse_rate_schedule(" ".join(_chunk_text(h) for h in rate_chunks)), revenue
+    )
     if rate is None:
         return []
     return sorted(
-        (h for h in rate_chunks if _defines_rate_for(h, rate, revenue)), key=_rate_source_priority, reverse=True
+        (h for h in rate_chunks if _defines_rate_for(h, rate, revenue)),
+        key=_rate_source_priority,
+        reverse=True,
     )
 
 
-def _keep_chunk(selected: list, candidates: list, *, protected: Callable[[object], bool]) -> list:
+def _keep_chunk(
+    selected: list, candidates: list, *, protected: Callable[[object], bool]
+) -> list:
     """Make sure one of the candidates is in the prompt, replacing the weakest unprotected chunk if full."""
     selected_keys = {_hit_key(hit) for hit in selected}
     if any(_hit_key(c) in selected_keys for c in candidates):
