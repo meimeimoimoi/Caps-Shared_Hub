@@ -284,6 +284,16 @@ public static class WorkflowErrors
             "The template version needs the tax year its form applies to (2000-2100)."
         );
 
+    public static AppException ChecklistNotFound() =>
+        new(ErrorType.NotFound, "CHECKLIST_NOT_FOUND", "Checklist not found.");
+
+    /// <summary>The checklist's type, tax year or rows break a rule.</summary>
+    public static AppException ChecklistInvalid(string reason) =>
+        new(ErrorType.Validation, "CHECKLIST_INVALID", $"Checklist is invalid: {reason}.");
+
+    public static AppException ChecklistNoDraft() =>
+        new(ErrorType.Conflict, "CHECKLIST_NO_DRAFT", "This checklist version is not a draft.");
+
     public static AppException FieldSchemaInvalid() =>
         new(
             ErrorType.Validation,

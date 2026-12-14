@@ -506,6 +506,68 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Caps.Workflow.Domain.Review.ReviewChecklist", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("DocumentType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("document_type");
+
+                    b.Property<string>("Items")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("items");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<Guid?>("PublishedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("TaxYear")
+                        .HasColumnType("integer")
+                        .HasColumnName("tax_year");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("VersionNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("version_no");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentType", "TaxYear")
+                        .IsUnique()
+                        .HasDatabaseName("ux_review_checklist_published")
+                        .HasFilter("status = 'PUBLISHED'");
+
+                    b.HasIndex("DocumentType", "TaxYear", "VersionNo")
+                        .IsUnique()
+                        .HasDatabaseName("ux_review_checklist_version");
+
+                    b.ToTable("review_checklist", "review");
+                });
+
             modelBuilder.Entity("Caps.Workflow.Domain.Review.ReviewDispute", b =>
                 {
                     b.Property<Guid>("Id")
