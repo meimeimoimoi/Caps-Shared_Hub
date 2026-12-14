@@ -687,4 +687,9 @@ export const mockDraftApi: DraftApi = {
   reset: async (ctx) => {
     stores.delete(`${ctx.scope}:${ctx.scenario}`)
   },
+  remove: (id, ctx) =>
+    action(ctx, (store) => {
+      found(store.workspaces.get(id))
+      store.workspaces.delete(id)
+    }),
 }
