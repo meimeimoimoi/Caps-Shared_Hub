@@ -1,4 +1,5 @@
-import { api, ApiError } from '@/lib/api-client'
+import { ApiError } from '@/lib/api-client'
+import { api } from '@/lib/knowledge-api'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { isKnowledgeDemo } from '@/lib/knowledge-data-source'
 import {
@@ -49,41 +50,16 @@ interface Page<T> {
 const notConnected = (what: string) =>
   new Error(`Chức năng ${what} chưa được kết nối với máy chủ.`)
 
-// Conflicts an admin can hit from the review and queue screens; the API text is English
-const CONFLICTS: Record<string, string> = {
-  DOCUMENT_NOT_PENDING: 'Văn bản đã được duyệt hoặc từ chối trước đó.',
-  DOCUMENT_NOT_PARSED:
-    'Văn bản chưa bóc tách xong nên chưa duyệt được. Kiểm tra crawler worker rồi thử lại.',
-  DOCUMENT_PARSE_FAILED: 'Văn bản bóc tách lỗi nên không thể index.',
-  DOCUMENT_NOT_INDEX_FAILED:
-    'Chỉ thử lại được văn bản lỗi index; văn bản lỗi bóc tách cần tải lên lại.',
-  INDEX_RETRY_EXCEEDED: 'Đã thử lại index quá số lần cho phép.',
-  REPROCESS_UPLOAD_ONLY:
-    'Chỉ bóc tách lại được văn bản tải lên; văn bản thu thập cần chạy thu thập lại.',
-  DOCUMENT_NOT_INDEXED: 'Chỉ ngừng sử dụng được văn bản đang dùng (đã index).',
-  COLLECTION_DOCUMENT_HAS_VERSION:
-    'Văn bản này có bản ghi trong kho; xoá ở Phiên bản trong kho để gỡ cả bản ghi lẫn vector.',
-}
-
 /** reprocess / retire: both require a reason, kept by ingestion */
 async function postWithReason(
   documentId: string,
   action: 'reprocess' | 'retire',
   reason: string
 ) {
-  try {
-    await api.post(`${DOCUMENTS}/${encodeURIComponent(documentId)}/${action}`, {
-      reason: reason.trim(),
-    })
-  } catch (e) {
-    throw explain(e)
-  }
+  await api.post(`${DOCUMENTS}/${encodeURIComponent(documentId)}/${action}`, {
+    reason: reason.trim(),
+  })
 }
-
-const explain = (e: unknown) =>
-  e instanceof ApiError && e.code && CONFLICTS[e.code]
-    ? new ApiError(CONFLICTS[e.code], e.status, e.code)
-    : e
 
 interface DocumentActionDto {
   status: string
@@ -92,13 +68,9 @@ interface DocumentActionDto {
 
 /** ai-service rejects chunks without an effective date (400), so save it before indexing */
 async function saveEffectiveFrom(documentId: string, effectiveFrom: string) {
-  try {
-    await api.patch(`${DOCUMENTS}/${encodeURIComponent(documentId)}/metadata`, {
-      effectiveFrom,
-    })
-  } catch (e) {
-    throw explain(e)
-  }
+  await api.patch(`${DOCUMENTS}/${encodeURIComponent(documentId)}/metadata`, {
+    effectiveFrom,
+  })
 }
 
 /** approve / retry-index: ingestion chunks and embeds in ai-service before it answers */
@@ -106,17 +78,13 @@ async function indexDocument(
   documentId: string,
   action: 'approve' | 'retry-index'
 ) {
-  try {
-    const res = await api.post<Envelope<DocumentActionDto>>(
-      `${DOCUMENTS}/${encodeURIComponent(documentId)}/${action}`,
-      undefined,
-      // ingestion waits up to 10 min for ai-service; the default 15 s would report a failure that did not happen
-      { timeout: 600_000 }
-    )
-    return res.data
-  } catch (e) {
-    throw explain(e)
-  }
+  const res = await api.post<Envelope<DocumentActionDto>>(
+    `${DOCUMENTS}/${encodeURIComponent(documentId)}/${action}`,
+    undefined,
+    // ingestion waits up to 10 min for ai-service; the default 15 s would report a failure that did not happen
+    { timeout: 600_000 }
+  )
+  return res.data
 }
 
 // Statuses each table filter reads; REJECTED versions never show in the queue
@@ -260,15 +228,11 @@ export async function deleteCollectionDocument(
   reason: string
 ): Promise<number> {
   if (isKnowledgeDemo) return 0
-  try {
-    const res = await api.del<Envelope<{ deletedVectorsCount: number }>>(
-      `${DOCUMENTS}/collection/${encodeURIComponent(documentId)}`,
-      { data: { reason }, timeout: 35_000 }
-    )
-    return res.data.deletedVectorsCount
-  } catch (e) {
-    throw explain(e)
-  }
+  const res = await api.del<Envelope<{ deletedVectorsCount: number }>>(
+    `${DOCUMENTS}/collection/${encodeURIComponent(documentId)}`,
+    { data: { reason }, timeout: 35_000 }
+  )
+  return res.data.deletedVectorsCount
 }
 
 /** Edits effective dates or lifecycle status; ingestion syncs the payload of indexed vectors */
@@ -277,14 +241,10 @@ export async function updateDocumentMetadata(
   input: MetadataInput
 ) {
   if (isKnowledgeDemo) return
-  try {
-    await api.patch(
-      `${DOCUMENTS}/${encodeURIComponent(documentId)}/metadata`,
-      input
-    )
-  } catch (e) {
-    throw explain(e)
-  }
+  await api.patch(
+    `${DOCUMENTS}/${encodeURIComponent(documentId)}/metadata`,
+    input
+  )
 }
 
 /** Deletes the document with its vectors, chunks and stored file; returns how many vectors went */
@@ -298,15 +258,11 @@ export async function deleteDocument(
     if (i >= 0) docs.splice(i, 1)
     return 0
   }
-  try {
-    const res = await api.del<Envelope<{ deletedVectorsCount: number }>>(
-      `${DOCUMENTS}/${encodeURIComponent(documentId)}`,
-      { data: { reason } }
-    )
-    return res.data.deletedVectorsCount
-  } catch (e) {
-    throw explain(e)
-  }
+  const res = await api.del<Envelope<{ deletedVectorsCount: number }>>(
+    `${DOCUMENTS}/${encodeURIComponent(documentId)}`,
+    { data: { reason } }
+  )
+  return res.data.deletedVectorsCount
 }
 
 /** Opens the uploaded original in a new tab; fetched as a blob because the endpoint needs the access token */
@@ -433,14 +389,10 @@ export async function markUnitsReviewed(documentId: string, unitIds: string[]) {
     }
     return
   }
-  try {
-    await api.post(
-      `${DOCUMENTS}/${encodeURIComponent(documentId)}/reviewed-units/batch`,
-      { unitIds }
-    )
-  } catch (e) {
-    throw explain(e)
-  }
+  await api.post(
+    `${DOCUMENTS}/${encodeURIComponent(documentId)}/reviewed-units/batch`,
+    { unitIds }
+  )
 }
 
 export async function markUnitReviewed(documentId: string, unitId: string) {
@@ -449,15 +401,11 @@ export async function markUnitReviewed(documentId: string, unitId: string) {
     if (u) u.status = 'REVIEWED'
     return
   }
-  try {
-    // Kept in ingestion, so the checklist survives a reload and other admins see it
-    await api.post(
-      `${DOCUMENTS}/${encodeURIComponent(documentId)}/reviewed-units`,
-      { unitId }
-    )
-  } catch (e) {
-    throw explain(e)
-  }
+  // Kept in ingestion, so the checklist survives a reload and other admins see it
+  await api.post(
+    `${DOCUMENTS}/${encodeURIComponent(documentId)}/reviewed-units`,
+    { unitId }
+  )
 }
 
 /** Sửa nội dung một đơn vị; sửa xong coi như đã rà soát */
@@ -488,13 +436,9 @@ export async function approveDocument(documentId: string, body?: ApproveInput) {
 
 export async function rejectDocument(documentId: string, reason: string) {
   if (isKnowledgeDemo) return leaveReviewDemo(documentId, null)
-  try {
-    await api.post(`${DOCUMENTS}/${encodeURIComponent(documentId)}/reject`, {
-      reason,
-    })
-  } catch (e) {
-    throw explain(e)
-  }
+  await api.post(`${DOCUMENTS}/${encodeURIComponent(documentId)}/reject`, {
+    reason,
+  })
 }
 
 /** REPROCESS_REQUIRED: send the version back to parsing; it must come back to review (BR-K08) */

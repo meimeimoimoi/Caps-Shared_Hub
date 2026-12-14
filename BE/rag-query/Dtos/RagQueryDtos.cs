@@ -1,15 +1,57 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 
 namespace Caps.RagQuery.Dtos;
 
 public static class RagQueryDtos
 {
     /// <summary>
+    /// Single conversation history turn forwarded from the Workflow service.
+    /// </summary>
+    public sealed record ChatHistoryTurnDto(
+        [Required(ErrorMessage = "Role is required.")]
+        [RegularExpression(
+            "^(user|assistant)$",
+            ErrorMessage = "Role must be 'user' or 'assistant'."
+        )]
+            string Role,
+        [Required(ErrorMessage = "Content is required.")]
+        [MaxLength(6000, ErrorMessage = "Content cannot exceed 6000 characters.")]
+            string Content,
+        [MaxLength(32)] string? PeriodStart = null,
+        [MaxLength(32)] string? PeriodEnd = null
+    );
+
+    /// <summary>
+    /// Optional default business tax profile context forwarded from the Workflow service.
+    /// </summary>
+    public sealed record BusinessContextDto(
+        [MaxLength(32)] string? DefaultPeriodStart = null,
+        [MaxLength(32)] string? DefaultPeriodEnd = null,
+        [MaxLength(32)] string? RevenueTier = null,
+        [MaxLength(200)] string? BusinessSector = null
+    );
+
+    /// <summary>
+    /// Ephemeral file attachment forwarded from the Workflow service.
+    /// </summary>
+    public sealed record RagChatAttachmentDto(
+        [Required, MaxLength(255)] string FileName,
+        [MaxLength(128)] string? ContentType,
+        [Required] string ContentBase64
+    );
+
+    /// <summary>
     /// Request received from the Workflow service.
     /// </summary>
     public sealed record RagQueryRequest(
         [Required(ErrorMessage = "Question is required.")] string Question,
-        string? UserTaxPeriod = null
+        string? UserTaxPeriod = null,
+        [MaxLength(10, ErrorMessage = "History cannot exceed 10 turns.")]
+            IReadOnlyList<ChatHistoryTurnDto>? History = null,
+        BusinessContextDto? BusinessContext = null,
+        [MaxLength(3, ErrorMessage = "Attachments cannot exceed 3 files.")]
+            IReadOnlyList<RagChatAttachmentDto>? Attachments = null
     );
 
     /// <summary>
@@ -27,6 +69,15 @@ public static class RagQueryDtos
     );
 
     /// <summary>
+    /// Proactive next-step action exposed to the Workflow service.
+    /// </summary>
+    public sealed record SuggestedActionDto(
+        string Type,
+        string Label,
+        IReadOnlyDictionary<string, JsonElement>? Metadata = null
+    );
+
+    /// <summary>
     /// Unified response returned to the Workflow service.
     /// </summary>
     public sealed record RagQueryResponse(
@@ -35,6 +86,18 @@ public static class RagQueryDtos
         string? PeriodStart,
         string? PeriodEnd,
         string Answer,
-        IReadOnlyList<CitationDto> Citations
+        IReadOnlyList<CitationDto> Citations,
+        IReadOnlyList<SuggestedActionDto>? SuggestedActions = null
+    );
+
+    /// <summary>
+    /// Server-Sent Event item streamed from the Python AI service.
+    /// </summary>
+    public sealed record RagStreamEventDto(
+        string EventType,
+        string? Stage = null,
+        RagQueryResponse? Result = null,
+        string? ErrorMessage = null,
+        int? ErrorStatus = null
     );
 }

@@ -15,15 +15,15 @@ AI_SERVICE_ROOT = Path(__file__).resolve().parents[1]
 if str(AI_SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_ROOT))
 
-from app.modules.rag import retriever as retriever_mod  # noqa: E402
-from app.modules.rag.context_expander import (  # noqa: E402
+from app.modules.rag.retrieval import retriever as retriever_mod  # noqa: E402
+from app.modules.rag.retrieval.context_expander import (  # noqa: E402
     EXPANSION_MIN_RERANK_SCORE,
     MAX_PROMPT_CHUNKS,
     select_prompt_chunks,
 )
-from app.modules.rag.generator import QUOTE_FALLBACK_MIN_RERANK_SCORE, GroundedGenerator  # noqa: E402
+from app.modules.rag.generation.generator import QUOTE_FALLBACK_MIN_RERANK_SCORE, GroundedGenerator  # noqa: E402
 from app.modules.rag.guardrails import reversed_conclusion_polarity  # noqa: E402
-from app.modules.rag.reranker import RERANK_SCORE_KEY, _rerank_hits, rerank_score  # noqa: E402
+from app.modules.rag.retrieval.reranker import RERANK_SCORE_KEY, _rerank_hits, rerank_score  # noqa: E402
 from app.schemas.answers import UNSUPPORTED_QUESTION_ANSWER  # noqa: E402
 from app.schemas.statuses import AnswerStatus  # noqa: E402
 
@@ -121,7 +121,7 @@ class ConclusionPolarityTests(unittest.TestCase):
         question = "Chi tài trợ cho câu lạc bộ thể thao của doanh nghiệp khác có được trừ không?"
         wrong = _reply(True, "Chi tài trợ cho câu lạc bộ thể thao của doanh nghiệp khác được trừ [1].")
         right = _reply(True, "Chi tài trợ cho câu lạc bộ thể thao của doanh nghiệp khác không được trừ [1].")
-        with patch("app.modules.rag.generator.llm_model") as mock_llm:
+        with patch("app.modules.rag.generation.generator.llm_model") as mock_llm:
             mock_llm.invoke.side_effect = [wrong, right]
             result = GroundedGenerator.generate_answer(question, [_hit(SPONSOR)], PERIOD)
         self.assertEqual(result["answer_status"], AnswerStatus.ANSWERED)
@@ -134,7 +134,7 @@ class QuoteFallbackTests(unittest.TestCase):
     QUESTION = "Chi tài trợ cho câu lạc bộ thể thao của doanh nghiệp khác có được trừ không?"
 
     def _run(self, question, chunks, replies):
-        with patch("app.modules.rag.generator.llm_model") as mock_llm:
+        with patch("app.modules.rag.generation.generator.llm_model") as mock_llm:
             mock_llm.invoke.side_effect = replies
             return GroundedGenerator.generate_answer(question, chunks, PERIOD)
 

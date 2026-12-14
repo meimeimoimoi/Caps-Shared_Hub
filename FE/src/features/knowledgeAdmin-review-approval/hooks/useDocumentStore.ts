@@ -16,24 +16,29 @@ export function useDocumentStore(initialQuery = '') {
   const [status, setStatusState] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
+  const q = foldVietnamese(query.trim())
+  // ponytail: ingestion has no ?q=, so a search reads the newest 100 versions (the API maximum) and
+  // filters them here; move to the API once the store outgrows that
+  const [from, size] = q ? [1, 100] : [page, pageSize]
   const documents = useQuery({
-    queryKey: [...knowledgeKeys.all, 'store', status, page, pageSize],
-    queryFn: ({ signal }) => getDocumentPage(status, page, signal, pageSize),
+    queryKey: [...knowledgeKeys.all, 'store', status, from, size],
+    queryFn: ({ signal }) => getDocumentPage(status, from, signal, size),
   })
   const refreshAll = () => qc.invalidateQueries({ queryKey: knowledgeKeys.all })
 
-  // shortcut: search filters the loaded page only; move to an API ?q= once ingestion has one
-  const q = foldVietnamese(query.trim())
-  const rows = (documents.data?.items ?? []).filter(
+  const items = documents.data?.items ?? []
+  const matches = items.filter(
     (d) =>
-      !q ||
       foldVietnamese(d.title).includes(q) ||
       foldVietnamese(d.number).includes(q)
   )
 
   return {
     query,
-    setQuery,
+    setQuery: (next: string) => {
+      setQuery(next)
+      setPage(1)
+    },
     status,
     setStatus: (next: string | null) => {
       setStatusState(next)
@@ -43,8 +48,8 @@ export function useDocumentStore(initialQuery = '') {
     setPage,
     pageSize,
     setPageSize: (size: number) => {setPageSize(size);setPage(1)},
-    total: documents.data?.total ?? 0,
-    rows,
+    total: q ? matches.length : (documents.data?.total ?? 0),
+    rows: q ? matches.slice((page - 1) * pageSize, page * pageSize) : items,
     isLoading: documents.isLoading,
     error: documents.error,
     upload: async (...args: Parameters<typeof uploadDocument>) => {

@@ -147,6 +147,7 @@ export function useDraftPresentation() {
       if (code === 'QUOTE_EXPIRED') return t('errorQuoteExpired')
       if (code === 'REVISION_CONFLICT') return t('errorConflict')
       if (code === 'WORKFLOW_DOCUMENT_IN_USE') return t('errorDocumentInUse')
+      if (code === 'REVIEW_RESULT_NOT_ACCEPTED') return t('errorReviewNotAccepted')
       if (code === 'INSUFFICIENT_CREDIT') return t('errorInsufficientCredit')
       if (code === 'WORKFLOW_DRAFT_GENERATION_UNAVAILABLE')
         return t('errorGenerationUnavailable')

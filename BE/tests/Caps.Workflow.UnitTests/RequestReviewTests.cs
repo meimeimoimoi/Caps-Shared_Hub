@@ -66,6 +66,35 @@ public sealed class RequestReviewTests
         Assert.Empty(cases.Added);
     }
 
+    [Theory]
+    [InlineData("""{"title":"03.","sections":[]}""", false, true)]
+    [InlineData("""{"companyName":"","expenses":{}}""", false, true)]
+    [InlineData("""{"title":"03.","sections":[]}""", true, false)]
+    [InlineData("""{"title":"03.","companyName":"ACME"}""", false, false)]
+    public async Task An_empty_draft_without_a_template_is_not_sent_for_review(
+        string content,
+        bool hasTemplate,
+        bool refused
+    )
+    {
+        var cases = new FakeCases();
+        var command = Command();
+        var source = new DocumentVersion { Id = command.SourceVersionId, Content = content };
+
+        var e = await Record.ExceptionAsync(() =>
+            Handler(
+                    cases,
+                    new FakeUnitOfWork(),
+                    source: source,
+                    templateId: hasTemplate ? Guid.NewGuid() : null
+                )
+                .HandleAsync(command, default)
+        );
+
+        Assert.Equal(refused ? "DRAFT_EMPTY" : null, (e as AppException)?.Code);
+        Assert.Equal(refused ? 0 : 1, cases.Added.Count);
+    }
+
     [Fact]
     public void Only_running_cases_block_a_new_booking()
     {
@@ -91,10 +120,13 @@ public sealed class RequestReviewTests
     private static RequestReviewHandler Handler(
         FakeCases cases,
         FakeUnitOfWork unitOfWork,
-        bool documentHasOpenCase = false
+        bool documentHasOpenCase = false,
+        DocumentVersion? source = null,
+        Guid? templateId = null
     ) =>
         new(
-            new FakeDocuments(),
+            new FakeDocuments(templateId),
+            new CaseDetailsTests.FakeSources(source),
             new FakeOfferings(),
             cases,
             new FakeOpenCases(documentHasOpenCase),
@@ -119,7 +151,7 @@ public sealed class RequestReviewTests
         ) => throw new NotSupportedException();
     }
 
-    private sealed class FakeDocuments : IDocumentRepository
+    private sealed class FakeDocuments(Guid? templateId) : IDocumentRepository
     {
         public Task<bool> OwnsVersionAsync(
             Guid userId,
@@ -129,7 +161,7 @@ public sealed class RequestReviewTests
         ) => Task.FromResult(true);
 
         public Task<Document?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
-            throw new NotSupportedException();
+            Task.FromResult<Document?>(new Document { Id = id, TemplateId = templateId });
 
         public Task<(IReadOnlyList<Document> Items, int TotalCount)> GetPageByUserIdAsync(
             Guid userId,

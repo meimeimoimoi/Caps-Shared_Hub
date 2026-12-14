@@ -22,6 +22,7 @@ const topicParts: Record<string, string[]> = {
   'expert.applications': [
     'queue',
     'expert-application',
+    'qualifications',
     'expert-context',
     'applications',
     'application',

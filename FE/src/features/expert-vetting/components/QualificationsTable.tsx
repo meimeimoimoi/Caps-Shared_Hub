@@ -72,7 +72,7 @@ export function QualificationsTable({
         <table
           className={
             streamlined
-              ? 'w-full min-w-[1080px] table-fixed text-sm'
+              ? 'w-full min-w-[960px] table-fixed text-sm'
               : 'w-full min-w-180 text-sm'
           }
         >

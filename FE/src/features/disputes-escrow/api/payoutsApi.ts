@@ -193,7 +193,7 @@ type PayoutErrorKey =
   | 'payouts.errors.bankRefUsed'
   | 'payouts.errors.channelAvailable'
 
-// Billing errors staff can hit on a transfer; other errors keep the server message
+// Billing errors staff can hit on a transfer; others are in English, so they read as a plain failure
 const ERRORS: Record<string, PayoutErrorKey> = {
   PAYOUT_NOT_TRANSFERABLE: 'payouts.errors.notTransferable',
   PAYOUT_NO_BANK_ACCOUNT: 'payouts.errors.noAccount',
@@ -221,7 +221,7 @@ const CLIENT_ERRORS: Partial<Record<PayoutErrorKey, PayoutErrorKey>> = {
 
 const translated = (e: unknown, refund = false) => {
   let key = e instanceof ApiError && e.code ? ERRORS[e.code] : undefined
-  if (!key || !(e instanceof ApiError)) return e
+  if (!key || !(e instanceof ApiError)) return new Error(i18n.t('common:states.actionFailed'))
   if (refund) key = CLIENT_ERRORS[key] ?? key
   return new ApiError(String(i18n.t(key, { ns: 'admin' })), e.status, e.code)
 }
@@ -302,11 +302,15 @@ export const failManualPayout = (id: string, reason: string) =>
 
 /** Payouts paid within the Vietnam days [fromDay, toDay], as CSV, to match the monthly bank statement */
 export async function downloadPaidPayoutsCsv(fromDay: string, toDay: string) {
-  const blob = await api.get<Blob>(`${BASE}/export`, {
-    params: { from: dayStart(fromDay), to: dayStart(nextDay(toDay)) },
-    responseType: 'blob',
-    timeout: 60_000,
-  })
+  const blob = await api
+    .get<Blob>(`${BASE}/export`, {
+      params: { from: dayStart(fromDay), to: dayStart(nextDay(toDay)) },
+      responseType: 'blob',
+      timeout: 60_000,
+    })
+    .catch((e: unknown) => {
+      throw translated(e)
+    })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url

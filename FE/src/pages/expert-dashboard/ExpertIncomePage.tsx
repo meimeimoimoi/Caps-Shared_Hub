@@ -68,7 +68,7 @@ export default function ExpertIncomePage() {
   if (!isExpertDemo) {
     return (
       <div className="ei-page mx-auto max-w-[1360px]">
-        <PageHeader title={t('income')} help={t('incomeUi.help')} className="mb-6" actions={<button type="button" disabled={fetching > 0} aria-busy={fetching > 0} onClick={() => void refreshIncome()} className="btn btn-primary min-w-36"><RefreshCw size={16} aria-hidden="true" className={fetching ? 'animate-spin motion-reduce:animate-none' : ''} />{t(fetching ? 'refreshingOverview' : 'refresh')}</button>} />
+        <PageHeader title={t('income')} help={t('incomeUi.help')} className="mb-6" actions={<button type="button" disabled={fetching > 0} aria-busy={fetching > 0} onClick={() => void refreshIncome()} className="btn btn-secondary min-w-36"><RefreshCw size={16} aria-hidden="true" className={fetching ? 'animate-spin motion-reduce:animate-none' : ''} />{t(fetching ? 'refreshingOverview' : 'refresh')}</button>} />
         <MyPayoutsSection />
         {/* Experts need a verified bank account to be paid */}
         <BankAccountsSection ownerKind="EXPERT" />

@@ -182,6 +182,8 @@ export function useApplicationReview(id: string) {
     isLoading: detailQuery.isLoading,
     error: detailQuery.error,
     detail,
+    /** The reviewer changed something that is not sent yet */
+    dirty: Object.keys(edits).length > 0,
     status: detail?.status,
     assessments,
     setResult: (code: string, result: EligibilityResult) => {

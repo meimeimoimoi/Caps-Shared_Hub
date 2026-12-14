@@ -55,12 +55,16 @@ export default function KnowledgeCrawlKeywordsPage() {
   const nav = useKnowledgeNav()
   const keywords = useKeywordSet()
   const [resets, setResets] = useState(0)
+  // Kept here: saving remounts the editor, which would drop its own toast before it shows
+  const [toast, setToast] = useState<string | null>(null)
+  const clearToast = useCallback(() => setToast(null), [])
 
   return (
     <KnowledgeLayout
       {...nav}
       className={KNOWLEDGE_WORKSPACE_CLASS}
       section="sources"
+      title="Bộ từ khoá"
       breadcrumb={
         <>
           <Link
@@ -81,8 +85,15 @@ export default function KnowledgeCrawlKeywordsPage() {
           // Saving or resetting returns the stored set: start again from it
           key={`${keywords.data.updatedAt ?? 'default'}-${resets}`}
           info={keywords.data}
-          onSave={keywords.save}
-          onReset={() => keywords.reset().then(() => setResets((n) => n + 1))}
+          onSave={(set) =>
+            keywords.save(set).then(() => setToast('Đã lưu bộ từ khoá'))
+          }
+          onReset={() =>
+            keywords.reset().then(() => {
+              setResets((n) => n + 1)
+              setToast('Đã khôi phục bộ từ khoá mặc định')
+            })
+          }
         />
       ) : keywords.isLoading ? (
         <p role="status" className="paper p-6 text-sm">
@@ -106,6 +117,7 @@ export default function KnowledgeCrawlKeywordsPage() {
           </p>
         </EmptyState>
       )}
+      {toast && <Toast message={toast} onDone={clearToast} />}
     </KnowledgeLayout>
   )
 }
@@ -135,8 +147,6 @@ function Editor({
   const [seeds, setSeeds] = useState(info.set.seeds.join('\n'))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [toast, setToast] = useState<string | null>(null)
-  const clearToast = useCallback(() => setToast(null), [])
 
   const update = (key: number, patch: Partial<GroupDraft>) =>
     setGroups((gs) => gs.map((g) => (g.key === key ? { ...g, ...patch } : g)))
@@ -161,7 +171,6 @@ function Editor({
       })),
       seeds: lines(seeds),
     })
-      .then(() => setToast('Đã lưu bộ từ khoá'))
       .catch((e: Error) => setError(e.message))
       .finally(() => setBusy(false))
   }
@@ -391,7 +400,6 @@ function Editor({
           onClose={() => setConfirmReset(false)}
         />
       )}
-      {toast && <Toast message={toast} onDone={clearToast} />}
     </>
   )
 }

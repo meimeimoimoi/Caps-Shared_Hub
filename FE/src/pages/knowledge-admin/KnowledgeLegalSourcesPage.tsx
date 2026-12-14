@@ -108,11 +108,11 @@ export default function KnowledgeLegalSourcesPage() {
           }
           help={`${total} văn bản phù hợp. Tra cứu theo tên, số hiệu và loại văn bản trên toàn bộ danh sách. Hiệu lực hiển thị theo phiên bản được duyệt gần nhất. Mở chi tiết để xem quan hệ sửa đổi, bổ sung và thay thế.`}
         />
-        <ListToolbar className="paper [&_.list-filter-trigger]:bg-sunken! [&_.list-filter-trigger]:focus-visible:ring-fg-muted/20 mt-5 mb-5 p-3 shadow-none sm:p-4 [&_.list-filter-trigger]:rounded-lg [&_.list-filter-trigger]:border-0! [&_.list-filter-trigger]:shadow-none! [&_.list-filter-trigger]:focus-visible:ring-2">
+        <ListToolbar className="mt-5 mb-5">
           <ListSearchInput
             label="Tìm văn bản pháp luật"
             className="min-w-0 basis-full sm:flex-1 sm:basis-64"
-            inputClassName="bg-sunken! border-0! rounded-lg! shadow-none! focus-visible:ring-2! focus-visible:ring-fg-muted/20!"
+
             value={q}
             onChange={(event) => {
               setQ(event.target.value)

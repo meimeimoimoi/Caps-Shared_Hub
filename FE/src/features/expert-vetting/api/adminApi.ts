@@ -145,6 +145,9 @@ function toDetail(a: ReviewApplication): ApplicationDetail {
     history: a.history.map((h) => {
       const label = APPLICATION_STATUS[h.toStatus]?.label ?? h.toStatus
       return {
+        statusCode: h.toStatus,
+        statusGate: 'GATE_1' as const,
+        statusNote: h.note,
         at: h.at,
         actor: h.bySystem ? SYSTEM_ACTOR : h.byApplicant ? name : '',
         // A status name is a label, not a sentence: no trailing full stop
@@ -270,6 +273,7 @@ interface ManagedExpert {
   id: string
   applicationId: string
   expertId: string
+  expertUserId: string
   displayName: string | null
   email: string | null
   yearsExperience: number | null
@@ -322,6 +326,7 @@ const toExpert = (m: ManagedExpert): Expert => ({
   id: m.id,
   applicationId: m.applicationId,
   expertId: m.expertId,
+  expertUserId: m.expertUserId,
   name: m.displayName ?? m.email ?? m.id,
   email: m.email ?? '',
   fields: m.fields,

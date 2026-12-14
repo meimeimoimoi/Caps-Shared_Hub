@@ -1,8 +1,8 @@
 import unittest
 from types import SimpleNamespace
 
-from app.modules.rag.context_expander import MAX_PROMPT_CHUNKS, ensure_applicable_rate_clause
-from app.modules.rag.reranker import set_rerank_score
+from app.modules.rag.retrieval.context_expander import MAX_PROMPT_CHUNKS, ensure_applicable_rate_clause
+from app.modules.rag.retrieval.reranker import set_rerank_score
 
 _HEADER = "Văn bản: 67/2025/QH15 - Luật Thuế thu nhập doanh nghiệp số 67/2025/QH15\nĐiều 10. Thuế suất -> Khoản {n}\n"
 K1 = _HEADER.format(n=1) + (
@@ -114,19 +114,19 @@ class DraftRateClauseTests(unittest.TestCase):
     def test_missing_rate_clause_is_fetched_for_the_return(self):
         from unittest.mock import patch
 
-        from app.modules.rag.retriever import TemporalRetriever
+        from app.modules.rag.retrieval.retriever import TemporalRetriever
 
         forms = [_hit(20 + i, "Mẫu số 03/TNDN chỉ tiêu A1", doc="89/2026/TT-BTC", article="Phụ lục I") for i in range(3)]
         rates = [_hit(1, K1), _hit(2, K2), _hit(3, K3)]
         with (
             patch.object(TemporalRetriever, "_search", return_value=rates),
-            patch("app.modules.rag.retriever._rerank_hits", side_effect=lambda q, hits, n, **kw: hits[:n]),
+            patch("app.modules.rag.retrieval.retriever._rerank_hits", side_effect=lambda q, hits, n, **kw: hits[:n]),
         ):
             result = TemporalRetriever.add_applicable_rate_clause(forms, 2_800_000_000, "2026-01-01", "2026-12-31")
         self.assertEqual([h.id for h in result], [20, 21, 22, 2])
 
     def test_hits_with_the_rate_clause_are_unchanged(self):
-        from app.modules.rag.retriever import TemporalRetriever
+        from app.modules.rag.retrieval.retriever import TemporalRetriever
 
         hits = [_hit(2, K2)]
         self.assertIs(TemporalRetriever.add_applicable_rate_clause(hits, 2_000_000_000, "2026-01-01", "2026-12-31"), hits)

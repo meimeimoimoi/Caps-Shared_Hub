@@ -1,13 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Modal } from '@/components/ui/feedback/modal'
 import type { Declaration } from '../../api/applicationApi'
 import { Trans, useTranslation } from 'react-i18next'
 import {
-  Circle,
+  Loader2,
   CircleCheck,
-  CircleDashed,
   ShieldCheck,
-  FileText,
   ArrowUpRight,
   LockKeyhole,
 } from 'lucide-react'
@@ -43,7 +41,6 @@ export interface SupportingDocumentsProps {
   onCriterionSelect: (criterion: string) => void
   onFilesSelected: (criterion: string, files: FileList | null) => void
   onRemoveFile: (criterion: string, index: number) => void
-  onAddLink: (criterion: string, url: string) => Promise<boolean>
 }
 
 export function SupportingDocuments({
@@ -60,29 +57,11 @@ export function SupportingDocuments({
   onCriterionSelect,
   onFilesSelected,
   onRemoveFile,
-  onAddLink,
 }: SupportingDocumentsProps) {
   const { t } = useTranslation('expertRegistration')
   const format = useFormatters()
   const [showCommitment, setShowCommitment] = useState(false)
-  const [readToEnd, setReadToEnd] = useState(false)
-  const openCommitment = () => {
-    setReadToEnd(false)
-    setShowCommitment(true)
-  }
-  // Enables "agree" once the end of the text scrolls into view (at once when it all fits)
-  const watchReadEnd = (node: HTMLDivElement | null) => {
-    if (!node) return
-    // Measured against the dialog's own scroll area, so text hidden below the fold never counts
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) setReadToEnd(true)
-      },
-      { root: node.closest('.expert-commitment-body') }
-    )
-    observer.observe(node)
-    return () => observer.disconnect()
-  }
+  const openCommitment = () => setShowCommitment(true)
   const conduct = declarations.find((d) => d.code === 'PROFESSIONAL_CONDUCT')
   const conductAgreed = !!conduct && agreed.includes(conduct.code)
   const documentCriteria = criteria.filter(
@@ -107,16 +86,40 @@ export function SupportingDocuments({
   // Ethics and confidentiality share one commitment accepted through the modal
   const isDeclared = (criterion: string) =>
     DECLARED_CRITERIA.includes(evidenceCode(criterion))
-  const isLocked = (criterion: string) => !!requested && !(criterion in requested)
+  const isLocked = (criterion: string) =>
+    !!requested && !(criterion in requested)
+
+  const root = useRef<HTMLDivElement>(null)
+  const scrollSnapshot = useRef<{ element: Element; top: number; left: number }[]>([])
+  const selectCriterion = (criterion: string) => {
+    if (criterion === selectedCriterion) return
+    // Preserve every scrolling ancestor, including the document, before changing panel content.
+    const elements = new Set<Element>()
+    if (document.scrollingElement) elements.add(document.scrollingElement)
+    for (let element: HTMLElement | null = root.current; element; element = element.parentElement) {
+      if (element.scrollHeight > element.clientHeight) elements.add(element)
+    }
+    scrollSnapshot.current = [...elements].map(element => ({ element, top: element.scrollTop, left: element.scrollLeft }))
+    onCriterionSelect(criterion)
+  }
+  useLayoutEffect(() => {
+    for (const { element, top, left } of scrollSnapshot.current) {
+      element.scrollTop = top
+      element.scrollLeft = left
+    }
+    scrollSnapshot.current = []
+  }, [selectedCriterion])
 
   return (
-    <div className="expert-pro-documents">
-      <div className="expert-documents-heading">
-        {heading}
-        <HelpTip label={t('helpFor', { label: t('documents.sectionTitle') })}>
-          {t('documents.lead')}
-        </HelpTip>
-      </div>
+    <div ref={root} className="expert-pro-documents">
+      {heading && (
+        <div className="expert-documents-heading expert-registration-title-row">
+          {heading}
+          <HelpTip className="expert-registration-title-help" label={t('helpFor', { label: t('documents.sectionTitle') })}>
+            {t('documents.lead')}
+          </HelpTip>
+        </div>
+      )}
 
       <div className="expert-evidence-progress">
         <p className="expert-doc-nav-summary" role="status">
@@ -132,22 +135,9 @@ export function SupportingDocuments({
           aria-label={t('documents.categories')}
         />
       </div>
-      <div className="expert-evidence-section-label">
-        <FileText size={18} aria-hidden="true" />
-        <h3>{t('documents.sectionTitle')}</h3>
-      </div>
-
       <div className="expert-pro-tabs-container">
         {/* Group navigation: one panel, a status mark and file count per group */}
         <nav className="expert-doc-nav" aria-label={t('documents.categories')}>
-          <div className="expert-doc-nav-heading">
-            <h3 className="text-sm font-semibold">
-              {t('documents.navigationTitle')}
-            </h3>
-            <p className="text-ex-muted mt-1 text-xs">
-              {t('documents.navigationHint')}
-            </p>
-          </div>
           <div
             className="expert-pro-tab-list"
             role="tablist"
@@ -155,6 +145,7 @@ export function SupportingDocuments({
           >
             {documentCriteria.map((c) => {
               const count = files[c]?.filter((f) => !f.uploading).length ?? 0
+              const uploading = files[c]?.some((f) => f.uploading)
               const done = isDeclared(c) ? conductAgreed : count > 0
               const optional = !isRequired(c) && !isDeclared(c)
               return (
@@ -165,29 +156,45 @@ export function SupportingDocuments({
                   id={`evidence-tab-${criteria.indexOf(c)}`}
                   aria-controls="evidence-panel"
                   aria-selected={selectedCriterion === c}
+                  tabIndex={selectedCriterion === c ? 0 : -1}
+                  onKeyDown={(event) => {
+                    const index = documentCriteria.indexOf(c)
+                    const next =
+                      event.key === 'Home'
+                        ? 0
+                        : event.key === 'End'
+                          ? documentCriteria.length - 1
+                          : ['ArrowRight', 'ArrowDown'].includes(event.key)
+                            ? (index + 1) % documentCriteria.length
+                            : ['ArrowLeft', 'ArrowUp'].includes(event.key)
+                              ? (index - 1 + documentCriteria.length) %
+                                documentCriteria.length
+                              : null
+                    if (next === null) return
+                    event.preventDefault()
+                    const criterion = documentCriteria[next]!
+                    selectCriterion(criterion)
+                    document
+                      .getElementById(
+                        `evidence-tab-${criteria.indexOf(criterion)}`
+                      )
+                      ?.focus({ preventScroll: true })
+                  }}
                   className="expert-pro-tab"
                   data-has-files={done || undefined}
                   data-optional={optional || undefined}
                   aria-invalid={
                     !!formErrors[c] || (isDeclared(c) && !!formErrors.conduct)
                   }
-                  onClick={() => onCriterionSelect(c)}
+                  onClick={() => selectCriterion(c)}
                 >
-                  <span className="expert-doc-nav-mark" aria-hidden="true">
-                    {isLocked(c) ? (
-                      <LockKeyhole size={18} />
-                    ) : done ? (
-                      <CircleCheck size={18} />
-                    ) : optional ? (
-                      <CircleDashed size={18} />
-                    ) : (
-                      <Circle size={18} />
-                    )}
-                  </span>
-                  <span className="expert-doc-nav-label">
-                    {t(criterionKey(c)!)}
+                  <span className="expert-doc-nav-label" title={t(criterionKey(c)!)}>
+                    {evidenceCode(c) === 'EV-03' ? t('documents.developmentTab') : t(criterionKey(c)!)}
                     {(isRequired(c) || isDeclared(c)) && (
-                      <span aria-hidden="true"> *</span>
+                      <span className="text-danger" aria-hidden="true">
+                        {' '}
+                        *
+                      </span>
                     )}
                     {(isRequired(c) || isDeclared(c)) && (
                       <span className="sr-only">
@@ -197,21 +204,24 @@ export function SupportingDocuments({
                     )}
                   </span>
                   <span className="expert-doc-nav-count">
-                    {requested && !isLocked(c)
-                      ? t('documents.supplementRequested')
-                      : isDeclared(c)
-                      ? t(
-                          conductAgreed
-                            ? 'commitment.accepted'
-                            : 'commitment.pending'
-                        )
-                      : count > 0
-                        ? t('counts.file', { count })
-                        : t(
-                            isRequired(c)
-                              ? 'documents.none'
-                              : 'documents.optional'
-                          )}
+                    {uploading ? <Loader2 size={13} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : done ? <CircleCheck size={13} aria-hidden="true" /> : null}
+                    {uploading
+                      ? t('files.uploading')
+                      : requested && !isLocked(c)
+                        ? t('documents.supplementRequested')
+                        : isDeclared(c)
+                          ? t(
+                              conductAgreed
+                                ? 'commitment.accepted'
+                                : 'commitment.pending'
+                            )
+                          : count > 0
+                            ? t('counts.file', { count })
+                            : t(
+                                isRequired(c)
+                                  ? 'documents.none'
+                                  : 'documents.optional'
+                              )}
                   </span>
                 </button>
               )
@@ -221,50 +231,70 @@ export function SupportingDocuments({
 
         {/* Main Content Area */}
         <section
-          key={selectedCriterion}
           id="evidence-panel"
           className="expert-pro-section expert-evidence-panel"
           role="tabpanel"
           aria-labelledby={`evidence-tab-${criteria.indexOf(selectedCriterion)}`}
         >
           <div className="expert-pro-section-header">
-            <h3 className="expert-pro-section-title">{title}</h3>
+            <h3 className="expert-pro-section-title">
+              {title}
+              {isRequired(selectedCriterion) && (
+                <span className="text-danger ml-1" aria-hidden="true">
+                  *
+                </span>
+              )}
+            </h3>
+            <span
+              className={`registration-evidence-badge ${isRequired(selectedCriterion) ? 'text-accent-text bg-accent-soft' : 'text-fg-muted bg-sunken'}`}
+            >
+              {t(
+                isRequired(selectedCriterion)
+                  ? 'documents.required'
+                  : 'documents.optional'
+              )}
+            </span>
             {/* What this group needs (EV-01…EV-05); accepted document types follow the approved policy */}
             <HelpTip label={t('helpFor', { label: title })}>
               {helpKey && <p className="!text-ex-ink !mb-2">{t(helpKey)}</p>}
               <p className="text-ex-muted !mb-0">{t('documents.evidence')}</p>
+              <p className="!mt-2 !mb-0">
+                {t(
+                  isRequired(selectedCriterion)
+                    ? 'documents.requiredGroup'
+                    : 'documents.optionalGroup'
+                )}
+              </p>
             </HelpTip>
           </div>
 
           {requested && !isLocked(selectedCriterion) && (
-            <p role="note" className="border-warning text-ex-ink !mb-3 rounded-md border p-3 text-[13px]">
+            <p
+              role="note"
+              className="border-warning text-ex-ink !mb-3 rounded-md border p-3 text-[13px]"
+            >
               {requested[selectedCriterion]
-                ? t('documents.supplementNote', { note: requested[selectedCriterion] })
+                ? t('documents.supplementNote', {
+                    note: requested[selectedCriterion],
+                  })
                 : t('documents.supplementRequested')}
             </p>
           )}
           {isLocked(selectedCriterion) && (
-            <p className="text-ex-muted !mb-3 text-[13px]">{t('documents.lockedGroup')}</p>
-          )}
-          {!requested && isRequired(selectedCriterion) && (
             <p className="text-ex-muted !mb-3 text-[13px]">
-              {t('documents.requiredGroup')}
-            </p>
-          )}
-          {!requested && !isRequired(selectedCriterion) && !isDeclared(selectedCriterion) && (
-            <p className="text-ex-muted !mb-3 text-[13px]">
-              {t('documents.optionalGroup')}
+              {t('documents.lockedGroup')}
             </p>
           )}
           <FileUploader
             id={selectedCriterion}
+            centered
+            categoryLabel={title}
             error={formErrors[selectedCriterion]}
             files={files[selectedCriterion] ?? []}
             quota={uploadQuota}
             disabled={isLocked(selectedCriterion)}
             onFilesSelected={(f) => onFilesSelected(selectedCriterion, f)}
             onRemoveFile={(i) => onRemoveFile(selectedCriterion, i)}
-            onAddLink={(url) => onAddLink(selectedCriterion, url)}
           />
         </section>
       </div>
@@ -278,7 +308,10 @@ export function SupportingDocuments({
           <div className="flex items-center gap-1.5">
             <h3 id="evidence-commitment-heading">
               {t('commitment.sectionTitle')}
-              <span aria-hidden="true"> *</span>
+              <span className="text-danger" aria-hidden="true">
+                {' '}
+                *
+              </span>
               <span className="sr-only"> ({t('documents.required')})</span>
             </h3>
             <HelpTip
@@ -336,12 +369,7 @@ export function SupportingDocuments({
           <Modal
             size="lg"
             bodyClassName="expert-commitment-body hide-scrollbar"
-            title={t('commitment.title')}
-            titleAddon={
-              <HelpTip label={t('helpFor', { label: t('commitment.title') })}>
-                {t('commitment.description')}
-              </HelpTip>
-            }
+            title={t('commitment.sectionTitle')}
             onClose={() => setShowCommitment(false)}
             footer={
               conductAgreed ? (
@@ -366,14 +394,6 @@ export function SupportingDocuments({
                 </>
               ) : (
                 <>
-                  {!readToEnd && (
-                    <p
-                      id="commitment-read-hint"
-                      className="expert-commitment-read-hint"
-                    >
-                      {t('commitment.scrollToAccept')}
-                    </p>
-                  )}
                   <button
                     type="button"
                     className="btn btn-ghost"
@@ -384,10 +404,6 @@ export function SupportingDocuments({
                   <button
                     type="button"
                     className="btn btn-primary"
-                    disabled={!readToEnd}
-                    aria-describedby={
-                      readToEnd ? undefined : 'commitment-read-hint'
-                    }
                     onClick={() => {
                       onAgreedChange(conduct.code, true)
                       setShowCommitment(false)
@@ -399,7 +415,8 @@ export function SupportingDocuments({
               )
             }
           >
-            <div className="expert-commitment-details">
+            <div className="expert-commitment-full">
+              <div className="expert-commitment-details">
               <section>
                 <div className="expert-commitment-section-heading">
                   <h3>
@@ -431,7 +448,9 @@ export function SupportingDocuments({
                     {t('criteria.confidentiality')}
                   </h3>
                   <HelpTip
-                    label={t('helpFor', { label: t('criteria.confidentiality') })}
+                    label={t('helpFor', {
+                      label: t('criteria.confidentiality'),
+                    })}
                   >
                     {t('commitment.privacyIntro')}
                   </HelpTip>
@@ -448,12 +467,7 @@ export function SupportingDocuments({
                   ))}
                 </ul>
               </section>
-              {/* Reaching this point means the whole text has been on screen */}
-              <div
-                ref={watchReadEnd}
-                className="col-span-full"
-                aria-hidden="true"
-              />
+              </div>
             </div>
           </Modal>
         </div>

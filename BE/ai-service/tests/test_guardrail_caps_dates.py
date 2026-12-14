@@ -22,7 +22,7 @@ from app.modules.drafting.validators import (  # noqa: E402
     find_ungrounded_draft_rates,
     off_topic_expense,
 )
-from app.modules.rag.generator import GroundedGenerator  # noqa: E402
+from app.modules.rag.generation.generator import GroundedGenerator  # noqa: E402
 from app.modules.rag.guardrails import find_ungrounded_numbers, invalid_calendar_dates  # noqa: E402
 from app.schemas.statuses import AnswerStatus  # noqa: E402
 
@@ -157,9 +157,9 @@ class CheckNameLoggingTests(unittest.TestCase):
             {"answerable": True, "used_sources": [1], "conclusion": "Thuế suất là 17% [1]."}, ensure_ascii=False
         )
         with (
-            patch("app.modules.rag.generator.llm_model") as mock_llm,
-            patch("app.modules.rag.generator.drops_critical_condition", return_value="Nêu đủ điều kiện."),
-            self.assertLogs("app.modules.rag.generator", level="INFO") as logs,
+            patch("app.modules.rag.generation.generator.llm_model") as mock_llm,
+            patch("app.modules.rag.generation.generator.drops_critical_condition", return_value="Nêu đủ điều kiện."),
+            self.assertLogs("app.modules.rag.generation.generator", level="INFO") as logs,
         ):
             mock_llm.invoke.return_value = SimpleNamespace(content=answer)
             result = GroundedGenerator.generate_answer("Doanh thu 20 tỷ thì thuế suất bao nhiêu?", [_hit(RATES)], "2026")

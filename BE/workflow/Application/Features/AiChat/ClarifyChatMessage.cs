@@ -16,7 +16,8 @@ public static class ClarifyChatMessage
         Guid UserId,
         string ClarificationText,
         DateOnly? PeriodStart,
-        DateOnly? PeriodEnd
+        DateOnly? PeriodEnd,
+        IReadOnlyList<ChatAttachmentInputDto>? Attachments = null
     );
 
     /// <summary>Handles clarifying a previous question within the 2-round / 24-hour limits and storing the result.</summary>
@@ -26,7 +27,8 @@ public static class ClarifyChatMessage
         IRagQueryClient ragQueryClient,
         AiCreditChargeService aiCreditChargeService,
         IUnitOfWork unitOfWork,
-        TimeProvider timeProvider
+        TimeProvider timeProvider,
+        IUserTaxProfileRepository? userTaxProfileRepository = null
     ) : ICommandHandler<ClarifyChatMessageCommand, SendChatMessageResultDto>
     {
         public async Task<SendChatMessageResultDto> HandleAsync(
@@ -127,8 +129,19 @@ public static class ClarifyChatMessage
                 throw WorkflowErrors.ClarificationExpired();
             }
 
+            var validatedAttachments = ChatTurnRunner.ValidateAndMapAttachments(
+                command.Attachments
+            );
+
             var effectivePeriodStart = command.PeriodStart ?? targetMessage.PeriodStart;
             var effectivePeriodEnd = command.PeriodEnd ?? targetMessage.PeriodEnd;
+            var profile = userTaxProfileRepository is not null
+                ? await userTaxProfileRepository.GetByUserIdAsync(command.UserId, ct)
+                : null;
+            var businessContext = SendChatMessage.SendChatMessageHandler.BuildBusinessContext(
+                profile,
+                effectivePeriodStart.HasValue || effectivePeriodEnd.HasValue
+            );
 
             var userClarificationMessage = ChatMessage.CreateUserMessage(
                 conversation.Id,
@@ -153,7 +166,9 @@ public static class ClarifyChatMessage
                 Query: originalUserQuery,
                 Clarification: combinedClarification,
                 PeriodStart: effectivePeriodStart,
-                PeriodEnd: effectivePeriodEnd
+                PeriodEnd: effectivePeriodEnd,
+                BusinessContext: businessContext,
+                Attachments: validatedAttachments
             );
 
             return await ChatTurnRunner.RunAsync(

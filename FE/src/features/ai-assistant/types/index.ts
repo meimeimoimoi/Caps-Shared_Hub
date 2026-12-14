@@ -12,6 +12,29 @@ export type Citation = {
   effectiveTo?: string | null
 }
 
+export type SuggestedActionType =
+  | 'TRANSFER_TO_DRAFT'
+  | 'PROVIDE_TAX_PERIOD'
+  | 'CONTACT_EXPERT'
+  | 'CONFIGURE_TAX_PROFILE'
+
+export type SuggestedAction = {
+  type: SuggestedActionType
+  label: string
+  metadata?: Record<string, unknown> | null
+}
+
+export type ChatAttachmentInput = {
+  fileName: string
+  contentType: string | null
+  contentBase64: string
+}
+
+export type PendingChatAttachment = ChatAttachmentInput & {
+  id: string
+  sizeBytes: number
+}
+
 export type ChatMessage = {
   id: string
   role: 'user' | 'assistant'
@@ -27,6 +50,7 @@ export type ChatMessage = {
     | 'REJECTED'
     | string
     | null
+  suggestedActions?: SuggestedAction[]
   createdAt?: string
 }
 
@@ -51,3 +75,25 @@ export type TransferDraftContext = {
   citations: Citation[]
   initialDataJson: string
 }
+
+export type RevenueTier = 'UNDER_3B' | 'FROM_3B_TO_50B' | 'OVER_50B'
+
+export type UserTaxProfile = {
+  defaultPeriodStart: string | null
+  defaultPeriodEnd: string | null
+  revenueTier: RevenueTier | null
+  businessSector: string | null
+  updatedAt: string | null
+}
+
+export type UpdateUserTaxProfileInput = {
+  defaultPeriodStart: string | null
+  defaultPeriodEnd: string | null
+  revenueTier: RevenueTier | null
+  businessSector: string | null
+}
+
+export type PeriodOverride = {
+  periodStart: string
+  periodEnd: string
+} | null

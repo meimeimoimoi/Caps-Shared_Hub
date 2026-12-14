@@ -37,6 +37,41 @@ public sealed class DocumentExportTests
         Assert.Equal(Now.AddHours(2), result.ExpiresAt);
     }
 
+    [Theory]
+    [InlineData(Document.InReview, false)]
+    [InlineData(Document.Verified, true)]
+    public async Task The_expert_revision_downloads_only_once_the_case_is_accepted(
+        string documentStatus,
+        bool downloads
+    )
+    {
+        var store = new Store();
+        var (doc, version) = store.SeedDraft(
+            OwnerId,
+            "To khai thue TNDN",
+            DocumentVersion.ExpertReviewed
+        );
+        doc.Status = documentStatus;
+        var handler = new DownloadDocumentVersion.DownloadDocumentVersionHandler(
+            store,
+            store,
+            new FixedTimeProvider(Now)
+        );
+
+        var error = await Record.ExceptionAsync(() =>
+            handler.HandleAsync(new(doc.Id, version.Id, OwnerId, "pdf"), default)
+        );
+
+        if (downloads)
+        {
+            Assert.Null(error);
+        }
+        else
+        {
+            Assert.Equal("REVIEW_RESULT_NOT_ACCEPTED", Assert.IsType<AppException>(error).Code);
+        }
+    }
+
     [Fact]
     public async Task Download_descriptor_for_external_file_preserves_stored_filename_and_extension()
     {

@@ -53,7 +53,8 @@ public sealed class GetMyBioHandler(IExpertProfileRepository profiles, IMarketpl
                 0,
                 0,
                 [],
-                0
+                0,
+                false
             );
     }
 }
