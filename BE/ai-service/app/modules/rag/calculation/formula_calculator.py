@@ -16,6 +16,9 @@ from app.core.legal_params import (
 )
 from app.modules.rag.calculation.cit_calculator import CitCalcHint
 from app.modules.rag.calculation.fact_extractor import extract_formula_facts
+
+# Snapshot the original function reference at import time so generator.py can detect test patches.
+_ORIG_EXTRACT_FORMULA_FACTS = extract_formula_facts
 from app.modules.rag.calculation.formula_evaluators import (  # noqa: F401
     _eval_filing_deadline,
     _eval_loss_carry,

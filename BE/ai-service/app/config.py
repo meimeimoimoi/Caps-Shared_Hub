@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     LLM_MODEL: str = "qwen3:8b"
     EMBEDDING_MODEL: str = "bge-m3:latest"
+    CALC_TOOL_CALLING_ENABLED: bool = True
+    CALC_TOOL_CALLING_TIMEOUT_SECONDS: float = 20.0
     OLLAMA_TIMEOUT_SECONDS: int = 180
     OLLAMA_NUM_CTX: int = 6144
     OLLAMA_NUM_PREDICT: int = 768
