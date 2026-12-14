@@ -88,6 +88,10 @@ test('overview preserves available metrics, retries failures and fits mobile', a
     path: 'test-results/admin-overview-desktop.png',
     fullPage: true,
   })
+  // The work panel keeps its space while loading and goes once no work is found; measure after that
+  await expect(
+    page.getByRole('heading', { name: 'Cần xử lý ngay', exact: true })
+  ).toBeHidden()
   const requestsBeforeSwitch = growthCalls
   const growthTop = await page
     .getByRole('heading', { name: 'Tăng trưởng', exact: true })

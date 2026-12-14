@@ -193,7 +193,7 @@ test('payout transfer and refresh post to the payout and return it', async () =>
   ])
 })
 
-test('payout errors become staff messages; unknown codes keep the server text', async () => {
+test('payout errors become staff messages; unknown codes never show the English server text', async () => {
   const failing = (code) =>
     billing('features/disputes-escrow/api/payoutsApi.ts', {
       post: async () => {
@@ -207,7 +207,7 @@ test('payout errors become staff messages; unknown codes keep the server text', 
     message: 't:payouts.errors.unavailable',
   })
   await assert.rejects(failing('SOMETHING_ELSE').transferPayout('p'), {
-    message: 'server text',
+    message: 't:common:states.actionFailed',
   })
 })
 

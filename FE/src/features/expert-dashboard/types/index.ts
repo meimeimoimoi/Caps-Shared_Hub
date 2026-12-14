@@ -8,6 +8,8 @@ export interface WorkItem {
   status: WorkStatus
   deadline: { kind: string; at: string | null; actor: 'EXPERT' | 'USER'; paused: boolean; overdue: boolean }
   priority: number
+  /** When the client sent the request */
+  createdAt: string
   nextAction: { code: string; label: string; actor: 'EXPERT' | 'USER' } | null
 }
 export type Section<T> =

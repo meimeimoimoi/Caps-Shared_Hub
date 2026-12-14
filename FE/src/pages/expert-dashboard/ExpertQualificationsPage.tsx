@@ -6,6 +6,8 @@ import { ApiError } from '@/lib/api-client'
 import { Button } from '@/components/ui/actions/button'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { useExpertPresentation } from '@/features/expert-dashboard/hooks/useExpertPresentation'
+import { RegistrationJourney } from '@/features/expert-registration/components/RegistrationJourney'
+import { registrationPhase } from '@/features/expert-registration/constants'
 import {
   useQualificationOverview,
   useRegisterForService,
@@ -38,6 +40,7 @@ const isRegisterError = (code?: string): code is RegisterError =>
  */
 export default function ExpertQualificationsPage() {
   const { t } = useTranslation('expert')
+  const { t: registrationT } = useTranslation('expertRegistration')
   const display = useExpertPresentation()
   const navigate = useNavigate()
   const overview = useQualificationOverview()
@@ -75,12 +78,15 @@ export default function ExpertQualificationsPage() {
     <>
       <div className="ep-page-heading">
         <div className="flex items-center gap-1.5">
-          <h1>{single ? t('qualifications.titleSingle') : t('qualifications.title')}</h1>
+          <h1>{registrationT('journey.title')}</h1>
           <HelpTip label={single ? t('qualifications.titleSingle') : t('qualifications.title')}>
             {single ? t('qualifications.descriptionSingle') : t('qualifications.description')}
           </HelpTip>
         </div>
       </div>
+
+      {data && <RegistrationJourney phase={registrationPhase(data.eligibilityStatus, only?.status)} qualificationId={only?.qualificationId} attention={only?.status === 'FAIL' ? 'failed' : undefined} />}
+      <Link to="/expert/application" className="mb-4 inline-flex min-h-11 items-center text-sm font-semibold text-accent-text hover:underline">{registrationT('journey.overview')}</Link>
 
       {overview.isLoading && (
         <p className="mt-6 text-sm text-[var(--ep-muted)]">

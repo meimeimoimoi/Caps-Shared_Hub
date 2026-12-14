@@ -245,7 +245,9 @@ export function ExpertDrawer({
         </div>
       </div>
 
-      {e.expertId && <ExpertViolationsSection expertId={e.expertId} />}
+      {e.expertId && (
+        <ExpertViolationsSection expertId={e.expertId} expertName={e.name} />
+      )}
 
       {history.total > 0 && (
         <details className="border-border-subtle group/history mt-6 border-t pt-4">

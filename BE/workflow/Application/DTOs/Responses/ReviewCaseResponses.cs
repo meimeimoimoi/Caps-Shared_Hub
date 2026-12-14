@@ -11,6 +11,13 @@ namespace Caps.Workflow.Application.DTOs.Responses;
 /// Name of the file the client uploaded as the document under review; null for a draft written in the app.
 /// Only the case detail fills it.
 /// </param>
+/// <param name="SourceFields">
+/// The draft's template fields (id, label, group…) so the expert edits by the form's own labels; null for an
+/// uploaded file or a draft without a template version. Only the case detail fills it.
+/// </param>
+/// <param name="SourceTemplateVersionId">
+/// The template version those fields come from, so the expert can type into its Word layout (its sample file).
+/// </param>
 /// <param name="AgreedContractVersion">
 /// Service contract version the client agreed to when booking; null for cases booked before it was recorded.
 /// </param>
@@ -51,6 +58,8 @@ public sealed record ReviewCaseResponse(
     DateTimeOffset UpdatedAt,
     DateTimeOffset CreatedAt,
     string? SourceFileName = null,
+    JsonElement? SourceFields = null,
+    string? SourceTemplateVersionId = null,
     string? AgreedContractVersion = null
 )
 {
@@ -64,7 +73,9 @@ public sealed record ReviewCaseResponse(
         IReadOnlyList<InfoRequest>? questions = null,
         string? sourceContent = null,
         string? sourceFileName = null,
-        DateTimeOffset? settledAt = null
+        DateTimeOffset? settledAt = null,
+        string? sourceFields = null,
+        Guid? sourceTemplateVersionId = null
     )
     {
         var forExpert = viewerId == c.ExpertUserId;
@@ -148,6 +159,8 @@ public sealed record ReviewCaseResponse(
             c.UpdatedAt,
             c.CreatedAt,
             sourceFileName,
+            Json(sourceFields),
+            sourceTemplateVersionId?.ToString(),
             c.AgreedContractVersion
         );
     }

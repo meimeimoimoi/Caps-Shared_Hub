@@ -27,6 +27,7 @@ public sealed record RequestReviewCommand(
 /// </summary>
 public sealed class RequestReviewHandler(
     IDocumentRepository documents,
+    IReviewAttachmentRepository sources,
     IExpertOfferings offerings,
     IReviewCaseRepository cases,
     IReviewCaseLookup openCases,
@@ -50,6 +51,14 @@ public sealed class RequestReviewHandler(
         )
         {
             throw WorkflowErrors.DocumentNotFound();
+        }
+        // An empty draft without a template leaves an expert nothing to check; with one, the expert fills its form
+        if (
+            (await sources.FindSourceAsync(command.SourceVersionId, ct))?.IsEmptyDraft() == true
+            && (await documents.GetByIdAsync(command.DocumentId, ct))?.TemplateId is null
+        )
+        {
+            throw WorkflowErrors.DraftEmpty();
         }
 
         // BR-G02: one running case per document, whatever the version or the expert. The document row stays

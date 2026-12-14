@@ -19,7 +19,7 @@ import {
 import { CasePanel } from '@/features/review-case/components/CasePanel'
 import { LiveCaseView } from '@/features/review-case/components/LiveCaseView'
 import { isExpertDemo } from '@/lib/expert-data-source'
-import { useCaseFormat } from '@/features/review-case/ui'
+import { CLOSED_STATUSES, useCaseFormat } from '@/features/review-case/ui'
 import { ReviewResultView } from '@/features/review-case/components/ReviewResultView'
 import { SettlementReceipt } from '@/features/review-case/components/SettlementReceipt'
 import {
@@ -278,6 +278,7 @@ function CaseView({ initial }: { initial: ReviewCase }) {
         rail={{
           steps: RAIL.map((k) => t(`rail.${k}`)),
           current: step,
+          stopped: CLOSED_STATUSES.includes(c.status) && step < RAIL.length,
           label: t(`status.${c.status}`),
         }}
       />

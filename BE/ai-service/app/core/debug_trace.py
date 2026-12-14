@@ -40,6 +40,7 @@ class DebugTrace:
         self.attempts: list[dict] = []
         self.guardrails: list[dict] = []
         self.refusal_reason: str | None = None
+        self.rewritten_question: str | None = None
         self.timings_ms: dict[str, float] = {}
         self.log: list[str] = []
 
@@ -56,6 +57,7 @@ class DebugTrace:
             "attempts": self.attempts,
             "guardrails": self.guardrails,
             "refusal_reason": self.refusal_reason,
+            "rewritten_question": self.rewritten_question,
             "timings_ms": self.timings_ms,
             "log": self.log,
         }
@@ -106,7 +108,7 @@ def record_chunks(hits: list) -> None:
     if trace is None:
         return
     # Imported here: the reranker module pulls in retrieval dependencies the trace does not otherwise need.
-    from app.modules.rag.reranker import rerank_score
+    from app.modules.rag.retrieval.reranker import rerank_score
 
     trace.retrieved_chunks = []
     for rank, hit in enumerate(hits, start=1):
@@ -161,6 +163,12 @@ def record_refusal(reason: str) -> None:
     trace = _current_trace.get()
     if trace is not None:
         trace.refusal_reason = reason
+
+
+def record_rewritten_question(rewritten_question: str | None) -> None:
+    trace = _current_trace.get()
+    if trace is not None:
+        trace.rewritten_question = rewritten_question
 
 
 class RunIdLogFilter(logging.Filter):

@@ -12,7 +12,8 @@ public sealed record OpenAttachmentQuery(Guid? UserId, Guid ReviewCaseId, Guid A
 public sealed class OpenAttachmentHandler(
     IReviewCaseRepository cases,
     IReviewAttachmentRepository attachments,
-    IObjectStorage storage
+    IObjectStorage storage,
+    TimeProvider clock
 ) : IQueryHandler<OpenAttachmentQuery, AttachmentFile>
 {
     public async Task<AttachmentFile> HandleAsync(OpenAttachmentQuery query, CancellationToken ct)
@@ -22,7 +23,7 @@ public sealed class OpenAttachmentHandler(
             ?? throw WorkflowErrors.ReviewCaseNotFound();
         if (query.UserId is { } userId)
         {
-            reviewCase.EnsureVisibleTo(userId);
+            reviewCase.EnsureFilesOpenableBy(userId, clock.GetUtcNow());
         }
         var attachment =
             await attachments.FindAsync(reviewCase.Id, query.AttachmentId, ct)

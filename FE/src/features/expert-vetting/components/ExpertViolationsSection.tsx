@@ -13,7 +13,13 @@ import { ExcuseFiles } from './ExcuseFiles'
 import { caseCode } from '@/features/review-case/mapper'
 
 /* Rules of 2026-11-20: points count 90 days; 6 hide the expert, 9 suspend every approved service */
-export function ExpertViolationsSection({ expertId }: { expertId: string }) {
+export function ExpertViolationsSection({
+  expertId,
+  expertName,
+}: {
+  expertId: string
+  expertName: string
+}) {
   const { t } = useTranslation('admin')
   const qc = useQueryClient()
   const { data } = useQuery({
@@ -21,6 +27,7 @@ export function ExpertViolationsSection({ expertId }: { expertId: string }) {
     queryFn: ({ signal }) => getExpertViolations(expertId, signal),
   })
   const [excusing, setExcusing] = useState<ExpertViolation | null>(null)
+  const [declining, setDeclining] = useState<ExpertViolation | null>(null)
   if (!data) return null
 
   return (
@@ -94,12 +101,7 @@ export function ExpertViolationsSection({ expertId }: { expertId: string }) {
                 {v.excuseRequestedAt && !v.excuseDeclinedAt && !v.excusedAt && (
                   <button
                     type="button"
-                    onClick={() =>
-                      void declineExcuse(expertId, v.reviewCaseId).then((next) => {
-                        qc.setQueryData(adminKeys.violations(expertId), next)
-                        void qc.invalidateQueries({ queryKey: adminKeys.excuseRequests() })
-                      })
-                    }
+                    onClick={() => setDeclining(v)}
                     className="btn btn-press btn-secondary"
                   >
                     {t('experts.violations.decline')}
@@ -121,7 +123,82 @@ export function ExpertViolationsSection({ expertId }: { expertId: string }) {
           onClose={() => setExcusing(null)}
         />
       )}
+      {declining && (
+        <DeclineExcuseDialog
+          expertName={expertName}
+          onConfirm={async () => {
+            const next = await declineExcuse(expertId, declining.reviewCaseId)
+            qc.setQueryData(adminKeys.violations(expertId), next)
+            void qc.invalidateQueries({ queryKey: adminKeys.excuseRequests() })
+          }}
+          onClose={() => setDeclining(null)}
+        />
+      )}
     </section>
+  )
+}
+
+/** Declining keeps the points and cannot be undone, so it is confirmed first */
+export function DeclineExcuseDialog({
+  expertName,
+  onConfirm,
+  onClose,
+}: {
+  expertName: string
+  onConfirm: () => Promise<unknown>
+  onClose: () => void
+}) {
+  const { t } = useTranslation(['admin', 'common'])
+  const [pending, setPending] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  const confirm = async () => {
+    setPending(true)
+    setFailed(false)
+    try {
+      await onConfirm()
+      onClose()
+    } catch {
+      setFailed(true)
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <Modal
+      title={t('experts.violations.declineTitle', { name: expertName })}
+      description={t('experts.violations.declineBody')}
+      preventClose={pending}
+      onClose={onClose}
+      footer={
+        <>
+          <button
+            type="button"
+            autoFocus
+            disabled={pending}
+            onClick={onClose}
+            className="btn btn-press btn-secondary"
+          >
+            {t('common:actions.cancel')}
+          </button>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => void confirm()}
+            className="btn btn-press btn-danger disabled:opacity-60"
+          >
+            {t('experts.violations.decline')}
+          </button>
+        </>
+      }
+    >
+      {failed && (
+        <p role="alert" className="text-danger mt-3 text-sm">
+          {t('common:states.actionFailed')}
+        </p>
+      )}
+    </Modal>
   )
 }
 

@@ -1,4 +1,4 @@
-import { api, ApiError } from '@/lib/api-client'
+import { api } from '@/lib/knowledge-api'
 import { isKnowledgeDemo } from '@/lib/knowledge-data-source'
 import type { Frequency } from '../constants'
 import type {
@@ -77,16 +77,10 @@ export async function getCrawlJob(
 
 /** Stops a RUNNING crawl; it becomes FAILED at once and the worker stops at its next step */
 export async function cancelCrawlJob(id: string): Promise<CrawlJobDto> {
-  try {
-    const res = await api.post<Envelope<CrawlJobDto>>(
-      `${CRAWL_JOBS}/${id}/cancel`
-    )
-    return res.data
-  } catch (e) {
-    if (e instanceof ApiError && e.code === 'CRAWL_JOB_NOT_RUNNING')
-      throw new ApiError('Lượt thu thập đã kết thúc.', e.status, e.code)
-    throw e
-  }
+  const res = await api.post<Envelope<CrawlJobDto>>(
+    `${CRAWL_JOBS}/${id}/cancel`
+  )
+  return res.data
 }
 
 const CRAWL_KEYWORDS = '/api/v1/knowledge/crawl-keywords'
@@ -136,17 +130,7 @@ export async function runCollectionNow(input: RunInput) {
     })
     return
   }
-  try {
-    await api.post(CRAWL_JOBS, input)
-  } catch (e) {
-    if (e instanceof ApiError && e.code === 'CRAWL_ALREADY_RUNNING')
-      throw new ApiError(
-        'Đang có một lần thu thập chạy. Chờ chạy xong rồi thử lại.',
-        e.status,
-        e.code
-      )
-    throw e
-  }
+  await api.post(CRAWL_JOBS, input)
 }
 
 /** Thêm nguồn (không có id) hoặc sửa nguồn có sẵn */

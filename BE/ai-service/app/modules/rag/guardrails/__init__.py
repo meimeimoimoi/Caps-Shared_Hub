@@ -3,6 +3,7 @@
 from app.modules.rag.guardrails.citations import (
     asks_for_evasion,
     backfill_sources_for_documents,
+    empty_citation_only_conclusion,
     shares_question_topic,
     strip_unknown_article_refs,
 )
@@ -39,6 +40,7 @@ from app.modules.rag.guardrails.rates import (
     mismatched_bracket_rate,
     mismatched_reduction_eligibility,
     missing_correct_rate,
+    unrequested_tax_reduction,
 )
 
 __all__ = [
@@ -54,6 +56,7 @@ __all__ = [
     "deny_contradicted_premise",
     "drops_critical_condition",
     "echoes_injected_claim",
+    "empty_citation_only_conclusion",
     "figures_in_text",
     "find_ungrounded_numbers",
     "has_prompt_injection",
@@ -68,4 +71,5 @@ __all__ = [
     "reversed_conclusion_polarity",
     "shares_question_topic",
     "strip_unknown_article_refs",
+    "unrequested_tax_reduction",
 ]

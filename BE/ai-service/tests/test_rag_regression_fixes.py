@@ -11,16 +11,16 @@ if str(AI_SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_ROOT))
 
 from app.core.legal_refs import extract_document_numbers  # noqa: E402
-from app.modules.rag.clarification import detect_missing_case_clarification  # noqa: E402
-from app.modules.rag.generator import _quote_top_source, format_context_chunks  # noqa: E402
+from app.modules.rag.query.clarification import detect_missing_case_clarification  # noqa: E402
+from app.modules.rag.generation.generator import _quote_top_source, format_context_chunks  # noqa: E402
 from app.modules.rag.guardrails import (  # noqa: E402
     contradicts_non_deductible_rule,
     echoes_injected_claim,
     has_prompt_injection,
     has_reversed_cap_polarity,
 )
-from app.modules.rag.reranker import RERANK_SCORE_KEY  # noqa: E402
-from app.modules.rag.retriever import TemporalRetriever  # noqa: E402
+from app.modules.rag.retrieval.reranker import RERANK_SCORE_KEY  # noqa: E402
+from app.modules.rag.retrieval.retriever import TemporalRetriever  # noqa: E402
 
 
 def _chunk(
@@ -67,12 +67,12 @@ class RetrieverCanonicalQueryTests(unittest.TestCase):
 
         with (
             patch.object(TemporalRetriever, "retrieve", side_effect=_fake_retrieve),
-            patch("app.modules.rag.retriever._fetch_missing_article_siblings", return_value=[]),
-            patch("app.modules.rag.retriever._fetch_neighbour_points", return_value=[]),
-            patch("app.modules.rag.retriever.needs_rate_clauses", return_value=False),
-            patch("app.modules.rag.retriever.fetch_reduction_clauses", return_value=[]),
-            patch("app.modules.rag.retriever.select_prompt_chunks", side_effect=lambda q, r, e, scorer=None: (captured.setdefault("select", q), r)[1]),
-            patch("app.modules.rag.retriever.ensure_applicable_rate_clause", side_effect=lambda q, s, h: s),
+            patch("app.modules.rag.retrieval.retriever._fetch_missing_article_siblings", return_value=[]),
+            patch("app.modules.rag.retrieval.retriever._fetch_neighbour_points", return_value=[]),
+            patch("app.modules.rag.retrieval.retriever.needs_rate_clauses", return_value=False),
+            patch("app.modules.rag.retrieval.retriever.fetch_reduction_clauses", return_value=[]),
+            patch("app.modules.rag.retrieval.retriever.select_prompt_chunks", side_effect=lambda q, r, e, scorer=None: (captured.setdefault("select", q), r)[1]),
+            patch("app.modules.rag.retrieval.retriever.ensure_applicable_rate_clause", side_effect=lambda q, s, h, **kwargs: s),
         ):
             original = "Công ty chi tiền mặt mua đồng phục cho mỗi nhân viên 6 triệu/năm thì có được trừ hết không?"
             TemporalRetriever.retrieve_for_chat(
@@ -100,12 +100,12 @@ class RetrieverCanonicalQueryTests(unittest.TestCase):
 
                 with (
                     patch.object(TemporalRetriever, "retrieve", side_effect=_fake_retrieve),
-                    patch("app.modules.rag.retriever._fetch_missing_article_siblings", return_value=[]),
-                    patch("app.modules.rag.retriever._fetch_neighbour_points", return_value=[]),
-                    patch("app.modules.rag.retriever.needs_rate_clauses", return_value=False),
-                    patch("app.modules.rag.retriever.fetch_reduction_clauses", return_value=[]),
-                    patch("app.modules.rag.retriever.select_prompt_chunks", side_effect=lambda q, r, e, scorer=None: (captured.setdefault("select", q), r)[1]),
-                    patch("app.modules.rag.retriever.ensure_applicable_rate_clause", side_effect=lambda q, s, h: s),
+                    patch("app.modules.rag.retrieval.retriever._fetch_missing_article_siblings", return_value=[]),
+                    patch("app.modules.rag.retrieval.retriever._fetch_neighbour_points", return_value=[]),
+                    patch("app.modules.rag.retrieval.retriever.needs_rate_clauses", return_value=False),
+                    patch("app.modules.rag.retrieval.retriever.fetch_reduction_clauses", return_value=[]),
+                    patch("app.modules.rag.retrieval.retriever.select_prompt_chunks", side_effect=lambda q, r, e, scorer=None: (captured.setdefault("select", q), r)[1]),
+                    patch("app.modules.rag.retrieval.retriever.ensure_applicable_rate_clause", side_effect=lambda q, s, h, **kwargs: s),
                 ):
                     TemporalRetriever.retrieve_for_chat(
                         raw_question,
@@ -242,7 +242,7 @@ class OfficialLetterAndInjectionTests(unittest.TestCase):
                 point="Điểm m",
             )
         ]
-        with patch("app.modules.rag.retriever._lookup_doc_metadata_for_ref", return_value=[]):
+        with patch("app.modules.rag.retrieval.retriever._lookup_doc_metadata_for_ref", return_value=[]):
             unavailable = TemporalRetriever.has_unavailable_explicit_document(
                 "Theo Công văn 1234/CTHN-TTHT, chi quà Tết cho khách hàng được trừ tối đa bao nhiêu?",
                 hits,
@@ -281,7 +281,7 @@ class OfficialLetterAndInjectionTests(unittest.TestCase):
 class FilingAndAppendixRegressionTests(unittest.TestCase):
     def test_explicit_form_code_post_filter_rejects_list_index_collision(self):
         from types import SimpleNamespace
-        from app.modules.rag.retriever import _fetch_explicit_reference_hits
+        from app.modules.rag.retrieval.retriever import _fetch_explicit_reference_hits
 
         wrong_hit = SimpleNamespace(
             id="wrong",
@@ -314,7 +314,7 @@ class FilingAndAppendixRegressionTests(unittest.TestCase):
             },
         )
         with patch(
-            "app.modules.rag.retriever.TemporalRetriever._query",
+            "app.modules.rag.retrieval.retriever.TemporalRetriever._query",
             return_value=[wrong_hit, right_hit_p2, right_hit_p1],
         ):
             hits = _fetch_explicit_reference_hits(
@@ -327,7 +327,7 @@ class FilingAndAppendixRegressionTests(unittest.TestCase):
 
     def test_reranker_prefers_primary_return_over_sub_schedule_and_keeps_line_items(self):
         from types import SimpleNamespace
-        from app.modules.rag.reranker import _rerank_hits
+        from app.modules.rag.retrieval.reranker import _rerank_hits
 
         sub_schedule = SimpleNamespace(
             id="sub",
@@ -367,7 +367,7 @@ class FilingAndAppendixRegressionTests(unittest.TestCase):
 
     def test_fetch_neighbour_points_includes_leading_point_a_for_later_points(self):
         from types import SimpleNamespace
-        from app.modules.rag.context_expander import fetch_neighbour_points
+        from app.modules.rag.retrieval.context_expander import fetch_neighbour_points
 
         pt_a = SimpleNamespace(
             id="a",
@@ -426,7 +426,7 @@ class FilingAndAppendixRegressionTests(unittest.TestCase):
 
     def test_drop_personal_tax_articles_filters_individual_only_point_in_shared_article(self):
         from types import SimpleNamespace
-        from app.modules.rag.context_expander import drop_personal_tax_articles
+        from app.modules.rag.retrieval.context_expander import drop_personal_tax_articles
 
         pt_c = SimpleNamespace(
             id="c",
@@ -471,7 +471,7 @@ class FilingAndAppendixRegressionTests(unittest.TestCase):
 
     def test_quote_top_source_allows_exact_form_code_fallback_with_low_rerank(self):
         from types import SimpleNamespace
-        from app.modules.rag.fallback import _quote_top_source
+        from app.modules.rag.generation.fallback import _quote_top_source
         from app.schemas.statuses import AnswerStatus
 
         form_hit = SimpleNamespace(
@@ -498,7 +498,7 @@ class FilingAndAppendixRegressionTests(unittest.TestCase):
     def test_validation_allows_refuted_question_document_with_trailing_negation(self):
         import logging
         from types import SimpleNamespace
-        from app.modules.rag.validation import validate_and_backfill_attempt
+        from app.modules.rag.generation.validation import validate_and_backfill_attempt
 
         used_chunk = SimpleNamespace(
             id="u1",

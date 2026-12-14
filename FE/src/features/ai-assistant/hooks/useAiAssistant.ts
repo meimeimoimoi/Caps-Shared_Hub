@@ -9,17 +9,25 @@ import {
   deleteAllConversations,
   deleteConversation,
   getConversationMessages,
+  getTaxProfile,
   listConversations,
-  sendChatMessage,
+  sendChatMessageStream,
   sendQuestionDemo,
   transferConversationToDraft,
+  updateTaxProfile as saveTaxProfile,
+  type ChatStreamStage,
 } from '../api/ai-assistantApi'
 import { isAiAssistantDemo } from '../api/dataSource'
 import { aiAssistantKeys } from '../api/queryKeys'
 import type {
+  ChatAttachmentInput,
   ChatMessage,
   Conversation,
+  PendingChatAttachment,
+  PeriodOverride,
   TransferDraftContext,
+  UpdateUserTaxProfileInput,
+  UserTaxProfile,
 } from '../types'
 
 const hoursAgo = (hours: number) =>
@@ -68,12 +76,21 @@ const demoMessages: Record<string, ChatMessage[]> = {
   ],
 }
 
+const emptyTaxProfile: UserTaxProfile = {
+  defaultPeriodStart: null,
+  defaultPeriodEnd: null,
+  revenueTier: null,
+  businessSector: null,
+  updatedAt: null,
+}
+
 /** i18n keys inside the aiAssistant namespace. */
 export type AssistantError =
   | 'errors.sendFailed'
   | 'errors.insufficientCredits'
   | 'errors.transferFailed'
   | 'errors.deleteFailed'
+  | 'errors.profileSaveFailed'
 
 export function useAiAssistant() {
   const location = useLocation()
@@ -90,19 +107,50 @@ export function useAiAssistant() {
     null
   )
   const [error, setError] = useState<AssistantError | null>(null)
+  const [errorDetail, setErrorDetail] = useState<string | null>(null)
+  const [attachments, setAttachments] = useState<PendingChatAttachment[]>([])
 
   // Demo-only local state when VITE_AI_ASSISTANT_DATA_SOURCE=mock in development.
   const [demoLocalMessages, setDemoLocalMessages] =
     useState<Record<string, ChatMessage[]>>(demoMessages)
   const [demoConversationList, setDemoConversationList] =
     useState<Conversation[]>(demoConversations)
+  const [demoTaxProfile, setDemoTaxProfile] =
+    useState<UserTaxProfile>(emptyTaxProfile)
   const [demoSending, setDemoSending] = useState(false)
+  const [periodOverride, setPeriodOverride] = useState<PeriodOverride>(null)
   const [optimisticUserMsg, setOptimisticUserMsg] = useState<ChatMessage | null>(
     null
   )
+  const [activeStage, setActiveStage] = useState<ChatStreamStage | null>(null)
   // A chat created for a first question whose send failed; reused on retry so
   // failed sends do not leave one empty chat each in the history.
   const unsentConversationId = useRef<string | null>(null)
+
+  const taxProfileQuery = useQuery({
+    queryKey: aiAssistantKeys.profile(scope),
+    queryFn: ({ signal }) => getTaxProfile(signal),
+    enabled: !isAiAssistantDemo && Boolean(userId),
+  })
+
+  const updateProfileMutation = useMutation({
+    mutationFn: async (input: UpdateUserTaxProfileInput) => {
+      if (isAiAssistantDemo) {
+        const next: UserTaxProfile = {
+          ...input,
+          updatedAt: new Date().toISOString(),
+        }
+        setDemoTaxProfile(next)
+        return next
+      }
+      return saveTaxProfile(input)
+    },
+    onSuccess: (data) => {
+      if (!isAiAssistantDemo) {
+        qc.setQueryData(aiAssistantKeys.profile(scope), data)
+      }
+    },
+  })
 
   const conversationsQuery = useQuery({
     queryKey: aiAssistantKeys.conversations(scope),
@@ -123,6 +171,7 @@ export function useAiAssistant() {
       clarifyTargetId: string | null
       periodStart: string | null
       periodEnd: string | null
+      attachments?: ChatAttachmentInput[] | null
     }) => {
       let targetConversationId =
         input.conversationId ?? unsentConversationId.current
@@ -137,12 +186,18 @@ export function useAiAssistant() {
             clarificationText: input.content,
             periodStart: input.periodStart,
             periodEnd: input.periodEnd,
+            attachments: input.attachments,
           })
-        : await sendChatMessage(targetConversationId, {
-            content: input.content,
-            periodStart: input.periodStart,
-            periodEnd: input.periodEnd,
-          })
+        : await sendChatMessageStream(
+            targetConversationId,
+            {
+              content: input.content,
+              periodStart: input.periodStart,
+              periodEnd: input.periodEnd,
+              attachments: input.attachments,
+            },
+            (stage) => setActiveStage(stage)
+          )
 
       return { conversationId: targetConversationId, ...result }
     },
@@ -153,6 +208,9 @@ export function useAiAssistant() {
         aiAssistantKeys.messages(scope, data.conversationId),
         (prev = []) => [...prev, data.userMessage, data.aiMessage]
       )
+      if (data.aiMessage.answerStatus !== 'NEED_CLARIFICATION') {
+        setPeriodOverride(null)
+      }
       await qc.invalidateQueries({
         queryKey: aiAssistantKeys.conversations(scope),
       })
@@ -207,6 +265,13 @@ export function useAiAssistant() {
     : serverMessages
 
   const isSending = isAiAssistantDemo ? demoSending : sendMutation.isPending
+  const taxProfile: UserTaxProfile | null = isAiAssistantDemo
+    ? demoTaxProfile
+    : (taxProfileQuery.data ?? null)
+  const isLoadingTaxProfile = isAiAssistantDemo
+    ? false
+    : taxProfileQuery.isLoading
+  const isSavingTaxProfile = updateProfileMutation.isPending
 
   // Empty titles (not yet named by the server) fall through to the first question.
   const conversationTitle =
@@ -214,11 +279,19 @@ export function useAiAssistant() {
     messages.find((message) => message.role === 'user')?.content ||
     null
 
+  function handleAttachmentsChange(next: PendingChatAttachment[]) {
+    setAttachments(next)
+    setErrorDetail(null)
+  }
+
   function handleSelectConversation(id: string) {
     if (isSending) return
     setActiveConversationId(id)
     setQuestion('')
+    setAttachments([])
     setError(null)
+    setErrorDetail(null)
+    setPeriodOverride(null)
   }
 
   function appendDemoMessage(message: ChatMessage, conversationId: string) {
@@ -230,7 +303,8 @@ export function useAiAssistant() {
 
   async function handleSend() {
     const content = question.trim()
-    if (!content || isSending) return
+    if (!content || isSending || isSavingTaxProfile) return
+    const pendingAttachments = attachments
 
     if (isAiAssistantDemo) {
       const conversationId = activeConversationId ?? crypto.randomUUID()
@@ -243,6 +317,7 @@ export function useAiAssistant() {
       }
 
       setError(null)
+      setErrorDetail(null)
       setDemoSending(true)
       const userMessage: ChatMessage = {
         id: crypto.randomUUID(),
@@ -251,6 +326,7 @@ export function useAiAssistant() {
       }
       appendDemoMessage(userMessage, conversationId)
       setQuestion('')
+      setAttachments([])
 
       try {
         const answer = await sendQuestionDemo(content)
@@ -264,6 +340,7 @@ export function useAiAssistant() {
           },
           conversationId
         )
+        setPeriodOverride(null)
       } catch {
         setDemoLocalMessages((current) => ({
           ...current,
@@ -272,6 +349,7 @@ export function useAiAssistant() {
           ),
         }))
         setQuestion(content)
+        setAttachments(pendingAttachments)
         setError('errors.sendFailed')
       } finally {
         setDemoSending(false)
@@ -292,23 +370,51 @@ export function useAiAssistant() {
       content,
     }
     setError(null)
+    setErrorDetail(null)
     setQuestion('')
+    setAttachments([])
+    setActiveStage(null)
     setOptimisticUserMsg(pendingMsg)
 
     try {
+      const attachmentPayload: ChatAttachmentInput[] = pendingAttachments.map(
+        (item) => ({
+          fileName: item.fileName,
+          contentType: item.contentType,
+          contentBase64: item.contentBase64,
+        })
+      )
       await sendMutation.mutateAsync({
         content,
         conversationId: activeConversationId,
         clarifyTargetId: clarifyTarget?.id ?? null,
-        periodStart: clarifyTarget?.periodStart ?? null,
-        periodEnd: clarifyTarget?.periodEnd ?? null,
+        periodStart: clarifyTarget
+          ? (periodOverride?.periodStart ?? clarifyTarget.periodStart ?? null)
+          : (periodOverride?.periodStart ?? null),
+        periodEnd: clarifyTarget
+          ? (periodOverride?.periodEnd ?? clarifyTarget.periodEnd ?? null)
+          : (periodOverride?.periodEnd ?? null),
+        attachments:
+          attachmentPayload.length > 0 ? attachmentPayload : undefined,
       })
       setOptimisticUserMsg(null)
+      setActiveStage(null)
     } catch (e: unknown) {
       setOptimisticUserMsg(null)
+      setActiveStage(null)
       setQuestion(content)
+      setAttachments(pendingAttachments)
       if (e instanceof ApiError && e.code === 'INSUFFICIENT_CREDITS') {
         setError('errors.insufficientCredits')
+      } else if (
+        e instanceof ApiError &&
+        (e.code === 'WORKFLOW_INVALID_CHAT_ATTACHMENT' ||
+          e.status === 400 ||
+          e.status === 413 ||
+          e.status === 422) &&
+        e.message.trim().length > 0
+      ) {
+        setErrorDetail(e.message)
       } else {
         setError('errors.sendFailed')
       }
@@ -320,7 +426,16 @@ export function useAiAssistant() {
     setActiveConversationId(null)
     setOptimisticUserMsg(null)
     setQuestion('')
+    setAttachments([])
     setError(null)
+    setErrorDetail(null)
+    setPeriodOverride(null)
+  }
+
+  async function updateTaxProfile(
+    input: UpdateUserTaxProfileInput
+  ): Promise<UserTaxProfile> {
+    return updateProfileMutation.mutateAsync(input)
   }
 
   /** Throws when the server refuses, so the caller can report it. */
@@ -359,19 +474,29 @@ export function useAiAssistant() {
   return {
     question,
     setQuestion,
+    attachments,
+    setAttachments: handleAttachmentsChange,
     messages,
     conversationTitle,
     handleSend,
     handleNewConversation,
     isSending,
+    activeStage,
     isTransferring: transferMutation.isPending,
     handleTransferDraft,
     error,
+    errorDetail,
     conversations,
     handleSelectConversation,
     handleDeleteConversation,
     handleDeleteAllConversations,
     isDeleting: deleteMutation.isPending || deleteAllMutation.isPending,
     activeConversationId,
+    taxProfile,
+    isLoadingTaxProfile,
+    isSavingTaxProfile,
+    updateTaxProfile,
+    periodOverride,
+    setPeriodOverride,
   }
 }

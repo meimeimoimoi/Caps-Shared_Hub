@@ -17,6 +17,7 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
     public DbSet<AiQuota> AiQuotas => Set<AiQuota>();
     public DbSet<AiUsage> AiUsages => Set<AiUsage>();
     public DbSet<AiBillingSwitch> AiBillingSwitches => Set<AiBillingSwitch>();
+    public DbSet<UserTaxProfile> UserTaxProfiles => Set<UserTaxProfile>();
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<InputSnapshot> InputSnapshots => Set<InputSnapshot>();
     public DbSet<DocumentVersion> DocumentVersions => Set<DocumentVersion>();
@@ -195,6 +196,40 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
                 .IsRequired();
             e.Property(x => x.UpdatedBy).HasColumnName("updated_by").IsRequired();
             e.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
+        });
+
+        // UserTaxProfile
+        modelBuilder.Entity<UserTaxProfile>(e =>
+        {
+            e.ToTable(
+                "user_tax_profiles",
+                "workspace",
+                t =>
+                {
+                    t.HasCheckConstraint(
+                        "ck_user_tax_profiles_period",
+                        "(default_period_start IS NULL AND default_period_end IS NULL) OR (default_period_start IS NOT NULL AND default_period_end IS NOT NULL AND default_period_start <= default_period_end)"
+                    );
+                    t.HasCheckConstraint(
+                        "ck_user_tax_profiles_revenue_tier",
+                        "revenue_tier IS NULL OR revenue_tier IN ('UNDER_3B', 'FROM_3B_TO_50B', 'OVER_50B')"
+                    );
+                }
+            );
+            e.HasKey(x => x.UserId);
+            e.Property(x => x.UserId).HasColumnName("user_id").ValueGeneratedNever();
+            e.Property(x => x.DefaultPeriodStart).HasColumnName("default_period_start");
+            e.Property(x => x.DefaultPeriodEnd).HasColumnName("default_period_end");
+            e.Property(x => x.RevenueTier)
+                .HasColumnName("revenue_tier")
+                .HasMaxLength(UserTaxProfileRevenueTiers.MaxRevenueTierLength);
+            e.Property(x => x.BusinessSector)
+                .HasColumnName("business_sector")
+                .HasMaxLength(UserTaxProfileRevenueTiers.MaxBusinessSectorLength);
+            e.Property(x => x.UpdatedAt)
+                .HasColumnName("updated_at")
+                .HasDefaultValueSql("now()")
+                .IsRequired();
         });
 
         // AiUsage

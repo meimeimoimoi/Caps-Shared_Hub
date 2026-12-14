@@ -54,6 +54,28 @@ public sealed class DocumentVersion
             : null;
     }
 
+    /// <summary>A draft with nothing for an expert to review: every field but its title is empty.</summary>
+    public bool IsEmptyDraft()
+    {
+        if (DraftContent() is not { } draft)
+        {
+            return false;
+        }
+        using var json = JsonDocument.Parse(draft);
+        return json.RootElement.ValueKind == JsonValueKind.Object
+            && json.RootElement.EnumerateObject().All(p => p.Name == "title" || IsBlank(p.Value));
+    }
+
+    private static bool IsBlank(JsonElement value) =>
+        value.ValueKind switch
+        {
+            JsonValueKind.Null or JsonValueKind.Undefined => true,
+            JsonValueKind.String => string.IsNullOrWhiteSpace(value.GetString()),
+            JsonValueKind.Array => value.GetArrayLength() == 0,
+            JsonValueKind.Object => !value.EnumerateObject().Any(),
+            _ => false,
+        };
+
     /// <summary>Locks the version sent for review; the first case that took it keeps its id.</summary>
     public void LockForReview(Guid reviewCaseId)
     {

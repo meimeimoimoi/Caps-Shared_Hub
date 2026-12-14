@@ -107,7 +107,7 @@ export default function DashboardPage() {
         >
           <h2 id="d-todo" className="text-h2">
             {t('dashboard.todo')}{' '}
-            <span className="num bg-accent-soft text-accent-text ml-2 rounded-md px-2 py-0.5 text-sm">
+            <span className="num bg-sunken text-fg-muted ml-2 rounded-md px-2 py-0.5 text-sm">
               {caseUnavailable ? '—' : number(todo.length)}
             </span>
           </h2>
@@ -226,7 +226,7 @@ export default function DashboardPage() {
             {t('wallet.held')}:{' '}
             {wallet ? t('wallet.unit', { count: wallet.held }) : '—'}
           </p>
-          <Link to="/wallet" className="btn btn-primary mt-4 w-full">
+          <Link to="/wallet" className="btn btn-secondary mt-4 w-full">
             {t('dashboard.topUp')}
           </Link>
         </section>

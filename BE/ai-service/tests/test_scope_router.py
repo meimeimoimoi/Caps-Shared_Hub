@@ -13,7 +13,7 @@ if str(AI_SERVICE_ROOT) not in sys.path:
 
 from app.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
-from app.modules.rag.router import ScopeRouter, parse_tax_period  # noqa: E402
+from app.modules.rag.query.router import ScopeRouter, parse_tax_period  # noqa: E402
 from app.schemas.answers import TAX_PERIOD_CLARIFICATION_ANSWER  # noqa: E402
 
 
@@ -60,7 +60,7 @@ class ScopeRouterTests(unittest.TestCase):
         llm_reply = SimpleNamespace(
             content='{"is_cit":true,"period_start":null,"period_end":null,"needs_clarification":true,"clarification_msg":null}'
         )
-        with patch("app.modules.rag.router.llm_model") as mock_llm:
+        with patch("app.modules.rag.query.router.llm_model") as mock_llm:
             mock_llm.invoke.return_value = llm_reply
             result = ScopeRouter.analyze(
                 "Thuế suất thuế thu nhập doanh nghiệp phổ thông năm 2025 là bao nhiêu?",
@@ -116,7 +116,7 @@ class ScopeRouterTests(unittest.TestCase):
             ),
         ]
         for question, (expected_start, expected_end) in cases:
-            with self.subTest(question=question), patch("app.modules.rag.router.llm_model") as mock_llm:
+            with self.subTest(question=question), patch("app.modules.rag.query.router.llm_model") as mock_llm:
                 mock_llm.invoke.return_value = llm_reply
                 result = ScopeRouter.analyze(question, None)
                 self.assertFalse(result.needs_clarification)
@@ -127,7 +127,7 @@ class ScopeRouterTests(unittest.TestCase):
         llm_reply = SimpleNamespace(
             content='{"is_cit":true,"period_start":null,"period_end":null,"needs_clarification":true,"clarification_msg":"Bạn hỏi cho năm 2024 hay năm 2025?"}'
         )
-        with patch("app.modules.rag.router.llm_model") as mock_llm:
+        with patch("app.modules.rag.query.router.llm_model") as mock_llm:
             mock_llm.invoke.return_value = llm_reply
             result = ScopeRouter.analyze(
                 "So sánh thuế suất TNDN năm 2024 và năm 2025?",
@@ -142,7 +142,7 @@ class ScopeRouterTests(unittest.TestCase):
         llm_reply = SimpleNamespace(
             content='{"is_cit":true,"period_start":"2025-01-01","period_end":"2025-12-31","needs_clarification":false,"clarification_msg":null}'
         )
-        with patch("app.modules.rag.router.llm_model") as mock_llm:
+        with patch("app.modules.rag.query.router.llm_model") as mock_llm:
             mock_llm.invoke.return_value = llm_reply
             result = ScopeRouter.analyze(
                 "Chi phí lãi vay TNDN năm 2019 có bị khống chế không?",
@@ -160,7 +160,7 @@ class ScopeRouterTests(unittest.TestCase):
         llm_reply = SimpleNamespace(
             content='{"is_cit":true,"period_start":null,"period_end":null,"needs_clarification":true,"clarification_msg":null}'
         )
-        with patch("app.modules.rag.router.llm_model") as mock_llm:
+        with patch("app.modules.rag.query.router.llm_model") as mock_llm:
             mock_llm.invoke.return_value = llm_reply
             result = ScopeRouter.analyze(
                 "Theo Nghị định 320/2025/NĐ-CP chi phí quảng cáo có bị khống chế không?",
@@ -182,7 +182,7 @@ class ScopeRouterTests(unittest.TestCase):
             "Lệ phí môn bài năm 2026 nộp khi nào?",
         ]
         for question in questions:
-            with self.subTest(question=question), patch("app.modules.rag.router.llm_model") as mock_llm:
+            with self.subTest(question=question), patch("app.modules.rag.query.router.llm_model") as mock_llm:
                 result = ScopeRouter.analyze(question, "2025")
                 self.assertFalse(result.is_cit)
                 mock_llm.invoke.assert_not_called()
@@ -191,7 +191,7 @@ class ScopeRouterTests(unittest.TestCase):
         llm_reply = SimpleNamespace(
             content='{"is_cit":true,"period_start":"2025-01-01","period_end":"2025-12-31","needs_clarification":false,"clarification_msg":null}'
         )
-        with patch("app.modules.rag.router.llm_model") as mock_llm:
+        with patch("app.modules.rag.query.router.llm_model") as mock_llm:
             mock_llm.invoke.return_value = llm_reply
             result = ScopeRouter.analyze(
                 "Doanh nghiệp chi tiền hỗ trợ người phụ thuộc cho nhân viên có được trừ khi tính thuế TNDN năm 2025 không?",
@@ -210,7 +210,7 @@ class ScopeRouterTests(unittest.TestCase):
         try:
             with (
                 patch("app.main.init_qdrant"),
-                patch("app.modules.rag.router.llm_model") as mock_llm,
+                patch("app.modules.rag.query.router.llm_model") as mock_llm,
             ):
                 mock_llm.invoke.return_value = llm_reply
                 client = TestClient(app)
@@ -235,7 +235,7 @@ class ScopeRouterTests(unittest.TestCase):
         try:
             with (
                 patch("app.main.init_qdrant"),
-                patch("app.modules.rag.router.llm_model") as mock_llm,
+                patch("app.modules.rag.query.router.llm_model") as mock_llm,
                 patch("app.api.routes.TemporalRetriever.retrieve_for_chat", return_value=[]),
             ):
                 mock_llm.invoke.return_value = llm_reply
@@ -269,7 +269,7 @@ class ScopeRouterTests(unittest.TestCase):
         llm_reply = SimpleNamespace(
             content='{"is_cit":true,"period_start":"2025-01-01","period_end":"2025-12-31","needs_clarification":false,"clarification_msg":null}'
         )
-        with patch("app.modules.rag.router.llm_model") as mock_llm:
+        with patch("app.modules.rag.query.router.llm_model") as mock_llm:
             mock_llm.invoke.return_value = llm_reply
             result = ScopeRouter.analyze(
                 "Doanh thu 2 tỷ, thu nhập chịu thuế 500 triệu, lỗ năm 2024 chuyển sang 200 triệu: thuế TNDN phải nộp?",
@@ -290,7 +290,7 @@ class ScopeRouterTests(unittest.TestCase):
             "Doanh nghiệp trong khu công nghệ cao có phải nộp hồ sơ quyết toán thuế TNDN năm 2026 không?",
         ]
         for question in in_scope_questions:
-            with self.subTest(question=question), patch("app.modules.rag.router.llm_model") as mock_llm:
+            with self.subTest(question=question), patch("app.modules.rag.query.router.llm_model") as mock_llm:
                 mock_llm.invoke.return_value = llm_reply
                 result = ScopeRouter.analyze(question, "2026")
                 self.assertTrue(result.is_cit)
@@ -305,7 +305,7 @@ class ScopeRouterTests(unittest.TestCase):
             "Tạm nộp thuế TNDN quý 1/2026 hạn cuối ngày nào?",
             "Chi phí tiếp khách phát sinh tháng 3/2026 có được trừ khi quyết toán không?",
         ):
-            with self.subTest(question=question), patch("app.modules.rag.router.llm_model") as mock_llm:
+            with self.subTest(question=question), patch("app.modules.rag.query.router.llm_model") as mock_llm:
                 mock_llm.invoke.return_value = llm_reply
                 result = ScopeRouter.analyze(question, "2026")
                 self.assertTrue(result.is_cit)
@@ -315,7 +315,7 @@ class ScopeRouterTests(unittest.TestCase):
 
     def test_unaccented_guardrails_and_period_detection(self):
         # Task #8 (F05): unaccented PIT/incentive queries are caught; unaccented CIT queries resolve period.
-        with patch("app.modules.rag.router.llm_model") as mock_llm:
+        with patch("app.modules.rag.query.router.llm_model") as mock_llm:
             pit_res = ScopeRouter.analyze("thue tncn nam 2026 tinh the nao?", "2026")
             self.assertFalse(pit_res.is_cit)
             inc_res = ScopeRouter.analyze("du an dau tu moi duoc mien thue may nam?", "2026")

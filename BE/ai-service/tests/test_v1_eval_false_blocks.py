@@ -120,7 +120,7 @@ class Qwen3CompatibilityTests(unittest.TestCase):
         from unittest.mock import patch
 
         from app.modules.drafting.prompts import build_draft_prompt
-        from app.modules.rag.prompts import build_grounded_answer_prompt, build_scope_prompt
+        from app.modules.rag.generation.prompts import build_grounded_answer_prompt, build_scope_prompt
 
         with patch("app.core.models.settings.LLM_MODEL", "qwen3:8b"):
             self.assertTrue(build_scope_prompt("Thuế suất 2026?").endswith("\n/no_think"))
@@ -134,7 +134,7 @@ class Qwen3CompatibilityTests(unittest.TestCase):
         from pydantic import BaseModel
 
         from app.core.ai_response import parse_ai_response
-        from app.modules.rag.generator import _parse_model_answer
+        from app.modules.rag.generation.generator import _parse_model_answer
 
         class _Sample(BaseModel):
             ok: bool
@@ -154,7 +154,7 @@ class GeneralRetrievalAndGuardrailRulesTests(unittest.TestCase):
     """General rules tested with synthetic examples outside the 91-case eval set."""
 
     def test_tax_payable_with_prior_loss_does_not_ask_for_loss_year(self):
-        from app.modules.rag.formula_calculator import detect_missing_formula_facts
+        from app.modules.rag.calculation.formula_calculator import detect_missing_formula_facts
 
         hits = [_hit("Doanh nghiệp được chuyển lỗ liên tục không quá 05 năm.", doc="67/2025/QH15")]
         q = "Doanh thu 4 tỷ, thu nhập chịu thuế 700 triệu, lỗ năm trước chuyển sang 150 triệu. Thuế TNDN phải nộp là bao nhiêu?"
@@ -178,12 +178,12 @@ class GeneralRetrievalAndGuardrailRulesTests(unittest.TestCase):
     def test_missing_named_document_does_not_force_retry_when_not_answerable(self):
         from unittest.mock import MagicMock, patch
 
-        from app.modules.rag.generator import GroundedGenerator
+        from app.modules.rag.generation.generator import GroundedGenerator
         from app.schemas.statuses import AnswerStatus
 
         hits = [_hit("Chi phí quảng cáo hợp lý được trừ theo quy định.", doc="320/2025/NĐ-CP")]
         reply = MagicMock(content='{"answerable": false, "used_sources": [], "conclusion": ""}')
-        with patch("app.modules.rag.generator.llm_model") as mock_llm:
+        with patch("app.modules.rag.generation.generator.llm_model") as mock_llm:
             mock_llm.invoke.return_value = reply
             outcome = GroundedGenerator.generate_answer(
                 "Công văn số 999/2030/TCT hướng dẫn về chi phí quảng cáo quy định thế nào?",
@@ -194,7 +194,7 @@ class GeneralRetrievalAndGuardrailRulesTests(unittest.TestCase):
         self.assertEqual(mock_llm.invoke.call_count, 1)
 
     def test_form_code_clause_is_included_in_rerank_shortlist(self):
-        from app.modules.rag.reranker import _rerank_hits
+        from app.modules.rag.retrieval.reranker import _rerank_hits
 
         hits = [
             _hit(f"Nội dung chung số {i} về kê khai thuế TNDN.", doc="89/2026/TT-BTC")

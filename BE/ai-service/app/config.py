@@ -1,4 +1,26 @@
+import re
+
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict  # noqa: I001
+
+
+def parse_supported_tax_years(raw: str | None) -> set[str]:
+    """Parse DRAFT_SUPPORTED_TAX_YEARS into an explicit 4-digit year allowlist, or empty set for any valid year."""
+    cleaned = (raw or "").strip()
+    if not cleaned or cleaned.lower() in ("*", "auto"):
+        return set()
+
+    years: set[str] = set()
+    for part in cleaned.split(","):
+        token = part.strip()
+        if not token:
+            continue
+        if not re.fullmatch(r"\d{4}", token) or not (1900 <= int(token) <= 2100):
+            raise ValueError(
+                f"Invalid tax year '{token}' in DRAFT_SUPPORTED_TAX_YEARS; expected a 4-digit year in 1900..2100."
+            )
+        years.add(token)
+    return years
 
 
 class Settings(BaseSettings):
@@ -37,13 +59,26 @@ class Settings(BaseSettings):
     RAG_RERANKER_DEVICE: str = "auto"
     # 0 uses half the CPU cores so the reranker does not starve Ollama.
     RAG_RERANKER_CPU_THREADS: int = 0
-    # Comma-separated tax years that have a drafting template; empty allows any year.
-    DRAFT_SUPPORTED_TAX_YEARS: str = "2026"
+    # Comma-separated tax years that have a drafting template; empty, '*', or 'auto' allows any valid year.
+    DRAFT_SUPPORTED_TAX_YEARS: str = ""
     CHAT_MAX_QUESTION_CHARS: int = 6000
+    CHAT_ATTACHMENT_MAX_FILES: int = 3
+    CHAT_ATTACHMENT_MAX_BYTES: int = 5 * 1024 * 1024
+    CHAT_ATTACHMENT_MAX_TOTAL_BYTES: int = 10 * 1024 * 1024
+    CHAT_ATTACHMENT_MAX_PAGES: int = 10
+    CHAT_ATTACHMENT_OCR_MAX_PAGES: int = 5
+    CHAT_ATTACHMENT_MAX_CHARS: int = 6_000
+    CHAT_ATTACHMENT_MIN_TEXT_CHARS: int = 20
     REQUIRE_INTERNAL_API_KEY: bool = False
     INTERNAL_API_KEY: str = ""
 
     QDRANT_COLLECTION: str = "tax_knowledge_base"
+
+    @field_validator("DRAFT_SUPPORTED_TAX_YEARS")
+    @classmethod
+    def validate_supported_tax_years(cls, value: str) -> str:
+        parse_supported_tax_years(value)
+        return value
 
     # Load .env when present and ignore unrelated environment variables.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

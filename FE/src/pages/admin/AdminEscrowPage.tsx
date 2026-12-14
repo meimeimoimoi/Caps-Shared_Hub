@@ -165,7 +165,7 @@ export default function AdminEscrowPage() {
                   }
                   disabled={fetching}
                   aria-busy={fetching}
-                  className="btn btn-primary min-w-32"
+                  className="btn btn-secondary min-w-32"
                 >
                   <RefreshCw
                     size={16}
@@ -302,7 +302,7 @@ export default function AdminEscrowPage() {
             ) : (
               <>
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[1080px] table-fixed text-sm">
+                  <table className="w-full min-w-[960px] table-fixed text-sm">
                     <caption className="sr-only">
                       {t('payouts.ui.escrowTab')}
                     </caption>

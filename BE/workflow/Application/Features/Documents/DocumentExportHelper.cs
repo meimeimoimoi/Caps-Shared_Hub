@@ -37,6 +37,17 @@ internal static class DocumentExportHelper
             throw WorkflowErrors.DocumentVersionNotFound(versionId);
         }
 
+        // The client reads the expert's revision on the case; the file comes only once they accept it, so a
+        // download cannot be followed by a dispute that refunds half the fee
+        // shortcut: any paid case still open on the document holds it, check that version's own case if two run at once
+        if (
+            version.VersionType == DocumentVersion.ExpertReviewed
+            && document.Status == Document.InReview
+        )
+        {
+            throw WorkflowErrors.ReviewResultNotAccepted();
+        }
+
         return (document, version);
     }
 

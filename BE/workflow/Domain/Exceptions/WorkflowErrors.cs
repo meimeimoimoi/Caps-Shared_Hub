@@ -55,11 +55,43 @@ public static class WorkflowErrors
             "AI assistant is temporarily unavailable. Please try again later."
         );
 
+    public static AppException InvalidChatAttachment(string detail) =>
+        new(ErrorType.Validation, "WORKFLOW_INVALID_CHAT_ATTACHMENT", detail);
+
     public static AppException NoAnswerableMessageForDraftTransfer() =>
         new(
             ErrorType.Validation,
             "WORKFLOW_NO_ANSWERABLE_MESSAGE_FOR_DRAFT",
             "No answered AI message is available in this conversation to transfer into a draft."
+        );
+
+    // user tax profile
+    public static AppException TaxProfileInvalidUserId() =>
+        new(
+            ErrorType.Validation,
+            "WORKFLOW_TAX_PROFILE_INVALID_USER_ID",
+            "User id cannot be empty."
+        );
+
+    public static AppException TaxProfileInvalidPeriod() =>
+        new(
+            ErrorType.Validation,
+            "WORKFLOW_TAX_PROFILE_INVALID_PERIOD",
+            "Default period start and end must both be provided (or both empty), and end date must be greater than or equal to start date."
+        );
+
+    public static AppException TaxProfileInvalidRevenueTier() =>
+        new(
+            ErrorType.Validation,
+            "WORKFLOW_TAX_PROFILE_INVALID_REVENUE_TIER",
+            "Revenue tier must be one of: UNDER_3B, FROM_3B_TO_50B, OVER_50B."
+        );
+
+    public static AppException TaxProfileBusinessSectorTooLong(int maxLength) =>
+        new(
+            ErrorType.Validation,
+            "WORKFLOW_TAX_PROFILE_SECTOR_TOO_LONG",
+            $"Business sector cannot exceed {maxLength} characters."
         );
 
     // document & draft
@@ -124,6 +156,13 @@ public static class WorkflowErrors
             ErrorType.Validation,
             "WORKFLOW_SNAPSHOT_REQUIRED",
             "No snapshot found. Please create an input snapshot before generating an AI draft."
+        );
+
+    public static AppException ReviewResultNotAccepted() =>
+        new(
+            ErrorType.Conflict,
+            "REVIEW_RESULT_NOT_ACCEPTED",
+            "Accept the expert's result before downloading the revised version."
         );
 
     public static AppException DocumentVersionNotFound(Guid id) =>

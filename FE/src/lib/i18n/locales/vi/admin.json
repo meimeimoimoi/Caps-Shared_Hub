@@ -50,8 +50,8 @@
     "operations": "Vận hành",
     "complaints": "Khiếu nại",
     "payouts": "Hoàn tiền và chi trả",
-    "bankAccounts": "Xác minh tài khoản ngân hàng",
-    "refundAccounts": "Tài khoản nhận hoàn tiền",
+    "bankAccounts": "Xác minh tài khoản",
+    "refundAccounts": "Tài khoản hoàn tiền",
     "pricing": "Khung giá dịch vụ",
     "system": "Hệ thống",
     "accounts": "Tài khoản",
@@ -62,7 +62,7 @@
     "feesAndPolicy": "Cấu hình & phí",
     "notConnected": "Chưa kết nối",
     "soonGroup": "Sắp có",
-    "excuseRequests": "Đơn xin miễn vi phạm",
+    "excuseRequests": "Đơn miễn vi phạm",
     "lockedAccounts": "Tài khoản bị khóa",
     "expertReports": "Báo cáo chuyên gia"
   },
@@ -147,7 +147,7 @@
     "escrow": "Dòng tiền ký quỹ",
     "money": {
       "held": "Đang giữ chờ nghiệm thu",
-      "payoutPending": "Chờ chi trả cho chuyên gia",
+      "payoutPending": "Chờ chi trả chuyên gia",
       "payoutOther": "Chi trả {{status}}",
       "refunded": "Đã hoàn tiền"
     },
@@ -367,7 +367,7 @@
       "ai": "AI sàng lọc",
       "history": "Lịch sử"
     },
-    "notFound": "Không tìm thấy hồ sơ {{id}}",
+    "notFound": "Không tìm thấy hồ sơ này",
     "backToList": "Quay lại danh sách",
     "tabAria": "Thông tin hồ sơ",
     "meta": {
@@ -389,6 +389,8 @@
     },
     "submission": {
       "title": "Cam kết · bản nộp lần {{number}} · {{date}}",
+      "compactTitle": "Cam kết đã xác nhận",
+      "version": "Bản nộp lần {{number}}",
       "agreed": "Đã cam kết:",
       "earlier": "Các lần nộp trước: {{dates}}"
     },
@@ -446,12 +448,19 @@
       "missing": "Thiếu",
       "inconsistent": "Không nhất quán",
       "results": "Kết quả AI sàng lọc",
+      "runDetails": "Chi tiết lượt sàng lọc",
+      "reviewFocus": "Cần kiểm tra",
+      "manualReview": "Đối chiếu thủ công",
+      "manualTitle": "AI chưa thể xử lý hồ sơ",
+      "manualBody": "Đối chiếu tài liệu gốc và ghi nhận kết quả kiểm tra. Bạn vẫn có thể đánh giá hồ sơ.",
+      "inspectOriginal": "Mở tài liệu gốc để đối chiếu",
+      "resolvedToggle": "Điểm đã xử lý ({{count}})",
+      "noOpenPoints": "Không còn điểm cần kiểm tra.",
       "helpLabel": "Về AI sàng lọc",
       "help": "AI chạy nội bộ để trích xuất thông tin từ CV (không đọc giấy tờ tùy thân, chứng chỉ hay file bổ sung; không tự kết luận Đạt hay Không đạt). Các điểm kiểm tra phải được xử lý trước khi kết luận Gate 1.",
       "overview": "Tổng quan",
       "checked": "{{count}} tệp đã kiểm tra",
       "flags": "{{count}} điểm đang mở",
-      "allReviewed": "đã xử lý toàn bộ",
       "noFlags": "không có điểm cần kiểm tra.",
       "reviewed": "Đã xử lý",
       "viewDetail": "Xem chi tiết AI sàng lọc",
@@ -496,9 +505,9 @@
       "assignGroupLabel": "Xếp vào nhóm tiêu chí",
       "chooseGroup": "Chọn nhóm…",
       "extractedTitle": "Dữ liệu trích xuất theo tài liệu",
-      "extractedHelp": "Chỉ hiển thị các trường AI trích xuất được từ CV (không đọc EV-01..EV-05, file bổ sung hay liên kết ngoài).",
+      "extractedHelp": "Chỉ hiển thị các trường AI trích xuất được từ CV (không đọc giấy tờ của từng điều kiện, file bổ sung hay liên kết ngoài).",
       "noExtractions": "Chưa có tài liệu nào được trích xuất.",
-      "unreadableDetail": "Không đọc được nội dung ({{reason}}). Reviewer vui lòng mở xem tài liệu trực tiếp.",
+      "unreadableDetail": "Không đọc được nội dung. Vui lòng mở xem tài liệu trực tiếp.",
       "fieldFullName": "Họ tên trên tài liệu",
       "fieldDocType": "Loại tài liệu",
       "fieldDerivedYears": "Số năm thuế – kế toán suy ra",
@@ -686,7 +695,7 @@
       "RESOLVE_PAY_EXPERT": {
         "label": "Bác khiếu nại · chi trả chuyên gia",
         "hint": "Khiếu nại không có căn cứ; chuyên gia làm đúng, đủ trách nhiệm",
-        "split": "Không hoàn · chuyên gia nhận Giá trừ Phí nền tảng của dịch vụ"
+        "split": "Không hoàn · chuyên gia nhận phí rà soát sau khi trừ phí nền tảng"
       }
     },
     "introCount_other": "{{count}} khiếu nại đang chờ trọng tài.",
@@ -922,7 +931,7 @@
       "updated": "Cập nhật {{at}}",
       "saved": "Đã bật tính phí AI.",
       "savedOff": "Đã tắt tính phí AI, mọi người dùng AI miễn phí.",
-      "failed": "Không lưu được công tắc, vui lòng thử lại.",
+      "failed": "Chưa lưu được cấu hình AI. Vui lòng thử lại.",
       "freeQuotaEnabled": "Dùng lượt miễn phí",
       "freeQuotaEnabledHelp": "Chỉ áp dụng cho trò chuyện với AI. Mỗi tài khoản nhận lượt hỏi miễn phí một lần trước khi trừ điểm.",
       "initialFreeQuota": "Số lượt miễn phí",
@@ -935,8 +944,8 @@
       "creditSuffix": "điểm",
       "save": "Lưu cấu hình",
       "saving": "Đang lưu...",
-      "savedConfig": "Đã lưu quota và giá AI.",
-      "invalid": "Quota và giá phải là số nguyên không âm."
+      "savedConfig": "Đã lưu số lượt miễn phí và giá AI.",
+      "invalid": "Số lượt và giá phải là số nguyên không âm, không để trống."
     },
     "tabsLabel": "Cấu hình giá",
     "tabs": {
@@ -944,7 +953,7 @@
         "label": "Phí rà soát chuyên gia",
         "intro": "Chuyên gia đặt phí rà soát trong khung của từng nhóm mẫu biểu. Thay đổi chỉ áp dụng cho yêu cầu mới, từ ngày hiệu lực."
       },
-      "điểm": {
+      "credit": {
         "label": "Điểm và gói nạp",
         "intro": "Gói nạp điểm để khách trả phí thuê chuyên gia. Dùng trợ lý AI và soạn nháp miễn phí."
       },
@@ -978,7 +987,7 @@
       "scheduledCount": "{{count}} thay đổi đã lên lịch",
       "scheduledLine": "{{group}}: {{range}} từ {{from}}, do {{by}} tạo ngày {{created}}. Có thể hủy trước ngày hiệu lực."
     },
-    "điểm": {
+    "credit": {
       "rates": "Đơn giá",
       "col": {
         "action": "Thao tác",
@@ -1135,6 +1144,7 @@
     "never": "Chưa đăng nhập",
     "view": "Xem chi tiết",
     "viewLabel": "Xem chi tiết {{name}}",
+    "expertName": "Tên chuyên gia: {{name}}",
     "empty": "Không có tài khoản nào khớp bộ lọc.",
     "drawer": {
       "phone": "Số điện thoại",
@@ -1260,7 +1270,9 @@
       "byDeclaration": "Đạt theo cam kết"
     },
     "progress": "Đã đánh giá {{done}}/{{total}}",
-    "readyShort": "Đã đánh giá đủ, sẵn sàng kết luận"
+    "readyShort": "Đã đánh giá đủ, sẵn sàng kết luận",
+    "awaitingConclusion": "Chưa thể kết luận",
+    "confirmConclusion": "Xác nhận kết quả"
   },
   "qualifications": {
     "title": "Đánh giá năng lực theo dịch vụ",
@@ -1280,10 +1292,17 @@
   },
   "competency": {
     "incomplete": "Thiếu ghi chú hoặc tài liệu",
-    "evidenceHint": "Chọn ít nhất một tài liệu làm căn cứ cho kết quả Đạt hoặc Không đạt.",
+    "evidenceHint": "Tích chọn ít nhất một tệp minh chứng để ghi nhận kết quả Đạt hoặc Không đạt.",
     "serviceLabel": "Dịch vụ",
     "title": "Năng lực theo dịch vụ",
     "subtitle": "Đánh giá từng năng lực. Mỗi năng lực cần ghi chú; Đạt hoặc Không đạt phải chọn ít nhất một tài liệu làm căn cứ. Số năm kinh nghiệm hay từ khóa trong CV không tự chứng minh năng lực.",
+    "shortNames": {
+      "C1": "Kiến thức thuế TNDN",
+      "C2": "Hiệu chỉnh bản nháp AI",
+      "C3": "Kiểm tra thông tin, bằng chứng",
+      "C4": "Áp dụng quy định thuế TNDN",
+      "C5": "Kết luận xác minh"
+    },
     "names": {
       "C1": "Kiến thức Thuế TNDN phù hợp phạm vi dịch vụ",
       "C2": "Rà soát và hiệu chỉnh bản nháp AI",
@@ -1404,11 +1423,13 @@
     "noTiedFiles": "Chuyên gia chưa gắn minh chứng nào cho năng lực này.",
     "otherFiles": "Các minh chứng khác của hồ sơ ({{count}})",
     "open": "Mở",
-    "cite": "Dùng làm căn cứ",
-    "cited": "Đã chọn làm căn cứ",
-    "citeHelp": "Bấm “Dùng làm căn cứ” cho tài liệu bạn dựa vào khi chấm. Kết quả Đạt hoặc Không đạt cần ít nhất một tài liệu làm căn cứ; tài liệu được lưu kèm kết quả.",
+    "cite": "Chọn minh chứng",
+    "cited": "Đã chọn",
+    "evidenceSection": "Minh chứng cho đánh giá",
+    "selectNamedEvidence": "Chọn {{name}} làm minh chứng cho tiêu chí này",
+    "citeHelp": "Mở tệp để kiểm tra, rồi tích chọn tài liệu chứng minh kết quả của tiêu chí đang xét. Tệp chuyên gia gửi chưa được tự chọn. Đạt hoặc Không đạt cần ít nhất một tệp; lựa chọn được lưu cùng kết quả của từng tiêu chí.",
     "linkLabel": "Đường dẫn",
-    "citedCount": "Đã chọn {{count}} tài liệu làm căn cứ",
+    "citedCount": "Đã chọn {{count}} tệp",
     "graded": "Đã chấm {{done}}/{{total}}",
     "conclude": "Kết luận hồ sơ",
     "nextCompetency": "Năng lực tiếp",
@@ -1438,8 +1459,6 @@
     "accessTitle": "Trạng thái dịch vụ",
     "suspendIntro": "Tạm ngưng ẩn dịch vụ này khỏi sàn chuyên gia và không nhận yêu cầu mới; hồ sơ đang thực hiện vẫn tiếp tục. Dịch vụ khác của chuyên gia không bị ảnh hưởng.",
     "reinstateIntro": "Mở lại để chuyên gia tiếp tục cung cấp dịch vụ này.",
-    "suspendNoteLabel": "Lý do tạm ngưng (bắt buộc)",
-    "reinstateNoteLabel": "Ghi chú (không bắt buộc)",
     "suspend": "Tạm ngưng dịch vụ",
     "reinstate": "Mở lại dịch vụ",
     "confirmApproveTitle": "Phê duyệt {{service}}?",
@@ -1775,11 +1794,15 @@
     "free": "Chưa ai nhận hồ sơ này",
     "take": "Nhận hồ sơ",
     "mine": "Bạn đang xử lý",
+    "holdUntil": "Hạn giữ hồ sơ",
+    "expiredHold": "Đã hết hạn giữ hồ sơ",
     "expiresIn": "tự trả về hàng chờ {{time}}",
     "waitingForExpert": "đang chờ chuyên gia bổ sung",
     "release": "Trả về hàng chờ",
     "released": "Đã trả hồ sơ về hàng chờ",
-    "heldBy": "Đang được {{holder}} xem",
+    "releaseNext": "Hồ sơ trở về hàng chờ để người khác nhận xử lý.",
+    "releaseUnsaved": "Đánh giá và ghi chú chưa xác nhận không được lưu vào hồ sơ. Kết quả đã ghi nhận vẫn được giữ nguyên.",
+    "heldBy": "{{holder}} đang xử lý",
     "someone": "một người đánh giá khác",
     "helpLabel": "Về việc nhận hồ sơ",
     "help": "Mỗi hồ sơ chỉ một người đánh giá tại một thời điểm. Nhận hồ sơ trước khi chấm; người khác chỉ xem được. Hồ sơ vẫn thuộc về bạn khi yêu cầu bổ sung, và quay lại đúng bạn khi chuyên gia nộp lại. Quá thời hạn giữ (quản trị viên hệ thống cấu hình) mà chưa kết luận thì hồ sơ tự về hàng chờ chung.",

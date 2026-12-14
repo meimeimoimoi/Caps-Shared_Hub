@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import {
   Upload,
   FileText,
-  X,
+  Trash2,
   CheckCircle2,
   CircleAlert,
   Loader2,
@@ -10,8 +10,9 @@ import {
   Link2,
   FileImage,
   FileUp,
+  ChevronDown,
 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formControlClassName } from '@/components/ui/forms/form-control'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { useFormatters } from '@/hooks/useFormatters'
@@ -32,6 +33,7 @@ export interface FileUploaderProps {
   onRemoveFile: (index: number) => void
   onAddLink?: (url: string) => Promise<boolean>
   /** Name of what the files are for, read by screen readers; defaults to the evidence group of the id */
+  centered?: boolean
   categoryLabel?: string
 }
 
@@ -46,6 +48,7 @@ export function FileUploader({
   onRemoveFile,
   onAddLink,
   categoryLabel,
+  centered = id === 'CV',
 }: FileUploaderProps) {
   const { t } = useTranslation('expertRegistration')
   const format = useFormatters()
@@ -55,6 +58,8 @@ export function FileUploader({
   const [addingLink, setAddingLink] = useState(false)
   const [linkError, setLinkError] = useState(false)
   const linkPending = useRef(false)
+  const activeGroup = useRef(id)
+  activeGroup.current = id
   async function addLink() {
     if (!onAddLink || linkPending.current || disabled || full) return
     const value = sourceUrl.trim()
@@ -71,17 +76,28 @@ export function FileUploader({
       setLinkError(true)
       return
     }
+    const group = id
     setLinkError(false)
     linkPending.current = true
     setAddingLink(true)
     try {
-      if (await onAddLink(value)) setSourceUrl('')
+      if (await onAddLink(value) && activeGroup.current === group) setSourceUrl('')
     } finally {
       linkPending.current = false
       setAddingLink(false)
     }
   }
+  const picker = useRef<HTMLInputElement>(null)
+  const Dropzone = centered ? 'div' : 'label'
+  const LinkContainer = centered ? 'details' : 'div'
   const dragDepth = useRef(0)
+  useEffect(() => {
+    // Switching evidence groups resets only transient input state, preserving the upload surface DOM.
+    setSourceUrl('')
+    setLinkError(false)
+    setDragging(false)
+    dragDepth.current = 0
+  }, [id])
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault()
   }
@@ -114,14 +130,22 @@ export function FileUploader({
         </div>
       )}
       {(!disabled || keepVisibleWhenDisabled) && !full && (
-        <label
+        <Dropzone
           className={`expert-file-dropzone ${error ? 'expert-file-dropzone--invalid' : ''}`}
           data-dragging={dragging}
+          data-clickable={centered && !disabled}
+          onClick={(event) => {
+            if (!centered || disabled || full) return
+            // Native controls handle their own click; ignore the file input's bubbled click.
+            if (event.target instanceof Element && event.target.closest('button, input, a')) return
+            picker.current?.click()
+          }}
           aria-busy={disabled && keepVisibleWhenDisabled}
           aria-disabled={disabled}
           onDragEnter={(e) => {
             e.preventDefault()
-            if (disabled || !Array.from(e.dataTransfer.types).includes('Files')) return
+            if (disabled || !Array.from(e.dataTransfer.types).includes('Files'))
+              return
             dragDepth.current += 1
             setDragging(true)
           }}
@@ -133,25 +157,46 @@ export function FileUploader({
           onDrop={handleDrop}
         >
           <span className="expert-file-dropzone-icon" aria-hidden="true">
-            {id === 'CV' ? <Upload size={22} strokeWidth={2} /> : <FileUp size={26} strokeWidth={2} />}
+            {centered ? (
+              <FileUp size={30} strokeWidth={2} />
+            ) : (
+              <FileUp size={26} strokeWidth={2} />
+            )}
           </span>
           <span className="expert-file-dropzone-text">
             <strong>
-              {id !== 'CV' && <Upload size={18} aria-hidden="true" />}
-              {id === 'CV' ? t('documents.cv') : t('documents.choose')}
+              {!centered && <Upload size={18} aria-hidden="true" />}
+              {id === 'CV'
+                ? t('profileStep.dropCv')
+                : centered
+                  ? t('documents.dropHere')
+                  : t('documents.choose')}
             </strong>
-            <span>{t('documents.drop')}</span>
+            {!centered && <span>{t('documents.drop')}</span>}
           </span>
           <span className="expert-file-dropzone-formats">
             {t('documents.formats')}
           </span>
+          {centered && (
+            <button
+              type="button"
+              className="btn btn-primary registration-cv-choose"
+              disabled={disabled}
+              onClick={() => picker.current?.click()}
+            >
+              <Upload size={17} aria-hidden="true" />
+              {t('profileStep.chooseCv')}
+            </button>
+          )}
           <input
+            ref={picker}
             id={`validation-${id}`}
             aria-invalid={!!error}
             aria-describedby={error ? `error-${id}` : undefined}
             aria-label={t('files.choose', {
-              category: categoryLabel ?? (
-                id === 'CV'
+              category:
+                categoryLabel ??
+                (id === 'CV'
                   ? t('experience.cv')
                   : criterionKey(id)
                     ? t(criterionKey(id)!)
@@ -167,75 +212,9 @@ export function FileUploader({
               e.target.value = ''
             }}
           />
-        </label>
+        </Dropzone>
       )}
-      {!disabled && !full && onAddLink && (
-        <div className="mt-4 space-y-2">
-          <div className="flex items-center gap-1.5">
-            <label htmlFor={`link-${id}`} className="block text-sm font-medium">
-              {t(id === 'CV' ? 'links.label' : 'links.evidenceLabel')}
-            </label>
-            <HelpTip label={t('helpFor', { label: t(id === 'CV' ? 'links.label' : 'links.evidenceLabel') })}>
-              {t(id === 'CV' ? 'links.help' : 'links.evidenceHelp')}
-            </HelpTip>
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-            <div className="relative min-w-0 flex-1">
-              <Link2 size={17} aria-hidden="true" className="text-ex-muted pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              id={`link-${id}`}
-              type="text"
-              inputMode="url"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              value={sourceUrl}
-              maxLength={2048}
-              placeholder={id === 'CV' ? 'https://example.com/cv' : 'https://example.com/document'}
-              disabled={addingLink}
-              aria-invalid={linkError || undefined}
-              aria-describedby={linkError ? `link-error-${id}` : undefined}
-              className={`${formControlClassName} !min-h-12 min-w-0 !pl-10`}
-              onChange={(e) => {
-                setSourceUrl(e.target.value)
-                setLinkError(false)
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  void addLink()
-                }
-              }}
-            />
-            </div>
-            <button
-              type="button"
-              className="btn btn-secondary !min-h-12 shrink-0 disabled:cursor-not-allowed disabled:!opacity-60"
-              disabled={addingLink || !sourceUrl.trim()}
-              onClick={() => void addLink()}
-            >
-              {addingLink ? (
-                <Loader2
-                  size={16}
-                  className="animate-spin motion-reduce:animate-none"
-                  aria-hidden="true"
-                />
-              ) : null}
-              {t(addingLink ? 'links.adding' : 'links.add')}
-            </button>
-          </div>
-          {linkError && (
-            <p
-              id={`link-error-${id}`}
-              role="alert"
-              className="expert-validation-message"
-            >
-              {t('links.invalid')}
-            </p>
-          )}
-        </div>
-      )}
-      {error && !full && (
+      {error && (
         <p
           id={`error-${id}`}
           className="expert-validation-message expert-upload-error"
@@ -243,11 +222,13 @@ export function FileUploader({
         >
           <CircleAlert size={16} aria-hidden="true" />
           <span>{error}</span>
-          {!disabled && (
+          {!disabled && !full && (
             // Retry: reopen the file picker after a failed or rejected upload
             <button
               type="button"
-              onClick={() => document.getElementById(`validation-${id}`)?.click()}
+              onClick={() =>
+                document.getElementById(`validation-${id}`)?.click()
+              }
               className="expert-upload-retry"
             >
               <Upload size={14} aria-hidden="true" />
@@ -257,7 +238,16 @@ export function FileUploader({
         </p>
       )}
       {files.length > 0 && (
-        <ul className="expert-file-list">
+        <ul
+          className="expert-file-list"
+          aria-label={
+            id === 'CV'
+              ? t('profileStep.selectedCv')
+              : t('documents.filesForGroup', { group: categoryLabel ?? id })
+          }
+          aria-live={centered ? 'polite' : undefined}
+          aria-relevant="additions text"
+        >
           {files.map((f, i) => (
             <li
               className="expert-file-item"
@@ -265,7 +255,13 @@ export function FileUploader({
               aria-busy={f.uploading || undefined}
             >
               <span className="expert-file-item-icon" aria-hidden="true">
-                {f.sourceUrl ? <Link2 size={18} /> : /\.(png|jpe?g)$/i.test(f.name) ? <FileImage size={18} /> : <FileText size={18} />}
+                {f.sourceUrl ? (
+                  <Link2 size={18} />
+                ) : /\.(png|jpe?g)$/i.test(f.name) ? (
+                  <FileImage size={18} />
+                ) : (
+                  <FileText size={18} />
+                )}
               </span>
               <span className="expert-file-item-info">
                 {f.sourceUrl && /^https?:\/\//i.test(f.sourceUrl) ? (
@@ -279,7 +275,9 @@ export function FileUploader({
                     {f.name}
                   </a>
                 ) : (
-                  <span className="expert-file-item-name" title={f.name}>{f.name}</span>
+                  <span className="expert-file-item-name" title={f.name}>
+                    {f.name}
+                  </span>
                 )}
                 <span className="expert-file-item-meta">
                   {f.uploading ? (
@@ -313,12 +311,105 @@ export function FileUploader({
                   title={t('files.remove', { name: f.name })}
                   onClick={() => onRemoveFile(i)}
                 >
-                  <X size={16} />
+                  <Trash2 size={16} aria-hidden="true" />
                 </button>
               )}
             </li>
           ))}
         </ul>
+      )}
+      {!disabled && !full && onAddLink && (
+        <LinkContainer className="registration-evidence-link motion-details mt-4 space-y-2">
+          {centered && (
+            <summary className="min-h-11 text-sm font-medium">
+              {t('links.evidenceLabel')}
+              <ChevronDown
+                size={17}
+                aria-hidden="true"
+                className="registration-link-chevron"
+              />
+            </summary>
+          )}
+          <div className="space-y-2">
+            <div className="flex items-center gap-1.5">
+              <label
+                htmlFor={`link-${id}`}
+                className={centered ? 'sr-only' : 'block text-sm font-medium'}
+              >
+                {t(id === 'CV' ? 'links.label' : 'links.evidenceLabel')}
+              </label>
+              <HelpTip
+                label={t('helpFor', {
+                  label: t(id === 'CV' ? 'links.label' : 'links.evidenceLabel'),
+                })}
+              >
+                {t(id === 'CV' ? 'links.help' : 'links.evidenceHelp')}
+              </HelpTip>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+              <div className="relative min-w-0 flex-1">
+                <Link2
+                  size={17}
+                  aria-hidden="true"
+                  className="text-ex-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+                />
+                <input
+                  id={`link-${id}`}
+                  type="text"
+                  inputMode="url"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={sourceUrl}
+                  maxLength={2048}
+                  placeholder={
+                    id === 'CV'
+                      ? 'https://example.com/cv'
+                      : 'https://example.com/document'
+                  }
+                  disabled={addingLink}
+                  aria-invalid={linkError || undefined}
+                  aria-describedby={linkError ? `link-error-${id}` : undefined}
+                  className={`${formControlClassName} !min-h-12 min-w-0 !pl-10`}
+                  onChange={(e) => {
+                    setSourceUrl(e.target.value)
+                    setLinkError(false)
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      void addLink()
+                    }
+                  }}
+                />
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary !min-h-12 shrink-0 disabled:cursor-not-allowed disabled:!opacity-60"
+                disabled={addingLink || !sourceUrl.trim()}
+                onClick={() => void addLink()}
+              >
+                {addingLink ? (
+                  <Loader2
+                    size={16}
+                    className="animate-spin motion-reduce:animate-none"
+                    aria-hidden="true"
+                  />
+                ) : null}
+                {t(addingLink ? 'links.adding' : 'links.add')}
+              </button>
+            </div>
+            {linkError && (
+              <p
+                id={`link-error-${id}`}
+                role="alert"
+                className="expert-validation-message"
+              >
+                {t('links.invalid')}
+              </p>
+            )}
+          </div>
+        </LinkContainer>
       )}
     </div>
   )

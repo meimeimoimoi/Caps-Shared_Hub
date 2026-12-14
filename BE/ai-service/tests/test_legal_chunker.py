@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 
 from app.modules.ingestion.chunker import LegalChunker
-from app.modules.rag.generator import build_citations, format_context_chunks
+from app.modules.rag.generation.generator import build_citations, format_context_chunks
 from app.schemas.ingestion_dto import IngestDocRequest
 
 

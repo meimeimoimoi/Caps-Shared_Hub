@@ -7,14 +7,15 @@ import { DEFAULT_HOME } from '@/features/auth/utils/returnPath'
 import { useNotifications } from '@/features/notifications'
 import { useTranslation } from 'react-i18next'
 
+// Same labels as the sidebar, so the header names the page the way the menu does
 const pageKeys = {
-  application: 'expertApplication',
-  qualifications: 'expertQualifications',
+  application: 'expertRegistration',
+  qualifications: 'expertRegistration',
   overview: 'overview',
   queue: 'workQueue',
   active: 'activeCases',
-  cases: 'pages.cases',
-  services: 'myServices',
+  cases: 'clientCases',
+  services: 'servicesArea',
   availability: 'availability',
   income: 'income',
   bio: 'publicProfile',
@@ -52,7 +53,7 @@ export function ExpertHeader({
       onMarkAllNotificationsRead={bell.onMarkAllRead}
       onOpenNavigation={openNavigation}
       navigationButtonClassName="min-[960px]:hidden"
-      searchLinks={Object.entries(pageKeys).map(([path, key]) => ({
+      searchLinks={Object.entries(pageKeys).filter(([path]) => path !== 'qualifications').map(([path, key]) => ({
         label: t(`navigation:${key}`),
         to: `/expert/${path}${scenarioSearch}`,
       }))}

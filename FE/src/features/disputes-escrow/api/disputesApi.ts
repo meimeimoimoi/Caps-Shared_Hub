@@ -108,6 +108,7 @@ function toDispute(x: AdminDisputeDto, expert: string): Dispute {
     client: x.requesterEmail ?? undefined,
     clientUserId: x.requesterUserId,
     expert: expert || undefined,
+    expertProfileId: x.expertProfileId,
     ground: reason,
     openedAt: d.openedAt,
     decideBy: d.decideBy,

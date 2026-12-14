@@ -40,7 +40,7 @@ export function SortableTh({
           ascending ? 'table.sortDescending' : 'table.sortAscending',
           { column: children }
         )}
-        className={`hover:text-accent-text focus-visible:outline-accent -my-3 flex min-h-11 w-full cursor-pointer items-center gap-1.5 rounded px-1 py-2 text-inherit transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none ${className.includes('text-right') ? 'justify-end text-right' : 'text-left'} ${active ? 'text-fg-strong font-semibold' : ''}`}
+        className={`hover:text-accent-text focus-visible:outline-accent -mx-1 -my-3 flex min-h-11 w-[calc(100%+0.5rem)] cursor-pointer items-center gap-1.5 rounded px-1 py-2 text-inherit transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none ${className.includes('text-right') ? 'justify-end text-right' : 'text-left'} ${active ? 'text-fg-strong font-semibold' : ''}`}
       >
         {children}
         <Icon size={14} className="shrink-0" aria-hidden="true" />
