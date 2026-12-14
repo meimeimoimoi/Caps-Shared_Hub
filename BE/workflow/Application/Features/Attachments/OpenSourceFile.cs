@@ -3,18 +3,23 @@ using Caps.Common.Application;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Domain;
+using static Caps.Workflow.Application.Features.Documents.OpenDocumentVersionFile;
 
 namespace Caps.Workflow.Application.Features.Attachments;
 
 /// <summary>The file of the version under review, for a party or (UserId null) a system admin handling a dispute.</summary>
 public sealed record OpenSourceFileQuery(Guid? UserId, Guid ReviewCaseId);
 
-/// <summary>Streams the uploaded file the case reviews; a version built in the app has no file, so it is not found.</summary>
+/// <summary>
+/// Streams the uploaded file the case reviews; a version built in the app is filled into its Word template
+/// (no PDF converter needed), exported as the client who owns it once the caller's case access is checked.
+/// </summary>
 public sealed class OpenSourceFileHandler(
     IReviewCaseRepository cases,
     IReviewAttachmentRepository attachments,
     IObjectStorage storage,
-    TimeProvider clock
+    TimeProvider clock,
+    IQueryHandler<OpenDocumentVersionFileQuery, AttachmentFile>? exportVersion = null
 ) : IQueryHandler<OpenSourceFileQuery, AttachmentFile>
 {
     public async Task<AttachmentFile> HandleAsync(OpenSourceFileQuery query, CancellationToken ct)
@@ -27,6 +32,18 @@ public sealed class OpenSourceFileHandler(
             reviewCase.EnsureFilesOpenableBy(userId, clock.GetUtcNow());
         }
         var version = await attachments.FindSourceAsync(reviewCase.SourceVersionId, ct);
+        if (version is not null && version.FileUrl is null && exportVersion is not null)
+        {
+            return await exportVersion.HandleAsync(
+                new(
+                    reviewCase.DocumentId,
+                    reviewCase.SourceVersionId,
+                    reviewCase.RequesterUserId,
+                    "docx"
+                ),
+                ct
+            );
+        }
         if (version?.FileUrl is not { } key)
         {
             throw WorkflowErrors.AttachmentNotFound();

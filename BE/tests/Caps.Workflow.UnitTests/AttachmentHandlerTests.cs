@@ -3,6 +3,7 @@ using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Application.Features.Attachments;
+using Caps.Workflow.Application.Features.Documents;
 using Caps.Workflow.Domain.Review;
 using Caps.Workflow.Domain.Workspace;
 
@@ -194,6 +195,57 @@ public sealed class AttachmentHandlerTests
         );
 
         Assert.Equal("ATTACHMENT_NOT_FOUND", e.Code);
+    }
+
+    [Fact]
+    public async Task The_expert_sees_a_draft_source_filled_into_its_template_as_the_client()
+    {
+        var run = new Run();
+        run.Attachments.Versions.Add(
+            new DocumentVersion
+            {
+                Id = run.Case.SourceVersionId,
+                VersionNo = 1,
+                Content = "{}",
+            }
+        );
+        var export = new ExportSpy();
+
+        var file = await new OpenSourceFileHandler(
+            run.Cases,
+            run.Attachments,
+            run.Storage,
+            TimeProvider.System,
+            export
+        ).HandleAsync(new(Expert, run.Case.Id), default);
+
+        Assert.Equal("draft.docx", file.FileName);
+        Assert.Equal(
+            new OpenDocumentVersionFile.OpenDocumentVersionFileQuery(
+                run.Case.DocumentId,
+                run.Case.SourceVersionId,
+                Client,
+                "docx"
+            ),
+            export.Query
+        );
+    }
+
+    private sealed class ExportSpy
+        : IQueryHandler<OpenDocumentVersionFile.OpenDocumentVersionFileQuery, AttachmentFile>
+    {
+        public OpenDocumentVersionFile.OpenDocumentVersionFileQuery? Query { get; private set; }
+
+        public Task<AttachmentFile> HandleAsync(
+            OpenDocumentVersionFile.OpenDocumentVersionFileQuery query,
+            CancellationToken ct
+        )
+        {
+            Query = query;
+            return Task.FromResult(
+                new AttachmentFile(new MemoryStream(), "application/docx", "draft.docx")
+            );
+        }
     }
 
     [Fact]
