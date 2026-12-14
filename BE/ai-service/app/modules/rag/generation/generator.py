@@ -5,23 +5,23 @@ from app.core.cit_math import NUMBER_TOKEN_RE, normalize_number_token
 from app.core.debug_trace import record_attempt, record_refusal, record_verdict
 from app.core.legal_refs import extract_document_numbers
 from app.core.models import llm_model
-from app.modules.rag.attachment_processor import sanitize_attachment_text
-from app.modules.rag.cap_calculator import compute_cap_excess_hint
-from app.modules.rag.cit_calculator import (
+from app.modules.rag.query.attachment_processor import sanitize_attachment_text
+from app.modules.rag.calculation.cap_calculator import compute_cap_excess_hint
+from app.modules.rag.calculation.cit_calculator import (
     GENERAL_RATE_MARKERS,
     _extract_labeled_vnd,
     compute_chat_cit_hint,
     revenue_tier_label,
 )
-from app.modules.rag.clarification import (
+from app.modules.rag.query.clarification import (
     _SECTOR_KEYWORDS,
     detect_missing_case_clarification,
 )
-from app.modules.rag.fallback import (
+from app.modules.rag.generation.fallback import (
     QUOTE_FALLBACK_MIN_RERANK_SCORE,
     _quote_top_source,
 )
-from app.modules.rag.formatting import (
+from app.modules.rag.generation.formatting import (
     _format_three_part_answer,
     _outcome,
     _parse_model_answer,
@@ -30,7 +30,7 @@ from app.modules.rag.formatting import (
     format_context_chunks,
     iso_date_only,
 )
-from app.modules.rag.formula_calculator import (
+from app.modules.rag.calculation.formula_calculator import (
     MissingFacts,
     evaluate_formula,
 )
@@ -42,8 +42,11 @@ from app.modules.rag.guardrails import (
     premise_figure_hint,
     strip_unknown_article_refs,
 )
-from app.modules.rag.prompts import build_grounded_answer_prompt
-from app.modules.rag.validation import validate_and_backfill_attempt
+from app.modules.rag.generation.prompts import (
+    _has_multi_year_period_str,
+    build_grounded_answer_prompt,
+)
+from app.modules.rag.generation.validation import validate_and_backfill_attempt
 from app.schemas.answers import (
     INSUFFICIENT_KNOWLEDGE_ANSWER,
     UNSUPPORTED_QUESTION_ANSWER,
@@ -54,6 +57,20 @@ from app.schemas.statuses import AnswerStatus
 logger = logging.getLogger(__name__)
 
 _RELEVANT_SOURCE_SCORE = 0.6
+
+
+def _has_distinct_validity_periods(retrieved_chunks: list) -> bool:
+    """Return True when retrieved chunks contain at least two distinct non-empty validity spans."""
+    spans: set[tuple[str, str]] = set()
+    for chunk in retrieved_chunks or []:
+        payload = getattr(chunk, "payload", None) or {}
+        eff_from = str(payload.get("effective_from") or "").strip()[:10]
+        eff_to = str(payload.get("effective_to") or "").strip()[:10]
+        if eff_from or eff_to:
+            spans.add((eff_from, eff_to))
+            if len(spans) >= 2:
+                return True
+    return False
 
 
 def _build_business_context_details(
@@ -170,20 +187,39 @@ class GroundedGenerator:
             else compute_cap_excess_hint(question, retrieved_chunks)
         )
 
-        # Chỉ chạy evaluate_formula (có thể gọi qwen3:8b) khi 2 calculator trên chưa ra kết quả
+        is_multi_year = _has_multi_year_period_str(period_str)
+        is_multi_period = is_multi_year or _has_distinct_validity_periods(
+            retrieved_chunks
+        )
+
+        # Only run evaluate_formula (may call qwen3:8b) when the two calculators above yielded no result.
         formula_hint = None
         if not has_computed_tax and cap_hint is None:
             if deadline is not None and time.monotonic() >= deadline:
                 raise TimeoutError("Chat generation deadline exceeded.")
             formula_result = evaluate_formula(question, retrieved_chunks)
             if isinstance(formula_result, MissingFacts):
-                logger.info(
-                    "Chat question lacks facts for its formula: %s",
-                    ", ".join(formula_result.facts),
+                is_late_payment_missing = (
+                    "tiền chậm nộp" in (formula_result.message or "").lower()
+                    or any("chậm nộp" in f.lower() for f in formula_result.facts)
                 )
-                record_refusal("need_clarification_missing_formula_facts")
-                return _outcome(AnswerStatus.NEED_CLARIFICATION, formula_result.message)
-            formula_hint = formula_result
+                if is_multi_year and is_late_payment_missing:
+                    logger.info(
+                        "Bypassing missing late-payment clarification for multi-year period (%s): %s",
+                        period_str,
+                        ", ".join(formula_result.facts),
+                    )
+                else:
+                    logger.info(
+                        "Chat question lacks facts for its formula: %s",
+                        ", ".join(formula_result.facts),
+                    )
+                    record_refusal("need_clarification_missing_formula_facts")
+                    return _outcome(
+                        AnswerStatus.NEED_CLARIFICATION, formula_result.message
+                    )
+            else:
+                formula_hint = formula_result
 
         context = format_context_chunks(retrieved_chunks)
         source_count = len(retrieved_chunks)
@@ -221,6 +257,7 @@ class GroundedGenerator:
                 previous_conclusion=last_conclusion,
                 business_context_block=business_context_block,
                 attachment_context_block=effective_attachment_block,
+                is_multi_period=is_multi_period,
             )
             llm_started = time.perf_counter()
             res = llm_model.invoke(prompt)

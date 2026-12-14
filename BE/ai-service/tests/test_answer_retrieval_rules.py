@@ -16,10 +16,10 @@ AI_SERVICE_ROOT = Path(__file__).resolve().parents[1]
 if str(AI_SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_ROOT))
 
-from app.modules.rag.generator import GroundedGenerator  # noqa: E402
+from app.modules.rag.generation.generator import GroundedGenerator  # noqa: E402
 from app.modules.rag.guardrails import backfill_sources_for_documents, premise_figure_hint  # noqa: E402
-from app.modules.rag.prompts import build_grounded_answer_prompt  # noqa: E402
-from app.modules.rag.retriever import (  # noqa: E402
+from app.modules.rag.generation.prompts import build_grounded_answer_prompt  # noqa: E402
+from app.modules.rag.retrieval.retriever import (  # noqa: E402
     _fetch_neighbour_points,
     _point_order,
     _select_diverse_rate_clauses,
@@ -60,7 +60,7 @@ class PremiseFigureHintTests(unittest.TestCase):
             )
         )
         question = "Doanh nghiệp được trích quỹ khoa học công nghệ tối đa 15% đúng không?"
-        with patch("app.modules.rag.generator.llm_model") as mock_llm:
+        with patch("app.modules.rag.generation.generator.llm_model") as mock_llm:
             mock_llm.invoke.side_effect = [refuse, answer]
             result = GroundedGenerator.generate_answer(question, [_hit(self.FUND)], "2026-01-01 đến 2026-12-31")
         self.assertEqual(result["answer_status"], AnswerStatus.ANSWERED)
@@ -97,7 +97,7 @@ class DocumentBackfillTests(unittest.TestCase):
                 ensure_ascii=False,
             )
         )
-        with patch("app.modules.rag.generator.llm_model") as mock_llm:
+        with patch("app.modules.rag.generation.generator.llm_model") as mock_llm:
             mock_llm.invoke.return_value = answer
             result = GroundedGenerator.generate_answer(
                 "Mức tính tiền chậm nộp thuế là bao nhiêu?", [self.DECREE, self.LAW], "2026-01-01 đến 2026-12-31"
@@ -119,13 +119,13 @@ class NeighbourPointTests(unittest.TestCase):
         anchor = point("Điểm b", 2)
         fake_qdrant = MagicMock()
         fake_qdrant.scroll.return_value = ([point("Điểm a", 1), anchor, point("Điểm c", 3), point("Điểm d", 4)], None)
-        with patch("app.modules.rag.retriever.qdrant_client", fake_qdrant):
+        with patch("app.modules.rag.retrieval.retriever.qdrant_client", fake_qdrant):
             added = _fetch_neighbour_points([anchor], "2026-01-01", "2026-12-31")
         self.assertEqual([h.id for h in added], [1, 3])
 
     def test_clause_without_points_adds_nothing(self):
         fake_qdrant = MagicMock()
-        with patch("app.modules.rag.retriever.qdrant_client", fake_qdrant):
+        with patch("app.modules.rag.retrieval.retriever.qdrant_client", fake_qdrant):
             added = _fetch_neighbour_points([_hit("Khoản 1.", article="Điều 5", clause="Khoản 1")], "2026-01-01", "2026-12-31")
         self.assertEqual(added, [])
         fake_qdrant.scroll.assert_not_called()
@@ -169,7 +169,7 @@ class PromptRuleTests(unittest.TestCase):
 
 class AppendixAndExplicitDocTests(unittest.TestCase):
     def test_non_form_query_demotes_appendix_chunks(self):
-        from app.modules.rag.retriever import _rerank_hits
+        from app.modules.rag.retrieval.retriever import _rerank_hits
 
         appendix_hit = _hit(
             "Thông tư 77/2030/TT-BTC — Phụ lục I — Mẫu số 09/TNDN — Thuế suất chung kỳ tính thuế",
@@ -191,7 +191,7 @@ class AppendixAndExplicitDocTests(unittest.TestCase):
         self.assertEqual(ranked[0].id, 11)
 
     def test_form_code_query_boosts_matching_appendix(self):
-        from app.modules.rag.retriever import _rerank_hits
+        from app.modules.rag.retrieval.retriever import _rerank_hits
 
         other_form = _hit("Mẫu số 09/TNDN tờ khai chung", doc="77/2030/TT-BTC", article="Phụ lục I", clause="Mẫu số 09/TNDN", hit_id=20)
         other_form.score = 0.75
@@ -202,7 +202,7 @@ class AppendixAndExplicitDocTests(unittest.TestCase):
 
     def test_explicit_missing_or_expired_doc_is_rejected(self):
         from unittest import mock
-        from app.modules.rag import retriever as retriever_mod
+        from app.modules.rag.retrieval import retriever as retriever_mod
 
         fake_index = {
             "11/2010": [("EXPIRED", "2010-01-01", "2014-01-01")],
@@ -232,7 +232,7 @@ class AppendixAndExplicitDocTests(unittest.TestCase):
 
 class ReductionAndDraftOutlineTests(unittest.TestCase):
     def test_cit_calc_hint_includes_three_parts_when_reduction_applies(self):
-        from app.modules.rag.cit_calculator import compute_chat_cit_hint
+        from app.modules.rag.calculation.cit_calculator import compute_chat_cit_hint
 
         chunks = [
             _hit("Thuế suất 15% áp dụng đối với doanh nghiệp có tổng doanh thu năm không quá 3 tỷ đồng.", doc="67/2025/QH15"),
@@ -260,7 +260,7 @@ class ReductionAndDraftOutlineTests(unittest.TestCase):
         self.assertIn("75000000", tokens)
 
     def test_global_minimum_tax_chunk_not_treated_as_standard_rate(self):
-        from app.modules.rag.retriever import _is_rate_definition_chunk
+        from app.modules.rag.retrieval.retriever import _is_rate_definition_chunk
 
         gmt_hit = _hit(
             "Nghị định về thuế thu nhập doanh nghiệp bổ sung theo quy định chống xói mòn cơ sở thuế toàn cầu: thuế suất tối thiểu toàn cầu là 15%.",
@@ -272,7 +272,7 @@ class ReductionAndDraftOutlineTests(unittest.TestCase):
 
     def test_explicit_doc_cited_in_implementing_decree_is_not_rejected(self):
         from unittest import mock
-        from app.modules.rag import retriever as retriever_mod
+        from app.modules.rag.retrieval import retriever as retriever_mod
 
         fake_index = {"99/2028": [("APPROVED", "2028-01-01", "")]}
         decree_hit = _hit(
@@ -294,7 +294,7 @@ class ReductionAndDraftOutlineTests(unittest.TestCase):
             )
 
     def test_question_rate_in_non_yes_no_query_and_leading_zero_backfill(self):
-        from app.modules.rag.cap_calculator import compute_cap_excess_hint
+        from app.modules.rag.calculation.cap_calculator import compute_cap_excess_hint
         from app.modules.rag.guardrails import backfill_sources_for_figures, find_ungrounded_numbers
 
         loan_law = _hit("Phần chi lãi vay vượt quá 150% mức lãi suất cơ bản không được trừ.", doc="10/2028/NĐ-CP", hit_id=1)

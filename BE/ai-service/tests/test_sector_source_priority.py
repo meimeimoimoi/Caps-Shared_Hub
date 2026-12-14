@@ -9,7 +9,7 @@ AI_SERVICE_ROOT = Path(__file__).resolve().parents[1]
 if str(AI_SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_ROOT))
 
-from app.modules.rag.reranker import _is_sector_mismatch, _rerank_hits  # noqa: E402
+from app.modules.rag.retrieval.reranker import _is_sector_mismatch, _rerank_hits  # noqa: E402
 from app.core.text_utils import strip_vietnamese_accents  # noqa: E402
 
 _GENERAL_TITLE = "Nghị định Quy định chi tiết thi hành Luật Thuế thu nhập doanh nghiệp"

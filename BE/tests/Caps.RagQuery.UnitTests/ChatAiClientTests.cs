@@ -388,12 +388,39 @@ public sealed class ChatAiClientTests
     private static bool TryValidate(object instance, out List<ValidationResult> errors)
     {
         errors = [];
-        return Validator.TryValidateObject(
+        var valid = Validator.TryValidateObject(
             instance,
             new ValidationContext(instance),
             errors,
             validateAllProperties: true
         );
+
+        var type = instance.GetType();
+        var ctor = type.GetConstructors().FirstOrDefault();
+        if (ctor is not null)
+        {
+            foreach (var param in ctor.GetParameters())
+            {
+                var attrs = param
+                    .GetCustomAttributes(typeof(ValidationAttribute), true)
+                    .OfType<ValidationAttribute>()
+                    .ToArray();
+                if (attrs.Length == 0 || param.Name is null)
+                {
+                    continue;
+                }
+
+                var prop = type.GetProperty(param.Name);
+                var value = prop?.GetValue(instance);
+                var ctx = new ValidationContext(instance) { MemberName = prop?.Name ?? param.Name };
+                if (!Validator.TryValidateValue(value, ctx, errors, attrs))
+                {
+                    valid = false;
+                }
+            }
+        }
+
+        return valid;
     }
 
     private sealed class StubHandler(

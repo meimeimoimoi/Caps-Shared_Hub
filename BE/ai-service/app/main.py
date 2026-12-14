@@ -13,7 +13,7 @@ from app.api.routes import router
 from app.config import settings
 from app.core.debug_trace import RunIdLogFilter, TraceLogCaptureHandler
 from app.core.qdrant import init_qdrant, qdrant_client
-from app.modules.rag.retriever import reranker_status, warmup_reranker
+from app.modules.rag.retrieval.retriever import reranker_status, warmup_reranker
 
 logger = logging.getLogger(__name__)
 

@@ -10,7 +10,7 @@ AI_SERVICE_ROOT = Path(__file__).resolve().parents[2]
 if str(AI_SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_ROOT))
 
-from app.modules.rag.action_suggester import suggest_actions  # noqa: E402
+from app.modules.rag.generation.action_suggester import suggest_actions  # noqa: E402
 from app.schemas.chat_dto import (  # noqa: E402
     BusinessContext,
     ChatQueryResponse,
