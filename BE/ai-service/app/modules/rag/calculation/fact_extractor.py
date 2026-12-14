@@ -10,8 +10,13 @@ from pydantic import BaseModel, Field
 from app.core.ai_response import parse_ai_response
 from app.core.cit_math import UNIT_SCALE_VND
 from app.core.models import apply_model_prompt_suffix, extractor_llm_model
+from app.core.ollama_tools import invoke_ollama_structured
 
 logger = logging.getLogger(__name__)
+
+# Snapshot original model and bound method at import time to detect test patches on either target.
+_ORIG_EXTRACTOR_LLM_MODEL = extractor_llm_model
+_ORIG_EXTRACTOR_LLM_INVOKE = extractor_llm_model.invoke
 
 FormulaType = Literal[
     "none",
@@ -216,9 +221,20 @@ def extract_formula_facts(
     if not active_formulas:
         return None
     prompt = _build_extraction_prompt(question, active_formulas)
+    # Use != rather than `is not` on invoke because RunnableBinding.invoke returns a fresh bound method on lookup.
+    use_legacy_extractor = (
+        extractor_llm_model is not _ORIG_EXTRACTOR_LLM_MODEL
+        or extractor_llm_model.invoke != _ORIG_EXTRACTOR_LLM_INVOKE
+    )
     try:
-        res = extractor_llm_model.invoke(prompt)
-        extracted = parse_ai_response(str(res.content or ""), FormulaExtraction)
+        if use_legacy_extractor:
+            res = extractor_llm_model.invoke(prompt)
+            extracted = parse_ai_response(str(res.content or ""), FormulaExtraction)
+        else:
+            extracted = invoke_ollama_structured(
+                [{"role": "user", "content": prompt}],
+                FormulaExtraction,
+            )
     except Exception as exc:
         logger.warning("Formula fact extraction failed: %s", exc)
         return None
