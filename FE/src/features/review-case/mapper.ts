@@ -71,7 +71,14 @@ function ruleOf(d: ReviewCaseDto, dispute?: DisputeDto | null): SettlementRule {
 function timelineOf(d: ReviewCaseDto): ReviewCase['timeline'] {
   const asked = d.infoRequests ?? []
   const entries: ReviewCase['timeline'] = [
-    { at: d.createdAt, actor: 'USER', event: 'requested' },
+    {
+      at: d.createdAt,
+      actor: 'USER',
+      event: 'requested',
+      ...(d.agreedContractVersion
+        ? { contractVersion: d.agreedContractVersion }
+        : {}),
+    },
   ]
   if (d.paidAt) entries.push({ at: d.paidAt, actor: 'USER', event: 'paid' })
   if (d.acceptedAt)

@@ -52,6 +52,7 @@ import {
   getDocumentVersions,
   getMyDocuments,
   listReviewCases,
+  SERVICE_CONTRACT_VERSION,
   uploadDocument,
   type UploadedDocument,
 } from '@/features/review-case/api/reviewCaseApi'
@@ -316,6 +317,8 @@ export default function ReviewRequestPage() {
       problemDescription: scope.trim(),
       expectedOutcome: expectedOutcome.trim() || null,
       expectedFee: service.price == null ? null : Number(service.price),
+      // Sent only once the consent box is ticked (checked above)
+      contractVersion: SERVICE_CONTRACT_VERSION,
     })
       .then((c) => navigate(`/cases/${c.id}`, { state: { pay: true } }))
       .catch((err: unknown) => {
@@ -801,6 +804,15 @@ export default function ReviewRequestPage() {
                       i18nKey="request.consent"
                       components={{
                         b: <strong className="text-accent-text font-semibold no-underline" />,
+                        // An interactive child: clicking it opens the contract without ticking the box
+                        contract: (
+                          <a
+                            href="/contract"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-accent-text focus-visible:outline-accent-text rounded-sm font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+                          />
+                        ),
                       }}
                     />
                   </span>
