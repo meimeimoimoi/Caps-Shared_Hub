@@ -1009,6 +1009,7 @@
     "REVIEW_CASE_ALREADY_OPEN": "This document already has a review in progress. Wait for it to finish or withdraw that request.",
     "CASE_SELF_REVIEW": "You cannot review your own document.",
     "DOCUMENT_NOT_FOUND": "That document version was not found.",
+    "DRAFT_EMPTY": "This draft has no data for an expert to review yet. Fill it in and generate the draft before sending it.",
     "EXPERT_SERVICE_UNAVAILABLE": "The expert is not taking this service right now.",
     "PRICE_CHANGED": "The expert just changed the price. The new price is shown alongside; send again if you agree.",
     "EXPERT_FULL": "The expert has no free slot.",
@@ -1218,6 +1219,8 @@
       "summaryHelp": "If you edit the document, turn on Track Changes in Word, attach the edited file, and summarise the main changes here so the client sees where and why you changed it.",
       "editFields": "Edit the draft",
       "removeField": "Remove this field",
+      "otherFields": "Other fields",
+      "fieldLabels": { "can_cu_phap_ly": "Legal basis", "noi_dung_giai_trinh": "Explanation" },
       "fieldChanged": "Edited",
       "undo": "Undo",
       "cannotVerifyReason": "Why it cannot be verified",
@@ -1268,8 +1271,8 @@
         "edited": "Fields changed",
         "back": "Keep editing"
       },
-      "saveDraft": "Save draft",
-      "draftSaved": "Draft saved. The client sees your revision only after delivery.",
+      "saving": "Saving your edits…",
+      "autoSaved": "Saved automatically at {{time}}. The client sees your revision only after delivery.",
       "decisionLate": "The decision is taking longer than planned. Your share is still held, and you will be told as soon as it is decided.",
       "decision": "Decision"
     },

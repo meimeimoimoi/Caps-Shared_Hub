@@ -160,6 +160,16 @@ export const getDocumentVersions = (documentId: string, signal?: AbortSignal) =>
     })
   ).then((versions) => [...versions].sort((a, b) => b.versionNo - a.versionNo))
 
+/** A version of the caller's own document as a file: a draft filled into its Word template, an uploaded file as stored. */
+export const downloadDocumentVersion = (documentId: string, versionId: string) =>
+  api
+    .get<Blob>(`/api/v1/documents/${documentId}/versions/${versionId}/file`, {
+      // Word, not PDF: the filled template needs no LibreOffice on the server, and the viewer renders .docx
+      params: { format: 'docx' },
+      responseType: 'blob',
+      timeout: 60_000,
+    })
+
 /** Uploads the client's own file as a new document so it can be sent for expert review. */
 export function uploadDocument(
   file: File,

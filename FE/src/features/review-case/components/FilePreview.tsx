@@ -18,17 +18,21 @@ type Shown =
   | { state: 'ready'; kind: Kind; url: string; blob: Blob }
   | { state: 'failed' }
 
-const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+const DOCX =
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 
 // The server detects the type from the bytes (PDF, JPEG, PNG, WebP, .docx only), so no HTML or SVG can reach
 // here; the name's extension is a fallback for the source document, whose type the download does not carry
 const kindOf = (type: string, name: string): Kind => {
   if (type === 'application/pdf' || /\.pdf$/i.test(name)) return 'pdf'
-  if (/^image\/(jpeg|png|webp)$/.test(type) || /\.(jpe?g|png|webp)$/i.test(name)) return 'image'
+  if (
+    /^image\/(jpeg|png|webp)$/.test(type) ||
+    /\.(jpe?g|png|webp)$/i.test(name)
+  )
+    return 'image'
   if (type === DOCX || /\.docx$/i.test(name)) return 'docx'
   return 'other'
 }
-
 
 /**
  * The expert viewing a client's file: blocks the DevTools, save and print shortcuts, and covers the file on
@@ -87,7 +91,8 @@ export function FilePreview({
   const file = files[index]
   const downloadable = canDownload(file)
   const [shown, setShown] = useState<{ key: string; value: Shown }>()
-  const current: Shown = shown?.key === file.key ? shown.value : { state: 'loading' }
+  const current: Shown =
+    shown?.key === file.key ? shown.value : { state: 'loading' }
   const docxBox = useRef<HTMLDivElement>(null)
   const guard = useViewOnlyGuard(!downloadable)
   // Callers build the list each render; only another file should fetch again
@@ -108,7 +113,10 @@ export function FilePreview({
         const kind = kindOf(blob.type || file.contentType || '', file.name)
         setShown({ key: file.key, value: { state: 'ready', kind, url, blob } })
       })
-      .catch(() => !cancelled && setShown({ key: file.key, value: { state: 'failed' } }))
+      .catch(
+        () =>
+          !cancelled && setShown({ key: file.key, value: { state: 'failed' } })
+      )
     return () => {
       cancelled = true
       if (url) URL.revokeObjectURL(url)
@@ -116,22 +124,30 @@ export function FilePreview({
   }, [file.key])
 
   // Word files are laid out as HTML by the same renderer the template pages use
-  const docx = current.state === 'ready' && current.kind === 'docx' ? current.blob : null
+  const docx =
+    current.state === 'ready' && current.kind === 'docx' ? current.blob : null
   useEffect(() => {
     const box = docxBox.current
     if (!docx || !box) return
     let cancelled = false
     import('docx-preview')
-      .then(({ renderAsync }) => renderAsync(docx, box, undefined, { inWrapper: false }))
+      .then(({ renderAsync }) =>
+        renderAsync(docx, box, undefined, { inWrapper: false })
+      )
       .then(() => {
         // The file comes from the other party: keep only web links, never javascript: or file: ones
         if (cancelled) return
         box.querySelectorAll('a').forEach((a) => {
-          if (!/^https?:\/\//i.test(a.getAttribute('href') ?? '')) a.removeAttribute('href')
-          else Object.assign(a, { target: '_blank', rel: 'noopener noreferrer' })
+          if (!/^https?:\/\//i.test(a.getAttribute('href') ?? ''))
+            a.removeAttribute('href')
+          else
+            Object.assign(a, { target: '_blank', rel: 'noopener noreferrer' })
         })
       })
-      .catch(() => !cancelled && setShown({ key: file.key, value: { state: 'failed' } }))
+      .catch(
+        () =>
+          !cancelled && setShown({ key: file.key, value: { state: 'failed' } })
+      )
     return () => {
       cancelled = true
       box.replaceChildren()
@@ -172,7 +188,11 @@ export function FilePreview({
             </>
           )}
           {downloadable && (
-            <button type="button" onClick={() => onDownload(file)} className="btn btn-primary">
+            <button
+              type="button"
+              onClick={() => onDownload(file)}
+              className="btn btn-primary"
+            >
               <Download size={16} aria-hidden="true" />
               {t('live.files.downloadThis')}
             </button>
@@ -191,7 +211,11 @@ export function FilePreview({
               {t(`live.files.guard.${guard.reason}`)}
             </p>
             {guard.reason === 'screenshot' && (
-              <button type="button" onClick={guard.dismiss} className="btn btn-secondary">
+              <button
+                type="button"
+                onClick={guard.dismiss}
+                className="btn btn-secondary"
+              >
                 {t('live.files.guard.resume')}
               </button>
             )}
@@ -223,9 +247,15 @@ export function FilePreview({
             className="max-h-full max-w-full object-contain"
           />
         ) : current.kind === 'docx' ? (
-          <div ref={docxBox} className="bg-paper h-full w-full overflow-auto p-4" />
+          // A document reads as paper in either theme: the rendered Word file inherits no dark colours
+          <div
+            ref={docxBox}
+            className="h-full w-full overflow-auto bg-white p-4 text-black [color-scheme:light] [&_p]:!text-black [&_span]:!text-black [&_input:focus]:!bg-white [&_input:focus]:!text-black"
+          />
         ) : (
-          <p className="text-fg-muted text-sm">{t('live.files.previewUnsupported')}</p>
+          <p className="text-fg-muted text-sm">
+            {t('live.files.previewUnsupported')}
+          </p>
         )}
       </div>
     </Modal>

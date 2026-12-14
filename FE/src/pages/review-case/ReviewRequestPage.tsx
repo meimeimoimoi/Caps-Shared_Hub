@@ -9,6 +9,7 @@ import {
   CircleCheck,
   ChevronDown,
   CreditCard,
+  Eye,
   LoaderCircle,
   CircleAlert,
   FilePlus2,
@@ -32,6 +33,10 @@ import {
 import { usePublicExpert } from '@/features/marketplace/hooks/useMarketplace'
 import { FilePicker, Initials } from '@/features/review-case/components/CaseUi'
 import {
+  FilePreview,
+  type PreviewFile,
+} from '@/features/review-case/components/FilePreview'
+import {
   ACCEPT,
   MAX_BYTES,
 } from '@/features/review-case/components/CaseAttachments'
@@ -41,6 +46,7 @@ import { DEMO_CASES, REVIEWABLE_DRAFTS } from '@/features/review-case/fixtures'
 import {
   createReviewCase,
   deleteDocument,
+  downloadDocumentVersion,
   getBookingTerms,
   getReviewCase,
   getDocumentVersions,
@@ -204,6 +210,7 @@ export default function ReviewRequestPage() {
   const [sendError, setSendError] = useState<string | null>(null)
   const [draftId, setDraftId] = useState<string>(retryId ? versionId ?? '' : '')
   const [documentsOpen, setDocumentsOpen] = useState(false)
+  const [previewing, setPreviewing] = useState<PreviewFile | null>(null)
   // A listed document loads its versions once chosen; the client picks one, the newest is preselected
   const chosenListed = listed.find((d) => d.id === draftId)
   const versions = useQuery({
@@ -465,7 +472,7 @@ export default function ReviewRequestPage() {
                               {shownDocuments.map((d) => {
                                 const doc = listed.find((item) => item.id === d.id)?.doc
                                 return (
-                                <li key={d.id}>
+                                <li key={d.id} className="flex items-center gap-1">
                                   <button
                                     type="button"
                                     aria-pressed={draftId === d.id}
@@ -488,6 +495,33 @@ export default function ReviewRequestPage() {
                                     </span>
                                     {draftId === d.id && <CircleCheck size={18} className="text-accent-text shrink-0" aria-hidden="true" />}
                                   </button>
+                                  {'documentId' in d && (
+                                    <button
+                                      type="button"
+                                      aria-label={t('live.files.preview', { name: d.name })}
+                                      title={t('live.files.preview', { name: d.name })}
+                                      onClick={() =>
+                                        setPreviewing({
+                                          key: d.id,
+                                          // A title may already end in a dot ("03.")
+                                          name: `${d.name.replace(/\.+$/, '')}.docx`,
+                                          // A handed-off or chosen version is shown as is; otherwise the newest one
+                                          load: async () => {
+                                            const version =
+                                              listed.some((l) => l.id === d.id)
+                                                ? (d.id === chosenListed?.id && chosenVersion) ||
+                                                  (await getDocumentVersions(d.documentId))[0]?.id
+                                                : d.id
+                                            if (!version) throw new Error(t('request.noVersion'))
+                                            return downloadDocumentVersion(d.documentId, version)
+                                          },
+                                        })
+                                      }
+                                      className="btn btn-ghost !size-11 shrink-0 !p-0"
+                                    >
+                                      <Eye size={18} aria-hidden="true" />
+                                    </button>
+                                  )}
                                 </li>
                               )})}
                               {shownDocuments.length === 0 && <li className="text-fg-muted px-3 py-4 text-sm">{t('request.myDocs.none')}</li>}
@@ -501,6 +535,24 @@ export default function ReviewRequestPage() {
                             value={chosenVersion ?? ''}
                             options={versions.map((v, i) => ({ value: v.id, label: t('request.myDocs.versionOption', { no: v.versionNo, kind: t(v.versionType === 'EXTERNAL_FILE' ? 'request.myDocs.upload' : v.versionType === 'EXPERT_REVIEWED' ? 'request.myDocs.expertReviewed' : 'request.myDocs.ai'), at: f.at(v.createdAt) }) + (i === 0 ? ` · ${t('request.myDocs.newest')}` : '') }))}
                             onChange={(value) => setPickedVersions((picked) => ({ ...picked, [chosenListed.documentId]: value }))}
+                          />
+                        )}
+                        {previewing && (
+                          <FilePreview
+                            files={[previewing]}
+                            index={0}
+                            onIndex={() => undefined}
+                            // The client's own document: downloadable, so the expert's view-only guard stays off
+                            onDownload={(file) =>
+                              void file.load().then((blob) => {
+                                const link = document.createElement('a')
+                                link.href = URL.createObjectURL(blob)
+                                link.download = file.name
+                                link.click()
+                                URL.revokeObjectURL(link.href)
+                              })
+                            }
+                            onClose={() => setPreviewing(null)}
                           />
                         )}
                         {chosenListed && versions?.length === 0 && <p className="text-danger text-sm" role="alert">{t('request.noVersion')}</p>}
