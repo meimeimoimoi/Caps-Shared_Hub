@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
+import { Modal } from '@/components/ui/feedback/modal'
 import { useFormatters } from '@/hooks/useFormatters'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { FileText, Briefcase, UserRound, ChevronDown } from 'lucide-react'
@@ -14,6 +16,7 @@ import {
   PROFILE_STEP,
   REVIEW_STEP,
   steps,
+  registrationPhase,
 } from '../../features/expert-registration/constants'
 import { ApplicationStatus } from '../../features/expert-registration/components/ApplicationStatus'
 import { WizardFooter } from '../../features/expert-registration/components/WizardFooter'
@@ -25,9 +28,14 @@ import { useRegistrationForm } from '../../features/expert-registration/hooks/us
 import { useApplicationLifecycle } from '../../features/expert-registration/hooks/useApplicationLifecycle'
 import { useExpertApplication } from '../../features/expert-registration/hooks/useExpertApplication'
 import { useQualificationOverview } from '@/features/expert-qualifications/hooks/useQualifications'
+import { getQualification, qualificationKeys } from '@/features/expert-qualifications/api/qualificationsApi'
+import { useExpertContext } from '@/features/expert-context'
 import { criterionOf } from '../../features/expert-registration/api/applicationApi'
 import type { Stage } from '../../features/expert-registration/types'
 import { ApplicationProgressRail } from '../../features/expert-registration/components/ApplicationProgressRail'
+import { RegistrationJourney } from '../../features/expert-registration/components/RegistrationJourney'
+import { Gate1Requests } from '@/features/expert-registration/components/Gate1Status'
+import { CaseDisclosure } from '@/features/review-case/components/CaseDisclosure'
 import { expertPageCls } from './expertPageClass'
 
 /* ── Shared sub-components ── */
@@ -41,7 +49,7 @@ export default function ExpertApplicationPage() {
   const { i18n } = useTranslation()
   const i18nLocale = i18n.language?.startsWith('en') ? 'en-GB' : 'vi-VN'
   useEffect(() => {
-    document.title = `${t('page.title')} | Shared Hub`
+    document.title = `${t('journey.title')} | Shared Hub`
   }, [t])
 
   const motionRef = useRegistrationMotion()
@@ -51,6 +59,7 @@ export default function ExpertApplicationPage() {
     setApplication,
     loading,
     loadFailed,
+    refreshFailed,
     reload,
     refreshing,
   } = useExpertApplication()
@@ -93,6 +102,10 @@ export default function ExpertApplicationPage() {
     profile,
     step,
     submitting,
+    confirmingSubmission,
+    cancelSubmission,
+    confirmSubmission,
+    isUploading,
     files,
     fields,
     activeCriterion,
@@ -115,20 +128,20 @@ export default function ExpertApplicationPage() {
     draftSaved,
     formErrors,
     heading,
+    formRef,
     errorRef,
     update,
     move,
     furthest,
     returnToReview,
     chooseFiles,
-    addCvLink,
-    addEvidenceLink,
     advance,
     clearFormError,
     updateAvatar,
     toggleField,
     removeFile,
     saveDraft,
+    startReapplication,
   } = useRegistrationForm({ application, setApplication })
   // While more information is requested the wizard opens again: details, files and an explanation,
   // then the last step resubmits (same Application)
@@ -139,48 +152,54 @@ export default function ExpertApplicationPage() {
   // Evidence groups the reviewer asked to supplement, with their note; the other groups are locked
   const requested: Record<string, string> | undefined = supplementing
     ? Object.fromEntries(
-        eligibilityIssues.flatMap((i) => {
+        eligibilityIssues.filter((i) => i.result === 'NEED_MORE_INFORMATION').flatMap((i) => {
           const c = criterionOf(i.code)
           return c ? [[c, i.note]] : []
         })
       )
     : undefined
+  const openGate1Supplement = () => {
+    requestSupplement()
+    const profileRequested = eligibilityIssues.some((issue) => issue.result === 'NEED_MORE_INFORMATION' && issue.code === 'EV-06')
+    move(profileRequested ? PROFILE_STEP : DOCUMENTS_STEP)
+    const first = Object.keys(requested ?? {})[0]
+    if (first) setActiveCriterion(first)
+  }
   const wizardBodyRef = useWizardMotion(step, showWizard)
   const visibleNotice =
     [notice, lifecycleNotice].find(Boolean) ?? ''
   // Eligibility only opens the service step: the furthest service qualification decides where the expert is
   const overview = useQualificationOverview()
+  useEffect(() => {
+    if (applicationStage === 'eligible') void overview.refetch()
+  }, [applicationStage, overview.refetch])
+  const nextQualificationId = overview.data?.services.find((service) => service.qualificationId)?.qualificationId
   const serviceStep = (
     [
       ['APPROVED_FOR_SERVICE', 'approved'],
       ['PENDING_FINAL_APPROVAL', 'final'],
       ['COMPETENCY_REVIEW', 'competency'],
       ['NEED_MORE_INFORMATION', 'competency'],
+      ['PREPARING', 'competency'],
+      ['FAIL', 'competency'],
+      ['SUSPENDED', 'competency'],
     ] as const
   )
     .map(([status, step]) => ({ step: step as Stage, service: overview.data?.services.find((s) => s.status === status) }))
     .find((x) => x.service)
   const stage: Stage =
     applicationStage === 'eligible' && serviceStep ? serviceStep.step : applicationStage
+  const approvedContext = useExpertContext({ enabled: stage === 'approved' })
+  const statusQualificationId = applicationStage === 'eligible' &&
+    ['NEED_MORE_INFORMATION', 'PREPARING', 'FAIL', 'SUSPENDED'].includes(serviceStep?.service?.status ?? '')
+    ? serviceStep?.service?.qualificationId ?? null
+    : null
+  const qualification = useQuery({
+    queryKey: qualificationKeys.detail(statusQualificationId ?? ''),
+    queryFn: ({ signal }) => getQualification(statusQualificationId!, signal),
+    enabled: !!statusQualificationId,
+  })
   const terminal = stage === 'ineligible' || stage === 'failed'
-  // No AI screening step yet: submission goes straight to the eligibility review (Gate 1)
-  const timeline = [
-    t('timeline.submission'),
-    t('timeline.eligibility'),
-    t('timeline.competency'),
-    t('timeline.final'),
-  ]
-  const progress = stage === 'approved' ? timeline.length : [
-    'screening',
-    'eligibility',
-    'additional',
-    'ineligible',
-  ].includes(stage)
-    ? 1
-    : ['eligible', 'competency', 'failed', 'returned'].includes(stage)
-      ? 2
-      : 3
-
   // Files held by the whole application against the server's current limit
   const uploadQuota = application
     ? {
@@ -193,7 +212,9 @@ export default function ExpertApplicationPage() {
   const autoSaveStatus =
     autoSave.status === 'idle' ? null : (
     <>
-      {autoSave.status === 'saving'
+      {autoSave.status === 'pending'
+        ? t('wizard.unsaved')
+        : autoSave.status === 'saving'
         ? t('autoSave.saving')
         : autoSave.status === 'saved'
           ? t('autoSave.saved', {
@@ -220,7 +241,7 @@ export default function ExpertApplicationPage() {
   const stepHeading = (
     <div className="expert-wizard-heading">
       <h1 ref={heading} tabIndex={-1} className="expert-wizard-heading-title">
-        {t(steps[step])}
+        {t('journey.title')}
       </h1>
     </div>
   )
@@ -231,10 +252,16 @@ export default function ExpertApplicationPage() {
   return (
     <div
       ref={mergeRefs(motionRef, scrollRevealRef)}
-      className={`expert-application ea-page ${expertPageCls}`}
+      className={`expert-application ea-page ${showWizard ? step === PROFILE_STEP ? 'ea-profile-first' : step === DOCUMENTS_STEP ? 'ea-documents-step' : '' : ''} ${expertPageCls}`}
     >
       {/* ── Content (the Expert Portal layout owns <main>) ── */}
       <div className={`${widthCls} ${submitted ? 'expert-status-main' : ''}`}>
+        {refreshFailed && <p role="alert" className="mb-5 rounded-lg bg-warning-soft p-4 text-sm text-warning">{t('gate1.refreshFailed')}</p>}
+        {!loading && !loadFailed && showWizard && <>
+          <div className="expert-personal-heading registration-page-heading expert-registration-title-row">{stepHeading}<HelpTip className="expert-registration-title-help" label={t('journey.title')}>{t('journey.help')}</HelpTip></div>
+          <RegistrationJourney phase={registrationPhase(application?.status)} attention={supplementing ? 'supplement' : undefined} />
+          {supplementing && application && <CaseDisclosure title={t('gate1.supplement.title')} defaultOpen className="mb-6"><Gate1Requests application={application} /></CaseDisclosure>}
+        </>}
         {loading || loadFailed ? (
           <section className="expert-wizard" aria-busy={loading}>
             {loading ? (
@@ -258,9 +285,26 @@ export default function ExpertApplicationPage() {
           <>
             <div className="expert-status-layout">
               <ApplicationStatus
-                onRefresh={() => { void Promise.allSettled([reload(), overview.refetch()]) }}
-                refreshing={refreshing || overview.isFetching}
+                onRefresh={() => { void Promise.allSettled([reload(), overview.refetch(), ...(statusQualificationId ? [qualification.refetch()] : []), ...(stage === 'approved' ? [approvedContext.refetch()] : [])]) }}
+                refreshing={refreshing || overview.isFetching || qualification.isFetching || approvedContext.isFetching}
                 stage={stage}
+                approvedSetup={stage === 'approved' ? {
+                  serviceCode: serviceStep?.service?.serviceCode ?? '',
+                  context: approvedContext.data,
+                  loading: approvedContext.isPending,
+                  failed: approvedContext.isError,
+                } : undefined}
+                qualificationState={statusQualificationId ? {
+                  id: statusQualificationId,
+                  status: serviceStep!.service!.status!,
+                  canRegister: serviceStep!.service!.canRegister,
+                  reapplyDate: qualification.data?.earliestReapplyAt || serviceStep?.service?.earliestReapplyAt
+                    ? format.timestamp(qualification.data?.earliestReapplyAt ?? serviceStep!.service!.earliestReapplyAt!, 'Asia/Ho_Chi_Minh', { day: '2-digit', month: '2-digit', year: 'numeric' })
+                    : null,
+                  data: qualification.data,
+                  loading: qualification.isPending,
+                  failed: qualification.isError,
+                } : undefined}
                 serviceName={serviceStep?.service?.serviceName}
                 eligibilityIssues={eligibilityIssues}
                 reapplyAt={reapplyAt}
@@ -269,8 +313,14 @@ export default function ExpertApplicationPage() {
                 rounds={application?.rounds}
                 supplement={supplement}
                 terminal={terminal}
-                timeline={timeline}
-                progress={progress}
+                applicationStatus={application?.status}
+                gate1={application ? {
+                  application,
+                  busy: submitting || refreshing,
+                  onReapply: () => void startReapplication(),
+                  qualificationHref: nextQualificationId ? `/expert/qualifications/${encodeURIComponent(nextQualificationId)}` : '/expert/qualifications',
+                  onSupplement: openGate1Supplement,
+                } : undefined}
                 history={history}
                 supplementFormProps={{
                   file: supplementFile,
@@ -283,12 +333,7 @@ export default function ExpertApplicationPage() {
                   onSubmit: submitSupplement,
                 }}
                 // The reviewer asks for evidence: open on the documents step, the details stay one step back
-                onRequestSupplement={() => {
-                  requestSupplement()
-                  move(DOCUMENTS_STEP)
-                  const first = Object.keys(requested ?? {})[0]
-                  if (first) setActiveCriterion(first)
-                }}
+                onRequestSupplement={openGate1Supplement}
               />
               <aside className="expert-status-profile">
                 <div className="expert-status-profile-heading">
@@ -339,7 +384,7 @@ export default function ExpertApplicationPage() {
                 </dl>
 
               </aside>
-              <details className="expert-status-dossier" id="submitted-dossier">
+              <details className="expert-status-dossier expert-pro-review motion-details" id="submitted-dossier">
                 <summary>
                   <span>
                     {t('page.details')}
@@ -363,16 +408,16 @@ export default function ExpertApplicationPage() {
             <section
               className={`expert-wizard ${step === PROFILE_STEP ? 'expert-wizard-personal' : ''}`}
             >
-              <form noValidate onSubmit={advance} onBlurCapture={flushAutoSave}>
+              <form ref={formRef} noValidate onSubmit={advance} onBlurCapture={flushAutoSave}>
+                <fieldset disabled={submitting} className="m-0 min-w-0 border-0 p-0">
                 <div
                   ref={wizardBodyRef}
                   className="expert-wizard-body pt-4 pb-[30px]"
                   key={step}
                 >
-                  {step !== PROFILE_STEP && step !== DOCUMENTS_STEP && stepHeading}
                   {step === PROFILE_STEP && (
                     <ExpertProfileStep
-                      heading={stepHeading}
+                      heading={null}
                       profile={profile}
                       fields={fields}
                       cvFiles={files.CV ?? []}
@@ -388,14 +433,13 @@ export default function ExpertApplicationPage() {
                       onToggleField={toggleField}
                       onCvFilesSelected={(f) => chooseFiles('CV', f)}
                       onRemoveCvFile={(i) => removeFile('CV', i)}
-                      onAddCvLink={addCvLink}
                       onAvatarChange={updateAvatar}
                       onError={setError}
                     />
                   )}
                   {step === DOCUMENTS_STEP && (
                     <SupportingDocuments
-                      heading={stepHeading}
+                      heading={null}
                       declarations={declarations}
                       agreed={agreed}
                       onAgreedChange={toggleAgreed}
@@ -407,7 +451,6 @@ export default function ExpertApplicationPage() {
                       uploadQuota={uploadQuota}
                       onCriterionSelect={setActiveCriterion}
                       onFilesSelected={chooseFiles}
-                      onAddLink={addEvidenceLink}
                       onRemoveFile={removeFile}
                     />
                   )}
@@ -425,8 +468,6 @@ export default function ExpertApplicationPage() {
                       formErrors={formErrors}
                       onAgreedChange={toggleAgreed}
                       onEditStep={move}
-                      onUpdate={update}
-                      onToggleField={toggleField}
                       supplement={
                         supplementing
                           ? {
@@ -444,11 +485,13 @@ export default function ExpertApplicationPage() {
                   supplementing={supplementing}
                   returnToReview={returnToReview}
                   submitting={submitting}
+                  uploading={isUploading}
                   draftSaved={draftSaved}
                   status={autoSaveStatus}
                   onSaveDraft={saveDraft}
                   onBack={() => move(step - 1)}
                 />
+                </fieldset>
               </form>
             </section>
             <ApplicationProgressRail
@@ -460,7 +503,9 @@ export default function ExpertApplicationPage() {
                 application
                   ? [
                       ...application.missingRequirements,
-                      ...(declarations.every((d) => agreed.includes(d.code))
+                      ...(declarations
+                        .filter((d) => d.code === 'PROFESSIONAL_CONDUCT')
+                        .every((d) => agreed.includes(d.code))
                         ? []
                         : ['commitments']),
                     ]
@@ -468,6 +513,29 @@ export default function ExpertApplicationPage() {
               }
             />
           </div>
+        )}
+        {confirmingSubmission && showWizard && (
+          <Modal
+            title={t('wizard.confirmTitle')}
+            onClose={cancelSubmission}
+            size="md"
+            bodyClassName="[&_h2]:font-sans [&_h2]:text-xl"
+            footer={
+              <>
+                <button type="button" className="btn btn-ghost" onClick={cancelSubmission}>
+                  {t('wizard.keepEditing')}
+                </button>
+                <button type="button" className="btn btn-primary" onClick={confirmSubmission}>
+                  {t(supplementing ? 'actions.resubmit' : 'actions.submit')}
+                  <ChevronDown size={16} className="-rotate-90" aria-hidden="true" />
+                </button>
+              </>
+            }
+          >
+            <p className="my-5 text-sm leading-relaxed text-fg-strong">
+              {t('wizard.confirmBody')}
+            </p>
+          </Modal>
         )}
         {(error || lifecycleError) && (
           <p
@@ -479,7 +547,7 @@ export default function ExpertApplicationPage() {
             {error || lifecycleError}
           </p>
         )}
-        {visibleNotice && (
+        {visibleNotice && !(application?.submittedAt && visibleNotice === t('wizard.submitted')) && (
           <p
             className="text-ex-notice-text bg-ex-notice-bg animate-expert-fade-in col-span-full !mt-5 rounded-[5px] p-[15px] motion-reduce:animate-none"
             role="status"

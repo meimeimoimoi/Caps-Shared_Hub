@@ -267,11 +267,11 @@ export default function KnowledgeSourcesPage() {
                 xem tiến trình và văn bản đã thu thập.
               </HelpTip>
             </div>
-            <ListToolbar className="paper [&_.list-filter-trigger]:bg-sunken! [&_.list-filter-trigger]:focus-visible:ring-fg-muted/20 mt-4 p-3 shadow-none sm:p-4 [&_.list-filter-trigger]:rounded-lg [&_.list-filter-trigger]:border-0! [&_.list-filter-trigger]:shadow-none! [&_.list-filter-trigger]:focus-visible:ring-2">
+            <ListToolbar className="mt-4">
               <ListSearchInput
                 label="Tìm lượt thu thập"
                 className="min-w-0 basis-full sm:flex-1 sm:basis-64"
-                inputClassName="bg-sunken! border-0! rounded-lg! shadow-none! focus-visible:ring-2! focus-visible:ring-fg-muted/20!"
+
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Tìm theo thời điểm, người chạy hoặc thông báo"

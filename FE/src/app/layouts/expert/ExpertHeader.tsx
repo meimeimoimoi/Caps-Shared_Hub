@@ -9,8 +9,8 @@ import { useTranslation } from 'react-i18next'
 
 // Same labels as the sidebar, so the header names the page the way the menu does
 const pageKeys = {
-  application: 'tabs.application',
-  qualifications: 'tabs.qualifications',
+  application: 'expertRegistration',
+  qualifications: 'expertRegistration',
   overview: 'overview',
   queue: 'workQueue',
   active: 'activeCases',
@@ -53,7 +53,7 @@ export function ExpertHeader({
       onMarkAllNotificationsRead={bell.onMarkAllRead}
       onOpenNavigation={openNavigation}
       navigationButtonClassName="min-[960px]:hidden"
-      searchLinks={Object.entries(pageKeys).map(([path, key]) => ({
+      searchLinks={Object.entries(pageKeys).filter(([path]) => path !== 'qualifications').map(([path, key]) => ({
         label: t(`navigation:${key}`),
         to: `/expert/${path}${scenarioSearch}`,
       }))}

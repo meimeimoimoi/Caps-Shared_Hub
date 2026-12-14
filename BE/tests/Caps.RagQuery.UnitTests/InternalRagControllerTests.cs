@@ -78,5 +78,15 @@ public sealed class InternalRagControllerTests
                 new RagQueryResponse("IN_SCOPE", "ANSWERED", null, null, "OK", [])
             );
         }
+
+        public async IAsyncEnumerable<RagStreamEventDto> QueryStreamAsync(
+            RagQueryRequest request,
+            [System.Runtime.CompilerServices.EnumeratorCancellation]
+                CancellationToken cancellationToken = default
+        )
+        {
+            var result = await QueryAsync(request, cancellationToken);
+            yield return new RagStreamEventDto("result", Result: result);
+        }
     }
 }

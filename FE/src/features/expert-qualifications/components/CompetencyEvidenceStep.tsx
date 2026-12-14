@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, CircleAlert, FileText, Link2, LockKeyhole, Trash2, Save, Loader2 } from 'lucide-react'
 import { Modal } from '@/components/ui/feedback/modal'
 import { Button } from '@/components/ui/actions/button'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { FileUploader } from '@/features/expert-registration/components/FileUploader'
-import { COMPETENCY_CODES } from '@/features/expert-vetting/constants'
+import { COMPETENCY_CODES } from '../constants'
 import type { Qualification, QualificationFile } from '../types'
 
 type CompetencyCode = (typeof COMPETENCY_CODES)[number]
@@ -31,6 +31,7 @@ export function CompetencyEvidenceStep({
   submit,
   onOpen,
   onError,
+  onReadinessChange,
 }: {
   data: Qualification
   onCompetencySelected?: () => void
@@ -42,6 +43,7 @@ export function CompetencyEvidenceStep({
   submit?: Mutation<void>
   onOpen: (file: QualificationFile) => void
   onError: (error: unknown) => void
+  onReadinessChange?: (state: { dirty: boolean; pending: boolean }) => void
 }) {
   const { t } = useTranslation('expert')
   // More information requested: only the competencies the reviewer did not pass are open, with their note.
@@ -58,6 +60,10 @@ export function CompetencyEvidenceStep({
         | undefined) ?? 'C1'
   )
   const [confirming, setConfirming] = useState(false)
+  const operationLock = useRef(false)
+  const [operating, setOperating] = useState(false)
+  const [pendingFiles, setPendingFiles] = useState<{ name: string; size: number; id: string; canRemove: boolean; uploading: boolean }[]>([])
+  const [localError, setLocalError] = useState('')
   const [savedCodes, setSavedCodes] = useState<Partial<Record<CompetencyCode, boolean>>>({})
   const [drafts, setDrafts] = useState<Partial<Record<CompetencyCode, string>>>({})
   const name = (c: string) => t(`qualifications.competencies.${c as CompetencyCode}`)
@@ -70,7 +76,7 @@ export function CompetencyEvidenceStep({
     data.submitted.filter((s) => s.evidenceIds.includes(evidenceId)).map((s) => s.code)
   const covered = COMPETENCY_CODES.filter((c) => tiedTo(c).length > 0).length
   const busy =
-    upload.isPending || tie.isPending || describe.isPending || remove.isPending || !!submit?.isPending
+    operating || pendingFiles.length > 0 || upload.isPending || tie.isPending || describe.isPending || remove.isPending || !!submit?.isPending
   const files = data.evidence.filter((e) => tiedTo(code).includes(e.id))
   const reusable = fromApplication.filter((e) => !tiedTo(code).includes(e.id))
   const others = own.filter((e) => !tiedTo(code).includes(e.id))
@@ -79,15 +85,38 @@ export function CompetencyEvidenceStep({
   const dirtyCodes = COMPETENCY_CODES.filter((c) => drafts[c] !== undefined && drafts[c] !== (data.submitted.find((entry) => entry.code === c)?.description ?? ''))
   const readyToSubmit = data.canSubmit && dirtyCodes.length === 0
   const submitReason = dirtyCodes.length ? 'unsaved' : data.newEvidenceRequiredFor.length ? 'newEvidence' : !data.canSubmit ? 'missing' : 'ready'
+  const requestKey = requested ? [...requested.keys()].join(',') : ''
+  useEffect(() => {
+    if (!requestKey) return
+    setCode((current) => requestKey.split(',').includes(current) ? current : requestKey.split(',')[0] as CompetencyCode)
+  }, [data.id, data.status, requestKey])
+  useEffect(() => {
+    onReadinessChange?.({ dirty: dirtyCodes.length > 0, pending: busy })
+  }, [dirtyCodes.length, busy, onReadinessChange])
+  useEffect(() => {
+    if (!dirtyCodes.length && !busy) return
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirtyCodes.length, busy])
   // Resolves true on success; a failure is reported through onError
-  const run = <T,>(m: Mutation<T>, input: T) =>
-    m.mutateAsync(input).then(
-      () => true,
-      (e: unknown) => {
-        onError(e)
-        return false
-      }
-    )
+  const run = async <T,>(m: Mutation<T>, input: T) => {
+    if (operationLock.current) return false
+    operationLock.current = true
+    setOperating(true)
+    setLocalError('')
+    try {
+      await m.mutateAsync(input)
+      return true
+    } catch (error) {
+      setLocalError(t('gate2Ux.actionFailed'))
+      onError(error)
+      return false
+    } finally {
+      operationLock.current = false
+      setOperating(false)
+    }
+  }
 
   const toggle = (file: QualificationFile, c: string, on: boolean) => {
     const current = competenciesOf(file.id)
@@ -131,10 +160,11 @@ export function CompetencyEvidenceStep({
 
   return (
     <section className="mt-6 overflow-hidden rounded-xl border border-border-subtle bg-paper">
-      <div className="flex items-center gap-1.5 border-b border-[var(--ep-border)] px-5 py-4">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--ep-border)] px-5 py-4">
         <h2 className="font-semibold text-[var(--ep-ink)]">{t('qualifications.evidence.title')}</h2>
         <HelpTip label={t('qualifications.evidence.title')}>{t('qualifications.evidence.help')} {t('qualifications.evidence.mask')}</HelpTip>
       </div>
+      {localError && <p role="alert" className="mx-5 mt-4 rounded-lg bg-danger-soft p-3 text-sm text-danger">{localError}</p>}
       {data.newEvidenceRequiredFor.length > 0 && (
         <p role="alert" className="mx-5 mt-3 flex items-start gap-2 rounded-lg bg-[var(--ep-danger-bg)] p-3 text-sm text-[var(--ep-danger)]">
           <CircleAlert size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
@@ -148,7 +178,7 @@ export function CompetencyEvidenceStep({
         <div className="border-b border-[var(--ep-border)] lg:border-r lg:border-b-0">
           <nav id="qualification-competencies" tabIndex={-1} className="scroll-mt-24 p-4 outline-none" aria-label={t('qualifications.evidence.competencies')}>
             <h3 className="px-3.5 pt-1 pb-4 text-left font-semibold">{t('qualificationFlow.steps.choose')}</h3>
-            <ul className="flex flex-col gap-2">
+            <ul role="tablist" aria-label={t('qualifications.evidence.competencies')} className="flex flex-col gap-2">
               {COMPETENCY_CODES.map((c) => {
                 const count = tiedTo(c).length
                 const active = c === code
@@ -157,22 +187,35 @@ export function CompetencyEvidenceStep({
                   <li key={c}>
                     <button
                       type="button"
-                      aria-current={active ? 'step' : undefined}
+                      role="tab"
+                      id={`competency-tab-${c}`}
+                      aria-controls="qualification-evidence-editor"
+                      aria-selected={active}
+                      tabIndex={active ? 0 : -1}
                       aria-label={`${name(c)} · ${t('qualifications.evidence.fileCount', { count })}`}
                       disabled={busy}
                       onClick={() => { setCode(c); onCompetencySelected?.() }}
-                      className={`flex min-h-[76px] w-full items-center gap-2.5 rounded-lg px-3.5 py-3 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${active ? 'bg-accent font-semibold text-on-accent' : 'bg-sunken/70 text-fg-strong hover:bg-sunken'}`}
+                      onKeyDown={(event) => {
+                        const index = COMPETENCY_CODES.indexOf(c)
+                        const next = event.key === 'Home' ? 0 : event.key === 'End' ? 4 : ['ArrowDown', 'ArrowRight'].includes(event.key) ? (index + 1) % 5 : ['ArrowUp', 'ArrowLeft'].includes(event.key) ? (index + 4) % 5 : null
+                        if (next === null || busy) return
+                        event.preventDefault()
+                        const target = COMPETENCY_CODES[next]!
+                        setCode(target)
+                        document.getElementById(`competency-tab-${target}`)?.focus()
+                      }}
+                      className={`flex min-h-[76px] w-full items-center gap-2.5 rounded-lg px-3.5 py-3 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg-muted ${active ? 'bg-accent-soft font-semibold text-accent-text' : 'bg-sunken/70 text-fg-strong hover:bg-sunken'}`}
                     >
                       {isLocked(c) ? (
                         <LockKeyhole size={16} aria-hidden="true" className="shrink-0" />
                       ) : requested ? (
                         <CircleAlert size={16} aria-hidden="true" className="shrink-0 text-[var(--ep-warning)]" />
                       ) : count > 0 ? (
-                        <Check size={16} aria-hidden="true" className={`shrink-0 ${active ? 'text-on-accent' : 'text-accent-text'}`} />
+                        <Check size={16} aria-hidden="true" className={`shrink-0 text-accent-text`} />
                       ) : required ? (
                         <CircleAlert size={16} aria-hidden="true" className="shrink-0 text-[var(--ep-danger)]" />
                       ) : null}
-                      <span className="order-first min-w-0 flex-1 leading-relaxed">{name(c)}</span>
+                      <span className="order-first min-w-0 flex-1 leading-relaxed"><span className="mr-2 inline-block text-xs font-semibold text-accent-text">{c}</span>{name(c)}<span className="mt-1 block text-xs font-normal">{required ? t('gate2Ux.newRequired') : requested?.has(c) ? t('gate2Ux.requested') : t('qualifications.evidence.fileCount', { count })}</span></span>
                     </button>
                   </li>
                 )
@@ -181,7 +224,7 @@ export function CompetencyEvidenceStep({
           </nav>
         </div>
 
-        <div id="qualification-evidence-editor" tabIndex={-1} className="scroll-mt-24 space-y-5 p-5 outline-none">
+        <div id="qualification-evidence-editor" role="tabpanel" aria-labelledby={`competency-tab-${code}`} tabIndex={-1} className="scroll-mt-24 space-y-5 p-5 outline-none">
           <div className="flex items-center gap-1.5">
             <h3 className="font-semibold text-[var(--ep-ink)]">{name(code)}</h3>
             <HelpTip label={name(code)}>
@@ -195,7 +238,7 @@ export function CompetencyEvidenceStep({
           </div>
 
           {requested?.has(code) && (
-            <p role="note" className="rounded-lg border border-[var(--ep-warning)] p-3 text-sm text-[var(--ep-ink)]">
+            <p role="note" className="rounded-lg bg-accent-soft p-3 text-sm text-fg-strong">
               {t('qualifications.evidence.supplementNote', { note: requested.get(code) })}
             </p>
           )}
@@ -205,16 +248,29 @@ export function CompetencyEvidenceStep({
           {data.canUpload && !isLocked(code) && (
             <FileUploader
               id={`competency-${code}`}
+              centered
               categoryLabel={name(code)}
-              files={[]}
+              files={pendingFiles}
               quota={{ used: own.length, max: data.maxFiles }}
               disabled={busy}
               keepVisibleWhenDisabled
               onFilesSelected={(list) => {
+                if (busy || operationLock.current) return
                 const selectedCode = code
+                const selected = Array.from(list ?? [])
+                if (selected.some((file) => !/\.(pdf|jpe?g|png)$/i.test(file.name) || file.size > 10 * 1024 * 1024)) {
+                  setLocalError(t('gate2Ux.invalidFile'))
+                  return
+                }
+                setPendingFiles(selected.map((file) => ({ name: file.name, size: file.size, id: '', canRemove: false, uploading: true })))
                 void (async () => {
-                  for (const file of Array.from(list ?? [])) {
-                    if (!await run(upload, { file, competencies: [selectedCode] })) break
+                  try {
+                    for (const file of selected) {
+                      if (!await run(upload, { file, competencies: [selectedCode] })) break
+                      setPendingFiles((current) => current.slice(1))
+                    }
+                  } finally {
+                    setPendingFiles([])
                   }
                 })()
               }}
@@ -235,7 +291,7 @@ export function CompetencyEvidenceStep({
             )}
             </div>
             {others.length > 0 && (
-              <details className="mt-3 text-sm">
+              <details className="motion-details mt-3 text-sm">
                 <summary className="cursor-pointer text-[var(--ep-accent-text)]">
                   {t('qualifications.evidence.others', { count: others.length })}
                 </summary>
@@ -243,7 +299,7 @@ export function CompetencyEvidenceStep({
               </details>
             )}
             {reusable.length > 0 && (
-              <details className="mt-3 text-sm">
+              <details className="motion-details mt-3 text-sm">
                 <summary className="cursor-pointer text-[var(--ep-accent-text)]">
                   {t('qualifications.evidence.fromApplication', { count: reusable.length })}
                 </summary>
@@ -319,11 +375,12 @@ export function CompetencyEvidenceStep({
         preventClose={busy}
         size="md"
         bodyClassName="[&_h2]:font-sans [&_h2]:text-xl"
-        footer={<button type="button" disabled={busy || !readyToSubmit} aria-busy={submit.isPending} onClick={() => void run(submit, undefined).then(() => setConfirming(false))} className="btn btn-primary min-w-56 max-sm:w-full">
+        footer={<button type="button" disabled={busy || !readyToSubmit} aria-busy={submit.isPending} onClick={() => void run(submit, undefined).then((saved) => { if (saved) setConfirming(false) })} className="btn btn-primary min-w-56 max-sm:w-full">
           {submit.isPending ? <Loader2 size={16} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <Check size={16} aria-hidden="true" />}
           {t(submit.isPending ? 'qualificationFlow.sending' : 'qualificationFlow.confirmSend')}
         </button>}
       >
+        {localError && <p role="alert" className="rounded-lg bg-danger-soft p-3 text-sm text-danger">{localError}</p>}
         <dl className="mt-5 divide-y divide-border-subtle text-sm">
           <div className="flex items-center justify-between gap-4 py-3"><dt className="flex items-center gap-2 text-fg-muted"><FileText size={16} aria-hidden="true" />{t('qualificationFlow.evidenceCount')}</dt><dd className="font-semibold text-fg-strong tabular-nums">{new Set(data.submitted.flatMap((entry) => entry.evidenceIds)).size}</dd></div>
           <div className="flex items-center justify-between gap-4 py-3"><dt className="flex items-center gap-2 text-fg-muted"><Check size={16} aria-hidden="true" />{t('qualifications.evidence.competencies')}</dt><dd className="font-semibold text-fg-strong tabular-nums">{covered}/{COMPETENCY_CODES.length}</dd></div>

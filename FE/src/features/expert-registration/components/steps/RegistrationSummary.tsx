@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
+import { ExpertiseSelect } from '../ExpertiseSelect'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { applicationApi, evidenceCode } from '../../api/applicationApi'
 import { formatVietnamPhone } from '@/lib/validation/vietnamPhone'
@@ -9,7 +10,6 @@ import {
   CircleCheck,
   FileText,
   FileImage,
-  ExternalLink,
   PencilLine,
 } from 'lucide-react'
 import type { EvidenceFile, Profile } from '../../types'
@@ -19,8 +19,6 @@ import {
   criterionKey,
   DECLARED_CRITERIA,
   expertiseKey,
-  expertiseOptions,
-  requiredExpertise,
 } from '../../constants'
 import { DOCUMENTS_STEP, PROFILE_STEP } from '../../constants'
 
@@ -85,7 +83,7 @@ export function RegistrationSummary({
       .map((c): [string, EvidenceFile[]] => [c, files[c] ?? []])
       .filter(
         ([c, list]) =>
-          list.length > 0 || !DECLARED_CRITERIA.includes(evidenceCode(c))
+          list.length > 0 || (!DECLARED_CRITERIA.includes(evidenceCode(c)) && !isOptional(c))
       ),
     ...Object.entries(files).filter(
       ([c, list]) => !order.includes(c) && list.length > 0
@@ -184,9 +182,9 @@ export function RegistrationSummary({
   return (
     <div className="expert-registration-summary">
       {/* ── Personal Information ── */}
-      <section className="expert-pro-section">
+      <section className="expert-pro-section expert-summary-personal">
         <div className="expert-pro-section-header">
-          <h3 className="expert-pro-section-title">{t('personal.heading')}</h3>
+          <h3 className="expert-pro-section-title !font-sans">{t('personal.heading')}</h3>
           {editButton(PROFILE_STEP, t('personal.heading'), 'personal')}
         </div>
 
@@ -209,7 +207,7 @@ export function RegistrationSummary({
               ['fields.location', profile.location, 'location'],
               ['fields.introduction', profile.bio, 'bio'],
             ] as [string, string, (keyof Profile)?][]
-          ).map(([k, v, key]) => (
+          ).filter(([, value, key]) => !key || key === 'name' || key === 'phone' || editing === 'personal' || !!value).map(([k, v, key]) => (
             <div key={k} className="expert-review-detail">
               <dt className="expert-review-label">
                 {t(
@@ -245,9 +243,9 @@ export function RegistrationSummary({
       {/* ── Right Column ── */}
       <div className="expert-review-secondary">
         {/* Professional Experience */}
-        <section className="expert-pro-section">
+        <section className="expert-pro-section expert-summary-experience">
           <div className="expert-pro-section-header">
-            <h3 className="expert-pro-section-title">
+            <h3 className="expert-pro-section-title !font-sans">
               {t('experience.heading')}
             </h3>
             {editButton(PROFILE_STEP, t('experience.heading'), 'experience')}
@@ -274,20 +272,7 @@ export function RegistrationSummary({
               </dt>
               <dd className="text-ex-ink m-0 text-[14.5px] font-medium">
                 {editing === 'experience' ? (
-                  <span className="flex flex-wrap gap-x-4 gap-y-2">
-                    {expertiseOptions.map((option) => (
-                      <label key={option} className="flex cursor-pointer items-center gap-1.5 text-[13.5px]">
-                        <input
-                          type="checkbox"
-                          className="expert-custom-checkbox"
-                          checked={fields.includes(option)}
-                          disabled={option === requiredExpertise}
-                          onChange={() => onToggleField!(option)}
-                        />
-                        {t(expertiseKey(option)!)}
-                      </label>
-                    ))}
-                  </span>
+                  <ExpertiseSelect id="review-expertise" value={fields} onToggle={onToggleField!} />
                 ) : fields.length > 0 ? (
                   <span className="expert-review-tags">
                     {fields.map((field) => (
@@ -303,7 +288,7 @@ export function RegistrationSummary({
                 )}
               </dd>
             </div>
-            <div className="expert-review-detail">
+            {(profile.highlights || editing === 'experience') && <div className="expert-review-detail">
               <dt className="expert-review-label">
                 {t('experience.highlights')}
               </dt>
@@ -316,23 +301,22 @@ export function RegistrationSummary({
                       </span>
                     )}
               </dd>
-            </div>
+            </div>}
           </dl>
         </section>
 
         {/* Supporting Documents */}
-        <section className="expert-pro-section">
+        <section className="expert-pro-section expert-summary-documents">
           <div className="expert-pro-section-header">
-            <h3 className="expert-pro-section-title">
-              {t('documents.heading')}
+            <h3 className="expert-pro-section-title !font-sans">
+              {t('review.documentsTitle')}
             </h3>
             <HelpTip label={t('helpFor', { label: t('documents.heading') })}>
               {t('documents.countNote')}
             </HelpTip>
-            {editButton(DOCUMENTS_STEP, t('documents.heading'))}
           </div>
 
-          {/* Every group in a fixed order, empty ones included, so gaps are visible before submitting */}
+          {/* Keep required gaps visible and omit empty optional groups. */}
           <div className="expert-doc-list">
             {documentGroups.map(([category, list]) => (
               <section
@@ -351,6 +335,7 @@ export function RegistrationSummary({
                             : 'documents.none'
                         )}
                   </span>
+                  {editButton(category === 'CV' ? PROFILE_STEP : DOCUMENTS_STEP, groupLabel(category))}
                 </header>
                 {list.length > 0 && (
                   <ul>
@@ -375,13 +360,22 @@ export function RegistrationSummary({
                             )}
                           </span>
                           <span className="expert-doc-info">
-                            <span className="expert-doc-name" title={file.name}>
+                            <button
+                              type="button"
+                              className="expert-doc-name expert-doc-preview"
+                              title={file.name}
+                              disabled={!file.id || file.uploading || openingId !== null}
+                              aria-label={t('files.openNamed', { name: file.name })}
+                              aria-busy={openingId === file.id}
+                              onClick={() => void openFile(file)}
+                            >
                               {file.name}
-                            </span>
+                              {openingId === file.id && <span className="expert-doc-meta">{t('files.opening')}</span>}
+                            </button>
                             <span className="expert-doc-meta">
                               {file.sourceUrl
                                 ? t('links.saved')
-                                : t('files.meta', { extension, size })}
+                                : `${extension} · ${size}`}
                             </span>
                             {fileError?.id === file.id && (
                               <span role="alert" className="expert-doc-error">
@@ -389,22 +383,6 @@ export function RegistrationSummary({
                               </span>
                             )}
                           </span>
-                          <button
-                            type="button"
-                            className="expert-doc-open"
-                            disabled={
-                              !file.id || file.uploading || openingId !== null
-                            }
-                            aria-label={t('files.openNamed', {
-                              name: file.name,
-                            })}
-                            onClick={() => void openFile(file)}
-                          >
-                            <ExternalLink size={14} aria-hidden="true" />
-                            {openingId === file.id
-                              ? t('files.opening')
-                              : t('files.view')}
-                          </button>
                         </li>
                       )
                     })}
@@ -414,7 +392,7 @@ export function RegistrationSummary({
             ))}
             {conductAgreed !== undefined && (
               <section
-                className="expert-doc-group"
+                className="expert-doc-group expert-doc-consent"
                 aria-label={t('commitment.sectionTitle')}
               >
                 <header className="expert-doc-group-head">
@@ -432,6 +410,7 @@ export function RegistrationSummary({
                         : 'commitment.pending'
                     )}
                   </span>
+                  {editButton(DOCUMENTS_STEP, t('commitment.sectionTitle'))}
                 </header>
               </section>
             )}

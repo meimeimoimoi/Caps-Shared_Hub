@@ -34,9 +34,11 @@ export function CriterionDeclarations({ declarations }: { declarations: Criterio
 
 /** Files and links the applicant attached to this criterion */
 export function CriterionEvidence({
+  directOpen = false,
   documents,
   onShowDocument,
 }: {
+  directOpen?: boolean
   documents: ApplicationDocument[]
   onShowDocument: (key: string) => void
 }) {
@@ -44,7 +46,7 @@ export function CriterionEvidence({
   return (
     <section aria-labelledby="criterion-evidence" className="mb-5">
       <h4 id="criterion-evidence" className="text-text-strong mb-2 text-sm font-medium">{t('detail.documents.forCriterion')}</h4>
-      <EvidenceList documents={documents} onOpen={(d) => onShowDocument(documentKey(d))} showGroup={false} emptyText={t('detail.documents.noneForCriterion')} />
+      <EvidenceList directOpen={directOpen} documents={documents} onOpen={(d) => onShowDocument(documentKey(d))} showGroup={false} emptyText={t('detail.documents.noneForCriterion')} />
     </section>
   )
 }

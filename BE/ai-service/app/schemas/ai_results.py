@@ -13,6 +13,7 @@ class ScopeAnalysis(BaseModel):
     # Set by deterministic guardrails when a specific out-of-scope message applies.
     out_of_scope_msg: str | None = None
     canonical_query: str | None = None
+    used_default_period: bool = False
 
     @model_validator(mode="after")
     def validate_period(self):

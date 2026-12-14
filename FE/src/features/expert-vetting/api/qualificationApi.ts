@@ -177,6 +177,9 @@ function toDetail(q: ReviewQualification): QualificationDetail {
         h.toStatus === 'APPROVED_FOR_SERVICE' ||
         h.toStatus === 'SUSPENDED'
       return {
+        statusCode: h.toStatus,
+        statusGate: 'GATE_2' as const,
+        statusNote: h.note,
         at: h.at,
         actor: h.bySystem ? SYSTEM_ACTOR : h.byApplicant ? name : byAdmin ? i18n.t('experts.actor.admin', { ns: 'admin' }) : '',
         text: h.note ? `${label}: ${h.note}` : `${label}.`,

@@ -72,7 +72,7 @@ class RetrieverCanonicalQueryTests(unittest.TestCase):
             patch("app.modules.rag.retriever.needs_rate_clauses", return_value=False),
             patch("app.modules.rag.retriever.fetch_reduction_clauses", return_value=[]),
             patch("app.modules.rag.retriever.select_prompt_chunks", side_effect=lambda q, r, e, scorer=None: (captured.setdefault("select", q), r)[1]),
-            patch("app.modules.rag.retriever.ensure_applicable_rate_clause", side_effect=lambda q, s, h: s),
+            patch("app.modules.rag.retriever.ensure_applicable_rate_clause", side_effect=lambda q, s, h, **kwargs: s),
         ):
             original = "Công ty chi tiền mặt mua đồng phục cho mỗi nhân viên 6 triệu/năm thì có được trừ hết không?"
             TemporalRetriever.retrieve_for_chat(
@@ -105,7 +105,7 @@ class RetrieverCanonicalQueryTests(unittest.TestCase):
                     patch("app.modules.rag.retriever.needs_rate_clauses", return_value=False),
                     patch("app.modules.rag.retriever.fetch_reduction_clauses", return_value=[]),
                     patch("app.modules.rag.retriever.select_prompt_chunks", side_effect=lambda q, r, e, scorer=None: (captured.setdefault("select", q), r)[1]),
-                    patch("app.modules.rag.retriever.ensure_applicable_rate_clause", side_effect=lambda q, s, h: s),
+                    patch("app.modules.rag.retriever.ensure_applicable_rate_clause", side_effect=lambda q, s, h, **kwargs: s),
                 ):
                     TemporalRetriever.retrieve_for_chat(
                         raw_question,

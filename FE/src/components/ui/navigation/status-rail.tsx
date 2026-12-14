@@ -1,13 +1,16 @@
+import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-/* SHFT §9 · Status Rail lớn (header hồ sơ) hoặc gọn (header công cụ) */
+/* Shared progress rail for case headers and compact tool headers. */
 export interface StatusRailProps {
   steps: readonly string[]
-  current: number // > steps.length - 1 = đã xong hết
+  current: number // Values beyond the last index mark every step complete.
   size?: 'lg' | 'sm'
   label?: string
+  renderLabel?: (label: string, index: number) => ReactNode
+  numbered?: boolean
   pulseCurrent?: boolean
   /** The flow ended at `current` without finishing: that step shows a stop mark, not progress */
   stopped?: boolean
@@ -20,6 +23,8 @@ export function StatusRail({
   label,
   pulseCurrent = false,
   stopped = false,
+  renderLabel,
+  numbered = false,
 }: StatusRailProps) {
   const { t } = useTranslation('common')
   return (
@@ -43,6 +48,7 @@ export function StatusRail({
             aria-hidden="true"
             className={cn(
               'rail-dot relative',
+              numbered && 'rail-dot-numbered',
               i < current && 'rail-dot-done',
               i === current &&
                 (stopped
@@ -50,10 +56,10 @@ export function StatusRail({
                   : 'rail-dot-current')
             )}
           >
-            {stopped && i === current && (
+            {stopped && i === current ? (
               <X size={10} strokeWidth={3} aria-hidden="true" />
-            )}
-            {pulseCurrent && i === current && (
+            ) : numbered ? i + 1 : null}
+            {pulseCurrent && !numbered && !stopped && i === current && (
               <span className="border-accent absolute -inset-2 rounded-full border-2 motion-safe:animate-[ping_2s_cubic-bezier(0,0,0.2,1)_infinite] motion-reduce:hidden" />
             )}
           </span>
@@ -64,7 +70,7 @@ export function StatusRail({
               i === current ? 'text-fg-strong font-semibold' : 'text-fg-muted'
             )}
           >
-            {label}
+            {renderLabel ? renderLabel(label, i) : label}
           </span>
         </li>
       ))}

@@ -92,6 +92,19 @@
       "compare": "Đang đối chiếu các điều khoản…",
       "write": "Đang soạn câu trả lời kèm trích dẫn…",
       "slow": "Câu hỏi này cần thêm thời gian, vui lòng chờ thêm…"
+    },
+    "liveStages": {
+      "query_rewrite": "Đang tổng hợp ngữ cảnh cuộc trò chuyện…",
+      "scope_routing": "Đang xác định phạm vi và kỳ tính thuế…",
+      "retrieval": "Đang tra cứu văn bản pháp luật liên quan…",
+      "generation": "Đang kiểm chứng căn cứ và soạn câu trả lời…"
+    },
+    "suggestedActionsLabel": "Hành động gợi ý",
+    "suggestedActions": {
+      "TRANSFER_TO_DRAFT": "Chuyển sang soạn thảo",
+      "PROVIDE_TAX_PERIOD": "Chọn kỳ tính thuế",
+      "CONTACT_EXPERT": "Liên hệ Chuyên gia tư vấn",
+      "CONFIGURE_TAX_PROFILE": "Cài đặt hồ sơ thuế mặc định"
     }
   },
   "composer": {
@@ -99,14 +112,55 @@
     "placeholder": "Ví dụ: Chi phí khấu hao ô tô 4 chỗ được trừ tối đa bao nhiêu?",
     "hint": "Enter để gửi · Shift + Enter để xuống dòng",
     "send": "Gửi câu hỏi",
-    "sending": "Đang gửi…"
+    "sending": "Đang gửi…",
+    "attachments": {
+      "add": "Đính kèm tài liệu (PDF, DOCX, PNG, JPG)",
+      "listLabel": "Tài liệu đính kèm",
+      "remove": "Xóa tệp {{fileName}}",
+      "tooMany": "Tối đa {{max}} tài liệu đính kèm cho mỗi lượt hỏi.",
+      "unsupportedType": "Tệp “{{fileName}}” không đúng định dạng hỗ trợ (PDF, DOCX, PNG, JPG).",
+      "emptyFile": "Tệp “{{fileName}}” đang rỗng.",
+      "fileTooLarge": "Tệp “{{fileName}}” vượt quá giới hạn {{maxMb}} MB.",
+      "totalTooLarge": "Tổng dung lượng tài liệu đính kèm vượt quá {{maxMb}} MB.",
+      "readFailed": "Không thể đọc tệp đính kèm. Vui lòng thử lại."
+    }
   },
   "errors": {
     "sendFailed": "Không nhận được câu trả lời. Câu hỏi của bạn vẫn còn trong ô nhập, hãy thử gửi lại.",
     "insufficientCredits": "Số dư điểm trong ví không đủ cho lượt hỏi AI này. Vui lòng nạp thêm điểm để tiếp tục.",
     "transferFailed": "Không thể chuyển nội dung tra cứu sang soạn thảo lúc này.",
     "deleteFailed": "Không xóa được cuộc tra cứu. Vui lòng thử lại.",
-    "deleteAllFailed": "Không xóa được lịch sử tra cứu. Vui lòng thử lại."
+    "deleteAllFailed": "Không xóa được lịch sử tra cứu. Vui lòng thử lại.",
+    "profileSaveFailed": "Không lưu được ngữ cảnh doanh nghiệp. Vui lòng thử lại."
+  },
+  "taxProfile": {
+    "helpLabel": "Ngữ cảnh doanh nghiệp mặc định",
+    "helpBody": "Kỳ tính thuế và quy mô doanh thu mặc định sẽ tự động áp dụng cho mọi cuộc hội thoại mới để giảm câu hỏi làm rõ. Bạn vẫn có thể ghi đè nhanh kỳ thuế cho riêng từng câu hỏi. Thiết lập ngành nghề kinh doanh được giữ ở hồ sơ API và không hiển thị tại thanh chọn nhanh này.",
+    "periodLabel": "Kỳ tính thuế",
+    "periodUnset": "Chưa đặt kỳ thuế",
+    "periodOverrideBadge": "Chỉ câu này: {{period}}",
+    "clearOverride": "Bỏ ghi đè kỳ thuế",
+    "clearDefault": "Xóa mặc định",
+    "presetsLabel": "Chọn nhanh kỳ thuế",
+    "presets": {
+      "year": "Năm {{year}}",
+      "quarter": "Q{{quarter}}/{{year}}"
+    },
+    "customRangeLabel": "Hoặc chọn khoảng ngày",
+    "fromDate": "Từ ngày",
+    "toDate": "Đến ngày",
+    "applyOnce": "Áp dụng cho câu này",
+    "saveDefault": "Lưu làm mặc định",
+    "invalidRange": "Vui lòng chọn đủ ngày bắt đầu và ngày kết thúc hợp lệ (từ ngày ≤ đến ngày).",
+    "revenueTierLabel": "Quy mô doanh thu",
+    "revenueTierUnset": "Quy mô doanh thu",
+    "revenueTiers": {
+      "NONE": "Chưa xác định (xóa)",
+      "UNDER_3B": "Dưới 3 tỷ/năm",
+      "FROM_3B_TO_50B": "Từ 3 – 50 tỷ/năm",
+      "OVER_50B": "Trên 50 tỷ/năm"
+    },
+    "savedToast": "Đã lưu ngữ cảnh doanh nghiệp mặc định."
   },
   "draftSuggestion": {
     "title": "Ngữ cảnh đã chuyển từ Trợ lý AI",
