@@ -72,6 +72,8 @@ export interface DocumentPreviewDto {
     retire?: AdminNote
     reopen?: AdminNote
     reprocess?: AdminNote
+    /** Set when the parsed text never mentions the topic of the keyword group its title matched */
+    scope?: { missingAny: string[] }
   } | null
 }
 
@@ -119,7 +121,8 @@ const failure = (
   kind: DocumentFailure['kind']
 ): DocumentFailure => ({
   kind,
-  title: kind === 'INDEX_FAILED' ? 'Không thể lập chỉ mục' : 'Không bóc tách được',
+  title:
+    kind === 'INDEX_FAILED' ? 'Không thể lập chỉ mục' : 'Không bóc tách được',
   message: errorText(d.lastError),
   ref: d.id,
   attempts: 1,
@@ -222,6 +225,7 @@ export function toDocumentReview(p: DocumentPreviewDto): DocumentReview | null {
     },
     title: p.title,
     chapters: toChapters(p.contentJson),
+    offTopicTerms: p.metadata?.scope?.missingAny ?? [],
   }
 }
 

@@ -14,12 +14,16 @@ namespace Caps.Expert.Api.Controllers;
 [ApiController, AllowAnonymous, Route("api/v1/marketplace/experts")]
 public sealed class MarketplaceController : ControllerBase
 {
-    /// <summary>Lists bookable experts, best rated first.</summary>
+    /// <summary>Lists bookable experts in the published recommended order (see 07 section 10A.1).</summary>
     /// <param name="service">Only experts bookable for this service code, e.g. HUMAN_VERIFICATION.</param>
+    /// <param name="maxFee">Only experts whose fee for the service is at most this, in VND.</param>
+    /// <param name="minYear">Only experts with at least this many approved years of experience.</param>
     /// <response code="200">The listed experts (may be empty).</response>
     [HttpGet]
     public async Task<IActionResult> List(
         [FromQuery] string? service,
+        [FromQuery] long? maxFee,
+        [FromQuery] int? minYear,
         [FromServices]
             IQueryHandler<
             ListMarketplaceExpertsQuery,
@@ -28,7 +32,7 @@ public sealed class MarketplaceController : ControllerBase
         CancellationToken ct
     )
     {
-        var experts = await handler.HandleAsync(new(service), ct);
+        var experts = await handler.HandleAsync(new(service, maxFee, minYear), ct);
         return Ok(ApiResponse<IReadOnlyList<MarketplaceExpertResponse>>.Ok(experts));
     }
 

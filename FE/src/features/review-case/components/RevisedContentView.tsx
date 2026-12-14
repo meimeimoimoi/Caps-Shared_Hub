@@ -1,24 +1,11 @@
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
-import { fieldText, lineDiff } from './fieldText'
+import { fieldText } from './fieldText'
+
+// Structural keys of a draft, not fields the expert edits
+const HIDDEN = new Set(['title', 'sections'])
 
 type Change = 'changed' | 'added' | 'removed' | null
-
-/** One removed or added line; screen readers hear "before"/"after" instead of the colour. */
-const DiffText = ({
-  tag: Tag,
-  label,
-  text,
-}: {
-  tag: 'del' | 'ins'
-  label: string
-  text: string
-}) => (
-  <Tag className="text-fg-strong min-w-0 flex-1 wrap-break-word whitespace-pre-wrap no-underline">
-    <span className="sr-only">{label} </span>
-    {text || ' '}
-  </Tag>
-)
 
 const changeOf = (
   key: string,
@@ -48,7 +35,9 @@ export function RevisedContentView({
   // ponytail: shows the raw field keys; use the template's field titles once the draft API returns them
   const rows = [
     ...new Set([...Object.keys(source), ...Object.keys(revised)]),
-  ].map((key) => ({ key, change: changeOf(key, source, revised) }))
+  ]
+    .filter((key) => !HIDDEN.has(key))
+    .map((key) => ({ key, change: changeOf(key, source, revised) }))
   const count = (c: Change) => rows.filter((r) => r.change === c).length
   const total = rows.length - count(null)
   const parts = (['changed', 'removed', 'added'] as const)
@@ -101,47 +90,22 @@ export function RevisedContentView({
                 {fieldText(revised[key])}
               </dd>
             ) : (
-              // Code-review style: removed lines red with "-", added lines green with "+", kept lines plain
-              <dd className="border-border rounded-control mt-2 overflow-hidden border text-sm">
-                {lineDiff(
-                  key in source ? fieldText(source[key]) : '',
-                  key in revised ? fieldText(revised[key]) : ''
-                ).map((line, i) => (
-                  <div
-                    key={i}
-                    className={cn(
-                      'flex gap-3 px-3 py-0.5',
-                      line.kind === '-' && 'bg-danger-soft',
-                      line.kind === '+' && 'bg-success-soft'
+              <dd className="mt-1 space-y-1 text-sm">
+                {change !== 'added' && (
+                  <p className="text-fg-muted wrap-break-word line-through whitespace-pre-wrap">
+                    <span className="sr-only">{t('live.revised.before')} </span>
+                    {fieldText(source[key]) || '—'}
+                  </p>
+                )}
+                {change !== 'removed' && (
+                  <p className="text-fg-strong font-medium wrap-break-word whitespace-pre-wrap">
+                    <span className="sr-only">{t('live.revised.after')} </span>
+                    {change === 'changed' && (
+                      <span aria-hidden="true" className="text-fg-muted mr-1">→</span>
                     )}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        'w-3 shrink-0 font-mono select-none',
-                        line.kind === '-' && 'text-danger',
-                        line.kind === '+' && 'text-success'
-                      )}
-                    >
-                      {line.kind}
-                    </span>
-                    {line.kind === ' ' ? (
-                      <span className="text-fg min-w-0 flex-1 wrap-break-word whitespace-pre-wrap">
-                        {line.text || ' '}
-                      </span>
-                    ) : (
-                      <DiffText
-                        tag={line.kind === '-' ? 'del' : 'ins'}
-                        label={t(
-                          line.kind === '-'
-                            ? 'live.revised.before'
-                            : 'live.revised.after'
-                        )}
-                        text={line.text}
-                      />
-                    )}
-                  </div>
-                ))}
+                    {fieldText(revised[key]) || '—'}
+                  </p>
+                )}
               </dd>
             )}
           </div>

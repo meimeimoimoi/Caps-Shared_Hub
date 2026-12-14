@@ -1,6 +1,146 @@
 {
-  "portal": { "applicationDocuments": "Tài liệu trong đơn đăng ký", "title": "Đơn đăng ký", "refresh": "Làm mới", "refreshing": "Đang làm mới…" },
+  "gate1": {
+    "refreshFailed": "Chưa cập nhật được trạng thái mới nhất. Dữ liệu đã tải vẫn được giữ; bấm Làm mới để thử lại.",
+    "submittedAt": "Lần nộp gần nhất",
+    "decidedAt": "Kết luận lúc {{date}}",
+    "reviewerNote": "Ghi chú của người đánh giá",
+    "completed": "Xem các điều kiện đã đáp ứng",
+    "met": "Đạt",
+    "notApplicable": "Không yêu cầu trong phạm vi áp dụng",
+    "noNote": "Chưa có ghi chú chi tiết được cung cấp. Bạn có thể làm mới để cập nhật kết quả.",
+    "reapplyFrom": "Được đăng ký lại sớm nhất: {{date}}",
+    "preparingDraft": "Đang chuẩn bị hồ sơ…",
+    "draftCreated": "Đã mở hồ sơ đăng ký lại. Cập nhật thông tin và minh chứng liên quan đến các điều kiện chưa đạt trước khi nộp.",
+    "reapplyTooEarly": "Chưa đến thời điểm được đăng ký lại. Làm mới để kiểm tra ngày do hệ thống ghi nhận.",
+    "waiting": {
+      "title": "Chờ xét duyệt điều kiện tham gia",
+      "badge": "Chờ xét duyệt điều kiện",
+      "next": "Bạn chỉ cần chờ xét duyệt. Chúng tôi sẽ thông báo khi có kết quả hoặc cần bổ sung."
+    },
+    "supplement": {
+      "title": "Bổ sung các điều kiện còn thiếu",
+      "badge": "Cần bổ sung hồ sơ",
+      "next": "Hoàn thiện các mục người đánh giá yêu cầu bên dưới, rồi gửi lại trong cùng hồ sơ. Thông tin và tệp đã nộp vẫn được giữ.",
+      "action": "Bổ sung hồ sơ",
+      "unavailable": "Hiện chưa được phép bổ sung hồ sơ. Làm mới để cập nhật quyền thao tác."
+    },
+    "failed": {
+      "title": "Hồ sơ chưa đạt điều kiện tham gia",
+      "badge": "Chưa đạt điều kiện",
+      "next": "Xem lý do ở các mục chưa đạt và chuẩn bị thông tin hoặc minh chứng thay đổi trước khi đăng ký lại.",
+      "canReapply": "Bạn có thể bắt đầu hồ sơ đăng ký lại. Cần cập nhật từng điều kiện chưa đạt; hồ sơ cũ vẫn được lưu để đối chiếu.",
+      "wait": "Chưa đến thời điểm đăng ký lại. Trong lúc chờ, bạn có thể chuẩn bị thông tin hoặc minh chứng mới cho các điều kiện chưa đạt.",
+      "action": "Chuẩn bị hồ sơ đăng ký lại"
+    },
+    "passed": {
+      "title": "Đã đạt điều kiện tham gia",
+      "badge": "Đạt điều kiện tham gia",
+      "next": "Tiếp tục chuẩn bị minh chứng để đánh giá năng lực chuyên môn. Đạt điều kiện tham gia chưa đồng nghĩa được nhận hồ sơ khách.",
+      "action": "Tiếp tục chuẩn bị minh chứng"
+    }
+  },
+  "wizard": {
+    "confirmTitle": "Nộp hồ sơ xét duyệt?",
+    "confirmBody": "Sau khi nộp, bạn chỉ được sửa hoặc bổ sung khi người duyệt yêu cầu.",
+    "keepEditing": "Tiếp tục chỉnh sửa",
+    "unsaved": "Có thay đổi chưa lưu…",
+    "uploadPending": "Đang tải tệp lên. Vui lòng chờ trước khi chuyển bước hoặc nộp hồ sơ.",
+    "missingRequired": "Còn thông tin bắt buộc cần hoàn thiện. Kiểm tra các mục được đánh dấu.",
+    "submitted": "Đã nộp hồ sơ. Bạn có thể theo dõi kết quả xét duyệt tại trang này.",
+    "beforeSubmit": "Nộp hồ sơ để xét duyệt điều kiện tham gia. Sau khi nộp, bạn chỉ sửa hoặc bổ sung khi người duyệt yêu cầu.",
+    "draftHelp": "Lưu nháp giữ thông tin đã nhập; tệp được lưu ngay khi tải lên thành công. Bạn có thể tiếp tục sau mà chưa gửi xét duyệt. Các cam kết cần được xác nhận lại khi mở phiên mới. Chờ báo đã lưu trước khi đóng trang.",
+    "beforeSubmitEmphasis": "Sau khi nộp, bạn <strong>chỉ được sửa hoặc bổ sung khi người duyệt yêu cầu</strong>."
+  },
+  "journey": {
+    "title": "Đăng ký chuyên gia",
+    "progress": "Tiến trình đăng ký chuyên gia",
+    "overview": "Tổng quan đăng ký",
+    "help": "Hoàn thiện hồ sơ → xét duyệt điều kiện → xét duyệt năng lực → thiết lập nhận hồ sơ.",
+    "steps": {
+      "application": "Hoàn thiện hồ sơ",
+      "eligibility": "Xét duyệt điều kiện",
+      "evidence": "Chuẩn bị minh chứng năng lực",
+      "review": "Xét duyệt năng lực",
+      "setup": "Thiết lập nhận hồ sơ"
+    },
+    "attention": {
+      "supplement": "Cần bổ sung",
+      "failed": "Chưa đạt",
+      "suspended": "Đang tạm ngưng"
+    }
+  },
+  "approvedSetup": {
+    "loading": "Đang kiểm tra các bước thiết lập còn thiếu…",
+    "loadFailed": "Chưa tải được trạng thái hoạt động. Bấm Làm mới để kiểm tra lại.",
+    "ready": "Bạn đã sẵn sàng nhận hồ sơ mới.",
+    "notReady": "Thiết lập đã hoàn tất nhưng hiện chưa đủ điều kiện nhận hồ sơ mới. Kiểm tra trạng thái hoạt động trước khi tiếp nhận.",
+    "pricing": "Thiết lập phí và thời gian bàn giao",
+    "availability": "Thiết lập nhận hồ sơ",
+    "manage": "Quản lý tiếp nhận hồ sơ",
+    "noAccess": "Hiện bạn chưa có quyền thay đổi thiết lập nhận hồ sơ. Bấm Làm mới để cập nhật quyền truy cập.",
+    "savedFee": "Phí đã thiết lập",
+    "delivery": "Hạn bàn giao",
+    "deliveryValue": "1 ngày làm việc kể từ khi nhận hồ sơ",
+    "openCases": "Đi tới hồ sơ khách"
+  },
+  "gate2Status": {
+    "loading": "Đang tải thông tin hồ sơ năng lực…",
+    "loadFailed": "Chưa tải được thông tin. Bấm Làm mới để thử lại hoặc mở chi tiết hồ sơ.",
+    "reason": "Lý do",
+    "noReason": "Chưa có lý do được cung cấp trong hồ sơ.",
+    "details": "Xem chi tiết hồ sơ",
+    "PREPARING": {
+      "badge": "Chuẩn bị minh chứng",
+      "title": "Chuẩn bị minh chứng năng lực",
+      "next": "Bạn đã đạt điều kiện tham gia. Hoàn thiện minh chứng và nộp hồ sơ để được đánh giá năng lực.",
+      "evidence": "Chọn minh chứng đã có hoặc tải thêm tệp, rồi gắn với năng lực phù hợp.",
+      "submit": "Có ít nhất một minh chứng gắn với năng lực để nộp đánh giá. Mô tả từng năng lực không bắt buộc.",
+      "action": "Tiếp tục chuẩn bị minh chứng"
+    },
+    "FAIL": {
+      "badge": "Không đạt năng lực",
+      "title": "Hồ sơ năng lực chưa đạt",
+      "next": "Xem các năng lực chưa đạt và chuẩn bị minh chứng mới trước khi đăng ký lại.",
+      "reapplyFrom": "Thời điểm sớm nhất được đăng ký lại: {{date}}",
+      "canReapply": "Bạn đã có thể đăng ký lại. Hồ sơ mới cần minh chứng mới cho từng năng lực chưa đạt.",
+      "wait": "Chưa thể đăng ký lại theo điều kiện hiện tại. Bạn vẫn có thể xem kết quả và chuẩn bị minh chứng mới.",
+      "action": "Đăng ký lại đánh giá năng lực"
+    },
+    "SUSPENDED": {
+      "badge": "Tạm ngưng hoạt động",
+      "title": "Hoạt động chuyên gia đang tạm ngưng",
+      "next": "Bạn chưa thể nhận yêu cầu mới. Xem lý do tạm ngưng bên dưới; chỉ quản trị viên có thể mở lại hoạt động. Không cần tạo đơn đăng ký mới."
+    }
+  },
+  "gate2Supplement": {
+    "badge": "Cần bổ sung minh chứng",
+    "title": "Cần bổ sung minh chứng năng lực",
+    "newEvidenceTitle": "Cần minh chứng mới cho hồ sơ đăng ký lại",
+    "reviewerNote": "Yêu cầu của người duyệt",
+    "action": "Bổ sung minh chứng",
+    "loading": "Đang tải yêu cầu của người duyệt…",
+    "loadFailed": "Chưa tải được yêu cầu. Bấm Làm mới để thử lại hoặc mở hồ sơ năng lực."
+  },
+  "portal": {
+    "applicationDocuments": "Tài liệu trong đơn đăng ký",
+    "title": "Đơn đăng ký",
+    "refresh": "Làm mới",
+    "refreshing": "Đang làm mới…"
+  },
   "profileStep": {
+    "dropCv": "Kéo thả CV vào đây",
+    "chooseCv": "Chọn tệp",
+    "selectedCv": "CV đã chọn",
+    "pageTitle": "Đơn đăng ký chuyên gia",
+    "contactTitle": "Thông tin liên hệ",
+    "experienceTitle": "Kinh nghiệm chuyên môn",
+    "cvSource": "Cách cung cấp CV",
+    "uploadCv": "Tải CV lên",
+    "linkCv": "Dùng liên kết",
+    "expertiseHelp": "Thuế thu nhập doanh nghiệp là lĩnh vực bắt buộc để đăng ký xác minh trên nền tảng, nên luôn được chọn. Các lĩnh vực khác không bắt buộc.",
+    "requiredTitle": "Thông tin xét duyệt",
+    "requiredHint": "Thông tin bắt buộc",
+    "optional": "Không bắt buộc",
     "heading": "Hồ sơ chuyên gia",
     "moreTitle": "Thông tin thêm",
     "moreHint": "Không bắt buộc, giúp hồ sơ đầy đủ hơn"
@@ -29,7 +169,7 @@
     "phoneRequired": "Vui lòng nhập số điện thoại.",
     "phoneInvalid": "Sử dụng số điện thoại Việt Nam.",
     "expertise": "Chọn ít nhất một lĩnh vực chuyên môn.",
-    "cv": "Tải CV hoặc thêm liên kết CV công khai để tiếp tục.",
+    "cv": "Tải tệp CV để tiếp tục.",
     "duplicateCv": "File hoặc liên kết này đã có trong hồ sơ. Vui lòng chọn tài liệu có nội dung khác.",
     "file": "Không thể thêm các file đã chọn. Chọn file PDF, JPG hoặc PNG, mỗi file không quá 10 MB.",
     "confirmed": "Xác nhận thông tin hồ sơ là chính xác trước khi tiếp tục.",
@@ -62,7 +202,7 @@
     "completedStep": "Bước {{step}}: {{label}}, đã hoàn tất",
     "years": "{{years}} năm",
     "characters": "{{length}} / {{maximum}} ký tự",
-    "file_other": "{{count}} file",
+    "file_other": "{{count}} tệp",
     "selected_other": "Đã chọn {{count}} file"
   },
   "links": {
@@ -289,13 +429,16 @@
     "cvRequired": "Hồ sơ kinh nghiệm (CV) *",
     "issueCount": "{{count}} thông tin cần hoàn thiện",
     "yearsHelp": "Tổng số năm bạn trực tiếp làm công việc thuế hoặc kế toán, tính tròn năm. Chính sách hiện tại của Shared Hub yêu cầu tối thiểu {{min}} năm.",
-    "cvHelp": "CV là thông tin tự khai, giúp người đánh giá đối chiếu kinh nghiệm của bạn. Bằng chứng chuyên môn được nộp ở bước tiếp theo."
+    "cvHelp": "CV là thông tin tự khai, giúp người đánh giá đối chiếu kinh nghiệm của bạn. Bằng chứng chuyên môn được nộp ở bước tiếp theo.",
+    "requiredExpertise": "Bắt buộc"
   },
   "documents": {
+    "dropHere": "Kéo thả minh chứng vào đây",
+    "filesForGroup": "Tệp của nhóm {{group}}",
     "supplementRequested": "Cần bổ sung",
     "supplementNote": "Người đánh giá yêu cầu bổ sung: {{note}}",
     "lockedGroup": "Nhóm này không được yêu cầu bổ sung nên đã khóa.",
-    "sectionTitle": "Tài liệu chứng minh năng lực",
+    "sectionTitle": "Tài liệu điều kiện tham gia",
     "navigationTitle": "Chọn nhóm tài liệu",
     "navigationHint": "Hai nhóm bắt buộc, một nhóm tùy chọn.",
     "optional": "Không bắt buộc",
@@ -303,7 +446,7 @@
     "required": "bắt buộc",
     "requiredGroup": "Nhóm này bắt buộc có ít nhất một file hoặc link đã lưu trước khi tiếp tục.",
     "declaredGroup": "Bạn cam kết nội dung này ở bước nộp hồ sơ; tải file nếu có.",
-    "heading": "Tài liệu minh chứng",
+    "heading": "Điều kiện tham gia",
     "categories": "Nhóm minh chứng",
     "evidence": "Cung cấp minh chứng liên quan. Loại tài liệu được chấp nhận và phạm vi áp dụng phải được xác nhận theo chính sách điều kiện tham gia.",
     "empty": "Chưa chọn tài liệu.",
@@ -317,14 +460,17 @@
     "countNote": "Các tài liệu đã chọn đang chờ xác minh. Số lượng file không thể hiện việc đã được phê duyệt.",
     "lead": "Hoàn thiện minh chứng pháp lý và chuyên môn, sau đó đọc và xác nhận cam kết bên dưới. Bạn có thể lưu nháp để bổ sung sau.",
     "none": "Chưa tải",
-    "groupsDone": "Đã hoàn thành {{done}}/{{total}} yêu cầu bắt buộc"
+    "groupsDone": "Đã hoàn thành {{done}}/{{total}} yêu cầu bắt buộc",
+    "developmentTab": "Cập nhật kiến thức"
   },
   "review": {
     "heading": "Kiểm tra và nộp hồ sơ",
     "guidance": "Kiểm tra kỹ thông tin trước khi nộp hồ sơ chính thức.",
     "ai": "AI hỗ trợ sàng lọc. Người đánh giá được ủy quyền đánh giá điều kiện tham gia và năng lực dịch vụ. Quản trị viên hệ thống thực hiện phê duyệt cuối cùng.",
     "confirm": "Tôi xác nhận thông tin cung cấp trong hồ sơ này là chính xác và đầy đủ.",
-    "aiHelpLabel": "Ai đánh giá hồ sơ của bạn"
+    "aiHelpLabel": "Ai đánh giá hồ sơ của bạn",
+    "submitHelp": "Kiểm tra thông tin và tệp đính kèm. Chọn Sửa để cập nhật từng phần; chỉ gửi xét duyệt khi bạn xác nhận nộp hồ sơ.",
+    "documentsTitle": "CV và tài liệu đã tải"
   },
   "supplement": {
     "guidance": "Cung cấp tài liệu thay thế hoặc nội dung giải thích theo yêu cầu của người đánh giá.",
@@ -395,7 +541,7 @@
   },
   "stepper": {
     "profile": "Hồ sơ",
-    "documents": "Minh chứng",
+    "documents": "Điều kiện",
     "review": "Nộp hồ sơ"
   },
   "verifyEmail": {
@@ -421,12 +567,21 @@
     "action": "Nhập mã"
   },
   "rail": {
+    "missingEmphasis": {
+      "fields": "<strong>Lĩnh vực chuyên môn</strong>",
+      "phone": "<strong>Số điện thoại</strong>",
+      "yearsExperience": "Số năm <strong>kinh nghiệm</strong>",
+      "cv": "File <strong>CV</strong>",
+      "legalEligibility": "Minh chứng <strong>năng lực pháp lý</strong>",
+      "professionalQualification": "<strong>Chứng chỉ chuyên môn thuế</strong>",
+      "commitments": "Cam kết <strong>đạo đức và bảo mật</strong>"
+    },
     "title": "Tiến độ hồ sơ",
     "emailVerified": "Email đã xác nhận",
     "emailUnverified": "Email chưa xác nhận",
     "emailSentTo": "Mã 6 số đã gửi tới",
     "verify": "Nhập mã xác nhận",
-    "requirementsTitle": "Cần có để nộp hồ sơ",
+    "requirementsTitle": "Cần hoàn thiện",
     "requirementsDone": "Đã đủ thông tin bắt buộc",
     "missing": {
       "phone": "Số điện thoại",
@@ -439,7 +594,7 @@
     },
     "stepCount": "Bước {{current}}/{{total}}",
     "stepCurrent": "Đang điền",
-    "stepDone": "Đã lưu",
+    "stepDone": "Đã xem",
     "fileLimit": "Khi chưa xác nhận, hồ sơ chứa tối đa {{max}} file."
   },
   "helpFor": "Giải thích về {{label}}",
@@ -480,14 +635,15 @@
     "privacy3": "<b>Thông báo cho Shared Hub</b> khi phát hiện <b>sự cố hoặc nguy cơ lộ thông tin</b> để phối hợp xử lý.",
     "read": "Xem nội dung cam kết",
     "later": "Để sau",
-    "accept": "Tôi đã đọc và đồng ý",
+    "accept": "Đồng ý cam kết",
     "open": "Đọc và xác nhận cam kết",
     "scrollToAccept": "Đọc hết nội dung để đồng ý",
     "reviewAgain": "Xem lại",
     "withdraw": "Hủy đồng ý",
     "close": "Đóng",
     "accepted": "Đã đồng ý cam kết",
-    "pending": "Chưa đồng ý cam kết"
+    "pending": "Chưa đồng ý cam kết",
+    "details": "Xem hướng dẫn chi tiết"
   },
   "reapply": {
     "editProfile": "Sửa thông tin hồ sơ",

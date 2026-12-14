@@ -5,21 +5,18 @@ import { useMutation } from '@tanstack/react-query'
 import {
   ArrowLeft,
   ArrowRight,
-  CalendarDays,
   CheckCheck,
   CircleCheck,
   ChevronDown,
   LoaderCircle,
   MessageSquareText,
   RefreshCw,
-  ShieldAlert,
-  UserRound,
 } from 'lucide-react'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Modal } from '@/components/ui/feedback/modal'
-import { useFormatters } from '@/hooks/useFormatters'
+import { formatDateTime } from '@/lib/utils'
 import { ApiError } from '@/lib/api-client'
 import { AdminCaseChat } from '@/features/review-case/components/CaseChat'
 import { caseCode } from '@/features/review-case/mapper'
@@ -52,7 +49,6 @@ export function ExpertReportDetail({
   onClosed: () => Promise<unknown>
 }) {
   const { t } = useTranslation(['admin', 'common'])
-  const format = useFormatters()
   const id = useId()
   const [outcome, setOutcome] = useState('')
   const [submitted, setSubmitted] = useState(false)
@@ -77,11 +73,6 @@ export function ExpertReportDetail({
       : close.error
         ? t('reports.ui.closeFailed')
         : null
-  const at = (iso: string) =>
-    format.timestamp(iso, 'Asia/Ho_Chi_Minh', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    })
   return (
     <div className="mx-auto w-full max-w-[1440px] min-w-0">
       <button
@@ -146,10 +137,7 @@ export function ExpertReportDetail({
                 [t('reports.expert'), expertName, expert?.email],
               ].map(([label, name, email]) => (
                 <div key={label} className="min-w-0 p-5 md:p-6">
-                  <div className="text-fg-muted flex items-center gap-2 text-sm">
-                    <UserRound size={16} aria-hidden="true" />
-                    {label}
-                  </div>
+                  <div className="text-fg-muted text-sm">{label}</div>
                   <p className="text-fg-strong mt-2 text-base font-semibold break-words">
                     {label === t('reports.reporter') && reporter ? (
                       <Link
@@ -178,24 +166,17 @@ export function ExpertReportDetail({
                   : []),
               ].map(([label, date]) => (
                 <div key={label}>
-                  <dt className="text-fg-muted flex items-center gap-2">
-                    <CalendarDays size={15} aria-hidden="true" />
-                    {label}
-                  </dt>
+                  <dt className="text-fg-muted">{label}</dt>
                   <dd className="text-fg-strong mt-1.5 font-medium tabular-nums">
-                    {at(date)}
+                    {formatDateTime(date)}
                   </dd>
                 </div>
               ))}
             </dl>
           </section>
           <section className="paper p-5 md:p-6">
-            <h2 className="flex items-center gap-2 font-serif text-xl font-semibold">
-              <ShieldAlert
-                size={19}
-                className="text-accent-text shrink-0"
-                aria-hidden="true"
-              />
+            {/* Same plain heading as the dispute detail sections */}
+            <h2 className="font-serif text-xl font-semibold">
               {t('reports.ui.content')}
             </h2>
             <p className="text-fg-strong mt-5 text-sm leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap">

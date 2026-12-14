@@ -1,6 +1,9 @@
+using System.Text.Json;
 using Caps.Common.Api;
 using Caps.Common.Application;
+using Caps.Common.Domain;
 using Caps.Common.Security;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using static Caps.Workflow.Api.DTOs.Requests.AiChatRequests;
 using static Caps.Workflow.Application.AiChat.DTOs.ChatDtos;
@@ -10,9 +13,11 @@ using static Caps.Workflow.Application.Features.AiChat.DeleteAllConversations;
 using static Caps.Workflow.Application.Features.AiChat.DeleteConversation;
 using static Caps.Workflow.Application.Features.AiChat.GetConversationMessages;
 using static Caps.Workflow.Application.Features.AiChat.GetMessageCitations;
+using static Caps.Workflow.Application.Features.AiChat.GetUserTaxProfile;
 using static Caps.Workflow.Application.Features.AiChat.ListConversations;
 using static Caps.Workflow.Application.Features.AiChat.SendChatMessage;
 using static Caps.Workflow.Application.Features.AiChat.TransferConversationDraft;
+using static Caps.Workflow.Application.Features.AiChat.UpsertUserTaxProfile;
 
 namespace Caps.Workflow.Api.Controllers;
 
@@ -25,6 +30,47 @@ namespace Caps.Workflow.Api.Controllers;
 public sealed class ChatController(ICurrentUser currentUser) : ControllerBase
 {
     private Guid UserId => currentUser.RequireUserId();
+
+    /// <summary>Gets the current user's default business tax profile for AI chat context.</summary>
+    /// <remarks>Returns an empty profile object when no business tax profile has been saved yet.</remarks>
+    /// <response code="200">The user's saved default business tax profile.</response>
+    [HttpGet("profile")]
+    [ProducesResponseType(typeof(ApiResponse<UserTaxProfileDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetProfile(
+        [FromServices] IQueryHandler<GetUserTaxProfileQuery, UserTaxProfileDto> handler,
+        CancellationToken ct
+    )
+    {
+        var query = new GetUserTaxProfileQuery(UserId);
+        var profile = await handler.HandleAsync(query, ct);
+
+        return Ok(ApiResponse<UserTaxProfileDto>.Ok(profile));
+    }
+
+    /// <summary>Creates or updates the current user's default business tax profile for AI chat context.</summary>
+    /// <remarks>Validates period bounds, revenue tier (<c>UNDER_3B</c>, <c>FROM_3B_TO_50B</c>, <c>OVER_50B</c>), and business sector length.</remarks>
+    /// <response code="200">The updated default business tax profile.</response>
+    /// <response code="400">WORKFLOW_TAX_PROFILE_INVALID_PERIOD, WORKFLOW_TAX_PROFILE_INVALID_REVENUE_TIER, or WORKFLOW_TAX_PROFILE_SECTOR_TOO_LONG when input is invalid.</response>
+    [HttpPut("profile")]
+    [RequirePermission(Permission.BusinessWrite)]
+    [ProducesResponseType(typeof(ApiResponse<UserTaxProfileDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> UpsertProfile(
+        [FromBody] UpsertUserTaxProfileRequest request,
+        [FromServices] ICommandHandler<UpsertUserTaxProfileCommand, UserTaxProfileDto> handler,
+        CancellationToken ct
+    )
+    {
+        var command = new UpsertUserTaxProfileCommand(
+            UserId,
+            request.DefaultPeriodStart,
+            request.DefaultPeriodEnd,
+            request.RevenueTier,
+            request.BusinessSector
+        );
+        var profile = await handler.HandleAsync(command, ct);
+
+        return Ok(ApiResponse<UserTaxProfileDto>.Ok(profile));
+    }
 
     /// <summary>Creates a new AI chat conversation for the current user.</summary>
     /// <remarks>Initializes a conversation workspace with an optional custom title.</remarks>
@@ -126,6 +172,7 @@ public sealed class ChatController(ICurrentUser currentUser) : ControllerBase
     /// <summary>Sends a question in a conversation and returns the AI response with legal citations.</summary>
     /// <remarks>Applies configured AI billing (free mode, optional initial free chat quota, or wallet credits), queries RAG, and records usage.</remarks>
     /// <response code="200">The persisted user message and AI answer.</response>
+    /// <response code="400">WORKFLOW_INVALID_CHAT_ATTACHMENT when attachment validation fails.</response>
     /// <response code="403">The conversation belongs to another user.</response>
     /// <response code="404">Conversation not found.</response>
     /// <response code="409">INSUFFICIENT_CREDITS when AI billing is enabled and wallet balance is too low.</response>
@@ -145,11 +192,101 @@ public sealed class ChatController(ICurrentUser currentUser) : ControllerBase
             UserId,
             request.Content,
             request.PeriodStart,
-            request.PeriodEnd
+            request.PeriodEnd,
+            Attachments: MapAttachments(request.Attachments)
         );
         var result = await handler.HandleAsync(command, ct);
 
         return Ok(ApiResponse<SendChatMessageResultDto>.Ok(result));
+    }
+
+    private static readonly JsonSerializerOptions SseJsonOptions = new(JsonSerializerDefaults.Web);
+
+    /// <summary>Streams live AI pipeline stages and the final persisted response over Server-Sent Events.</summary>
+    /// <remarks>Emits stage events while the RAG pipeline executes and writes the final result only after guardrails pass and credits/messages settle.</remarks>
+    /// <response code="200">An SSE stream of stage events followed by the final result or error event.</response>
+    /// <response code="403">The conversation belongs to another user.</response>
+    /// <response code="404">Conversation not found.</response>
+    /// <response code="409">INSUFFICIENT_CREDITS when AI billing is enabled and wallet balance is too low.</response>
+    [HttpPost("conversations/{id:guid}/messages/stream")]
+    [RequirePermission(Permission.BusinessWrite)]
+    [RequireSessionCheck]
+    [Produces("text/event-stream")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task StreamChatMessage(
+        [FromRoute] Guid id,
+        [FromBody] SendChatMessageRequest request,
+        [FromServices] ICommandHandler<SendChatMessageCommand, SendChatMessageResultDto> handler,
+        CancellationToken ct
+    )
+    {
+        var headersStarted = false;
+
+        void EnsureSseHeaders()
+        {
+            if (headersStarted)
+            {
+                return;
+            }
+
+            headersStarted = true;
+            HttpContext.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
+            Response.Headers.ContentType = "text/event-stream; charset=utf-8";
+            Response.Headers.CacheControl = "no-cache";
+            Response.Headers["X-Accel-Buffering"] = "no";
+        }
+
+        async Task WriteSseEventAsync(string eventName, object payload, CancellationToken token)
+        {
+            EnsureSseHeaders();
+            var json = JsonSerializer.Serialize(payload, SseJsonOptions);
+            await Response.WriteAsync($"event: {eventName}\ndata: {json}\n\n", token);
+            await Response.Body.FlushAsync(token);
+        }
+
+        try
+        {
+            var command = new SendChatMessageCommand(
+                id,
+                UserId,
+                request.Content,
+                request.PeriodStart,
+                request.PeriodEnd,
+                OnStage: (stage, token) => WriteSseEventAsync("stage", new { stage }, token),
+                Attachments: MapAttachments(request.Attachments)
+            );
+            var result = await handler.HandleAsync(command, ct);
+            await WriteSseEventAsync(
+                "result",
+                ApiResponse<SendChatMessageResultDto>.Ok(result),
+                ct
+            );
+        }
+        catch (AppException ex) when (Response.HasStarted)
+        {
+            await WriteSseEventAsync(
+                "error",
+                new
+                {
+                    code = ex.Code,
+                    message = ex.Message,
+                    status = ApiErrors.StatusCodeOf(ex.Type),
+                },
+                CancellationToken.None
+            );
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Client disconnected.
+        }
+        catch (Exception) when (Response.HasStarted)
+        {
+            await WriteSseEventAsync(
+                "error",
+                new { code = "AI_STREAM_FAILED", message = "AI chat streaming failed." },
+                CancellationToken.None
+            );
+        }
     }
 
     /// <summary>Submits a clarification response for an AI message that requested more context.</summary>
@@ -175,11 +312,26 @@ public sealed class ChatController(ICurrentUser currentUser) : ControllerBase
             UserId,
             request.ClarificationText,
             request.PeriodStart,
-            request.PeriodEnd
+            request.PeriodEnd,
+            MapAttachments(request.Attachments)
         );
         var result = await handler.HandleAsync(command, ct);
 
         return Ok(ApiResponse<SendChatMessageResultDto>.Ok(result));
+    }
+
+    private static List<ChatAttachmentInputDto>? MapAttachments(
+        IReadOnlyList<ChatAttachmentRequest>? attachments
+    )
+    {
+        if (attachments is not { Count: > 0 })
+        {
+            return null;
+        }
+
+        return attachments
+            .Select(a => new ChatAttachmentInputDto(a.FileName, a.ContentType, a.ContentBase64))
+            .ToList();
     }
 
     /// <summary>Returns detailed legal citations referenced by a specific chat message.</summary>

@@ -408,7 +408,7 @@ export function RoleShell({
         {t('navigation.skipWorkspace')}
       </a>
       <aside
-        className={`sidebar-rail bg-sidebar fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-black py-6 md:flex ${collapsed ? 'w-20 px-3' : 'w-60 px-4'}`}
+        className={`sidebar-rail bg-sidebar fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-black py-6 md:flex ${collapsed ? 'w-20' : 'w-60'} px-3`}
       >
         <AppSidebar
           groups={groups}

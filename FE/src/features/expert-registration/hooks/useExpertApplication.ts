@@ -16,6 +16,9 @@ export function useExpertApplication({ enabled = true } = {}) {
     queryFn: () => applicationApi.get(),
     enabled: enabled && !!userId,
     staleTime: 30_000,
+    // Realtime is primary; only read-only Gate 1 states need a periodic fallback.
+    refetchInterval: (query) => ['SUBMITTED', 'AI_SCREENING', 'NOT_ELIGIBLE'].includes(query.state.data?.status ?? '') ? 30_000 : false,
+    refetchOnWindowFocus: true,
     retry: false,
   })
 
@@ -32,7 +35,8 @@ export function useExpertApplication({ enabled = true } = {}) {
     application: query.data ?? null,
     setApplication,
     loading: enabled && !!userId && query.isPending,
-    loadFailed: query.isError,
+    loadFailed: query.isError && !query.data,
+    refreshFailed: query.isError && !!query.data,
     reload: query.refetch,
     refreshing: query.isFetching,
   }

@@ -196,7 +196,7 @@ export function UserDrawer({
             onChange={(event) => setReason(event.target.value)}
             aria-invalid={!!error}
             aria-describedby={error ? 'user-action-error' : undefined}
-            className="border-border-subtle focus:border-fg-muted bg-paper min-h-28 resize-none rounded-lg border px-3 py-3 text-sm outline-none"
+            className="border-border-control focus:border-fg-muted bg-paper min-h-28 resize-none rounded-lg border px-3 py-3 text-sm outline-none"
           />
         </FormField>
         <span className="text-fg-muted num mt-2 block text-right text-xs">

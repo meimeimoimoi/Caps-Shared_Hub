@@ -15,8 +15,8 @@ if str(AI_SERVICE_ROOT) not in sys.path:
 from app.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
 from app.modules.ingestion.chunker import LegalChunker  # noqa: E402
-from app.modules.rag.generator import GroundedGenerator  # noqa: E402
-from app.modules.rag.retriever import TemporalRetriever, _prepare_search_query  # noqa: E402
+from app.modules.rag.generation.generator import GroundedGenerator  # noqa: E402
+from app.modules.rag.retrieval.retriever import TemporalRetriever, _prepare_search_query  # noqa: E402
 
 
 def _sample_hit():
@@ -60,7 +60,7 @@ class RagGeneratorAndRetrieverTests(unittest.TestCase):
                 ensure_ascii=False,
             )
         )
-        with patch("app.modules.rag.generator.llm_model") as mock_llm:
+        with patch("app.modules.rag.generation.generator.llm_model") as mock_llm:
             mock_llm.invoke.return_value = llm_reply
             result = GroundedGenerator.generate_answer(
                 "Thuế suất thuế TNDN phổ thông là bao nhiêu phần trăm?",
@@ -82,7 +82,7 @@ class RagGeneratorAndRetrieverTests(unittest.TestCase):
         llm_reply = SimpleNamespace(
             content="Thuế suất thuế TNDN phổ thông là 20% [1]."
         )
-        with patch("app.modules.rag.generator.llm_model") as mock_llm:
+        with patch("app.modules.rag.generation.generator.llm_model") as mock_llm:
             mock_llm.invoke.return_value = llm_reply
             result = GroundedGenerator.generate_answer(
                 "Thuế suất thuế TNDN phổ thông là bao nhiêu phần trăm?",
@@ -105,8 +105,8 @@ class RagGeneratorAndRetrieverTests(unittest.TestCase):
         fake_qdrant.query_points.return_value = SimpleNamespace(points=[])
 
         with (
-            patch("app.modules.rag.retriever.embedding_model") as mock_embed,
-            patch("app.modules.rag.retriever.qdrant_client", fake_qdrant),
+            patch("app.modules.rag.retrieval.retriever.embedding_model") as mock_embed,
+            patch("app.modules.rag.retrieval.retriever.qdrant_client", fake_qdrant),
         ):
             mock_embed.embed_query.return_value = [0.1, 0.2]
             TemporalRetriever.retrieve("Thuế suất TNDN", "2026-01-01", "2026-12-31")
@@ -144,8 +144,8 @@ class RagGeneratorAndRetrieverTests(unittest.TestCase):
         fake_qdrant.query_points.return_value = SimpleNamespace(points=[admin_hit, cit_hit])
 
         with (
-            patch("app.modules.rag.retriever.embedding_model") as mock_embed,
-            patch("app.modules.rag.retriever.qdrant_client", fake_qdrant),
+            patch("app.modules.rag.retrieval.retriever.embedding_model") as mock_embed,
+            patch("app.modules.rag.retrieval.retriever.qdrant_client", fake_qdrant),
         ):
             mock_embed.embed_query.return_value = [0.1, 0.2]
             ranked = TemporalRetriever.retrieve(

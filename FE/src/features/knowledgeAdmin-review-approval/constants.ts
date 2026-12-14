@@ -123,7 +123,7 @@ export const LIFECYCLE_STATUSES = [
 
 /** Shown before deleting vectors that have no stored version */
 export const ORPHAN_DELETE_DESCRIPTION =
-  'Các vector này không có bản ghi trong kho nên sẽ bị xoá hẳn khỏi Qdrant, AI/RAG không dùng được văn bản này nữa. Muốn dùng lại phải nạp lại văn bản. Không hoàn tác được.'
+  'Nội dung tra cứu AI này chưa liên kết với bản ghi trong kho văn bản và sẽ bị xóa vĩnh viễn. AI sẽ không thể tra cứu nội dung này. Muốn sử dụng lại, bạn cần nạp lại văn bản.'
 
 export const collectionLabel = (d: CollectionDocument) =>
   d.documentNumber ?? d.knowledgeDocumentId

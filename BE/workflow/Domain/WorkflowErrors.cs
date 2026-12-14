@@ -153,6 +153,9 @@ public static class WorkflowErrors
     public static AppException DocumentNotFound() =>
         new(ErrorType.NotFound, "DOCUMENT_NOT_FOUND", "Document version not found.");
 
+    public static AppException DraftEmpty() =>
+        new(ErrorType.Validation, "DRAFT_EMPTY", "The draft has no filled fields to review.");
+
     public static AppException ExpertServiceUnavailable() =>
         new(
             ErrorType.NotFound,

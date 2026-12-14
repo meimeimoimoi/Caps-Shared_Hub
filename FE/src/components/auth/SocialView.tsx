@@ -57,7 +57,7 @@ export function SocialView({
           <span>{t('actions.email')}</span>
         </button>
 
-        <div className="my-6 flex items-center gap-4 text-[11.5px] font-medium tracking-[0.08em] text-white/35 uppercase">
+        <div className="my-6 flex items-center gap-4 text-xs font-medium text-white/65">
           <span aria-hidden="true" className="h-px flex-1 bg-white/10" />
           {t('actions.or')}
           <span aria-hidden="true" className="h-px flex-1 bg-white/10" />
@@ -82,7 +82,7 @@ export function SocialView({
           </Link>
         </p>
 
-        <p className="mt-6 border-t border-white/8 pt-5 text-center text-[11.5px] leading-[1.6] text-pretty text-white/40">
+        <p className="mt-6 border-t border-white/8 pt-5 text-center text-[13px] leading-[1.6] text-pretty text-white/65">
           <Trans
             ns="auth"
             i18nKey="legal"

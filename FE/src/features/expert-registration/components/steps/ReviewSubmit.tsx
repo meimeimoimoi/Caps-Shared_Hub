@@ -1,5 +1,5 @@
-import { useTranslation } from 'react-i18next'
-import { CircleAlert, TriangleAlert } from 'lucide-react'
+import { Trans, useTranslation } from 'react-i18next'
+import { CircleAlert, TriangleAlert, Info } from 'lucide-react'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { formControlClassName as inputCls } from '@/components/ui/forms/form-control'
 import type { EvidenceFile, Profile } from '../../types'
@@ -62,9 +62,13 @@ export function ReviewSubmit({
 
   return (
     <div className="expert-pro-review">
-      <div className="expert-review-toolbar">
-        <p>{t('review.guidance')}</p>
-        <HelpTip label={t('review.aiHelpLabel')}>{t('review.ai')}</HelpTip>
+      <div className="expert-review-toolbar expert-registration-title-row">
+        <h2>{t('review.heading')}</h2>
+        <HelpTip className="expert-registration-title-help" label={t('review.heading')}>{t('review.submitHelp')}</HelpTip>
+      </div>
+      <div className="expert-review-submit-note" role="note">
+        <Info size={20} aria-hidden="true" />
+        <p><Trans ns="expertRegistration" i18nKey="wizard.beforeSubmitEmphasis" components={{ strong: <strong /> }} /></p>
       </div>
 
       {changeLabels.length > 0 && (
@@ -145,6 +149,7 @@ export function ReviewSubmit({
                 />
                 <span className="text-text-strong text-[14.5px] leading-relaxed font-medium">
                   {d.text}
+                  <span className="ml-1 text-danger" aria-hidden="true">*</span>
                 </span>
               </label>
             </div>

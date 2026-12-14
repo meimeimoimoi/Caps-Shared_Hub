@@ -103,12 +103,13 @@ export function ExtensionForm({
           className="border-border-control bg-paper text-fg-strong focus:border-accent focus-visible:ring-accent/20 w-full resize-y rounded-lg border px-3 py-3 text-sm outline-none focus-visible:ring-2 disabled:opacity-60"
         />
       </div>
-      <div className="border-border-subtle divide-border-subtle divide-y rounded-lg border text-sm">
-        <p className="p-3">
+      {/* Plain lines, not a box: this already sits inside the status card */}
+      <div className="text-fg space-y-2 text-sm leading-relaxed">
+        <p>
           <strong className="text-success">{t('extension.ifAccepted')}</strong>{' '}
           {t('extension.acceptedEffect', { count: days })}
         </p>
-        <p className="p-3">
+        <p>
           <strong className="text-fg-strong">
             {t('extension.ifDeclined')}
           </strong>{' '}

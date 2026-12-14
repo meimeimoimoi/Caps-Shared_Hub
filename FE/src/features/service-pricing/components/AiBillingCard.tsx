@@ -6,6 +6,10 @@ import { FormField } from '@/components/ui/forms/form-field'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { LoadError } from '@/components/ui/feedback/load-error'
 import { Toast } from '@/components/ui/feedback/toast'
+import {
+  errorToast,
+  type ToastContent,
+} from '@/components/ui/feedback/toast-content'
 import { cn, formatDateTime } from '@/lib/utils'
 import { useAiBilling } from '../hooks/usePricing'
 import type { AiBillingSwitch } from '../types'
@@ -32,7 +36,7 @@ export function AiBillingCard() {
   const { t } = useTranslation('admin')
   const { data, isLoading, set, saving } = useAiBilling()
   const [form, setForm] = useState<FormValues | null>(null)
-  const [toast, setToast] = useState<string | null>(null)
+  const [toast, setToast] = useState<ToastContent | null>(null)
   const [action, setAction] = useState<'toggle' | 'save' | null>(null)
   const savingValues = saving && action === 'save'
 
@@ -42,6 +46,8 @@ export function AiBillingCard() {
 
   const readValues = () => {
     if (!form) return null
+    // A cleared field is not a price of zero
+    if ([form.initialFreeQuota, form.chatCreditCost, form.draftCreditCost].some((v) => !v.trim())) return null
     const initialFreeQuota = Number(form.initialFreeQuota)
     const chatCreditCost = Number(form.chatCreditCost)
     const draftCreditCost = Number(form.draftCreditCost)
@@ -71,7 +77,7 @@ export function AiBillingCard() {
           t(next ? 'pricing.aiBilling.saved' : 'pricing.aiBilling.savedOff')
         )
       })
-      .catch(() => setToast(t('pricing.aiBilling.failed')))
+      .catch(() => setToast(errorToast(t('pricing.aiBilling.failed'))))
       .finally(() => setAction(null))
   }
 
@@ -79,7 +85,7 @@ export function AiBillingCard() {
     if (!data || !form || saving) return
     const values = readValues()
     if (!values) {
-      setToast(t('pricing.aiBilling.invalid'))
+      setToast(errorToast(t('pricing.aiBilling.invalid')))
       return
     }
     setAction('save')
@@ -88,7 +94,7 @@ export function AiBillingCard() {
         setForm(toForm(saved))
         setToast(t('pricing.aiBilling.savedConfig'))
       })
-      .catch(() => setToast(t('pricing.aiBilling.failed')))
+      .catch(() => setToast(errorToast(t('pricing.aiBilling.failed'))))
       .finally(() => setAction(null))
   }
 

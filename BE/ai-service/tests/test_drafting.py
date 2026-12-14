@@ -300,13 +300,13 @@ class DraftingGroundingTests(unittest.TestCase):
         self.assertIn("số 099", query)
 
     def test_retriever_truncates_oversized_embedding_query(self):
-        from app.modules.rag.retriever import TemporalRetriever, _MAX_EMBED_QUERY_CHARS
+        from app.modules.rag.retrieval.retriever import TemporalRetriever, _MAX_EMBED_QUERY_CHARS
 
         oversized_query = "chi phí được trừ " * 400
         with (
-            patch("app.modules.rag.retriever.embedding_model") as mock_embed_model,
-            patch("app.modules.rag.retriever._fetch_explicit_reference_hits", return_value=[]),
-            patch("app.modules.rag.retriever.TemporalRetriever._query", return_value=[]),
+            patch("app.modules.rag.retrieval.retriever.embedding_model") as mock_embed_model,
+            patch("app.modules.rag.retrieval.retriever._fetch_explicit_reference_hits", return_value=[]),
+            patch("app.modules.rag.retrieval.retriever.TemporalRetriever._query", return_value=[]),
         ):
             mock_embed_model.embed_query.return_value = [0.1, 0.2]
             TemporalRetriever._search(oversized_query, "2026-01-01", "2026-12-31", 5)

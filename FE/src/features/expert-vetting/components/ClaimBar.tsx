@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Hand, LockKeyhole, Undo2, UserRound } from 'lucide-react'
+import { Clock3, Hand, LockKeyhole, Undo2, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/actions/button'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
+import { Modal } from '@/components/ui/feedback/modal'
 import { useFormatters } from '@/hooks/useFormatters'
+import { cn } from '@/lib/utils'
 import type { ReviewClaim } from '../types'
-
-const HOUR_MS = 3_600_000
 
 /**
  * Who works on the review, above the assessment: free (claim it), mine (time left, give it back) or held by
  * another reviewer (read only). Time left uses the server's expiry, never the browser clock alone.
  */
 export function ClaimBar({
+  className,
   current,
   canClaim,
   claimable,
@@ -20,6 +21,7 @@ export function ClaimBar({
   onClaim,
   onRelease,
 }: {
+  className?: string
   current: ReviewClaim | null
   canClaim: boolean
   /** The review waits for a decision or for the expert; otherwise nothing is shown */
@@ -39,12 +41,11 @@ export function ClaimBar({
   }, [])
   if (!claimable && !current) return null
 
-  const timeLeft = (iso: string) => {
-    const hours = Math.max(0, (new Date(iso).getTime() - now) / HOUR_MS)
-    return hours >= 48
-      ? format.relativeTime(Math.floor(hours / 24), 'day', { numeric: 'always' })
-      : format.relativeTime(Math.max(1, Math.floor(hours)), 'hour', { numeric: 'always' })
-  }
+  const expired = !!current?.expiresAt && Date.parse(current.expiresAt) <= now
+  const expiry = current && <div className="flex items-center gap-2 text-xs text-text-muted">
+    <Clock3 size={15} aria-hidden="true" className="shrink-0" />
+    {current.expiresAt ? <span className={expired ? 'text-warning' : undefined}>{t(expired ? 'claim.expiredHold' : 'claim.holdUntil')} <time dateTime={current.expiresAt} className="ml-1 font-medium tabular-nums">{format.timestamp(current.expiresAt, 'Asia/Ho_Chi_Minh', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</time></span> : <span>{t('claim.waitingForExpert')}</span>}
+  </div>
 
   const help = (
     <HelpTip label={t('claim.helpLabel')}>
@@ -54,8 +55,8 @@ export function ClaimBar({
 
   if (!current) {
     return (
-      <div className="border-border bg-surface flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3">
-        <Hand size={16} aria-hidden="true" className="text-text-muted shrink-0" />
+      <div className={cn('border-border bg-surface flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3', className)}>
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-muted text-text-muted"><Hand size={17} aria-hidden="true" /></span>
         <div className="text-text-strong flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium">
           {t('claim.free')}
           {help}
@@ -71,35 +72,27 @@ export function ClaimBar({
 
   if (current.heldByMe) {
     return (
-      <div className="flex flex-wrap items-center gap-2 py-2">
-        <UserRound size={15} aria-hidden="true" className="text-text-muted shrink-0" />
-        <div className="text-text-strong flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 text-xs font-medium">
-          {t('claim.mine')}
-          <span className="text-text-muted font-normal">
-            ·{' '}
-            {current.expiresAt
-              ? t('claim.expiresIn', { time: timeLeft(current.expiresAt) })
-              : t('claim.waitingForExpert')}
-          </span>
-          {help}
+      <div className={cn('border-border bg-surface flex flex-wrap items-center gap-4 rounded-xl border px-4 py-3', className)}>
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-text"><UserRound size={17} aria-hidden="true" /></span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 text-sm font-semibold text-text-strong">{t('claim.mine')}{help}</div>
+          {expiry}
         </div>
         {confirmRelease ? (
-          <div role="group" aria-label={t('claim.releaseConfirm')} className="flex flex-wrap items-center gap-2">
-            <span className="text-text-strong text-sm">{t('claim.releaseConfirm')}</span>
-            <Button size="sm" variant="outline" disabled={pending} onClick={() => setConfirmRelease(false)}>
-              {t('claim.releaseCancel')}
-            </Button>
-            <Button
-              size="sm"
-              disabled={pending}
-              onClick={() => {
-                setConfirmRelease(false)
-                onRelease()
-              }}
-            >
-              {t('claim.release')}
-            </Button>
-          </div>
+          <Modal
+            title={t('claim.releaseConfirm')}
+            onClose={() => setConfirmRelease(false)}
+            preventClose={pending}
+            size="md"
+            bodyClassName="[&_h2]:font-sans [&_h2]:text-xl"
+            footer={<>
+              <button type="button" className="btn btn-secondary" disabled={pending} onClick={() => setConfirmRelease(false)}>{t('claim.releaseCancel')}</button>
+              <button type="button" className="btn btn-primary" disabled={pending} onClick={() => { if (pending) return; setConfirmRelease(false); onRelease() }}><Undo2 size={16} aria-hidden="true" />{t('claim.release')}</button>
+            </>}
+          >
+            <p className="!mt-5 !mb-3 text-sm leading-relaxed text-text-strong">{t('claim.releaseNext')}</p>
+            <div className="mb-1 rounded-lg bg-warning/10 px-4 py-3 text-sm leading-relaxed text-warning">{t('claim.releaseUnsaved')}</div>
+          </Modal>
         ) : (
           <Button size="sm" variant="ghost" disabled={pending} onClick={() => setConfirmRelease(true)}>
             <Undo2 size={14} aria-hidden="true" />
@@ -111,11 +104,11 @@ export function ClaimBar({
   }
 
   return (
-    <div className="border-border bg-surface-muted flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3">
+    <div className={cn('border-border bg-surface flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3', className)}>
       <LockKeyhole size={16} aria-hidden="true" className="text-text-muted shrink-0" />
-      <div className="text-text-strong flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium">
-        {t('claim.heldBy', { holder: current.holderEmail ?? t('claim.someone') })}
-        {help}
+      <div className="min-w-0 flex-1">
+        <div className="text-text-strong flex flex-wrap items-center gap-1.5 text-sm font-medium">{t('claim.heldBy', { holder: current.holderEmail ?? t('claim.someone') })}{help}</div>
+        {expiry}
       </div>
     </div>
   )

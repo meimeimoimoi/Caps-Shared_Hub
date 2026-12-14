@@ -16,6 +16,7 @@ import { PageHeader } from '@/components/ui/layout/page-header'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { CASE_STATUS } from '@/lib/constants'
+import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/features/auth'
 import {
   createCasePayment,
@@ -31,6 +32,8 @@ import { CLOSED_STATUSES, fundsOf, useCaseFormat } from '../ui'
 import { CaseAside } from './CaseAside'
 import { CaseAttachments } from './CaseAttachments'
 import { RevisedContentView } from './RevisedContentView'
+import { fieldText } from './fieldText'
+import { TemplateLayout } from '@/features/drafting/components/TemplateLayout'
 import { FloatingCaseChat } from './CaseChat'
 import {
   AcceptDialog,
@@ -59,6 +62,10 @@ const RAIL_STEP: Partial<Record<CaseStatus, number>> = {
   COMPLETED: 4,
   RESOLVED: 4,
 }
+// Closed without finishing: the rail marks where the case stopped
+const STOPPED: CaseStatus[] = CLOSED_STATUSES.filter(
+  (s) => s !== 'COMPLETED' && s !== 'RESOLVED'
+)
 const CHAT_STATUSES: CaseStatus[] = [
   'IN_REVIEW',
   'AWAITING_USER_INFORMATION',
@@ -351,6 +358,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
                 )
               )}
               current={RAIL_STEP[c.status] ?? 0}
+              stopped={STOPPED.includes(c.status)}
               label={t(`status.${c.status}`)}
               pulseCurrent={[
                 'AWAITING_PAYMENT',
@@ -385,7 +393,15 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
           )}
           {c.status !== 'AWAITING_ACCEPTANCE' &&
             (['DISPUTED', 'RESOLVED'].includes(c.status) && !c.dispute ? (
-              <section className="paper p-5 md:p-6">
+              <section
+                // While loading, hold about the decision card's height so the page below does not jump
+                className={cn(
+                  'paper p-5 md:p-6',
+                  disputePending &&
+                    !disputeLoadError &&
+                    'min-h-[35rem] md:min-h-[30rem] lg:min-h-96'
+                )}
+              >
                 {disputePending && !disputeLoadError ? (
                   <p role="status" className="text-fg">
                     {t(
@@ -489,6 +505,30 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
               revised={dto.revisedContent}
             />
           )}
+          {/* The whole sample with the expert's values, not only the fields they changed */}
+          {dto.sourceFields && dto.sourceTemplateVersionId && dto.sourceContent && (
+            <TemplateLayout
+              template={{
+                id: dto.sourceTemplateVersionId,
+                templateId: '',
+                version: 0,
+                title: '',
+                description: '',
+                category: '',
+                status: 'ACTIVE',
+                updatedAt: '',
+                fields: dto.sourceFields,
+                hasFile: true,
+              }}
+              input={Object.fromEntries(
+                Object.entries({ ...dto.sourceContent, ...dto.revisedContent }).map(
+                  ([k, v]) => [k, fieldText(v)]
+                )
+              )}
+              scroll={false}
+              disabled
+            />
+          )}
 
 
           {CHAT_STATUSES.includes(c.status) && (
@@ -500,7 +540,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
             />
           )}
         </div>
-        <div className="[&_.paper]:border-border min-w-0 space-y-5 [&_.paper]:rounded-xl [&_.paper]:border [&_.paper]:shadow-none">
+        <div className="[&_.paper]:border-border min-w-0 space-y-5 [&_.paper]:rounded-xl [&_.paper]:border [&_.paper]:p-5 [&_.paper]:shadow-none">
           <div id="case-files" className="scroll-mt-24">
             <CaseAttachments
               party={c.result ? 'client' : undefined}
@@ -512,8 +552,12 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
                 UPLOAD_STATUSES.includes(c.status) && c.status !== 'DISPUTED'
               }
               requesterUserId={dto.requesterUserId}
+              // A draft written in the app comes back filled into its Word template
               sourceFileName={
-                dto.sourceContent ? null : (dto.sourceFileName ?? undefined)
+                dto.sourceFileName ??
+                (dto.sourceContent
+                  ? `${t('live.files.sourceName')}.docx`
+                  : undefined)
               }
             />
           </div>
@@ -706,7 +750,7 @@ function CaseReportMenu({
         aria-label={t('live.moreActions')}
         title={t('live.moreActions')}
         aria-expanded={open}
-        aria-controls={id}
+        aria-controls={open ? id : undefined}
         onClick={() => setOpen((value) => !value)}
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown') {
@@ -715,9 +759,9 @@ function CaseReportMenu({
             requestAnimationFrame(() => action.current?.focus())
           }
         }}
-        className="border-accent/30 bg-accent-soft/60 text-accent-text hover:border-accent hover:bg-accent-soft focus-visible:outline-accent grid size-11 place-items-center rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="border-border bg-paper text-fg hover:bg-sunken hover:text-fg-strong focus-visible:outline-accent grid size-11 place-items-center rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
       >
-        <Ellipsis size={24} strokeWidth={2.5} aria-hidden="true" />
+        <Ellipsis size={20} aria-hidden="true" />
       </button>
       {open && (
         <div
