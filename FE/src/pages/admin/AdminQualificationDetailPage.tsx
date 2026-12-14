@@ -3,9 +3,10 @@ import { readQueueContext, queueBackLink } from '@/features/reviewer/queueContex
 import { useMotion } from '@/components/ui/motion'
 import { useCallback, useState, type KeyboardEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
-import { ApiError } from '@/lib/api-client'
+import { ApiError, isMissingEndpoint } from '@/lib/api-client'
 import { QUALIFICATION_STATUS } from '@/lib/constants'
 import { ToolHeader } from '@/components/ui/layout/tool-header'
 import { Toast } from '@/components/ui/feedback/toast'
@@ -19,6 +20,7 @@ import { useAdminNav } from '@/app/layouts/admin/useAdminNav'
 import { getQualificationFile } from '../../features/expert-vetting/api/qualificationApi'
 import { NextReviewBar } from '@/features/reviewer/NextReviewBar'
 import { ClaimBar } from '../../features/expert-vetting/components/ClaimBar'
+import { LeaveReviewGuard } from '../../features/expert-vetting/components/LeaveReviewGuard'
 import { CompetencyDecisionDialog } from '../../features/expert-vetting/components/CompetencyDecisionDialog'
 import { CompetencyResultCard } from '../../features/expert-vetting/components/CompetencyResultCard'
 import { CompetencyReview } from '../../features/expert-vetting/components/CompetencyReview'
@@ -102,12 +104,17 @@ export default function AdminQualificationDetailPage({
   const [tab, setTab] = useState<TabKey>(() => embedded && params.get('tab') === 'history' ? 'history' : 'profile')
   const [docKey, setDocKey] = useState<string>()
   const [confirming, setConfirming] = useState(false)
+  const [refusedNote, setRefusedNote] = useState('')
   const [toast, setToast] = useState<ToastContent | null>(null)
   const clearToast = useCallback(() => setToast(null), [])
   const referenceMotion = useMotion<HTMLDivElement>({ preset: 'reveal', replayKey: `${detail?.id}:${tab}`, disabled: !embedded })
 
   const listLink = (
-    <Link to={listPath} className="text-fg-muted hover:text-fg-strong">
+    <Link
+      to={listPath}
+      className="text-fg-muted hover:text-fg-strong inline-flex min-h-10 items-center gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-4"
+    >
+      <ArrowLeft size={16} aria-hidden="true" />
       {embedded ? t('reviewer:backToQueue') : isApproval
         ? t('admin:navigation.finalApproval')
         : t('admin:navigation.competencyReview')}
@@ -120,11 +127,11 @@ export default function AdminQualificationDetailPage({
         <h1 className="text-h1" aria-live="polite">
           {review.isLoading
             ? t('common:loading')
-            : review.error
+            : review.error && !isMissingEndpoint(review.error)
               ? t('common:states.loadFailed')
-              : t('admin:detail.notFound', { id })}
+              : t('admin:detail.notFound')}
         </h1>
-        {review.error && <LoadError className="paper mt-6 px-4 py-8" />}
+        {review.error && !isMissingEndpoint(review.error) && <LoadError className="paper mt-6 px-4 py-8" />}
         <Link
           to={listPath}
           className="text-accent-text mt-3 inline-block underline"
@@ -171,13 +178,17 @@ export default function AdminQualificationDetailPage({
         setTab('history')
         setToast(t(`admin:finalApproval.toast.${action}`))
       })
-      .catch((e: unknown) => setToast(errorToast(errorText(e))))
 
   const claimError = (e: unknown) =>
     e instanceof ApiError && (e.code === 'REVIEW_CLAIMED' || e.code === 'REVIEW_NOT_CLAIMED')
       ? t(`admin:claim.errors.${e.code}`)
       : t('admin:claim.errors.failed')
-  const takeClaim = () => void claim.claim().catch((e: unknown) => setToast(errorToast(claimError(e))))
+  const takeClaim = () =>
+    void claim
+      .claim()
+      // Taken back after a release: the offer to move on no longer applies
+      .then(() => setHandedOff(false))
+      .catch((e: unknown) => setToast(errorToast(claimError(e))))
   const releaseClaim = () =>
     void claim
       .release()
@@ -199,6 +210,7 @@ export default function AdminQualificationDetailPage({
       })
       .catch((e: unknown) => {
         setConfirming(false)
+        setRefusedNote(note)
         setToast(errorToast(errorText(e)))
       })
   }
@@ -310,7 +322,7 @@ export default function AdminQualificationDetailPage({
                 type="button"
                 role="tab"
                 id={`tab-${key}`}
-                aria-controls={`panel-${key}`}
+                aria-controls={tab === key ? `panel-${key}` : undefined}
                 aria-selected={tab === key}
                 tabIndex={tab === key ? 0 : -1}
                 onClick={() => setTab(key)}
@@ -375,6 +387,7 @@ export default function AdminQualificationDetailPage({
             <FinalApprovalPanel
               key={detail.status}
               detail={detail}
+              expertName={expertName}
               isGate2Reviewer={
                 !!userId && userId === detail.competencyReviewerUserId
               }
@@ -413,15 +426,17 @@ export default function AdminQualificationDetailPage({
       {confirming && (
         <CompetencyDecisionDialog
           reviewer={embedded}
-          expertName={expert.name}
+          expertName={expertName}
           serviceName={detail.serviceName}
           outcome={review.outcome}
           assessments={review.assessments}
           submitting={review.deciding}
+          initialNote={refusedNote}
           onCancel={() => setConfirming(false)}
           onConfirm={(note) => void finish(note)}
         />
       )}
+      <LeaveReviewGuard dirty={review.dirty && claim.heldByMe} />
       {toast && <Toast message={toast} onDone={clearToast} />}
     </ReviewPageLayout>
   )

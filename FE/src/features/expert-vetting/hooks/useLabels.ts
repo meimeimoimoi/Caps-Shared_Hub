@@ -13,6 +13,20 @@ export function useEligibilityLabel() {
     isEligibilityCode(code) ? t(`eligibility.${code}`) : code
 }
 
+/** What a file or screening point is about. Internal codes (EV-01, C1…) are never shown: unknown ones give '' */
+export function useEvidenceGroupLabel() {
+  const { t } = useTranslation('admin')
+  const label = useEligibilityLabel()
+  return (code: string) =>
+    code === 'CV'
+      ? t('detail.documents.cv')
+      : code === 'SUPPLEMENT'
+        ? t('detail.documents.supplement')
+        : isEligibilityCode(code)
+          ? label(code)
+          : ''
+}
+
 type CompetencyCode = (typeof COMPETENCY_CODES)[number]
 const isCompetencyCode = (code: string): code is CompetencyCode =>
   (COMPETENCY_CODES as readonly string[]).includes(code)

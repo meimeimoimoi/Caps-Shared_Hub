@@ -19,7 +19,7 @@ export function ExpertRoute() {
   const location = useLocation()
   const path = location.pathname
   const title = path.endsWith('/application')
-    ? t('expertApplication')
+    ? t('tabs.application', { ns: 'navigation' })
     : path.endsWith('/pricing')
       ? t('pricing.title')
       : path.includes('/settings')
@@ -41,7 +41,7 @@ export function ExpertRoute() {
                       : path.endsWith('/income')
                         ? t('income')
                         : path.endsWith('/cases')
-                          ? t('cases')
+                          ? t('clientCases', { ns: 'navigation' })
                           : t('caseDetails')
   useEffect(() => {
     document.title = `${title} | Shared Hub`

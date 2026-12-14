@@ -38,6 +38,7 @@ import {
 } from '../../features/knowledgeAdmin-review-approval/constants'
 import { useDocumentReview } from '../../features/knowledgeAdmin-review-approval/hooks/useDocumentReview'
 import type { DocumentReview } from '../../features/knowledgeAdmin-review-approval/types'
+import { isKnowledgeDemo } from '@/lib/knowledge-data-source'
 import { articleStatus } from '../../features/knowledgeAdmin-review-approval/utils/review'
 import { openOriginal } from '../../features/knowledgeAdmin-review-approval/utils/openOriginal'
 import {
@@ -450,7 +451,8 @@ function ReviewWorkspace({
                       Hủy
                     </button>
                   </>
-                ) : (
+                ) : isKnowledgeDemo && (
+                  // ingestion cannot save edited text yet, so the button would only lead to lost work
                   <button
                     type="button"
                     onClick={() => setEditing(true)}

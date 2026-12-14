@@ -339,7 +339,7 @@ export function ChatComposer({
             aria-describedby={cn(hintId, displayError && errorId)}
             aria-invalid={displayError ? true : undefined}
             className={cn(
-              'text-text placeholder:text-text-muted/70 min-h-11 resize-none bg-transparent px-3 py-2.5 text-base leading-relaxed [overflow-wrap:anywhere] outline-none',
+              'text-text placeholder:text-text-muted min-h-11 resize-none bg-transparent px-3 py-2.5 text-base leading-relaxed [overflow-wrap:anywhere] outline-none',
               // Stacked layout: flex-1 would shrink height to 0 and ignore auto-resize.
               prominent ? 'min-h-24 w-full flex-none' : 'flex-1',
               overflowing

@@ -191,7 +191,8 @@
 .ep-button:active:not(:disabled) { background: var(--ep-surface-raised); transform: translateY(1px); }
 .ep-button-primary {
   background: var(--ep-accent);
-  color: var(--ep-surface) !important;
+  /* on-accent: surface turns dark in the dark theme and the label drops to 3.7:1 */
+  color: var(--ui-on-accent) !important;
   border: none;
   box-shadow: 0 4px 14px color-mix(in srgb, var(--ui-accent) 30.0%, transparent), inset 0 1px 0 color-mix(in srgb, var(--ui-sidebar-foreground) 20.0%, transparent);
 }
@@ -664,11 +665,11 @@
 .ep-client-cases .ep-status { font-size: 12px; padding: 5px 9px; text-transform: none; letter-spacing: normal; }
 .ep-client-cases .ep-cases-table { table-layout: fixed; }
 .ep-client-cases .ep-cases-table th:first-child { width: 14%; }
-.ep-client-cases .ep-cases-table th:nth-child(2) { width: 27%; }
 .ep-client-cases .ep-cases-table th:nth-child(3) { width: 17%; }
 .ep-client-cases .ep-cases-table th:nth-child(4) { width: 20%; }
 .ep-client-cases .ep-cases-table th:nth-child(5) { width: 12%; }
-.ep-client-cases .ep-cases-table th:last-child { width: 10%; }
+/* Fixed width fits the nowrap "view details" link plus padding; the title column takes what is left. */
+.ep-client-cases .ep-cases-table th:last-child { width: 136px; }
 .ep-client-cases .ep-cases-table th { padding-inline: 12px; font-size: 12px; text-transform: none; letter-spacing: normal; }
 .ep-client-cases .ep-cases-table td { padding: 18px 12px; overflow-wrap: anywhere; }
 .ep-client-cases .ep-cases-table tbody tr { cursor: pointer; }
@@ -684,6 +685,8 @@
   .ep-client-cases .ep-cases-table td { display: block; border: 0; padding: 8px 0; }
   .ep-client-cases .ep-cases-table .ep-case-title { padding-top: 0; }
   .ep-client-cases .ep-case-open { justify-self: end; padding-bottom: 0 !important; }
+  /* Deadline and warning are bare dates or dashes once the header is gone, so they keep their column name */
+  .ep-client-cases .ep-cases-table :is(.ep-case-deadline, .ep-case-warning)::before { content: attr(data-label); display: block; margin-bottom: 4px; font-size: 12px; color: var(--ep-muted); }
 }
 
 /* ---- Responsive ---- */

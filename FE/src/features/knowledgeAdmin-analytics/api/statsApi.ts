@@ -1,4 +1,4 @@
-import { api } from '@/lib/api-client'
+import { api } from '@/lib/knowledge-api'
 import { isKnowledgeDemo } from '@/lib/knowledge-data-source'
 import type { KnowledgeStats } from '../types'
 

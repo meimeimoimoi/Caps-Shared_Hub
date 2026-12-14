@@ -123,30 +123,33 @@ export function CaseAside({
         )}
 
       <CaseDisclosure title={t('timeline.title')} defaultOpen={!compact}>
-        <ol className="border-border-subtle mt-4 max-h-80 space-y-4 overflow-y-auto border-l pr-1 pl-4">
-          {c.timeline.map((e, i) => (
-            <li key={`${e.event}-${e.at}`} className="relative">
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'absolute top-1.5 -left-[21px] size-2 rounded-full',
-                  i === 0 ? 'bg-indicator' : 'bg-border-control'
-                )}
-              />
-              <p
-                className={cn(
-                  'text-sm',
-                  i === 0 ? 'text-fg-strong font-semibold' : 'text-fg'
-                )}
-              >
-                {t(`timeline.events.${e.event}`)}
-              </p>
-              <p className="text-fg-muted text-caption num">
-                {t(`timeline.actors.${e.actor}`)} · {f.at(e.at)}
-              </p>
-            </li>
-          ))}
-        </ol>
+        {/* The scroll box sits outside the line, so it does not clip the dots that straddle it */}
+        <div className="mt-4 max-h-80 overflow-y-auto pr-1 pl-1">
+          <ol className="border-border-subtle space-y-4 border-l pl-4">
+            {c.timeline.map((e, i) => (
+              <li key={`${e.event}-${e.at}`} className="relative">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'absolute top-1.5 -left-[21px] size-2 rounded-full',
+                    i === 0 ? 'bg-indicator' : 'bg-border-control'
+                  )}
+                />
+                <p
+                  className={cn(
+                    'text-sm',
+                    i === 0 ? 'text-fg-strong font-semibold' : 'text-fg'
+                  )}
+                >
+                  {t(`timeline.events.${e.event}`)}
+                </p>
+                <p className="text-fg-muted text-caption num">
+                  {t(`timeline.actors.${e.actor}`)} · {f.at(e.at)}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </div>
       </CaseDisclosure>
     </aside>
   )

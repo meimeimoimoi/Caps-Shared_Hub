@@ -34,7 +34,7 @@ export function PublicFooter({ anchorBase = '' }: { anchorBase?: string }) {
             </p>
           </div>
           <nav className="foot-col" aria-label={t('footer.products')}>
-            <h3>{t('footer.products')}</h3>
+            <h2>{t('footer.products')}</h2>
             <ul>
               <li>
                 <Link to="/ai-assistant">{t('footer.lookup')}</Link>
@@ -51,7 +51,7 @@ export function PublicFooter({ anchorBase = '' }: { anchorBase?: string }) {
             </ul>
           </nav>
           <nav className="foot-col" aria-label={t('footer.learn')}>
-            <h3>{t('footer.learn')}</h3>
+            <h2>{t('footer.learn')}</h2>
             <ul>
               <li>
                 <a href={`${anchorBase}#quy-trinh`}>{t('footer.process')}</a>
@@ -65,7 +65,7 @@ export function PublicFooter({ anchorBase = '' }: { anchorBase?: string }) {
             </ul>
           </nav>
           <nav className="foot-col" aria-label={t('footer.account')}>
-            <h3>{t('footer.account')}</h3>
+            <h2>{t('footer.account')}</h2>
             <ul>
               <li>
                 <Link to="/login">{t('footer.login')}</Link>

@@ -74,7 +74,8 @@ export function CasePanel({
     you: t('next.you'),
     expert: t('next.expert'),
     admin: t('next.admin'),
-    closed: t('next.closed'),
+    // A closed case already says so in its title and header badge; no third label
+    closed: undefined,
   }
   // A real case pays before the expert answers, so some of the demo's sentences would be wrong there
   const tr = t as unknown as (key: string, options?: object) => string
@@ -645,7 +646,7 @@ export function CasePanel({
                   onExpire={actions.expire}
                 />
               ) : (
-                <div className="bg-sunken/60 flex flex-col justify-center rounded-lg px-4 py-3">
+                <div className="border-border-subtle flex flex-col justify-center border-t pt-4 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-5">
                   <span className="text-fg-muted text-sm">
                     {t('panel.DISPUTED.decisionDue')}
                   </span>

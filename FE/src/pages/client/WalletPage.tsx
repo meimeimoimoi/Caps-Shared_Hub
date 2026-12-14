@@ -151,9 +151,11 @@ export default function WalletPage() {
         </div>
       </section>
 
+        {/* Holds the closed escrow row's height (90px) while cases load, so the page below does not jump */}
+        {clientCases.isPending && <div aria-hidden="true" className="bg-sunken mt-5 h-[90px] rounded-xl" />}
         {held.length > 0 && (
           <details className="client-wallet-disclosure group border-border-subtle bg-paper mt-5 min-w-0 rounded-xl border p-5">
-            <summary className="text-fg-strong focus:outline-none focus-visible:outline-accent flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-semibold focus-visible:outline-2 [&::-webkit-details-marker]:hidden"><span id="w-escrow" className="flex min-w-0 flex-wrap items-center gap-2">{t('wallet.escrow')} <span onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}><HelpTip label={t('wallet.escrow')}><Trans ns="reviewCase" i18nKey="wallet.escrowNote" /></HelpTip></span><span className="bg-accent-soft text-accent-text shrink-0 rounded px-2 py-1 text-xs">{held.length}</span></span><span className="flex items-center gap-3"><span className="num text-sm">{f.money(held.reduce((sum, c) => sum + c.amount, 0))}</span><ChevronDown size={18} aria-hidden="true" className="transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" /></span></summary>
+            <summary className="text-fg-strong focus:outline-none focus-visible:outline-accent flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-semibold focus-visible:outline-2 [&::-webkit-details-marker]:hidden"><span id="w-escrow" className="flex min-w-0 items-center gap-2">{t('wallet.escrow')} <span onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}><HelpTip label={t('wallet.escrow')}><Trans ns="reviewCase" i18nKey="wallet.escrowNote" /></HelpTip></span><span className="bg-sunken text-fg-muted shrink-0 rounded px-2 py-1 text-xs">{held.length}</span></span><span className="flex items-center gap-3"><span className="num text-sm">{f.money(held.reduce((sum, c) => sum + c.amount, 0))}</span><ChevronDown size={18} aria-hidden="true" className="transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" /></span></summary>
             <section aria-labelledby="w-escrow">
               <ul className="mt-3 grid gap-x-6 lg:grid-cols-2">
                 {held.slice((heldPage - 1) * heldSize, heldPage * heldSize).map((c) => (
@@ -346,13 +348,17 @@ export default function WalletPage() {
                   </span>
                 </li>
               ))}
-              {payments.isLoading && (
-                <li
-                  role="status"
-                  aria-label={t('live.loading')}
-                  className="bg-sunken h-16 rounded motion-safe:animate-pulse"
-                />
-              )}
+              {/* Card-sized placeholders, so the sections below move less when entries arrive */}
+              {payments.isLoading &&
+                [0, 1, 2].map((i) => (
+                  <li
+                    key={i}
+                    role={i ? undefined : 'status'}
+                    aria-label={i ? undefined : t('live.loading')}
+                    aria-hidden={i ? true : undefined}
+                    className="bg-sunken h-[74px] rounded-xl motion-safe:animate-pulse"
+                  />
+                ))}
               {!payments.isLoading && ledger.length === 0 && (
                 <li className="paper">
                   {loadError ?? <EmptyState title={t('wallet.ledgerEmpty')} />}
@@ -465,13 +471,17 @@ export default function WalletPage() {
                   </div>
                 </li>
               ))}
-              {payments.isLoading && (
-                <li
-                  role="status"
-                  aria-label={t('live.loading')}
-                  className="bg-sunken h-16 rounded motion-safe:animate-pulse"
-                />
-              )}
+              {/* Card-sized placeholders, so the sections below move less when entries arrive */}
+              {payments.isLoading &&
+                [0, 1, 2].map((i) => (
+                  <li
+                    key={i}
+                    role={i ? undefined : 'status'}
+                    aria-label={i ? undefined : t('live.loading')}
+                    aria-hidden={i ? true : undefined}
+                    className="bg-sunken h-[74px] rounded-xl motion-safe:animate-pulse"
+                  />
+                ))}
               {!payments.isLoading && !payments.data?.payments?.length && (
                 <li className="paper">
                   {loadError ?? (

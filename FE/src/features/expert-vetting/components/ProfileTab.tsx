@@ -81,15 +81,15 @@ export function ProfileTab({ detail, onOpenDocument, directOpen = false, showEli
             <dd className="min-w-0 text-right text-text-strong">{detail.fields.map((field) => fieldLabel(field)).join(' · ')}</dd>
           </div>}
         </dl>
-      ) : <div className="grid gap-3 sm:grid-cols-2">
-        <div className={cn('rounded-lg p-3', directOpen ? 'bg-surface-muted' : 'border-border border')}>
+      ) : <div className="divide-border grid gap-4 sm:grid-cols-2 sm:divide-x">
+        <div>
           <p className="text-text-muted text-xs">{t('detail.profile.years')}</p>
           <p className="text-text-strong mt-1 text-lg font-semibold tabular-nums">{t('detail.meta.years', { count: detail.years })}</p>
-          {showEligibilityThreshold && <p className={cn('mt-0.5 text-xs', meetsMinimum ? 'text-success' : 'text-danger')}>
+          {showEligibilityThreshold && detail.minYearsExperience > 0 && <p className={cn('mt-0.5 text-xs', meetsMinimum ? 'text-success' : 'text-danger')}>
             {t(meetsMinimum ? 'detail.profile.aboveMinimum' : 'detail.profile.belowMinimum', { min: detail.minYearsExperience })}
           </p>}
         </div>
-        <div className={cn('min-w-0 rounded-lg p-3', directOpen ? 'bg-surface-muted' : 'border-border border')}>
+        <div className="min-w-0 sm:pl-4">
           <p className="text-text-muted text-xs">{t('detail.profile.fields')}</p>
           {detail.fields.length ? (
             <ul className="mt-1.5 flex flex-wrap gap-1.5">

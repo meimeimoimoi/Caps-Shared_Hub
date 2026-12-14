@@ -1,9 +1,6 @@
 import { Check, Circle, CircleDot, CircleX } from 'lucide-react'
-import { cn, formatDayMonth } from '@/lib/utils'
+import { cn, formatDateTime } from '@/lib/utils'
 import { RAIL_DOCUMENT } from '@/lib/constants'
-
-const time = (iso: string) =>
-  `${formatDayMonth(iso)} ${new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`
 
 /** Missing historical timestamps do not move a known processing state backwards. */
 export function DocumentTimeline({
@@ -65,7 +62,7 @@ export function DocumentTimeline({
                 {failed
                   ? 'Cần thử lại'
                   : at
-                    ? time(at)
+                    ? formatDateTime(at)
                     : active
                       ? 'Đang xử lý'
                       : index < lastCompleted

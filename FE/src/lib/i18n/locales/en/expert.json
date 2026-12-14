@@ -458,7 +458,6 @@
   "yourProfessionalAccountAndServices": "Your professional account and services.",
   "accessPermissions": "Access & permissions",
   "yourAccessToTheExpertWorkspace": "Your access to the expert workspace.",
-  "expertApplication": "Application",
   "capabilityApplication": "View and submit the expert application",
   "capabilityServicesManage": "Manage services, pricing and availability",
   "capabilityPublicProfile": "Manage the public profile",
@@ -972,6 +971,7 @@
     "capacityHelp": "Each case you accept is due within 1 working day, by the same time on the next working day. Saturdays, Sundays and public holidays do not count: accept at 15:00 on Friday and it is due at 15:00 on Monday, later if a holiday falls in between. Only take as many as you can finish. Shared by all services, from 1 to {{max}}; a spot frees up when its case ends.",
     "capacityLabel": "Maximum cases",
     "save": "Save",
+    "saved": "Case limit saved.",
     "capacityUnset": "You have not set your capacity, so you are not on the Marketplace yet.",
     "capacityUsage": "Running {{active}}/{{capacity}} cases · each is due in 1 working day, weekends and holidays excluded.",
     "capacityFull": "Running {{active}}/{{capacity}} cases: you are full. The Marketplace shows you as fully booked until a case ends.",
@@ -989,7 +989,7 @@
     },
     "violations": {
       "title": "Violations",
-      "help": "Late +1, withdrew after accepting +2, never delivered +3. Points count for the last {{days}} days: 6 hide you from the marketplace, 9 suspend every service. For force majeure (illness, bereavement, disaster, a platform outage) ask for an excuse within 2 days and email the evidence to the administrator.",
+      "help": "Late +1, withdrew after accepting +2, never delivered +3. Points count for the last {{days}} days: 6 hide you from the marketplace, 9 suspend every service. For force majeure (illness, bereavement, disaster, a platform outage) ask for an excuse within 2 days and attach the evidence to the request.",
       "points_one": "{{count}} point / {{days}} days",
       "points_other": "{{count}} points / {{days}} days",
       "none": "You have no violations.",
@@ -1006,7 +1006,7 @@
       "yourRequest": "You asked: {{text}}",
       "ask": "Ask for a force-majeure excuse",
       "reason": "Reason (required)",
-      "evidence": "Attach the hospital note, outage notice… The administrator reviews them to decide.",
+      "evidence": "Attach the hospital note, outage notice… if you have one. You can ask only once per violation; a request without grounds may be declined.",
       "send": "Send request",
       "failed": "Couldn't send. Try again.",
       "errors": {

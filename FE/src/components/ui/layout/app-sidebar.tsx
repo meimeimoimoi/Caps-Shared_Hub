@@ -134,7 +134,7 @@ export function AppSidebar({
                   </span>
                   <span
                     // Keep labels on one line and reserve space for trailing badges or locks.
-                    className={`sidebar-fade min-w-0 flex-1 truncate leading-snug ${item.badge != null ? 'pr-8' : item.lockedHint && item.lockedKind !== 'soon' ? 'pr-5' : ''} ${collapsed ? 'opacity-0' : 'opacity-100'}`}
+                    className={`sidebar-fade min-w-0 flex-1 truncate leading-snug ${item.badge != null ? 'pr-7' : item.lockedHint && item.lockedKind !== 'soon' ? 'pr-5' : ''} ${collapsed ? 'opacity-0' : 'opacity-100'}`}
                   >
                     {item.label}
                     {item.badge != null && collapsed && `, ${item.badge}`}
@@ -157,7 +157,7 @@ export function AppSidebar({
                         className="bg-indicator absolute top-2 right-2 size-2 rounded-full"
                       />
                     ) : (
-                      <span className={`absolute top-1/2 right-3.5 inline-flex h-5 min-w-6 -translate-y-1/2 items-center justify-center px-1.5 font-sans text-[11px] leading-none font-medium tabular-nums ${item.children?.length && !active ? 'rounded-md bg-white/10 text-[var(--ui-sidebar-text)]' : badgeVariant === 'muted' ? 'bg-indicator rounded-md text-[var(--ui-on-accent)]' : 'bg-indicator rounded-full text-[var(--ui-on-accent)]'}`}>
+                      <span className={`absolute top-1/2 right-3.5 inline-flex h-5 min-w-6 -translate-y-1/2 items-center justify-center px-1.5 font-sans text-[11px] leading-none font-medium tabular-nums ${item.children?.length && !active ? 'rounded-md bg-white/10 text-[var(--ui-sidebar-text)]' : badgeVariant === 'muted' ? 'bg-accent rounded-md text-[var(--ui-on-accent)]' : 'bg-accent rounded-full text-[var(--ui-on-accent)]'}`}>
                         {item.badge}
                       </span>
                     ))}
@@ -199,7 +199,7 @@ export function AppSidebar({
                             className={`flex min-h-11 items-center gap-2 rounded-lg px-2.5 py-2 text-sm leading-5 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white/45 ${child.active ? 'bg-white/10 font-semibold text-white' : 'text-[var(--ui-sidebar-text)]'}`}
                           >
                             <span className="min-w-0 flex-1 whitespace-normal">{child.label}</span>
-                            {child.badge != null && <span className={`inline-flex h-5 min-w-6 shrink-0 items-center justify-center rounded-md px-1.5 text-[11px] font-medium tabular-nums ${child.active ? 'bg-indicator text-[var(--ui-on-accent)]' : 'bg-white/10 text-[var(--ui-sidebar-text)]'}`}>{child.badge}</span>}
+                            {child.badge != null && <span className={`inline-flex h-5 min-w-6 shrink-0 items-center justify-center rounded-md px-1.5 text-[11px] font-medium tabular-nums ${child.active ? 'bg-accent text-[var(--ui-on-accent)]' : 'bg-white/10 text-[var(--ui-sidebar-text)]'}`}>{child.badge}</span>}
                           </Link>
                         </li>
                       ))}

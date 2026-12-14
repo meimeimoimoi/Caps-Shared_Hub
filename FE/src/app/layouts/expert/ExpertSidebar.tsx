@@ -129,7 +129,7 @@ export function ExpertSidebar({
           ? [
               item(
                 '/expert/bio',
-                t('myExpertProfile'),
+                t('publicProfile'),
                 <IdCard size={18} />,
                 'profile.public'
               ),

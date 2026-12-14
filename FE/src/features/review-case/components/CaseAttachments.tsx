@@ -34,6 +34,14 @@ const sizeLabel = (bytes: number) =>
 // Files can be saved or viewed in the page: the server keeps only PDF, JPEG, PNG, WebP and .docx, checked by their bytes
 // Same window as the server (ReviewCase.AttachmentRemoveMinutes)
 const REMOVE_MINUTES = 15
+// Files shown in a review list before the rest fold behind a toggle
+const FOLDED_COUNT = 4
+
+/** Lets long file names wrap after _ - . instead of mid-word */
+const breakable = (name: string) =>
+  name
+    .split(/(?<=[_.-])/)
+    .flatMap((part, i) => (i ? [<wbr key={i} />, part] : [part]))
 
 async function save(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob)
@@ -143,6 +151,8 @@ export function CaseAttachments({
     })),
   ]
   const [viewing, setViewing] = useState<string | null>(null)
+  // Groups the user opened past the first few files
+  const [expanded, setExpanded] = useState<string[]>([])
   const viewAt = previewable.findIndex((x) => x.key === viewing)
   const viewButton = (key: string, name: string) => (
     <button
@@ -218,7 +228,7 @@ export function CaseAttachments({
                 </span>
               </h3>
               {mine.length ? (
-                list(mine)
+                list(mine, party)
               ) : (
                 <p className="text-fg-muted mt-1 text-sm">
                   {t('live.files.evidence.none')}
@@ -286,16 +296,16 @@ export function CaseAttachments({
         <div
           className={
             presentation === 'review'
-              ? 'border-border-subtle rounded-control mt-4 flex min-w-0 items-center gap-2 border p-3'
+              ? 'mt-4 flex min-w-0 items-center gap-2'
               : 'mt-3 flex items-center gap-1'
           }
         >
           {presentation === 'review' && (
             <>
               <FileText
-                size={20}
+                size={16}
                 aria-hidden="true"
-                className="text-accent-text shrink-0"
+                className="text-fg-muted shrink-0"
               />
               <span
                 className="text-fg-strong min-w-0 flex-1 truncate text-sm font-medium"
@@ -305,6 +315,9 @@ export function CaseAttachments({
               </span>
             </>
           )}
+          {/* Same order and size as the list rows below: view, then download */}
+          {presentation === 'review' &&
+            viewButton('source', sourceFileName ?? t('live.files.source'))}
           <button
             type="button"
             onClick={downloadSource}
@@ -316,75 +329,97 @@ export function CaseAttachments({
             }
             className={
               presentation === 'review'
-                ? 'btn btn-ghost !size-9 shrink-0 !p-0'
+                ? 'btn btn-ghost !min-h-0 shrink-0 !p-1.5'
                 : 'btn btn-secondary w-full min-w-0'
             }
           >
-            <Download size={16} aria-hidden="true" className="shrink-0" />
+            <Download size={15} aria-hidden="true" className="shrink-0" />
             <span
               className={presentation === 'review' ? 'sr-only' : 'truncate'}
             >
               {sourceFileName ?? t('live.files.source')}
             </span>
           </button>
-          {viewButton('source', sourceFileName ?? t('live.files.source'))}
+          {presentation !== 'review' &&
+            viewButton('source', sourceFileName ?? t('live.files.source'))}
         </div>
       )}
       {body}
     </section>
   )
 
-  function list(items: AttachmentDto[]) {
+  function list(items: AttachmentDto[], group = 'all') {
+    // A long list would stretch the side column far below the main one
+    const open = presentation !== 'review' || expanded.includes(group)
+    const hidden = open ? 0 : Math.max(0, items.length - FOLDED_COUNT)
     return (
-      <ul className="mt-3 space-y-2 text-sm">
-        {items.map((a) => (
-          <li key={a.id} className="flex items-start gap-2">
-            <FileText
-              size={14}
-              aria-hidden="true"
-              className="text-fg-muted mt-1 shrink-0"
-            />
-            <span className="min-w-0 flex-1">
-              <span className="text-fg-strong block break-words">
-                {a.fileName}
-              </span>
-              {dispute && a.uploadedAt >= dispute.openedAt && (
-                <span className="text-caption text-warning block font-semibold">
-                  {t('live.files.evidence.duringDispute')}
+      <>
+        <ul className="mt-3 space-y-2 text-sm">
+          {items.slice(0, items.length - hidden).map((a) => (
+            <li key={a.id} className="flex items-start gap-2">
+              <FileText
+                size={16}
+                aria-hidden="true"
+                className="text-fg-muted mt-0.5 shrink-0"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="text-fg-strong block break-words">
+                  {breakable(a.fileName)}
                 </span>
-              )}
-              <span className="text-fg-muted text-caption num">
-                {sizeLabel(a.sizeBytes)} · {f.at(a.uploadedAt)}
+                {dispute && a.uploadedAt >= dispute.openedAt && (
+                  <span className="text-caption text-warning block font-semibold">
+                    {t('live.files.evidence.duringDispute')}
+                  </span>
+                )}
+                <span className="text-fg-muted text-caption num">
+                  {sizeLabel(a.sizeBytes)} · {f.at(a.uploadedAt)}
+                </span>
               </span>
-            </span>
-            {viewButton(a.id, a.fileName)}
-            <button
-              type="button"
-              onClick={() => download(a)}
-              aria-label={t('live.files.download', { name: a.fileName })}
-              className="btn btn-ghost !min-h-0 shrink-0 !p-1.5"
-            >
-              <Download size={15} aria-hidden="true" />
-            </button>
-            {removable(a) && (
+              {viewButton(a.id, a.fileName)}
               <button
                 type="button"
-                disabled={busy}
-                onClick={() => remove(a)}
-                aria-label={t('live.files.remove', { name: a.fileName })}
-                title={
-                  removeUntilDelivery
-                    ? t('live.files.removeUntilDelivery')
-                    : t('live.files.removeHint', { minutes: REMOVE_MINUTES })
-                }
-                className="btn btn-ghost hover:text-danger !min-h-0 shrink-0 !p-1.5"
+                onClick={() => download(a)}
+                aria-label={t('live.files.download', { name: a.fileName })}
+                className="btn btn-ghost !min-h-0 shrink-0 !p-1.5"
               >
-                <Trash2 size={15} aria-hidden="true" />
+                <Download size={15} aria-hidden="true" />
               </button>
-            )}
-          </li>
-        ))}
-      </ul>
+              {removable(a) && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => remove(a)}
+                  aria-label={t('live.files.remove', { name: a.fileName })}
+                  title={
+                    removeUntilDelivery
+                      ? t('live.files.removeUntilDelivery')
+                      : t('live.files.removeHint', { minutes: REMOVE_MINUTES })
+                  }
+                  className="btn btn-ghost hover:text-danger !min-h-0 shrink-0 !p-1.5"
+                >
+                  <Trash2 size={15} aria-hidden="true" />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+        {presentation === 'review' && items.length > FOLDED_COUNT && (
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() =>
+              setExpanded((g) =>
+                open ? g.filter((x) => x !== group) : [...g, group]
+              )
+            }
+            className="text-accent-text mt-2 min-h-8 text-sm font-medium underline-offset-4 hover:underline"
+          >
+            {open
+              ? t('live.files.showLess')
+              : t('live.files.showMore', { count: hidden })}
+          </button>
+        )}
+      </>
     )
   }
 }

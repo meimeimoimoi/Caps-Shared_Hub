@@ -51,8 +51,9 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
   // Default: what this reviewer can work on (held by them or by nobody)
   const claimFilter = view.claim
   const setClaimFilter = (value: ClaimFilter) => updateView('claim', value === 'MINE_OR_UNCLAIMED' ? '' : value)
-  const sort = view.sort as QueueSort
-  const setSort = (value: QueueSort) => updateView('sort', value === 'queue:asc' ? '' : value)
+  const defaultSort: QueueSort = history ? 'submittedAt:desc' : 'queue:asc'
+  const sort = (params.has('sort') ? view.sort : defaultSort) as QueueSort
+  const setSort = (value: QueueSort) => updateView('sort', value === defaultSort ? '' : value)
   const [sortBy, sortDirection] = sort.split(':')
   const sorting = {
     sort: { key: sortBy, direction: sortDirection as 'asc' | 'desc' },
@@ -98,7 +99,7 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
   const showStage = gate === 'ALL'
   const clear = () => setParams({})
   const searchId = useId()
-  const hasFilters = Boolean(query || status !== 'ALL' || (!history && claimFilter !== 'MINE_OR_UNCLAIMED') || sort !== 'queue:asc')
+  const hasFilters = Boolean(query || status !== 'ALL' || (!history && claimFilter !== 'MINE_OR_UNCLAIMED') || sort !== defaultSort)
   const title = t(history ? 'history' : gate === 'GATE_1' ? 'gate1' : gate === 'GATE_2' ? 'gate2' : 'queue')
   const description = t(history ? 'liveHistoryIntro' : gate === 'GATE_1' ? 'gate1QueueIntro' : gate === 'GATE_2' ? 'gate2QueueIntro' : 'queueIntro')
   const reviewPath = (row: (typeof records)[number]) =>
@@ -241,7 +242,7 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
               <tbody>
               {rows.map((row) => {
                 const fields = (row.fields ?? []).slice(0, 2).map(fieldLabel).join(', ')
-                const overdue = row.open && isOverdue(waitedDays(row.submittedAt), slaDays)
+                const overdue = row.claimable && isOverdue(waitedDays(row.submittedAt), slaDays)
                 return (
                   <tr
                     key={`${row.gate}:${row.id}`}

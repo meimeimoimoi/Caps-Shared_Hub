@@ -60,7 +60,6 @@
   "workQueue": "Work Queue",
   "activeCases": "Active Cases",
   "business": "Business",
-  "expertApplication": "Application",
   "expertQualifications": "Competency review",
   "lockedUntilApproved": "Opens once your application is approved",
   "myServices": "My Services",
@@ -69,7 +68,6 @@
   "publicProfile": "Public profile",
   "clientCases": "Client cases",
   "servicesArea": "Services",
-  "myExpertProfile": "My profile",
   "sectionTabs": "Pages in this section",
   "tabs": {
     "queue": "To accept",

@@ -138,6 +138,7 @@ export default function KnowledgeCrawlRunPage() {
       {...nav}
       className={KNOWLEDGE_WORKSPACE_CLASS}
       section="sources"
+      title="Lượt thu thập"
       breadcrumb={
         <>
           <Link

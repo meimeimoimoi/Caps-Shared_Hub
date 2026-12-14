@@ -3,8 +3,8 @@ import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useTableSort } from '@/hooks/useTableSort'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronRight, Upload } from 'lucide-react'
-import { cn, formatDayMonth } from '@/lib/utils'
+import { ChevronRight, Plus } from 'lucide-react'
+import { cn, formatDate } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
@@ -61,7 +61,7 @@ export default function KnowledgeTemplatesPage() {
           to="/knowledge/templates/new"
           className="btn btn-press btn-primary no-underline"
         >
-          <Upload size={16} aria-hidden="true" />
+          <Plus size={16} aria-hidden="true" />
           Tạo mẫu
         </Link>
       </div>
@@ -145,7 +145,7 @@ export default function KnowledgeTemplatesPage() {
                     {tpl.versions.reduce((s, v) => s + v.workspaces, 0)}
                   </td>
                   <td className="num text-fg-muted text-right">
-                    {formatDayMonth(cur.publishedAt)}
+                    {formatDate(cur.publishedAt)}
                   </td>
                   <td className="text-fg-muted text-right">
                     <ChevronRight

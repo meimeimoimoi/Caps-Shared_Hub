@@ -12,6 +12,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Award, Info, RotateCw, SearchX, Star } from 'lucide-react'
 import { useFormatters } from '@/hooks/useFormatters'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { isExpertDemo } from '@/lib/expert-data-source'
 import { foldVietnamese } from '@/lib/utils'
 import { DEFAULT_PAGE_SIZE, paginate } from '@/lib/pagination'
@@ -42,6 +43,9 @@ import consultationPhoto from '@/assets/generated/marketplace-consultation.png'
 
 type SortKey = 'recommended' | 'rating' | 'price' | 'sla'
 const SLA_LIMITS = [24, 48, 72, 168] as const
+const FEE_LIMITS = [1_000_000, 2_000_000, 5_000_000] as const
+// Years are kept as approved at Gate 1, so this filters on verified experience
+const YEAR_MINS = [3, 5, 10] as const
 const EMPTY: MarketplaceData = { services: [], experts: [] }
 
 function ExpertRow({
@@ -84,9 +88,9 @@ function ExpertRow({
         <Avatar src={e.avatar} text={e.initials} />
         <div className="mk-who-text">
           <div className="mk-name-row">
-            <h3 className="mk-name">
+            <h2 className="mk-name">
               <Link to={profile}>{e.name}</Link>
-            </h3>
+            </h2>
             <VerifiedBadge
               eligibleSince={e.eligibleSince}
               approvedAt={offer.approvedAt}
@@ -100,6 +104,8 @@ function ExpertRow({
             </p>
           )}
           <p className="mk-meta">
+            {/* Next to the real rating, never instead of it (all reviews stay visible) */}
+            {e.isNew && <span>{t('row.new')}</span>}
             {e.reviews > 0 ? (
               <>
                 <span className="mk-rating">
@@ -194,6 +200,10 @@ export default function MarketplacePage() {
   const openOnly = params.get('open') === '1'
   const slaMax =
     SLA_LIMITS.find((limit) => limit === Number(params.get('sla'))) ?? 0
+  const feeMax =
+    FEE_LIMITS.find((limit) => limit === Number(params.get('fee'))) ?? 0
+  const yearsMin =
+    YEAR_MINS.find((min) => min === Number(params.get('years'))) ?? 0
   const rawSort = params.get('sort')
   const sortChoice =
     rawSort === 'rating' || rawSort === 'price' || rawSort === 'sla'
@@ -255,6 +265,8 @@ export default function MarketplacePage() {
       if (openOnly && !canRequest(e)) return false
       if (showSla && slaMax && (offer.slaHours ?? Infinity) > slaMax)
         return false
+      if (feeMax && offer.price > feeMax) return false
+      if (yearsMin && (e.years ?? 0) < yearsMin) return false
       if (!needle) return true
       return [
         e.name,
@@ -267,8 +279,10 @@ export default function MarketplacePage() {
     const byRating = (a: Listing, b: Listing) =>
       b.expert.rating - a.expert.rating || b.expert.reviews - a.expert.reviews
     const sorters: Record<SortKey, (a: Listing, b: Listing) => number> = {
-      // Experts taking work first: availability decides whether a request can be sent.
+      // The server's published order (taking work, violations, adjusted rating, new-expert places);
+      // demo listings carry no rank and fall back to availability, then rating.
       recommended: (a, b) =>
+        (a.offer.rank ?? 0) - (b.offer.rank ?? 0) ||
         Number(canRequest(b.expert)) - Number(canRequest(a.expert)) ||
         byRating(a, b),
       rating: byRating,
@@ -278,13 +292,37 @@ export default function MarketplacePage() {
         byRating(a, b),
     }
     return [...list].sort(sorters[sort])
-  }, [all, deferredSearch, openOnly, slaMax, sort, showSla, fieldLabel])
+  }, [
+    all,
+    deferredSearch,
+    openOnly,
+    slaMax,
+    feeMax,
+    yearsMin,
+    sort,
+    showSla,
+    fieldLabel,
+  ])
 
   const slaOptions = [
     { value: '0', label: t('filters.slaAny') },
     ...SLA_LIMITS.map((hours) => ({
       value: String(hours),
       label: t('filters.slaMax', { duration: sla(hours) }),
+    })),
+  ]
+  const feeOptions = [
+    { value: '0', label: t('filters.feeAny') },
+    ...FEE_LIMITS.map((limit) => ({
+      value: String(limit),
+      label: t('filters.feeMax', { price: format.money(limit) }),
+    })),
+  ]
+  const yearOptions = [
+    { value: '0', label: t('filters.yearsAny') },
+    ...YEAR_MINS.map((years) => ({
+      value: String(years),
+      label: t('filters.yearsMin', { years }),
     })),
   ]
   const sortOptions: { value: SortKey; label: string }[] = [
@@ -310,11 +348,16 @@ export default function MarketplacePage() {
   }
   useRevealRows(list, [paged.rows])
 
-  const filtered = search.trim() !== '' || openOnly || slaMax !== 0
+  const filtered =
+    search.trim() !== '' ||
+    openOnly ||
+    slaMax !== 0 ||
+    feeMax !== 0 ||
+    yearsMin !== 0
   const reset = () =>
     withViewTransition(() => {
       setSearch('')
-      setFilters({ q: '', open: '', sla: '' })
+      setFilters({ q: '', open: '', sla: '', fee: '', years: '' })
     })
 
   return (
@@ -346,6 +389,12 @@ export default function MarketplacePage() {
             </dl>
           </div>
 
+          {/* Holds the service tabs' space while experts load, so the results below do not jump */}
+          {query.isPending && (
+            <div className="mk-services" aria-hidden="true">
+              <div className="mk-services-wait" />
+            </div>
+          )}
           {catalog.length > 0 && (
             <fieldset className="mk-services">
               <legend>{t('services.label')}</legend>
@@ -424,7 +473,7 @@ export default function MarketplacePage() {
             aria-label={t('filters.label')}
             onSubmit={(event) => event.preventDefault()}
           >
-            <ListSearchInput label={t('filters.search')} className="min-w-0 flex-1"
+            <ListSearchInput label={t('filters.search')} className="min-w-0 flex-[1_1_260px]"
                 value={search}
                 placeholder={t('filters.searchPlaceholder')}
                 onChange={(event) => {
@@ -447,6 +496,28 @@ export default function MarketplacePage() {
             )}
             <ListFilter
               className="mk-select"
+              label={t('filters.fee')}
+              value={String(feeMax)}
+              onChange={(value) =>
+                withViewTransition(() =>
+                  setFilters({ fee: value === '0' ? '' : value })
+                )
+              }
+              options={feeOptions}
+            />
+            <ListFilter
+              className="mk-select"
+              label={t('filters.years')}
+              value={String(yearsMin)}
+              onChange={(value) =>
+                withViewTransition(() =>
+                  setFilters({ years: value === '0' ? '' : value })
+                )
+              }
+              options={yearOptions}
+            />
+            <ListFilter
+              className="mk-select"
               label={t('filters.sort')}
               value={sort}
               onChange={(value) =>
@@ -454,6 +525,9 @@ export default function MarketplacePage() {
               }
               options={sortOptions}
             />
+            <HelpTip label={t('filters.rankingHelpLabel')}>
+              {t('filters.rankingHelp')}
+            </HelpTip>
             <label className="mk-switch">
               <input
                 type="checkbox"
