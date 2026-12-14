@@ -308,7 +308,7 @@ function RuleFields<K extends string>({
               value={draft[field]}
               onChange={(e) => onChange(field, e.target.value)}
               aria-describedby={error ? errorId : undefined}
-              className={`border-border-subtle focus:border-fg-muted rounded-control bg-paper h-11 border px-3 py-2 text-sm font-normal outline-none ${error ? 'border-danger' : ''}`}
+              className={`border-border-control focus:border-fg-muted rounded-control bg-paper h-11 border px-3 py-2 text-sm font-normal outline-none ${error ? 'border-danger' : ''}`}
             />
           </label>
         ))}
@@ -690,7 +690,7 @@ export default function AdminPlatformFeesPage() {
             type="button"
             onClick={() => void query.refetch()}
             disabled={query.isFetching}
-            className="btn btn-press btn-primary"
+            className="btn btn-press btn-secondary"
           >
             <RefreshCw
               size={16}
@@ -1101,7 +1101,7 @@ export default function AdminPlatformFeesPage() {
                     aria-describedby={
                       percentError ? 'fee-percent-error' : 'fee-percent-share'
                     }
-                    className="border-border-subtle focus:border-fg-muted rounded-control bg-paper aria-[invalid=true]:border-danger h-11 border px-3 py-2 text-sm font-normal outline-none"
+                    className="border-border-control focus:border-fg-muted rounded-control bg-paper aria-[invalid=true]:border-danger h-11 border px-3 py-2 text-sm font-normal outline-none"
                   />
                   {percentError ? (
                     <span
@@ -1270,7 +1270,7 @@ export default function AdminPlatformFeesPage() {
                     className="text-accent-text"
                     aria-hidden="true"
                   />
-                  {t('admin:platformFees.reasonLabel')}
+                  {t('admin:expertPolicy.reason')}
                 </label>
                 <textarea
                   id="fee-reason"
@@ -1279,7 +1279,7 @@ export default function AdminPlatformFeesPage() {
                   maxLength={MAX_REASON_LENGTH}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  className="border-border-subtle focus:border-fg-muted rounded-control bg-paper min-h-24 resize-none border px-3 py-3 text-sm font-normal outline-none"
+                  className="border-border-control focus:border-fg-muted rounded-control bg-paper min-h-24 resize-none border px-3 py-3 text-sm font-normal outline-none"
                 />
               </div>
               {/* Every case recomputed from the values being typed, so a change shows its effect on money */}

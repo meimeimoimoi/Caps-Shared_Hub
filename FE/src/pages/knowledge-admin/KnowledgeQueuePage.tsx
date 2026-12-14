@@ -23,6 +23,7 @@ import { Pagination } from '@/components/ui/navigation/pagination'
 import { usePagination } from '@/hooks/usePagination'
 import { useNavToast } from '@/hooks/useNavToast'
 import { Toast } from '@/components/ui/feedback/toast'
+import { errorToast } from '@/components/ui/feedback/toast-content'
 import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
 import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
 import { PageHeader } from '@/components/ui/layout/page-header'
@@ -254,7 +255,7 @@ export default function KnowledgeQueuePage() {
             queue
               .approve(d.id)
               .then(() => setToast(`Đã duyệt và lập chỉ mục ${d.number}`))
-              .catch((e: Error) => setToast(e.message))
+              .catch((e: Error) => setToast(errorToast(e.message)))
           }
           loading={queue.isLoading}
           empty={

@@ -12,6 +12,8 @@ import type {
 
 interface FinalApprovalPanelProps {
   detail: QualificationDetail
+  /** Readable name; the profile falls back to an id when the expert has none */
+  expertName: string
   /** The signed-in admin passed Gate 2 for this qualification (BR-E33) */
   isGate2Reviewer: boolean
   submitting: boolean
@@ -28,6 +30,7 @@ interface FinalApprovalPanelProps {
 /* System Admin actions: final approval of the Gate 2 result, then suspending or reinstating the service */
 export function FinalApprovalPanel({
   detail,
+  expertName,
   isGate2Reviewer,
   submitting,
   onDecide,
@@ -67,12 +70,6 @@ export function FinalApprovalPanel({
       </section>
     )
 
-  // Actions that need a reason check the note first
-  const withNote = (run: () => void) => {
-    setTried(true)
-    if (note.trim()) run()
-  }
-
   return (
     <section className="paper p-5 md:p-6">
       <div className="flex flex-wrap items-center gap-2">
@@ -106,32 +103,29 @@ export function FinalApprovalPanel({
           {t('finalApproval.sameReviewer')}
         </p>
       )}
-      <label className="mt-4 flex flex-col gap-2 text-sm font-semibold">
-        {approval
-          ? t('finalApproval.noteLabel')
-          : detail.canSuspend
-            ? t('finalApproval.suspendNoteLabel')
-            : t('finalApproval.reinstateNoteLabel')}
-        <textarea
-          rows={3}
-          maxLength={2000}
-          value={note}
-          disabled={locked}
-          aria-invalid={noteMissing}
-          aria-describedby={noteMissing ? 'final-note-error' : undefined}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder={
-            approval ? t('finalApproval.notePlaceholder') : undefined
-          }
-          className="border-border-control rounded-control shadow-control bg-paper placeholder:text-fg-muted aria-[invalid=true]:border-danger resize-y border px-3 py-2 text-base font-normal"
-        />
-      </label>
-      {noteMissing && (
-        <p id="final-note-error" role="alert" className="text-danger mt-1 text-sm">
-          {approval
-            ? t('competency.errors.FINAL_APPROVAL_NOTE_REQUIRED')
-            : t('competency.errors.SUSPENSION_NOTE_REQUIRED')}
-        </p>
+      {/* Suspending and reinstating ask for their reason in the confirmation */}
+      {approval && (
+        <>
+          <label className="mt-4 flex flex-col gap-2 text-sm font-semibold">
+            {t('finalApproval.noteLabel')}
+            <textarea
+              rows={3}
+              maxLength={2000}
+              value={note}
+              disabled={locked}
+              aria-invalid={noteMissing}
+              aria-describedby={noteMissing ? 'final-note-error' : undefined}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder={t('finalApproval.notePlaceholder')}
+              className="border-border-control rounded-control shadow-control bg-paper placeholder:text-fg-muted aria-[invalid=true]:border-danger resize-y border px-3 py-2 text-base font-normal"
+            />
+          </label>
+          {noteMissing && (
+            <p id="final-note-error" role="alert" className="text-danger mt-1 text-sm">
+              {t('competency.errors.FINAL_APPROVAL_NOTE_REQUIRED')}
+            </p>
+          )}
+        </>
       )}
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         {approval && (
@@ -139,9 +133,11 @@ export function FinalApprovalPanel({
             <button
               type="button"
               disabled={locked}
-              onClick={() =>
-                withNote(() => setConfirming('RETURN_FOR_REVIEW'))
-              }
+              onClick={() => {
+                // Returning needs a reason; approving does not
+                setTried(true)
+                if (note.trim()) setConfirming('RETURN_FOR_REVIEW')
+              }}
               className="btn btn-press btn-secondary"
             >
               {t('finalApproval.return')}
@@ -149,7 +145,10 @@ export function FinalApprovalPanel({
             <button
               type="button"
               disabled={locked}
-              onClick={() => setConfirming('APPROVE')}
+              onClick={() => {
+                  setTried(false)
+                  setConfirming('APPROVE')
+                }}
               className="btn btn-press btn-primary"
             >
               {t('finalApproval.approve')}
@@ -160,7 +159,7 @@ export function FinalApprovalPanel({
           <button
             type="button"
             disabled={locked}
-            onClick={() => withNote(() => setAccessAction('SUSPEND'))}
+            onClick={() => setAccessAction('SUSPEND')}
             className="btn btn-press btn-danger"
           >
             {t('finalApproval.suspend')}
@@ -191,7 +190,7 @@ export function FinalApprovalPanel({
           description={
             confirming === 'APPROVE'
               ? t('finalApproval.confirmApproveBody', {
-                  name: detail.profile.name,
+                  name: expertName,
                   service: detail.serviceName,
                 })
               : t('finalApproval.confirmReturnBody')
@@ -261,9 +260,8 @@ export function FinalApprovalPanel({
       {accessAction && (
         <ServiceAccessDialog
           action={accessAction}
-          expertName={detail.profile.name}
+          expertName={expertName}
           serviceName={detail.serviceName}
-          note={note}
           onConfirm={(text) => onAccess(accessAction, text)}
           onClose={() => setAccessAction(null)}
         />

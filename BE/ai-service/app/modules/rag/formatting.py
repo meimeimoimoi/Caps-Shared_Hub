@@ -1,5 +1,6 @@
 """Citation formatting, context serialization, and model answer parsing for RAG and Drafting."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 import json
 import re
@@ -195,13 +196,37 @@ def _renumber_markers(text: str, mapping: dict[int, int]) -> str:
 
 
 def _format_three_part_answer(
-    answer: _ModelAnswer, question: str, used_chunks: list, period_str: str
+    answer: _ModelAnswer,
+    question: str,
+    used_chunks: list,
+    period_str: str,
+    applied_assumptions: Sequence[str] | None = None,
 ) -> str:
     clean_q = " ".join(_CLEAN_QUESTION_CLARIFICATION_RE.sub("", question or "").split())
     facts = f"Câu hỏi tra cứu (kỳ tính thuế {period_str}): {clean_q}"
+    assumptions = [
+        item.strip() for item in (applied_assumptions or ()) if item and item.strip()
+    ]
+    if assumptions:
+        facts += "\nGiả định áp dụng từ hồ sơ doanh nghiệp: " + "; ".join(assumptions)
     legal_basis = _build_canonical_legal_basis(used_chunks)
     if answer.plain_text is not None:
         if _has_all_three_headings(answer.plain_text):
+            if (
+                assumptions
+                and "giả định áp dụng từ hồ sơ doanh nghiệp"
+                not in answer.plain_text.lower()
+            ):
+                return re.sub(
+                    r"(?im)^(dữ\s+kiện\s*:\s*\n?)",
+                    lambda m: (
+                        f"{m.group(1)}Giả định áp dụng từ hồ sơ doanh nghiệp: "
+                        + "; ".join(assumptions)
+                        + "\n"
+                    ),
+                    answer.plain_text,
+                    count=1,
+                )
             return answer.plain_text
         conclusion = (
             _SECTION_PREFIX_RE.sub("", answer.plain_text).strip() or answer.plain_text

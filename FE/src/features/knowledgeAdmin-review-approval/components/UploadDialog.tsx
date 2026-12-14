@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { FileText, Upload, X } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn, revealOnMount } from '@/lib/utils'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Modal } from '@/components/ui/feedback/modal'
 import { MetaFields } from './MetaFields'
@@ -62,14 +62,12 @@ export function UploadDialog({ onClose, onUpload }: UploadDialogProps) {
         </HelpTip>
       }
       onClose={onClose}
-      // Custom controls require explicit validation before submitting.
+      noValidate
       onSubmit={() => {
         if (uploading) return
         if (!file) return setError('Chọn một tài liệu để tải lên.')
-        if (!meta.docType || !meta.issuedAt || !meta.effectiveAt)
-          return setError(
-            'Vui lòng chọn loại văn bản, ngày ban hành và ngày hiệu lực.'
-          )
+        if (Object.values(meta).some((value) => !value?.trim()))
+          return setError('Vui lòng điền đủ thông tin văn bản.')
         if (meta.effectiveAt < meta.issuedAt)
           return setError('Ngày hiệu lực không được trước ngày ban hành.')
         setProgress(0)
@@ -174,7 +172,7 @@ export function UploadDialog({ onClose, onUpload }: UploadDialogProps) {
           </label>
         )}
         {error && (
-          <p role="alert" className="text-danger text-sm">
+          <p ref={revealOnMount} role="alert" className="text-danger text-sm">
             {error}
           </p>
         )}

@@ -13,12 +13,14 @@ import {
 } from 'lucide-react'
 import { useDialogMotion } from '@/components/ui/motion'
 import { useAccount } from '@/features/auth'
+import { KNOWLEDGE_WORKSPACE_CLASS } from '@/features/knowledgeAdmin-review-approval/constants'
 import { AppHeader } from '@/components/ui/layout/app-header'
 import {
   AppSidebar,
   type SidebarGroup,
 } from '@/components/ui/layout/app-sidebar'
 import { type ShellNotification } from '../NotificationBell'
+import './knowledge-motion.css'
 
 interface KnowledgeLayoutProps {
   /** Mục sidebar đang mở */
@@ -54,7 +56,7 @@ export function KnowledgeLayout({
   search,
   onSearchChange,
   children,
-  className,
+  className = KNOWLEDGE_WORKSPACE_CLASS,
 }: KnowledgeLayoutProps) {
   const { t } = useTranslation('common')
   const [expanded, setExpanded] = useState(true)
@@ -160,7 +162,7 @@ export function KnowledgeLayout({
   const closeDrawer = () => drawer.current?.close()
 
   return (
-    <div className={cn('bg-desk text-fg min-h-svh', className)}>
+    <div className={cn('knowledge-workspace bg-desk text-fg min-h-svh', className)}>
       <a
         href="#knowledge-main"
         className="focus:bg-paper sr-only z-50 focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:p-3"

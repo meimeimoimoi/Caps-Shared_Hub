@@ -134,7 +134,7 @@ async function review(id: string, action: 'verify' | 'reject', body?: object) {
     return res.data
   } catch (e) {
     const key = e instanceof ApiError && e.code ? ERRORS[e.code] : undefined
-    if (!key || !(e instanceof ApiError)) throw e
+    if (!key || !(e instanceof ApiError)) throw new Error(i18n.t('common:states.actionFailed'))
     throw new ApiError(String(i18n.t(key, { ns: 'admin' })), e.status, e.code)
   }
 }

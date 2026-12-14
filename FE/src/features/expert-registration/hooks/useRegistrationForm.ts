@@ -34,7 +34,7 @@ export interface UseRegistrationFormProps {
   setApplication: (app: ExpertApplication) => void
 }
 
-export type AutoSaveStatus = 'idle' | 'saving' | 'saved' | 'failed'
+export type AutoSaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'failed'
 
 /** Wait after the last keystroke before saving the draft */
 const AUTO_SAVE_DELAY_MS = 1500
@@ -57,8 +57,13 @@ export function useRegistrationForm({
   // Editing a section from the review step: "continue" saves and goes straight back to review
   const [returnToReview, setReturnToReview] = useState(false)
   const [submitting, setSubmitting] = useState(false)
-  // File đang tải lên (chưa có trong phản hồi máy chủ) theo từng nhóm
+  const [confirmingSubmission, setConfirmingSubmission] = useState(false)
+  // Files in flight are shown in their evidence group before the server responds.
   const [uploading, setUploading] = useState<Record<string, EvidenceFile[]>>({})
+  const [uploadCount, setUploadCount] = useState(0)
+  const pendingUploads = useRef(0)
+  const actionInFlight = useRef(false)
+  const pendingSave = useRef<Promise<void>>(Promise.resolve())
   // Corporate income tax is always declared; the other fields are optional
   const [fields, setFields] = useState<string[]>([requiredExpertise])
   const [activeCriterion, setActiveCriterion] = useState<string>(criteria[0]!)
@@ -86,6 +91,7 @@ export function useRegistrationForm({
     Record<string, RegistrationMessage>
   >({})
   const heading = useRef<HTMLHeadingElement>(null)
+  const formRef = useRef<HTMLFormElement>(null)
   const errorRef = useRef<HTMLParagraphElement>(null)
   // Nạp dữ liệu từ máy chủ một lần cho mỗi hồ sơ (điều chỉnh state ngay khi render, không qua effect);
   // sau đó form là nguồn dữ liệu đang sửa
@@ -149,7 +155,7 @@ export function useRegistrationForm({
 
   /** Saves the draft when the user changed something; one request at a time, retried after a change. */
   const autoSaveNow = useCallback(async () => {
-    if (!dirty.current || saving.current || !editable) return
+    if (!dirty.current || saving.current || actionInFlight.current || !editable) return
     saving.current = true
     dirty.current = false
     setAutoSave({ status: 'saving' })
@@ -178,6 +184,16 @@ export function useRegistrationForm({
     )
     return () => clearTimeout(id)
   }, [profile, fields, independent])
+
+  useEffect(() => {
+    const warnUnsaved = (event: BeforeUnloadEvent) => {
+      if (!dirty.current && !saving.current && !actionInFlight.current && pendingUploads.current === 0) return
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warnUnsaved)
+    return () => window.removeEventListener('beforeunload', warnUnsaved)
+  }, [])
 
   const validateForm = (form: HTMLFormElement): boolean => {
     const result = collectFormIssues(form)
@@ -253,12 +269,18 @@ export function useRegistrationForm({
   const update = (key: keyof Profile, value: string) => {
     dirty.current = true
     edited.current = true
+    setDraftSaved(false)
+    setAutoSave({ status: 'pending' })
     setProfile((p: Profile) => ({ ...p, [key]: value }))
   }
 
   function move(next: number) {
+    if (pendingUploads.current > 0) {
+      setError({ key: 'wizard.uploadPending' })
+      return
+    }
     if (next > step) {
-      const form = heading.current?.closest('form')
+      const form = formRef.current
       if (form && !validateForm(form)) return
     }
     setStep(next)
@@ -275,13 +297,22 @@ export function useRegistrationForm({
 
   /** Saves the draft; the phone is normalised the same way as when checking the form */
   async function persist() {
+    dirty.current = false
+    setAutoSave({ status: 'saving' })
     const phone = normalizeVietnamPhone(profile.phone) ?? profile.phone
-    const saved = await applicationApi.save(
-      { ...profile, phone, company: independent ? '' : profile.company },
-      fields
-    )
-    setApplication(saved)
-    return saved
+    const payload = { ...profile, phone, company: independent ? '' : profile.company }
+    const result = pendingSave.current.then(() => applicationApi.save(payload, fields))
+    pendingSave.current = result.then(() => undefined, () => undefined)
+    try {
+      const saved = await result
+      setApplication(saved)
+      if (!dirty.current) setAutoSave({ status: 'saved', at: new Date() })
+      return saved
+    } catch (error) {
+      dirty.current = true
+      setAutoSave({ status: 'failed' })
+      throw error
+    }
   }
   const persistRef = useRef(persist)
   persistRef.current = persist
@@ -294,7 +325,7 @@ export function useRegistrationForm({
   }
 
   async function chooseFiles(key: string, incoming: FileList | null) {
-    if (!incoming) return
+    if (!incoming || actionInFlight.current) return
     const selected = Array.from(incoming)
     if (
       selected.some(
@@ -306,7 +337,9 @@ export function useRegistrationForm({
     }
     clearFormError(key)
     setError(null)
-    // Tải lần lượt để thứ tự file giữ đúng như người dùng chọn
+    pendingUploads.current += selected.length
+    setUploadCount(pendingUploads.current)
+    // Upload sequentially to preserve the user's file order.
     for (const file of selected) {
       const placeholder: EvidenceFile = {
         id: '',
@@ -323,6 +356,8 @@ export function useRegistrationForm({
       } catch (e) {
         setFormErrors((p) => ({ ...p, [key]: messageFor(e) }))
       } finally {
+        pendingUploads.current -= 1
+        setUploadCount(pendingUploads.current)
         setUploading((p) => ({
           ...p,
           [key]: (p[key] ?? []).filter((x) => x !== placeholder),
@@ -340,9 +375,13 @@ export function useRegistrationForm({
     })
   }
 
-  async function advance(e: FormEvent<HTMLFormElement>) {
+  async function advance(e: Pick<FormEvent<HTMLFormElement>, 'preventDefault' | 'currentTarget'>, confirmed = false) {
     e.preventDefault()
-    if (submitting) return
+    if (actionInFlight.current || submitting) return
+    if (pendingUploads.current > 0) {
+      setError({ key: 'wizard.uploadPending' })
+      return
+    }
     setError(null)
 
     if (!validateForm(e.currentTarget)) return
@@ -351,10 +390,36 @@ export function useRegistrationForm({
       return
     }
 
+    if (step === REVIEW_STEP && !confirmed) {
+      setConfirmingSubmission(true)
+      return
+    }
+    setConfirmingSubmission(false)
+
+    actionInFlight.current = true
     setSubmitting(true)
     try {
       // Every "Continue" saves the draft so nothing is lost when the page closes
       const saved = await persist()
+      dirty.current = false
+      if (saved.minYearsExperience != null && saved.profile.yearsExperience != null && saved.profile.yearsExperience < saved.minYearsExperience) {
+        setStep(PROFILE_STEP)
+        setFormErrors({ years: { key: 'experience.minimum', params: { min: saved.minYearsExperience } } })
+        setError({ key: 'wizard.missingRequired' })
+        return
+      }
+      // Recheck server-owned requirements after saving, including policy changes in another session.
+      const missing = saved.missingRequirements.filter((code) => step === REVIEW_STEP ||
+        (step === PROFILE_STEP && ['name', 'phone', 'yearsExperience', 'fields', 'CV'].includes(code)))
+      if (missing.length > 0) {
+        const formKey: Record<string, string> = { name: 'name', phone: 'phone', yearsExperience: 'years', fields: 'expertise', CV: 'CV' }
+        const errors = Object.fromEntries(missing.map((code) => [formKey[code] ?? criteria.find((criterion) => evidenceCode(criterion) === code) ?? code, { key: code === 'CV' ? 'validation.cv' : Object.hasOwn(formKey, code) ? 'validation.required' : 'validation.evidenceRequired' } as RegistrationMessage]))
+        const profileMissing = missing.some((code) => Object.hasOwn(formKey, code))
+        setStep(profileMissing ? PROFILE_STEP : DOCUMENTS_STEP)
+        setFormErrors(errors)
+        setError({ key: 'wizard.missingRequired' })
+        return
+      }
       if (step < REVIEW_STEP) {
         move(returnToReview ? REVIEW_STEP : step + 1)
         return
@@ -376,6 +441,7 @@ export function useRegistrationForm({
       }
       setError(messageFor(err))
     } finally {
+      actionInFlight.current = false
       setSubmitting(false)
     }
   }
@@ -384,7 +450,8 @@ export function useRegistrationForm({
     criterion: string,
     sourceUrl: string
   ): Promise<boolean> {
-    if (submitting) return false
+    if (submitting || actionInFlight.current) return false
+    actionInFlight.current = true
     setSubmitting(true)
     clearFormError(criterion)
     try {
@@ -401,11 +468,14 @@ export function useRegistrationForm({
       setFormErrors((p) => ({ ...p, [criterion]: message }))
       return false
     } finally {
+      actionInFlight.current = false
       setSubmitting(false)
     }
   }
 
   async function submitNow() {
+    // Drain any earlier auto-save before the submission locks this application.
+    await pendingSave.current
     if (avatar && useAuthStore.getState().user?.status === 'ACTIVE') {
       const url = await authApi.uploadAvatar(avatar)
       useAuthStore.getState().updateUser({ avatarUrl: url })
@@ -423,7 +493,7 @@ export function useRegistrationForm({
     )
     setAgreed([])
     setSupplementNote('')
-    if (supplementing) setNotice({ key: 'messages.supplementSent' })
+    setNotice({ key: supplementing ? 'messages.supplementSent' : 'wizard.submitted' })
   }
 
   function clearFormError(key: string) {
@@ -451,6 +521,8 @@ export function useRegistrationForm({
   function setIndependentStatus(val: boolean) {
     dirty.current = true
     edited.current = true
+    setDraftSaved(false)
+    setAutoSave({ status: 'pending' })
     setIndependent(val)
     if (val) update('company', '')
   }
@@ -459,17 +531,25 @@ export function useRegistrationForm({
     if (f === requiredExpertise) return
     dirty.current = true
     edited.current = true
+    setDraftSaved(false)
+    setAutoSave({ status: 'pending' })
     setFields((p) => (p.includes(f) ? p.filter((x) => x !== f) : [...p, f]))
     clearFormError('expertise')
   }
 
   async function removeFile(criterion: string, i: number) {
+    if (actionInFlight.current || pendingUploads.current > 0) return
     const item = files[criterion]?.[i]
     if (!item?.id || !item.canRemove) return
+    actionInFlight.current = true
+    setSubmitting(true)
     try {
       setApplication(await applicationApi.remove(item.id))
     } catch (e) {
       setError(messageFor(e))
+    } finally {
+      actionInFlight.current = false
+      setSubmitting(false)
     }
   }
 
@@ -482,25 +562,57 @@ export function useRegistrationForm({
   }
 
   async function saveDraft() {
-    if (submitting) return
+    if (actionInFlight.current) return
+    actionInFlight.current = true
     setSubmitting(true)
     setError(null)
     try {
       await persist()
+      dirty.current = false
+      setAutoSave({ status: 'saved', at: new Date() })
       // Confirmed inline next to the button (WizardFooter), not as a page-wide notice
       setDraftSaved(true)
       setTimeout(() => setDraftSaved(false), 4000)
     } catch (e) {
       setError(messageFor(e))
     } finally {
+      actionInFlight.current = false
+      setSubmitting(false)
+    }
+  }
+
+  async function startReapplication() {
+    if (application?.status !== 'NOT_ELIGIBLE' || actionInFlight.current) return
+    actionInFlight.current = true
+    setSubmitting(true)
+    setError(null)
+    try {
+      await persist()
+      dirty.current = false
+      setAgreed([])
+      setStep(PROFILE_STEP)
+      setFurthest(PROFILE_STEP)
+      setReturnToReview(false)
+      setFormErrors({})
+      setNotice({ key: 'gate1.draftCreated' })
+    } catch (error) {
+      setError(messageFor(error))
+    } finally {
+      actionInFlight.current = false
       setSubmitting(false)
     }
   }
 
   return {
+    confirmingSubmission,
+    cancelSubmission: () => setConfirmingSubmission(false),
+    confirmSubmission: () => {
+      if (formRef.current) void advance({ preventDefault() {}, currentTarget: formRef.current }, true)
+    },
     profile,
     step,
     submitting,
+    isUploading: uploadCount > 0,
     files,
     fields,
     activeCriterion,
@@ -529,6 +641,7 @@ export function useRegistrationForm({
       ])
     ),
     heading,
+    formRef,
     errorRef,
     validateForm,
     update,
@@ -536,7 +649,6 @@ export function useRegistrationForm({
     furthest,
     returnToReview,
     chooseFiles,
-    addCvLink: (url: string) => addEvidenceLink('CV', url),
     addEvidenceLink,
     advance,
     clearFormError,
@@ -545,5 +657,6 @@ export function useRegistrationForm({
     toggleField,
     removeFile,
     saveDraft,
+    startReapplication,
   }
 }

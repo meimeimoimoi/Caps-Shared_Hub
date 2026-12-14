@@ -48,6 +48,8 @@ export function useQualification(id: string) {
   const query = useQuery({
     queryKey: qualificationKeys.detail(id),
     queryFn: ({ signal }) => getQualification(id, signal),
+    refetchInterval: (query) => ['COMPETENCY_REVIEW', 'PENDING_FINAL_APPROVAL'].includes(query.state.data?.status ?? '') ? 30_000 : false,
+    refetchOnWindowFocus: true,
   })
   const upload = useMutation({
     mutationFn: (input: { file: File; competencies: string[] }) =>

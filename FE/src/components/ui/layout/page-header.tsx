@@ -38,7 +38,8 @@ export function PageHeader({
         {badge}
       </div>
       {actions && (
-        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        // On phones, actions that wrap stretch to the full row; ones that fit keep their width
+        <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:flex-1">{actions}</div>
       )}
     </header>
   )

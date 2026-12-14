@@ -198,7 +198,8 @@ export function CustomSelect<T extends string>({
         role="combobox"
         aria-expanded={open}
         aria-haspopup="listbox"
-        aria-controls={`${id}-list`}
+        // Point at the listbox only while it is in the DOM
+        aria-controls={present ? `${id}-list` : undefined}
         aria-labelledby={`${id}-label ${id}-value`}
         aria-activedescendant={open ? `${id}-option-${active}` : undefined}
         aria-invalid={!!error}

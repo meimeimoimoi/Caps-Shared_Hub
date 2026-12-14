@@ -29,7 +29,8 @@
 }
 #shub-home .market-title em {
   font-style: italic;
-  color: var(--accent);
+  /* Light section: the bright accent is 2:1, the ink shade 4:1 (large text needs 3:1) */
+  color: var(--ui-home-accent-ink);
 }
 /* This nested heading must wait for its own viewport entry, not its parent's. */
 #shub-home .market-head.reveal:not(.in) .r {

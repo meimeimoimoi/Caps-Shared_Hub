@@ -9,19 +9,22 @@ import { useEligibilityLabel } from '../hooks/useLabels'
 import type { EligibilityAssessment, EligibilityOutcome } from '../types'
 
 interface DecisionDialogProps {
+  reviewer?: boolean
   applicantName: string
   outcome: EligibilityOutcome
   assessments: EligibilityAssessment[]
   submitting: boolean
+  /** Note of an attempt the server refused, so it is not typed again */
+  initialNote?: string
   onCancel: () => void
   onConfirm: (note: string) => void
 }
 
 const tone = {
   // Approving uses the platform accent, like every other primary action
-  success: { banner: 'border-accent/30 bg-accent-soft', text: 'text-accent-text', Icon: Check, button: 'bg-accent text-paper hover:bg-accent-hover' },
-  warning: { banner: 'border-warning/40 bg-warning/10', text: 'text-warning', Icon: CircleAlert, button: 'bg-warning text-black hover:bg-warning/90' },
-  danger: { banner: 'border-danger/40 bg-danger/10', text: 'text-danger', Icon: X, button: 'bg-danger text-white hover:bg-danger/90' },
+  success: { banner: 'border-accent/30 bg-accent-soft', text: 'text-accent-text', Icon: Check, button: 'btn-primary' },
+  warning: { banner: 'border-warning/40 bg-warning/10', text: 'text-warning', Icon: CircleAlert, button: 'btn-primary' },
+  danger: { banner: 'border-danger/40 bg-danger/10', text: 'text-danger', Icon: X, button: 'btn-danger' },
 } as const
 
 const resultTone = {
@@ -31,18 +34,20 @@ const resultTone = {
 
 /* Confirms the Gate 1 outcome derived from the per-requirement results */
 export function DecisionDialog({
+  reviewer = false,
   applicantName,
   outcome,
   assessments,
   submitting,
+  initialNote = '',
   onCancel,
   onConfirm,
 }: DecisionDialogProps) {
-  const [note, setNote] = useState('')
-  const [showNote, setShowNote] = useState(false)
+  const [note, setNote] = useState(initialNote)
+  const [showNote, setShowNote] = useState(!!initialNote)
   const cfg = ELIGIBILITY_OUTCOME[outcome]
   const style = tone[cfg.tone]
-  const { t } = useTranslation(['admin', 'common'])
+  const { t } = useTranslation(['admin', 'common', 'reviewer'])
   const label = useEligibilityLabel()
   // Sent to the applicant with their notes: only results they must act on. NOT_APPLICABLE stays internal
   // (the server leaves it out of the email and the applicant's page), so it is listed apart
@@ -56,28 +61,29 @@ export function DecisionDialog({
     <Modal
       title={t('admin:eligibility.dialog.title', { name: applicantName })}
       size="lg"
+      preventClose={reviewer && submitting}
       onClose={onCancel}
-      onSubmit={() => onConfirm(note)}
+      onSubmit={() => { if (!submitting) onConfirm(note) }}
       footer={
         <>
-          <button type="button" onClick={onCancel} className="btn btn-press btn-secondary">
+          <button type="button" disabled={reviewer && submitting} onClick={onCancel} className="btn btn-press btn-secondary">
             {t('common:actions.cancel')}
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className={cn('inline-flex min-h-11 items-center rounded-md px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60', style.button)}
+            className={cn('btn btn-press', style.button)}
           >
             {t(`admin:${cfg.confirm}`)}
           </button>
         </>
       }
     >
-      <div className={cn('flex gap-3 rounded-lg border p-3.5', style.banner)}>
+      <div className={cn('mt-3 flex gap-3 rounded-lg border p-3.5', style.banner)}>
         <style.Icon size={18} aria-hidden="true" className={cn('mt-0.5 shrink-0', style.text)} />
         <div className="min-w-0">
           <p className={cn('text-sm font-semibold', style.text)}>{APPLICATION_STATUS[outcome].label}</p>
-          <p className="text-text mt-0.5 text-sm leading-6">{t(`admin:${cfg.notice}`)}</p>
+          <p className="text-text mt-0.5 text-sm leading-6">{reviewer ? t(`reviewer:eligibilityNotices.${outcome}`) : t(`admin:${cfg.notice}`)}</p>
         </div>
       </div>
 
@@ -109,6 +115,8 @@ export function DecisionDialog({
         </ul>
       )}
 
+      <details open={reviewer ? undefined : true} className={reviewer ? 'motion-details mt-4 border-t border-border-subtle pt-3' : undefined}>
+        <summary className={reviewer ? 'cursor-pointer text-sm font-medium text-fg-strong' : 'hidden'}>{t('reviewer:assessmentSummary', { count: assessments.length })}</summary>
       {notApplicable.length > 0 && (
         <div className="mt-4">
           <p className="text-text-muted mb-1.5 text-xs font-medium">
@@ -144,9 +152,11 @@ export function DecisionDialog({
         </div>
       )}
 
+      </details>
+
       {/* Each criterion already carries its own note, so the overall note stays folded until wanted */}
       {!showNote ? (
-        <button type="button" onClick={() => setShowNote(true)} className="text-text-muted hover:text-text-strong mt-5 inline-flex items-center gap-1.5 text-sm font-medium">
+        <button type="button" onClick={() => setShowNote(true)} className="text-text-muted hover:text-text-strong mt-4 inline-flex min-h-8 items-center gap-1.5 text-sm font-medium">
           <Plus size={14} aria-hidden="true" />
           {t('admin:eligibility.dialog.addNote')}
         </button>

@@ -119,7 +119,7 @@ export function DocumentsTable({
         )}
         <thead className="bg-sunken text-fg-muted">
           <tr
-            className={`[&>th]:px-3 [&>th]:py-3 [&>th]:font-semibold ${queueView ? '[&>th]:whitespace-nowrap' : ''}`}
+            className={`[&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold ${queueView ? '[&>th]:whitespace-nowrap' : ''}`}
           >
             {!queueView && (
               <SortableTh

@@ -1,6 +1,5 @@
-import { createInstance } from 'i18next'
+import { createInstance, type BackendModule } from 'i18next'
 import { initReactI18next } from 'react-i18next'
-import { resources } from './resources'
 import {
   browserStorage,
   isLanguage,
@@ -9,19 +8,37 @@ import {
   readLanguage,
 } from './language.ts'
 
+// One chunk per language and namespace, fetched on demand: the first page used to ship both
+// languages (628 KB). resources.ts stays only as the type source for i18next.d.ts
+const locales = import.meta.glob<Record<string, unknown>>('./locales/*/*.json', { import: 'default' })
+const namespaces = [
+  ...new Set(Object.keys(locales).map((path) => path.split('/')[3].replace('.json', ''))),
+]
+const lazyLocales: BackendModule = {
+  type: 'backend',
+  init() {},
+  read(language, namespace, callback) {
+    const load = locales[`./locales/${language}/${namespace}.json`]
+    if (!load) return callback(new Error(`Missing locale ${language}/${namespace}`), false)
+    load().then(
+      (data) => callback(null, data),
+      (error: Error) => callback(error, false)
+    )
+  },
+}
+
 export const i18n = createInstance()
 let initialization: Promise<void> | undefined
 
 export function initializeLanguage(): Promise<void> {
   initialization ??= (async () => {
-    i18n.use(initReactI18next)
+    i18n.use(initReactI18next).use(lazyLocales)
     await i18n.init({
-      resources,
       lng: readLanguage(browserStorage()),
       supportedLngs: ['vi', 'en'],
       fallbackLng: 'vi',
       defaultNS: 'common',
-      ns: Object.keys(resources.vi),
+      ns: namespaces,
       interpolation: { escapeValue: false },
       react: { useSuspense: false },
       saveMissing: false,

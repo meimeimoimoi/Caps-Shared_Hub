@@ -164,10 +164,14 @@ export function DisputeDecision({
         <StatusBadge
           showIndicator={false}
           status={{
-            label: t('disputes.decision.timeLeft', {
-              left: hoursLeft,
-              total: slaHours,
-            }),
+            // "0 of 48 hours left" reads as a glitch once the deadline has passed
+            label:
+              hoursLeft === 0
+                ? t('disputes.filters.sla.overdue')
+                : t('disputes.decision.timeLeft', {
+                    left: hoursLeft,
+                    total: slaHours,
+                  }),
             tone:
               hoursLeft <= 12
                 ? 'danger'
