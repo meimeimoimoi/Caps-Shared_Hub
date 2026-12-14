@@ -9,48 +9,48 @@ public static class RagQueryDtos
     /// Single conversation history turn forwarded from the Workflow service.
     /// </summary>
     public sealed record ChatHistoryTurnDto(
-        [property: Required(ErrorMessage = "Role is required.")]
-        [property: RegularExpression(
+        [Required(ErrorMessage = "Role is required.")]
+        [RegularExpression(
             "^(user|assistant)$",
             ErrorMessage = "Role must be 'user' or 'assistant'."
         )]
             string Role,
-        [property: Required(ErrorMessage = "Content is required.")]
-        [property: MaxLength(6000, ErrorMessage = "Content cannot exceed 6000 characters.")]
+        [Required(ErrorMessage = "Content is required.")]
+        [MaxLength(6000, ErrorMessage = "Content cannot exceed 6000 characters.")]
             string Content,
-        [property: MaxLength(32)] string? PeriodStart = null,
-        [property: MaxLength(32)] string? PeriodEnd = null
+        [MaxLength(32)] string? PeriodStart = null,
+        [MaxLength(32)] string? PeriodEnd = null
     );
 
     /// <summary>
     /// Optional default business tax profile context forwarded from the Workflow service.
     /// </summary>
     public sealed record BusinessContextDto(
-        [property: MaxLength(32)] string? DefaultPeriodStart = null,
-        [property: MaxLength(32)] string? DefaultPeriodEnd = null,
-        [property: MaxLength(32)] string? RevenueTier = null,
-        [property: MaxLength(200)] string? BusinessSector = null
+        [MaxLength(32)] string? DefaultPeriodStart = null,
+        [MaxLength(32)] string? DefaultPeriodEnd = null,
+        [MaxLength(32)] string? RevenueTier = null,
+        [MaxLength(200)] string? BusinessSector = null
     );
 
     /// <summary>
     /// Ephemeral file attachment forwarded from the Workflow service.
     /// </summary>
     public sealed record RagChatAttachmentDto(
-        [property: Required, MaxLength(255)] string FileName,
-        [property: MaxLength(128)] string? ContentType,
-        [property: Required] string ContentBase64
+        [Required, MaxLength(255)] string FileName,
+        [MaxLength(128)] string? ContentType,
+        [Required] string ContentBase64
     );
 
     /// <summary>
     /// Request received from the Workflow service.
     /// </summary>
     public sealed record RagQueryRequest(
-        [property: Required(ErrorMessage = "Question is required.")] string Question,
+        [Required(ErrorMessage = "Question is required.")] string Question,
         string? UserTaxPeriod = null,
-        [property: MaxLength(10, ErrorMessage = "History cannot exceed 10 turns.")]
+        [MaxLength(10, ErrorMessage = "History cannot exceed 10 turns.")]
             IReadOnlyList<ChatHistoryTurnDto>? History = null,
         BusinessContextDto? BusinessContext = null,
-        [property: MaxLength(3, ErrorMessage = "Attachments cannot exceed 3 files.")]
+        [MaxLength(3, ErrorMessage = "Attachments cannot exceed 3 files.")]
             IReadOnlyList<RagChatAttachmentDto>? Attachments = null
     );
 
