@@ -3,10 +3,15 @@
 import re
 
 from app.core.legal_params import REDUCTION_PERCENT_RE, parse_rate_schedule
+from app.core.text_utils import strip_vietnamese_accents
 from app.modules.rag.cit_calculator import (
     CALC_INTENT_KEYWORDS,
     CALCULATION_QUESTION_RE,
     _extract_labeled_vnd,
+)
+from app.modules.rag.period_parser import (
+    extract_clarification_suffix,
+    extract_unique_period_from_question,
 )
 from app.schemas.chat_dto import BusinessContext
 
@@ -35,6 +40,135 @@ _OWN_CASE_RE = re.compile(
     re.IGNORECASE,
 )
 _YEAR_RE = re.compile(r"\b(?:19|20)\d{2}\b")
+_DEBT_TERMS_RE = re.compile(
+    r"\b(?:nợ\s+thuế|tiền\s+nợ|khoản\s+nợ|nợ\s+ban\s+đầu|số\s+nợ|đang\s+nợ|nợ\s+đọng)\b",
+    re.IGNORECASE,
+)
+_DEBT_TERMS_ASCII_RE = re.compile(
+    r"\b(?:no\s+thue|tien\s+no|khoan\s+no|no\s+ban\s+dau|so\s+no|dang\s+no|no\s+dong)\b",
+    re.IGNORECASE,
+)
+_STANDALONE_DEBT_RE = re.compile(r"\b(?:nợ|no)\b", re.IGNORECASE)
+_ASCII_DONG_AMOUNT_RE = re.compile(r"\b\d+(?:[.,]\d+)?\s*dong\b", re.IGNORECASE)
+_MULTI_YEAR_FALLBACK_RE = re.compile(
+    r"\b(?:từ\s+(?:năm\s+)?)?((?:19|20)\d{2})\s*(?:đến|tới|-|–)\s*(?:năm\s+)?((?:19|20)\d{2})\b"
+    r"|\b(?:nhiều|các)\s+năm\b",
+    re.IGNORECASE,
+)
+_MULTI_YEAR_FALLBACK_ASCII_RE = re.compile(
+    r"\b(?:tu\s+(?:nam\s+)?)?((?:19|20)\d{2})\s*(?:den|toi|-|–)\s*(?:nam\s+)?((?:19|20)\d{2})\b"
+    r"|\b(?:nhieu|cac)\s+nam\b",
+    re.IGNORECASE,
+)
+_NUMBERED_OPTION_RE = re.compile(
+    r"^\s*(?:(?:chọn|mục|phương\s+án|lựa\s+chọn|số|ý)\s*)*(?:\(([123])\)|([123])(?=[.)\s:]|$))",
+    re.IGNORECASE,
+)
+_NUMBERED_OPTION_ASCII_RE = re.compile(
+    r"^\s*(?:(?:chon|muc|phuong\s+an|lua\s+chon|so|y)\s*)*(?:\(([123])\)|([123])(?=[.)\s:]|$))",
+    re.IGNORECASE,
+)
+_DEBT_GOAL_KEYWORDS = (
+    "tiền chậm nộp",
+    "chậm nộp",
+    "lãi chậm nộp",
+    "xử phạt",
+    "vi phạm hành chính",
+    "mức phạt",
+    "nộp dần",
+    "trả dần",
+    "gia hạn",
+    "xóa nợ",
+    "khoanh nợ",
+    "miễn tiền chậm nộp",
+    "cưỡng chế",
+    "thứ tự thanh toán",
+    "thứ tự nộp",
+    "thuế suất",
+    "chuyển lỗ",
+    "bù trừ lỗ",
+    "chi phí được trừ",
+    "chi phí không được trừ",
+    "được trừ",
+    "điều khoản chuyển tiếp",
+    "chuyển tiếp",
+    "hạn nộp",
+    "thời hạn",
+    "hoàn thuế",
+    "khấu trừ",
+    "miễn thuế",
+    "giảm thuế",
+    "ưu đãi",
+    "tính thuế",
+)
+_DEBT_GOAL_KEYWORDS_ASCII = tuple(
+    strip_vietnamese_accents(kw) for kw in _DEBT_GOAL_KEYWORDS
+)
+_DEBT_SETTLEMENT_CLARIFICATION_PROMPT = (
+    "Câu hỏi có nêu khoản nợ thuế / quyết toán nhiều năm kèm số tiền nhưng chưa rõ mục tiêu cần tra cứu. "
+    "Vui lòng cho biết bạn muốn tìm hiểu nội dung nào:\n"
+    "(1) Cách tính tiền chậm nộp từng giai đoạn;\n"
+    "(2) Thủ tục gia hạn, nộp dần tiền thuế nợ hoặc cưỡng chế;\n"
+    "(3) Quy định quyết toán và điều khoản chuyển tiếp giữa luật cũ và luật mới."
+)
+
+
+def _matches_year_span_regex(pattern: re.Pattern[str], text: str) -> bool:
+    for match in pattern.finditer(text):
+        start_year, end_year = match.group(1), match.group(2)
+        if start_year is None or int(start_year) < int(end_year):
+            return True
+    return False
+
+
+def _has_multi_year_span(question: str, q_norm: str, q_ascii: str) -> bool:
+    """Return True when the question spans multiple distinct years via parser or fallback patterns."""
+    period_span = extract_unique_period_from_question(question)
+    if period_span and period_span[0].year < period_span[1].year:
+        return True
+    return _matches_year_span_regex(
+        _MULTI_YEAR_FALLBACK_RE, q_norm
+    ) or _matches_year_span_regex(_MULTI_YEAR_FALLBACK_ASCII_RE, q_ascii)
+
+
+def _detect_debt_or_multi_year_clarification(question: str, q_norm: str) -> str | None:
+    """Return a clarification prompt when a tax-debt or multi-year settlement query with an amount lacks a specific goal."""
+    q_ascii = strip_vietnamese_accents(q_norm)
+    has_amount = bool(
+        CALCULATION_QUESTION_RE.search(q_norm) or _ASCII_DONG_AMOUNT_RE.search(q_ascii)
+    )
+    if not has_amount:
+        return None
+
+    has_debt = (
+        bool(_DEBT_TERMS_RE.search(q_norm))
+        or bool(_DEBT_TERMS_ASCII_RE.search(q_ascii))
+        or (
+            ("thuế" in q_norm or "thue" in q_ascii)
+            and bool(_STANDALONE_DEBT_RE.search(q_norm))
+        )
+    )
+    has_multi_year_settlement = (
+        "quyết toán" in q_norm or "quyet toan" in q_ascii
+    ) and _has_multi_year_span(question, q_norm, q_ascii)
+    if not (has_debt or has_multi_year_settlement):
+        return None
+
+    if any(kw in q_norm for kw in _DEBT_GOAL_KEYWORDS) or any(
+        kw in q_ascii for kw in _DEBT_GOAL_KEYWORDS_ASCII
+    ):
+        return None
+
+    clarification_suffix = extract_clarification_suffix(question)
+    if clarification_suffix and (
+        _NUMBERED_OPTION_RE.match(clarification_suffix)
+        or _NUMBERED_OPTION_ASCII_RE.match(
+            strip_vietnamese_accents(clarification_suffix)
+        )
+    ):
+        return None
+
+    return _DEBT_SETTLEMENT_CLARIFICATION_PROMPT
 
 
 def detect_missing_case_clarification(
@@ -46,6 +180,8 @@ def detect_missing_case_clarification(
     has_profile_revenue_tier = bool(business_context and business_context.revenue_tier)
     has_profile_sector = bool(business_context and business_context.business_sector)
     q_norm = " ".join((question or "").lower().split())
+    if debt_clarification := _detect_debt_or_multi_year_clarification(question, q_norm):
+        return debt_clarification
     law_text = " ".join(
         str((hit.payload or {}).get("text_content") or "") for hit in retrieved_chunks
     ).lower()

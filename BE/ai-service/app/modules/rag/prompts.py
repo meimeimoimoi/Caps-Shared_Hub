@@ -1,4 +1,14 @@
+import re
+
 from app.core.models import apply_model_prompt_suffix
+
+_PERIOD_YEAR_RE = re.compile(r"\b((?:19|20)\d{2})\b")
+
+
+def _has_multi_year_period_str(period_str: str | None) -> bool:
+    """Return True when period_str mentions distinct calendar years with min < max."""
+    years = {int(y) for y in _PERIOD_YEAR_RE.findall(period_str or "")}
+    return len(years) >= 2 and min(years) < max(years)
 
 
 def build_scope_prompt(question: str, user_tax_period: str | None = None) -> str:
@@ -30,6 +40,7 @@ Quy tắc:
      * Thuế GTGT (VAT) thuần túy, lệ phí môn bài, lệ phí trước bạ, thuế xuất nhập khẩu, kế toán nội bộ, câu hỏi đời sống.
 2. period_start và period_end:
    - Lấy từ câu hỏi hoặc kỳ thuế đi kèm và quy đổi sang "YYYY-MM-DD" (năm 2025 / nam 2025 / in 2025 -> "2025-01-01" đến "2025-12-31"; quý 1/2025 -> "2025-01-01" đến "2025-03-31").
+   - Nếu câu hỏi nêu khoảng thời gian kéo dài nhiều năm (ví dụ: "từ 2021 đến 2026", "từ năm 2021 đến năm 2026", "giai đoạn 2021-2026"), PHẢI lấy toàn bộ khoảng từ đầu năm bắt đầu đến cuối năm kết thúc ("2021-01-01" đến "2026-12-31"), KHÔNG rút gọn chỉ còn năm cuối ("2026").
    - Nếu câu hỏi vừa nêu kỳ tính thuế/quyết toán vừa nêu năm phát sinh sự kiện quá khứ (ví dụ: lỗ năm 2024 chuyển sang kỳ 2025, tài sản mua năm 2023), kỳ tính thuế áp dụng là năm tính thuế/quyết toán (2025), KHÔNG lấy năm phát sinh lỗ/mua tài sản.
 3. needs_clarification và clarification_msg:
    - Chỉ đặt needs_clarification = true khi is_cit = true nhưng chưa xác định được năm hoặc kỳ tính thuế áp dụng.
@@ -56,7 +67,17 @@ def build_grounded_answer_prompt(
     previous_conclusion: str | None = None,
     business_context_block: str | None = None,
     attachment_context_block: str | None = None,
+    is_multi_period: bool = False,
 ) -> str:
+    multi_period = is_multi_period or _has_multi_year_period_str(period_str)
+    multi_period_block = (
+        "\n3. QUY TẮC BẮT BUỘC CHO CÂU HỎI ĐA GIAI ĐOẠN LUẬT:\n"
+        '   - Khi kỳ thuế kéo dài qua nhiều năm hoặc các đoạn căn cứ có mốc "[Hiệu lực: ... -> ...]" khác nhau, PHẢI chia rõ "conclusion" theo từng giai đoạn hiệu lực khớp với các đoạn căn cứ đã trích dẫn (ví dụ: giai đoạn theo luật cũ và giai đoạn theo luật mới).\n'
+        "   - Tại MỖI giai đoạn, BẮT BUỘC nêu rõ NỘI DUNG QUY ĐỊNH THỰC TẾ (mức tỷ lệ %, cách tính, thời hạn, trình tự/thủ tục hoặc điều kiện áp dụng) kèm ký hiệu [n]; NGHIÊM CẤM kết luận rỗng kiểu chỉ liệt kê tên điều luật hoặc số hiệu văn bản.\n"
+        '   - Nếu trong "Căn cứ pháp lý truy xuất" có quy định chuyển tiếp / điều khoản chuyển tiếp, PHẢI tách một mục/ý riêng về "Điều khoản chuyển tiếp" giải thích rõ cách xử lý các nghĩa vụ, khoản nợ hoặc quyết toán phát sinh trước ngày luật mới có hiệu lực kèm [n].'
+        if multi_period
+        else ""
+    )
     prev_block = (
         f"\n\nKẾT LUẬN LẦN TRƯỚC (CẦN SỬA LẠI):\n{previous_conclusion}"
         if retry_note and previous_conclusion
@@ -114,6 +135,7 @@ QUY TẮC BẮT BUỘC:
 2. "conclusion" (Kết luận):
    - Trả lời thẳng câu hỏi bằng câu khẳng định/phủ định rõ ràng kèm ký hiệu [1], [2]... KHÔNG mở đầu bằng "Đúng." hay "Sai." trừ khi câu hỏi là câu xác nhận "... đúng không?" / "có phải ... không?".
    - Chỉ nêu số hiệu văn bản xuất hiện trong "used_sources"; không gán quy định cho văn bản chỉ có trong câu hỏi hoặc ngoài căn cứ.
+   - TUYỆT ĐỐI KHÔNG chỉ liệt kê tên điều luật hoặc số hiệu văn bản (như "được xử lý theo Điều X... Thông tư Y...") mà thiếu nội dung quy định thực tế; phải nêu rõ quy tắc xử lý, tỷ lệ, mức tính, thời hạn hoặc điều kiện áp dụng từ căn cứ [n].
    - Mỗi ngưỡng (doanh thu, số tiền, thời hạn) chỉ dùng cho đúng quy định chứa nó: miễn thuế, tạm nộp hằng quý, thuế suất theo quy mô, tỷ lệ % trên doanh thu và giảm thuế là các quy định khác nhau. Không lấy ngưỡng của quy định này làm lý do kết luận cho quy định khác; nếu không đoạn nào quy định đúng vấn đề được hỏi thì đặt answerable = false.
    - Khi câu hỏi nêu tình huống đặc thù (như giải thể, chấm dứt hoạt động, phá sản, mới thành lập, chuyển nhượng bất động sản), PHẢI dùng quy định riêng cho tình huống đó nếu có trong căn cứ, không thay bằng quy định chung (như hạn quyết toán năm thông thường).
    - Với câu hỏi xác nhận ("... đúng không?", "có phải ... không?"), nếu đoạn căn cứ có quy định khác với con số/thời hạn/nội dung trong câu hỏi thì đây vẫn là câu TRẢ LỜI ĐƯỢC (`answerable = true`): mở đầu bằng "Sai." rồi nêu quy định đúng theo căn cứ.
@@ -126,5 +148,5 @@ QUY TẮC BẮT BUỘC:
    - Tính toán thời hạn theo kỳ thuế áp dụng:
      * Chuyển lỗ: năm cuối được chuyển = năm phát sinh lỗ + số năm tối đa theo quy định; nếu nhỏ hơn năm của kỳ tính thuế thì kết luận KHÔNG được chuyển.
      * Hạn nộp hồ sơ: nếu căn cứ quy định mốc tương đối theo ngày kết thúc năm dương lịch, hãy quy đổi sang ngày/tháng/năm cụ thể theo kỳ thuế đang hỏi. Nếu câu hỏi chỉ nêu tháng/năm mà chưa có ngày sự kiện cụ thể (như ngày có quyết định giải thể), chỉ nêu quy tắc số ngày theo căn cứ, TUYỆT ĐỐI không tự bịa ngày dương lịch cụ thể.
-   - Không ghép nhầm thời hạn ưu đãi dự án đầu tư sang mức thuế suất theo quy mô doanh thu.{attachment_section}{retry_block}{prev_block}"""
+   - Không ghép nhầm thời hạn ưu đãi dự án đầu tư sang mức thuế suất theo quy mô doanh thu.{multi_period_block}{attachment_section}{retry_block}{prev_block}"""
     )

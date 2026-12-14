@@ -72,10 +72,31 @@ _ASKS_ABOUT_INDIVIDUALS_RE = re.compile(
 
 # Search wording only: the reduction rate and limit are read from the clause that comes back.
 _REDUCTION_QUERY = "giảm số thuế thu nhập doanh nghiệp phải nộp doanh thu năm không quá"
-_REVENUE_AMOUNT_RE = re.compile(
-    r"doanh\s+thu(?:\s+năm\s+\d{4})?\s*(?:là|=|:)?\s*(\d+(?:[.,]\d+)?)\s*(tỷ|triệu)\b",
+_DEBT_CONTEXT_RE = re.compile(
+    r"\b(?:nợ\s+thuế|tiền\s+nợ|khoản\s+nợ|nợ\s+ban\s+đầu|số\s+nợ|đang\s+nợ|nợ\s+đọng|"
+    r"tiền\s+chậm\s+nộp|chậm\s+nộp|truy\s+thu|xử\s+phạt|cưỡng\s+chế)\b",
     re.IGNORECASE,
 )
+_REDUCTION_OR_REVENUE_ASK_RE = re.compile(
+    r"\b(?:giảm\s+thuế|miễn\s+giảm|doanh\s+thu)\b|\bgiảm\s+\d+(?:[.,]\d+)?\s*%(?!\w)",
+    re.IGNORECASE,
+)
+_REVENUE_AMOUNT_RE = re.compile(
+    r"\b(?:tổng\s+)?doanh\s+thu(?:\s+năm\s+\d{4})?(?:\s*(?:=|:)|\s+(?:là|đạt|khoảng|ước\s+tính))?\s*(\d+(?:[.,]\d+)?)\s*(tỷ|triệu)\b",
+    re.IGNORECASE,
+)
+
+
+def _has_revenue_for_reduction_lookup(question: str) -> bool:
+    """Return True only when the question states a revenue amount directly attached to 'doanh thu'."""
+    q_norm = " ".join((question or "").lower().split())
+    if not q_norm:
+        return False
+    if _DEBT_CONTEXT_RE.search(q_norm) and not _REDUCTION_OR_REVENUE_ASK_RE.search(
+        q_norm
+    ):
+        return False
+    return bool(_REVENUE_AMOUNT_RE.search(q_norm))
 
 # Tinh chỉnh cho Qwen3-8B: tối đa 7 chunk và <= 9.500 ký tự (~2.800-3.200 token)
 MAX_PROMPT_CHUNKS = 5
@@ -532,7 +553,7 @@ def fetch_reduction_clauses(
         and any(k in (question or "").lower() for k in CALC_INTENT_KEYWORDS)
     ):
         return []
-    if not _REVENUE_AMOUNT_RE.search(question or ""):
+    if not _has_revenue_for_reduction_lookup(question):
         return []
     if any(_mentions_reduction(h) for h in hits):
         return []
@@ -818,14 +839,14 @@ def ensure_applicable_rate_clause(
 def ensure_applicable_reduction_clause(
     question: str, selected: list, pool: list
 ) -> list:
-    """Bảo vệ điều khoản giảm số thuế TNDN phải nộp khỏi bị MAX_PROMPT_CHUNKS / Cross-Encoder loại nhầm."""
+    """Protect applicable CIT reduction clauses from being dropped by MAX_PROMPT_CHUNKS or reranking."""
     q_norm = " ".join((question or "").lower().split())
     if not (
         CALCULATION_QUESTION_RE.search(q_norm)
         and any(k in q_norm for k in CALC_INTENT_KEYWORDS)
     ):
         return selected
-    if not _REVENUE_AMOUNT_RE.search(q_norm):
+    if not _has_revenue_for_reduction_lookup(question):
         return selected
     if any(_mentions_reduction(h) for h in selected):
         return selected

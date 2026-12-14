@@ -9,6 +9,7 @@ from app.core.cit_math import (
     resolve_statutory_cit_rate,
 )
 from app.core.legal_params import parse_rate_schedule, parse_revenue_reduction
+from app.core.text_utils import strip_vietnamese_accents
 from app.modules.rag.cit_calculator import _extract_labeled_vnd
 from app.modules.rag.guardrails.common import (
     CITATION_MARKER_RE,
@@ -34,6 +35,44 @@ _SPECIAL_RATE_CONTEXT_RE = re.compile(
     re.IGNORECASE,
 )
 _CLAUSE_NUMBER_RE = re.compile(r"^\s*(?:\d+\.|[a-zđ]\))\s*", re.IGNORECASE)
+_REVENUE_LABEL_ASCII = r"\b(?:tong\s+)?doanh\s+thu(?:\s+(?:cua\s+)?(?:nam\s+)?\d{4})?"
+_ASKS_REDUCTION_OR_EXEMPTION_ASCII_RE = re.compile(
+    r"\b(?:"
+    r"giam\s+(?:(?:\d+(?:[.,]\d+)?\s*(?:%|phan\s+tram)|bao\s+nhieu(?:\s*(?:%|phan\s+tram))?)\s+)?(?:(?:tien|so|muc)\s+)?thue"
+    r"|mien\s*,?\s*(?:giam\s+)?thue"
+    r"|mien\s*,?\s*giam"
+    r"|(?:nghi\s+(?:quyet|dinh)\s+(?:so\s+)?|nq\s*)(?:43|398|406|92|116)"
+    r"|(?:thue\b[^.;\n]{0,40}?\b(?:co\s+)?(?:duoc\s+)?giam|(?:co\s+)?duoc\s+giam)"
+    r"(?![^.;\n]{0,25}?\b(?:tien\s+)?(?:cham\s+nop|phat)\b)"
+    r")\b"
+    r"|\bgiam\s+\d+(?:[.,]\d+)?\s*%(?!\w)",
+    re.IGNORECASE,
+)
+_DEBT_CONTEXT_ASCII_RE = re.compile(
+    r"\b(?:no\s+thue|tien\s+no|khoan\s+no|no\s+ban\s+dau|so\s+no|dang\s+no|no\s+dong|"
+    r"tien\s+cham\s+nop|cham\s+nop|truy\s+thu|xu\s+phat|cuong\s+che)\b",
+    re.IGNORECASE,
+)
+_SETTLEMENT_ASCII_RE = re.compile(r"\bquyet\s+toan\b", re.IGNORECASE)
+_DIRECT_REVENUE_AMOUNT_ASCII_RE = re.compile(
+    r"\b(?:tong\s+)?doanh\s+thu"
+    r"(?:\s+(?:(?:hang\s+nam|cua)(?:\s+nam)?|nam))?"
+    r"(?:\s+\d{4})?"
+    r"(?:\s*(?:=|:)|\s+(?:la|dat|khoang|uoc\s+tinh|khong\s+qua|tren|duoi))?\s*"
+    r"(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(?:ty|ti|trieu|nghin|ngan|dong|vnd)\b",
+    re.IGNORECASE,
+)
+_AFFIRMATIVE_REDUCTION_GRANT_ASCII_RE = re.compile(
+    r"\b(?:duoc\s+(?:(?:ap\s+dung|huong)\s+(?:(?:chinh\s+sach|muc)\s+)?)?giam|ap\s+dung\s+(?:(?:chinh\s+sach|muc)\s+)?giam)"
+    r"\s+(\d+(?:[.,]\d+)?)\s*%\s*(?:(?:so|muc)\s+)?thue(?:\s+(?:tndn|thu\s+nhap\s+doanh\s+nghiep))?\b"
+    r"|\bgiam\s+(\d+(?:[.,]\d+)?)\s*%\s+(?:so\s+)?thue\s+(?:tndn|thu\s+nhap\s+doanh\s+nghiep)\s+phai\s+nop\b",
+    re.IGNORECASE,
+)
+_LOCAL_REDUCTION_NEGATION_ASCII_RE = re.compile(
+    r"(?:\b(?:khong(?:\s+the)?|chua|chang|khong\s+du\s+dieu\s+kien|khong\s+thuoc\s+(?:dien|truong\s+hop))\s*$)"
+    r"|(?:\b(?:khong|chua|chang)\s+(?:du\s+dieu\s+kien\s+)?(?:duoc|ap\s+dung|huong)\b)",
+    re.IGNORECASE,
+)
 
 
 def _expected_rate(question: str, law_text: str) -> float | None:
@@ -143,4 +182,57 @@ def mismatched_reduction_eligibility(
             f"Kết luận trước cho giảm {pct}% nhưng doanh thu trong câu hỏi vượt mức không quá {limit_label} "
             f"trong đoạn căn cứ. Hãy kết luận doanh nghiệp không được giảm {pct}% và nêu căn cứ."
         )
+    return None
+
+
+def unrequested_tax_reduction(
+    question: str, conclusion_text: str, used_chunks: list | None = None
+) -> str | None:
+    """Return a retry note when the conclusion grants a CIT reduction unasked and without a revenue figure."""
+    q_ascii = " ".join(strip_vietnamese_accents(question or "").lower().split())
+    if _ASKS_REDUCTION_OR_EXEMPTION_ASCII_RE.search(q_ascii):
+        return None
+    is_debt_or_settlement = bool(
+        _DEBT_CONTEXT_ASCII_RE.search(q_ascii) or _SETTLEMENT_ASCII_RE.search(q_ascii)
+    )
+    has_direct_revenue = bool(_DIRECT_REVENUE_AMOUNT_ASCII_RE.search(q_ascii))
+    if not has_direct_revenue and not _DEBT_CONTEXT_ASCII_RE.search(q_ascii):
+        q_for_labeled = re.sub(
+            r"\b(nam|ky(?:\s+tinh\s+thue)?)\s+(?:19|20)\d{2}\b",
+            r"\1",
+            q_ascii,
+        )
+        has_direct_revenue = (
+            _extract_labeled_vnd(q_for_labeled, _REVENUE_LABEL_ASCII) is not None
+        )
+    if has_direct_revenue:
+        return None
+
+    used_chunks_ascii: str | None = None
+    body_ascii = strip_vietnamese_accents(
+        CITATION_MARKER_RE.sub(" ", conclusion_text or "")
+    )
+    for clause in re.split(r"[.;!\n]+", body_ascii):
+        for match in _AFFIRMATIVE_REDUCTION_GRANT_ASCII_RE.finditer(clause):
+            raw_prefix = clause[: match.start()]
+            local_subclause = raw_prefix.rsplit(",", 1)[-1]
+            local_prefix = local_subclause[-35:]
+            if _LOCAL_REDUCTION_NEGATION_ASCII_RE.search(local_prefix):
+                continue
+            pct = match.group(1) or match.group(2)
+            if used_chunks is not None and not is_debt_or_settlement:
+                if used_chunks_ascii is None:
+                    used_chunks_ascii = strip_vietnamese_accents(
+                        _chunks_text(used_chunks)
+                    ).lower()
+                pct_pattern = (
+                    re.escape(pct).replace(r"\,", "[.,]").replace(r"\.", "[.,]")
+                )
+                if re.search(rf"\bgiam\s+{pct_pattern}\s*%(?!\w)", used_chunks_ascii):
+                    continue
+            return (
+                f"Kết luận trước tự ý khẳng định được áp dụng giảm {pct}% thuế TNDN trong khi câu hỏi "
+                "không hỏi về chính sách giảm/miễn thuế và không nêu doanh thu. "
+                "Hãy gỡ bỏ hoàn toàn nội dung áp dụng giảm thuế này khỏi kết luận và chỉ trả lời đúng phạm vi câu hỏi."
+            )
     return None

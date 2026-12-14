@@ -43,6 +43,19 @@ _Q_QUARTER_RE = re.compile(
     re.IGNORECASE,
 )
 _Q_MONTH_RE = re.compile(r"\bthang\s+(\d{1,2})\s*(?:[/\-]|\s+nam\s+)\s*(\d{4})\b", re.IGNORECASE)
+_Q_YEAR_RANGE_RE = re.compile(
+    r"\b(?:"
+    r"tu\s+(?:nam\s+)?((?:19|20)\d{2})\s*(?:den|toi|-|–)\s*(?:nam\s+)?((?:19|20)\d{2})"
+    r"|giai\s+doan\s+(?:tu\s+)?(?:nam\s+)?((?:19|20)\d{2})\s*(?:-|–|\.\.|den|toi)\s*(?:nam\s+)?((?:19|20)\d{2})"
+    r"|nam\s+((?:19|20)\d{2})\s+(?:den|toi)\s+(?:nam\s+)?((?:19|20)\d{2})"
+    r"|(?:nam\s+)?((?:19|20)\d{2})\s*(?:-|–)\s*(?:nam\s+)?((?:19|20)\d{2})"
+    r")\b",
+    re.IGNORECASE,
+)
+_YEAR_DOT_RANGE_RE = re.compile(
+    r"^(?:nam\s+)?((?:19|20)\d{2})\s*\.\.\s*(?:nam\s+)?((?:19|20)\d{2})$",
+    re.IGNORECASE,
+)
 _Q_YEAR_RE = re.compile(
     r"(?<!viet\s)\b(?:"
     r"nam(?:\s+tinh\s+thue)?|ky(?:\s+tinh\s+thue)?"
@@ -67,6 +80,37 @@ def _is_valid_year(year: int) -> bool:
 
 def _year_range(year: int) -> tuple[date, date] | None:
     return (date(year, 1, 1), date(year, 12, 31)) if _is_valid_year(year) else None
+
+
+def _year_span_range(start_year: int, end_year: int) -> tuple[date, date] | None:
+    if not (_is_valid_year(start_year) and _is_valid_year(end_year)) or start_year > end_year:
+        return None
+    return date(start_year, 1, 1), date(end_year, 12, 31)
+
+
+def _extract_year_value(value: date | str | None) -> int | None:
+    if value is None:
+        return None
+    if isinstance(value, date):
+        return value.year if _is_valid_year(value.year) else None
+    text = str(value).strip()
+    if len(text) >= 4 and text[:4].isdigit():
+        year = int(text[:4])
+        return year if _is_valid_year(year) else None
+    return None
+
+
+def is_multi_year_period(
+    period_start: date | str | None, period_end: date | str | None
+) -> bool:
+    """Return True when period_start and period_end span more than one calendar year."""
+    start_year = _extract_year_value(period_start)
+    end_year = _extract_year_value(period_end)
+    return (
+        start_year is not None
+        and end_year is not None
+        and start_year < end_year
+    )
 
 
 def _quarter_range(year: int, quarter: int) -> tuple[date, date] | None:
@@ -142,6 +186,12 @@ def parse_tax_period(period_text: str | None) -> tuple[date, date] | None:
         start = _build_date(int(match.group(3)), int(match.group(2)), int(match.group(1)))
         end = _build_date(int(match.group(6)), int(match.group(5)), int(match.group(4)))
         return (start, end) if start and end and start <= end else None
+    if match := _YEAR_DOT_RANGE_RE.fullmatch(text):
+        return _year_span_range(int(match.group(1)), int(match.group(2)))
+    if match := _Q_YEAR_RANGE_RE.fullmatch(text):
+        years = [int(g) for g in match.groups() if g is not None]
+        if len(years) == 2:
+            return _year_span_range(years[0], years[1])
     if ".." in text:
         return None
     if single_date := _parse_iso_date(text):
@@ -167,9 +217,18 @@ def extract_unique_period_from_question(question: str) -> tuple[date, date] | No
     if not question:
         return None
 
-    cleaned_question = _HISTORICAL_YEAR_CONTEXT_RE.sub(" ", strip_vietnamese_accents(question))
+    ascii_question = strip_vietnamese_accents(question)
 
     explicit_ranges: set[tuple[date, date]] = set()
+    # Extract multi-year ranges before stripping historical carryover prefixes ("chuyển lỗ từ năm 2021 đến năm 2026").
+    for match in _Q_YEAR_RANGE_RE.finditer(ascii_question):
+        years = [int(g) for g in match.groups() if g is not None]
+        if len(years) == 2:
+            if span := _year_span_range(years[0], years[1]):
+                explicit_ranges.add(span)
+
+    cleaned_question = _HISTORICAL_YEAR_CONTEXT_RE.sub(" ", ascii_question)
+
     for d1, m1, y1, d2, m2, y2 in _Q_DMY_RANGE_RE.findall(cleaned_question):
         start, end = _build_date(int(y1), int(m1), int(d1)), _build_date(int(y2), int(m2), int(d2))
         if start and end and start <= end:

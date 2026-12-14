@@ -7,6 +7,7 @@ from app.modules.rag.period_parser import (
     extract_clarification_suffix,
     extract_unique_period_from_question,
     format_period_label,
+    is_multi_year_period,
     is_subperiod_of,
     parse_tax_period,
 )
@@ -214,7 +215,14 @@ class ScopeRouter:
                 )
         else:
             resolved_period = explicit_period
-            if resolved_period is None and (
+            if (
+                resolved_period is None
+                and question_period is not None
+                and is_multi_year_period(*question_period)
+            ):
+                # Keep explicit multi-year spans even if the scope LLM collapsed them to a single end year.
+                resolved_period = question_period
+            elif resolved_period is None and (
                 analysis.needs_clarification
                 or analysis.period_start is None
                 or analysis.period_end is None
