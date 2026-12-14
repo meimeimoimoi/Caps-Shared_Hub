@@ -24,8 +24,8 @@ from app.core.legal_params import (  # noqa: E402
     parse_rate_schedule,
     parse_revenue_reduction,
 )
-from app.modules.rag.cit_calculator import compute_chat_cit_hint  # noqa: E402
-from app.modules.rag.fact_extractor import (  # noqa: E402
+from app.modules.rag.calculation.cit_calculator import compute_chat_cit_hint  # noqa: E402
+from app.modules.rag.calculation.fact_extractor import (  # noqa: E402
     FilingDeadlineFacts,
     FormulaExtraction,
     LatePaymentFacts,
@@ -33,7 +33,7 @@ from app.modules.rag.fact_extractor import (  # noqa: E402
     MoneyValue,
     RevenueReductionFacts,
 )
-from app.modules.rag.formula_calculator import (  # noqa: E402
+from app.modules.rag.calculation.formula_calculator import (  # noqa: E402
     compute_formula_hint,
     evaluate_formula,
     filing_deadline,
@@ -126,7 +126,7 @@ class CalculatorsFollowTheLawTests(unittest.TestCase):
                 tax_year=2032,
             ),
         )
-        with patch("app.modules.rag.formula_calculator.extract_formula_facts", return_value=ext_covered):
+        with patch("app.modules.rag.calculation.formula_calculator.extract_formula_facts", return_value=ext_covered):
             self.assertEqual(compute_formula_hint(covered, [_hit(OTHER_REDUCTION)]).expected_tax_label, "60 triệu đồng")
 
         uncovered = "Doanh thu năm 2033 là 11 tỷ, số thuế TNDN phải nộp 80 triệu, được giảm 25% thì còn nộp bao nhiêu?"
@@ -139,7 +139,7 @@ class CalculatorsFollowTheLawTests(unittest.TestCase):
                 tax_year=2033,
             ),
         )
-        with patch("app.modules.rag.formula_calculator.extract_formula_facts", return_value=ext_uncovered):
+        with patch("app.modules.rag.calculation.formula_calculator.extract_formula_facts", return_value=ext_uncovered):
             hint = compute_formula_hint(uncovered, [_hit(OTHER_REDUCTION)])
         self.assertIn("KHÔNG đủ điều kiện", hint.prompt_block)
         self.assertEqual(hint.expected_tax_label, "80 triệu đồng")
@@ -152,7 +152,7 @@ class CalculatorsFollowTheLawTests(unittest.TestCase):
             asks_concrete_calculation=True,
             filing_deadline=FilingDeadlineFacts(fiscal_year_end="2030-12-31"),
         )
-        with patch("app.modules.rag.formula_calculator.extract_formula_facts", return_value=ext1):
+        with patch("app.modules.rag.calculation.formula_calculator.extract_formula_facts", return_value=ext1):
             self.assertIn("30/04/2031", compute_formula_hint(q1, [_hit(OTHER_FILING)]).prompt_block)
 
         q2 = "Công ty có quyết định giải thể ngày 01/03/2031 thì hạn nộp hồ sơ quyết toán thuế là ngày nào?"
@@ -161,7 +161,7 @@ class CalculatorsFollowTheLawTests(unittest.TestCase):
             asks_concrete_calculation=True,
             filing_deadline=FilingDeadlineFacts(event_type="decision", decision_date="2031-03-01"),
         )
-        with patch("app.modules.rag.formula_calculator.extract_formula_facts", return_value=ext2):
+        with patch("app.modules.rag.calculation.formula_calculator.extract_formula_facts", return_value=ext2):
             hint = compute_formula_hint(q2, [_hit(OTHER_FILING)])
         self.assertIn("31/03/2031", hint.prompt_block)
         self.assertIn("ngày thứ 30", hint.prompt_block)
@@ -173,7 +173,7 @@ class CalculatorsFollowTheLawTests(unittest.TestCase):
             asks_concrete_calculation=True,
             loss_carry=LossCarryFacts(loss_year=2025),
         )
-        with patch("app.modules.rag.formula_calculator.extract_formula_facts", return_value=ext):
+        with patch("app.modules.rag.calculation.formula_calculator.extract_formula_facts", return_value=ext):
             hint = compute_formula_hint(q, [_hit(OTHER_LOSS)])
         self.assertIn("2032", hint.prompt_block)
         self.assertEqual(hint.expected_tax_label, "2032")
@@ -185,13 +185,13 @@ class CalculatorsFollowTheLawTests(unittest.TestCase):
             asks_concrete_calculation=True,
             late_payment=LatePaymentFacts(tax_amount=MoneyValue(value=100, unit="triệu"), late_days=10),
         )
-        with patch("app.modules.rag.formula_calculator.extract_formula_facts", return_value=ext):
+        with patch("app.modules.rag.calculation.formula_calculator.extract_formula_facts", return_value=ext):
             hint = compute_formula_hint(q, [_hit(OTHER_LATE)])
         self.assertIn("500.000 đồng", hint.prompt_block)
 
     def test_no_rule_no_calculation(self):
         unrelated = [_hit("Doanh nghiệp phải lưu giữ hóa đơn, chứng từ theo quy định.")]
-        with patch("app.modules.rag.formula_calculator.extract_formula_facts") as mock_ext:
+        with patch("app.modules.rag.calculation.formula_calculator.extract_formula_facts") as mock_ext:
             self.assertIsNone(evaluate_formula("Nộp chậm 100 triệu 10 ngày, tiền chậm nộp bao nhiêu?", unrelated))
             self.assertIsNone(evaluate_formula("Khoản lỗ năm 2025 được chuyển đến năm nào?", unrelated))
             mock_ext.assert_not_called()

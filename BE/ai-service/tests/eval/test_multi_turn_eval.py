@@ -15,7 +15,7 @@ if str(AI_SERVICE_ROOT) not in sys.path:
 
 from app.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
-from app.modules.rag.reranker import set_rerank_score  # noqa: E402
+from app.modules.rag.retrieval.reranker import set_rerank_score  # noqa: E402
 from app.schemas.statuses import AnswerStatus, ScopeResult  # noqa: E402
 
 _RATE_HEADER = (
@@ -165,9 +165,9 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
         }
 
         with (
-            patch("app.modules.rag.query_rewriter.extractor_llm_model") as mock_rewrite_llm,
-            patch("app.modules.rag.router.llm_model") as mock_router_llm,
-            patch("app.modules.rag.generator.llm_model") as mock_gen_llm,
+            patch("app.modules.rag.query.query_rewriter.extractor_llm_model") as mock_rewrite_llm,
+            patch("app.modules.rag.query.router.llm_model") as mock_router_llm,
+            patch("app.modules.rag.generation.generator.llm_model") as mock_gen_llm,
             patch("app.api.routes.TemporalRetriever.retrieve_for_chat", return_value=[expense_hit]) as mock_retrieve,
         ):
             mock_rewrite_llm.invoke.return_value = rewrite_reply
@@ -247,9 +247,9 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
         for label, payload, rewrite_json in cases:
             with (
                 self.subTest(case=label),
-                patch("app.modules.rag.query_rewriter.extractor_llm_model") as mock_rewrite_llm,
-                patch("app.modules.rag.router.llm_model") as mock_router_llm,
-                patch("app.modules.rag.generator.llm_model") as mock_gen_llm,
+                patch("app.modules.rag.query.query_rewriter.extractor_llm_model") as mock_rewrite_llm,
+                patch("app.modules.rag.query.router.llm_model") as mock_router_llm,
+                patch("app.modules.rag.generation.generator.llm_model") as mock_gen_llm,
                 patch("app.api.routes.TemporalRetriever.retrieve_for_chat", return_value=[hit_2026]) as mock_retrieve,
             ):
                 mock_rewrite_llm.invoke.return_value = SimpleNamespace(content=rewrite_json)
@@ -307,8 +307,8 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
         for label, payload, rewrite_json in topic_switches:
             with (
                 self.subTest(case=label),
-                patch("app.modules.rag.query_rewriter.extractor_llm_model") as mock_rewrite_llm,
-                patch("app.modules.rag.router.llm_model") as mock_router_llm,
+                patch("app.modules.rag.query.query_rewriter.extractor_llm_model") as mock_rewrite_llm,
+                patch("app.modules.rag.query.router.llm_model") as mock_router_llm,
                 patch("app.api.routes.TemporalRetriever.retrieve_for_chat") as mock_retrieve,
             ):
                 if rewrite_json is not None:
@@ -346,8 +346,8 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
             )
         )
         with (
-            patch("app.modules.rag.router.llm_model", return_value=scope_missing_period) as mock_router_llm,
-            patch("app.modules.rag.generator.llm_model") as mock_gen_llm,
+            patch("app.modules.rag.query.router.llm_model", return_value=scope_missing_period) as mock_router_llm,
+            patch("app.modules.rag.generation.generator.llm_model") as mock_gen_llm,
             patch("app.api.routes.TemporalRetriever.retrieve_for_chat", return_value=[expense_hit]),
         ):
             mock_router_llm.invoke.return_value = scope_missing_period
@@ -390,8 +390,8 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
         question_case_b = "Thu nhập tính thuế là 500 triệu thì số thuế TNDN phải nộp là bao nhiêu?"
 
         with (
-            patch("app.modules.rag.router.llm_model") as mock_router_llm,
-            patch("app.modules.rag.generator.llm_model") as mock_gen_llm,
+            patch("app.modules.rag.query.router.llm_model") as mock_router_llm,
+            patch("app.modules.rag.generation.generator.llm_model") as mock_gen_llm,
             patch("app.api.routes.TemporalRetriever.retrieve_for_chat", return_value=rate_chunks),
         ):
             mock_router_llm.invoke.return_value = scope_2026
@@ -440,7 +440,7 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
             content='{"is_cit":true,"period_start":"2026-01-01","period_end":"2026-12-31","needs_clarification":false,"clarification_msg":null}'
         )
         with (
-            patch("app.modules.rag.router.llm_model") as mock_router_llm,
+            patch("app.modules.rag.query.router.llm_model") as mock_router_llm,
             patch("app.api.routes.TemporalRetriever.retrieve_for_chat", return_value=[]),
         ):
             mock_router_llm.invoke.return_value = scope_2026
@@ -459,9 +459,9 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
         # 3. REJECTED due to unavailable explicit document -> CONTACT_EXPERT
         other_hit = _hit(1, _K1_GENERAL, doc="67/2025/QH15")
         with (
-            patch("app.modules.rag.router.llm_model") as mock_router_llm,
+            patch("app.modules.rag.query.router.llm_model") as mock_router_llm,
             patch("app.api.routes.TemporalRetriever.retrieve_for_chat", return_value=[other_hit]),
-            patch("app.modules.rag.retriever._lookup_doc_metadata_for_ref", return_value=[]),
+            patch("app.modules.rag.retrieval.retriever._lookup_doc_metadata_for_ref", return_value=[]),
         ):
             mock_router_llm.invoke.return_value = scope_2026
             body, sse_result = self._post_both(

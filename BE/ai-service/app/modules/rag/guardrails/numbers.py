@@ -11,7 +11,7 @@ from app.core.cit_math import (
     normalize_number_token,
     parse_numeric_scalar,
 )
-from app.modules.rag.cit_calculator import CitCalcHint
+from app.modules.rag.calculation.cit_calculator import CitCalcHint
 from app.modules.rag.guardrails.common import (
     _DATE_SPAN_RE,
     _DOC_NUMBER_SPAN_RE,

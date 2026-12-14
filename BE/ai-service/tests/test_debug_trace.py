@@ -86,7 +86,7 @@ class DebugTraceTests(unittest.TestCase):
             patch("app.api.routes.TemporalRetriever.has_unavailable_explicit_document", return_value=False),
             # The model keeps declaring the question not answerable: one retry, then a refusal.
             patch(
-                "app.modules.rag.generator.llm_model",
+                "app.modules.rag.generation.generator.llm_model",
                 **{"invoke.return_value": SimpleNamespace(content='{"answerable": false}')},
             ),
         ]
@@ -203,7 +203,7 @@ class DebugTraceTests(unittest.TestCase):
         }
         with (
             patch(
-                "app.modules.rag.query_rewriter.extractor_llm_model",
+                "app.modules.rag.query.query_rewriter.extractor_llm_model",
                 **{
                     "invoke.return_value": SimpleNamespace(
                         content=f'{{"is_follow_up": true, "standalone_question": "{rewritten}"}}'

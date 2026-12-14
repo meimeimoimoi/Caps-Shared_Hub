@@ -7,16 +7,17 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.modules.rag import generator as generator_module, retriever as retriever_module
-from app.modules.rag.clarification import detect_missing_case_clarification
-from app.modules.rag.context_expander import (
+from app.modules.rag.generation import generator as generator_module
+from app.modules.rag.retrieval import retriever as retriever_module
+from app.modules.rag.query.clarification import detect_missing_case_clarification
+from app.modules.rag.retrieval.context_expander import (
     MAX_PROMPT_CHUNKS,
     _has_revenue_for_reduction_lookup,
     ensure_applicable_reduction_clause,
     fetch_reduction_clauses,
 )
-from app.modules.rag.formula_calculator import MissingFacts
-from app.modules.rag.generator import GroundedGenerator
+from app.modules.rag.calculation.formula_calculator import MissingFacts
+from app.modules.rag.generation.generator import GroundedGenerator
 from app.modules.rag.guardrails import (
     empty_citation_only_conclusion,
     unrequested_tax_reduction,
@@ -27,16 +28,16 @@ from app.modules.rag.guardrails.citations import (
 from app.modules.rag.guardrails.rates import (
     unrequested_tax_reduction as rates_unrequested_tax_reduction,
 )
-from app.modules.rag.period_parser import (
+from app.modules.rag.query.period_parser import (
     extract_unique_period_from_question,
     is_multi_year_period,
     parse_tax_period,
 )
-from app.modules.rag.prompts import build_grounded_answer_prompt
-from app.modules.rag.reranker import RERANK_SCORE_KEY
-from app.modules.rag.retriever import TemporalRetriever, _protect_multi_year_selection
-from app.modules.rag.router import ScopeRouter
-from app.modules.rag.validation import validate_and_backfill_attempt
+from app.modules.rag.generation.prompts import build_grounded_answer_prompt
+from app.modules.rag.retrieval.reranker import RERANK_SCORE_KEY
+from app.modules.rag.retrieval.retriever import TemporalRetriever, _protect_multi_year_selection
+from app.modules.rag.query.router import ScopeRouter
+from app.modules.rag.generation.validation import validate_and_backfill_attempt
 from app.schemas.statuses import AnswerStatus
 
 DEBT_SETTLEMENT_QUERY = (
@@ -527,7 +528,7 @@ def test_scope_router_prefers_multi_year_question_period_over_llm_single_year(
         }
     )
     monkeypatch.setattr(
-        "app.modules.rag.router.llm_model",
+        "app.modules.rag.query.router.llm_model",
         SimpleNamespace(invoke=lambda prompt: SimpleNamespace(content=llm_payload)),
     )
 

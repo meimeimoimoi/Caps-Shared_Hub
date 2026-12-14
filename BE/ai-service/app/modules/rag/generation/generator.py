@@ -5,23 +5,23 @@ from app.core.cit_math import NUMBER_TOKEN_RE, normalize_number_token
 from app.core.debug_trace import record_attempt, record_refusal, record_verdict
 from app.core.legal_refs import extract_document_numbers
 from app.core.models import llm_model
-from app.modules.rag.attachment_processor import sanitize_attachment_text
-from app.modules.rag.cap_calculator import compute_cap_excess_hint
-from app.modules.rag.cit_calculator import (
+from app.modules.rag.query.attachment_processor import sanitize_attachment_text
+from app.modules.rag.calculation.cap_calculator import compute_cap_excess_hint
+from app.modules.rag.calculation.cit_calculator import (
     GENERAL_RATE_MARKERS,
     _extract_labeled_vnd,
     compute_chat_cit_hint,
     revenue_tier_label,
 )
-from app.modules.rag.clarification import (
+from app.modules.rag.query.clarification import (
     _SECTOR_KEYWORDS,
     detect_missing_case_clarification,
 )
-from app.modules.rag.fallback import (
+from app.modules.rag.generation.fallback import (
     QUOTE_FALLBACK_MIN_RERANK_SCORE,
     _quote_top_source,
 )
-from app.modules.rag.formatting import (
+from app.modules.rag.generation.formatting import (
     _format_three_part_answer,
     _outcome,
     _parse_model_answer,
@@ -30,7 +30,7 @@ from app.modules.rag.formatting import (
     format_context_chunks,
     iso_date_only,
 )
-from app.modules.rag.formula_calculator import (
+from app.modules.rag.calculation.formula_calculator import (
     MissingFacts,
     evaluate_formula,
 )
@@ -42,11 +42,11 @@ from app.modules.rag.guardrails import (
     premise_figure_hint,
     strip_unknown_article_refs,
 )
-from app.modules.rag.prompts import (
+from app.modules.rag.generation.prompts import (
     _has_multi_year_period_str,
     build_grounded_answer_prompt,
 )
-from app.modules.rag.validation import validate_and_backfill_attempt
+from app.modules.rag.generation.validation import validate_and_backfill_attempt
 from app.schemas.answers import (
     INSUFFICIENT_KNOWLEDGE_ANSWER,
     UNSUPPORTED_QUESTION_ANSWER,

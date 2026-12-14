@@ -10,13 +10,13 @@ if str(AI_SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_ROOT))
 
 from app.core.legal_refs import extract_document_numbers  # noqa: E402
-from app.modules.rag.generator import _renumber_markers  # noqa: E402
+from app.modules.rag.generation.generator import _renumber_markers  # noqa: E402
 from app.modules.rag.guardrails import (  # noqa: E402
     backfill_sources_for_figures,
     citation_indexes,
     find_ungrounded_numbers,
 )
-from app.modules.rag.retriever import _cap_hits_per_document, needs_rate_clauses  # noqa: E402
+from app.modules.rag.retrieval.retriever import _cap_hits_per_document, needs_rate_clauses  # noqa: E402
 
 PERIOD = "2026-01-01 đến 2026-12-31"
 STANDARD = "Thuế suất thuế thu nhập doanh nghiệp là 20%, trừ trường hợp quy định tại khoản 2, khoản 3 Điều này."

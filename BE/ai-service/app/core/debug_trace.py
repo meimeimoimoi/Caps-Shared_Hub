@@ -108,7 +108,7 @@ def record_chunks(hits: list) -> None:
     if trace is None:
         return
     # Imported here: the reranker module pulls in retrieval dependencies the trace does not otherwise need.
-    from app.modules.rag.reranker import rerank_score
+    from app.modules.rag.retrieval.reranker import rerank_score
 
     trace.retrieved_chunks = []
     for rank, hit in enumerate(hits, start=1):

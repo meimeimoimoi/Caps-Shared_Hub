@@ -3,7 +3,7 @@ import re
 from app.core.ai_response import parse_ai_response
 from app.core.models import llm_model
 from app.core.text_utils import strip_vietnamese_accents
-from app.modules.rag.period_parser import (
+from app.modules.rag.query.period_parser import (
     extract_clarification_suffix,
     extract_unique_period_from_question,
     format_period_label,
@@ -11,7 +11,7 @@ from app.modules.rag.period_parser import (
     is_subperiod_of,
     parse_tax_period,
 )
-from app.modules.rag.prompts import build_scope_prompt
+from app.modules.rag.generation.prompts import build_scope_prompt
 from app.schemas.ai_results import ScopeAnalysis
 from app.schemas.answers import INVESTMENT_INCENTIVE_OUT_OF_SCOPE_ANSWER
 

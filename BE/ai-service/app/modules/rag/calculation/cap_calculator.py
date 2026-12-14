@@ -8,7 +8,7 @@ from app.core.cit_math import (
     money_representations,
     parse_numeric_scalar,
 )
-from app.modules.rag.cit_calculator import CitCalcHint
+from app.modules.rag.calculation.cit_calculator import CitCalcHint
 
 _CAR_EXEMPTION_MARKERS = (
     "vận tải",

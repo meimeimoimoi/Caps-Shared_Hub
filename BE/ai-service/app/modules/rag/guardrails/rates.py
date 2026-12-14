@@ -10,7 +10,7 @@ from app.core.cit_math import (
 )
 from app.core.legal_params import parse_rate_schedule, parse_revenue_reduction
 from app.core.text_utils import strip_vietnamese_accents
-from app.modules.rag.cit_calculator import _extract_labeled_vnd
+from app.modules.rag.calculation.cit_calculator import _extract_labeled_vnd
 from app.modules.rag.guardrails.common import (
     CITATION_MARKER_RE,
     _PERCENT_RE,

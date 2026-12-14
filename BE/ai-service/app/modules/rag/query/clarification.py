@@ -4,12 +4,12 @@ import re
 
 from app.core.legal_params import REDUCTION_PERCENT_RE, parse_rate_schedule
 from app.core.text_utils import strip_vietnamese_accents
-from app.modules.rag.cit_calculator import (
+from app.modules.rag.calculation.cit_calculator import (
     CALC_INTENT_KEYWORDS,
     CALCULATION_QUESTION_RE,
     _extract_labeled_vnd,
 )
-from app.modules.rag.period_parser import (
+from app.modules.rag.query.period_parser import (
     extract_clarification_suffix,
     extract_unique_period_from_question,
 )

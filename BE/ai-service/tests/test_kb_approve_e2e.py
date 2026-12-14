@@ -20,7 +20,7 @@ if str(AI_SERVICE_ROOT) not in sys.path:
 from app.config import settings  # noqa: E402
 from app.core.qdrant import init_qdrant  # noqa: E402
 from app.main import app  # noqa: E402
-from app.modules.rag.retriever import TemporalRetriever  # noqa: E402
+from app.modules.rag.retrieval.retriever import TemporalRetriever  # noqa: E402
 
 DOC_ID = "0194f3a2-0000-7000-8000-000000000001"
 
@@ -98,9 +98,9 @@ class KbApproveEndToEndTests(unittest.TestCase):
             patch("app.main.init_qdrant"),
             patch("app.core.qdrant.qdrant_client", self.qdrant),
             patch("app.modules.ingestion.indexer.qdrant_client", self.qdrant),
-            patch("app.modules.rag.retriever.qdrant_client", self.qdrant),
+            patch("app.modules.rag.retrieval.retriever.qdrant_client", self.qdrant),
             patch("app.modules.ingestion.indexer.embedding_model", embedder),
-            patch("app.modules.rag.retriever.embedding_model", embedder),
+            patch("app.modules.rag.retrieval.retriever.embedding_model", embedder),
         ]
         for p in self._patches:
             p.start()
