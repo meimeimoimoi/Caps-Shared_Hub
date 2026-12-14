@@ -31,7 +31,7 @@ LỢI ÍCH:
   - metadata.json nhận đủ: doc_id + URL đã vào + file đã tải.
 
 CONCURRENCY:
-  Internals use Playwright's async API. Detail pages, "Lược đồ" reads and number searches
+  Internals use Playwright's async API. Type searches, detail pages, "Lược đồ" reads and number searches
   run on `config.CRAWL_CONCURRENCY` pages of one browser (each page has its own context and
   listener); each page still waits `_polite_delay` between documents. The public functions
   stay synchronous (`asyncio.run`), so callers do not change.
@@ -629,7 +629,7 @@ async def _visit_detail_page(
     logger.info(f"  [VAO TRANG] {item.requested_url}")
     n_before = len(listener.detail_payloads)
 
-    error = await _goto(page, item.requested_url)
+    error = await _goto(page, item.requested_url, settle=False)
     if error:
         item.download_error = error
         return item
@@ -650,7 +650,7 @@ async def _visit_detail_page(
         # vbpl sometimes serves a half-loaded page (some tabs, no content, no "Tải về") that is fine on reload
         logger.warning("  [TAI LAI] Trang chi tiet khong tra du lieu: tai lai 1 lan.")
         await _polite_delay()
-        error = await _goto(page, item.requested_url)
+        error = await _goto(page, item.requested_url, settle=False)
         if error:
             item.download_error = error
             return item
@@ -717,8 +717,16 @@ async def _attach_luoc_do(page: Page, item: SearchResultItem) -> SearchResultIte
     return item
 
 
-async def _abort(route) -> None:
-    await route.abort()
+_BLOCKED_RESOURCE_TYPES = {"image", "font", "media"}
+
+
+async def _block_heavy(route) -> None:
+    """Drop BizNext ads/maps and images, fonts, media: the crawler reads payloads and DOM text only."""
+    request = route.request
+    if request.resource_type in _BLOCKED_RESOURCE_TYPES or "biznext" in request.url:
+        await route.abort()
+    else:
+        await route.fallback()
 
 
 async def _new_session(browser: Browser) -> Tuple[BrowserContext, Page, _PayloadListener]:
@@ -729,8 +737,7 @@ async def _new_session(browser: Browser) -> Tuple[BrowserContext, Page, _Payload
         viewport={"width": 1440, "height": 1000},
         accept_downloads=True,
     )
-    # Chặn script quảng cáo/bảo đồ của BizNext cho nhẹ & nhanh
-    await context.route("**/*biznext*", _abort)
+    await context.route("**/*", _block_heavy)
 
     page = await context.new_page()
     page.set_default_timeout(config.PLAYWRIGHT_TIMEOUT_MS)
@@ -835,7 +842,7 @@ async def _read_luoc_do(page: Page, doc_id: str) -> dict:
                 logger.info("  [LUOC DO] Thu lai.")
                 await page.goto("about:blank")
             # Navigate instead of clicking: after the "Tải về" modal the tab click is ignored
-            error = await _goto(page, build_detail_url(doc_id, config.BASE_URL) + "?tabs=luoc-do")
+            error = await _goto(page, build_detail_url(doc_id, config.BASE_URL) + "?tabs=luoc-do", settle=False)
             if error:
                 logger.warning(f"  [LUOC DO] {error}")
                 continue
@@ -870,8 +877,8 @@ async def _read_luoc_do(page: Page, doc_id: str) -> dict:
     return result
 
 
-async def _goto(page: Page, url: str) -> Optional[str]:
-    """Navigate and wait for the page to settle; returns an error message on failure."""
+async def _goto(page: Page, url: str, settle: bool = True) -> Optional[str]:
+    """Navigate (and wait for network idle when `settle`); returns an error message on failure."""
     try:
         await page.goto(url, wait_until="domcontentloaded", timeout=config.PLAYWRIGHT_TIMEOUT_MS)
     except PlaywrightTimeoutError:
@@ -880,6 +887,8 @@ async def _goto(page: Page, url: str) -> Optional[str]:
         except Exception as e:  # noqa: BLE001
             logger.error(f"  [VAO TRANG FAIL] {e}")
             return f"goto_failed: {e}"
+    if not settle:
+        return None
     try:
         await page.wait_for_load_state("networkidle", timeout=15_000)
     except PlaywrightTimeoutError:
@@ -1342,50 +1351,52 @@ def search_and_download_all_types(
     on_progress: Optional[Callable] = None,
 ) -> List[SearchResultItem]:
     """
-    Chạy search_and_download_by_type() tuần tự cho từng loại văn bản.
-    Mỗi loại mở 1 browser session riêng (để tránh context bị nhiễm).
+    Search every document type, then visit all picked documents, both on one browser's
+    `_run_pool` (types and details run concurrently, capped by CRAWL_CONCURRENCY pages).
     `item_filter` / `skip_ids` / `stats`: xem search_and_download_by_type().
     `on_progress(stage, done, total, message)`: called before each document type.
     """
-    all_results: List[SearchResultItem] = []
-    seen_ids: set = set()
 
-    for i, doc_type in enumerate(doc_types):
+    async def search(page, listener, i, doc_type):
         if on_progress:
             on_progress("SEARCHING", i, len(doc_types), f"vbpl.vn: {doc_type}")
-        logger.info("\n" + "=" * 68)
         logger.info(f"=== BAT DAU: loai van ban '{doc_type}' ===")
-        logger.info("=" * 68)
-
-        results = search_and_download_by_type(
-            keyword=keyword,
-            doc_type=doc_type,
-            top_n=top_n,
-            headless=headless,
-            skip_download=skip_download,
-            listing_only=listing_only,
-            save_debug=save_debug,
-            item_filter=item_filter,
-            skip_ids=skip_ids,
-            stats=stats,
+        return await _search_on_page(
+            page, listener, None,
+            keyword=keyword, doc_type=doc_type, top_n=top_n, skip_download=skip_download,
+            listing_only=True, save_debug=save_debug, item_filter=item_filter,
+            skip_ids=skip_ids, stats=stats,
         )
 
+    async def visit(page, listener, i, item):
+        logger.info(f"[{item.doc_type}] === VAN BAN #{i + 1}: id={item.doc_id} | {item.title[:90]}")
+        item = await _visit_detail_page(page, listener, item, skip_download=skip_download)
+        logger.info(f"  [XONG #{i + 1}] id={item.doc_id} | file={len(item.downloaded_paths)}")
+        return item
+
+    async def run(browser: Browser) -> List[SearchResultItem]:
+        listed = await _run_pool(browser, doc_types, search, "TIM KIEM")
         # Chống trùng: cùng 1 văn bản có thể khớp nhiều loại (ví dụ "Thông tư"
-        # khớp cả "Thông tư liên tịch") - chỉ giữ bản đầu để không tải 2 lần.
-        fresh = []
-        for r in results:
-            if r.doc_id and r.doc_id in seen_ids:
-                logger.info(f"  [TRUNG] id={r.doc_id} da co trong ket qua truoc -> bo qua.")
-                continue
-            if r.doc_id:
-                seen_ids.add(r.doc_id)
-            fresh.append(r)
+        # khớp cả "Thông tư liên tịch") - giữ bản của loại đứng trước, bỏ trước khi vào trang chi tiết.
+        picked: List[SearchResultItem] = []
+        seen_ids: set = set()
+        for doc_type, items in zip(doc_types, listed):
+            items = items or []
+            if top_n is not None and len(items) < top_n:
+                logger.warning(f"[{doc_type}] Chi lay duoc {len(items)}/{top_n} van ban.")
+            for r in items:
+                if r.doc_id and r.doc_id in seen_ids:
+                    logger.info(f"  [TRUNG] id={r.doc_id} da co trong ket qua truoc -> bo qua.")
+                    continue
+                if r.doc_id:
+                    seen_ids.add(r.doc_id)
+                picked.append(r)
+        if listing_only:
+            return picked
+        visited = await _run_pool(browser, picked, visit, "CHI TIET")
+        return [r for r in visited if r is not None]
 
-        all_results.extend(fresh)
-
-        if top_n is not None and len(results) < top_n:
-            logger.warning(f"[{doc_type}] Chi lay duoc {len(results)}/{top_n} van ban.")
-        time.sleep(random.uniform(config.DELAY_MIN_SECONDS, config.DELAY_MAX_SECONDS))
+    all_results = asyncio.run(_with_browser(headless, run))
 
     total_dl = sum(len(r.downloaded_paths) for r in all_results)
     logger.info(

@@ -83,7 +83,7 @@ class _Listener:
 
 
 def _visit(monkeypatch, listener):
-    async def fake_goto(page, url):
+    async def fake_goto(page, url, settle=True):
         listener.loads += 1
 
     async def full_text(page):
@@ -148,3 +148,37 @@ def test_pool_keeps_order_caps_pages_and_isolates_failures(monkeypatch):
     assert results == [0, 10, None, 30, 40]
     assert len(sessions) == 2
     assert running["max"] == 2
+
+
+def test_all_types_dedupes_before_visiting_details(monkeypatch):
+    def item(doc_id, doc_type):
+        return search_client.SearchResultItem(title="t", detail_url="u", doc_type=doc_type, doc_id=doc_id)
+
+    listings = {"Luật": [item("1", "Luật"), item("2", "Luật")], "Nghị định": [item("2", "Nghị định"), item("3", "Nghị định")]}
+    visited = []
+
+    async def search_on_page(page, listener, browser, **kw):
+        return listings[kw["doc_type"]]
+
+    async def visit(page, listener, it, skip_download):
+        visited.append(it.doc_id)
+        return it
+
+    async def with_browser(headless, work):
+        return await work(None)
+
+    monkeypatch.setattr(search_client, "_new_session", lambda b: _async((_Context(), None, None)))
+    monkeypatch.setattr(search_client, "_polite_delay", _noop)
+    monkeypatch.setattr(search_client, "_search_on_page", search_on_page)
+    monkeypatch.setattr(search_client, "_visit_detail_page", visit)
+    monkeypatch.setattr(search_client, "_with_browser", with_browser)
+
+    results = search_client.search_and_download_all_types("k", ["Luật", "Nghị định"], top_n=2)
+
+    assert [r.doc_id for r in results] == ["1", "2", "3"]
+    assert sorted(visited) == ["1", "2", "3"]
+    assert results[1].doc_type == "Luật"
+
+
+async def _async(value):
+    return value

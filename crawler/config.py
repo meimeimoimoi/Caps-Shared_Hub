@@ -42,8 +42,9 @@ RESULT_PAGE_SIZE_FALLBACK = 20
 SEARCH_PAYLOAD_TIMEOUT_MS = 25_000
 DETAIL_CONTENT_TIMEOUT_MS = 25_000
 # vbpl sometimes serves an empty detail page (footer only, no tabs) that stays empty on reload;
-# tabs normally exist once the page is loaded, so a short wait is enough to tell them apart
-DETAIL_TABS_TIMEOUT_MS = 5_000
+# tabs appear once the SPA renders; detail pages no longer wait for network idle first, so this
+# wait also covers rendering (old worst case was 15s idle + 5s)
+DETAIL_TABS_TIMEOUT_MS = 15_000
 # First try of the "Lược đồ" tab (p95 of the 25/11 run ~12s); the retry keeps DETAIL_CONTENT_TIMEOUT_MS
 LUOC_DO_FIRST_TRY_TIMEOUT_MS = 12_000
 # Time for a "Tải về" button click to start a download (p99 of the 25/11 run ~16s incl. saving)
@@ -186,7 +187,7 @@ DELAY_MAX_SECONDS = 5.0
 
 # vbpl pages open at the same time (detail pages, "Lược đồ", number searches); each still waits
 # the delay above between documents. vbpl has bot protection: raise slowly and watch for blocks.
-CRAWL_CONCURRENCY = max(1, int(os.environ.get("CRAWL_CONCURRENCY", "3")))
+CRAWL_CONCURRENCY = max(1, int(os.environ.get("CRAWL_CONCURRENCY", "4")))
 
 # Timeout cho mỗi request (giây)
 REQUEST_TIMEOUT = 30
