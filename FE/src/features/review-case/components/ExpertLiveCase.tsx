@@ -1,5 +1,14 @@
 import { CaseDisclosure } from './CaseDisclosure'
-import { useCallback, useId, useState, type FormEvent } from 'react'
+import type { DraftField } from '../types'
+import { TemplateLayout } from '@/features/drafting/components/TemplateLayout'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { ExtensionForm, ExtensionStatus } from './CaseExtension'
 import { Link } from 'react-router-dom'
@@ -41,6 +50,9 @@ const expertFieldClass = cn(
 )
 
 const MAX_TEXT = 4000
+// Structural keys of a draft, not fields an expert reviews
+const HIDDEN_FIELDS = new Set(['title', 'sections'])
+const AUTOSAVE_MS = 1500
 // Mirrors ReviewCase.MaxCitations / MaxCitationLength on the server
 const MAX_CITATIONS = 20
 const MAX_CITATION_LENGTH = 500
@@ -125,15 +137,25 @@ function DeliverForm({
   busy,
   source,
   draft,
+  canDeliver,
+  schema,
+  templateVersionId,
   onSaveDraft,
   onSubmit,
 }: {
   busy: boolean
+  /** The template's fields, so each one shows its form label and group instead of its key */
+  schema: DraftField[] | null
+  /** With the schema, the expert types straight into the template's Word layout */
+  templateVersionId: string | null
+  /** False while waiting for the client's information: the draft can be saved but not delivered */
+  canDeliver: boolean
   /** The AI draft under review; its fields can be edited or removed. */
   source: Record<string, unknown> | null
   /** The revision the expert saved earlier, so edits survive leaving the page */
   draft: Record<string, unknown> | null
-  onSaveDraft: (revised: Record<string, unknown> | null) => void
+  /** Saves the revision quietly; the form calls it shortly after each edit */
+  onSaveDraft: (revised: Record<string, unknown> | null) => Promise<unknown>
   onSubmit: (
     result: 'VERIFIED' | 'CANNOT_VERIFY',
     summary: string,
@@ -154,12 +176,15 @@ function DeliverForm({
     .split('\n')
     .map((c) => c.trim())
     .filter(Boolean)
+  // A template field the draft lacks (an empty draft has them all) starts blank, for the expert to fill
   const [fields, setFields] = useState<Record<string, string>>(() =>
     Object.fromEntries(
-      Object.entries(source ?? {}).map(([k, v]) => [
-        k,
-        fieldText(draft && k in draft ? draft[k] : v),
-      ])
+      [
+        ...Object.entries(source ?? {}),
+        ...(schema ?? [])
+          .filter((f) => !(f.id in (source ?? {})))
+          .map((f) => [f.id, ''] as const),
+      ].map(([k, v]) => [k, fieldText(draft && k in draft ? draft[k] : v)])
     )
   )
   // A field missing from the saved draft was removed by the expert
@@ -192,9 +217,10 @@ function DeliverForm({
     source &&
     Object.fromEntries(
       Object.entries(fields)
-        .filter(([k]) => !removed.includes(k))
+        // A template field left blank was never part of the draft, so it is not sent
+        .filter(([k, v]) => !removed.includes(k) && (k in source || v !== ''))
         .map(([k, v]) => {
-          if (typeof source[k] === 'string') return [k, v]
+          if (!(k in source) || typeof source[k] === 'string') return [k, v]
           try {
             return [k, JSON.parse(v)]
           } catch {
@@ -202,6 +228,72 @@ function DeliverForm({
           }
         })
     )
+  // Autosave: a pause in editing saves the revision, so nothing is lost on leaving the page
+  const payload = source ? JSON.stringify(revised()) : null
+  const savedPayload = useRef(payload)
+  const [saveState, setSaveState] = useState<
+    { saving: true } | { savedAt: Date } | { error: string } | null
+  >(null)
+  const toMessage = useCaseError()
+  // The page re-renders every second (deadline clocks): the latest callbacks live in a ref so they do not restart the timer
+  const latest = useRef({ onSaveDraft, toMessage })
+  useEffect(() => {
+    latest.current = { onSaveDraft, toMessage }
+  })
+  useEffect(() => {
+    if (payload === null || payload === savedPayload.current) return
+    const timer = setTimeout(() => {
+      setSaveState({ saving: true })
+      latest.current.onSaveDraft(JSON.parse(payload)).then(
+        () => {
+          savedPayload.current = payload
+          setSaveState({ savedAt: new Date() })
+        },
+        (e: unknown) => setSaveState({ error: latest.current.toMessage(e) })
+      )
+    }, AUTOSAVE_MS)
+    return () => clearTimeout(timer)
+  }, [payload])
+  // The appendix keys every draft carries have no template field, so their labels live in the copy
+  const appendixLabels: Record<string, string> = t('live.expert.fieldLabels', {
+    returnObjects: true,
+  })
+  const labelOf = (key: string) =>
+    schema?.find((f) => f.id === key)?.label ?? appendixLabels[key] ?? key
+  // The draft's template as the drafting layout expects it: only its id (for the sample .docx) and fields matter
+  const layoutTemplate =
+    schema && templateVersionId
+      ? {
+          id: templateVersionId,
+          templateId: '',
+          version: 0,
+          title: '',
+          description: '',
+          category: '',
+          status: 'ACTIVE' as const,
+          updatedAt: '',
+          fields: schema,
+          hasFile: true,
+        }
+      : null
+  // Grouped as on the template, in its order; keys the template does not list come last
+  const groups = Object.keys(fields)
+    .filter((key) => !HIDDEN_FIELDS.has(key))
+    .map((key) => {
+      const at = schema?.findIndex((f) => f.id === key) ?? -1
+      return {
+        key,
+        at: at < 0 ? Infinity : at,
+        group: (at >= 0 && schema?.[at].group) || t('live.expert.otherFields'),
+      }
+    })
+    .sort((x, y) => x.at - y.at)
+    .reduce<[string, string[]][]>((acc, { key, group }) => {
+      const last = acc.find(([g]) => g === group)
+      if (last) last[1].push(key)
+      else acc.push([group, [key]])
+      return acc
+    }, [])
   return (
     <form
       className="space-y-4"
@@ -211,7 +303,7 @@ function DeliverForm({
         e.preventDefault()
         setTried(true)
         // Delivery goes through a confirmation step before it is sent
-        if (ready) setConfirming(true)
+        if (ready && canDeliver) setConfirming(true)
       }}
     >
       <fieldset>
@@ -234,69 +326,115 @@ function DeliverForm({
         </div>
       </fieldset>
       {/* An empty source ({}) has nothing to edit: no heading without fields */}
-      {source && Object.keys(fields).length > 0 && (
+      {source && groups.length > 0 && (
         <fieldset className="space-y-3">
           <legend className="text-fg-strong text-sm font-semibold">
             {t('live.expert.editFields')}
           </legend>
-          {Object.keys(fields).map((key) => {
-            const original = fieldText(source[key])
-            const edited = !removed.includes(key) && fields[key] !== original
-            return (
-              <div key={key} className="space-y-1">
-                <div className="flex flex-wrap items-center gap-x-2">
-                  <label htmlFor={`${id}-f-${key}`} className="text-fg text-sm">
-                    {key}
-                  </label>
-                  {edited && (
-                    <>
-                      <span className="text-accent-text text-caption font-semibold">
-                        {t('live.expert.fieldChanged')}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setFields({ ...fields, [key]: original })
-                        }
-                        className="text-fg-muted hover:text-fg-strong text-caption underline underline-offset-2"
+          {layoutTemplate && (
+            <TemplateLayout
+              template={layoutTemplate}
+              input={fields}
+              setValue={(fieldId, value) =>
+                setFields((current) => ({ ...current, [fieldId]: value }))
+              }
+            />
+          )}
+          {/* The field list is only for a draft with no template layout to type into */}
+          {!layoutTemplate && groups.map(([group, keys]) => (
+            <div key={group} className="space-y-3">
+              {groups.length > 1 && (
+                <h4 className="text-fg-muted border-border-subtle border-b pb-1 text-xs font-semibold tracking-wide uppercase">
+                  {group}
+                </h4>
+              )}
+              {keys.map((key) => {
+                const original = key in source ? fieldText(source[key]) : ''
+                const edited =
+                  !removed.includes(key) && fields[key] !== original
+                return (
+                  <div key={key} className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-x-2">
+                      <label
+                        htmlFor={`${id}-f-${key}`}
+                        className="text-fg text-sm"
                       >
-                        {t('live.expert.undo')}
-                      </button>
-                    </>
-                  )}
-                </div>
-                <textarea
-                  id={`${id}-f-${key}`}
-                  rows={1}
-                  disabled={removed.includes(key)}
-                  value={fields[key]}
-                  onChange={(e) =>
-                    setFields({ ...fields, [key]: e.target.value })
-                  }
-                  className={cn(
-                    expertFieldClass,
-                    'field-sizing-content min-h-11 resize-y disabled:line-through disabled:opacity-60',
-                    edited && 'border-accent'
-                  )}
-                />
-                <label className="text-fg-muted flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={removed.includes(key)}
-                    onChange={(e) =>
-                      setRemoved(
-                        e.target.checked
-                          ? [...removed, key]
-                          : removed.filter((r) => r !== key)
-                      )
-                    }
-                    className="accent-ink size-4"
-                  />
-                  {t('live.expert.removeField')}
-                </label>
-              </div>
-            )
-          })}
+                        {labelOf(key)}
+                      </label>
+                      {edited && (
+                        <>
+                          <span className="text-accent-text text-caption font-semibold">
+                            {t('live.expert.fieldChanged')}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFields({ ...fields, [key]: original })
+                            }
+                            className="text-fg-muted hover:text-fg-strong text-caption underline underline-offset-2"
+                          >
+                            {t('live.expert.undo')}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                    <textarea
+                      id={`${id}-f-${key}`}
+                      rows={1}
+                      disabled={removed.includes(key)}
+                      value={fields[key]}
+                      onChange={(e) =>
+                        setFields({ ...fields, [key]: e.target.value })
+                      }
+                      className={cn(
+                        expertFieldClass,
+                        'field-sizing-content min-h-11 resize-y disabled:line-through disabled:opacity-60',
+                        edited && 'border-accent'
+                      )}
+                    />
+                    {/* Only a field the draft had can be removed; a blank template field is just left empty */}
+                    {key in source && (
+                      <label className="text-fg-muted flex items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={removed.includes(key)}
+                          onChange={(e) =>
+                            setRemoved(
+                              e.target.checked
+                                ? [...removed, key]
+                                : removed.filter((r) => r !== key)
+                            )
+                          }
+                          className="accent-ink size-4"
+                        />
+                        {t('live.expert.removeField')}
+                      </label>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          ))}
+          <p
+            role="status"
+            className={cn(
+              'text-sm',
+              saveState && 'error' in saveState
+                ? 'text-danger'
+                : 'text-fg-muted'
+            )}
+          >
+            {saveState && 'saving' in saveState
+              ? t('live.expert.saving')
+              : saveState && 'savedAt' in saveState
+                ? t('live.expert.autoSaved', {
+                    time: saveState.savedAt.toLocaleTimeString('vi-VN', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    }),
+                  })
+                : saveState?.error}
+          </p>
         </fieldset>
       )}
       <div className="space-y-2">
@@ -401,29 +539,22 @@ function DeliverForm({
       )}
       <CaseStatusActions>
         {/* Always looks clickable: a greyed-out button read as "no button"; a click says what is missing */}
-        {source && (
+        {canDeliver && (
           <button
-            type="button"
+            type="submit"
             disabled={busy}
-            onClick={() => onSaveDraft(revised())}
-            className="btn btn-press btn-secondary disabled:opacity-60"
+            className="btn btn-press btn-primary disabled:opacity-60"
           >
-            {t('live.expert.saveDraft')}
+            {t('live.expert.deliver')}
           </button>
         )}
-        <button
-          type="submit"
-          disabled={busy}
-          className="btn btn-press btn-primary disabled:opacity-60"
-        >
-          {t('live.expert.deliver')}
-        </button>
       </CaseStatusActions>
       {confirming && (
         <Modal
           title={t('live.expert.confirmDeliver.title')}
           bodyClassName="[&_h2]:font-sans [&_h2]:text-xl"
           preventClose={busy}
+          closeOnBackdrop
           titleAddon={
             <HelpTip label={t('live.expert.confirmDeliver.title')}>
               {t('live.expert.confirmDeliver.help')}
@@ -1449,6 +1580,7 @@ export function ExpertLiveCase({
                   )}
                   <CaseAttachments
                     bare
+                    viewOnly
                     caseId={caseId}
                     since={dispute.openedAt}
                     requesterUserId={dto.requesterUserId}
@@ -1526,7 +1658,10 @@ export function ExpertLiveCase({
               </details>
             </section>
           )}{' '}
-          {dto.status === 'IN_REVIEW' && (
+          {/* While waiting for the client, only the AI draft fields can be edited and saved */}
+          {(dto.status === 'IN_REVIEW' ||
+            (dto.status === 'AWAITING_USER_INFORMATION' &&
+              dto.sourceContent)) && (
             <Card
               anchor="expert-delivery"
               title={t('live.expert.deliverTitle')}
@@ -1537,11 +1672,11 @@ export function ExpertLiveCase({
                 busy={busy}
                 source={dto.sourceContent}
                 draft={dto.revisedContent}
+                canDeliver={dto.status === 'IN_REVIEW'}
+                schema={dto.sourceFields ?? null}
+                templateVersionId={dto.sourceTemplateVersionId ?? null}
                 onSaveDraft={(revisedContent) =>
-                  perform(
-                    () => a.saveRevision(caseId, revisedContent),
-                    t('live.expert.draftSaved')
-                  )
+                  a.saveRevision(caseId, revisedContent)
                 }
                 onSubmit={(
                   result,
@@ -1781,6 +1916,7 @@ export function ExpertLiveCase({
           >
             <CaseAttachments
               presentation="review"
+              viewOnly
               caseId={caseId}
               until={dispute?.openedAt}
               canUpload={
@@ -1796,9 +1932,12 @@ export function ExpertLiveCase({
                 dto.status === 'AWAITING_USER_INFORMATION'
               }
               requesterUserId={dto.requesterUserId}
-              // A draft written in the app has content and no file; an unnamed upload keeps the generic button
+              // A draft written in the app comes back filled into its Word template; an unnamed upload keeps the generic button
               sourceFileName={
-                dto.sourceContent ? null : (dto.sourceFileName ?? undefined)
+                dto.sourceFileName ??
+                (dto.sourceContent
+                  ? `${t('live.files.sourceName')}.docx`
+                  : undefined)
               }
             />
           </div>
@@ -1818,6 +1957,8 @@ export function ExpertLiveCase({
           }
           onClose={() => setExitMode(null)}
           preventClose={busy}
+          // A typed reason is not thrown away by a stray click outside
+          closeOnBackdrop={!exitReason.trim()}
           bodyClassName="space-y-5 [&_h2]:font-sans [&_h2]:text-xl"
           onSubmit={() => {
             if (!exitReason.trim() || busy) return

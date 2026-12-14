@@ -169,7 +169,7 @@ export function DocxPreview({
       onInput={editable ? edit : undefined}
       onBlur={editable ? leave : undefined}
       // Word pages stay paper in dark mode: white page, black text, light highlights
-      className="bg-sunken rounded-surface min-h-40 overflow-auto [&_input]:bg-[#ffedd5] [&_input]:text-black [&_mark]:bg-[#ffedd5] [&_mark]:text-black [&_section]:mx-auto [&_section]:mb-3 [&_section]:bg-white [&_section]:text-black [&_section]:shadow-md"
+      className="bg-sunken rounded-surface min-h-40 overflow-auto [&_input]:bg-[#ffedd5] [&_input]:text-black [&_input:focus]:!bg-white [&_input:focus]:!text-black [&_input:focus]:!outline-accent [&_mark]:bg-[#ffedd5] [&_mark]:text-black [&_section]:mx-auto [&_section]:mb-3 [&_section]:bg-white [&_section]:text-black [&_section]:shadow-md [&_article]:text-black [&_p]:!text-black [&_span]:!text-black"
     >
       {!ready && <p className="text-fg-muted p-4 text-sm">Đang mở file…</p>}
       <div ref={ref} />
