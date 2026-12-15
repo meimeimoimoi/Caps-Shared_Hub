@@ -1,5 +1,6 @@
 using Caps.Common.Api;
 using Caps.Common.Application;
+using Caps.Common.Security;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Application.Features.Attachments;
 using Caps.Workflow.Domain.Review;
@@ -50,6 +51,7 @@ public sealed class ReviewCaseAttachmentsController(ICurrentUser currentUser) : 
     /// <summary>Returns the papers sent with the booking (with paperName), then the added files, oldest first.</summary>
     /// <response code="200">The files (may be empty).</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND (also when the caller is not a party).</response>
+    [RequireSessionCheck]
     [HttpGet]
     public async Task<IActionResult> List(
         Guid caseId,
@@ -64,6 +66,7 @@ public sealed class ReviewCaseAttachmentsController(ICurrentUser currentUser) : 
     /// <summary>Downloads one file.</summary>
     /// <response code="200">The file bytes.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND or ATTACHMENT_NOT_FOUND.</response>
+    [RequireSessionCheck]
     [HttpGet("{attachmentId:guid}/file")]
     public async Task<IActionResult> Open(
         Guid caseId,

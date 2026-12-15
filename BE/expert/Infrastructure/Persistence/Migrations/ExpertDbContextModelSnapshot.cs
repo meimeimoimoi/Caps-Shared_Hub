@@ -988,6 +988,10 @@ namespace Caps.Expert.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("account_status");
 
+                    b.Property<DateTimeOffset?>("AccountStatusChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("account_status_changed_at");
+
                     b.Property<int>("ActiveCases")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")

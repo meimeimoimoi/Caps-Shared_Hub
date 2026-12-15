@@ -17,6 +17,7 @@ public sealed class AdminExcuseRequestsController : ControllerBase
     /// <response code="200">The requests (may be empty).</response>
     /// <response code="401">Missing, invalid or revoked access token.</response>
     /// <response code="403">Missing the ExpertApprove permission.</response>
+    [RequireSessionCheck]
     [HttpGet]
     public async Task<IActionResult> List(
         [FromServices]

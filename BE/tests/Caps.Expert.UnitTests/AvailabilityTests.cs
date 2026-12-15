@@ -167,4 +167,18 @@ public sealed class AvailabilityTests
         profile.RecordAccountStatus(" ");
         Assert.True(profile.IsAccountActive);
     }
+
+    [Fact]
+    public void Older_events_and_token_snapshots_cannot_undo_a_suspension()
+    {
+        var profile = Profile();
+        var now = new DateTimeOffset(2026, 12, 14, 0, 0, 0, TimeSpan.Zero);
+        profile.RecordAccountStatus("SUSPENDED", now);
+        profile.RecordAccountStatus("ACTIVE", now.AddSeconds(-1));
+        profile.RecordAccountStatus("ACTIVE", now);
+        profile.RecordAccountStatus("ACTIVE");
+        Assert.False(profile.IsAccountActive);
+        profile.RecordAccountStatus("ACTIVE", now.AddSeconds(1));
+        Assert.True(profile.IsAccountActive);
+    }
 }

@@ -19,6 +19,7 @@ public sealed class AdminReviewCasesController : ControllerBase
     /// <response code="200">One row per known case; unknown ids are skipped.</response>
     /// <response code="400">More than 100 ids.</response>
     /// <response code="403">The account lacks the PayoutManage permission.</response>
+    [RequireSessionCheck]
     [HttpGet("parties")]
     public async Task<IActionResult> Parties(
         [FromQuery, MaxLength(100)] Guid[] ids,

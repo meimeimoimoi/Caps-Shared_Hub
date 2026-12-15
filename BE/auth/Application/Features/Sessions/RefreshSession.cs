@@ -31,6 +31,10 @@ public sealed class RefreshSessionHandler(
         var user = await users.GetLockedAsync(found.UserId, ct);
         user.EnsureCanSignIn();
         var current = await refreshTokens.GetAsync(found.Id, ct);
+        var now = clock.GetUtcNow();
+        // An expired secret has no authority, including authority to revoke newer sessions.
+        if (current.IsExpired(now))
+            throw AuthErrors.InvalidCredentials();
         if (current.IsRevoked)
         {
             // A rotated token being reused => likely stolen: revoke every refresh session.
@@ -45,9 +49,6 @@ public sealed class RefreshSessionHandler(
             }
             throw AuthErrors.InvalidCredentials();
         }
-        var now = clock.GetUtcNow();
-        if (current.IsExpired(now))
-            throw AuthErrors.InvalidCredentials();
         current.Revoke(now);
         var session = await sessions.IssueAsync(user, ct, rotatedFrom: current.Id);
         await unitOfWork.SaveChangesAsync(ct);

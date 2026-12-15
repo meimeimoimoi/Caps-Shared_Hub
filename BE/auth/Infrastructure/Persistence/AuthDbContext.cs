@@ -13,6 +13,7 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbC
 
     public DbSet<AuthEmailOutbox> EmailOutbox => Set<AuthEmailOutbox>();
     public DbSet<AccountEventOutbox> AccountEventOutbox => Set<AccountEventOutbox>();
+    public DbSet<SessionRevocationOutbox> SessionRevocations => Set<SessionRevocationOutbox>();
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<User> Users => Set<User>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
@@ -26,6 +27,20 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbC
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
+
+        modelBuilder.Entity<SessionRevocationOutbox>(e =>
+        {
+            e.ToTable("session_revocation_outbox");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.UserId).HasColumnName("user_id");
+            e.Property(x => x.TokenVersion).HasColumnName("token_version");
+            e.Property(x => x.TokenId).HasColumnName("token_id").HasMaxLength(128);
+            e.Property(x => x.ExpiresAt).HasColumnName("expires_at");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.DeliveredAt).HasColumnName("delivered_at");
+            e.HasIndex(x => new { x.DeliveredAt, x.CreatedAt });
+        });
 
         modelBuilder.Entity<AuthEmailOutbox>(e =>
         {

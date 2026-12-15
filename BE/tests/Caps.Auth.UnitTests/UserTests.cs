@@ -125,6 +125,21 @@ public sealed class UserTests
         Assert.True(user.IsActive);
         Assert.Equal(Now, user.EmailVerifiedAt);
         Assert.Equal("sub-1", user.GoogleSubject);
+        Assert.Null(user.PasswordHash);
+        Assert.False(user.HasPassword);
+    }
+
+    [Fact]
+    public void Linking_google_preserves_a_verified_accounts_password()
+    {
+        var user = NewUser();
+        user.VerifyEmail(Now);
+
+        user.LinkGoogle("sub-1", Now);
+
+        Assert.True(user.IsActive);
+        Assert.Equal("hash", user.PasswordHash);
+        Assert.Equal("sub-1", user.GoogleSubject);
     }
 
     [Fact]
