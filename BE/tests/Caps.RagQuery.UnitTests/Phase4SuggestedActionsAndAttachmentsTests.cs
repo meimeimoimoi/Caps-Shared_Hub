@@ -346,13 +346,7 @@ public sealed class Phase4SuggestedActionsAndAttachmentsTests
 
     private static bool TryValidate(object instance, out List<ValidationResult> errors)
     {
-        errors = [];
-        return Validator.TryValidateObject(
-            instance,
-            new ValidationContext(instance),
-            errors,
-            validateAllProperties: true
-        );
+        return ChatAiClientTests.TryValidate(instance, out errors);
     }
 
     private sealed class StubHandler(

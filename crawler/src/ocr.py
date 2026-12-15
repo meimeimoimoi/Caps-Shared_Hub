@@ -12,6 +12,7 @@ Yêu cầu cài đặt (ngoài pip):
 """
 
 import shutil
+import math
 import subprocess
 from functools import lru_cache
 from pathlib import Path
@@ -56,26 +57,73 @@ def availability_problem() -> Optional[str]:
     return None
 
 
+MAX_PAGE_PIXELS = 12_000_000
+# Legal documents retain the existing 60-page OCR allowance at 300 DPI.
+MAX_TOTAL_PIXELS = 600_000_000
+MAX_TEXT_CHARS = 2_000_000
+MAX_TEXT_PAGES = 1_000
+
+
+class ProcessingLimitError(ValueError):
+    """Reject excessive document work without returning partial content."""
+
+
+def page_pixels(width: float, height: float, scale: float) -> int:
+    if not all(math.isfinite(v) and v > 0 for v in (width, height, scale)):
+        raise ProcessingLimitError("PIXEL_LIMIT")
+    scaled_width, scaled_height = width * scale, height * scale
+    if not math.isfinite(scaled_width) or not math.isfinite(scaled_height):
+        raise ProcessingLimitError("PIXEL_LIMIT")
+    pixels = math.ceil(scaled_width) * math.ceil(scaled_height)
+    if pixels > MAX_PAGE_PIXELS:
+        raise ProcessingLimitError("PIXEL_LIMIT")
+    return pixels
+
+
 def ocr_pdf(pdf_path: str, max_pages: Optional[int] = None) -> str:
-    """OCR toàn bộ (tối đa `max_pages`) trang của file PDF, trả về text nối theo trang."""
+    """OCR complete documents within page, pixel and text budgets, one page at a time."""
     import pypdfium2 as pdfium
     import pytesseract
 
     pytesseract.pytesseract.tesseract_cmd = _tesseract_cmd()
-    max_pages = max_pages or config.OCR_MAX_PAGES
+    page_limit = config.OCR_MAX_PAGES if max_pages is None else max_pages
     scale = config.OCR_DPI / 72
 
     pdf = pdfium.PdfDocument(pdf_path)
     try:
         n_pages = len(pdf)
-        if n_pages > max_pages:
-            logger.warning(f"  OCR chỉ {max_pages}/{n_pages} trang đầu của {pdf_path}")
-        pages = []
-        for i in range(min(n_pages, max_pages)):
-            image = pdf[i].render(scale=scale).to_pil()
-            # psm 6: coi trang là 1 khối văn bản - giữ thứ tự dòng tốt cho văn bản hành chính
-            pages.append(pytesseract.image_to_string(image, lang=config.OCR_LANG, config="--psm 6"))
-            logger.debug(f"  OCR trang {i + 1}/{n_pages}")
+        if page_limit <= 0 or n_pages > page_limit:
+            raise ProcessingLimitError("OCR_PAGE_LIMIT")
+        total_pixels = 0
+        for i in range(n_pages):
+            page = pdf[i]
+            try:
+                total_pixels += page_pixels(*page.get_size(), scale)
+                if total_pixels > MAX_TOTAL_PIXELS:
+                    raise ProcessingLimitError("PIXEL_TOTAL_LIMIT")
+            finally:
+                page.close()
+        parts = []
+        total_chars = 0
+        for i in range(n_pages):
+            page = pdf[i]
+            bitmap = image = None
+            try:
+                bitmap = page.render(scale=scale)
+                image = bitmap.to_pil()
+                page_pixels(image.width, image.height, 1)
+                text = pytesseract.image_to_string(image, lang=config.OCR_LANG, config="--psm 6")
+                total_chars += len(text) + 1
+                if total_chars > MAX_TEXT_CHARS:
+                    raise ProcessingLimitError("TEXT_LIMIT")
+                parts.append(text)
+                logger.debug("OCR page %s/%s", i + 1, n_pages)
+            finally:
+                if image is not None:
+                    image.close()
+                if bitmap is not None:
+                    bitmap.close()
+                page.close()
     finally:
         pdf.close()
-    return "\n".join(pages).strip()
+    return "\n".join(parts).strip()

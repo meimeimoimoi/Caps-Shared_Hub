@@ -313,7 +313,7 @@ class ChatAttachmentEndpointTests(unittest.TestCase):
             + ("Chi tiet hang hoa hop le. " * 400)
         )
         docx_bytes = _make_docx(fence_attack_text)
-        pdf_bytes = _make_pdf(["Bang ke chi phi nam 2026: " + ("muc chi hop le 10000000. " * 300)])
+        second_docx = _make_docx("Bang ke chi phi nam 2026: " + ("muc chi hop le 10000000. " * 300))
 
         scope_reply = SimpleNamespace(
             content='{"is_cit":true,"period_start":"2026-01-01","period_end":"2026-12-31","needs_clarification":false,"clarification_msg":null}'
@@ -350,9 +350,9 @@ class ChatAttachmentEndpointTests(unittest.TestCase):
                             "content_base64": _b64(docx_bytes),
                         },
                         {
-                            "file_name": "bang_ke.pdf",
-                            "content_type": "application/pdf",
-                            "content_base64": _b64(pdf_bytes),
+                            "file_name": "bang_ke.docx",
+                            "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                            "content_base64": _b64(second_docx),
                         },
                     ],
                 },

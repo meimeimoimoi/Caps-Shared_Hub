@@ -1,5 +1,6 @@
 using Caps.Common.Application;
 using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Application.Abstractions.Documents;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Domain;
 using Caps.Workflow.Domain.Review;
@@ -13,7 +14,8 @@ public sealed record UploadTemplateFileCommand(Guid TemplateId, byte[] Content);
 public sealed class UploadTemplateFileHandler(
     ITemplateRepository templates,
     IObjectStorage storage,
-    IUnitOfWork unitOfWork
+    IUnitOfWork unitOfWork,
+    ITemplateFileInspector inspector
 ) : ICommandHandler<UploadTemplateFileCommand, TemplateVersionResponse>
 {
     public async Task<TemplateVersionResponse> HandleAsync(
@@ -25,9 +27,14 @@ public sealed class UploadTemplateFileHandler(
         var draft =
             await templates.FindLatestVersionAsync(command.TemplateId, ct)
             ?? throw WorkflowErrors.TemplateNotFound();
-        var previous = draft.AttachFile(command.Content);
+        if (draft.Status != Domain.Workspace.TemplateVersionStatus.Draft)
+        {
+            throw WorkflowErrors.TemplateNoDraft();
+        }
+        var content = await inspector.InspectAsync(_ => Task.FromResult(command.Content), ct);
+        var previous = draft.AttachFile(content);
 
-        await storage.PutAsync(draft.FileKey!, command.Content, ReviewAttachment.Docx, ct);
+        await storage.PutAsync(draft.FileKey!, content, ReviewAttachment.Docx, ct);
         try
         {
             await unitOfWork.SaveChangesAsync(ct);

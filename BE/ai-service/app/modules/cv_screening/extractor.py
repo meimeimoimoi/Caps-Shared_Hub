@@ -8,9 +8,9 @@ import pymupdf
 
 from app.config import settings
 from app.core.ai_response import parse_ai_response
+from app.core.isolated_document_extractor import extract_document_text
 from app.core.document_extractor import (
     detect_file_kind,
-    extract_document_text,
     ocr_pixmap as shared_ocr_pixmap,
     ocr_pixmaps as shared_ocr_pixmaps,
     resolve_tessdata as shared_resolve_tessdata,
@@ -267,9 +267,11 @@ class CvExtractor:
             min_text_chars=settings.CV_MIN_TEXT_CHARS,
             max_chars=_MAX_TEXT_CHARS,
             allow_docx=False,
-            detect_kind_fn=cls._detect_kind,
-            ocr_pixmaps_fn=cls._ocr_pixmaps,
         )
+        if extracted.truncated:
+            return CvExtractResponse(status="UNREADABLE", is_unreadable=True,
+                                     is_image=extracted.is_image, is_scanned=extracted.is_scanned,
+                                     unreadable_reason="TEXT_LIMIT")
         if not extracted.ok:
             if extracted.unreadable_reason == "CORRUPT_IMAGE":
                 logger.info("Failed to open image CV for group %s", normalized_group)

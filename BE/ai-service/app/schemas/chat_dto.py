@@ -3,8 +3,10 @@ import re
 from typing import Any, List, Literal, Optional  # noqa: UP035
 
 from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic_core import PydanticCustomError
 
 from app.config import settings
+from app.core.upload_limits import AttachmentBudgetError, check_attachment_budgets
 from app.schemas.statuses import AnswerStatus, ScopeResult
 
 RevenueTier = Literal["UNDER_3B", "FROM_3B_TO_50B", "OVER_50B"]
@@ -96,6 +98,32 @@ class ChatQueryRequest(BaseModel):
     @classmethod
     def coerce_null_lists(cls, value: object) -> object:
         return [] if value is None else value
+
+    @field_validator("attachments", mode="before")
+    @classmethod
+    def check_attachment_inputs(cls, value: object) -> object:
+        if value is None:
+            return []
+        if not isinstance(value, (list, tuple)):
+            return value
+        if len(value) > settings.CHAT_ATTACHMENT_MAX_FILES:
+            raise PydanticCustomError("attachment_count", "TOO_MANY_ATTACHMENTS")
+        payloads = []
+        for item in value:
+            content = item.get("content_base64") if isinstance(item, dict) else getattr(item, "content_base64", None)
+            if content is not None and not isinstance(content, str):
+                return value
+            payloads.append(content)
+        try:
+            check_attachment_budgets(
+                payloads,
+                max_files=settings.CHAT_ATTACHMENT_MAX_FILES,
+                max_file_bytes=settings.CHAT_ATTACHMENT_MAX_BYTES,
+                max_total_bytes=settings.CHAT_ATTACHMENT_MAX_TOTAL_BYTES,
+            )
+        except AttachmentBudgetError as exc:
+            raise PydanticCustomError("attachment_budget", str(exc)) from None
+        return value
 
     @field_validator("question")
     @classmethod

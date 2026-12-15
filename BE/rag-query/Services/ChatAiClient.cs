@@ -32,50 +32,61 @@ public class ChatAiClient : IChatAiClient
         var pythonRequest = BuildPythonRequest(request);
 
         _logger.LogInformation(
-            "Forwarding query to AI Service. TaxPeriod: {TaxPeriod}, HistoryTurns: {HistoryCount}",
-            request.UserTaxPeriod,
+            "Forwarding query to AI Service. HistoryTurns: {HistoryCount}",
             pythonRequest.History?.Count ?? 0
         );
 
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "api/v1/chat/query")
+        {
+            Content = JsonContent.Create(pythonRequest),
+        };
         HttpResponseMessage response;
         try
         {
-            response = await _httpClient.PostAsJsonAsync(
-                "api/v1/chat/query",
-                pythonRequest,
+            response = await _httpClient.SendAsync(
+                httpRequest,
+                HttpCompletionOption.ResponseHeadersRead,
                 cancellationToken
             );
         }
-        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            _logger.LogError(ex, "Request to Python AI service timed out.");
+            _logger.LogError("Request to Python AI service timed out.");
             throw new HttpRequestException(
                 "AI service request timed out.",
-                ex,
+                null,
                 System.Net.HttpStatusCode.GatewayTimeout
             );
         }
         catch (HttpRequestException ex)
         {
-            _logger.LogError(ex, "Failed to connect to Python AI service.");
-            throw;
+            _logger.LogError(
+                "Failed to connect to Python AI service. Status={Status}",
+                ex.StatusCode
+            );
+            throw CreateUpstreamException(
+                ex.StatusCode ?? System.Net.HttpStatusCode.ServiceUnavailable
+            );
         }
 
+        using var responseScope = response;
         if (!response.IsSuccessStatusCode)
         {
-            var rawError = await response.Content.ReadAsStringAsync(cancellationToken);
-            _logger.LogError(
-                "AI Service returned HTTP {StatusCode}: {ErrorBody}",
-                response.StatusCode,
-                rawError
-            );
-            throw CreateUpstreamException(response.StatusCode, rawError);
+            _logger.LogError("AI Service returned HTTP {StatusCode}", response.StatusCode);
+            throw CreateUpstreamException(response.StatusCode);
         }
 
-        var pythonResponse = await response.Content.ReadFromJsonAsync<PythonQueryResponse>(
-            cancellationToken
-        );
-        return MapPythonResponse(pythonResponse);
+        try
+        {
+            var pythonResponse = await response.Content.ReadFromJsonAsync<PythonQueryResponse>(
+                cancellationToken
+            );
+            return MapPythonResponse(pythonResponse);
+        }
+        catch (JsonException)
+        {
+            throw new InvalidOperationException("AI service returned invalid JSON.");
+        }
     }
 
     public async IAsyncEnumerable<RagStreamEventDto> QueryStreamAsync(
@@ -86,8 +97,7 @@ public class ChatAiClient : IChatAiClient
         var pythonRequest = BuildPythonRequest(request);
 
         _logger.LogInformation(
-            "Forwarding streaming query to AI Service. TaxPeriod: {TaxPeriod}, HistoryTurns: {HistoryCount}",
-            request.UserTaxPeriod,
+            "Forwarding streaming query to AI Service. HistoryTurns: {HistoryCount}",
             pythonRequest.History?.Count ?? 0
         );
 
@@ -106,32 +116,35 @@ public class ChatAiClient : IChatAiClient
                 cancellationToken
             );
         }
-        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            _logger.LogError(ex, "Streaming request to Python AI service timed out.");
+            _logger.LogError("Streaming request to Python AI service timed out.");
             throw new HttpRequestException(
                 "AI service request timed out.",
-                ex,
+                null,
                 System.Net.HttpStatusCode.GatewayTimeout
             );
         }
         catch (HttpRequestException ex)
         {
-            _logger.LogError(ex, "Failed to connect to Python AI service for streaming.");
-            throw;
+            _logger.LogError(
+                "Failed to connect to Python AI service for streaming. Status={Status}",
+                ex.StatusCode
+            );
+            throw CreateUpstreamException(
+                ex.StatusCode ?? System.Net.HttpStatusCode.ServiceUnavailable
+            );
         }
 
         using (response)
         {
             if (!response.IsSuccessStatusCode)
             {
-                var rawError = await response.Content.ReadAsStringAsync(cancellationToken);
                 _logger.LogError(
-                    "AI Service stream returned HTTP {StatusCode}: {ErrorBody}",
-                    response.StatusCode,
-                    rawError
+                    "AI Service stream returned HTTP {StatusCode}",
+                    response.StatusCode
                 );
-                throw CreateUpstreamException(response.StatusCode, rawError);
+                throw CreateUpstreamException(response.StatusCode);
             }
 
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
@@ -247,66 +260,18 @@ public class ChatAiClient : IChatAiClient
     }
 
     private static HttpRequestException CreateUpstreamException(
-        System.Net.HttpStatusCode statusCode,
-        string rawError
-    )
-    {
-        if (
-            statusCode
-            is System.Net.HttpStatusCode.BadRequest
-                or System.Net.HttpStatusCode.RequestEntityTooLarge
-                or System.Net.HttpStatusCode.UnprocessableEntity
-        )
+        System.Net.HttpStatusCode statusCode
+    ) => new(SafeErrorMessage(statusCode), null, statusCode);
+
+    private static string SafeErrorMessage(System.Net.HttpStatusCode statusCode) =>
+        statusCode switch
         {
-            var detail = ExtractErrorDetail(rawError, statusCode);
-            return new HttpRequestException(detail, null, statusCode);
-        }
-
-        return new HttpRequestException(
-            $"AI service error (HTTP {statusCode}): {rawError}",
-            null,
-            statusCode
-        );
-    }
-
-    private static string ExtractErrorDetail(string rawError, System.Net.HttpStatusCode statusCode)
-    {
-        if (!string.IsNullOrWhiteSpace(rawError))
-        {
-            try
-            {
-                using var doc = JsonDocument.Parse(rawError);
-                if (doc.RootElement.ValueKind == JsonValueKind.Object)
-                {
-                    if (
-                        doc.RootElement.TryGetProperty("detail", out var detailEl)
-                        && detailEl.ValueKind == JsonValueKind.String
-                        && !string.IsNullOrWhiteSpace(detailEl.GetString())
-                    )
-                    {
-                        return detailEl.GetString()!;
-                    }
-
-                    if (
-                        doc.RootElement.TryGetProperty("message", out var msgEl)
-                        && msgEl.ValueKind == JsonValueKind.String
-                        && !string.IsNullOrWhiteSpace(msgEl.GetString())
-                    )
-                    {
-                        return msgEl.GetString()!;
-                    }
-                }
-            }
-            catch (JsonException)
-            {
-                // Fall back to the raw body when upstream did not return JSON.
-            }
-
-            return rawError.Trim();
-        }
-
-        return $"AI service error (HTTP {(int)statusCode}).";
-    }
+            System.Net.HttpStatusCode.BadRequest => "Invalid chat attachment.",
+            System.Net.HttpStatusCode.RequestEntityTooLarge =>
+                "Chat attachments exceed the size limit.",
+            System.Net.HttpStatusCode.UnprocessableEntity => "Chat attachment could not be read.",
+            _ => "AI service request failed.",
+        };
 
     private static RagQueryResponse MapPythonResponse(PythonQueryResponse? pythonResponse)
     {
@@ -364,6 +329,18 @@ public class ChatAiClient : IChatAiClient
 
     private static RagStreamEventDto? ParseSseEvent(string? eventName, string rawData)
     {
+        try
+        {
+            return ParseSsePayload(eventName, rawData);
+        }
+        catch (JsonException)
+        {
+            throw new InvalidOperationException("AI service stream returned invalid JSON.");
+        }
+    }
+
+    private static RagStreamEventDto? ParseSsePayload(string? eventName, string rawData)
+    {
         if (string.IsNullOrWhiteSpace(rawData))
         {
             return null;
@@ -396,15 +373,16 @@ public class ChatAiClient : IChatAiClient
         if (normalized == "error")
         {
             using var doc = JsonDocument.Parse(rawData);
-            var detail = doc.RootElement.TryGetProperty("detail", out var detailEl)
-                ? detailEl.GetString()
-                : "AI chat service error.";
             var status =
                 doc.RootElement.TryGetProperty("status", out var statusEl)
                 && statusEl.TryGetInt32(out var statusCode)
                     ? statusCode
                     : StatusCodes.Status503ServiceUnavailable;
-            return new RagStreamEventDto("error", ErrorMessage: detail, ErrorStatus: status);
+            return new RagStreamEventDto(
+                "error",
+                ErrorMessage: SafeErrorMessage((System.Net.HttpStatusCode)status),
+                ErrorStatus: status
+            );
         }
 
         return null;

@@ -107,11 +107,9 @@ class DocumentExtractorTests(unittest.TestCase):
         page_capped = extract_document_text(
             pdf_bytes, max_pages=2, ocr_max_pages=5, min_text_chars=20
         )
-        self.assertTrue(page_capped.ok)
-        self.assertTrue(page_capped.truncated)
-        self.assertIn("Page 1", page_capped.text)
-        self.assertIn("Page 2", page_capped.text)
-        self.assertNotIn("Page 3", page_capped.text)
+        self.assertFalse(page_capped.ok)
+        self.assertEqual(page_capped.unreadable_reason, "PAGE_LIMIT")
+        self.assertEqual(page_capped.text, "")
 
         char_capped = extract_document_text(
             pdf_bytes, max_pages=10, ocr_max_pages=5, min_text_chars=20, max_chars=45
@@ -139,7 +137,7 @@ class DocumentExtractorTests(unittest.TestCase):
         res = extract_document_text(
             scanned_pdf,
             max_pages=10,
-            ocr_max_pages=1,
+            ocr_max_pages=2,
             min_text_chars=20,
             ocr_pixmaps_fn=lambda pixmaps: ocr_pixmaps(
                 pixmaps,
@@ -154,7 +152,7 @@ class DocumentExtractorTests(unittest.TestCase):
         self.assertTrue(res.is_scanned)
         self.assertTrue(res.is_ocr)
         self.assertIn("0012345", res.text)
-        self.assertEqual(len(ocr_calls), 1)
+        self.assertEqual(len(ocr_calls), 2)
 
         unavailable = extract_document_text(
             scanned_pdf,

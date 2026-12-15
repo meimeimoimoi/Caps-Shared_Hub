@@ -45,6 +45,8 @@ internal static class DocxToPdfConverter
                 return null;
             }
 
+            var stdout = DrainAsync(process.StandardOutput.BaseStream, process);
+            var stderr = DrainAsync(process.StandardError.BaseStream, process);
             if (!process.WaitForExit(ConvertTimeoutMs))
             {
                 try
@@ -56,13 +58,28 @@ internal static class DocxToPdfConverter
                     // Best-effort cleanup on timed-out conversion process
                 }
 
-                return null;
+                throw new TimeoutException("Document conversion exceeded its deadline.");
             }
+            Task.WhenAll(stdout, stderr).GetAwaiter().GetResult();
 
             var outputPath = Path.Combine(workDir, "document.pdf");
-            return process.ExitCode == 0 && File.Exists(outputPath)
-                ? File.ReadAllBytes(outputPath)
-                : null;
+            if (process.ExitCode != 0 || !File.Exists(outputPath))
+            {
+                return null;
+            }
+            if (new FileInfo(outputPath).Length > 50 * 1024 * 1024)
+            {
+                throw new InvalidDataException("Document conversion exceeded its output limit.");
+            }
+            return File.ReadAllBytes(outputPath);
+        }
+        catch (TimeoutException)
+        {
+            throw;
+        }
+        catch (InvalidDataException)
+        {
+            throw;
         }
         catch
         {
@@ -80,6 +97,22 @@ internal static class DocxToPdfConverter
             catch
             {
                 // Best-effort temp directory cleanup
+            }
+        }
+    }
+
+    private static async Task DrainAsync(Stream stream, Process process)
+    {
+        var chunk = new byte[4096];
+        var total = 0;
+        int count;
+        while ((count = await stream.ReadAsync(chunk)) > 0)
+        {
+            total += count;
+            if (total > 64 * 1024)
+            {
+                process.Kill(entireProcessTree: true);
+                throw new InvalidDataException("Document conversion exceeded its log limit.");
             }
         }
     }

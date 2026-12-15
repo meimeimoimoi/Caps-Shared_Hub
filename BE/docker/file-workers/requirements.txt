@@ -1,0 +1,6 @@
+# Existing local parser versions; no model/provider dependencies.
+pymupdf==2.1
+pdfplumber==0.11.4
+pypdfium2==5.15.2
+pytesseract==0.3.13
+Pillow==13.0.0

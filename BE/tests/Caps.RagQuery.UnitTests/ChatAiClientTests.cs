@@ -4,6 +4,10 @@ using System.Text;
 using System.Text.Json;
 using Caps.Common.Security;
 using Caps.RagQuery.Services;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using static Caps.RagQuery.Dtos.RagQueryDtos;
 
@@ -385,15 +389,28 @@ public sealed class ChatAiClientTests
         }
     }
 
-    private static bool TryValidate(object instance, out List<ValidationResult> errors)
+    internal static bool TryValidate(object instance, out List<ValidationResult> errors)
     {
-        errors = [];
-        return Validator.TryValidateObject(
-            instance,
-            new ValidationContext(instance),
-            errors,
-            validateAllProperties: true
+        // MVC validates primary-constructor metadata for records, unlike Validator.TryValidateObject.
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddControllers();
+        using var provider = services.BuildServiceProvider();
+        var context = new ActionContext(
+            new DefaultHttpContext { RequestServices = provider },
+            new(),
+            new()
         );
+        provider.GetRequiredService<IObjectModelValidator>().Validate(context, null, "", instance);
+        errors = context
+            .ModelState.SelectMany(entry =>
+                entry.Value!.Errors.Select(error => new ValidationResult(
+                    error.ErrorMessage,
+                    [entry.Key]
+                ))
+            )
+            .ToList();
+        return context.ModelState.IsValid;
     }
 
     private sealed class StubHandler(

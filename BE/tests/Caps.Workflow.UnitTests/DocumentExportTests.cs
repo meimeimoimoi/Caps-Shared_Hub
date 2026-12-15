@@ -14,6 +14,168 @@ public sealed class DocumentExportTests
     private static readonly Guid OwnerId = Guid.NewGuid();
     private static readonly DateTimeOffset Now = new(2026, 11, 15, 10, 0, 0, TimeSpan.Zero);
 
+    [Theory]
+    [InlineData("missing-version", "WORKFLOW_EXPORT_UNAVAILABLE")]
+    [InlineData("missing-repository", "WORKFLOW_EXPORT_UNAVAILABLE")]
+    [InlineData("missing-object", "WORKFLOW_EXPORT_UNAVAILABLE")]
+    [InlineData("empty", "WORKFLOW_TEMPLATE_UNSAFE")]
+    [InlineData("oversize", "WORKFLOW_TEMPLATE_UNSAFE")]
+    public async Task Required_pinned_template_failures_never_fall_back(
+        string scenario,
+        string code
+    )
+    {
+        var store = new Store();
+        var (doc, version) = store.SeedDraft(OwnerId, "Dummy", "AI_DRAFT");
+        var template = Template.Create("DUMMY", "Dummy", null, Now);
+        var pinned = TemplateVersion.SaveDraft(
+            template,
+            null,
+            """[{"id":"dummy","type":"text"}]""",
+            OwnerId,
+            Now,
+            2026
+        );
+        var bytes = CreateSampleTemplateDocx();
+        pinned.AttachFile(bytes);
+        pinned.Publish(null);
+        version.TemplateVersionId = pinned.Id;
+        store.PinnedTemplate = scenario == "missing-version" ? null : pinned;
+        if (scenario == "empty")
+            store.Files[pinned.FileKey!] = [];
+        await using var oversized = new SyntheticTemplateStream((50 * 1024 * 1024) + 65536);
+        if (scenario == "oversize")
+            store.OpenStream = _ => oversized;
+        var exporter = new RecordingExporter();
+        var handler = new OpenDocumentVersionFile.OpenDocumentVersionFileHandler(
+            store,
+            store,
+            store,
+            exporter,
+            scenario == "missing-repository" ? null : store
+        );
+        var error = await Assert.ThrowsAsync<AppException>(() =>
+            handler.HandleAsync(new(doc.Id, version.Id, OwnerId, "docx"), default)
+        );
+        Assert.Equal(code, error.Code);
+        Assert.Null(exporter.LastFormat);
+        if (scenario == "oversize")
+            Assert.Equal((50 * 1024 * 1024) + 1, oversized.BytesRead);
+    }
+
+    [Fact]
+    public async Task Pinned_template_cancellation_propagates_without_export()
+    {
+        var store = new Store();
+        var (doc, version) = store.SeedDraft(OwnerId, "Dummy", "AI_DRAFT");
+        var template = Template.Create("DUMMY", "Dummy", null, Now);
+        var pinned = TemplateVersion.SaveDraft(
+            template,
+            null,
+            """[{"id":"dummy","type":"text"}]""",
+            OwnerId,
+            Now,
+            2026
+        );
+        pinned.AttachFile(CreateSampleTemplateDocx());
+        version.TemplateVersionId = pinned.Id;
+        store.PinnedTemplate = pinned;
+        using var cancel = new CancellationTokenSource();
+        store.OpenStream = _ =>
+        {
+            cancel.Cancel();
+            throw new OperationCanceledException(cancel.Token);
+        };
+        var exporter = new RecordingExporter();
+        var handler = new OpenDocumentVersionFile.OpenDocumentVersionFileHandler(
+            store,
+            store,
+            store,
+            exporter,
+            store
+        );
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            handler.HandleAsync(new(doc.Id, version.Id, OwnerId, "docx"), cancel.Token)
+        );
+        Assert.Null(exporter.LastFormat);
+    }
+
+    private sealed class SyntheticTemplateStream(int length) : MemoryStream
+    {
+        public int BytesRead { get; private set; }
+
+        public override ValueTask<int> ReadAsync(
+            Memory<byte> buffer,
+            CancellationToken cancellationToken = default
+        )
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var count = Math.Min(buffer.Length, length - BytesRead);
+            buffer.Span[..count].Clear();
+            BytesRead += count;
+            return ValueTask.FromResult(count);
+        }
+    }
+
+    [Fact]
+    public async Task Valid_pinned_template_bytes_are_forwarded_unchanged()
+    {
+        var store = new Store();
+        var (doc, version) = store.SeedDraft(OwnerId, "Dummy", "AI_DRAFT");
+        var template = Template.Create("DUMMY", "Dummy", null, Now);
+        var pinned = TemplateVersion.SaveDraft(
+            template,
+            null,
+            """[{"id":"dummy","type":"text"}]""",
+            OwnerId,
+            Now,
+            2026
+        );
+        var bytes = CreateSampleTemplateDocx();
+        pinned.AttachFile(bytes);
+        pinned.Publish(null);
+        version.TemplateVersionId = pinned.Id;
+        store.PinnedTemplate = pinned;
+        store.Files[pinned.FileKey!] = bytes;
+        var exporter = new RecordingExporter();
+        var handler = new OpenDocumentVersionFile.OpenDocumentVersionFileHandler(
+            store,
+            store,
+            store,
+            exporter,
+            store
+        );
+        await handler.HandleAsync(new(doc.Id, version.Id, OwnerId, "docx"), default);
+        Assert.Equal(bytes, exporter.LastTemplate);
+    }
+
+    [Fact]
+    public void Worker_request_preserves_stored_file_draft_semantics_without_storage_url()
+    {
+        var request = new DocumentExportRequest(
+            "Dummy",
+            default,
+            default,
+            1,
+            DocumentVersion.ExpertReviewed,
+            """{"document":{"value":"dummy"}}""",
+            "dummy-hash",
+            Now,
+            null,
+            null,
+            "docx",
+            null,
+            null,
+            null,
+            HasStoredFile: true
+        );
+        Assert.Null(request.CreateVersion().DraftContent());
+        Assert.Equal(
+            """{"value":"dummy"}""",
+            (request with { HasStoredFile = false }).CreateVersion().DraftContent()
+        );
+    }
+
     [Fact]
     public async Task Download_descriptor_for_ai_draft_uses_file_endpoint_and_requested_format()
     {
@@ -147,9 +309,7 @@ public sealed class DocumentExportTests
             ]
             """
         );
-        var exporter = new DocumentFileExporter();
-
-        var bytes = exporter.Export(doc, version, format);
+        var bytes = DocumentExportProcessor.Export(doc, version, format);
 
         Assert.NotEmpty(bytes);
         if (format == "pdf")
@@ -223,8 +383,7 @@ public sealed class DocumentExportTests
             }
             """;
 
-        var exporter = new DocumentFileExporter();
-        var bytes = exporter.Export(
+        var bytes = DocumentExportProcessor.Export(
             doc,
             version,
             "docx",
@@ -265,7 +424,7 @@ public sealed class DocumentExportTests
         );
     }
 
-    private static byte[] CreateSampleTemplateDocx()
+    internal static byte[] CreateSampleTemplateDocx()
     {
         using var ms = new MemoryStream();
         using (
@@ -353,6 +512,7 @@ public sealed class DocumentExportTests
     private sealed class RecordingExporter : IDocumentFileExporter
     {
         public string? LastFormat { get; private set; }
+        public byte[]? LastTemplate { get; private set; }
 
         public byte[] Export(
             Document document,
@@ -360,10 +520,12 @@ public sealed class DocumentExportTests
             string format,
             string? templateFieldSchemaJson = null,
             byte[]? templateDocxBytes = null,
-            string? snapshotInputJson = null
+            string? snapshotInputJson = null,
+            CancellationToken ct = default
         )
         {
             LastFormat = format;
+            LastTemplate = templateDocxBytes;
             return "stub-bytes"u8.ToArray();
         }
     }
@@ -373,11 +535,17 @@ public sealed class DocumentExportTests
         public override DateTimeOffset GetUtcNow() => utcNow;
     }
 
-    private sealed class Store : IDocumentRepository, IDocumentVersionRepository, IObjectStorage
+    private sealed class Store
+        : IDocumentRepository,
+            IDocumentVersionRepository,
+            IObjectStorage,
+            ITemplateRepository
     {
         private readonly List<Document> documents = [];
         private readonly List<DocumentVersion> versions = [];
         public Dictionary<string, byte[]> Files { get; } = [];
+        public TemplateVersion? PinnedTemplate { get; set; }
+        public Func<string, Stream>? OpenStream { get; set; }
 
         public (Document Doc, DocumentVersion Version) SeedDraft(
             Guid ownerId,
@@ -504,7 +672,41 @@ public sealed class DocumentExportTests
         ) => throw new NotSupportedException();
 
         public Task<Stream> OpenAsync(string key, CancellationToken ct) =>
-            Task.FromResult<Stream>(new MemoryStream(Files[key]));
+            Task.FromResult(OpenStream?.Invoke(key) ?? new MemoryStream(Files[key]));
+
+        public Task<TemplateVersion?> FindReleasedVersionAsync(
+            Guid versionId,
+            CancellationToken ct
+        ) => Task.FromResult(PinnedTemplate?.Id == versionId ? PinnedTemplate : null);
+
+        public Task<TemplateVersion?> FindPublishedAsync(Guid templateId, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<TemplateVersion?> FindLatestVersionAsync(
+            Guid templateId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
+        public Task<TemplateVersion?> FindPublishedVersionAsync(
+            Guid templateId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<TemplateVersion>> ListPublishedAsync(CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<Template?> FindByCodeAsync(string code, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<Template?> FindWithVersionsAsync(Guid templateId, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<Template>> ListWithVersionsAsync(CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public void Add(Template template) => throw new NotSupportedException();
+
+        public void Add(TemplateVersion version) => throw new NotSupportedException();
 
         public Task DeleteQuietlyAsync(string key) => Task.CompletedTask;
     }

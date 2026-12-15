@@ -58,6 +58,7 @@ public static class DependencyInjection
         services.AddScoped<IReviewAttachmentRepository, ReviewAttachmentRepository>();
         services.AddSingleton<IObjectStorage, S3ObjectStorage>();
         services.AddSingleton<IDocumentFileExporter, DocumentFileExporter>();
+        services.AddSingleton<ITemplateFileInspector, TemplateFileInspector>();
         services.AddScoped<ITemplateRepository, TemplateRepository>();
 
         // RAG query HTTP client

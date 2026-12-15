@@ -9,13 +9,17 @@ import time
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile, status
 from fastapi.responses import JSONResponse, StreamingResponse
+from starlette.concurrency import run_in_threadpool
 import httpx
 
 from app.api.dependencies import is_debug_trace_requested, verify_internal_key
+from app.api.upload_route import BoundedUploadRoute
 from app.config import parse_supported_tax_years, settings
 from app.core.concurrency import run_with_total_timeout
+from app.core.upload_limits import AttachmentBudgetError, read_cv_upload
 from app.core.debug_trace import record_chunks, record_refusal, record_rewritten_question, request_trace, stage
 from app.modules.cv_screening.extractor import CvExtractor
+from app.core.isolated_document_extractor import FileScanError
 from app.modules.drafting.drafter import (
     DocumentDrafter,
     build_draft_retrieval_query,
@@ -54,7 +58,7 @@ from app.schemas.ingestion_dto import (
 )
 from app.schemas.statuses import AnswerStatus, OperationStatus, ScopeResult
 
-router = APIRouter(prefix="/api/v1", dependencies=[Depends(verify_internal_key)])
+router = APIRouter(prefix="/api/v1", dependencies=[Depends(verify_internal_key)], route_class=BoundedUploadRoute)
 logger = logging.getLogger(__name__)
 
 
@@ -234,6 +238,11 @@ def _prepare_chat_attachments(
     """Validate and extract chat attachments synchronously under the shared request deadline."""
     try:
         return process_chat_attachments(req.attachments, deadline=deadline)
+    except FileScanError as error:
+        raise HTTPException(
+            status_code=400 if str(error) == "FILE_SCAN_REJECTED" else 503,
+            detail=str(error),
+        ) from None
     except HTTPException:
         raise
     except (httpx.TimeoutException, TimeoutError) as e:
@@ -582,11 +591,18 @@ async def extract_cv_metadata(file: UploadFile = File(...), evidence_type: str =
         )
 
     try:
-        content = await file.read()
-        return CvExtractor.extract(content=content, evidence_type=evidence_type)
+        content = await read_cv_upload(file)
+        return await run_in_threadpool(CvExtractor.extract, content=content, evidence_type=evidence_type)
+    except FileScanError as error:
+        raise HTTPException(
+            status_code=400 if str(error) == "FILE_SCAN_REJECTED" else 503,
+            detail=str(error),
+        ) from None
+    except AttachmentBudgetError:
+        raise HTTPException(status_code=413, detail="CV_UPLOAD_SIZE_LIMIT") from None
     except HTTPException:
         raise
-    except httpx.TimeoutException as e:
+    except (httpx.TimeoutException, TimeoutError) as e:
         logger.warning("Timed out extracting document for group %s", evidence_type)
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="AI extraction timed out.") from e
     except Exception as e:
