@@ -1,0 +1,508 @@
+"""Temporal retrieval orchestrator for legal chat and document drafting."""
+
+import logging
+import re
+
+from qdrant_client.models import Filter
+
+from app.config import settings
+from app.core.legal_refs import extract_document_numbers
+from app.core.models import embedding_model
+from app.core.qdrant import qdrant_client
+from app.modules.rag.retrieval.context_expander import (
+    _MAX_RATE_CLAUSES,
+    _RATE_CLAUSE_QUERY,
+    _is_rate_definition_chunk,
+    _point_order,
+    _rate_source_priority,
+    _select_diverse_rate_clauses,
+    applicable_rate_clauses,
+    drop_personal_tax_articles,
+    ensure_applicable_rate_clause,
+    ensure_applicable_reduction_clause,
+    fetch_missing_article_siblings,
+    fetch_neighbour_points,
+    fetch_reduction_clauses,
+    needs_rate_clauses,
+    select_prompt_chunks,
+)
+from app.modules.rag.retrieval.explicit_ref_search import (
+    _EXPLICIT_ARTICLE_RE,
+    _EXPLICIT_CLAUSE_RE,
+    _EXPLICIT_REF_LIMIT,
+    fetch_explicit_reference_hits,
+)
+from app.modules.rag.retrieval.multi_period import (
+    _MAX_TRANSITIONAL_CLAUSES,
+    _TRANSITIONAL_CLAUSE_QUERY,
+    _is_new_period_hit,
+    _is_old_period_hit,
+    _is_transitional_clause,
+    _safe_hit_key,
+    fetch_transitional_clauses,
+    protect_multi_year_selection,
+)
+from app.modules.rag.query.period_parser import is_multi_year_period
+from app.modules.rag.retrieval.reranker import (
+    _CrossEncoderReranker,
+    _cap_hits_per_document,
+    _prepare_rerank_query,
+    _prepare_search_query,
+    _reranker,
+    _reranker_cpu_threads,
+    rerank_score,
+    reranker_status,
+    warmup_reranker,
+)
+from app.modules.rag.retrieval.reranker import _rerank_hits as _rerank_hits_impl
+from app.modules.rag.retrieval.temporal_filter import (
+    _DOC_META_TTL_SECONDS,
+    _DOC_REF_CACHE,
+    _MAX_SPLIT_GROUP_FETCH,
+    _build_temporal_filter,
+    _dedup_hits,
+    fetch_split_part_siblings,
+    lookup_doc_metadata_for_ref,
+)
+from app.schemas.statuses import DocumentStatus
+
+logger = logging.getLogger(__name__)
+
+_BASE_SCORE_FLOOR = 0.30
+_DEFAULT_LIMIT = 6
+DRAFT_RETRIEVAL_LIMIT = 10
+_MIN_STRICT_HITS = 8
+_MAX_EMBED_QUERY_CHARS = 2000
+_MID_PERIOD_QUOTA = 12
+
+_VI_ACCENT_RE = re.compile(
+    r"[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]",
+    re.IGNORECASE,
+)
+
+
+def _rerank_hits(
+    query: str,
+    hits: list,
+    limit: int,
+    *,
+    use_cross_encoder: bool = True,
+    period_end: str | None = None,
+) -> list:
+    """Delegate reranking while forwarding retriever._reranker so unit tests can patch it."""
+    return _rerank_hits_impl(
+        query,
+        hits,
+        limit,
+        use_cross_encoder=use_cross_encoder,
+        period_end=period_end,
+        reranker=_reranker,
+    )
+
+
+def _fetch_missing_article_siblings(
+    hits: list, period_start: str, period_end: str
+) -> list:
+    return fetch_missing_article_siblings(
+        hits,
+        period_start,
+        period_end,
+        qdrant=qdrant_client,
+        temporal_filter_fn=_build_temporal_filter,
+    )
+
+
+def _fetch_neighbour_points(hits: list, period_start: str, period_end: str) -> list:
+    return fetch_neighbour_points(
+        hits,
+        period_start,
+        period_end,
+        qdrant=qdrant_client,
+        temporal_filter_fn=_build_temporal_filter,
+    )
+
+
+def _lookup_doc_metadata_for_ref(ref: str) -> list[tuple[str, str, str]] | None:
+    return lookup_doc_metadata_for_ref(ref, qdrant=qdrant_client, cache=_DOC_REF_CACHE)
+
+
+def _fetch_split_part_siblings(hits: list, period_start: str, period_end: str) -> list:
+    return fetch_split_part_siblings(
+        hits,
+        period_start,
+        period_end,
+        qdrant=qdrant_client,
+        temporal_filter_fn=_build_temporal_filter,
+    )
+
+
+def _fetch_explicit_reference_hits(
+    query: str,
+    query_vector: list[float],
+    period_start: str,
+    period_end: str,
+) -> list:
+    return fetch_explicit_reference_hits(
+        query,
+        query_vector,
+        period_start,
+        period_end,
+        query_fn=TemporalRetriever._query,
+        temporal_filter_fn=_build_temporal_filter,
+    )
+
+
+def _fetch_transitional_clauses(
+    query: str, hits: list, period_start: str, period_end: str
+) -> list:
+    return fetch_transitional_clauses(
+        query,
+        hits,
+        period_start,
+        period_end,
+        search_fn=TemporalRetriever._search,
+        qdrant=qdrant_client,
+        temporal_filter_fn=_build_temporal_filter,
+    )
+
+
+def _protect_multi_year_selection(
+    selected: list, pool: list, period_start: str, period_end: str
+) -> list:
+    return protect_multi_year_selection(selected, pool, period_start, period_end)
+
+
+class TemporalRetriever:
+    @staticmethod
+    def has_unavailable_explicit_document(
+        question: str,
+        hits: list,
+        period_start: str,
+        period_end: str,
+    ) -> bool:
+        """
+        True when the user asks explicitly by document number and the document:
+        - is not in the KB (and not referenced by retrieved guidance chunks), OR
+        - has no validity window overlapping [period_start, period_end].
+        """
+        asked_refs = extract_document_numbers(question or "")
+        if not asked_refs:
+            return False
+
+        doc_no_refs = {
+            ref
+            for h in (hits or [])
+            for ref in extract_document_numbers(
+                str((getattr(h, "payload", None) or {}).get("document_number") or "")
+            )
+        }
+        missing_refs = asked_refs - doc_no_refs
+        if not missing_refs:
+            return False
+
+        referenced_in_hits = {
+            ref
+            for h in (hits or [])
+            for field in ("document_title", "doc_title", "text_content")
+            for ref in extract_document_numbers(
+                str((getattr(h, "payload", None) or {}).get(field) or "")
+            )
+        }
+
+        p_start = period_start[:10]
+        p_end = period_end[:10]
+
+        for ref in missing_refs:
+            entries = _lookup_doc_metadata_for_ref(ref)
+            if entries is None:
+                return False
+            if not entries:
+                if ref in referenced_in_hits:
+                    continue
+                logger.info(
+                    "Chat answer rejected: explicit document %s not found in knowledge base",
+                    ref,
+                )
+                return True
+
+            has_valid = any(
+                status == DocumentStatus.APPROVED
+                and (not eff_from or eff_from <= p_end)
+                and (not eff_to or eff_to >= p_start)
+                for status, eff_from, eff_to in entries
+            )
+            if not has_valid:
+                logger.info(
+                    "Chat answer rejected: explicit document %s expired/inactive for %s..%s",
+                    ref,
+                    p_start,
+                    p_end,
+                )
+                return True
+        return False
+
+    @staticmethod
+    def retrieve(
+        query: str, period_start: str, period_end: str, limit: int = _DEFAULT_LIMIT
+    ):
+        effective_query = _prepare_search_query(query)
+        candidate_limit = max(limit * 6, 40)
+        hits = TemporalRetriever._search(
+            effective_query,
+            period_start,
+            period_end,
+            candidate_limit,
+            raw_query=query,
+        )
+        if is_multi_year_period(period_start, period_end) and limit > 1:
+            old_hits = [
+                h for h in hits if _is_old_period_hit(h, period_start, period_end)
+            ]
+            new_hits = [h for h in hits if _is_new_period_hit(h, period_end)]
+            if old_hits and new_hits:
+                old_ranked = _rerank_hits(
+                    query, old_hits, limit, use_cross_encoder=True, period_end=None
+                )
+                new_ranked = _rerank_hits(
+                    query,
+                    new_hits,
+                    limit,
+                    use_cross_encoder=True,
+                    period_end=period_end,
+                )
+                old_target = min(len(old_ranked), max(1, limit // 2))
+                new_target = min(len(new_ranked), max(1, limit - old_target))
+                merged: list = []
+                seen_keys: set = set()
+
+                def _append_unique(hit: object) -> None:
+                    key = _safe_hit_key(hit)
+                    if key not in seen_keys and len(merged) < limit:
+                        seen_keys.add(key)
+                        merged.append(hit)
+
+                for i in range(max(old_target, new_target)):
+                    if i < old_target:
+                        _append_unique(old_ranked[i])
+                    if i < new_target:
+                        _append_unique(new_ranked[i])
+                for hit in [*new_ranked[new_target:], *old_ranked[old_target:]]:
+                    if len(merged) >= limit:
+                        break
+                    _append_unique(hit)
+                return merged[:limit]
+
+        return _rerank_hits(
+            query, hits, limit, use_cross_encoder=True, period_end=period_end
+        )
+
+    @staticmethod
+    def retrieve_for_chat(
+        question: str,
+        period_start: str,
+        period_end: str,
+        limit: int = _DEFAULT_LIMIT,
+        canonical_query: str | None = None,
+        revenue_tier: str | None = None,
+    ):
+        """Retrieve ranked clauses for chat, preserving mid-period changes, split chunks, siblings and rate brackets."""
+        use_canonical = bool(
+            (canonical_query or "").strip()
+        ) and not _VI_ACCENT_RE.search(question or "")
+        search_query = canonical_query.strip() if use_canonical else question
+
+        ranked = drop_personal_tax_articles(
+            search_query,
+            TemporalRetriever.retrieve(search_query, period_start, period_end, limit),
+        )
+
+        # Sequential expansion: split parts -> same-article siblings -> neighbour points
+        split_parts = _fetch_split_part_siblings(ranked, period_start, period_end)
+        base_expanded = _dedup_hits(ranked + split_parts)
+        article_siblings = _fetch_missing_article_siblings(
+            base_expanded, period_start, period_end
+        )
+        hits = _dedup_hits(base_expanded + article_siblings)
+        neighbour_pts = _fetch_neighbour_points(hits, period_start, period_end)
+        hits = _dedup_hits(hits + neighbour_pts)
+
+        if needs_rate_clauses(search_query, hits):
+            rate_candidates = TemporalRetriever._search(
+                _RATE_CLAUSE_QUERY, period_start, period_end, 35
+            )
+            ranked_rates = _rerank_hits(
+                _RATE_CLAUSE_QUERY,
+                rate_candidates,
+                18,
+                use_cross_encoder=False,
+                period_end=period_end,
+            )
+            ranked_rates = sorted(ranked_rates, key=_rate_source_priority, reverse=True)
+            hits = _dedup_hits(
+                hits
+                + _select_diverse_rate_clauses(ranked_rates, hits, _MAX_RATE_CLAUSES)
+            )
+
+        hits = _dedup_hits(
+            hits
+            + fetch_reduction_clauses(
+                search_query,
+                hits,
+                period_start,
+                period_end,
+                search_fn=TemporalRetriever._search,
+            )
+        )
+
+        hits = _dedup_hits(
+            hits
+            + _fetch_transitional_clauses(
+                search_query,
+                hits,
+                period_start,
+                period_end,
+            )
+        )
+
+        ranked_keys = {_safe_hit_key(h) for h in ranked}
+        extra_hits = [h for h in hits if _safe_hit_key(h) not in ranked_keys]
+
+        selected = select_prompt_chunks(
+            search_query, ranked, extra_hits, scorer=_reranker
+        )
+        selected = ensure_applicable_rate_clause(
+            search_query, selected, hits, revenue_tier=revenue_tier
+        )
+        selected = ensure_applicable_reduction_clause(search_query, selected, hits)
+        return _protect_multi_year_selection(selected, hits, period_start, period_end)
+
+    @staticmethod
+    def add_applicable_rate_clause(
+        hits: list, revenue_vnd: float | None, period_start: str, period_end: str
+    ) -> list:
+        """Append the rate clause that applies to this revenue when the hits do not hold it (drafting)."""
+        if revenue_vnd is None or applicable_rate_clauses(revenue_vnd, hits):
+            return hits
+        rate_candidates = TemporalRetriever._search(
+            _RATE_CLAUSE_QUERY, period_start, period_end, 35
+        )
+        ranked_rates = _rerank_hits(
+            _RATE_CLAUSE_QUERY,
+            rate_candidates,
+            18,
+            use_cross_encoder=False,
+            period_end=period_end,
+        )
+        picked = applicable_rate_clauses(revenue_vnd, hits + ranked_rates)
+        known = {getattr(h, "id", None) for h in hits}
+        extra = next((h for h in picked if getattr(h, "id", None) not in known), None)
+        return hits + [extra] if extra is not None else hits
+
+    @staticmethod
+    def _query(
+        query_vector: list[float],
+        temporal_filter: Filter,
+        candidate_limit: int,
+        *,
+        score_threshold: float | None = _BASE_SCORE_FLOOR,
+    ) -> list:
+        if hasattr(qdrant_client, "search"):
+            hits = qdrant_client.search(
+                collection_name=settings.QDRANT_COLLECTION,
+                query_vector=query_vector,
+                query_filter=temporal_filter,
+                limit=candidate_limit,
+                score_threshold=score_threshold,
+            )
+            return list(hits)
+
+        response = qdrant_client.query_points(
+            collection_name=settings.QDRANT_COLLECTION,
+            query=query_vector,
+            query_filter=temporal_filter,
+            limit=candidate_limit,
+            score_threshold=score_threshold,
+        )
+        return list(response.points)
+
+    @staticmethod
+    def _search(
+        effective_query: str,
+        period_start: str,
+        period_end: str,
+        candidate_limit: int,
+        *,
+        raw_query: str | None = None,
+    ) -> list:
+        embed_query = effective_query
+        if len(embed_query) > _MAX_EMBED_QUERY_CHARS:
+            logger.warning(
+                "Truncating embedding query from %d to %d chars to stay within embedding context",
+                len(embed_query),
+                _MAX_EMBED_QUERY_CHARS,
+            )
+            embed_query = embed_query[:_MAX_EMBED_QUERY_CHARS]
+        query_vector = embedding_model.embed_query(embed_query)
+
+        # 1. Explicit document / article / form reference lane
+        explicit_hits = _fetch_explicit_reference_hits(
+            raw_query or effective_query,
+            query_vector,
+            period_start,
+            period_end,
+        )
+
+        # 2. Primary lane: active at period_end
+        strict_hits = TemporalRetriever._query(
+            query_vector,
+            _build_temporal_filter(period_start, period_end, valid_at_end=True),
+            candidate_limit,
+        )
+
+        # 3. Mid-period transition lane: chunks valid earlier in the period that expired before period_end
+        mid_period_hits: list = []
+        if period_start[:10] < period_end[:10]:
+            mid_period_hits = TemporalRetriever._query(
+                query_vector,
+                _build_temporal_filter(
+                    period_start,
+                    period_end,
+                    mid_period_expired_only=True,
+                ),
+                min(_MID_PERIOD_QUOTA, candidate_limit),
+            )
+
+        merged = _dedup_hits(explicit_hits + strict_hits + mid_period_hits)
+
+        strict_top = max(
+            (float(getattr(h, "score", 0) or 0) for h in strict_hits), default=0.0
+        )
+        max_merged = candidate_limit + len(explicit_hits) + len(mid_period_hits)
+        if len(merged) >= _MIN_STRICT_HITS or (strict_hits and strict_top >= 0.55):
+            return merged[:max_merged]
+
+        # 4. Expanded fallback when results remain too sparse
+        broad_hits = TemporalRetriever._query(
+            query_vector,
+            _build_temporal_filter(period_start, period_end, valid_at_end=False),
+            candidate_limit,
+        )
+        return _dedup_hits(merged + broad_hits)[:max_merged]
+
+
+__all__ = [
+    "DRAFT_RETRIEVAL_LIMIT",
+    "TemporalRetriever",
+    "_CrossEncoderReranker",
+    "_cap_hits_per_document",
+    "_is_rate_definition_chunk",
+    "_point_order",
+    "_prepare_rerank_query",
+    "_prepare_search_query",
+    "_rate_source_priority",
+    "_reranker",
+    "_reranker_cpu_threads",
+    "needs_rate_clauses",
+    "reranker_status",
+    "warmup_reranker",
+]

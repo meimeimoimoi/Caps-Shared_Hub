@@ -45,7 +45,8 @@ def create_chat_ollama(num_predict: int, *, num_ctx: int | None = None):
 
 llm_model = create_chat_ollama(settings.OLLAMA_NUM_PREDICT)
 draft_llm_model = create_chat_ollama(settings.OLLAMA_DRAFT_NUM_PREDICT)
-extractor_llm_model = create_chat_ollama(512, num_ctx=2048)
+# Keep OLLAMA_NUM_CTX identical across clients so Ollama does not reload the runner/KV cache between calls.
+extractor_llm_model = create_chat_ollama(512)
 
 
 def apply_model_prompt_suffix(prompt: str) -> str:

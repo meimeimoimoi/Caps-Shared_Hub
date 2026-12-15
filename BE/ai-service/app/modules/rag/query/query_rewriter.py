@@ -12,13 +12,13 @@ from app.core.ai_response import strip_think_blocks
 from app.core.legal_refs import LEGAL_REF_RE, extract_document_numbers
 from app.core.models import apply_model_prompt_suffix, extractor_llm_model
 from app.core.text_utils import strip_vietnamese_accents
-from app.modules.rag.period_parser import (
+from app.modules.rag.query.period_parser import (
     extract_clarification_suffix,
     extract_unique_period_from_question,
     is_subperiod_of,
     parse_tax_period,
 )
-from app.modules.rag.router import _EXPLICIT_CIT_TAX_KEYWORDS, _NON_CIT_KEYWORDS
+from app.modules.rag.query.router import _EXPLICIT_CIT_TAX_KEYWORDS, _NON_CIT_KEYWORDS
 from app.schemas.chat_dto import ChatHistoryTurn
 
 logger = logging.getLogger(__name__)

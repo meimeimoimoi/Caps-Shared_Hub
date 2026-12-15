@@ -77,6 +77,7 @@ ReviewCase NewCase() =>
             offer,
             "Check",
             null,
+            ReviewCase.ContractVersion,
             now
         )
         .Case;

@@ -11,7 +11,7 @@ if str(AI_SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_ROOT))
 
 from app.config import settings  # noqa: E402
-from app.modules.rag.retriever import (  # noqa: E402
+from app.modules.rag.retrieval.retriever import (  # noqa: E402
     DRAFT_RETRIEVAL_LIMIT,
     _CrossEncoderReranker,
     _fetch_missing_article_siblings,
@@ -64,7 +64,7 @@ class SiblingClauseTests(unittest.TestCase):
 
         fake_qdrant = MagicMock()
         fake_qdrant.scroll.side_effect = _scroll
-        with patch("app.modules.rag.retriever.qdrant_client", fake_qdrant):
+        with patch("app.modules.rag.retrieval.retriever.qdrant_client", fake_qdrant):
             siblings = _fetch_missing_article_siblings([top], "2026-01-01", "2026-12-31")
 
         self.assertEqual([s.id for s in siblings], [2, 3])
@@ -78,7 +78,7 @@ class SiblingClauseTests(unittest.TestCase):
         fake_qdrant = MagicMock()
         # A mixed result where the Khoản 3 points come first, as the old limit=2 scroll could return.
         fake_qdrant.scroll.return_value = ([k3a, k3b, k1], None)
-        with patch("app.modules.rag.retriever.qdrant_client", fake_qdrant):
+        with patch("app.modules.rag.retrieval.retriever.qdrant_client", fake_qdrant):
             siblings = _fetch_missing_article_siblings([top], "2026-01-01", "2026-12-31")
         self.assertIn(2, [s.id for s in siblings])
 
@@ -88,7 +88,7 @@ class SiblingClauseTests(unittest.TestCase):
         k1_opening = _hit(6, "Khoản 1", None)
         fake_qdrant = MagicMock()
         fake_qdrant.scroll.return_value = ([k1_point, k1_opening], None)
-        with patch("app.modules.rag.retriever.qdrant_client", fake_qdrant):
+        with patch("app.modules.rag.retrieval.retriever.qdrant_client", fake_qdrant):
             siblings = _fetch_missing_article_siblings([top], "2026-01-01", "2026-12-31")
         self.assertEqual([s.id for s in siblings], [6])
 

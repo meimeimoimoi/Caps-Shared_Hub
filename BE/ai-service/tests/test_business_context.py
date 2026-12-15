@@ -15,19 +15,19 @@ if str(AI_SERVICE_ROOT) not in sys.path:
 
 from app.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
-from app.modules.rag.cit_calculator import compute_chat_cit_hint  # noqa: E402
-from app.modules.rag.clarification import detect_missing_case_clarification  # noqa: E402
-from app.modules.rag.context_expander import (  # noqa: E402
+from app.modules.rag.calculation.cit_calculator import compute_chat_cit_hint  # noqa: E402
+from app.modules.rag.query.clarification import detect_missing_case_clarification  # noqa: E402
+from app.modules.rag.retrieval.context_expander import (  # noqa: E402
     MAX_PROMPT_CHUNKS,
     ensure_applicable_rate_clause,
 )
-from app.modules.rag.fallback import (  # noqa: E402
+from app.modules.rag.generation.fallback import (  # noqa: E402
     QUOTE_FALLBACK_MIN_RERANK_SCORE,
     _quote_top_source,
 )
-from app.modules.rag.generator import GroundedGenerator  # noqa: E402
-from app.modules.rag.reranker import set_rerank_score  # noqa: E402
-from app.modules.rag.router import ScopeRouter  # noqa: E402
+from app.modules.rag.generation.generator import GroundedGenerator  # noqa: E402
+from app.modules.rag.retrieval.reranker import set_rerank_score  # noqa: E402
+from app.modules.rag.query.router import ScopeRouter  # noqa: E402
 from app.schemas.chat_dto import BusinessContext, ChatQueryRequest  # noqa: E402
 
 _RATE_HEADER = (
@@ -136,7 +136,7 @@ class BusinessContextPeriodPrecedenceTests(unittest.TestCase):
         llm_reply = SimpleNamespace(
             content='{"is_cit":true,"period_start":null,"period_end":null,"needs_clarification":true,"clarification_msg":null}'
         )
-        with patch("app.modules.rag.router.llm_model") as mock_llm:
+        with patch("app.modules.rag.query.router.llm_model") as mock_llm:
             mock_llm.invoke.return_value = llm_reply
             result = ScopeRouter.analyze(
                 "Chi phí tiếp khách có được trừ thuế TNDN không?",
@@ -154,7 +154,7 @@ class BusinessContextPeriodPrecedenceTests(unittest.TestCase):
         llm_reply = SimpleNamespace(
             content='{"is_cit":true,"period_start":null,"period_end":null,"needs_clarification":true,"clarification_msg":null}'
         )
-        with patch("app.modules.rag.router.llm_model") as mock_llm:
+        with patch("app.modules.rag.query.router.llm_model") as mock_llm:
             mock_llm.invoke.return_value = llm_reply
             question_wins = ScopeRouter.analyze(
                 "Thuế suất thuế TNDN năm 2024 là bao nhiêu?",
@@ -188,7 +188,7 @@ class BusinessContextPeriodPrecedenceTests(unittest.TestCase):
         self.assertEqual(clarify_wins.period_end, date(2024, 12, 31))
 
     def test_out_of_scope_question_still_rejected_with_business_context(self):
-        with patch("app.modules.rag.router.llm_model") as mock_llm:
+        with patch("app.modules.rag.query.router.llm_model") as mock_llm:
             result = ScopeRouter.analyze(
                 "Thuế TNCN năm 2025 tính thế nào?",
                 user_tax_period=None,
@@ -328,7 +328,7 @@ class BusinessContextClarificationAndRateTests(unittest.TestCase):
                 ensure_ascii=False,
             )
         )
-        with patch("app.modules.rag.generator.llm_model") as mock_llm:
+        with patch("app.modules.rag.generation.generator.llm_model") as mock_llm:
             mock_llm.invoke.return_value = case_reply
             res = GroundedGenerator.generate_answer(
                 "Thu nhập tính thuế 500 triệu thì số thuế TNDN phải nộp là bao nhiêu?",
@@ -356,7 +356,7 @@ class BusinessContextClarificationAndRateTests(unittest.TestCase):
                 ensure_ascii=False,
             )
         )
-        with patch("app.modules.rag.generator.llm_model") as mock_llm:
+        with patch("app.modules.rag.generation.generator.llm_model") as mock_llm:
             mock_llm.invoke.return_value = general_reply
             general_res = GroundedGenerator.generate_answer(
                 "Thuế suất TNDN phổ thông là bao nhiêu?",
@@ -433,8 +433,8 @@ class BusinessContextEndpointTests(unittest.TestCase):
         }
 
         with (
-            patch("app.modules.rag.router.llm_model") as mock_router_llm,
-            patch("app.modules.rag.generator.llm_model") as mock_gen_llm,
+            patch("app.modules.rag.query.router.llm_model") as mock_router_llm,
+            patch("app.modules.rag.generation.generator.llm_model") as mock_gen_llm,
             patch(
                 "app.api.routes.TemporalRetriever.retrieve_for_chat",
                 return_value=[k2],

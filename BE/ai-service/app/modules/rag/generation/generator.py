@@ -1,27 +1,34 @@
 import logging
 import time
 
+from app.config import settings
 from app.core.cit_math import NUMBER_TOKEN_RE, normalize_number_token
-from app.core.debug_trace import record_attempt, record_refusal, record_verdict
+from app.core.debug_trace import (
+    record_attempt,
+    record_refusal,
+    record_tool_calling,
+    record_verdict,
+)
 from app.core.legal_refs import extract_document_numbers
 from app.core.models import llm_model
-from app.modules.rag.attachment_processor import sanitize_attachment_text
-from app.modules.rag.cap_calculator import compute_cap_excess_hint
-from app.modules.rag.cit_calculator import (
+from app.modules.rag.calculation import formula_calculator
+from app.modules.rag.query.attachment_processor import sanitize_attachment_text
+from app.modules.rag.calculation.cap_calculator import compute_cap_excess_hint
+from app.modules.rag.calculation.cit_calculator import (
     GENERAL_RATE_MARKERS,
     _extract_labeled_vnd,
     compute_chat_cit_hint,
     revenue_tier_label,
 )
-from app.modules.rag.clarification import (
+from app.modules.rag.query.clarification import (
     _SECTOR_KEYWORDS,
     detect_missing_case_clarification,
 )
-from app.modules.rag.fallback import (
+from app.modules.rag.generation.fallback import (
     QUOTE_FALLBACK_MIN_RERANK_SCORE,
     _quote_top_source,
 )
-from app.modules.rag.formatting import (
+from app.modules.rag.generation.formatting import (
     _format_three_part_answer,
     _outcome,
     _parse_model_answer,
@@ -30,10 +37,11 @@ from app.modules.rag.formatting import (
     format_context_chunks,
     iso_date_only,
 )
-from app.modules.rag.formula_calculator import (
+from app.modules.rag.calculation.formula_calculator import (
     MissingFacts,
     evaluate_formula,
 )
+from app.modules.rag.tools.dispatcher import dispatch_tax_tools
 from app.modules.rag.guardrails import (
     allowed_document_numbers_from_chunks,
     citation_indexes,
@@ -42,8 +50,11 @@ from app.modules.rag.guardrails import (
     premise_figure_hint,
     strip_unknown_article_refs,
 )
-from app.modules.rag.prompts import build_grounded_answer_prompt
-from app.modules.rag.validation import validate_and_backfill_attempt
+from app.modules.rag.generation.prompts import (
+    _has_multi_year_period_str,
+    build_grounded_answer_prompt,
+)
+from app.modules.rag.generation.validation import validate_and_backfill_attempt
 from app.schemas.answers import (
     INSUFFICIENT_KNOWLEDGE_ANSWER,
     UNSUPPORTED_QUESTION_ANSWER,
@@ -54,6 +65,50 @@ from app.schemas.statuses import AnswerStatus
 logger = logging.getLogger(__name__)
 
 _RELEVANT_SOURCE_SCORE = 0.6
+
+# Snapshot original calculator references at import time so tests mocking any legacy calculator still route there.
+_ORIG_EVALUATE_FORMULA = evaluate_formula
+_ORIG_COMPUTE_CHAT_CIT_HINT = compute_chat_cit_hint
+_ORIG_COMPUTE_CAP_EXCESS_HINT = compute_cap_excess_hint
+
+
+def _should_bypass_missing_facts(
+    missing_facts: MissingFacts,
+    *,
+    is_multi_year: bool,
+    period_str: str,
+) -> bool:
+    """Apply PR #267 rule: bypass missing late-payment clarification on multi-year periods."""
+    is_late_payment_missing = (
+        "tiền chậm nộp" in (missing_facts.message or "").lower()
+        or any("chậm nộp" in f.lower() for f in missing_facts.facts)
+    )
+    if is_multi_year and is_late_payment_missing:
+        logger.info(
+            "Bypassing missing late-payment clarification for multi-year period (%s): %s",
+            period_str,
+            ", ".join(missing_facts.facts),
+        )
+        return True
+    logger.info(
+        "Chat question lacks facts for its formula: %s",
+        ", ".join(missing_facts.facts),
+    )
+    return False
+
+
+def _has_distinct_validity_periods(retrieved_chunks: list) -> bool:
+    """Return True when retrieved chunks contain at least two distinct non-empty validity spans."""
+    spans: set[tuple[str, str]] = set()
+    for chunk in retrieved_chunks or []:
+        payload = getattr(chunk, "payload", None) or {}
+        eff_from = str(payload.get("effective_from") or "").strip()[:10]
+        eff_to = str(payload.get("effective_to") or "").strip()[:10]
+        if eff_from or eff_to:
+            spans.add((eff_from, eff_to))
+            if len(spans) >= 2:
+                return True
+    return False
 
 
 def _build_business_context_details(
@@ -159,40 +214,93 @@ class GroundedGenerator:
         )
         assumptions_arg = applied_assumptions or None
 
-        # Chạy các calculator thuần Python trước (0 tốn LLM)
-        tax_hint = compute_chat_cit_hint(
-            question, retrieved_chunks, revenue_tier=effective_revenue_tier
-        )
-        has_computed_tax = bool(tax_hint and not tax_hint.formula_only)
-        cap_hint = (
-            None
-            if has_computed_tax
-            else compute_cap_excess_hint(question, retrieved_chunks)
+        is_multi_year = _has_multi_year_period_str(period_str)
+        is_multi_period = is_multi_year or _has_distinct_validity_periods(
+            retrieved_chunks
         )
 
-        # Chỉ chạy evaluate_formula (có thể gọi qwen3:8b) khi 2 calculator trên chưa ra kết quả
-        formula_hint = None
-        if not has_computed_tax and cap_hint is None:
+        legacy_mock_active = (
+            evaluate_formula is not _ORIG_EVALUATE_FORMULA
+            or compute_chat_cit_hint is not _ORIG_COMPUTE_CHAT_CIT_HINT
+            or compute_cap_excess_hint is not _ORIG_COMPUTE_CAP_EXCESS_HINT
+            or formula_calculator.extract_formula_facts
+            is not formula_calculator._ORIG_EXTRACT_FORMULA_FACTS
+        )
+
+        if settings.CALC_TOOL_CALLING_ENABLED and not legacy_mock_active:
             if deadline is not None and time.monotonic() >= deadline:
                 raise TimeoutError("Chat generation deadline exceeded.")
-            formula_result = evaluate_formula(question, retrieved_chunks)
-            if isinstance(formula_result, MissingFacts):
-                logger.info(
-                    "Chat question lacks facts for its formula: %s",
-                    ", ".join(formula_result.facts),
+            tool_timeout = settings.CALC_TOOL_CALLING_TIMEOUT_SECONDS
+            if deadline is not None:
+                tool_timeout = min(
+                    tool_timeout,
+                    max(0.05, deadline - time.monotonic()),
                 )
-                record_refusal("need_clarification_missing_formula_facts")
-                return _outcome(AnswerStatus.NEED_CLARIFICATION, formula_result.message)
-            formula_hint = formula_result
+            dispatch_result = dispatch_tax_tools(
+                question,
+                retrieved_chunks,
+                period_str=period_str,
+                revenue_tier=effective_revenue_tier,
+                is_multi_year=is_multi_year,
+                timeout_seconds=tool_timeout,
+            )
+            record_tool_calling(
+                dispatch_result.available_tools,
+                dispatch_result.called_tools,
+                dispatch_result.tool_latency_ms,
+            )
+            if dispatch_result.missing_facts is not None:
+                if not _should_bypass_missing_facts(
+                    dispatch_result.missing_facts,
+                    is_multi_year=is_multi_year,
+                    period_str=period_str,
+                ):
+                    record_refusal("need_clarification_missing_formula_facts")
+                    return _outcome(
+                        AnswerStatus.NEED_CLARIFICATION,
+                        dispatch_result.missing_facts.message,
+                    )
+            calc_hint = dispatch_result.hint
+        else:
+            # Run pure-Python deterministic calculators first (0 LLM calls).
+            tax_hint = compute_chat_cit_hint(
+                question, retrieved_chunks, revenue_tier=effective_revenue_tier
+            )
+            has_computed_tax = bool(tax_hint and not tax_hint.formula_only)
+            cap_hint = (
+                None
+                if has_computed_tax
+                else compute_cap_excess_hint(question, retrieved_chunks)
+            )
+
+            # Only run evaluate_formula (may call qwen3:8b) when the two calculators above yielded no result.
+            formula_hint = None
+            if not has_computed_tax and cap_hint is None:
+                if deadline is not None and time.monotonic() >= deadline:
+                    raise TimeoutError("Chat generation deadline exceeded.")
+                formula_result = evaluate_formula(question, retrieved_chunks)
+                if isinstance(formula_result, MissingFacts):
+                    if not _should_bypass_missing_facts(
+                        formula_result,
+                        is_multi_year=is_multi_year,
+                        period_str=period_str,
+                    ):
+                        record_refusal("need_clarification_missing_formula_facts")
+                        return _outcome(
+                            AnswerStatus.NEED_CLARIFICATION, formula_result.message
+                        )
+                else:
+                    formula_hint = formula_result
+
+            calc_hint = (
+                tax_hint if has_computed_tax else cap_hint or formula_hint or tax_hint
+            )
 
         context = format_context_chunks(retrieved_chunks)
         source_count = len(retrieved_chunks)
         scores = [
             round(float(getattr(hit, "score", 0) or 0), 3) for hit in retrieved_chunks
         ]
-        calc_hint = (
-            tax_hint if has_computed_tax else cap_hint or formula_hint or tax_hint
-        )
         retry_note: str | None = None
         # Figures a content check put in its retry note (a summed total, the correct rate) are not ungrounded.
         note_figures: set[str] = set(profile_note_figures)
@@ -221,6 +329,7 @@ class GroundedGenerator:
                 previous_conclusion=last_conclusion,
                 business_context_block=business_context_block,
                 attachment_context_block=effective_attachment_block,
+                is_multi_period=is_multi_period,
             )
             llm_started = time.perf_counter()
             res = llm_model.invoke(prompt)

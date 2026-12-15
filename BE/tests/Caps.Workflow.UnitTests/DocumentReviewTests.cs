@@ -145,6 +145,7 @@ public sealed class DocumentReviewTests
                 Offers.Sample(Expert, ExpertUser),
                 "Check my CIT return",
                 null,
+                ReviewCase.ContractVersion,
                 Now
             )
             .Case;

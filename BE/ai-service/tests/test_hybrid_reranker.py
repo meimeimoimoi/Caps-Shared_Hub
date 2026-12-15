@@ -11,7 +11,7 @@ if str(AI_SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_ROOT))
 
 from app.config import settings  # noqa: E402
-from app.modules.rag.retriever import (  # noqa: E402
+from app.modules.rag.retrieval.retriever import (  # noqa: E402
     TemporalRetriever,
     _CrossEncoderReranker,
     _fetch_missing_article_siblings,
@@ -115,7 +115,7 @@ class HybridRerankerTests(unittest.TestCase):
             patch.object(settings, "RAG_RERANKER_DEVICE", "cpu"),
             patch("transformers.AutoTokenizer.from_pretrained", return_value=fake_tokenizer),
             patch("transformers.AutoModelForSequenceClassification.from_pretrained", return_value=fake_model),
-            patch("app.modules.rag.retriever._reranker", reranker),
+            patch("app.modules.rag.retrieval.retriever._reranker", reranker),
         ):
             ranked = _rerank_hits(
                 "Khi tạm nộp thuế TNDN hằng quý có được giảm 30% không?",
@@ -151,7 +151,7 @@ class HybridRerankerTests(unittest.TestCase):
 
         fake_qdrant = MagicMock()
         fake_qdrant.scroll.return_value = ([sibling_k1, sibling_k3], None)
-        with patch("app.modules.rag.retriever.qdrant_client", fake_qdrant):
+        with patch("app.modules.rag.retrieval.retriever.qdrant_client", fake_qdrant):
             siblings = _fetch_missing_article_siblings([top_hit], "2026-01-01", "2026-12-31")
 
         self.assertEqual([s.id for s in siblings], [2, 3])
@@ -186,7 +186,7 @@ class HybridRerankerTests(unittest.TestCase):
         self.assertEqual([h.id for h in picked], [2])
 
     def test_english_and_everyday_query_expansions(self):
-        from app.modules.rag.retriever import _prepare_rerank_query, _prepare_search_query
+        from app.modules.rag.retrieval.retriever import _prepare_rerank_query, _prepare_search_query
 
         en_q = _prepare_search_query("What is the CIT rate in 2026?")
         self.assertIn("thuế suất thuế thu nhập doanh nghiệp", en_q)
@@ -198,7 +198,7 @@ class HybridRerankerTests(unittest.TestCase):
 
     def test_two_tier_temporal_filter_and_rate_priority(self):
         from unittest.mock import MagicMock, patch
-        from app.modules.rag.retriever import (
+        from app.modules.rag.retrieval.retriever import (
             TemporalRetriever,
             _build_temporal_filter,
             _rate_source_priority,
@@ -213,7 +213,7 @@ class HybridRerankerTests(unittest.TestCase):
         mock_emb = MagicMock()
         mock_emb.embed_query.return_value = [0.1, 0.2]
         with (
-            patch("app.modules.rag.retriever.embedding_model", mock_emb),
+            patch("app.modules.rag.retrieval.retriever.embedding_model", mock_emb),
             patch.object(TemporalRetriever, "_query", side_effect=[few_strict_hits, fallback_hits]) as mock_q,
         ):
             res = TemporalRetriever._search("thuế suất", "2026-01-01", "2026-12-31", 40)
@@ -228,7 +228,7 @@ class HybridRerankerTests(unittest.TestCase):
         self.assertEqual(ordered[0].id, 2)
 
     def test_prompt_includes_true_false_deadline_and_exclusion_rules(self):
-        from app.modules.rag.prompts import build_grounded_answer_prompt
+        from app.modules.rag.generation.prompts import build_grounded_answer_prompt
 
         prompt = build_grounded_answer_prompt("Test?", "[1] Điều 1", "2026-01-01 đến 2026-12-31")
         self.assertIn('mở đầu "conclusion" bằng "Sai."', prompt)

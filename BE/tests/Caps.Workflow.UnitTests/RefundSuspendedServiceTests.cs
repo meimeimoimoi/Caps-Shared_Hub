@@ -73,6 +73,7 @@ public sealed class RefundSuspendedServiceTests
                 Offers.Sample(ExpertProfile, Expert, serviceCode: serviceCode),
                 "Check my CIT return",
                 null,
+                ReviewCase.ContractVersion,
                 now
             )
             .Case;

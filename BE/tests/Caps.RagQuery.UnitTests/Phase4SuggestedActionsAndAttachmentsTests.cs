@@ -344,15 +344,69 @@ public sealed class Phase4SuggestedActionsAndAttachmentsTests
         Assert.Contains("\"status\":422", errText);
     }
 
+    [Fact]
+    public void Positional_record_dtos_do_not_place_validation_attributes_on_properties()
+    {
+        var dtoTypes = new[]
+        {
+            typeof(ChatHistoryTurnDto),
+            typeof(BusinessContextDto),
+            typeof(RagChatAttachmentDto),
+            typeof(RagQueryRequest),
+        };
+
+        foreach (var dtoType in dtoTypes)
+        {
+            foreach (var prop in dtoType.GetProperties())
+            {
+                var propertyValidationAttrs = prop.GetCustomAttributes(
+                    typeof(ValidationAttribute),
+                    inherit: false
+                );
+                Assert.True(
+                    propertyValidationAttrs.Length == 0,
+                    $"{dtoType.Name}.{prop.Name} must place ValidationAttribute on its primary constructor parameter, not [property:]."
+                );
+            }
+        }
+    }
+
     private static bool TryValidate(object instance, out List<ValidationResult> errors)
     {
         errors = [];
-        return Validator.TryValidateObject(
+        var valid = Validator.TryValidateObject(
             instance,
             new ValidationContext(instance),
             errors,
             validateAllProperties: true
         );
+
+        var type = instance.GetType();
+        var ctor = type.GetConstructors().FirstOrDefault();
+        if (ctor is not null)
+        {
+            foreach (var param in ctor.GetParameters())
+            {
+                var attrs = param
+                    .GetCustomAttributes(typeof(ValidationAttribute), true)
+                    .OfType<ValidationAttribute>()
+                    .ToArray();
+                if (attrs.Length == 0 || param.Name is null)
+                {
+                    continue;
+                }
+
+                var prop = type.GetProperty(param.Name);
+                var value = prop?.GetValue(instance);
+                var ctx = new ValidationContext(instance) { MemberName = prop?.Name ?? param.Name };
+                if (!Validator.TryValidateValue(value, ctx, errors, attrs))
+                {
+                    valid = false;
+                }
+            }
+        }
+
+        return valid;
     }
 
     private sealed class StubHandler(

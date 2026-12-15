@@ -84,6 +84,13 @@ public static class WorkflowErrors
             "A verified result needs at least one legal citation; at most 20, each up to 500 characters."
         );
 
+    public static AppException ContractNotAgreed() =>
+        new(
+            ErrorType.Validation,
+            "CONTRACT_NOT_AGREED",
+            "Agree to the current service contract to book; reload the page if it was just updated."
+        );
+
     public static AppException PriceChanged(long seen, long current) =>
         new(
             ErrorType.Conflict,
