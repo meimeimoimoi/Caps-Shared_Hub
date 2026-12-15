@@ -87,7 +87,9 @@ def _mixed_cp1252_repair(text: str) -> Optional[str]:
         try:
             buf += ch.encode("cp1252")
         except UnicodeEncodeError:
-            buf += ch.encode("utf-8")
+            # cp1252 leaves 0x81/0x8D/0x8F/0x90/0x9D undefined: such a C1 char is that single byte
+            # (the 2nd byte of "Đ", "ề", "ờ"...), not text, so it must not become a 2-byte UTF-8 char
+            buf += bytes([ord(ch)]) if "\x80" <= ch <= "\x9f" else ch.encode("utf-8")
     return buf.decode("utf-8", errors="replace")
 
 

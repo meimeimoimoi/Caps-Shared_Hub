@@ -201,3 +201,11 @@ def test_find_initial_doc_reads_metadata_embedded_in_page_html():
     found = find_initial_doc(html)
     assert found["docType"]["name"] == "Luật" and found["docNum"] == "67/2025/QH15"
     assert find_initial_doc("<html></html>") is None
+
+
+def test_fix_mojibake_keeps_bytes_cp1252_does_not_define():
+    # "Đ", "ề", "ờ" end in 0x90/0x81/0x9D: their double-encoded form has a C1 char, mixed with real "ư"
+    from src.rsc import fix_mojibake
+
+    broken = "Nghị định số 219/2013/NÄ\u0090-CP về điá»\u0081u, ngưá»\u009di"
+    assert fix_mojibake(broken) == "Nghị định số 219/2013/NĐ-CP về điều, người"
