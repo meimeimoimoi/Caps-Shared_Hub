@@ -65,6 +65,7 @@ from src.references import doc_type_for_number
 from src.rsc import (
     build_detail_url,
     find_document_detail,
+    find_initial_doc,
     find_document_relations,
     find_vbhn_list,
     find_full_text_html,
@@ -689,6 +690,9 @@ async def _visit_detail_page(
     # The page sends several detail payloads (metadata, provision tree, history...): scan all
     new_payloads = listener.detail_payloads[n_before:]
     detail = next(filter(None, map(find_document_detail, new_payloads)), None)
+    if not detail:
+        # Opened by id: the metadata (docType, docNum...) is only in the page's first HTML
+        detail = find_initial_doc(await page.content())
     if detail:
         item.api_detail = detail
         logger.info(f"  [API CHI TIET] Nhan/tieu de lay duoc tu server.")

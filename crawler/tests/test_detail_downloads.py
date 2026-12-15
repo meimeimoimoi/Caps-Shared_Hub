@@ -102,7 +102,7 @@ def _visit(monkeypatch, listener):
     monkeypatch.setattr(search_client, "_read_full_text", full_text)
     monkeypatch.setattr(search_client, "_download_files_from_detail", no_files)
     monkeypatch.setattr(search_client, "_attach_luoc_do", no_luoc_do)
-    page = type("P", (), {"url": "u"})()
+    page = type("P", (), {"url": "u", "content": _noop})()
     item = search_client.SearchResultItem(title="t", detail_url="u", doc_type="Luật", requested_url="u")
     return asyncio.run(search_client._visit_detail_page(page, listener, item, skip_download=True))
 
