@@ -130,6 +130,7 @@ const AdminRefundAccountsPage = lazy(
 )
 const AdminPricingPage = lazy(() => import('@/pages/admin/AdminPricingPage'))
 const AdminAccountPage = lazy(() => import('@/pages/admin/AdminAccountPage'))
+const SensitiveAuditPage = lazy(() => import('@/pages/admin/SensitiveAuditPage'))
 const AdminUsersPage = lazy(() => import('@/pages/admin/AdminUsersPage'))
 const AdminExpertReportsPage = lazy(
   () => import('@/pages/admin/AdminExpertReportsPage')
@@ -354,6 +355,9 @@ const router = createBrowserRouter(
       </Route>
       <Route element={<PermissionRoute anyOf={STAFF_ACCOUNT} />}>
         <Route path="/admin/account" element={<AdminAccountPage />} />
+      </Route>
+      <Route element={<PermissionRoute anyOf={[Permission.SensitiveAuditRead]} />}>
+        <Route path="/admin/sensitive-audit" element={<SensitiveAuditPage />} />
       </Route>
       {/* Final approval of Gate 2 results and service suspension (System Admin, BR-E10) */}
       <Route element={<PermissionRoute anyOf={EXPERT_APPROVE} />}>

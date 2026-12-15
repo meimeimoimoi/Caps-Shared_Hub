@@ -52,7 +52,7 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
   const claimFilter = view.claim
   const setClaimFilter = (value: ClaimFilter) => updateView('claim', value === 'MINE_OR_UNCLAIMED' ? '' : value)
   const defaultSort: QueueSort = history ? 'submittedAt:desc' : 'queue:asc'
-  const sort = (params.has('sort') ? view.sort : defaultSort) as QueueSort
+  const sort = (params.has('sort') && !view.sort.startsWith('name:') ? view.sort : defaultSort) as QueueSort
   const setSort = (value: QueueSort) => updateView('sort', value === defaultSort ? '' : value)
   const [sortBy, sortDirection] = sort.split(':')
   const sorting = {
@@ -230,7 +230,7 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
               <caption className="sr-only">{title}</caption>
               <thead className="bg-sunken text-fg-muted">
                 <tr className="[&>th]:px-3 [&>th]:py-3 [&>th]:font-medium">
-                  <SortableTh column="name" sort={sorting.sort} onSort={sorting.onSort} className={showStage ? 'w-[16%]' : 'w-[24%]'}>{t('applicant')}</SortableTh>
+                  <th scope="col" className={showStage ? 'w-[16%]' : 'w-[24%]'}>{t('recordReference')}</th>
                   {showStage && <th scope="col" className="w-[16%]">{t('gateFilter')}</th>}
                   <SortableTh column="submittedAt" sort={sorting.sort} onSort={sorting.onSort} className={showStage ? 'w-[12%]' : 'w-[13%]'}>{t('submitted')}</SortableTh>
                   <th scope="col" className={showStage ? 'w-[11%]' : 'w-[12%]'}>{t('waitingTime')}</th>
@@ -254,7 +254,7 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
                         <Link
                           to={reviewPath(row)}
                           className="text-fg-strong hover:text-accent-text focus-visible:outline-accent min-w-0 rounded-sm font-semibold break-words focus-visible:outline-2"
-                          title={[t('yearsExperience', { count: row.years }), fields].filter(Boolean).join(' · ')}
+                          title={fields || undefined}
                         >{row.name}</Link>
                         {row.isReapplication && <span className="bg-sunken text-fg-muted rounded px-1.5 py-0.5 text-xs">{t('reapplication')}</span>}
                       </div>

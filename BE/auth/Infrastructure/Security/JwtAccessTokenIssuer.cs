@@ -17,7 +17,8 @@ public sealed class JwtAccessTokenIssuer(
     public AccessToken Issue(
         User user,
         IReadOnlyCollection<string> roles,
-        IReadOnlyCollection<string> permissions
+        IReadOnlyCollection<string> permissions,
+        Guid? sessionId = null
     )
     {
         var now = clock.GetUtcNow();
@@ -41,6 +42,10 @@ public sealed class JwtAccessTokenIssuer(
             { "account_status", user.Status },
             { "token_version", user.TokenVersion },
         };
+        if (sessionId is { } session)
+        {
+            payload.Add("sid", session.ToString());
+        }
         // Accounts that are not active yet get a restricted token without business rights
         if (user.Status == UserStatus.Active)
         {

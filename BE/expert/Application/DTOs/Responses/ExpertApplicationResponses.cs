@@ -84,4 +84,8 @@ public sealed record ExpertApplicationEventResponse(
 );
 
 /// <summary>File content streamed back to its owner.</summary>
-public sealed record ExpertEvidenceFile(Stream Content, string ContentType, string FileName);
+public sealed record ExpertEvidenceFile(Stream Content, string ContentType, string FileName)
+{
+    public string? ReviewServiceCode { get; init; }
+    public DateTimeOffset? ReviewClaimedAt { get; init; }
+}

@@ -20,6 +20,7 @@ internal static class DocumentExportSandbox
         RunSerializedAsync(
                 _ => Task.FromResult(serialize()),
                 timeout ?? TimeSpan.FromSeconds(60),
+                null,
                 ct
             )
             .GetAwaiter()
@@ -28,11 +29,18 @@ internal static class DocumentExportSandbox
     public static Task<byte[]> RunAsync(
         Func<CancellationToken, Task<byte[]>> serialize,
         CancellationToken ct
-    ) => RunSerializedAsync(serialize, TimeSpan.FromSeconds(60), ct);
+    ) => RunSerializedAsync(serialize, TimeSpan.FromSeconds(60), null, ct);
+
+    internal static Task<byte[]> RunImageAsync(
+        Func<CancellationToken, Task<byte[]>> serialize,
+        string script,
+        CancellationToken ct
+    ) => RunSerializedAsync(serialize, TimeSpan.FromSeconds(30), script, ct);
 
     private static async Task<byte[]> RunSerializedAsync(
         Func<CancellationToken, Task<byte[]>> serialize,
         TimeSpan timeout,
+        string? imageScript,
         CancellationToken ct
     )
     {
@@ -64,7 +72,7 @@ internal static class DocumentExportSandbox
         }
         try
         {
-            return await RunProcessAsync(payload, timeout, deadline.Token);
+            return await RunProcessAsync(payload, timeout, imageScript, deadline.Token);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -75,6 +83,7 @@ internal static class DocumentExportSandbox
     private static async Task<byte[]> RunProcessAsync(
         byte[] payload,
         TimeSpan timeout,
+        string? imageScript,
         CancellationToken ct
     )
     {
@@ -89,9 +98,23 @@ internal static class DocumentExportSandbox
                 ? timeout
                 : TimeSpan.FromSeconds(60)
         );
-        var image =
-            Environment.GetEnvironmentVariable("FILE_WORKER_EXPORT_IMAGE")
-            ?? "caps-file-export:fix03e2";
+        var image = imageScript is null
+            ? Environment.GetEnvironmentVariable("FILE_WORKER_EXPORT_IMAGE")
+                ?? "caps-file-export:fix03e2"
+            : Environment.GetEnvironmentVariable("FILE_WORKER_IMAGE") ?? "caps-file-python:fix03d";
+        string[] command = imageScript is null
+            ? [image]
+            :
+            [
+                "--entrypoint=/usr/bin/timeout",
+                image,
+                "--signal=KILL",
+                "30s",
+                "python",
+                "-I",
+                "-c",
+                imageScript,
+            ];
         string[] arguments =
         [
             "run",
@@ -121,7 +144,7 @@ internal static class DocumentExportSandbox
             "--env=TMP=/work",
             "--env=TEMP=/work",
             "--env=DOTNET_EnableDiagnostics=0",
-            image,
+            .. command,
         ];
         using var process = new Process { StartInfo = StartInfo(config, arguments) };
         var result = Array.Empty<byte>();

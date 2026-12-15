@@ -21,8 +21,8 @@ public sealed class ReviewQueueController(ICurrentUser currentUser) : Controller
     /// <summary>Lists one page of the queue, oldest submission first.</summary>
     /// <remarks>
     /// Repeat applicationStatus and qualificationStatus to include several statuses; leave one out to skip that
-    /// kind of record (e.g. only qualificationStatus for the competency queue). q matches the expert's name or
-    /// email, and the service name of a qualification. claim keeps MINE (held by the caller), UNCLAIMED (held by
+    /// kind of record (e.g. only qualificationStatus for the competency queue). q matches a record reference
+    /// or a qualification service. claim keeps MINE (held by the caller), UNCLAIMED (held by
     /// nobody, expired claims included), ALL, or by default MINE_OR_UNCLAIMED. Each row carries its holder.
     /// Opening the queue also records the caller as a reviewer a System Admin can hand reviews to.
     /// sortBy accepts name, years, submittedAt or waiting; omitted values keep the queue's default order.
@@ -56,7 +56,8 @@ public sealed class ReviewQueueController(ICurrentUser currentUser) : Controller
             UserId,
             claim,
             sortBy,
-            sortDescending
+            sortDescending,
+            ReviewerPreview: true
         );
         var queue = await handler.HandleAsync(query, ct);
         return Ok(ApiResponse<ReviewQueuePageResponse>.Ok(queue));

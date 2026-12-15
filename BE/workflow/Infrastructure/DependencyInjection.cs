@@ -54,6 +54,9 @@ public static class DependencyInjection
         services.AddScoped<IInputSnapshotRepository, InputSnapshotRepository>();
         services.AddScoped<IInfoRequestRepository, InfoRequestRepository>();
         services.AddScoped<IReviewDisputeRepository, ReviewDisputeRepository>();
+        services.AddScoped<IDisputeFileRepository, DisputeFileRepository>();
+        services.AddScoped<Caps.Workflow.Application.Features.Disputes.DisputeFiles>();
+        services.AddScoped<IDisputeImagePreview, DisputeImagePreview>();
         services.AddScoped<IExpertReportRepository, ExpertReportRepository>();
         services.AddScoped<IReviewAttachmentRepository, ReviewAttachmentRepository>();
         services.AddSingleton(sp => new ManagedFileScan(

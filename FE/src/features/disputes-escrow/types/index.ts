@@ -45,6 +45,7 @@ export interface EvidenceExcerpt {
 export type DisputeKind = 'DELIVERY_ISSUE' | 'USER_NON_RESPONSE_CHALLENGE'
 
 export interface Dispute {
+  assignedToMe?: boolean
   id: string // review case under dispute
   /** Short form of the id for display; the server id is a UUID */
   code?: string

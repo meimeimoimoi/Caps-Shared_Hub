@@ -11,6 +11,7 @@ public interface IAccessTokenIssuer
     AccessToken Issue(
         User user,
         IReadOnlyCollection<string> roles,
-        IReadOnlyCollection<string> permissions
+        IReadOnlyCollection<string> permissions,
+        Guid? sessionId = null
     );
 }

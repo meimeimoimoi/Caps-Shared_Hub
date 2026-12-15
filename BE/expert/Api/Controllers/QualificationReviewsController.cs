@@ -35,7 +35,35 @@ public sealed class QualificationReviewsController(ICurrentUser currentUser) : C
     )
     {
         var queue = await handler.HandleAsync(new(status), ct);
-        return Ok(ApiResponse<IReadOnlyList<QualificationQueueItemResponse>>.Ok(queue));
+        var preview = queue
+            .Select(row =>
+                row with
+                {
+                    ApplicantUserId = "",
+                    DisplayName = null,
+                    YearsExperience = null,
+                }
+            )
+            .ToArray();
+        return Ok(ApiResponse<IReadOnlyList<QualificationQueueItemResponse>>.Ok(preview));
+    }
+
+    /// <summary>Returns a limited preview and the caller's current claim state for Gate 2.</summary>
+    /// <response code="200">The review preview.</response>
+    /// <response code="404">The review does not exist.</response>
+    [RequireSessionCheck]
+    [HttpGet("{id:guid}/preview")]
+    [ReviewAccessAudit("GATE_2", "SUMMARY")]
+    public async Task<IActionResult> Preview(
+        Guid id,
+        [FromServices]
+            IQueryHandler<GetQualificationReviewPreviewQuery, ReviewPreviewResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var preview = await handler.HandleAsync(new(id, UserId), ct);
+        Response.Headers.CacheControl = "private, no-store";
+        return Ok(ApiResponse<ReviewPreviewResponse>.Ok(preview));
     }
 
     /// <summary>Returns one qualification with the expert's details, files, history, Gate 1 and Gate 2 results.</summary>
@@ -45,6 +73,7 @@ public sealed class QualificationReviewsController(ICurrentUser currentUser) : C
     /// <response code="404">QUALIFICATION_NOT_FOUND.</response>
     [RequireSessionCheck]
     [HttpGet("{id:guid}")]
+    [ReviewAccessAudit("GATE_2", "DETAIL")]
     public async Task<IActionResult> Get(
         Guid id,
         [FromServices]
@@ -52,7 +81,8 @@ public sealed class QualificationReviewsController(ICurrentUser currentUser) : C
         CancellationToken ct
     )
     {
-        var qualification = await handler.HandleAsync(new(id), ct);
+        var qualification = await handler.HandleAsync(new(id, UserId), ct);
+        Response.Headers.CacheControl = "private, no-store";
         return Ok(ApiResponse<ReviewQualificationResponse>.Ok(qualification));
     }
 
@@ -61,7 +91,9 @@ public sealed class QualificationReviewsController(ICurrentUser currentUser) : C
     /// <response code="403">Missing the ExpertReview permission.</response>
     /// <response code="404">QUALIFICATION_NOT_FOUND or EVIDENCE_NOT_FOUND.</response>
     [RequireSessionCheck]
+    [RequireStaffAction]
     [HttpGet("{id:guid}/evidence/{evidenceId:guid}/file")]
+    [ReviewAccessAudit("GATE_2", "ORIGINAL")]
     public async Task<IActionResult> OpenEvidence(
         Guid id,
         Guid evidenceId,
@@ -69,10 +101,10 @@ public sealed class QualificationReviewsController(ICurrentUser currentUser) : C
         CancellationToken ct
     )
     {
-        var file = await handler.HandleAsync(new(id, evidenceId), ct);
+        var file = await handler.HandleAsync(new(id, evidenceId, UserId), ct);
         Response.Headers.XContentTypeOptions = "nosniff";
         Response.Headers.CacheControl = "private, no-store";
-        return File(file.Content, file.ContentType, file.FileName);
+        return new ReviewEvidenceResult(file) { FileDownloadName = file.FileName };
     }
 
     /// <summary>Takes the qualification from the shared queue so only the caller can decide it.</summary>
@@ -85,6 +117,7 @@ public sealed class QualificationReviewsController(ICurrentUser currentUser) : C
     /// <response code="403">Missing the ExpertReview permission, or SELF_REVIEW_NOT_ALLOWED.</response>
     /// <response code="404">QUALIFICATION_NOT_FOUND.</response>
     /// <response code="409">REVIEW_CLAIMED (another reviewer holds it) or QUALIFICATION_NOT_IN_REVIEW.</response>
+    [RequireSessionCheck]
     [HttpPost("{id:guid}/claim")]
     public async Task<IActionResult> Claim(
         Guid id,
@@ -94,24 +127,25 @@ public sealed class QualificationReviewsController(ICurrentUser currentUser) : C
     )
     {
         var qualification = await handler.HandleAsync(new(UserId, currentUser.Email, id), ct);
+        Response.Headers.CacheControl = "private, no-store";
         return Ok(ApiResponse<ReviewQualificationResponse>.Ok(qualification));
     }
 
     /// <summary>Gives the qualification back to the shared queue.</summary>
-    /// <response code="200">The qualification without a holder.</response>
+    /// <response code="204">The claim was released.</response>
     /// <response code="403">Missing the ExpertReview permission.</response>
     /// <response code="404">QUALIFICATION_NOT_FOUND.</response>
     /// <response code="409">REVIEW_NOT_CLAIMED: the caller does not hold it.</response>
+    [RequireSessionCheck]
     [HttpPost("{id:guid}/release")]
     public async Task<IActionResult> Release(
         Guid id,
-        [FromServices]
-            ICommandHandler<ReleaseQualificationCommand, ReviewQualificationResponse> handler,
+        [FromServices] ICommandHandler<ReleaseQualificationCommand> handler,
         CancellationToken ct
     )
     {
-        var qualification = await handler.HandleAsync(new(UserId, id), ct);
-        return Ok(ApiResponse<ReviewQualificationResponse>.Ok(qualification));
+        await handler.HandleAsync(new(UserId, id), ct);
+        return NoContent();
     }
 
     /// <summary>Records the Gate 2 decision from the results of C1…C5.</summary>

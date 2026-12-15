@@ -33,6 +33,8 @@ import {
   useAuthStore,
 } from '@/features/auth'
 import { useDialogMotion } from '@/components/ui/motion'
+import { StaffPasskeyPanel } from '@/features/auth/components/StaffPasskeyPanel'
+import { useNotifications } from '@/features/notifications/hooks/useNotifications'
 import { type ShellNotification } from '../NotificationBell'
 
 export interface NavItem {
@@ -84,6 +86,7 @@ interface AdminLayoutProps extends ShellPageProps {
     | 'pricing'
     | 'users'
     | 'lockedAccounts'
+    | 'sensitiveAudit'
     | 'account'
   pendingCount: number
   disputeCount?: number
@@ -259,6 +262,12 @@ export function AdminLayout({
       group: t('navigation.system'),
       items: [
         {
+          label: t('sensitiveAudit.title'),
+          icon: ShieldAlert,
+          to: '/admin/sensitive-audit',
+          active: section === 'sensitiveAudit',
+        },
+        {
           label: t('navigation.users'),
           icon: UsersRound,
           to: '/admin/users',
@@ -315,6 +324,7 @@ export function AdminLayout({
         if (approvalRoutes.includes(i.to)) return canApprove
         if (i.to === '/admin/platform-fees') return canManagePricing
         if (i.to === '/admin/account') return isSystemAdmin || canReview
+        if (i.to === '/admin/sensitive-audit') return hasAnyPermission(user, [Permission.SensitiveAuditRead])
         if (adminRoutes.includes(i.to)) return isSystemAdmin
         return false
       }),
@@ -365,6 +375,12 @@ export function RoleShell({
   const { number } = useFormatters()
   // Tài khoản thật hoặc minh họa; dùng chung với trang Tài khoản nên đổi ảnh là header đổi theo
   const account = useAccount('admin')
+  const staffBell = useNotifications({
+    staffAccountPath: '/admin/account',
+    staffRecoveryOnly: true,
+    includeSensitiveAuditAlerts: true,
+  })
+  const user = useAuthStore((state) => state.user)
   const groups: SidebarGroup[] = nav.map(({ group, items }, groupIndex) => ({
     id: `admin-group-${groupIndex}`,
     label: group,
@@ -474,7 +490,8 @@ export function RoleShell({
                 active,
               })),
           }}
-          notifications={notifications}
+          notifications={[...staffBell.notifications, ...notifications]}
+          onMarkNotificationsRead={staffBell.onMarkRead}
         />
         <main
           id="admin-main"
@@ -482,6 +499,9 @@ export function RoleShell({
           // Skip-link target only: clicking empty space focuses it, which must not draw a focus ring
           className="animate-enter min-w-0 px-4 pt-6 pb-12 outline-none md:px-6 md:pt-8 lg:px-8"
         >
+          {import.meta.env.VITE_STAFF_VERIFICATION === 'true' && (
+            <StaffPasskeyPanel systemAdmin={hasAnyPermission(user, [Permission.UserManage])} />
+          )}
           {children}
         </main>
       </div>

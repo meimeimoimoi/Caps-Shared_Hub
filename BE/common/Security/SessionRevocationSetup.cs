@@ -34,6 +34,7 @@ public static class SessionRevocationSetup
         );
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<ISessionRevocationStore, RedisSessionRevocationStore>();
+        services.AddSingleton<StaffVerification>();
         return services;
     }
 }

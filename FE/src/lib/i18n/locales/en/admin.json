@@ -1,4 +1,43 @@
 {
+  "sensitiveAudit": {
+    "alert": "Alert ID",
+    "title": "Record access history",
+    "searchBy": "Search by",
+    "record": "Record or case",
+    "actor": "Account that accessed it",
+    "identifier": "Identifier",
+    "search": "Search",
+    "loading": "Searching",
+    "unavailable": "Unable to search. Check your assignment and verify with your passkey.",
+    "empty": "No access records found.",
+    "time": "Time",
+    "access": "Access",
+    "outcome": "Outcome",
+    "previous": "Previous page",
+    "next": "Next page",
+    "values": {
+      "SENSITIVE_DOWNLOAD_ALERT": "Originals downloaded for five records within ten minutes",
+      "SUMMARY": "Preview summary",
+      "DETAIL": "Record details",
+      "ORIGINAL": "Original file",
+      "PREPARED": "Server prepared the data",
+      "DENIED": "Denied",
+      "CANCELLED": "Cancelled",
+      "PREPARATION_FAILED": "Data preparation failed",
+      "SERVER_WRITE_COMPLETED": "Server finished sending",
+      "SEND_INTERRUPTED": "Sending interrupted",
+      "SEND_FAILED": "Send failed",
+      "OPEN_IMAGE_PREVIEW": "Redacted image opened",
+      "DENY_IMAGE_PREVIEW": "Redacted image denied",
+      "IMAGE_PREVIEW_READ_FAILED": "Redacted image read failed",
+      "ALLOW_ORIGINAL": "Original file access allowed",
+      "DENY_ORIGINAL": "Original file denied",
+      "ORIGINAL_PREPARED": "Original file prepared",
+      "ORIGINAL_READ_FAILED": "Original file read failed",
+      "FULL_BANK_ACCOUNTS": "Full bank account list",
+      "PAYOUT_CSV": "Payout CSV"
+    }
+  },
   "listUi": {
     "searchUser": "Search name or email",
     "noAccounts": "No accounts match these filters",
@@ -593,6 +632,78 @@
       "notFound": "This report could not be found",
       "refreshing": "Updating reports…"
     }
+  },
+  "disputeImage": {
+    "title": "Redacted image preview",
+    "page": "PDF page or image (page 1)",
+    "load": "Show page to select a region",
+    "hide": "Close preview",
+    "ownerPage": "Your page with the region marked for sharing",
+    "bounds": {
+      "left": "Left (%)",
+      "top": "Top (%)",
+      "right": "Right (%)",
+      "bottom": "Bottom (%)"
+    },
+    "confirm": "I checked the highlighted area. Only this region will be shared with the assigned staff member.",
+    "publish": "Share selected region",
+    "published": "Preview shared.",
+    "error": "Could not render or share the page. Supports PDF, PNG and JPEG up to 12 MiB.",
+    "staffOpen": "View the shared region",
+    "unavailable": "No redacted image is available or your access ended."
+  },
+  "disputeFiles": {
+    "title": "Dispute files",
+    "claim": "Claim dispute",
+    "release": "Release dispute",
+    "loading": "Checking file access…",
+    "error": "File access or the requested action is unavailable. Refresh and try again.",
+    "unassigned": "Claim the dispute to see its evidence. Original files require separate approval.",
+    "reasonLabel": "Reason to open the original",
+    "source": "Source document",
+    "attachment": "Attachment",
+    "preview": "Redacted evidence summary",
+    "page": "Page {{value}}",
+    "noPreview": "The customer has not provided a redacted summary for this file.",
+    "expires": "Original access ends at {{value}}.",
+    "approve": "Approve for 15 minutes",
+    "request": "Request original",
+    "download": "Download original",
+    "revoke": "Cancel or revoke",
+    "fileLabel": "Evidence file",
+    "kindLabel": "Evidence category",
+    "pageLabel": "Relevant page (optional)",
+    "amountLabel": "Relevant amount in VND (optional)",
+    "save": "Share summary",
+    "saved": "Redacted summary saved.",
+    "kinds": {
+      "PAYROLL": "Payroll",
+      "TAX": "Tax",
+      "STATEMENT": "Bank statement",
+      "IDENTITY": "Identity document"
+    },
+    "reasons": {
+      "CHECK_ORIGINAL": "Verify the original document",
+      "CHECK_SIGNATURE": "Verify a signature",
+      "CHECK_AMOUNT": "Verify an amount"
+    }
+  },
+  "staffVerification": {
+    "title": "Staff verification",
+    "invitation": "Invitation or recovery code",
+    "enroll": "Register a passkey",
+    "verify": "Verify staff sign-in",
+    "addDevice": "Add a backup device",
+    "recovery": "Recover after losing a device",
+    "targetId": "Account ID to recover",
+    "requestId": "Recovery request ID",
+    "openRecovery": "Request recovery",
+    "approveRecovery": "Approve recovery",
+    "recoveryCode": "Share this one-time code through a verified internal channel:",
+    "done": "Completed.",
+    "error": "Verification could not be completed. Check your device, code and permissions.",
+    "signInPrompt": "Use your passkey to verify staff access?",
+    "actionPrompt": "Verify again before {{action}}?"
   },
   "disputes": {
     "closed": {
@@ -1799,6 +1910,21 @@
     "ui": {
       "otherAdmin": "Another administrator"
     }
+  },
+  "reviewPreview": {
+    "experience": "Declared experience",
+    "experienceBands": {"UNDER_FIVE": "Under five years", "FIVE_TO_NINE": "Five to nine years", "TEN_OR_MORE": "Ten years or more"},
+    "title": "Review preview",
+    "help": "The preview shows the information needed to decide whether to take the review.",
+    "submittedAt": "Submitted",
+    "service": "Service",
+    "evidence": "Evidence summary",
+    "fileCount_one": "{{count}} item",
+    "fileCount_other": "{{count}} items",
+    "hasDescription": "Description submitted",
+    "heldByOther": "Another reviewer is working on this record.",
+    "filesLocked": "Original files open after you take the review.",
+    "notAvailable": "This record is not currently available to claim."
   },
   "claim": {
     "free": "Nobody has claimed this review",

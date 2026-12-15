@@ -7,7 +7,7 @@ using Caps.Contracts;
 
 namespace Caps.Auth.Infrastructure.Messaging;
 
-/// <summary>Writes the event as plain JSON: it only holds the account id and status.</summary>
+/// <summary>Writes account events to the outbox in the caller's transaction.</summary>
 public sealed class AccountEventOutboxWriter(AuthDbContext db, TimeProvider clock)
     : IAccountEventOutbox
 {
@@ -49,6 +49,26 @@ public sealed class AccountEventOutboxWriter(AuthDbContext db, TimeProvider cloc
             {
                 Id = message.Id,
                 MessageType = nameof(AccountAppealedEvent),
+                Payload = JsonSerializer.Serialize(message),
+                CreatedAt = message.OccurredAt,
+            }
+        );
+    }
+
+    public void StaffRecoveryNotice(User user, bool approved)
+    {
+        var message = new StaffPasskeyRecoveryNoticeEvent(
+            UuidV7.NewGuid(),
+            user.Id,
+            user.Email,
+            approved,
+            clock.GetUtcNow()
+        );
+        db.AccountEventOutbox.Add(
+            new AccountEventOutbox
+            {
+                Id = message.Id,
+                MessageType = nameof(StaffPasskeyRecoveryNoticeEvent),
                 Payload = JsonSerializer.Serialize(message),
                 CreatedAt = message.OccurredAt,
             }

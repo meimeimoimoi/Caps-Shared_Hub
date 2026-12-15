@@ -25,4 +25,18 @@ public sealed record AttachmentResponse(
 }
 
 /// <summary>A file's bytes to send back, with its detected type and original name.</summary>
-public sealed record AttachmentFile(Stream Content, string ContentType, string FileName);
+public sealed record AttachmentFile(Stream Content, string ContentType, string FileName)
+{
+    public DisputeFileDelivery? DisputeDelivery { get; init; }
+}
+
+/// <summary>Links a dispute file response to its recorded access decision.</summary>
+public sealed record DisputeFileDelivery(
+    Guid CaseId,
+    Guid DisputeId,
+    Guid FileId,
+    Guid ActorId,
+    Guid? GrantId,
+    Guid AccessId,
+    string? PreviewRevision
+);

@@ -7,8 +7,11 @@ using static Caps.Workflow.Application.Features.Documents.OpenDocumentVersionFil
 
 namespace Caps.Workflow.Application.Features.Attachments;
 
-/// <summary>The file of the version under review, for a party or (UserId null) a system admin handling a dispute.</summary>
-public sealed record OpenSourceFileQuery(Guid? UserId, Guid ReviewCaseId);
+/// <summary>The file of the version under review for a participant or a checked dispute reviewer.</summary>
+public sealed record OpenSourceFileQuery(Guid UserId, Guid ReviewCaseId)
+{
+    internal bool HasDisputeGrant { get; init; }
+}
 
 /// <summary>
 /// Streams the uploaded file the case reviews; a version built in the app is filled into its Word template
@@ -27,9 +30,9 @@ public sealed class OpenSourceFileHandler(
         var reviewCase =
             await cases.FindAsync(query.ReviewCaseId, ct)
             ?? throw WorkflowErrors.ReviewCaseNotFound();
-        if (query.UserId is { } userId)
+        if (!query.HasDisputeGrant)
         {
-            reviewCase.EnsureFilesOpenableBy(userId, clock.GetUtcNow());
+            await ParticipantFileAccess.EnsureOpenAsync(reviewCase, query.UserId, cases, clock, ct);
         }
         var version = await attachments.FindSourceAsync(reviewCase.SourceVersionId, ct);
         if (version is not null && version.FileUrl is null && exportVersion is not null)

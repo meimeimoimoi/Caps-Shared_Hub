@@ -14,6 +14,7 @@ builder.Services.AddCommonApi(config, "workflow");
 builder.Services.AddWorkflowAiBilling(config);
 builder.Services.AddWorkflowApplication();
 builder.Services.AddWorkflowInfrastructure(postgres, config);
+builder.Services.AddHostedService<DisputeAccessRetentionWorker>();
 builder.Services.AddWorkflowServiceLinks(config);
 builder.Services.AddWorkflowRealtime();
 builder.Services.AddWorkflowStorage(config, builder.Environment);

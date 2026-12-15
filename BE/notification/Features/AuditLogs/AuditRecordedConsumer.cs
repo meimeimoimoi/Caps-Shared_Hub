@@ -1,32 +1,20 @@
 using Caps.Contracts;
-using Caps.Notification.Data;
-using Caps.Notification.Entities;
+using Caps.Notification.Features.Realtime;
 using MassTransit;
-using Microsoft.EntityFrameworkCore;
 
 namespace Caps.Notification.Features.AuditLogs;
 
 /// <summary>Stores a staff action reported by another service. A redelivered event finds its row and stops.</summary>
-public sealed class AuditRecordedConsumer(NotificationDbContext db) : IConsumer<AuditRecordedEvent>
+public sealed class AuditRecordedConsumer(SensitiveAuditPolicy policy, NotificationPush push)
+    : IConsumer<AuditRecordedEvent>
 {
     public async Task Consume(ConsumeContext<AuditRecordedEvent> context)
     {
-        var m = context.Message;
         var ct = context.CancellationToken;
-        if (await db.AuditLogs.AnyAsync(x => x.Id == m.Id, ct))
-            return;
-        db.AuditLogs.Add(
-            AuditLog.Record(
-                m.Id,
-                m.Service,
-                m.EntityType,
-                m.EntityId,
-                m.Action,
-                m.ActorUserId,
-                m.Detail,
-                m.OccurredAt
-            )
-        );
-        await db.SaveChangesAsync(ct);
+        var notices = await policy.RecordAsync(context.Message, ct);
+        foreach (var notice in notices)
+        {
+            await push.CreatedAsync(notice, ct);
+        }
     }
 }

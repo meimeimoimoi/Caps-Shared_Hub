@@ -3,6 +3,7 @@ using Caps.Auth.Application.DTOs.Responses;
 using Caps.Auth.Application.Features.Sessions;
 using Caps.Common.Api;
 using Caps.Common.Application;
+using Caps.Common.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -112,7 +113,15 @@ public sealed class SessionsController(ICurrentUser currentUser, RefreshCookie r
             UserId,
             refreshCookie.Read(Request),
             currentUser.TokenId,
-            currentUser.TokenExpiresAt
+            currentUser.TokenExpiresAt,
+            StaffVerification.Enabled(
+                HttpContext.RequestServices.GetRequiredService<IConfiguration>()
+            )
+                && User.FindAll("permission")
+                    .Any(claim =>
+                        Enum.TryParse<Permission>(claim.Value, out var permission)
+                        && StaffVerification.IsStaffPermission(permission)
+                    )
         );
         await handler.HandleAsync(command, ct);
         refreshCookie.Clear(Response);

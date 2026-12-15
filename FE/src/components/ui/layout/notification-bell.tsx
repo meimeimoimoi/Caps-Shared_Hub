@@ -43,20 +43,23 @@ export function NotificationBell({
 }: NotificationBellProps) {
   const id = useId()
   const [read, setRead] = useState(loadRead)
-  const serverBacked = Boolean(onMarkRead)
+  const serverBacked = (n: ShellNotification) =>
+    Boolean(onMarkRead && typeof n.read === 'boolean')
   const isReadItem = (n: ShellNotification) =>
-    serverBacked ? Boolean(n.read) : read.includes(keyOf(n))
+    serverBacked(n) ? Boolean(n.read) : read.includes(keyOf(n))
   const unread = notifications.filter((n) => !isReadItem(n))
 
   const markRead = (items: ShellNotification[], all = false) => {
-    if (onMarkRead) {
+    const serverItems = items.filter(serverBacked).filter((n) => !n.read)
+    if (onMarkRead && serverItems.length > 0) {
       if (all && onMarkAllRead) onMarkAllRead()
-      else onMarkRead(items.filter((n) => !n.read).map((n) => n.id))
-      return
+      else onMarkRead(serverItems.map((n) => n.id))
     }
+    const localItems = items.filter((n) => !serverBacked(n))
+    if (!localItems.length) return
     // Retain only keys for notifications that still exist.
     const current = new Set(notifications.map(keyOf))
-    const next = [...new Set([...read, ...items.map(keyOf)])].filter((k) =>
+    const next = [...new Set([...read, ...localItems.map(keyOf)])].filter((k) =>
       current.has(k)
     )
     setRead(next)
