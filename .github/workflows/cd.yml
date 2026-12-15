@@ -378,7 +378,7 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          source: "BE/docker/docker-compose.prod.yml,BE/docker/docker-compose.gpu.yml,BE/docker/docker-compose.tailscale-be.yml,BE/docker/.env.example,BE/docker/caddy/Caddyfile,BE/docker/postgres/init-service-roles.sh,BE/docker/postgres/sync-roles.sh,BE/docker/postgres/db/database.sql,BE/docker/postgres/db/service-role.sql,BE/docker/scripts/init-vps.sh,BE/docker/seaweedfs/s3.json.example"
+          source: "BE/docker/docker-compose.prod.yml,BE/docker/docker-compose.gpu.yml,BE/docker/docker-compose.tailscale-be.yml,BE/docker/.env.example,BE/docker/caddy/Caddyfile,BE/docker/postgres/init-service-roles.sh,BE/docker/postgres/sync-roles.sh,BE/docker/postgres/db/database.sql,BE/docker/postgres/db/service-role.sql,BE/docker/scripts/init-vps.sh,BE/docker/scripts/render-s3-config.sh,BE/docker/scripts/init-storage.sh,BE/docker/seaweedfs/s3.json.example"
           target: ${{ vars.DEPLOY_PATH || '~/caps' }}
           strip_components: 2
 
@@ -398,9 +398,8 @@ jobs:
               echo "Missing .env in $(pwd). Copy .env.example to .env, fill secrets, and run ./scripts/init-vps.sh." >&2
               exit 1
             fi
-            if [ ! -f secrets/jwt-signing-key.pem ] || [ ! -f secrets/seaweedfs-s3.json ]; then
-              ./scripts/init-vps.sh
-            fi
+            # Validate existing storage policy as well; never silently deploy legacy shared keys.
+            ./scripts/init-vps.sh
 
             COMPOSE_FILES="-f docker-compose.prod.yml"
             if [ "${{ vars.ENABLE_GPU || 'false' }}" = "true" ]; then
