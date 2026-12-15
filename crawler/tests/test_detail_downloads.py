@@ -5,6 +5,8 @@ import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -39,6 +41,10 @@ class _NoDownloadPage:
 
     def locator(self, selector):
         return _Buttons(self.n)
+
+    @asynccontextmanager
+    async def expect_request(self, pattern, timeout):
+        yield None  # the file request goes out, but the file never arrives
 
     @asynccontextmanager
     async def expect_download(self, timeout):
@@ -173,3 +179,49 @@ def test_all_types_dedupes_before_visiting_details(monkeypatch):
 
 async def _async(value):
     return value
+
+
+class _ClickPage:
+    """`sends[i]`: whether click i sends the file request; a sent request always downloads `download`."""
+
+    def __init__(self, sends, download="dl"):
+        self.sends = sends
+        self.download = download
+        self.clicks = 0
+
+    @asynccontextmanager
+    async def expect_request(self, pattern, timeout):
+        yield None
+        if not self.sends[self.clicks - 1]:
+            raise search_client.PlaywrightTimeoutError("no request")
+
+    @asynccontextmanager
+    async def expect_download(self, timeout):
+        info = type("Info", (), {})()
+        yield info
+        if self.download is None:
+            raise search_client.PlaywrightTimeoutError("no download")
+        info.value = _async(self.download)
+
+
+class _Button:
+    def __init__(self, page):
+        self.page = page
+
+    async def evaluate(self, script):
+        self.page.clicks += 1
+
+
+def test_click_download_retries_an_ignored_click(monkeypatch):
+    monkeypatch.setattr(search_client, "_polite_delay", _noop)
+    page = _ClickPage([False, True])
+    assert asyncio.run(search_client._click_download(page, _Button(page), "f.pdf")) == "dl"
+    assert page.clicks == 2
+
+
+def test_click_download_never_clicks_twice_once_the_request_is_sent(monkeypatch):
+    monkeypatch.setattr(search_client, "_polite_delay", _noop)
+    page = _ClickPage([True, True], download=None)
+    with pytest.raises(search_client.PlaywrightTimeoutError):
+        asyncio.run(search_client._click_download(page, _Button(page), "f.pdf"))
+    assert page.clicks == 1

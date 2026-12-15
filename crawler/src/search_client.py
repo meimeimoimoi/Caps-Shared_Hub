@@ -500,6 +500,29 @@ async def _list_detail_files(page: Page) -> List[dict]:
         return []
 
 
+# The button fetches the file by XHR from the vbpl gateway; the download event only fires once
+# the whole file has arrived, so the start (request sent) and the finish are timed separately
+_FILE_REQUEST_RE = re.compile(r"/minio/buckets/")
+
+
+async def _click_download(page: Page, button, name: str):
+    """Click a "Tải về" button and return the Download; raises PlaywrightTimeoutError if none."""
+    for attempt in range(2):
+        sent = False
+        try:
+            async with page.expect_download(timeout=config.DOWNLOAD_FINISH_TIMEOUT_MS) as dl_info:
+                async with page.expect_request(_FILE_REQUEST_RE, timeout=config.DOWNLOAD_START_TIMEOUT_MS):
+                    await button.evaluate("e => e.click()")
+                sent = True
+            return await dl_info.value
+        except PlaywrightTimeoutError:
+            # Once the request is out a second click would download twice: only retry ignored clicks
+            if sent or attempt:
+                raise
+            logger.warning(f"    [TAI LAI NUT] '{name}': bam khong gui request tai, bam lai.")
+            await _polite_delay(0.4, 1.0)
+
+
 async def _download_files_from_detail(
     page: Page,
     doc_type: str,
@@ -538,9 +561,7 @@ async def _download_files_from_detail(
         meta = files[i]
         name = meta.get("name") or f"file_{i + 1}"
         try:
-            async with page.expect_download(timeout=config.DOWNLOAD_START_TIMEOUT_MS) as dl_info:
-                await buttons.nth(i).evaluate("e => e.click()")
-            dl = await dl_info.value
+            dl = await _click_download(page, buttons.nth(i), name)
             timeouts_in_row = 0
 
             dest = _build_dest_path(doc_type, so_hieu, dl.suggested_filename or name)
@@ -566,7 +587,8 @@ async def _download_files_from_detail(
         except PlaywrightTimeoutError:
             timeouts_in_row += 1
             logger.warning(
-                f"    [TIMEOUT] '{name}': khong co su kien download trong {config.DOWNLOAD_START_TIMEOUT_MS // 1000}s."
+                f"    [TIMEOUT] '{name}': khong tai duoc (bat dau {config.DOWNLOAD_START_TIMEOUT_MS // 1000}s, "
+                f"tai xong {config.DOWNLOAD_FINISH_TIMEOUT_MS // 1000}s)."
             )
         except Exception as e:
             logger.warning(f"    [TAI FAIL] '{name}': {e}")

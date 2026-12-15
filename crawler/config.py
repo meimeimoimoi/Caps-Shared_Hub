@@ -49,8 +49,10 @@ DETAIL_TABS_TIMEOUT_MS = 15_000
 LUOC_DO_FIRST_TRY_TIMEOUT_MS = 12_000
 # Wait for the first file card after opening the "Tải về" tab (pages with no attachments wait it out)
 DOWNLOAD_LIST_TIMEOUT_MS = 8_000
-# Time for a "Tải về" button click to start a download (p99 of the 25/11 run ~16s incl. saving)
+# A "Tải về" click must send the file request (XHR to the vbpl gateway) within this time
 DOWNLOAD_START_TIMEOUT_MS = 15_000
+# Once the request is sent, time for the whole file to arrive (the download event fires at the end)
+DOWNLOAD_FINISH_TIMEOUT_MS = 90_000
 # After this many timeouts in a row the remaining buttons of the page almost never download
 MAX_CONSECUTIVE_DOWNLOAD_TIMEOUTS = 2
 
