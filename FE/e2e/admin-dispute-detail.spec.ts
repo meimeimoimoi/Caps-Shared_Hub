@@ -94,6 +94,7 @@ test('dispute detail distinguishes waiting, ready and resolved states without su
                 expertProfileId: 'expert',
                 fee: 2500000,
                 platformFeePct: 40,
+                assignedToMe: state !== 'resolved',
                 sourceFileName: 'Ho-so-thue-2026.pdf',
                 result: 'VERIFIED',
                 reviewSummary:
@@ -133,6 +134,9 @@ test('dispute detail distinguishes waiting, ready and resolved states without su
     writes++
     return route.fulfill({ status: 400, json: {} })
   })
+  await page.route(`**/api/v1/admin/review-cases/${id}/dispute/files`, (route) =>
+    route.fulfill({ json: { success: true, data: { assignedToMe: true, canClaim: false, files: [] } } })
+  )
   await page.setViewportSize({ width: 1920, height: 1080 })
   await page.goto(`/admin/disputes/${id}`)
   await expect(page.getByText('Nguyễn Minh Anh', { exact: true })).toBeVisible()
