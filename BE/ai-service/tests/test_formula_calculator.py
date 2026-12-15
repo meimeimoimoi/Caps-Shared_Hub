@@ -19,8 +19,8 @@ if str(AI_SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_ROOT))
 
 from app.core.legal_params import FilingPeriods, RevenueReduction  # noqa: E402
-from app.modules.rag.cit_calculator import compute_chat_cit_hint  # noqa: E402
-from app.modules.rag.fact_extractor import (  # noqa: E402
+from app.modules.rag.calculation.cit_calculator import compute_chat_cit_hint  # noqa: E402
+from app.modules.rag.calculation.fact_extractor import (  # noqa: E402
     CharterInterestFacts,
     FilingDeadlineFacts,
     FormulaExtraction,
@@ -31,7 +31,7 @@ from app.modules.rag.fact_extractor import (  # noqa: E402
     RevenueReductionFacts,
     YearAmount,
 )
-from app.modules.rag.formula_calculator import (  # noqa: E402
+from app.modules.rag.calculation.formula_calculator import (  # noqa: E402
     MISSING_FACTS,
     MissingFacts,
     _eval_charter_interest,
@@ -48,7 +48,7 @@ from app.modules.rag.formula_calculator import (  # noqa: E402
     late_payment_interest,
     non_deductible_loan_interest,
 )
-from app.modules.rag.generator import GroundedGenerator  # noqa: E402
+from app.modules.rag.generation.generator import GroundedGenerator  # noqa: E402
 from app.modules.rag.guardrails import (  # noqa: E402
     affirms_unsupported_premise,
     find_ungrounded_numbers,
@@ -278,7 +278,7 @@ class LatePaymentTests(unittest.TestCase):
         self.assertIn("số ngày chậm nộp", missing.message)
 
     def test_rule_question_without_digits_skips_extractor(self):
-        with patch("app.modules.rag.formula_calculator.extract_formula_facts") as mock_ext:
+        with patch("app.modules.rag.calculation.formula_calculator.extract_formula_facts") as mock_ext:
             self.assertIsNone(detect_missing_formula_facts("Tiền chậm nộp được tính thế nào?", [_hit(LATE_RULE)]))
             mock_ext.assert_not_called()
 
@@ -367,7 +367,7 @@ class RevenueReductionTests(unittest.TestCase):
             revenue_reduction=facts,
         )
         q = "Doanh thu năm 2026 là 10 tỷ, số thuế TNDN phải nộp 96 triệu, được giảm 30% thì còn nộp bao nhiêu?"
-        with patch("app.modules.rag.formula_calculator.extract_formula_facts", return_value=ext):
+        with patch("app.modules.rag.calculation.formula_calculator.extract_formula_facts", return_value=ext):
             self.assertEqual(compute_formula_hint(q, self.CHUNKS).expected_tax_label, hint.expected_tax_label)
 
     def test_revenue_confused_as_tax_before_reduction_is_ignored(self):
@@ -428,8 +428,8 @@ class GeneratorWiringTests(unittest.TestCase):
             late_payment=LatePaymentFacts(tax_amount=MoneyValue(value=240, unit="triệu"), late_days=15),
         )
         with (
-            patch("app.modules.rag.formula_calculator.extract_formula_facts", return_value=ext),
-            patch("app.modules.rag.generator.llm_model") as mock_llm,
+            patch("app.modules.rag.calculation.formula_calculator.extract_formula_facts", return_value=ext),
+            patch("app.modules.rag.generation.generator.llm_model") as mock_llm,
         ):
             mock_llm.invoke.return_value = SimpleNamespace(content=answer)
             result = GroundedGenerator.generate_answer(q, [_hit(LATE_RULE, "108/2025/QH15")], "2026")
@@ -445,15 +445,15 @@ class GeneratorWiringTests(unittest.TestCase):
             late_payment=LatePaymentFacts(tax_amount=MoneyValue(value=120, unit="triệu")),
         )
         with (
-            patch("app.modules.rag.formula_calculator.extract_formula_facts", return_value=ext),
-            patch("app.modules.rag.generator.llm_model") as mock_llm,
+            patch("app.modules.rag.calculation.formula_calculator.extract_formula_facts", return_value=ext),
+            patch("app.modules.rag.generation.generator.llm_model") as mock_llm,
         ):
             result = GroundedGenerator.generate_answer(q, [_hit(LATE_RULE)], "2026")
         self.assertEqual(result["answer_status"], AnswerStatus.NEED_CLARIFICATION)
         mock_llm.invoke.assert_not_called()
 
     def test_fast_gate_skips_extractor_for_unrelated_theory_question(self):
-        with patch("app.modules.rag.formula_calculator.extract_formula_facts") as mock_ext:
+        with patch("app.modules.rag.calculation.formula_calculator.extract_formula_facts") as mock_ext:
             res = evaluate_formula(
                 "Phụ lục 03-5/TNDN năm 2026 áp dụng khi nào?",
                 [_hit(FILING_RULE), _hit(LOSS_RULE)],

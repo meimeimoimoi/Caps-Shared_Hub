@@ -4,7 +4,10 @@ import re
 
 from app.core.legal_refs import extract_document_numbers
 from app.modules.rag.guardrails.common import (
+    _DATE_SPAN_RE,
+    _DOC_NUMBER_SPAN_RE,
     _QUESTION_SYNONYMS,
+    _WORD_RE,
     CITATION_MARKER_RE,
     _source_numeric_values,
     _topic_phrases,
@@ -157,3 +160,150 @@ def strip_unknown_article_refs(
         return text, []
     pieces.append(text[pos:])
     return _tidy_after_removal("".join(pieces)), removed
+
+
+_CITATION_REF_PRESENT_RE = re.compile(
+    r"\b(?:điều\s+\d+[a-zđ]?|khoản\s+\d+[a-zđ]?|thông\s+tư|nghị\s+định|luật|nghị\s+quyết|quyết\s+định)\b"
+    r"|(?<![\d/])\d{1,4}/(?:19|20)\d{2}",
+    re.IGNORECASE,
+)
+_STRUCTURAL_CLAUSE_REF_RE = re.compile(
+    r"\b(?:điểm\s+[a-zđ]\d*|khoản\s+\d+[a-zđ]?|điều\s+\d+[a-zđ]?|chương\s+[ivxlcdm\d]+)\b",
+    re.IGNORECASE,
+)
+_DOC_TITLE_NUM_RE = re.compile(
+    r"\b(?:luật|nghị\s+định|thông\s+tư|nghị\s+quyết|quyết\s+định|công\s+văn)"
+    r"(?:\s+[^\d.;,\n]{0,100}?)?(?:\s+số)?\s*\d{1,4}/(?:19|20)\d{2}(?:/[\w\-]+)?",
+    re.IGNORECASE,
+)
+_NAMED_LAW_TITLE_RE = re.compile(
+    r"\b(?:luật\s+(?:quản\s+lý\s+thuế|thuế\s+(?:tndn|thu\s+nhập\s+doanh\s+nghiệp))"
+    r"|(?:luật|nghị\s+định|thông\s+tư|nghị\s+quyết|quyết\s+định)\s+(?:này|trên|hiện\s+hành|mới|cũ))\b",
+    re.IGNORECASE,
+)
+_PERIOD_LABEL_RE = re.compile(
+    r"\b(?:"
+    r"giai\s+đoạn(?:\s+từ)?\s+(?:năm\s+)?(?:19|20)\d{2}\s*(?:-|–|đến|tới)\s*(?:năm\s+)?(?:19|20)\d{2}"
+    r"|từ\s+(?:năm\s+)?(?:19|20)\d{2}\s+(?:đến|tới)\s+(?:năm\s+)?(?:19|20)\d{2}"
+    r"|(?:giai\s+đoạn|năm|từ|đến|tới)\s+(?:năm\s+)?(?:19|20)\d{2}"
+    r")\b",
+    re.IGNORECASE,
+)
+_SUBSTANTIVE_OUTCOME_RE = re.compile(
+    r"\b(?:"
+    r"(?:không\s+)?được\s+(?:trừ|miễn|chuyển|gia\s+hạn|nộp\s+dần|xóa\s+nợ|khoanh\s+nợ|khấu\s+trừ|hoàn\s+thuế)"
+    r"|(?:không\s+)?phải\s+nộp"
+    r"|miễn\s+thuế"
+    r"|bị\s+(?:cưỡng\s+chế|xử\s+phạt)"
+    r"|chuyển\s+lỗ"
+    r"|bù\s+trừ"
+    r")\b",
+    re.IGNORECASE,
+)
+_CONCRETE_RULE_RATE_OR_DURATION_RE = re.compile(
+    r"\b\d+(?:[.,]\d+)?\s*(?:%|(?:ngày|tháng|năm)\b)",
+    re.IGNORECASE,
+)
+_REFERRAL_BOILERPLATE_TERMS = (
+    "thuế thu nhập doanh nghiệp",
+    "điều khoản chuyển tiếp",
+    "quy định chuyển tiếp",
+    "người nộp thuế",
+    "quyết toán thuế",
+    "giai đoạn mới",
+    "giai đoạn cũ",
+    "được thực hiện",
+    "theo quy định",
+    "chuyển tiếp",
+    "doanh nghiệp",
+    "trường hợp",
+    "được áp dụng",
+    "được xử lý",
+    "giải quyết",
+    "giai đoạn",
+    "tương ứng",
+    "pháp luật",
+    "nghị quyết",
+    "quyết định",
+    "nghị định",
+    "thuế tndn",
+    "hiện hành",
+    "thông tư",
+    "công văn",
+    "quy định",
+    "thực hiện",
+    "liên quan",
+    "trình tự",
+    "thủ tục",
+    "nêu trên",
+    "tuân thủ",
+    "đối với",
+    "nợ thuế",
+    "công ty",
+    "văn bản",
+    "căn cứ",
+    "áp dụng",
+    "vấn đề",
+    "xử lý",
+    "hồ sơ",
+    "hoặc",
+    "trong",
+    "thuế",
+    "được",
+    "theo",
+    "việc",
+    "trên",
+    "cùng",
+    "luật",
+    "tại",
+    "của",
+    "này",
+    "khi",
+    "các",
+    "mọi",
+    "cho",
+    "và",
+    "về",
+    "là",
+    "có",
+    "đó",
+)
+_REFERRAL_BOILERPLATE_RE = re.compile(
+    r"\b(?:"
+    + "|".join(re.escape(term).replace(r"\ ", r"\s+") for term in _REFERRAL_BOILERPLATE_TERMS)
+    + r")\b",
+    re.IGNORECASE,
+)
+
+
+def empty_citation_only_conclusion(conclusion_text: str) -> str | None:
+    """Return a retry note when the conclusion only lists legal citations without substantive rule content."""
+    if not conclusion_text or not conclusion_text.strip():
+        return None
+    body = CITATION_MARKER_RE.sub(" ", conclusion_text).strip()
+    if not _CITATION_REF_PRESENT_RE.search(body):
+        return None
+
+    stripped = _DOC_TITLE_NUM_RE.sub(" ", body)
+    stripped = _NAMED_LAW_TITLE_RE.sub(" ", stripped)
+    stripped = _DOC_NUMBER_SPAN_RE.sub(" ", stripped)
+    stripped = _STRUCTURAL_CLAUSE_REF_RE.sub(" ", stripped)
+    stripped = _PERIOD_LABEL_RE.sub(" ", stripped)
+
+    if _SUBSTANTIVE_OUTCOME_RE.search(stripped):
+        return None
+
+    rate_check_text = re.sub(
+        r"\b(?:19|20)\d{2}\b", " ", _DATE_SPAN_RE.sub(" ", stripped)
+    )
+    if _CONCRETE_RULE_RATE_OR_DURATION_RE.search(rate_check_text):
+        return None
+
+    remainder = _REFERRAL_BOILERPLATE_RE.sub(" ", stripped)
+    if len(_WORD_RE.findall(remainder)) >= 4:
+        return None
+
+    return (
+        "Kết luận trước chỉ nêu tên điều luật/văn bản mà không trích xuất nội dung quy định thực tế. "
+        "Hãy nêu rõ nội dung xử lý, tỷ lệ, mức tính, thời hạn hoặc điều kiện áp dụng cụ thể từ các đoạn căn cứ (kèm ký hiệu [n])."
+    )

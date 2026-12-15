@@ -90,6 +90,7 @@ function dashboardFrom(cases: ReviewCaseDto[], context: ExpertContext): Dashboar
       status: c.status,
       deadline,
       priority,
+      createdAt: c.createdAt,
       nextAction: { code: 'OPEN_CASE', label: 'Open case', actor: deadline.actor },
     }))
   const count = (status: WorkStatus) => items.filter((i) => i.status === status).length

@@ -257,7 +257,7 @@ public sealed class DocumentHandlerTests
     private static CreateInputSnapshot.CreateInputSnapshotHandler Snapshot(Store s) =>
         new(s, s, s, TimeProvider.System);
 
-    private sealed class PublishedTemplates(TemplateVersion? published) : ITemplateRepository
+    internal sealed class PublishedTemplates(TemplateVersion? published) : ITemplateRepository
     {
         public void Add(Template template) => throw new NotSupportedException();
 

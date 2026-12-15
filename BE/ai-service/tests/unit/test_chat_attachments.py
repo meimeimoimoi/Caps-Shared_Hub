@@ -22,15 +22,15 @@ if str(AI_SERVICE_ROOT) not in sys.path:
 
 from app.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
-from app.modules.rag.clarification import detect_missing_case_clarification  # noqa: E402
-from app.modules.rag.generator import GroundedGenerator  # noqa: E402
+from app.modules.rag.query.clarification import detect_missing_case_clarification  # noqa: E402
+from app.modules.rag.generation.generator import GroundedGenerator  # noqa: E402
 from app.modules.rag.guardrails.injection import echoes_injected_claim  # noqa: E402
 from app.modules.rag.guardrails.numbers import (  # noqa: E402
     backfill_sources_for_figures,
     find_ungrounded_numbers,
 )
-from app.modules.rag.prompts import build_grounded_answer_prompt  # noqa: E402
-from app.modules.rag.reranker import set_rerank_score  # noqa: E402
+from app.modules.rag.generation.prompts import build_grounded_answer_prompt  # noqa: E402
+from app.modules.rag.retrieval.reranker import set_rerank_score  # noqa: E402
 from app.schemas.chat_dto import ChatQueryRequest  # noqa: E402
 
 _WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -210,7 +210,7 @@ class ChatAttachmentSchemaAndGuardrailTests(unittest.TestCase):
                 ensure_ascii=False,
             )
         )
-        with patch("app.modules.rag.generator.llm_model") as mock_llm:
+        with patch("app.modules.rag.generation.generator.llm_model") as mock_llm:
             mock_llm.invoke.side_effect = [bad_reply, good_reply]
             res = GroundedGenerator.generate_answer(
                 "Hóa đơn đính kèm có được trừ khi tính thuế TNDN năm 2026 không?",
@@ -331,8 +331,8 @@ class ChatAttachmentEndpointTests(unittest.TestCase):
         hit = _cit_hit(1, "Chi phí có đủ hóa đơn chứng từ hợp pháp được trừ khi tính thuế TNDN.")
 
         with (
-            patch("app.modules.rag.router.llm_model") as mock_router_llm,
-            patch("app.modules.rag.generator.llm_model") as mock_gen_llm,
+            patch("app.modules.rag.query.router.llm_model") as mock_router_llm,
+            patch("app.modules.rag.generation.generator.llm_model") as mock_gen_llm,
             patch("app.api.routes.TemporalRetriever.retrieve_for_chat", return_value=[hit]) as mock_retrieve,
         ):
             mock_router_llm.invoke.return_value = scope_reply
@@ -396,7 +396,7 @@ class ChatAttachmentEndpointTests(unittest.TestCase):
                 unreadable_reason=None,
             )
 
-        import app.modules.rag.attachment_processor as attachment_processor
+        import app.modules.rag.query.attachment_processor as attachment_processor
 
         patches = [
             patch("app.core.document_extractor.extract_document_text", side_effect=_slow_extract),

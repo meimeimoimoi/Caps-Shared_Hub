@@ -12,8 +12,8 @@ if str(AI_SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_ROOT))
 
 from app.modules.drafting.drafter import DocumentDrafter  # noqa: E402
-from app.modules.rag.cap_calculator import compute_cap_excess_hint  # noqa: E402
-from app.modules.rag.generator import GroundedGenerator  # noqa: E402
+from app.modules.rag.calculation.cap_calculator import compute_cap_excess_hint  # noqa: E402
+from app.modules.rag.generation.generator import GroundedGenerator  # noqa: E402
 from app.modules.rag.guardrails import (  # noqa: E402
     affirms_unsupported_premise,
     backfill_sources_for_figures,
@@ -154,7 +154,7 @@ class RejectionLogFixTests(unittest.TestCase):
                 "thanh toán không dùng tiền mặt [1].",
             },
         ]
-        with patch("app.modules.rag.generator.llm_model") as mock_llm:
+        with patch("app.modules.rag.generation.generator.llm_model") as mock_llm:
             mock_llm.invoke.side_effect = [SimpleNamespace(content=json.dumps(r, ensure_ascii=False)) for r in replies]
             result = GroundedGenerator.generate_answer(question, [_full_hit(CASH)], "2026-01-01 đến 2026-12-31")
         self.assertEqual(mock_llm.invoke.call_count, 2)
@@ -289,7 +289,7 @@ class BareDenialRateTests(unittest.TestCase):
 
     def test_bare_denial_is_completed_end_to_end(self):
         reply = {"answerable": True, "used_sources": [1], "conclusion": "Sai [1]"}
-        with patch("app.modules.rag.generator.llm_model") as mock_llm:
+        with patch("app.modules.rag.generation.generator.llm_model") as mock_llm:
             mock_llm.invoke.side_effect = [SimpleNamespace(content=json.dumps(reply, ensure_ascii=False))]
             result = GroundedGenerator.generate_answer(
                 self.QUESTION, [_full_hit(self.CLAUSE, "67/2025/QH15")], "2026-01-01 đến 2026-12-31"

@@ -4,7 +4,7 @@ from collections.abc import Sequence
 import logging
 
 from app.core.legal_refs import extract_document_numbers
-from app.modules.rag.formatting import (
+from app.modules.rag.generation.formatting import (
     _ModelAnswer,
     _format_three_part_answer,
     _outcome,
@@ -15,7 +15,7 @@ from app.modules.rag.guardrails import (
     asks_for_evasion,
     shares_question_topic,
 )
-from app.modules.rag.reranker import (
+from app.modules.rag.retrieval.reranker import (
     _FORM_CODE_RE,
     _hit_matches_form_codes,
     _normalize_form_code,

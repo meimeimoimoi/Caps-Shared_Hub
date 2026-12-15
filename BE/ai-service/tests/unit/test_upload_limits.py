@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from app.api import body_limit
 from app.core import upload_limits
-from app.modules.rag import attachment_processor
+from app.modules.rag.query import attachment_processor
 
 
 class AttachmentPreflightTests(unittest.TestCase):

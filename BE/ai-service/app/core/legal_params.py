@@ -218,3 +218,228 @@ def parse_late_payment_daily_rate(law_text: str) -> float | None:
     m = _DAILY_RATE_RE.search(law_text or "")
     pct = _number(m.group(1)) if m else None
     return pct / 100 if pct is not None and 0 < pct < 1 else None
+
+
+# ---------------------------------------------------------------------------
+# Expense and depreciation caps (welfare, passenger car, per-unit expenses)
+# ---------------------------------------------------------------------------
+
+_VI_WORD_NUMBERS: dict[str, float] = {
+    "một": 1.0,
+    "hai": 2.0,
+    "ba": 3.0,
+    "bốn": 4.0,
+    "năm": 5.0,
+    "sáu": 6.0,
+    "bảy": 7.0,
+    "tám": 8.0,
+    "chín": 9.0,
+    "mười": 10.0,
+}
+
+_WELFARE_CAP_MONTHS_RE = re.compile(
+    r"(?:không\s+(?:vượt\s+)?quá|vượt\s+(?:quá|trên)|tối\s+đa)\s+"
+    r"(\d+(?:[.,]\d+)?|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)\s+tháng\s+lương",
+    re.IGNORECASE,
+)
+
+
+def parse_welfare_cap_months(law_text: str) -> float | None:
+    """Return the statutory welfare cap in months of average salary, or None when absent."""
+    text = law_text or ""
+    if "phúc lợi" not in text.lower():
+        return None
+    for clause in _CLAUSE_SPLIT_RE.split(text):
+        if "phúc lợi" not in clause.lower():
+            continue
+        match = _WELFARE_CAP_MONTHS_RE.search(clause)
+        if match is not None:
+            raw = match.group(1).lower()
+            value = _VI_WORD_NUMBERS[raw] if raw in _VI_WORD_NUMBERS else _number(raw)
+            if value is not None and value > 0:
+                return float(value)
+    match = _WELFARE_CAP_MONTHS_RE.search(text)
+    if match is None:
+        return None
+    raw = match.group(1).lower()
+    value = _VI_WORD_NUMBERS[raw] if raw in _VI_WORD_NUMBERS else _number(raw)
+    return float(value) if value is not None and value > 0 else None
+
+
+@dataclass(frozen=True)
+class CarDepreciationCap:
+    """Statutory original-cost cap for passenger-car depreciation."""
+
+    cap_vnd: float
+    max_seats: int | None = None
+
+
+_GROUPED_OR_DEC_NUM = r"(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)"
+_CAR_CAP_RE = re.compile(
+    rf"nguyên\s+giá\s+vượt\s+(?:trên\s+|quá\s+)?{_GROUPED_OR_DEC_NUM}\s*(tỷ|triệu)",
+    re.IGNORECASE,
+)
+_CAR_MAX_SEATS_RE = re.compile(r"từ\s+(\d+)\s+chỗ(?:\s+ngồi)?\s+trở\s+xuống", re.IGNORECASE)
+
+
+def parse_car_depreciation_cap(law_text: str) -> CarDepreciationCap | None:
+    """Parse passenger-car depreciation cap and optional seat threshold from retrieved law."""
+    text = law_text or ""
+    if "ô tô" not in text.lower():
+        return None
+    target_clause = ""
+    cap_match = None
+    for clause in _CLAUSE_SPLIT_RE.split(text):
+        if "ô tô" not in clause.lower():
+            continue
+        m = _CAR_CAP_RE.search(clause)
+        if m is not None:
+            target_clause = clause
+            cap_match = m
+            break
+    if cap_match is None:
+        cap_match = _CAR_CAP_RE.search(text)
+        target_clause = text
+    if cap_match is None:
+        return None
+    cap_vnd = _money(cap_match.group(1), cap_match.group(2))
+    if cap_vnd is None or cap_vnd <= 0:
+        return None
+    seats_match = _CAR_MAX_SEATS_RE.search(target_clause) or _CAR_MAX_SEATS_RE.search(text)
+    max_seats = int(seats_match.group(1)) if seats_match is not None else None
+    return CarDepreciationCap(cap_vnd=cap_vnd, max_seats=max_seats)
+
+
+def parse_car_depreciation_cap_vnd(law_text: str) -> float | None:
+    """Return the passenger-car original-cost cap in VND, or None when absent."""
+    parsed = parse_car_depreciation_cap(law_text)
+    return parsed.cap_vnd if parsed is not None else None
+
+
+@dataclass(frozen=True)
+class PerUnitExpenseCap:
+    """Statutory per-unit/per-period expense cap parsed from retrieved law."""
+
+    expense_type: str
+    cap_vnd: float
+    per_month: bool
+    per_person: bool
+    raw_clause: str
+
+
+_CAP_MARKERS = (
+    "vượt",
+    "tối đa",
+    "không quá",
+    "không vượt quá",
+    "không được trừ",
+    "không tính vào",
+)
+_CAP_MARKER_RE = re.compile(
+    r"(?:vượt(?:\s+(?:trên|quá|mức))?|tối\s+đa|không\s+(?:vượt\s+)?quá|không\s+được\s+trừ|không\s+tính\s+vào)",
+    re.IGNORECASE,
+)
+_PER_UNIT_QUALIFIERS = (
+    "/người",
+    "/tháng",
+    "/năm",
+    "mỗi người",
+    "1 người",
+    "01 người",
+    "một người",
+    "người lao động",
+    "nhân viên",
+)
+_PER_PERSON_RE = re.compile(
+    r"(?:/người|mỗi\s+người|\b(?:0?1|một)\s+người\b|người\s+lao\s+động|nhân\s+viên)",
+    re.IGNORECASE,
+)
+_COMMA_SUBCLAUSE_RE = re.compile(
+    r",\s+(?=(?:chi|khoản|phần|tối\s+đa|không\s+(?:vượt\s+)?quá|vượt|mức)\b)",
+    re.IGNORECASE,
+)
+_PER_UNIT_MONEY_RE = re.compile(
+    rf"{_GROUPED_OR_DEC_NUM}\s*(tỷ|triệu|nghìn|ngàn|đồng)",
+    re.IGNORECASE,
+)
+
+
+def _classify_per_unit_expense(low_clause: str) -> str:
+    if "trang phục" in low_clause:
+        return "uniform"
+    if any(k in low_clause for k in ("hưu trí", "bảo hiểm nhân thọ", "bảo hiểm hưu trí")):
+        return "voluntary_pension"
+    if "tài trợ" in low_clause:
+        return "sponsorship"
+    return "general"
+
+
+def _iter_per_unit_clauses(text: str) -> list[str]:
+    clauses: list[str] = []
+    for raw_clause in _CLAUSE_SPLIT_RE.split(text):
+        clause = " ".join(raw_clause.split())
+        if not clause:
+            continue
+        subclauses = [part.strip() for part in _COMMA_SUBCLAUSE_RE.split(clause) if part.strip()]
+        if len(subclauses) > 1 and sum(1 for sub in subclauses if _PER_UNIT_MONEY_RE.search(sub)) >= 2:
+            clauses.extend(subclauses)
+        else:
+            clauses.append(clause)
+    return clauses
+
+
+def parse_per_unit_expense_caps(law_text: str) -> list[PerUnitExpenseCap]:
+    """Extract per-unit or per-period statutory expense caps from retrieved law clauses."""
+    text = law_text or ""
+    if not text.strip():
+        return []
+    results: list[PerUnitExpenseCap] = []
+    seen: set[tuple[float, bool, bool, str]] = set()
+    for clause in _iter_per_unit_clauses(text):
+        low = clause.lower()
+        if "ô tô" in low and "nguyên giá" in low:
+            continue
+        if "tháng lương" in low:
+            continue
+        if not any(marker in low for marker in _CAP_MARKERS):
+            continue
+        if not any(qualifier in low for qualifier in _PER_UNIT_QUALIFIERS):
+            continue
+
+        money_match = None
+        marker_match = _CAP_MARKER_RE.search(clause)
+        if marker_match is not None:
+            money_match = _PER_UNIT_MONEY_RE.search(clause, pos=marker_match.end())
+        if money_match is None:
+            money_match = _PER_UNIT_MONEY_RE.search(clause)
+        if money_match is None:
+            continue
+
+        value = _number(money_match.group(1))
+        unit = money_match.group(2).lower()
+        cap_vnd = value * UNIT_SCALE_VND[unit] if value is not None else None
+        if cap_vnd is None or cap_vnd <= 0:
+            continue
+
+        per_month = (
+            "/tháng" in low
+            or "mỗi tháng" in low
+            or "hàng tháng" in low
+            or "hằng tháng" in low
+        )
+        per_person = _PER_PERSON_RE.search(low) is not None
+        expense_type = _classify_per_unit_expense(low)
+        key = (cap_vnd, per_month, per_person, expense_type)
+        if key in seen:
+            continue
+        seen.add(key)
+        results.append(
+            PerUnitExpenseCap(
+                expense_type=expense_type,
+                cap_vnd=cap_vnd,
+                per_month=per_month,
+                per_person=per_person,
+                raw_clause=clause,
+            )
+        )
+    return results

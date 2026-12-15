@@ -1,4 +1,5 @@
 using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Application.Abstractions.Documents;
 using Caps.Workflow.Application.Features.ReviewCases;
 using Caps.Workflow.Domain.Review;
 using Caps.Workflow.Domain.Workspace;
@@ -78,6 +79,8 @@ public sealed class CaseDetailsTests
         var draft = new DocumentVersion
         {
             Id = reviewCase.SourceVersionId,
+            VersionNo = 2,
+            TemplateVersionId = Guid.NewGuid(),
             Content = """{"tax_rate":"22%"}""",
         };
         var upload = new DocumentVersion
@@ -93,6 +96,46 @@ public sealed class CaseDetailsTests
         Assert.Equal("22%", forDraft.SourceContent!.Value.GetProperty("tax_rate").GetString());
         Assert.Null(forDraft.RevisedContent);
         Assert.Null(forUpload.SourceContent);
+        Assert.Equal("Phụ_lục_chuyển_lỗ_v2.docx", forDraft.SourceFileName);
+        Assert.Equal("a.pdf", forUpload.SourceFileName);
+        Assert.Equal("Thuế suất", forDraft.SourceFields!.Value[0].GetProperty("label").GetString());
+        Assert.Null(forUpload.SourceFields);
+    }
+
+    [Fact]
+    public async Task An_empty_draft_without_a_template_version_gets_its_documents_published_fields()
+    {
+        var reviewCase = InReview();
+        var template = Template.Create("03/TNDN", "Tax return", null, Now);
+        var published = TemplateVersion.SaveDraft(
+            template,
+            null,
+            """[{"id":"revenue","type":"money","label":"[01] Revenue"}]""",
+            Client,
+            Now,
+            2026
+        );
+        published.Publish(null);
+        var empty = new DocumentVersion
+        {
+            Id = reviewCase.SourceVersionId,
+            VersionNo = 1,
+            Content = """{"title":"03.","sections":[]}""",
+        };
+
+        var detail = await new GetReviewCaseHandler(
+            new FakeCases(reviewCase),
+            new FakeInfoRequests(null),
+            new FakeSources(empty),
+            new TitledDocuments("03.", template.Id),
+            new DocumentHandlerTests.PublishedTemplates(published)
+        ).HandleAsync(new(Client, reviewCase.Id), default);
+
+        Assert.Equal(
+            "[01] Revenue",
+            detail.SourceFields!.Value[0].GetProperty("label").GetString()
+        );
+        Assert.Equal(published.Id.ToString(), detail.SourceTemplateVersionId);
     }
 
     [Fact]
@@ -140,8 +183,46 @@ public sealed class CaseDetailsTests
         new GetReviewCaseHandler(
             new FakeCases(reviewCase),
             new FakeInfoRequests(null),
-            new FakeSources(source)
+            new FakeSources(source),
+            new TitledDocuments("Phụ lục chuyển lỗ")
         ).HandleAsync(new(Client, reviewCase.Id), default);
+
+    private sealed class TitledDocuments(string title, Guid? templateId = null)
+        : IDocumentRepository
+    {
+        public Task<Document?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
+            Task.FromResult<Document?>(
+                new Document
+                {
+                    Id = id,
+                    Title = title,
+                    TemplateId = templateId,
+                }
+            );
+
+        public Task<bool> OwnsVersionAsync(
+            Guid userId,
+            Guid documentId,
+            Guid versionId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
+        public Task<(IReadOnlyList<Document> Items, int TotalCount)> GetPageByUserIdAsync(
+            Guid userId,
+            string? status,
+            int page,
+            int pageSize,
+            CancellationToken ct = default
+        ) => throw new NotSupportedException();
+
+        public Task<string?> GetTemplateFieldSchemaAsync(
+            Guid templateVersionId,
+            CancellationToken ct = default
+        ) => Task.FromResult<string?>("""[{"id":"tax_rate","label":"Thuế suất"}]""");
+
+        public Task AddAsync(Document document, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+    }
 
     // Shared with AdminDisputeHandlerTests: only the reviewed document version is ever looked up
     internal sealed class FakeSources(DocumentVersion? source) : IReviewAttachmentRepository
@@ -175,6 +256,7 @@ public sealed class CaseDetailsTests
                 Offers.Sample(ExpertProfile, Expert),
                 "Check my CIT return",
                 null,
+                ReviewCase.ContractVersion,
                 Now.AddHours(-3)
             )
             .Case;

@@ -1,7 +1,7 @@
 import unittest
 from types import SimpleNamespace
 
-from app.modules.rag.cit_calculator import CitCalcHint
+from app.modules.rag.calculation.cit_calculator import CitCalcHint
 from app.modules.rag.guardrails import affirms_unsupported_premise, deny_contradicted_premise
 
 WELFARE = (

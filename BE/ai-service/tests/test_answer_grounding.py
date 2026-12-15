@@ -10,8 +10,8 @@ if str(AI_SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_ROOT))
 
 from app.core.legal_refs import extract_document_numbers  # noqa: E402
-from app.modules.rag.generator import GroundedGenerator  # noqa: E402
-from app.modules.rag.router import ScopeRouter  # noqa: E402
+from app.modules.rag.generation.generator import GroundedGenerator  # noqa: E402
+from app.modules.rag.query.router import ScopeRouter  # noqa: E402
 from app.schemas.answers import (  # noqa: E402
     INVESTMENT_INCENTIVE_OUT_OF_SCOPE_ANSWER,
     UNSUPPORTED_QUESTION_ANSWER,
@@ -62,7 +62,7 @@ def _answer(**overrides) -> dict:
 
 
 def _generate(*replies):
-    with patch("app.modules.rag.generator.llm_model") as mock_llm:
+    with patch("app.modules.rag.generation.generator.llm_model") as mock_llm:
         mock_llm.invoke.side_effect = [_reply(r) for r in replies]
         result = GroundedGenerator.generate_answer(QUESTION, _hits(), PERIOD)
     return result, mock_llm.invoke.call_count
@@ -183,7 +183,7 @@ class FabricatedLegalBasisTests(unittest.TestCase):
             used_sources=[1],
             conclusion="Mức tính tiền chậm nộp là 0,03%/ngày theo Luật 108/2025/QH15 [1].",
         )
-        with patch("app.modules.rag.generator.llm_model") as mock_llm:
+        with patch("app.modules.rag.generation.generator.llm_model") as mock_llm:
             mock_llm.invoke.side_effect = [_reply(wrong_attr), _reply(corrected)]
             result = GroundedGenerator.generate_answer(
                 "Tiền chậm nộp theo Nghị định 320/2025/NĐ-CP là bao nhiêu?",
@@ -212,7 +212,7 @@ class FabricatedLegalBasisTests(unittest.TestCase):
             used_sources=[1],
             conclusion="Không đúng về thời hạn 10 năm. Doanh nghiệp có doanh thu 40 tỷ đồng được áp dụng mức thuế suất 17% và luật không giới hạn thời hạn 10 năm [1].",
         )
-        with patch("app.modules.rag.generator.llm_model") as mock_llm:
+        with patch("app.modules.rag.generation.generator.llm_model") as mock_llm:
             mock_llm.invoke.side_effect = [_reply(hallucinated), _reply(corrected)]
             result = GroundedGenerator.generate_answer(
                 "Doanh thu 40 tỷ được áp dụng thuế suất 17% trong 10 năm đúng không?",
@@ -240,7 +240,7 @@ class FabricatedLegalBasisTests(unittest.TestCase):
             used_sources=[1],
             conclusion="Khoản chi bảo hiểm hưu trí tự nguyện được trừ tối đa 05 triệu đồng/tháng/người; phần chi vượt mức 05 triệu đồng/tháng/người không tính vào chi phí được trừ [1].",
         )
-        with patch("app.modules.rag.generator.llm_model") as mock_llm:
+        with patch("app.modules.rag.generation.generator.llm_model") as mock_llm:
             mock_llm.invoke.side_effect = [_reply(inverted), _reply(fixed)]
             result = GroundedGenerator.generate_answer(
                 "Bảo hiểm hưu trí tự nguyện được trừ tối đa bao nhiêu?",
@@ -282,7 +282,7 @@ class FabricatedLegalBasisTests(unittest.TestCase):
             used_sources=[1],
             conclusion="Với thu nhập tính thuế 280 triệu đồng và thuế suất 15%, số thuế TNDN phải nộp là 42 triệu đồng [1].",
         )
-        with patch("app.modules.rag.generator.llm_model") as mock_llm:
+        with patch("app.modules.rag.generation.generator.llm_model") as mock_llm:
             mock_llm.invoke.side_effect = [_reply(wrong_math), _reply(right_math)]
             result = GroundedGenerator.generate_answer(
                 "Doanh thu 2 tỷ, thu nhập tính thuế 280 triệu thì số thuế TNDN phải nộp là bao nhiêu?",
@@ -313,7 +313,7 @@ class FabricatedLegalBasisTests(unittest.TestCase):
             used_sources=[1],
             conclusion="Chỉ doanh nghiệp nhỏ và vừa thành lập mới từ hộ kinh doanh mới được miễn thuế TNDN trong 02 năm liên tục [1].",
         )
-        with patch("app.modules.rag.generator.llm_model") as mock_llm:
+        with patch("app.modules.rag.generation.generator.llm_model") as mock_llm:
             mock_llm.invoke.side_effect = [_reply(dropped), _reply(preserved)]
             result = GroundedGenerator.generate_answer(
                 "Doanh nghiệp nhỏ và vừa mới thành lập có được miễn thuế TNDN 2 năm không?",
@@ -349,7 +349,7 @@ class FabricatedLegalBasisTests(unittest.TestCase):
                 "Thuế suất phổ thông là 20%. Doanh nghiệp doanh thu không quá 03 tỷ áp dụng 15%; từ trên 03 tỷ đến 50 tỷ áp dụng 17%.",
             )
         ]
-        with patch("app.modules.rag.generator.llm_model") as mock_llm:
+        with patch("app.modules.rag.generation.generator.llm_model") as mock_llm:
             missing_rev = GroundedGenerator.generate_answer(
                 "Công ty tôi có thu nhập tính thuế 500 triệu thì số thuế TNDN phải nộp là bao nhiêu?",
                 bracket_hits,
@@ -379,7 +379,7 @@ class InvestmentIncentiveScopeTests(unittest.TestCase):
             "Dự án đầu tư mới tại địa bàn có điều kiện kinh tế xã hội đặc biệt khó khăn "
             "được ưu đãi thuế TNDN năm 2026 thế nào?"
         )
-        with patch("app.modules.rag.router.llm_model") as mock_llm:
+        with patch("app.modules.rag.query.router.llm_model") as mock_llm:
             result = ScopeRouter.analyze(question, "2026")
         mock_llm.invoke.assert_not_called()
         self.assertFalse(result.is_cit)
@@ -390,7 +390,7 @@ class InvestmentIncentiveScopeTests(unittest.TestCase):
             content='{"is_cit":true,"period_start":"2026-01-01","period_end":"2026-12-31",'
             '"needs_clarification":false,"clarification_msg":null}'
         )
-        with patch("app.modules.rag.router.llm_model") as mock_llm:
+        with patch("app.modules.rag.query.router.llm_model") as mock_llm:
             mock_llm.invoke.return_value = llm_reply
             result = ScopeRouter.analyze(
                 "Doanh nghiệp được giảm 30% thuế TNDN theo Nghị quyết 43 năm 2026 thế nào?", "2026"

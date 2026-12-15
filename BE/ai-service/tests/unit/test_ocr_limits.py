@@ -138,7 +138,7 @@ def test_chat_rejects_partial_pdf_before_generation():
     import base64
     from types import SimpleNamespace
     from fastapi import HTTPException
-    from app.modules.rag import attachment_processor as processor
+    from app.modules.rag.query import attachment_processor as processor
     item = SimpleNamespace(content_base64=base64.b64encode(b"fixture").decode(), file_name="fixture.pdf")
     partial = de.ExtractedDocumentText(ok=True, kind="pdf", text="partial", truncated=True)
     with patch.object(processor, "extract_document_text", return_value=partial), pytest.raises(HTTPException) as error:

@@ -16,7 +16,7 @@ if str(AI_SERVICE_ROOT) not in sys.path:
 
 from app.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
-from app.modules.rag.query_rewriter import QueryRewriter  # noqa: E402
+from app.modules.rag.query.query_rewriter import QueryRewriter  # noqa: E402
 from app.schemas.chat_dto import ChatHistoryTurn, ChatQueryRequest  # noqa: E402
 
 
@@ -89,7 +89,7 @@ class QueryRewriterTests(unittest.TestCase):
         ]
 
     def test_fast_path_skips_llm_when_history_is_empty(self):
-        with patch("app.modules.rag.query_rewriter.extractor_llm_model") as mock_llm:
+        with patch("app.modules.rag.query.query_rewriter.extractor_llm_model") as mock_llm:
             res_none = QueryRewriter.rewrite("Chi phí này tính thế nào?", None, "2025")
             res_empty = QueryRewriter.rewrite("Chi phí này tính thế nào?", [], None)
 
@@ -102,7 +102,7 @@ class QueryRewriterTests(unittest.TestCase):
 
     def test_fast_path_skips_llm_for_clarification_flow(self):
         question = "Chi phí tiếp khách có được trừ thuế TNDN?\nClarification: 2025"
-        with patch("app.modules.rag.query_rewriter.extractor_llm_model") as mock_llm:
+        with patch("app.modules.rag.query.query_rewriter.extractor_llm_model") as mock_llm:
             res = QueryRewriter.rewrite(question, self.history, None)
 
         mock_llm.invoke.assert_not_called()
@@ -120,7 +120,7 @@ class QueryRewriterTests(unittest.TestCase):
         ]
         for question in standalone_questions:
             with self.subTest(question=question), patch(
-                "app.modules.rag.query_rewriter.extractor_llm_model"
+                "app.modules.rag.query.query_rewriter.extractor_llm_model"
             ) as mock_llm:
                 res = QueryRewriter.rewrite(question, self.history, None)
                 mock_llm.invoke.assert_not_called()
@@ -135,7 +135,7 @@ class QueryRewriterTests(unittest.TestCase):
         ]
         for question in questions:
             with self.subTest(question=question), patch(
-                "app.modules.rag.query_rewriter.extractor_llm_model"
+                "app.modules.rag.query.query_rewriter.extractor_llm_model"
             ) as mock_llm:
                 mock_llm.invoke.return_value = SimpleNamespace(
                     content=(
@@ -150,7 +150,7 @@ class QueryRewriterTests(unittest.TestCase):
 
     def test_context_dependent_followup_rewrites_and_inherits_last_history_period(self):
         rewritten = "Mức khống chế chi phí tiếp khách khi tính thuế TNDN là bao nhiêu?"
-        with patch("app.modules.rag.query_rewriter.extractor_llm_model") as mock_llm:
+        with patch("app.modules.rag.query.query_rewriter.extractor_llm_model") as mock_llm:
             mock_llm.invoke.return_value = SimpleNamespace(
                 content=(
                     f"<think>internal reasoning</think>\n```json\n"
@@ -165,7 +165,7 @@ class QueryRewriterTests(unittest.TestCase):
         self.assertTrue(res.was_rewritten)
 
     def test_bare_year_followup_uses_rewritten_period_instead_of_old_history_period(self):
-        with patch("app.modules.rag.query_rewriter.extractor_llm_model") as mock_llm:
+        with patch("app.modules.rag.query.query_rewriter.extractor_llm_model") as mock_llm:
             mock_llm.invoke.return_value = SimpleNamespace(
                 content=(
                     '{"is_follow_up": true, '
@@ -179,7 +179,7 @@ class QueryRewriterTests(unittest.TestCase):
 
     def test_subperiod_inside_user_tax_period_preserves_user_tax_period(self):
         rewritten = "Tạm nộp thuế TNDN quý 1/2026 cho khoản thu nhập này hạn cuối ngày nào?"
-        with patch("app.modules.rag.query_rewriter.extractor_llm_model") as mock_llm:
+        with patch("app.modules.rag.query.query_rewriter.extractor_llm_model") as mock_llm:
             mock_llm.invoke.return_value = SimpleNamespace(
                 content=f'{{"is_follow_up": true, "standalone_question": "{rewritten}"}}'
             )
@@ -194,7 +194,7 @@ class QueryRewriterTests(unittest.TestCase):
         self.assertTrue(res.was_rewritten)
 
     def test_topic_shift_returns_original_question_and_clears_or_preserves_period(self):
-        with patch("app.modules.rag.query_rewriter.extractor_llm_model") as mock_llm:
+        with patch("app.modules.rag.query.query_rewriter.extractor_llm_model") as mock_llm:
             mock_llm.invoke.return_value = SimpleNamespace(
                 content=(
                     '{"is_follow_up": false, '
@@ -213,7 +213,7 @@ class QueryRewriterTests(unittest.TestCase):
         self.assertFalse(res_with_period.was_rewritten)
 
     def test_explicit_new_year_in_followup_overrides_user_tax_period_and_respects_guardrails(self):
-        with patch("app.modules.rag.query_rewriter.extractor_llm_model") as mock_llm:
+        with patch("app.modules.rag.query.query_rewriter.extractor_llm_model") as mock_llm:
             mock_llm.invoke.return_value = SimpleNamespace(
                 content=(
                     '{"is_follow_up": true, '
@@ -228,7 +228,7 @@ class QueryRewriterTests(unittest.TestCase):
         self.assertEqual(res_override.effective_tax_period, "2026-01-01..2026-12-31")
 
         # Legal citation 320/2025/NĐ-CP and historical loss year 2024 must not override user_tax_period="2026".
-        with patch("app.modules.rag.query_rewriter.extractor_llm_model") as mock_llm:
+        with patch("app.modules.rag.query.query_rewriter.extractor_llm_model") as mock_llm:
             mock_llm.invoke.return_value = SimpleNamespace(
                 content=(
                     '{"is_follow_up": true, '
@@ -244,7 +244,7 @@ class QueryRewriterTests(unittest.TestCase):
 
     def test_leaked_history_year_mismatching_user_tax_period_falls_back_safely(self):
         question = "Còn khoản chi này thì sao?"
-        with patch("app.modules.rag.query_rewriter.extractor_llm_model") as mock_llm:
+        with patch("app.modules.rag.query.query_rewriter.extractor_llm_model") as mock_llm:
             mock_llm.invoke.return_value = SimpleNamespace(
                 content=(
                     '{"is_follow_up": true, '
@@ -267,7 +267,7 @@ class QueryRewriterTests(unittest.TestCase):
         ]
         for bad in bad_outputs:
             with self.subTest(bad=bad.content), patch(
-                "app.modules.rag.query_rewriter.extractor_llm_model"
+                "app.modules.rag.query.query_rewriter.extractor_llm_model"
             ) as mock_llm:
                 mock_llm.invoke.return_value = bad
                 res = QueryRewriter.rewrite(question, self.history, "2025")
@@ -275,14 +275,14 @@ class QueryRewriterTests(unittest.TestCase):
                 self.assertEqual(res.effective_tax_period, "2025")
                 self.assertFalse(res.was_rewritten)
 
-        with patch("app.modules.rag.query_rewriter.extractor_llm_model") as mock_llm:
+        with patch("app.modules.rag.query.query_rewriter.extractor_llm_model") as mock_llm:
             mock_llm.invoke.side_effect = RuntimeError("ollama down")
             res_err = QueryRewriter.rewrite(question, self.history, "2025")
             self.assertEqual(res_err.effective_question, question)
             self.assertEqual(res_err.effective_tax_period, "2025")
             self.assertFalse(res_err.was_rewritten)
 
-        with patch("app.modules.rag.query_rewriter.extractor_llm_model") as mock_llm:
+        with patch("app.modules.rag.query.query_rewriter.extractor_llm_model") as mock_llm:
             res_deadline = QueryRewriter.rewrite(
                 question,
                 self.history,

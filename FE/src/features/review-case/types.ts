@@ -1,3 +1,4 @@
+import type { SchemaField } from '@/features/drafting/types'
 import type { CASE_STATUS } from '@/lib/constants'
 import type { SettlementRule } from './settlement'
 
@@ -150,7 +151,13 @@ export interface ReviewCase {
     amounts?: SettlementAmounts
   }
   rating?: { stars: number; comment: string; at: string }
-  timeline: { at: string; actor: Actor; event: TimelineEvent }[]
+  timeline: {
+    at: string
+    actor: Actor
+    event: TimelineEvent
+    /** On the booking entry: the service contract version agreed to */
+    contractVersion?: string
+  }[]
   updatedAt?: string
 }
 
@@ -231,6 +238,10 @@ export interface ReviewCaseDto {
   sourceContent: Record<string, unknown> | null
   /** Name of the file the client uploaded for review; null for a draft written in the app */
   sourceFileName?: string | null
+  /** The draft's template fields (detail only; null for an upload or a draft without a template version) */
+  sourceFields?: DraftField[] | null
+  /** The template version those fields come from, whose Word layout the expert types into */
+  sourceTemplateVersionId?: string | null
   /** The expert's edited copy of that draft, once delivered. */
   revisedContent: Record<string, unknown> | null
   declineReason: string | null
@@ -264,6 +275,8 @@ export interface ReviewCaseDto {
   expertTerms?: ExpertTerms | null
   updatedAt: string
   createdAt: string
+  /** Service contract version the client agreed to when booking; null for cases booked before it was recorded */
+  agreedContractVersion?: string | null
 }
 
 export type TimelineEvent =
@@ -319,3 +332,6 @@ export interface ExtensionDto {
   decision: 'EXTENSION_ACCEPTED' | 'EXTENSION_DECLINED' | null
   decidedAt: string | null
 }
+
+/** One field of a draft's template (the template's raw schema), as the expert edits it */
+export type DraftField = SchemaField

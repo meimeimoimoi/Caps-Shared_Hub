@@ -32,6 +32,8 @@ import { CLOSED_STATUSES, fundsOf, useCaseFormat } from '../ui'
 import { CaseAside } from './CaseAside'
 import { CaseAttachments } from './CaseAttachments'
 import { RevisedContentView } from './RevisedContentView'
+import { fieldText } from './fieldText'
+import { TemplateLayout } from '@/features/drafting/components/TemplateLayout'
 import { FloatingCaseChat } from './CaseChat'
 import {
   AcceptDialog,
@@ -503,6 +505,30 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
               revised={dto.revisedContent}
             />
           )}
+          {/* The whole sample with the expert's values, not only the fields they changed */}
+          {dto.sourceFields && dto.sourceTemplateVersionId && dto.sourceContent && (
+            <TemplateLayout
+              template={{
+                id: dto.sourceTemplateVersionId,
+                templateId: '',
+                version: 0,
+                title: '',
+                description: '',
+                category: '',
+                status: 'ACTIVE',
+                updatedAt: '',
+                fields: dto.sourceFields,
+                hasFile: true,
+              }}
+              input={Object.fromEntries(
+                Object.entries({ ...dto.sourceContent, ...dto.revisedContent }).map(
+                  ([k, v]) => [k, fieldText(v)]
+                )
+              )}
+              scroll={false}
+              disabled
+            />
+          )}
 
 
           {CHAT_STATUSES.includes(c.status) && (
@@ -526,8 +552,12 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
                 UPLOAD_STATUSES.includes(c.status) && c.status !== 'DISPUTED'
               }
               requesterUserId={dto.requesterUserId}
+              // A draft written in the app comes back filled into its Word template
               sourceFileName={
-                dto.sourceContent ? null : (dto.sourceFileName ?? undefined)
+                dto.sourceFileName ??
+                (dto.sourceContent
+                  ? `${t('live.files.sourceName')}.docx`
+                  : undefined)
               }
             />
           </div>

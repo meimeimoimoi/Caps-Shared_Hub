@@ -19,7 +19,7 @@ def _file_parser_boundary_for_unit_tests(monkeypatch, request):
         return
     from app.core.document_extractor import extract_document_text as raw_extract
     from app.modules.cv_screening.extractor import CvExtractor
-    from app.modules.rag import attachment_processor
+    from app.modules.rag.query import attachment_processor
     from app.modules.cv_screening import extractor
 
     def cv_extract(data, **kwargs):
@@ -32,3 +32,9 @@ def _file_parser_boundary_for_unit_tests(monkeypatch, request):
 
     monkeypatch.setattr(extractor, "extract_document_text", cv_extract)
     monkeypatch.setattr(attachment_processor, "extract_document_text", chat_extract)
+
+
+@pytest.fixture(autouse=True)
+def _disable_live_calc_tool_calling_in_unit_tests(monkeypatch):
+    """Keep existing unit tests deterministic without live Ollama tool-calling unless explicitly enabled."""
+    monkeypatch.setattr(settings, "CALC_TOOL_CALLING_ENABLED", False)

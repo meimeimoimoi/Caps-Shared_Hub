@@ -3,14 +3,15 @@ import re
 from app.core.ai_response import parse_ai_response
 from app.core.models import llm_model
 from app.core.text_utils import strip_vietnamese_accents
-from app.modules.rag.period_parser import (
+from app.modules.rag.query.period_parser import (
     extract_clarification_suffix,
     extract_unique_period_from_question,
     format_period_label,
+    is_multi_year_period,
     is_subperiod_of,
     parse_tax_period,
 )
-from app.modules.rag.prompts import build_scope_prompt
+from app.modules.rag.generation.prompts import build_scope_prompt
 from app.schemas.ai_results import ScopeAnalysis
 from app.schemas.answers import INVESTMENT_INCENTIVE_OUT_OF_SCOPE_ANSWER
 
@@ -214,7 +215,14 @@ class ScopeRouter:
                 )
         else:
             resolved_period = explicit_period
-            if resolved_period is None and (
+            if (
+                resolved_period is None
+                and question_period is not None
+                and is_multi_year_period(*question_period)
+            ):
+                # Keep explicit multi-year spans even if the scope LLM collapsed them to a single end year.
+                resolved_period = question_period
+            elif resolved_period is None and (
                 analysis.needs_clarification
                 or analysis.period_start is None
                 or analysis.period_end is None

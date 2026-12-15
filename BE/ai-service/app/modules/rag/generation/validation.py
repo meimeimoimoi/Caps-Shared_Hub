@@ -16,6 +16,7 @@ from app.modules.rag.guardrails import (
     deny_contradicted_premise,
     drops_critical_condition,
     echoes_injected_claim,
+    empty_citation_only_conclusion,
     figures_in_text,
     find_ungrounded_numbers,
     has_reversed_cap_polarity,
@@ -24,6 +25,7 @@ from app.modules.rag.guardrails import (
     mismatched_reduction_eligibility,
     missing_verified_tax_note,
     reversed_conclusion_polarity,
+    unrequested_tax_reduction,
 )
 
 
@@ -234,6 +236,14 @@ def validate_and_backfill_attempt(
             mismatched_reduction_eligibility(
                 question, conclusion_text, retrieved_chunks
             ),
+        ),
+        (
+            "unrequested_tax_reduction",
+            unrequested_tax_reduction(question, conclusion_text, used_chunks),
+        ),
+        (
+            "empty_citation_only_conclusion",
+            empty_citation_only_conclusion(conclusion_text),
         ),
         (
             "drops_critical_condition",
