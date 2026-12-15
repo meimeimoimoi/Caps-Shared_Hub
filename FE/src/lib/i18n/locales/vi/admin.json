@@ -53,6 +53,7 @@
     "bankAccounts": "Xác minh tài khoản",
     "refundAccounts": "Tài khoản hoàn tiền",
     "pricing": "Khung giá dịch vụ",
+    "reviewChecklists": "Danh mục hồ sơ",
     "system": "Hệ thống",
     "accounts": "Tài khoản",
     "settings": "Cấu hình",
@@ -1474,6 +1475,64 @@
     "seeEarlier": "Xem hồ sơ đang ở các bước trước",
     "ui": {
       "search": "Tìm theo tên hoặc email người đăng ký"
+    }
+  },
+  "reviewChecklists": {
+    "title": "Danh mục hồ sơ",
+    "help": "Các tài liệu khách cần nộp khi đặt chuyên gia kiểm tra, theo loại tài liệu và năm thuế. Mỗi lần sửa được lưu thành bản nháp; khách chỉ thấy bản đã công bố. Bản đã công bố không sửa được: sửa tiếp sẽ tạo phiên bản mới.",
+    "documentType": "Mẫu văn bản",
+    "search": "Tìm theo tên mẫu văn bản",
+    "state": "Tình trạng",
+    "count": "Số giấy tờ",
+    "updated": "Cập nhật lúc",
+    "none": "Chưa có danh mục",
+    "noMatch": "Không có mẫu văn bản nào khớp",
+    "back": "Danh mục hồ sơ",
+    "year": "Năm thuế {{year}}",
+    "noTemplates": "Chưa có mẫu văn bản nào đang dùng. Công bố một mẫu trước, rồi tạo danh mục cho mẫu đó.",
+    "taxYear": "Năm thuế",
+    "version": "Phiên bản",
+    "versionNo": "Phiên bản {{version}}",
+    "status": {
+      "DRAFT": "Bản nháp",
+      "PUBLISHED": "Đang công bố",
+      "DEPRECATED": "Ngừng dùng"
+    },
+    "level": {
+      "REQUIRED": "Bắt buộc",
+      "REQUIRED_IF_APPLICABLE": "Nếu có"
+    },
+    "updatedAt": "Sửa lúc {{at}}",
+    "publishedAt": "Công bố lúc {{at}}",
+    "empty": "Chưa có danh mục cho năm thuế {{year}}",
+    "addItem": "Thêm tài liệu",
+    "editItem": "Sửa tài liệu",
+    "editNamed": "Sửa {{name}}",
+    "remove": "Bỏ tài liệu",
+    "removeNamed": "Bỏ {{name}}",
+    "removeBody": "Tài liệu này sẽ không còn trong bản nháp. Các phiên bản trước giữ nguyên.",
+    "saveItem": "Lưu thay đổi",
+    "saved": "Đã lưu vào bản nháp.",
+    "draftOnly": "Bản nháp đã lưu. Khách chưa thấy danh mục này.",
+    "draftOver": "Bản nháp đã lưu. Khách vẫn đang dùng phiên bản {{version}}.",
+    "publish": "Công bố",
+    "publishTitle": "Công bố phiên bản {{version}}?",
+    "publishBody": "Khách sẽ dùng danh mục này khi đặt dịch vụ. Phiên bản đang công bố (nếu có) sẽ ngừng dùng, và bản đã công bố không sửa được.",
+    "published": "Đã công bố danh mục.",
+    "needRequired": "Cần ít nhất một tài liệu mức Bắt buộc trước khi công bố.",
+    "form": {
+      "name": "Tên tài liệu",
+      "level": "Mức yêu cầu",
+      "purpose": "Chuyên gia dùng để kiểm tra gì",
+      "basis": "Căn cứ",
+      "source": "Khách lấy ở đâu",
+      "required": "Không được để trống."
+    },
+    "errors": {
+      "CHECKLIST_INVALID": "Danh mục chưa hợp lệ. Kiểm tra lại các tài liệu rồi lưu.",
+      "CHECKLIST_NOT_FOUND": "Không tìm thấy danh mục này.",
+      "CHECKLIST_NO_DRAFT": "Bản nháp này đã được công bố trước đó.",
+      "failed": "Chưa lưu được thay đổi. Vui lòng thử lại."
     }
   },
   "platformFees": {

@@ -1,5 +1,6 @@
 import { api, apiClient } from '@/lib/api-client'
 import type { Topup } from '@/features/credits/types'
+import type { BookingAnswer } from '@/features/review-checklists/dossier'
 import type {
   AttachmentDto,
   ClientTerms,
@@ -34,6 +35,10 @@ export interface NewReviewCase {
   expectedFee?: number | null
   /** The contract version the client ticked to agree to; stored on the case as evidence */
   contractVersion: string
+  /** Required once a checklist is published for the document's tax year */
+  documentType?: string
+  checklistId?: string
+  answers?: BookingAnswer[]
 }
 
 export const listReviewCases = (signal?: AbortSignal) =>
@@ -181,17 +186,22 @@ export const downloadDocumentVersion = (documentId: string, versionId: string) =
       timeout: 60_000,
     })
 
-/** Uploads the client's own file as a new document so it can be sent for expert review. */
+/**
+ * Uploads the client's own file as a new document so it can be sent for expert review. A supporting file goes
+ * along with a booking instead: Excel is allowed and it stays out of the document list.
+ */
 export function uploadDocument(
   file: File,
   title: string,
   periodStart: string,
-  periodEnd: string
+  periodEnd: string,
+  supporting = false
 ) {
   const form = new FormData()
   form.append('title', title)
   form.append('periodStart', periodStart)
   form.append('periodEnd', periodEnd)
+  form.append('supporting', String(supporting))
   form.append('file', file)
   return unwrap(
     api.post<Envelope<UploadedDocument>>('/api/v1/documents/upload', form, {
