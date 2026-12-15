@@ -307,6 +307,7 @@ export function AdminLayout({
     '/admin/experts',
     '/admin/disputes',
     '/admin/expert-reports',
+    '/admin/chat-reports',
     '/admin/escrow',
     '/admin/bank-accounts',
     '/admin/refund-accounts',
