@@ -107,6 +107,38 @@
       "CONFIGURE_TAX_PROFILE": "Cài đặt hồ sơ thuế mặc định"
     }
   },
+  "report": {
+    "open": "Báo cáo câu trả lời sai",
+    "openCitation": "Báo cáo căn cứ [{{index}}] sai",
+    "reported": "Đã báo cáo câu trả lời này",
+    "title": "Báo cáo câu trả lời sai",
+    "help": "Quản trị viên sẽ kiểm tra lại câu trả lời. Bạn chỉ cần chọn lý do; nếu bôi đen đoạn sai trước khi bấm báo cáo, đoạn đó được điền sẵn.",
+    "reason": "Lý do",
+    "reasonPlaceholder": "Chọn lý do",
+    "reasonRequired": "Hãy chọn một lý do.",
+    "reasons": {
+      "OUTDATED_LAW": "Văn bản đã hết hiệu lực hoặc bị sửa đổi",
+      "CITATION_MISMATCH": "Nội dung trích dẫn không khớp với câu trả lời",
+      "NO_BASIS": "Không có căn cứ hoặc thiếu trích dẫn",
+      "WRONG_FIGURE": "Sai số tiền, thời hạn hoặc mức phạt",
+      "OFF_TOPIC": "Không trả lời đúng câu hỏi",
+      "CONTRADICTION": "Mâu thuẫn với câu trả lời trước hoặc nguồn khác",
+      "OTHER": "Khác"
+    },
+    "note": "Mô tả vấn đề",
+    "noteRequired": "Hãy mô tả vấn đề khi chọn “Khác”.",
+    "citation": "Căn cứ bị sai",
+    "citationNone": "Không chỉ rõ căn cứ",
+    "quoted": "Đoạn bị sai",
+    "quotedPlaceholder": "Dán hoặc bôi đen đoạn sai trong câu trả lời",
+    "source": "Căn cứ đúng (nếu bạn biết)",
+    "sourcePlaceholder": "Ví dụ: Điều 9 Thông tư 78/2021/TT-BTC hoặc đường dẫn văn bản",
+    "privacy": "Báo cáo sẽ gửi kèm đoạn hội thoại liên quan cho quản trị viên.",
+    "submit": "Gửi báo cáo",
+    "sent": "Đã gửi báo cáo. Cảm ơn bạn đã góp ý.",
+    "alreadySent": "Bạn đã báo cáo câu trả lời này trước đó.",
+    "failed": "Không gửi được báo cáo. Vui lòng thử lại."
+  },
   "composer": {
     "label": "Câu hỏi về Thuế TNDN",
     "placeholder": "Ví dụ: Chi phí khấu hao ô tô 4 chỗ được trừ tối đa bao nhiêu?",
