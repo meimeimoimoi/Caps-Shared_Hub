@@ -132,7 +132,8 @@ DETAIL_SELECTORS = {
     "active_pane": "div.ant-tabs-tabpane-active",
 
     # Danh sách file trong tab "Tải về"
-    "download_tab_button": "div.ant-tabs-tabpane-active button.ant-btn",
+    # (icon-only: the "Nội dung" pane also has text buttons linking amended clauses)
+    "download_tab_button": "div.ant-tabs-tabpane-active button.ant-btn-icon-only",
 
     # Nút báo "văn bản không tồn tại"
     "not_found": "text=Văn bản không tồn tại",

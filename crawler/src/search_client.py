@@ -464,14 +464,17 @@ async def _list_detail_files(page: Page) -> List[dict]:
         if not await dl_tab.count():
             logger.info("  [TAI] Trang chi tiet khong co tab 'Tai ve'.")
             return []
-        await dl_tab.evaluate("e => e.click()")
-        # Detail pages no longer wait for network idle, so the file list may still be loading
-        try:
-            await page.locator(f"{config.DETAIL_SELECTORS['active_pane']} button").first.wait_for(
-                state="attached", timeout=config.DOWNLOAD_LIST_TIMEOUT_MS
-            )
-        except PlaywrightTimeoutError:
-            pass  # no attachments
+        # The first click is sometimes ignored while the page hydrates, leaving the "Nội dung" pane
+        # active (its buttons are clause links, not files): wait for an icon-only download button
+        for _ in range(2):
+            await dl_tab.evaluate("e => e.click()")
+            try:
+                await page.locator(config.DETAIL_SELECTORS["download_tab_button"]).first.wait_for(
+                    state="attached", timeout=config.DOWNLOAD_LIST_TIMEOUT_MS
+                )
+                break
+            except PlaywrightTimeoutError:
+                pass  # click ignored, or no attachments
         await page.wait_for_timeout(1_500)
 
         return await page.evaluate(
@@ -479,7 +482,7 @@ async def _list_detail_files(page: Page) -> List[dict]:
             () => {
               const pane = document.querySelector('.ant-tabs-tabpane-active');
               if (!pane) return [];
-              const btns = Array.from(pane.querySelectorAll('button'));
+              const btns = Array.from(pane.querySelectorAll('button.ant-btn-icon-only'));
               return btns.map((b, i) => {
                 const card = b.closest('div');
                 const info = (card ? card.innerText : '') || '';
@@ -523,8 +526,7 @@ async def _download_files_from_detail(
         logger.info(f"  [TAI] Bo qua (--skip-download): trang co {len(files)} file.")
         return saved
 
-    pane = page.locator(config.DETAIL_SELECTORS["active_pane"]).first
-    buttons = pane.locator("button")
+    buttons = page.locator(config.DETAIL_SELECTORS["download_tab_button"])
     n_btn = min(await buttons.count(), len(files))
     logger.info(f"  [TAI] Tab 'Tai ve' co {n_btn} file.")
 

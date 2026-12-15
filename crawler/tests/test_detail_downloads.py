@@ -30,15 +30,6 @@ class _Buttons:
         pass
 
 
-class _Pane:
-    def __init__(self, n):
-        self.first = self
-        self.n = n
-
-    def locator(self, selector):
-        return _Buttons(self.n)
-
-
 class _NoDownloadPage:
     """Every click times out without a download event."""
 
@@ -47,7 +38,7 @@ class _NoDownloadPage:
         self.clicks = 0
 
     def locator(self, selector):
-        return _Pane(self.n)
+        return _Buttons(self.n)
 
     @asynccontextmanager
     async def expect_download(self, timeout):
