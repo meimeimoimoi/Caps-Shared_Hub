@@ -79,7 +79,7 @@ class _Listener:
             self.detail_payloads.append("{}")
 
 
-def _visit(monkeypatch, listener):
+def _visit(monkeypatch, listener, empty_page=None):
     async def fake_goto(page, url, settle=True):
         listener.loads += 1
 
@@ -97,7 +97,7 @@ def _visit(monkeypatch, listener):
 
     monkeypatch.setattr(search_client, "_goto", fake_goto)
     monkeypatch.setattr(search_client, "_polite_delay", _noop)
-    monkeypatch.setattr(search_client, "_is_empty_detail_page", no_empty_page)
+    monkeypatch.setattr(search_client, "_is_empty_detail_page", empty_page or no_empty_page)
     monkeypatch.setattr(search_client, "_read_title_from_dom", _noop)
     monkeypatch.setattr(search_client, "_read_full_text", full_text)
     monkeypatch.setattr(search_client, "_download_files_from_detail", no_files)
@@ -231,3 +231,15 @@ def test_click_download_never_clicks_twice_once_the_request_is_sent(monkeypatch)
     with pytest.raises(search_client.PlaywrightTimeoutError):
         asyncio.run(search_client._click_download(page, _Button(page), "f.pdf"))
     assert page.clicks == 1
+
+
+def test_reloads_once_when_detail_page_has_no_tabs(monkeypatch):
+    listener = _Listener()
+    empty_checks = iter([True, False])
+
+    async def empty_then_ok(page):
+        return next(empty_checks)
+
+    item = _visit(monkeypatch, listener, empty_page=empty_then_ok)
+    assert listener.loads == 2
+    assert item.download_error is None and item.full_text == "text"

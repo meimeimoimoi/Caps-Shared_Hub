@@ -670,8 +670,20 @@ async def _visit_detail_page(
     item.visited_url = page.url
     logger.info(f"  [VAO TRANG OK] page.url = {item.visited_url}")
 
-    if await _is_empty_detail_page(page):
-        # Reloading right away serves the same empty page, so do not wait for text or files
+    empty = await _is_empty_detail_page(page)
+    if empty:
+        # Under load vbpl serves tab-less pages that load fine a few seconds later (an immediate
+        # reload gets the same empty page): retry once after the polite delay
+        logger.warning("  [TRANG TRONG] Trang khong co tab nao: nghi roi tai lai 1 lan.")
+        await _polite_delay()
+        n_before = len(listener.detail_payloads)
+        error = await _goto(page, item.requested_url, settle=False)
+        if error:
+            item.download_error = error
+            return item
+        item.visited_url = page.url
+        empty = await _is_empty_detail_page(page)
+    if empty:
         logger.warning("  [TRANG TRONG] vbpl tra trang khong co tab nao: bo qua toan van va file.")
         item.download_error = "trang chi tiet trong"
         return await _attach_luoc_do(page, item)
