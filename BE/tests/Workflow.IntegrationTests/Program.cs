@@ -2,6 +2,7 @@ using Caps.Common.Persistence;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.Features.Checklists;
 using Caps.Workflow.Domain.Review;
+using Caps.Workflow.Domain.Workspace;
 using Caps.Workflow.Infrastructure.Jobs;
 using Caps.Workflow.Infrastructure.Persistence;
 using Caps.Workflow.Infrastructure.Persistence.Repositories;
@@ -148,17 +149,13 @@ await using (var scope = services.CreateAsyncScope())
     {
         new ChecklistItem("LEDGER", "Sổ cái", ChecklistLevel.Required, "Compare", "Proposal"),
     };
+    // A checklist belongs to a template, and this database outlives one run
+    var template = Template.Create($"T{Guid.NewGuid():N}"[..16], "Tax return", null, now);
+    db.Add(template);
     ReviewChecklist? previous = null;
     for (var i = 0; i < 3; i++)
     {
-        var next = ReviewChecklist.SaveDraft(
-            previous,
-            ReviewDocumentType.CitFinalization,
-            2026,
-            rows,
-            client,
-            now
-        );
+        var next = ReviewChecklist.SaveDraft(previous, template.Code, 2026, rows, client, now);
         db.Add(next);
         await db.SaveChangesAsync();
         next.Publish(previous, client, now);
@@ -188,6 +185,7 @@ await using (var scope = services.CreateAsyncScope())
     var otherDb = otherScope.ServiceProvider.GetRequiredService<WorkflowDbContext>();
     var saving = new SaveReviewChecklistDraftHandler(
         new ReviewChecklistRepository(otherDb),
+        new TemplateRepository(otherDb),
         new EfUnitOfWork<WorkflowDbContext>(otherDb),
         TimeProvider.System
     ).HandleAsync(

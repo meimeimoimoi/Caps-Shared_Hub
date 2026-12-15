@@ -488,6 +488,13 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
             e.Property(x => x.ReminderSentAt).HasColumnName("reminder_sent_at");
             e.Property(x => x.InfoRequestCount).HasColumnName("info_request_count");
             e.Property(x => x.ProblemDescription).HasColumnName("problem_description").IsRequired();
+            e.Property(x => x.Dossier)
+                .HasColumnName("dossier")
+                .HasColumnType("jsonb")
+                .HasConversion(
+                    x => JsonSerializer.Serialize(x, JsonSerializerOptions.Web),
+                    x => JsonSerializer.Deserialize<ReviewDossier>(x, JsonSerializerOptions.Web)!
+                );
             e.Property(x => x.AgreedContractVersion)
                 .HasColumnName("agreed_contract_version")
                 .HasMaxLength(16);

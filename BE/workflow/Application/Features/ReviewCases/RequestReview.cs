@@ -2,8 +2,10 @@ using Caps.Common.Application;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.Abstractions.Documents;
 using Caps.Workflow.Application.DTOs.Responses;
+using Caps.Workflow.Application.Features.Attachments;
 using Caps.Workflow.Domain;
 using Caps.Workflow.Domain.Review;
+using Caps.Workflow.Domain.Workspace;
 
 namespace Caps.Workflow.Application.Features.ReviewCases;
 
@@ -18,8 +20,16 @@ public sealed record RequestReviewCommand(
     string? ProblemDescription,
     string? ExpectedOutcome,
     string? ContractVersion,
-    long? ExpectedFee = null
+    long? ExpectedFee = null,
+    string? DocumentType = null,
+    Guid? ChecklistId = null,
+    IReadOnlyList<BookingAnswer>? Answers = null
 );
+
+/// <summary>The client's answer to one checklist row.</summary>
+/// <param name="Status">A <see cref="DossierStatus"/> value.</param>
+/// <param name="FileVersionIds">Version ids returned by the upload of the supporting files.</param>
+public sealed record BookingAnswer(string Code, string Status, Guid[]? FileVersionIds = null);
 
 /// <summary>
 /// Opens the case awaiting payment with the price, fee and turnaround read from the expert service,
@@ -31,6 +41,8 @@ public sealed class RequestReviewHandler(
     IExpertOfferings offerings,
     IReviewCaseRepository cases,
     IReviewCaseLookup openCases,
+    IReviewChecklistRepository checklists,
+    ITemplateRepository templates,
     IUnitOfWork unitOfWork,
     TimeProvider clock
 ) : ICommandHandler<RequestReviewCommand, ReviewCaseResponse>
@@ -52,10 +64,16 @@ public sealed class RequestReviewHandler(
         {
             throw WorkflowErrors.DocumentNotFound();
         }
+        // A supporting file is not a document to review
+        var document = await documents.GetByIdAsync(command.DocumentId, ct);
+        if (document is null or { Source: Document.SupportingFile })
+        {
+            throw WorkflowErrors.DocumentNotFound();
+        }
         // An empty draft without a template leaves an expert nothing to check; with one, the expert fills its form
         if (
             (await sources.FindSourceAsync(command.SourceVersionId, ct))?.IsEmptyDraft() == true
-            && (await documents.GetByIdAsync(command.DocumentId, ct))?.TemplateId is null
+            && document.TemplateId is null
         )
         {
             throw WorkflowErrors.DraftEmpty();
@@ -78,6 +96,8 @@ public sealed class RequestReviewHandler(
         {
             throw WorkflowErrors.PriceChanged(seen, offer.Fee);
         }
+        var now = clock.GetUtcNow();
+        var dossier = await BuildDossierAsync(command, document, now, ct);
         var (reviewCase, opened) = ReviewCase.Request(
             command.UserId,
             command.UserEmail,
@@ -87,7 +107,8 @@ public sealed class RequestReviewHandler(
             command.ProblemDescription,
             command.ExpectedOutcome,
             command.ContractVersion,
-            clock.GetUtcNow()
+            now,
+            dossier
         );
         cases.Add(reviewCase);
         cases.AddHistory(opened);
@@ -102,5 +123,85 @@ public sealed class RequestReviewHandler(
             throw WorkflowErrors.CaseAlreadyOpen();
         }
         return ReviewCaseResponse.From(reviewCase, command.UserId);
+    }
+
+    /// <summary>Null when the chosen document type has no published checklist for the tax year: nothing more is asked.</summary>
+    private async Task<ReviewDossier?> BuildDossierAsync(
+        RequestReviewCommand command,
+        Document document,
+        DateTimeOffset now,
+        CancellationToken ct
+    )
+    {
+        var published = (await checklists.ListAsync(publishedOnly: true, ct))
+            .Where(x => x.TaxYear == document.PeriodEnd.Year)
+            .ToArray();
+        if (published.Length == 0)
+        {
+            return null;
+        }
+        var checklist = published.FirstOrDefault(x => x.DocumentType == command.DocumentType);
+        if (checklist is null)
+        {
+            var chosen =
+                await templates.FindByCodeAsync(command.DocumentType ?? "", ct)
+                ?? throw WorkflowErrors.DossierInvalid("unknown document type");
+            // A draft knows its template, so picking another type cannot skip that template's checklist.
+            // An uploaded file does not: there the expert sees what it is and asks for what is missing
+            if (
+                document.TemplateId is { } madeFrom
+                && madeFrom != chosen.Id
+                && await templates.FindWithVersionsAsync(madeFrom, ct) is { } own
+                && published.Any(x => x.DocumentType == own.Code)
+            )
+            {
+                throw WorkflowErrors.DossierInvalid("the document was made from another template");
+            }
+            return null;
+        }
+        if (command.ChecklistId != checklist.Id)
+        {
+            throw WorkflowErrors.ChecklistChanged();
+        }
+
+        var answers = new List<DossierAnswer>();
+        foreach (var answer in command.Answers ?? [])
+        {
+            var files = new List<DossierFile>();
+            foreach (var versionId in answer.FileVersionIds ?? [])
+            {
+                files.Add(await LockFileAsync(command.UserId, versionId, now, ct));
+            }
+            answers.Add(new(answer.Code, answer.Status, files));
+        }
+        return ReviewDossier.Build(checklist, answers);
+    }
+
+    // ponytail: two queries per file, at most 30 files; load them in one query if booking gets slow
+    private async Task<DossierFile> LockFileAsync(
+        Guid userId,
+        Guid versionId,
+        DateTimeOffset now,
+        CancellationToken ct
+    )
+    {
+        var version = await sources.FindSourceAsync(versionId, ct);
+        var file = version is null ? null : await documents.GetByIdAsync(version.DocumentId, ct);
+        if (
+            version is null
+            || file is not { Source: Document.SupportingFile }
+            || file.OwnerUserId != userId
+        )
+        {
+            throw WorkflowErrors.DocumentNotFound();
+        }
+        file.LockForBooking(now);
+        // Name and hash come from the stored version, never from the client
+        return new(
+            file.Id,
+            version.Id,
+            OpenSourceFileHandler.FileNameOf(version.Content) ?? file.Title,
+            version.ContentHash
+        );
     }
 }

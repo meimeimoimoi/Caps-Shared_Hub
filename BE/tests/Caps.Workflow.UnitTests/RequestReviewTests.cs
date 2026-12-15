@@ -110,6 +110,82 @@ public sealed class RequestReviewTests
     }
 
     [Fact]
+    public async Task The_booking_keeps_the_supporting_files_and_locks_them()
+    {
+        var (cases, checklist, file) = (new FakeCases(), Checklist(), SupportingFile(Client));
+
+        await Handler(cases, new FakeUnitOfWork(), checklist: checklist, file: file)
+            .HandleAsync(WithFile(checklist, file), default);
+
+        var kept = Assert.Single(Assert.Single(cases.Added).Dossier!.Rows);
+        var version = file.Versions.Single();
+        Assert.Equal(
+            new DossierFile(file.Id, version.Id, "ledger.pdf", version.ContentHash),
+            Assert.Single(kept.Files)
+        );
+        Assert.Equal(Document.InReview, file.Status);
+    }
+
+    [Theory]
+    [InlineData("no type", "DOSSIER_INVALID")]
+    [InlineData("old checklist", "CHECKLIST_CHANGED")]
+    [InlineData("no answers", "DOSSIER_INVALID")]
+    [InlineData("other owner", "DOCUMENT_NOT_FOUND")]
+    [InlineData("other type", "DOSSIER_INVALID")]
+    public async Task A_wrong_set_of_supporting_files_is_not_booked(string problem, string code)
+    {
+        var cases = new FakeCases();
+        var checklist = Checklist();
+        var file = SupportingFile(problem == "other owner" ? Expert : Client);
+        var command = WithFile(checklist, file);
+        command = problem switch
+        {
+            "no type" => command with { DocumentType = null },
+            "old checklist" => command with { ChecklistId = Guid.NewGuid() },
+            "no answers" => command with { Answers = null },
+            "other type" => command with { DocumentType = "OTHER" },
+            _ => command,
+        };
+
+        var e = await Assert.ThrowsAsync<AppException>(() =>
+            Handler(cases, new FakeUnitOfWork(), checklist: checklist, file: file)
+                .HandleAsync(command, default)
+        );
+
+        Assert.Equal(code, e.Code);
+        Assert.Empty(cases.Added);
+    }
+
+    [Theory]
+    [InlineData("upload", null)]
+    [InlineData("its own draft", null)]
+    [InlineData("a draft of the listed template", "DOSSIER_INVALID")]
+    public async Task A_type_without_a_checklist_asks_for_the_document_only(
+        string source,
+        string? code
+    )
+    {
+        var cases = new FakeCases();
+        Guid? madeFrom = source switch
+        {
+            "upload" => null,
+            "its own draft" => Unlisted.Id,
+            _ => Listed.Id,
+        };
+
+        var e = await Record.ExceptionAsync(() =>
+            Handler(cases, new FakeUnitOfWork(), templateId: madeFrom, checklist: Checklist())
+                .HandleAsync(Command() with { DocumentType = Unlisted.Code }, default)
+        );
+
+        Assert.Equal(code, (e as AppException)?.Code);
+        if (code is null)
+        {
+            Assert.Null(Assert.Single(cases.Added).Dossier);
+        }
+    }
+
+    [Fact]
     public void Only_running_cases_block_a_new_booking()
     {
         Assert.Contains(ReviewCaseStatus.AwaitingPayment, ReviewCase.OpenStatuses);
@@ -132,19 +208,70 @@ public sealed class RequestReviewTests
             ReviewCase.ContractVersion
         );
 
+    private static RequestReviewCommand WithFile(ReviewChecklist checklist, Document file) =>
+        Command() with
+        {
+            DocumentType = checklist.DocumentType,
+            ChecklistId = checklist.Id,
+            Answers = [new("LEDGER", DossierStatus.Attached, [file.Versions.Single().Id])],
+        };
+
+    private static readonly Template Listed = Template.Create(
+        "03/TNDN",
+        "CIT return",
+        null,
+        DateTimeOffset.UnixEpoch
+    );
+    private static readonly Template Unlisted = Template.Create(
+        "LETTER",
+        "Letter",
+        null,
+        DateTimeOffset.UnixEpoch
+    );
+
+    private static ReviewChecklist Checklist()
+    {
+        var checklist = ReviewChecklist.SaveDraft(
+            null,
+            "03/TNDN",
+            2026,
+            [new("LEDGER", "Ledger", ChecklistLevel.Required, "purpose", "basis")],
+            Expert,
+            DateTimeOffset.UnixEpoch
+        );
+        checklist.Publish(null, Expert, DateTimeOffset.UnixEpoch);
+        return checklist;
+    }
+
+    private static Document SupportingFile(Guid owner) =>
+        Document.Upload(
+            owner,
+            "Ledger",
+            new(2026, 1, 1),
+            new(2026, 12, 31),
+            "ledger.pdf",
+            [.. "%PDF-1.7 test"u8],
+            DateTimeOffset.UnixEpoch,
+            supporting: true
+        );
+
     private static RequestReviewHandler Handler(
         FakeCases cases,
         FakeUnitOfWork unitOfWork,
         bool documentHasOpenCase = false,
         DocumentVersion? source = null,
-        Guid? templateId = null
+        Guid? templateId = null,
+        ReviewChecklist? checklist = null,
+        Document? file = null
     ) =>
         new(
-            new FakeDocuments(templateId),
-            new CaseDetailsTests.FakeSources(source),
+            new FakeDocuments(templateId, file),
+            new CaseDetailsTests.FakeSources(source ?? file?.Versions.Single()),
             new FakeOfferings(),
             cases,
             new FakeOpenCases(documentHasOpenCase),
+            new FakeChecklists(checklist),
+            new AdminTemplateQueryTests.FakeTemplates(Listed, Unlisted),
             unitOfWork,
             TimeProvider.System
         );
@@ -166,7 +293,32 @@ public sealed class RequestReviewTests
         ) => throw new NotSupportedException();
     }
 
-    private sealed class FakeDocuments(Guid? templateId) : IDocumentRepository
+    internal sealed class FakeChecklists(ReviewChecklist? published) : IReviewChecklistRepository
+    {
+        public Task<IReadOnlyList<ReviewChecklist>> ListAsync(
+            bool publishedOnly,
+            CancellationToken ct
+        ) => Task.FromResult<IReadOnlyList<ReviewChecklist>>(published is null ? [] : [published]);
+
+        public Task<ReviewChecklist?> FindForUpdateAsync(Guid id, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<ReviewChecklist?> FindLatestForUpdateAsync(
+            string? documentType,
+            int taxYear,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
+        public Task<ReviewChecklist?> FindPublishedAsync(
+            string documentType,
+            int taxYear,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
+        public void Add(ReviewChecklist checklist) => throw new NotSupportedException();
+    }
+
+    private sealed class FakeDocuments(Guid? templateId, Document? file) : IDocumentRepository
     {
         public Task<bool> OwnsVersionAsync(
             Guid userId,
@@ -176,7 +328,16 @@ public sealed class RequestReviewTests
         ) => Task.FromResult(true);
 
         public Task<Document?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
-            Task.FromResult<Document?>(new Document { Id = id, TemplateId = templateId });
+            Task.FromResult<Document?>(
+                id == file?.Id
+                    ? file
+                    : new Document
+                    {
+                        Id = id,
+                        TemplateId = templateId,
+                        PeriodEnd = new(2026, 12, 31),
+                    }
+            );
 
         public Task<(IReadOnlyList<Document> Items, int TotalCount)> GetPageByUserIdAsync(
             Guid userId,

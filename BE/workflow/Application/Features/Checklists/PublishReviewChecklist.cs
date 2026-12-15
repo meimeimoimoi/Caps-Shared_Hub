@@ -11,6 +11,7 @@ public sealed record PublishReviewChecklistCommand(Guid UserId, Guid ChecklistId
 /// <summary>Publishes the draft and retires the version clients filled in before.</summary>
 public sealed class PublishReviewChecklistHandler(
     IReviewChecklistRepository checklists,
+    ITemplateRepository templates,
     IUnitOfWork unitOfWork,
     TimeProvider clock
 ) : ICommandHandler<PublishReviewChecklistCommand, ReviewChecklistResponse>
@@ -29,6 +30,7 @@ public sealed class PublishReviewChecklistHandler(
         draft.Publish(current, command.UserId, clock.GetUtcNow());
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return ReviewChecklistResponse.From(draft);
+        var template = await templates.FindByCodeAsync(draft.DocumentType, ct);
+        return ReviewChecklistResponse.From(draft, template?.Name);
     }
 }

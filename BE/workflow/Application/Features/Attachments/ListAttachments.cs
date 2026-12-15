@@ -2,13 +2,14 @@ using Caps.Common.Application;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Domain;
+using Caps.Workflow.Domain.Review;
 
 namespace Caps.Workflow.Application.Features.Attachments;
 
 /// <summary>The case's files, for a party or (UserId null) a system admin handling a dispute.</summary>
 public sealed record ListAttachmentsQuery(Guid? UserId, Guid ReviewCaseId);
 
-/// <summary>Returns the files oldest first; to anyone but the parties or an admin the case does not exist.</summary>
+/// <summary>Returns the booking's papers, then the added files oldest first; to anyone but the parties or an admin the case does not exist.</summary>
 public sealed class ListAttachmentsHandler(
     IReviewCaseRepository cases,
     IReviewAttachmentRepository attachments
@@ -27,6 +28,36 @@ public sealed class ListAttachmentsHandler(
             reviewCase.EnsureVisibleTo(userId);
         }
         var files = await attachments.ListAsync(reviewCase.Id, ct);
-        return files.Select(AttachmentResponse.From).ToArray();
+        return [.. await ListPapersAsync(reviewCase, ct), .. files.Select(AttachmentResponse.From)];
+    }
+
+    // ponytail: one query per file, at most 30 files; load them in one query if the list gets slow
+    private async Task<List<AttachmentResponse>> ListPapersAsync(
+        ReviewCase reviewCase,
+        CancellationToken ct
+    )
+    {
+        var papers = new List<AttachmentResponse>();
+        foreach (var row in reviewCase.Dossier?.Rows ?? [])
+        {
+            foreach (var file in row.Files)
+            {
+                if (await attachments.FindSourceAsync(file.VersionId, ct) is not { } version)
+                    continue;
+                var (contentType, sizeBytes) = OpenSourceFileHandler.TypeAndSizeOf(version.Content);
+                papers.Add(
+                    new(
+                        file.VersionId.ToString(),
+                        file.FileName,
+                        contentType,
+                        sizeBytes,
+                        reviewCase.RequesterUserId.ToString(),
+                        reviewCase.CreatedAt,
+                        row.Name
+                    )
+                );
+            }
+        }
+        return papers;
     }
 }

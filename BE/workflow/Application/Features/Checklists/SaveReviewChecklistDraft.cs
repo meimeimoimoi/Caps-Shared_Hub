@@ -1,6 +1,7 @@
 using Caps.Common.Application;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.DTOs.Responses;
+using Caps.Workflow.Domain;
 using Caps.Workflow.Domain.Review;
 
 namespace Caps.Workflow.Application.Features.Checklists;
@@ -16,6 +17,7 @@ public sealed record SaveReviewChecklistDraftCommand(
 /// <summary>Saves the rows into the open draft, or starts the next version.</summary>
 public sealed class SaveReviewChecklistDraftHandler(
     IReviewChecklistRepository checklists,
+    ITemplateRepository templates,
     IUnitOfWork unitOfWork,
     TimeProvider clock
 ) : ICommandHandler<SaveReviewChecklistDraftCommand, ReviewChecklistResponse>
@@ -25,6 +27,9 @@ public sealed class SaveReviewChecklistDraftHandler(
         CancellationToken ct
     )
     {
+        var template =
+            await templates.FindByCodeAsync(command.DocumentType ?? "", ct)
+            ?? throw WorkflowErrors.ChecklistInvalid("unknown document template");
         // The row lock keeps a version published meanwhile unchanged: this save then starts the next one.
         // ponytail: two admins editing one draft overwrite each other, add a row version if that happens
         await using var tx = await unitOfWork.BeginTransactionAsync(ct);
@@ -45,6 +50,6 @@ public sealed class SaveReviewChecklistDraftHandler(
             checklists.Add(draft);
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return ReviewChecklistResponse.From(draft);
+        return ReviewChecklistResponse.From(draft, template.Name);
     }
 }

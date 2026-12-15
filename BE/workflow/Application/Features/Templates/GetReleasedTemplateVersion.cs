@@ -26,6 +26,9 @@ public sealed class GetReleasedTemplateVersionHandler(ITemplateRepository templa
         var version =
             await templates.FindReleasedVersionAsync(query.VersionId, ct)
             ?? throw WorkflowErrors.TemplateNotFound();
-        return new(TemplateSummaryResponse.From(version), TemplateSchemaResponse.From(version));
+        return new(
+            TemplateSummaryResponse.From(version.Template, version),
+            TemplateSchemaResponse.From(version)
+        );
     }
 }

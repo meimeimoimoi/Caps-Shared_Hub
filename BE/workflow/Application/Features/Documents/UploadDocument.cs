@@ -16,7 +16,8 @@ public static class UploadDocument
         DateOnly PeriodStart,
         DateOnly PeriodEnd,
         string? FileName,
-        byte[] Content
+        byte[] Content,
+        bool Supporting = false
     );
 
     /// <summary>Stores the file, then saves the document; a failed save removes the stored bytes.</summary>
@@ -39,7 +40,8 @@ public static class UploadDocument
                 command.PeriodEnd,
                 command.FileName,
                 command.Content,
-                clock.GetUtcNow()
+                clock.GetUtcNow(),
+                command.Supporting
             );
             var version = document.Versions.Single();
             var contentType = System

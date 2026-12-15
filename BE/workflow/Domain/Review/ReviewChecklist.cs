@@ -4,28 +4,16 @@ using Caps.Workflow.Domain.Workspace;
 
 namespace Caps.Workflow.Domain.Review;
 
-/// <summary>The document types a client can book a review for.</summary>
-public static class ReviewDocumentType
-{
-    public const string CitFinalization = "CIT_FINALIZATION";
-    public const string ExplanationLetter = "EXPLANATION_LETTER";
-
-    public static readonly string[] All = [CitFinalization, ExplanationLetter];
-}
-
 /// <summary>How strongly a checklist row is asked for.</summary>
 public static class ChecklistLevel
 {
     /// <summary>The client must attach a file.</summary>
     public const string Required = "REQUIRED";
 
-    /// <summary>The client attaches a file or declares that it does not apply to the business.</summary>
+    /// <summary>The client attaches a file only when there is one.</summary>
     public const string RequiredIfApplicable = "REQUIRED_IF_APPLICABLE";
 
-    /// <summary>The client may leave it out, at the risk of a CANNOT_VERIFY result.</summary>
-    public const string Recommended = "RECOMMENDED";
-
-    public static readonly string[] All = [Required, RequiredIfApplicable, Recommended];
+    public static readonly string[] All = [Required, RequiredIfApplicable];
 }
 
 /// <summary>One document the client is asked for.</summary>
@@ -56,9 +44,14 @@ public sealed partial class ReviewChecklist
     /// <summary>Matches the number of files a dossier can hold.</summary>
     public const int MaxItems = 30;
 
+    /// <summary>ponytail: the column's width; widen it once a template code is longer than this.</summary>
+    public const int MaxDocumentTypeLength = 32;
+
     private ReviewChecklist() { }
 
     public Guid Id { get; } = UuidV7.NewGuid();
+
+    /// <summary>The <see cref="Template.Code"/> of the document template this list belongs to.</summary>
     public string DocumentType { get; private set; } = default!;
     public int TaxYear { get; private set; }
     public int VersionNo { get; private set; }
@@ -83,8 +76,12 @@ public sealed partial class ReviewChecklist
         DateTimeOffset now
     )
     {
-        if (!ReviewDocumentType.All.Contains(documentType))
-            throw WorkflowErrors.ChecklistInvalid("unknown document type");
+        if (string.IsNullOrWhiteSpace(documentType) || documentType.Length > MaxDocumentTypeLength)
+        {
+            throw WorkflowErrors.ChecklistInvalid(
+                $"the template code must have 1 to {MaxDocumentTypeLength} characters"
+            );
+        }
         if (taxYear is < MinTaxYear or > MaxTaxYear)
             throw WorkflowErrors.ChecklistInvalid($"tax year must be {MinTaxYear}-{MaxTaxYear}");
         var rows = ValidItems(items);
@@ -93,7 +90,7 @@ public sealed partial class ReviewChecklist
             ? latest
             : new ReviewChecklist
             {
-                DocumentType = documentType!,
+                DocumentType = documentType,
                 TaxYear = taxYear,
                 VersionNo = (latest?.VersionNo ?? 0) + 1,
             };

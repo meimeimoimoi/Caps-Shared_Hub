@@ -307,6 +307,10 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("document_id");
 
+                    b.Property<string>("Dossier")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("dossier");
+
                     b.Property<string>("ExpectedOutcome")
                         .HasColumnType("text")
                         .HasColumnName("expected_outcome");

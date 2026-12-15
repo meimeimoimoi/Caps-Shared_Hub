@@ -25,6 +25,15 @@ public sealed class OpenAttachmentHandler(
         {
             reviewCase.EnsureFilesOpenableBy(userId, clock.GetUtcNow());
         }
+        // A paper sent with the booking is listed by its version id
+        if (
+            reviewCase.Dossier?.Rows.Any(r => r.Files.Any(f => f.VersionId == query.AttachmentId))
+            == true
+        )
+        {
+            var version = await attachments.FindSourceAsync(query.AttachmentId, ct);
+            return await OpenSourceFileHandler.OpenUploadAsync(storage, version, ct);
+        }
         var attachment =
             await attachments.FindAsync(reviewCase.Id, query.AttachmentId, ct)
             ?? throw WorkflowErrors.AttachmentNotFound();

@@ -1,3 +1,5 @@
+using Caps.Common.Domain;
+using Caps.Workflow.Application.Features.Checklists;
 using Caps.Workflow.Domain.Review;
 using Caps.Workflow.Domain.Workspace;
 
@@ -12,14 +14,7 @@ public sealed class ReviewChecklistTests
         new(code, "Ledger", level, "Compare with the return", "Team proposal");
 
     private static ReviewChecklist Save(ReviewChecklist? latest, params ChecklistItem[] items) =>
-        ReviewChecklist.SaveDraft(
-            latest,
-            ReviewDocumentType.CitFinalization,
-            2026,
-            items,
-            Admin,
-            Now
-        );
+        ReviewChecklist.SaveDraft(latest, "03/TNDN", 2026, items, Admin, Now);
 
     [Fact]
     public void Saving_again_overwrites_the_draft_until_it_is_published()
@@ -49,9 +44,9 @@ public sealed class ReviewChecklistTests
     }
 
     [Theory]
-    [InlineData("VAT_RETURN", 2026)]
+    [InlineData("A_TEMPLATE_CODE_LONGER_THAN_32_CHARS", 2026)]
     [InlineData(null, 2026)]
-    [InlineData(ReviewDocumentType.CitFinalization, 2024)]
+    [InlineData("03/TNDN", 2024)]
     public void The_type_and_tax_year_must_be_supported(string? type, int year) =>
         Assert.Equal(
             "CHECKLIST_INVALID",
@@ -59,6 +54,32 @@ public sealed class ReviewChecklistTests
                 ReviewChecklist.SaveDraft(null, type, year, [Row("LEDGER")], Admin, Now)
             )
         );
+
+    [Fact]
+    public async Task A_checklist_belongs_to_an_existing_template_and_carries_its_name()
+    {
+        var templates = new AdminTemplateQueryTests.FakeTemplates(
+            Template.Create("03/TNDN", "CIT return", null, Now)
+        );
+
+        // Refused before anything is read or locked, so the other ports are never used
+        var save = new SaveReviewChecklistDraftHandler(
+            null!,
+            templates,
+            null!,
+            TimeProvider.System
+        );
+        var e = await Assert.ThrowsAsync<AppException>(() =>
+            save.HandleAsync(new(Admin, "NO_SUCH_TEMPLATE", 2026, [Row("LEDGER")]), default)
+        );
+        Assert.Equal("CHECKLIST_INVALID", e.Code);
+
+        var list = await new ListReviewChecklistsHandler(
+            new RequestReviewTests.FakeChecklists(Save(null, Row("LEDGER"))),
+            templates
+        ).HandleAsync(new(PublishedOnly: false), default);
+        Assert.Equal("CIT return", Assert.Single(list).DocumentName);
+    }
 
     public static TheoryData<ChecklistItem[]> BadRows() =>
         [

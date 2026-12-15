@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Security.Cryptography;
 using Caps.Common.Application;
 using Caps.Workflow.Application.Abstractions;
@@ -51,6 +52,43 @@ public sealed class DocumentUploadTests
             "WORKFLOW_DOCUMENT_INVALID_PERIOD",
             Errors.CodeOf(() => Document.Upload(Owner, "Q1", Mar31, Jan1, "a.pdf", Pdf, Now))
         );
+    }
+
+    [Fact]
+    public void Excel_is_accepted_only_as_a_supporting_file()
+    {
+        var excel = Zip("xl/workbook.xml");
+        var document = Document.Upload(Owner, "L", Jan1, Mar31, "a.xlsx", excel, Now, true);
+
+        Assert.Equal("SUPPORTING_FILE", document.Source);
+        Assert.Equal("EXTERNAL_FILE", document.Versions.Single().VersionType);
+        Assert.Equal("ATTACHMENT_TYPE_INVALID", Errors.CodeOf(() => Upload(excel, "a.xlsx")));
+        Assert.Equal(
+            "ATTACHMENT_TYPE_INVALID",
+            Errors.CodeOf(() =>
+                Document.Upload(
+                    Owner,
+                    "L",
+                    Jan1,
+                    Mar31,
+                    "a.xlsm",
+                    Zip("xl/workbook.xml", "xl/vbaProject.bin"),
+                    Now,
+                    true
+                )
+            )
+        );
+    }
+
+    private static byte[] Zip(params string[] entries)
+    {
+        using var stream = new MemoryStream();
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
+        {
+            foreach (var entry in entries)
+                zip.CreateEntry(entry);
+        }
+        return stream.ToArray();
     }
 
     [Fact]

@@ -26,7 +26,7 @@ public sealed class AdminTemplateQueryTests
     [Fact]
     public async Task The_list_shows_the_open_draft_and_the_version_users_see()
     {
-        var handler = new ListAdminTemplatesHandler(new OneTemplate(PublishedWithDraft()));
+        var handler = new ListAdminTemplatesHandler(new FakeTemplates(PublishedWithDraft()));
 
         var item = Assert.Single(await handler.HandleAsync(new(), CancellationToken.None));
 
@@ -37,10 +37,26 @@ public sealed class AdminTemplateQueryTests
     }
 
     [Fact]
+    public async Task A_suspended_template_is_still_a_document_type_but_an_unpublished_one_is_not()
+    {
+        var suspended = PublishedWithDraft();
+        suspended.SetActive(false);
+        var unpublished = Template.Create("NEW", "New", null, Now);
+        unpublished.Versions.Add(
+            TemplateVersion.SaveDraft(unpublished, null, Fields, Admin, Now, 2026)
+        );
+        var handler = new ListTemplatesHandler(new FakeTemplates(suspended, unpublished));
+
+        var item = Assert.Single(await handler.HandleAsync(new(IncludeSuspended: true), default));
+
+        Assert.Equal(("03/TNDN", 1), (item.Code, item.VersionNo));
+    }
+
+    [Fact]
     public async Task The_detail_lists_versions_newest_first_with_their_fields()
     {
         var template = PublishedWithDraft();
-        var handler = new GetAdminTemplateHandler(new OneTemplate(template));
+        var handler = new GetAdminTemplateHandler(new FakeTemplates(template));
 
         var detail = await handler.HandleAsync(new(template.Id), CancellationToken.None);
 
@@ -52,7 +68,7 @@ public sealed class AdminTemplateQueryTests
     [Fact]
     public async Task An_unknown_template_is_not_found()
     {
-        var handler = new GetAdminTemplateHandler(new OneTemplate(PublishedWithDraft()));
+        var handler = new GetAdminTemplateHandler(new FakeTemplates(PublishedWithDraft()));
 
         var e = await Assert.ThrowsAsync<AppException>(() =>
             handler.HandleAsync(new(Guid.NewGuid()), CancellationToken.None)
@@ -61,13 +77,13 @@ public sealed class AdminTemplateQueryTests
         Assert.Equal("TEMPLATE_NOT_FOUND", e.Code);
     }
 
-    private sealed class OneTemplate(Template template) : ITemplateRepository
+    internal sealed class FakeTemplates(params Template[] all) : ITemplateRepository
     {
         public Task<IReadOnlyList<Template>> ListWithVersionsAsync(CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<Template>>([template]);
+            Task.FromResult<IReadOnlyList<Template>>(all);
 
         public Task<Template?> FindWithVersionsAsync(Guid templateId, CancellationToken ct) =>
-            Task.FromResult(templateId == template.Id ? template : null);
+            Task.FromResult(all.FirstOrDefault(x => x.Id == templateId));
 
         public Task<IReadOnlyList<TemplateVersion>> ListPublishedAsync(CancellationToken ct) =>
             throw new NotSupportedException();
@@ -76,7 +92,7 @@ public sealed class AdminTemplateQueryTests
             throw new NotSupportedException();
 
         public Task<Template?> FindByCodeAsync(string code, CancellationToken ct) =>
-            throw new NotSupportedException();
+            Task.FromResult(all.FirstOrDefault(x => x.Code == code));
 
         public Task<TemplateVersion?> FindLatestVersionAsync(
             Guid templateId,

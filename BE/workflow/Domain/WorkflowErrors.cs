@@ -5,6 +5,16 @@ namespace Caps.Workflow.Domain;
 /// <summary>Business error codes of the workflow service; the FE relies on these codes.</summary>
 public static class WorkflowErrors
 {
+    public static AppException DossierInvalid(string reason) =>
+        new(
+            ErrorType.Validation,
+            "DOSSIER_INVALID",
+            $"Supporting documents are invalid: {reason}."
+        );
+
+    public static AppException ChecklistChanged() =>
+        new(ErrorType.Conflict, "CHECKLIST_CHANGED", "The checklist has a newer version.");
+
     public static AppException ReviewCaseNotFound() =>
         new(ErrorType.NotFound, "REVIEW_CASE_NOT_FOUND", "Review case not found.");
 

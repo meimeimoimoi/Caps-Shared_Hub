@@ -330,7 +330,7 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
     /// Next step: book a review with POST /api/v1/review-cases, passing documentId and the returned id as
     /// sourceVersionId. GET /api/v1/documents/{id}/versions/{versionId}/file downloads the stored file.
     /// </remarks>
-    /// <param name="request">Title, tax period and the file to upload.</param>
+    /// <param name="request">Title, tax period, the file, and whether it only supports a booking (Excel allowed, left out of lists).</param>
     /// <param name="handler">Command handler that stores the file and creates the document.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="200">The first version: id (use as sourceVersionId), documentId, versionNo = 1, versionType = EXTERNAL_FILE.</response>
@@ -363,7 +363,8 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
             request.PeriodStart,
             request.PeriodEnd,
             request.File?.FileName,
-            buffer.ToArray()
+            buffer.ToArray(),
+            request.Supporting
         );
         var version = await handler.HandleAsync(command, ct);
         return Ok(ApiResponse<DocumentVersionSummaryDto>.Ok(version));
