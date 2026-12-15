@@ -29,6 +29,7 @@ public sealed class AdminDisputesController(ICurrentUser currentUser) : Controll
     /// <param name="ct">Cancellation token.</param>
     /// <response code="200">The disputes (may be empty); open overdue ones are flagged.</response>
     /// <response code="403">Missing the DisputeResolve permission.</response>
+    [RequireSessionCheck]
     [HttpGet("disputes")]
     public async Task<IActionResult> ListOpen(
         [FromQuery] bool closed,
@@ -46,6 +47,7 @@ public sealed class AdminDisputesController(ICurrentUser currentUser) : Controll
     /// <param name="ct">Cancellation token.</param>
     /// <response code="200">The reports (may be empty, at most 200).</response>
     /// <response code="403">Missing the DisputeResolve permission.</response>
+    [RequireSessionCheck]
     [HttpGet("reports")]
     public async Task<IActionResult> ListReports(
         [FromQuery] bool closed,
@@ -122,6 +124,7 @@ public sealed class AdminDisputesController(ICurrentUser currentUser) : Controll
     /// <response code="200">The files (may be empty).</response>
     /// <response code="403">Missing the DisputeResolve permission.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
+    [RequireSessionCheck]
     [HttpGet("{caseId:guid}/attachments")]
     public async Task<IActionResult> ListAttachments(
         Guid caseId,
@@ -137,6 +140,7 @@ public sealed class AdminDisputesController(ICurrentUser currentUser) : Controll
     /// <response code="200">The file bytes.</response>
     /// <response code="403">Missing the DisputeResolve permission.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND or ATTACHMENT_NOT_FOUND.</response>
+    [RequireSessionCheck]
     [HttpGet("{caseId:guid}/attachments/{attachmentId:guid}/file")]
     public async Task<IActionResult> OpenAttachment(
         Guid caseId,
@@ -156,6 +160,7 @@ public sealed class AdminDisputesController(ICurrentUser currentUser) : Controll
     /// <response code="200">The file bytes.</response>
     /// <response code="403">Missing the DisputeResolve permission.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND or ATTACHMENT_NOT_FOUND.</response>
+    [RequireSessionCheck]
     [HttpGet("{caseId:guid}/source-file")]
     public async Task<IActionResult> OpenSourceFile(
         Guid caseId,

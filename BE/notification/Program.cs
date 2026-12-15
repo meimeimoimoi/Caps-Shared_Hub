@@ -54,5 +54,8 @@ builder.Services.AddCapsMessaging(
 var app = builder.Build();
 app.MigrateInDevelopment<NotificationDbContext>();
 app.UseCommonApi();
-app.MapHub<NotificationHub>(NotificationHub.Path);
+app.MapHub<NotificationHub>(
+    NotificationHub.Path,
+    options => options.CloseOnAuthenticationExpiration = true
+);
 app.Run();

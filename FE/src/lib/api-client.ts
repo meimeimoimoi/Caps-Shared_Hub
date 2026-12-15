@@ -43,9 +43,11 @@ export const apiClient = axios.create({
 })
 
 // A 401 from /api/v1/auth is a business error (wrong password, bad email token, expired cookie…),
-// not an expired access token, so it is not refreshed. resend-verification is the exception (bearer).
+// not an expired access token. Bearer-authenticated auth endpoints are exceptions.
 const canRefresh = (url: string) =>
-  !url.includes('/api/v1/auth/') || url.endsWith('/api/v1/auth/resend-verification')
+  !url.includes('/api/v1/auth/') ||
+  url.endsWith('/api/v1/auth/resend-verification') ||
+  url.endsWith('/api/v1/auth/logout')
 
 apiClient.interceptors.request.use(async (config) => {
   if (!config.headers || config.headers.Authorization) return config

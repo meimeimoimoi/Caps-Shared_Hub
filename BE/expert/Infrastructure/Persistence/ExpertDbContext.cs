@@ -70,6 +70,7 @@ public sealed class ExpertDbContext(DbContextOptions<ExpertDbContext> options) :
             e.Property(x => x.Phone).HasColumnName("phone").HasMaxLength(32);
             e.Property(x => x.ContactEmail).HasColumnName("contact_email").HasMaxLength(256);
             e.Property(x => x.AccountStatus).HasColumnName("account_status").HasMaxLength(32);
+            e.Property(x => x.AccountStatusChangedAt).HasColumnName("account_status_changed_at");
             e.Property(x => x.YearsExperience).HasColumnName("years_experience");
             e.Property(x => x.Bio).HasColumnName("bio");
             e.Property(x => x.Title).HasColumnName("title");

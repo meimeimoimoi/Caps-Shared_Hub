@@ -1,5 +1,6 @@
 using Caps.Common.Api;
 using Caps.Common.Application;
+using Caps.Common.Security;
 using Caps.Expert.Api.DTOs.Requests;
 using Caps.Expert.Application.Common;
 using Caps.Expert.Application.DTOs.Responses;
@@ -27,6 +28,7 @@ public sealed class QualificationsController(ICurrentUser currentUser) : Control
 
     /// <summary>Lists the active services with the expert's latest qualification for each.</summary>
     /// <response code="200">One entry per service; canRegister tells whether it can be registered now.</response>
+    [RequireSessionCheck]
     [HttpGet]
     public async Task<IActionResult> List(
         [FromServices]
@@ -41,6 +43,7 @@ public sealed class QualificationsController(ICurrentUser currentUser) : Control
     /// <summary>Returns one qualification with its files, history and latest Gate 2 results.</summary>
     /// <response code="200">The qualification.</response>
     /// <response code="404">QUALIFICATION_NOT_FOUND (also for another account's qualification).</response>
+    [RequireSessionCheck]
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(
         Guid id,

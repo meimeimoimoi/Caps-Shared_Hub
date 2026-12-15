@@ -15,13 +15,18 @@ public sealed class AccountStatusChangedConsumer(ExpertDbContext db)
     public async Task Consume(ConsumeContext<AccountStatusChangedEvent> context)
     {
         var m = context.Message;
-        var profile = await db.ExpertProfiles.SingleOrDefaultAsync(
-            x => x.UserId == m.UserId,
+        await using var transaction = await db.Database.BeginTransactionAsync(
             context.CancellationToken
         );
+        var profile = await db
+            .ExpertProfiles.FromSqlInterpolated(
+                $"SELECT * FROM expert.expert_profile WHERE user_id = {m.UserId} FOR UPDATE"
+            )
+            .SingleOrDefaultAsync(context.CancellationToken);
         if (profile == null)
             return;
-        profile.RecordAccountStatus(m.Status);
+        profile.RecordAccountStatus(m.Status, m.ChangedAt);
         await db.SaveChangesAsync(context.CancellationToken);
+        await transaction.CommitAsync(context.CancellationToken);
     }
 }

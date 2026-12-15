@@ -57,6 +57,10 @@ The existing Docker compose needs overrides for real JWT, durable DataProtection
 
 AuthSecurityAndEmailOutbox adds lockout/token version, email uniqueness, role seed and encrypted outbox. AuthPermissions adds profile/business permissions, normalizes existing emails and guards uniqueness after normalization. It assigns USER only to legacy users without any role. If role codes already exist under other IDs, reconcile the role seed before migration. Duplicate emails fail migration for manual reconciliation; no users are silently deleted. Validate on a staging copy before applying to an existing team database.
 
+`DurableSessionRevocations` adds `identity.session_revocation_outbox`. Apply it before deploying the session fixes.
+The expert service also needs `AccountStatusEventOrdering`, which adds an authoritative status-event timestamp
+and fences existing restricted profiles against delayed activation events. These migrations do not change message contracts.
+
 ## Account events
 
 Status changes (email verified, Google sign-up or link) add an `AccountStatusChangedEvent` to
@@ -65,12 +69,18 @@ publisher (`Auth:EmailPublisherEnabled`). The expert service keeps a copy for th
 
 ## Session revocation across services
 
-Auth publishes revocations to Redis after the database commit; every service with `ConnectionStrings:Redis` checks them while validating the token, without calling auth.
+Auth records revocations in the same database transaction as the session change and publishes them to Redis after
+commit. Every service with `ConnectionStrings:Redis` checks them while validating the token, without calling auth.
+`SessionRevocationPublisher` retries pending requests every two seconds, independently of RabbitMQ/email publishing,
+and acknowledges them only after Redis readback confirms the revocation or the affected JWTs have expired.
 
 - Sign-out: the access token's `jti` is revoked until it expires (`caps:session:revoked:{jti}`).
 - Password change/reset and a replayed refresh token: the new `token_version` is the lowest valid one (`caps:session:version:{userId}`, kept `Sessions:RevokeAllTtlMinutes`, default 20, which must exceed `Auth:AccessMinutes` + 2 minutes clock skew).
 - A revoked token counts as no token: public endpoints still work (an old device can refresh), protected ones return 401.
-- Redis down: tokens are trusted until they expire (decision 0.2), except on endpoints marked `[RequireSessionCheck]`, which return 503 `SESSION_CHECK_UNAVAILABLE`. After a failure checks are skipped for 5 seconds, so requests do not each wait for a Redis timeout. A revocation published while Redis is down is logged and lost; the auth database still enforces it for auth itself.
+- Redis down: tokens are trusted until they expire (decision 0.2), except on endpoints marked `[RequireSessionCheck]`, which return 503 `SESSION_CHECK_UNAVAILABLE`. After a failure checks are skipped for 5 seconds, so requests do not each wait for a Redis timeout. Failed revocation writes remain durable in the auth outbox and are replayed after recovery; a short retry/check-backoff window remains. The auth database enforces token versions on its guarded endpoints throughout the outage.
+- Logout with a still-valid, previously rotated refresh token revokes every session; ordinary logout only revokes the current device. Expired refresh secrets cannot invalidate newer sessions.
+- Password changes apply the account-bound login-attempt limit and invalidate all outstanding password-reset links.
+- Google verification of a pending account discards its unverified password and old sessions before issuing active credentials; linking an already verified account preserves its password.
 
 ## Access token keys (RS256)
 
