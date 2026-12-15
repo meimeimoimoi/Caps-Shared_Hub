@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Flag,
   ShieldAlert,
+  MessageSquareWarning,
   ShieldQuestion,
   SlidersHorizontal,
   Tag,
@@ -78,6 +79,7 @@ interface AdminLayoutProps extends ShellPageProps {
     | 'excuseRequests'
     | 'disputes'
     | 'expertReports'
+    | 'chatReports'
     | 'escrow'
     | 'bankAccounts'
     | 'refundAccounts'
@@ -208,6 +210,12 @@ export function AdminLayout({
             : undefined,
           active: section === 'expertReports',
           badge: reportCount,
+        },
+        {
+          label: t('navigation.chatReports'),
+          icon: MessageSquareWarning,
+          to: '/admin/chat-reports',
+          active: section === 'chatReports',
         },
         {
           label: t('navigation.payouts'),
