@@ -51,6 +51,8 @@ LUOC_DO_FIRST_TRY_TIMEOUT_MS = 12_000
 DOWNLOAD_LIST_TIMEOUT_MS = 8_000
 # A "Tải về" click must send the file request (XHR to the vbpl gateway) within this time
 DOWNLOAD_START_TIMEOUT_MS = 15_000
+# Once the request is sent, time for the gateway to answer it (headers only) before clicking again
+DOWNLOAD_RESPONSE_TIMEOUT_MS = 20_000
 # Once the request is sent, time for the whole file to arrive (the download event fires at the end)
 DOWNLOAD_FINISH_TIMEOUT_MS = 90_000
 # After this many timeouts in a row the remaining buttons of the page almost never download

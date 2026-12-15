@@ -32,6 +32,30 @@ class _Buttons:
         pass
 
 
+class _Response:
+    def __init__(self, status):
+        self.status = status
+        self.ok = status < 400
+
+
+class _Request:
+    """The sent file request; `status` None means the gateway never answers."""
+
+    def __init__(self, status=200):
+        self.status = status
+
+    async def response(self):
+        if self.status is None:
+            await asyncio.sleep(3600)
+        return _Response(self.status)
+
+
+def _sent(request):
+    info = type("Info", (), {})()
+    info.value = _async(request)
+    return info
+
+
 class _NoDownloadPage:
     """Every click times out without a download event."""
 
@@ -44,7 +68,7 @@ class _NoDownloadPage:
 
     @asynccontextmanager
     async def expect_request(self, pattern, timeout):
-        yield None  # the file request goes out, but the file never arrives
+        yield _sent(_Request())  # the file request goes out, but the file never arrives
 
     @asynccontextmanager
     async def expect_download(self, timeout):
@@ -64,7 +88,8 @@ def test_stops_after_consecutive_timeouts(monkeypatch):
     page = _NoDownloadPage(len(files))
 
     assert asyncio.run(search_client._download_files_from_detail(page, "Luật", "1-2026-qh16")) == []
-    assert page.clicks == config.MAX_CONSECUTIVE_DOWNLOAD_TIMEOUTS
+    # Each button is clicked twice (one retry after the request went out)
+    assert page.clicks == 2 * config.MAX_CONSECUTIVE_DOWNLOAD_TIMEOUTS
 
 
 class _Listener:
@@ -188,7 +213,8 @@ async def _async(value):
 
 
 class _ClickPage:
-    """`sends[i]`: whether click i sends the file request; a sent request always downloads `download`."""
+    """`sends[i]`: status the gateway answers click i with (None: hangs, False: click sends nothing);
+    an answered request downloads `download`."""
 
     def __init__(self, sends, download="dl"):
         self.sends = sends
@@ -197,9 +223,12 @@ class _ClickPage:
 
     @asynccontextmanager
     async def expect_request(self, pattern, timeout):
-        yield None
-        if not self.sends[self.clicks - 1]:
+        info = type("Info", (), {})()
+        yield info
+        status = self.sends[self.clicks - 1]
+        if status is False:
             raise search_client.PlaywrightTimeoutError("no request")
+        info.value = _async(_Request(status))
 
     @asynccontextmanager
     async def expect_download(self, timeout):
@@ -220,17 +249,26 @@ class _Button:
 
 def test_click_download_retries_an_ignored_click(monkeypatch):
     monkeypatch.setattr(search_client, "_polite_delay", _noop)
-    page = _ClickPage([False, True])
+    page = _ClickPage([False, 200])
     assert asyncio.run(search_client._click_download(page, _Button(page), "f.pdf")) == "dl"
     assert page.clicks == 2
 
 
-def test_click_download_never_clicks_twice_once_the_request_is_sent(monkeypatch):
+def test_click_download_clicks_again_when_the_gateway_hangs_or_errors(monkeypatch):
     monkeypatch.setattr(search_client, "_polite_delay", _noop)
-    page = _ClickPage([True, True], download=None)
+    monkeypatch.setattr(config, "DOWNLOAD_RESPONSE_TIMEOUT_MS", 10)
+    for first in (None, 502):
+        page = _ClickPage([first, 200])
+        assert asyncio.run(search_client._click_download(page, _Button(page), "f.pdf")) == "dl"
+        assert page.clicks == 2
+
+
+def test_click_download_gives_up_after_one_retry(monkeypatch):
+    monkeypatch.setattr(search_client, "_polite_delay", _noop)
+    page = _ClickPage([200, 200, 200], download=None)
     with pytest.raises(search_client.PlaywrightTimeoutError):
         asyncio.run(search_client._click_download(page, _Button(page), "f.pdf"))
-    assert page.clicks == 1
+    assert page.clicks == 2
 
 
 def test_reloads_once_when_detail_page_has_no_tabs(monkeypatch):

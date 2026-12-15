@@ -512,16 +512,30 @@ async def _click_download(page: Page, button, name: str):
         sent = False
         try:
             async with page.expect_download(timeout=config.DOWNLOAD_FINISH_TIMEOUT_MS) as dl_info:
-                async with page.expect_request(_FILE_REQUEST_RE, timeout=config.DOWNLOAD_START_TIMEOUT_MS):
+                async with page.expect_request(
+                    _FILE_REQUEST_RE, timeout=config.DOWNLOAD_START_TIMEOUT_MS
+                ) as req_info:
                     await button.evaluate("e => e.click()")
                 sent = True
+                request = await req_info.value
+                # Under load the vbpl gateway hangs or errors on some requests; a second click a few
+                # seconds later usually succeeds (the same file alone answers in well under a second)
+                response = await asyncio.wait_for(
+                    request.response(), config.DOWNLOAD_RESPONSE_TIMEOUT_MS / 1000
+                )
+                if response is None or not response.ok:
+                    status = response.status if response else "request failed"
+                    raise PlaywrightTimeoutError(f"file request answered {status}")
             return await dl_info.value
-        except PlaywrightTimeoutError:
-            # Once the request is out a second click would download twice: only retry ignored clicks
-            if sent or attempt:
-                raise
-            logger.warning(f"    [TAI LAI NUT] '{name}': bam khong gui request tai, bam lai.")
-            await _polite_delay(0.4, 1.0)
+        except (PlaywrightTimeoutError, asyncio.TimeoutError) as e:
+            if attempt:
+                raise PlaywrightTimeoutError(str(e)) from e
+            if sent:
+                logger.warning(f"    [TAI LAI FILE] '{name}': may chu khong tra file ({str(e) or 'het gio'}), nghi roi bam lai.")
+                await _polite_delay()
+            else:
+                logger.warning(f"    [TAI LAI NUT] '{name}': bam khong gui request tai, bam lai.")
+                await _polite_delay(0.4, 1.0)
 
 
 async def _download_files_from_detail(
