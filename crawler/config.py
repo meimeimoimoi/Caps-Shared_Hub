@@ -47,6 +47,8 @@ DETAIL_CONTENT_TIMEOUT_MS = 25_000
 DETAIL_TABS_TIMEOUT_MS = 15_000
 # First try of the "Lược đồ" tab (p95 of the 25/11 run ~12s); the retry keeps DETAIL_CONTENT_TIMEOUT_MS
 LUOC_DO_FIRST_TRY_TIMEOUT_MS = 12_000
+# Wait for the first file card after opening the "Tải về" tab (pages with no attachments wait it out)
+DOWNLOAD_LIST_TIMEOUT_MS = 8_000
 # Time for a "Tải về" button click to start a download (p99 of the 25/11 run ~16s incl. saving)
 DOWNLOAD_START_TIMEOUT_MS = 15_000
 # After this many timeouts in a row the remaining buttons of the page almost never download

@@ -465,6 +465,13 @@ async def _list_detail_files(page: Page) -> List[dict]:
             logger.info("  [TAI] Trang chi tiet khong co tab 'Tai ve'.")
             return []
         await dl_tab.evaluate("e => e.click()")
+        # Detail pages no longer wait for network idle, so the file list may still be loading
+        try:
+            await page.locator(f"{config.DETAIL_SELECTORS['active_pane']} button").first.wait_for(
+                state="attached", timeout=config.DOWNLOAD_LIST_TIMEOUT_MS
+            )
+        except PlaywrightTimeoutError:
+            pass  # no attachments
         await page.wait_for_timeout(1_500)
 
         return await page.evaluate(
