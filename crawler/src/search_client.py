@@ -560,8 +560,8 @@ async def _download_files_from_detail(
     if not files:
         return saved
 
-    if skip_download:
-        logger.info(f"  [TAI] Bo qua (--skip-download): trang co {len(files)} file.")
+    if skip_download or not config.VBPL_DOWNLOAD_FILES:
+        logger.info(f"  [TAI] Bo qua tai (VBPL_DOWNLOAD_FILES tat hoac --skip-download): trang co {len(files)} file.")
         return saved
 
     buttons = page.locator(config.DETAIL_SELECTORS["download_tab_button"])
@@ -752,7 +752,7 @@ async def _visit_detail_page(
     if paths:
         item.downloaded_paths = [str(p) for p in paths]
         item.downloaded_path = str(paths[0])
-    elif not skip_download:
+    elif not skip_download and config.VBPL_DOWNLOAD_FILES:
         item.download_error = item.download_error or "khong co file dinh kem"
 
     return await _attach_luoc_do(page, item)

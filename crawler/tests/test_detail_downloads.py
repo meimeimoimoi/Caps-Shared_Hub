@@ -85,11 +85,23 @@ def test_stops_after_consecutive_timeouts(monkeypatch):
 
     monkeypatch.setattr(search_client, "_list_detail_files", list_files)
     monkeypatch.setattr(search_client, "_polite_delay", _noop)
+    monkeypatch.setattr(config, "VBPL_DOWNLOAD_FILES", True)
     page = _NoDownloadPage(len(files))
 
     assert asyncio.run(search_client._download_files_from_detail(page, "Luật", "1-2026-qh16")) == []
     # Each button is clicked twice (one retry after the request went out)
     assert page.clicks == 2 * config.MAX_CONSECUTIVE_DOWNLOAD_TIMEOUTS
+
+
+def test_vbpl_files_are_only_listed_by_default(monkeypatch):
+    async def list_files(page):
+        return [{"name": "f.pdf", "info": ""}]
+
+    monkeypatch.setattr(search_client, "_list_detail_files", list_files)
+    monkeypatch.setattr(config, "VBPL_DOWNLOAD_FILES", False)
+    page = _NoDownloadPage(1)
+    assert asyncio.run(search_client._download_files_from_detail(page, "Luật", "1-2026-qh16")) == []
+    assert page.clicks == 0
 
 
 class _Listener:

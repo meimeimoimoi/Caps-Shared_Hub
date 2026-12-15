@@ -196,6 +196,10 @@ DELAY_MAX_SECONDS = 5.0
 # the delay above between documents. vbpl has bot protection: raise slowly and watch for blocks.
 CRAWL_CONCURRENCY = max(1, int(os.environ.get("CRAWL_CONCURRENCY", "4")))
 
+# vbpl full text comes from the detail page, so its attachments are only listed (name + page URL);
+# set to "1" to also download them. mof.gov.vn files are always downloaded (its text comes from them)
+VBPL_DOWNLOAD_FILES = os.environ.get("VBPL_DOWNLOAD_FILES", "0") == "1"
+
 # Timeout cho mỗi request (giây)
 REQUEST_TIMEOUT = 30
 PLAYWRIGHT_TIMEOUT_MS = 30_000  # 30 giây, đơn vị milliseconds cho Playwright

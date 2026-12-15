@@ -184,6 +184,7 @@ Hệ thống được thiết kế tối ưu với 3 giai đoạn (Pipeline):
   - Nếu thẻ <a> bị ẩn đi bằng sự kiện `onClick`, code sẽ click vào tiêu đề văn bản và đợi URL thay đổi (`wait_for_url`) để bắt được URL trang chi tiết thực sự.
   - Lấy URL chi tiết xong, code sẽ tìm nút "PDF" hoặc "DOC" ngay trong card (hoặc trên trang) để giả lập thao tác click tải file đính kèm.
   - Tìm theo từng loại văn bản, trang chi tiết, tab "Lược đồ" và tìm theo số hiệu chạy song song trên `CRAWL_CONCURRENCY` trang (mặc định 4, đặt bằng biến môi trường, ví dụ `CRAWL_CONCURRENCY=2`). Mỗi trang vẫn nghỉ 2–5 giây giữa hai văn bản. vbpl có lớp chống bot: tăng số này từ từ, thấy nhiều dòng `[LUOC DO] Het thoi gian` hoặc `[TAI LAI]` thì giảm lại.
+  - File đính kèm của vbpl.vn mặc định chỉ được liệt kê (tên file + link trang chi tiết), không tải về, vì toàn văn đã lấy từ trang. Đặt `VBPL_DOWNLOAD_FILES=1` để tải. File của mof.gov.vn luôn được tải (toàn văn lấy từ file).
 
 **2. Giai đoạn 2: Cào Metadata chi tiết (Requests + BeautifulSoup)**
 - Dùng danh sách URL thực đã lấy được, scraper chuyển sang dùng `requests` thuần túy (rất nhanh) để lấy nội dung HTML của từng trang văn bản.
@@ -203,7 +204,7 @@ Hệ thống được thiết kế tối ưu với 3 giai đoạn (Pipeline):
 | `--all` | (tắt) | Cào toàn bộ kết quả liên quan đến từ khóa cho mỗi loại; bỏ giới hạn `--top-n` và đi đến trang cuối |
 | `--count-only` | (tắt) | Duyệt toàn bộ và chỉ in số lượng theo nguồn, số MOF trùng VBPL và tổng dự kiến; không lưu dữ liệu crawler |
 | `--headless` | true | `false` để xem trình duyệt chạy trực tiếp (debug) |
-| `--skip-download` | (tắt) | Bỏ qua tải PDF/DOC, chỉ lấy metadata + text HTML (test nhanh) |
+| `--skip-download` | (tắt) | Bỏ qua tải PDF/DOC, chỉ lấy metadata + text HTML (test nhanh). vbpl.vn đã mặc định không tải, xem `VBPL_DOWNLOAD_FILES` |
 | `--sources` | "vbpl" | Nguồn cào: `vbpl`, `mof` (vbpq.mof.gov.vn), hoặc `vbpl,mof` |
 | `--no-ocr` | (tắt) | Không OCR PDF scan, chỉ đánh dấu `ocr_required` |
 | `--export` | (tắt) | Cào xong tách Điều/Khoản + tạo chunk luôn |
