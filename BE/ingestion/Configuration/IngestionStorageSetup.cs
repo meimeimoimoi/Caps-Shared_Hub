@@ -1,3 +1,4 @@
+using Caps.Common.Persistence;
 using Caps.Ingestion.Storage;
 
 namespace Caps.Ingestion.Configuration;
@@ -24,7 +25,19 @@ public static class IngestionStorageSetup
                 "Storage:CreateBucket may only be enabled in Development."
             )
             .ValidateOnStart();
-        services.AddSingleton<IObjectStorage, S3ObjectStorage>();
+        services.AddSingleton(sp => new ManagedFileScan(
+            sp.GetRequiredService<IConfiguration>(),
+            "knowledge",
+            """
+            SELECT file_url AS object_key FROM knowledge.knowledge_document WHERE source = 'MANUAL_UPLOAD' AND status <> 'DELETED'
+            """
+        ));
+        services.AddSingleton<S3ObjectStorage>();
+        services.AddSingleton<IObjectStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());
+        ManagedFileScan.AddBackfill<S3ObjectStorage>(
+            services,
+            (storage, key, ct) => storage.OpenForBackfillAsync(key, ct)
+        );
         return services;
     }
 }

@@ -7,7 +7,7 @@ using Caps.Common.Domain;
 namespace Caps.Common.Security;
 
 /// <summary>Checks one bounded file through a scanner on the local machine.</summary>
-public sealed class StoredFileScan(int port) : IDisposable
+public sealed class StoredFileScan(int port, string? expectedVersion = null) : IDisposable
 {
     public const string MetadataKey = "caps-file-scan-v1";
     private const int MaxBytes = 50 * 1024 * 1024;
@@ -25,6 +25,7 @@ public sealed class StoredFileScan(int port) : IDisposable
         var token = deadline.Token;
         try
         {
+            await RequireVersionAsync(token);
             using var client = new TcpClient(AddressFamily.InterNetwork);
             await client.ConnectAsync(System.Net.IPAddress.Loopback, port, token);
             await using var stream = client.GetStream();
@@ -54,6 +55,7 @@ public sealed class StoredFileScan(int port) : IDisposable
                 var result = Encoding.ASCII.GetString(reply, 0, i);
                 if (result == "stream: OK")
                 {
+                    await RequireVersionAsync(token);
                     return Digest(content);
                 }
                 if (
@@ -61,6 +63,7 @@ public sealed class StoredFileScan(int port) : IDisposable
                     && result.EndsWith(" FOUND", StringComparison.Ordinal)
                 )
                 {
+                    await RequireVersionAsync(token);
                     throw Rejected();
                 }
                 break;
@@ -82,6 +85,27 @@ public sealed class StoredFileScan(int port) : IDisposable
         finally
         {
             slot.Release();
+        }
+    }
+
+    private async Task RequireVersionAsync(CancellationToken ct)
+    {
+        if (expectedVersion is null)
+        {
+            return;
+        }
+        using var client = new TcpClient(AddressFamily.InterNetwork);
+        await client.ConnectAsync(System.Net.IPAddress.Loopback, port, ct);
+        await using var stream = client.GetStream();
+        await stream.WriteAsync("zVERSION\0"u8.ToArray(), ct);
+        var reply = new byte[Encoding.ASCII.GetByteCount(expectedVersion) + 1];
+        await stream.ReadExactlyAsync(reply, ct);
+        if (
+            reply[^1] != 0
+            || Encoding.ASCII.GetString(reply, 0, reply.Length - 1) != expectedVersion
+        )
+        {
+            throw Unavailable();
         }
     }
 

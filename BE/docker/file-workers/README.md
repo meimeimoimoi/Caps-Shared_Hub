@@ -73,3 +73,14 @@ Phạm vi chưa làm: scanner/quarantine, gate 03-F, rollout production, test t�
 - **E2 đã nối:** upload/publish/activate và tải mẫu gốc admin/public bắt buộc kiểm tra trong worker. Lấy slot trước đọc object/clone/serialize; đọc tối đa 50 MiB + 1 byte; trả đúng snapshot đã kiểm tra, không mở lại object. Upload body vẫn theo guard HTTP hiện có, không được chặn trước model binding bằng slot này.
 - Activate kiểm tra published (hoặc draft khi chưa published); deactivate vẫn làm được khi worker lỗi. Mẫu schema-only không có Word giữ hành vi hiện có. Chưa thêm DB concurrency lock, verdict cache, scanner hoặc backfill.
 - Worker E2 có operation inspect chỉ trả ack cố định; không nhận key/credential. Worker cũ/header sai bị từ chối. 564 Workflow (12 Docker, không skip) + 102 Architecture = 666 pass bằng dữ liệu giả; chưa test API toàn luồng hoặc dữ liệu thật. Xem kết quả E2 trong SECURITY-PLAN.md.
+## Quét lại file cũ và cập nhật chữ ký
+
+Cấu hình thử dùng `Storage__FileScanManifest` cho Expert, Workflow và Ingestion, và `FILE_WORKER_SCAN_MANIFEST` cho launcher AI/crawler. Giá trị là đường dẫn tuyệt đối đến manifest chỉ do người vận hành ghi. Khi có manifest, ứng dụng yêu cầu kết quả trong ledger riêng của service. Metadata S3 cũ không tự được công nhận. Các biến cũ của 03-F vẫn dùng được khi không đặt manifest mới.
+
+- `Storage__FileScanInventoryOnly=true` đếm tham chiếu trong DB vào log, không đọc kho. Chế độ này được ưu tiên nếu đặt cả hai cờ. Dùng `Storage__FileScanBackfill=true` trong stack thử để đọc và quét lại theo lô. Mỗi service dùng quyền kho của chính nó. Tác vụ không sửa hoặc xóa object.
+- Áp migration ledger cho ba DB fixture trước khi thử. Khi scanner hoặc DB không khả dụng, file chưa có kết quả đạt tiếp tục bị chặn. Kết quả chặn giữ nguyên cho đúng bản nội dung. Mức tối thiểu mới yêu cầu đánh giá lại những kết quả thấp hơn.
+- `scanner_signatures.py stage <candidate-directory>` chạy FreshClam với nguồn chính thức vào thư mục mới. Tác vụ này cần quyền ghi thư mục ứng viên và kết nối nguồn chữ ký. Chạy nó trong môi trường quản trị tách khỏi kho và DB.
+- Khởi động một scanner ứng viên trên **cổng loopback khác** với thư mục ứng viên được gắn chỉ đọc. Không nạp lại chữ ký vào daemon đang được manifest trỏ đến. Dùng `scanner_signatures.py publish <candidate-directory> <manifest> <port>` để xác nhận bộ chữ ký mà ứng viên tải và kiểm tra file giả. Thêm `--require-rescan` khi cần áp mức tối thiểu mới. Chỉ dừng scanner cũ sau khi các tác vụ đang dùng nó kết thúc.
+- `scanner_signatures.py status <manifest>` kiểm tra worker và tuổi dữ liệu. Hệ thống giám sát có thể gọi định kỳ. Kết quả khác 0 cần được xử lý. Lịch cập nhật và cảnh báo thuộc cấu hình vận hành, chưa tự bật trong repo.
+
+Bộ thử dùng hai chữ ký cho nội dung vô hại. Các kiểm tra đó xác nhận chuyển phiên bản, mở lại file cũ và chặn lại file bị đánh dấu. Quy trình tải chữ ký chính thức, lịch giám sát và áp dụng vào dữ liệu thật cần nghiệm thu riêng trước khi bật.

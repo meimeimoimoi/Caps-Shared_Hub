@@ -4,6 +4,7 @@ using Caps.Expert.Infrastructure.Ai;
 using Caps.Expert.Infrastructure.Messaging;
 using Caps.Expert.Infrastructure.Persistence;
 using Caps.Expert.Infrastructure.Storage;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Caps.Expert.Infrastructure;
@@ -54,7 +55,22 @@ public static class DependencyInjection
         services.AddSingleton<IScreeningWakeup>(sp =>
             sp.GetRequiredService<EvidenceScreeningWakeup>()
         );
-        services.AddSingleton<IObjectStorage, S3ObjectStorage>();
+        services.AddSingleton(sp => new ManagedFileScan(
+            sp.GetRequiredService<IConfiguration>(),
+            "expert",
+            """
+            SELECT file_url AS object_key FROM expert.expert_evidence
+            UNION
+            SELECT item->>'StorageKey' FROM expert.expert_violation
+            CROSS JOIN LATERAL jsonb_array_elements(COALESCE(excuse_files, '[]'::jsonb)) AS item
+            """
+        ));
+        services.AddSingleton<S3ObjectStorage>();
+        services.AddSingleton<IObjectStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());
+        ManagedFileScan.AddBackfill<S3ObjectStorage>(
+            services,
+            (storage, key, ct) => storage.OpenForBackfillAsync(key, ct)
+        );
         return services;
     }
 }
