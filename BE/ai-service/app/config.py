@@ -59,8 +59,9 @@ class Settings(BaseSettings):
     RAG_RERANKER_ENABLED: bool = True
     RAG_RERANKER_MODEL: str = "AITeamVN/Vietnamese_Reranker"
     RAG_RERANKER_DEVICE: str = "auto"
-    # 0 uses half the CPU cores so the reranker does not starve Ollama.
+    # 0 uses three-quarters of CPU cores (min 2) for reranker inference.
     RAG_RERANKER_CPU_THREADS: int = 0
+    SCOPE_ROUTER_FAST_PATH_ENABLED: bool = True
     # Comma-separated tax years that have a drafting template; empty, '*', or 'auto' allows any valid year.
     DRAFT_SUPPORTED_TAX_YEARS: str = ""
     CHAT_MAX_QUESTION_CHARS: int = 6000

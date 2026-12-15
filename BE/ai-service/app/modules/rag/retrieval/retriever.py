@@ -2,6 +2,9 @@
 
 import logging
 import re
+import threading
+import weakref
+from collections import OrderedDict
 
 from qdrant_client.models import Filter
 
@@ -74,6 +77,46 @@ DRAFT_RETRIEVAL_LIMIT = 10
 _MIN_STRICT_HITS = 8
 _MAX_EMBED_QUERY_CHARS = 2000
 _MID_PERIOD_QUOTA = 12
+_EMBED_CACHE_MAXSIZE = 128
+
+_EMBED_CACHE_LOCK = threading.Lock()
+_EMBED_CACHE: OrderedDict[
+    tuple[int, str], tuple[weakref.ref | None, list[float]]
+] = OrderedDict()
+
+
+def _clear_embed_cache() -> None:
+    """Clear the thread-safe query embedding LRU cache (intended for unit test isolation)."""
+    with _EMBED_CACHE_LOCK:
+        _EMBED_CACHE.clear()
+
+
+def _embed_query_cached(query_text: str) -> list[float]:
+    """Embed query_text with a thread-safe LRU cache keyed by (id(embedding_model), query_text)."""
+    model = embedding_model
+    key = (id(model), query_text)
+    with _EMBED_CACHE_LOCK:
+        entry = _EMBED_CACHE.get(key)
+        if entry is not None:
+            model_ref, cached_vector = entry
+            if model_ref is None or model_ref() is model:
+                _EMBED_CACHE.move_to_end(key)
+                return list(cached_vector)
+            _EMBED_CACHE.pop(key, None)
+
+    vector = list(model.embed_query(query_text))
+    try:
+        model_ref: weakref.ref | None = weakref.ref(model)
+    except TypeError:
+        model_ref = None
+
+    with _EMBED_CACHE_LOCK:
+        _EMBED_CACHE[key] = (model_ref, list(vector))
+        _EMBED_CACHE.move_to_end(key)
+        while len(_EMBED_CACHE) > _EMBED_CACHE_MAXSIZE:
+            _EMBED_CACHE.popitem(last=False)
+
+    return vector
 
 _VI_ACCENT_RE = re.compile(
     r"[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]",
@@ -442,7 +485,7 @@ class TemporalRetriever:
                 _MAX_EMBED_QUERY_CHARS,
             )
             embed_query = embed_query[:_MAX_EMBED_QUERY_CHARS]
-        query_vector = embedding_model.embed_query(embed_query)
+        query_vector = _embed_query_cached(embed_query)
 
         # 1. Explicit document / article / form reference lane
         explicit_hits = _fetch_explicit_reference_hits(
@@ -495,6 +538,7 @@ __all__ = [
     "TemporalRetriever",
     "_CrossEncoderReranker",
     "_cap_hits_per_document",
+    "_clear_embed_cache",
     "_is_rate_definition_chunk",
     "_point_order",
     "_prepare_rerank_query",

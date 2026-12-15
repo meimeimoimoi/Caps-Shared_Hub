@@ -7,15 +7,15 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
-_RERANKER_MAX_LENGTH = 384
-_RERANKER_BATCH_SIZE = 4
+_RERANKER_MAX_LENGTH = 320
+_RERANKER_BATCH_SIZE = 8
 
 
 def _reranker_cpu_threads() -> int:
     configured = settings.RAG_RERANKER_CPU_THREADS
     if configured > 0:
         return configured
-    return max(2, (os.cpu_count() or 4) // 2)
+    return max(2, ((os.cpu_count() or 4) * 3) // 4)
 
 
 def _resolve_reranker_device(torch_mod) -> str:

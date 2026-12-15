@@ -23,7 +23,17 @@ _DATE_SPAN_RE = re.compile(
     r"|\b(?:tháng|quý)\s+\d{1,2}(?:/\d{4}|\s+năm\s+\d{4})",
     re.IGNORECASE,
 )
-_LIST_PREFIX_RE = re.compile(r"(?m)^\s*(?:bước\s+)?\d{1,2}[.)]\s+", re.IGNORECASE)
+# Strip markdown and inline list prefixes while keeping delimiters intact and guarding against scalar units.
+_LIST_PREFIX_RE = re.compile(
+    r"(?m)(?:(?:^|(?<=[\n;:]))\s*|(?<=\.)\s+)"
+    r"(?:"
+    r"(?:[-*]\s+)?\*\*(?:bước\s+)?\d{1,2}[.)]\*\*"
+    r"|(?:[-*]\s+)?(?:bước\s+)?\d{1,2}[.)]"
+    r"|(?:[-*]\s+)?(?:\*\*)?\(\d{1,2}\)(?:\*\*)?"
+    r")\s+"
+    r"(?!\s*(?:%|phần\s+trăm|tỷ|triệu|nghìn|ngàn|đồng|vnđ|vnd|năm|tháng|ngày|giờ|lần|người))",
+    re.IGNORECASE,
+)
 
 
 def citation_indexes(text: str | None) -> set[int]:
@@ -51,8 +61,33 @@ _RATE_OR_DURATION_RE = re.compile(
 _DOC_NUMBER_SPAN_RE = re.compile(
     r"(?<![\d/])\d{1,4}/(?:19|20)\d{2}(?:/[\w\-]+)?", re.IGNORECASE
 )
+_STRUCTURAL_REF_ITEM = r"(?:[ivxlcdm]+|\d{1,3})\b"
+_STRUCTURAL_REF_ITEM_GUARD = (
+    r"(?!\s*(?:%|phần\s+trăm|tỷ|triệu|nghìn|ngàn|đồng|vnđ|vnd|usd|eur|jpy|gbp|cny|đô|"
+    r"năm|tháng|quý|tuần|ngày|giờ|phút|giây|lần|người|cái|chiếc|bộ|tờ|bản|trang|bậc|mức|"
+    r"hồ\s+sơ|hợp\s+đồng|chứng\s+từ|hóa\s+đơn|đến\s+\d|tới\s+\d|[.,/\-–]\d|[-–]\s*\d))"
+)
+_STRUCTURAL_REF_LEGAL_TAIL = (
+    r"chương|mục|điều|khoản|điểm|của|tại|trong|thuộc|nêu|trên|dưới|sau|này|đó|đối\s+với|"
+    r"quy\s+định|nghị\s+định|thông\s+tư|luật|pháp\s+lệnh|về|áp\s+dụng|"
+    r"được\s+(?:áp\s+dụng|quy\s+định|nêu|hướng\s+dẫn|sửa\s+đổi|bổ\s+sung)|"
+    r"(?:và|hoặc)\s+(?:các\s+)?(?:chương|mục|điều|khoản|điểm)"
+)
+_STRUCTURAL_REF_CONJ_END = (
+    rf"(?=\s*(?:$|[,.;:)\]\[]|[-–](?!\s*\d)|(?:{_STRUCTURAL_REF_LEGAL_TAIL})\b))"
+)
+_STRUCTURAL_REF_COMMA_END = (
+    rf"(?=\s*(?:$|,(?!\s*\d)|[.;:)\]\[]|[-–](?!\s*\d)|(?:{_STRUCTURAL_REF_LEGAL_TAIL})\b))"
+)
+# Match single or multi-item structural references (e.g. "các khoản 2, 3 và 5") without consuming amounts, dates, or ranges.
 _STRUCTURAL_REF_RE = re.compile(
-    r"\b(?:chương|mục|điều|khoản)\s+[ivxlcdm\d]+\b", re.IGNORECASE
+    r"\b(?:các\s+)?(?:chương|mục|điều|khoản|điểm)\s+[ivxlcdm\d]+\b"
+    r"(?:"
+    rf"(?:\s*,\s*{_STRUCTURAL_REF_ITEM}{_STRUCTURAL_REF_ITEM_GUARD})*"
+    rf"\s+(?:và|hoặc)\s+{_STRUCTURAL_REF_ITEM}{_STRUCTURAL_REF_ITEM_GUARD}{_STRUCTURAL_REF_CONJ_END}"
+    rf"|(?:\s*,\s*{_STRUCTURAL_REF_ITEM}{_STRUCTURAL_REF_ITEM_GUARD})+{_STRUCTURAL_REF_COMMA_END}"
+    r")?",
+    re.IGNORECASE,
 )
 _SCALED_SOURCE_AMOUNT_RE = re.compile(
     r"\b(\d+(?:[.,]\d+)?)\s*(tỷ|triệu|nghìn|ngàn)\b", re.IGNORECASE
