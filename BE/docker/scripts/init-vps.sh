@@ -30,24 +30,8 @@ else
 fi
 
 S3_CONFIG="$SECRETS_DIR/seaweedfs-s3.json"
-: "${SEAWEEDFS_ACCESS_KEY:?set SEAWEEDFS_ACCESS_KEY in .env}"
-: "${SEAWEEDFS_SECRET_KEY:?set SEAWEEDFS_SECRET_KEY in .env}"
-
-cat > "$S3_CONFIG" <<EOF
-{
-  "identities": [
-    {
-      "name": "caps-prod",
-      "credentials": [
-        {
-          "accessKey": "${SEAWEEDFS_ACCESS_KEY}",
-          "secretKey": "${SEAWEEDFS_SECRET_KEY}"
-        }
-      ],
-      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
-    }
-  ]
-}
-EOF
-chmod 600 "$S3_CONFIG"
-echo "Wrote $S3_CONFIG"
+if [ -f "$S3_CONFIG" ]; then
+    sh "$SCRIPT_DIR/render-s3-config.sh" "$S3_CONFIG" --check
+else
+    sh "$SCRIPT_DIR/render-s3-config.sh" "$S3_CONFIG"
+fi
