@@ -170,11 +170,17 @@ def test_all_types_dedupes_before_visiting_details(monkeypatch):
     monkeypatch.setattr(search_client, "_visit_detail_page", visit)
     monkeypatch.setattr(search_client, "_with_browser", with_browser)
 
-    results = search_client.search_and_download_all_types("k", ["Luật", "Nghị định"], top_n=2)
+    progress = []
+    results = search_client.search_and_download_all_types(
+        "k", ["Luật", "Nghị định"], top_n=2, on_progress=lambda *a: progress.append(a[:3])
+    )
 
     assert [r.doc_id for r in results] == ["1", "2", "3"]
     assert sorted(visited) == ["1", "2", "3"]
     assert results[1].doc_type == "Luật"
+    # One report per finished type and per visited document, counting completions
+    assert progress == [("SEARCHING", 0, 2), ("SEARCHING", 1, 2), ("SEARCHING", 2, 2),
+                        ("DETAILS", 1, 3), ("DETAILS", 2, 3), ("DETAILS", 3, 3)]
 
 
 async def _async(value):

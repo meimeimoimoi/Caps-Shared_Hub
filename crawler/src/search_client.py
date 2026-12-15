@@ -931,6 +931,17 @@ async def _goto(page: Page, url: str, settle: bool = True) -> Optional[str]:
     return None
 
 
+def _progress_counter(on_progress: Optional[Callable], stage: str, total: int) -> Callable[[str], None]:
+    """Report `stage` as done/total after each finished item (pages finish out of order)."""
+    done = [0]
+
+    def tick(message: str) -> None:
+        done[0] += 1
+        if on_progress:
+            on_progress(stage, done[0], total, message)
+    return tick
+
+
 def fetch_documents_by_ids(
     doc_ids: List[str], headless: bool = True, skip_download: bool = False,
     on_progress: Optional[Callable] = None,
@@ -939,11 +950,11 @@ def fetch_documents_by_ids(
     if not doc_ids:
         return []
 
+    tick = _progress_counter(on_progress, "RELATIONS", len(doc_ids))
+
     async def visit(page, listener, i, doc_id):
         url = build_detail_url(doc_id, config.BASE_URL)
         logger.info(f"[LIEN QUAN {i + 1}/{len(doc_ids)}] id={doc_id}")
-        if on_progress:
-            on_progress("RELATIONS", i, len(doc_ids), f"Cao van ban lien quan id={doc_id}")
         item = SearchResultItem(
             title=f"Van ban {doc_id}",
             detail_url=url,
@@ -951,7 +962,9 @@ def fetch_documents_by_ids(
             doc_id_type=guess_id_type(doc_id),
             requested_url=url,
         )
-        return await _visit_detail_page(page, listener, item, skip_download=skip_download)
+        item = await _visit_detail_page(page, listener, item, skip_download=skip_download)
+        tick(f"Văn bản liên quan: {item.doc_type or ''} {_guess_so_hieu(item)} · {len(item.downloaded_paths)} file".replace("  ", " "))
+        return item
 
     results = asyncio.run(_with_browser(headless, lambda b: _run_pool(b, doc_ids, visit, "LIEN QUAN")))
     return [r for r in results if r is not None]
@@ -964,11 +977,14 @@ def fetch_relations_by_ids(
     if not doc_ids:
         return {}
 
+    tick = _progress_counter(on_progress, "RELATIONS", len(doc_ids))
+
     async def read(page, _listener, i, doc_id):
         logger.info(f"[LUOC DO {i + 1}/{len(doc_ids)}] id={doc_id}")
-        if on_progress:
-            on_progress("RELATIONS", i, len(doc_ids), f"Doc Luoc do id={doc_id}")
-        return await _read_luoc_do(page, doc_id)
+        result = await _read_luoc_do(page, doc_id)
+        n = len(result["relations"]) if result["relations"] is not None else "?"
+        tick(f"Lược đồ id={doc_id} · {n} quan hệ, {len(result['vbhn'])} VBHN")
+        return result
 
     results = asyncio.run(_with_browser(headless, lambda b: _run_pool(b, doc_ids, read, "LUOC DO")))
     # Failed reads (None relations) are left out so the next run retries them
@@ -993,18 +1009,20 @@ def find_document_ids(
     if not wanted:
         return {}
 
+    tick = _progress_counter(on_progress, "RELATIONS", len(wanted))
+
     async def search(page, listener, i, value):
         number, doc_type = value
-        if on_progress:
-            on_progress("RELATIONS", i, len(wanted), f"Tim so hieu duoc dan chieu {number}")
         key = doc_number_key(number)
         logger.info(f"[TIM SO HIEU] {number} ({doc_type})")
-        return await _search_on_page(
+        items = await _search_on_page(
             page, listener, None,
             keyword=number, doc_type=doc_type, top_n=1,
             listing_only=True, save_debug=False,
             item_filter=lambda title, doc_num: doc_number_key(doc_num) == key if doc_num else None,
         )
+        tick(f"Tìm số hiệu được dẫn chiếu {number} · {'thấy' if items else 'không thấy'}")
+        return items
 
     results = asyncio.run(_with_browser(headless, lambda b: _run_pool(b, wanted, search, "TIM SO HIEU")))
     return {number: items[0].doc_id for (number, _), items in zip(wanted, results) if items}
@@ -1392,24 +1410,31 @@ def search_and_download_all_types(
     `on_progress(stage, done, total, message)`: called before each document type.
     """
 
+    searched = _progress_counter(on_progress, "SEARCHING", len(doc_types))
+    visited_tick: List[Callable[[str], None]] = []  # set once the number of picked documents is known
+
     async def search(page, listener, i, doc_type):
-        if on_progress:
-            on_progress("SEARCHING", i, len(doc_types), f"vbpl.vn: {doc_type}")
         logger.info(f"=== BAT DAU: loai van ban '{doc_type}' ===")
-        return await _search_on_page(
+        items = await _search_on_page(
             page, listener, None,
             keyword=keyword, doc_type=doc_type, top_n=top_n, skip_download=skip_download,
             listing_only=True, save_debug=save_debug, item_filter=item_filter,
             skip_ids=skip_ids, stats=stats,
         )
+        searched(f"vbpl.vn: {doc_type} · tìm thấy {len(items)} văn bản")
+        return items
 
     async def visit(page, listener, i, item):
         logger.info(f"[{item.doc_type}] === VAN BAN #{i + 1}: id={item.doc_id} | {item.title[:90]}")
         item = await _visit_detail_page(page, listener, item, skip_download=skip_download)
         logger.info(f"  [XONG #{i + 1}] id={item.doc_id} | file={len(item.downloaded_paths)}")
+        note = f"{len(item.downloaded_paths)} file" + (f" · lỗi: {item.download_error}" if item.download_error else "")
+        visited_tick[0](f"vbpl.vn: {item.doc_type} {_guess_so_hieu(item)} · {note}")
         return item
 
     async def run(browser: Browser) -> List[SearchResultItem]:
+        if on_progress:
+            on_progress("SEARCHING", 0, len(doc_types), f"vbpl.vn: {', '.join(doc_types)}")
         listed = await _run_pool(browser, doc_types, search, "TIM KIEM")
         # Chống trùng: cùng 1 văn bản có thể khớp nhiều loại (ví dụ "Thông tư"
         # khớp cả "Thông tư liên tịch") - giữ bản của loại đứng trước, bỏ trước khi vào trang chi tiết.
@@ -1428,6 +1453,7 @@ def search_and_download_all_types(
                 picked.append(r)
         if listing_only:
             return picked
+        visited_tick.append(_progress_counter(on_progress, "DETAILS", len(picked)))
         visited = await _run_pool(browser, picked, visit, "CHI TIET")
         return [r for r in visited if r is not None]
 
