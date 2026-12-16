@@ -476,7 +476,6 @@ async def _list_detail_files(page: Page) -> List[dict]:
                 break
             except PlaywrightTimeoutError:
                 pass  # click ignored, or no attachments
-        await page.wait_for_timeout(1_500)
 
         return await page.evaluate(
             """
