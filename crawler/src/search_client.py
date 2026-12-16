@@ -542,11 +542,12 @@ async def _download_files_from_detail(
     doc_type: str,
     so_hieu: str,
     skip_download: bool = False,
+    listed: Optional[List[str]] = None,
 ) -> List[Path]:
     """
     Tải về tất cả file trong tab "Tải về" của trang chi tiết.
 
-    Trả về list Path các file đã lưu thành công.
+    Trả về list Path các file đã lưu thành công; tên mọi file trong tab được thêm vào `listed`.
     """
     saved: List[Path] = []
     files = await _list_detail_files(page)
@@ -555,6 +556,8 @@ async def _download_files_from_detail(
     for f in files:
         f["name"] = fix_mojibake(f.get("name") or "")
         f["info"] = fix_mojibake(f.get("info") or "")
+    if listed is not None:
+        listed.extend(f["name"] for f in files)
 
     if not files:
         return saved
@@ -746,7 +749,7 @@ async def _visit_detail_page(
     # --- Tải file ---
     so_hieu = _guess_so_hieu(item)
     paths = await _download_files_from_detail(
-        page, item.doc_type or "Khac", so_hieu, skip_download=skip_download
+        page, item.doc_type or "Khac", so_hieu, skip_download=skip_download, listed=item.listed_files
     )
     if paths:
         item.downloaded_paths = [str(p) for p in paths]

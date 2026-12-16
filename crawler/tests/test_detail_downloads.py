@@ -100,8 +100,20 @@ def test_vbpl_files_are_only_listed_by_default(monkeypatch):
     monkeypatch.setattr(search_client, "_list_detail_files", list_files)
     monkeypatch.setattr(config, "VBPL_DOWNLOAD_FILES", False)
     page = _NoDownloadPage(1)
-    assert asyncio.run(search_client._download_files_from_detail(page, "Luật", "1-2026-qh16")) == []
+    listed = []
+    assert asyncio.run(search_client._download_files_from_detail(page, "Luật", "1-2026-qh16", listed=listed)) == []
     assert page.clicks == 0
+    assert listed == ["f.pdf"]
+
+
+def test_listed_files_become_attachments():
+    from src.detail_scraper import _build_attachments
+
+    item = search_client.SearchResultItem(title="t", detail_url="u", visited_url="u")
+    item.api_detail = {"documentRelatedList": [{"fileName": "a.pdf"}]}
+    item.listed_files = ["A.pdf", "b.docx", "file_2"]
+    atts = _build_attachments(item)
+    assert [(a.file_name, a.downloaded) for a in atts] == [("a.pdf", False), ("b.docx", False)]
 
 
 class _Listener:
