@@ -1,9 +1,11 @@
 from datetime import date
 import re
+import time
 
 from app.config import settings
 from app.core.ai_response import parse_ai_response
-from app.core.models import llm_model, scope_llm_model
+from app.core.concurrency import get_request_deadline
+from app.core.models import invoke_chat_ollama, llm_model, scope_llm_model
 from app.core.text_utils import strip_vietnamese_accents
 from app.modules.rag.query.period_parser import (
     _HISTORICAL_YEAR_CONTEXT_RE,
@@ -18,9 +20,11 @@ from app.modules.rag.generation.prompts import build_scope_prompt
 from app.schemas.ai_results import ScopeAnalysis
 from app.schemas.answers import INVESTMENT_INCENTIVE_OUT_OF_SCOPE_ANSWER
 
-# Snapshot original llm_model references so unit tests patching router.llm_model remain compatible.
+# Snapshot original model references so unit tests patching router.llm_model or router.scope_llm_model remain compatible.
 _ORIG_LLM_MODEL = llm_model
 _ORIG_LLM_INVOKE = llm_model.invoke
+_ORIG_SCOPE_LLM_MODEL = scope_llm_model
+_ORIG_SCOPE_LLM_INVOKE = scope_llm_model.invoke
 
 _NON_CIT_KEYWORDS = (
     "giảm trừ gia cảnh",
@@ -271,7 +275,13 @@ class ScopeRouter:
         question: str,
         user_tax_period: str | None = None,
         default_tax_period: str | None = None,
+        *,
+        deadline: float | None = None,
     ) -> ScopeAnalysis:
+        effective_deadline = deadline if deadline is not None else get_request_deadline()
+        if effective_deadline is not None and time.monotonic() >= effective_deadline:
+            raise TimeoutError("Scope routing deadline exceeded.")
+
         if _is_investment_incentive_question(question):
             return ScopeAnalysis(
                 is_cit=False,
@@ -301,7 +311,13 @@ class ScopeRouter:
             llm_model is not _ORIG_LLM_MODEL or llm_model.invoke != _ORIG_LLM_INVOKE
         )
         active_llm = llm_model if llm_mocked else scope_llm_model
-        res = active_llm.invoke(prompt)
+        res = invoke_chat_ollama(
+            active_llm,
+            prompt,
+            deadline=effective_deadline,
+            orig_client=_ORIG_LLM_MODEL if llm_mocked else _ORIG_SCOPE_LLM_MODEL,
+            orig_invoke=_ORIG_LLM_INVOKE if llm_mocked else _ORIG_SCOPE_LLM_INVOKE,
+        )
         analysis = parse_ai_response(res.content, ScopeAnalysis)
         if not analysis.is_cit:
             return analysis

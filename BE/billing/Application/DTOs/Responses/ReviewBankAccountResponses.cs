@@ -22,6 +22,8 @@ public sealed record ReviewBankAccountResponse(
     string? OwnerEmail
 )
 {
+    public const string UnavailableAccountNumber = "**** (key unavailable)";
+
     public static ReviewBankAccountResponse From(BankAccount x, string accountNumber) =>
         new(
             x.Id.ToString(),

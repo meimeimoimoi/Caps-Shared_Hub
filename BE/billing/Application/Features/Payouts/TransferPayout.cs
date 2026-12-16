@@ -56,9 +56,11 @@ public sealed class TransferPayoutHandler(
 
             var now = clock.GetUtcNow();
             var account = await PayoutAccounts.PickAsync(bankAccounts, payout, ct);
+            accountNumber =
+                protector.TryReveal(account.AccountNumberEnc, account.Id)
+                ?? throw BillingErrors.BankAccountNumberUnavailable();
             var newAccount = PayoutAccounts.Use(payout, account, now);
             payout.StartAttempt(command.StaffId, now, newAccount);
-            accountNumber = protector.Reveal(account.AccountNumberEnc);
             BillingAudit.Record(
                 outbox,
                 BillingAudit.Payout,

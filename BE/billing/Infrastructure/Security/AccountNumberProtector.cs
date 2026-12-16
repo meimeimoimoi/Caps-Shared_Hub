@@ -3,6 +3,8 @@ using System.Text;
 using Caps.Billing.Application.Abstractions;
 using Caps.Billing.Domain;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Caps.Billing.Infrastructure.Security;
 
@@ -24,10 +26,12 @@ public sealed class AccountNumberProtector : IAccountNumberProtector
 
     private readonly IDataProtector protector;
     private readonly byte[] hashKey;
+    private readonly ILogger<AccountNumberProtector> logger;
 
     public AccountNumberProtector(
         IDataProtectionProvider provider,
-        AccountNumberProtectionOptions options
+        AccountNumberProtectionOptions options,
+        ILogger<AccountNumberProtector>? logger = null
     )
     {
         if (options.HashKey.Length < AccountNumberProtectionOptions.MinHashKeyLength)
@@ -38,6 +42,7 @@ public sealed class AccountNumberProtector : IAccountNumberProtector
         }
         protector = provider.CreateProtector(Purpose);
         hashKey = Encoding.UTF8.GetBytes(options.HashKey);
+        this.logger = logger ?? NullLogger<AccountNumberProtector>.Instance;
     }
 
     public ProtectedAccountNumber Protect(string normalizedNumber)
@@ -51,4 +56,21 @@ public sealed class AccountNumberProtector : IAccountNumberProtector
     }
 
     public string Reveal(string encrypted) => protector.Unprotect(encrypted);
+
+    public string? TryReveal(string encrypted, Guid bankAccountId)
+    {
+        try
+        {
+            return protector.Unprotect(encrypted);
+        }
+        catch (CryptographicException ex)
+        {
+            logger.LogWarning(
+                ex,
+                "Failed to decrypt bank account number for BankAccountId={BankAccountId}; encryption key unavailable.",
+                bankAccountId
+            );
+            return null;
+        }
+    }
 }

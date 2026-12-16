@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from app.config import settings
 from app.core.ai_response import strip_think_blocks
+from app.core.concurrency import get_request_deadline, remaining_timeout
 from app.core.models import is_qwen3_model
 
 logger = logging.getLogger(__name__)
@@ -235,13 +236,19 @@ def invoke_ollama_tools(
     timeout_seconds: float | None = None,
     num_ctx: int | None = None,
     num_predict: int = 512,
+    deadline: float | None = None,
 ) -> ToolCallResponse:
     """Invoke Ollama /api/chat with native tool definitions and fallback content parsing."""
-    timeout = (
+    effective_deadline = deadline if deadline is not None else get_request_deadline()
+    if effective_deadline is not None and time.monotonic() >= effective_deadline:
+        raise TimeoutError("Ollama tool call deadline exceeded.")
+
+    base_timeout = (
         settings.CALC_TOOL_CALLING_TIMEOUT_SECONDS
         if timeout_seconds is None
         else timeout_seconds
     )
+    timeout = remaining_timeout(float(base_timeout), effective_deadline)
     effective_num_ctx = settings.OLLAMA_NUM_CTX if num_ctx is None else num_ctx
     payload: dict[str, Any] = {
         "model": settings.LLM_MODEL,
@@ -294,13 +301,19 @@ def invoke_ollama_structured(
     timeout_seconds: float | None = None,
     num_ctx: int | None = None,
     num_predict: int = 512,
+    deadline: float | None = None,
 ) -> T:
     """Invoke Ollama /api/chat with native JSON-schema structured output validation."""
-    timeout = (
+    effective_deadline = deadline if deadline is not None else get_request_deadline()
+    if effective_deadline is not None and time.monotonic() >= effective_deadline:
+        raise TimeoutError("Ollama structured call deadline exceeded.")
+
+    base_timeout = (
         settings.CALC_TOOL_CALLING_TIMEOUT_SECONDS
         if timeout_seconds is None
         else timeout_seconds
     )
+    timeout = remaining_timeout(float(base_timeout), effective_deadline)
     effective_num_ctx = settings.OLLAMA_NUM_CTX if num_ctx is None else num_ctx
     payload: dict[str, Any] = {
         "model": settings.LLM_MODEL,

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Caps.Billing.Domain;
 
 namespace Caps.Billing.Application.Abstractions;
@@ -10,4 +11,19 @@ public interface IAccountNumberProtector
 
     /// <summary>The clear number of <see cref="ProtectedAccountNumber.Encrypted"/>, only to send a transfer.</summary>
     string Reveal(string encrypted);
+
+    /// <summary>
+    /// Decrypts <paramref name="encrypted"/>, or returns null when decryption fails due to an unavailable key.
+    /// </summary>
+    string? TryReveal(string encrypted, Guid bankAccountId)
+    {
+        try
+        {
+            return Reveal(encrypted);
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+    }
 }
