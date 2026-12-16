@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import inspect
 import logging
 import threading
 import time
@@ -12,6 +13,7 @@ from app.api.exception_handlers import register_exception_handlers
 from app.api.routes import router
 from app.config import settings
 from app.core.debug_trace import RunIdLogFilter, TraceLogCaptureHandler
+from app.core.models import is_qwen3_model
 from app.core.qdrant import init_qdrant, qdrant_client
 from app.modules.rag.retrieval.retriever import reranker_status, warmup_reranker
 
@@ -65,9 +67,15 @@ def _probe_ollama_inference() -> bool:
         "model": settings.LLM_MODEL,
         "prompt": "ok",
         "stream": False,
-        "options": {"num_predict": 1, "temperature": 0},
+        "keep_alive": settings.OLLAMA_KEEP_ALIVE,
+        "options": {
+            "num_predict": 1,
+            "temperature": 0,
+            "num_ctx": settings.OLLAMA_NUM_CTX,
+            "seed": settings.OLLAMA_SEED,
+        },
     }
-    if settings.LLM_MODEL.strip().lower().startswith("qwen3"):
+    if is_qwen3_model():
         gen_payload["think"] = False
     resp = httpx.post(
         gen_url,
@@ -102,20 +110,44 @@ def _check_ollama_ready() -> str:
         return "unavailable"
 
 
+def _warmup_reranker_safely() -> None:
+    try:
+        warmup_reranker()
+    except Exception:
+        logger.warning("Background Cross-Encoder warm-up failed", exc_info=True)
+
+
 def _warmup_ollama_models() -> None:
-    """Preload LLM, embedding, and Cross-Encoder models in the background to avoid cold-start stalls."""
-    warmup_reranker()
+    """Preload Cross-Encoder (CPU) and Ollama LLM/embedding models (GPU) in parallel."""
+    started = time.perf_counter()
+    logger.info("Starting background warm-up for reranker and Ollama models")
+    reranker_thread = threading.Thread(
+        target=_warmup_reranker_safely,
+        name="reranker-warmup",
+        daemon=True,
+    )
+    reranker_thread.start()
+
     base = settings.OLLAMA_BASE_URL.rstrip("/")
+    generate_payload = {
+        "model": settings.LLM_MODEL,
+        "prompt": "ok",
+        "stream": False,
+        "keep_alive": settings.OLLAMA_KEEP_ALIVE,
+        "options": {
+            "num_predict": 1,
+            "temperature": 0,
+            "num_ctx": settings.OLLAMA_NUM_CTX,
+            "seed": settings.OLLAMA_SEED,
+        },
+    }
+    if is_qwen3_model():
+        generate_payload["think"] = False
+
     try:
         httpx.post(
             f"{base}/api/generate",
-            json={
-                "model": settings.LLM_MODEL,
-                "prompt": "ok",
-                "stream": False,
-                "keep_alive": settings.OLLAMA_KEEP_ALIVE,
-                "options": {"num_predict": 1, "temperature": 0},
-            },
+            json=generate_payload,
             timeout=float(settings.OLLAMA_TIMEOUT_SECONDS),
         )
         httpx.post(
@@ -128,7 +160,15 @@ def _warmup_ollama_models() -> None:
             timeout=float(settings.OLLAMA_TIMEOUT_SECONDS),
         )
     except Exception:
-        logger.debug("Background Ollama warm-up skipped or failed", exc_info=True)
+        logger.warning("Background Ollama warm-up failed", exc_info=True)
+    finally:
+        reranker_thread.join()
+
+    logger.info(
+        "Background warm-up finished in %.2fs (reranker=%s)",
+        time.perf_counter() - started,
+        reranker_status(),
+    )
 
 
 @asynccontextmanager
@@ -145,14 +185,17 @@ async def lifespan(app: FastAPI):
         )
     # Ensure the Qdrant collection and payload indexes exist before serving requests.
     init_qdrant()
-    if settings.WARMUP_ON_STARTUP and not isinstance(init_qdrant, type(lifespan)):
+    if (
+        settings.WARMUP_ON_STARTUP
+        and inspect.isfunction(init_qdrant)
+        and getattr(init_qdrant, "__module__", "") == "app.core.qdrant"
+    ):
         # Skip network warm-up when init_qdrant is mocked during unit tests.
-        if getattr(init_qdrant, "__module__", "") == "app.core.qdrant":
-            threading.Thread(
-                target=_warmup_ollama_models,
-                name="ollama-warmup",
-                daemon=True,
-            ).start()
+        threading.Thread(
+            target=_warmup_ollama_models,
+            name="ollama-warmup",
+            daemon=True,
+        ).start()
     yield
 
 
