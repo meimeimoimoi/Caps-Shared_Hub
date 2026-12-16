@@ -453,6 +453,20 @@ async def _read_full_text(page: Page) -> Optional[str]:
     return best if len(best) > 200 else None
 
 
+# "files" once a download button shows; "empty" once the "Tải về" tab itself is open and says it has
+# no file (a click ignored during hydration leaves "Nội dung" open, which must not count as empty)
+_DOWNLOAD_TAB_STATE_JS = """
+(buttonSelector) => {
+  if (document.querySelector(buttonSelector)) return 'files';
+  const onDownloadTab = Array.from(document.querySelectorAll('.ant-tabs-tab-active'))
+    .some(t => t.innerText.trim() === 'Tải về');
+  const pane = document.querySelector('.ant-tabs-tabpane-active');
+  if (onDownloadTab && pane && pane.innerText.includes('Không tìm thấy kết quả phù hợp')) return 'empty';
+  return null;
+}
+"""
+
+
 async def _list_detail_files(page: Page) -> List[dict]:
     """
     Mở tab "Tải về" và trả về danh sách file: [{name, info}, ...]
@@ -470,12 +484,19 @@ async def _list_detail_files(page: Page) -> List[dict]:
         for _ in range(2):
             await dl_tab.evaluate("e => e.click()")
             try:
-                await page.locator(config.DETAIL_SELECTORS["download_tab_button"]).first.wait_for(
-                    state="attached", timeout=config.DOWNLOAD_LIST_TIMEOUT_MS
-                )
-                break
+                state = await (
+                    await page.wait_for_function(
+                        _DOWNLOAD_TAB_STATE_JS,
+                        arg=config.DETAIL_SELECTORS["download_tab_button"],
+                        timeout=config.DOWNLOAD_LIST_TIMEOUT_MS,
+                    )
+                ).json_value()
             except PlaywrightTimeoutError:
-                pass  # click ignored, or no attachments
+                continue  # click ignored while the page hydrates: click again
+            if state == "empty":
+                logger.info("  [TAI] Tab 'Tai ve' khong co file.")
+                return []
+            break
 
         return await page.evaluate(
             """
