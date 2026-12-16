@@ -9,8 +9,13 @@ import time
 
 from app.config import settings
 from app.core.ai_response import strip_think_blocks
+from app.core.concurrency import get_request_deadline
 from app.core.legal_refs import LEGAL_REF_RE, extract_document_numbers
-from app.core.models import apply_model_prompt_suffix, extractor_llm_model
+from app.core.models import (
+    apply_model_prompt_suffix,
+    extractor_llm_model,
+    invoke_chat_ollama,
+)
 from app.core.text_utils import strip_vietnamese_accents
 from app.modules.rag.query.period_parser import (
     extract_clarification_suffix,
@@ -25,6 +30,10 @@ logger = logging.getLogger(__name__)
 
 _MIN_REMAINING_SECONDS_FOR_REWRITE = 5.0
 _MIN_STANDALONE_WORDS = 7
+
+# Snapshot original model and bound method at import time to detect test patches on either target.
+_ORIG_EXTRACTOR_LLM_MODEL = extractor_llm_model
+_ORIG_EXTRACTOR_LLM_INVOKE = extractor_llm_model.invoke
 
 _FENCE_RE = re.compile(r"```(?:json)?\s*([\s\S]*?)\s*```", re.IGNORECASE)
 
@@ -216,18 +225,30 @@ class QueryRewriter:
         if _is_standalone_question(question):
             return RewriteResult(question, user_tax_period, was_rewritten=False)
 
-        if deadline is not None and deadline - time.monotonic() < _MIN_REMAINING_SECONDS_FOR_REWRITE:
+        effective_deadline = deadline if deadline is not None else get_request_deadline()
+        if (
+            effective_deadline is not None
+            and effective_deadline - time.monotonic() < _MIN_REMAINING_SECONDS_FOR_REWRITE
+        ):
             logger.warning("Skipping query rewrite because request deadline is nearly exhausted.")
             return RewriteResult(question, user_tax_period, was_rewritten=False)
 
         prompt = _build_rewrite_prompt(question, history, user_tax_period)
         try:
-            response = extractor_llm_model.invoke(prompt)
+            response = invoke_chat_ollama(
+                extractor_llm_model,
+                prompt,
+                deadline=effective_deadline,
+                orig_client=_ORIG_EXTRACTOR_LLM_MODEL,
+                orig_invoke=_ORIG_EXTRACTOR_LLM_INVOKE,
+            )
             raw_content = getattr(response, "content", response)
             if not isinstance(raw_content, str):
                 logger.warning("Query rewriter received non-string LLM output; falling back to original question.")
                 return RewriteResult(question, user_tax_period, was_rewritten=False)
             payload = _parse_rewrite_payload(raw_content)
+        except TimeoutError:
+            raise
         except Exception as exc:  # noqa: BLE001 - rewrite failure must never block chat pipeline
             logger.warning("Query rewriter failed (%s); falling back to original question.", type(exc).__name__)
             return RewriteResult(question, user_tax_period, was_rewritten=False)

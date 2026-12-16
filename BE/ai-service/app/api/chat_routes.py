@@ -9,6 +9,7 @@ import time
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from fastapi.responses import StreamingResponse
 import httpx
+import requests
 
 from app.api.dependencies import is_debug_trace_requested
 from app.core.concurrency import run_with_total_timeout
@@ -38,7 +39,7 @@ def _prepare_chat_attachments(
         return r.process_chat_attachments(req.attachments, deadline=deadline)
     except HTTPException:
         raise
-    except (httpx.TimeoutException, TimeoutError) as e:
+    except (httpx.TimeoutException, requests.exceptions.Timeout, TimeoutError) as e:
         logger.warning("Timed out processing chat attachments")
         raise HTTPException(
             status_code=status.HTTP_504_GATEWAY_TIMEOUT,
@@ -187,6 +188,7 @@ def _chat_query(
                 effective_question,
                 effective_tax_period,
                 default_tax_period=default_tax_period,
+                deadline=deadline,
             )
         if not analysis.is_cit:
             record_refusal("out_of_scope")
@@ -291,7 +293,7 @@ def _chat_query(
         return run_with_total_timeout(_execute, remaining_timeout)
     except HTTPException:
         raise
-    except (httpx.TimeoutException, TimeoutError) as e:
+    except (httpx.TimeoutException, requests.exceptions.Timeout, TimeoutError) as e:
         logger.warning("Timed out processing chat_query")
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="AI chat service timed out.") from e
     except Exception as e:

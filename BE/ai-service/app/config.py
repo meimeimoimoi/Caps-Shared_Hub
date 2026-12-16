@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     DRAFT_REQUEST_TIMEOUT_SECONDS: int = 230
     READYZ_PROBE_TIMEOUT_SECONDS: float = 8.0
     CV_EXTRACTION_TIMEOUT_SECONDS: int = 120
+    CV_MAX_BYTES: int = 10 * 1024 * 1024
     CV_MIN_TEXT_CHARS: int = 40
     CV_MAX_PAGES: int = 10
     CV_OCR_MAX_PAGES: int = 5
