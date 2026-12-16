@@ -675,7 +675,7 @@ async def _visit_detail_page(
     logger.info(f"  [VAO TRANG] {item.requested_url}")
     n_before = len(listener.detail_payloads)
 
-    error = await _goto(page, item.requested_url, settle=False)
+    error = await _goto(page, item.requested_url)
     if error:
         item.download_error = error
         return item
@@ -691,7 +691,7 @@ async def _visit_detail_page(
         logger.warning("  [TRANG TRONG] Trang khong co tab nao: nghi roi tai lai 1 lan.")
         await _polite_delay()
         n_before = len(listener.detail_payloads)
-        error = await _goto(page, item.requested_url, settle=False)
+        error = await _goto(page, item.requested_url)
         if error:
             item.download_error = error
             return item
@@ -708,7 +708,7 @@ async def _visit_detail_page(
         # vbpl sometimes serves a half-loaded page (some tabs, no content, no "Tải về") that is fine on reload
         logger.warning("  [TAI LAI] Trang chi tiet khong tra du lieu: tai lai 1 lan.")
         await _polite_delay()
-        error = await _goto(page, item.requested_url, settle=False)
+        error = await _goto(page, item.requested_url)
         if error:
             item.download_error = error
             return item
@@ -903,7 +903,7 @@ async def _read_luoc_do(page: Page, doc_id: str) -> dict:
                 logger.info("  [LUOC DO] Thu lai.")
                 await page.goto("about:blank")
             # Navigate instead of clicking: after the "Tải về" modal the tab click is ignored
-            error = await _goto(page, build_detail_url(doc_id, config.BASE_URL) + "?tabs=luoc-do", settle=False)
+            error = await _goto(page, build_detail_url(doc_id, config.BASE_URL) + "?tabs=luoc-do")
             if error:
                 logger.warning(f"  [LUOC DO] {error}")
                 continue
@@ -914,11 +914,12 @@ async def _read_luoc_do(page: Page, doc_id: str) -> dict:
             while not found and not is_vbhn() and time.monotonic() < deadline:
                 await page.wait_for_timeout(250)
             if found or is_vbhn():
-                # The VBHN list usually arrives a little after the relations
-                try:
-                    await page.wait_for_load_state("networkidle", timeout=5_000)
-                except PlaywrightTimeoutError:
-                    pass
+                # The VBHN list usually arrives a little after the relations: wait only if it has not yet
+                if not vbhns:
+                    try:
+                        await page.wait_for_load_state("networkidle", timeout=5_000)
+                    except PlaywrightTimeoutError:
+                        pass
                 break
     except Exception as e:  # noqa: BLE001 - relations are optional, never fail the crawl
         logger.warning(f"  [LUOC DO] Loi: {e}")
@@ -938,8 +939,8 @@ async def _read_luoc_do(page: Page, doc_id: str) -> dict:
     return result
 
 
-async def _goto(page: Page, url: str, settle: bool = True) -> Optional[str]:
-    """Navigate (and wait for network idle when `settle`); returns an error message on failure."""
+async def _goto(page: Page, url: str) -> Optional[str]:
+    """Navigate up to DOMContentLoaded; returns an error message on failure. Callers wait for what they need."""
     try:
         await page.goto(url, wait_until="domcontentloaded", timeout=config.PLAYWRIGHT_TIMEOUT_MS)
     except PlaywrightTimeoutError:
@@ -948,12 +949,6 @@ async def _goto(page: Page, url: str, settle: bool = True) -> Optional[str]:
         except Exception as e:  # noqa: BLE001
             logger.error(f"  [VAO TRANG FAIL] {e}")
             return f"goto_failed: {e}"
-    if not settle:
-        return None
-    try:
-        await page.wait_for_load_state("networkidle", timeout=15_000)
-    except PlaywrightTimeoutError:
-        pass
     return None
 
 
@@ -1141,12 +1136,10 @@ async def _search_on_page(
         # ── Bước 1: Mở trang tìm kiếm ────────────────────────────
         logger.info(SEP)
         logger.info(f"[{doc_type}] Mo trang tim kiem: {search_url}")
-        await page.goto(search_url, wait_until="domcontentloaded",
-                        timeout=config.PLAYWRIGHT_TIMEOUT_MS)
-        try:
-            await page.wait_for_load_state("networkidle", timeout=20_000)
-        except PlaywrightTimeoutError:
-            pass
+        # _goto falls back to wait_until="commit" when vbpl is slow, instead of losing the whole type
+        if await _goto(page, search_url):
+            return results
+        # No networkidle wait: the polite delay plus the visible-input wait below cover hydration
         await _polite_delay()
 
         # ── Bước 2: Nhập từ khóa + Enter ─────────────────────────
