@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useState } from 'react'
+import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   BadgeCheck,
@@ -6,6 +6,7 @@ import {
   Copy,
   FilePenLine,
   FileText,
+  Flag,
   MessageCircleQuestion,
   SlidersHorizontal,
   TriangleAlert,
@@ -16,6 +17,7 @@ import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { MotionReveal, MotionStagger } from '@/components/ui/motion'
 import type { ChatStreamStage } from '../api/ai-assistantApi'
 import type { ChatMessage, SuggestedAction, SuggestedActionType } from '../types'
+import type { AnswerReportTarget } from './ReportAnswerDialog'
 
 type TranscriptProps = {
   messages: ChatMessage[]
@@ -26,6 +28,20 @@ type TranscriptProps = {
   onTransferDraft?: (messageId: string) => void
   onContactExpert?: (message: ChatMessage, action: SuggestedAction) => void
   onOpenTaxContext?: (action: SuggestedAction) => void
+  /** Omitted in demo mode, where messages have no server id */
+  onReport?: (target: AnswerReportTarget) => void
+  reportedIds?: ReadonlySet<string>
+}
+
+const iconButtonClass =
+  'motion-interactive text-text-muted hover:bg-sunken hover:text-text-strong focus-visible:ring-accent inline-flex size-8 items-center justify-center rounded-lg focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50'
+
+/** Text the user selected inside the answer body, so the report can point at the wrong passage. */
+function selectionWithin(container: HTMLElement | null) {
+  const selection = window.getSelection()
+  if (!container || !selection || selection.isCollapsed) return undefined
+  if (!container.contains(selection.anchorNode)) return undefined
+  return selection.toString().trim().slice(0, 2000) || undefined
 }
 
 const citationAnchor = (messageId: string, index: string | number) =>
@@ -88,6 +104,8 @@ function Answer({
   onTransferDraft,
   onContactExpert,
   onOpenTaxContext,
+  onReport,
+  reported = false,
 }: {
   message: ChatMessage
   isTransferring?: boolean
@@ -95,9 +113,14 @@ function Answer({
   onTransferDraft?: (messageId: string) => void
   onContactExpert?: (message: ChatMessage, action: SuggestedAction) => void
   onOpenTaxContext?: (action: SuggestedAction) => void
+  onReport?: (target: AnswerReportTarget) => void
+  reported?: boolean
 }) {
   const { t } = useTranslation('aiAssistant')
   const sourcesTitleId = useId()
+  const body = useRef<HTMLDivElement>(null)
+  // Read on pointer down: by click time some browsers have already cleared the selection
+  const pendingQuote = useRef<string | undefined>(undefined)
   const citations = message.citations ?? []
   const grounded = citations.length > 0
   const needsClarification = message.answerStatus === 'NEED_CLARIFICATION'
@@ -109,6 +132,22 @@ function Answer({
   const hasTransferAction = suggestedActions.some(
     (action) => action.type === 'TRANSFER_TO_DRAFT'
   )
+
+  function report(citationIndex?: number) {
+    const quotedText = pendingQuote.current ?? selectionWithin(body.current)
+    pendingQuote.current = undefined
+    onReport?.({ messageId: message.id, citations, citationIndex, quotedText })
+  }
+
+  const reportLabel = reported ? t('report.reported') : t('report.open')
+  const reportButtonProps = {
+    type: 'button' as const,
+    disabled: reported,
+    title: reportLabel,
+    onPointerDown: () => {
+      pendingQuote.current = selectionWithin(body.current)
+    },
+  }
 
   function handleSuggestedActionClick(action: SuggestedAction) {
     switch (action.type) {
@@ -160,7 +199,7 @@ function Answer({
           </span>
         </header>
 
-        <div className="flex flex-col gap-5 px-5 py-4">
+        <div ref={body} className="flex flex-col gap-5 px-5 py-4">
           <AnswerText message={message} />
 
           {grounded ? (
@@ -197,6 +236,18 @@ function Answer({
                           {citation.excerpt}
                         </blockquote>
                       </div>
+                      {onReport && (
+                        <button
+                          {...reportButtonProps}
+                          onClick={() => report(index)}
+                          aria-label={t('report.openCitation', {
+                            index: index + 1,
+                          })}
+                          className={cn(iconButtonClass, 'size-7 shrink-0')}
+                        >
+                          <Flag size={13} aria-hidden="true" />
+                        </button>
+                      )}
                     </div>
                   </MotionReveal>
                 ))}
@@ -232,6 +283,16 @@ function Answer({
             >
               <Copy size={15} aria-hidden="true" />
             </button>
+            {onReport && (
+              <button
+                {...reportButtonProps}
+                onClick={() => report()}
+                aria-label={reportLabel}
+                className={iconButtonClass}
+              >
+                <Flag size={15} aria-hidden="true" />
+              </button>
+            )}
             {onTransferDraft &&
               message.answerStatus === 'ANSWERED' &&
               !hasTransferAction && (
@@ -342,6 +403,8 @@ export function Transcript({
   onTransferDraft,
   onContactExpert,
   onOpenTaxContext,
+  onReport,
+  reportedIds,
 }: TranscriptProps) {
   const { t } = useTranslation('aiAssistant')
   return (
@@ -364,6 +427,8 @@ export function Transcript({
               onTransferDraft={onTransferDraft}
               onContactExpert={onContactExpert}
               onOpenTaxContext={onOpenTaxContext}
+              onReport={onReport}
+              reported={reportedIds?.has(message.id)}
             />
           )}
         </MotionReveal>
