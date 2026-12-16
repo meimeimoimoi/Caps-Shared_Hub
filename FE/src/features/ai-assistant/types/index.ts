@@ -97,3 +97,25 @@ export type PeriodOverride = {
   periodStart: string
   periodEnd: string
 } | null
+
+/** Reasons a user can pick when reporting a wrong AI answer; OTHER needs their own note. */
+export const ANSWER_REPORT_REASONS = [
+  'OUTDATED_LAW',
+  'CITATION_MISMATCH',
+  'NO_BASIS',
+  'WRONG_FIGURE',
+  'OFF_TOPIC',
+  'CONTRADICTION',
+  'OTHER',
+] as const
+
+export type AnswerReportReason = (typeof ANSWER_REPORT_REASONS)[number]
+
+export type AnswerReportInput = {
+  reason: AnswerReportReason
+  reasonNote?: string
+  /** Zero-based index of the wrong citation */
+  citationIndex?: number
+  quotedText?: string
+  suggestedSource?: string
+}
