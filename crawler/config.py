@@ -189,12 +189,12 @@ REQUEST_HEADERS = {
 }
 
 # Delay lịch sự giữa các request (giây) - tránh gây tải cho server nhà nước
-DELAY_MIN_SECONDS = 2.0
-DELAY_MAX_SECONDS = 5.0
+DELAY_MIN_SECONDS = float(os.environ.get("CRAWL_DELAY_MIN", "0.5"))
+DELAY_MAX_SECONDS = max(DELAY_MIN_SECONDS, float(os.environ.get("CRAWL_DELAY_MAX", "1.5")))
 
 # vbpl pages open at the same time (detail pages, "Lược đồ", number searches); each still waits
 # the delay above between documents. vbpl has bot protection: raise slowly and watch for blocks.
-CRAWL_CONCURRENCY = max(1, int(os.environ.get("CRAWL_CONCURRENCY", "4")))
+CRAWL_CONCURRENCY = max(1, int(os.environ.get("CRAWL_CONCURRENCY", "8")))
 
 # vbpl full text comes from the detail page, so its attachments are only listed (name + page URL);
 # set to "1" to also download them. mof.gov.vn files are always downloaded (its text comes from them)

@@ -183,7 +183,7 @@ Hệ thống được thiết kế tối ưu với 3 giai đoạn (Pipeline):
   - Code đọc trực tiếp thẻ `<a>` nếu có.
   - Nếu thẻ <a> bị ẩn đi bằng sự kiện `onClick`, code sẽ click vào tiêu đề văn bản và đợi URL thay đổi (`wait_for_url`) để bắt được URL trang chi tiết thực sự.
   - Lấy URL chi tiết xong, code sẽ tìm nút "PDF" hoặc "DOC" ngay trong card (hoặc trên trang) để giả lập thao tác click tải file đính kèm.
-  - Tìm theo từng loại văn bản, trang chi tiết, tab "Lược đồ" và tìm theo số hiệu chạy song song trên `CRAWL_CONCURRENCY` trang (mặc định 4, đặt bằng biến môi trường, ví dụ `CRAWL_CONCURRENCY=2`). Mỗi trang vẫn nghỉ 2–5 giây giữa hai văn bản. vbpl có lớp chống bot: tăng số này từ từ, thấy nhiều dòng `[LUOC DO] Het thoi gian` hoặc `[TAI LAI]` thì giảm lại.
+  - Tìm theo từng loại văn bản, trang chi tiết, tab "Lược đồ" và tìm theo số hiệu chạy song song trên `CRAWL_CONCURRENCY` trang (mặc định 8, đặt bằng biến môi trường, ví dụ `CRAWL_CONCURRENCY=4`). Mỗi trang vẫn nghỉ 0.5–1.5 giây giữa hai văn bản (đổi bằng `CRAWL_DELAY_MIN` / `CRAWL_DELAY_MAX`). vbpl có lớp chống bot: tăng số này từ từ, thấy nhiều dòng `[LUOC DO] Het thoi gian` hoặc `[TAI LAI]` thì giảm lại.
   - File đính kèm của vbpl.vn mặc định chỉ được liệt kê (tên file + link trang chi tiết), không tải về, vì toàn văn đã lấy từ trang. Đặt `VBPL_DOWNLOAD_FILES=1` để tải. File của mof.gov.vn luôn được tải (toàn văn lấy từ file).
 
 **2. Giai đoạn 2: Cào Metadata chi tiết (Requests + BeautifulSoup)**
