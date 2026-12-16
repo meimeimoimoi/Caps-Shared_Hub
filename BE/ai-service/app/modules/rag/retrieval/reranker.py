@@ -50,7 +50,7 @@ from app.modules.rag.retrieval.reranker_model import (  # noqa: F401
 
 _RERANK_MIN_PROB = 0.05
 _MAX_CHUNKS_PER_DOCUMENT = 4
-_RERANK_SHORTLIST_SIZE = 10
+_RERANK_SHORTLIST_SIZE = 8
 _MID_PERIOD_EXPIRED_PENALTY = 0.65
 _APPENDIX_NON_FORM_PENALTY = 0.25
 _SECTOR_MISMATCH_PENALTY = 0.5
@@ -150,7 +150,7 @@ def _rerank_hits(
     ce_passages = [_format_hit_for_rerank(h) for h in hits]
     rrf_scores = _compute_hybrid_rrf(bm25_query, hits, bm25_passages)
 
-    shortlist_size = min(len(hits), max(limit + 4, _RERANK_SHORTLIST_SIZE))
+    shortlist_size = min(len(hits), max(limit + 2, _RERANK_SHORTLIST_SIZE))
     shortlist_indices = sorted(
         range(len(hits)),
         key=lambda i: (rrf_scores[i], -i),

@@ -1,12 +1,15 @@
 import logging
 import re
 
+from rank_bm25 import BM25Plus
+
 from app.modules.rag.retrieval.reranker import (
     _format_hit_for_rerank,
     _prepare_rerank_query,
     rerank_score,
     set_rerank_score,
 )
+from app.modules.rag.retrieval.reranker_features import _tokenize_bm25
 
 logger = logging.getLogger(__name__)
 
@@ -15,6 +18,7 @@ MAX_PROMPT_CHUNKS = 5
 MAX_PROMPT_CHARS = 9500
 EXPANSION_MIN_RERANK_SCORE = 0.5
 SPLIT_PART_MIN_RERANK_SCORE = 0.20
+_MAX_EXPANSION_RERANK_CANDIDATES = 6
 
 
 def _hit_key(hit: object) -> object:
@@ -107,17 +111,6 @@ def select_prompt_chunks(
             seen.add(_hit_key(hit))
             fresh.append(hit)
 
-    probabilities = (
-        scorer.score(
-            _prepare_rerank_query(question),
-            [_format_hit_for_rerank(hit) for hit in fresh],
-        )
-        if fresh
-        else []
-    )
-    if probabilities is None:
-        return _apply_prompt_budget(ranked_hits + fresh)
-
     is_general_principle_q = bool(
         re.search(
             r"\b(?:điều\s+kiện|nguyên\s+tắc|quy\s+định\s+chung)\b",
@@ -125,9 +118,8 @@ def select_prompt_chunks(
             re.IGNORECASE,
         )
     )
-    kept: list = []
-    for hit, probability in zip(fresh, probabilities):
-        set_rerank_score(hit, probability)
+
+    def _is_priority_expansion(hit: object) -> bool:
         p = getattr(hit, "payload", None) or {}
         is_split_continuation = (
             int(p.get("total_parts") or 1) > 1
@@ -136,9 +128,69 @@ def select_prompt_chunks(
         is_clause1_principle = (
             is_general_principle_q and str(p.get("clause") or "").strip() == "Khoản 1"
         )
+        return is_split_continuation or is_clause1_principle
+
+    already_scored = [hit for hit in fresh if rerank_score(hit) is not None]
+    unscored = [hit for hit in fresh if rerank_score(hit) is None]
+
+    if len(unscored) > _MAX_EXPANSION_RERANK_CANDIDATES:
+        rerank_query = _prepare_rerank_query(question)
+        passages = [_format_hit_for_rerank(hit) for hit in unscored]
+        corpus_tokens = [_tokenize_bm25(p) or ["_"] for p in passages]
+        query_tokens = _tokenize_bm25(rerank_query) or ["_"]
+        bm25 = BM25Plus(corpus_tokens)
+        bm25_scores = [max(0.0, float(s)) for s in bm25.get_scores(query_tokens)]
+
+        priority_indices = [
+            i for i, hit in enumerate(unscored) if _is_priority_expansion(hit)
+        ]
+        other_indices = [
+            i for i, hit in enumerate(unscored) if not _is_priority_expansion(hit)
+        ]
+        priority_indices.sort(key=lambda i: (bm25_scores[i], -i), reverse=True)
+        other_indices.sort(key=lambda i: (bm25_scores[i], -i), reverse=True)
+        chosen_unscored = set(
+            (priority_indices + other_indices)[:_MAX_EXPANSION_RERANK_CANDIDATES]
+        )
+        candidates_to_score = [
+            hit for i, hit in enumerate(unscored) if i in chosen_unscored
+        ]
+    else:
+        candidates_to_score = unscored
+
+    probabilities = (
+        scorer.score(
+            _prepare_rerank_query(question),
+            [_format_hit_for_rerank(hit) for hit in candidates_to_score],
+        )
+        if candidates_to_score
+        else []
+    )
+    if candidates_to_score and probabilities is None:
+        return _apply_prompt_budget(ranked_hits + fresh)
+
+    fresh_probs: dict[object, float] = {}
+    for hit, probability in zip(candidates_to_score, probabilities):
+        set_rerank_score(hit, probability)
+        fresh_probs[_hit_key(hit)] = probability
+
+    already_scored_keys = {_hit_key(hit) for hit in already_scored}
+    kept: list = []
+    for hit in fresh:
+        key = _hit_key(hit)
+        if key in fresh_probs:
+            probability = fresh_probs[key]
+        elif key in already_scored_keys:
+            existing = rerank_score(hit)
+            if existing is None:
+                continue
+            probability = existing
+        else:
+            continue
+
         min_gate = (
             SPLIT_PART_MIN_RERANK_SCORE
-            if (is_split_continuation or is_clause1_principle)
+            if _is_priority_expansion(hit)
             else EXPANSION_MIN_RERANK_SCORE
         )
         if probability >= min_gate:

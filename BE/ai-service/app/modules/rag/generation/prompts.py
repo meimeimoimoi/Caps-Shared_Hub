@@ -106,15 +106,10 @@ def build_grounded_answer_prompt(
         if attachment_context_block
         else ""
     )
+    # Keep static instructions/rules first so Ollama reuses the KV prompt cache across requests.
     return apply_model_prompt_suffix(
         f"""Bạn là Trợ lý AI Pháp lý Thuế Thu nhập doanh nghiệp (TNDN). Chỉ trả lời dựa trên Căn cứ pháp lý truy xuất dưới đây.
 TUYỆT ĐỐI KHÔNG SUY DIỄN HOẶC BỊA THÊM QUY ĐỊNH NGOÀI CĂN CỨ.
-
-Căn cứ pháp lý truy xuất:
-{context}
-
-Kỳ thuế áp dụng: {period_str}
-Câu hỏi: {question}{context_profile_block}{calc_block}
 
 YÊU CẦU TRẢ VỀ DUY NHẤT MỘT ĐỐI TƯỢNG JSON HỢP LỆ (không giải thích ngoài JSON). Giá trị "conclusion" là CHUỖI văn bản, không lồng đối tượng JSON:
 {{
@@ -148,5 +143,11 @@ QUY TẮC BẮT BUỘC:
    - Tính toán thời hạn theo kỳ thuế áp dụng:
      * Chuyển lỗ: năm cuối được chuyển = năm phát sinh lỗ + số năm tối đa theo quy định; nếu nhỏ hơn năm của kỳ tính thuế thì kết luận KHÔNG được chuyển.
      * Hạn nộp hồ sơ: nếu căn cứ quy định mốc tương đối theo ngày kết thúc năm dương lịch, hãy quy đổi sang ngày/tháng/năm cụ thể theo kỳ thuế đang hỏi. Nếu câu hỏi chỉ nêu tháng/năm mà chưa có ngày sự kiện cụ thể (như ngày có quyết định giải thể), chỉ nêu quy tắc số ngày theo căn cứ, TUYỆT ĐỐI không tự bịa ngày dương lịch cụ thể.
-   - Không ghép nhầm thời hạn ưu đãi dự án đầu tư sang mức thuế suất theo quy mô doanh thu.{multi_period_block}{attachment_section}{retry_block}{prev_block}"""
+   - Không ghép nhầm thời hạn ưu đãi dự án đầu tư sang mức thuế suất theo quy mô doanh thu.{multi_period_block}
+
+Căn cứ pháp lý truy xuất:
+{context}
+
+Kỳ thuế áp dụng: {period_str}
+Câu hỏi: {question}{context_profile_block}{calc_block}{attachment_section}{retry_block}{prev_block}"""
     )

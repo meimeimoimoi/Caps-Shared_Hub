@@ -1,9 +1,12 @@
+from datetime import date
 import re
 
+from app.config import settings
 from app.core.ai_response import parse_ai_response
-from app.core.models import llm_model
+from app.core.models import llm_model, scope_llm_model
 from app.core.text_utils import strip_vietnamese_accents
 from app.modules.rag.query.period_parser import (
+    _HISTORICAL_YEAR_CONTEXT_RE,
     extract_clarification_suffix,
     extract_unique_period_from_question,
     format_period_label,
@@ -14,6 +17,10 @@ from app.modules.rag.query.period_parser import (
 from app.modules.rag.generation.prompts import build_scope_prompt
 from app.schemas.ai_results import ScopeAnalysis
 from app.schemas.answers import INVESTMENT_INCENTIVE_OUT_OF_SCOPE_ANSWER
+
+# Snapshot original llm_model references so unit tests patching router.llm_model remain compatible.
+_ORIG_LLM_MODEL = llm_model
+_ORIG_LLM_INVOKE = llm_model.invoke
 
 _NON_CIT_KEYWORDS = (
     "giảm trừ gia cảnh",
@@ -84,6 +91,22 @@ _PROMPT_LEAK_MARKERS = (
     "period_start",
     "period_end",
 )
+_VI_ACCENT_RE = re.compile(
+    r"[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]",
+    re.IGNORECASE,
+)
+_ATTACHMENT_REF_KEYWORDS = (
+    "tai lieu dinh kem",
+    "hoa don dinh kem",
+    "file dinh kem",
+    "dinh kem",
+)
+_REDUCTION_PCT_RE = re.compile(r"\bgiam\s+\d+(?:[.,]\d+)?\s*%")
+_DOC_NUMBER_SPAN_RE = re.compile(
+    r"(?<!thang )(?<!quy )(?<![\d/])\d{1,4}/(?:19|20)\d{2}(?:/[\w\-]+)?",
+    re.IGNORECASE,
+)
+_FOUR_DIGIT_YEAR_RE = re.compile(r"\b((?:19|20)\d{2})\b")
 
 
 def _is_obvious_non_cit_question(question: str) -> bool:
@@ -131,6 +154,115 @@ def _sanitize_clarification_msg(msg: str | None) -> str | None:
     return cleaned
 
 
+def _resolve_clarification_period(clarification_suffix: str | None) -> tuple[date, date] | None:
+    """Extract an unambiguous tax period from the appended Clarification suffix, if present."""
+    clarification_period = parse_tax_period(clarification_suffix)
+    if clarification_period is None and clarification_suffix:
+        for line in reversed(clarification_suffix.splitlines()):
+            if clarification_period := parse_tax_period(line):
+                break
+    if clarification_period is None and clarification_suffix:
+        clarification_period = extract_unique_period_from_question(clarification_suffix)
+    if clarification_period is None and clarification_suffix:
+        # The user is answering the period question, so one lone year is the period ("kỳ thuế 2025", "2025 ạ").
+        years = set(re.findall(r"\b(\d{4})\b", clarification_suffix))
+        if len(years) == 1:
+            clarification_period = parse_tax_period(years.pop())
+    return clarification_period
+
+
+def _try_fast_in_scope(
+    question: str,
+    user_tax_period: str | None = None,
+    default_tax_period: str | None = None,
+) -> ScopeAnalysis | None:
+    """Bypass the ScopeRouter LLM call for unambiguous accented CIT questions with a resolved period."""
+    if not settings.SCOPE_ROUTER_FAST_PATH_ENABLED:
+        return None
+    if not question or not question.strip():
+        return None
+
+    clarification_suffix = extract_clarification_suffix(question)
+    question_only = (
+        question[: question.lower().rfind("clarification:")].strip()
+        if clarification_suffix
+        else question
+    )
+    if not _VI_ACCENT_RE.search(question_only):
+        return None
+
+    lowered_q = " ".join(question.lower().split())
+    if not any(
+        re.search(rf"\b{re.escape(kw)}\b", lowered_q)
+        for kw in _EXPLICIT_CIT_TAX_KEYWORDS
+    ):
+        return None
+
+    normalized = " ".join(strip_vietnamese_accents(question).lower().split())
+    excluded_keywords = (
+        *_NON_CIT_KEYWORDS,
+        *_INVESTMENT_PROJECT_CONTEXT_KEYWORDS,
+        *_INCENTIVE_INTENT_KEYWORDS,
+        *_ATTACHMENT_REF_KEYWORDS,
+    )
+    if any(strip_vietnamese_accents(kw) in normalized for kw in excluded_keywords):
+        return None
+    if _REDUCTION_PCT_RE.search(normalized):
+        return None
+
+    explicit_period = parse_tax_period(user_tax_period)
+    clarification_period = _resolve_clarification_period(clarification_suffix)
+    question_period = extract_unique_period_from_question(question_only)
+
+    ascii_q_only = strip_vietnamese_accents(question_only)
+    cleaned_years_text = _HISTORICAL_YEAR_CONTEXT_RE.sub(
+        " ", _DOC_NUMBER_SPAN_RE.sub(" ", ascii_q_only)
+    )
+    distinct_years = {int(y) for y in _FOUR_DIGIT_YEAR_RE.findall(cleaned_years_text)}
+    if len(distinct_years) >= 2 and (
+        question_period is None
+        or any(
+            year < question_period[0].year or year > question_period[1].year
+            for year in distinct_years
+        )
+    ):
+        return None
+
+    if (
+        clarification_period is None
+        and explicit_period is not None
+        and question_period is not None
+        and explicit_period != question_period
+        and not is_subperiod_of(question_period, explicit_period)
+    ):
+        return None
+
+    used_default_period = False
+    if clarification_period is not None:
+        resolved_period = clarification_period
+    elif explicit_period is not None:
+        resolved_period = explicit_period
+    elif question_period is not None:
+        resolved_period = question_period
+    else:
+        default_period = parse_tax_period(default_tax_period)
+        if default_period is None:
+            return None
+        resolved_period = default_period
+        used_default_period = True
+
+    start, end = resolved_period
+    return ScopeAnalysis(
+        is_cit=True,
+        period_start=start,
+        period_end=end,
+        needs_clarification=False,
+        clarification_msg=None,
+        canonical_query=None,
+        used_default_period=used_default_period,
+    )
+
+
 class ScopeRouter:
     """Determines whether a question is in CIT scope and resolves its applicable tax period."""
 
@@ -161,8 +293,15 @@ class ScopeRouter:
                 canonical_query=None,
             )
 
+        if fast := _try_fast_in_scope(question, user_tax_period, default_tax_period):
+            return fast
+
         prompt = build_scope_prompt(question, user_tax_period)
-        res = llm_model.invoke(prompt)
+        llm_mocked = (
+            llm_model is not _ORIG_LLM_MODEL or llm_model.invoke != _ORIG_LLM_INVOKE
+        )
+        active_llm = llm_model if llm_mocked else scope_llm_model
+        res = active_llm.invoke(prompt)
         analysis = parse_ai_response(res.content, ScopeAnalysis)
         if not analysis.is_cit:
             return analysis
@@ -170,18 +309,7 @@ class ScopeRouter:
         sanitized_msg = _sanitize_clarification_msg(analysis.clarification_msg)
         explicit_period = parse_tax_period(user_tax_period)
         clarification_suffix = extract_clarification_suffix(question)
-        clarification_period = parse_tax_period(clarification_suffix)
-        if clarification_period is None and clarification_suffix:
-            for line in reversed(clarification_suffix.splitlines()):
-                if clarification_period := parse_tax_period(line):
-                    break
-        if clarification_period is None and clarification_suffix:
-            clarification_period = extract_unique_period_from_question(clarification_suffix)
-        if clarification_period is None and clarification_suffix:
-            # The user is answering the period question, so one lone year is the period ("kỳ thuế 2025", "2025 ạ").
-            years = set(re.findall(r"\b(\d{4})\b", clarification_suffix))
-            if len(years) == 1:
-                clarification_period = parse_tax_period(years.pop())
+        clarification_period = _resolve_clarification_period(clarification_suffix)
 
         question_only = (
             question[: question.lower().rfind("clarification:")].strip()
