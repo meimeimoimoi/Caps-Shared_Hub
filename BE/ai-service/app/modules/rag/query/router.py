@@ -185,6 +185,8 @@ def _try_fast_in_scope(
         return None
     if not question or not question.strip():
         return None
+    if "?" not in question:
+        return None
 
     clarification_suffix = extract_clarification_suffix(question)
     question_only = (

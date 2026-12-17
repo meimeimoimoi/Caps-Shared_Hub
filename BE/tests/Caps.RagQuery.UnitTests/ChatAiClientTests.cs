@@ -135,23 +135,25 @@ public sealed class ChatAiClientTests
         );
 
         var request = new RagQueryRequest(
-            "Chi phi nay co duoc tru khong?",
+            "Chi phí tiếp khách này có được trừ không? fake@example.com",
             "2025",
             History:
             [
                 new ChatHistoryTurnDto(
                     "user",
-                    "Chi phi tiep khach quy dinh the nao?",
+                    "Chi phí tiếp khách quy định thế nào?",
                     "2025-01-01",
                     "2025-12-31"
                 ),
-                new ChatHistoryTurnDto("assistant", "Duoc tinh chi phi duoc tru neu co hoa don."),
+                new ChatHistoryTurnDto("assistant", "Chi phí tiếp khách được trừ nếu có hóa đơn."),
+                new ChatHistoryTurnDto("user", "Chủ đề khác về ngân hàng."),
             ]
         );
 
         await client.QueryAsync(request);
 
         using var sentJson = JsonDocument.Parse(handler.LastBody!);
+        Assert.DoesNotContain("fake@example.com", handler.LastBody!);
         Assert.True(sentJson.RootElement.TryGetProperty("history", out var historyElement));
         Assert.Equal(JsonValueKind.Array, historyElement.ValueKind);
         Assert.Equal(2, historyElement.GetArrayLength());
@@ -159,7 +161,7 @@ public sealed class ChatAiClientTests
         var firstTurn = historyElement[0];
         Assert.Equal("user", firstTurn.GetProperty("role").GetString());
         Assert.Equal(
-            "Chi phi tiep khach quy dinh the nao?",
+            "Chi phí tiếp khách quy định thế nào?",
             firstTurn.GetProperty("content").GetString()
         );
         Assert.Equal("2025-01-01", firstTurn.GetProperty("period_start").GetString());
@@ -168,7 +170,7 @@ public sealed class ChatAiClientTests
         var secondTurn = historyElement[1];
         Assert.Equal("assistant", secondTurn.GetProperty("role").GetString());
         Assert.Equal(
-            "Duoc tinh chi phi duoc tru neu co hoa don.",
+            "Chi phí tiếp khách được trừ nếu có hóa đơn.",
             secondTurn.GetProperty("content").GetString()
         );
         Assert.Equal(JsonValueKind.Null, secondTurn.GetProperty("period_start").ValueKind);
@@ -272,7 +274,7 @@ public sealed class ChatAiClientTests
     }
 
     [Fact]
-    public async Task QueryAsync_forwards_snake_case_business_context_and_trims_values()
+    public async Task QueryAsync_omits_the_default_business_profile()
     {
         var handler = new StubHandler(
             HttpStatusCode.OK,
@@ -296,15 +298,11 @@ public sealed class ChatAiClientTests
         await client.QueryAsync(request);
 
         using var sentJson = JsonDocument.Parse(handler.LastBody!);
-        Assert.True(sentJson.RootElement.TryGetProperty("business_context", out var ctx));
-        Assert.Equal("2025-01-01", ctx.GetProperty("default_period_start").GetString());
-        Assert.Equal("2025-12-31", ctx.GetProperty("default_period_end").GetString());
-        Assert.Equal("UNDER_3B", ctx.GetProperty("revenue_tier").GetString());
-        Assert.Equal("Software services", ctx.GetProperty("business_sector").GetString());
+        Assert.False(sentJson.RootElement.TryGetProperty("business_context", out _));
     }
 
     [Fact]
-    public async Task QueryStreamAsync_forwards_snake_case_business_context()
+    public async Task QueryStreamAsync_omits_the_default_business_profile()
     {
         var ssePayload =
             "event: result\n"
@@ -337,11 +335,7 @@ public sealed class ChatAiClientTests
 
         Assert.Single(events);
         using var sentJson = JsonDocument.Parse(handler.LastBody!);
-        Assert.True(sentJson.RootElement.TryGetProperty("business_context", out var ctx));
-        Assert.Equal("2026-01-01", ctx.GetProperty("default_period_start").GetString());
-        Assert.Equal("2026-12-31", ctx.GetProperty("default_period_end").GetString());
-        Assert.Equal("FROM_3B_TO_50B", ctx.GetProperty("revenue_tier").GetString());
-        Assert.Equal("Manufacturing", ctx.GetProperty("business_sector").GetString());
+        Assert.False(sentJson.RootElement.TryGetProperty("business_context", out _));
     }
 
     [Fact]

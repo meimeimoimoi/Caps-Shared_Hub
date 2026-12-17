@@ -28,6 +28,7 @@ YÊU CẦU TRẢ VỀ DUY NHẤT ĐỊNH DẠNG JSON (không giải thích thêm
   "period_end": "YYYY-MM-DD" hoặc null,
   "needs_clarification": true/false,
   "clarification_msg": "..." hoặc null,
+  "intent_question": "..." hoặc null,
   "canonical_query": "..." hoặc null
 }}
 Quy tắc:
@@ -48,6 +49,9 @@ Quy tắc:
    - Khi đã xác định được period_start và period_end (hoặc is_cit = false), đặt needs_clarification = false và clarification_msg = null.
 4. canonical_query:
    - Khi is_cit = true và needs_clarification = false, viết lại câu hỏi ngắn gọn bằng tiếng Việt có dấu, rõ thuật ngữ pháp lý thuế TNDN (giữ nguyên số liệu, số hiệu văn bản/phụ lục nếu có) để tìm kiếm trong kho văn bản. Khi is_cit = false hoặc needs_clarification = true, đặt null.
+5. intent_question:
+   - Nếu nội dung chỉ nêu tình huống và chưa rõ người dùng muốn biết điều gì, đặt một câu hỏi làm rõ mục đích, kể cả khi đã biết kỳ thuế. Chỉ hỏi thông tin cần để xác định việc cần giải đáp. Không lặp lại tên, mã hoặc số liệu riêng của người dùng.
+   - Nếu có câu hỏi hoặc yêu cầu cụ thể, hoặc người dùng đã làm rõ mục đích, đặt null.
 
 Ví dụ mẫu:
 - Câu hỏi: "Mức giảm trừ gia cảnh cho bản thân là bao nhiêu?" -> {{"is_cit": false, "period_start": null, "period_end": null, "needs_clarification": false, "clarification_msg": null}}

@@ -107,6 +107,16 @@ class DebugTraceTests(unittest.TestCase):
         self.assertEqual(set(resp.json()), set(ChatQueryResponse.model_fields))
         self.assertNotIn("debug", resp.json())
 
+    def test_production_never_returns_content_bearing_debug_trace(self):
+        with patch.object(settings, "APP_ENV", "production"):
+            resp = self.client.post(
+                "/api/v1/chat/query",
+                json=CHAT_BODY,
+                headers={"X-Debug-Trace": "1", "X-Internal-Key": KEY},
+            )
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotIn("debug", resp.json())
+
     def test_debug_header_without_a_valid_key_returns_no_debug(self):
         # The internal key gate still rejects a missing or wrong key before any trace is built.
         for headers in ({"X-Debug-Trace": "1"}, {"X-Debug-Trace": "1", "X-Internal-Key": "wrong"}):
@@ -229,7 +239,7 @@ class DebugTraceTests(unittest.TestCase):
         self.assertEqual(set(debug), DEBUG_KEYS)
         self.assertEqual(debug["rewritten_question"], rewritten)
         self.assertIn("query_rewrite", debug["timings_ms"])
-        self.assertEqual(captured_calls["scope"], (rewritten, "2025-01-01..2025-12-31"))
+        self.assertEqual(captured_calls["scope"], (body["question"], None))
         self.assertEqual(captured_calls["retrieve"], (rewritten, "2025-01-01", "2025-12-31"))
         self.assertEqual(captured_calls["unavailable"], (rewritten, "2025-01-01", "2025-12-31"))
         self.assertEqual(captured_calls["generate"], (rewritten, "2025-01-01 đến 2025-12-31"))

@@ -20,6 +20,14 @@ def register_exception_handlers(app: FastAPI) -> None:
                     status_code=400 if error["type"] == "attachment_count" else 413,
                     content={"detail": error["msg"]},
                 )
+        if request.url.path.rstrip("/") in (
+            "/api/v1/chat/query",
+            "/api/v1/chat/query/stream",
+            "/api/v1/chat/scope",
+            "/api/v1/chat/documents/excerpt",
+        ):
+            # Unknown or malformed fields can contain a document or private text.
+            return JSONResponse(status_code=422, content={"detail": "INVALID_CHAT_REQUEST"})
         return await request_validation_exception_handler(request, exc)
 
     @app.exception_handler(Exception)

@@ -61,7 +61,7 @@ class AttachmentPreflightTests(unittest.TestCase):
         extracted = SimpleNamespace(ok=True, text="Fixture text " * 20, kind="pdf", unreadable_reason=None, page_count=1, truncated=False)
         with patch.object(attachment_processor, "extract_document_text", return_value=extracted) as extract:
             result = attachment_processor.process_chat_attachments([item])
-        self.assertEqual(result.file_count, 1)
+        self.assertEqual(result, ("Fixture text " * 20).strip())
         self.assertEqual(extract.call_args.args[0], b"fixture")
 
 
@@ -81,24 +81,29 @@ class CvReadTests(unittest.IsolatedAsyncioTestCase):
 
 
 class CvEndpointLimitTests(unittest.TestCase):
-    def test_count_is_rejected_before_attachment_model_validation(self):
-        from app.main import app
-        response = TestClient(app).post("/api/v1/chat/query", json={
-            "question":"fixture", "attachments":[{"file_name":"", "content_base64":"AA=="}] * 4,
-        })
+    def test_reader_count_is_rejected_before_decoding(self):
+        from app.chat_document_reader import app
+        with patch.dict("os.environ", {"CHAT_DOCUMENT_READER_KEY": "fixture-key"}):
+            response = TestClient(app).post(
+                "/api/v1/chat/documents/excerpt",
+                json={"question": "fixture", "attachments": [{"content_base64": "AA=="}] * 4},
+                headers={"X-Internal-Key": "fixture-key"},
+            )
         self.assertEqual(response.status_code,400)
         self.assertEqual(response.json(),{"detail":"TOO_MANY_ATTACHMENTS"})
 
-    def test_schema_budget_response_does_not_echo_encoded_input(self):
-        from app.main import app
+    def test_reader_budget_response_does_not_echo_encoded_input(self):
+        from app.chat_document_reader import app
         with patch.object(attachment_processor.settings, "CHAT_ATTACHMENT_MAX_BYTES", 2), \
-             patch.object(attachment_processor.base64,"b64decode") as decode:
-            response=TestClient(app).post("/api/v1/chat/query",json={"question":"fixture", "attachments":[
-                {"file_name":"private-fixture.pdf", "content_base64":"PRIVATE_FIXTURE_PAYLOAD"},
-            ]})
+             patch.object(attachment_processor.base64, "b64decode") as decode, \
+             patch.dict("os.environ", {"CHAT_DOCUMENT_READER_KEY": "fixture-key"}):
+            response = TestClient(app).post(
+                "/api/v1/chat/documents/excerpt",
+                json={"question": "fixture", "attachments": [{"content_base64": "PRIVATE_FIXTURE_PAYLOAD"}]},
+                headers={"X-Internal-Key": "fixture-key"},
+            )
         self.assertEqual(response.status_code,413)
         self.assertNotIn("PRIVATE_FIXTURE",response.text)
-        self.assertNotIn("private-fixture.pdf",response.text)
         decode.assert_not_called()
 
     def test_cv_oversize_never_reaches_extractor(self):

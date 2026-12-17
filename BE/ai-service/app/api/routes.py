@@ -13,7 +13,6 @@ from app.modules.drafting.drafter import (
 from app.modules.ingestion.chunker import ChunkValidationError, LegalChunker
 from app.modules.ingestion.indexer import LegalIndexer
 from app.modules.rag.generation.action_suggester import suggest_actions
-from app.modules.rag.query.attachment_processor import ProcessedAttachments, process_chat_attachments
 from app.modules.rag.generation.generator import (
     GroundedGenerator,
     build_citations,
@@ -36,7 +35,6 @@ def _with_debug(response, trace):
 from app.api.chat_routes import (  # noqa: E402
     _chat_query,
     _format_sse_event,
-    _prepare_chat_attachments,
     chat_query,
     chat_query_stream,
     router as chat_router,
@@ -74,7 +72,6 @@ __all__ = [
     "GroundedGenerator",
     "LegalChunker",
     "LegalIndexer",
-    "ProcessedAttachments",
     "QueryRewriter",
     "ScopeRouter",
     "TemporalRetriever",
@@ -82,7 +79,6 @@ __all__ = [
     "_chat_query",
     "_draft_document",
     "_format_sse_event",
-    "_prepare_chat_attachments",
     "_validate_draft_period",
     "_with_debug",
     "build_citations",
@@ -98,7 +94,6 @@ __all__ = [
     "list_collection_documents",
     "list_document_chunks",
     "prioritize_draft_hits",
-    "process_chat_attachments",
     "router",
     "settings",
     "suggest_actions",

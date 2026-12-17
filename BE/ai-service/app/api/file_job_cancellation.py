@@ -11,7 +11,7 @@ class FileJobCancellationMiddleware:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        paths = {"/api/v1/chat/query", "/api/v1/chat/query/stream", "/api/v1/cv/extract"}
+        paths = {"/api/v1/chat/documents/excerpt", "/api/v1/cv/extract"}
         if scope["type"] != "http" or scope.get("path", "").rstrip("/") not in paths:
             return await self.app(scope, receive, send)
         cancelled = Event()

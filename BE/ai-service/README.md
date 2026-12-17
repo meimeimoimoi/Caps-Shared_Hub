@@ -39,6 +39,18 @@ Nếu dùng Qdrant hoặc Ollama ở máy khác, chỉnh `QDRANT_URL` hoặc `OL
 Kiểm tra `http://localhost:8000/health` và Swagger tại `http://localhost:8000/docs`.
 `/health` chỉ xác nhận API đang chạy, không kiểm tra Ollama hay model.
 
+### Tệp đính kèm trong Chatbox
+
+Chạy bộ đọc tài liệu ở một tiến trình riêng trên cùng máy dev. Chuẩn bị image worker theo [hướng dẫn sandbox](../docker/file-workers/README.md), đặt một khóa riêng trong biến môi trường `CHAT_DOCUMENT_READER_KEY` của tiến trình đọc rồi chạy:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.chat_document_reader:app --host 127.0.0.1 --port 8010
+```
+
+Đặt cùng khóa qua `ChatDocumentReader__InternalKey` trong môi trường của `rag-query`. Dùng `ChatDocumentReader__BaseUrl` nếu bộ đọc chạy tại địa chỉ nội bộ khác. Tệp được đọc bằng worker cô lập hiện có. RagQuery kiểm tra danh tính bộ đọc trước khi gửi tệp. Nếu thiếu khóa hoặc bộ đọc không phản hồi, lượt có tệp báo lỗi và lượt chỉ có câu hỏi vẫn hoạt động.
+
+RagQuery dùng `/api/v1/chat/scope` để hỏi về phạm vi và làm rõ câu hỏi trước khi gửi tệp cho bộ đọc. API chat nhận câu hỏi đã lọc và đoạn trích có liên quan. Việc đóng gói executor cho môi trường production thực hiện theo hướng dẫn sandbox.
+
 ## Debug trace khi chấm AI
 
 Người chấm không cần xin file log trên máy chạy ai-service. Gửi thêm header `X-Debug-Trace: 1` cùng `X-Internal-Key` hợp lệ tới `/api/v1/chat/query` hoặc `/api/v1/drafting/generate`. Phản hồi sẽ có thêm object `debug`, gồm: `run_id`, các chunk đã truy xuất (số hiệu, điều/khoản, điểm trước/sau rerank, hiệu lực, 300 ký tự đầu), từng bản nháp của model, kết quả từng guardrail/validator, lý do từ chối, tên model, thời gian từng bước và các dòng log của request đó.
