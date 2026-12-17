@@ -888,7 +888,7 @@
       "walletPaidShort": "Điểm đã được cộng vào ví.",
       "casePaidShort": "Phí đang được giữ. Bạn có thể theo dõi hồ sơ để xem phản hồi của chuyên gia.",
       "paymentHelpShort": "Quét mã bằng ứng dụng ngân hàng hoặc chuyển đúng thông tin. Nếu đã chuyển tiền, chờ xác nhận và không chuyển lại.",
-      "unknownReturn": "Không tìm thấy mã thanh toán đang theo dõi trong trình duyệt này. Hãy kiểm tra số dư và lịch sử giao dịch; nếu đã chuyển tiền, không thanh toán lại chỉ vì vừa quay về từ PayOS.",
+      "unknownReturn": "Không tìm thấy giao dịch này trong lịch sử gần đây của tài khoản. Hãy kiểm tra số dư và lịch sử giao dịch trước khi thanh toán.",
       "notTransferred": "Tôi chưa chuyển tiền và muốn tạo mã mới.",
       "reuseHelp": "Quét QR tại đây hoặc mở cùng mã trên PayOS. Đóng rồi mở lại sẽ tiếp tục giao dịch này, không tự tạo mã khác.",
       "providerPageLabel": "Trang thanh toán PayOS",

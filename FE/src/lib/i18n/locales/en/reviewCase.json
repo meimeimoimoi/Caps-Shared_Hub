@@ -889,7 +889,7 @@
       "walletPaidShort": "Credits have been added to your wallet.",
       "casePaidShort": "The fee is held. Follow the case for the expert’s response.",
       "paymentHelpShort": "Scan with your banking app or transfer the exact details. If you already transferred, wait for confirmation and do not pay again.",
-      "unknownReturn": "This browser has no tracked payment for the returned link. Check your balance and transaction history; do not pay again if you already transferred.",
+      "unknownReturn": "This payment is missing from your recent transactions. Check your balance and payment history before paying.",
       "notTransferred": "I have not transferred and want a new payment link.",
       "reuseHelp": "Scan here or open the same payment on PayOS. Closing and reopening resumes this payment instead of automatically creating another link.",
       "providerPageLabel": "PayOS payment page",

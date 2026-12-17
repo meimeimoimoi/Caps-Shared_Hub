@@ -31,4 +31,9 @@ public sealed record PaymentBeneficiary(
 /// What the provider reports about an order, from a signed notification or a lookup; <paramref name="Paid"/> is
 /// false for non-success codes.
 /// </summary>
-public sealed record PaymentNotice(long OrderCode, long Amount, bool Paid);
+public sealed record PaymentNotice(
+    long OrderCode,
+    long Amount,
+    bool Paid,
+    string? ProviderStatus = null
+);

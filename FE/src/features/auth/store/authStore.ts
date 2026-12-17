@@ -1,5 +1,4 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
 import type { User } from '../types'
 import { clearPrivateQueries } from '@/lib/query-client'
 import { setAccessToken } from '@/lib/access-token'
@@ -25,10 +24,16 @@ const channel =
   typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('caps-auth-session')
 const broadcast = (message: SessionMessage) => channel?.postMessage(message)
 
-// Older builds kept the token in these keys; remove them so no token stays in storage.
+// Remove account and payment data left by older versions of the application.
 try {
   localStorage.removeItem('auth_token')
   localStorage.removeItem('auth_user')
+  localStorage.removeItem('caps-auth')
+  for (let index = localStorage.length - 1; index >= 0; index--) {
+    const key = localStorage.key(index)
+    if (key?.startsWith('caps-payment:')) localStorage.removeItem(key)
+  }
+  sessionStorage.removeItem('reviewer.queueContext')
 } catch {
   // Storage may be unavailable (private mode); nothing to clean up then.
 }
@@ -53,9 +58,7 @@ function applySignOut(set: Set) {
   set(() => ({ user: null, token: null, isAuthenticated: false, sessionScope: crypto.randomUUID() }))
 }
 
-export const useAuthStore = create<AuthStore>()(
-  persist(
-    (set) => ({
+export const useAuthStore = create<AuthStore>()((set) => ({
       user: null,
       token: null,
       isAuthenticated: false,
@@ -76,22 +79,7 @@ export const useAuthStore = create<AuthStore>()(
         applySignOut(set)
         broadcast({ type: 'signed-out' })
       },
-    }),
-    {
-      name: 'caps-auth',
-      // Only what the UI needs to render right away; the token is never written to storage
-      partialize: (s) => ({ user: s.user, isAuthenticated: s.isAuthenticated }) as AuthStore,
-      version: 1,
-      // Version 0 also stored the token: drop it
-      migrate: (persisted) => {
-        const { user = null, isAuthenticated = false } = (persisted ?? {}) as Partial<AuthStore>
-        return { user, isAuthenticated } as AuthStore
-      },
-      // A reloaded tab is still signed in through the refresh cookie; api-client gets a new access token
-      onRehydrateStorage: () => (state) => setAccessToken(null, state?.isAuthenticated ?? false),
-    },
-  ),
-)
+}))
 
 channel?.addEventListener('message', (event: MessageEvent<SessionMessage>) => {
   const set: Set = (fn) => useAuthStore.setState(fn)

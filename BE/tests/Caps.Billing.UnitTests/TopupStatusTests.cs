@@ -54,6 +54,29 @@ public sealed class TopupStatusTests
         Assert.Equal(0, store.Gateway.Lookups);
     }
 
+    [Theory]
+    [InlineData("PENDING", 1, "PENDING", true)]
+    [InlineData("PENDING", -1, "EXPIRED", false)]
+    [InlineData("CANCELLED", 1, "CANCELLED", false)]
+    public async Task Only_an_active_pending_order_can_be_resumed(
+        string providerStatus,
+        int expiresInMinutes,
+        string expectedStatus,
+        bool canResume
+    )
+    {
+        const string checkout = "https://example.com/fake-checkout";
+        var payment = PaymentTransaction.StartTopup(Buyer, 50_000, OrderCode, Now.AddMinutes(-2));
+        payment.SetCheckout(checkout, Now.AddMinutes(expiresInMinutes));
+        var store = new Store(payment);
+        store.Gateway.Report = new(OrderCode, 0, Paid: false, ProviderStatus: providerStatus);
+
+        var status = await store.Status(Buyer);
+
+        Assert.Equal(expectedStatus, status.Status);
+        Assert.Equal(canResume ? checkout : null, status.CheckoutUrl);
+    }
+
     [Fact]
     public async Task A_payment_payos_reports_paid_is_credited_once_without_the_webhook()
     {
@@ -171,7 +194,7 @@ public sealed class TopupStatusTests
                 new Clock(),
                 Outbox
             );
-            return new GetTopupStatusHandler(this, Gateway, crediting).HandleAsync(
+            return new GetTopupStatusHandler(this, Gateway, crediting, new Clock()).HandleAsync(
                 new(userId, payment.Id),
                 CancellationToken.None
             );

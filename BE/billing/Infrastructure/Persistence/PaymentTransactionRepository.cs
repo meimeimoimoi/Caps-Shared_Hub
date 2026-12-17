@@ -6,7 +6,8 @@ namespace Caps.Billing.Infrastructure.Persistence;
 
 /// <summary>EF Core store for provider payments.</summary>
 public sealed class PaymentTransactionRepository(BillingDbContext db)
-    : IPaymentTransactionRepository
+    : IPaymentTransactionRepository,
+        IPaymentHistory
 {
     public Task<PaymentTransaction?> LockByOrderCodeAsync(string orderCode, CancellationToken ct) =>
         db
@@ -28,4 +29,16 @@ public sealed class PaymentTransactionRepository(BillingDbContext db)
             .ToListAsync(ct);
 
     public void Add(PaymentTransaction payment) => db.PaymentTransactions.Add(payment);
+
+    public async Task<IReadOnlyList<PaymentTransaction>> ListRecentAsync(
+        Guid userId,
+        CancellationToken ct
+    ) =>
+        await db
+            .PaymentTransactions.AsNoTracking()
+            .Where(payment => payment.UserId == userId)
+            .OrderByDescending(payment => payment.CreatedAt)
+            .ThenByDescending(payment => payment.Id)
+            .Take(100)
+            .ToListAsync(ct);
 }
