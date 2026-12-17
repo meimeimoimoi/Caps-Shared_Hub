@@ -62,6 +62,7 @@ from src.logger_setup import setup_logger
 from src.models import SearchResultItem
 from src.normalize import doc_number_key
 from src.references import doc_type_for_number
+from src.scope_filter import is_in_scope
 from src.rsc import (
     build_detail_url,
     find_document_detail,
@@ -1489,6 +1490,10 @@ def search_and_download_all_types(
             for r in items:
                 if r.doc_id and r.doc_id in seen_ids:
                     logger.info(f"  [TRUNG] id={r.doc_id} da co trong ket qua truoc -> bo qua.")
+                    continue
+                in_scope, scope_reason = is_in_scope(r.title, _guess_so_hieu(r))
+                if not in_scope:
+                    logger.info(f"  [OUT_SCOPE] id={r.doc_id} ({scope_reason}) | {r.title[:80]}")
                     continue
                 if r.doc_id:
                     seen_ids.add(r.doc_id)
