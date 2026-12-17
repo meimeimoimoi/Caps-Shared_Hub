@@ -213,7 +213,7 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
             (
                 "change_via_question",
                 {
-                    "question": "Còn thuế suất TNDN trong năm 2026 thì sao?",
+                    "question": "Thuế suất thuế TNDN phổ thông năm 2026 là bao nhiêu?",
                     "user_tax_period": "2025",
                     "history": history_2025,
                 },
@@ -412,8 +412,6 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
         for result in (without_ctx, sse_without_ctx, with_ctx, sse_with_ctx):
             self.assertEqual(result["answer_status"], AnswerStatus.NEED_CLARIFICATION.value)
             self.assertEqual([a["type"] for a in result["suggested_actions"]], ["CONFIGURE_TAX_PROFILE"])
-
-            self.assertEqual([a["type"] for a in result["suggested_actions"]], ["TRANSFER_TO_DRAFT"])
 
     def test_scenario_5_deterministic_suggested_actions_across_all_outcomes_and_streams(self):
         """Scenario 5: Verify suggested_actions for ANSWERED, NEED_CLARIFICATION, OUT_OF_SCOPE, and REJECTED."""

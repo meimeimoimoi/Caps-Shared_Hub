@@ -106,6 +106,7 @@ test('general filters survive navigation while the reviewer search stays out of 
   await search.fill('Minh')
   await expect(page).not.toHaveURL(/q=Minh/)
   await expect(page.getByRole('combobox', { name: /Người xử lý/ })).toContainText('Của tôi')
+  await page.goto(href)
   await page.reload()
   await expect(search).toHaveValue('')
   await page.getByRole('link', { name: 'Nguyễn Minh', exact: true }).click()
