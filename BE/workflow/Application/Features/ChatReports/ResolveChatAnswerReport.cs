@@ -16,6 +16,7 @@ public sealed record ResolveChatAnswerReportCommand(
 /// <summary>Resolves an open report once.</summary>
 public sealed class ResolveChatAnswerReportHandler(
     IChatAnswerReportRepository reports,
+    IChatReportEvents reportEvents,
     IUnitOfWork unitOfWork,
     TimeProvider clock
 ) : ICommandHandler<ResolveChatAnswerReportCommand, ChatAnswerReportDetail>
@@ -29,6 +30,7 @@ public sealed class ResolveChatAnswerReportHandler(
             await reports.FindAsync(command.ReportId, ct)
             ?? throw WorkflowErrors.ChatReportNotFound();
         report.Resolve(command.AdminId, command.Status, command.Reply, clock.GetUtcNow());
+        await reportEvents.ResolvedAsync(report, ct);
         await unitOfWork.SaveChangesAsync(ct);
         return ChatAnswerReportDetail.From(report);
     }

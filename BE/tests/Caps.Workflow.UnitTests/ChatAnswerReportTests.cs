@@ -232,6 +232,78 @@ public sealed class ChatAnswerReportTests
         Assert.Equal(2, all.Length);
     }
 
+    [Theory]
+    [InlineData(
+        ChatAnswerReportStatus.Confirmed,
+        "  Updated the citation  ",
+        "Updated the citation"
+    )]
+    [InlineData(ChatAnswerReportStatus.NotAnError, "   ", null)]
+    public async Task Resolving_a_report_publishes_the_event_before_saving(
+        string status,
+        string? reply,
+        string? expectedReply
+    )
+    {
+        var store = new Store();
+        var events = new SpyChatReportEvents(store);
+        var report = Report(Answer(Guid.NewGuid(), Now));
+        store.Reports.Add(report);
+
+        var detail = await new ResolveChatAnswerReportHandler(
+            store,
+            events,
+            store,
+            new FixedClock()
+        ).HandleAsync(new(Admin, report.Id, status, reply), default);
+
+        Assert.Equal(["resolved", "saved"], store.Events);
+        var published = Assert.Single(events.Resolved);
+        Assert.Equal(
+            (report.Id, status, expectedReply),
+            (published.Id, published.Status, published.AdminReply)
+        );
+        Assert.Equal((status, expectedReply), (detail.Report.Status, detail.AdminReply));
+    }
+
+    [Fact]
+    public async Task Resolving_does_not_publish_when_report_is_missing_or_invalid()
+    {
+        var store = new Store();
+        var events = new SpyChatReportEvents(store);
+        var handler = new ResolveChatAnswerReportHandler(store, events, store, new FixedClock());
+
+        var missing = await Assert.ThrowsAsync<AppException>(() =>
+            handler.HandleAsync(
+                new(Admin, Guid.NewGuid(), ChatAnswerReportStatus.Confirmed, null),
+                default
+            )
+        );
+        Assert.Equal("WORKFLOW_CHAT_REPORT_NOT_FOUND", missing.Code);
+
+        var openReport = Report(Answer(Guid.NewGuid(), Now));
+        store.Reports.Add(openReport);
+        var invalidStatus = await Assert.ThrowsAsync<AppException>(() =>
+            handler.HandleAsync(
+                new(Admin, openReport.Id, ChatAnswerReportStatus.Open, null),
+                default
+            )
+        );
+        Assert.Equal("WORKFLOW_CHAT_REPORT_STATUS_INVALID", invalidStatus.Code);
+
+        openReport.Resolve(Admin, ChatAnswerReportStatus.NotAnError, null, Now);
+        var alreadyResolved = await Assert.ThrowsAsync<AppException>(() =>
+            handler.HandleAsync(
+                new(Admin, openReport.Id, ChatAnswerReportStatus.Confirmed, null),
+                default
+            )
+        );
+        Assert.Equal("WORKFLOW_CHAT_REPORT_ALREADY_RESOLVED", alreadyResolved.Code);
+
+        Assert.Empty(events.Resolved);
+        Assert.False(store.Saved);
+    }
+
     private static ReportChatAnswer.ReportChatAnswerHandler Handler(Store store) =>
         new(store, store, store, store, new FixedClock());
 
@@ -249,6 +321,7 @@ public sealed class ChatAnswerReportTests
         public List<Conversation> Conversations { get; } = [];
         public List<ChatMessage> Messages { get; } = [];
         public List<ChatAnswerReport> Reports { get; } = [];
+        public List<string> Events { get; } = [];
         public bool Saved { get; private set; }
 
         Task<Conversation?> IConversationRepository.GetByIdAsync(Guid id, CancellationToken ct) =>
@@ -318,6 +391,19 @@ public sealed class ChatAnswerReportTests
         public Task SaveChangesAsync(CancellationToken ct)
         {
             Saved = true;
+            Events.Add("saved");
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class SpyChatReportEvents(Store store) : IChatReportEvents
+    {
+        public List<ChatAnswerReport> Resolved { get; } = [];
+
+        public Task ResolvedAsync(ChatAnswerReport report, CancellationToken ct)
+        {
+            Resolved.Add(report);
+            store.Events.Add("resolved");
             return Task.CompletedTask;
         }
     }

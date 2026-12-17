@@ -1,6 +1,7 @@
 using Caps.Common.Persistence;
 using Caps.Notification.Data;
 using Caps.Notification.Email;
+using Caps.Notification.Features.Notifications;
 
 namespace Caps.Notification;
 
@@ -40,6 +41,7 @@ public static class DependencyInjection
             .Bind(config.GetSection("App"))
             .ValidateDataAnnotations()
             .ValidateOnStart();
+        services.AddScoped<IUserNotificationInbox, EfUserNotificationInbox>();
         return services;
     }
 }

@@ -1,6 +1,7 @@
 using Caps.Common.Api;
 using Caps.Common.Application;
 using Caps.Common.Security;
+using Caps.Ingestion.Dtos;
 using Caps.Ingestion.DTOs.Requests;
 using Caps.Ingestion.DTOs.Responses;
 using Caps.Ingestion.Features.Documents;
@@ -126,6 +127,36 @@ public sealed class KnowledgeDocumentsController(ICurrentUser currentUser) : Con
     {
         var deleted = await handler.HandleAsync(new(id, UserId, request.Reason), ct);
         return Ok(ApiResponse<object>.Ok(new { deletedVectorsCount = deleted }));
+    }
+
+    /// <summary>Updates validity dates or lifecycle status of an orphan collection document in Qdrant.</summary>
+    /// <remarks>
+    /// Only for vectors without a stored Postgres version; documents with a stored version must use
+    /// PATCH /api/v1/knowledge/documents/{id}/metadata instead. Allows partial updates of effectiveFrom,
+    /// effectiveTo (or clearEffectiveTo = true), and lifecycle status (INDEXED, EXPIRED, REVOKED, ARCHIVED).
+    /// Setting status requires reason (at most 1000 characters), which is recorded in the ingestion audit log
+    /// alongside who updated it and the matched vector count.
+    /// </remarks>
+    /// <response code="200">The updated document status and synchronized vector count.</response>
+    /// <response code="400">METADATA_UPDATE_EMPTY, INVALID_DOCUMENT_STATUS, STATUS_REASON_REQUIRED, or INVALID_EFFECTIVE_PERIOD.</response>
+    /// <response code="403">Missing the KnowledgeManage permission.</response>
+    /// <response code="404">DOCUMENT_NOT_FOUND: the collection has no vectors for this id.</response>
+    /// <response code="409">COLLECTION_DOCUMENT_HAS_VERSION.</response>
+    /// <response code="503">SESSION_CHECK_UNAVAILABLE or AI_SERVICE_UNAVAILABLE.</response>
+    [HttpPatch("collection/{id:guid}/metadata"), RequireSessionCheck]
+    public async Task<IActionResult> UpdateCollectionDocumentMetadata(
+        Guid id,
+        UpdateDocumentMetadataRequest request,
+        [FromServices]
+            ICommandHandler<
+            UpdateCollectionDocumentMetadataCommand,
+            DocumentActionResponseDto
+        > handler,
+        CancellationToken ct
+    )
+    {
+        var result = await handler.HandleAsync(new(id, UserId, request), ct);
+        return Ok(ApiResponse<DocumentActionResponseDto>.Ok(result));
     }
 
     /// <summary>Returns one document version for the split-screen review.</summary>

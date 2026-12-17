@@ -6,6 +6,7 @@ using Caps.Notification.Data;
 using Caps.Notification.Features.Accounts;
 using Caps.Notification.Features.AuditLogs;
 using Caps.Notification.Features.AuthEmails;
+using Caps.Notification.Features.ChatReports;
 using Caps.Notification.Features.ExpertDecisions;
 using Caps.Notification.Features.Payouts;
 using Caps.Notification.Features.Realtime;
@@ -49,6 +50,7 @@ builder.Services.AddCapsMessaging(
         x.AddConsumer<FinalApprovalAlertConsumer>();
         x.AddConsumer<SuspensionAlertConsumer>();
         x.AddConsumer<AuditRecordedConsumer>();
+        x.AddConsumer<ChatAnswerReportResolvedConsumer>();
     }
 );
 var app = builder.Build();

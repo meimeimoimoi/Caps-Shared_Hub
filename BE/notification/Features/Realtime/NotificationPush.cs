@@ -10,7 +10,7 @@ namespace Caps.Notification.Features.Realtime;
 public sealed class NotificationPush(
     IHubContext<NotificationHub> hub,
     ILogger<NotificationPush> logger
-)
+) : INotificationPush
 {
     public const string CreatedMethod = "notificationCreated";
 

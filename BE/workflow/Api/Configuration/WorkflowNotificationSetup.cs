@@ -25,6 +25,7 @@ public static class WorkflowNotificationSetup
                 }
             );
             services.AddScoped<IReviewCaseEvents, OutboxReviewCaseEvents>();
+            services.AddScoped<IChatReportEvents, OutboxChatReportEvents>();
             services.AddHostedService<ReviewCaseEventPublisher>();
         }
         else if (!env.IsDevelopment())
@@ -36,6 +37,7 @@ public static class WorkflowNotificationSetup
         else
         {
             services.AddScoped<IReviewCaseEvents, NoReviewCaseEvents>();
+            services.AddScoped<IChatReportEvents, NoChatReportEvents>();
         }
         return services;
     }

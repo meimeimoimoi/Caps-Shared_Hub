@@ -11,6 +11,8 @@
     <PackageReference Include="xunit.runner.visualstudio" />
     <Using Include="Xunit" />
     <ProjectReference Include="..\..\auth\Domain\Domain.csproj" />
+    <ProjectReference Include="..\..\auth\Application\Application.csproj" />
+    <ProjectReference Include="..\..\common\Security\Security.csproj" />
   </ItemGroup>
 
 </Project>

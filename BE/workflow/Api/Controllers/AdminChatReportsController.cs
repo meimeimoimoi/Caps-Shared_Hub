@@ -9,11 +9,10 @@ using Microsoft.AspNetCore.Mvc;
 namespace Caps.Workflow.Api.Controllers;
 
 /// <summary>
-/// System admins check users' reports about wrong AI chat answers: the queue filtered by reason, one report with
-/// its conversation snapshot, and the decision with an optional reply.
+/// Admins (system or knowledge) check users' reports about wrong AI chat answers: the queue filtered by reason,
+/// one report with its conversation snapshot, and the decision with an optional reply.
 /// </summary>
-// shortcut: reuses DisputeResolve (system admins already hold it); add a dedicated permission if roles split
-[ApiController, RequirePermission(Permission.DisputeResolve)]
+[ApiController, RequirePermission(Permission.DisputeResolve, Permission.KnowledgeManage)]
 [Route("api/v1/admin/chat-reports")]
 public sealed class AdminChatReportsController(ICurrentUser currentUser) : ControllerBase
 {
@@ -26,7 +25,7 @@ public sealed class AdminChatReportsController(ICurrentUser currentUser) : Contr
     /// <param name="handler">Query handler listing the reports.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="200">The reports (may be empty, at most 200).</response>
-    /// <response code="403">Missing the DisputeResolve permission.</response>
+    /// <response code="403">Missing the DisputeResolve or KnowledgeManage permission.</response>
     [HttpGet]
     public async Task<IActionResult> List(
         [FromQuery] bool resolved,
@@ -44,7 +43,7 @@ public sealed class AdminChatReportsController(ICurrentUser currentUser) : Contr
     /// <param name="handler">Query handler loading the report.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="200">The report and its snapshot.</response>
-    /// <response code="403">Missing the DisputeResolve permission.</response>
+    /// <response code="403">Missing the DisputeResolve or KnowledgeManage permission.</response>
     /// <response code="404">WORKFLOW_CHAT_REPORT_NOT_FOUND.</response>
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(
@@ -64,7 +63,7 @@ public sealed class AdminChatReportsController(ICurrentUser currentUser) : Contr
     /// <param name="ct">Cancellation token.</param>
     /// <response code="200">The resolved report.</response>
     /// <response code="400">WORKFLOW_CHAT_REPORT_STATUS_INVALID or WORKFLOW_CHAT_REPORT_TEXT_TOO_LONG.</response>
-    /// <response code="403">Missing the DisputeResolve permission.</response>
+    /// <response code="403">Missing the DisputeResolve or KnowledgeManage permission.</response>
     /// <response code="404">WORKFLOW_CHAT_REPORT_NOT_FOUND.</response>
     /// <response code="409">WORKFLOW_CHAT_REPORT_ALREADY_RESOLVED.</response>
     [HttpPost("{id:guid}/resolve")]
