@@ -4,6 +4,7 @@ using Caps.Common.Security;
 using Caps.Workflow.Api.DTOs.Requests;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Application.Features.Checklists;
+using Caps.Workflow.Application.Features.Templates;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Caps.Workflow.Api.Controllers;
@@ -66,5 +67,27 @@ public sealed class AdminReviewChecklistsController(ICurrentUser currentUser) : 
     {
         var checklist = await handler.HandleAsync(new(UserId, id), ct);
         return Ok(ApiResponse<ReviewChecklistResponse>.Ok(checklist));
+    }
+
+    /// <summary>Sets the expert fields a reviewer of this document type must hold.</summary>
+    /// <remarks>
+    /// Bookings sent from now on are refused (EXPERT_FIELD_MISSING) when the expert lacks one of them; an empty
+    /// list closes the document type to new bookings. Running cases are not affected.
+    /// </remarks>
+    /// <response code="204">Saved.</response>
+    /// <response code="400">TEMPLATE_INVALID: an unknown field code.</response>
+    /// <response code="403">Missing the PricingManage permission.</response>
+    /// <response code="404">TEMPLATE_NOT_FOUND: no template has this code.</response>
+    [HttpPut("types/{documentType}/expert-fields")]
+    public async Task<IActionResult> SetExpertFields(
+        string documentType,
+        SetTemplateExpertFieldsRequest r,
+        [FromServices] ICommandHandler<SetTemplateExpertFieldsCommand> handler,
+        CancellationToken ct
+    )
+    {
+        // A code such as 03-2/TNDN reaches the route still escaped (%2F is not decoded in a route value)
+        await handler.HandleAsync(new(Uri.UnescapeDataString(documentType), r.Fields), ct);
+        return NoContent();
     }
 }

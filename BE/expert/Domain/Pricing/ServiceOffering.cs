@@ -4,9 +4,9 @@ using Caps.Expert.Domain.Qualifications;
 namespace Caps.Expert.Domain.Pricing;
 
 /// <summary>
-/// The price and delivery time an expert sells one service for, competing freely with other experts.
-/// Cases freeze the price when booked, so a new price only applies to new cases. Every save is also kept as a
-/// ServiceOfferingChange, so the price history stays even though this row holds only the current price.
+/// An expert selling one service, with its delivery time. Prices are set per document type
+/// (<see cref="DocumentTypeOffer"/>); <see cref="Fee"/> is kept as the lowest of them, the "from" price used in
+/// notices and admin lists. Every save is also kept as a ServiceOfferingChange.
 /// </summary>
 public sealed class ServiceOffering
 {
@@ -80,7 +80,7 @@ public sealed class ServiceOffering
     }
 
     // Gate 2: only experts approved for this very service may sell it
-    private static void EnsureQualified(ExpertServiceQualification? qualification)
+    internal static void EnsureQualified(ExpertServiceQualification? qualification)
     {
         if (qualification?.Status != QualificationStatus.ApprovedForService)
             throw ExpertErrors.PricingNotAllowed(qualification?.Status ?? "NOT_REGISTERED");

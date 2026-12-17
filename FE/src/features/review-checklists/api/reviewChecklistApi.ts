@@ -56,9 +56,17 @@ export async function getPublishedChecklists(signal?: AbortSignal) {
   return res.data
 }
 
+export interface DocumentType {
+  id: string
+  code: string
+  name: string
+  /** Expert field codes a reviewer must hold; empty lets any approved expert review */
+  expertFields: string[]
+}
+
 /** The document types of a booking and of its checklist. A suspended template only stops new drafts, so it stays here */
 export async function getDocumentTypes(signal?: AbortSignal) {
-  const res = await api.get<{ data: { id: string; code: string; name: string }[] }>(
+  const res = await api.get<{ data: DocumentType[] }>(
     '/api/v1/templates?includeSuspended=true',
     { signal }
   )
@@ -68,5 +76,15 @@ export async function getDocumentTypes(signal?: AbortSignal) {
 /** Rewrites the newest version while it is a draft, otherwise starts the next one */
 export const saveChecklistDraft = (input: ChecklistDraftInput) =>
   api.post(BASE, input)
+
+/** Replaces the fields a reviewer of the document type must hold; new bookings are checked against them */
+export const setExpertFields = (input: {
+  documentType: string
+  fields: string[]
+}) =>
+  api.put(
+    `${BASE}/types/${encodeURIComponent(input.documentType)}/expert-fields`,
+    { fields: input.fields }
+  )
 
 export const publishChecklist = (id: string) => api.post(`${BASE}/${id}/publish`)

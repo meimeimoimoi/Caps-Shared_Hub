@@ -1541,7 +1541,16 @@
       "CHECKLIST_INVALID": "The checklist is not valid. Check the documents and save again.",
       "CHECKLIST_NOT_FOUND": "This checklist was not found.",
       "CHECKLIST_NO_DRAFT": "This draft has already been published.",
-      "failed": "The change was not saved. Please try again."
+      "failed": "The change was not saved. Please try again.",
+      "TEMPLATE_INVALID": "A field is not valid. Reload the page and choose again.",
+      "TEMPLATE_NOT_FOUND": "This document template was not found."
+    },
+    "expertFields": {
+      "title": "Expert fields",
+      "help": "Experts who hold at least one of the selected fields can review this document type. With none selected, clients cannot book it. Applies to requests sent after saving; running requests are not changed.",
+      "any": "Not open to clients, pick at least one field",
+      "save": "Save fields",
+      "saved": "Expert fields saved."
     }
   },
   "platformFees": {

@@ -114,6 +114,73 @@ public sealed class PricingTests
         return q;
     }
 
+    // Prices are per document type only: taking one needs a price within the admin's range
+    [Theory]
+    [InlineData(2_000_000L, null)]
+    [InlineData(null, "FEE_INVALID")]
+    [InlineData(1_005_000L, "FEE_INVALID")]
+    public void A_document_type_is_priced_within_the_range(long? fee, string? code)
+    {
+        var type = DocumentTypeOffer.Create(Guid.NewGuid(), "HUMAN_VERIFICATION", " 03-2/TNDN ");
+
+        var e = Record.Exception(() => type.Set(Approved(), fee, true, Policy, Expert, Now));
+
+        Assert.Equal(code, (e as AppException)?.Code);
+        Assert.Equal("03-2/TNDN", type.DocumentType);
+    }
+
+    // BR-E20: every saved choice keeps its old and new values; saving the same choice again records nothing
+    [Fact]
+    public void Each_document_type_change_is_kept_with_its_old_values()
+    {
+        var type = DocumentTypeOffer.Create(Guid.NewGuid(), "HUMAN_VERIFICATION", "03-2/TNDN");
+
+        var priced = type.Set(Approved(), 2_000_000, true, Policy, Expert, Now)!;
+        var off = type.Set(Approved(), 2_000_000, false, Policy, Expert, Now)!;
+
+        Assert.Equal(
+            (null, 2_000_000L, false, true),
+            (priced.OldFee, priced.NewFee, priced.OldAccepting, priced.NewAccepting)
+        );
+        Assert.Equal(
+            (2_000_000L, 2_000_000L, true, false),
+            (off.OldFee, off.NewFee, off.OldAccepting, off.NewAccepting)
+        );
+        Assert.Equal("03-2/TNDN", off.DocumentType);
+        Assert.Null(type.Set(Approved(), 2_000_000, false, Policy, Expert, Now));
+    }
+
+    [Fact]
+    public void Only_an_approved_expert_sets_a_document_type() =>
+        Assert.Equal(
+            "PRICING_NOT_ALLOWED",
+            Errors.CodeOf(() =>
+                DocumentTypeOffer
+                    .Create(Guid.NewGuid(), "HUMAN_VERIFICATION", "TT80_03TNDN")
+                    .Set(Registered(), null, false, Policy, Expert, Now)
+            )
+        );
+
+    [Fact]
+    public void A_blank_document_type_is_refused() =>
+        Assert.Equal(
+            "DOCUMENT_TYPE_INVALID",
+            Errors.CodeOf(() => DocumentTypeOffer.Create(Guid.NewGuid(), "HUMAN_VERIFICATION", " "))
+        );
+
+    // Turned off, or priced outside a range the admin later narrowed: not bookable
+    [Fact]
+    public void A_document_type_is_open_only_when_taken_at_an_allowed_price()
+    {
+        var type = DocumentTypeOffer.Create(Guid.NewGuid(), "HUMAN_VERIFICATION", "TT80_03TNDN");
+        type.Set(Approved(), 20_000_000, true, Policy, Expert, Now);
+
+        Assert.True(type.IsOpen(Policy));
+        Assert.False(type.IsOpen(Policy with { MaxFee = 10_000_000 }));
+        type.Set(Approved(), null, false, Policy, Expert, Now);
+        Assert.False(type.IsOpen(Policy));
+    }
+
     [Theory]
     [InlineData(25, 1_000_000, 750_000)]
     [InlineData(33, 1_000_000, 670_000)]
@@ -463,6 +530,29 @@ public sealed class PricingTests
         public void Add(ServiceOffering offering) => throw new NotSupportedException();
 
         public void AddChange(ServiceOfferingChange change) => throw new NotSupportedException();
+
+        public Task<DocumentTypeOffer?> FindTypeAsync(
+            Guid profileId,
+            string serviceCode,
+            string documentType,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<DocumentTypeOffer>> ListTypesAsync(
+            IReadOnlyCollection<Guid> profileIds,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
+        public void AddType(DocumentTypeOffer type) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<DocumentTypeOfferChange>> ListTypeChangesAsync(
+            Guid profileId,
+            string serviceCode,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
+        public void AddTypeChange(DocumentTypeOfferChange change) =>
+            throw new NotSupportedException();
     }
 
     private sealed class FakeOutbox : IExpertNotificationOutbox

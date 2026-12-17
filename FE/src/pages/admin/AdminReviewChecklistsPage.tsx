@@ -28,6 +28,7 @@ import {
 } from '@/features/review-checklists/api/reviewChecklistApi'
 import { ChecklistItemDialog } from '@/features/review-checklists/components/ChecklistItemDialog'
 import { ChecklistTable } from '@/features/review-checklists/components/ChecklistTable'
+import { ExpertFieldsPanel } from '@/features/review-checklists/components/ExpertFieldsPanel'
 import { useReviewChecklists } from '@/features/review-checklists/hooks/useReviewChecklists'
 import { ApiError } from '@/lib/api-client'
 import { foldVietnamese, formatDateTime } from '@/lib/utils'
@@ -42,6 +43,8 @@ const ERROR_CODES = [
   'CHECKLIST_INVALID',
   'CHECKLIST_NOT_FOUND',
   'CHECKLIST_NO_DRAFT',
+  'TEMPLATE_INVALID',
+  'TEMPLATE_NOT_FOUND',
 ] as const
 
 // Next year's list can be prepared ahead
@@ -59,7 +62,8 @@ const years = Array.from(
 export default function AdminReviewChecklistsPage() {
   const nav = useAdminNav()
   const { t } = useTranslation(['admin', 'common'])
-  const { query, templates, save, publish } = useReviewChecklists()
+  const { query, templates, save, publish, expertFields } =
+    useReviewChecklists()
   const [params, setParams] = useSearchParams()
   const [search, setSearch] = useState('')
   const documentType = params.get('type') ?? ''
@@ -101,6 +105,8 @@ export default function AdminReviewChecklistsPage() {
     }))
   /** The open checklist's template; undefined shows the list */
   const documentName = documentTypes.get(documentType)
+  /** Undefined for a retired template: it has no published version left, so its fields cannot change */
+  const template = templates.data?.find((x) => x.code === documentType)
   const versions = versionsOf(documentType)
   const published = versions.find((x) => x.status === 'PUBLISHED')
   const latest = versions[0]
@@ -171,6 +177,24 @@ export default function AdminReviewChecklistsPage() {
         title={documentName ?? t('reviewChecklists.title')}
         help={t('reviewChecklists.help')}
       />
+      {/* Not tied to a tax year, so it sits above the year's checklist */}
+      {template && (
+        <ExpertFieldsPanel
+          key={template.code}
+          saved={template.expertFields ?? []}
+          pending={expertFields.isPending}
+          onSave={(fields) =>
+            expertFields.mutate(
+              { documentType: template.code, fields },
+              {
+                onSuccess: () =>
+                  setToast(t('reviewChecklists.expertFields.saved')),
+                onError: fail,
+              }
+            )
+          }
+        />
+      )}
 
       {query.isLoading || templates.isLoading ? (
         <div

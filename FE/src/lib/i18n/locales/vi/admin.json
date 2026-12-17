@@ -1532,7 +1532,16 @@
       "CHECKLIST_INVALID": "Danh mục chưa hợp lệ. Kiểm tra lại các tài liệu rồi lưu.",
       "CHECKLIST_NOT_FOUND": "Không tìm thấy danh mục này.",
       "CHECKLIST_NO_DRAFT": "Bản nháp này đã được công bố trước đó.",
-      "failed": "Chưa lưu được thay đổi. Vui lòng thử lại."
+      "failed": "Chưa lưu được thay đổi. Vui lòng thử lại.",
+      "TEMPLATE_INVALID": "Có lĩnh vực không hợp lệ. Tải lại trang rồi chọn lại.",
+      "TEMPLATE_NOT_FOUND": "Không tìm thấy mẫu văn bản này."
+    },
+    "expertFields": {
+      "title": "Lĩnh vực chuyên gia",
+      "help": "Chuyên gia có ít nhất một trong các lĩnh vực đã chọn thì nhận rà soát được loại văn bản này. Chưa chọn lĩnh vực nào thì khách chưa đặt được loại này. Áp dụng cho yêu cầu gửi từ lúc lưu, không đổi các yêu cầu đang chạy.",
+      "any": "Chưa mở cho khách, chọn ít nhất một lĩnh vực",
+      "save": "Lưu lĩnh vực",
+      "saved": "Đã lưu lĩnh vực chuyên gia."
     }
   },
   "platformFees": {

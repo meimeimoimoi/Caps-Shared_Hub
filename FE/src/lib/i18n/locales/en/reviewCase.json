@@ -677,6 +677,7 @@
     },
     "workingDaysLabel": "About working days",
     "workingDays": "Working days leave out Saturdays, Sundays and solar-calendar public holidays. A deadline that falls on a day off moves to the next working day, same time.",
+    "caseScope": "Each request covers 1 document for 1 tax period. The expert reads your description before accepting and may decline if the work does not fit in 1 working day. To have the expert check your corrected version after the result, send a new request and pay a new fee.",
     "noVersion": "This document has no version to send for review yet. Choose another document or upload a file.",
     "myDocs": {
       "title": "Your documents",
@@ -1033,6 +1034,9 @@
     "DOCUMENT_NOT_FOUND": "That document version was not found.",
     "DRAFT_EMPTY": "This draft has no data for an expert to review yet. Fill it in and generate the draft before sending it.",
     "EXPERT_SERVICE_UNAVAILABLE": "The expert is not taking this service right now.",
+    "EXPERT_FIELD_MISSING": "This expert does not review the document type you chose. Pick another type or another expert.",
+    "DOCUMENT_TYPE_NOT_TAKEN": "This expert is not taking the document type you chose right now. Pick another type or another expert.",
+    "DOCUMENT_TYPE_NOT_OPEN": "This document type is not open for expert review yet. Pick another type or try again later.",
     "CONTRACT_NOT_AGREED": "The service contract was just updated. Reload the page to read the new version, then send again.",
     "PRICE_CHANGED": "The expert just changed the price. The new price is shown alongside; send again if you agree.",
     "EXPERT_FULL": "The expert has no free slot.",

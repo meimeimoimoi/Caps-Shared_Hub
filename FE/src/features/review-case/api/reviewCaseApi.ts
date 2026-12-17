@@ -51,11 +51,12 @@ export const getReviewCase = (id: string, signal?: AbortSignal) =>
 export const getBookingTerms = (
   expertProfileId: string,
   serviceCode: string,
+  documentType?: string,
   signal?: AbortSignal
 ) =>
   unwrap(
     api.get<Envelope<ClientTerms>>(`${base}/terms`, {
-      params: { expertProfileId, serviceCode },
+      params: { expertProfileId, serviceCode, documentType },
       signal,
     })
   )
@@ -140,6 +141,8 @@ export interface ClientDocument {
   title: string
   /** TEMPLATE: drafted with AI from a template; EXTERNAL_FILE: uploaded by the client */
   source: string
+  /** The template a draft was made from; null for an uploaded file */
+  templateId?: string | null
   /** DRAFT, IN_REVIEW or VERIFIED */
   status: string
   periodStart: string | null

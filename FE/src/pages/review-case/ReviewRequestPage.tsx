@@ -30,6 +30,7 @@ import {
   type ToastContent,
 } from '@/components/ui/feedback/toast-content'
 import { usePublicExpert } from '@/features/marketplace/hooks/useMarketplace'
+import { priceForType, priceRange } from '@/features/marketplace/model'
 import { FilePicker, Initials } from '@/features/review-case/components/CaseUi'
 import {
   FilePreview,
@@ -132,19 +133,6 @@ export default function ReviewRequestPage() {
   const service = bio?.services.find(
     (s) => s.serviceId === params.get('service')
   )
-  // The money rules this booking would freeze, shown before the client agrees and pays
-  const terms = useQuery({
-    queryKey: [
-      'private',
-      'client',
-      'booking-terms',
-      expertId,
-      service?.serviceId,
-    ],
-    queryFn: ({ signal }) =>
-      getBookingTerms(expertId!, service!.serviceId, signal),
-    enabled: !isExpertDemo && Boolean(expertId && service),
-  }).data
 
   const documentId = params.get('document')
   // The draft handoff and Marketplace pass the version as draftVersion; version is kept for older links
@@ -287,17 +275,58 @@ export default function ReviewRequestPage() {
       (!('documentId' in d) || inTaxYear(d.documentId)) &&
       d.name.toLowerCase().includes(docQuery.trim().toLowerCase())
   )
-  const documentTypes = checklists.data?.types ?? []
+  const allTypes = checklists.data?.types ?? []
+  // Only open types this expert covers; the backend refuses the others (DOCUMENT_TYPE_NOT_OPEN, EXPERT_FIELD_MISSING)
+  const documentTypes = allTypes.filter(
+    (x) =>
+      x.expertFields?.length &&
+      x.expertFields.some((f) => bio?.expertise.includes(f)) &&
+      priceForType(service?.types, x.code) != null
+  )
   const retryDossier = retryRequest.data?.dossier
   const [editedType, setDocumentType] = useState<string | null>(null)
-  const documentType = editedType ?? retryDossier?.documentType ?? ''
+  // A type picked on the marketplace comes along in ?type=
+  const documentType =
+    editedType ?? retryDossier?.documentType ?? params.get('type') ?? ''
   const typeName = documentTypes.find((x) => x.code === documentType)?.name
+  // Prices are per document type (a type the expert has not priced is not listed above); demo
+  // listings carry a single price
+  const fee =
+    service?.price == null
+      ? null
+      : isExpertDemo
+        ? Number(service.price)
+        : priceForType(service.types, typeName ? documentType : null)
+  // Until a type is chosen the client sees what they may pay over the types this expert takes
+  const range =
+    service?.price == null || !bio
+      ? null
+      : priceRange(service.types, bio.expertise, allTypes)
+  // The money rules this booking would freeze, shown before the client agrees and pays
+  const terms = useQuery({
+    queryKey: [
+      'private',
+      'client',
+      'booking-terms',
+      expertId,
+      service?.serviceId,
+      fee,
+    ],
+    queryFn: ({ signal }) =>
+      getBookingTerms(
+        expertId!,
+        service!.serviceId,
+        typeName ? documentType : undefined,
+        signal
+      ),
+    enabled: !isExpertDemo && Boolean(expertId && service),
+  }).data
   // A type without a published list for the year asks for the document only
   const checklist = checklists.data?.lists.find(
     (c) => c.documentType === documentType && c.taxYear === taxYear
   )
   // As on the public service portal: pick the type and the tax period first, then submit the papers
-  const needsType = documentTypes.length > 0 && !typeName
+  const needsType = allTypes.length > 0 && !typeName
   const onPapers =
     isExpertDemo ||
     (params.get('step') === 'papers' && checklists.isSuccess && !needsType)
@@ -335,7 +364,6 @@ export default function ReviewRequestPage() {
   const draftError = submitted && !draftId
   const consentError = submitted && !consent
   const scopeError = !isExpertDemo && submitted && !scope.trim()
-  const fee = service?.price == null ? null : Number(service.price)
 
   usePageTitle(t('request.title'))
 
@@ -427,7 +455,7 @@ export default function ReviewRequestPage() {
       serviceCode: service.serviceId,
       problemDescription: scope.trim(),
       expectedOutcome: expectedOutcome.trim() || null,
-      expectedFee: service.price == null ? null : Number(service.price),
+      expectedFee: fee,
       // Sent only once the consent box is ticked (checked above)
       contractVersion: SERVICE_CONTRACT_VERSION,
       documentType: documentType || undefined,
@@ -794,7 +822,7 @@ export default function ReviewRequestPage() {
               <div className="paper p-5 md:p-6">
               {!onPapers && (
                 <div className="space-y-4">
-                  {documentTypes.length > 0 && (
+                  {allTypes.length > 0 && (
                     <div
                       id={`${id}-type`}
                       tabIndex={-1}
@@ -1152,7 +1180,13 @@ export default function ReviewRequestPage() {
                       {!isExpertDemo && <PendingRefundNote iconOnly />}
                     </dt>
                     <dd className="num text-accent-text text-xl font-semibold">
-                      {service.price == null ? t('request.priceOnRequest') : f.money(Number(service.price))}
+                      {fee != null
+                        ? f.money(fee)
+                        : !range
+                          ? t('request.priceOnRequest')
+                          : range.min === range.max
+                            ? f.money(range.min)
+                            : `${f.money(range.min)} – ${f.money(range.max)}`}
                     </dd>
                   </div>
                 </dl>
@@ -1173,6 +1207,7 @@ export default function ReviewRequestPage() {
                       ))}
                     </ol>
                     <p>{t('request.workingDays')}</p>
+                    <p>{t('request.caseScope')}</p>
                   </HelpTip>
                 </div>
                 <ol className="divide-border-subtle mt-3 divide-y">

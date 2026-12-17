@@ -12,6 +12,13 @@ public static class WorkflowErrors
             $"Supporting documents are invalid: {reason}."
         );
 
+    public static AppException DocumentTypeNotTaken() =>
+        new(
+            ErrorType.Conflict,
+            "DOCUMENT_TYPE_NOT_TAKEN",
+            "This expert does not take this document type now."
+        );
+
     public static AppException ChecklistChanged() =>
         new(ErrorType.Conflict, "CHECKLIST_CHANGED", "The checklist has a newer version.");
 
@@ -78,6 +85,20 @@ public static class WorkflowErrors
             ErrorType.Conflict,
             "INFO_REQUEST_LIMIT",
             $"The expert may ask for more information at most {max} times per case."
+        );
+
+    public static AppException ExpertFieldMissing() =>
+        new(
+            ErrorType.Conflict,
+            "EXPERT_FIELD_MISSING",
+            "This expert does not cover the fields this document type needs."
+        );
+
+    public static AppException DocumentTypeNotOpen() =>
+        new(
+            ErrorType.Conflict,
+            "DOCUMENT_TYPE_NOT_OPEN",
+            "This document type is not open for review yet."
         );
 
     public static AppException AttestationRequired() =>

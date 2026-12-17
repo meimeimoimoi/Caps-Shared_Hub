@@ -185,6 +185,102 @@ public sealed class RequestReviewTests
         }
     }
 
+    [Theory]
+    [InlineData(new[] { "AUDIT" }, "EXPERT_FIELD_MISSING")]
+    [InlineData(new[] { "TAX_FINALIZATION" }, null)]
+    public async Task Only_an_expert_with_one_of_the_template_fields_can_be_booked(
+        string[] expertFields,
+        string? code
+    )
+    {
+        var cases = new FakeCases();
+        var template = Template.Create(
+            "03-2/TNDN",
+            "Loss carry-forward",
+            null,
+            DateTimeOffset.UnixEpoch
+        );
+        template.SetExpertFields(["CORPORATE_INCOME_TAX", "TAX_FINALIZATION"]);
+
+        var e = await Record.ExceptionAsync(() =>
+            Handler(
+                    cases,
+                    new FakeUnitOfWork(),
+                    extraTemplate: template,
+                    expertFields: expertFields
+                )
+                .HandleAsync(Command() with { DocumentType = template.Code }, default)
+        );
+
+        Assert.Equal(code, (e as AppException)?.Code);
+        Assert.Equal(code is null ? 1 : 0, cases.Added.Count);
+    }
+
+    // Prices are per document type, so a booking without a known one has no price
+    [Theory]
+    [InlineData(null)]
+    [InlineData("NOT-A-TYPE")]
+    public async Task An_upload_must_name_a_known_document_type(string? type)
+    {
+        var cases = new FakeCases();
+
+        var e = await Assert.ThrowsAsync<AppException>(() =>
+            Handler(cases, new FakeUnitOfWork())
+                .HandleAsync(Command() with { DocumentType = type }, default)
+        );
+
+        Assert.Equal("DOSSIER_INVALID", e.Code);
+        Assert.Empty(cases.Added);
+    }
+
+    // The expert's price for the type is booked, and the client must have seen it; a type not priced or turned off is refused
+    [Theory]
+    [InlineData(3_000_000L, true, 3_000_000L, null)]
+    [InlineData(null, true, null, "DOCUMENT_TYPE_NOT_TAKEN")]
+    [InlineData(3_000_000L, true, 1_000_000L, "PRICE_CHANGED")]
+    [InlineData(3_000_000L, false, null, "DOCUMENT_TYPE_NOT_TAKEN")]
+    public async Task A_document_type_books_its_own_price_or_is_refused_when_not_taken(
+        long? typeFee,
+        bool accepting,
+        long? expectedFee,
+        string? code
+    )
+    {
+        var cases = new FakeCases();
+        var types = new[] { new DocumentTypePrice(Listed.Code, typeFee, accepting) };
+
+        var e = await Record.ExceptionAsync(() =>
+            Handler(cases, new FakeUnitOfWork(), types: types)
+                .HandleAsync(
+                    Command() with
+                    {
+                        DocumentType = Listed.Code,
+                        ExpectedFee = expectedFee,
+                    },
+                    default
+                )
+        );
+
+        Assert.Equal(code, (e as AppException)?.Code);
+        if (code is null)
+            Assert.Equal(expectedFee, Assert.Single(cases.Added).Fee);
+    }
+
+    [Fact]
+    public async Task A_type_without_expert_fields_is_not_open_yet()
+    {
+        var cases = new FakeCases();
+        var closed = Template.Create("03-8/TNDN", "Allocation", null, DateTimeOffset.UnixEpoch);
+
+        var e = await Record.ExceptionAsync(() =>
+            Handler(cases, new FakeUnitOfWork(), extraTemplate: closed)
+                .HandleAsync(Command() with { DocumentType = closed.Code }, default)
+        );
+
+        Assert.Equal("DOCUMENT_TYPE_NOT_OPEN", (e as AppException)?.Code);
+        Assert.Empty(cases.Added);
+    }
+
     [Fact]
     public void Only_running_cases_block_a_new_booking()
     {
@@ -205,7 +301,8 @@ public sealed class RequestReviewTests
             "HUMAN_VERIFICATION",
             "Check my CIT return",
             null,
-            ReviewCase.ContractVersion
+            ReviewCase.ContractVersion,
+            DocumentType: Listed.Code
         );
 
     private static RequestReviewCommand WithFile(ReviewChecklist checklist, Document file) =>
@@ -216,18 +313,18 @@ public sealed class RequestReviewTests
             Answers = [new("LEDGER", DossierStatus.Attached, [file.Versions.Single().Id])],
         };
 
-    private static readonly Template Listed = Template.Create(
-        "03/TNDN",
-        "CIT return",
-        null,
-        DateTimeOffset.UnixEpoch
+    private static readonly Template Listed = Open(
+        Template.Create("03/TNDN", "CIT return", null, DateTimeOffset.UnixEpoch)
     );
-    private static readonly Template Unlisted = Template.Create(
-        "LETTER",
-        "Letter",
-        null,
-        DateTimeOffset.UnixEpoch
+    private static readonly Template Unlisted = Open(
+        Template.Create("LETTER", "Letter", null, DateTimeOffset.UnixEpoch)
     );
+
+    private static Template Open(Template template)
+    {
+        template.SetExpertFields(["CORPORATE_INCOME_TAX"]);
+        return template;
+    }
 
     private static ReviewChecklist Checklist()
     {
@@ -262,16 +359,21 @@ public sealed class RequestReviewTests
         DocumentVersion? source = null,
         Guid? templateId = null,
         ReviewChecklist? checklist = null,
-        Document? file = null
+        Document? file = null,
+        Template? extraTemplate = null,
+        string[]? expertFields = null,
+        DocumentTypePrice[]? types = null
     ) =>
         new(
             new FakeDocuments(templateId, file),
             new CaseDetailsTests.FakeSources(source ?? file?.Versions.Single()),
-            new FakeOfferings(),
+            new FakeOfferings(expertFields, types),
             cases,
             new FakeOpenCases(documentHasOpenCase),
             new FakeChecklists(checklist),
-            new AdminTemplateQueryTests.FakeTemplates(Listed, Unlisted),
+            new AdminTemplateQueryTests.FakeTemplates(
+                extraTemplate is null ? [Listed, Unlisted] : [Listed, Unlisted, extraTemplate]
+            ),
             unitOfWork,
             TimeProvider.System
         );
@@ -356,13 +458,29 @@ public sealed class RequestReviewTests
             throw new NotSupportedException();
     }
 
-    private sealed class FakeOfferings : IExpertOfferings
+    private sealed class FakeOfferings(string[]? expertFields, DocumentTypePrice[]? types)
+        : IExpertOfferings
     {
         public Task<ReviewOffer?> FindAsync(
             Guid expertProfileId,
             string serviceCode,
             CancellationToken ct
-        ) => Task.FromResult<ReviewOffer?>(Offers.Sample(expertProfileId, Expert));
+        ) =>
+            Task.FromResult<ReviewOffer?>(
+                Offers.Sample(expertProfileId, Expert) with
+                {
+                    ExpertFields = expertFields ?? ["CORPORATE_INCOME_TAX"],
+                    // Every type these tests book is taken at the sample price unless a test says otherwise
+                    DocumentTypes =
+                        types
+                        ??
+                        [
+                            .. new[] { "03/TNDN", "LETTER", "03-2/TNDN", "03-8/TNDN" }.Select(
+                                code => new DocumentTypePrice(code, 1_000_000, true)
+                            ),
+                        ],
+                }
+            );
     }
 
     private sealed class FakeUnitOfWork(bool duplicate = false) : IUnitOfWork

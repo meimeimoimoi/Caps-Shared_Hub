@@ -5,6 +5,7 @@ import type {
   MarketplaceExpertDto,
   MarketplaceService,
   ServiceOffer,
+  TypeOffer,
 } from './types'
 
 /* Pure Marketplace rules shared by the demo fixtures and the expert service API. */
@@ -70,6 +71,7 @@ export function expertFromDto(dto: MarketplaceExpertDto): Expert {
         {
           // The SLA is not shown: every case is due one working day after acceptance
           price: s.price,
+          types: s.types ?? [],
           approvedAt: businessDate(s.approvedAt),
           rank: s.rank,
         },
@@ -111,6 +113,7 @@ export function bioFromDto(dto: MarketplaceExpertDto): ExpertBio {
       // No delivery time on the profile either: every case is due one working day after acceptance
       price: String(s.price),
       approvedAt: businessDate(s.approvedAt),
+      types: s.types ?? [],
     })),
     listing: {
       credential: null,
@@ -121,6 +124,48 @@ export function bioFromDto(dto: MarketplaceExpertDto): ExpertBio {
       availability: expert.availability,
     },
   }
+}
+
+/** The expert's price for one document type; null when they have not priced it or turned it off. */
+export function priceForType(
+  types: TypeOffer[] | undefined,
+  documentType?: string | null
+) {
+  const own = documentType
+    ? types?.find((t) => t.documentType === documentType)
+    : undefined
+  return own?.accepting ? own.fee : null
+}
+
+/** The open document types an expert can be booked for (one of its fields, priced), each with its price. */
+export function typePrices(
+  types: TypeOffer[] | undefined,
+  topics: string[],
+  catalog: { code: string; name: string; expertFields: string[] }[]
+) {
+  return catalog.flatMap((c) => {
+    const price = c.expertFields.some((f) => topics.includes(f))
+      ? priceForType(types, c.code)
+      : null
+    return price == null ? [] : [{ code: c.code, name: c.name, price }]
+  })
+}
+
+/** Lowest and highest price the client may pay; null when the expert takes no open type. Without the catalog
+ *  (guests cannot read it) every type the expert priced stands in for it. */
+export function priceRange(
+  types: TypeOffer[] | undefined,
+  topics: string[],
+  catalog?: { code: string; name: string; expertFields: string[] }[]
+) {
+  const prices = catalog
+    ? typePrices(types, topics, catalog).map((x) => x.price)
+    : (types ?? []).flatMap((t) =>
+        t.accepting && t.fee != null ? [t.fee] : []
+      )
+  return prices.length === 0
+    ? null
+    : { min: Math.min(...prices), max: Math.max(...prices) }
 }
 
 /** Experts approved for one service, with that service's offer. */
@@ -145,9 +190,23 @@ export const hasDeliverySla = (experts: Expert[]) =>
   experts.some((e) => offersOf(e).some((o) => o.slaHours != null))
 
 /** Per-service facts for the service picker: expert count, lowest fee, fastest SLA. */
-export function serviceFacts(data: MarketplaceData) {
+/** Per service: bookable experts, lowest price and fastest delivery. With the document type catalog (signed in)
+ *  only the open types each expert takes count, as in the list; without it the server's lowest price stands. */
+export function serviceFacts(
+  data: MarketplaceData,
+  catalog?: { code: string; name: string; expertFields: string[] }[]
+) {
   return data.services.map((service) => {
-    const offers = listingsFor(data.experts, service.id).map((l) => l.offer)
+    const offers = listingsFor(data.experts, service.id).flatMap(
+      ({ expert, offer }) => {
+        const range = catalog
+          ? priceRange(offer.types, expert.topics, catalog)
+          : null
+        return catalog && !range
+          ? []
+          : [{ ...offer, price: range?.min ?? offer.price }]
+      }
+    )
     const slas = offers.flatMap((o) => (o.slaHours == null ? [] : [o.slaHours]))
     return {
       ...service,

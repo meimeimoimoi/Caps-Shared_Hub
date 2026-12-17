@@ -4,9 +4,11 @@ import {
   getReviewChecklists,
   publishChecklist,
   saveChecklistDraft,
+  setExpertFields,
 } from '../api/reviewChecklistApi'
 
 const KEY = ['private', 'admin', 'review-checklists'] as const
+const TEMPLATES = ['private', 'admin', 'checklist-templates'] as const
 
 export function useReviewChecklists() {
   const qc = useQueryClient()
@@ -19,10 +21,14 @@ export function useReviewChecklists() {
       queryFn: ({ signal }) => getReviewChecklists(signal),
     }),
     templates: useQuery({
-      queryKey: ['private', 'admin', 'checklist-templates'],
+      queryKey: TEMPLATES,
       queryFn: ({ signal }) => getDocumentTypes(signal),
     }),
     save: useMutation({ mutationFn: saveChecklistDraft, onSettled }),
     publish: useMutation({ mutationFn: publishChecklist, onSettled }),
+    expertFields: useMutation({
+      mutationFn: setExpertFields,
+      onSettled: () => qc.invalidateQueries({ queryKey: TEMPLATES }),
+    }),
   }
 }

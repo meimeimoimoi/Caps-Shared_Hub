@@ -9,6 +9,8 @@ import {
   initialsOf,
   listingsFor,
   marketplaceFromDtos,
+  priceForType,
+  priceRange,
   serviceFacts,
 } from '../src/features/marketplace/model.ts'
 
@@ -110,4 +112,34 @@ test('featured experts are best rated and exclude the current one', () => {
     ['b']
   )
   assert.equal(initialsOf('LS. Vũ Trọng Nghĩa'), 'VN')
+})
+
+test('a document type is booked only at the price the expert set for it', () => {
+  const types = [
+    { documentType: 'TT80_03TNDN', fee: 3000000, accepting: true },
+    { documentType: 'CONG_VAN', fee: 900000, accepting: false },
+  ]
+  assert.equal(priceForType(types, 'TT80_03TNDN'), 3000000)
+  assert.equal(priceForType(types, 'CONG_VAN'), null)
+  assert.equal(priceForType(types, 'OTHER'), null)
+  assert.equal(priceForType(undefined, null), null)
+})
+
+test('the price range covers only the open types the expert takes', () => {
+  const types = [
+    { documentType: 'A', fee: 3000000, accepting: true },
+    { documentType: 'B', fee: 900000, accepting: true },
+    { documentType: 'C', fee: 600000, accepting: false },
+  ]
+  const catalog = [
+    { code: 'A', name: 'A', expertFields: ['CIT'] },
+    { code: 'B', name: 'B', expertFields: ['AUDIT'] },
+    { code: 'C', name: 'C', expertFields: ['CIT'] },
+    { code: 'D', name: 'D', expertFields: ['CIT'] },
+  ]
+  // B needs a field the expert lacks, C is turned off, D is not priced
+  assert.deepEqual(priceRange(types, ['CIT'], catalog), { min: 3000000, max: 3000000 })
+  assert.equal(priceRange(types, ['VAT'], catalog), null)
+  // A guest has no catalog: every priced type stands in
+  assert.deepEqual(priceRange(types, [], undefined), { min: 900000, max: 3000000 })
 })

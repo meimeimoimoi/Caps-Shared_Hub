@@ -52,6 +52,11 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
             e.ToTable("template", "workspace");
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.ExpertFields)
+                .HasColumnName("expert_fields")
+                .HasColumnType("text[]")
+                .HasDefaultValueSql("'{}'::text[]")
+                .IsRequired();
             e.Property(x => x.Code).HasColumnName("code").IsRequired();
             e.HasIndex(x => x.Code).IsUnique();
             e.Property(x => x.Name).HasColumnName("name").IsRequired();

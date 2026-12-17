@@ -91,6 +91,29 @@ public sealed class RequestReviewHandler(
             await offerings.FindAsync(command.ExpertProfileId, command.ServiceCode, ct)
             ?? throw WorkflowErrors.ExpertServiceUnavailable();
 
+        // The template names the fields its reviewer needs and the expert's price for it
+        var template =
+            !string.IsNullOrWhiteSpace(command.DocumentType)
+                ? await templates.FindByCodeAsync(command.DocumentType, ct)
+                    ?? throw WorkflowErrors.DossierInvalid("unknown document type")
+            : document.TemplateId is { } templateId
+                ? await templates.FindWithVersionsAsync(templateId, ct)
+            : null;
+        // Prices are per document type, so a booking without one has no price
+        if (template is null)
+        {
+            throw WorkflowErrors.DossierInvalid("choose a document type");
+        }
+        if (template is { IsOpenForReview: false })
+        {
+            throw WorkflowErrors.DocumentTypeNotOpen();
+        }
+        if (template?.CanBeReviewedBy(offer.ExpertFields ?? []) == false)
+        {
+            throw WorkflowErrors.ExpertFieldMissing();
+        }
+        // The expert may not take this type, or price it on its own; the client must have seen that price
+        offer = offer.ForDocumentType(template?.Code);
         // BR-M35: book the price the client saw; one changed meanwhile is never booked silently
         if (command.ExpectedFee is { } seen && seen != offer.Fee)
         {
