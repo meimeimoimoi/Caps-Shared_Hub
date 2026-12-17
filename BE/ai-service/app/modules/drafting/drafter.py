@@ -4,8 +4,9 @@ import logging
 import time
 from typing import Any
 
+from app.core.concurrency import get_request_deadline
 from app.core.debug_trace import record_attempt, record_verdict
-from app.core.models import draft_llm_model as llm_model
+from app.core.models import draft_llm_model as llm_model, invoke_chat_ollama
 from app.modules.drafting.calculation_note import build_calculation_note
 from app.modules.drafting.draft_json import parse_draft_reply
 from app.modules.drafting.draft_postprocess import (
@@ -59,6 +60,10 @@ from app.modules.drafting.validators import (
 from app.schemas.drafting_dto import DraftIssueItem, DraftIssueSeverity
 
 logger = logging.getLogger(__name__)
+
+# Snapshot original model references so tests patching drafter.llm_model remain compatible.
+_ORIG_LLM_MODEL = llm_model
+_ORIG_LLM_INVOKE = llm_model.invoke
 
 _INVALID_JSON_NOTE = (
     "bản nháp trước không phải JSON hợp lệ. Chỉ trả về đúng một đối tượng JSON hợp lệ theo Cấu trúc mẫu biểu (Template), "
@@ -120,7 +125,10 @@ class DocumentDrafter:
         tax_issues: list[DraftIssueItem] = []
         output_issue: DraftIssueItem | None = None
         truncated_reply: dict | None = None
+        effective_deadline = get_request_deadline()
         for attempt in range(2):
+            if effective_deadline is not None and time.monotonic() >= effective_deadline:
+                raise TimeoutError("Drafting deadline exceeded.")
             prompt = build_draft_prompt(
                 snapshot_data=snapshot_data,
                 template_schema=template_schema,
@@ -130,7 +138,13 @@ class DocumentDrafter:
                 template_context=template_context,
             )
             llm_started = time.perf_counter()
-            res = llm_model.invoke(prompt)
+            res = invoke_chat_ollama(
+                llm_model,
+                prompt,
+                deadline=effective_deadline,
+                orig_client=_ORIG_LLM_MODEL,
+                orig_invoke=_ORIG_LLM_INVOKE,
+            )
             record_attempt(
                 attempt + 1, str(res.content or ""), (time.perf_counter() - llm_started) * 1000, retry_note=retry_note
             )

@@ -1,6 +1,8 @@
 from datetime import date
 import logging
 import re
+import time
+from typing import Any
 
 from fastapi import HTTPException, status
 import httpx
@@ -8,6 +10,7 @@ import pymupdf
 
 from app.config import settings
 from app.core.ai_response import parse_ai_response
+from app.core.concurrency import get_request_deadline, remaining_timeout
 from app.core.document_extractor import (
     detect_file_kind,
     extract_document_text,
@@ -16,6 +19,7 @@ from app.core.document_extractor import (
     resolve_tessdata as shared_resolve_tessdata,
     select_ocr_language as shared_select_ocr_language,
 )
+from app.core.models import is_qwen3_model
 from app.modules.cv_screening.prompts import (
     SYSTEM_PROMPT,
     build_text_extraction_prompt,
@@ -133,23 +137,43 @@ class CvExtractor:
         )
 
     @staticmethod
-    def _call_ollama(model: str, user_prompt: str) -> ExtractedDocumentData:
-        payload = {
+    def _call_ollama(
+        model: str,
+        user_prompt: str,
+        *,
+        deadline: float | None = None,
+    ) -> ExtractedDocumentData:
+        effective_deadline = deadline if deadline is not None else get_request_deadline()
+        if effective_deadline is not None and time.monotonic() >= effective_deadline:
+            raise TimeoutError("CV extraction deadline exceeded.")
+
+        payload: dict[str, Any] = {
             "model": model,
             "stream": False,
             "format": "json",
-            "options": {"temperature": 0},
+            "keep_alive": settings.OLLAMA_KEEP_ALIVE,
+            "options": {
+                "temperature": 0,
+                "num_ctx": settings.OLLAMA_NUM_CTX,
+                "seed": settings.OLLAMA_SEED,
+            },
             "messages": [
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": user_prompt},
             ],
         }
+        if is_qwen3_model(model):
+            payload["think"] = False
 
         url = f"{settings.OLLAMA_BASE_URL.rstrip('/')}/api/chat"
+        timeout = remaining_timeout(
+            float(settings.CV_EXTRACTION_TIMEOUT_SECONDS),
+            effective_deadline,
+        )
         resp = httpx.post(
             url,
             json=payload,
-            timeout=float(settings.CV_EXTRACTION_TIMEOUT_SECONDS),
+            timeout=timeout,
         )
         if resp.status_code != status.HTTP_200_OK:
             logger.warning("Ollama returned HTTP %s during CV extraction", resp.status_code)

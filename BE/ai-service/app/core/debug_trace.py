@@ -41,6 +41,9 @@ class DebugTrace:
         self.guardrails: list[dict] = []
         self.refusal_reason: str | None = None
         self.rewritten_question: str | None = None
+        self.available_tools: list[str] = []
+        self.called_tools: list[str] = []
+        self.tool_latency_ms: float | None = None
         self.timings_ms: dict[str, float] = {}
         self.log: list[str] = []
 
@@ -169,6 +172,28 @@ def record_rewritten_question(rewritten_question: str | None) -> None:
     trace = _current_trace.get()
     if trace is not None:
         trace.rewritten_question = rewritten_question
+
+
+def record_tool_calling(
+    available_tools: list[str],
+    called_tools: list[str],
+    tool_latency_ms: float,
+) -> None:
+    """Record tool-calling availability, selections, and latency into the active trace."""
+    trace = _current_trace.get()
+    if trace is None:
+        return
+    rounded_ms = round(float(tool_latency_ms), 1)
+    trace.available_tools = list(available_tools)
+    trace.called_tools = list(called_tools)
+    trace.tool_latency_ms = rounded_ms
+    trace.timings_ms["tool_calling"] = rounded_ms
+    if len(trace.log) < _MAX_LOG_LINES:
+        avail = ",".join(trace.available_tools) or "-"
+        called = ",".join(trace.called_tools) or "-"
+        trace.log.append(
+            f"INFO app.tools: available=[{avail}] called=[{called}] latency_ms={rounded_ms}"
+        )
 
 
 class RunIdLogFilter(logging.Filter):

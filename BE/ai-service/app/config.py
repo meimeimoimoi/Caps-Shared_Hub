@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     LLM_MODEL: str = "qwen3:8b"
     EMBEDDING_MODEL: str = "bge-m3:latest"
+    CALC_TOOL_CALLING_ENABLED: bool = True
+    CALC_TOOL_CALLING_TIMEOUT_SECONDS: float = 20.0
     OLLAMA_TIMEOUT_SECONDS: int = 180
     OLLAMA_NUM_CTX: int = 6144
     OLLAMA_NUM_PREDICT: int = 768
@@ -45,6 +47,7 @@ class Settings(BaseSettings):
     DRAFT_REQUEST_TIMEOUT_SECONDS: int = 230
     READYZ_PROBE_TIMEOUT_SECONDS: float = 8.0
     CV_EXTRACTION_TIMEOUT_SECONDS: int = 120
+    CV_MAX_BYTES: int = 10 * 1024 * 1024
     CV_MIN_TEXT_CHARS: int = 40
     CV_MAX_PAGES: int = 10
     CV_OCR_MAX_PAGES: int = 5
@@ -57,8 +60,9 @@ class Settings(BaseSettings):
     RAG_RERANKER_ENABLED: bool = True
     RAG_RERANKER_MODEL: str = "AITeamVN/Vietnamese_Reranker"
     RAG_RERANKER_DEVICE: str = "auto"
-    # 0 uses half the CPU cores so the reranker does not starve Ollama.
+    # 0 uses three-quarters of CPU cores (min 2) for reranker inference.
     RAG_RERANKER_CPU_THREADS: int = 0
+    SCOPE_ROUTER_FAST_PATH_ENABLED: bool = True
     # Comma-separated tax years that have a drafting template; empty, '*', or 'auto' allows any valid year.
     DRAFT_SUPPORTED_TAX_YEARS: str = ""
     CHAT_MAX_QUESTION_CHARS: int = 6000

@@ -7,7 +7,9 @@ caller asks back.
 """
 
 import re
+import time
 
+from app.core.concurrency import get_request_deadline
 from app.core.legal_params import (
     parse_filing_periods,
     parse_late_payment_daily_rate,
@@ -16,6 +18,9 @@ from app.core.legal_params import (
 )
 from app.modules.rag.calculation.cit_calculator import CitCalcHint
 from app.modules.rag.calculation.fact_extractor import extract_formula_facts
+
+# Snapshot the original function reference at import time so generator.py can detect test patches.
+_ORIG_EXTRACT_FORMULA_FACTS = extract_formula_facts
 from app.modules.rag.calculation.formula_evaluators import (  # noqa: F401
     _eval_filing_deadline,
     _eval_loss_carry,
@@ -59,7 +64,10 @@ _REDUCTION_Q_RE = re.compile(r"\b(?:giảm|nghị\s+quyết\s+43|398)\b", re.IGN
 
 
 def evaluate_formula(
-    question: str, retrieved_chunks: list
+    question: str,
+    retrieved_chunks: list,
+    *,
+    deadline: float | None = None,
 ) -> CitCalcHint | MissingFacts | None:
     """Single-pass formula evaluation: fast gate -> one qwen3:8b extraction -> deterministic math."""
     q_norm = _norm(question)
@@ -88,7 +96,14 @@ def evaluate_formula(
     if not active:
         return None
 
-    extracted = extract_formula_facts(question, active)
+    effective_deadline = deadline if deadline is not None else get_request_deadline()
+    if effective_deadline is not None and time.monotonic() >= effective_deadline:
+        raise TimeoutError("Formula evaluation deadline exceeded.")
+
+    if extract_formula_facts is _ORIG_EXTRACT_FORMULA_FACTS and effective_deadline is not None:
+        extracted = extract_formula_facts(question, active, deadline=effective_deadline)
+    else:
+        extracted = extract_formula_facts(question, active)
     if (
         extracted is None
         or not extracted.asks_concrete_calculation

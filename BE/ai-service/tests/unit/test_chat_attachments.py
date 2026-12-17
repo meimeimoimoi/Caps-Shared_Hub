@@ -121,7 +121,8 @@ class ChatAttachmentSchemaAndGuardrailTests(unittest.TestCase):
         rules_idx = prompt.index("QUY TẮC BẮT BUỘC:")
         attach_idx = prompt.index("<<<TAI_LIEU_DINH_KEM>>>")
         end_idx = prompt.index("<<<HET_TAI_LIEU_DINH_KEM>>>")
-        self.assertLess(legal_idx, rules_idx)
+        self.assertLess(rules_idx, legal_idx)
+        self.assertLess(legal_idx, attach_idx)
         self.assertLess(rules_idx, attach_idx)
         self.assertLess(attach_idx, end_idx)
 

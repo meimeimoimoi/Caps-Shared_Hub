@@ -323,6 +323,7 @@ public sealed class AttachmentHandlerTests
                     Offers.Sample(ExpertProfile, Expert),
                     "Check my CIT return",
                     null,
+                    ReviewCase.ContractVersion,
                     start
                 )
                 .Case;

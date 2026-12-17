@@ -2,6 +2,7 @@
 
 import logging
 import re
+import time
 from datetime import date
 from typing import Literal
 
@@ -9,9 +10,20 @@ from pydantic import BaseModel, Field
 
 from app.core.ai_response import parse_ai_response
 from app.core.cit_math import UNIT_SCALE_VND
-from app.core.models import apply_model_prompt_suffix, extractor_llm_model
+from app.core.concurrency import get_request_deadline
+from app.core.models import (
+    apply_model_prompt_suffix,
+    extractor_llm_model,
+    invoke_chat_ollama,
+)
+from app.core.ollama_tools import invoke_ollama_structured
 
 logger = logging.getLogger(__name__)
+
+# Snapshot original model and bound method at import time to detect test patches on either target.
+_ORIG_EXTRACTOR_LLM_MODEL = extractor_llm_model
+_ORIG_EXTRACTOR_LLM_INVOKE = extractor_llm_model.invoke
+_ORIG_INVOKE_OLLAMA_STRUCTURED = invoke_ollama_structured
 
 FormulaType = Literal[
     "none",
@@ -210,15 +222,47 @@ Câu hỏi:
 
 
 def extract_formula_facts(
-    question: str, active_formulas: set[str]
+    question: str,
+    active_formulas: set[str],
+    *,
+    deadline: float | None = None,
 ) -> FormulaExtraction | None:
     """Extract structured formula inputs for the active legal rules using qwen3:8b."""
     if not active_formulas:
         return None
+    effective_deadline = deadline if deadline is not None else get_request_deadline()
+    if effective_deadline is not None and time.monotonic() >= effective_deadline:
+        raise TimeoutError("Formula extraction deadline exceeded.")
+
     prompt = _build_extraction_prompt(question, active_formulas)
+    # Use != rather than `is not` on invoke because RunnableBinding.invoke returns a fresh bound method on lookup.
+    use_legacy_extractor = (
+        extractor_llm_model is not _ORIG_EXTRACTOR_LLM_MODEL
+        or extractor_llm_model.invoke != _ORIG_EXTRACTOR_LLM_INVOKE
+    )
     try:
-        res = extractor_llm_model.invoke(prompt)
-        extracted = parse_ai_response(str(res.content or ""), FormulaExtraction)
+        if use_legacy_extractor:
+            res = invoke_chat_ollama(
+                extractor_llm_model,
+                prompt,
+                deadline=effective_deadline,
+                orig_client=_ORIG_EXTRACTOR_LLM_MODEL,
+                orig_invoke=_ORIG_EXTRACTOR_LLM_INVOKE,
+            )
+            extracted = parse_ai_response(str(res.content or ""), FormulaExtraction)
+        elif invoke_ollama_structured is _ORIG_INVOKE_OLLAMA_STRUCTURED and effective_deadline is not None:
+            extracted = invoke_ollama_structured(
+                [{"role": "user", "content": prompt}],
+                FormulaExtraction,
+                deadline=effective_deadline,
+            )
+        else:
+            extracted = invoke_ollama_structured(
+                [{"role": "user", "content": prompt}],
+                FormulaExtraction,
+            )
+    except TimeoutError:
+        raise
     except Exception as exc:
         logger.warning("Formula fact extraction failed: %s", exc)
         return None

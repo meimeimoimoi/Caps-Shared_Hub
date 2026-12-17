@@ -46,6 +46,7 @@ public sealed class RequestInformationTests
                 Offers.Sample(ExpertProfile, Expert),
                 "Check my CIT return",
                 null,
+                ReviewCase.ContractVersion,
                 now
             )
             .Case;

@@ -49,7 +49,11 @@ public sealed class ListBankAccountsForReviewHandler(
             ct
         );
         var items = page.Select(x =>
-                ReviewBankAccountResponse.From(x, protector.Reveal(x.AccountNumberEnc))
+                ReviewBankAccountResponse.From(
+                    x,
+                    protector.TryReveal(x.AccountNumberEnc, x.Id)
+                        ?? ReviewBankAccountResponse.UnavailableAccountNumber
+                )
             )
             .ToArray();
         return new ReviewBankAccountPageResponse(items, query.Page, query.PageSize, total);

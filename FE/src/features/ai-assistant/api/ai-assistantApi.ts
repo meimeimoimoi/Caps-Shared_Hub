@@ -6,6 +6,7 @@ import {
 } from '@/lib/api-client'
 import { getAccessToken, isSignedIn } from '@/lib/access-token'
 import type {
+  AnswerReportInput,
   AssistantAnswer,
   ChatAttachmentInput,
   ChatMessage,
@@ -181,6 +182,17 @@ export async function deleteAllConversations(): Promise<number> {
 
 export async function deleteConversation(conversationId: string): Promise<void> {
   await api.del(`${chatBase}/conversations/${encodeURIComponent(conversationId)}`)
+}
+
+/** Reports an AI answer as wrong; the server keeps a snapshot of the turns around it. */
+export async function reportAnswer(
+  messageId: string,
+  input: AnswerReportInput
+): Promise<void> {
+  await api.post(
+    `${chatBase}/messages/${encodeURIComponent(messageId)}/reports`,
+    input
+  )
 }
 
 export async function getConversationMessages(
