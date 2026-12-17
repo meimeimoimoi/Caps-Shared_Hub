@@ -64,7 +64,11 @@ public sealed class ExpertServiceClient(HttpClient http, ILogger<ExpertServiceCl
             (short)offer.NoResponseExpertPercent,
             // An older expert service sends none: the agreed default
             (short)(offer.NoDeliveryRefundPercent ?? 50),
-            offer.ExpertEmail
+            offer.ExpertEmail,
+            offer.Fields ?? [],
+            offer
+                .Types?.Select(t => new DocumentTypePrice(t.DocumentType, t.Fee, t.Accepting))
+                .ToArray()
         );
     }
 
@@ -149,6 +153,8 @@ public sealed class ExpertServiceClient(HttpClient http, ILogger<ExpertServiceCl
 
     private sealed record SlotData(int FreeSlots);
 
+    private sealed record TypeData(string DocumentType, long? Fee, bool Accepting);
+
     private sealed record OfferData(
         Guid ExpertUserId,
         Guid ServiceOfferingId,
@@ -163,6 +169,8 @@ public sealed class ExpertServiceClient(HttpClient http, ILogger<ExpertServiceCl
         int NoResponseExpertPercent,
         int FreeSlots,
         int? NoDeliveryRefundPercent,
-        string? ExpertEmail = null
+        string? ExpertEmail = null,
+        string[]? Fields = null,
+        TypeData[]? Types = null
     );
 }

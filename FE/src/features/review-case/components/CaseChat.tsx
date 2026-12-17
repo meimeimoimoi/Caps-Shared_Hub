@@ -145,19 +145,19 @@ function MessageList({
   )
 }
 
-/** The private conversation between the case's client and expert. */
-export function CaseChat({
+/** The private conversation between the case's client and expert, inside the floating panel below. */
+function CaseChat({
   caseId,
   role,
-  active = true,
+  active,
   onMinimize,
   peerName,
   peerAvatar,
 }: {
   caseId: string
   role: CaseChatMessage['senderRole']
-  active?: boolean
-  onMinimize?: () => void
+  active: boolean
+  onMinimize: () => void
   peerName?: string
   peerAvatar?: string
 }) {
@@ -191,17 +191,17 @@ export function CaseChat({
     markRead.mutate(lastFromOther)
   }, [active, lastFromOther, markRead])
   useEffect(() => {
-    if (active && onMinimize) composer.current?.focus({ preventScroll: true })
-  }, [active, onMinimize])
+    if (active) composer.current?.focus({ preventScroll: true })
+  }, [active])
   useEffect(() => {
-    if (active && onMinimize && history.current)
+    if (active && history.current)
       history.current.scrollTop = history.current.scrollHeight
-  }, [active, list.length, activity.typing, onMinimize])
+  }, [active, list.length, activity.typing])
   useEffect(() => {
-    if (!active || !onMinimize || !composer.current) return
+    if (!active || !composer.current) return
     composer.current.style.height = 'auto'
     composer.current.style.height = `${Math.min(composer.current.scrollHeight, 120)}px`
-  }, [active, text, onMinimize])
+  }, [active, text])
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -218,20 +218,10 @@ export function CaseChat({
 
   return (
     <section
-      className={
-        onMinimize
-          ? 'bg-paper flex h-full min-h-0 flex-col overflow-hidden rounded-xl'
-          : 'paper p-5 md:p-6'
-      }
+      className="bg-paper flex h-full min-h-0 flex-col overflow-hidden rounded-xl"
       aria-labelledby={`${id}-title`}
     >
-      <div
-        className={
-          onMinimize
-            ? 'border-accent/15 bg-accent-soft/70 flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3'
-            : undefined
-        }
-      >
+      <div className="border-accent/15 bg-accent-soft/70 flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3">
         <div className="flex min-w-0 items-center gap-3">
           <div className="relative shrink-0">
             <Avatar
@@ -264,24 +254,18 @@ export function CaseChat({
             </p>
           </div>
         </div>
-        {onMinimize && (
-          <button
-            type="button"
-            onClick={onMinimize}
-            aria-label={t('live.chat.minimize')}
-            className="border-accent/25 bg-paper text-accent-text hover:border-accent hover:bg-accent-soft focus-visible:outline-accent grid size-10 shrink-0 place-items-center rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            <Minus size={22} strokeWidth={2.5} aria-hidden="true" />
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={onMinimize}
+          aria-label={t('live.chat.minimize')}
+          className="border-accent/25 bg-paper text-accent-text hover:border-accent hover:bg-accent-soft focus-visible:outline-accent grid size-10 shrink-0 place-items-center rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          <Minus size={22} strokeWidth={2.5} aria-hidden="true" />
+        </button>
       </div>
       <div
         ref={history}
-        className={
-          onMinimize
-            ? 'bg-surface-muted/50 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 [&_ol]:max-h-none [&_ol]:overflow-visible'
-            : 'max-h-96 overflow-y-auto overscroll-contain'
-        }
+        className="bg-surface-muted/50 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 [&_ol]:max-h-none [&_ol]:overflow-visible"
       >
         {messages.isError ? (
           <p role="alert" className="text-danger mt-3 text-sm">
@@ -328,20 +312,16 @@ export function CaseChat({
       </div>
       <form
         onSubmit={submit}
-        className={
-          onMinimize
-            ? 'border-border-subtle shrink-0 space-y-2 border-t p-3'
-            : 'mt-4 space-y-3'
-        }
+        className="border-border-subtle shrink-0 space-y-2 border-t p-3"
       >
         <label htmlFor={`${id}-text`} className="sr-only">
           {t('live.chat.label')}
         </label>
-        <div className={onMinimize ? 'flex items-end gap-2' : 'space-y-3'}>
+        <div className="flex items-end gap-2">
           <textarea
             id={`${id}-text`}
             ref={composer}
-            rows={onMinimize ? 1 : 3}
+            rows={1}
             maxLength={MAX_LENGTH}
             value={text}
             onChange={(e) => {
@@ -351,7 +331,6 @@ export function CaseChat({
             onBlur={activity.stopTyping}
             onKeyDown={(event) => {
               if (
-                !onMinimize ||
                 event.key !== 'Enter' ||
                 event.shiftKey ||
                 event.nativeEvent.isComposing ||
@@ -364,9 +343,8 @@ export function CaseChat({
             placeholder={t('live.chat.placeholder')}
             className={cn(
               fieldClass,
-              'focus:!border-accent resize-y rounded-lg !shadow-none focus:!shadow-none',
-              onMinimize &&
-                'bg-sunken focus:!border-accent !m-0 !min-h-11 min-w-0 flex-1 !resize-none !rounded-3xl !border-transparent !px-4 !py-2.5 !text-sm !leading-6 focus:!outline-none'
+              'focus:!border-accent rounded-lg !shadow-none focus:!shadow-none',
+              'bg-sunken focus:!border-accent !m-0 !min-h-11 min-w-0 flex-1 !resize-none !rounded-3xl !border-transparent !px-4 !py-2.5 !text-sm !leading-6 focus:!outline-none'
             )}
           />
           <button
@@ -375,22 +353,17 @@ export function CaseChat({
             aria-busy={send.isPending}
             aria-label={t('live.chat.send')}
             title={t('live.chat.send')}
-            className={
-              onMinimize
-                ? 'text-accent-text hover:bg-accent-soft focus-visible:outline-accent disabled:text-fg-muted grid size-11 shrink-0 place-items-center rounded-full transition-colors focus-visible:outline-2 disabled:opacity-40 disabled:hover:bg-transparent'
-                : 'btn btn-press btn-primary min-w-28 disabled:opacity-60'
-            }
+            className="text-accent-text hover:bg-accent-soft focus-visible:outline-accent disabled:text-fg-muted grid size-11 shrink-0 place-items-center rounded-full transition-colors focus-visible:outline-2 disabled:opacity-40 disabled:hover:bg-transparent"
           >
             {send.isPending ? (
               <LoaderCircle
-                size={onMinimize ? 22 : 16}
+                size={22}
                 aria-hidden="true"
                 className="animate-spin motion-reduce:animate-none"
               />
             ) : (
-              <Send size={onMinimize ? 22 : 16} aria-hidden="true" />
+              <Send size={22} aria-hidden="true" />
             )}
-            {!onMinimize && t('live.chat.send')}
           </button>
         </div>
         {error && (
@@ -406,18 +379,19 @@ export function CaseChat({
 /** A docked conversation that keeps its composer mounted while minimized. */
 export function FloatingCaseChat({
   caseId,
+  role,
   peerName,
   peerAvatar,
-  aboveActions = false,
 }: {
   caseId: string
+  role: CaseChatMessage['senderRole']
   peerName?: string
   peerAvatar?: string
-  aboveActions?: boolean
 }) {
   const { t } = useTranslation('reviewCase')
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
+  const title = t(role === 'CLIENT' ? 'live.chat.title' : 'live.chat.titleExpert')
   const unread = useCaseUnread()
   const count =
     unread.data?.find((item) => item.reviewCaseId === caseId)?.unreadCount ?? 0
@@ -428,10 +402,7 @@ export function FloatingCaseChat({
   const id = useId()
   return createPortal(
     <div
-      className={cn(
-        'pointer-events-none fixed right-4 z-30 max-sm:right-3',
-        aboveActions ? 'bottom-24' : 'bottom-4 max-sm:bottom-3'
-      )}
+      className="pointer-events-none fixed right-4 bottom-4 z-30 max-sm:right-3 max-sm:bottom-3"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && open) {
           event.stopPropagation()
@@ -447,13 +418,12 @@ export function FloatingCaseChat({
           'border-accent/25 bg-paper h-[min(30rem,calc(100dvh-2rem))] w-[min(24rem,calc(100vw-1.5rem))] origin-bottom-right overflow-hidden rounded-xl border shadow-[0_12px_48px_-8px_rgba(0,0,0,0.28),0_2px_8px_rgba(0,0,0,0.08)] transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none',
           open
             ? 'pointer-events-auto translate-y-0 scale-100 opacity-100'
-            : 'pointer-events-none translate-y-4 scale-95 opacity-0',
-          aboveActions && '!h-[min(30rem,calc(100dvh-8rem))]'
+            : 'pointer-events-none translate-y-4 scale-95 opacity-0'
         )}
       >
         <CaseChat
           caseId={caseId}
-          role="CLIENT"
+          role={role}
           active={open}
           onMinimize={minimize}
           peerName={peerName}
@@ -466,8 +436,8 @@ export function FloatingCaseChat({
           type="button"
           aria-expanded={open}
           aria-controls={id}
-          aria-label={t('live.chat.title')}
-          title={t('live.chat.title')}
+          aria-label={title}
+          title={title}
           tabIndex={open ? -1 : 0}
           aria-hidden={open}
           onClick={() => (open ? minimize() : setOpen(true))}

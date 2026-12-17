@@ -40,7 +40,13 @@ import {
   useMarketplace,
   usePublicExpert,
 } from '@/features/marketplace/hooks/useMarketplace'
-import { featuredExperts, initialsOf } from '@/features/marketplace/model'
+import {
+  featuredExperts,
+  initialsOf,
+  priceRange,
+  typePrices,
+} from '@/features/marketplace/model'
+import { useDocumentTypes } from '@/features/marketplace/hooks/useDocumentTypes'
 import { FeaturedExperts } from '@/features/marketplace/components/FeaturedExperts'
 import profilePhoto from '@/assets/generated/expert-profile-workspace.png'
 
@@ -208,7 +214,7 @@ function ServiceList({
             </span>
             {approved ? (
               <span className="mk-offer-price">
-                <b>{format.money(s.price)}</b>
+                <OfferFee service={s} topics={bio.expertise} />
                 {s.slaHours != null && (
                   <small>
                     {t('profile.deliveredIn', { duration: sla(s.slaHours) })}
@@ -223,6 +229,28 @@ function ServiceList({
       })}
     </fieldset>
   )
+}
+
+/** One service's fee in the list beside the booking panel. */
+function OfferFee({ service, topics }: { service: ExpertBio['services'][number]; topics: string[] }) {
+  return <b>{useServicePrices(service, topics).fee}</b>
+}
+
+/** What the client may pay for a service over the document types the expert takes, and each type's price. */
+function useServicePrices(service: ExpertBio['services'][number] | undefined, topics: string[]) {
+  const catalog = useDocumentTypes()
+  const format = useFormatters()
+  if (service?.price == null) return { fee: '—', types: [] }
+  // Demo profiles carry a single price and no per-type prices
+  if (!service.types) return { fee: format.money(Number(service.price)), types: [] }
+  const range = priceRange(service.types, topics, catalog)
+  const fee = !range
+    ? '—'
+    : range.min === range.max
+      ? format.money(range.min)
+      : `${format.money(range.min)} – ${format.money(range.max)}`
+  const types = catalog ? typePrices(service.types, topics, catalog) : []
+  return { fee, types }
 }
 
 /** An expert cannot book their own service (the backend refuses it with CASE_SELF_REVIEW). */
@@ -260,6 +288,7 @@ function RequestPanel({
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const selected = bio.services.find((s) => s.serviceId === picked)
+  const prices = useServicePrices(selected, bio.expertise)
   const availability = bio.listing?.availability
   const open = !availability || availability.state === 'open'
   const isExpert = useApprovedExpert({ enabled: signedIn })
@@ -313,8 +342,18 @@ function RequestPanel({
           <div className="mk-quote">
             <span className="mk-quote-label">{t('profile.book.fee')}</span>
             <strong className="mk-quote-fee">
-              {selected.price == null ? '—' : format.money(selected.price)}
+              {prices.fee}
             </strong>
+            {prices.types.length > 1 && (
+              <dl>
+                {prices.types.map((x) => (
+                  <div key={x.code}>
+                    <dt>{x.name}</dt>
+                    <dd>{format.money(x.price)}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
             {(selected.slaHours != null || availability) && (
               <dl>
                 {selected.slaHours != null && (

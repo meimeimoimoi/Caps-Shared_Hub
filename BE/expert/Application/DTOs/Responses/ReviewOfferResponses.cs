@@ -18,7 +18,9 @@ public sealed record ReviewOfferResponse(
     int NoResponseExpertPercent,
     int FreeSlots,
     int NoDeliveryRefundPercent,
-    string? ExpertEmail = null
+    string? ExpertEmail = null,
+    string[]? Fields = null,
+    DocumentTypeOfferResponse[]? Types = null
 );
 
 /// <summary>What the expert has left after a case took its slot.</summary>

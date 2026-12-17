@@ -24,7 +24,7 @@ _LOST_D = {"�\x90": "Đ", "�\x91": "đ"}
 
 # Số hiệu dạng "82/2025/NĐ-CP", "58/2008/TTLT-BTC-BTNMT", "03/1997/QH9",
 # hoặc không có năm như Quyết định của Bộ: "2777/QĐ-BTC"
-_DOC_NUM_RE = re.compile(r"\d{1,5}(?:/\d{4})?/[A-ZĐ][A-ZĐ0-9]*(?:-[A-ZĐ0-9]+)*")
+_DOC_NUM_RE = re.compile(r"\d{1,5}(?:/\d{4})?/[A-ZĐ][A-ZĐ0-9]*(?:-[A-ZĐa-zđ0-9]+)*")
 
 
 def repair_lost_d(text: Optional[str]) -> Optional[str]:
@@ -44,7 +44,7 @@ def resolve_so_hieu(raw: Optional[str], title: Optional[str]) -> str:
     đề DOM (luôn đúng encoding) -> giữ nguyên giá trị cũ.
     """
     fixed = repair_lost_d((raw or "").strip()) or ""
-    if fixed and not is_mojibake(fixed):
+    if has_document_number(fixed):
         return fixed
     m = _DOC_NUM_RE.search(title or "")
     if m:

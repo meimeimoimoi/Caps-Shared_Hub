@@ -616,10 +616,12 @@
   "request": {
     "title": "Gửi yêu cầu thẩm định",
     "lead": "Chọn hồ sơ AI cần chuyên gia xác minh. Bạn thanh toán ngay sau khi gửi, khoản phí được giữ hộ tới khi nghiệm thu.",
-    "drafts": "Hồ sơ cần thẩm định",
+    "drafts": "Tài liệu cần thẩm định",
     "draftMeta": "{{aiDraft}} · {{snapshot}} · {{template}}",
     "draftCounts": "{{citations}} căn cứ · {{documents}} tài liệu",
-    "draftRequired": "Chọn một hồ sơ để gửi thẩm định.",
+    "next": "Tiếp tục",
+    "change": "Đổi",
+    "draftRequired": "Chọn tài liệu có sẵn hoặc tải tệp lên.",
     "noDrafts": "Bạn chưa có hồ sơ AI nào sẵn sàng thẩm định.",
     "noDraftsCta": "Tạo hồ sơ",
     "scope": "Ghi chú phạm vi cho chuyên gia",
@@ -670,12 +672,12 @@
       "pick": "Chọn tệp để tải lên",
       "dropTitle": "Kéo thả tệp PDF, ảnh hoặc Word (.docx) vào đây",
       "pickShort": "Chọn tệp",
-      "hint": "PDF, JPEG, PNG, WebP hoặc Word (.docx), tối đa 50 MB. Tệp tải lên được chọn làm hồ sơ cần thẩm định.",
-      "readySelected": "Đã tải lên · Đang chọn để gửi thẩm định",
-      "ready": "Đã tải lên · Chọn để gửi thẩm định"
+      "hint": "Đây là tài liệu chuyên gia sẽ thẩm định. Chọn tài liệu có sẵn hoặc tải lên một tệp PDF, JPEG, PNG, WebP hay Word (.docx), tối đa 50 MB.",
+      "readySelected": "Đã tải lên · Đang chọn để gửi thẩm định"
     },
     "workingDaysLabel": "Về ngày làm việc",
     "workingDays": "Ngày làm việc không tính thứ Bảy, Chủ nhật và các ngày lễ dương lịch. Hạn rơi vào ngày nghỉ được dời sang ngày làm việc kế tiếp, cùng giờ.",
+    "caseScope": "Mỗi yêu cầu rà soát 1 văn bản của 1 kỳ tính thuế. Chuyên gia xem mô tả của bạn trước khi nhận và có thể từ chối nếu khối lượng vượt sức trong 1 ngày làm việc. Muốn chuyên gia xem lại bản bạn đã sửa sau khi có kết quả thì gửi yêu cầu mới và trả phí mới.",
     "noVersion": "Tài liệu này chưa có phiên bản nào để gửi thẩm định. Hãy chọn tài liệu khác hoặc tải tệp lên.",
     "myDocs": {
       "title": "Tài liệu của bạn",
@@ -706,6 +708,26 @@
       "payment": "Thanh toán trong <keyword>15 phút</keyword>",
       "review": "<keyword>Chuyên gia</keyword> nhận hồ sơ",
       "result": "Nhận <keyword>kết quả</keyword> và <keyword>nghiệm thu</keyword>"
+    },
+    "dossier": {
+      "title": "Thành phần hồ sơ",
+      "progress": "Bắt buộc: đã xong {{done}}/{{total}}",
+      "help": "Dòng đầu là tài liệu cần thẩm định. Các dòng sau là giấy tờ để chuyên gia đối chiếu. Mục có dấu * bắt buộc phải có tệp. Các mục khác có thì nộp, không có thì bỏ qua. Nhận PDF, ảnh, Word (.docx) và Excel (.xlsx), tối đa 50 MB mỗi tệp. Hãy che số CCCD, số tài khoản và thông tin cá nhân của người khác trước khi tải lên.",
+      "type": "Loại tài liệu cần thẩm định",
+      "done": "Đã xong",
+      "typeHelp": "Chọn mẫu văn bản đúng với tài liệu bạn cần chuyên gia kiểm tra. Mỗi mẫu cần những giấy tờ khác nhau.",
+      "typeRequired": "Chọn loại tài liệu để biết cần nộp giấy tờ gì.",
+      "purpose": "Dùng để kiểm tra: {{text}}",
+      "mainSource": "Bản nháp bạn soạn trên Shared Hub, hoặc tệp có sẵn trên máy của bạn.",
+      "required": "(bắt buộc)",
+      "basis": "Căn cứ: {{text}}",
+      "add": "Tải tệp",
+      "addMore": "Thêm tệp",
+      "addNamed": "Tải tệp cho {{name}}",
+      "rowRequired": "Tải lên giấy tờ này để gửi yêu cầu.",
+      "limit": "Mỗi yêu cầu gửi tối đa {{count}} tệp giấy tờ kèm theo.",
+      "typeInvalid": "Chỉ nhận PDF, JPEG, PNG, WebP, Word (.docx) hoặc Excel (.xlsx) không có macro.",
+      "loadError": "Chưa tải được danh mục giấy tờ cần nộp."
     }
   },
   "nav": {
@@ -1010,6 +1032,9 @@
     "DOCUMENT_NOT_FOUND": "Không tìm thấy phiên bản hồ sơ của bạn.",
     "DRAFT_EMPTY": "Bản nháp này chưa có dữ liệu để chuyên gia thẩm định. Hãy nhập dữ liệu và tạo bản nháp trước khi gửi.",
     "EXPERT_SERVICE_UNAVAILABLE": "Chuyên gia hiện không nhận dịch vụ này.",
+    "EXPERT_FIELD_MISSING": "Chuyên gia này chưa nhận rà soát loại văn bản bạn chọn. Hãy chọn loại khác hoặc chuyên gia khác.",
+    "DOCUMENT_TYPE_NOT_TAKEN": "Chuyên gia này hiện không nhận loại văn bản bạn chọn. Hãy chọn loại khác hoặc chuyên gia khác.",
+    "DOCUMENT_TYPE_NOT_OPEN": "Loại văn bản này chưa mở để đặt chuyên gia. Vui lòng chọn loại khác hoặc thử lại sau.",
     "CONTRACT_NOT_AGREED": "Hợp đồng cung cấp dịch vụ vừa được cập nhật. Tải lại trang để đọc bản mới rồi gửi lại.",
     "PRICE_CHANGED": "Chuyên gia vừa đổi giá. Giá mới đã hiện bên cạnh; bấm Gửi lại nếu bạn đồng ý.",
     "EXPERT_FULL": "Chuyên gia đã đủ số hồ sơ đang nhận.",
@@ -1045,7 +1070,9 @@
     "DISPUTE_AWAITING_STATEMENT": "Chuyên gia còn trong hạn giải trình, chưa ra quyết định được.",
     "DISPUTE_STATEMENT_CLOSED": "Đã hết hạn giải trình cho khiếu nại này.",
     "DISPUTE_EVIDENCE_CLOSED": "Đã hết hạn nộp bằng chứng cho khiếu nại này.",
-    "ATTACHMENT_NOT_REMOVABLE": "Chỉ gỡ được tệp của chính bạn: chuyên gia gỡ được trước khi bàn giao, còn lại trong 15 phút sau khi tải lên; không gỡ được khi đang có khiếu nại."
+    "ATTACHMENT_NOT_REMOVABLE": "Chỉ gỡ được tệp của chính bạn: chuyên gia gỡ được trước khi bàn giao, còn lại trong 15 phút sau khi tải lên; không gỡ được khi đang có khiếu nại.",
+    "DOSSIER_INVALID": "Giấy tờ kèm theo chưa đủ, hoặc loại tài liệu không khớp với tài liệu đã chọn. Kiểm tra lại rồi gửi lại.",
+    "CHECKLIST_CHANGED": "Danh mục giấy tờ vừa được cập nhật. Kiểm tra lại các mục rồi gửi lại."
   },
   "live": {
     "reportTitle": "Nghi chuyên gia gian lận hoặc lạm dụng?",
@@ -1129,7 +1156,7 @@
       "empty": "Chưa có tệp trao đổi.",
       "add": "Thêm tệp",
       "uploading": "Đang tải lên…",
-      "hint": "PDF, JPEG, PNG, WebP hoặc Word (.docx) · tối đa 50 MB mỗi tệp",
+      "hint": "PDF, JPEG, PNG, WebP, Word (.docx) hoặc Excel (.xlsx) · tối đa 50 MB mỗi tệp",
       "orDrop": "hoặc kéo và thả tại đây",
       "dropHere": "Thả tệp vào đây",
       "download": "Tải về {{name}}",
@@ -1140,6 +1167,9 @@
       "previewLoading": "Đang mở tệp",
       "previewFailed": "Không mở được tệp này. Hãy tải về để xem.",
       "previewUnsupported": "Không xem trước được loại tệp này. Hãy tải về để xem.",
+      "previewViewOnly": "Không xem được tệp này trên trang. Hãy nhắn khách hàng gửi lại bản khác, ví dụ PDF.",
+      "moreRows": "Xem thêm (còn {{count}} dòng)",
+      "emptySheet": "Trang tính này trống.",
       "guard": {
         "screenshot": "Không được chụp màn hình tài liệu của khách hàng. Hành vi này vi phạm nghĩa vụ bảo mật trong Thỏa thuận hợp tác.",
         "devtools": "Hãy đóng công cụ dành cho nhà phát triển (DevTools) và đưa mức thu phóng của trình duyệt về 100% để tiếp tục xem tài liệu.",
@@ -1220,7 +1250,10 @@
       "editFields": "Chỉnh sửa nội dung bản nháp",
       "removeField": "Bỏ mục này",
       "otherFields": "Mục khác",
-      "fieldLabels": { "can_cu_phap_ly": "Căn cứ pháp lý", "noi_dung_giai_trinh": "Nội dung giải trình" },
+      "fieldLabels": {
+        "can_cu_phap_ly": "Căn cứ pháp lý",
+        "noi_dung_giai_trinh": "Nội dung giải trình"
+      },
       "fieldChanged": "Đã sửa",
       "undo": "Hoàn tác",
       "cannotVerifyReason": "Lý do chưa thể xác minh",

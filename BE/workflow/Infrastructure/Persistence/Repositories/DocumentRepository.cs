@@ -22,7 +22,9 @@ public sealed class DocumentRepository(WorkflowDbContext dbContext) : IDocumentR
         CancellationToken ct = default
     )
     {
-        var query = _documents.AsNoTracking().Where(d => d.OwnerUserId == userId);
+        var query = _documents
+            .AsNoTracking()
+            .Where(d => d.OwnerUserId == userId && d.Source != Document.SupportingFile);
 
         if (!string.IsNullOrWhiteSpace(status))
         {

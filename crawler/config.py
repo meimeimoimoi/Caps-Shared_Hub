@@ -42,12 +42,19 @@ RESULT_PAGE_SIZE_FALLBACK = 20
 SEARCH_PAYLOAD_TIMEOUT_MS = 25_000
 DETAIL_CONTENT_TIMEOUT_MS = 25_000
 # vbpl sometimes serves an empty detail page (footer only, no tabs) that stays empty on reload;
-# tabs normally exist once the page is loaded, so a short wait is enough to tell them apart
-DETAIL_TABS_TIMEOUT_MS = 5_000
+# tabs appear once the SPA renders; detail pages no longer wait for network idle first, so this
+# wait also covers rendering (old worst case was 15s idle + 5s)
+DETAIL_TABS_TIMEOUT_MS = 15_000
 # First try of the "Lược đồ" tab (p95 of the 25/11 run ~12s); the retry keeps DETAIL_CONTENT_TIMEOUT_MS
 LUOC_DO_FIRST_TRY_TIMEOUT_MS = 12_000
-# Time for a "Tải về" button click to start a download (p99 of the 25/11 run ~16s incl. saving)
+# Wait for the first file card after opening the "Tải về" tab (pages with no attachments wait it out)
+DOWNLOAD_LIST_TIMEOUT_MS = 8_000
+# A "Tải về" click must send the file request (XHR to the vbpl gateway) within this time
 DOWNLOAD_START_TIMEOUT_MS = 15_000
+# Once the request is sent, time for the gateway to answer it (headers only) before clicking again
+DOWNLOAD_RESPONSE_TIMEOUT_MS = 20_000
+# Once the request is sent, time for the whole file to arrive (the download event fires at the end)
+DOWNLOAD_FINISH_TIMEOUT_MS = 90_000
 # After this many timeouts in a row the remaining buttons of the page almost never download
 MAX_CONSECUTIVE_DOWNLOAD_TIMEOUTS = 2
 
@@ -129,7 +136,8 @@ DETAIL_SELECTORS = {
     "active_pane": "div.ant-tabs-tabpane-active",
 
     # Danh sách file trong tab "Tải về"
-    "download_tab_button": "div.ant-tabs-tabpane-active button.ant-btn",
+    # (icon-only: the "Nội dung" pane also has text buttons linking amended clauses)
+    "download_tab_button": "div.ant-tabs-tabpane-active button.ant-btn-icon-only",
 
     # Nút báo "văn bản không tồn tại"
     "not_found": "text=Văn bản không tồn tại",
@@ -181,8 +189,16 @@ REQUEST_HEADERS = {
 }
 
 # Delay lịch sự giữa các request (giây) - tránh gây tải cho server nhà nước
-DELAY_MIN_SECONDS = 2.0
-DELAY_MAX_SECONDS = 5.0
+DELAY_MIN_SECONDS = float(os.environ.get("CRAWL_DELAY_MIN", "0.5"))
+DELAY_MAX_SECONDS = max(DELAY_MIN_SECONDS, float(os.environ.get("CRAWL_DELAY_MAX", "1.5")))
+
+# vbpl pages open at the same time (detail pages, "Lược đồ", number searches); each still waits
+# the delay above between documents. vbpl has bot protection: raise slowly and watch for blocks.
+CRAWL_CONCURRENCY = max(1, int(os.environ.get("CRAWL_CONCURRENCY", "8")))
+
+# vbpl full text comes from the detail page, so its attachments are only listed (name + page URL);
+# set to "1" to also download them. mof.gov.vn files are always downloaded (its text comes from them)
+VBPL_DOWNLOAD_FILES = os.environ.get("VBPL_DOWNLOAD_FILES", "0") == "1"
 
 # Timeout cho mỗi request (giây)
 REQUEST_TIMEOUT = 30

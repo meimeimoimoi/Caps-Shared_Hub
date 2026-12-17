@@ -19,8 +19,33 @@ public sealed record ReviewOffer(
     short NoResponseRefundPct,
     short NoResponseExpertPct,
     short NoDeliveryRefundPct = 50,
-    string? ExpertEmail = null
-);
+    string? ExpertEmail = null,
+    IReadOnlyList<string>? ExpertFields = null,
+    IReadOnlyList<DocumentTypePrice>? DocumentTypes = null
+)
+{
+    /// <summary>
+    /// The offer for one document type at the expert's price for it; a type the expert has not priced or turned
+    /// off is refused. Null code (a preview before the type is picked) keeps the lowest price.
+    /// </summary>
+    public ReviewOffer ForDocumentType(string? code)
+    {
+        if (code == null)
+        {
+            return this;
+        }
+        var own = DocumentTypes?.FirstOrDefault(t => t.Code == code);
+        return own is { Accepting: true, Fee: { } fee }
+            ? this with
+            {
+                Fee = fee,
+            }
+            : throw WorkflowErrors.DocumentTypeNotTaken();
+    }
+}
+
+/// <summary>The expert's choice for one document type, as the expert service sends it.</summary>
+public sealed record DocumentTypePrice(string Code, long? Fee, bool Accepting);
 
 /// <summary>How the held fee splits when a case completes, in VND.</summary>
 public sealed record ReviewSettlement(long ClientRefund, long PlatformFee, long ExpertAmount)

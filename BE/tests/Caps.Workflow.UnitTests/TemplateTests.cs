@@ -113,6 +113,32 @@ public sealed class TemplateTests
         );
 
     [Fact]
+    public void A_reviewer_needs_one_of_the_template_fields()
+    {
+        var template = NewTemplate();
+        Assert.False(template.IsOpenForReview);
+
+        template.SetExpertFields([
+            " corporate_income_tax ",
+            "TAX_FINALIZATION",
+            "TAX_FINALIZATION",
+        ]);
+        Assert.True(template.IsOpenForReview);
+
+        Assert.Equal(["CORPORATE_INCOME_TAX", "TAX_FINALIZATION"], template.ExpertFields);
+        Assert.True(template.CanBeReviewedBy(["TAX_FINALIZATION", "AUDIT"]));
+        Assert.True(template.CanBeReviewedBy(["CORPORATE_INCOME_TAX"]));
+        Assert.False(template.CanBeReviewedBy(["AUDIT"]));
+    }
+
+    [Fact]
+    public void An_unknown_expert_field_is_refused() =>
+        Assert.Equal(
+            "TEMPLATE_INVALID",
+            Errors.CodeOf(() => NewTemplate().SetExpertFields(["PERSONAL_INCOME_TAX"]))
+        );
+
+    [Fact]
     public void A_draft_takes_a_word_file_under_a_new_key_each_time()
     {
         var draft = TemplateVersion.SaveDraft(NewTemplate(), null, Fields, Admin, Now, 2026);

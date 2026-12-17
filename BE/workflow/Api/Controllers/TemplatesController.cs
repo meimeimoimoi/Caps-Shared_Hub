@@ -7,20 +7,22 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Caps.Workflow.Api.Controllers;
 
-/// <summary>The template library: only published versions of active templates are visible.</summary>
+/// <summary>The template library: only published versions are visible.</summary>
 [ApiController, Authorize, Route("api/v1/templates")]
 public sealed class TemplatesController : ControllerBase
 {
     /// <summary>Lists the templates users can draft from.</summary>
     /// <remarks>Each item carries the published version a new draft would use.</remarks>
+    /// <param name="includeSuspended">Also lists suspended templates, to name the kind of a document sent for review.</param>
     /// <response code="200">The templates (may be empty).</response>
     [HttpGet]
     public async Task<IActionResult> List(
         [FromServices] IQueryHandler<ListTemplatesQuery, TemplateSummaryResponse[]> handler,
-        CancellationToken ct
+        CancellationToken ct,
+        [FromQuery] bool includeSuspended = false
     )
     {
-        var templates = await handler.HandleAsync(new(), ct);
+        var templates = await handler.HandleAsync(new(includeSuspended), ct);
         return Ok(ApiResponse<TemplateSummaryResponse[]>.Ok(templates));
     }
 

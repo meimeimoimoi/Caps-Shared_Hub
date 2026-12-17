@@ -6,6 +6,7 @@ import {
   CreditCard,
   FileText,
   Landmark,
+  ListChecks,
   Lock,
   LayoutDashboard,
   Flag,
@@ -84,6 +85,7 @@ interface AdminLayoutProps extends ShellPageProps {
     | 'bankAccounts'
     | 'refundAccounts'
     | 'pricing'
+    | 'reviewChecklists'
     | 'users'
     | 'lockedAccounts'
     | 'account'
@@ -260,6 +262,12 @@ export function AdminLayout({
           active: section === 'pricing',
         },
         {
+          label: t('navigation.reviewChecklists'),
+          icon: ListChecks,
+          to: '/admin/review-checklists',
+          active: section === 'reviewChecklists',
+        },
+        {
           label: t('navigation.expertPolicy'),
           icon: SlidersHorizontal,
           to: '/admin/experts/policy',
@@ -299,6 +307,7 @@ export function AdminLayout({
       ],
     },
   ]
+  const pricingRoutes = ['/admin/platform-fees', '/admin/review-checklists']
   const reviewerRoutes = ['/reviewer/gate-1', '/reviewer/gate-2']
   const approvalRoutes = [
     '/admin/experts/approvals',
@@ -325,8 +334,7 @@ export function AdminLayout({
         if (!i.to) return false
         if (reviewerRoutes.includes(i.to)) return canReview
         if (approvalRoutes.includes(i.to)) return canApprove
-        if (i.to === '/admin/platform-fees') return canManagePricing
-        if (i.to === '/admin/chat-reports') return canViewChatReports
+        if (pricingRoutes.includes(i.to)) return canManagePricing
         if (i.to === '/admin/account') return isSystemAdmin || canReview
         if (adminRoutes.includes(i.to)) return isSystemAdmin
         return false

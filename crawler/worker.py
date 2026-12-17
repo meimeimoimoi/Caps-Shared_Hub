@@ -40,6 +40,7 @@ from src.storage import extract_text_from_pdf
 load_dotenv(Path(__file__).resolve().parent / ".env")
 # config was imported before .env was loaded
 config.RELATION_EXPIRED_BEFORE = os.environ.get("RELATION_EXPIRED_BEFORE", config.RELATION_EXPIRED_BEFORE)
+config.VBPL_DOWNLOAD_FILES = os.environ.get("VBPL_DOWNLOAD_FILES", "1" if config.VBPL_DOWNLOAD_FILES else "0") == "1"
 
 INGESTION_URL = os.environ.get("INGESTION_URL", "http://localhost:5004").rstrip("/")
 INTERNAL_API_KEY = os.environ.get("INTERNAL_API_KEY", "")

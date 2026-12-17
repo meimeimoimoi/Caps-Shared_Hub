@@ -135,6 +135,7 @@ class SearchResultItem:
     # --- Kết quả tải file ---
     downloaded_path: Optional[str] = None   # File đầu tiên tải thành công (giữ tương thích cũ)
     downloaded_paths: List[str] = field(default_factory=list)  # Tất cả file đã tải
+    listed_files: List[str] = field(default_factory=list)  # File names shown in the "Tải về" tab
     download_error: Optional[str] = None
     relations: List[dict] = field(default_factory=list)  # parsed "Lược đồ" tab
     vbhn: List[dict] = field(default_factory=list)  # VBHN list loaded by the same page

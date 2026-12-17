@@ -440,7 +440,8 @@ def test_parse_export_format():
 ])
 def test_export_records_writes_selected_formats(tmp_path, monkeypatch, formats, suffixes):
     monkeypatch.setattr(config, "DATA_DIR", tmp_path)
-    manifest = export_records([_nd82_rec()], formats)
+    rec = {**_nd82_rec(), "tieu_de": "Nghị định 82/2025/NĐ-CP Gia hạn thời hạn nộp thuế thu nhập doanh nghiệp"}
+    manifest = export_records([rec], formats)
     written = {p.suffix for p in (tmp_path / "export").rglob("*") if p.is_file() and p.name != "manifest.json"}
     assert written == suffixes
     assert ("file" in manifest[0]) == ("json" in formats)
@@ -450,7 +451,12 @@ def test_export_records_writes_selected_formats(tmp_path, monkeypatch, formats, 
 
 def test_export_records_without_date_goes_to_unknown_year(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DATA_DIR", tmp_path)
-    manifest = export_records([{**_nd82_rec(), "ngay_ban_hanh": None}])
+    rec = {
+        **_nd82_rec(),
+        "tieu_de": "Nghị định 82/2025/NĐ-CP Gia hạn thời hạn nộp thuế thu nhập doanh nghiệp",
+        "ngay_ban_hanh": None,
+    }
+    manifest = export_records([rec])
     assert manifest[0]["file"].startswith("nghi_dinh/khong-ro-nam/")
 
 

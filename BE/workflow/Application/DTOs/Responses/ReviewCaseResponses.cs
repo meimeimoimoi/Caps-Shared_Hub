@@ -60,7 +60,8 @@ public sealed record ReviewCaseResponse(
     string? SourceFileName = null,
     JsonElement? SourceFields = null,
     string? SourceTemplateVersionId = null,
-    string? AgreedContractVersion = null
+    string? AgreedContractVersion = null,
+    ReviewDossier? Dossier = null
 )
 {
     /// <summary>
@@ -161,7 +162,8 @@ public sealed record ReviewCaseResponse(
             sourceFileName,
             Json(sourceFields),
             sourceTemplateVersionId?.ToString(),
-            c.AgreedContractVersion
+            c.AgreedContractVersion,
+            c.Dossier
         );
     }
 

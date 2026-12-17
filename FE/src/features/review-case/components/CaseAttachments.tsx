@@ -31,7 +31,7 @@ const sizeLabel = (bytes: number) =>
     ? `${Math.max(1, Math.round(bytes / 1024))} KB`
     : `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 
-// Files can be saved or viewed in the page: the server keeps only PDF, JPEG, PNG, WebP and .docx, checked by their bytes
+// Files can be saved or viewed in the page: the server keeps only PDF, JPEG, PNG, WebP, .docx and .xlsx, checked by their bytes
 // Same window as the server (ReviewCase.AttachmentRemoveMinutes)
 const REMOVE_MINUTES = 15
 // Files shown in a review list before the rest fold behind a toggle
@@ -112,6 +112,8 @@ export function CaseAttachments({
   const downloadable = (a: AttachmentDto) => !viewOnly || a.uploadedBy === me
   const removable = (a: AttachmentDto) =>
     canRemove &&
+    // A paper sent with the booking stays with the case
+    !a.paperName &&
     a.uploadedBy === me &&
     (removeUntilDelivery ||
       Date.now() - new Date(a.uploadedAt).getTime() < REMOVE_MINUTES * 60_000)
@@ -387,7 +389,17 @@ export function CaseAttachments({
                 className="text-fg-muted mt-0.5 shrink-0"
               />
               <span className="min-w-0 flex-1">
-                <span className="text-fg-strong block break-words">
+                {a.paperName && (
+                  <span className="text-fg-strong block font-medium break-words">
+                    {a.paperName}
+                  </span>
+                )}
+                <span
+                  className={cn(
+                    'block break-words',
+                    a.paperName ? 'text-fg' : 'text-fg-strong'
+                  )}
+                >
                   {breakable(a.fileName)}
                 </span>
                 {dispute && a.uploadedAt >= dispute.openedAt && (
@@ -479,7 +491,12 @@ export function EvidenceUpload({
         try {
           await addCaseAttachment(caseId, file)
         } catch (e) {
-          failed.push(`${file.name}: ${toMessage(e)}`)
+          // These files also take Excel, which the shared message does not say
+          const reason =
+            e instanceof ApiError && e.code === 'ATTACHMENT_TYPE_INVALID'
+              ? t('request.dossier.typeInvalid')
+              : toMessage(e)
+          failed.push(`${file.name}: ${reason}`)
         }
       }
       if (failed.length) setError(failed.join(' '))
@@ -544,7 +561,7 @@ export function EvidenceUpload({
         <input
           type="file"
           multiple
-          accept={ACCEPT}
+          accept={`${ACCEPT},.xlsx`}
           disabled={busy}
           aria-describedby={`${id}-hint`}
           onChange={(e) => {
