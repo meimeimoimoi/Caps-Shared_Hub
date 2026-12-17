@@ -583,7 +583,10 @@
     },
     "resolvedAt": "Resolved at",
     "alreadyResolved": "This report was already resolved. Reload the page.",
-    "resolveFailed": "Could not save the decision. Please try again."
+    "resolveFailed": "Could not save the decision. Please try again.",
+    "openInCollection": "Open document in AI collection",
+    "openDocInCollection": "Open {{docNumber}} in AI collection",
+    "openCollection": "Open AI collection"
   },
   "reports": {
     "title": "Expert reports",

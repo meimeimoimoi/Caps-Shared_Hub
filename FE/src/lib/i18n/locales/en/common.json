@@ -201,6 +201,12 @@
       "FAILED": "The refund transfer of {{amount}} VND did not go through. Please check and give your bank account again on the Wallet page.",
       "ACCOUNT_MISSING": "Your refund of {{amount}} VND is still waiting for you to add a bank account on the Wallet page.",
       "ACCOUNT_REJECTED": "Account {{account}} was not verified: {{reason}}. Please give another bank account in your name on the Wallet page to receive the refund."
+    },
+    "chatReport": {
+      "confirmed": "Your AI answer report was confirmed as an error. Thank you for the feedback.",
+      "confirmedWithReply": "Your AI answer report was confirmed as an error: {{reply}}",
+      "notAnError": "Your AI answer report was reviewed and confirmed to have no error.",
+      "notAnErrorWithReply": "Your AI answer report was reviewed (no error found): {{reply}}"
     }
   },
   "states": {

@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   LayoutTemplate,
   ListChecks,
+  MessageSquareWarning,
   Rss,
   Scale,
   UserRound,
@@ -32,6 +33,7 @@ interface KnowledgeLayoutProps {
     | 'collection'
     | 'legalSources'
     | 'templates'
+    | 'chatReports'
     | 'account'
   queueCount: number
   notifications?: ShellNotification[]
@@ -120,6 +122,13 @@ export function KnowledgeLayout({
           label: 'Nguồn thu thập',
           icon: <Rss size={18} />,
           active: section === 'sources',
+        },
+        {
+          id: 'chatReports',
+          to: '/admin/chat-reports',
+          label: 'Báo cáo câu trả lời AI',
+          icon: <MessageSquareWarning size={18} />,
+          active: section === 'chatReports',
         },
       ],
     },

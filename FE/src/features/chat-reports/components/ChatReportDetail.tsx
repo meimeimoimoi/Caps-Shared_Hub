@@ -1,13 +1,21 @@
 import { useId, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, CircleCheck, CircleX, LoaderCircle } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  CircleCheck,
+  CircleX,
+  LoaderCircle,
+} from 'lucide-react'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { LoadError } from '@/components/ui/feedback/load-error'
 import { ApiError } from '@/lib/api-client'
 import { cn, formatDateTime } from '@/lib/utils'
+import { hasAnyPermission, Permission, useAuthStore } from '@/features/auth'
 import { getChatReport, resolveChatReport } from '../api/chatReportsApi'
 import { chatReportsKeys } from '../api/queryKeys'
 import type { ChatReportSnapshotMessage, ReportedCitation } from '../types'
@@ -107,6 +115,10 @@ export function ChatReportDetail({
   onBack: () => void
 }) {
   const { t } = useTranslation(['admin', 'aiAssistant', 'common'])
+  const user = useAuthStore((s) => s.user)
+  const canManageKnowledge = hasAnyPermission(user, [
+    Permission.KnowledgeManage,
+  ])
   const formId = useId()
   const client = useQueryClient()
   const [reply, setReply] = useState('')
@@ -156,6 +168,35 @@ export function ChatReportDetail({
     report.citationIndex != null
       ? reportedMessage?.citations?.[report.citationIndex]
       : undefined
+  const collectionTargets: { docNumber: string; article: string | null }[] = []
+  if (citation?.docNumber?.trim()) {
+    collectionTargets.push({
+      docNumber: citation.docNumber.trim(),
+      article: citation.article?.trim() || null,
+    })
+  } else {
+    const seenDocs = new Map<string, string | null>()
+    for (const item of reportedMessage?.citations ?? []) {
+      const docNumber = item.docNumber?.trim()
+      if (!docNumber) continue
+      const article = item.article?.trim() || null
+      if (!seenDocs.has(docNumber)) {
+        seenDocs.set(docNumber, article)
+      } else if (!seenDocs.get(docNumber) && article) {
+        seenDocs.set(docNumber, article)
+      }
+    }
+    for (const [docNumber, article] of seenDocs.entries()) {
+      collectionTargets.push({ docNumber, article })
+    }
+  }
+  const showCollectionJump =
+    report.status === 'CONFIRMED' && canManageKnowledge
+  const collectionJumpUrl = (target: {
+    docNumber: string
+    article: string | null
+  }) =>
+    `/knowledge/collection?q=${encodeURIComponent(target.docNumber)}&autoOpen=1${target.article ? `&article=${encodeURIComponent(target.article)}` : ''}&fromReport=${encodeURIComponent(report.id)}`
   const resolveError =
     resolve.error instanceof ApiError &&
     resolve.error.code === 'WORKFLOW_CHAT_REPORT_ALREADY_RESOLVED'
@@ -290,7 +331,8 @@ export function ChatReportDetail({
               </div>
             </div>
           ) : (
-            <dl className="space-y-4 p-5 text-sm md:p-6">
+            <>
+              <dl className="space-y-4 p-5 text-sm md:p-6">
               <div>
                 <dt className="text-fg-muted">{t('chatReports.resolvedAt')}</dt>
                 <dd className="text-fg-strong mt-1 font-medium">
@@ -304,6 +346,45 @@ export function ChatReportDetail({
                 </dd>
               </div>
             </dl>
+            {showCollectionJump && (
+              <div className="border-border-subtle space-y-2 border-t px-5 py-4 md:px-6">
+                {collectionTargets.length > 0 ? (
+                  collectionTargets.map((target) => (
+                    <Link
+                      key={target.docNumber}
+                      to={collectionJumpUrl(target)}
+                      className="btn btn-primary w-full justify-between no-underline"
+                    >
+                      <span className="truncate">
+                        {collectionTargets.length > 1
+                          ? t('chatReports.openDocInCollection', {
+                              docNumber: target.docNumber,
+                            })
+                          : t('chatReports.openInCollection')}
+                      </span>
+                      <ArrowUpRight
+                        size={16}
+                        aria-hidden="true"
+                        className="shrink-0"
+                      />
+                    </Link>
+                  ))
+                ) : (
+                  <Link
+                    to="/knowledge/collection"
+                    className="btn btn-secondary w-full justify-between no-underline"
+                  >
+                    <span>{t('chatReports.openCollection')}</span>
+                    <ArrowUpRight
+                      size={16}
+                      aria-hidden="true"
+                      className="shrink-0"
+                    />
+                  </Link>
+                )}
+              </div>
+            )}
+          </>
           )}
         </aside>
       </div>

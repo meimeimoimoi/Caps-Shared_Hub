@@ -24,6 +24,7 @@ type TranscriptProps = {
   isSending: boolean
   activeStage?: ChatStreamStage | null
   isTransferring?: boolean
+  highlightedMessageId?: string | null
   onCopy: (text: string) => void
   onTransferDraft?: (messageId: string) => void
   onContactExpert?: (message: ChatMessage, action: SuggestedAction) => void
@@ -71,12 +72,27 @@ function AnswerText({ message }: { message: ChatMessage }) {
   )
 }
 
-/* Câu hỏi: bong bóng bên phải, cùng kiểu khung bo tròn của ô hỏi */
-function Question({ message }: { message: ChatMessage }) {
+/* User question bubble aligned to the right */
+function Question({
+  message,
+  highlighted = false,
+}: {
+  message: ChatMessage
+  highlighted?: boolean
+}) {
   const { t } = useTranslation('aiAssistant')
   return (
-    <section aria-label={t('transcript.question')} className="flex justify-end">
-      <p className="bg-surface border-border text-text-strong max-w-[85%] rounded-2xl rounded-br-md border px-4 py-3 text-base leading-relaxed text-pretty [overflow-wrap:anywhere] shadow-xs">
+    <section
+      id={`msg-${message.id}`}
+      aria-label={t('transcript.question')}
+      className="flex scroll-mt-24 justify-end"
+    >
+      <p
+        className={cn(
+          'bg-surface border-border text-text-strong max-w-[85%] rounded-2xl rounded-br-md border px-4 py-3 text-base leading-relaxed text-pretty [overflow-wrap:anywhere] shadow-xs transition-shadow',
+          highlighted && 'ring-accent/50 ring-2 ring-offset-2'
+        )}
+      >
         {message.content}
       </p>
     </section>
@@ -100,6 +116,7 @@ function SuggestedActionIcon({ type }: { type: SuggestedActionType }) {
 function Answer({
   message,
   isTransferring,
+  highlighted = false,
   onCopy,
   onTransferDraft,
   onContactExpert,
@@ -109,6 +126,7 @@ function Answer({
 }: {
   message: ChatMessage
   isTransferring?: boolean
+  highlighted?: boolean
   onCopy: (text: string) => void
   onTransferDraft?: (messageId: string) => void
   onContactExpert?: (message: ChatMessage, action: SuggestedAction) => void
@@ -166,10 +184,16 @@ function Answer({
 
   return (
     <article
+      id={`msg-${message.id}`}
       aria-label={t('transcript.answer')}
-      className="flex flex-col gap-2.5"
+      className="flex scroll-mt-24 flex-col gap-2.5"
     >
-      <div className="bg-surface border-border min-w-0 flex-1 overflow-hidden rounded-2xl border shadow-xs">
+      <div
+        className={cn(
+          'bg-surface border-border min-w-0 flex-1 overflow-hidden rounded-2xl border shadow-xs transition-shadow',
+          highlighted && 'ring-accent/50 ring-2 ring-offset-2'
+        )}
+      >
         <header className="border-border-subtle flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3">
           <span className="text-text-strong text-sm font-semibold">
             {t('transcript.assistantName')}
@@ -399,6 +423,7 @@ export function Transcript({
   isSending,
   activeStage,
   isTransferring,
+  highlightedMessageId,
   onCopy,
   onTransferDraft,
   onContactExpert,
@@ -415,24 +440,30 @@ export function Transcript({
       aria-relevant="additions"
       className="mx-auto flex w-full max-w-3xl flex-col gap-8 py-8 md:gap-10 md:py-10"
     >
-      {messages.map((message) => (
-        <MotionReveal key={message.id} preset="reveal">
-          {message.role === 'user' ? (
-            <Question message={message} />
-          ) : (
-            <Answer
-              message={message}
-              isTransferring={isTransferring}
-              onCopy={onCopy}
-              onTransferDraft={onTransferDraft}
-              onContactExpert={onContactExpert}
-              onOpenTaxContext={onOpenTaxContext}
-              onReport={onReport}
-              reported={reportedIds?.has(message.id)}
-            />
-          )}
-        </MotionReveal>
-      ))}
+      {messages.map((message) => {
+        const highlighted = Boolean(
+          highlightedMessageId && message.id === highlightedMessageId
+        )
+        return (
+          <MotionReveal key={message.id} preset="reveal">
+            {message.role === 'user' ? (
+              <Question message={message} highlighted={highlighted} />
+            ) : (
+              <Answer
+                message={message}
+                isTransferring={isTransferring}
+                highlighted={highlighted}
+                onCopy={onCopy}
+                onTransferDraft={onTransferDraft}
+                onContactExpert={onContactExpert}
+                onOpenTaxContext={onOpenTaxContext}
+                onReport={onReport}
+                reported={reportedIds?.has(message.id)}
+              />
+            )}
+          </MotionReveal>
+        )
+      })}
       {isSending && (
         <MotionReveal preset="fade">
           <Thinking activeStage={activeStage} />

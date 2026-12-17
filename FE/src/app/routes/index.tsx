@@ -247,6 +247,10 @@ const KNOWLEDGE_ADMIN = [Permission.KnowledgeManage] as const
 const REVIEWER = [Permission.ExpertReview] as const
 const EXPERT_APPROVE = [Permission.ExpertApprove] as const
 const PRICING_MANAGE = [Permission.PricingManage] as const
+const CHAT_REPORTS = [
+  Permission.DisputeResolve,
+  Permission.KnowledgeManage,
+] as const
 
 /** Preserve bookmarks that used the old gate query parameter. */
 function ReviewerHome() {
@@ -395,6 +399,10 @@ const router = createBrowserRouter(
           element={<Navigate to="/admin/platform-fees" replace />}
         />
       </Route>
+      {/* AI chat answer reports: dispute admins and knowledge admins */}
+      <Route element={<PermissionRoute anyOf={CHAT_REPORTS} />}>
+        <Route path="/admin/chat-reports" element={<AdminChatReportsPage />} />
+      </Route>
       {/* Rest of the admin area: system admins only */}
       <Route element={<PermissionRoute anyOf={SYSTEM_ADMIN} />}>
         <Route path="/admin/experts" element={<AdminExpertsPage />} />
@@ -418,7 +426,6 @@ const router = createBrowserRouter(
           path="/admin/expert-reports"
           element={<AdminExpertReportsPage />}
         />
-        <Route path="/admin/chat-reports" element={<AdminChatReportsPage />} />
         <Route
           path="/admin/users/locked"
           element={<AdminLockedAccountsPage />}

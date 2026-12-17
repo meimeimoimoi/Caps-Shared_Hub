@@ -1,7 +1,7 @@
 import { ListSearchInput, ListFilter } from '@/components/ui/forms/list-toolbar'
-import { ArrowLeft, ArrowUpRight, Info, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Info, Trash2, Upload } from 'lucide-react'
 import { KNOWLEDGE_WORKSPACE_CLASS } from '../../features/knowledgeAdmin-review-approval/constants'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
@@ -10,19 +10,28 @@ import { collectionErrorMessage } from '@/features/knowledgeAdmin-review-approva
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
+import { Toast } from '@/components/ui/feedback/toast'
 import { Pagination } from '@/components/ui/navigation/pagination'
 import { usePagination } from '@/hooks/usePagination'
 import { foldVietnamese, formatDate } from '@/lib/utils'
 import {
   deleteCollectionDocument,
+  deleteDocument,
   getCollectionChunks,
   getCollectionDocuments,
+  getDocumentDetail,
+  updateCollectionDocumentMetadata,
+  updateDocumentMetadata,
+  uploadDocument,
   type CollectionChunk,
 } from '../../features/knowledgeAdmin-review-approval/api/knowledgeApi'
 import { knowledgeKeys } from '../../features/knowledgeAdmin-review-approval/api/queryKeys'
 import { DeleteDocumentDialog } from '../../features/knowledgeAdmin-review-approval/components/DeleteDocumentDialog'
+import { MetadataEditor } from '../../features/knowledgeAdmin-review-approval/components/MetadataEditor'
+import { UploadDialog } from '../../features/knowledgeAdmin-review-approval/components/UploadDialog'
 import {
   collectionLabel,
+  LIFECYCLE_STATUSES,
   ORPHAN_DELETE_DESCRIPTION,
   STORE_STATUS,
   docTypeOf,
@@ -33,17 +42,43 @@ const chunkLabel = (c: CollectionChunk) =>
   [c.article, c.clause, c.point].filter(Boolean).join(', ') ||
   'Không gắn điều khoản'
 
+const normalizeDate = (raw: string | null | undefined): string | null => {
+  if (!raw) return null
+  const trimmed = raw.trim()
+  return /^\d{4}-\d{2}-\d{2}/.test(trimmed) ? trimmed.slice(0, 10) : null
+}
+
+const isLifecycleStatus = (
+  value: string | null | undefined
+): value is (typeof LIFECYCLE_STATUSES)[number] =>
+  Boolean(
+    value &&
+      LIFECYCLE_STATUSES.includes(
+        value as (typeof LIFECYCLE_STATUSES)[number]
+      )
+  )
+
 export default function KnowledgeCollectionDocumentPage() {
   const { id = '' } = useParams()
   const [params] = useSearchParams()
   const preview = params.get('preview') === '1'
+  const articleParam = params.get('article')
+  const fromReport = params.get('fromReport')
   const backTo = `/knowledge/collection${preview ? '?preview=1' : ''}`
   const nav = useKnowledgeNav()
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const [deleting, setDeleting] = useState(false)
+  const [deleteMode, setDeleteMode] = useState<'delete' | 'reupload' | null>(
+    null
+  )
+  const [uploadOpen, setUploadOpen] = useState(false)
+  const [toast, setToast] = useState<string | null>(null)
   const [search, setSearch] = useState('')
-  const [article, setArticle] = useState('all')
+  const [articleState, setArticleState] = useState<{
+    key: string
+    value: string
+  } | null>(null)
+
   // Same cached list as the collection page, so the header needs no extra call
   const collection = useQuery({
     queryKey: preview
@@ -70,14 +105,49 @@ export default function KnowledgeCollectionDocumentPage() {
     retry: false,
   })
   const doc = collection.data?.find((d) => d.knowledgeDocumentId === id)
+  const isLinked = Boolean(doc?.status)
+  const detail = useQuery({
+    queryKey: knowledgeKeys.detail(id),
+    queryFn: ({ signal }) => getDocumentDetail(id, signal),
+    enabled: !preview && isLinked,
+    retry: false,
+  })
+
   const label = doc ? collectionLabel(doc) : id
-  const articles = [
-    ...new Set(
-      (chunks.data ?? [])
-        .map((chunk) => chunk.article)
-        .filter((value): value is string => !!value)
-    ),
-  ]
+  const articles = useMemo(
+    () => [
+      ...new Set(
+        (chunks.data ?? [])
+          .map((chunk) => chunk.article)
+          .filter((value): value is string => !!value)
+      ),
+    ],
+    [chunks.data]
+  )
+
+  const selectionKey = `${id}:${articleParam ?? ''}`
+  const matchedArticleParam = useMemo(() => {
+    if (!articleParam) return null
+    const trimmed = articleParam.trim()
+    if (!trimmed) return null
+    const lower = trimmed.toLowerCase()
+    return (
+      articles.find((a) => a === trimmed) ??
+      articles.find((a) => a.trim().toLowerCase() === lower) ??
+      articles.find((a) => {
+        const al = a.trim().toLowerCase()
+        return al.includes(lower) || lower.includes(al)
+      }) ??
+      null
+    )
+  }, [articleParam, articles])
+  const article =
+    articleState?.key === selectionKey
+      ? articleState.value
+      : (matchedArticleParam ?? 'all')
+  const setArticle = (value: string) =>
+    setArticleState({ key: selectionKey, value })
+
   const query = foldVietnamese(search.trim())
   const filtered = (chunks.data ?? []).filter(
     (chunk) =>
@@ -98,6 +168,35 @@ export default function KnowledgeCollectionDocumentPage() {
     setArticle('all')
   }
 
+  const firstChunk = chunks.data?.[0]
+  const normalizedChunkFrom = normalizeDate(firstChunk?.effectiveFrom)
+  const normalizedChunkTo = normalizeDate(firstChunk?.effectiveTo)
+  const rawChunkStatus = firstChunk?.status?.trim().toUpperCase()
+  const orphanStatus =
+    rawChunkStatus === 'APPROVED' || !rawChunkStatus
+      ? 'INDEXED'
+      : isLifecycleStatus(rawChunkStatus)
+        ? rawChunkStatus
+        : 'INDEXED'
+  const effectiveStatus = isLinked
+    ? (detail.data?.status ?? doc?.status ?? null)
+    : orphanStatus
+  const effectiveFrom = isLinked
+    ? (normalizeDate(detail.data?.effectiveFrom) ?? normalizedChunkFrom)
+    : normalizedChunkFrom
+  const effectiveTo = normalizedChunkTo
+  const metadataReady = !chunks.isLoading && (!isLinked || !detail.isLoading)
+  const canEditMetadata =
+    !preview &&
+    Boolean(doc) &&
+    metadataReady &&
+    isLifecycleStatus(effectiveStatus)
+
+  const prefillMeta = {
+    number: doc?.documentNumber ?? '',
+    title: doc?.title ?? '',
+  }
+
   return (
     <KnowledgeLayout
       {...nav}
@@ -113,12 +212,22 @@ export default function KnowledgeCollectionDocumentPage() {
         </>
       }
     >
-      <Link
-        to={backTo}
-        className="text-fg-muted hover:text-fg-strong mb-3 inline-flex min-h-11 items-center gap-2 text-sm no-underline"
-      >
-        <ArrowLeft size={16} aria-hidden="true" /> Về thu thập bằng AI
-      </Link>
+      <div className="mb-3 flex flex-wrap items-center gap-4">
+        <Link
+          to={backTo}
+          className="text-fg-muted hover:text-fg-strong inline-flex min-h-11 items-center gap-2 text-sm no-underline"
+        >
+          <ArrowLeft size={16} aria-hidden="true" /> Về thu thập bằng AI
+        </Link>
+        {fromReport && (
+          <Link
+            to={`/admin/chat-reports?report=${encodeURIComponent(fromReport)}`}
+            className="text-accent-text hover:underline inline-flex min-h-11 items-center gap-2 text-sm font-medium no-underline"
+          >
+            <ArrowLeft size={16} aria-hidden="true" /> Quay lại báo cáo AI
+          </Link>
+        )}
+      </div>
       <header className="border-border-subtle flex flex-wrap items-start justify-between gap-4 border-b pb-6">
         <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
           <h1 className="text-fg-strong max-w-4xl font-sans text-2xl leading-tight font-semibold break-words sm:text-[28px]">
@@ -342,40 +451,124 @@ export default function KnowledgeCollectionDocumentPage() {
               </Link>
             )}
           </section>
-          {!preview && doc && !doc.status && (
+          {canEditMetadata && (
+            <section className="paper p-5 shadow-none">
+              <h2 className="text-fg-strong text-base font-semibold">
+                Cập nhật hiệu lực và trạng thái
+              </h2>
+              <MetadataEditor
+                key={`${effectiveStatus ?? ''}-${effectiveFrom ?? ''}-${effectiveTo ?? ''}`}
+                documentNumber={label}
+                currentStatus={effectiveStatus}
+                currentEffectiveFrom={effectiveFrom}
+                currentEffectiveTo={effectiveTo}
+                onSave={async (input) => {
+                  if (isLinked) {
+                    await updateDocumentMetadata(id, input)
+                    await Promise.all([
+                      qc.invalidateQueries({
+                        queryKey: knowledgeKeys.detail(id),
+                      }),
+                      qc.invalidateQueries({
+                        queryKey: knowledgeKeys.collection(),
+                      }),
+                      qc.invalidateQueries({
+                        queryKey: knowledgeKeys.collectionChunks(id),
+                      }),
+                    ])
+                  } else {
+                    await updateCollectionDocumentMetadata(id, input)
+                    await Promise.all([
+                      qc.invalidateQueries({
+                        queryKey: knowledgeKeys.collection(),
+                      }),
+                      qc.invalidateQueries({
+                        queryKey: knowledgeKeys.collectionChunks(id),
+                      }),
+                    ])
+                  }
+                }}
+                onSaved={(message) => setToast(message)}
+              />
+            </section>
+          )}
+          {!preview && doc && (
             <section className="paper p-5 shadow-none">
               <h2 className="text-fg-strong text-base font-semibold">
                 Quản lý dữ liệu
               </h2>
-              <button
-                type="button"
-                onClick={() => setDeleting(true)}
-                className="text-danger hover:bg-danger-soft mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium"
-              >
-                <Trash2 size={16} aria-hidden="true" /> Xóa khỏi dữ liệu AI
-              </button>
+              <div className="mt-3 flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => setUploadOpen(true)}
+                  className="btn btn-secondary w-full justify-start"
+                >
+                  <Upload size={16} aria-hidden="true" /> Tải văn bản mới lên
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteMode('reupload')}
+                  className="text-danger hover:bg-danger-soft inline-flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm font-medium"
+                >
+                  <Trash2 size={16} aria-hidden="true" /> Xóa & tải văn bản mới
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteMode('delete')}
+                  className="text-danger hover:bg-danger-soft inline-flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm font-medium"
+                >
+                  <Trash2 size={16} aria-hidden="true" /> Xóa khỏi dữ liệu AI
+                </button>
+              </div>
             </section>
           )}
         </aside>
       </div>
 
-      {deleting && !preview && (
+      {deleteMode && !preview && (
         <DeleteDocumentDialog
           number={label}
-          description={ORPHAN_DELETE_DESCRIPTION}
-          onClose={() => setDeleting(false)}
-          onConfirm={(reason) =>
-            deleteCollectionDocument(id, reason).then(async (vectors) => {
-              await qc.invalidateQueries({
-                queryKey: knowledgeKeys.collection(),
-              })
+          description={isLinked ? undefined : ORPHAN_DELETE_DESCRIPTION}
+          onClose={() => setDeleteMode(null)}
+          onConfirm={async (reason) => {
+            const vectors = isLinked
+              ? await deleteDocument(id, reason)
+              : await deleteCollectionDocument(id, reason)
+            if (isLinked) {
+              qc.removeQueries({ queryKey: knowledgeKeys.detail(id) })
+            }
+            await qc.invalidateQueries({ queryKey: knowledgeKeys.all })
+            const deletedToast = isLinked
+              ? `Đã xoá ${label} (${vectors} mục chỉ mục)`
+              : `Đã xoá ${label} (${vectors} mục dữ liệu)`
+            if (deleteMode === 'reupload') {
               navigate('/knowledge/collection', {
-                state: { toast: `Đã xoá ${label} (${vectors} mục dữ liệu)` },
+                state: {
+                  toast: deletedToast,
+                  openUpload: true,
+                  uploadMeta: prefillMeta,
+                },
               })
-            })
-          }
+            } else {
+              navigate('/knowledge/collection', {
+                state: { toast: deletedToast },
+              })
+            }
+          }}
         />
       )}
+      {uploadOpen && !preview && (
+        <UploadDialog
+          initialMeta={prefillMeta}
+          onClose={() => setUploadOpen(false)}
+          onUpload={async (file, meta, onProgress) => {
+            await uploadDocument(file, meta, onProgress)
+            await qc.invalidateQueries({ queryKey: knowledgeKeys.all })
+            setToast(`Đã tải lên ${file.name}`)
+          }}
+        />
+      )}
+      {toast && <Toast message={toast} onDone={() => setToast(null)} />}
     </KnowledgeLayout>
   )
 }

@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/motion'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { useAuth } from '@/features/auth/hooks/useAuth'
+import { useNotifications } from '@/features/notifications'
 import { AssistantWelcome } from '@/features/ai-assistant/components/AssistantWelcome'
 import { ChatComposer } from '@/features/ai-assistant/components/ChatComposer'
 import { ConversationHistory } from '@/features/ai-assistant/components/ConversationHistory'
@@ -67,6 +68,7 @@ export default function AiAssistantPage() {
     handleDeleteAllConversations,
     isDeleting,
     activeConversationId,
+    highlightedMessageId,
     taxProfile,
     isLoadingTaxProfile,
     isSavingTaxProfile,
@@ -78,6 +80,9 @@ export default function AiAssistantPage() {
   const user = useAuthStore((state) => state.user)
   // logout gọi API thu hồi refresh cookie rồi mới xoá phiên cục bộ
   const { logout } = useAuth()
+  const { notifications, onMarkRead, onMarkAllRead } = useNotifications({
+    bankAccountsPath: '/wallet',
+  })
   const reducedMotion = useReducedMotion()
 
   // Trang này có cột lịch sử riêng nên menu chính mặc định thu thành dải icon (kiểu Slack/Linear)
@@ -102,19 +107,48 @@ export default function AiAssistantPage() {
   const composer = useRef<HTMLTextAreaElement>(null)
   const taxContextBarRef = useRef<TaxContextBarHandle>(null)
   const scrollArea = useRef<HTMLDivElement>(null)
+  const scrolledTargetRef = useRef<string | null>(null)
   useDialogMotion(navDrawer, 'drawer-left')
 
   usePageTitle(t('aiAssistant:pageTitle'))
 
-  // Giữ câu trả lời mới nhất trong tầm nhìn; không cuộn mượt khi người dùng giảm chuyển động
+  // Scroll to deep-linked message once per target; otherwise keep latest reply in view
   useEffect(() => {
     const area = scrollArea.current
     if (!area) return
-    area.scrollTo({
-      top: area.scrollHeight,
-      behavior: reducedMotion ? 'auto' : 'smooth',
-    })
-  }, [messages, isSending, reducedMotion])
+    const targetKey =
+      activeConversationId && highlightedMessageId
+        ? `${activeConversationId}:${highlightedMessageId}`
+        : null
+    if (!targetKey) {
+      scrolledTargetRef.current = null
+    } else if (
+      scrolledTargetRef.current !== targetKey &&
+      messages.some((message) => message.id === highlightedMessageId)
+    ) {
+      const target = document.getElementById(`msg-${highlightedMessageId}`)
+      if (target) {
+        scrolledTargetRef.current = targetKey
+        target.scrollIntoView({
+          behavior: reducedMotion ? 'auto' : 'smooth',
+          block: 'start',
+        })
+        return
+      }
+    }
+    if (!targetKey || scrolledTargetRef.current === targetKey || isSending) {
+      area.scrollTo({
+        top: area.scrollHeight,
+        behavior: reducedMotion ? 'auto' : 'smooth',
+      })
+    }
+  }, [
+    messages,
+    isSending,
+    reducedMotion,
+    activeConversationId,
+    highlightedMessageId,
+  ])
 
   const groups = useUserNavigation('ai-assistant')
 
@@ -315,6 +349,9 @@ export default function AiAssistantPage() {
       <div className="flex min-w-0 flex-1 flex-col">
         <AppHeader
           navigationButtonRef={navTrigger}
+          notifications={notifications}
+          onMarkNotificationsRead={onMarkRead}
+          onMarkAllNotificationsRead={onMarkAllRead}
           onOpenNavigation={() => navDrawer.current?.showModal()}
           context={
             <span
@@ -460,6 +497,7 @@ export default function AiAssistantPage() {
                   isSending={isSending}
                   activeStage={activeStage}
                   isTransferring={isTransferring}
+                  highlightedMessageId={highlightedMessageId}
                   onCopy={copyAnswer}
                   onTransferDraft={isAiAssistantDemo ? undefined : onTransferDraft}
                   onContactExpert={handleContactExpert}

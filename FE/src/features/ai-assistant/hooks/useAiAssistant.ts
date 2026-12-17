@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@/lib/api-client'
 import { useAuthStore } from '@/features/auth/store/authStore'
@@ -94,6 +94,9 @@ export type AssistantError =
 
 export function useAiAssistant() {
   const location = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const conversationIdParam = searchParams.get('conversationId')?.trim() || null
+  const messageIdParam = searchParams.get('messageId')?.trim() || null
   const qc = useQueryClient()
   const session = useAuthStore((s) => s.sessionScope)
   const userId = useAuthStore((s) => s.user?.id)
@@ -104,8 +107,9 @@ export function useAiAssistant() {
     typeof initialQuestion === 'string' ? initialQuestion.slice(0, 2000) : ''
   )
   const [activeConversationId, setActiveConversationId] = useState<string | null>(
-    null
+    () => conversationIdParam
   )
+  const lastConversationIdParam = useRef<string | null>(conversationIdParam)
   const [error, setError] = useState<AssistantError | null>(null)
   const [errorDetail, setErrorDetail] = useState<string | null>(null)
   const [attachments, setAttachments] = useState<PendingChatAttachment[]>([])
@@ -279,6 +283,32 @@ export function useAiAssistant() {
     messages.find((message) => message.role === 'user')?.content ||
     null
 
+  // Sync deep-linked conversation when URL query params change (e.g. clicking a notification)
+  useEffect(() => {
+    if (
+      conversationIdParam &&
+      conversationIdParam !== lastConversationIdParam.current
+    ) {
+      setActiveConversationId(conversationIdParam)
+      setQuestion('')
+      setAttachments([])
+      setError(null)
+      setErrorDetail(null)
+      setPeriodOverride(null)
+    }
+    lastConversationIdParam.current = conversationIdParam
+  }, [conversationIdParam])
+
+  function clearDeepLinkParams() {
+    if (!searchParams.has('conversationId') && !searchParams.has('messageId')) {
+      return
+    }
+    const next = new URLSearchParams(searchParams)
+    next.delete('conversationId')
+    next.delete('messageId')
+    setSearchParams(next, { replace: true })
+  }
+
   function handleAttachmentsChange(next: PendingChatAttachment[]) {
     setAttachments(next)
     setErrorDetail(null)
@@ -286,6 +316,7 @@ export function useAiAssistant() {
 
   function handleSelectConversation(id: string) {
     if (isSending) return
+    clearDeepLinkParams()
     setActiveConversationId(id)
     setQuestion('')
     setAttachments([])
@@ -423,6 +454,7 @@ export function useAiAssistant() {
 
   function handleNewConversation() {
     if (isSending) return
+    clearDeepLinkParams()
     setActiveConversationId(null)
     setOptimisticUserMsg(null)
     setQuestion('')
@@ -492,6 +524,7 @@ export function useAiAssistant() {
     handleDeleteAllConversations,
     isDeleting: deleteMutation.isPending || deleteAllMutation.isPending,
     activeConversationId,
+    highlightedMessageId: messageIdParam,
     taxProfile,
     isLoadingTaxProfile,
     isSavingTaxProfile,

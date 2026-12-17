@@ -576,7 +576,10 @@
     },
     "resolvedAt": "Thời điểm xử lý",
     "alreadyResolved": "Báo cáo này đã được xử lý. Hãy tải lại trang.",
-    "resolveFailed": "Không lưu được kết quả xử lý. Vui lòng thử lại."
+    "resolveFailed": "Không lưu được kết quả xử lý. Vui lòng thử lại.",
+    "openInCollection": "Mở văn bản trong dữ liệu AI",
+    "openDocInCollection": "Mở {{docNumber}} trong dữ liệu AI",
+    "openCollection": "Mở dữ liệu thu thập AI"
   },
   "reports": {
     "title": "Báo cáo chuyên gia",

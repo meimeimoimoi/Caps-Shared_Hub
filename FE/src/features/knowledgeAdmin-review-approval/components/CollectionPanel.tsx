@@ -85,6 +85,35 @@ export function CollectionPanel({
   const isLoading = preview ? !previewDocs : collection.isLoading
   const isFetching = !preview && collection.isFetching
   const error = preview ? null : collection.error
+  const autoOpen = params.get('autoOpen') === '1'
+  const urlQuery = params.get('q')?.trim() ?? ''
+
+  useEffect(() => {
+    if (!autoOpen || !docs) return
+    const target = urlQuery.toLowerCase()
+    const matches = target
+      ? docs.filter(
+          (d) => (d.documentNumber ?? '').trim().toLowerCase() === target
+        )
+      : []
+    if (matches.length === 1) {
+      const forward = new URLSearchParams()
+      if (preview) forward.set('preview', '1')
+      const article = params.get('article')
+      if (article) forward.set('article', article)
+      const fromReport = params.get('fromReport')
+      if (fromReport) forward.set('fromReport', fromReport)
+      const qs = forward.toString()
+      navigate(
+        `/knowledge/collection/${matches[0].knowledgeDocumentId}${qs ? `?${qs}` : ''}`,
+        { replace: true }
+      )
+    } else {
+      const next = new URLSearchParams(params)
+      next.delete('autoOpen')
+      setParams(next, { replace: true })
+    }
+  }, [autoOpen, docs, urlQuery, preview, params, setParams, navigate])
   const orphans = docs?.filter((d) => d.status === null).length
   const chunks = docs?.reduce((sum, d) => sum + d.chunkCount, 0)
 

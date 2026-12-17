@@ -31,10 +31,10 @@ import { RejectDialog } from '../../features/knowledgeAdmin-review-approval/comp
 import { ArticleContent } from '../../features/knowledgeAdmin-review-approval/components/ArticleContent'
 import { DeleteDocumentDialog } from '../../features/knowledgeAdmin-review-approval/components/DeleteDocumentDialog'
 import { DocumentTimeline } from '../../features/knowledgeAdmin-review-approval/components/DocumentTimeline'
+import { MetadataEditor } from '../../features/knowledgeAdmin-review-approval/components/MetadataEditor'
 import {
   LIFECYCLE_STATUSES,
   SOURCE_LABEL,
-  STORE_STATUS,
 } from '../../features/knowledgeAdmin-review-approval/constants'
 import { useDocumentDetail } from '../../features/knowledgeAdmin-review-approval/hooks/useDocumentDetail'
 import type {
@@ -577,7 +577,9 @@ function DocumentView({
                 </summary>
                 <MetadataEditor
                   key={`${doc.status}-${doc.effectiveFrom}`}
-                  doc={doc}
+                  documentNumber={doc.number}
+                  currentStatus={doc.status}
+                  currentEffectiveFrom={doc.effectiveFrom}
                   onSave={onUpdateMetadata}
                   onSaved={setRetireToast}
                 />
@@ -623,119 +625,6 @@ function DocumentView({
 
 // The metadata endpoint accepts indexed documents and the lifecycle statuses after them
 const EDITABLE: readonly string[] = LIFECYCLE_STATUSES
-
-const inputCls =
-  'border-border-subtle rounded-control bg-paper h-11 w-full border px-3 text-sm font-normal focus:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/20'
-
-/** Effective period and lifecycle status; ingestion syncs the payload of the indexed vectors */
-function MetadataEditor({
-  doc,
-  onSave,
-  onSaved,
-}: {
-  doc: DocumentDetail
-  onSave: (input: MetadataInput) => Promise<unknown>
-  onSaved: (message: string) => void
-}) {
-  const [from, setFrom] = useState(doc.effectiveFrom ?? '')
-  const [to, setTo] = useState('')
-  const [clearTo, setClearTo] = useState(false)
-  const [status, setStatus] = useState(doc.status ?? 'INDEXED')
-  const [reason, setReason] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const statusChanged = status !== doc.status
-  const input: MetadataInput = {
-    ...(from && from !== doc.effectiveFrom ? { effectiveFrom: from } : {}),
-    ...(to && !clearTo ? { effectiveTo: to } : {}),
-    ...(clearTo ? { clearEffectiveTo: true } : {}),
-    ...(statusChanged
-      ? { status: status as MetadataInput['status'], reason: reason.trim() }
-      : {}),
-  }
-  const changed = Object.keys(input).length > 0
-
-  return (
-    <form
-      className="space-y-3 pt-3"
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (from && to && !clearTo && to < from)
-          return setError('Ngày hết hiệu lực phải sau ngày bắt đầu.')
-        setBusy(true)
-        setError(null)
-        onSave(input)
-          .then(() => onSaved(`Đã cập nhật ${doc.number}`))
-          .catch((err: Error) => setError(err.message))
-          .finally(() => setBusy(false))
-      }}
-    >
-      <label className="flex flex-col gap-1.5 text-sm font-semibold">
-        Hiệu lực từ
-        <input
-          type="date"
-          value={from}
-          onChange={(e) => setFrom(e.target.value)}
-          className={`${inputCls} num`}
-        />
-      </label>
-      <label className="flex flex-col gap-1.5 text-sm font-semibold">
-        Hết hiệu lực
-        <input
-          type="date"
-          value={to}
-          disabled={clearTo}
-          onChange={(e) => setTo(e.target.value)}
-          className={`${inputCls} num`}
-        />
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={clearTo}
-          onChange={(e) => setClearTo(e.target.checked)}
-        />
-        Bỏ ngày hết hiệu lực
-      </label>
-      <CustomSelect
-        label="Trạng thái"
-        value={status}
-        onChange={setStatus}
-        options={LIFECYCLE_STATUSES.map((value) => ({
-          value,
-          label: STORE_STATUS[value],
-        }))}
-        triggerClassName={inputCls}
-      />
-      {statusChanged && (
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          Lý do đổi trạng thái (bắt buộc)
-          <textarea
-            required
-            rows={3}
-            maxLength={1000}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            className="border-border-control rounded-control shadow-control bg-paper resize-y border px-3 py-2 text-sm font-normal"
-          />
-        </label>
-      )}
-      {error && (
-        <p role="alert" className="text-danger text-sm">
-          {error}
-        </p>
-      )}
-      <button
-        type="submit"
-        disabled={busy || !changed || (statusChanged && !reason.trim())}
-        className="btn btn-press btn-primary w-full"
-      >
-        {busy ? 'Đang lưu…' : 'Lưu thay đổi'}
-      </button>
-    </form>
-  )
-}
 
 /** Processing status after a document has been approved. */
 function RagStatus({

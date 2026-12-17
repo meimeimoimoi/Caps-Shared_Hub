@@ -130,6 +130,10 @@ export function AdminLayout({
   const canReview = hasAnyPermission(user, [Permission.ExpertReview])
   const canApprove = hasAnyPermission(user, [Permission.ExpertApprove])
   const canManagePricing = hasAnyPermission(user, [Permission.PricingManage])
+  const canViewChatReports = hasAnyPermission(user, [
+    Permission.DisputeResolve,
+    Permission.KnowledgeManage,
+  ])
   const isSystemAdmin = hasAnyPermission(user, [Permission.UserManage])
   const allGroups: NavGroup[] = [
     {
@@ -307,7 +311,6 @@ export function AdminLayout({
     '/admin/experts',
     '/admin/disputes',
     '/admin/expert-reports',
-    '/admin/chat-reports',
     '/admin/escrow',
     '/admin/bank-accounts',
     '/admin/refund-accounts',
@@ -323,6 +326,7 @@ export function AdminLayout({
         if (reviewerRoutes.includes(i.to)) return canReview
         if (approvalRoutes.includes(i.to)) return canApprove
         if (i.to === '/admin/platform-fees') return canManagePricing
+        if (i.to === '/admin/chat-reports') return canViewChatReports
         if (i.to === '/admin/account') return isSystemAdmin || canReview
         if (adminRoutes.includes(i.to)) return isSystemAdmin
         return false

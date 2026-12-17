@@ -201,6 +201,12 @@
       "FAILED": "Chuyển khoản hoàn {{amount}} đ chưa thành công. Vui lòng kiểm tra và cung cấp lại số tài khoản ngân hàng ở trang Ví.",
       "ACCOUNT_MISSING": "Khoản hoàn {{amount}} đ vẫn đang chờ bạn thêm tài khoản ngân hàng ở trang Ví để Shared Hub chuyển khoản.",
       "ACCOUNT_REJECTED": "Tài khoản {{account}} chưa được xác minh: {{reason}}. Vui lòng cung cấp lại tài khoản ngân hàng đứng tên bạn ở trang Ví để nhận hoàn tiền."
+    },
+    "chatReport": {
+      "confirmed": "Báo cáo câu trả lời AI của bạn đã được xác nhận có sai sót. Cảm ơn bạn đã đóng góp.",
+      "confirmedWithReply": "Báo cáo câu trả lời AI của bạn đã được xác nhận có sai sót: {{reply}}",
+      "notAnError": "Báo cáo câu trả lời AI của bạn đã được xem xét và xác nhận câu trả lời không có sai sót.",
+      "notAnErrorWithReply": "Báo cáo câu trả lời AI của bạn đã được xem xét (không có sai sót): {{reply}}"
     }
   },
   "states": {

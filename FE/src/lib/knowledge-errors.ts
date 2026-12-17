@@ -22,6 +22,10 @@ const MESSAGES: Record<string, string> = {
   DOCUMENT_FILE_NOT_STORED:
     'Chỉ văn bản tải lên có file gốc; văn bản thu thập xem tại trang nguồn.',
   INVALID_EFFECTIVE_PERIOD: 'Ngày hết hiệu lực phải sau ngày bắt đầu.',
+  METADATA_UPDATE_EMPTY:
+    'Chọn ít nhất một thông tin hiệu lực hoặc trạng thái để cập nhật.',
+  INVALID_DOCUMENT_STATUS: 'Trạng thái văn bản không hợp lệ.',
+  STATUS_REASON_REQUIRED: 'Vui lòng nhập lý do khi thay đổi trạng thái.',
   AI_SERVICE_UNAVAILABLE:
     'Dịch vụ AI hiện chưa sẵn sàng. Vui lòng thử lại sau.',
   TEMPLATE_FILE_INVALID: 'File mẫu phải là file Word (.docx).',

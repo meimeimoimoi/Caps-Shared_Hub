@@ -385,6 +385,47 @@ export function useNotifications({
         read: n.readAt != null,
       }
     }
+    if (n.type === 'CHAT_ANSWER_REPORT_RESOLVED') {
+      const status =
+        n.data.status === 'CONFIRMED'
+          ? 'CONFIRMED'
+          : n.data.status === 'NOT_AN_ERROR'
+            ? 'NOT_AN_ERROR'
+            : null
+      if (!status) return null
+      const reply =
+        typeof n.data.adminReply === 'string' && n.data.adminReply.trim()
+          ? n.data.adminReply.trim()
+          : null
+      const key =
+        status === 'CONFIRMED'
+          ? reply
+            ? 'notifications.chatReport.confirmedWithReply'
+            : 'notifications.chatReport.confirmed'
+          : reply
+            ? 'notifications.chatReport.notAnErrorWithReply'
+            : 'notifications.chatReport.notAnError'
+      const conversationId =
+        typeof n.data.conversationId === 'string' && n.data.conversationId
+          ? n.data.conversationId
+          : null
+      const messageId =
+        typeof n.data.messageId === 'string' && n.data.messageId
+          ? n.data.messageId
+          : null
+      const fallbackTo = conversationId
+        ? `/ai-assistant?conversationId=${encodeURIComponent(conversationId)}${messageId ? `&messageId=${encodeURIComponent(messageId)}` : ''}`
+        : '/ai-assistant'
+      return {
+        id: n.id,
+        text: reply ? t(key, { reply }) : t(key),
+        to:
+          typeof n.data.link === 'string' && n.data.link.trim()
+            ? n.data.link
+            : fallbackTo,
+        read: n.readAt != null,
+      }
+    }
     if (n.type !== 'EXPERT_ELIGIBILITY_DECIDED') return null
     const outcome = n.data.outcome as keyof typeof outcomes
     if (!(outcome in outcomes)) return null

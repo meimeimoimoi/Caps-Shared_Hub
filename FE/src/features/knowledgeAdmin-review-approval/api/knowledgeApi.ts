@@ -247,6 +247,19 @@ export async function updateDocumentMetadata(
   )
 }
 
+/** Edits effective dates or lifecycle status for an orphan collection document */
+export async function updateCollectionDocumentMetadata(
+  documentId: string,
+  input: MetadataInput
+) {
+  if (isKnowledgeDemo) return
+  await api.patch(
+    `${DOCUMENTS}/collection/${encodeURIComponent(documentId)}/metadata`,
+    input,
+    { timeout: 35_000 }
+  )
+}
+
 /** Deletes the document with its vectors, chunks and stored file; returns how many vectors went */
 export async function deleteDocument(
   documentId: string,

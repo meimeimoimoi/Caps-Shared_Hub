@@ -7,6 +7,7 @@ import { MetaFields } from './MetaFields'
 import type { UploadMeta } from '../types'
 
 interface UploadDialogProps {
+  initialMeta?: Partial<UploadMeta>
   onClose: () => void
   onUpload: (
     file: File,
@@ -29,9 +30,20 @@ const emptyMeta: UploadMeta = {
 }
 
 /** Upload one original document with its required metadata. */
-export function UploadDialog({ onClose, onUpload }: UploadDialogProps) {
+export function UploadDialog({
+  initialMeta,
+  onClose,
+  onUpload,
+}: UploadDialogProps) {
   const [file, setFile] = useState<File | null>(null)
-  const [meta, setMeta] = useState(emptyMeta)
+  const [meta, setMeta] = useState<UploadMeta>(() => ({
+    title: initialMeta?.title ?? emptyMeta.title,
+    number: initialMeta?.number ?? emptyMeta.number,
+    docType: initialMeta?.docType ?? emptyMeta.docType,
+    issuer: initialMeta?.issuer ?? emptyMeta.issuer,
+    issuedAt: initialMeta?.issuedAt ?? emptyMeta.issuedAt,
+    effectiveAt: initialMeta?.effectiveAt ?? emptyMeta.effectiveAt,
+  }))
   const [progress, setProgress] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
