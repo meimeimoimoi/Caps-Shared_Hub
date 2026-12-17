@@ -1,8 +1,11 @@
+import asyncio
 from datetime import date
 import json
 from pathlib import Path
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -14,7 +17,9 @@ AI_SERVICE_ROOT = Path(__file__).resolve().parents[1]
 if str(AI_SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_ROOT))
 
+from app.api.cv_routes import _CV_READ_CHUNK_SIZE, extract_cv_metadata  # noqa: E402
 from app.config import settings  # noqa: E402
+from app.core import concurrency  # noqa: E402
 from app.main import app  # noqa: E402
 from app.modules.cv_screening.extractor import CvExtractor  # noqa: E402
 
@@ -45,6 +50,8 @@ class CvExtractorTests(unittest.TestCase):
     def setUp(self):
         self._orig_key = settings.INTERNAL_API_KEY
         self._orig_ocr = settings.OCR_ENABLED
+        self._orig_cv_max_bytes = settings.CV_MAX_BYTES
+        self._orig_cv_timeout = settings.CV_EXTRACTION_TIMEOUT_SECONDS
         settings.INTERNAL_API_KEY = ""
         settings.OCR_ENABLED = True
         self._qdrant_patch = patch("app.main.init_qdrant")
@@ -54,6 +61,8 @@ class CvExtractorTests(unittest.TestCase):
     def tearDown(self):
         settings.INTERNAL_API_KEY = self._orig_key
         settings.OCR_ENABLED = self._orig_ocr
+        settings.CV_MAX_BYTES = self._orig_cv_max_bytes
+        settings.CV_EXTRACTION_TIMEOUT_SECONDS = self._orig_cv_timeout
         self._qdrant_patch.stop()
 
     def test_non_cv_documents_are_rejected_without_calling_ollama(self):
@@ -543,6 +552,224 @@ class CvExtractorTests(unittest.TestCase):
 
         self.assertEqual(resp.status_code, 504)
         self.assertEqual(resp.json()["detail"], "AI extraction timed out.")
+
+    def test_call_ollama_sends_num_ctx_keep_alive_seed_and_conditional_think(self):
+        fake_resp = MagicMock()
+        fake_resp.status_code = 200
+        fake_resp.json.return_value = {
+            "message": {
+                "content": json.dumps(
+                    {
+                        "full_name": "Nguyen Van C",
+                        "document_type": "CV",
+                        "field_codes": [],
+                        "work_milestones": [],
+                        "certificates": [],
+                    }
+                )
+            }
+        }
+
+        with patch("app.modules.cv_screening.extractor.httpx.post", return_value=fake_resp) as post:
+            CvExtractor._call_ollama("qwen3:8b", "Prompt for qwen3")
+            qwen_call = post.call_args
+            qwen_payload = qwen_call.kwargs["json"]
+            self.assertEqual(qwen_payload["keep_alive"], settings.OLLAMA_KEEP_ALIVE)
+            self.assertEqual(
+                qwen_payload["options"],
+                {
+                    "temperature": 0,
+                    "num_ctx": settings.OLLAMA_NUM_CTX,
+                    "seed": settings.OLLAMA_SEED,
+                },
+            )
+            self.assertIs(qwen_payload["think"], False)
+            self.assertEqual(
+                qwen_call.kwargs["timeout"],
+                float(settings.CV_EXTRACTION_TIMEOUT_SECONDS),
+            )
+
+            post.reset_mock()
+            CvExtractor._call_ollama("llama3.1:8b", "Prompt for llama")
+            llama_payload = post.call_args.kwargs["json"]
+            self.assertEqual(llama_payload["keep_alive"], settings.OLLAMA_KEEP_ALIVE)
+            self.assertEqual(llama_payload["options"]["num_ctx"], settings.OLLAMA_NUM_CTX)
+            self.assertEqual(llama_payload["options"]["seed"], settings.OLLAMA_SEED)
+            self.assertNotIn("think", llama_payload)
+
+    def test_call_ollama_clamps_timeout_to_deadline_and_raises_when_expired(self):
+        fake_resp = MagicMock()
+        fake_resp.status_code = 200
+        fake_resp.json.return_value = {
+            "message": {
+                "content": json.dumps(
+                    {
+                        "full_name": "Nguyen Van D",
+                        "document_type": "CV",
+                        "field_codes": [],
+                        "work_milestones": [],
+                        "certificates": [],
+                    }
+                )
+            }
+        }
+
+        with patch("app.modules.cv_screening.extractor.httpx.post", return_value=fake_resp) as post:
+            CvExtractor._call_ollama(
+                "qwen3:8b",
+                "Prompt",
+                deadline=time.monotonic() + 5.0,
+            )
+            clamped_timeout = post.call_args.kwargs["timeout"]
+            self.assertGreaterEqual(clamped_timeout, 1.0)
+            self.assertLessEqual(clamped_timeout, 5.1)
+
+        with patch("app.modules.cv_screening.extractor.httpx.post") as post:
+            with self.assertRaises(TimeoutError):
+                CvExtractor._call_ollama(
+                    "qwen3:8b",
+                    "Prompt",
+                    deadline=time.monotonic() - 0.1,
+                )
+            post.assert_not_called()
+
+    def test_oversized_cv_upload_returns_413_without_calling_extractor(self):
+        settings.CV_MAX_BYTES = 128
+        oversized = b"%PDF-1.4\n" + (b"A" * 512)
+
+        with (
+            patch("app.api.routes.CvExtractor.extract") as mock_extract,
+            patch("app.modules.cv_screening.extractor.httpx.post") as mock_post,
+        ):
+            resp = self.client.post(
+                "/api/v1/cv/extract",
+                files={"file": ("huge.pdf", oversized, "application/pdf")},
+                data={"evidence_type": "CV"},
+            )
+
+        self.assertEqual(resp.status_code, 413)
+        self.assertIn("128", resp.json()["detail"])
+        mock_extract.assert_not_called()
+        mock_post.assert_not_called()
+
+    def test_oversized_cv_upload_aborts_chunked_read_early(self):
+        settings.CV_MAX_BYTES = 100
+        read_sizes: list[int] = []
+
+        class _ChunkedUploadFile:
+            def __init__(self):
+                self._chunks = [b"A" * 64 for _ in range(10)]
+                self._idx = 0
+
+            async def read(self, size: int = -1) -> bytes:
+                read_sizes.append(size)
+                if self._idx >= len(self._chunks):
+                    return b""
+                if self._idx >= 2:
+                    raise AssertionError("Should have aborted before reading third chunk")
+                chunk = self._chunks[self._idx]
+                self._idx += 1
+                return chunk
+
+        from fastapi import HTTPException
+
+        with self.assertRaises(HTTPException) as ctx:
+            asyncio.run(extract_cv_metadata(file=_ChunkedUploadFile(), evidence_type="CV"))
+
+        self.assertEqual(ctx.exception.status_code, 413)
+        self.assertEqual(read_sizes, [_CV_READ_CHUNK_SIZE, _CV_READ_CHUNK_SIZE])
+
+    def test_run_with_total_timeout_timeouterror_returns_504(self):
+        pdf = _make_text_pdf(
+            "Valid text content inside PDF with more than forty characters for timeout test."
+        )
+
+        with patch(
+            "app.api.cv_routes.run_with_total_timeout",
+            side_effect=TimeoutError("Timed out waiting for available AI worker slot."),
+        ):
+            resp = self.client.post(
+                "/api/v1/cv/extract",
+                files={"file": ("cv.pdf", pdf, "application/pdf")},
+                data={"evidence_type": "CV"},
+            )
+
+        self.assertEqual(resp.status_code, 504)
+        self.assertEqual(resp.json()["detail"], "AI extraction timed out.")
+
+    def test_cv_extract_participates_in_ollama_semaphore_and_does_not_block_healthz(self):
+        pdf = _make_text_pdf(
+            "Nguyen Minh Anh - Senior Tax Manager 2019-2025 Corporate Income Tax and Tax Advisory."
+        )
+        fake_resp = MagicMock()
+        fake_resp.status_code = 200
+        fake_resp.json.return_value = {
+            "message": {
+                "content": json.dumps(
+                    {
+                        "full_name": "Nguyen Minh Anh",
+                        "document_type": "CV",
+                        "field_codes": ["CORPORATE_INCOME_TAX"],
+                        "work_milestones": [],
+                        "certificates": [],
+                    }
+                )
+            }
+        }
+
+        max_slots = max(1, settings.OLLAMA_MAX_CONCURRENCY)
+        pre_acquired = 0
+        for _ in range(max_slots - 1):
+            self.assertTrue(concurrency._OLLAMA_SEMAPHORE.acquire(timeout=1.0))
+            pre_acquired += 1
+
+        started = threading.Event()
+        release = threading.Event()
+        observed: dict[str, object] = {}
+
+        def _blocking_post(*args, **kwargs):
+            observed["deadline"] = concurrency.get_request_deadline()
+            observed["semaphore_exhausted"] = not concurrency._OLLAMA_SEMAPHORE.acquire(blocking=False)
+            started.set()
+            if not release.wait(timeout=3.0):
+                raise TimeoutError("Test release event timed out")
+            return fake_resp
+
+        async def _run_concurrent_check():
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as ac:
+                extract_task = asyncio.create_task(
+                    ac.post(
+                        "/api/v1/cv/extract",
+                        files={"file": ("cv.pdf", pdf, "application/pdf")},
+                        data={"evidence_type": "CV"},
+                    )
+                )
+                for _ in range(200):
+                    if started.is_set():
+                        break
+                    await asyncio.sleep(0.01)
+                self.assertTrue(started.is_set(), "CV extraction worker did not start")
+
+                health_resp = await ac.get("/healthz")
+                self.assertEqual(health_resp.status_code, 200)
+                self.assertEqual(health_resp.json()["status"], "ok")
+
+                release.set()
+                return await extract_task
+
+        try:
+            with patch("app.modules.cv_screening.extractor.httpx.post", side_effect=_blocking_post):
+                extract_resp = asyncio.run(_run_concurrent_check())
+        finally:
+            release.set()
+            for _ in range(pre_acquired):
+                concurrency._OLLAMA_SEMAPHORE.release()
+
+        self.assertEqual(extract_resp.status_code, 200)
+        self.assertEqual(extract_resp.json()["status"], "EXTRACTED")
+        self.assertIsNotNone(observed.get("deadline"))
+        self.assertTrue(observed.get("semaphore_exhausted"))
 
 
 if __name__ == "__main__":

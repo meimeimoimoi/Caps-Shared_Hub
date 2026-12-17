@@ -34,4 +34,12 @@ public static class AiChatRequests
         [MaxLength(32)] string? RevenueTier,
         [MaxLength(200)] string? BusinessSector
     );
+
+    public sealed record ReportChatAnswerRequest(
+        [Required, MaxLength(32)] string Reason,
+        [MaxLength(1000)] string? ReasonNote,
+        int? CitationIndex,
+        [MaxLength(2000)] string? QuotedText,
+        [MaxLength(500)] string? SuggestedSource
+    );
 }

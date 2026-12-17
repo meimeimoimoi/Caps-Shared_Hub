@@ -7,15 +7,15 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
-_RERANKER_MAX_LENGTH = 384
-_RERANKER_BATCH_SIZE = 4
+_RERANKER_MAX_LENGTH = 320
+_RERANKER_BATCH_SIZE = 8
 
 
 def _reranker_cpu_threads() -> int:
     configured = settings.RAG_RERANKER_CPU_THREADS
     if configured > 0:
         return configured
-    return max(2, (os.cpu_count() or 4) // 2)
+    return max(2, ((os.cpu_count() or 4) * 3) // 4)
 
 
 def _resolve_reranker_device(torch_mod) -> str:
@@ -54,6 +54,19 @@ class _CrossEncoderReranker:
                 self._load_failed = True
                 raise
 
+    @staticmethod
+    def _load_pretrained_local_first(loader, model_name: str, **kwargs):
+        """Load HuggingFace artifacts from local cache first to avoid startup network round-trips."""
+        try:
+            return loader.from_pretrained(model_name, local_files_only=True, **kwargs)
+        except OSError:
+            logger.info(
+                "Local HuggingFace cache miss for '%s' (%s); downloading from hub",
+                model_name,
+                getattr(loader, "__name__", str(loader)),
+            )
+            return loader.from_pretrained(model_name, local_files_only=False, **kwargs)
+
     def _load(self) -> None:
         import torch
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
@@ -63,12 +76,14 @@ class _CrossEncoderReranker:
             torch.set_num_threads(_reranker_cpu_threads())
 
         model_name = settings.RAG_RERANKER_MODEL
-        tokenizer = AutoTokenizer.from_pretrained(model_name)
+        tokenizer = self._load_pretrained_local_first(AutoTokenizer, model_name)
         model_kwargs = (
             {"torch_dtype": torch.float16} if self._device.startswith("cuda") else {}
         )
-        model = AutoModelForSequenceClassification.from_pretrained(
-            model_name, **model_kwargs
+        model = self._load_pretrained_local_first(
+            AutoModelForSequenceClassification,
+            model_name,
+            **model_kwargs,
         ).to(self._device)
         model.eval()
 

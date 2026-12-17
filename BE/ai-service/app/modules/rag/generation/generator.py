@@ -3,6 +3,7 @@ import time
 
 from app.config import settings
 from app.core.cit_math import NUMBER_TOKEN_RE, normalize_number_token
+from app.core.concurrency import get_request_deadline, remaining_timeout
 from app.core.debug_trace import (
     record_attempt,
     record_refusal,
@@ -10,7 +11,7 @@ from app.core.debug_trace import (
     record_verdict,
 )
 from app.core.legal_refs import extract_document_numbers
-from app.core.models import llm_model
+from app.core.models import invoke_chat_ollama, llm_model
 from app.modules.rag.calculation import formula_calculator
 from app.modules.rag.query.attachment_processor import sanitize_attachment_text
 from app.modules.rag.calculation.cap_calculator import compute_cap_excess_hint
@@ -66,7 +67,10 @@ logger = logging.getLogger(__name__)
 
 _RELEVANT_SOURCE_SCORE = 0.6
 
-# Snapshot original calculator references at import time so tests mocking any legacy calculator still route there.
+# Snapshot original calculator and model references at import time so tests mocking any legacy target still route there.
+_ORIG_LLM_MODEL = llm_model
+_ORIG_LLM_INVOKE = llm_model.invoke
+_ORIG_DISPATCH_TAX_TOOLS = dispatch_tax_tools
 _ORIG_EVALUATE_FORMULA = evaluate_formula
 _ORIG_COMPUTE_CHAT_CIT_HINT = compute_chat_cit_hint
 _ORIG_COMPUTE_CAP_EXCESS_HINT = compute_cap_excess_hint
@@ -227,23 +231,33 @@ class GroundedGenerator:
             is not formula_calculator._ORIG_EXTRACT_FORMULA_FACTS
         )
 
+        effective_deadline = deadline if deadline is not None else get_request_deadline()
+
         if settings.CALC_TOOL_CALLING_ENABLED and not legacy_mock_active:
-            if deadline is not None and time.monotonic() >= deadline:
+            if effective_deadline is not None and time.monotonic() >= effective_deadline:
                 raise TimeoutError("Chat generation deadline exceeded.")
-            tool_timeout = settings.CALC_TOOL_CALLING_TIMEOUT_SECONDS
-            if deadline is not None:
-                tool_timeout = min(
-                    tool_timeout,
-                    max(0.05, deadline - time.monotonic()),
-                )
-            dispatch_result = dispatch_tax_tools(
-                question,
-                retrieved_chunks,
-                period_str=period_str,
-                revenue_tier=effective_revenue_tier,
-                is_multi_year=is_multi_year,
-                timeout_seconds=tool_timeout,
+            tool_timeout = remaining_timeout(
+                settings.CALC_TOOL_CALLING_TIMEOUT_SECONDS, effective_deadline
             )
+            if dispatch_tax_tools is _ORIG_DISPATCH_TAX_TOOLS and effective_deadline is not None:
+                dispatch_result = dispatch_tax_tools(
+                    question,
+                    retrieved_chunks,
+                    period_str=period_str,
+                    revenue_tier=effective_revenue_tier,
+                    is_multi_year=is_multi_year,
+                    timeout_seconds=tool_timeout,
+                    deadline=effective_deadline,
+                )
+            else:
+                dispatch_result = dispatch_tax_tools(
+                    question,
+                    retrieved_chunks,
+                    period_str=period_str,
+                    revenue_tier=effective_revenue_tier,
+                    is_multi_year=is_multi_year,
+                    timeout_seconds=tool_timeout,
+                )
             record_tool_calling(
                 dispatch_result.available_tools,
                 dispatch_result.called_tools,
@@ -276,9 +290,14 @@ class GroundedGenerator:
             # Only run evaluate_formula (may call qwen3:8b) when the two calculators above yielded no result.
             formula_hint = None
             if not has_computed_tax and cap_hint is None:
-                if deadline is not None and time.monotonic() >= deadline:
+                if effective_deadline is not None and time.monotonic() >= effective_deadline:
                     raise TimeoutError("Chat generation deadline exceeded.")
-                formula_result = evaluate_formula(question, retrieved_chunks)
+                if evaluate_formula is _ORIG_EVALUATE_FORMULA and effective_deadline is not None:
+                    formula_result = evaluate_formula(
+                        question, retrieved_chunks, deadline=effective_deadline
+                    )
+                else:
+                    formula_result = evaluate_formula(question, retrieved_chunks)
                 if isinstance(formula_result, MissingFacts):
                     if not _should_bypass_missing_facts(
                         formula_result,
@@ -317,7 +336,7 @@ class GroundedGenerator:
         attempt = 0
         max_attempts = 2
         while attempt < max_attempts:
-            if deadline is not None and time.monotonic() >= deadline:
+            if effective_deadline is not None and time.monotonic() >= effective_deadline:
                 raise TimeoutError("Chat generation deadline exceeded.")
 
             prompt = build_grounded_answer_prompt(
@@ -332,7 +351,13 @@ class GroundedGenerator:
                 is_multi_period=is_multi_period,
             )
             llm_started = time.perf_counter()
-            res = llm_model.invoke(prompt)
+            res = invoke_chat_ollama(
+                llm_model,
+                prompt,
+                deadline=effective_deadline,
+                orig_client=_ORIG_LLM_MODEL,
+                orig_invoke=_ORIG_LLM_INVOKE,
+            )
             answer = _parse_model_answer(str(res.content or ""))
             record_attempt(
                 attempt + 1,

@@ -42,6 +42,13 @@ public static class BillingErrors
             "Staff cannot review their own bank account."
         );
 
+    public static AppException BankAccountNumberUnavailable() =>
+        new(
+            ErrorType.Conflict,
+            "BANK_ACCOUNT_NUMBER_UNAVAILABLE",
+            "The stored bank account number cannot be decrypted; the user must link the bank account again."
+        );
+
     public static AppException InvalidAmount() =>
         new(ErrorType.Validation, "INVALID_AMOUNT", "Amount must be positive.");
 

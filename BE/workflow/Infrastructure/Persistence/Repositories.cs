@@ -136,6 +136,43 @@ public sealed class ExpertReportRepository(WorkflowDbContext db) : IExpertReport
     public void Add(ExpertReport report) => db.ExpertReports.Add(report);
 }
 
+/// <summary>EF Core store for users' reports about wrong AI chat answers.</summary>
+public sealed class ChatAnswerReportRepository(WorkflowDbContext db) : IChatAnswerReportRepository
+{
+    public Task<bool> ExistsAsync(Guid messageId, Guid reporterUserId, CancellationToken ct) =>
+        db.ChatAnswerReports.AnyAsync(
+            x => x.MessageId == messageId && x.ReporterUserId == reporterUserId,
+            ct
+        );
+
+    public Task<ChatAnswerReport?> FindAsync(Guid id, CancellationToken ct) =>
+        db.ChatAnswerReports.SingleOrDefaultAsync(x => x.Id == id, ct);
+
+    // shortcut: 200 rows, no paging; add a cursor when the queue grows
+    public async Task<IReadOnlyList<ChatAnswerReport>> ListAsync(
+        bool open,
+        string? reason,
+        CancellationToken ct
+    )
+    {
+        var query = db.ChatAnswerReports.AsNoTracking();
+        if (reason != null)
+        {
+            query = query.Where(x => x.Reason == reason);
+        }
+        query = open
+            ? query
+                .Where(x => x.Status == ChatAnswerReportStatus.Open)
+                .OrderByDescending(x => x.CreatedAt)
+            : query
+                .Where(x => x.Status != ChatAnswerReportStatus.Open)
+                .OrderByDescending(x => x.ResolvedAt);
+        return await query.Take(200).ToListAsync(ct);
+    }
+
+    public void Add(ChatAnswerReport report) => db.ChatAnswerReports.Add(report);
+}
+
 /// <summary>EF Core store for the expert's questions to the client.</summary>
 public sealed class InfoRequestRepository(WorkflowDbContext db) : IInfoRequestRepository
 {

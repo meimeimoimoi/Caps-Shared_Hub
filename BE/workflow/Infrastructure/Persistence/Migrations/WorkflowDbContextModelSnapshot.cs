@@ -895,6 +895,90 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                     b.ToTable("ai_usage", "workspace");
                 });
 
+            modelBuilder.Entity("Caps.Workflow.Domain.Workspace.ChatAnswerReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AdminReply")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("admin_reply");
+
+                    b.Property<int?>("CitationIndex")
+                        .HasColumnType("integer")
+                        .HasColumnName("citation_index");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("message_id");
+
+                    b.Property<string>("QuotedText")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("quoted_text");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("ReasonNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("reason_note");
+
+                    b.Property<Guid>("ReporterUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reporter_user_id");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<Guid?>("ResolvedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resolved_by");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("snapshot");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("SuggestedSource")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("suggested_source");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MessageId", "ReporterUserId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_chat_answer_report_message_reporter");
+
+                    b.HasIndex("Status", "CreatedAt")
+                        .HasDatabaseName("ix_chat_answer_report_status");
+
+                    b.ToTable("chat_answer_report", "workspace");
+                });
+
             modelBuilder.Entity("Caps.Workflow.Domain.Workspace.ChatMessage", b =>
                 {
                     b.Property<Guid>("Id")

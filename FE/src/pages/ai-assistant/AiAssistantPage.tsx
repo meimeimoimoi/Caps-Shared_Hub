@@ -29,9 +29,16 @@ import {
   type TaxContextBarHandle,
 } from '@/features/ai-assistant/components/TaxContextBar'
 import { Transcript } from '@/features/ai-assistant/components/Transcript'
+import {
+  ReportAnswerDialog,
+  type AnswerReportTarget,
+} from '@/features/ai-assistant/components/ReportAnswerDialog'
+import { reportAnswer } from '@/features/ai-assistant/api/ai-assistantApi'
+import { ApiError } from '@/lib/api-client'
 import { isAiAssistantDemo } from '@/features/ai-assistant/api/dataSource'
 import { useAiAssistant } from '@/features/ai-assistant/hooks/useAiAssistant'
 import type {
+  AnswerReportInput,
   SuggestedAction,
   UpdateUserTaxProfileInput,
 } from '@/features/ai-assistant/types'
@@ -80,6 +87,13 @@ export default function AiAssistantPage() {
   const [historyPanel, setHistoryPanel] = useState(true)
   const [toast, setToast] = useState<ToastContent | null>(null)
   const dismissToast = useCallback(() => setToast(null), [])
+  const [reportTarget, setReportTarget] = useState<AnswerReportTarget | null>(
+    null
+  )
+  const [reportBusy, setReportBusy] = useState(false)
+  const [reportError, setReportError] = useState<string | null>(null)
+  // shortcut: only remembers reports made in this tab; the server's 409 covers the rest
+  const [reportedIds, setReportedIds] = useState<ReadonlySet<string>>(new Set())
 
   const navDrawer = useRef<HTMLDialogElement>(null)
   const navTrigger = useRef<HTMLButtonElement>(null)
@@ -124,6 +138,35 @@ export default function AiAssistantPage() {
   function selectConversation(id: string) {
     handleSelectConversation(id)
     setHistoryOpen(false)
+  }
+
+  function openReport(target: AnswerReportTarget) {
+    setReportError(null)
+    setReportTarget(target)
+  }
+
+  async function submitReport(input: AnswerReportInput) {
+    if (!reportTarget) return
+    const messageId = reportTarget.messageId
+    setReportBusy(true)
+    setReportError(null)
+    try {
+      await reportAnswer(messageId, input)
+      setToast(t('aiAssistant:report.sent'))
+    } catch (err) {
+      const alreadyReported =
+        err instanceof ApiError &&
+        err.code === 'WORKFLOW_CHAT_ANSWER_ALREADY_REPORTED'
+      if (!alreadyReported) {
+        setReportError(t('aiAssistant:report.failed'))
+        return
+      }
+      setToast(t('aiAssistant:report.alreadySent'))
+    } finally {
+      setReportBusy(false)
+    }
+    setReportedIds((current) => new Set(current).add(messageId))
+    setReportTarget(null)
   }
 
   async function copyAnswer(text: string) {
@@ -421,6 +464,8 @@ export default function AiAssistantPage() {
                   onTransferDraft={isAiAssistantDemo ? undefined : onTransferDraft}
                   onContactExpert={handleContactExpert}
                   onOpenTaxContext={handleOpenTaxContext}
+                  onReport={isAiAssistantDemo ? undefined : openReport}
+                  reportedIds={reportedIds}
                 />
               )}
             </div>
@@ -455,6 +500,16 @@ export default function AiAssistantPage() {
             autoFocusSearch
           />
         </Drawer>
+      )}
+
+      {reportTarget && (
+        <ReportAnswerDialog
+          target={reportTarget}
+          busy={reportBusy}
+          error={reportError}
+          onSubmit={submitReport}
+          onClose={() => setReportTarget(null)}
+        />
       )}
 
       {toast && <Toast message={toast} onDone={dismissToast} />}

@@ -107,6 +107,38 @@
       "CONFIGURE_TAX_PROFILE": "Configure tax profile"
     }
   },
+  "report": {
+    "open": "Report a wrong answer",
+    "openCitation": "Report citation [{{index}}] as wrong",
+    "reported": "You reported this answer",
+    "title": "Report a wrong answer",
+    "help": "An administrator will check the answer. Just pick a reason; if you select the wrong passage before clicking report, it is filled in for you.",
+    "reason": "Reason",
+    "reasonPlaceholder": "Choose a reason",
+    "reasonRequired": "Choose a reason.",
+    "reasons": {
+      "OUTDATED_LAW": "The document is no longer in force or was amended",
+      "CITATION_MISMATCH": "The citation does not match the answer",
+      "NO_BASIS": "No legal basis or missing citation",
+      "WRONG_FIGURE": "Wrong amount, deadline or penalty",
+      "OFF_TOPIC": "Does not answer my question",
+      "CONTRADICTION": "Contradicts an earlier answer or another source",
+      "OTHER": "Other"
+    },
+    "note": "Describe the problem",
+    "noteRequired": "Describe the problem when you choose “Other”.",
+    "citation": "Wrong citation",
+    "citationNone": "No specific citation",
+    "quoted": "Wrong passage",
+    "quotedPlaceholder": "Paste or select the wrong passage in the answer",
+    "source": "Correct source (if you know it)",
+    "sourcePlaceholder": "E.g. Article 9 of Circular 78/2021/TT-BTC or a link to the document",
+    "privacy": "The related part of the conversation is sent to administrators with the report.",
+    "submit": "Send report",
+    "sent": "Report sent. Thank you for the feedback.",
+    "alreadySent": "You already reported this answer.",
+    "failed": "Could not send the report. Please try again."
+  },
   "composer": {
     "label": "Corporate income tax question",
     "placeholder": "For example: How much depreciation on a 4-seat car is deductible?",

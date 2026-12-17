@@ -116,6 +116,10 @@ public sealed class ReviewBankAccountHandler(
         );
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return ReviewBankAccountResponse.From(account, protector.Reveal(account.AccountNumberEnc));
+        return ReviewBankAccountResponse.From(
+            account,
+            protector.TryReveal(account.AccountNumberEnc, account.Id)
+                ?? ReviewBankAccountResponse.UnavailableAccountNumber
+        );
     }
 }
