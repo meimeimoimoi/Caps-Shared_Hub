@@ -17,6 +17,49 @@ public sealed class GenerateDraftTests
     private static readonly DateOnly Jan1 = new(2026, 1, 1);
     private static readonly DateOnly Mar31 = new(2026, 3, 31);
 
+    [Theory]
+    [InlineData("CIT_ALLOCATION_V1", 68)]
+    [InlineData("CIT_LOSS_V1", 59)]
+    [InlineData("CIT_REAL_ESTATE_V1", 17)]
+    [InlineData("CIT_03_V1", 85)]
+    public async Task Input_only_forms_create_a_preview_without_ai_or_citations(
+        string code,
+        int count
+    )
+    {
+        var template = Template.Create(code, "Synthetic tax form", null, Now);
+        var schema = JsonSerializer.Serialize(
+            Enumerable
+                .Range(1, count)
+                .Select(index => new
+                {
+                    id = $"value_{index}",
+                    type = "money",
+                    required = true,
+                })
+        );
+        var version = TemplateVersion.SaveDraft(template, null, schema, Owner, Now, 2026);
+        version.Publish(null);
+        var store = new Store(version) { FailDraft = true };
+        var doc = store.AddDocument(Owner, template.Id);
+        var values = Enumerable
+            .Range(1, count - 1)
+            .ToDictionary(index => $"value_{index}", index => index);
+        store.AddSnapshot(doc, JsonSerializer.Serialize(values));
+
+        var draft = await CreateHandler(store, EnabledBillingSettings)
+            .HandleAsync(new(doc.Id, Owner, null, version.Id, null), default);
+
+        Assert.Null(store.LastRequest);
+        Assert.Empty(store.Usages);
+        Assert.Null(draft.Citations);
+        using var content = JsonDocument.Parse(draft.Content);
+        Assert.Equal(count - 1, content.RootElement.EnumerateObject().Count());
+        var issue = Assert.Single(draft.DraftIssues!);
+        Assert.Equal(DraftIssueCode.MissingRequiredSection, issue.Code);
+        Assert.Equal($"value_{count}", issue.FieldId);
+    }
+
     [Fact]
     public async Task Generates_draft_using_published_template_when_version_is_omitted()
     {
@@ -62,31 +105,48 @@ public sealed class GenerateDraftTests
         );
 
         Assert.Equal(publishedVersion.Id, result.TemplateVersionId);
-        Assert.Equal(publishedVersion.FieldSchema, store.LastRequest?.TemplateSchemaJson);
+        Assert.Null(store.LastRequest);
+        Assert.Null(result.Citations);
+        Assert.Equal("""{"revenue":1000}""", result.Content);
         Assert.Equal("AI_DRAFT", result.VersionType);
         Assert.Equal(DraftReadinessStatus.Ready, result.DraftAssessment);
         Assert.Empty(result.DraftIssues!);
-        var usage = Assert.Single(store.Usages);
-        Assert.Equal((AiUsagePaidWith.Free, AiUsageState.Captured), (usage.PaidWith, usage.State));
+        Assert.Empty(store.Usages);
         Assert.True(store.Saved);
     }
 
     [Fact]
-    public async Task Uses_explicit_template_version_schema_when_provided()
+    public async Task Uses_explicit_released_template_without_ai_even_when_ai_billing_is_enabled()
     {
-        var store = new Store(publishedTemplate: null);
-        var explicitVersionId = Guid.NewGuid();
-        store.ExplicitSchemas[explicitVersionId] = """[{"name":"profit","type":"number"}]""";
-        var doc = store.AddDocument(Owner, templateId: null);
-        store.AddSnapshot(doc, "{\"profit\":500}");
+        var template = Template.Create("CIT_EXPLICIT", "Tax form", null, Now);
+        var version = TemplateVersion.SaveDraft(
+            template,
+            null,
+            """[{"id":"profit","type":"money"}]""",
+            Owner,
+            Now,
+            2026,
+            """{"guidanceUrl":"https://example.com/guidance"}"""
+        );
+        version.Publish(null);
+        var store = new Store(version) { FailDraft = true };
+        var doc = store.AddDocument(Owner, template.Id);
+        store.AddSnapshot(doc, """{"profit":500,"extra":"private"}""");
 
-        var result = await CreateHandler(store)
-            .HandleAsync(new(doc.Id, Owner, null, explicitVersionId, null), default);
+        var result = await CreateHandler(store, EnabledBillingSettings)
+            .HandleAsync(new(doc.Id, Owner, null, version.Id, null), default);
 
-        Assert.Equal(explicitVersionId, result.TemplateVersionId);
+        Assert.Equal(version.Id, result.TemplateVersionId);
+        Assert.Equal("""{"profit":500}""", result.Content);
+        Assert.Null(store.LastRequest);
+        Assert.Empty(store.HoldCalls);
+        Assert.Empty(store.Usages);
+        Assert.Equal(DraftReadinessStatus.Ready, result.DraftAssessment);
         Assert.Equal(
-            store.ExplicitSchemas[explicitVersionId],
-            store.LastRequest?.TemplateSchemaJson
+            "https://example.com/guidance",
+            Caps.Workflow.Application.DTOs.Responses.TemplateSchemaResponse.From(
+                version
+            ).GuidanceUrl
         );
     }
 
@@ -314,10 +374,7 @@ public sealed class GenerateDraftTests
             result.DraftIssues!,
             i => i.Code == DraftIssueCode.MissingOptionalField && i.FieldId == "note"
         );
-        Assert.Contains(
-            result.DraftIssues!,
-            i => i.Code == DraftIssueCode.IncompleteCitationMetadata
-        );
+        Assert.Null(result.Citations);
 
         var detail = await new GetDocumentVersionDetail.GetDocumentVersionDetailHandler(
             store,
@@ -328,7 +385,7 @@ public sealed class GenerateDraftTests
     }
 
     [Fact]
-    public async Task Formula_fields_are_computed_before_the_ai_sees_the_snapshot()
+    public async Task Formula_fields_are_computed_locally_and_mismatches_are_reported()
     {
         var template = Template.Create("CIT_FORMULA", "CIT Declaration", null, Now);
         var publishedVersion = TemplateVersion.SaveDraft(
@@ -360,12 +417,17 @@ public sealed class GenerateDraftTests
         // The user's own "c4" is ignored: computed fields are code's job
         var snapshot = store.AddSnapshot(doc, """{"c1":"1000","c2":"300","c4":"5"}""");
 
-        await CreateHandler(store)
+        var result = await CreateHandler(store)
             .HandleAsync(new(doc.Id, Owner, snapshot.Id, null, null), default);
 
-        using var sent = JsonDocument.Parse(store.LastRequest!.SnapshotDataJson);
+        Assert.Null(store.LastRequest);
+        using var sent = JsonDocument.Parse(result.Content);
         Assert.Equal(700m, sent.RootElement.GetProperty("c4").GetDecimal());
         Assert.Equal("1000", sent.RootElement.GetProperty("c1").GetString());
+        Assert.Contains(
+            result.DraftIssues!,
+            i => i.Code == DraftIssueCode.FormulaMismatch && i.FieldId == "c4"
+        );
         Assert.Equal("""{"c1":"1000","c2":"300","c4":"5"}""", snapshot.Data);
     }
 
@@ -376,7 +438,7 @@ public sealed class GenerateDraftTests
         var publishedVersion = TemplateVersion.SaveDraft(
             template,
             null,
-            """[{"id":"c3a","label":"Lỗ được chuyển","type":"money"}]""",
+            """[{"id":"c3a","label":"Lỗ được chuyển","type":"money"},{"id":"note","fillMode":"ai_narrative","required":false,"sourceFields":["c3a"]}]""",
             Owner,
             Now,
             2026,
@@ -389,7 +451,7 @@ public sealed class GenerateDraftTests
         var store = new Store(publishedVersion)
         {
             NextResponse = new AiDraftResponse(
-                JsonSerializer.SerializeToElement(new { c3a = "5" }),
+                JsonSerializer.SerializeToElement(new { c3a = "999", note = "Nội dung kiểm tra" }),
                 "ai-hash",
                 false,
                 [],
@@ -397,12 +459,16 @@ public sealed class GenerateDraftTests
             ),
         };
         var doc = store.AddDocument(Owner, template.Id);
-        var snapshot = store.AddSnapshot(doc, """{"c3a":"5"}""");
+        var snapshot = store.AddSnapshot(doc, """{"c3a":"5","private":"fake tax id"}""");
 
         var result = await CreateHandler(store)
             .HandleAsync(new(doc.Id, Owner, snapshot.Id, null, null), default);
 
         var context = store.LastRequest!.TemplateContext!;
+        Assert.Equal("""{"c3a":"5"}""", store.LastRequest.SnapshotDataJson);
+        using var content = JsonDocument.Parse(result.Content);
+        Assert.Equal("5", content.RootElement.GetProperty("c3a").GetString());
+        Assert.False(content.RootElement.TryGetProperty("private", out _));
         Assert.Equal("Quyết toán thuế TNDN.", context.Purpose);
         Assert.Equal(["chuyển lỗ"], context.Topics);
         Assert.Equal(["80/2021/TT-BTC"], context.AnchorDocuments);
@@ -423,7 +489,7 @@ public sealed class GenerateDraftTests
         var publishedVersion = TemplateVersion.SaveDraft(
             template,
             null,
-            """[{"id":"revenue","label":"Doanh thu","required":true}]""",
+            """[{"id":"revenue","label":"Doanh thu","required":true,"fillMode":"ai_narrative"}]""",
             Owner,
             Now,
             2026
@@ -433,7 +499,7 @@ public sealed class GenerateDraftTests
         var store = new Store(publishedVersion)
         {
             NextResponse = new AiDraftResponse(
-                JsonSerializer.SerializeToElement(new { revenue = 1000 }),
+                JsonSerializer.SerializeToElement(new { revenue = "1000" }),
                 "ai-hash",
                 false,
                 [],
@@ -476,7 +542,7 @@ public sealed class GenerateDraftTests
             null,
             """
             [
-              {"id":"revenue","label":"Doanh thu","required":true},
+              {"id":"revenue","label":"Doanh thu","required":true,"fillMode":"ai_narrative"},
               {"id":"taxableIncome","label":"Thu nhập tính thuế","required":true},
               {"id":"optionalNote","label":"Ghi chú","required":false}
             ]

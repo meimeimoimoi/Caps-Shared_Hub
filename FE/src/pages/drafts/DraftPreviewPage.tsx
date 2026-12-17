@@ -86,6 +86,18 @@ function Preview({
   const openCitation = (id: string) =>
     setCitation(draft.citations.find((value) => value.id === id) ?? null)
   const assessed = draft.assessment.status === 'COMPLETED'
+  const draftFields = template.draftFields ?? template.fields
+  const isFormOnly = template.draftFields &&
+    !draftFields.some((field) => field.fillMode === 'ai_narrative')
+  const generatedFields = new Set(draftFields
+    .filter((field) => field.fillMode && field.fillMode !== 'user_input')
+    .map((field) => field.id))
+  const layoutInput = {
+    ...Object.fromEntries(Object.entries(snapshot.input).filter(([id]) => !generatedFields.has(id))),
+    ...Object.fromEntries(draft.sections
+      .filter((section) => generatedFields.has(section.title))
+      .map((section) => [section.title, section.content])),
+  }
   return (
     <>
       <DraftHeading
@@ -99,6 +111,16 @@ function Preview({
         step={4}
       >
         <ReadinessBadge assessment={draft.assessment} />
+        {template.guidanceUrl && (
+          <a
+            href={template.guidanceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-accent-text text-sm font-medium underline"
+          >
+            {t('viewTemplateGuidance')}
+          </a>
+        )}
       </DraftHeading>
       {staleInput && (
         <p
@@ -143,8 +165,8 @@ function Preview({
           {template.hasFile && view === 'layout' ? (
             // The confirmed input this draft was made from, in the form's own layout
             <TemplateLayout
-              template={template}
-              input={snapshot.input}
+              template={{ ...template, fields: draftFields }}
+              input={layoutInput}
               scroll
               embedded
             />
@@ -158,7 +180,7 @@ function Preview({
               >
                 <DocumentPreview
                   draft={draft}
-                  fields={template.fields}
+                  fields={draftFields}
                   onCitation={openCitation}
                 />
               </div>
@@ -211,7 +233,9 @@ function Preview({
                     </HelpTip>
                   </div>
                 </div>
-                <h3 className="mt-4 text-sm font-semibold">{t('sources')}</h3>
+                {(!isFormOnly || draft.citations.length > 0) && (
+                  <h3 className="mt-4 text-sm font-semibold">{t('sources')}</h3>
+                )}
                 {draft.citations.length ? (
                   <ol className="mt-2 space-y-2">
                     {draft.citations.map((source, index) => (
@@ -232,11 +256,11 @@ function Preview({
                       </li>
                     ))}
                   </ol>
-                ) : (
+                ) : !isFormOnly ? (
                   <p className="text-danger mt-2 text-sm">
                     {t('noGroundedSourceReferencesAreAvailable')}
                   </p>
-                )}
+                ) : null}
               </div>
             </details>
             <div className="mt-5 space-y-3">

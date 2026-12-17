@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ChevronDown,
   ChevronUp,
@@ -57,9 +57,13 @@ import {
 } from '../../features/knowledgeAdmin-templates/hooks/useTemplates'
 import { sampleFills } from '../../features/knowledgeAdmin-templates/utils/sampleFills'
 import {
+  docxSuggestions,
+  SAMPLE_VALUE,
+  templateFieldId as toFieldId,
+} from '../../features/knowledgeAdmin-templates/utils/docxSuggestions'
+import {
   templateIssues,
   toCondition,
-  toFieldId,
   type TemplateIssue,
   type Trigger,
 } from '../../features/knowledgeAdmin-templates/utils/validation'
@@ -215,6 +219,12 @@ export default function KnowledgeTemplateNewPage() {
   const nav = useKnowledgeNav()
   const navigate = useNavigate()
   const create = useCreateTemplate()
+  const { state } = useLocation() as {
+    state: { crawledSource?: { page: string; files: { name: string; url?: string }[] } } | null
+  }
+  const crawledSource = state?.crawledSource
+  const [loadingCrawledFile, setLoadingCrawledFile] = useState(false)
+  const [crawledFileError, setCrawledFileError] = useState<{ name: string; url: string } | null>(null)
   const [start, setStart] = useState<Start>('blank')
   const [file, setFile] = useState<File | null>(null)
   // A .json upload is saved as written by its own panel; a .docx upload feeds the editor below
@@ -252,6 +262,8 @@ export default function KnowledgeTemplateNewPage() {
     setDescription(existing.description)
   }
   const [anchorDocs, setAnchorDocs] = useState('')
+  const [guidanceUrl, setGuidanceUrl] = useState('')
+  const [suggestions, setSuggestions] = useState<ReturnType<typeof docxSuggestions>>(new Map())
   const [triggers, setTriggers] = useState<Trigger[]>([])
   const [fields, setFields] = useState<Draft[]>([emptyField(1)])
   const [open, setOpen] = useState<number | null>(null)
@@ -275,6 +287,7 @@ export default function KnowledgeTemplateNewPage() {
       ...(purpose.trim() ? { purpose: purpose.trim() } : {}),
       topics: lines(topics),
       anchorDocuments: lines(anchorDocs),
+      guidanceUrl: guidanceUrl.trim() || undefined,
       expertReviewTriggers: triggers.map((t) => ({
         when: toCondition(t, fieldIds),
         message: t.message.trim(),
@@ -286,6 +299,7 @@ export default function KnowledgeTemplateNewPage() {
         hint,
         anchor: chosen,
         formula,
+        sourceFields,
         options,
         min,
         max,
@@ -304,6 +318,7 @@ export default function KnowledgeTemplateNewPage() {
           ...(f.fillMode === 'computed'
             ? { formula: formula?.trim() ?? '' }
             : {}),
+          ...(f.fillMode === 'ai_narrative' ? { sourceFields: sourceFields ?? [] } : {}),
           ...(f.type === 'select'
             ? { options: (options ?? []).map((o) => o.trim()).filter(Boolean) }
             : {}),
@@ -425,6 +440,7 @@ export default function KnowledgeTemplateNewPage() {
       ? ` Đã bỏ vị trí của ${dropped} trường theo file trước; trường trùng tên tự tìm lại chỗ trong file này.`
       : ''
     setBlanks([])
+    setSuggestions(new Map())
     setFields((list) => list.map(({ anchor: _anchor, ...x }) => x))
     setView('file')
     // Keep the imported positions so fields can be reviewed directly on the document.
@@ -434,8 +450,12 @@ export default function KnowledgeTemplateNewPage() {
     renderDocx(f)
       .then((root) => {
         const blocks = docxBlocks(root)
-        if (run === scanRun.current) setIntro(formIntro(blocks))
-        return fieldsFromDocx(blocks)
+        const found = fieldsFromDocx(blocks)
+        if (run === scanRun.current) {
+          setIntro(formIntro(blocks))
+          setSuggestions(docxSuggestions(blocks, found))
+        }
+        return found
       })
       .then((found) => {
         if (run !== scanRun.current) return
@@ -505,6 +525,7 @@ export default function KnowledgeTemplateNewPage() {
     scanRun.current++
     setFile(null)
     setBlanks([])
+    setSuggestions(new Map())
     setScan(null)
     setIntro(null)
   }
@@ -537,6 +558,24 @@ export default function KnowledgeTemplateNewPage() {
     }
     setJsonFile(null)
     pick(f)
+  }
+
+  const openCrawledWord = async (source: { name: string; url: string }) => {
+    setLoadingCrawledFile(true)
+    setCrawledFileError(null)
+    try {
+      const response = await fetch(source.url, { credentials: 'omit', referrerPolicy: 'no-referrer' })
+      const maxBytes = 10 * 1024 * 1024
+      if (!response.ok || Number(response.headers.get('Content-Length')) > maxBytes) throw new Error()
+      const blob = await response.blob()
+      const [first, second, third, fourth] = new Uint8Array(await blob.slice(0, 4).arrayBuffer())
+      if (blob.size > maxBytes || first !== 0x50 || second !== 0x4b || third !== 3 || fourth !== 4) throw new Error()
+      pickUpload(new File([blob], source.name, { type: blob.type }))
+    } catch {
+      setCrawledFileError(source)
+    } finally {
+      setLoadingCrawledFile(false)
+    }
   }
 
   // One sentence from what the page already knows; the admin edits it from there
@@ -817,6 +856,94 @@ export default function KnowledgeTemplateNewPage() {
                 </p>
               )}
             </section>
+            {crawledSource && (
+              <section className="paper space-y-3 p-5 md:p-6" aria-labelledby="crawled-word">
+                <h2 id="crawled-word" className="text-h2">Tài liệu từ nguồn thu thập</h2>
+                <a href={crawledSource.page} target="_blank" rel="noopener noreferrer" className="text-accent-text underline">
+                  Mở trang nguồn
+                </a>
+                <ul className="space-y-2">
+                  {crawledSource.files.map(({ name, url }) => (
+                    <li key={`${name}:${url ?? ''}`}>
+                      {url ? (
+                        <button
+                          type="button"
+                          disabled={loadingCrawledFile}
+                          className="btn btn-secondary"
+                          onClick={() => void openCrawledWord({ name, url })}
+                        >
+                          {name}
+                        </button>
+                      ) : name}
+                    </li>
+                  ))}
+                </ul>
+                {crawledFileError && (
+                  <p role="alert" className="text-sm">
+                    Không mở được tệp trong Shared Hub.{' '}
+                    <a href={crawledFileError.url} target="_blank" rel="noopener noreferrer" className="text-accent-text underline">
+                      Tải {crawledFileError.name} từ nguồn
+                    </a>
+                    {' '}rồi chọn tệp đã tải.
+                  </p>
+                )}
+                <button type="button" className="btn btn-secondary" onClick={() => picker.current?.click()}>
+                  Chọn tệp Word đã tải
+                </button>
+                {crawledSource.files.length === 0 && (
+                  <p className="text-sm">Tải bản Word từ trang nguồn nếu có. Nếu chỉ có PDF hoặc chữ trích xuất, cần đối chiếu vị trí các ô trước khi phát hành.</p>
+                )}
+              </section>
+            )}
+            {showEditor && suggestions.size > 0 && (
+              <section className="paper space-y-4 p-5 md:p-6" aria-labelledby="fill-suggestions">
+                <h2 id="fill-suggestions" className="text-h2">Gợi ý cách điền</h2>
+                <table className="w-full text-left text-sm">
+                  <thead><tr><th scope="col">Trường</th><th scope="col">Gợi ý</th><th scope="col">Thao tác</th></tr></thead>
+                  <tbody>
+                    {fields.flatMap((field) => {
+                      const suggestion = suggestions.get(field.label)
+                      if (!suggestion) return []
+                      const sample = new Intl.NumberFormat('vi-VN').format
+                      return [(
+                        <tr key={field.key} className="border-border-subtle border-t">
+                          <th scope="row" className="py-3 pr-4 font-medium">{field.label}</th>
+                          <td className="py-3 pr-4">
+                            {suggestion.kind === 'formula' ? (
+                              <>
+                                <span>{suggestion.printed} = {sample(suggestion.sample)} đồng</span>
+                                <ul>
+                                  {suggestion.sourceLabels.map((label, index) => (
+                                    <li key={index}>{label} = {sample(SAMPLE_VALUE)} đồng</li>
+                                  ))}
+                                </ul>
+                              </>
+                            ) : suggestion.kind === 'narrative' ? 'Có thể để AI viết' : 'Cần kiểm tra'}
+                          </td>
+                          <td className="py-3">
+                            {suggestion.kind === 'formula' ? (
+                              <button
+                                type="button" className="btn btn-secondary"
+                                onClick={() => update(field.key, { fillMode: 'computed', formula: suggestion.formula, type: 'money' })}
+                              >
+                                Dùng công thức
+                              </button>
+                            ) : suggestion.kind === 'narrative' && (
+                              <PageSelect
+                                label={`Cách điền ${field.label}`}
+                                value={field.fillMode ?? 'user_input'}
+                                onChange={(value) => update(field.key, { fillMode: value as SchemaField['fillMode'] })}
+                                options={toOptions(FILL_MODE)}
+                              />
+                            )}
+                          </td>
+                        </tr>
+                      )]
+                    })}
+                  </tbody>
+                </table>
+              </section>
+            )}
             {showEditor && (
               <section
                 className="paper scroll-mt-6 space-y-4 p-5 md:p-6"
@@ -1232,6 +1359,30 @@ export default function KnowledgeTemplateNewPage() {
                                       ]}
                                     />
                                   </Field>
+                                  {f.fillMode === 'ai_narrative' && (
+                                    <fieldset className="space-y-2">
+                                      <legend className="font-semibold">Trường được phép gửi cho AI</legend>
+                                      {fields.filter((source) => source.label.trim() && (
+                                        !source.fillMode || source.fillMode === 'user_input' || source.fillMode === 'computed'
+                                      )).map((source) => {
+                                        const id = toFieldId(source.label)
+                                        return (
+                                          <label key={source.key} className="flex items-center gap-2 text-sm">
+                                            <input
+                                              type="checkbox"
+                                              checked={f.sourceFields?.includes(id) ?? false}
+                                              onChange={(e) => update(f.key, {
+                                                sourceFields: e.target.checked
+                                                  ? [...(f.sourceFields ?? []), id]
+                                                  : f.sourceFields?.filter((sourceId) => sourceId !== id),
+                                              })}
+                                            />
+                                            {source.label}
+                                          </label>
+                                        )
+                                      })}
+                                    </fieldset>
+                                  )}
                                   {f.fillMode === 'computed' && (
                                     <Field
                                       label="Công thức"
@@ -1479,6 +1630,15 @@ export default function KnowledgeTemplateNewPage() {
                       value={anchorDocs}
                       onChange={(e) => setAnchorDocs(e.target.value)}
                       className={areaCls}
+                    />
+                  </Field>
+                  <Field label="Tài liệu hướng dẫn đã duyệt">
+                    <input
+                      type="url"
+                      maxLength={2048}
+                      value={guidanceUrl}
+                      onChange={(e) => setGuidanceUrl(e.target.value)}
+                      className={inputCls}
                     />
                   </Field>
                   <div className="md:col-span-2">
