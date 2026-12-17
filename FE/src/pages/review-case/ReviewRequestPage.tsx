@@ -89,6 +89,14 @@ const initialsOf = (name: string) =>
 
 // The current tax year (00 section 3a); the client can pick another period before uploading
 const TAX_YEAR = new Date().getFullYear()
+
+const documentExtensions = new Map([
+  ['application/pdf', '.pdf'],
+  ['image/jpeg', '.jpg'],
+  ['image/png', '.png'],
+  ['image/webp', '.webp'],
+  ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.docx'],
+])
 // "2026-01-01" -> "01/01/2026"; a tax period is a calendar day, so no time zone is involved
 const dayOf = (date: string) => date.split('-').reverse().join('/')
 // A period from 1 Jan to 31 Dec of one year reads as that year
@@ -506,8 +514,7 @@ export default function ReviewRequestPage() {
                                       onClick={() =>
                                         setPreviewing({
                                           key: d.id,
-                                          // A title may already end in a dot ("03.")
-                                          name: `${d.name.replace(/\.+$/, '')}.docx`,
+                                          name: d.name.replace(/\.(pdf|jpe?g|png|webp|docx)$/i, '').replace(/\.+$/, '') || d.name,
                                           // A handed-off or chosen version is shown as is; otherwise the newest one
                                           load: async () => {
                                             const version =
@@ -548,9 +555,10 @@ export default function ReviewRequestPage() {
                             // The client's own document: downloadable, so the expert's view-only guard stays off
                             onDownload={(file) =>
                               void file.load().then((blob) => {
+                                const extension = documentExtensions.get(blob.type) ?? ''
                                 const link = document.createElement('a')
                                 link.href = URL.createObjectURL(blob)
-                                link.download = file.name
+                                link.download = file.name + extension
                                 link.click()
                                 URL.revokeObjectURL(link.href)
                               })
