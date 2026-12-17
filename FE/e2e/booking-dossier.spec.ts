@@ -43,7 +43,7 @@ test('a client sends the documents the published checklist asks for', async ({
     company: null,
     location: null,
     yearsExperience: 5,
-    fields: [],
+    fields: ['CIT'],
     bio: null,
     highlights: null,
     ratingAvg: 0,
@@ -56,6 +56,12 @@ test('a client sends the documents the published checklist asks for', async ({
         slaHours: 24,
         approvedAt: null,
         rank: 1,
+        // Prices are per document type
+        types: ['03/TNDN', 'GIAI_TRINH', 'KHAC'].map((documentType) => ({
+          documentType,
+          fee: 500000,
+          accepting: true,
+        })),
       },
     ],
     freeSlots: 2,
@@ -105,9 +111,9 @@ test('a client sends the documents the published checklist asks for', async ({
     ]),
   ])
   await answer('**/api/v1/templates?includeSuspended=true', [
-    { id: 't1', code: '03/TNDN', name: 'Tờ khai 03/TNDN' },
-    { id: 't2', code: 'GIAI_TRINH', name: 'Công văn giải trình' },
-    { id: 't3', code: 'KHAC', name: 'Mẫu chưa có danh mục' },
+    { id: 't1', code: '03/TNDN', name: 'Tờ khai 03/TNDN', expertFields: ['CIT'] },
+    { id: 't2', code: 'GIAI_TRINH', name: 'Công văn giải trình', expertFields: ['CIT'] },
+    { id: 't3', code: 'KHAC', name: 'Mẫu chưa có danh mục', expertFields: ['CIT'] },
   ])
   const uploads: string[] = []
   await page.route('**/api/v1/documents/upload', (route) => {
