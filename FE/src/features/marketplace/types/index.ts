@@ -1,6 +1,17 @@
 /** Approved offer of one Expert–Service pair. */
+/** The expert's choice for one document type; no entry means taken at the service price. */
+export type TypeOffer = {
+  documentType: string
+  /** Null means the service price */
+  fee: number | null
+  accepting: boolean
+}
+
 export type ServiceOffer = {
   price: number
+  /** Highest price over the types the expert takes, set by the list while no type is chosen. */
+  maxPrice?: number
+  types?: TypeOffer[]
   /** Delivery SLA in calendar hours from START; not sent now that every case is due one working day after acceptance. */
   slaHours?: number | null
   /** When Gate 2 + Final Approval made this service bookable. */
@@ -78,6 +89,7 @@ export interface MarketplaceExpertDto {
     approvedAt: string | null
     /** 1-based place in this service's recommended order. */
     rank: number
+    types?: TypeOffer[] | null
   }[]
   /** Cases the expert can still accept now; 0 means full (listed, not bookable). */
   freeSlots: number

@@ -26,6 +26,9 @@ public sealed class Document
     public ICollection<DocumentVersion> Versions { get; set; } = [];
 
     public const string ExternalFile = "EXTERNAL_FILE";
+
+    /// <summary>A file sent along with a booking; it is not a document to review, so lists leave it out.</summary>
+    public const string SupportingFile = "SUPPORTING_FILE";
     public const string Draft = "DRAFT";
     public const string InReview = "IN_REVIEW";
     public const string Verified = "VERIFIED";
@@ -41,7 +44,8 @@ public sealed class Document
         DateOnly periodEnd,
         string? fileName,
         byte[] content,
-        DateTimeOffset now
+        DateTimeOffset now,
+        bool supporting = false
     )
     {
         if (periodEnd < periodStart)
@@ -49,12 +53,12 @@ public sealed class Document
             throw Exceptions.WorkflowErrors.DocumentInvalidPeriod();
         }
         // ponytail: reuses the attachment checks and error codes (ATTACHMENT_*); give document their own if the FE needs to tell them apart
-        var contentType = ReviewAttachment.DetectType(content);
+        var contentType = ReviewAttachment.DetectType(content, allowExcel: supporting);
         var name = ReviewAttachment.NameOf(fileName);
         var document = new Document
         {
             OwnerUserId = ownerUserId,
-            Source = ExternalFile,
+            Source = supporting ? SupportingFile : ExternalFile,
             Title = title,
             PeriodStart = periodStart,
             PeriodEnd = periodEnd,
@@ -102,6 +106,13 @@ public sealed class Document
             paidCaseOpen ? InReview
             : verifiedVersionId is not null || verifiedIsLatest ? Verified
             : Draft;
+        UpdatedAt = now;
+    }
+
+    /// <summary>A supporting file sent with a booking is kept as it is, so it can no longer be deleted.</summary>
+    public void LockForBooking(DateTimeOffset now)
+    {
+        Status = InReview;
         UpdatedAt = now;
     }
 

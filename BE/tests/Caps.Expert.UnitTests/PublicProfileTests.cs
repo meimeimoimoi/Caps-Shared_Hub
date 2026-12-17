@@ -1,3 +1,4 @@
+using Caps.Common.Domain;
 using Caps.Expert.Domain.Profiles;
 
 namespace Caps.Expert.UnitTests;
@@ -31,7 +32,7 @@ public sealed class PublicProfileTests
             "  Senior tax adviser ",
             "HCMC",
             "  Ten years of CIT returns  ",
-            [" CIT ", "VAT", "CIT", " "],
+            [" CORPORATE_INCOME_TAX ", "AUDIT", "CORPORATE_INCOME_TAX", " "],
             "Audit\nTraining",
             Now.AddDays(1)
         );
@@ -40,8 +41,20 @@ public sealed class PublicProfileTests
             ("Senior tax adviser", "HCMC", "Ten years of CIT returns", "Audit\nTraining"),
             (profile.Title, profile.Location, profile.Bio, profile.Highlights)
         );
-        Assert.Equal(["CIT", "VAT"], profile.Fields);
+        Assert.Equal(["CORPORATE_INCOME_TAX", "AUDIT"], profile.Fields);
         Assert.Equal(7, profile.YearsExperience);
         Assert.Equal(Now.AddDays(1), profile.UpdatedAt);
+    }
+
+    [Fact]
+    public void An_unknown_field_is_refused()
+    {
+        var profile = ExpertProfile.Create(Guid.NewGuid(), "expert", Now);
+
+        var e = Assert.Throws<AppException>(() =>
+            profile.UpdatePublicProfile(null, null, null, ["VAT"], null, Now)
+        );
+
+        Assert.Equal("INVALID_FIELD", e.Code);
     }
 }

@@ -35,6 +35,7 @@ public static class DocumentRequests
         [Required, MaxLength(200)] string Title,
         [Required] DateOnly PeriodStart,
         [Required] DateOnly PeriodEnd,
-        IFormFile? File
+        IFormFile? File,
+        bool Supporting = false
     );
 }

@@ -52,7 +52,7 @@
   "filters": {
     "label": "Filter experts",
     "search": "Search by name or topic",
-    "searchPlaceholder": "e.g. interest expense",
+    "searchPlaceholder": "e.g. corporate income tax",
     "openOnly": "Only experts taking requests",
     "sla": "Delivery time",
     "slaAny": "Any delivery time",
@@ -70,16 +70,20 @@
     "yearsMin": "{{years}}+ years",
     "slaMax": "Up to {{duration}}",
     "rankingHelpLabel": "How “Recommended” is ordered",
-    "rankingHelp": "Experts taking work come first. Within them, established experts are ordered by fewest violation points in 90 days, then by adjusted rating = (5 × 3 + average × reviews) ÷ (5 + reviews), as if everyone started with five 3-star reviews, so one 5-star review (3.33) cannot outrank forty 4.9-star reviews (4.69). Before you search or filter, places 3, 6 and 9 of every 10 (1–3 places, by share) go to new experts (approved within 90 days, fewer than 5 reviews), rotating daily at 7 a.m. Vietnam time. The “New” label always sits next to the real rating and review count. No paid placement."
+    "rankingHelp": "Experts taking work come first, then fewer violations and better ratings (few reviews count more cautiously). When you search or filter, experts who did good work for you come first. Before you search or filter, a few places go to new experts. No paid placement.",
+    "type": "Document type",
+    "typeAny": "Any document type"
   },
   "results": {
     "count_one": "{{count}} expert offers this service",
     "count_other": "{{count}} experts offer this service",
     "filtered_one": "{{count}} of {{total}} experts match your filters",
-    "filtered_other": "{{count}} of {{total}} experts match your filters"
+    "filtered_other": "{{count}} of {{total}} experts match your filters",
+    "forTemplate": "Showing only experts who review the {{name}} template of your draft."
   },
   "row": {
     "fee": "Fee",
+    "feeUpTo": "up to {{price}}",
     "delivery": "Delivery",
     "rating": "{{rating}} out of 5",
     "reviews_one": "{{count}} review",
@@ -95,7 +99,9 @@
     "status": "Availability",
     "topics": "Topics handled",
     "noReviews": "No reviews yet",
-    "new": "New, profile approved"
+    "new": "New, profile approved",
+    "bookedBefore_one": "Worked with you once",
+    "bookedBefore_other": "Worked with you {{count}} times"
   },
   "sla": {
     "hours_one": "{{count}} hour",

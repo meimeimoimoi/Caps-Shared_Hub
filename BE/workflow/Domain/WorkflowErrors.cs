@@ -5,6 +5,23 @@ namespace Caps.Workflow.Domain;
 /// <summary>Business error codes of the workflow service; the FE relies on these codes.</summary>
 public static class WorkflowErrors
 {
+    public static AppException DossierInvalid(string reason) =>
+        new(
+            ErrorType.Validation,
+            "DOSSIER_INVALID",
+            $"Supporting documents are invalid: {reason}."
+        );
+
+    public static AppException DocumentTypeNotTaken() =>
+        new(
+            ErrorType.Conflict,
+            "DOCUMENT_TYPE_NOT_TAKEN",
+            "This expert does not take this document type now."
+        );
+
+    public static AppException ChecklistChanged() =>
+        new(ErrorType.Conflict, "CHECKLIST_CHANGED", "The checklist has a newer version.");
+
     public static AppException ReviewCaseNotFound() =>
         new(ErrorType.NotFound, "REVIEW_CASE_NOT_FOUND", "Review case not found.");
 
@@ -68,6 +85,20 @@ public static class WorkflowErrors
             ErrorType.Conflict,
             "INFO_REQUEST_LIMIT",
             $"The expert may ask for more information at most {max} times per case."
+        );
+
+    public static AppException ExpertFieldMissing() =>
+        new(
+            ErrorType.Conflict,
+            "EXPERT_FIELD_MISSING",
+            "This expert does not cover the fields this document type needs."
+        );
+
+    public static AppException DocumentTypeNotOpen() =>
+        new(
+            ErrorType.Conflict,
+            "DOCUMENT_TYPE_NOT_OPEN",
+            "This document type is not open for review yet."
         );
 
     public static AppException AttestationRequired() =>
@@ -290,6 +321,16 @@ public static class WorkflowErrors
             "TEMPLATE_TAX_YEAR_INVALID",
             "The template version needs the tax year its form applies to (2000-2100)."
         );
+
+    public static AppException ChecklistNotFound() =>
+        new(ErrorType.NotFound, "CHECKLIST_NOT_FOUND", "Checklist not found.");
+
+    /// <summary>The checklist's type, tax year or rows break a rule.</summary>
+    public static AppException ChecklistInvalid(string reason) =>
+        new(ErrorType.Validation, "CHECKLIST_INVALID", $"Checklist is invalid: {reason}.");
+
+    public static AppException ChecklistNoDraft() =>
+        new(ErrorType.Conflict, "CHECKLIST_NO_DRAFT", "This checklist version is not a draft.");
 
     public static AppException FieldSchemaInvalid() =>
         new(

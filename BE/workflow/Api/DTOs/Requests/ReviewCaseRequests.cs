@@ -12,7 +12,10 @@ public sealed record RequestReviewRequest(
     string? ProblemDescription,
     string? ExpectedOutcome,
     long? ExpectedFee = null,
-    string? ContractVersion = null
+    string? ContractVersion = null,
+    string? DocumentType = null,
+    Guid? ChecklistId = null,
+    BookingAnswer[]? Answers = null
 )
 {
     public RequestReviewCommand ToCommand(Guid userId, string? email) =>
@@ -26,7 +29,10 @@ public sealed record RequestReviewRequest(
             ProblemDescription,
             ExpectedOutcome,
             ContractVersion,
-            ExpectedFee
+            ExpectedFee,
+            DocumentType,
+            ChecklistId,
+            Answers
         );
 }
 

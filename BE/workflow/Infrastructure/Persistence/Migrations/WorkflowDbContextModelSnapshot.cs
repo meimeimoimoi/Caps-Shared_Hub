@@ -307,6 +307,10 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("document_id");
 
+                    b.Property<string>("Dossier")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("dossier");
+
                     b.Property<string>("ExpectedOutcome")
                         .HasColumnType("text")
                         .HasColumnName("expected_outcome");
@@ -509,6 +513,68 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_case_offer", "fee > 0 AND platform_fee_pct BETWEEN 0 AND 99 AND turnaround_hours BETWEEN 1 AND 720 AND late_penalty_hours >= 0 AND late_penalty_pct BETWEEN 0 AND 100 AND late_cancel_hours BETWEEN late_penalty_hours AND 720 AND no_response_days BETWEEN 1 AND 30 AND no_response_refund_pct >= 0 AND no_response_expert_pct >= 0 AND no_response_refund_pct + no_response_expert_pct <= 100 AND no_delivery_refund_pct BETWEEN 0 AND 100");
                         });
+                });
+
+            modelBuilder.Entity("Caps.Workflow.Domain.Review.ReviewChecklist", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("DocumentType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("document_type");
+
+                    b.Property<string>("Items")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("items");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<Guid?>("PublishedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("TaxYear")
+                        .HasColumnType("integer")
+                        .HasColumnName("tax_year");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("VersionNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("version_no");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentType", "TaxYear")
+                        .IsUnique()
+                        .HasDatabaseName("ux_review_checklist_published")
+                        .HasFilter("status = 'PUBLISHED'");
+
+                    b.HasIndex("DocumentType", "TaxYear", "VersionNo")
+                        .IsUnique()
+                        .HasDatabaseName("ux_review_checklist_version");
+
+                    b.ToTable("review_checklist", "review");
                 });
 
             modelBuilder.Entity("Caps.Workflow.Domain.Review.ReviewDispute", b =>
@@ -1258,6 +1324,13 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("text")
                         .HasColumnName("description");
+
+                    b.PrimitiveCollection<string[]>("ExpertFields")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("expert_fields")
+                        .HasDefaultValueSql("'{}'::text[]");
 
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()

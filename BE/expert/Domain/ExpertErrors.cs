@@ -275,6 +275,13 @@ public static class ExpertErrors
     public static AppException ServiceNotFound() =>
         new(ErrorType.NotFound, "SERVICE_NOT_FOUND", "Service not found or not offered.");
 
+    public static AppException DocumentTypeInvalid() =>
+        new(
+            ErrorType.Validation,
+            "DOCUMENT_TYPE_INVALID",
+            "Document type code is required, at most 64 characters."
+        );
+
     public static AppException PlatformFeeInvalid(int max) =>
         new(
             ErrorType.Validation,

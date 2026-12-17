@@ -14,6 +14,8 @@ public sealed class ReviewAttachment
     public const string Docx =
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
+    public const string Xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
     private static readonly byte[] ZipMagic = [0x50, 0x4B, 0x03, 0x04];
 
     private ReviewAttachment() { }
@@ -47,7 +49,7 @@ public sealed class ReviewAttachment
         {
             ReviewCaseId = reviewCaseId,
             UploadedBy = uploadedBy,
-            ContentType = DetectType(content),
+            ContentType = DetectType(content, allowExcel: true),
             FileName = NameOf(fileName),
             SizeBytes = content.Length,
             UploadedAt = now,
@@ -56,8 +58,8 @@ public sealed class ReviewAttachment
         return attachment;
     }
 
-    /// <summary>PDF, JPEG, PNG, WebP or Word (.docx), told apart by the bytes; the name and the browser's type are not trusted.</summary>
-    internal static string DetectType(byte[] content)
+    /// <summary>PDF, JPEG, PNG, WebP, Word (.docx) or, when allowed, Excel (.xlsx), told apart by the bytes; the name and the browser's type are not trusted.</summary>
+    internal static string DetectType(byte[] content, bool allowExcel = false)
     {
         if (content.Length == 0)
         {
@@ -68,7 +70,12 @@ public sealed class ReviewAttachment
             throw WorkflowErrors.AttachmentTooLarge(MaxBytes);
         }
         return FileSignature.Detect(content)
-            ?? (IsDocx(content) ? Docx : throw WorkflowErrors.AttachmentTypeInvalid());
+            ?? OfficeType(content) switch
+            {
+                Docx => Docx,
+                Xlsx when allowExcel => Xlsx,
+                _ => throw WorkflowErrors.AttachmentTypeInvalid(),
+            };
     }
 
     // Some browsers send a full path; keep only the name, trimmed and bounded
@@ -82,21 +89,29 @@ public sealed class ReviewAttachment
         return name;
     }
 
-    // A .docx is a zip holding word/document.xml; any other zip, or a broken one, is rejected
-    private static bool IsDocx(byte[] content)
+    // Word and Excel files are zips told apart by their main part; macros, another zip or a broken one give null
+    private static string? OfficeType(byte[] content)
     {
         if (!content.AsSpan().StartsWith(ZipMagic))
         {
-            return false;
+            return null;
         }
         try
         {
             using var zip = new ZipArchive(new MemoryStream(content, writable: false));
-            return zip.GetEntry("word/document.xml") is not null;
+            if (zip.GetEntry("word/document.xml") is not null)
+            {
+                return Docx;
+            }
+            return
+                zip.GetEntry("xl/workbook.xml") is not null
+                && zip.GetEntry("xl/vbaProject.bin") is null
+                ? Xlsx
+                : null;
         }
         catch (InvalidDataException)
         {
-            return false;
+            return null;
         }
     }
 }

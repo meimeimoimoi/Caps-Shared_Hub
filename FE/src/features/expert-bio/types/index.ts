@@ -1,4 +1,4 @@
-import type { Availability } from '@/features/marketplace/types'
+import type { Availability, TypeOffer } from '@/features/marketplace/types'
 
 export interface ExpertBioInput {
   headline: string
@@ -22,6 +22,7 @@ export interface ExpertBio extends ExpertBioInput {
     slaHours?: number | null
     /** When Gate 2 + Final Approval made this service bookable. */
     approvedAt?: string | null
+    types?: TypeOffer[]
   }[]
   /** Marketplace standing; absent while the expert is not listed. */
   listing?: {

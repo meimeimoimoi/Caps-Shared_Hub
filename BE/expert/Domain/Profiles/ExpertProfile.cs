@@ -148,7 +148,8 @@ public sealed class ExpertProfile
         Title = Clean(title);
         Location = Clean(location);
         Bio = Clean(bio);
-        Fields = [.. fields.Select(f => f.Trim()).Where(f => f.Length > 0).Distinct()];
+        // Workflow matches templates on these codes, so an unknown one is refused, not stored
+        Fields = ApplicationRules.NormalizeFields(fields.Where(f => !string.IsNullOrWhiteSpace(f)));
         Highlights = Clean(highlights);
         UpdatedAt = now;
     }

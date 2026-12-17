@@ -39,4 +39,29 @@ public interface IServiceOfferingRepository
     void Add(ServiceOffering offering);
 
     void AddChange(ServiceOfferingChange change);
+
+    /// <summary>The expert's choice for one document type of the service, tracked for changes.</summary>
+    Task<DocumentTypeOffer?> FindTypeAsync(
+        Guid profileId,
+        string serviceCode,
+        string documentType,
+        CancellationToken ct
+    );
+
+    /// <summary>Document type choices of these experts, untracked.</summary>
+    Task<IReadOnlyList<DocumentTypeOffer>> ListTypesAsync(
+        IReadOnlyCollection<Guid> profileIds,
+        CancellationToken ct
+    );
+
+    void AddType(DocumentTypeOffer type);
+
+    /// <summary>Saved document type choices of the expert's offering for the service, most recent first.</summary>
+    Task<IReadOnlyList<DocumentTypeOfferChange>> ListTypeChangesAsync(
+        Guid profileId,
+        string serviceCode,
+        CancellationToken ct
+    );
+
+    void AddTypeChange(DocumentTypeOfferChange change);
 }

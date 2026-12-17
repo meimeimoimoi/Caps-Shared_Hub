@@ -218,7 +218,7 @@ export function CasePanel({
               </Body>
             )}
             {expired && (
-              <div className="border-border-subtle bg-sunken/50 flex flex-col items-center justify-center rounded-lg border px-4 py-4 text-center">
+              <div className="border-border-subtle flex flex-col items-center justify-center px-4 py-4 text-center max-sm:border-t sm:border-l">
                 <p className="text-fg-muted text-sm font-medium">
                   {t('panel.AWAITING_PAYMENT.timer')}
                 </p>
@@ -314,7 +314,7 @@ export function CasePanel({
               )
             }
           >
-            <div className="border-border-subtle flex h-full flex-col justify-center rounded-lg border p-5">
+            <div className="flex h-full flex-col justify-center">
               <div className="flex items-center gap-2">
                 <span className="text-fg text-sm">
                   {t('panel.AWAITING_PAYMENT.amount')}

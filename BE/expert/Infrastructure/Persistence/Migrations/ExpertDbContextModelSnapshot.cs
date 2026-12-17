@@ -602,6 +602,97 @@ namespace Caps.Expert.Infrastructure.Persistence.Migrations
                     b.ToTable("policy_setting_change", "expert");
                 });
 
+            modelBuilder.Entity("Caps.Expert.Domain.Pricing.DocumentTypeOffer", b =>
+                {
+                    b.Property<Guid>("ExpertProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("expert_profile_id");
+
+                    b.Property<string>("ServiceCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("service_code");
+
+                    b.Property<string>("DocumentType")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("document_type");
+
+                    b.Property<bool>("Accepting")
+                        .HasColumnType("boolean")
+                        .HasColumnName("accepting");
+
+                    b.Property<long?>("Fee")
+                        .HasColumnType("bigint")
+                        .HasColumnName("fee");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("ExpertProfileId", "ServiceCode", "DocumentType");
+
+                    b.ToTable("document_type_offer", "expert", t =>
+                        {
+                            t.HasCheckConstraint("ck_document_type_offer_fee", "fee IS NULL OR fee > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Caps.Expert.Domain.Pricing.DocumentTypeOfferChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<Guid>("ChangedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("changed_by");
+
+                    b.Property<string>("DocumentType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("document_type");
+
+                    b.Property<Guid>("ExpertProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("expert_profile_id");
+
+                    b.Property<bool>("NewAccepting")
+                        .HasColumnType("boolean")
+                        .HasColumnName("new_accepting");
+
+                    b.Property<long?>("NewFee")
+                        .HasColumnType("bigint")
+                        .HasColumnName("new_fee");
+
+                    b.Property<bool>("OldAccepting")
+                        .HasColumnType("boolean")
+                        .HasColumnName("old_accepting");
+
+                    b.Property<long?>("OldFee")
+                        .HasColumnType("bigint")
+                        .HasColumnName("old_fee");
+
+                    b.Property<string>("ServiceCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("service_code");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpertProfileId", "ServiceCode", "ChangedAt")
+                        .HasDatabaseName("ix_document_type_offer_change_history");
+
+                    b.ToTable("document_type_offer_change", "expert");
+                });
+
             modelBuilder.Entity("Caps.Expert.Domain.Pricing.PlatformFee", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1575,6 +1666,26 @@ namespace Caps.Expert.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_screening_run_application");
+                });
+
+            modelBuilder.Entity("Caps.Expert.Domain.Pricing.DocumentTypeOffer", b =>
+                {
+                    b.HasOne("Caps.Expert.Domain.Profiles.ExpertProfile", null)
+                        .WithMany()
+                        .HasForeignKey("ExpertProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_type_offer_profile");
+                });
+
+            modelBuilder.Entity("Caps.Expert.Domain.Pricing.DocumentTypeOfferChange", b =>
+                {
+                    b.HasOne("Caps.Expert.Domain.Profiles.ExpertProfile", null)
+                        .WithMany()
+                        .HasForeignKey("ExpertProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_type_offer_change_profile");
                 });
 
             modelBuilder.Entity("Caps.Expert.Domain.Pricing.PlatformFee", b =>

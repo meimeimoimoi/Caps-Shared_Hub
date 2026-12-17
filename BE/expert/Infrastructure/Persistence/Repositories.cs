@@ -549,6 +549,46 @@ public sealed class ServiceOfferingRepository(ExpertDbContext db) : IServiceOffe
     public void Add(ServiceOffering offering) => db.ServiceOfferings.Add(offering);
 
     public void AddChange(ServiceOfferingChange change) => db.ServiceOfferingChanges.Add(change);
+
+    public Task<DocumentTypeOffer?> FindTypeAsync(
+        Guid profileId,
+        string serviceCode,
+        string documentType,
+        CancellationToken ct
+    ) =>
+        db.DocumentTypeOffers.SingleOrDefaultAsync(
+            x =>
+                x.ExpertProfileId == profileId
+                && x.ServiceCode == serviceCode
+                && x.DocumentType == documentType,
+            ct
+        );
+
+    public async Task<IReadOnlyList<DocumentTypeOffer>> ListTypesAsync(
+        IReadOnlyCollection<Guid> profileIds,
+        CancellationToken ct
+    ) =>
+        await db
+            .DocumentTypeOffers.AsNoTracking()
+            .Where(x => profileIds.Contains(x.ExpertProfileId))
+            .OrderBy(x => x.DocumentType)
+            .ToListAsync(ct);
+
+    public void AddType(DocumentTypeOffer type) => db.DocumentTypeOffers.Add(type);
+
+    public async Task<IReadOnlyList<DocumentTypeOfferChange>> ListTypeChangesAsync(
+        Guid profileId,
+        string serviceCode,
+        CancellationToken ct
+    ) =>
+        await db
+            .DocumentTypeOfferChanges.AsNoTracking()
+            .Where(x => x.ExpertProfileId == profileId && x.ServiceCode == serviceCode)
+            .OrderByDescending(x => x.ChangedAt)
+            .ToListAsync(ct);
+
+    public void AddTypeChange(DocumentTypeOfferChange change) =>
+        db.DocumentTypeOfferChanges.Add(change);
 }
 
 /// <summary>EF Core store for policy values changed by a System Admin and their history.</summary>
