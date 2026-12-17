@@ -10,6 +10,7 @@ export async function gateway(page: Page, applicant = false, verified = true) {
   }
   let application = applicant ? draft() : null
   let contextFailure = false
+  let signedIn = verified
   await page.route('**/api/v1/**', async (route) => {
     // Without VITE_API_URL (CI) the client prefixes /api, so requests reach /api/api/v1/...
     const path = new URL(route.request().url()).pathname.replace(/^\/api(?=\/api\/)/, '')
@@ -17,12 +18,18 @@ export async function gateway(page: Page, applicant = false, verified = true) {
     calls.push(`${method} ${path}`)
     let data: unknown = null
     if (/\/auth\/(login|register|refresh-token|verify-email-code)$/.test(path)) {
+      if (path.endsWith('/refresh-token') && !signedIn) {
+        await route.fulfill({ status: 401, json: { success: false } })
+        return
+      }
+      signedIn = true
       if (path.endsWith('/verify-email-code')) {
         user.status = 'ACTIVE'
         user.emailVerified = true
       }
       data = { accessToken: 'test-access-token', expiresIn: 900, user }
-    } else if (path === '/api/v1/users/me') data = user
+    } else if (path.endsWith('/auth/logout')) signedIn = false
+    else if (path === '/api/v1/users/me') data = user
     else if (path.endsWith('/experts/me/context')) {
       if (contextFailure) {
         await route.fulfill({ status: 503, json: { message: 'Unavailable' } })

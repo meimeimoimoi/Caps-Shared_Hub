@@ -17,7 +17,7 @@ AI_SERVICE_ROOT = Path(__file__).resolve().parents[1]
 if str(AI_SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_ROOT))
 
-from app.api.cv_routes import _CV_READ_CHUNK_SIZE, extract_cv_metadata  # noqa: E402
+from app.api.cv_routes import extract_cv_metadata  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.core import concurrency  # noqa: E402
 from app.main import app  # noqa: E402
@@ -634,10 +634,10 @@ class CvExtractorTests(unittest.TestCase):
             post.assert_not_called()
 
     def test_oversized_cv_upload_returns_413_without_calling_extractor(self):
-        settings.CV_MAX_BYTES = 128
         oversized = b"%PDF-1.4\n" + (b"A" * 512)
 
         with (
+            patch("app.core.upload_limits.CV_UPLOAD_MAX_BYTES", 128),
             patch("app.api.routes.CvExtractor.extract") as mock_extract,
             patch("app.modules.cv_screening.extractor.httpx.post") as mock_post,
         ):
@@ -648,36 +648,25 @@ class CvExtractorTests(unittest.TestCase):
             )
 
         self.assertEqual(resp.status_code, 413)
-        self.assertIn("128", resp.json()["detail"])
+        self.assertEqual(resp.json()["detail"], "CV_UPLOAD_SIZE_LIMIT")
         mock_extract.assert_not_called()
         mock_post.assert_not_called()
 
-    def test_oversized_cv_upload_aborts_chunked_read_early(self):
-        settings.CV_MAX_BYTES = 100
+    def test_oversized_cv_upload_reads_at_most_one_byte_past_the_limit(self):
         read_sizes: list[int] = []
 
-        class _ChunkedUploadFile:
-            def __init__(self):
-                self._chunks = [b"A" * 64 for _ in range(10)]
-                self._idx = 0
-
+        class _OversizedUploadFile:
             async def read(self, size: int = -1) -> bytes:
                 read_sizes.append(size)
-                if self._idx >= len(self._chunks):
-                    return b""
-                if self._idx >= 2:
-                    raise AssertionError("Should have aborted before reading third chunk")
-                chunk = self._chunks[self._idx]
-                self._idx += 1
-                return chunk
+                return b"A" * size
 
         from fastapi import HTTPException
 
-        with self.assertRaises(HTTPException) as ctx:
-            asyncio.run(extract_cv_metadata(file=_ChunkedUploadFile(), evidence_type="CV"))
+        with patch("app.core.upload_limits.CV_UPLOAD_MAX_BYTES", 100), self.assertRaises(HTTPException) as ctx:
+            asyncio.run(extract_cv_metadata(file=_OversizedUploadFile(), evidence_type="CV"))
 
         self.assertEqual(ctx.exception.status_code, 413)
-        self.assertEqual(read_sizes, [_CV_READ_CHUNK_SIZE, _CV_READ_CHUNK_SIZE])
+        self.assertEqual(read_sizes, [101])
 
     def test_run_with_total_timeout_timeouterror_returns_504(self):
         pdf = _make_text_pdf(

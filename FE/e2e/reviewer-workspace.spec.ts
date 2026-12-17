@@ -98,13 +98,16 @@ test('desktop queue remains a table and scrolls within its own frame', async ({ 
   }
 })
 
-test('filters and page survive reload, detail return and browser back', async ({ page }) => {
+test('general filters survive navigation while the reviewer search stays out of the URL', async ({ page }) => {
   await session(page, { initiallyHeld: true })
-  const href = '/reviewer/gate-1?q=Minh&claim=MINE&sort=submittedAt%3Adesc&page=2&size=5'
+  const href = '/reviewer/gate-1?claim=MINE&sort=submittedAt%3Adesc&page=2&size=5'
   await page.goto(href)
-  await expect(page.getByRole('searchbox', { name: 'Tìm hồ sơ', exact: true })).toHaveValue('Minh')
+  const search = page.getByRole('searchbox', { name: 'Tìm hồ sơ', exact: true })
+  await search.fill('Minh')
+  await expect(page).not.toHaveURL(/q=Minh/)
   await expect(page.getByRole('combobox', { name: /Người xử lý/ })).toContainText('Của tôi')
   await page.reload()
+  await expect(search).toHaveValue('')
   await page.getByRole('link', { name: 'Nguyễn Minh', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Nguyễn Minh', exact: true })).toBeVisible()
   await expect(page.locator('aside').getByRole('link', { name: /Điều kiện tham gia/ })).toHaveAttribute('aria-current', 'page')

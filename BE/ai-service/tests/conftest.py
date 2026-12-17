@@ -22,7 +22,7 @@ def _file_parser_boundary_for_unit_tests(monkeypatch, request):
     from app.modules.rag.query import attachment_processor
     from app.modules.cv_screening import extractor
 
-    def cv_extract(data, **kwargs):
+    def cv_extract(data, *, deadline=None, **kwargs):
         return raw_extract(data, **kwargs, detect_kind_fn=CvExtractor._detect_kind,
                            ocr_pixmaps_fn=CvExtractor._ocr_pixmaps)
 

@@ -884,8 +884,10 @@ try
             .Select(DecodePart)
     );
     Check(
-        mailContent.Contains("Shared Hub") && mailContent.Contains("token="),
-        "encrypted outbox to broker consumer to SMTP"
+        mailContent.Contains("Shared Hub")
+            && System.Text.RegularExpressions.Regex.IsMatch(mailContent, @":\s*\d{6}\b")
+            && !mailContent.Contains("token="),
+        "encrypted outbox delivers the verification code without a token link"
     );
     for (var i = 0; i < 30; i++)
     {

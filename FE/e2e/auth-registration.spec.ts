@@ -11,15 +11,15 @@ test('customer overview stays in customer workspace and never creates an applica
   expect(calls.filter((call) => call.endsWith('/experts/me/application'))).toEqual([])
 })
 
-test('reload shares the profile read under StrictMode', async ({ page }) => {
+test('reload restores the session once under StrictMode', async ({ page }) => {
   const { calls } = await gateway(page)
   await login(page)
   await expect(page).toHaveURL(/\/ai-assistant$/)
   calls.length = 0
   await page.reload()
   await expect(page.getByRole('link', { name: 'Tổng quan', exact: true })).toBeVisible()
-  await expect.poll(() => calls.filter((call) => call === 'GET /api/v1/users/me').length).toBe(1)
-  expect(calls.filter((call) => call.endsWith('/auth/refresh-token'))).toHaveLength(1)
+  await expect.poll(() => calls.filter((call) => call.endsWith('/auth/refresh-token')).length).toBe(1)
+  expect(calls.filter((call) => call === 'GET /api/v1/users/me')).toHaveLength(0)
 })
 
 test('expert draft survives logout and login', async ({ page }) => {
@@ -66,7 +66,7 @@ test('expert reload shares a slow application read across StrictMode mounts', as
   await page.reload()
   await expect(page.locator('input[name="phone"]')).toHaveValue('+84 912 345 678')
   expect(calls.filter((call) => call === 'GET /api/v1/experts/me/application')).toHaveLength(1)
-  expect(calls.filter((call) => call === 'GET /api/v1/users/me')).toHaveLength(1)
+  expect(calls.filter((call) => call.endsWith('/auth/refresh-token'))).toHaveLength(1)
   expect(calls.filter((call) => call === 'PUT /api/v1/experts/me/application')).toHaveLength(0)
 })
 
