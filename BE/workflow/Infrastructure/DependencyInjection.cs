@@ -8,6 +8,7 @@ using Caps.Workflow.Infrastructure.Integrations;
 using Caps.Workflow.Infrastructure.Jobs;
 using Caps.Workflow.Infrastructure.Persistence;
 using Caps.Workflow.Infrastructure.Persistence.Repositories;
+using Caps.Workflow.Infrastructure.Security;
 using Caps.Workflow.Infrastructure.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -45,6 +46,13 @@ public static class DependencyInjection
         services.AddScoped<IConversationRepository, ConversationRepository>();
         services.AddScoped<IChatMessageRepository, ChatMessageRepository>();
         services.AddScoped<IChatAnswerReportRepository, ChatAnswerReportRepository>();
+        services.AddSingleton<TaxProfileProtection>();
+        services.AddSingleton(sp =>
+            WorkflowContentProtection.FromConfiguration(
+                configuration,
+                sp.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>()
+            )
+        );
         services.AddScoped<IUserTaxProfileRepository, UserTaxProfileRepository>();
         services.AddScoped<IAiQuotaRepository, AiQuotaRepository>();
         services.AddScoped<IAiBillingSwitchRepository, AiBillingSwitchRepository>();

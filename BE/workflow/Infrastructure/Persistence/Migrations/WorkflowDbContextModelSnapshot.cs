@@ -1425,7 +1425,7 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                     b.ToTable("template_version", "workspace");
                 });
 
-            modelBuilder.Entity("Caps.Workflow.Domain.Workspace.UserTaxProfile", b =>
+            modelBuilder.Entity("Caps.Workflow.Infrastructure.Persistence.UserTaxProfileRow", b =>
                 {
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
@@ -1444,6 +1444,10 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("default_period_start");
 
+                    b.Property<byte[]>("EncryptedProfile")
+                        .HasColumnType("bytea")
+                        .HasColumnName("encrypted_profile");
+
                     b.Property<string>("RevenueTier")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
@@ -1455,11 +1459,19 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                         .HasColumnName("updated_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("UserId");
 
                     b.ToTable("user_tax_profiles", "workspace", t =>
                         {
                             t.HasCheckConstraint("ck_user_tax_profiles_period", "(default_period_start IS NULL AND default_period_end IS NULL) OR (default_period_start IS NOT NULL AND default_period_end IS NOT NULL AND default_period_start <= default_period_end)");
+
+                            t.HasCheckConstraint("ck_user_tax_profiles_protected", "encrypted_profile IS NOT NULL AND octet_length(encrypted_profile) BETWEEN 94 AND 4096 AND default_period_start IS NULL AND default_period_end IS NULL AND revenue_tier IS NULL AND business_sector IS NULL");
 
                             t.HasCheckConstraint("ck_user_tax_profiles_revenue_tier", "revenue_tier IS NULL OR revenue_tier IN ('UNDER_3B', 'FROM_3B_TO_50B', 'OVER_50B')");
                         });

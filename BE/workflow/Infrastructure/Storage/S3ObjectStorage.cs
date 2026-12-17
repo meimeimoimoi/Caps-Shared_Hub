@@ -4,6 +4,8 @@ using Amazon.S3.Model;
 using Caps.Common.Persistence;
 using Caps.Common.Security;
 using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Domain.Review;
+using Caps.Workflow.Infrastructure.Security;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -31,6 +33,7 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
     private readonly StorageOptions o;
     private readonly StoredFileScan? fileScan;
     private readonly ManagedFileScan managedScan;
+    private readonly WorkflowContentProtection protection;
     private readonly SemaphoreSlim bucketLock = new(1, 1);
     private bool bucketReady;
 
@@ -39,11 +42,13 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
     public S3ObjectStorage(
         IOptions<StorageOptions> options,
         ILogger<S3ObjectStorage> logger,
-        ManagedFileScan managedScan
+        ManagedFileScan managedScan,
+        WorkflowContentProtection protection
     )
     {
         this.logger = logger;
         this.managedScan = managedScan;
+        this.protection = protection;
         o = options.Value;
         fileScan = o.LocalFileScanPort is { } port ? new StoredFileScan(port) : null;
         var config = new AmazonS3Config
@@ -86,10 +91,10 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
 
     public async Task PutAsync(string key, byte[] content, string contentType, CancellationToken ct)
     {
+        StoredFileScan.CheckSize(content.Length);
         string? verdict = null;
         if (managedScan.Enabled || fileScan is not null)
         {
-            StoredFileScan.CheckSize(content.Length);
             content = content.ToArray();
             if (managedScan.Enabled)
             {
@@ -101,14 +106,19 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
             }
         }
         await EnsureBucket(ct);
-        await using var input = new MemoryStream(content, writable: false);
+        await using var input = new MemoryStream(
+            protection.ProtectFile(content, o.Bucket, key),
+            writable: false
+        );
         var request = new PutObjectRequest
         {
             BucketName = o.Bucket,
             Key = key,
             InputStream = input,
-            ContentType = contentType,
+            ContentType = "application/octet-stream",
         };
+        request.Metadata[WorkflowContentProtection.FileFormatMetadata] =
+            WorkflowContentProtection.FileFormatVersion;
         if (verdict is not null)
         {
             request.Metadata[StoredFileScan.MetadataKey] = verdict;
@@ -119,30 +129,43 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
     public async Task<Stream> OpenAsync(string key, CancellationToken ct)
     {
         await EnsureBucket(ct);
-        var response = await client.GetObjectAsync(o.Bucket, key, ct);
+        using var response = await client.GetObjectAsync(o.Bucket, key, ct);
+        var plaintext = await ReadProtectedObjectAsync(key, response, ct);
         if (!managedScan.Enabled && fileScan is null)
         {
-            return response.ResponseStream;
+            return plaintext;
         }
-        using (response)
-        {
-            if (managedScan.Enabled)
-            {
-                return await managedScan.OpenAsync(key, response.ResponseStream, ct);
-            }
-            return await fileScan!.VerifyAsync(
-                response.ResponseStream,
+        await using var scannedInput = plaintext;
+        return managedScan.Enabled
+            ? await managedScan.OpenAsync(key, scannedInput, ct)
+            : await fileScan!.VerifyAsync(
+                scannedInput,
                 response.Metadata[StoredFileScan.MetadataKey],
                 ct
             );
-        }
     }
 
     internal async Task<Stream> OpenForBackfillAsync(string key, CancellationToken ct)
     {
-        var response = await client.GetObjectAsync(o.Bucket, key, ct);
-        return response.ResponseStream;
+        await EnsureBucket(ct);
+        using var response = await client.GetObjectAsync(o.Bucket, key, ct);
+        return await ReadProtectedObjectAsync(key, response, ct);
     }
+
+    private Task<Stream> ReadProtectedObjectAsync(
+        string key,
+        GetObjectResponse response,
+        CancellationToken ct
+    ) =>
+        protection.ReadFileAsync(
+            response.ResponseStream,
+            response.ContentLength,
+            response.Metadata[WorkflowContentProtection.FileFormatMetadata],
+            o.Bucket,
+            key,
+            ReviewAttachment.MaxBytes,
+            ct
+        );
 
     public async Task DeleteQuietlyAsync(string key)
     {

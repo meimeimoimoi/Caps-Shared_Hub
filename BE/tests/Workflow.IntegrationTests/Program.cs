@@ -2,6 +2,8 @@ using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Domain.Review;
 using Caps.Workflow.Infrastructure.Jobs;
 using Caps.Workflow.Infrastructure.Persistence;
+using Caps.Workflow.Infrastructure.Security;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -26,6 +28,7 @@ var events = new RecordingEvents();
 var services = new ServiceCollection()
     .AddLogging(x => x.AddConsole().SetMinimumLevel(LogLevel.Warning))
     .AddSingleton(TimeProvider.System)
+    .AddSingleton(new WorkflowContentProtection(new EphemeralDataProtectionProvider()))
     .AddSingleton<IReviewCaseEvents>(events)
     .AddDbContext<WorkflowDbContext>(o =>
         o.UseNpgsql(

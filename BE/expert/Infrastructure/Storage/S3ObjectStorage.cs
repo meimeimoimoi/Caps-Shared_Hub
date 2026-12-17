@@ -31,6 +31,7 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
     private readonly StorageOptions o;
     private readonly StoredFileScan? fileScan;
     private readonly ManagedFileScan managedScan;
+    private readonly ExpertEvidenceProtection protection;
     private readonly SemaphoreSlim bucketLock = new(1, 1);
     private bool bucketReady;
 
@@ -39,11 +40,13 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
     public S3ObjectStorage(
         IOptions<StorageOptions> options,
         ILogger<S3ObjectStorage> logger,
-        ManagedFileScan managedScan
+        ManagedFileScan managedScan,
+        ExpertEvidenceProtection protection
     )
     {
         this.logger = logger;
         this.managedScan = managedScan;
+        this.protection = protection;
         o = options.Value;
         fileScan = o.LocalFileScanPort is { } port ? new StoredFileScan(port) : null;
         var config = new AmazonS3Config
@@ -86,10 +89,10 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
 
     public async Task PutAsync(string key, byte[] content, string contentType, CancellationToken ct)
     {
+        StoredFileScan.CheckSize(content.Length);
         string? verdict = null;
         if (managedScan.Enabled || fileScan is not null)
         {
-            StoredFileScan.CheckSize(content.Length);
             content = content.ToArray();
             if (managedScan.Enabled)
             {
@@ -101,14 +104,19 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
             }
         }
         await EnsureBucket(ct);
-        await using var input = new MemoryStream(content, writable: false);
+        await using var input = new MemoryStream(
+            protection.Protect(o.Bucket, key, content),
+            writable: false
+        );
         var request = new PutObjectRequest
         {
             BucketName = o.Bucket,
             Key = key,
             InputStream = input,
-            ContentType = contentType,
+            ContentType = "application/octet-stream",
         };
+        request.Metadata[ExpertEvidenceProtection.FormatMetadata] =
+            ExpertEvidenceProtection.FormatVersion;
         if (verdict is not null)
         {
             request.Metadata[StoredFileScan.MetadataKey] = verdict;
@@ -119,30 +127,42 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
     public async Task<Stream> OpenAsync(string key, CancellationToken ct)
     {
         await EnsureBucket(ct);
-        var response = await client.GetObjectAsync(o.Bucket, key, ct);
+        using var response = await client.GetObjectAsync(o.Bucket, key, ct);
+        var plaintext = await ReadProtectedObjectAsync(key, response, ct);
         if (!managedScan.Enabled && fileScan is null)
         {
-            return response.ResponseStream;
+            return plaintext;
         }
-        using (response)
-        {
-            if (managedScan.Enabled)
-            {
-                return await managedScan.OpenAsync(key, response.ResponseStream, ct);
-            }
-            return await fileScan!.VerifyAsync(
-                response.ResponseStream,
+        await using var scannedInput = plaintext;
+        return managedScan.Enabled
+            ? await managedScan.OpenAsync(key, scannedInput, ct)
+            : await fileScan!.VerifyAsync(
+                scannedInput,
                 response.Metadata[StoredFileScan.MetadataKey],
                 ct
             );
-        }
     }
 
     internal async Task<Stream> OpenForBackfillAsync(string key, CancellationToken ct)
     {
-        var response = await client.GetObjectAsync(o.Bucket, key, ct);
-        return response.ResponseStream;
+        await EnsureBucket(ct);
+        using var response = await client.GetObjectAsync(o.Bucket, key, ct);
+        return await ReadProtectedObjectAsync(key, response, ct);
     }
+
+    private Task<Stream> ReadProtectedObjectAsync(
+        string key,
+        GetObjectResponse response,
+        CancellationToken ct
+    ) =>
+        protection.OpenAsync(
+            o.Bucket,
+            key,
+            response.Metadata[ExpertEvidenceProtection.FormatMetadata],
+            response.ContentLength,
+            response.ResponseStream,
+            ct
+        );
 
     public async Task DeleteQuietlyAsync(string key)
     {
