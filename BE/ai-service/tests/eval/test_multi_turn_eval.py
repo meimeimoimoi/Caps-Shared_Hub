@@ -191,8 +191,8 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
                 {"period_start": "2025-01-01", "period_end": "2025-12-31"},
             )
 
-    def test_scenario_2_mid_conversation_tax_year_change_overrides_to_2026(self):
-        """Scenario 2: Turn 1 uses 2025; Turn 2 explicitly changes to 2026 via question or user_tax_period."""
+    def test_scenario_2_mid_conversation_tax_year_change_checks_the_selected_period(self):
+        """An updated selection applies immediately, while a conflicting year needs clarification."""
         history_2025 = [
             {
                 "role": "user",
@@ -257,6 +257,12 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
                 mock_gen_llm.invoke.return_value = gen_reply
 
                 body, sse_result = self._post_both(payload)
+
+                if label == "change_via_question":
+                    mock_retrieve.assert_not_called()
+                    for result in (body, sse_result):
+                        self.assertEqual(result["answer_status"], AnswerStatus.NEED_CLARIFICATION.value)
+                    continue
 
                 for call in mock_retrieve.call_args_list:
                     self.assertEqual(call[0][1], "2026-01-01")
