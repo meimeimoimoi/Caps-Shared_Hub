@@ -198,7 +198,9 @@ def test_pool_keeps_order_caps_pages_and_isolates_failures(monkeypatch):
 
 def test_all_types_dedupes_before_visiting_details(monkeypatch):
     def item(doc_id, doc_type):
-        return search_client.SearchResultItem(title="t", detail_url="u", doc_type=doc_type, doc_id=doc_id)
+        return search_client.SearchResultItem(
+            title="Thuế thu nhập doanh nghiệp", detail_url="u", doc_type=doc_type, doc_id=doc_id
+        )
 
     listings = {"Luật": [item("1", "Luật"), item("2", "Luật")], "Nghị định": [item("2", "Nghị định"), item("3", "Nghị định")]}
     visited = []
