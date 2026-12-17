@@ -60,7 +60,8 @@ public static class WorkflowTaxProfileSetup
         if (OperatingSystem.IsWindows())
         {
             using var identity = WindowsIdentity.GetCurrent();
-            var user = identity.User ?? throw new InvalidOperationException("No current Windows user.");
+            var user =
+                identity.User ?? throw new InvalidOperationException("No current Windows user.");
             var security = new DirectorySecurity();
             security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
             security.AddAccessRule(
@@ -104,9 +105,7 @@ public static class WorkflowTaxProfileSetup
             File.WriteAllBytes(temporaryPath, key);
             File.Move(temporaryPath, keyPath);
         }
-        catch (IOException) when (File.Exists(keyPath))
-        {
-        }
+        catch (IOException) when (File.Exists(keyPath)) { }
         finally
         {
             CryptographicOperations.ZeroMemory(key);

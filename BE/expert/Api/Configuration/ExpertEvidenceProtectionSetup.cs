@@ -26,11 +26,18 @@ public static class ExpertEvidenceProtectionSetup
             );
         }
 
-        var directory = Path.Combine(appData, "SharedHub", "application-keys", "expert", "evidence");
+        var directory = Path.Combine(
+            appData,
+            "SharedHub",
+            "application-keys",
+            "expert",
+            "evidence"
+        );
         if (OperatingSystem.IsWindows())
         {
             using var identity = WindowsIdentity.GetCurrent();
-            var user = identity.User ?? throw new InvalidOperationException("No current Windows user.");
+            var user =
+                identity.User ?? throw new InvalidOperationException("No current Windows user.");
             var security = new DirectorySecurity();
             security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
             security.AddAccessRule(

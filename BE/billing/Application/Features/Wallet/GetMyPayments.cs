@@ -3,8 +3,12 @@ using Caps.Common.Application;
 
 namespace Caps.Billing.Application.Features.Wallet;
 
+/// <summary>Requests recent payments for the current account.</summary>
+/// <summary>Requests recent payments for the current account.</summary>
 public sealed record GetMyPaymentsQuery(Guid UserId);
 
+/// <summary>Summarizes a payment and whether its checkout can be resumed.</summary>
+/// <summary>Summarizes a payment and whether its checkout can be resumed.</summary>
 public sealed record WalletPayment(
     Guid Id,
     string Purpose,
@@ -16,6 +20,8 @@ public sealed record WalletPayment(
     bool CanResume
 );
 
+/// <summary>Lists recent payments and evaluates their current checkout status.</summary>
+/// <summary>Lists recent payments and evaluates their current checkout status.</summary>
 public sealed class GetMyPaymentsHandler(IPaymentHistory history, TimeProvider clock)
     : IQueryHandler<GetMyPaymentsQuery, IReadOnlyList<WalletPayment>>
 {
