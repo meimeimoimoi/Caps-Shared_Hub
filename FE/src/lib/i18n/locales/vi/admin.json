@@ -104,6 +104,8 @@
     "excuseRequests": "Đơn miễn vi phạm",
     "lockedAccounts": "Tài khoản bị khóa",
     "expertReports": "Báo cáo chuyên gia"
+,
+    "chatReports": "Báo cáo câu trả lời AI"
   },
   "locked": {
     "title": "Tài khoản bị khóa",
@@ -581,6 +583,39 @@
       "evidence": "Căn cứ đánh giá (bắt buộc)"
     },
     "decisionTitle": "Quyết định của quản trị viên hệ thống"
+  },
+  "chatReports": {
+    "title": "Báo cáo câu trả lời AI",
+    "detailTitle": "Chi tiết báo cáo câu trả lời AI",
+    "help": "Người dùng báo cáo khi thấy câu trả lời AI sai. Mỗi báo cáo kèm bản chụp đoạn hội thoại lúc báo cáo; đoạn và căn cứ bị báo cáo được tô sáng.",
+    "reason": "Lý do",
+    "allReasons": "Tất cả lý do",
+    "created": "Ngày báo cáo",
+    "details": "Mô tả / đoạn bị sai",
+    "resolvedFilter": "Đã xử lý",
+    "status": {
+      "OPEN": "Chờ xử lý",
+      "CONFIRMED": "Xác nhận sai",
+      "NOT_AN_ERROR": "Không phải lỗi"
+    },
+    "none": "Không có báo cáo nào đang chờ xử lý.",
+    "noneResolved": "Chưa có báo cáo nào đã xử lý.",
+    "conversation": "Đoạn hội thoại lúc báo cáo",
+    "user": "Người dùng",
+    "ai": "Trợ lý AI",
+    "reportedMessage": "Câu trả lời bị báo cáo",
+    "decision": "Xử lý báo cáo",
+    "decisionHelp": "Chọn “Xác nhận sai” khi câu trả lời thực sự sai, hoặc “Không phải lỗi”. Phản hồi cho người dùng có thể để trống.",
+    "reply": "Phản hồi cho người dùng",
+    "replyPlaceholder": "Không bắt buộc",
+    "noReply": "Không có phản hồi",
+    "resolveAs": {
+      "CONFIRMED": "Xác nhận sai",
+      "NOT_AN_ERROR": "Không phải lỗi"
+    },
+    "resolvedAt": "Thời điểm xử lý",
+    "alreadyResolved": "Báo cáo này đã được xử lý. Hãy tải lại trang.",
+    "resolveFailed": "Không lưu được kết quả xử lý. Vui lòng thử lại."
   },
   "reports": {
     "title": "Báo cáo chuyên gia",

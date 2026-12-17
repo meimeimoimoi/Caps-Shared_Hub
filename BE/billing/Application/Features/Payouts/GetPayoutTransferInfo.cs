@@ -39,11 +39,14 @@ public sealed class GetPayoutTransferInfoHandler(
         if (!payout.CanTransfer)
             throw BillingErrors.PayoutNotTransferable();
         var account = await PayoutAccounts.PickAsync(bankAccounts, payout, ct);
+        var accountNumber =
+            protector.TryReveal(account.AccountNumberEnc, account.Id)
+            ?? throw BillingErrors.BankAccountNumberUnavailable();
         return new(
             payout.Id.ToString(),
             account.BankBin,
             account.BankName,
-            protector.Reveal(account.AccountNumberEnc),
+            accountNumber,
             account.AccountHolderName,
             payout.Amount,
             DescriptionOf(payout)

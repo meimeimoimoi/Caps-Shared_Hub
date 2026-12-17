@@ -104,6 +104,8 @@
     "excuseRequests": "Excuse requests",
     "lockedAccounts": "Locked accounts",
     "expertReports": "Expert reports"
+,
+    "chatReports": "AI answer reports"
   },
   "locked": {
     "title": "Locked accounts",
@@ -588,6 +590,39 @@
       "evidence": "Evidence (required)"
     },
     "decisionTitle": "System Admin decision"
+  },
+  "chatReports": {
+    "title": "AI answer reports",
+    "detailTitle": "AI answer report",
+    "help": "Users report AI answers they think are wrong. Each report keeps a snapshot of the conversation at the time; the flagged passage and citation are highlighted.",
+    "reason": "Reason",
+    "allReasons": "All reasons",
+    "created": "Reported on",
+    "details": "Description / wrong passage",
+    "resolvedFilter": "Resolved",
+    "status": {
+      "OPEN": "Open",
+      "CONFIRMED": "Confirmed wrong",
+      "NOT_AN_ERROR": "Not an error"
+    },
+    "none": "No open reports.",
+    "noneResolved": "No resolved reports yet.",
+    "conversation": "Conversation at the time of the report",
+    "user": "User",
+    "ai": "AI assistant",
+    "reportedMessage": "Reported answer",
+    "decision": "Resolve report",
+    "decisionHelp": "Choose “Confirmed wrong” when the answer is wrong, or “Not an error”. The reply to the user is optional.",
+    "reply": "Reply to the user",
+    "replyPlaceholder": "Optional",
+    "noReply": "No reply",
+    "resolveAs": {
+      "CONFIRMED": "Confirmed wrong",
+      "NOT_AN_ERROR": "Not an error"
+    },
+    "resolvedAt": "Resolved at",
+    "alreadyResolved": "This report was already resolved. Reload the page.",
+    "resolveFailed": "Could not save the decision. Please try again."
   },
   "reports": {
     "title": "Expert reports",

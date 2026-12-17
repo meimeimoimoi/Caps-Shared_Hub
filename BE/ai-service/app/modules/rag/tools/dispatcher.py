@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -12,6 +13,7 @@ from app.core.cit_math import (
     UNIT_SCALE_VND,
     parse_numeric_scalar,
 )
+from app.core.concurrency import get_request_deadline
 from app.core.legal_params import PerUnitExpenseCap, parse_per_unit_expense_caps
 from app.core.ollama_tools import ToolCall, invoke_ollama_tools
 from app.modules.rag.calculation.cap_calculator import compute_cap_excess_hint
@@ -32,6 +34,8 @@ from app.modules.rag.tools.formula_tools import register_formula_tools
 from app.modules.rag.tools.registry import TaxToolContext, ToolRegistry
 
 logger = logging.getLogger(__name__)
+
+_ORIG_INVOKE_OLLAMA_TOOLS = invoke_ollama_tools
 
 _FOUR_DIGIT_YEAR_RE = re.compile(r"\b(?:19|20)\d{2}\b")
 _PERCENT_VALUE_RE = re.compile(
@@ -402,6 +406,7 @@ def dispatch_tax_tools(
     is_multi_year: bool = False,
     registry: ToolRegistry | None = None,
     timeout_seconds: float | None = None,
+    deadline: float | None = None,
 ) -> ToolDispatchResult:
     """Dispatch tax tools via a single Ollama tool-calling pass with deterministic fallbacks."""
     if not re.search(r"\d", question or ""):
@@ -431,12 +436,26 @@ def dispatch_tax_tools(
         {"role": "user", "content": "\n".join(user_parts)},
     ]
 
+    effective_deadline = deadline if deadline is not None else get_request_deadline()
+    if effective_deadline is not None and time.monotonic() >= effective_deadline:
+        raise TimeoutError("Tax tool-calling deadline exceeded.")
+
     try:
-        response = invoke_ollama_tools(
-            messages,
-            ollama_tools,
-            timeout_seconds=timeout_seconds,
-        )
+        if invoke_ollama_tools is _ORIG_INVOKE_OLLAMA_TOOLS and effective_deadline is not None:
+            response = invoke_ollama_tools(
+                messages,
+                ollama_tools,
+                timeout_seconds=timeout_seconds,
+                deadline=effective_deadline,
+            )
+        else:
+            response = invoke_ollama_tools(
+                messages,
+                ollama_tools,
+                timeout_seconds=timeout_seconds,
+            )
+    except TimeoutError:
+        raise
     except Exception as exc:
         logger.warning(
             "Tax tool-calling failed (%s); falling back to deterministic calculators.",

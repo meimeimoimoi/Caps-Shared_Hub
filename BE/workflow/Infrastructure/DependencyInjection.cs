@@ -44,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<ICaseReadMarkerRepository, CaseReadMarkerRepository>();
         services.AddScoped<IConversationRepository, ConversationRepository>();
         services.AddScoped<IChatMessageRepository, ChatMessageRepository>();
+        services.AddScoped<IChatAnswerReportRepository, ChatAnswerReportRepository>();
         services.AddScoped<IUserTaxProfileRepository, UserTaxProfileRepository>();
         services.AddScoped<IAiQuotaRepository, AiQuotaRepository>();
         services.AddScoped<IAiBillingSwitchRepository, AiBillingSwitchRepository>();

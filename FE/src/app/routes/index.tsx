@@ -129,6 +129,9 @@ const AdminRefundAccountsPage = lazy(
   () => import('@/pages/admin/AdminRefundAccountsPage')
 )
 const AdminPricingPage = lazy(() => import('@/pages/admin/AdminPricingPage'))
+const AdminChatReportsPage = lazy(
+  () => import('@/pages/admin/AdminChatReportsPage')
+)
 const AdminAccountPage = lazy(() => import('@/pages/admin/AdminAccountPage'))
 const SensitiveAuditPage = lazy(() => import('@/pages/admin/SensitiveAuditPage'))
 const AdminUsersPage = lazy(() => import('@/pages/admin/AdminUsersPage'))
@@ -419,6 +422,7 @@ const router = createBrowserRouter(
           path="/admin/expert-reports"
           element={<AdminExpertReportsPage />}
         />
+        <Route path="/admin/chat-reports" element={<AdminChatReportsPage />} />
         <Route
           path="/admin/users/locked"
           element={<AdminLockedAccountsPage />}

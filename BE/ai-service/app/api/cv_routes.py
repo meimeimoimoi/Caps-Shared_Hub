@@ -1,17 +1,17 @@
 import logging
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 import httpx
-from starlette.concurrency import run_in_threadpool
 
 from app.api.upload_route import BoundedUploadRoute
+from app.core.concurrency import run_with_total_timeout
 from app.core.isolated_document_extractor import FileScanError
 from app.core.upload_limits import AttachmentBudgetError, read_cv_upload
 from app.schemas.cv_dto import CvExtractResponse
 
 router = APIRouter(route_class=BoundedUploadRoute)
 logger = logging.getLogger(__name__)
-
 
 def _routes():
     from app.api import routes
@@ -31,7 +31,11 @@ async def extract_cv_metadata(file: UploadFile = File(...), evidence_type: str =
 
     try:
         content = await read_cv_upload(file)
-        return await run_in_threadpool(r.CvExtractor.extract, content=content, evidence_type=evidence_type)
+        return await run_in_threadpool(
+            run_with_total_timeout,
+            lambda: r.CvExtractor.extract(content=content, evidence_type=evidence_type),
+            float(r.settings.CV_EXTRACTION_TIMEOUT_SECONDS),
+        )
     except FileScanError as error:
         raise HTTPException(
             status_code=400 if str(error) == "FILE_SCAN_REJECTED" else 503,

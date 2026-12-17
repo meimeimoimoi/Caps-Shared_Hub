@@ -94,9 +94,10 @@ class SiblingClauseTests(unittest.TestCase):
 
 
 class CpuThreadAndDraftLimitTests(unittest.TestCase):
-    def test_default_threads_leave_half_the_cores_to_ollama(self):
+    def test_default_threads_use_three_quarters_of_cores_for_reranker(self):
+        """Default reranker CPU threads use 3/4 of available cores (min 2), leaving headroom for Ollama."""
         with patch.object(settings, "RAG_RERANKER_CPU_THREADS", 0), patch("os.cpu_count", return_value=12):
-            self.assertEqual(_reranker_cpu_threads(), 6)
+            self.assertEqual(_reranker_cpu_threads(), 9)
 
     def test_configured_threads_win(self):
         with patch.object(settings, "RAG_RERANKER_CPU_THREADS", 3):

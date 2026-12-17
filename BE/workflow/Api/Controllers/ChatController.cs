@@ -3,6 +3,7 @@ using Caps.Common.Api;
 using Caps.Common.Application;
 using Caps.Common.Domain;
 using Caps.Common.Security;
+using Caps.Workflow.Application.DTOs.Responses;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using static Caps.Workflow.Api.DTOs.Requests.AiChatRequests;
@@ -15,6 +16,7 @@ using static Caps.Workflow.Application.Features.AiChat.GetConversationMessages;
 using static Caps.Workflow.Application.Features.AiChat.GetMessageCitations;
 using static Caps.Workflow.Application.Features.AiChat.GetUserTaxProfile;
 using static Caps.Workflow.Application.Features.AiChat.ListConversations;
+using static Caps.Workflow.Application.Features.AiChat.ReportChatAnswer;
 using static Caps.Workflow.Application.Features.AiChat.SendChatMessage;
 using static Caps.Workflow.Application.Features.AiChat.TransferConversationDraft;
 using static Caps.Workflow.Application.Features.AiChat.UpsertUserTaxProfile;
@@ -357,6 +359,42 @@ public sealed class ChatController(ICurrentUser currentUser) : ControllerBase
         var citations = await handler.HandleAsync(query, ct);
 
         return Ok(ApiResponse<IReadOnlyList<CitationDto>>.Ok(citations));
+    }
+
+    /// <summary>Reports that an AI answer in the user's conversation is wrong, for system admins to check.</summary>
+    /// <remarks>
+    /// Reason is one of OUTDATED_LAW, CITATION_MISMATCH, NO_BASIS, WRONG_FIGURE, OFF_TOPIC, CONTRADICTION or OTHER
+    /// (OTHER needs reasonNote). citationIndex (zero-based) points at the wrong citation, quotedText at the wrong
+    /// passage. The answer and the three turns before it are stored with the report, so deleting the chat later
+    /// does not lose them.
+    /// </remarks>
+    /// <response code="200">The stored report.</response>
+    /// <response code="400">WORKFLOW_CHAT_REPORT_NOT_AI_ANSWER, WORKFLOW_CHAT_REPORT_REASON_INVALID, WORKFLOW_CHAT_REPORT_NOTE_REQUIRED, WORKFLOW_CHAT_REPORT_CITATION_INVALID or WORKFLOW_CHAT_REPORT_TEXT_TOO_LONG.</response>
+    /// <response code="403">WORKFLOW_CONVERSATION_ACCESS_DENIED when the message is in another user's chat.</response>
+    /// <response code="404">WORKFLOW_MESSAGE_NOT_FOUND.</response>
+    /// <response code="409">WORKFLOW_CHAT_ANSWER_ALREADY_REPORTED.</response>
+    [HttpPost("messages/{id:guid}/reports")]
+    [RequirePermission(Permission.BusinessWrite)]
+    [ProducesResponseType(typeof(ApiResponse<ChatAnswerReportSummary>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ReportAnswer(
+        [FromRoute] Guid id,
+        [FromBody] ReportChatAnswerRequest request,
+        [FromServices] ICommandHandler<ReportChatAnswerCommand, ChatAnswerReportSummary> handler,
+        CancellationToken ct
+    )
+    {
+        var command = new ReportChatAnswerCommand(
+            UserId,
+            id,
+            request.Reason,
+            request.ReasonNote,
+            request.CitationIndex,
+            request.QuotedText,
+            request.SuggestedSource
+        );
+        var report = await handler.HandleAsync(command, ct);
+
+        return Ok(ApiResponse<ChatAnswerReportSummary>.Ok(report));
     }
 
     /// <summary>Extracts conversation context and citations to prefill a new document draft form.</summary>

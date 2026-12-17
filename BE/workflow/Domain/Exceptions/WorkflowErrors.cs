@@ -206,4 +206,60 @@ public static class WorkflowErrors
             "WORKFLOW_DRAFT_COOLDOWN",
             "A draft was recently generated for this document. Please wait before generating another."
         );
+
+    // chat answer reports
+    public static AppException ChatReportNotAiAnswer() =>
+        new(
+            ErrorType.Validation,
+            "WORKFLOW_CHAT_REPORT_NOT_AI_ANSWER",
+            "Only AI answers can be reported."
+        );
+
+    public static AppException ChatReportReasonInvalid() =>
+        new(ErrorType.Validation, "WORKFLOW_CHAT_REPORT_REASON_INVALID", "Choose a report reason.");
+
+    public static AppException ChatReportNoteRequired() =>
+        new(
+            ErrorType.Validation,
+            "WORKFLOW_CHAT_REPORT_NOTE_REQUIRED",
+            "Describe the problem when the reason is OTHER."
+        );
+
+    public static AppException ChatReportCitationInvalid() =>
+        new(
+            ErrorType.Validation,
+            "WORKFLOW_CHAT_REPORT_CITATION_INVALID",
+            "The answer has no citation at this position."
+        );
+
+    public static AppException ChatReportTextTooLong(int max) =>
+        new(
+            ErrorType.Validation,
+            "WORKFLOW_CHAT_REPORT_TEXT_TOO_LONG",
+            $"A report field can be at most {max} characters."
+        );
+
+    public static AppException ChatReportStatusInvalid() =>
+        new(
+            ErrorType.Validation,
+            "WORKFLOW_CHAT_REPORT_STATUS_INVALID",
+            "Resolve a report as CONFIRMED or NOT_AN_ERROR."
+        );
+
+    public static AppException ChatAnswerAlreadyReported() =>
+        new(
+            ErrorType.Conflict,
+            "WORKFLOW_CHAT_ANSWER_ALREADY_REPORTED",
+            "You already reported this answer."
+        );
+
+    public static AppException ChatReportNotFound() =>
+        new(ErrorType.NotFound, "WORKFLOW_CHAT_REPORT_NOT_FOUND", "The report was not found.");
+
+    public static AppException ChatReportAlreadyResolved() =>
+        new(
+            ErrorType.Conflict,
+            "WORKFLOW_CHAT_REPORT_ALREADY_RESOLVED",
+            "This report was already resolved."
+        );
 }

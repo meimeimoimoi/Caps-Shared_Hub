@@ -14,6 +14,7 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
     public DbSet<TemplateVersion> TemplateVersions => Set<TemplateVersion>();
     public DbSet<Conversation> Conversations => Set<Conversation>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+    public DbSet<ChatAnswerReport> ChatAnswerReports => Set<ChatAnswerReport>();
     public DbSet<AiQuota> AiQuotas => Set<AiQuota>();
     public DbSet<AiUsage> AiUsages => Set<AiUsage>();
     public DbSet<AiBillingSwitch> AiBillingSwitches => Set<AiBillingSwitch>();
@@ -632,6 +633,46 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
             e.Property(x => x.Action).HasMaxLength(32);
             e.Property(x => x.ReasonCode).HasMaxLength(32);
             e.HasIndex(x => new { x.DisputeId, x.At });
+        });
+
+        // ChatAnswerReport: no foreign key to chat_message, the report outlives a deleted conversation
+        modelBuilder.Entity<ChatAnswerReport>(e =>
+        {
+            e.ToTable("chat_answer_report", "workspace");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.MessageId).HasColumnName("message_id");
+            e.Property(x => x.ConversationId).HasColumnName("conversation_id");
+            e.Property(x => x.ReporterUserId).HasColumnName("reporter_user_id");
+            e.Property(x => x.Reason).HasColumnName("reason").HasMaxLength(32).IsRequired();
+            e.Property(x => x.ReasonNote)
+                .HasColumnName("reason_note")
+                .HasMaxLength(ChatAnswerReport.MaxNoteLength);
+            e.Property(x => x.CitationIndex).HasColumnName("citation_index");
+            e.Property(x => x.QuotedText)
+                .HasColumnName("quoted_text")
+                .HasMaxLength(ChatAnswerReport.MaxQuotedTextLength);
+            e.Property(x => x.SuggestedSource)
+                .HasColumnName("suggested_source")
+                .HasMaxLength(ChatAnswerReport.MaxSuggestedSourceLength);
+            e.Property(x => x.Snapshot)
+                .HasColumnName("snapshot")
+                .HasColumnType("jsonb")
+                .IsRequired();
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.Status).HasColumnName("status").HasMaxLength(16).IsRequired();
+            e.Property(x => x.ResolvedBy).HasColumnName("resolved_by");
+            e.Property(x => x.ResolvedAt).HasColumnName("resolved_at");
+            e.Property(x => x.AdminReply)
+                .HasColumnName("admin_reply")
+                .HasMaxLength(ChatAnswerReport.MaxReplyLength);
+            e.Ignore(x => x.IsOpen);
+
+            e.HasIndex(x => new { x.MessageId, x.ReporterUserId })
+                .IsUnique()
+                .HasDatabaseName("ux_chat_answer_report_message_reporter");
+            e.HasIndex(x => new { x.Status, x.CreatedAt })
+                .HasDatabaseName("ix_chat_answer_report_status");
         });
 
         // ExpertReport: a client's report about the expert of their case, one per case
