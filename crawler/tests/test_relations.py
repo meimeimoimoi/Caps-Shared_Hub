@@ -8,7 +8,7 @@ sys.path.insert(0, str(ROOT))
 
 import config  # noqa: E402
 import scraper_agent  # noqa: E402
-from src.rsc import find_document_detail, find_document_relations, find_full_text_html  # noqa: E402
+from src.rsc import find_document_detail, find_initial_doc, find_document_relations, find_full_text_html  # noqa: E402
 
 # Trimmed from a real payload of Luật Quản lý thuế 38/2019/QH14 (id 136036)
 PAYLOAD = (
@@ -192,3 +192,20 @@ def test_expired_before_compares_vbpl_dates_with_cutoff():
     assert not expired_before(None, "2014-01-01")
     assert not expired_before("31/12/2013", "")
     assert not expired_before("không rõ", "2014-01-01")
+
+
+def test_find_initial_doc_reads_metadata_embedded_in_page_html():
+    doc = '{"id":"179941","docType":{"name":"Luật"},"docNum":"67/2025/QH15","title":"Luật \\"Thuế\\""}'
+    chunk = ('9:{"locale":"vi","initialDoc":' + doc + ',"other":1}').replace("\\", "\\\\").replace('"', '\\"')
+    html = f'<script>self.__next_f.push([1,"{chunk}"])</script>'
+    found = find_initial_doc(html)
+    assert found["docType"]["name"] == "Luật" and found["docNum"] == "67/2025/QH15"
+    assert find_initial_doc("<html></html>") is None
+
+
+def test_fix_mojibake_keeps_bytes_cp1252_does_not_define():
+    # "Đ", "ề", "ờ" end in 0x90/0x81/0x9D: their double-encoded form has a C1 char, mixed with real "ư"
+    from src.rsc import fix_mojibake
+
+    broken = "Nghị định số 219/2013/NÄ\u0090-CP về điá»\u0081u, ngưá»\u009di"
+    assert fix_mojibake(broken) == "Nghị định số 219/2013/NĐ-CP về điều, người"

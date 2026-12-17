@@ -27,23 +27,32 @@ Server Action (POST). Vì vậy module này:
   6. Ghi lại toàn văn text lấy được ở trang chi tiết.
 
 LỢI ÍCH:
-  - Chỉ 1 browser session cho mỗi loại văn bản.
   - Không cần `requests`: trang chi tiết là SPA, `requests` bị 403 và không có nội dung.
   - metadata.json nhận đủ: doc_id + URL đã vào + file đã tải.
+
+CONCURRENCY:
+  Internals use Playwright's async API. Type searches, detail pages, "Lược đồ" reads and number searches
+  run on `config.CRAWL_CONCURRENCY` pages of one browser (each page has its own context and
+  listener); each page still waits `_polite_delay` between documents. The public functions
+  stay synchronous (`asyncio.run`), so callers do not change.
 """
 
+import asyncio
+import contextvars
+import logging
 import random
 import re
 import shutil
 import time
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Set, Tuple
 
-from playwright.sync_api import (
+from playwright.async_api import (
+    Browser,
+    BrowserContext,
     Page,
-    Playwright,
     Response,
-    sync_playwright,
+    async_playwright,
     TimeoutError as PlaywrightTimeoutError,
 )
 from slugify import slugify
@@ -53,9 +62,11 @@ from src.logger_setup import setup_logger
 from src.models import SearchResultItem
 from src.normalize import doc_number_key
 from src.references import doc_type_for_number
+from src.scope_filter import is_in_scope
 from src.rsc import (
     build_detail_url,
     find_document_detail,
+    find_initial_doc,
     find_document_relations,
     find_vbhn_list,
     find_full_text_html,
@@ -68,18 +79,32 @@ logger = setup_logger(__name__, config.LOG_DIR)
 
 SEP = "─" * 68
 
+# Pages run concurrently, so every log line carries the page it came from ("p1", "p2"...)
+_page_tag: contextvars.ContextVar[str] = contextvars.ContextVar("page_tag", default="")
+
+
+class _PageTagFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        tag = _page_tag.get()
+        if tag:
+            record.msg = f"[{tag}] {record.msg}"
+        return True
+
+
+logger.addFilter(_PageTagFilter())
+
 
 # ─────────────────────────────────────────────────────────────────
 #  Helpers chung
 # ─────────────────────────────────────────────────────────────────
 
-def _polite_delay(min_s: float = None, max_s: float = None) -> None:
+async def _polite_delay(min_s: float = None, max_s: float = None) -> None:
     """Delay ngẫu nhiên giữa các thao tác để tránh gây tải cho server."""
     lo = config.DELAY_MIN_SECONDS if min_s is None else min_s
     hi = config.DELAY_MAX_SECONDS if max_s is None else max_s
     d = random.uniform(lo, hi)
     logger.debug(f"  [delay] {d:.1f}s")
-    time.sleep(d)
+    await asyncio.sleep(d)
 
 
 # Script chèn vào mọi trang để dọn popup/banner cookie của BizNext.
@@ -136,9 +161,9 @@ _KILL_OVERLAY_JS = """
 """
 
 
-def _install_overlay_killer(page: Page) -> None:
+async def _install_overlay_killer(page: Page) -> None:
     """Cài overlay-killer chạy trước mọi script của trang."""
-    page.add_init_script(_KILL_OVERLAY_JS)
+    await page.add_init_script(_KILL_OVERLAY_JS)
 
 
 def _detect_ext(path: Path) -> Optional[str]:
@@ -195,7 +220,7 @@ class _PayloadListener:
         self.search_payloads.clear()
         self.detail_payloads.clear()
 
-    def _on_response(self, response: Response) -> None:
+    async def _on_response(self, response: Response) -> None:
         try:
             if response.request.method != "POST":
                 return
@@ -205,7 +230,7 @@ class _PayloadListener:
             if not (is_search or is_detail):
                 return
 
-            text = fix_mojibake(response.body().decode("utf-8", errors="replace"))
+            text = fix_mojibake((await response.body()).decode("utf-8", errors="replace"))
 
             if is_search:
                 result = find_search_result(text)
@@ -221,7 +246,7 @@ class _PayloadListener:
             self._last_error = str(e)
             logger.debug(f"  [API] khong doc duoc payload: {e}")
 
-    def wait_for_search(
+    async def wait_for_search(
         self,
         timeout_ms: int,
         min_count: int = 0,
@@ -234,10 +259,10 @@ class _PayloadListener:
                 candidate = self.search_payloads[-1]
                 if predicate is None or predicate(candidate):
                     return candidate
-            time.sleep(0.25)
+            await asyncio.sleep(0.25)
         return self.search_payloads[-1] if self.search_payloads else None
 
-    def wait_for_detail(
+    async def wait_for_detail(
         self,
         timeout_ms: int,
         min_count: int = 0,
@@ -247,7 +272,7 @@ class _PayloadListener:
         while time.monotonic() < deadline:
             if len(self.detail_payloads) > min_count:
                 return self.detail_payloads[-1]
-            time.sleep(0.25)
+            await asyncio.sleep(0.25)
         return self.detail_payloads[-1] if self.detail_payloads else None
 
 
@@ -290,10 +315,10 @@ _READ_DOCTYPE_VALUE_JS = """
 """
 
 
-def _read_doc_type_filter_value(page: Page, doc_type: str) -> Optional[str]:
+async def _read_doc_type_filter_value(page: Page, doc_type: str) -> Optional[str]:
     """Lấy UUID docType của ô lọc tương ứng `doc_type` (nếu trang đã render bộ lọc)."""
     try:
-        data = page.evaluate(_READ_DOCTYPE_VALUE_JS, doc_type)
+        data = await page.evaluate(_READ_DOCTYPE_VALUE_JS, doc_type)
     except Exception as e:
         logger.debug(f"  [LOC] Khong doc duoc value cua bo loc '{doc_type}': {e}")
         return None
@@ -308,10 +333,10 @@ def _read_doc_type_filter_value(page: Page, doc_type: str) -> Optional[str]:
     return data["value"]
 
 
-def _select_doc_type_filter(page: Page, doc_type: str) -> bool:
+async def _select_doc_type_filter(page: Page, doc_type: str) -> bool:
     """Bật bộ lọc "Loại văn bản" = doc_type. Trả về True nếu bấm được."""
     try:
-        clicked = page.evaluate(_CLICK_DOCTYPE_JS, doc_type)
+        clicked = await page.evaluate(_CLICK_DOCTYPE_JS, doc_type)
     except Exception as e:
         logger.warning(f"  [LOC] Loi khi chon bo loc '{doc_type}': {e}")
         return False
@@ -372,7 +397,7 @@ def _filter_items_by_doc_type(
 #  Trang chi tiết: đọc toàn văn + tải file
 # ─────────────────────────────────────────────────────────────────
 
-def _read_title_from_dom(page: Page) -> Optional[str]:
+async def _read_title_from_dom(page: Page) -> Optional[str]:
     """
     Đọc tiêu đề văn bản từ thẻ <h1> của trang chi tiết.
 
@@ -383,16 +408,16 @@ def _read_title_from_dom(page: Page) -> Optional[str]:
     """
     try:
         h1 = page.locator("h1").first
-        if not h1.count():
+        if not await h1.count():
             return None
-        title = (h1.inner_text() or "").strip()
+        title = (await h1.inner_text() or "").strip()
         return title if len(title) > 12 else None
     except Exception as e:
         logger.debug(f"  [TITLE] khong doc duoc <h1>: {e}")
         return None
 
 
-def _read_full_text(page: Page) -> Optional[str]:
+async def _read_full_text(page: Page) -> Optional[str]:
     """
     Đọc toàn văn văn bản ở tab "Nội dung" của trang chi tiết.
 
@@ -403,8 +428,8 @@ def _read_full_text(page: Page) -> Optional[str]:
     """
     try:
         content_tab = page.locator(config.DETAIL_SELECTORS["tab"], has_text="Nội dung").first
-        if content_tab.count():
-            content_tab.evaluate("e => e.click()")
+        if await content_tab.count():
+            await content_tab.evaluate("e => e.click()")
     except Exception as e:
         logger.debug(f"  [NOI DUNG] khong click duoc tab 'Noi dung': {e}")
 
@@ -415,8 +440,8 @@ def _read_full_text(page: Page) -> Optional[str]:
     while time.monotonic() < deadline:
         try:
             pane = page.locator(pane_sel).first
-            if pane.count():
-                text = (pane.inner_text() or "").strip()
+            if await pane.count():
+                text = (await pane.inner_text() or "").strip()
                 if len(text) > len(best):
                     best = text
                 # Đủ nội dung thì dừng sớm, tránh chờ hết 20s không cần thiết.
@@ -424,12 +449,26 @@ def _read_full_text(page: Page) -> Optional[str]:
                     return text
         except Exception as e:
             logger.debug(f"  [NOI DUNG] loi khi doc pane: {e}")
-        page.wait_for_timeout(1_000)
+        await page.wait_for_timeout(1_000)
 
     return best if len(best) > 200 else None
 
 
-def _list_detail_files(page: Page) -> List[dict]:
+# "files" once a download button shows; "empty" once the "Tải về" tab itself is open and says it has
+# no file (a click ignored during hydration leaves "Nội dung" open, which must not count as empty)
+_DOWNLOAD_TAB_STATE_JS = """
+(buttonSelector) => {
+  if (document.querySelector(buttonSelector)) return 'files';
+  const onDownloadTab = Array.from(document.querySelectorAll('.ant-tabs-tab-active'))
+    .some(t => t.innerText.trim() === 'Tải về');
+  const pane = document.querySelector('.ant-tabs-tabpane-active');
+  if (onDownloadTab && pane && pane.innerText.includes('Không tìm thấy kết quả phù hợp')) return 'empty';
+  return null;
+}
+"""
+
+
+async def _list_detail_files(page: Page) -> List[dict]:
     """
     Mở tab "Tải về" và trả về danh sách file: [{name, info}, ...]
 
@@ -438,18 +477,34 @@ def _list_detail_files(page: Page) -> List[dict]:
     """
     try:
         dl_tab = page.locator(config.DETAIL_SELECTORS["tab"], has_text="Tải về").first
-        if not dl_tab.count():
+        if not await dl_tab.count():
             logger.info("  [TAI] Trang chi tiet khong co tab 'Tai ve'.")
             return []
-        dl_tab.evaluate("e => e.click()")
-        page.wait_for_timeout(1_500)
+        # The first click is sometimes ignored while the page hydrates, leaving the "Nội dung" pane
+        # active (its buttons are clause links, not files): wait for an icon-only download button
+        for _ in range(2):
+            await dl_tab.evaluate("e => e.click()")
+            try:
+                state = await (
+                    await page.wait_for_function(
+                        _DOWNLOAD_TAB_STATE_JS,
+                        arg=config.DETAIL_SELECTORS["download_tab_button"],
+                        timeout=config.DOWNLOAD_LIST_TIMEOUT_MS,
+                    )
+                ).json_value()
+            except PlaywrightTimeoutError:
+                continue  # click ignored while the page hydrates: click again
+            if state == "empty":
+                logger.info("  [TAI] Tab 'Tai ve' khong co file.")
+                return []
+            break
 
-        return page.evaluate(
+        return await page.evaluate(
             """
             () => {
               const pane = document.querySelector('.ant-tabs-tabpane-active');
               if (!pane) return [];
-              const btns = Array.from(pane.querySelectorAll('button'));
+              const btns = Array.from(pane.querySelectorAll('button.ant-btn-icon-only'));
               return btns.map((b, i) => {
                 const card = b.closest('div');
                 const info = (card ? card.innerText : '') || '';
@@ -467,35 +522,74 @@ def _list_detail_files(page: Page) -> List[dict]:
         return []
 
 
-def _download_files_from_detail(
+# The button fetches the file by XHR from the vbpl gateway; the download event only fires once
+# the whole file has arrived, so the start (request sent) and the finish are timed separately
+_FILE_REQUEST_RE = re.compile(r"/minio/buckets/")
+
+
+async def _click_download(page: Page, button, name: str):
+    """Click a "Tải về" button and return the Download; raises PlaywrightTimeoutError if none."""
+    for attempt in range(2):
+        sent = False
+        try:
+            async with page.expect_download(timeout=config.DOWNLOAD_FINISH_TIMEOUT_MS) as dl_info:
+                async with page.expect_request(
+                    _FILE_REQUEST_RE, timeout=config.DOWNLOAD_START_TIMEOUT_MS
+                ) as req_info:
+                    await button.evaluate("e => e.click()")
+                sent = True
+                request = await req_info.value
+                # Under load the vbpl gateway hangs or errors on some requests; a second click a few
+                # seconds later usually succeeds (the same file alone answers in well under a second)
+                response = await asyncio.wait_for(
+                    request.response(), config.DOWNLOAD_RESPONSE_TIMEOUT_MS / 1000
+                )
+                if response is None or not response.ok:
+                    status = response.status if response else "request failed"
+                    raise PlaywrightTimeoutError(f"file request answered {status}")
+            return await dl_info.value
+        except (PlaywrightTimeoutError, asyncio.TimeoutError) as e:
+            if attempt:
+                raise PlaywrightTimeoutError(str(e)) from e
+            if sent:
+                logger.warning(f"    [TAI LAI FILE] '{name}': may chu khong tra file ({str(e) or 'het gio'}), nghi roi bam lai.")
+                await _polite_delay()
+            else:
+                logger.warning(f"    [TAI LAI NUT] '{name}': bam khong gui request tai, bam lai.")
+                await _polite_delay(0.4, 1.0)
+
+
+async def _download_files_from_detail(
     page: Page,
     doc_type: str,
     so_hieu: str,
     skip_download: bool = False,
+    listed: Optional[List[str]] = None,
 ) -> List[Path]:
     """
     Tải về tất cả file trong tab "Tải về" của trang chi tiết.
 
-    Trả về list Path các file đã lưu thành công.
+    Trả về list Path các file đã lưu thành công; tên mọi file trong tab được thêm vào `listed`.
     """
     saved: List[Path] = []
-    files = _list_detail_files(page)
+    files = await _list_detail_files(page)
 
     # innerText lấy từ DOM cũng đi qua cùng lớp decode lỗi của CDP -> sửa lại
     for f in files:
         f["name"] = fix_mojibake(f.get("name") or "")
         f["info"] = fix_mojibake(f.get("info") or "")
+    if listed is not None:
+        listed.extend(f["name"] for f in files)
 
     if not files:
         return saved
 
-    if skip_download:
-        logger.info(f"  [TAI] Bo qua (--skip-download): trang co {len(files)} file.")
+    if skip_download or not config.VBPL_DOWNLOAD_FILES:
+        logger.info(f"  [TAI] Bo qua tai (VBPL_DOWNLOAD_FILES tat hoac --skip-download): trang co {len(files)} file.")
         return saved
 
-    pane = page.locator(config.DETAIL_SELECTORS["active_pane"]).first
-    buttons = pane.locator("button")
-    n_btn = min(buttons.count(), len(files))
+    buttons = page.locator(config.DETAIL_SELECTORS["download_tab_button"])
+    n_btn = min(await buttons.count(), len(files))
     logger.info(f"  [TAI] Tab 'Tai ve' co {n_btn} file.")
 
     timeouts_in_row = 0
@@ -506,13 +600,11 @@ def _download_files_from_detail(
         meta = files[i]
         name = meta.get("name") or f"file_{i + 1}"
         try:
-            with page.expect_download(timeout=config.DOWNLOAD_START_TIMEOUT_MS) as dl_info:
-                buttons.nth(i).evaluate("e => e.click()")
-            dl = dl_info.value
+            dl = await _click_download(page, buttons.nth(i), name)
             timeouts_in_row = 0
 
             dest = _build_dest_path(doc_type, so_hieu, dl.suggested_filename or name)
-            dl.save_as(str(dest))
+            await dl.save_as(str(dest))
 
             size = dest.stat().st_size if dest.exists() else 0
             if size == 0:
@@ -534,11 +626,12 @@ def _download_files_from_detail(
         except PlaywrightTimeoutError:
             timeouts_in_row += 1
             logger.warning(
-                f"    [TIMEOUT] '{name}': khong co su kien download trong {config.DOWNLOAD_START_TIMEOUT_MS // 1000}s."
+                f"    [TIMEOUT] '{name}': khong tai duoc (bat dau {config.DOWNLOAD_START_TIMEOUT_MS // 1000}s, "
+                f"tai xong {config.DOWNLOAD_FINISH_TIMEOUT_MS // 1000}s)."
             )
         except Exception as e:
             logger.warning(f"    [TAI FAIL] '{name}': {e}")
-        _polite_delay(0.4, 1.0)
+        await _polite_delay(0.4, 1.0)
 
     return saved
 
@@ -591,7 +684,7 @@ def _make_search_result_item(
     )
 
 
-def _visit_detail_page(
+async def _visit_detail_page(
     page: Page,
     listener: _PayloadListener,
     item: SearchResultItem,
@@ -606,7 +699,7 @@ def _visit_detail_page(
     logger.info(f"  [VAO TRANG] {item.requested_url}")
     n_before = len(listener.detail_payloads)
 
-    error = _goto(page, item.requested_url)
+    error = await _goto(page, item.requested_url)
     if error:
         item.download_error = error
         return item
@@ -615,17 +708,41 @@ def _visit_detail_page(
     item.visited_url = page.url
     logger.info(f"  [VAO TRANG OK] page.url = {item.visited_url}")
 
-    if _is_empty_detail_page(page):
-        # Reloading right away serves the same empty page, so do not wait for text or files
+    empty = await _is_empty_detail_page(page)
+    if empty:
+        # Under load vbpl serves tab-less pages that load fine a few seconds later (an immediate
+        # reload gets the same empty page): retry once after the polite delay
+        logger.warning("  [TRANG TRONG] Trang khong co tab nao: nghi roi tai lai 1 lan.")
+        await _polite_delay()
+        n_before = len(listener.detail_payloads)
+        error = await _goto(page, item.requested_url)
+        if error:
+            item.download_error = error
+            return item
+        item.visited_url = page.url
+        empty = await _is_empty_detail_page(page)
+    if empty:
         logger.warning("  [TRANG TRONG] vbpl tra trang khong co tab nao: bo qua toan van va file.")
         item.download_error = "trang chi tiet trong"
-        return _attach_luoc_do(page, item)
+        return await _attach_luoc_do(page, item)
 
     # --- Metadata + toàn văn từ server action của trang chi tiết ---
-    listener.wait_for_detail(config.DETAIL_CONTENT_TIMEOUT_MS, min_count=n_before)
+    await listener.wait_for_detail(config.DETAIL_CONTENT_TIMEOUT_MS, min_count=n_before)
+    if len(listener.detail_payloads) == n_before:
+        # vbpl sometimes serves a half-loaded page (some tabs, no content, no "Tải về") that is fine on reload
+        logger.warning("  [TAI LAI] Trang chi tiet khong tra du lieu: tai lai 1 lan.")
+        await _polite_delay()
+        error = await _goto(page, item.requested_url)
+        if error:
+            item.download_error = error
+            return item
+        await listener.wait_for_detail(config.DETAIL_CONTENT_TIMEOUT_MS, min_count=n_before)
     # The page sends several detail payloads (metadata, provision tree, history...): scan all
     new_payloads = listener.detail_payloads[n_before:]
     detail = next(filter(None, map(find_document_detail, new_payloads)), None)
+    if not detail:
+        # Opened by id: the metadata (docType, docNum...) is only in the page's first HTML
+        detail = find_initial_doc(await page.content())
     if detail:
         item.api_detail = detail
         logger.info(f"  [API CHI TIET] Nhan/tieu de lay duoc tu server.")
@@ -636,13 +753,13 @@ def _visit_detail_page(
         logger.info(f"  [TOAN VAN] Nhan duoc {len(html):,} ký tự HTML toàn văn.")
 
     # --- Ưu tiên lấy text trực tiếp từ DOM (đã render sẵn) ---
-    dom_title = _read_title_from_dom(page)
+    dom_title = await _read_title_from_dom(page)
     if dom_title:
         item.dom_title = dom_title
         if dom_title != item.title:
             logger.info("  [TITLE] Dung tieu de tu DOM (payload bi mojibake).")
 
-    dom_text = _read_full_text(page)
+    dom_text = await _read_full_text(page)
     if dom_text:
         item.full_text = dom_text
         logger.info(f"  [TOAN VAN DOM] {len(dom_text):,} ký tự.")
@@ -653,22 +770,22 @@ def _visit_detail_page(
 
     # --- Tải file ---
     so_hieu = _guess_so_hieu(item)
-    paths = _download_files_from_detail(
-        page, item.doc_type or "Khac", so_hieu, skip_download=skip_download
+    paths = await _download_files_from_detail(
+        page, item.doc_type or "Khac", so_hieu, skip_download=skip_download, listed=item.listed_files
     )
     if paths:
         item.downloaded_paths = [str(p) for p in paths]
         item.downloaded_path = str(paths[0])
-    elif not skip_download:
+    elif not skip_download and config.VBPL_DOWNLOAD_FILES:
         item.download_error = item.download_error or "khong co file dinh kem"
 
-    return _attach_luoc_do(page, item)
+    return await _attach_luoc_do(page, item)
 
 
-def _is_empty_detail_page(page: Page) -> bool:
+async def _is_empty_detail_page(page: Page) -> bool:
     """vbpl sometimes serves a detail page with only the footer: no tabs, no payload, no text."""
     try:
-        page.locator(config.DETAIL_SELECTORS["tab"]).first.wait_for(
+        await page.locator(config.DETAIL_SELECTORS["tab"]).first.wait_for(
             state="attached", timeout=config.DETAIL_TABS_TIMEOUT_MS
         )
         return False
@@ -676,41 +793,92 @@ def _is_empty_detail_page(page: Page) -> bool:
         return True
 
 
-def _attach_luoc_do(page: Page, item: SearchResultItem) -> SearchResultItem:
+async def _attach_luoc_do(page: Page, item: SearchResultItem) -> SearchResultItem:
     """Last step: leaves the page, so everything else must be read first."""
-    luoc_do = _read_luoc_do(page, item.doc_id)
+    luoc_do = await _read_luoc_do(page, item.doc_id)
     item.relations = luoc_do["relations"] or []
     item.vbhn = luoc_do["vbhn"]
     item.api_detail = item.api_detail or luoc_do["detail"]
     return item
 
 
-def _new_session(p: Playwright, headless: bool):
-    """Open browser + context + page with the payload listener attached."""
-    browser = p.chromium.launch(headless=headless)
-    context = browser.new_context(
+_BLOCKED_RESOURCE_TYPES = {"image", "font", "media"}
+
+
+async def _block_heavy(route) -> None:
+    """Drop BizNext ads/maps and images, fonts, media: the crawler reads payloads and DOM text only."""
+    request = route.request
+    if request.resource_type in _BLOCKED_RESOURCE_TYPES or "biznext" in request.url:
+        await route.abort()
+    else:
+        await route.fallback()
+
+
+async def _new_session(browser: Browser) -> Tuple[BrowserContext, Page, _PayloadListener]:
+    """Open a context + page with the payload listener attached (one per concurrent page)."""
+    context = await browser.new_context(
         user_agent=config.USER_AGENT,
         locale="vi-VN",
         viewport={"width": 1440, "height": 1000},
         accept_downloads=True,
     )
-    # Chặn script quảng cáo/bảo đồ của BizNext cho nhẹ & nhanh
-    context.route("**/*biznext*", lambda r: r.abort())
+    await context.route("**/*", _block_heavy)
 
-    page = context.new_page()
+    page = await context.new_page()
     page.set_default_timeout(config.PLAYWRIGHT_TIMEOUT_MS)
-    _install_overlay_killer(page)
+    await _install_overlay_killer(page)
 
     listener = _PayloadListener()
     listener.attach(page)
-    return browser, context, page, listener
+    return context, page, listener
+
+
+async def _with_browser(headless: bool, work: Callable[[Browser], Awaitable[Any]]) -> Any:
+    """Launch one Chromium for `work(browser)` and always close it."""
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(headless=headless)
+        try:
+            return await work(browser)
+        finally:
+            await browser.close()
+
+
+async def _run_pool(
+    browser: Browser,
+    inputs: List[Any],
+    work: Callable[[Page, _PayloadListener, int, Any], Awaitable[Any]],
+    label: str,
+) -> List[Any]:
+    """
+    Run `work(page, listener, index, input)` for every input on up to CRAWL_CONCURRENCY pages.
+    Results keep the input order; an input whose work raised gets None (the others go on).
+    """
+    results: List[Any] = [None] * len(inputs)
+    pending = iter(enumerate(inputs))  # shared by the workers: next() never awaits, so no lock
+
+    async def worker(n: int) -> None:
+        _page_tag.set(f"p{n}")
+        context, page, listener = await _new_session(browser)
+        try:
+            for i, value in pending:
+                try:
+                    results[i] = await work(page, listener, i, value)
+                except Exception as e:  # noqa: BLE001 - one document must not stop the others
+                    logger.error(f"[{label}] LOI NGHIEM TRONG ({value}): {e}", exc_info=True)
+                await _polite_delay()
+        finally:
+            await context.close()
+
+    n_pages = max(1, min(config.CRAWL_CONCURRENCY, len(inputs)))
+    await asyncio.gather(*(worker(n) for n in range(1, n_pages + 1)))
+    return results
 
 
 _LUOC_DO_URL_RE = re.compile(r"/van-ban/chi-tiet/[^/?]+\?tabs=luoc-do")
 _SINGLE_ID_BODY_RE = re.compile(r'\s*\[\s*"?([0-9a-zA-Z\-]{1,64})"?\s*\]\s*')
 
 
-def _read_luoc_do(page: Page, doc_id: str) -> dict:
+async def _read_luoc_do(page: Page, doc_id: str) -> dict:
     """
     Open the "Lược đồ" tab of a document. Returns {"relations": list or None if they could
     not be read, "detail": metadata the page also loads (exact bytes, unlike the CDP
@@ -720,17 +888,26 @@ def _read_luoc_do(page: Page, doc_id: str) -> dict:
     details: List[dict] = []
     vbhns: List[List[dict]] = []
 
-    def handle(route):
-        req = route.request
+    def own_id(req) -> bool:
         m = _SINGLE_ID_BODY_RE.fullmatch(req.post_data or "") if req.method == "POST" else None
-        if not m:
-            return route.continue_()
-        if m.group(1) != doc_id:
+        return bool(m) and m.group(1) == doc_id
+
+    async def handle(route):
+        req = route.request
+        if req.method == "POST" and _SINGLE_ID_BODY_RE.fullmatch(req.post_data or "") and not own_id(req):
             # The tab also loads the full text of every related document: not needed
-            return route.abort()
-        # Read the body here: with many responses the CDP buffer evicts it before the listener
-        resp = route.fetch()
-        text = fix_mojibake(resp.body().decode("utf-8", errors="replace"))
+            return await route.abort()
+        # Let the browser send it: route.fetch() replays it outside the browser and vbpl's bot wall answers 403
+        await route.continue_()
+
+    async def on_response(response: Response):
+        if not (_LUOC_DO_URL_RE.search(response.url) and own_id(response.request)):
+            return
+        try:
+            text = fix_mojibake((await response.body()).decode("utf-8", errors="replace"))
+        except Exception as e:  # noqa: BLE001 - body evicted from the CDP buffer: the retry reloads it
+            logger.debug(f"  [LUOC DO] khong doc duoc payload: {e}")
+            return
         relations = find_document_relations(text, config.RELATION_TYPES)
         if relations is not None:
             found.append(relations)
@@ -740,17 +917,17 @@ def _read_luoc_do(page: Page, doc_id: str) -> dict:
         vbhn = find_vbhn_list(text)
         if vbhn is not None:
             vbhns.append(vbhn)
-        route.fulfill(response=resp)
 
-    page.route(_LUOC_DO_URL_RE, handle)
+    await page.route(_LUOC_DO_URL_RE, handle)
+    page.on("response", on_response)
     try:
         # The tab sometimes loads without firing its server actions: retry once from a blank page
         for attempt in range(2):
             if attempt:
                 logger.info("  [LUOC DO] Thu lai.")
-                page.goto("about:blank")
+                await page.goto("about:blank")
             # Navigate instead of clicking: after the "Tải về" modal the tab click is ignored
-            error = _goto(page, build_detail_url(doc_id, config.BASE_URL) + "?tabs=luoc-do")
+            error = await _goto(page, build_detail_url(doc_id, config.BASE_URL) + "?tabs=luoc-do")
             if error:
                 logger.warning(f"  [LUOC DO] {error}")
                 continue
@@ -759,19 +936,21 @@ def _read_luoc_do(page: Page, doc_id: str) -> dict:
             # A VBHN page has no relations action: stop once its metadata says so
             is_vbhn = lambda: any(d.get("isConsolidatedDocument") for d in details)  # noqa: E731
             while not found and not is_vbhn() and time.monotonic() < deadline:
-                page.wait_for_timeout(250)
+                await page.wait_for_timeout(250)
             if found or is_vbhn():
-                # The VBHN list usually arrives a little after the relations
-                try:
-                    page.wait_for_load_state("networkidle", timeout=5_000)
-                except PlaywrightTimeoutError:
-                    pass
+                # The VBHN list usually arrives a little after the relations: wait only if it has not yet
+                if not vbhns:
+                    try:
+                        await page.wait_for_load_state("networkidle", timeout=5_000)
+                    except PlaywrightTimeoutError:
+                        pass
                 break
     except Exception as e:  # noqa: BLE001 - relations are optional, never fail the crawl
         logger.warning(f"  [LUOC DO] Loi: {e}")
         return {"relations": None, "detail": None, "vbhn": []}
     finally:
-        page.unroute(_LUOC_DO_URL_RE, handle)
+        page.remove_listener("response", on_response)
+        await page.unroute(_LUOC_DO_URL_RE, handle)
     result = {
         "relations": found[0] if found else None,
         "detail": details[0] if details else None,
@@ -784,21 +963,28 @@ def _read_luoc_do(page: Page, doc_id: str) -> dict:
     return result
 
 
-def _goto(page: Page, url: str) -> Optional[str]:
-    """Navigate and wait for the page to settle; returns an error message on failure."""
+async def _goto(page: Page, url: str) -> Optional[str]:
+    """Navigate up to DOMContentLoaded; returns an error message on failure. Callers wait for what they need."""
     try:
-        page.goto(url, wait_until="domcontentloaded", timeout=config.PLAYWRIGHT_TIMEOUT_MS)
+        await page.goto(url, wait_until="domcontentloaded", timeout=config.PLAYWRIGHT_TIMEOUT_MS)
     except PlaywrightTimeoutError:
         try:
-            page.goto(url, wait_until="commit", timeout=config.PLAYWRIGHT_TIMEOUT_MS)
+            await page.goto(url, wait_until="commit", timeout=config.PLAYWRIGHT_TIMEOUT_MS)
         except Exception as e:  # noqa: BLE001
             logger.error(f"  [VAO TRANG FAIL] {e}")
             return f"goto_failed: {e}"
-    try:
-        page.wait_for_load_state("networkidle", timeout=15_000)
-    except PlaywrightTimeoutError:
-        pass
     return None
+
+
+def _progress_counter(on_progress: Optional[Callable], stage: str, total: int) -> Callable[[str], None]:
+    """Report `stage` as done/total after each finished item (pages finish out of order)."""
+    done = [0]
+
+    def tick(message: str) -> None:
+        done[0] += 1
+        if on_progress:
+            on_progress(stage, done[0], total, message)
+    return tick
 
 
 def fetch_documents_by_ids(
@@ -806,84 +992,86 @@ def fetch_documents_by_ids(
     on_progress: Optional[Callable] = None,
 ) -> List[SearchResultItem]:
     """Visit detail pages by id (no search step), same as a search hit would be visited."""
-    results: List[SearchResultItem] = []
     if not doc_ids:
-        return results
-    with sync_playwright() as p:
-        browser, context, page, listener = _new_session(p, headless)
-        try:
-            for i, doc_id in enumerate(doc_ids, 1):
-                url = build_detail_url(doc_id, config.BASE_URL)
-                logger.info(f"[LIEN QUAN {i}/{len(doc_ids)}] id={doc_id}")
-                if on_progress:
-                    on_progress("RELATIONS", i - 1, len(doc_ids), f"Cao van ban lien quan id={doc_id}")
-                item = SearchResultItem(
-                    title=f"Van ban {doc_id}",
-                    detail_url=url,
-                    doc_id=doc_id,
-                    doc_id_type=guess_id_type(doc_id),
-                    requested_url=url,
-                )
-                results.append(_visit_detail_page(page, listener, item, skip_download=skip_download))
-                _polite_delay()
-        except Exception as e:
-            logger.error(f"[LIEN QUAN] LOI NGHIEM TRONG: {e}", exc_info=True)
-        finally:
-            context.close()
-            browser.close()
-    return results
+        return []
+
+    tick = _progress_counter(on_progress, "RELATIONS", len(doc_ids))
+
+    async def visit(page, listener, i, doc_id):
+        url = build_detail_url(doc_id, config.BASE_URL)
+        logger.info(f"[LIEN QUAN {i + 1}/{len(doc_ids)}] id={doc_id}")
+        item = SearchResultItem(
+            title=f"Van ban {doc_id}",
+            detail_url=url,
+            doc_id=doc_id,
+            doc_id_type=guess_id_type(doc_id),
+            requested_url=url,
+        )
+        item = await _visit_detail_page(page, listener, item, skip_download=skip_download)
+        tick(f"Văn bản liên quan: {item.doc_type or ''} {_guess_so_hieu(item)} · {len(item.downloaded_paths)} file".replace("  ", " "))
+        return item
+
+    results = asyncio.run(_with_browser(headless, lambda b: _run_pool(b, doc_ids, visit, "LIEN QUAN")))
+    return [r for r in results if r is not None]
 
 
 def fetch_relations_by_ids(
     doc_ids: List[str], headless: bool = True, on_progress: Optional[Callable] = None
 ) -> Dict[str, dict]:
     """Read only the "Lược đồ" tab of each document: {doc_id: {"relations", "vbhn"}}, no full text, no downloads."""
-    found: Dict[str, dict] = {}
     if not doc_ids:
-        return found
-    with sync_playwright() as p:
-        browser, context, page, _listener = _new_session(p, headless)
-        try:
-            for i, doc_id in enumerate(doc_ids, 1):
-                logger.info(f"[LUOC DO {i}/{len(doc_ids)}] id={doc_id}")
-                if on_progress:
-                    on_progress("RELATIONS", i - 1, len(doc_ids), f"Doc Luoc do id={doc_id}")
-                luoc_do = _read_luoc_do(page, doc_id)
-                if luoc_do["relations"] is not None:  # failures are retried on the next run
-                    found[doc_id] = {"relations": luoc_do["relations"], "vbhn": luoc_do["vbhn"]}
-                _polite_delay()
-        except Exception as e:
-            logger.error(f"[LUOC DO] LOI NGHIEM TRONG: {e}", exc_info=True)
-        finally:
-            context.close()
-            browser.close()
-    return found
+        return {}
 
+    tick = _progress_counter(on_progress, "RELATIONS", len(doc_ids))
+
+    async def read(page, _listener, i, doc_id):
+        logger.info(f"[LUOC DO {i + 1}/{len(doc_ids)}] id={doc_id}")
+        result = await _read_luoc_do(page, doc_id)
+        n = len(result["relations"]) if result["relations"] is not None else "?"
+        tick(f"Lược đồ id={doc_id} · {n} quan hệ, {len(result['vbhn'])} VBHN")
+        return result
+
+    results = asyncio.run(_with_browser(headless, lambda b: _run_pool(b, doc_ids, read, "LUOC DO")))
+    # Failed reads (None relations) are left out so the next run retries them
+    return {
+        doc_id: {"relations": r["relations"], "vbhn": r["vbhn"]}
+        for doc_id, r in zip(doc_ids, results)
+        if r and r["relations"] is not None
+    }
 
 
 def find_document_ids(
     numbers: List[str], headless: bool = True, on_progress: Optional[Callable] = None
 ) -> Dict[str, str]:
     """Search vbpl for each document number: {number: doc_id} for the ones found."""
-    found: Dict[str, str] = {}
-    for i, number in enumerate(numbers):
-        if on_progress:
-            on_progress("RELATIONS", i, len(numbers), f"Tim so hieu duoc dan chieu {number}")
+    wanted = []
+    for number in numbers:
         doc_type = doc_type_for_number(number)
-        if not doc_type:
+        if doc_type:
+            wanted.append((number, doc_type))
+        else:
             logger.warning(f"[TIM SO HIEU] Khong suy ra duoc loai van ban: {number}")
-            continue
+    if not wanted:
+        return {}
+
+    tick = _progress_counter(on_progress, "RELATIONS", len(wanted))
+
+    async def search(page, listener, i, value):
+        number, doc_type = value
         key = doc_number_key(number)
         logger.info(f"[TIM SO HIEU] {number} ({doc_type})")
-        # shortcut: one browser session per number (~40 s each), share one session if the list grows large
-        items = search_and_download_by_type(
-            keyword=number, doc_type=doc_type, top_n=1, headless=headless,
+        items = await _search_on_page(
+            page, listener, None,
+            keyword=number, doc_type=doc_type, top_n=1,
             listing_only=True, save_debug=False,
             item_filter=lambda title, doc_num: doc_number_key(doc_num) == key if doc_num else None,
         )
-        if items:
-            found[number] = items[0].doc_id
-    return found
+        tick(f"Tìm số hiệu được dẫn chiếu {number} · {'thấy' if items else 'không thấy'}")
+        return items
+
+    results = asyncio.run(_with_browser(headless, lambda b: _run_pool(b, wanted, search, "TIM SO HIEU")))
+    return {number: items[0].doc_id for (number, _), items in zip(wanted, results) if items}
+
 
 def _guess_so_hieu(item: SearchResultItem) -> str:
     """Lấy số hiệu văn bản từ api_item.docNum, fallback sang regex trong tiêu đề."""
@@ -920,7 +1108,7 @@ def search_and_download_by_type(
 ) -> List[SearchResultItem]:
     """
     Tìm `top_n` văn bản mới nhất của loại `doc_type`, vào từng trang tài liệu
-    để tải file.
+    để tải file (các trang chi tiết chạy song song, xem `_run_pool`).
 
     Chế độ bộ từ khoá (`--keywords-file`):
       - `item_filter(title, docNum)`: False bỏ, None giữ nhưng đánh dấu
@@ -935,225 +1123,239 @@ def search_and_download_by_type(
       - api_item        : metadata raw từ server
       - downloaded_paths: các file đã tải về
     """
+    async def run(browser: Browser) -> List[SearchResultItem]:
+        context, page, listener = await _new_session(browser)
+        try:
+            return await _search_on_page(
+                page, listener, browser,
+                keyword=keyword, doc_type=doc_type, top_n=top_n, skip_download=skip_download,
+                listing_only=listing_only, save_debug=save_debug, item_filter=item_filter,
+                skip_ids=skip_ids, stats=stats,
+            )
+        finally:
+            await context.close()
+
+    return asyncio.run(_with_browser(headless, run))
+
+
+async def _search_on_page(
+    page: Page,
+    listener: _PayloadListener,
+    browser: Optional[Browser],
+    keyword: str,
+    doc_type: str,
+    top_n: Optional[int] = 3,
+    skip_download: bool = False,
+    listing_only: bool = False,
+    save_debug: bool = True,
+    item_filter: Optional[Callable[[Optional[str], Optional[str]], Optional[bool]]] = None,
+    skip_ids: Optional[Set[str]] = None,
+    stats: Optional[dict] = None,
+) -> List[SearchResultItem]:
+    """Search body of `search_and_download_by_type` on an open page; `browser` is only needed to visit details."""
     results: List[SearchResultItem] = []
     search_url = config.SEARCH_URL
 
-    with sync_playwright() as p:
-        browser, context, page, listener = _new_session(p, headless)
+    try:
+        # ── Bước 1: Mở trang tìm kiếm ────────────────────────────
+        logger.info(SEP)
+        logger.info(f"[{doc_type}] Mo trang tim kiem: {search_url}")
+        # _goto falls back to wait_until="commit" when vbpl is slow, instead of losing the whole type
+        if await _goto(page, search_url):
+            return results
+        # No networkidle wait: the polite delay plus the visible-input wait below cover hydration
+        await _polite_delay()
 
-        try:
-            # ── Bước 1: Mở trang tìm kiếm ────────────────────────────
-            logger.info(SEP)
-            logger.info(f"[{doc_type}] Mo trang tim kiem: {search_url}")
-            page.goto(search_url, wait_until="domcontentloaded",
-                      timeout=config.PLAYWRIGHT_TIMEOUT_MS)
-            try:
-                page.wait_for_load_state("networkidle", timeout=20_000)
-            except PlaywrightTimeoutError:
-                pass
-            _polite_delay()
+        # ── Bước 2: Nhập từ khóa + Enter ─────────────────────────
+        search_input = await _find_search_input(page)
+        if search_input is None:
+            logger.error(f"[{doc_type}] Khong tim thay o input tim kiem. Dung.")
+            return results
 
-            # ── Bước 2: Nhập từ khóa + Enter ─────────────────────────
-            search_input = _find_search_input(page)
-            if search_input is None:
-                logger.error(f"[{doc_type}] Khong tim thay o input tim kiem. Dung.")
-                return results
+        await search_input.click(force=True)
+        await search_input.fill("")
+        await search_input.press_sequentially(keyword, delay=25)
+        logger.info(f"[{doc_type}] Da nhap tu khoa: '{keyword}'")
 
-            search_input.click(force=True)
-            search_input.fill("")
-            search_input.press_sequentially(keyword, delay=25)
-            logger.info(f"[{doc_type}] Da nhap tu khoa: '{keyword}'")
+        n_before = len(listener.search_payloads)
+        await search_input.press("Enter")
+        logger.info(f"[{doc_type}] Da nhan Enter, dang cho ket qua...")
 
-            n_before = len(listener.search_payloads)
-            search_input.press("Enter")
-            logger.info(f"[{doc_type}] Da nhan Enter, dang cho ket qua...")
+        payload = await listener.wait_for_search(config.SEARCH_PAYLOAD_TIMEOUT_MS,
+                                                min_count=n_before)
+        if not payload:
+            logger.error(f"[{doc_type}] Khong bat duoc payload ket qua tu server.")
+            if save_debug:
+                await _dump_debug(page, f"debug_nopayload_{doc_type}")
+            return results
 
-            payload = listener.wait_for_search(config.SEARCH_PAYLOAD_TIMEOUT_MS,
-                                              min_count=n_before)
-            if not payload:
-                logger.error(f"[{doc_type}] Khong bat duoc payload ket qua tu server.")
-                if save_debug:
-                    _dump_debug(page, f"debug_nopayload_{doc_type}")
-                return results
+        # ── Bước 3: Bật bộ lọc "Loại văn bản" ───────────────────
+        # Đọc UUID docType từ ô checkbox TRƯỚC khi bấm, dùng làm khoá lọc
+        # phía server (ASCII, không bị lỗi mojibake).
+        doc_type_id = await _read_doc_type_filter_value(page, doc_type)
 
-            # ── Bước 3: Bật bộ lọc "Loại văn bản" ───────────────────
-            # Đọc UUID docType từ ô checkbox TRƯỚC khi bấm, dùng làm khoá lọc
-            # phía server (ASCII, không bị lỗi mojibake).
-            doc_type_id = _read_doc_type_filter_value(page, doc_type)
-
-            # Chỉ dùng payload MỚI sau khi bấm. Không dùng lại payload cũ
-            # (chưa lọc) vì sẽ dẫn tới việc gán sai loại văn bản.
-            n_before = len(listener.search_payloads)
-            filtered_ok = False
-            if _select_doc_type_filter(page, doc_type):
-                filtered = listener.wait_for_search(
-                    config.SEARCH_PAYLOAD_TIMEOUT_MS, min_count=n_before
-                )
-                if filtered is not None:
-                    payload = filtered
-                    filtered_ok = True
-                else:
-                    logger.warning(
-                        f"[{doc_type}] Bo loc UI khong tra ve payload moi -> "
-                        f"se loc lai theo docType cua server."
-                    )
-
-            items: List[dict] = []
-            total_hits = payload.get("total")
-            seen_item_ids: set = set()
-
-            # ── Bước 4: Duyệt từng trang kết quả, lọc theo docType ──
-            # Trang đầu có thể không chứa loại văn bản cần tìm (đặc biệt với
-            # từ khóa rộng), nên phải bấm "trang sau" cho tới khi đủ kết quả.
-            current_payload = payload
-            page_idx = 0
-            seen_pages: set = set()
-            while True:
-                raw_items = list(current_payload.get("items") or [])
-                page_fingerprint = tuple(str(it.get("id")) for it in raw_items)
-                if page_fingerprint in seen_pages:
-                    logger.warning(f"[{doc_type}] Trang ket qua bi lap; dung de tranh vong lap vo han.")
-                    break
-                seen_pages.add(page_fingerprint)
-                matched = _filter_items_by_doc_type(raw_items, doc_type, doc_type_id)
-
-                for it in matched:
-                    iid = it.get("id")
-                    if not iid or iid in seen_item_ids:
-                        continue
-                    seen_item_ids.add(iid)
-                    if stats is not None:
-                        stats["listed"] += 1
-                    # Chế độ bộ từ khoá: chỉ giữ văn bản có TÊN khớp (server khớp rất lỏng)
-                    if item_filter is not None:
-                        verdict = item_filter(it.get("title"), it.get("docNum"))
-                        if verdict is False:
-                            continue
-                        if verdict is None:
-                            it["_title_uncertain"] = True
-                    if stats is not None:
-                        stats["matched"] += 1
-                    # Đã cào ở lượt trước / từ khoá trước: không vào trang chi tiết, không tải lại
-                    if skip_ids is not None and str(iid) in skip_ids:
-                        if stats is not None:
-                            stats["skipped_ids"].append(str(iid))
-                        continue
-                    items.append(it)
-
-                if page_idx == 0:
-                    logger.info(
-                        f"[{doc_type}] Trang 1: {len(matched)}/{len(raw_items)} "
-                        f"ket qua khop '{doc_type}'."
-                    )
-                else:
-                    logger.info(
-                        f"[{doc_type}] Trang {page_idx + 1}: cong don "
-                        f"{len(items)} ket qua khop '{doc_type}'."
-                    )
-
-                if top_n is not None and len(items) >= top_n:
-                    break
-
-                if top_n is not None and page_idx + 1 >= config.MAX_RESULT_PAGES:
-                    logger.warning(
-                        f"[{doc_type}] Da dat gioi han {config.MAX_RESULT_PAGES} trang cua che do dinh ky."
-                    )
-                    break
-
-                n_before = len(listener.search_payloads)
-                if not _go_next_page(page):
-                    logger.info(f"[{doc_type}] Da het trang ke qua.")
-                    break
-
-                next_payload = listener.wait_for_search(
-                    config.SEARCH_PAYLOAD_TIMEOUT_MS, min_count=n_before
-                )
-                if next_payload is None:
-                    logger.warning(f"[{doc_type}] Trang {page_idx + 2} khong tai duoc.")
-                    break
-                current_payload = next_payload
-                page_idx += 1
-
-            if not items and (item_filter is not None or skip_ids):
-                # Bộ từ khoá: mọi kết quả bị lọc theo tên hoặc đã cào trước đó - bình thường
-                logger.info(f"[{doc_type}] Khong co van ban moi khop ten sau khi loc.")
-                return results
-
-            if not items:
-                if not filtered_ok:
-                    logger.error(
-                        f"[{doc_type}] Bo loc '{doc_type}' khong co ket qua nao trong "
-                        f"{len(payload.get('items') or [])} ket qua dau tien. "
-                        f"Thuong la vi bo loc UI khong ap dung xuong server. "
-                        f"Hay thu tu khoa chinh xac hon hoac tang pageSize."
-                    )
-                else:
-                    logger.warning(
-                        f"[{doc_type}] Khong con van ban nao khop sau khi loc server-side."
-                    )
-                if save_debug:
-                    _dump_debug(page, f"debug_nomatch_{doc_type}")
-                return results
-
-            logger.info(
-                f"[{doc_type}] Chon duoc {len(items)} ket qua khop '{doc_type}' "
-                f"(tong tim thay {payload.get('total')})."
+        # Chỉ dùng payload MỚI sau khi bấm. Không dùng lại payload cũ
+        # (chưa lọc) vì sẽ dẫn tới việc gán sai loại văn bản.
+        n_before = len(listener.search_payloads)
+        filtered_ok = False
+        if await _select_doc_type_filter(page, doc_type):
+            filtered = await listener.wait_for_search(
+                config.SEARCH_PAYLOAD_TIMEOUT_MS, min_count=n_before
             )
-
-            if not items:
-                logger.warning(f"[{doc_type}] Khong co ket qua nao khop '{doc_type}'.")
-                return results
-            # ── Bước 5: Vào từng trang tài liệu để tải file ───────────
-            n_fetch = len(items) if top_n is None else min(top_n, len(items))
-            for i in range(n_fetch):
-                logger.info(SEP)
-                logger.info(f"[{doc_type}] === VAN BAN #{i + 1}/{n_fetch} ===")
-
-                item = _make_search_result_item(items[i], doc_type, search_url, doc_type_id)
-                if item is None:
-                    continue
-
-                if listing_only:
-                    results.append(item)
-                    continue
-
-                logger.info(f"  Tieu de   : {item.title[:90]}")
-                logger.info(f"  doc_id    : {item.doc_id} ({item.doc_id_type})")
-                logger.info(f"  URL       : {item.requested_url}")
-
-                item = _visit_detail_page(
-                    page, listener, item, skip_download=skip_download
+            if filtered is not None:
+                payload = filtered
+                filtered_ok = True
+            else:
+                logger.warning(
+                    f"[{doc_type}] Bo loc UI khong tra ve payload moi -> "
+                    f"se loc lai theo docType cua server."
                 )
-                results.append(item)
 
-                n_dl = len(item.downloaded_paths)
+        items: List[dict] = []
+        total_hits = payload.get("total")
+        seen_item_ids: set = set()
+
+        # ── Bước 4: Duyệt từng trang kết quả, lọc theo docType ──
+        # Trang đầu có thể không chứa loại văn bản cần tìm (đặc biệt với
+        # từ khóa rộng), nên phải bấm "trang sau" cho tới khi đủ kết quả.
+        current_payload = payload
+        page_idx = 0
+        seen_pages: set = set()
+        while True:
+            raw_items = list(current_payload.get("items") or [])
+            page_fingerprint = tuple(str(it.get("id")) for it in raw_items)
+            if page_fingerprint in seen_pages:
+                logger.warning(f"[{doc_type}] Trang ket qua bi lap; dung de tranh vong lap vo han.")
+                break
+            seen_pages.add(page_fingerprint)
+            matched = _filter_items_by_doc_type(raw_items, doc_type, doc_type_id)
+
+            for it in matched:
+                iid = it.get("id")
+                if not iid or iid in seen_item_ids:
+                    continue
+                seen_item_ids.add(iid)
+                if stats is not None:
+                    stats["listed"] += 1
+                # Chế độ bộ từ khoá: chỉ giữ văn bản có TÊN khớp (server khớp rất lỏng)
+                if item_filter is not None:
+                    verdict = item_filter(it.get("title"), it.get("docNum"))
+                    if verdict is False:
+                        continue
+                    if verdict is None:
+                        it["_title_uncertain"] = True
+                if stats is not None:
+                    stats["matched"] += 1
+                # Đã cào ở lượt trước / từ khoá trước: không vào trang chi tiết, không tải lại
+                if skip_ids is not None and str(iid) in skip_ids:
+                    if stats is not None:
+                        stats["skipped_ids"].append(str(iid))
+                    continue
+                items.append(it)
+
+            if page_idx == 0:
                 logger.info(
-                    f"  [XONG #{i + 1}] id={item.doc_id} | "
-                    f"URL da vao={item.visited_url} | file={n_dl}"
+                    f"[{doc_type}] Trang 1: {len(matched)}/{len(raw_items)} "
+                    f"ket qua khop '{doc_type}'."
+                )
+            else:
+                logger.info(
+                    f"[{doc_type}] Trang {page_idx + 1}: cong don "
+                    f"{len(items)} ket qua khop '{doc_type}'."
                 )
 
-                _polite_delay()
+            if top_n is not None and len(items) >= top_n:
+                break
 
-            logger.info(SEP)
-            logger.info(
-                f"[{doc_type}] HOAN TAT: {len(results)}/{n_fetch} van ban, "
-                f"{sum(len(r.downloaded_paths) for r in results)} file da tai."
+            if top_n is not None and page_idx + 1 >= config.MAX_RESULT_PAGES:
+                logger.warning(
+                    f"[{doc_type}] Da dat gioi han {config.MAX_RESULT_PAGES} trang cua che do dinh ky."
+                )
+                break
+
+            n_before = len(listener.search_payloads)
+            if not await _go_next_page(page):
+                logger.info(f"[{doc_type}] Da het trang ke qua.")
+                break
+
+            next_payload = await listener.wait_for_search(
+                config.SEARCH_PAYLOAD_TIMEOUT_MS, min_count=n_before
             )
+            if next_payload is None:
+                logger.warning(f"[{doc_type}] Trang {page_idx + 2} khong tai duoc.")
+                break
+            current_payload = next_payload
+            page_idx += 1
 
-        except Exception as e:
-            logger.error(f"[{doc_type}] LOI NGHIEM TRONG: {e}", exc_info=True)
+        if not items and (item_filter is not None or skip_ids):
+            # Bộ từ khoá: mọi kết quả bị lọc theo tên hoặc đã cào trước đó - bình thường
+            logger.info(f"[{doc_type}] Khong co van ban moi khop ten sau khi loc.")
+            return results
 
-        finally:
-            try:
-                context.close()
-            except Exception:
-                pass
-            browser.close()
+        if not items:
+            if not filtered_ok:
+                logger.error(
+                    f"[{doc_type}] Bo loc '{doc_type}' khong co ket qua nao trong "
+                    f"{len(payload.get('items') or [])} ket qua dau tien. "
+                    f"Thuong la vi bo loc UI khong ap dung xuong server. "
+                    f"Hay thu tu khoa chinh xac hon hoac tang pageSize."
+                )
+            else:
+                logger.warning(
+                    f"[{doc_type}] Khong con van ban nao khop sau khi loc server-side."
+                )
+            if save_debug:
+                await _dump_debug(page, f"debug_nomatch_{doc_type}")
+            return results
+
+        logger.info(
+            f"[{doc_type}] Chon duoc {len(items)} ket qua khop '{doc_type}' "
+            f"(tong tim thay {payload.get('total')})."
+        )
+
+        if not items:
+            logger.warning(f"[{doc_type}] Khong co ket qua nao khop '{doc_type}'.")
+            return results
+        # ── Bước 5: Vào từng trang tài liệu để tải file ───────────
+        n_fetch = len(items) if top_n is None else min(top_n, len(items))
+        picked = [
+            item for item in (
+                _make_search_result_item(it, doc_type, search_url, doc_type_id)
+                for it in items[:n_fetch]
+            ) if item is not None
+        ]
+        if listing_only:
+            return picked
+
+        async def visit(detail_page, detail_listener, i, item):
+            logger.info(SEP)
+            logger.info(f"[{doc_type}] === VAN BAN #{i + 1}/{n_fetch} ===")
+            logger.info(f"  Tieu de   : {item.title[:90]}")
+            logger.info(f"  doc_id    : {item.doc_id} ({item.doc_id_type})")
+            logger.info(f"  URL       : {item.requested_url}")
+            item = await _visit_detail_page(detail_page, detail_listener, item, skip_download=skip_download)
+            logger.info(
+                f"  [XONG #{i + 1}] id={item.doc_id} | "
+                f"URL da vao={item.visited_url} | file={len(item.downloaded_paths)}"
+            )
+            return item
+
+        visited = await _run_pool(browser, picked, visit, doc_type)
+        results.extend(r for r in visited if r is not None)
+
+        logger.info(SEP)
+        logger.info(
+            f"[{doc_type}] HOAN TAT: {len(results)}/{n_fetch} van ban, "
+            f"{sum(len(r.downloaded_paths) for r in results)} file da tai."
+        )
+
+    except Exception as e:
+        logger.error(f"[{doc_type}] LOI NGHIEM TRONG: {e}", exc_info=True)
 
     return results
 
 
-def _go_next_page(page: Page) -> bool:
+async def _go_next_page(page: Page) -> bool:
     """
     Bấm nút "trang sau" của thanh phân trang.
 
@@ -1174,7 +1376,7 @@ def _go_next_page(page: Page) -> bool:
 
     while time.monotonic() < deadline:
         try:
-            clicked = page.evaluate(
+            clicked = await page.evaluate(
                 """
                 () => {
                   const li = document.querySelector('li.ant-pagination-next');
@@ -1189,7 +1391,7 @@ def _go_next_page(page: Page) -> bool:
                 """
             )
             if clicked == "clicked":
-                page.wait_for_timeout(1_200)
+                await page.wait_for_timeout(1_200)
                 return True
 
             last_reason = clicked
@@ -1201,19 +1403,19 @@ def _go_next_page(page: Page) -> bool:
             last_reason = f"error: {e}"
             logger.info(f"  [TRANG] Loi khi sang trang: {e}")
 
-        page.wait_for_timeout(500)
+        await page.wait_for_timeout(500)
 
     logger.info(f"  [TRANG] Khong sang trang duoc ({last_reason}).")
     return False
 
 
-def _find_search_input(page: Page):
+async def _find_search_input(page: Page):
     """Tìm ô nhập từ khóa trên trang tìm kiếm."""
     for sel in config.SELECTORS["search_input"].split(","):
         sel = sel.strip()
         try:
             loc = page.locator(sel).first
-            loc.wait_for(state="visible", timeout=5_000)
+            await loc.wait_for(state="visible", timeout=5_000)
             logger.debug(f"  [INPUT] '{sel}'")
             return loc
         except Exception:
@@ -1221,11 +1423,11 @@ def _find_search_input(page: Page):
     return None
 
 
-def _dump_debug(page: Page, name: str) -> None:
+async def _dump_debug(page: Page, name: str) -> None:
     """Lưu HTML trang để debug khi pipeline không lấy được dữ liệu."""
     try:
         path = config.RAW_HTML_DIR / f"{name}.html"
-        path.write_text(page.content(), encoding="utf-8")
+        path.write_text(await page.content(), encoding="utf-8")
         logger.warning(f"  [DEBUG] Da luu HTML: {path}")
     except Exception:
         pass
@@ -1245,50 +1447,64 @@ def search_and_download_all_types(
     on_progress: Optional[Callable] = None,
 ) -> List[SearchResultItem]:
     """
-    Chạy search_and_download_by_type() tuần tự cho từng loại văn bản.
-    Mỗi loại mở 1 browser session riêng (để tránh context bị nhiễm).
+    Search every document type, then visit all picked documents, both on one browser's
+    `_run_pool` (types and details run concurrently, capped by CRAWL_CONCURRENCY pages).
     `item_filter` / `skip_ids` / `stats`: xem search_and_download_by_type().
     `on_progress(stage, done, total, message)`: called before each document type.
     """
-    all_results: List[SearchResultItem] = []
-    seen_ids: set = set()
 
-    for i, doc_type in enumerate(doc_types):
-        if on_progress:
-            on_progress("SEARCHING", i, len(doc_types), f"vbpl.vn: {doc_type}")
-        logger.info("\n" + "=" * 68)
+    searched = _progress_counter(on_progress, "SEARCHING", len(doc_types))
+    visited_tick: List[Callable[[str], None]] = []  # set once the number of picked documents is known
+
+    async def search(page, listener, i, doc_type):
         logger.info(f"=== BAT DAU: loai van ban '{doc_type}' ===")
-        logger.info("=" * 68)
-
-        results = search_and_download_by_type(
-            keyword=keyword,
-            doc_type=doc_type,
-            top_n=top_n,
-            headless=headless,
-            skip_download=skip_download,
-            listing_only=listing_only,
-            save_debug=save_debug,
-            item_filter=item_filter,
-            skip_ids=skip_ids,
-            stats=stats,
+        items = await _search_on_page(
+            page, listener, None,
+            keyword=keyword, doc_type=doc_type, top_n=top_n, skip_download=skip_download,
+            listing_only=True, save_debug=save_debug, item_filter=item_filter,
+            skip_ids=skip_ids, stats=stats,
         )
+        searched(f"vbpl.vn: {doc_type} · tìm thấy {len(items)} văn bản")
+        return items
 
+    async def visit(page, listener, i, item):
+        logger.info(f"[{item.doc_type}] === VAN BAN #{i + 1}: id={item.doc_id} | {item.title[:90]}")
+        item = await _visit_detail_page(page, listener, item, skip_download=skip_download)
+        logger.info(f"  [XONG #{i + 1}] id={item.doc_id} | file={len(item.downloaded_paths)}")
+        note = f"{len(item.downloaded_paths)} file" + (f" · lỗi: {item.download_error}" if item.download_error else "")
+        visited_tick[0](f"vbpl.vn: {item.doc_type} {_guess_so_hieu(item)} · {note}")
+        return item
+
+    async def run(browser: Browser) -> List[SearchResultItem]:
+        if on_progress:
+            on_progress("SEARCHING", 0, len(doc_types), f"vbpl.vn: {', '.join(doc_types)}")
+        listed = await _run_pool(browser, doc_types, search, "TIM KIEM")
         # Chống trùng: cùng 1 văn bản có thể khớp nhiều loại (ví dụ "Thông tư"
-        # khớp cả "Thông tư liên tịch") - chỉ giữ bản đầu để không tải 2 lần.
-        fresh = []
-        for r in results:
-            if r.doc_id and r.doc_id in seen_ids:
-                logger.info(f"  [TRUNG] id={r.doc_id} da co trong ket qua truoc -> bo qua.")
-                continue
-            if r.doc_id:
-                seen_ids.add(r.doc_id)
-            fresh.append(r)
+        # khớp cả "Thông tư liên tịch") - giữ bản của loại đứng trước, bỏ trước khi vào trang chi tiết.
+        picked: List[SearchResultItem] = []
+        seen_ids: set = set()
+        for doc_type, items in zip(doc_types, listed):
+            items = items or []
+            if top_n is not None and len(items) < top_n:
+                logger.warning(f"[{doc_type}] Chi lay duoc {len(items)}/{top_n} van ban.")
+            for r in items:
+                if r.doc_id and r.doc_id in seen_ids:
+                    logger.info(f"  [TRUNG] id={r.doc_id} da co trong ket qua truoc -> bo qua.")
+                    continue
+                in_scope, scope_reason = is_in_scope(r.title, _guess_so_hieu(r))
+                if not in_scope:
+                    logger.info(f"  [OUT_SCOPE] id={r.doc_id} ({scope_reason}) | {r.title[:80]}")
+                    continue
+                if r.doc_id:
+                    seen_ids.add(r.doc_id)
+                picked.append(r)
+        if listing_only:
+            return picked
+        visited_tick.append(_progress_counter(on_progress, "DETAILS", len(picked)))
+        visited = await _run_pool(browser, picked, visit, "CHI TIET")
+        return [r for r in visited if r is not None]
 
-        all_results.extend(fresh)
-
-        if top_n is not None and len(results) < top_n:
-            logger.warning(f"[{doc_type}] Chi lay duoc {len(results)}/{top_n} van ban.")
-        _polite_delay()
+    all_results = asyncio.run(_with_browser(headless, run))
 
     total_dl = sum(len(r.downloaded_paths) for r in all_results)
     logger.info(
