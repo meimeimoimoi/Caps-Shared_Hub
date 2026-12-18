@@ -89,7 +89,14 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
         }
     }
 
-    public async Task PutAsync(string key, byte[] content, string contentType, CancellationToken ct)
+    public Task PutAsync(string key, byte[] content, string contentType, CancellationToken ct) =>
+        PutObjectAsync(key, content, ifNoneMatch: null, ct);
+
+    /// <summary>Scans and protects a legacy copy without replacing an object at the destination.</summary>
+    public Task PutIfAbsentAsync(string key, byte[] content, CancellationToken ct) =>
+        PutObjectAsync(key, content, ifNoneMatch: "*", ct);
+
+    private async Task PutObjectAsync(string key, byte[] content, string? ifNoneMatch, CancellationToken ct)
     {
         StoredFileScan.CheckSize(content.Length);
         string? verdict = null;
@@ -116,6 +123,7 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
             Key = key,
             InputStream = input,
             ContentType = "application/octet-stream",
+            IfNoneMatch = ifNoneMatch,
         };
         request.Metadata[WorkflowContentProtection.FileFormatMetadata] =
             WorkflowContentProtection.FileFormatVersion;
