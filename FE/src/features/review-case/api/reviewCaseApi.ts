@@ -218,6 +218,29 @@ export function uploadDocument(
 export const deleteDocument = (documentId: string) =>
   api.del(`/api/v1/documents/${documentId}`)
 
+export type ErasureCopyStatus = 'Pending' | 'Held' | 'NeedsRetry' | 'Confirmed' | 'AwaitingDispute'
+
+export interface DocumentErasureRequest {
+  id: string
+  requestedAt: string
+  isComplete: boolean
+  workflowComplete?: boolean
+  externalScopeComplete?: boolean
+  inventoryVerified?: boolean
+  copies: { versionId: string; status: ErasureCopyStatus }[]
+}
+
+const erasureUrl = (documentId: string) => `/api/v1/documents/${documentId}/erasure`
+
+export const getDocumentErasure = (documentId: string, signal?: AbortSignal) =>
+  api.get<DocumentErasureRequest>(erasureUrl(documentId), { signal })
+
+export const requestDocumentErasure = (documentId: string) =>
+  api.post<DocumentErasureRequest>(erasureUrl(documentId))
+
+export const retryDocumentErasure = (documentId: string) =>
+  api.post<DocumentErasureRequest>(`${erasureUrl(documentId)}/retry`)
+
 /** A system admin reads the same files through its own route. */
 export type AttachmentScope = 'party' | 'admin'
 const attachmentsUrl = (id: string, scope: AttachmentScope) =>

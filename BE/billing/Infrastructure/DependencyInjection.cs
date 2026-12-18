@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<IBillingNotificationOutbox, BillingNotificationOutbox>();
         services.AddScoped<IEscrowRepository, EscrowRepository>();
         services.AddScoped<ISettlementRepository, SettlementRepository>();
+        services.AddScoped<ISettlementDateReader, SettlementRepository>();
         services.AddScoped<IBillingStatsReader, BillingStatsReader>();
         services.AddHostedService<PayoutReminderJob>();
         services.AddHostedService<PendingPaymentCheckJob>();

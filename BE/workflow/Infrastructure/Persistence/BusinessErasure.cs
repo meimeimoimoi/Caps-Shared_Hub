@@ -1,0 +1,693 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Caps.Common.Application;
+using Caps.Common.Domain;
+using Caps.Workflow.Application.Abstractions.Documents;
+using Caps.Workflow.Application.Features.Documents;
+using Caps.Workflow.Domain.Review;
+using Caps.Workflow.Domain.Workspace;
+using Caps.Workflow.Infrastructure.Storage;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
+using static Caps.Workflow.Application.Features.Documents.DocumentErasure;
+
+namespace Caps.Workflow.Infrastructure.Persistence;
+
+/// <summary>Serializes case holds and erasure passes against the same document in PostgreSQL.</summary>
+public sealed class BusinessErasure(
+    WorkflowDbContext db,
+    S3ObjectStorage storage,
+    WorkCalendar calendar,
+    TimeProvider clock,
+    BusinessErasure.BusinessErasureReviewers reviewers
+) : IBusinessErasure
+{
+    /// <summary>Explicit reviewer delegation for the isolated local environment.</summary>
+    public sealed record BusinessErasureReviewers(IReadOnlySet<Guid> Ids);
+
+    private sealed record Journal(Request Request, Dictionary<Guid, string> ObjectKeys);
+
+    private enum CopyKind { Object, Summary, DraftExtracts, Export }
+
+    private sealed record Inventory(StoredCopy[] Copies, bool Verified);
+
+    private sealed record StoredCopy(
+        Guid Id, Guid VersionId, string Key, Guid? CaseId = null,
+        CopyKind Kind = CopyKind.Object, Guid? DisputeId = null, Guid? FileId = null,
+        bool HasPayload = false
+    )
+    {
+        public bool HasExpectedKey(Guid documentId) => CaseId is { } caseId
+            ? Key == $"review-cases/{caseId}/{Id}"
+            : Key == $"d03/{Id:N}" || Key == $"documents/{documentId}/{Id}";
+    }
+
+    public async Task<bool> IsExportBlockedAsync(Guid documentId, Guid versionId, CancellationToken ct)
+    {
+        var state = await db.Database.SqlQuery<string>(
+            $"""SELECT state::text AS "Value" FROM workspace.document_erasure_local WHERE id = {documentId}"""
+        ).SingleOrDefaultAsync(ct);
+        if (state is null)
+            return false;
+
+        var journal = JsonSerializer.Deserialize<Journal>(state)
+            ?? throw Conflict("The erasure journal could not be read.");
+        if (!journal.Request.IsSubmitted)
+            return false;
+
+        var exportId = DerivedId(ExportKey(versionId));
+        if (journal.Request.Copies.Any(copy => copy.Id == exportId && copy.Status == CopyStatus.Confirmed))
+            return true;
+
+        if (journal.Request.Holds.Any(hold => hold.VersionId == versionId && hold.IsActive))
+            return false;
+
+        return !await db.ReviewDisputes
+            .Where(dispute => dispute.Status == ReviewDispute.Open)
+            .Join(db.ReviewCases, dispute => dispute.ReviewCaseId, review => review.Id, (_, review) => review)
+            .AnyAsync(review => review.DocumentId == documentId && review.SourceVersionId == versionId, ct);
+    }
+
+    public async Task<bool> HasCaseHoldAsync(Guid caseId, CancellationToken ct)
+    {
+        var review = await FindCaseAsync(caseId, ct);
+        var state = await db.Database.SqlQuery<string>(
+            $"""SELECT state::text AS "Value" FROM workspace.document_erasure_local WHERE id = {review.DocumentId}"""
+        ).SingleOrDefaultAsync(ct);
+        if (state is null)
+            return false;
+
+        var journal = JsonSerializer.Deserialize<Journal>(state)
+            ?? throw Conflict("The erasure journal could not be read.");
+        return journal.Request.Holds.Any(hold => hold.VersionId == review.SourceVersionId && hold.IsActive);
+    }
+
+    public Task<Request> SubmitAsync(Guid documentId, Guid actorId, CancellationToken ct) =>
+        WithLockAsync(
+            documentId,
+            async (entry, token) =>
+            {
+                await CheckOwnerAsync(documentId, actorId, token);
+                var inventory = await ReadInventoryAsync(documentId, entry, token);
+                if (entry?.Request.IsSubmitted == true)
+                    return await ReassessAsync(Refresh(entry, inventory), token);
+
+                var request = Start(
+                    documentId,
+                    actorId,
+                    actorId,
+                    clock.GetUtcNow(),
+                    inventory.Copies.Select(copy => new Copy(copy.Id, copy.VersionId))
+                ) with { InventoryVerified = inventory.Verified, Holds = entry?.Request.Holds ?? [] };
+                var journal = new Journal(request, inventory.Copies.ToDictionary(copy => copy.Id, copy => copy.Key));
+                return await ReassessAsync(journal, token);
+            },
+            ct
+        );
+
+    public Task<Request> ReadAsync(Guid documentId, Guid actorId, CancellationToken ct) =>
+        WithLockAsync(
+            documentId,
+            async (entry, token) =>
+            {
+                await CheckOwnerAsync(documentId, actorId, token);
+                var journal = RequireSubmittedRequest(entry);
+                return await ReassessAsync(Refresh(journal, await ReadInventoryAsync(documentId, journal, token)), token);
+            },
+            ct
+        );
+
+    public Task<Request> RetryAsync(Guid documentId, Guid actorId, CancellationToken ct) =>
+        WithLockAsync(
+            documentId,
+            async (entry, token) =>
+            {
+                await CheckOwnerAsync(documentId, actorId, token);
+                var journal = RequireSubmittedRequest(entry);
+                var inventory = await ReadInventoryAsync(documentId, journal, token);
+                journal = await ReassessAsync(Refresh(journal, inventory), token);
+                if (journal.Request.Copies.Any(copy => copy.Status == CopyStatus.AwaitingDispute))
+                {
+                    throw Conflict("A pending copy is still in an open dispute.");
+                }
+
+                var byId = inventory.Copies.ToDictionary(copy => copy.Id);
+                var result = await ProcessAsync(
+                    journal.Request,
+                    (id, cancellation) => EraseCopyAsync(documentId, byId[id], cancellation),
+                    (_, _) => Task.CompletedTask,
+                    token
+                );
+                journal = journal with { Request = result };
+                return result.Copies.All(copy => copy.Status == CopyStatus.Confirmed)
+                    ? await ReassessAsync(Refresh(journal, await ReadInventoryAsync(documentId, journal, token)), token)
+                    : journal;
+            },
+            ct
+        );
+
+    private async Task<Journal> ReassessAsync(Journal journal, CancellationToken ct)
+    {
+        if (!journal.Request.IsSubmitted)
+            return journal;
+
+        var openVersions = await db.ReviewDisputes
+            .Where(dispute => dispute.Status == ReviewDispute.Open)
+            .Join(db.ReviewCases, dispute => dispute.ReviewCaseId, review => review.Id, (_, review) => review)
+            .Where(review => review.DocumentId == journal.Request.Id)
+            .Select(review => review.SourceVersionId)
+            .Distinct()
+            .ToArrayAsync(ct);
+        var request = Reassess(journal.Request, openVersions.ToHashSet());
+        return ReferenceEquals(request, journal.Request) ? journal : journal with { Request = request };
+    }
+
+    private async Task<Inventory> ReadInventoryAsync(Guid documentId, Journal? journal, CancellationToken ct)
+    {
+        var versions = await db
+            .DocumentVersions.AsNoTracking()
+            .Where(version => version.DocumentId == documentId && version.FileUrl != null)
+            .Select(version => new StoredCopy(version.Id, version.Id, version.FileUrl!, null, CopyKind.Object, null, null, false))
+            .ToArrayAsync(ct);
+        var attachments = await db
+            .ReviewCases.AsNoTracking()
+            .Where(review => review.DocumentId == documentId)
+            .Join(
+                db.ReviewAttachments.AsNoTracking(),
+                review => review.Id,
+                attachment => attachment.ReviewCaseId,
+                (review, attachment) => new StoredCopy(
+                    attachment.Id,
+                    review.SourceVersionId,
+                    attachment.FileUrl,
+                    review.Id,
+                    CopyKind.Object,
+                    null,
+                    null,
+                    false
+                )
+            )
+            .ToArrayAsync(ct);
+        var copies = versions.Concat(attachments).ToList();
+        if (copies.Any(copy => !copy.HasExpectedKey(documentId)))
+            throw Conflict("This local document does not have an eligible file inventory.");
+
+        await AddDraftCopiesAsync(documentId, journal, copies, ct);
+        var previewsVerified = await AddDisputeCopiesAsync(documentId, journal, copies, ct);
+        if (
+            copies.Count == 0
+            || copies.Select(copy => copy.Id).Distinct().Count() != copies.Count
+            || copies.Select(copy => copy.Key).Distinct(StringComparer.Ordinal).Count() != copies.Count
+        )
+        {
+            throw Conflict("This local document does not have an eligible file inventory.");
+        }
+
+        return new Inventory(copies.ToArray(), previewsVerified);
+    }
+
+    private static Journal Refresh(Journal journal, Inventory inventory)
+    {
+        var current = inventory.Copies.ToDictionary(copy => copy.Id);
+        if (journal.Request.Copies.Any(copy =>
+            !current.TryGetValue(copy.Id, out var stored)
+            || !journal.ObjectKeys.TryGetValue(copy.Id, out var key)
+            || stored.Key != key
+            || stored.VersionId != copy.VersionId))
+        {
+            throw Conflict("The stored file inventory has changed since the erasure request.");
+        }
+
+        var additions = inventory.Copies.Where(copy => !journal.ObjectKeys.ContainsKey(copy.Id)).ToArray();
+        if (additions.Any(copy => copy.Kind == CopyKind.Object && !copy.Key.Contains("/previews/", StringComparison.Ordinal)))
+            throw Conflict("The stored file inventory has changed since the erasure request.");
+
+        var reopened = journal.Request.Copies
+            .Where(copy => copy.Status == CopyStatus.Confirmed && current[copy.Id].HasPayload)
+            .Select(copy => copy.Id)
+            .ToHashSet();
+        if (additions.Length == 0 && reopened.Count == 0 && inventory.Verified == journal.Request.InventoryVerified)
+            return journal;
+
+        return new Journal(
+            journal.Request with
+            {
+                Copies =
+                [
+                    .. journal.Request.Copies.Select(copy =>
+                        reopened.Contains(copy.Id) ? copy with { Status = CopyStatus.Pending } : copy
+                    ),
+                    .. additions.Select(copy => new Copy(copy.Id, copy.VersionId)),
+                ],
+                InventoryVerified = inventory.Verified,
+            },
+            inventory.Copies.ToDictionary(copy => copy.Id, copy => copy.Key)
+        );
+    }
+
+    private static Guid DerivedId(string key) => new(SHA256.HashData(Encoding.UTF8.GetBytes(key)).AsSpan(0, 16));
+
+    private static string ExportKey(Guid versionId) => $"generated/export/{versionId:N}";
+
+    private static bool WasRecorded(Journal? journal, string key) =>
+        journal?.ObjectKeys.ContainsKey(DerivedId(key)) == true;
+
+    private async Task AddDraftCopiesAsync(Guid documentId, Journal? journal, List<StoredCopy> copies, CancellationToken ct)
+    {
+        var versions = await db.DocumentVersions.AsNoTracking()
+            .Where(version => version.DocumentId == documentId)
+            .Select(version => new
+            {
+                version.Id,
+                HasExport = version.VersionType != Document.ExternalFile,
+                HasExtracts = version.Citations != null || version.DraftAssessment != null || version.DraftIssues != null,
+            })
+            .ToArrayAsync(ct);
+
+        foreach (var version in versions)
+        {
+            var extracts = $"db/draft-extracts/{version.Id:N}";
+            if (version.HasExtracts || WasRecorded(journal, extracts))
+            {
+                copies.Add(new StoredCopy(
+                    DerivedId(extracts), version.Id, extracts, Kind: CopyKind.DraftExtracts, HasPayload: version.HasExtracts
+                ));
+            }
+            if (version.HasExport)
+            {
+                var export = ExportKey(version.Id);
+                copies.Add(new StoredCopy(DerivedId(export), version.Id, export, Kind: CopyKind.Export));
+            }
+        }
+    }
+
+    private async Task<bool> AddDisputeCopiesAsync(Guid documentId, Journal? journal, List<StoredCopy> copies, CancellationToken ct)
+    {
+        var cases = await db.ReviewCases.AsNoTracking()
+            .Where(review => review.DocumentId == documentId)
+            .Select(review => new { review.Id, review.SourceVersionId })
+            .ToArrayAsync(ct);
+        var caseIds = cases.Select(review => review.Id).ToArray();
+        var disputes = db.ReviewDisputes.AsNoTracking().Where(dispute => caseIds.Contains(dispute.ReviewCaseId));
+        var facts = await db.Set<DisputeFileAccess>().AsNoTracking()
+            .Join(disputes, row => row.DisputeId, dispute => dispute.Id, (row, dispute) => new
+            {
+                dispute.ReviewCaseId, row.DisputeId, row.FileId,
+                HasFacts = row.PreviewKind != null || row.PreviewAmount != null || row.PreviewPage != null,
+            })
+            .ToArrayAsync(ct);
+        var published = await db.Set<DisputeFileEvent>().AsNoTracking()
+            .Where(entry => entry.Action == "PUBLISH_IMAGE_PREVIEW")
+            .Join(disputes, entry => entry.DisputeId, dispute => dispute.Id, (entry, dispute) => new
+            {
+                dispute.ReviewCaseId, entry.FileId, Revision = entry.ReasonCode,
+            })
+            .ToArrayAsync(ct);
+
+        var verified = true;
+        foreach (var review in cases)
+        {
+            foreach (var row in facts.Where(row => row.ReviewCaseId == review.Id))
+            {
+                var key = $"db/dispute-summary/{row.DisputeId:N}/{row.FileId:N}";
+                if (row.HasFacts || WasRecorded(journal, key))
+                {
+                    copies.Add(new StoredCopy(
+                        DerivedId(key), review.SourceVersionId, key, Kind: CopyKind.Summary,
+                        DisputeId: row.DisputeId, FileId: row.FileId, HasPayload: row.HasFacts
+                    ));
+                }
+            }
+
+            var prefix = $"review-cases/{review.Id}/previews/";
+            var listed = await storage.ListErasureObjectsAsync(prefix, ct);
+            verified &= listed is not null;
+            var present = new HashSet<string>(listed ?? [], StringComparer.Ordinal);
+            var keys = new HashSet<string>(present, StringComparer.Ordinal);
+            if (journal is not null)
+                keys.UnionWith(journal.ObjectKeys.Values.Where(key => key.StartsWith(prefix, StringComparison.Ordinal)));
+            foreach (var entry in published.Where(entry => entry.ReviewCaseId == review.Id))
+            {
+                if (entry.FileId is not { } fileId || !Guid.TryParseExact(entry.Revision, "N", out var revision))
+                    throw Conflict("A published preview has an invalid stored identity.");
+                keys.Add($"{prefix}{fileId:N}/{revision:N}.png");
+            }
+            foreach (var key in keys)
+            {
+                if (!IsPreviewKey(key, prefix))
+                    throw Conflict("A document preview has an invalid storage key.");
+                var id = DerivedId(key);
+                copies.Add(new StoredCopy(id, review.SourceVersionId, key, HasPayload: present.Contains(key)));
+            }
+        }
+        return verified;
+    }
+
+    private static bool IsPreviewKey(string key, string prefix)
+    {
+        if (!key.StartsWith(prefix, StringComparison.Ordinal))
+            return false;
+        var parts = key[prefix.Length..].Split('/');
+        return parts.Length == 2
+            && Guid.TryParseExact(parts[0], "N", out _)
+            && parts[1].EndsWith(".png", StringComparison.Ordinal)
+            && Guid.TryParseExact(parts[1][..^4], "N", out _);
+    }
+
+    private async Task<bool> EraseCopyAsync(Guid documentId, StoredCopy copy, CancellationToken ct)
+    {
+        if (copy.Kind == CopyKind.Object)
+            return await storage.EraseAndConfirmAsync(copy.Key, ct);
+        if (copy.Kind == CopyKind.Export)
+            return await IsExportBlockedAsync(documentId, copy.VersionId, ct);
+        if (copy.Kind == CopyKind.Summary)
+        {
+            var rows = db.Set<DisputeFileAccess>()
+                .Where(row => row.DisputeId == copy.DisputeId && row.FileId == copy.FileId);
+            await rows.ExecuteUpdateAsync(set => set
+                .SetProperty(row => row.PreviewKind, (string?)null)
+                .SetProperty(row => row.PreviewAmount, (long?)null)
+                .SetProperty(row => row.PreviewPage, (int?)null), ct);
+            return !await rows.AnyAsync(row =>
+                row.PreviewKind != null || row.PreviewAmount != null || row.PreviewPage != null, ct);
+        }
+
+        var versions = db.DocumentVersions.Where(version =>
+            version.DocumentId == documentId && version.Id == copy.VersionId);
+        await versions.ExecuteUpdateAsync(set => set
+            .SetProperty(version => version.Citations, (string?)null)
+            .SetProperty(version => version.DraftAssessment, (string?)null)
+            .SetProperty(version => version.DraftIssues, (string?)null), ct);
+        return !await versions.AnyAsync(version =>
+            version.Citations != null || version.DraftAssessment != null || version.DraftIssues != null, ct);
+    }
+
+    public async Task ProposeAsync(
+        Guid caseId,
+        Guid holdId,
+        Guid actorId,
+        bool emergency,
+        string? reason,
+        CancellationToken ct
+    )
+    {
+        var review = await FindCaseAsync(caseId, ct);
+        await WithLockAsync(
+            review.DocumentId,
+            async (entry, token) =>
+            {
+                var assigned = await db.ReviewDisputes.AnyAsync(
+                    dispute =>
+                        dispute.ReviewCaseId == caseId
+                        && dispute.AssignedStaffId == actorId
+                        && dispute.Status == ReviewDispute.Open,
+                    token
+                );
+                if (!assigned)
+                    throw CommonErrors.Forbidden();
+
+                var now = clock.GetUtcNow();
+                var journal = entry ?? new Journal(
+                    new Request(review.DocumentId, review.RequesterId, default, [], []) { IsSubmitted = false },
+                    []
+                );
+                var result = ProposeHold(
+                    journal.Request,
+                    holdId,
+                    caseId,
+                    actorId,
+                    review.SourceVersionId,
+                    new Staff(actorId, true, false),
+                    string.IsNullOrWhiteSpace(reason)
+                        ? "Preserve the reviewed source version for the assigned dispute."
+                        : reason.Trim(),
+                    emergency,
+                    now,
+                    emergency ? calendar.AddWorkingDays(now, 2) : now.AddDays(30)
+                );
+                return await ReassessAsync(journal with { Request = result }, token);
+            },
+            ct
+        );
+    }
+
+    public Task DecideAsync(Guid caseId, Guid holdId, Guid actorId, bool release, CancellationToken ct) =>
+        ApplyHoldDecisionAsync(
+            caseId, holdId, actorId,
+            (request, staff, now) => release
+                ? ReleaseHold(request, holdId, staff, now)
+                : ApproveHold(request, holdId, staff, now),
+            ct
+        );
+
+    public Task RenewAsync(Guid caseId, Guid holdId, Guid actorId, string reason, CancellationToken ct) =>
+        ApplyHoldDecisionAsync(
+            caseId, holdId, actorId, (request, staff, now) => RenewHold(request, holdId, staff, reason.Trim(), now), ct
+        );
+
+    private async Task ApplyHoldDecisionAsync(
+        Guid caseId, Guid holdId, Guid actorId,
+        Func<Request, Staff, DateTimeOffset, Request> decide,
+        CancellationToken ct
+    )
+    {
+        RequireReviewer(actorId);
+        var review = await FindCaseAsync(caseId, ct);
+        await WithLockAsync(
+            review.DocumentId,
+            async (entry, token) =>
+            {
+                var journal = RequireRequest(entry);
+                if (!journal.Request.Holds.Any(hold => hold.Id == holdId && hold.CaseId == caseId))
+                    throw CommonErrors.NotFound();
+                var staff = new Staff(actorId, false, true);
+                var request = decide(journal.Request, staff, clock.GetUtcNow());
+                return await ReassessAsync(journal with { Request = request }, token);
+            },
+            ct
+        );
+    }
+
+    public async Task<IReadOnlyList<HoldWork>> ListHoldWorkAsync(Guid actorId, CancellationToken ct)
+    {
+        RequireReviewer(actorId);
+        var states = await db.Database.SqlQueryRaw<string>(
+            """
+            SELECT state::text AS "Value" FROM workspace.document_erasure_local
+            WHERE jsonb_array_length(state #> '{Request,Holds}') > 0
+            """
+        ).ToArrayAsync(ct);
+        var holds = states
+            .Select(state => JsonSerializer.Deserialize<Journal>(state) ?? throw Conflict("The erasure journal could not be read."))
+            .SelectMany(journal => journal.Request.Holds)
+            .Where(hold => hold.ReleasedAt is null && hold.ProposedBy != actorId)
+            .ToArray();
+        var cases = holds.Select(hold => hold.CaseId).Distinct().ToArray();
+        var closed = await db.ReviewDisputes.AsNoTracking()
+            .Where(dispute => cases.Contains(dispute.ReviewCaseId))
+            .ToDictionaryAsync(dispute => dispute.ReviewCaseId, dispute => dispute.ClosedAt, ct);
+        var now = clock.GetUtcNow();
+        var work = new List<HoldWork>();
+        foreach (var hold in holds)
+        {
+            if (hold.WorkDue(now, closed.GetValueOrDefault(hold.CaseId)) is { } kind)
+                work.Add(new HoldWork(hold.CaseId, hold.Id, hold.VersionId, kind, hold.ReviewAt));
+        }
+
+        return work.OrderBy(item => item.Kind).ThenBy(item => item.ReviewAt).ThenBy(item => item.HoldId).ToArray();
+    }
+
+    private void RequireReviewer(Guid actorId)
+    {
+        if (!reviewers.Ids.Contains(actorId))
+            throw CommonErrors.Forbidden();
+    }
+
+    public async Task<D03Retention.Preview> PreviewRetentionAsync(
+        Guid actorId,
+        Guid? documentId,
+        IReadOnlyList<D03Retention.Basis> bases,
+        bool restrictionsCleared,
+        CancellationToken ct
+    )
+    {
+        RequireReviewer(actorId);
+        var held = false;
+        if (documentId is { } id)
+        {
+            if (!await db.Documents.AsNoTracking().AnyAsync(document => document.Id == id, ct))
+                throw CommonErrors.NotFound();
+
+            var state = await db.Database.SqlQuery<string>(
+                $"""SELECT state::text AS "Value" FROM workspace.document_erasure_local WHERE id = {id}"""
+            ).SingleOrDefaultAsync(ct);
+            var journal = state is null ? null : JsonSerializer.Deserialize<Journal>(state)
+                ?? throw Conflict("The erasure journal could not be read.");
+            held = journal?.Request.Holds.Any(hold => hold.IsActive) == true
+                || await db.ReviewDisputes.Where(dispute => dispute.Status == ReviewDispute.Open)
+                    .Join(db.ReviewCases, dispute => dispute.ReviewCaseId, review => review.Id, (_, review) => review)
+                    .AnyAsync(review => review.DocumentId == id, ct);
+        }
+
+        return D03Retention.Evaluate(bases, clock.GetUtcNow(), restrictionsCleared, held);
+    }
+
+    public async Task RecordExternalScopeAsync(Guid documentId, Guid actorId, ExternalCopy[] copies, CancellationToken ct)
+    {
+        RequireReviewer(actorId);
+        var locations = Enum.GetValues<ExternalLocation>();
+        if (copies is null || copies.Length == 0 || copies.Length > 100
+            || copies.Any(copy => copy is null || copy.ReferenceId == Guid.Empty
+                || !Enum.IsDefined(copy.Location) || !Enum.IsDefined(copy.State))
+            || copies.Select(copy => copy.ReferenceId).Distinct().Count() != copies.Length
+            || locations.Any(location => !copies.Any(copy => copy.Location == location))
+            || copies.GroupBy(copy => copy.Location)
+                .Any(group => group.Any(copy => copy.State == ExternalState.NotPresent) && group.Count() != 1))
+        {
+            throw Conflict("Review each external location with unique references and valid states.");
+        }
+
+        await WithLockAsync(
+            documentId,
+            async (entry, token) =>
+            {
+                var journal = RequireSubmittedRequest(entry);
+                if (journal.Request.OwnerId == actorId)
+                    throw CommonErrors.Forbidden();
+
+                var clearedChat = copies.Where(copy => copy.Location == ExternalLocation.Chatbox
+                        && (copy.State is ExternalState.Confirmed or ExternalState.NotPresent))
+                    .Select(copy => copy.ReferenceId)
+                    .ToArray();
+                if (clearedChat.Length != 0
+                    && (await db.Conversations.AnyAsync(row => clearedChat.Contains(row.Id)
+                            && row.UserId == journal.Request.OwnerId, token)
+                        || await db.ChatAnswerReports.AnyAsync(row => clearedChat.Contains(row.ConversationId)
+                            && row.ReporterUserId == journal.Request.OwnerId, token)))
+                {
+                    throw Conflict("The specified Chatbox scope still contains a conversation or report copy.");
+                }
+
+                var previous = journal.Request.ExternalReviews.LastOrDefault()?.Copies ?? [];
+                if (previous.Any(copy => copy.State != ExternalState.NotPresent
+                    && !copies.Any(updated => updated.ReferenceId == copy.ReferenceId
+                        && updated.Location == copy.Location && updated.State != ExternalState.NotPresent)))
+                {
+                    throw Conflict("Previously inventoried copies must keep their location and reference.");
+                }
+
+                return journal with
+                {
+                    Request = journal.Request with
+                    {
+                        ExternalReviews = [.. journal.Request.ExternalReviews, new(actorId, clock.GetUtcNow(), copies)],
+                    },
+                };
+            },
+            ct
+        );
+    }
+
+    private sealed record CaseSource(Guid DocumentId, Guid SourceVersionId, Guid RequesterId);
+
+    private async Task<CaseSource> FindCaseAsync(Guid caseId, CancellationToken ct) =>
+        await db
+            .ReviewCases.Where(review => review.Id == caseId)
+            .Select(review => new CaseSource(review.DocumentId, review.SourceVersionId, review.RequesterUserId))
+            .SingleOrDefaultAsync(ct)
+        ?? throw CommonErrors.NotFound();
+
+    private async Task CheckOwnerAsync(Guid documentId, Guid actorId, CancellationToken ct)
+    {
+        if (
+            !await db.Documents.AnyAsync(
+                document => document.Id == documentId && document.OwnerUserId == actorId,
+                ct
+            )
+        )
+        {
+            throw CommonErrors.NotFound();
+        }
+    }
+
+    private async Task<Request> WithLockAsync(
+        Guid documentId,
+        Func<Journal?, CancellationToken, Task<Journal>> change,
+        CancellationToken ct
+    )
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var connection = (NpgsqlConnection)db.Database.GetDbConnection();
+        var existing = (NpgsqlTransaction)transaction.GetDbTransaction();
+        await ExecuteAsync(
+            connection,
+            existing,
+            "SELECT id FROM workspace.document WHERE id = $1 FOR UPDATE",
+            documentId,
+            null,
+            ct
+        );
+        var raw = await ExecuteAsync(
+            connection,
+            existing,
+            "SELECT state::text FROM workspace.document_erasure_local WHERE id = $1",
+            documentId,
+            null,
+            ct
+        );
+        var before = raw is string payload ? JsonSerializer.Deserialize<Journal>(payload) : null;
+        Journal after;
+        try
+        {
+            after = await change(before, ct);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            throw CommonErrors.Forbidden();
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw Conflict(exception.Message);
+        }
+        if (!ReferenceEquals(before, after))
+        {
+            await ExecuteAsync(
+                connection,
+                existing,
+                "INSERT INTO workspace.document_erasure_local (id, state) VALUES ($1, CAST($2 AS jsonb)) ON CONFLICT (id) DO UPDATE SET state = EXCLUDED.state",
+                documentId,
+                JsonSerializer.Serialize(after),
+                ct
+            );
+        }
+
+        await transaction.CommitAsync(ct);
+        return after.Request;
+    }
+
+    private static async Task<object?> ExecuteAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        string sql,
+        Guid id,
+        string? payload,
+        CancellationToken ct
+    )
+    {
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
+        command.Parameters.AddWithValue(id);
+        if (payload is not null)
+            command.Parameters.AddWithValue(payload);
+        return await command.ExecuteScalarAsync(ct);
+    }
+
+    private static Journal RequireRequest(Journal? entry) => entry ?? throw CommonErrors.NotFound();
+
+    private static Journal RequireSubmittedRequest(Journal? entry) =>
+        entry?.Request.IsSubmitted == true ? entry : throw CommonErrors.NotFound();
+
+    private static AppException Conflict(string message) =>
+        new(ErrorType.Conflict, "DOCUMENT_ERASURE_CONFLICT", message);
+}

@@ -13,6 +13,42 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 // Runs the expiry job's raw SQL against a real Postgres (PR #142 broke its RETURNING columns, which no unit test sees).
+if (args is ["--synthetic-erasure"])
+{
+    await DocumentErasureScenario.RunAsync();
+    return;
+}
+
+if (args is ["--business-erasure-seed"])
+{
+    await BusinessErasureSeed.RunAsync();
+    return;
+}
+
+if (args is ["--business-erasure-legacy-seed"])
+{
+    await BusinessErasureSeed.RunAsync(legacy: true);
+    return;
+}
+
+if (args is ["--business-erasure-legacy-probe", var documentId, var caseId])
+{
+    await BusinessErasureSeed.ProbeLegacyAsync(Guid.Parse(documentId), Guid.Parse(caseId));
+    return;
+}
+
+if (args is ["--business-erasure-probe", var sourceId, var extraId])
+{
+    await BusinessErasureSeed.ProbeAsync(Guid.Parse(sourceId), Guid.Parse(extraId));
+    return;
+}
+
+if (args is ["--business-erasure-replay", var journal])
+{
+    await BusinessErasureSeed.ReplayAsync(journal);
+    return;
+}
+
 var connection =
     Environment.GetEnvironmentVariable("WORKFLOW_TEST_CONNECTION")
     ?? throw new Exception("WORKFLOW_TEST_CONNECTION required.");

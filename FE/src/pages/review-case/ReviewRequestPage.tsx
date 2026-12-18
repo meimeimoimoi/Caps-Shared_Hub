@@ -40,6 +40,7 @@ import {
   ACCEPT,
   MAX_BYTES,
 } from '@/features/review-case/components/CaseAttachments'
+import { DocumentErasureDialog } from '@/features/review-case/components/DocumentErasureDialog'
 import { useFileDrop } from '@/features/review-case/hooks/useFileDrop'
 import { fieldClass, useCaseFormat } from '@/features/review-case/ui'
 import { DEMO_CASES, REVIEWABLE_DRAFTS } from '@/features/review-case/fixtures'
@@ -153,11 +154,18 @@ export default function ReviewRequestPage() {
       })
     | null
   >(null)
-  const myDocuments = useQuery({
-    queryKey: ['my-documents'],
+  const [requiresErasure, setRequiresErasure] = useState(false)
+  const erasureEnabled =
+    import.meta.env.DEV &&
+    !isExpertDemo &&
+    (import.meta.env.VITE_D03_ERASURE === 'true' || requiresErasure)
+  const [erasureDocumentId, setErasureDocumentId] = useState<string | null>(null)
+  const myDocumentsQuery = useQuery({
+    queryKey: ['private', 'my-documents'],
     queryFn: ({ signal }) => getMyDocuments(signal),
     enabled: !isExpertDemo,
-  }).data
+  })
+  const myDocuments = myDocumentsQuery.data
   // A document stays IN_REVIEW only once its case is paid, so the client's own open cases are checked too
   const openCaseDocuments = new Set(
     (
@@ -418,9 +426,21 @@ export default function ReviewRequestPage() {
         if (gone && draftId === gone.id) setDraftId('')
         if (uploaded?.documentId === documentId) setUploaded(null)
         setToast(t('request.myDocs.deleted', { name }))
-        return client.invalidateQueries({ queryKey: ['my-documents'] })
+        return client.invalidateQueries({ queryKey: ['private', 'my-documents'] })
       })
-      .catch((err: unknown) => setToast(errorToast(toMessage(err))))
+      .catch((err: unknown) => {
+        if (
+          import.meta.env.DEV &&
+          !isExpertDemo &&
+          err instanceof ApiError &&
+          err.code === 'WORKFLOW_DOCUMENT_ERASURE_REQUIRED'
+        ) {
+          setRequiresErasure(true)
+          setErasureDocumentId(documentId)
+          return
+        }
+        setToast(errorToast(toMessage(err)))
+      })
       .finally(() => {
         setDeleting(false)
         setToDelete(null)
@@ -717,7 +737,15 @@ export default function ReviewRequestPage() {
               <div className="text-success flex items-center gap-1.5 text-sm">
                 <CircleCheck size={15} className="shrink-0" aria-hidden="true" />
                 <span className="min-w-0 flex-1">{t('request.upload.readySelected')}</span>
-                <button type="button" className="btn btn-ghost !size-11 shrink-0 !p-0" aria-label={t('request.myDocs.delete', { name: uploaded.name })} onClick={() => setToDelete({ documentId: uploaded.documentId, name: uploaded.name })}>
+                <button
+                  type="button"
+                  className="btn btn-ghost !size-11 shrink-0 !p-0"
+                  aria-label={t('request.myDocs.delete', { name: uploaded.name })}
+                  onClick={() => {
+                    if (erasureEnabled) setErasureDocumentId(uploaded.documentId)
+                    else setToDelete({ documentId: uploaded.documentId, name: uploaded.name })
+                  }}
+                >
                   <Trash2 size={17} aria-hidden="true" />
                 </button>
               </div>
@@ -768,6 +796,15 @@ export default function ReviewRequestPage() {
           {t('request.title')}
         </span>
       </nav>
+
+      {erasureEnabled && (
+        <div className="mb-5 flex justify-end">
+          <button type="button" className="btn btn-secondary" onClick={() => setErasureDocumentId('')}>
+            <Trash2 size={16} aria-hidden="true" />
+            {t('request.erasure.open')}
+          </button>
+        </div>
+      )}
 
       {retryId && !isExpertDemo && retryRequest.isError ? (
         <div role="alert" className="paper mx-auto max-w-lg p-8 text-center">
@@ -1235,6 +1272,18 @@ export default function ReviewRequestPage() {
             </aside>
           </div>
         </>
+      )}
+      {erasureEnabled && erasureDocumentId !== null && (
+        <DocumentErasureDialog
+          initialDocumentId={erasureDocumentId}
+          documents={uploaded && !myDocuments?.some((doc) => doc.id === uploaded.documentId)
+            ? [{ id: uploaded.documentId, title: uploaded.name }, ...(myDocuments ?? [])]
+            : myDocuments ?? []}
+          documentsLoading={myDocumentsQuery.isPending}
+          documentsError={myDocumentsQuery.isError}
+          onRefreshDocuments={() => void myDocumentsQuery.refetch()}
+          onClose={() => setErasureDocumentId(null)}
+        />
       )}
       {toDelete && (
         <Modal

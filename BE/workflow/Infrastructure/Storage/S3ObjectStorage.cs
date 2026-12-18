@@ -189,6 +189,73 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
         }
     }
 
+    internal async Task<IReadOnlyList<string>?> ListErasureObjectsAsync(string prefix, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(3));
+        var keys = new List<string>();
+        string? continuation = null;
+        try
+        {
+            do
+            {
+                var page = await client.ListObjectsV2Async(
+                    new ListObjectsV2Request
+                    {
+                        BucketName = o.Bucket,
+                        Prefix = prefix,
+                        ContinuationToken = continuation,
+                    },
+                    timeout.Token
+                );
+                keys.AddRange((page.S3Objects ?? []).Select(item => item.Key));
+                if (page.IsTruncated == true && string.IsNullOrEmpty(page.NextContinuationToken))
+                    return null;
+                continuation = page.IsTruncated == true ? page.NextContinuationToken : null;
+            } while (continuation is not null);
+            return keys;
+        }
+        catch (Exception exception) when (
+            !ct.IsCancellationRequested
+            && exception is AmazonServiceException or HttpRequestException or IOException or OperationCanceledException
+        )
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Deletes an object and verifies its absence through the bucket's listing.</summary>
+    public async Task<bool> EraseAndConfirmAsync(string key, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(3));
+        try
+        {
+            await client.DeleteObjectAsync(o.Bucket, key, timeout.Token);
+            var result = await client.ListObjectsV2Async(
+                new ListObjectsV2Request
+                {
+                    BucketName = o.Bucket,
+                    Prefix = key,
+                    MaxKeys = 1,
+                },
+                timeout.Token
+            );
+            return result.S3Objects?.Any(item => item.Key == key) != true;
+        }
+        catch (Exception exception)
+            when (!ct.IsCancellationRequested
+                && exception
+                    is AmazonServiceException
+                        or HttpRequestException
+                        or IOException
+                        or OperationCanceledException
+            )
+        {
+            return false;
+        }
+    }
+
     public void Dispose()
     {
         fileScan?.Dispose();

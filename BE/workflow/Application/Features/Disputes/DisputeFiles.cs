@@ -1,5 +1,6 @@
 using Caps.Common.Application;
 using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Application.Abstractions.Documents;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Application.Features.Attachments;
 using Caps.Workflow.Domain;
@@ -17,7 +18,8 @@ public sealed class DisputeFiles(
     IQueryHandler<OpenAttachmentQuery, AttachmentFile> attachment,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
-    IDisputeImagePreview? imagePreview = null
+    IDisputeImagePreview? imagePreview = null,
+    IEnumerable<IBusinessErasure>? erasureRequests = null
 )
 {
     public async Task<DisputeFilesResponse> ListAsync(
@@ -183,7 +185,7 @@ public sealed class DisputeFiles(
         Record(dispute, fileId, owner, null, "PUBLISH_IMAGE_PREVIEW", image);
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        if (previous is not null)
+        if (previous is not null && erasureRequests?.Any() != true)
         {
             await ImagePreview.DeleteQuietlyAsync(ImageKey(caseId, fileId, previous));
         }
