@@ -81,6 +81,21 @@ function extractFromLine(
     return matched
   }
 
+  // Signing location/date line, e.g. "Hồ Chí Minh, ngày 01 tháng 02 năm 2026"
+  const signingPlace = /^([^,.…\d]{2,40}),\s*ngày\b/i.exec(trimmed)
+  if (signingPlace) {
+    add('Địa danh', signingPlace[1].trim())
+    const signingDate =
+      /ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(\d{4})/i.exec(trimmed)
+    if (signingDate) {
+      add(
+        'Ngày ký',
+        `${signingDate[3]}-${signingDate[2].padStart(2, '0')}-${signingDate[1].padStart(2, '0')}`
+      )
+    }
+    return true
+  }
+
   // Handle simple "Label: Value" lines while avoiding URLs, print timestamps, or header fragments
   if (PRINT_FOOTER.test(trimmed)) return false
   const colonAt = trimmed.indexOf(':')
@@ -104,10 +119,26 @@ function extractFromLine(
   return false
 }
 
+const ROMAN_SECTION = /^([IVX]+)\.?$/
+const YEAR_ROW = /^năm\s+(\d{4})\b/i
+const YEAR_PLACEHOLDER = /^năm\s*[.…]*$/i
+const LOSS_TABLE_COLS = [
+  'Số lỗ phát sinh',
+  'Số lỗ đã chuyển trong các kỳ tính thuế trước',
+  'Số lỗ được chuyển trong kỳ tính thuế này',
+  'Số lỗ còn được chuyển sang các kỳ tính thuế sau',
+]
+
+interface TableState {
+  section: string
+  yearIndex: number
+}
+
 function extractFromTable(
   table: string[][][],
   add: (label: string, value: string) => void,
-  fallbackParagraphs: string[]
+  fallbackParagraphs: string[],
+  state: TableState
 ) {
   const rows = table.map((r) => r.map((c) => c.join(' ').trim()))
   const header = rows[0] ?? []
@@ -124,6 +155,36 @@ function extractFromTable(
     }
     return
   }
+
+  // Handle sectioned tables (e.g. 03-2/TNDN loss carryforward: I / II sections with "Năm YYYY" rows)
+  let handledSectionedRows = false
+  for (const r of rows) {
+    const first = r[0] ?? ''
+    const secMatch = ROMAN_SECTION.exec(first)
+    if (secMatch && r.length >= 2 && /lỗ|hoạt động|mục/i.test(r[1] ?? '')) {
+      state.section = secMatch[1]
+      state.yearIndex = 0
+      continue
+    }
+    if (state.section) {
+      if (YEAR_PLACEHOLDER.test(first)) continue
+      const yearMatch = YEAR_ROW.exec(first)
+      if (yearMatch) {
+        handledSectionedRows = true
+        state.yearIndex++
+        const tag = `${state.section}, năm ${state.yearIndex}`
+        add(`Năm phát sinh lỗ (${tag})`, yearMatch[1])
+        for (let ci = 1; ci < r.length && ci <= LOSS_TABLE_COLS.length; ci++) {
+          const val = r[ci] ?? ''
+          if (!isBlankValue(val)) {
+            add(`${LOSS_TABLE_COLS[ci - 1]} (${tag})`, val)
+          }
+        }
+        continue
+      }
+    }
+  }
+  if (handledSectionedRows) return
 
   const codeCol = header.findIndex((c) => /^mã chỉ tiêu/i.test(c))
   if (codeCol > 0) {
@@ -179,14 +240,38 @@ export function extractDraftFromBlocks(
   const structured: Record<string, unknown> = {}
   const add = makeAdder(structured)
   const fallbackParagraphs: string[] = []
+  const tableState: TableState = { section: '', yearIndex: 0 }
 
   for (const block of blocks) {
     if (typeof block === 'string') {
+      const trimmed = block.trim()
+      const secMatch = /^([IVX]+)\s+(.*(?:lỗ|hoạt động|mục).*)$/i.exec(trimmed)
+      if (secMatch) {
+        tableState.section = secMatch[1]
+        tableState.yearIndex = 0
+        continue
+      }
+      if (tableState.section && YEAR_PLACEHOLDER.test(trimmed)) continue
+      if (tableState.section && YEAR_ROW.test(trimmed)) {
+        const cols = trimmed.split(/\s{2,}/).map((c) => c.trim()).filter(Boolean)
+        const yearMatch = YEAR_ROW.exec(cols[0] ?? '')
+        if (yearMatch && cols.length >= 2) {
+          tableState.yearIndex++
+          const tag = `${tableState.section}, năm ${tableState.yearIndex}`
+          add(`Năm phát sinh lỗ (${tag})`, yearMatch[1])
+          for (let ci = 1; ci < cols.length && ci <= LOSS_TABLE_COLS.length; ci++) {
+            if (!isBlankValue(cols[ci])) {
+              add(`${LOSS_TABLE_COLS[ci - 1]} (${tag})`, cols[ci])
+            }
+          }
+          continue
+        }
+      }
       if (!extractFromLine(block, add) && !isBlankValue(block) && !HEADER_SKIP.test(block)) {
-        fallbackParagraphs.push(block.trim())
+        fallbackParagraphs.push(trimmed)
       }
     } else {
-      extractFromTable(block, add, fallbackParagraphs)
+      extractFromTable(block, add, fallbackParagraphs, tableState)
     }
   }
 
@@ -219,10 +304,20 @@ function trimToLimit(
 /** Parses a .docx file in the browser and extracts its filled draft fields. */
 export async function extractDocxDraft(
   file: File
-): Promise<Record<string, unknown> | null> {
+): Promise<{
+  parsedContent: Record<string, unknown> | null
+  extractedText: string
+}> {
   const rendered = await renderDocx(file)
   const blocks = docxBlocks(rendered)
-  return extractDraftFromBlocks(blocks)
+  const parsedContent = extractDraftFromBlocks(blocks)
+  const text = blocks
+    .map((b) => (typeof b === 'string' ? b : JSON.stringify(b)))
+    .join('\n')
+  return {
+    parsedContent,
+    extractedText: text,
+  }
 }
 
 const ITEM_CODE_RE = /\[([A-Za-z0-9]+)\]/
@@ -230,6 +325,7 @@ const ITEM_CODE_RE = /\[([A-Za-z0-9]+)\]/
 function normalizeLabel(text: string): string {
   return text
     .replace(ITEM_CODE_RE, ' ')
+    .replace(/sỗ/gi, 'số')
     .replace(/[:：()[\].,;–—-]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
@@ -279,17 +375,19 @@ export function mapDraftToTemplateFields(
     const fieldCode = ITEM_CODE_RE.exec(field.label)?.[1]?.toLowerCase() ?? null
     const fieldNorm = normalizeLabel(field.label)
 
-    const match =
-      (fieldCode
-        ? entries.find((e) => e.code === fieldCode)
-        : undefined) ??
-      entries.find((e) => e.norm && e.norm === fieldNorm) ??
-      entries.find(
-        (e) =>
-          e.norm.length >= 6 &&
-          fieldNorm.length >= 6 &&
-          (e.norm.includes(fieldNorm) || fieldNorm.includes(e.norm))
-      )
+    // Coded fields (e.g. "[01] Kỳ tính thuế") must only match the exact same code to prevent
+    // bleeding into uncoded table columns that mention similar phrases.
+    const match = fieldCode
+      ? entries.find((e) => e.code === fieldCode)
+      : entries.find((e) => !e.code && e.norm && e.norm === fieldNorm) ??
+        entries.find(
+          (e) =>
+            !e.code &&
+            !/\([ivx]+,\s*năm\s*\d+\)/i.test(field.label) &&
+            e.norm.length >= 6 &&
+            fieldNorm.length >= 6 &&
+            (e.norm.includes(fieldNorm) || fieldNorm.includes(e.norm))
+        )
 
     if (match) {
       const formatted = formatForField(field, match.value)

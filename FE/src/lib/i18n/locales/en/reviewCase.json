@@ -674,6 +674,8 @@
       "pickShort": "Choose file",
       "hint": "PDF, JPEG, PNG, WebP or Word (.docx), up to 50 MB. The uploaded file is chosen as the document to review.",
       "readySelected": "Uploaded · Selected for review",
+      "parsed": "Parsed successfully",
+      "parseFailed": "Parse failed",
       "ready": "Uploaded · Select for review",
       "reading": "Reading file content…",
       "scanNotice": "This scanned PDF has no text layer for automatic extraction. The original file is still saved for the expert to download.",
@@ -1179,6 +1181,8 @@
     },
     "revised": {
       "title": "Expert's edited version",
+      "onlyChanged": "Show changes only",
+      "showAll": "Show all ({{count}})",
       "count_one": "{{count}} change",
       "count_other": "{{count}} changes",
       "changedCount_one": "{{count}} edited",

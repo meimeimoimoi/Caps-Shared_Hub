@@ -674,6 +674,8 @@
       "pickShort": "Chọn tệp",
       "hint": "PDF, JPEG, PNG, WebP hoặc Word (.docx), tối đa 50 MB. Tệp tải lên được chọn làm hồ sơ cần thẩm định.",
       "readySelected": "Đã tải lên · Đang chọn để gửi thẩm định",
+      "parsed": "Đã parse thành công",
+      "parseFailed": "Parse thất bại",
       "ready": "Đã tải lên · Chọn để gửi thẩm định",
       "reading": "Đang đọc nội dung tệp…",
       "scanNotice": "Tệp PDF dạng ảnh (scan) không có lớp văn bản để đọc tự động. Hệ thống vẫn lưu tệp gốc để chuyên gia tải về xem.",
@@ -1177,6 +1179,8 @@
     },
     "revised": {
       "title": "Bản chuyên gia đã chỉnh sửa",
+      "onlyChanged": "Chỉ hiện mục đã sửa",
+      "showAll": "Hiện tất cả ({{count}})",
       "count_one": "{{count}} thay đổi",
       "count_other": "{{count}} thay đổi",
       "changedCount_one": "{{count}} sửa",

@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
+import type { DraftField } from '../types'
 import { fieldText } from './fieldText'
 
 // Structural keys of a draft, not fields the expert edits
@@ -27,48 +29,94 @@ const changeOf = (
 export function RevisedContentView({
   source,
   revised,
+  schema,
+  compact = false,
+  selectedKey,
+  onSelectField,
 }: {
   source: Record<string, unknown>
   revised: Record<string, unknown>
+  schema?: DraftField[] | null
+  compact?: boolean
+  selectedKey?: string
+  onSelectField?: (key: string) => void
 }) {
   const { t } = useTranslation('reviewCase')
-  // ponytail: shows the raw field keys; use the template's field titles once the draft API returns them
-  const rows = [
+  const [showAll, setShowAll] = useState(false)
+  const labelOf = (key: string) =>
+    schema?.find((f) => f.id === key)?.label ?? key
+  const allRows = [
     ...new Set([...Object.keys(source), ...Object.keys(revised)]),
   ]
     .filter((key) => !HIDDEN.has(key))
     .map((key) => ({ key, change: changeOf(key, source, revised) }))
-  const count = (c: Change) => rows.filter((r) => r.change === c).length
-  const total = rows.length - count(null)
+  const changedRows = allRows.filter((r) => r.change !== null)
+  const rows = showAll ? allRows : changedRows
+  const count = (c: Change) => allRows.filter((r) => r.change === c).length
+  const total = changedRows.length
   const parts = (['changed', 'removed', 'added'] as const)
     .filter((c) => count(c) > 0)
     .map((c) => t(`live.revised.${c}Count`, { count: count(c) }))
 
   return (
-    <section className="paper p-6 md:p-8">
+    <section className={cn('paper', compact ? 'p-5' : 'p-6 md:p-8')}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="eyebrow font-sans">{t('live.revised.title')}</h2>
-        <p className="text-fg-muted text-caption">
-          {total
-            ? [t('live.revised.count', { count: total }), ...parts].join(' · ')
-            : t('live.revised.none')}
-        </p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p className="text-fg-muted text-caption">
+            {total
+              ? [t('live.revised.count', { count: total }), ...parts].join(' · ')
+              : t('live.revised.none')}
+          </p>
+          {allRows.length > changedRows.length && (
+            <button
+              type="button"
+              onClick={() => setShowAll((v) => !v)}
+              className="text-accent-text text-caption font-medium underline underline-offset-2"
+            >
+              {showAll
+                ? t('live.revised.onlyChanged')
+                : t('live.revised.showAll', { count: allRows.length })}
+            </button>
+          )}
+        </div>
       </div>
-      <dl className="mt-5 space-y-5">
-        {rows.map(({ key, change }) => (
-          <div
-            key={key}
-            className={cn(
-              'border-l-2 pl-4',
-              change === 'removed'
-                ? 'border-border'
-                : change
-                  ? 'border-accent'
-                  : 'border-transparent'
-            )}
-          >
-            <dt className="flex flex-wrap items-center gap-x-2 text-sm font-semibold">
-              <span className="text-fg-strong">{key}</span>
+      {rows.length > 0 && (
+        <dl
+          className={cn(
+            'mt-4 space-y-4',
+            compact && 'max-h-[75vh] overflow-y-auto pr-1'
+          )}
+        >
+          {rows.map(({ key, change }) => (
+            <div
+              key={key}
+              role={onSelectField ? 'button' : undefined}
+              tabIndex={onSelectField ? 0 : undefined}
+              onClick={onSelectField ? () => onSelectField(key) : undefined}
+              onKeyDown={
+                onSelectField
+                  ? (e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        onSelectField(key)
+                      }
+                    }
+                  : undefined
+              }
+              className={cn(
+                'border-l-2 pl-3 transition-colors',
+                onSelectField && 'hover:bg-accent-soft/40 cursor-pointer rounded-r-md py-1 pr-2',
+                selectedKey === key && 'bg-accent-soft/60',
+                change === 'removed'
+                  ? 'border-border'
+                  : change
+                    ? 'border-accent'
+                    : 'border-transparent'
+              )}
+            >
+              <dt className="flex flex-wrap items-center gap-x-2 text-sm font-semibold">
+                <span className="text-fg-strong break-words">{labelOf(key)}</span>
               {change && (
                 <span
                   className={cn(
@@ -110,7 +158,8 @@ export function RevisedContentView({
             )}
           </div>
         ))}
-      </dl>
+        </dl>
+      )}
     </section>
   )
 }

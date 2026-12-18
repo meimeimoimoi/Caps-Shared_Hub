@@ -22,6 +22,8 @@ export function TemplateLayout({
   setValue,
   disabled = false,
   embedded = false,
+  focusId,
+  changedIds,
 }: {
   template: TemplateVersion
   input: InputValues
@@ -30,6 +32,8 @@ export function TemplateLayout({
   setValue?: (id: string, value: string) => void
   disabled?: boolean
   embedded?: boolean
+  focusId?: string
+  changedIds?: ReadonlySet<string>
 }) {
   const { t } = useTranslation('drafting')
   const display = useDraftPresentation()
@@ -166,11 +170,14 @@ export function TemplateLayout({
             >
               <DocxPreview
                 file={file.data}
+                focusId={focusId}
                 fills={docxValues(
                   template.fields,
                   input,
                   (n) => display.number(n),
                   Boolean(setValue)
+                ).map((f) =>
+                  changedIds?.has(f.id) ? { ...f, changed: true } : f
                 )}
                 onEdit={
                   setValue &&
