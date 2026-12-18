@@ -18,9 +18,16 @@ public sealed class DisputeAuditScopeTests
         {
             BaseAddress = new Uri("http://example.test/"),
         };
-        var scope = new DisputeAuditScope(http, new ConfigurationBuilder().Build(), TimeProvider.System);
+        var scope = new DisputeAuditScope(
+            http,
+            new ConfigurationBuilder().Build(),
+            TimeProvider.System
+        );
 
-        Assert.Equal(new[] { caseId }, await scope.GetAsync(investigator, "Bearer test-token", default));
+        Assert.Equal(
+            new[] { caseId },
+            await scope.GetAsync(investigator, "Bearer test-token", default)
+        );
 
         handler.CaseIds = [];
         Assert.Empty((await scope.GetAsync(investigator, "Bearer test-token", default))!);
@@ -39,12 +46,17 @@ public sealed class DisputeAuditScopeTests
             CancellationToken cancellationToken
         )
         {
-            Assert.Equal("/api/v1/admin/review-cases/disputes/audit-scope", request.RequestUri?.AbsolutePath);
+            Assert.Equal(
+                "/api/v1/admin/review-cases/disputes/audit-scope",
+                request.RequestUri?.AbsolutePath
+            );
             Assert.Equal("Bearer test-token", request.Headers.Authorization?.ToString());
-            return Task.FromResult(new HttpResponseMessage(Status)
-            {
-                Content = JsonContent.Create(ApiResponse<Guid[]>.Ok(CaseIds)),
-            });
+            return Task.FromResult(
+                new HttpResponseMessage(Status)
+                {
+                    Content = JsonContent.Create(ApiResponse<Guid[]>.Ok(CaseIds)),
+                }
+            );
         }
     }
 }

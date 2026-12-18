@@ -9,9 +9,9 @@ public sealed record GetDisputeAuditHoldQuery(Guid CaseId, bool ExplicitHold);
 
 /// <summary>Checks the authoritative dispute status. An unresolved case ID cannot release a hold.</summary>
 public sealed class GetDisputeAuditHoldHandler(
-    IReviewDisputeRepository disputes, IEnumerable<IBusinessErasure>? erasureRequests = null
-)
-    : IQueryHandler<GetDisputeAuditHoldQuery, bool>
+    IReviewDisputeRepository disputes,
+    IEnumerable<IBusinessErasure>? erasureRequests = null
+) : IQueryHandler<GetDisputeAuditHoldQuery, bool>
 {
     public async Task<bool> HandleAsync(GetDisputeAuditHoldQuery query, CancellationToken ct)
     {

@@ -30,18 +30,27 @@ public sealed class DisputeAuditArchiveTests
         var key = Environment.GetEnvironmentVariable(Key)!;
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["SensitiveAudit:ArchiveUrl"] = writer.ToString(),
-                ["SensitiveAudit:ArchiveWriteKey"] = key,
-            })
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["SensitiveAudit:ArchiveUrl"] = writer.ToString(),
+                    ["SensitiveAudit:ArchiveWriteKey"] = key,
+                }
+            )
             .Build();
         await using var notification = new NotificationDbContext(
-            new DbContextOptionsBuilder<NotificationDbContext>().UseNpgsql(connection.ConnectionString).Options
+            new DbContextOptionsBuilder<NotificationDbContext>()
+                .UseNpgsql(connection.ConnectionString)
+                .Options
         );
         Assert.True(await notification.Database.EnsureCreatedAsync());
         var archive = new DisputeAuditArchive(http, configuration);
-        var policy = new SensitiveAuditPolicy(notification, configuration, TimeProvider.System, archive);
+        var policy = new SensitiveAuditPolicy(
+            notification,
+            configuration,
+            TimeProvider.System,
+            archive
+        );
         var actor = Guid.NewGuid();
         var lan = Access(actor, redacted: false);
         var second = Access(actor, redacted: true);
@@ -52,7 +61,8 @@ public sealed class DisputeAuditArchiveTests
 
         var path = new Uri(writer, $"entries/{lan.EntityId:D}/{lan.Id:D}");
         var conflict = await Assert.ThrowsAsync<HttpRequestException>(() =>
-            archive.AppendAsync(lan with { ActorUserId = Guid.NewGuid() }, default));
+            archive.AppendAsync(lan with { ActorUserId = Guid.NewGuid() }, default)
+        );
         Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
         foreach (var method in new[] { HttpMethod.Put, HttpMethod.Delete, HttpMethod.Get })
         {
@@ -70,7 +80,10 @@ public sealed class DisputeAuditArchiveTests
         foreach (var entry in new[] { lan, second })
         {
             var directory = new Uri(filer, $"fix-07/dispute-audit/{entry.EntityId:D}/");
-            using var list = new HttpRequestMessage(HttpMethod.Get, new Uri(directory, "?limit=16"));
+            using var list = new HttpRequestMessage(
+                HttpMethod.Get,
+                new Uri(directory, "?limit=16")
+            );
             list.Headers.Accept.ParseAdd("application/json");
             using var result = await http.SendAsync(list);
             result.EnsureSuccessStatusCode();
@@ -78,13 +91,18 @@ public sealed class DisputeAuditArchiveTests
             var file = Assert.Single(batch.GetProperty("Entries").EnumerateArray());
             Assert.EndsWith($"/{entry.Id:D}.json", file.GetProperty("FullPath").GetString());
 
-            var saved = await http.GetFromJsonAsync<JsonElement>(new Uri(directory, $"{entry.Id:D}.json"));
+            var saved = await http.GetFromJsonAsync<JsonElement>(
+                new Uri(directory, $"{entry.Id:D}.json")
+            );
             Assert.Equal(entry.EntityId, saved.GetProperty("caseId").GetGuid());
             Assert.Equal(entry.Id, saved.GetProperty("eventId").GetGuid());
             Assert.Equal(actor, saved.GetProperty("actorId").GetGuid());
             Assert.Equal(entry.OccurredAt, saved.GetProperty("at").GetDateTimeOffset());
             Assert.Equal("SERVER_WRITE_COMPLETED", saved.GetProperty("outcome").GetString());
-            Assert.Equal(entry == lan ? "ORIGINAL" : "REDACTED", saved.GetProperty("copy").GetString());
+            Assert.Equal(
+                entry == lan ? "ORIGINAL" : "REDACTED",
+                saved.GetProperty("copy").GetString()
+            );
             Assert.False(saved.TryGetProperty("detail", out _));
         }
     }
@@ -96,23 +114,35 @@ public sealed class DisputeAuditArchiveTests
         return uri;
     }
 
-    private static AuditRecordedEvent Access(Guid actor, bool redacted) => new(
-        Guid.NewGuid(), "workflow", "REVIEW_CASE", Guid.NewGuid(), SensitiveAuditPolicy.Access, actor,
-        JsonSerializer.Serialize(new
-        {
-            outcome = "SERVER_WRITE_COMPLETED",
-            fileId = Guid.NewGuid(),
-            previewRevision = redacted ? Guid.NewGuid().ToString("N") : null,
-            note = "Synthetic note outside the archive allowlist",
-        }),
-        new DateTimeOffset(2026, 12, 15, 10, redacted ? 3 : 0, 0, TimeSpan.Zero)
-    );
+    private static AuditRecordedEvent Access(Guid actor, bool redacted) =>
+        new(
+            Guid.NewGuid(),
+            "workflow",
+            "REVIEW_CASE",
+            Guid.NewGuid(),
+            SensitiveAuditPolicy.Access,
+            actor,
+            JsonSerializer.Serialize(
+                new
+                {
+                    outcome = "SERVER_WRITE_COMPLETED",
+                    fileId = Guid.NewGuid(),
+                    previewRevision = redacted ? Guid.NewGuid().ToString("N") : null,
+                    note = "Synthetic note outside the archive allowlist",
+                }
+            ),
+            new DateTimeOffset(2026, 12, 15, 10, redacted ? 3 : 0, 0, TimeSpan.Zero)
+        );
 
     private sealed class IsolatedArchiveFactAttribute : FactAttribute
     {
         public IsolatedArchiveFactAttribute()
         {
-            if (new[] { Db, Writer, Filer, Key }.Any(variable => string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(variable))))
+            if (
+                new[] { Db, Writer, Filer, Key }.Any(variable =>
+                    string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(variable))
+                )
+            )
             {
                 Skip = "Requires isolated FIX-07 PostgreSQL and SeaweedFS fixtures.";
             }

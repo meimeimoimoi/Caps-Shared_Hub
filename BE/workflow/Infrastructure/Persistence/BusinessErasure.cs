@@ -32,56 +32,95 @@ public sealed class BusinessErasure(
 
     private sealed record Journal(Request Request, Dictionary<Guid, string> ObjectKeys);
 
-    private enum CopyKind { Object, Summary, DraftExtracts, Export }
+    private enum CopyKind
+    {
+        Object,
+        Summary,
+        DraftExtracts,
+        Export,
+    }
 
     private sealed record Inventory(StoredCopy[] Copies, bool Verified);
 
     private sealed record StoredCopy(
-        Guid Id, Guid VersionId, string Key, Guid? CaseId = null,
-        CopyKind Kind = CopyKind.Object, Guid? DisputeId = null, Guid? FileId = null,
+        Guid Id,
+        Guid VersionId,
+        string Key,
+        Guid? CaseId = null,
+        CopyKind Kind = CopyKind.Object,
+        Guid? DisputeId = null,
+        Guid? FileId = null,
         bool HasPayload = false
     )
     {
-        public bool HasExpectedKey(Guid documentId) => CaseId is { } caseId
-            ? Key == $"review-cases/{caseId}/{Id}"
-            : Key == $"d03/{Id:N}" || Key == $"documents/{documentId}/{Id}";
+        public bool HasExpectedKey(Guid documentId) =>
+            CaseId is { } caseId
+                ? Key == $"review-cases/{caseId}/{Id}"
+                : Key == $"d03/{Id:N}" || Key == $"documents/{documentId}/{Id}";
     }
 
-    public async Task<bool> IsExportBlockedAsync(Guid documentId, Guid versionId, CancellationToken ct)
+    public async Task<bool> IsExportBlockedAsync(
+        Guid documentId,
+        Guid versionId,
+        CancellationToken ct
+    )
     {
-        var state = await db.Database.SqlQuery<string>(
-            $"""SELECT state::text AS "Value" FROM workspace.document_erasure_local WHERE id = {documentId}"""
-        ).SingleOrDefaultAsync(ct);
+        var state = await db
+            .Database.SqlQuery<string>(
+                $"""SELECT state::text AS "Value" FROM workspace.document_erasure_local WHERE id = {documentId}"""
+            )
+            .SingleOrDefaultAsync(ct);
         if (state is null)
             return false;
 
-        var journal = JsonSerializer.Deserialize<Journal>(state)
+        var journal =
+            JsonSerializer.Deserialize<Journal>(state)
             ?? throw Conflict("The erasure journal could not be read.");
         return await IsExportBlockedAsync(journal, versionId, ct);
     }
 
-    private async Task<bool> IsExportBlockedAsync(Journal journal, Guid versionId, CancellationToken ct)
+    private async Task<bool> IsExportBlockedAsync(
+        Journal journal,
+        Guid versionId,
+        CancellationToken ct
+    )
     {
         if (!journal.Request.IsSubmitted)
             return false;
 
         var exportId = DerivedId(ExportKey(versionId));
-        if (journal.Request.Copies.Any(copy => copy.Id == exportId && copy.Status == CopyStatus.Confirmed))
+        if (
+            journal.Request.Copies.Any(copy =>
+                copy.Id == exportId && copy.Status == CopyStatus.Confirmed
+            )
+        )
+        {
             return true;
+        }
 
         if (journal.Request.Holds.Any(hold => hold.VersionId == versionId && hold.IsActive))
             return false;
 
-        return !await db.ReviewDisputes
-            .Where(dispute => dispute.Status == ReviewDispute.Open)
-            .Join(db.ReviewCases, dispute => dispute.ReviewCaseId, review => review.Id, (_, review) => review)
-            .AnyAsync(review => review.DocumentId == journal.Request.Id && review.SourceVersionId == versionId, ct);
+        return !await db
+            .ReviewDisputes.Where(dispute => dispute.Status == ReviewDispute.Open)
+            .Join(
+                db.ReviewCases,
+                dispute => dispute.ReviewCaseId,
+                review => review.Id,
+                (_, review) => review
+            )
+            .AnyAsync(
+                review =>
+                    review.DocumentId == journal.Request.Id && review.SourceVersionId == versionId,
+                ct
+            );
     }
 
     /// <summary>Replays confirmed deletions from a verified recovery journal while access is quarantined.</summary>
     public Task ReplayConfirmedAsync(string verifiedJournal, CancellationToken ct)
     {
-        var journal = JsonSerializer.Deserialize<Journal>(verifiedJournal)
+        var journal =
+            JsonSerializer.Deserialize<Journal>(verifiedJournal)
             ?? throw Conflict("The recovery journal could not be read.");
         RequireSubmittedRequest(journal);
 
@@ -106,14 +145,26 @@ public sealed class BusinessErasure(
                     token
                 );
                 if (!replayed)
-                    throw Conflict("Recovery erasure failed to confirm one or more recorded copies.");
-
-                var restoredInventory = await ReadInventoryAsync(journal.Request.Id, journal, token);
-                var verified = CheckReplayInventory(journal, restoredInventory);
-                if (verified.Request.Copies.Count(copy => copy.Status == CopyStatus.Confirmed)
-                    != journal.Request.Copies.Count(copy => copy.Status == CopyStatus.Confirmed))
                 {
-                    throw Conflict("Recovered data is still present for a previously confirmed copy.");
+                    throw Conflict(
+                        "Recovery erasure failed to confirm one or more recorded copies."
+                    );
+                }
+
+                var restoredInventory = await ReadInventoryAsync(
+                    journal.Request.Id,
+                    journal,
+                    token
+                );
+                var verified = CheckReplayInventory(journal, restoredInventory);
+                if (
+                    verified.Request.Copies.Count(copy => copy.Status == CopyStatus.Confirmed)
+                    != journal.Request.Copies.Count(copy => copy.Status == CopyStatus.Confirmed)
+                )
+                {
+                    throw Conflict(
+                        "Recovered data is still present for a previously confirmed copy."
+                    );
                 }
 
                 return verified;
@@ -125,9 +176,12 @@ public sealed class BusinessErasure(
     private static Journal CheckReplayInventory(Journal journal, Inventory inventory)
     {
         var recorded = journal.Request.Copies;
-        if (!inventory.Verified || inventory.Copies.Length != recorded.Length
+        if (
+            !inventory.Verified
+            || inventory.Copies.Length != recorded.Length
             || journal.ObjectKeys.Count != recorded.Length
-            || recorded.Select(copy => copy.Id).Distinct().Count() != recorded.Length)
+            || recorded.Select(copy => copy.Id).Distinct().Count() != recorded.Length
+        )
         {
             throw Conflict("The restored inventory does not match the recovery journal.");
         }
@@ -138,15 +192,20 @@ public sealed class BusinessErasure(
     public async Task<bool> HasCaseHoldAsync(Guid caseId, CancellationToken ct)
     {
         var review = await FindCaseAsync(caseId, ct);
-        var state = await db.Database.SqlQuery<string>(
-            $"""SELECT state::text AS "Value" FROM workspace.document_erasure_local WHERE id = {review.DocumentId}"""
-        ).SingleOrDefaultAsync(ct);
+        var state = await db
+            .Database.SqlQuery<string>(
+                $"""SELECT state::text AS "Value" FROM workspace.document_erasure_local WHERE id = {review.DocumentId}"""
+            )
+            .SingleOrDefaultAsync(ct);
         if (state is null)
             return false;
 
-        var journal = JsonSerializer.Deserialize<Journal>(state)
+        var journal =
+            JsonSerializer.Deserialize<Journal>(state)
             ?? throw Conflict("The erasure journal could not be read.");
-        return journal.Request.Holds.Any(hold => hold.VersionId == review.SourceVersionId && hold.IsActive);
+        return journal.Request.Holds.Any(hold =>
+            hold.VersionId == review.SourceVersionId && hold.IsActive
+        );
     }
 
     public Task<Request> SubmitAsync(Guid documentId, Guid actorId, CancellationToken ct) =>
@@ -165,8 +224,15 @@ public sealed class BusinessErasure(
                     actorId,
                     clock.GetUtcNow(),
                     inventory.Copies.Select(copy => new Copy(copy.Id, copy.VersionId))
-                ) with { InventoryVerified = inventory.Verified, Holds = entry?.Request.Holds ?? [] };
-                var journal = new Journal(request, inventory.Copies.ToDictionary(copy => copy.Id, copy => copy.Key));
+                ) with
+                {
+                    InventoryVerified = inventory.Verified,
+                    Holds = entry?.Request.Holds ?? [],
+                };
+                var journal = new Journal(
+                    request,
+                    inventory.Copies.ToDictionary(copy => copy.Id, copy => copy.Key)
+                );
                 return await ReassessAsync(journal, token);
             },
             ct
@@ -179,7 +245,10 @@ public sealed class BusinessErasure(
             {
                 await CheckOwnerAsync(documentId, actorId, token);
                 var journal = RequireSubmittedRequest(entry);
-                return await ReassessAsync(Refresh(journal, await ReadInventoryAsync(documentId, journal, token)), token);
+                return await ReassessAsync(
+                    Refresh(journal, await ReadInventoryAsync(documentId, journal, token)),
+                    token
+                );
             },
             ct
         );
@@ -207,7 +276,10 @@ public sealed class BusinessErasure(
                 );
                 journal = journal with { Request = result };
                 return result.Copies.All(copy => copy.Status == CopyStatus.Confirmed)
-                    ? await ReassessAsync(Refresh(journal, await ReadInventoryAsync(documentId, journal, token)), token)
+                    ? await ReassessAsync(
+                        Refresh(journal, await ReadInventoryAsync(documentId, journal, token)),
+                        token
+                    )
                     : journal;
             },
             ct
@@ -218,23 +290,46 @@ public sealed class BusinessErasure(
         if (!journal.Request.IsSubmitted)
             return journal;
 
-        var openVersions = await db.ReviewDisputes
-            .Where(dispute => dispute.Status == ReviewDispute.Open)
-            .Join(db.ReviewCases, dispute => dispute.ReviewCaseId, review => review.Id, (_, review) => review)
+        var openVersions = await db
+            .ReviewDisputes.Where(dispute => dispute.Status == ReviewDispute.Open)
+            .Join(
+                db.ReviewCases,
+                dispute => dispute.ReviewCaseId,
+                review => review.Id,
+                (_, review) => review
+            )
             .Where(review => review.DocumentId == journal.Request.Id)
             .Select(review => review.SourceVersionId)
             .Distinct()
             .ToArrayAsync(ct);
         var request = Reassess(journal.Request, openVersions.ToHashSet());
-        return ReferenceEquals(request, journal.Request) ? journal : journal with { Request = request };
+        return ReferenceEquals(request, journal.Request)
+            ? journal
+            : journal with
+            {
+                Request = request,
+            };
     }
 
-    private async Task<Inventory> ReadInventoryAsync(Guid documentId, Journal? journal, CancellationToken ct)
+    private async Task<Inventory> ReadInventoryAsync(
+        Guid documentId,
+        Journal? journal,
+        CancellationToken ct
+    )
     {
         var versions = await db
             .DocumentVersions.AsNoTracking()
             .Where(version => version.DocumentId == documentId && version.FileUrl != null)
-            .Select(version => new StoredCopy(version.Id, version.Id, version.FileUrl!, null, CopyKind.Object, null, null, false))
+            .Select(version => new StoredCopy(
+                version.Id,
+                version.Id,
+                version.FileUrl!,
+                null,
+                CopyKind.Object,
+                null,
+                null,
+                false
+            ))
             .ToArrayAsync(ct);
         var attachments = await db
             .ReviewCases.AsNoTracking()
@@ -243,16 +338,17 @@ public sealed class BusinessErasure(
                 db.ReviewAttachments.AsNoTracking(),
                 review => review.Id,
                 attachment => attachment.ReviewCaseId,
-                (review, attachment) => new StoredCopy(
-                    attachment.Id,
-                    review.SourceVersionId,
-                    attachment.FileUrl,
-                    review.Id,
-                    CopyKind.Object,
-                    null,
-                    null,
-                    false
-                )
+                (review, attachment) =>
+                    new StoredCopy(
+                        attachment.Id,
+                        review.SourceVersionId,
+                        attachment.FileUrl,
+                        review.Id,
+                        CopyKind.Object,
+                        null,
+                        null,
+                        false
+                    )
             )
             .ToArrayAsync(ct);
         var copies = versions.Concat(attachments).ToList();
@@ -264,7 +360,8 @@ public sealed class BusinessErasure(
         if (
             copies.Count == 0
             || copies.Select(copy => copy.Id).Distinct().Count() != copies.Count
-            || copies.Select(copy => copy.Key).Distinct(StringComparer.Ordinal).Count() != copies.Count
+            || copies.Select(copy => copy.Key).Distinct(StringComparer.Ordinal).Count()
+                != copies.Count
         )
         {
             throw Conflict("This local document does not have an eligible file inventory.");
@@ -276,25 +373,45 @@ public sealed class BusinessErasure(
     private static Journal Refresh(Journal journal, Inventory inventory)
     {
         var current = inventory.Copies.ToDictionary(copy => copy.Id);
-        if (journal.Request.Copies.Any(copy =>
-            !current.TryGetValue(copy.Id, out var stored)
-            || !journal.ObjectKeys.TryGetValue(copy.Id, out var key)
-            || stored.Key != key
-            || stored.VersionId != copy.VersionId))
+        if (
+            journal.Request.Copies.Any(copy =>
+                !current.TryGetValue(copy.Id, out var stored)
+                || !journal.ObjectKeys.TryGetValue(copy.Id, out var key)
+                || stored.Key != key
+                || stored.VersionId != copy.VersionId
+            )
+        )
         {
             throw Conflict("The stored file inventory has changed since the erasure request.");
         }
 
-        var additions = inventory.Copies.Where(copy => !journal.ObjectKeys.ContainsKey(copy.Id)).ToArray();
-        if (additions.Any(copy => copy.Kind == CopyKind.Object && !copy.Key.Contains("/previews/", StringComparison.Ordinal)))
+        var additions = inventory
+            .Copies.Where(copy => !journal.ObjectKeys.ContainsKey(copy.Id))
+            .ToArray();
+        if (
+            additions.Any(copy =>
+                copy.Kind == CopyKind.Object
+                && !copy.Key.Contains("/previews/", StringComparison.Ordinal)
+            )
+        )
+        {
             throw Conflict("The stored file inventory has changed since the erasure request.");
+        }
 
-        var reopened = journal.Request.Copies
-            .Where(copy => copy.Status == CopyStatus.Confirmed && current[copy.Id].HasPayload)
+        var reopened = journal
+            .Request.Copies.Where(copy =>
+                copy.Status == CopyStatus.Confirmed && current[copy.Id].HasPayload
+            )
             .Select(copy => copy.Id)
             .ToHashSet();
-        if (additions.Length == 0 && reopened.Count == 0 && inventory.Verified == journal.Request.InventoryVerified)
+        if (
+            additions.Length == 0
+            && reopened.Count == 0
+            && inventory.Verified == journal.Request.InventoryVerified
+        )
+        {
             return journal;
+        }
 
         return new Journal(
             journal.Request with
@@ -302,7 +419,12 @@ public sealed class BusinessErasure(
                 Copies =
                 [
                     .. journal.Request.Copies.Select(copy =>
-                        reopened.Contains(copy.Id) ? copy with { Status = CopyStatus.Pending } : copy
+                        reopened.Contains(copy.Id)
+                            ? copy with
+                            {
+                                Status = CopyStatus.Pending,
+                            }
+                            : copy
                     ),
                     .. additions.Select(copy => new Copy(copy.Id, copy.VersionId)),
                 ],
@@ -312,22 +434,31 @@ public sealed class BusinessErasure(
         );
     }
 
-    private static Guid DerivedId(string key) => new(SHA256.HashData(Encoding.UTF8.GetBytes(key)).AsSpan(0, 16));
+    private static Guid DerivedId(string key) =>
+        new(SHA256.HashData(Encoding.UTF8.GetBytes(key)).AsSpan(0, 16));
 
     private static string ExportKey(Guid versionId) => $"generated/export/{versionId:N}";
 
     private static bool WasRecorded(Journal? journal, string key) =>
         journal?.ObjectKeys.ContainsKey(DerivedId(key)) == true;
 
-    private async Task AddDraftCopiesAsync(Guid documentId, Journal? journal, List<StoredCopy> copies, CancellationToken ct)
+    private async Task AddDraftCopiesAsync(
+        Guid documentId,
+        Journal? journal,
+        List<StoredCopy> copies,
+        CancellationToken ct
+    )
     {
-        var versions = await db.DocumentVersions.AsNoTracking()
+        var versions = await db
+            .DocumentVersions.AsNoTracking()
             .Where(version => version.DocumentId == documentId)
             .Select(version => new
             {
                 version.Id,
                 HasExport = version.VersionType != Document.ExternalFile,
-                HasExtracts = version.Citations != null || version.DraftAssessment != null || version.DraftIssues != null,
+                HasExtracts = version.Citations != null
+                    || version.DraftAssessment != null
+                    || version.DraftIssues != null,
             })
             .ToArrayAsync(ct);
 
@@ -336,39 +467,75 @@ public sealed class BusinessErasure(
             var extracts = $"db/draft-extracts/{version.Id:N}";
             if (version.HasExtracts || WasRecorded(journal, extracts))
             {
-                copies.Add(new StoredCopy(
-                    DerivedId(extracts), version.Id, extracts, Kind: CopyKind.DraftExtracts, HasPayload: version.HasExtracts
-                ));
+                copies.Add(
+                    new StoredCopy(
+                        DerivedId(extracts),
+                        version.Id,
+                        extracts,
+                        Kind: CopyKind.DraftExtracts,
+                        HasPayload: version.HasExtracts
+                    )
+                );
             }
             if (version.HasExport)
             {
                 var export = ExportKey(version.Id);
-                copies.Add(new StoredCopy(DerivedId(export), version.Id, export, Kind: CopyKind.Export));
+                copies.Add(
+                    new StoredCopy(DerivedId(export), version.Id, export, Kind: CopyKind.Export)
+                );
             }
         }
     }
 
-    private async Task<bool> AddDisputeCopiesAsync(Guid documentId, Journal? journal, List<StoredCopy> copies, CancellationToken ct)
+    private async Task<bool> AddDisputeCopiesAsync(
+        Guid documentId,
+        Journal? journal,
+        List<StoredCopy> copies,
+        CancellationToken ct
+    )
     {
-        var cases = await db.ReviewCases.AsNoTracking()
+        var cases = await db
+            .ReviewCases.AsNoTracking()
             .Where(review => review.DocumentId == documentId)
             .Select(review => new { review.Id, review.SourceVersionId })
             .ToArrayAsync(ct);
         var caseIds = cases.Select(review => review.Id).ToArray();
-        var disputes = db.ReviewDisputes.AsNoTracking().Where(dispute => caseIds.Contains(dispute.ReviewCaseId));
-        var facts = await db.Set<DisputeFileAccess>().AsNoTracking()
-            .Join(disputes, row => row.DisputeId, dispute => dispute.Id, (row, dispute) => new
-            {
-                dispute.ReviewCaseId, row.DisputeId, row.FileId,
-                HasFacts = row.PreviewKind != null || row.PreviewAmount != null || row.PreviewPage != null,
-            })
+        var disputes = db
+            .ReviewDisputes.AsNoTracking()
+            .Where(dispute => caseIds.Contains(dispute.ReviewCaseId));
+        var facts = await db.Set<DisputeFileAccess>()
+            .AsNoTracking()
+            .Join(
+                disputes,
+                row => row.DisputeId,
+                dispute => dispute.Id,
+                (row, dispute) =>
+                    new
+                    {
+                        dispute.ReviewCaseId,
+                        row.DisputeId,
+                        row.FileId,
+                        HasFacts = row.PreviewKind != null
+                            || row.PreviewAmount != null
+                            || row.PreviewPage != null,
+                    }
+            )
             .ToArrayAsync(ct);
-        var published = await db.Set<DisputeFileEvent>().AsNoTracking()
+        var published = await db.Set<DisputeFileEvent>()
+            .AsNoTracking()
             .Where(entry => entry.Action == "PUBLISH_IMAGE_PREVIEW")
-            .Join(disputes, entry => entry.DisputeId, dispute => dispute.Id, (entry, dispute) => new
-            {
-                dispute.ReviewCaseId, entry.FileId, Revision = entry.ReasonCode,
-            })
+            .Join(
+                disputes,
+                entry => entry.DisputeId,
+                dispute => dispute.Id,
+                (entry, dispute) =>
+                    new
+                    {
+                        dispute.ReviewCaseId,
+                        entry.FileId,
+                        Revision = entry.ReasonCode,
+                    }
+            )
             .ToArrayAsync(ct);
 
         var verified = true;
@@ -379,10 +546,17 @@ public sealed class BusinessErasure(
                 var key = $"db/dispute-summary/{row.DisputeId:N}/{row.FileId:N}";
                 if (row.HasFacts || WasRecorded(journal, key))
                 {
-                    copies.Add(new StoredCopy(
-                        DerivedId(key), review.SourceVersionId, key, Kind: CopyKind.Summary,
-                        DisputeId: row.DisputeId, FileId: row.FileId, HasPayload: row.HasFacts
-                    ));
+                    copies.Add(
+                        new StoredCopy(
+                            DerivedId(key),
+                            review.SourceVersionId,
+                            key,
+                            Kind: CopyKind.Summary,
+                            DisputeId: row.DisputeId,
+                            FileId: row.FileId,
+                            HasPayload: row.HasFacts
+                        )
+                    );
                 }
             }
 
@@ -392,11 +566,22 @@ public sealed class BusinessErasure(
             var present = new HashSet<string>(listed ?? [], StringComparer.Ordinal);
             var keys = new HashSet<string>(present, StringComparer.Ordinal);
             if (journal is not null)
-                keys.UnionWith(journal.ObjectKeys.Values.Where(key => key.StartsWith(prefix, StringComparison.Ordinal)));
+            {
+                keys.UnionWith(
+                    journal.ObjectKeys.Values.Where(key =>
+                        key.StartsWith(prefix, StringComparison.Ordinal)
+                    )
+                );
+            }
             foreach (var entry in published.Where(entry => entry.ReviewCaseId == review.Id))
             {
-                if (entry.FileId is not { } fileId || !Guid.TryParseExact(entry.Revision, "N", out var revision))
+                if (
+                    entry.FileId is not { } fileId
+                    || !Guid.TryParseExact(entry.Revision, "N", out var revision)
+                )
+                {
                     throw Conflict("A published preview has an invalid stored identity.");
+                }
                 keys.Add($"{prefix}{fileId:N}/{revision:N}.png");
             }
             foreach (var key in keys)
@@ -404,7 +589,14 @@ public sealed class BusinessErasure(
                 if (!IsPreviewKey(key, prefix))
                     throw Conflict("A document preview has an invalid storage key.");
                 var id = DerivedId(key);
-                copies.Add(new StoredCopy(id, review.SourceVersionId, key, HasPayload: present.Contains(key)));
+                copies.Add(
+                    new StoredCopy(
+                        id,
+                        review.SourceVersionId,
+                        key,
+                        HasPayload: present.Contains(key)
+                    )
+                );
             }
         }
         return verified;
@@ -431,22 +623,37 @@ public sealed class BusinessErasure(
         {
             var rows = db.Set<DisputeFileAccess>()
                 .Where(row => row.DisputeId == copy.DisputeId && row.FileId == copy.FileId);
-            await rows.ExecuteUpdateAsync(set => set
-                .SetProperty(row => row.PreviewKind, (string?)null)
-                .SetProperty(row => row.PreviewAmount, (long?)null)
-                .SetProperty(row => row.PreviewPage, (int?)null), ct);
-            return !await rows.AnyAsync(row =>
-                row.PreviewKind != null || row.PreviewAmount != null || row.PreviewPage != null, ct);
+            await rows.ExecuteUpdateAsync(
+                set =>
+                    set.SetProperty(row => row.PreviewKind, (string?)null)
+                        .SetProperty(row => row.PreviewAmount, (long?)null)
+                        .SetProperty(row => row.PreviewPage, (int?)null),
+                ct
+            );
+            return !await rows.AnyAsync(
+                row =>
+                    row.PreviewKind != null || row.PreviewAmount != null || row.PreviewPage != null,
+                ct
+            );
         }
 
         var versions = db.DocumentVersions.Where(version =>
-            version.DocumentId == documentId && version.Id == copy.VersionId);
-        await versions.ExecuteUpdateAsync(set => set
-            .SetProperty(version => version.Citations, (string?)null)
-            .SetProperty(version => version.DraftAssessment, (string?)null)
-            .SetProperty(version => version.DraftIssues, (string?)null), ct);
-        return !await versions.AnyAsync(version =>
-            version.Citations != null || version.DraftAssessment != null || version.DraftIssues != null, ct);
+            version.DocumentId == documentId && version.Id == copy.VersionId
+        );
+        await versions.ExecuteUpdateAsync(
+            set =>
+                set.SetProperty(version => version.Citations, (string?)null)
+                    .SetProperty(version => version.DraftAssessment, (string?)null)
+                    .SetProperty(version => version.DraftIssues, (string?)null),
+            ct
+        );
+        return !await versions.AnyAsync(
+            version =>
+                version.Citations != null
+                || version.DraftAssessment != null
+                || version.DraftIssues != null,
+            ct
+        );
     }
 
     public async Task ProposeAsync(
@@ -474,10 +681,15 @@ public sealed class BusinessErasure(
                     throw CommonErrors.Forbidden();
 
                 var now = clock.GetUtcNow();
-                var journal = entry ?? new Journal(
-                    new Request(review.DocumentId, review.RequesterId, default, [], []) { IsSubmitted = false },
-                    []
-                );
+                var journal =
+                    entry
+                    ?? new Journal(
+                        new Request(review.DocumentId, review.RequesterId, default, [], [])
+                        {
+                            IsSubmitted = false,
+                        },
+                        []
+                    );
                 var result = ProposeHold(
                     journal.Request,
                     holdId,
@@ -498,22 +710,43 @@ public sealed class BusinessErasure(
         );
     }
 
-    public Task DecideAsync(Guid caseId, Guid holdId, Guid actorId, bool release, CancellationToken ct) =>
+    public Task DecideAsync(
+        Guid caseId,
+        Guid holdId,
+        Guid actorId,
+        bool release,
+        CancellationToken ct
+    ) =>
         ApplyHoldDecisionAsync(
-            caseId, holdId, actorId,
-            (request, staff, now) => release
-                ? ReleaseHold(request, holdId, staff, now)
-                : ApproveHold(request, holdId, staff, now),
+            caseId,
+            holdId,
+            actorId,
+            (request, staff, now) =>
+                release
+                    ? ReleaseHold(request, holdId, staff, now)
+                    : ApproveHold(request, holdId, staff, now),
             ct
         );
 
-    public Task RenewAsync(Guid caseId, Guid holdId, Guid actorId, string reason, CancellationToken ct) =>
+    public Task RenewAsync(
+        Guid caseId,
+        Guid holdId,
+        Guid actorId,
+        string reason,
+        CancellationToken ct
+    ) =>
         ApplyHoldDecisionAsync(
-            caseId, holdId, actorId, (request, staff, now) => RenewHold(request, holdId, staff, reason.Trim(), now), ct
+            caseId,
+            holdId,
+            actorId,
+            (request, staff, now) => RenewHold(request, holdId, staff, reason.Trim(), now),
+            ct
         );
 
     private async Task ApplyHoldDecisionAsync(
-        Guid caseId, Guid holdId, Guid actorId,
+        Guid caseId,
+        Guid holdId,
+        Guid actorId,
         Func<Request, Staff, DateTimeOffset, Request> decide,
         CancellationToken ct
     )
@@ -540,24 +773,32 @@ public sealed class BusinessErasure(
     {
         var assignedCases = GetAssignedHoldCases(actorId);
         var assignedCaseIds = assignedCases.Select(id => id.ToString("D")).ToArray();
-        var states = await db.Database.SqlQuery<string>(
-            $"""
-            SELECT state::text AS "Value" FROM workspace.document_erasure_local
-            WHERE EXISTS (
-                SELECT 1 FROM jsonb_array_elements(state -> 'Request' -> 'Holds') AS entry(hold)
-                WHERE hold ->> 'CaseId' = ANY ({assignedCaseIds})
+        var states = await db
+            .Database.SqlQuery<string>(
+                $"""
+                SELECT state::text AS "Value" FROM workspace.document_erasure_local
+                WHERE EXISTS (
+                    SELECT 1 FROM jsonb_array_elements(state -> 'Request' -> 'Holds') AS entry(hold)
+                    WHERE hold ->> 'CaseId' = ANY ({assignedCaseIds})
+                )
+                """
             )
-            """
-        ).ToArrayAsync(ct);
+            .ToArrayAsync(ct);
         var holds = states
-            .Select(state => JsonSerializer.Deserialize<Journal>(state) ?? throw Conflict("The erasure journal could not be read."))
+            .Select(state =>
+                JsonSerializer.Deserialize<Journal>(state)
+                ?? throw Conflict("The erasure journal could not be read.")
+            )
             .SelectMany(journal => journal.Request.Holds)
             .Where(hold =>
-                assignedCases.Contains(hold.CaseId) && hold.ReleasedAt is null && hold.ProposedBy != actorId
+                assignedCases.Contains(hold.CaseId)
+                && hold.ReleasedAt is null
+                && hold.ProposedBy != actorId
             )
             .ToArray();
         var cases = holds.Select(hold => hold.CaseId).Distinct().ToArray();
-        var closed = await db.ReviewDisputes.AsNoTracking()
+        var closed = await db
+            .ReviewDisputes.AsNoTracking()
             .Where(dispute => cases.Contains(dispute.ReviewCaseId))
             .ToDictionaryAsync(dispute => dispute.ReviewCaseId, dispute => dispute.ClosedAt, ct);
         var now = clock.GetUtcNow();
@@ -568,7 +809,10 @@ public sealed class BusinessErasure(
                 work.Add(new HoldWork(hold.CaseId, hold.Id, hold.VersionId, kind, hold.ReviewAt));
         }
 
-        return work.OrderBy(item => item.Kind).ThenBy(item => item.ReviewAt).ThenBy(item => item.HoldId).ToArray();
+        return work.OrderBy(item => item.Kind)
+            .ThenBy(item => item.ReviewAt)
+            .ThenBy(item => item.HoldId)
+            .ToArray();
     }
 
     private IReadOnlySet<Guid> GetAssignedHoldCases(Guid actorId) =>
@@ -597,33 +841,62 @@ public sealed class BusinessErasure(
             if (!await db.Documents.AsNoTracking().AnyAsync(document => document.Id == id, ct))
                 throw CommonErrors.NotFound();
 
-            var state = await db.Database.SqlQuery<string>(
-                $"""SELECT state::text AS "Value" FROM workspace.document_erasure_local WHERE id = {id}"""
-            ).SingleOrDefaultAsync(ct);
-            var journal = state is null ? null : JsonSerializer.Deserialize<Journal>(state)
-                ?? throw Conflict("The erasure journal could not be read.");
-            held = journal?.Request.Holds.Any(hold => hold.IsActive) == true
-                || await db.ReviewDisputes.Where(dispute => dispute.Status == ReviewDispute.Open)
-                    .Join(db.ReviewCases, dispute => dispute.ReviewCaseId, review => review.Id, (_, review) => review)
+            var state = await db
+                .Database.SqlQuery<string>(
+                    $"""SELECT state::text AS "Value" FROM workspace.document_erasure_local WHERE id = {id}"""
+                )
+                .SingleOrDefaultAsync(ct);
+            var journal = state is null
+                ? null
+                : JsonSerializer.Deserialize<Journal>(state)
+                    ?? throw Conflict("The erasure journal could not be read.");
+            held =
+                journal?.Request.Holds.Any(hold => hold.IsActive) == true
+                || await db
+                    .ReviewDisputes.Where(dispute => dispute.Status == ReviewDispute.Open)
+                    .Join(
+                        db.ReviewCases,
+                        dispute => dispute.ReviewCaseId,
+                        review => review.Id,
+                        (_, review) => review
+                    )
                     .AnyAsync(review => review.DocumentId == id, ct);
         }
 
         return D03Retention.Evaluate(bases, clock.GetUtcNow(), restrictionsCleared, held);
     }
 
-    public async Task RecordExternalScopeAsync(Guid documentId, Guid actorId, ExternalCopy[] copies, CancellationToken ct)
+    public async Task RecordExternalScopeAsync(
+        Guid documentId,
+        Guid actorId,
+        ExternalCopy[] copies,
+        CancellationToken ct
+    )
     {
         RequireReviewer(actorId);
         var locations = Enum.GetValues<ExternalLocation>();
-        if (copies is null || copies.Length == 0 || copies.Length > 100
-            || copies.Any(copy => copy is null || copy.ReferenceId == Guid.Empty
-                || !Enum.IsDefined(copy.Location) || !Enum.IsDefined(copy.State))
+        if (
+            copies is null
+            || copies.Length == 0
+            || copies.Length > 100
+            || copies.Any(copy =>
+                copy is null
+                || copy.ReferenceId == Guid.Empty
+                || !Enum.IsDefined(copy.Location)
+                || !Enum.IsDefined(copy.State)
+            )
             || copies.Select(copy => copy.ReferenceId).Distinct().Count() != copies.Length
             || locations.Any(location => !copies.Any(copy => copy.Location == location))
-            || copies.GroupBy(copy => copy.Location)
-                .Any(group => group.Any(copy => copy.State == ExternalState.NotPresent) && group.Count() != 1))
+            || copies
+                .GroupBy(copy => copy.Location)
+                .Any(group =>
+                    group.Any(copy => copy.State == ExternalState.NotPresent) && group.Count() != 1
+                )
+        )
         {
-            throw Conflict("Review each external location with unique references and valid states.");
+            throw Conflict(
+                "Review each external location with unique references and valid states."
+            );
         }
 
         await WithLockAsync(
@@ -634,32 +907,62 @@ public sealed class BusinessErasure(
                 if (journal.Request.OwnerId == actorId)
                     throw CommonErrors.Forbidden();
 
-                var clearedChat = copies.Where(copy => copy.Location == ExternalLocation.Chatbox
-                        && (copy.State is ExternalState.Confirmed or ExternalState.NotPresent))
+                var clearedChat = copies
+                    .Where(copy =>
+                        copy.Location == ExternalLocation.Chatbox
+                        && (copy.State is ExternalState.Confirmed or ExternalState.NotPresent)
+                    )
                     .Select(copy => copy.ReferenceId)
                     .ToArray();
-                if (clearedChat.Length != 0
-                    && (await db.Conversations.AnyAsync(row => clearedChat.Contains(row.Id)
-                            && row.UserId == journal.Request.OwnerId, token)
-                        || await db.ChatAnswerReports.AnyAsync(row => clearedChat.Contains(row.ConversationId)
-                            && row.ReporterUserId == journal.Request.OwnerId, token)))
+                if (
+                    clearedChat.Length != 0
+                    && (
+                        await db.Conversations.AnyAsync(
+                            row =>
+                                clearedChat.Contains(row.Id)
+                                && row.UserId == journal.Request.OwnerId,
+                            token
+                        )
+                        || await db.ChatAnswerReports.AnyAsync(
+                            row =>
+                                clearedChat.Contains(row.ConversationId)
+                                && row.ReporterUserId == journal.Request.OwnerId,
+                            token
+                        )
+                    )
+                )
                 {
-                    throw Conflict("The specified Chatbox scope still contains a conversation or report copy.");
+                    throw Conflict(
+                        "The specified Chatbox scope still contains a conversation or report copy."
+                    );
                 }
 
                 var previous = journal.Request.ExternalReviews.LastOrDefault()?.Copies ?? [];
-                if (previous.Any(copy => copy.State != ExternalState.NotPresent
-                    && !copies.Any(updated => updated.ReferenceId == copy.ReferenceId
-                        && updated.Location == copy.Location && updated.State != ExternalState.NotPresent)))
+                if (
+                    previous.Any(copy =>
+                        copy.State != ExternalState.NotPresent
+                        && !copies.Any(updated =>
+                            updated.ReferenceId == copy.ReferenceId
+                            && updated.Location == copy.Location
+                            && updated.State != ExternalState.NotPresent
+                        )
+                    )
+                )
                 {
-                    throw Conflict("Previously inventoried copies must keep their location and reference.");
+                    throw Conflict(
+                        "Previously inventoried copies must keep their location and reference."
+                    );
                 }
 
                 return journal with
                 {
                     Request = journal.Request with
                     {
-                        ExternalReviews = [.. journal.Request.ExternalReviews, new(actorId, clock.GetUtcNow(), copies)],
+                        ExternalReviews =
+                        [
+                            .. journal.Request.ExternalReviews,
+                            new(actorId, clock.GetUtcNow(), copies),
+                        ],
                     },
                 };
             },
@@ -672,7 +975,11 @@ public sealed class BusinessErasure(
     private async Task<CaseSource> FindCaseAsync(Guid caseId, CancellationToken ct) =>
         await db
             .ReviewCases.Where(review => review.Id == caseId)
-            .Select(review => new CaseSource(review.DocumentId, review.SourceVersionId, review.RequesterUserId))
+            .Select(review => new CaseSource(
+                review.DocumentId,
+                review.SourceVersionId,
+                review.RequesterUserId
+            ))
             .SingleOrDefaultAsync(ct)
         ?? throw CommonErrors.NotFound();
 

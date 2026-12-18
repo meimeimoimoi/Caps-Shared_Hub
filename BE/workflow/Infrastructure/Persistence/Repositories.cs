@@ -90,7 +90,8 @@ public sealed class ReviewCaseRepository(WorkflowDbContext db)
 
 /// <summary>EF Core store for client disputes; a case has at most one.</summary>
 public sealed class ReviewDisputeRepository(WorkflowDbContext db)
-    : IReviewDisputeRepository, IAssignedDisputeLookup
+    : IReviewDisputeRepository,
+        IAssignedDisputeLookup
 {
     public Task<ReviewDispute?> FindByCaseAsync(Guid reviewCaseId, CancellationToken ct) =>
         db.ReviewDisputes.SingleOrDefaultAsync(x => x.ReviewCaseId == reviewCaseId, ct);
@@ -98,8 +99,11 @@ public sealed class ReviewDisputeRepository(WorkflowDbContext db)
     public void Add(ReviewDispute dispute) => db.ReviewDisputes.Add(dispute);
 
     public Task<Guid[]> ListOpenCaseIdsAsync(Guid staffId, CancellationToken ct) =>
-        db.ReviewDisputes.AsNoTracking()
-            .Where(dispute => dispute.Status == ReviewDispute.Open && dispute.AssignedStaffId == staffId)
+        db
+            .ReviewDisputes.AsNoTracking()
+            .Where(dispute =>
+                dispute.Status == ReviewDispute.Open && dispute.AssignedStaffId == staffId
+            )
             .Select(dispute => dispute.ReviewCaseId)
             .ToArrayAsync(ct);
 

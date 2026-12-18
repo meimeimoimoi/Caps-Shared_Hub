@@ -56,22 +56,54 @@ public static class DocumentErasure
             }
 
             var lastReviewedAt = Reviews.LastOrDefault()?.At ?? ApprovedAt.Value;
-            return now >= ReviewAt || disputeClosedAt > lastReviewedAt ? HoldWorkKind.ReviewDue : null;
+            return now >= ReviewAt || disputeClosedAt > lastReviewedAt
+                ? HoldWorkKind.ReviewDue
+                : null;
         }
     }
 
     public sealed record HoldReview(Guid ReviewerId, DateTimeOffset At, string Reason);
 
-    public enum HoldWorkKind { Escalated, ReviewDue, AwaitingApproval }
+    public enum HoldWorkKind
+    {
+        Escalated,
+        ReviewDue,
+        AwaitingApproval,
+    }
 
-    public sealed record HoldWork(Guid CaseId, Guid HoldId, Guid VersionId, HoldWorkKind Kind, DateTimeOffset ReviewAt);
+    public sealed record HoldWork(
+        Guid CaseId,
+        Guid HoldId,
+        Guid VersionId,
+        HoldWorkKind Kind,
+        DateTimeOffset ReviewAt
+    );
 
     [JsonConverter(typeof(JsonStringEnumConverter<ExternalLocation>))]
-    public enum ExternalLocation { Chatbox, Backup, Recipient, Download }
+    public enum ExternalLocation
+    {
+        Chatbox,
+        Backup,
+        Recipient,
+        Download,
+    }
 
     [JsonConverter(typeof(JsonStringEnumConverter<ExternalState>))]
-    public enum ExternalState { Pending, Confirmed, NotPresent, Retained, OutsideControl }
-    public sealed record ExternalCopy(ExternalLocation Location, Guid ReferenceId, ExternalState State);
+    public enum ExternalState
+    {
+        Pending,
+        Confirmed,
+        NotPresent,
+        Retained,
+        OutsideControl,
+    }
+
+    public sealed record ExternalCopy(
+        ExternalLocation Location,
+        Guid ReferenceId,
+        ExternalState State
+    );
+
     public sealed record ExternalReview(Guid ReviewerId, DateTimeOffset At, ExternalCopy[] Copies);
 
     /// <summary>The erasure request, its exact copy inventory, and persistent hold history.</summary>
@@ -93,14 +125,21 @@ public static class DocumentErasure
         public ExternalReview[] ExternalReviews { get; init; } = [];
 
         /// <summary>Every copy in the approved scope has been confirmed absent.</summary>
-        public bool IsComplete => IsSubmitted && InventoryVerified && Copies.All(copy => copy.Status == CopyStatus.Confirmed);
+        public bool IsComplete =>
+            IsSubmitted
+            && InventoryVerified
+            && Copies.All(copy => copy.Status == CopyStatus.Confirmed);
 
         public bool ExternalScopeComplete =>
             ExternalReviews.LastOrDefault()?.Copies is { } copies
-            && Enum.GetValues<ExternalLocation>().All(location => copies.Any(copy => copy.Location == location))
-            && copies.All(copy => copy.State is ExternalState.Confirmed or ExternalState.NotPresent);
+            && Enum.GetValues<ExternalLocation>()
+                .All(location => copies.Any(copy => copy.Location == location))
+            && copies.All(copy =>
+                copy.State is ExternalState.Confirmed or ExternalState.NotPresent
+            );
 
-        public bool IsFullyComplete => IsComplete && ExternalScopeComplete && Holds.All(hold => !hold.IsActive);
+        public bool IsFullyComplete =>
+            IsComplete && ExternalScopeComplete && Holds.All(hold => !hold.IsActive);
     }
 
     /// <summary>The trusted authorization decision supplied by the host for a staff operation.</summary>
@@ -188,14 +227,33 @@ public static class DocumentErasure
         );
 
     /// <summary>Records an independent review and sets the next 30-day review deadline.</summary>
-    public static Request RenewHold(Request request, Guid holdId, Staff reviewer, string reason, DateTimeOffset now) =>
-        UpdateHold(request, holdId, reviewer, hold =>
-        {
-            if (hold.ApprovedAt is null || string.IsNullOrWhiteSpace(reason))
-                throw new InvalidOperationException("An approved hold and a review reason are required.");
+    public static Request RenewHold(
+        Request request,
+        Guid holdId,
+        Staff reviewer,
+        string reason,
+        DateTimeOffset now
+    ) =>
+        UpdateHold(
+            request,
+            holdId,
+            reviewer,
+            hold =>
+            {
+                if (hold.ApprovedAt is null || string.IsNullOrWhiteSpace(reason))
+                {
+                    throw new InvalidOperationException(
+                        "An approved hold and a review reason are required."
+                    );
+                }
 
-            return hold with { ReviewAt = now.AddDays(30), Reviews = [.. hold.Reviews, new(reviewer.Id, now, reason)] };
-        });
+                return hold with
+                {
+                    ReviewAt = now.AddDays(30),
+                    Reviews = [.. hold.Reviews, new(reviewer.Id, now, reason)],
+                };
+            }
+        );
 
     /// <summary>Reassesses the request without deleting storage objects.</summary>
     public static Request Reassess(Request request, IReadOnlySet<Guid> versionsInOpenDisputes)
@@ -203,19 +261,27 @@ public static class DocumentErasure
         if (!request.IsSubmitted)
             return request;
 
-        var heldVersions = request.Holds.Where(hold => hold.IsActive).Select(hold => hold.VersionId).ToHashSet();
-        var copies = request.Copies.Select(copy =>
-        {
-            if (copy.Status == CopyStatus.Confirmed)
-                return copy;
-            if (heldVersions.Contains(copy.VersionId))
-                return copy with { Status = CopyStatus.Held };
-            if (versionsInOpenDisputes.Contains(copy.VersionId))
-                return copy with { Status = CopyStatus.AwaitingDispute };
-            return copy.Status is CopyStatus.Held or CopyStatus.AwaitingDispute
-                ? copy with { Status = CopyStatus.Pending }
-                : copy;
-        }).ToArray();
+        var heldVersions = request
+            .Holds.Where(hold => hold.IsActive)
+            .Select(hold => hold.VersionId)
+            .ToHashSet();
+        var copies = request
+            .Copies.Select(copy =>
+            {
+                if (copy.Status == CopyStatus.Confirmed)
+                    return copy;
+                if (heldVersions.Contains(copy.VersionId))
+                    return copy with { Status = CopyStatus.Held };
+                if (versionsInOpenDisputes.Contains(copy.VersionId))
+                    return copy with { Status = CopyStatus.AwaitingDispute };
+                return copy.Status is CopyStatus.Held or CopyStatus.AwaitingDispute
+                    ? copy with
+                    {
+                        Status = CopyStatus.Pending,
+                    }
+                    : copy;
+            })
+            .ToArray();
 
         return copies.SequenceEqual(request.Copies) ? request : request with { Copies = copies };
     }
@@ -292,7 +358,8 @@ public static class DocumentErasure
     }
 
     private static bool CanHoldVersion(Request request, Guid versionId) =>
-        !request.IsSubmitted || request.Copies.Any(copy =>
+        !request.IsSubmitted
+        || request.Copies.Any(copy =>
             copy.VersionId == versionId && copy.Status != CopyStatus.Confirmed
         );
 

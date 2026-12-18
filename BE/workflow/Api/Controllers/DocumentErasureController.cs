@@ -55,11 +55,13 @@ public sealed class DocumentErasureController(
             WorkflowComplete = request.IsComplete,
             request.ExternalScopeComplete,
             request.InventoryVerified,
-            ExternalCopies = request.ExternalReviews.LastOrDefault()?.Copies.Select(copy => new
-            {
-                Location = copy.Location.ToString(),
-                State = copy.State.ToString(),
-            }),
+            ExternalCopies = request
+                .ExternalReviews.LastOrDefault()
+                ?.Copies.Select(copy => new
+                {
+                    Location = copy.Location.ToString(),
+                    State = copy.State.ToString(),
+                }),
             Copies = request.Copies.Select(copy => new
             {
                 copy.VersionId,

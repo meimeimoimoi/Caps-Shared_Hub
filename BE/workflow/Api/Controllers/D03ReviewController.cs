@@ -10,7 +10,9 @@ namespace Caps.Workflow.Api.Controllers;
 [ApiController, Route("api/v1/admin/review-cases/d03")]
 [RequirePermission(Permission.DisputeResolve), RequireSessionCheck]
 public sealed class D03ReviewController(
-    ICurrentUser currentUser, IEnumerable<IBusinessErasure> services, IEnumerable<ID03SourcePreview> sources
+    ICurrentUser currentUser,
+    IEnumerable<IBusinessErasure> services,
+    IEnumerable<ID03SourcePreview> sources
 ) : ControllerBase
 {
     private Guid UserId => currentUser.RequireUserId();
@@ -21,11 +23,21 @@ public sealed class D03ReviewController(
     [HttpPost("retention-preview")]
     public async Task<IActionResult> Preview(RetentionInput input, CancellationToken ct)
     {
-        if (input.Bases is null || input.Bases.Length > 32 || input.Bases.Any(basis => basis is null))
+        if (
+            input.Bases is null
+            || input.Bases.Length > 32
+            || input.Bases.Any(basis => basis is null)
+        )
+        {
             return BadRequest();
+        }
 
         var result = await Erasure.PreviewRetentionAsync(
-            UserId, input.DocumentId, input.Bases, input.RestrictionsCleared, ct
+            UserId,
+            input.DocumentId,
+            input.Bases,
+            input.RestrictionsCleared,
+            ct
         );
         Response.Headers.CacheControl = "private, no-store";
         return Ok(new { Status = result.Status.ToString(), result.RetainUntil });
@@ -35,36 +47,67 @@ public sealed class D03ReviewController(
     /// <response code="204">The attestation was appended to the request journal.</response>
     [HttpPut("documents/{documentId:guid}/external-scope"), RequireStaffAction]
     public async Task<IActionResult> RecordExternalScope(
-        Guid documentId, DocumentErasure.ExternalCopy[] copies, CancellationToken ct
+        Guid documentId,
+        DocumentErasure.ExternalCopy[] copies,
+        CancellationToken ct
     )
     {
         await Erasure.RecordExternalScopeAsync(documentId, UserId, copies, ct);
         return NoContent();
     }
 
-    public sealed record RetentionInput(Guid? DocumentId, D03Retention.Basis[] Bases, bool RestrictionsCleared);
+    public sealed record RetentionInput(
+        Guid? DocumentId,
+        D03Retention.Basis[] Bases,
+        bool RestrictionsCleared
+    );
 
     /// <summary>Reads Billing, Chatbox and FIX-07 metadata for an explicitly scoped document review.</summary>
     /// <response code="200">Source availability, retention decisions and copy reconciliation.</response>
     [HttpPost("documents/{documentId:guid}/source-preview")]
-    public async Task<IActionResult> SourcePreview(Guid documentId, D03SourceEvidence.Selection selection, CancellationToken ct)
+    public async Task<IActionResult> SourcePreview(
+        Guid documentId,
+        D03SourceEvidence.Selection selection,
+        CancellationToken ct
+    )
     {
         var source = sources.SingleOrDefault() ?? throw CommonErrors.NotFound();
         var view = await source.ReadAsync(documentId, UserId, selection, ct);
         Response.Headers.CacheControl = "private, no-store";
-        return Ok(new
-        {
-            view.Billing,
-            Chat = view.Chat is { } chat ? new
+        return Ok(
+            new
             {
-                chat.ConversationPresent, chat.MessageCount, chat.ReportCopies, chat.LastUserMessageAt,
-                Retention = new { Status = chat.Retention.Status.ToString(), chat.Retention.RetainUntil },
-            } : null,
-            Audit = view.Audit is { } audit ? new
-            {
-                audit.WorkflowRecords, audit.NotificationRecords, audit.ArchiveRecords, audit.InventoriesMatch, audit.SelectedEventAt,
-                Retention = new { Status = audit.Retention.Status.ToString(), audit.Retention.RetainUntil },
-            } : null,
-        });
+                view.Billing,
+                Chat = view.Chat is { } chat
+                    ? new
+                    {
+                        chat.ConversationPresent,
+                        chat.MessageCount,
+                        chat.ReportCopies,
+                        chat.LastUserMessageAt,
+                        Retention = new
+                        {
+                            Status = chat.Retention.Status.ToString(),
+                            chat.Retention.RetainUntil,
+                        },
+                    }
+                    : null,
+                Audit = view.Audit is { } audit
+                    ? new
+                    {
+                        audit.WorkflowRecords,
+                        audit.NotificationRecords,
+                        audit.ArchiveRecords,
+                        audit.InventoriesMatch,
+                        audit.SelectedEventAt,
+                        Retention = new
+                        {
+                            Status = audit.Retention.Status.ToString(),
+                            audit.Retention.RetainUntil,
+                        },
+                    }
+                    : null,
+            }
+        );
     }
 }

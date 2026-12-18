@@ -96,7 +96,12 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
     public Task PutIfAbsentAsync(string key, byte[] content, CancellationToken ct) =>
         PutObjectAsync(key, content, ifNoneMatch: "*", ct);
 
-    private async Task PutObjectAsync(string key, byte[] content, string? ifNoneMatch, CancellationToken ct)
+    private async Task PutObjectAsync(
+        string key,
+        byte[] content,
+        string? ifNoneMatch,
+        CancellationToken ct
+    )
     {
         StoredFileScan.CheckSize(content.Length);
         string? verdict = null;
@@ -189,7 +194,10 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
         }
     }
 
-    internal async Task<IReadOnlyList<string>?> ListErasureObjectsAsync(string prefix, CancellationToken ct)
+    internal async Task<IReadOnlyList<string>?> ListErasureObjectsAsync(
+        string prefix,
+        CancellationToken ct
+    )
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(3));
@@ -215,10 +223,14 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
             } while (continuation is not null);
             return keys;
         }
-        catch (Exception exception) when (
-            !ct.IsCancellationRequested
-            && exception is AmazonServiceException or HttpRequestException or IOException or OperationCanceledException
-        )
+        catch (Exception exception)
+            when (!ct.IsCancellationRequested
+                && exception
+                    is AmazonServiceException
+                        or HttpRequestException
+                        or IOException
+                        or OperationCanceledException
+            )
         {
             return null;
         }

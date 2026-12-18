@@ -9,6 +9,8 @@ public sealed record GetEligibleAuditAlertRecipientsQuery(Guid[] AccountIds);
 public sealed class GetEligibleAuditAlertRecipientsHandler(IUserAccessReader access)
     : IQueryHandler<GetEligibleAuditAlertRecipientsQuery, Guid[]>
 {
-    public Task<Guid[]> HandleAsync(GetEligibleAuditAlertRecipientsQuery query, CancellationToken ct) =>
-        access.FilterActiveAccountsByRoleAsync(query.AccountIds, RoleCodes.AuthorReviewer, ct);
+    public Task<Guid[]> HandleAsync(
+        GetEligibleAuditAlertRecipientsQuery query,
+        CancellationToken ct
+    ) => access.FilterActiveAccountsByRoleAsync(query.AccountIds, RoleCodes.AuthorReviewer, ct);
 }

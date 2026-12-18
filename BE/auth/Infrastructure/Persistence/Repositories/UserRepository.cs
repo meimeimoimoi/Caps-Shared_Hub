@@ -55,8 +55,8 @@ public sealed class UserRepository(AuthDbContext db) : IUserRepository, IUserAcc
         string roleCode,
         CancellationToken ct
     ) =>
-        db.UserRoles
-            .Where(x =>
+        db
+            .UserRoles.Where(x =>
                 userIds.Contains(x.UserId)
                 && x.Role.Code == roleCode
                 && x.User.Status == UserStatus.Active

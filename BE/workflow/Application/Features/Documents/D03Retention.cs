@@ -8,17 +8,43 @@ public static class D03Retention
     [JsonConverter(typeof(JsonStringEnumConverter<Kind>))]
     public enum Kind
     {
-        Draft, AssessmentFile, DisputeEvidence, BillingManagement, BillingAccounting,
-        Checkout, Identity, RejectedOrWithdrawnExpertEvidence, InactiveExpertEvidence,
-        ChatTemporary, ChatHistory, OperationalLog, SecurityAudit, DisputeAudit,
-        PolicyAudit, ErasureReceipt, RecoveryBackup,
+        Draft,
+        AssessmentFile,
+        DisputeEvidence,
+        BillingManagement,
+        BillingAccounting,
+        Checkout,
+        Identity,
+        RejectedOrWithdrawnExpertEvidence,
+        InactiveExpertEvidence,
+        ChatTemporary,
+        ChatHistory,
+        OperationalLog,
+        SecurityAudit,
+        DisputeAudit,
+        PolicyAudit,
+        ErasureReceipt,
+        RecoveryBackup,
     }
 
     public sealed record Basis(Kind Kind, DateTimeOffset? AnchorAt, DateTimeOffset? OtherAnchorAt);
-    public enum Status { NeedsEvidence, OnHold, Retained, DueForReview }
+
+    public enum Status
+    {
+        NeedsEvidence,
+        OnHold,
+        Retained,
+        DueForReview,
+    }
+
     public sealed record Preview(Status Status, DateTimeOffset? RetainUntil);
 
-    public static Preview Evaluate(IReadOnlyList<Basis> bases, DateTimeOffset now, bool restrictionsCleared, bool held)
+    public static Preview Evaluate(
+        IReadOnlyList<Basis> bases,
+        DateTimeOffset now,
+        bool restrictionsCleared,
+        bool held
+    )
     {
         if (held)
             return new Preview(Status.OnHold, null);
@@ -43,8 +69,10 @@ public static class D03Retention
             start = start.ToOffset(TimeSpan.FromHours(7));
             var until = basis.Kind switch
             {
-                Kind.Draft or Kind.RejectedOrWithdrawnExpertEvidence or Kind.ChatHistory => start.AddDays(90),
-                Kind.AssessmentFile or Kind.DisputeEvidence or Kind.InactiveExpertEvidence => start.AddDays(180),
+                Kind.Draft or Kind.RejectedOrWithdrawnExpertEvidence or Kind.ChatHistory =>
+                    start.AddDays(90),
+                Kind.AssessmentFile or Kind.DisputeEvidence or Kind.InactiveExpertEvidence =>
+                    start.AddDays(180),
                 Kind.BillingManagement or Kind.DisputeAudit => start.AddYears(5),
                 Kind.BillingAccounting or Kind.PolicyAudit => start.AddYears(10),
                 Kind.Checkout or Kind.Identity or Kind.OperationalLog => start.AddDays(30),

@@ -15,7 +15,10 @@ public sealed class DisputeAuditHoldClient(HttpClient client, IConfiguration con
             return null;
         }
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"internal/dispute-audit-holds/{caseId:D}");
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"internal/dispute-audit-holds/{caseId:D}"
+        );
         request.Headers.Add(RequireInternalKeyAttribute.Header, key);
         try
         {
@@ -28,8 +31,10 @@ public sealed class DisputeAuditHoldClient(HttpClient client, IConfiguration con
             var result = await response.Content.ReadFromJsonAsync<ApiResponse<bool?>>(ct);
             return result is { Success: true, Data: bool hold } ? hold : null;
         }
-        catch (Exception error) when (error is HttpRequestException or JsonException or NotSupportedException
-            || (error is OperationCanceledException && !ct.IsCancellationRequested))
+        catch (Exception error)
+            when (error is HttpRequestException or JsonException or NotSupportedException
+                || (error is OperationCanceledException && !ct.IsCancellationRequested)
+            )
         {
             return null;
         }

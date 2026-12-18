@@ -9,10 +9,17 @@ public sealed class AuditRecordedConsumerDefinition : ConsumerDefinition<AuditRe
         IReceiveEndpointConfigurator endpointConfigurator,
         IConsumerConfigurator<AuditRecordedConsumer> consumerConfigurator,
         IRegistrationContext context
-    ) => endpointConfigurator.UseMessageRetry(retry =>
-    {
-        retry.Handle<HttpRequestException>(error => error.StatusCode is null || (int)error.StatusCode >= 500);
-        retry.Handle<TaskCanceledException>();
-        retry.Intervals(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30));
-    });
+    ) =>
+        endpointConfigurator.UseMessageRetry(retry =>
+        {
+            retry.Handle<HttpRequestException>(error =>
+                error.StatusCode is null || (int)error.StatusCode >= 500
+            );
+            retry.Handle<TaskCanceledException>();
+            retry.Intervals(
+                TimeSpan.FromSeconds(2),
+                TimeSpan.FromSeconds(10),
+                TimeSpan.FromSeconds(30)
+            );
+        });
 }

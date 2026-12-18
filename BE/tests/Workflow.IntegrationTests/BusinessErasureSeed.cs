@@ -87,30 +87,47 @@ internal static partial class BusinessErasureSeed
         var (connection, bucket, url) = FixtureSettings();
         using var configuration = new ConfigurationManager();
         var protection = FixtureProtection();
-        var options = new DbContextOptionsBuilder<WorkflowDbContext>().UseNpgsql(connection).Options;
+        var options = new DbContextOptionsBuilder<WorkflowDbContext>()
+            .UseNpgsql(connection)
+            .Options;
         await using var db = new WorkflowDbContext(options, protection);
         using var storage = new S3ObjectStorage(
-            Options.Create(new StorageOptions
-            {
-                ServiceUrl = url.AbsoluteUri,
-                Bucket = bucket,
-                AccessKey = Env("Storage__AccessKey"),
-                SecretKey = Env("Storage__SecretKey"),
-            }),
+            Options.Create(
+                new StorageOptions
+                {
+                    ServiceUrl = url.AbsoluteUri,
+                    Bucket = bucket,
+                    AccessKey = Env("Storage__AccessKey"),
+                    SecretKey = Env("Storage__SecretKey"),
+                }
+            ),
             NullLogger<S3ObjectStorage>.Instance,
             new ManagedFileScan(configuration, "workspace", "document_version"),
             protection
         );
-        var erasure = new BusinessErasure(db, storage, new WorkCalendar([]), TimeProvider.System,
-            new BusinessErasure.BusinessErasureReviewers(new HashSet<Guid>(),
-                new Dictionary<Guid, IReadOnlySet<Guid>>()));
-        await erasure.ReplayConfirmedAsync(await File.ReadAllTextAsync(journal), CancellationToken.None);
+        var erasure = new BusinessErasure(
+            db,
+            storage,
+            new WorkCalendar([]),
+            TimeProvider.System,
+            new BusinessErasure.BusinessErasureReviewers(
+                new HashSet<Guid>(),
+                new Dictionary<Guid, IReadOnlySet<Guid>>()
+            )
+        );
+        await erasure.ReplayConfirmedAsync(
+            await File.ReadAllTextAsync(journal),
+            CancellationToken.None
+        );
     }
 
-    private static WorkflowContentProtection FixtureProtection() => new(
-        DataProtectionProvider.Create(new DirectoryInfo(Env("ContentProtection__KeyRingPath")),
-            builder => builder.SetApplicationName("caps-workflow-content"))
-    );
+    private static WorkflowContentProtection FixtureProtection() =>
+        new(
+            DataProtectionProvider.Create(
+                new DirectoryInfo(Env("ContentProtection__KeyRingPath")),
+                builder => builder.SetApplicationName("caps-workflow-content")
+            )
+        );
 
     public static async Task ProbeLegacyAsync(Guid documentId, Guid caseId)
     {
@@ -136,7 +153,9 @@ internal static partial class BusinessErasureSeed
 
     private static async Task PutLegacyObjectAsync(AmazonS3Client client, string bucket, string key)
     {
-        await using var content = new MemoryStream("%PDF-1.7\nSynthetic legacy D03 fixture"u8.ToArray());
+        await using var content = new MemoryStream(
+            "%PDF-1.7\nSynthetic legacy D03 fixture"u8.ToArray()
+        );
         await client.PutObjectAsync(
             new PutObjectRequest
             {

@@ -8,7 +8,8 @@ namespace Caps.Workflow.Api.Controllers;
 
 /// <summary>Reports the current hold decision for the Notification service.</summary>
 [ApiController, RequireInternalKey, Route("internal/dispute-audit-holds/{caseId:guid}")]
-public sealed class InternalDisputeAuditHoldsController(IConfiguration configuration) : ControllerBase
+public sealed class InternalDisputeAuditHoldsController(IConfiguration configuration)
+    : ControllerBase
 {
     /// <summary>Checks the current dispute status and configured case holds. This operation is read-only.</summary>
     /// <response code="200">Whether the audit records are held for the requested case.</response>
@@ -20,7 +21,9 @@ public sealed class InternalDisputeAuditHoldsController(IConfiguration configura
         CancellationToken ct
     )
     {
-        var configuredHold = configuration.GetSection("SensitiveAudit:HeldRecordIds").GetChildren()
+        var configuredHold = configuration
+            .GetSection("SensitiveAudit:HeldRecordIds")
+            .GetChildren()
             .Any(entry => !Guid.TryParse(entry.Value, out var id) || id == caseId);
         var held = await handler.HandleAsync(new(caseId, configuredHold), ct);
         Response.Headers.CacheControl = "no-store";

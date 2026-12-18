@@ -26,7 +26,10 @@ public sealed class SensitiveAuditPolicy(
     )
     {
         var now = clock.GetUtcNow();
-        var disputeAccess = entry.Action == Access && entry.Service == "workflow" && entry.EntityType == "REVIEW_CASE";
+        var disputeAccess =
+            entry.Action == Access
+            && entry.Service == "workflow"
+            && entry.EntityType == "REVIEW_CASE";
         if (
             entry.Action == Access
             && !disputeAccess
@@ -107,20 +110,24 @@ public sealed class SensitiveAuditPolicy(
                 var recipients = accountNames is null
                     ? []
                     : await accountNames.GetAlertRecipientsAsync(actor, ct);
-                var accountName = recipients.Length > 0 && accountNames is not null
-                    ? await accountNames.GetAsync(actor, ct)
-                    : null;
-                notifications = recipients.Select(user =>
+                var accountName =
+                    recipients.Length > 0 && accountNames is not null
+                        ? await accountNames.GetAsync(actor, ct)
+                        : null;
+                notifications = recipients
+                    .Select(user =>
                         UserNotification.Create(
                             user,
                             Guid.NewGuid(),
                             DownloadAlert,
-                            JsonSerializer.Serialize(new
-                            {
-                                accountName,
-                                occurredAt = alertWindow.End,
-                                recordCount = alertWindow.RecordCount,
-                            }),
+                            JsonSerializer.Serialize(
+                                new
+                                {
+                                    accountName,
+                                    occurredAt = alertWindow.End,
+                                    recordCount = alertWindow.RecordCount,
+                                }
+                            ),
                             now
                         )
                     )
@@ -144,7 +151,9 @@ public sealed class SensitiveAuditPolicy(
         var holds = HeldRecords();
         var batch = db
             .AuditLogs.Where(row =>
-                row.Action == Access && row.CreatedAt < cutoff && !holds.Contains(row.EntityId)
+                row.Action == Access
+                && row.CreatedAt < cutoff
+                && !holds.Contains(row.EntityId)
                 // Workflow must coordinate case-log deletion with the authoritative hold before it is enabled.
                 && !(row.Service == "workflow" && row.EntityType == "REVIEW_CASE")
             )

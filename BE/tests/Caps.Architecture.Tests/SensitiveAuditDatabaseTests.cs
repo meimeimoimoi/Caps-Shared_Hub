@@ -65,7 +65,12 @@ public sealed class SensitiveAuditDatabaseTests
             BaseAddress = new Uri("http://auth.test/"),
         };
         var accountNames = new AuditAccountNameClient(http, configuration);
-        var policy = new SensitiveAuditPolicy(notification, configuration, new Clock(), accountNames: accountNames);
+        var policy = new SensitiveAuditPolicy(
+            notification,
+            configuration,
+            new Clock(),
+            accountNames: accountNames
+        );
         var records = Enumerable.Range(0, 6).Select(_ => Guid.NewGuid()).ToArray();
         for (var index = 0; index < 4; index++)
         {
@@ -81,7 +86,12 @@ public sealed class SensitiveAuditDatabaseTests
         Assert.Empty(await policy.RecordAsync(Download(Guid.NewGuid(), records[4], 4), default));
         var fifth = Download(actor, records[4], 5);
         await using var second = OpenNotification(connection.ConnectionString);
-        var concurrent = new SensitiveAuditPolicy(second, configuration, new Clock(), accountNames: accountNames);
+        var concurrent = new SensitiveAuditPolicy(
+            second,
+            configuration,
+            new Clock(),
+            accountNames: accountNames
+        );
         var results = await Task.WhenAll(
             policy.RecordAsync(fifth, default),
             concurrent.RecordAsync(Download(actor, records[5], 6, workflow: true), default)
@@ -92,28 +102,53 @@ public sealed class SensitiveAuditDatabaseTests
         Assert.True(await accountNames.CanReceiveAlertsAsync(investigator, default));
         Assert.False(await accountNames.CanReceiveAlertsAsync(otherRole, default));
         var alert = Assert.Single(results.SelectMany(result => result));
-        var inbox = new NotificationsController(new SignedInAccount(investigator), notification, new Clock(), accountNames);
-        var visible = Assert.IsType<ApiResponse<NotificationListResponse>>(
-            Assert.IsType<OkObjectResult>(await inbox.List(default)).Value
-        ).Data!;
+        var inbox = new NotificationsController(
+            new SignedInAccount(investigator),
+            notification,
+            new Clock(),
+            accountNames
+        );
+        var visible = Assert
+            .IsType<ApiResponse<NotificationListResponse>>(
+                Assert.IsType<OkObjectResult>(await inbox.List(default)).Value
+            )
+            .Data!;
         Assert.Equal(alert.Id, Assert.Single(visible.Items).Id);
         configuration["SensitiveAudit:AlertRecipients:0"] = null;
         configuration["SensitiveAudit:AlertRecipients:3"] = null;
         Assert.False(await accountNames.CanReceiveAlertsAsync(investigator, default));
-        var ordinaryNotice = UserNotification.Create(investigator, Guid.NewGuid(), "FIXTURE_NOTICE", "{}", Now);
+        var ordinaryNotice = UserNotification.Create(
+            investigator,
+            Guid.NewGuid(),
+            "FIXTURE_NOTICE",
+            "{}",
+            Now
+        );
         notification.Notifications.Add(ordinaryNotice);
         await notification.SaveChangesAsync();
-        var afterRemoval = Assert.IsType<ApiResponse<NotificationListResponse>>(
-            Assert.IsType<OkObjectResult>(await inbox.List(default)).Value
-        ).Data!;
+        var afterRemoval = Assert
+            .IsType<ApiResponse<NotificationListResponse>>(
+                Assert.IsType<OkObjectResult>(await inbox.List(default)).Value
+            )
+            .Data!;
         Assert.Equal(ordinaryNotice.Id, Assert.Single(afterRemoval.Items).Id);
         Assert.Equal(1, afterRemoval.UnreadCount);
         await Assert.ThrowsAsync<AppException>(() => inbox.MarkRead(alert.Id, default));
         await inbox.MarkAllRead(default);
-        Assert.Null(await notification.Notifications.AsNoTracking()
-            .Where(row => row.Id == alert.Id).Select(row => row.ReadAt).SingleAsync());
-        Assert.NotNull(await notification.Notifications.AsNoTracking()
-            .Where(row => row.Id == ordinaryNotice.Id).Select(row => row.ReadAt).SingleAsync());
+        Assert.Null(
+            await notification
+                .Notifications.AsNoTracking()
+                .Where(row => row.Id == alert.Id)
+                .Select(row => row.ReadAt)
+                .SingleAsync()
+        );
+        Assert.NotNull(
+            await notification
+                .Notifications.AsNoTracking()
+                .Where(row => row.Id == ordinaryNotice.Id)
+                .Select(row => row.ReadAt)
+                .SingleAsync()
+        );
         configuration["SensitiveAudit:AlertRecipients:0"] = investigator.ToString();
 
         var delayed = Guid.NewGuid();
@@ -145,13 +180,21 @@ public sealed class SensitiveAuditDatabaseTests
         var unverifiedActor = Guid.NewGuid();
         for (var index = 0; index < 5; index++)
         {
-            Assert.Empty(await policy.RecordAsync(Download(unverifiedActor, records[index], index), default));
+            Assert.Empty(
+                await policy.RecordAsync(Download(unverifiedActor, records[index], index), default)
+            );
         }
-        Assert.Equal(5, await notification.Notifications.CountAsync(
-            notice => notice.Type == SensitiveAuditPolicy.DownloadAlert));
-        Assert.True(await notification.AuditLogs.AnyAsync(x =>
-            x.Action == SensitiveAuditPolicy.DownloadAlert && x.ActorUserId == unverifiedActor
-        ));
+        Assert.Equal(
+            5,
+            await notification.Notifications.CountAsync(notice =>
+                notice.Type == SensitiveAuditPolicy.DownloadAlert
+            )
+        );
+        Assert.True(
+            await notification.AuditLogs.AnyAsync(x =>
+                x.Action == SensitiveAuditPolicy.DownloadAlert && x.ActorUserId == unverifiedActor
+            )
+        );
         Assert.Equal(
             4,
             await notification.AuditLogs.CountAsync(x =>
@@ -245,9 +288,13 @@ public sealed class SensitiveAuditDatabaseTests
         );
         await workflow.SaveChangesAsync();
         // Both disputes are closed. The explicitly held case must still be excluded from cleanup.
-        await workflow.ReviewDisputes
-            .Where(dispute => dispute.Id == source.Id || dispute.Id == heldDispute.Id)
-            .ExecuteUpdateAsync(set => set.SetProperty(dispute => dispute.Status, ReviewDispute.Resolved));
+        await workflow
+            .ReviewDisputes.Where(dispute =>
+                dispute.Id == source.Id || dispute.Id == heldDispute.Id
+            )
+            .ExecuteUpdateAsync(set =>
+                set.SetProperty(dispute => dispute.Status, ReviewDispute.Resolved)
+            );
         Assert.Equal(
             1,
             await DisputeAccessRetentionWorker.PurgeAsync(
@@ -394,12 +441,17 @@ public sealed class SensitiveAuditDatabaseTests
             if (!Available)
                 return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
 
-            if (request.Method == HttpMethod.Post && request.RequestUri?.AbsolutePath == "/internal/audit-accounts/alert-recipients")
+            if (
+                request.Method == HttpMethod.Post
+                && request.RequestUri?.AbsolutePath == "/internal/audit-accounts/alert-recipients"
+            )
             {
                 var candidates = await request.Content!.ReadFromJsonAsync<Guid[]>(ct);
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = JsonContent.Create(new { success = true, data = candidates!.Intersect(reviewers).ToArray() }),
+                    Content = JsonContent.Create(
+                        new { success = true, data = candidates!.Intersect(reviewers).ToArray() }
+                    ),
                 };
             }
 

@@ -94,7 +94,12 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
     public Task PutIfAbsentAsync(string key, byte[] content, CancellationToken ct) =>
         PutObjectAsync(key, content, ifNoneMatch: "*", ct);
 
-    private async Task PutObjectAsync(string key, byte[] content, string? ifNoneMatch, CancellationToken ct)
+    private async Task PutObjectAsync(
+        string key,
+        byte[] content,
+        string? ifNoneMatch,
+        CancellationToken ct
+    )
     {
         StoredFileScan.CheckSize(content.Length);
         string? verdict = null;

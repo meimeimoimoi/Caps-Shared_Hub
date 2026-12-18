@@ -8,8 +8,10 @@ namespace Caps.Notification.Features.AuditLogs;
 
 /// <summary>Checks which dispute access records are covered by Workflow's current hold.</summary>
 [ApiController, RequireInternalKey, Route("internal/dispute-audit-holds/{caseId:guid}")]
-public sealed class InternalDisputeAuditHoldsController(DisputeAuditHoldClient source, NotificationDbContext db)
-    : ControllerBase
+public sealed class InternalDisputeAuditHoldsController(
+    DisputeAuditHoldClient source,
+    NotificationDbContext db
+) : ControllerBase
 {
     /// <summary>Reports the case hold and the number of matching access records without returning their contents.</summary>
     /// <response code="200">The hold decision and matching record count. An unknown decision requires retention.</response>
@@ -18,8 +20,14 @@ public sealed class InternalDisputeAuditHoldsController(DisputeAuditHoldClient s
     public async Task<IActionResult> Get(Guid caseId, CancellationToken ct)
     {
         var hold = await source.GetAsync(caseId, ct);
-        var records = await db.AuditLogs.CountAsync(row => row.EntityId == caseId
-            && row.Service == "workflow" && row.EntityType == "REVIEW_CASE" && row.Action == SensitiveAuditPolicy.Access, ct);
+        var records = await db.AuditLogs.CountAsync(
+            row =>
+                row.EntityId == caseId
+                && row.Service == "workflow"
+                && row.EntityType == "REVIEW_CASE"
+                && row.Action == SensitiveAuditPolicy.Access,
+            ct
+        );
         Response.Headers.CacheControl = "no-store";
         return Ok(ApiResponse<AuditHoldResponse>.Ok(new(hold ?? true, hold.HasValue, records)));
     }
@@ -32,14 +40,26 @@ public sealed class InternalDisputeAuditHoldsController(DisputeAuditHoldClient s
     public async Task<IActionResult> Inventory(Guid caseId, CancellationToken ct)
     {
         const int limit = 100;
-        var rows = await db.AuditLogs.AsNoTracking()
-            .Where(row => row.EntityId == caseId && row.Service == "workflow"
-                && row.EntityType == "REVIEW_CASE" && row.Action == SensitiveAuditPolicy.Access)
+        var rows = await db
+            .AuditLogs.AsNoTracking()
+            .Where(row =>
+                row.EntityId == caseId
+                && row.Service == "workflow"
+                && row.EntityType == "REVIEW_CASE"
+                && row.Action == SensitiveAuditPolicy.Access
+            )
             .OrderBy(row => row.Id)
             .Select(row => new { EventId = row.Id, At = row.CreatedAt })
             .Take(limit + 1)
             .ToArrayAsync(ct);
         Response.Headers.CacheControl = "no-store";
-        return Ok(new { CaseId = caseId, Complete = rows.Length <= limit, Events = rows.Take(limit) });
+        return Ok(
+            new
+            {
+                CaseId = caseId,
+                Complete = rows.Length <= limit,
+                Events = rows.Take(limit),
+            }
+        );
     }
 }

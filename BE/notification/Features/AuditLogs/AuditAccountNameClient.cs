@@ -20,7 +20,9 @@ public sealed class AuditAccountNameClient(HttpClient client, IConfiguration con
     public async Task<Guid[]> GetAlertRecipientsAsync(Guid actorId, CancellationToken ct)
     {
         var recipients = new List<Guid>();
-        foreach (var batch in DesignatedRecipients().Where(id => id != actorId).Distinct().Chunk(100))
+        foreach (
+            var batch in DesignatedRecipients().Where(id => id != actorId).Distinct().Chunk(100)
+        )
         {
             var eligible = await LookUpEligibleAsync(batch, ct);
             recipients.AddRange(batch.Intersect(eligible));
@@ -41,7 +43,10 @@ public sealed class AuditAccountNameClient(HttpClient client, IConfiguration con
 
     private async Task<Guid[]> LookUpEligibleAsync(Guid[] accountIds, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "internal/audit-accounts/alert-recipients")
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            "internal/audit-accounts/alert-recipients"
+        )
         {
             Content = JsonContent.Create(accountIds),
         };
@@ -69,8 +74,10 @@ public sealed class AuditAccountNameClient(HttpClient client, IConfiguration con
             var result = await response.Content.ReadFromJsonAsync<ApiResponse<T>>(ct);
             return result is { Success: true } ? result.Data : null;
         }
-        catch (Exception error) when (error is HttpRequestException or JsonException or NotSupportedException
-            || (error is OperationCanceledException && !ct.IsCancellationRequested))
+        catch (Exception error)
+            when (error is HttpRequestException or JsonException or NotSupportedException
+                || (error is OperationCanceledException && !ct.IsCancellationRequested)
+            )
         {
             return null;
         }

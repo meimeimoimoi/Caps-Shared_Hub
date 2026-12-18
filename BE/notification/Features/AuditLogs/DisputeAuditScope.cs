@@ -18,9 +18,11 @@ public sealed class DisputeAuditScope(
         CancellationToken ct
     )
     {
-        if (!AuthenticationHeaderValue.TryParse(authorization, out var bearer)
+        if (
+            !AuthenticationHeaderValue.TryParse(authorization, out var bearer)
             || !string.Equals(bearer.Scheme, "Bearer", StringComparison.OrdinalIgnoreCase)
-            || string.IsNullOrWhiteSpace(bearer.Parameter))
+            || string.IsNullOrWhiteSpace(bearer.Parameter)
+        )
         {
             return [];
         }
@@ -30,7 +32,10 @@ public sealed class DisputeAuditScope(
             return null;
         }
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, "api/v1/admin/review-cases/disputes/audit-scope");
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            "api/v1/admin/review-cases/disputes/audit-scope"
+        );
         request.Headers.Authorization = bearer;
         try
         {
@@ -51,23 +56,36 @@ public sealed class DisputeAuditScope(
             }
 
             var now = clock.GetUtcNow();
-            var grants = configuration.GetSection($"SensitiveAudit:ExceptionalGrants:{investigator:D}");
-            var approvedCaseIds = grants.GetChildren()
+            var grants = configuration.GetSection(
+                $"SensitiveAudit:ExceptionalGrants:{investigator:D}"
+            );
+            var approvedCaseIds = grants
+                .GetChildren()
                 .Where(grant =>
                     Guid.TryParse(grant["ApprovedBy"], out var approver)
                     && approver != Guid.Empty
                     && approver != investigator
                     && !string.IsNullOrWhiteSpace(grant["Reason"])
-                    && DateTimeOffset.TryParse(grant["ExpiresAt"], CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var expiry)
+                    && DateTimeOffset.TryParse(
+                        grant["ExpiresAt"],
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.AssumeUniversal,
+                        out var expiry
+                    )
                     && expiry > now
                 )
                 .Select(grant => Guid.TryParse(grant.Key, out var caseId) ? caseId : Guid.Empty);
 
-            return caseIds.Concat(approvedCaseIds).Where(id => id != Guid.Empty).Distinct().ToArray();
+            return caseIds
+                .Concat(approvedCaseIds)
+                .Where(id => id != Guid.Empty)
+                .Distinct()
+                .ToArray();
         }
         catch (Exception error)
             when (error is HttpRequestException or JsonException or NotSupportedException
-                || (error is OperationCanceledException && !ct.IsCancellationRequested))
+                || (error is OperationCanceledException && !ct.IsCancellationRequested)
+            )
         {
             return null;
         }

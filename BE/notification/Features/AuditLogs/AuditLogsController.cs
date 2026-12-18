@@ -100,12 +100,19 @@ public sealed class AuditLogsController(
         }
 
         Response.Headers.CacheControl = "private, no-store";
-        var caseIds = await disputeScope.GetAsync(investigator, Request.Headers.Authorization.ToString(), ct);
+        var caseIds = await disputeScope.GetAsync(
+            investigator,
+            Request.Headers.Authorization.ToString(),
+            ct
+        );
         if (caseIds is null)
         {
             return StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
-        if (caseIds.Length == 0 || (entityId is Guid requestedCase && !caseIds.Contains(requestedCase)))
+        if (
+            caseIds.Length == 0
+            || (entityId is Guid requestedCase && !caseIds.Contains(requestedCase))
+        )
         {
             return Forbid();
         }
@@ -120,8 +127,12 @@ public sealed class AuditLogsController(
             );
         if (alertId is Guid alert)
         {
-            var record = await db.AuditLogs.AsNoTracking()
-                .SingleOrDefaultAsync(x => x.Id == alert && x.Action == SensitiveAuditPolicy.DownloadAlert, ct);
+            var record = await db
+                .AuditLogs.AsNoTracking()
+                .SingleOrDefaultAsync(
+                    x => x.Id == alert && x.Action == SensitiveAuditPolicy.DownloadAlert,
+                    ct
+                );
             query = RestrictToAlert(query, record);
         }
         var result = await ListAsync(
@@ -173,14 +184,16 @@ public sealed class AuditLogsController(
         // Older alerts do not identify their delivery window. Do not guess one from the alert creation time.
         using var document = JsonDocument.Parse(detail);
         var data = document.RootElement;
-        if (data.ValueKind != JsonValueKind.Object
+        if (
+            data.ValueKind != JsonValueKind.Object
             || !data.TryGetProperty("windowStart", out var start)
             || !data.TryGetProperty("windowEnd", out var end)
             || start.ValueKind != JsonValueKind.String
             || end.ValueKind != JsonValueKind.String
             || !start.TryGetDateTimeOffset(out var from)
             || !end.TryGetDateTimeOffset(out var to)
-            || from > to)
+            || from > to
+        )
         {
             return query.Where(_ => false);
         }

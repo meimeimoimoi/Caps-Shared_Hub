@@ -22,7 +22,11 @@ internal static class D03RestoreGate
             || !Path.IsPathFullyQualified(receiptPath)
             || string.IsNullOrWhiteSpace(manifestPath)
             || !Path.IsPathFullyQualified(manifestPath)
-            || string.Equals(Path.GetFullPath(receiptPath), Path.GetFullPath(manifestPath), StringComparison.OrdinalIgnoreCase)
+            || string.Equals(
+                Path.GetFullPath(receiptPath),
+                Path.GetFullPath(manifestPath),
+                StringComparison.OrdinalIgnoreCase
+            )
             || !IsSha256(manifestHash)
             || !Guid.TryParse(config["RecoveryId"], out var recoveryId)
             || recoveryId == Guid.Empty
@@ -40,7 +44,16 @@ internal static class D03RestoreGate
                 var liveness =
                     request.Path == "/healthz"
                     && (HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method));
-                if (liveness || await IsReadyAsync(receiptPath, manifestPath, manifestHash!, recoveryId, context.RequestAborted))
+                if (
+                    liveness
+                    || await IsReadyAsync(
+                        receiptPath,
+                        manifestPath,
+                        manifestHash!,
+                        recoveryId,
+                        context.RequestAborted
+                    )
+                )
                 {
                     await next(context);
                     return;
@@ -85,15 +98,29 @@ internal static class D03RestoreGate
                 receipt,
                 cancellationToken: ct
             );
-            if (verified is null || verified.RecoveryId != recoveryId
-                || !string.Equals(verified.DecisionManifestSha256, manifestHash, StringComparison.OrdinalIgnoreCase)
-                || !verified.ErasureVerified || !verified.HoldsVerified || !verified.RevocationsVerified)
+            if (
+                verified is null
+                || verified.RecoveryId != recoveryId
+                || !string.Equals(
+                    verified.DecisionManifestSha256,
+                    manifestHash,
+                    StringComparison.OrdinalIgnoreCase
+                )
+                || !verified.ErasureVerified
+                || !verified.HoldsVerified
+                || !verified.RevocationsVerified
+            )
             {
                 return false;
             }
 
             await using var manifest = new FileStream(
-                manifestPath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, useAsync: true
+                manifestPath,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read,
+                4096,
+                useAsync: true
             );
             if (manifest.Length is 0 or > MaxReceiptBytes)
                 return false;
@@ -101,12 +128,21 @@ internal static class D03RestoreGate
             var bytes = new byte[(int)manifest.Length];
             await manifest.ReadExactlyAsync(bytes, ct);
             var actual = SHA256.HashData(bytes);
-            if (!CryptographicOperations.FixedTimeEquals(actual, Convert.FromHexString(manifestHash)))
+            if (
+                !CryptographicOperations.FixedTimeEquals(
+                    actual,
+                    Convert.FromHexString(manifestHash)
+                )
+            )
+            {
                 return false;
+            }
 
             var decisions = JsonSerializer.Deserialize<DecisionManifest>(bytes);
-            return decisions is not null && decisions.RecoveryId == recoveryId
-                && IsSha256(decisions.JournalSha256) && IsSha256(decisions.RevocationsSha256);
+            return decisions is not null
+                && decisions.RecoveryId == recoveryId
+                && IsSha256(decisions.JournalSha256)
+                && IsSha256(decisions.RevocationsSha256);
         }
         catch (Exception exception)
             when (exception is IOException or UnauthorizedAccessException or JsonException)
@@ -118,7 +154,11 @@ internal static class D03RestoreGate
     private static bool IsSha256(string? hash) =>
         hash is { Length: 64 } && hash.All(Uri.IsHexDigit);
 
-    private sealed record DecisionManifest(Guid RecoveryId, string JournalSha256, string RevocationsSha256);
+    private sealed record DecisionManifest(
+        Guid RecoveryId,
+        string JournalSha256,
+        string RevocationsSha256
+    );
 
     private sealed record VerificationReceipt(
         Guid RecoveryId,

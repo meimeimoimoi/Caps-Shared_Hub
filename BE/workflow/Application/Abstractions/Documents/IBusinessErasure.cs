@@ -1,5 +1,5 @@
-using static Caps.Workflow.Application.Features.Documents.DocumentErasure;
 using Caps.Workflow.Application.Features.Documents;
+using static Caps.Workflow.Application.Features.Documents.DocumentErasure;
 
 namespace Caps.Workflow.Application.Abstractions.Documents;
 
@@ -11,12 +11,28 @@ public interface IBusinessErasure
     Task<Request> SubmitAsync(Guid documentId, Guid actorId, CancellationToken ct);
     Task<Request> ReadAsync(Guid documentId, Guid actorId, CancellationToken ct);
     Task<Request> RetryAsync(Guid documentId, Guid actorId, CancellationToken ct);
-    Task ProposeAsync(Guid caseId, Guid holdId, Guid actorId, bool emergency, string? reason, CancellationToken ct);
+    Task ProposeAsync(
+        Guid caseId,
+        Guid holdId,
+        Guid actorId,
+        bool emergency,
+        string? reason,
+        CancellationToken ct
+    );
     Task DecideAsync(Guid caseId, Guid holdId, Guid actorId, bool release, CancellationToken ct);
     Task RenewAsync(Guid caseId, Guid holdId, Guid actorId, string reason, CancellationToken ct);
     Task<IReadOnlyList<HoldWork>> ListHoldWorkAsync(Guid actorId, CancellationToken ct);
     Task<D03Retention.Preview> PreviewRetentionAsync(
-        Guid actorId, Guid? documentId, IReadOnlyList<D03Retention.Basis> bases, bool restrictionsCleared, CancellationToken ct
+        Guid actorId,
+        Guid? documentId,
+        IReadOnlyList<D03Retention.Basis> bases,
+        bool restrictionsCleared,
+        CancellationToken ct
     );
-    Task RecordExternalScopeAsync(Guid documentId, Guid actorId, ExternalCopy[] copies, CancellationToken ct);
+    Task RecordExternalScopeAsync(
+        Guid documentId,
+        Guid actorId,
+        ExternalCopy[] copies,
+        CancellationToken ct
+    );
 }

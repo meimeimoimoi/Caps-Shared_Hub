@@ -38,9 +38,11 @@ internal static class DocumentExportHelper
             throw WorkflowErrors.DocumentVersionNotFound(versionId);
         }
 
-        if (version.VersionType != Document.ExternalFile
+        if (
+            version.VersionType != Document.ExternalFile
             && erasureRequests?.SingleOrDefault() is { } erasure
-            && await erasure.IsExportBlockedAsync(document.Id, version.Id, ct))
+            && await erasure.IsExportBlockedAsync(document.Id, version.Id, ct)
+        )
         {
             throw WorkflowErrors.DocumentVersionNotFound(versionId);
         }

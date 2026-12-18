@@ -81,7 +81,10 @@ public sealed class DisputeAccessRetentionWorker(
                 && FileAccessActions.Contains(entry.Action)
                 && db.ReviewDisputes.Any(dispute =>
                     dispute.Id == entry.DisputeId
-                    && (dispute.Status == ReviewDispute.Resolved || dispute.Status == ReviewDispute.Withdrawn)
+                    && (
+                        dispute.Status == ReviewDispute.Resolved
+                        || dispute.Status == ReviewDispute.Withdrawn
+                    )
                     && !heldCaseIds.Contains(dispute.ReviewCaseId)
                 )
                 && !db.EventOutbox.Any(queued => queued.Id == entry.Id && queued.SentAt == null)
