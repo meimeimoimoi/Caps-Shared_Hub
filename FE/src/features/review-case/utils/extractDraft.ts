@@ -1,0 +1,300 @@
+import { docxBlocks, renderDocx, type DocxBlock } from '@/lib/docxBlocks'
+import type { SchemaField } from '@/features/drafting/types'
+import {
+  BOXES,
+  CHECKED,
+  CODE,
+  DOTS,
+  NEXT_CODE,
+} from '@/features/knowledgeAdmin-templates/utils/docxFields'
+
+const MAX_DRAFT_JSON_CHARS = 55_000
+const PLACEHOLDER_ONLY = /^[.…\s_-]+$/
+const HEADER_SKIP = /^(cộng hòa xã hội|độc lập\s*-\s*tự do)/i
+const NOISE_KEY = /^(stt|mã\s*chỉ\s*tiêu|chỉ\s*tiêu|số\s*tiền|localhost|https?|\(\d+\))$/i
+const PRINT_FOOTER = /^(https?:\/\/|localhost[:/]|about:blank|\d{1,2}\/\d{1,2}\/\d{2,4},?\s+\d{1,2}:\d{2}\s*(AM|PM)?)/i
+const LABEL_VALUE_LINE = /(?:^|;\s*)([^:;[\]…]{2,60}?)\s*:\s*([^;]+)$/
+const NUMBERING = /^\(\d+\)$/
+
+// Keys hidden by ExpertLiveCase (HIDDEN_FIELDS) must not be emitted as draft fields
+const RESERVED_KEYS = new Set(['title', 'sections'])
+
+function isBlankValue(text: string): boolean {
+  const trimmed = text.trim()
+  return !trimmed || PLACEHOLDER_ONLY.test(trimmed)
+}
+
+const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g
+
+function makeAdder(target: Record<string, unknown>) {
+  const used = new Map<string, number>()
+  return (rawLabel: string, rawValue: string) => {
+    const label = rawLabel
+      .replace(CONTROL_CHARS, '')
+      .replace(/[:：\s]+$/, '')
+      .trim()
+    const value = rawValue.replace(CONTROL_CHARS, '').trim()
+    if (!label || isBlankValue(value)) return
+    if (RESERVED_KEYS.has(label.toLowerCase())) return
+    if (NOISE_KEY.test(label) || PRINT_FOOTER.test(label) || PRINT_FOOTER.test(value)) return
+
+    const count = (used.get(label) ?? 0) + 1
+    used.set(label, count)
+    const key = count === 1 ? label : `${label} (${count})`
+    target[key] = value
+  }
+}
+
+function extractFromLine(
+  line: string,
+  add: (label: string, value: string) => void
+): boolean {
+  const trimmed = line.trim()
+  if (!trimmed || isBlankValue(trimmed) || HEADER_SKIP.test(trimmed)) {
+    return false
+  }
+
+  let matched = false
+  // Reset stateful global regex before matchAll
+  const codeMatches = [...trimmed.matchAll(new RegExp(CODE.source, 'gi'))]
+  if (codeMatches.length > 0) {
+    for (let i = 0; i < codeMatches.length; i++) {
+      const m = codeMatches[i]
+      const start = (m.index ?? 0) + m[0].length
+      const nextStart = codeMatches[i + 1]?.index ?? trimmed.length
+      const segment = trimmed.slice(start, nextStart).trim()
+      const code = m[1]
+      const rawName = m[2].replace(BOXES, '').trim()
+      const label = `[${code}] ${rawName}`.trim()
+
+      if (m[0].includes(CHECKED) || segment.includes(CHECKED)) {
+        add(label, 'Có')
+        matched = true
+        continue
+      }
+      const cleaned = segment.replace(/^[:：\s]+/, '').trim()
+      if (!isBlankValue(cleaned) && !new RegExp(BOXES.source).test(cleaned)) {
+        add(label, cleaned)
+        matched = true
+      }
+    }
+    return matched
+  }
+
+  // Handle simple "Label: Value" lines while avoiding URLs, print timestamps, or header fragments
+  if (PRINT_FOOTER.test(trimmed)) return false
+  const colonAt = trimmed.indexOf(':')
+  if (colonAt > 1 && colonAt < 80) {
+    const before = trimmed.slice(0, colonAt).trim()
+    const after = trimmed.slice(colonAt + 1).trim()
+    if (
+      before &&
+      !before.includes('http') &&
+      !/^\d+$/.test(before) &&
+      !/^\d{1,2}\/\d{1,2}\/\d{2,4}/.test(before) &&
+      !isBlankValue(after) &&
+      !DOTS.test(after)
+    ) {
+      const kv = trimmed.match(LABEL_VALUE_LINE)
+      add(kv?.[1] ?? before, kv?.[2] ?? after)
+      return true
+    }
+  }
+
+  return false
+}
+
+function extractFromTable(
+  table: string[][][],
+  add: (label: string, value: string) => void,
+  fallbackParagraphs: string[]
+) {
+  const rows = table.map((r) => r.map((c) => c.join(' ').trim()))
+  const header = rows[0] ?? []
+
+  if (header.length < 2) {
+    for (const row of table) {
+      for (const cell of row) {
+        for (const p of cell) {
+          if (!extractFromLine(p, add) && !isBlankValue(p)) {
+            fallbackParagraphs.push(p.trim())
+          }
+        }
+      }
+    }
+    return
+  }
+
+  const codeCol = header.findIndex((c) => /^mã chỉ tiêu/i.test(c))
+  if (codeCol > 0) {
+    for (let ri = 1; ri < rows.length; ri++) {
+      const r = rows[ri]
+      if (r.some((c) => NUMBERING.test(c))) continue
+      const code = (r[codeCol] ?? '').split('=')[0].trim()
+      if (!code) continue
+      const name = r[codeCol - 1] ?? ''
+      const valueCell = r.slice(codeCol + 1).find((c) => !isBlankValue(c))
+      if (valueCell) {
+        add(`[${code}] ${name}`.trim(), valueCell)
+      }
+    }
+    return
+  }
+
+  // Two-column key/value table
+  if (header.length === 2) {
+    for (const r of rows) {
+      const k = r[0] ?? ''
+      const v = r[1] ?? ''
+      if (k && !isBlankValue(v) && !NEXT_CODE.test(v)) {
+        add(k, v)
+      }
+    }
+    return
+  }
+
+  // Multi-column table with header row
+  for (let ri = 1; ri < rows.length; ri++) {
+    const r = rows[ri]
+    if (r.some((c) => NUMBERING.test(c))) continue
+    const rowTag = r[0] && !/^\d+$/.test(r[0]) ? r[0] : `dòng ${ri}`
+    for (let ci = 0; ci < r.length; ci++) {
+      if (ci === 0 && /^stt$/i.test(header[0] ?? '')) continue
+      const val = r[ci] ?? ''
+      const colName = header[ci] ?? `Cột ${ci + 1}`
+      if (!isBlankValue(val) && val !== rowTag) {
+        add(`${colName} (${rowTag})`, val)
+      }
+    }
+  }
+}
+
+/**
+ * Extracts filled field values from document blocks into a flat Vietnamese-labeled dictionary
+ * suitable for ExpertLiveCase. Returns null when no meaningful content is found.
+ */
+export function extractDraftFromBlocks(
+  blocks: DocxBlock[]
+): Record<string, unknown> | null {
+  const structured: Record<string, unknown> = {}
+  const add = makeAdder(structured)
+  const fallbackParagraphs: string[] = []
+
+  for (const block of blocks) {
+    if (typeof block === 'string') {
+      if (!extractFromLine(block, add) && !isBlankValue(block) && !HEADER_SKIP.test(block)) {
+        fallbackParagraphs.push(block.trim())
+      }
+    } else {
+      extractFromTable(block, add, fallbackParagraphs)
+    }
+  }
+
+  const result: Record<string, unknown> =
+    Object.keys(structured).length > 0 ? structured : {}
+
+  if (Object.keys(result).length === 0) {
+    if (fallbackParagraphs.length === 0) return null
+    fallbackParagraphs.forEach((p, idx) => {
+      result[`Đoạn ${idx + 1}`] = p
+    })
+  }
+
+  return trimToLimit(result)
+}
+
+function trimToLimit(
+  draft: Record<string, unknown>
+): Record<string, unknown> | null {
+  if (JSON.stringify(draft).length <= MAX_DRAFT_JSON_CHARS) return draft
+  const trimmed: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(draft)) {
+    const candidate = { ...trimmed, [k]: v }
+    if (JSON.stringify(candidate).length > MAX_DRAFT_JSON_CHARS) break
+    trimmed[k] = v
+  }
+  return Object.keys(trimmed).length > 0 ? trimmed : null
+}
+
+/** Parses a .docx file in the browser and extracts its filled draft fields. */
+export async function extractDocxDraft(
+  file: File
+): Promise<Record<string, unknown> | null> {
+  const rendered = await renderDocx(file)
+  const blocks = docxBlocks(rendered)
+  return extractDraftFromBlocks(blocks)
+}
+
+const ITEM_CODE_RE = /\[([A-Za-z0-9]+)\]/
+
+function normalizeLabel(text: string): string {
+  return text
+    .replace(ITEM_CODE_RE, ' ')
+    .replace(/[:：()[\].,;–—-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+}
+
+function formatForField(field: SchemaField, raw: unknown): string {
+  const text = String(raw ?? '').trim()
+  if (!text) return ''
+  if (field.type === 'checkbox') {
+    return /^(có|true|1|x|☒)$/i.test(text) ? 'true' : 'false'
+  }
+  if (field.type === 'money') {
+    const digits = text.replace(/[.,\s]/g, '')
+    return /^\d+$/.test(digits) ? digits : text
+  }
+  if (field.type === 'date') {
+    const dmy = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(text)
+    if (dmy) {
+      return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`
+    }
+    const vnDate = /ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(\d{4})/i.exec(text)
+    if (vnDate) {
+      return `${vnDate[3]}-${vnDate[2].padStart(2, '0')}-${vnDate[1].padStart(2, '0')}`
+    }
+  }
+  return text
+}
+
+/**
+ * Maps client-extracted key/value pairs to a published template's field IDs
+ * so ExpertLiveCase can open the document directly in TemplateLayout.
+ */
+export function mapDraftToTemplateFields(
+  extracted: Record<string, unknown> | null,
+  fields: SchemaField[]
+): Record<string, string> {
+  if (!extracted) return {}
+  const entries = Object.entries(extracted).map(([k, v]) => ({
+    code: ITEM_CODE_RE.exec(k)?.[1]?.toLowerCase() ?? null,
+    norm: normalizeLabel(k),
+    value: v,
+  }))
+
+  const mapped: Record<string, string> = {}
+  for (const field of fields) {
+    const fieldCode = ITEM_CODE_RE.exec(field.label)?.[1]?.toLowerCase() ?? null
+    const fieldNorm = normalizeLabel(field.label)
+
+    const match =
+      (fieldCode
+        ? entries.find((e) => e.code === fieldCode)
+        : undefined) ??
+      entries.find((e) => e.norm && e.norm === fieldNorm) ??
+      entries.find(
+        (e) =>
+          e.norm.length >= 6 &&
+          fieldNorm.length >= 6 &&
+          (e.norm.includes(fieldNorm) || fieldNorm.includes(e.norm))
+      )
+
+    if (match) {
+      const formatted = formatForField(field, match.value)
+      if (formatted) mapped[field.id] = formatted
+    }
+  }
+  return mapped
+}

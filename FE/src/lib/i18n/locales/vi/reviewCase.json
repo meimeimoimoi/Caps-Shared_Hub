@@ -665,6 +665,8 @@
     },
     "upload": {
       "title": "Hoặc tải lên tài liệu bạn có sẵn",
+      "template": "Mẫu bản nháp",
+      "templatePlaceholder": "Không dùng mẫu",
       "periodStart": "Kỳ tính thuế từ ngày",
       "periodEnd": "Đến ngày",
       "pick": "Chọn tệp để tải lên",
@@ -672,7 +674,14 @@
       "pickShort": "Chọn tệp",
       "hint": "PDF, JPEG, PNG, WebP hoặc Word (.docx), tối đa 50 MB. Tệp tải lên được chọn làm hồ sơ cần thẩm định.",
       "readySelected": "Đã tải lên · Đang chọn để gửi thẩm định",
-      "ready": "Đã tải lên · Chọn để gửi thẩm định"
+      "ready": "Đã tải lên · Chọn để gửi thẩm định",
+      "reading": "Đang đọc nội dung tệp…",
+      "scanNotice": "Tệp PDF dạng ảnh (scan) không có lớp văn bản để đọc tự động. Hệ thống vẫn lưu tệp gốc để chuyên gia tải về xem.",
+      "unstructuredNotice": "Không nhận diện được các trường mẫu có sẵn trong tệp. Hệ thống vẫn lưu tệp gốc để chuyên gia tải về xem.",
+      "parseErrorNotice": "Không thể đọc nội dung tự động từ tệp này. Hệ thống vẫn lưu tệp gốc để chuyên gia tải về xem.",
+      "templateLabel": "Biểu mẫu tương ứng (tùy chọn)",
+      "templateHelp": "Nếu tệp tải lên theo mẫu trên hệ thống, chọn đúng mẫu để chuyên gia chỉnh sửa trực tiếp trên bố cục tờ khai.",
+      "templateNone": "Không gắn mẫu (chỉ trích xuất tự động)"
     },
     "workingDaysLabel": "Về ngày làm việc",
     "workingDays": "Ngày làm việc không tính thứ Bảy, Chủ nhật và các ngày lễ dương lịch. Hạn rơi vào ngày nghỉ được dời sang ngày làm việc kế tiếp, cùng giờ.",

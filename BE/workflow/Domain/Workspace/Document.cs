@@ -41,7 +41,9 @@ public sealed class Document
         DateOnly periodEnd,
         string? fileName,
         byte[] content,
-        DateTimeOffset now
+        DateTimeOffset now,
+        string? parsedContent = null,
+        Guid? templateId = null
     )
     {
         if (periodEnd < periodStart)
@@ -51,29 +53,42 @@ public sealed class Document
         // ponytail: reuses the attachment checks and error codes (ATTACHMENT_*); give document their own if the FE needs to tell them apart
         var contentType = ReviewAttachment.DetectType(content);
         var name = ReviewAttachment.NameOf(fileName);
+        var draftContent = ParseDraftContent(parsedContent);
         var document = new Document
         {
             OwnerUserId = ownerUserId,
             Source = ExternalFile,
+            TemplateId = templateId,
             Title = title,
             PeriodStart = periodStart,
             PeriodEnd = periodEnd,
             CreatedAt = now,
             UpdatedAt = now,
         };
-        var version = new DocumentVersion
-        {
-            DocumentId = document.Id,
-            VersionNo = 1,
-            VersionType = ExternalFile,
-            Content = JsonSerializer.Serialize(
+        var versionContent = draftContent is { } draft
+            ? JsonSerializer.Serialize(
+                new
+                {
+                    fileName = name,
+                    contentType,
+                    sizeBytes = content.Length,
+                    draftContent = draft,
+                }
+            )
+            : JsonSerializer.Serialize(
                 new
                 {
                     fileName = name,
                     contentType,
                     sizeBytes = content.Length,
                 }
-            ),
+            );
+        var version = new DocumentVersion
+        {
+            DocumentId = document.Id,
+            VersionNo = 1,
+            VersionType = ExternalFile,
+            Content = versionContent,
             ContentHash = Convert.ToHexStringLower(SHA256.HashData(content)),
             CreatedBy = ownerUserId,
             CreatedAt = now,
@@ -81,6 +96,69 @@ public sealed class Document
         version.FileUrl = $"documents/{document.Id}/{version.Id}";
         document.Versions.Add(version);
         return document;
+    }
+
+    private static JsonElement? ParseDraftContent(string? parsedContent)
+    {
+        if (string.IsNullOrWhiteSpace(parsedContent))
+        {
+            return null;
+        }
+        try
+        {
+            using var json = JsonDocument.Parse(parsedContent);
+            if (json.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                throw Exceptions.WorkflowErrors.DocumentInvalidJson("parsedContent");
+            }
+            return StripNullBytes(json.RootElement);
+        }
+        catch (JsonException)
+        {
+            throw Exceptions.WorkflowErrors.DocumentInvalidJson("parsedContent");
+        }
+    }
+
+    // PostgreSQL jsonb rejects \u0000 (22P05: unsupported Unicode escape sequence), which PDF text layers often emit
+    private static JsonElement StripNullBytes(JsonElement element)
+    {
+        using var buffer = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            WriteSanitized(writer, element);
+        }
+        using var clean = JsonDocument.Parse(buffer.GetBuffer().AsMemory(0, (int)buffer.Length));
+        return clean.RootElement.Clone();
+    }
+
+    private static void WriteSanitized(Utf8JsonWriter writer, JsonElement element)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.Object:
+                writer.WriteStartObject();
+                foreach (var prop in element.EnumerateObject())
+                {
+                    writer.WritePropertyName(prop.Name.Replace("\0", string.Empty));
+                    WriteSanitized(writer, prop.Value);
+                }
+                writer.WriteEndObject();
+                break;
+            case JsonValueKind.Array:
+                writer.WriteStartArray();
+                foreach (var item in element.EnumerateArray())
+                {
+                    WriteSanitized(writer, item);
+                }
+                writer.WriteEndArray();
+                break;
+            case JsonValueKind.String:
+                writer.WriteStringValue((element.GetString() ?? string.Empty).Replace("\0", string.Empty));
+                break;
+            default:
+                element.WriteTo(writer);
+                break;
+        }
     }
 
     /// <summary>

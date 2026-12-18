@@ -16,7 +16,9 @@ public static class UploadDocument
         DateOnly PeriodStart,
         DateOnly PeriodEnd,
         string? FileName,
-        byte[] Content
+        byte[] Content,
+        string? ParsedContent = null,
+        Guid? TemplateId = null
     );
 
     /// <summary>Stores the file, then saves the document; a failed save removes the stored bytes.</summary>
@@ -24,7 +26,8 @@ public static class UploadDocument
         IDocumentRepository documents,
         IObjectStorage storage,
         IUnitOfWork unitOfWork,
-        TimeProvider clock
+        TimeProvider clock,
+        ITemplateRepository? templates = null
     ) : ICommandHandler<UploadDocumentCommand, DocumentVersionSummaryDto>
     {
         public async Task<DocumentVersionSummaryDto> HandleAsync(
@@ -32,6 +35,12 @@ public static class UploadDocument
             CancellationToken ct
         )
         {
+            if (command.TemplateId is { } templateId && templates is not null)
+            {
+                _ =
+                    await templates.FindPublishedAsync(templateId, ct)
+                    ?? throw Domain.WorkflowErrors.TemplateNotFound();
+            }
             var document = Document.Upload(
                 command.UserId,
                 command.Title,
@@ -39,7 +48,9 @@ public static class UploadDocument
                 command.PeriodEnd,
                 command.FileName,
                 command.Content,
-                clock.GetUtcNow()
+                clock.GetUtcNow(),
+                command.ParsedContent,
+                command.TemplateId
             );
             var version = document.Versions.Single();
             var contentType = System

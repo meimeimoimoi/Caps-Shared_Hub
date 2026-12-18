@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Json;
 using Caps.Common.Application;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.Abstractions.Documents;
@@ -39,6 +40,83 @@ public sealed class DocumentUploadTests
         // Only the name is kept, never the client's path
         Assert.Contains("\"fileName\":\"tax.pdf\"", version.Content);
         Assert.Contains("\"contentType\":\"application/pdf\"", version.Content);
+        Assert.Null(version.DraftContent());
+    }
+
+    [Fact]
+    public void Uploaded_draft_content_is_stored_as_json_object_and_exposed_by_draft_content()
+    {
+        var parsed = "{\"Tên người nộp thuế\":\"Công ty A\",\"Số tiền\":1500000}";
+        var document = Document.Upload(Owner, "Q1", Jan1, Mar31, "tax.pdf", Pdf, Now, parsed);
+        var version = Assert.Single(document.Versions);
+
+        using var stored = JsonDocument.Parse(version.Content);
+        Assert.Equal(JsonValueKind.Object, stored.RootElement.GetProperty("draftContent").ValueKind);
+
+        var draft = version.DraftContent();
+        Assert.NotNull(draft);
+        using var draftJson = JsonDocument.Parse(draft!);
+        Assert.Equal(
+            "Công ty A",
+            draftJson.RootElement.GetProperty("Tên người nộp thuế").GetString()
+        );
+        Assert.Equal(1500000, draftJson.RootElement.GetProperty("Số tiền").GetInt32());
+        Assert.False(version.IsEmptyDraft());
+
+        // Null bytes (\u0000) from PDF text layers are stripped so PostgreSQL jsonb does not reject them with 22P05
+        var withNullByte = Document.Upload(
+            Owner,
+            "Q1",
+            Jan1,
+            Mar31,
+            "tax.pdf",
+            Pdf,
+            Now,
+            "{\"Tên\\u0000\":\"Công\\u0000 ty A\"}"
+        );
+        var cleanDraft = Assert.Single(withNullByte.Versions).DraftContent()!;
+        Assert.DoesNotContain("\\u0000", cleanDraft);
+        using var cleanJson = JsonDocument.Parse(cleanDraft);
+        Assert.Equal("Công ty A", cleanJson.RootElement.GetProperty("Tên").GetString());
+
+        var templateId = Guid.NewGuid();
+        var withTemplate = Document.Upload(
+            Owner,
+            "Q1",
+            Jan1,
+            Mar31,
+            "tax.pdf",
+            Pdf,
+            Now,
+            parsed,
+            templateId
+        );
+        Assert.Equal(templateId, withTemplate.TemplateId);
+    }
+
+    [Fact]
+    public void Invalid_parsed_content_is_refused_and_corrupt_content_returns_null_draft()
+    {
+        Assert.Equal(
+            "WORKFLOW_DOCUMENT_INVALID_JSON",
+            Errors.CodeOf(() =>
+                Document.Upload(Owner, "Q1", Jan1, Mar31, "tax.pdf", Pdf, Now, "{bad json")
+            )
+        );
+        Assert.Equal(
+            "WORKFLOW_DOCUMENT_INVALID_JSON",
+            Errors.CodeOf(() =>
+                Document.Upload(Owner, "Q1", Jan1, Mar31, "tax.pdf", Pdf, Now, "[\"not-an-object\"]")
+            )
+        );
+
+        var version = new DocumentVersion
+        {
+            VersionType = Document.ExternalFile,
+            FileUrl = "documents/x/y",
+            Content = "{corrupt",
+        };
+        Assert.Null(version.DraftContent());
     }
 
     [Fact]
@@ -64,6 +142,28 @@ public sealed class DocumentUploadTests
         Assert.Equal(document.Id, version.DocumentId);
         Assert.Equal(document.Versions.Single().Id, version.Id);
         Assert.Equal(Pdf, storage.Files[$"documents/{document.Id}/{version.Id}"]);
+    }
+
+    [Fact]
+    public async Task Upload_with_parsed_content_persists_draft_fields()
+    {
+        var (handler, _, documents) = Handler(saveFails: false);
+        var cmd = new UploadDocumentCommand(
+            Owner,
+            "Q1",
+            Jan1,
+            Mar31,
+            "tax.pdf",
+            Pdf,
+            "{\"Kỳ tính thuế\":\"2026\"}"
+        );
+
+        await handler.HandleAsync(cmd, CancellationToken.None);
+
+        var draft = Assert.Single(Assert.Single(documents.Added).Versions).DraftContent();
+        Assert.NotNull(draft);
+        using var draftJson = JsonDocument.Parse(draft!);
+        Assert.Equal("2026", draftJson.RootElement.GetProperty("Kỳ tính thuế").GetString());
     }
 
     [Fact]

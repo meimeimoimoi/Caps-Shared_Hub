@@ -52,6 +52,7 @@ import {
   getDocumentVersions,
   getMyDocuments,
   listReviewCases,
+  listTemplates,
   SERVICE_CONTRACT_VERSION,
   uploadDocument,
   type UploadedDocument,
@@ -204,8 +205,16 @@ export default function ReviewRequestPage() {
   )
   const [periodStart, setPeriodStart] = useState(`${TAX_YEAR}-01-01`)
   const [periodEnd, setPeriodEnd] = useState(`${TAX_YEAR}-12-31`)
+  const [parsing, setParsing] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
+  const [uploadNotice, setUploadNotice] = useState<string | null>(null)
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null)
+  const templates = useQuery({
+    queryKey: ['private', 'templates'],
+    queryFn: ({ signal }) => listTemplates(signal),
+    enabled: !isExpertDemo,
+  }).data
   const toMessage = useCaseError()
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
@@ -240,13 +249,73 @@ export default function ReviewRequestPage() {
   usePageTitle(t('request.title'))
 
   // The uploaded file becomes version 1 of a new document and is chosen for this request
-  const upload = (file: File | undefined) => {
+  const upload = async (file: File | undefined) => {
     if (!file) return
     setUploadError(null)
+    setUploadNotice(null)
     if (file.size > MAX_BYTES)
       return setUploadError(t('errors.ATTACHMENT_TOO_LARGE'))
+
+    let parsedContent: Record<string, unknown> | null = null
+    const lowerName = file.name.toLowerCase()
+    const isPdf = file.type === 'application/pdf' || lowerName.endsWith('.pdf')
+    const isDocx =
+      file.type ===
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
+      lowerName.endsWith('.docx')
+
+    if (isPdf || isDocx) {
+      setParsing(true)
+      try {
+        if (isPdf) {
+          const { extractPdfDraft } = await import(
+            '@/features/review-case/utils/pdfParser'
+          )
+          const res = await extractPdfDraft(file)
+          parsedContent = res.draftContent
+          if (res.isScanned) {
+            setUploadNotice(t('request.upload.scanNotice'))
+          } else if (!parsedContent) {
+            setUploadNotice(t('request.upload.unstructuredNotice'))
+          }
+        } else {
+          const { extractDocxDraft } = await import(
+            '@/features/review-case/utils/extractDraft'
+          )
+          parsedContent = await extractDocxDraft(file)
+          if (!parsedContent) {
+            setUploadNotice(t('request.upload.unstructuredNotice'))
+          }
+        }
+        const chosenTemplate = selectedTemplateId
+          ? templates?.find((tpl) => tpl.id === selectedTemplateId)
+          : undefined
+        if (chosenTemplate && chosenTemplate.fields.length > 0) {
+          const { mapDraftToTemplateFields } = await import(
+            '@/features/review-case/utils/extractDraft'
+          )
+          parsedContent = mapDraftToTemplateFields(
+            parsedContent,
+            chosenTemplate.fields
+          )
+        }
+      } catch {
+        parsedContent = null
+        setUploadNotice(t('request.upload.parseErrorNotice'))
+      } finally {
+        setParsing(false)
+      }
+    }
+
     setUploading(true)
-    uploadDocument(file, file.name.slice(0, 200), periodStart, periodEnd)
+    uploadDocument(
+      file,
+      file.name.slice(0, 200),
+      periodStart,
+      periodEnd,
+      parsedContent,
+      selectedTemplateId ?? null
+    )
       .then((v) => {
         setUploaded({ id: v.id, documentId: v.documentId, name: file.name })
         setDraftId(v.id)
@@ -288,8 +357,10 @@ export default function ReviewRequestPage() {
 
   // One document per request: a drop of several files takes the first
   const drop = useFileDrop(
-    (files) => upload(files[0]),
-    uploading || !periodStart || !periodEnd
+    (files) => {
+      void upload(files[0])
+    },
+    parsing || uploading || !periodStart || !periodEnd
   )
 
   const submit = (e: FormEvent) => {
@@ -570,6 +641,15 @@ export default function ReviewRequestPage() {
                         {t('request.upload.hint')}
                       </HelpTip>
                     </div>
+                    {templates && templates.length > 0 && (
+                      <CustomSelect
+                        label={t('request.upload.template')}
+                        value={selectedTemplateId ?? ''}
+                        options={templates.map((tpl) => ({ value: tpl.id, label: `${tpl.code} — ${tpl.name}` }))}
+                        onChange={(value) => setSelectedTemplateId(value || null)}
+                        placeholder={t('request.upload.templatePlaceholder')}
+                      />
+                    )}
                     <div className="grid gap-3 sm:grid-cols-2">
                       {/* The app's own calendar (Vietnamese, dd/mm/yyyy), not the browser's; a tax period may end in the future */}
                       <div className="text-fg space-y-1 text-sm">
@@ -621,9 +701,11 @@ export default function ReviewRequestPage() {
                       </span>
                       <span className="btn btn-primary group-has-[:focus-visible]:underline">
                         <Upload size={16} aria-hidden="true" />
-                        {uploading
-                          ? t('live.files.uploading')
-                          : t('request.upload.pickShort')}
+                        {parsing
+                          ? t('request.upload.reading')
+                          : uploading
+                            ? t('live.files.uploading')
+                            : t('request.upload.pickShort')}
                       </span>
                       <span
                         id={`${id}-upload-hint`}
@@ -635,19 +717,21 @@ export default function ReviewRequestPage() {
                         type="file"
                         accept={ACCEPT}
                         aria-describedby={`${id}-upload-hint`}
-                        disabled={uploading || !periodStart || !periodEnd}
+                        disabled={parsing || uploading || !periodStart || !periodEnd}
                         onChange={(e) => {
-                          upload(e.target.files?.[0])
+                          void upload(e.target.files?.[0])
                           e.target.value = ''
                         }}
                         className="sr-only"
                       />
                     </label>
                     <div aria-live="polite" aria-atomic="true">
-                      {uploading ? (
+                      {parsing || uploading ? (
                         <div role="status" className="text-accent-text flex items-center gap-2 rounded-lg bg-accent-soft p-4 text-sm font-medium">
                           <LoaderCircle size={18} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                          {t('live.files.uploading')}
+                          {parsing
+                            ? t('request.upload.reading')
+                            : t('live.files.uploading')}
                         </div>
                       ) : uploaded && (
                         <div className={cn('flex items-center gap-3 rounded-lg border p-4', draftId === uploaded.id ? 'border-success/30 bg-success-soft' : 'border-border-subtle')}>
@@ -665,6 +749,14 @@ export default function ReviewRequestPage() {
                         </div>
                       )}
                     </div>
+                    {uploadNotice && (
+                      <p
+                        role="status"
+                        className="border-warning/40 bg-warning-soft text-fg rounded-lg border px-3 py-2 text-sm"
+                      >
+                        {uploadNotice}
+                      </p>
+                    )}
                     {uploadError && (
                       <p role="alert" className="text-danger text-sm">
                         {uploadError}

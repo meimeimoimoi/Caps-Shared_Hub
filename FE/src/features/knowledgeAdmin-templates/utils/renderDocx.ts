@@ -1,12 +1,7 @@
-import { boxRange, fillRanges, type Anchor, type DocxBlock } from './docxFields'
+import { docxBlocks, renderDocx } from '../../../lib/docxBlocks'
+import { boxRange, fillRanges, type Anchor } from './docxFields'
 
-/** Lays a .docx out as HTML pages in a detached element; the renderer is loaded on first use */
-export async function renderDocx(file: File) {
-  const { renderAsync } = await import('docx-preview')
-  const target = document.createElement('div')
-  await renderAsync(file, target, undefined, { inWrapper: false })
-  return target
-}
+export { docxBlocks, renderDocx }
 
 const blockEls = (root: Element) => [
   ...root.querySelectorAll('article > p, article > table'),
@@ -15,19 +10,6 @@ const rowsOf = (table: Element) => [
   ...table.querySelectorAll(':scope > tbody > tr, :scope > tr'),
 ]
 const cellsOf = (row: Element) => [...row.querySelectorAll(':scope > td')]
-
-const texts = (cell: Element) => {
-  const ps = [...cell.querySelectorAll('p')]
-  return (ps.length ? ps : [cell]).map((p) => (p.textContent ?? '').trim())
-}
-
-/** The rendered body in reading order: top-level paragraphs and tables (cells as their paragraph texts) */
-export const docxBlocks = (root: HTMLElement): DocxBlock[] =>
-  blockEls(root).map((el) =>
-    el.tagName === 'TABLE'
-      ? rowsOf(el).map((tr) => cellsOf(tr).map(texts))
-      : (el.textContent ?? '').trim()
-  )
 
 /** A value to show at a field's place in the file; several parts fill successive blanks (day, month, year) */
 export type Fill = {

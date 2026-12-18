@@ -29,7 +29,8 @@ namespace Caps.Workflow.Api.Controllers;
 public sealed class DocumentController(ICurrentUser currentUser) : ControllerBase
 {
     private Guid UserId => currentUser.RequireUserId();
-    private const long UploadLimit = ReviewAttachment.MaxBytes + (64 * 1024);
+    // Extra 512 KB accommodates multipart headers and UTF-8 parsedContent alongside a 50 MB file
+    private const long UploadLimit = ReviewAttachment.MaxBytes + (512 * 1024);
 
     /// <summary>
     /// 1. Create a new document draft workspace.
@@ -363,7 +364,9 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
             request.PeriodStart,
             request.PeriodEnd,
             request.File?.FileName,
-            buffer.ToArray()
+            buffer.ToArray(),
+            request.ParsedContent,
+            request.TemplateId
         );
         var version = await handler.HandleAsync(command, ct);
         return Ok(ApiResponse<DocumentVersionSummaryDto>.Ok(version));

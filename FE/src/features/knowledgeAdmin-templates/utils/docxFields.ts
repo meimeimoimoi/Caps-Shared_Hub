@@ -1,19 +1,20 @@
+import type { DocxBlock } from '../../../lib/docxBlocks.ts'
 import type { SchemaField } from '../../drafting/types/index.ts'
 import type { QuickField } from './quickFields.ts'
 
 /** A .docx body in reading order: a paragraph's text, or a table as rows of cells of paragraph texts */
-export type DocxBlock = string | string[][][]
+export type { DocxBlock }
 
 export type Anchor = NonNullable<SchemaField['anchor']>
 
 export type FoundField = QuickField & { anchor: Anchor }
 
-const DOTS = /\.{3,}|…/
+export const DOTS = /\.{3,}|…/
 // A coded item opens a line or stands apart; "chỉ tiêu [04] được..." inside a sentence is a note, not a blank
-const CODE =
+export const CODE =
   /(?:^|\s{2,})\[(\d+[a-z]?)\]\s*([^:[\]…]*?)\s*(?=:|\.{2,}|…|\s{2,}\[|$)/gi
 const PLACEHOLDER = /\{\{\s*([^{}]+?)\s*\}\}/g
-const LABEL_DOTS = /(?:^|[,;]\s*)([^:[\]…,;.]{2,60}?)\s*:\s*(?:\.{3,}|…)/g
+export const LABEL_DOTS = /(?:^|[,;]\s*)([^:[\]…,;.]{2,60}?)\s*:\s*(?:\.{3,}|…)/g
 const DATE_LINE = /ngày\s*(?:\.{2,}|…)+\s*tháng/i
 // "..., ngày ... tháng": the dots before the date are the place the form is signed
 const PLACE = /^\s*(?:\.{2,}|…)+\s*,\s*ngày/i
@@ -23,12 +24,12 @@ const ROMAN = /^[IVX]+\.?$/
 const CELL_CODE = /^\[\d+[a-z]?\]$/i
 const NUMBERING = /^\(\d+\)$/
 // An unticked box as Word stores it: the Unicode one, or a Wingdings symbol in the private-use area
-const BOXES = /[☐□❏❐❑❒\uF06F-\uF072\uF0A8]/g
+export const BOXES = /[☐□❏❐❑❒\uF06F-\uF072\uF0A8]/g
 const BOX = new RegExp(BOXES.source)
 export const UNCHECKED = '☐'
 export const CHECKED = '☒'
 // A coded item in a line; its blanks end where the next one starts
-const NEXT_CODE = /\[\d+[a-z]?\]/i
+export const NEXT_CODE = /\[\d+[a-z]?\]/i
 
 /** Guesses the input type from a Vietnamese tax-form label */
 export const typeOf = (label: string): SchemaField['type'] =>

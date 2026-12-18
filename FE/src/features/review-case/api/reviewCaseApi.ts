@@ -181,18 +181,70 @@ export const downloadDocumentVersion = (documentId: string, versionId: string) =
       timeout: 60_000,
     })
 
+export interface UploadTemplateOption {
+  id: string
+  code: string
+  name: string
+  versionId: string
+  fields: import('@/features/drafting/types').SchemaField[]
+}
+
+/** Published templates that have a .docx layout file, so uploaded PDFs/DOCX can be mapped into them. */
+export async function listTemplates(
+  signal?: AbortSignal
+): Promise<UploadTemplateOption[]> {
+  const list = await unwrap(
+    api.get<Envelope<{ id: string; code: string; name: string; versionId: string }[]>>(
+      '/api/v1/templates',
+      { signal }
+    )
+  )
+  const details = await Promise.all(
+    list.map((item) =>
+      unwrap(
+        api.get<
+          Envelope<{
+            schema: {
+              fieldSchema: import('@/features/drafting/types').SchemaField[]
+              hasFile?: boolean
+            }
+          }>
+        >(`/api/v1/templates/versions/${encodeURIComponent(item.versionId)}`, {
+          signal,
+        })
+      ).then((res) => ({
+        id: item.id,
+        code: item.code,
+        name: item.name,
+        versionId: item.versionId,
+        fields: res.schema.fieldSchema ?? [],
+        hasFile: res.schema.hasFile === true,
+      }))
+    )
+  )
+  return details.filter((t) => t.hasFile)
+}
+
 /** Uploads the client's own file as a new document so it can be sent for expert review. */
 export function uploadDocument(
   file: File,
   title: string,
   periodStart: string,
-  periodEnd: string
+  periodEnd: string,
+  parsedContent?: Record<string, unknown> | null,
+  templateId?: string | null
 ) {
   const form = new FormData()
   form.append('title', title)
   form.append('periodStart', periodStart)
   form.append('periodEnd', periodEnd)
   form.append('file', file)
+  if (parsedContent != null) {
+    form.append('parsedContent', JSON.stringify(parsedContent))
+  }
+  if (templateId) {
+    form.append('TemplateId', templateId)
+  }
   return unwrap(
     api.post<Envelope<UploadedDocument>>('/api/v1/documents/upload', form, {
       headers: { 'Content-Type': 'multipart/form-data' },

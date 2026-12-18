@@ -31,10 +31,14 @@ public static class DocumentRequests
     /// <param name="PeriodStart">First day of the tax period the document covers (yyyy-MM-dd).</param>
     /// <param name="PeriodEnd">Last day of the tax period (yyyy-MM-dd); must not be before PeriodStart.</param>
     /// <param name="File">The document: PDF, JPEG, PNG, WebP or Word .docx, at most 50 MB.</param>
+    /// <param name="ParsedContent">Optional client-extracted draft JSON object (at most 60,000 characters).</param>
+    /// <param name="TemplateId">Optional published template id matched to this uploaded file.</param>
     public sealed record UploadDocumentRequest(
         [Required, MaxLength(200)] string Title,
         [Required] DateOnly PeriodStart,
         [Required] DateOnly PeriodEnd,
-        IFormFile? File
+        IFormFile? File,
+        [MaxLength(60_000)] string? ParsedContent = null,
+        Guid? TemplateId = null
     );
 }
