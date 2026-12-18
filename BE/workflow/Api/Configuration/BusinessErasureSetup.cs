@@ -48,8 +48,28 @@ internal static partial class BusinessErasureSetup
             );
         }
 
+        var holdAssignments = builder.Configuration
+            .GetSection("D03:HoldReviewAssignments")
+            .GetChildren()
+            .Select(assignment => (
+                CaseId: assignment.GetValue<Guid>("CaseId"),
+                ReviewerId: assignment.GetValue<Guid>("ReviewerId")
+            ))
+            .ToArray();
+        if (holdAssignments.Any(assignment =>
+            assignment.CaseId == Guid.Empty || assignment.ReviewerId == Guid.Empty))
+        {
+            throw new InvalidOperationException("D03 hold review assignments require a case and reviewer ID.");
+        }
+
+        var holdCasesByReviewer = holdAssignments
+            .GroupBy(assignment => assignment.ReviewerId)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlySet<Guid>)group.Select(assignment => assignment.CaseId).ToHashSet()
+            );
         builder.Services.AddSingleton(
-            new BusinessErasure.BusinessErasureReviewers(reviewers.ToHashSet())
+            new BusinessErasure.BusinessErasureReviewers(reviewers.ToHashSet(), holdCasesByReviewer)
         );
         builder.Services.AddScoped<IBusinessErasure, BusinessErasure>();
         builder.Services.AddHttpClient<ID03SourcePreview, D03SourcePreview>(http =>

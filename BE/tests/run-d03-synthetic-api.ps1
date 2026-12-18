@@ -120,14 +120,22 @@ function Wait-Api($app) {
 
 function To-Base64Url($bytes) { [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_') }
 
-function New-FixtureJwt($actor, $permissions) {
+function New-FixtureJwt($actor, $permissions, $session = [Guid]::NewGuid()) {
     $header = To-Base64Url ([Text.Encoding]::UTF8.GetBytes('{"alg":"RS256","typ":"JWT"}'))
     $claims = @{ iss = 'caps-d03-fixture'; aud = 'caps-d03-api'; sub = [string]$actor; exp = [DateTimeOffset]::UtcNow.AddMinutes(20).ToUnixTimeSeconds();
-        jti = [Guid]::NewGuid().ToString(); token_version = 0; account_status = 'ACTIVE'; permission = @($permissions) }
+        sid = [string]$session; jti = [Guid]::NewGuid().ToString(); token_version = 0; account_status = 'ACTIVE'; permission = @($permissions) }
     $payload = To-Base64Url ([Text.Encoding]::UTF8.GetBytes(($claims | ConvertTo-Json -Compress)))
     $unsigned = "$header.$payload"
     $signature = $rsa.SignData([Text.Encoding]::UTF8.GetBytes($unsigned), [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
     return "$unsigned.$(To-Base64Url $signature)"
+}
+
+function New-FixtureHoldProof($path, $scope) {
+    $emptyBodyHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([byte[]]@()))
+    $fingerprint = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes("POST`n$path`n$emptyBodyHash")))
+    $proof = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+    $null = Docker-Checked exec $redis redis-cli SET "$($env:Sessions__Prefix):staff:action:${scope}:$proof" $fingerprint EX 60
+    return $proof
 }
 
 function Start-FixtureAuth($attempt) {
@@ -152,6 +160,9 @@ function Check($condition, $description) {
 
 $settings = @('DOTNET_ENVIRONMENT','ASPNETCORE_ENVIRONMENT','D03__Postgres','D03__Seaweed','D03__Bucket','D03__Port','D03__OwnerToken','D03__AssigneeToken','D03__ReviewerToken','D03__AccessKey','D03__SecretKey',
     'D03__OutsiderToken','D03__UnassignedToken','D03__BusinessEnabled','D03__Reviewers__0','D03__Reviewers__1','D03_FIXTURE_OWNER','D03_FIXTURE_ASSIGNEE',
+    'D03__HoldReviewAssignments__0__CaseId','D03__HoldReviewAssignments__0__ReviewerId',
+    'D03__HoldReviewAssignments__1__CaseId','D03__HoldReviewAssignments__1__ReviewerId',
+    'Sessions__Prefix',
     'ConnectionStrings__Postgres','ConnectionStrings__Redis','Storage__ServiceUrl','Storage__Bucket','Storage__AccessKey','Storage__SecretKey',
     'Storage__CreateBucket','Jwt__Issuer','Jwt__Audience','Jwt__PublicKeys__0','ASPNETCORE_URLS','Workflow__NotificationPublisherEnabled',
     'StaffVerification__Enabled','Database__ApplyMigrations','SensitiveAudit__RetentionEnabled','ContentProtection__KeyRingPath','TaxProfileEncryption__KeyDirectory',
@@ -230,6 +241,7 @@ try {
         $null = Docker-Checked run -d --pull=never --name $redis -p '127.0.0.1::6379' 'redis:7-alpine'
         $ownedContainers.Add($redis)
         $redisPort = (Docker-Checked port $redis '6379/tcp').Split(':')[-1]
+        $env:Sessions__Prefix = 'caps'
         $gatewayListener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
         $gatewayListener.Start()
         $gatewayPort = $gatewayListener.LocalEndpoint.Port
@@ -245,9 +257,14 @@ try {
             $env:D03__Reviewers__1 = "$assigneeId"
             $env:D03__OwnerToken = New-FixtureJwt $ownerId @('BusinessRead','BusinessWrite')
             $env:D03__OutsiderToken = New-FixtureJwt ([Guid]::NewGuid()) @('BusinessRead','BusinessWrite')
-            $env:D03__AssigneeToken = New-FixtureJwt $assigneeId @('DisputeResolve')
+            $assigneeSession = [Guid]::NewGuid()
+            $reviewerSession = [Guid]::NewGuid()
+            $assigneeScope = "$($assigneeId.ToString('N')):$($assigneeSession.ToString('N')):0"
+            $reviewerScope = "$($reviewerId.ToString('N')):$($reviewerSession.ToString('N')):0"
+            $env:D03__AssigneeToken = New-FixtureJwt $assigneeId @('DisputeResolve') $assigneeSession
             $env:D03__UnassignedToken = New-FixtureJwt ([Guid]::NewGuid()) @('DisputeResolve')
-            $env:D03__ReviewerToken = New-FixtureJwt $reviewerId @('DisputeResolve')
+            $reviewerPermissions = if ($sourcePreview) { @('ExpertReview', 'DisputeResolve') } else { @('ExpertReview') }
+            $env:D03__ReviewerToken = New-FixtureJwt $reviewerId $reviewerPermissions $reviewerSession
             $env:Jwt__PublicKeys__0 = $rsa.ExportSubjectPublicKeyInfoPem()
         }
         $env:D03__BusinessEnabled = 'true'
@@ -309,7 +326,12 @@ try {
                 $users[$role] = $id
                 $null = Docker-Checked exec $dbName psql -U postgres -d $fixture -v 'ON_ERROR_STOP=1' -c "UPDATE identity.users SET status='ACTIVE', email_verified_at=now() WHERE id='$id';"
                 if ($role -in 'Assignee','Reviewer','Unassigned') {
-                    $null = Docker-Checked exec $dbName psql -U postgres -d $fixture -v 'ON_ERROR_STOP=1' -c "INSERT INTO identity.user_roles (user_id, role_id) SELECT '$id', id FROM identity.roles WHERE code='SYSTEM_ADMIN' ON CONFLICT DO NOTHING;"
+                    $roleCodes = switch ($role) {
+                        'Assignee' { "'SYSTEM_ADMIN','AUTHOR_REVIEWER'" }
+                        'Reviewer' { if ($RestoreBackup -or $sourcePreview) { "'SYSTEM_ADMIN','AUTHOR_REVIEWER'" } else { "'AUTHOR_REVIEWER'" } }
+                        'Unassigned' { "'AUTHOR_REVIEWER'" }
+                    }
+                    $null = Docker-Checked exec $dbName psql -U postgres -d $fixture -v 'ON_ERROR_STOP=1' -c "INSERT INTO identity.user_roles (user_id, role_id) SELECT '$id', id FROM identity.roles WHERE code IN ($roleCodes) ON CONFLICT DO NOTHING;"
                     $bootstrap = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
                     [Environment]::SetEnvironmentVariable("D03_BOOTSTRAP_$role", $bootstrap)
                     $prefix = "StaffVerification__Bootstrap__$($id.ToString('N'))"
@@ -334,6 +356,8 @@ try {
             }
             $env:D03_FIXTURE_OWNER = "$($users.Owner)"
             $env:D03_FIXTURE_ASSIGNEE = "$($users.Assignee)"
+            $assigneeId = $users.Assignee
+            $reviewerId = $users.Reviewer
             $env:D03__Reviewers__0 = "$($users.Reviewer)"
             $env:D03__Reviewers__1 = "$($users.Assignee)"
             Check $true 'Auth issued each JWT through the Gateway login endpoint'
@@ -386,6 +410,24 @@ try {
             Check (($after | ConvertFrom-Json -AsHashtable).Count -eq 0) 'both legacy storage prefixes are empty after erasure'
             Write-Output 'D03 legacy inventory and per-copy erasure verification passed.'
             return
+        }
+        if (!$ClientUi) {
+            $env:D03__HoldReviewAssignments__0__CaseId = "$($seed.CaseId)"
+            $env:D03__HoldReviewAssignments__0__ReviewerId = "$reviewerId"
+            $env:D03__HoldReviewAssignments__1__CaseId = "$($seed.CaseId)"
+            $env:D03__HoldReviewAssignments__1__ReviewerId = "$assigneeId"
+            if (!$authMode) {
+                # The isolated JWT-only fixture exercises the proof filter with synthetic Redis grants.
+                $env:StaffVerification__Enabled = 'true'
+                foreach ($scope in $assigneeScope, $reviewerScope) {
+                    $null = Docker-Checked exec $redis redis-cli SET "$($env:Sessions__Prefix):staff:session:$scope" 1 EX 1200
+                }
+            }
+            Stop-Process -InputObject $process
+            $process.WaitForExit()
+            $env:ASPNETCORE_URLS = "http://127.0.0.1:$apiPort"
+            $process = Start-Api 'case-assignment'
+            Wait-Api $process
         }
         if ($ClientUi -or $ClientUiHold) {
             $caseId = [Guid]$seed.CaseId
@@ -454,11 +496,11 @@ try {
             $null = Call-Api 'POST' $holdPath 'Unassigned' @{ emergency = $true } 403
             $null = Call-Api 'POST' $holdPath 'Assignee' @{ emergency = $true } 204
             $null = Call-Api 'POST' "$holdPath/approve" 'Assignee' $null 403
-            $null = Call-Api 'POST' "$holdPath/approve" 'Reviewer' $null 204
+            $null = Call-Api 'POST' "$holdPath/approve" 'Reviewer' $null 204 -StaffProof (New-FixtureHoldProof "$holdPath/approve" $reviewerScope)
             $state = Call-Api 'POST' "$requestPath/retry" 'Owner'
             Check (@($state.copies | Where-Object status -eq 'Held').Count -eq 1 -and @($state.copies | Where-Object status -eq 'Confirmed').Count -eq 1) 'the assigned hold preserves only the reviewed version'
             $null = Call-Api 'POST' "$holdPath/release" 'Unassigned' $null 403
-            $null = Call-Api 'POST' "$holdPath/release" 'Reviewer' $null 204
+            $null = Call-Api 'POST' "$holdPath/release" 'Reviewer' $null 204 -StaffProof (New-FixtureHoldProof "$holdPath/release" $reviewerScope)
         }
         if ($RestoreBackup) {
             Invoke-D03FixtureRestore $backup

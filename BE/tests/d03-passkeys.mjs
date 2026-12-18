@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -62,6 +62,7 @@ try {
 
   const { Owner, Assignee, Reviewer, Unassigned } = actors
   const approve = `${hold}/approve`
+  const review = `${hold}/review`
   const release = `${hold}/release`
   const original = process.env.D03_BROWSER_ORIGINAL
   await post(Reviewer, approve, { status: 403, code: verificationRequired })
@@ -127,6 +128,14 @@ try {
     await post(Reviewer, approve, { proof: approvalProof, status: 204 })
     await post(Reviewer, approve, { proof: approvalProof, status: 403, code: actionRequired })
     console.log('PASS: approval requires an independent reviewer and a matching one-time proof')
+
+    const wrongCase = hold.replace(/(\/review-cases\/)[^/]+/, (_, prefix) => `${prefix}${randomUUID()}`)
+    const wrongCaseReview = `${wrongCase}/review`
+    const renewal = { reason: 'The original remains evidence in the assigned dispute.' }
+    const reviewProof = await ceremony(Reviewer, { fingerprint: fingerprint(review, 'POST', JSON.stringify(renewal)) })
+    const wrongCaseProof = await ceremony(Reviewer, { fingerprint: fingerprint(wrongCaseReview, 'POST', JSON.stringify(renewal)) })
+    await post(Reviewer, wrongCaseReview, { body: renewal, proof: wrongCaseProof, status: 403 })
+    await post(Reviewer, review, { body: renewal, proof: reviewProof, status: 204 })
 
     const state = await post(Owner, `${request}/retry`)
     assert.deepEqual(state.copies.map((copy) => copy.status).sort(), ['Confirmed', 'Held'])

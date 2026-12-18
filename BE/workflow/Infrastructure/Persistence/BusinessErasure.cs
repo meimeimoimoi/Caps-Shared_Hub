@@ -25,7 +25,10 @@ public sealed class BusinessErasure(
 ) : IBusinessErasure
 {
     /// <summary>Explicit reviewer delegation for the isolated local environment.</summary>
-    public sealed record BusinessErasureReviewers(IReadOnlySet<Guid> Ids);
+    public sealed record BusinessErasureReviewers(
+        IReadOnlySet<Guid> Ids,
+        IReadOnlyDictionary<Guid, IReadOnlySet<Guid>> HoldCasesByReviewer
+    );
 
     private sealed record Journal(Request Request, Dictionary<Guid, string> ObjectKeys);
 
@@ -453,7 +456,8 @@ public sealed class BusinessErasure(
         CancellationToken ct
     )
     {
-        RequireReviewer(actorId);
+        if (!GetAssignedHoldCases(actorId).Contains(caseId))
+            throw CommonErrors.Forbidden();
         var review = await FindCaseAsync(caseId, ct);
         await WithLockAsync(
             review.DocumentId,
@@ -472,17 +476,23 @@ public sealed class BusinessErasure(
 
     public async Task<IReadOnlyList<HoldWork>> ListHoldWorkAsync(Guid actorId, CancellationToken ct)
     {
-        RequireReviewer(actorId);
-        var states = await db.Database.SqlQueryRaw<string>(
-            """
+        var assignedCases = GetAssignedHoldCases(actorId);
+        var assignedCaseIds = assignedCases.Select(id => id.ToString("D")).ToArray();
+        var states = await db.Database.SqlQuery<string>(
+            $"""
             SELECT state::text AS "Value" FROM workspace.document_erasure_local
-            WHERE jsonb_array_length(state #> '{Request,Holds}') > 0
+            WHERE EXISTS (
+                SELECT 1 FROM jsonb_array_elements(state -> 'Request' -> 'Holds') AS entry(hold)
+                WHERE hold ->> 'CaseId' = ANY ({assignedCaseIds})
+            )
             """
         ).ToArrayAsync(ct);
         var holds = states
             .Select(state => JsonSerializer.Deserialize<Journal>(state) ?? throw Conflict("The erasure journal could not be read."))
             .SelectMany(journal => journal.Request.Holds)
-            .Where(hold => hold.ReleasedAt is null && hold.ProposedBy != actorId)
+            .Where(hold =>
+                assignedCases.Contains(hold.CaseId) && hold.ReleasedAt is null && hold.ProposedBy != actorId
+            )
             .ToArray();
         var cases = holds.Select(hold => hold.CaseId).Distinct().ToArray();
         var closed = await db.ReviewDisputes.AsNoTracking()
@@ -498,6 +508,11 @@ public sealed class BusinessErasure(
 
         return work.OrderBy(item => item.Kind).ThenBy(item => item.ReviewAt).ThenBy(item => item.HoldId).ToArray();
     }
+
+    private IReadOnlySet<Guid> GetAssignedHoldCases(Guid actorId) =>
+        reviewers.HoldCasesByReviewer.TryGetValue(actorId, out var cases)
+            ? cases
+            : throw CommonErrors.Forbidden();
 
     private void RequireReviewer(Guid actorId)
     {
