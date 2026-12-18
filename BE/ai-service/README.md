@@ -12,11 +12,10 @@ Các lệnh dưới đây chạy bằng PowerShell tại `BE/ai-service`.
 - Nếu chưa có `.env`, sao chép `.env.example` thành `.env`. Giữ nguyên `.env` hiện có.
 - Khi mở `ai-service` ra ngoài máy local (ví dụ qua `ngrok` hoặc môi trường dùng chung), **bắt buộc** đặt `INTERNAL_API_KEY` đủ mạnh và `REQUIRE_INTERNAL_API_KEY=true` trong `.env`, đồng thời cấu hình cùng giá trị đó cho các service `.NET` (`AiService:InternalKey` ở `rag-query`, `ingestion`, `expert` và `Services:AiServiceInternalKey` ở `workflow`).
 
-Compose chung tại `BE/docker/docker-compose.yml` hiện chưa cung cấp Qdrant.
-Tạo container riêng với volume lưu dữ liệu:
+Compose local tại `BE/docker/docker-compose.yml` đã có Qdrant và chỉ công bố cổng trên loopback. Nếu chạy AI ngoài Compose và chưa có Qdrant local, có thể tạo container riêng với volume lưu dữ liệu:
 
 ```powershell
-docker run -d --name caps_qdrant --restart unless-stopped -p 6333:6333 -v caps_qdrant_data:/qdrant/storage qdrant/qdrant:v1.11.3
+docker run -d --name caps_qdrant --restart unless-stopped -p 127.0.0.1:6333:6333 -v caps_qdrant_data:/qdrant/storage qdrant/qdrant:v1.11.3
 ```
 
 Nếu container `caps_qdrant` đã tồn tại, dùng `docker start caps_qdrant`.
@@ -33,7 +32,7 @@ Nếu dùng Qdrant hoặc Ollama ở máy khác, chỉnh `QDRANT_URL` hoặc `OL
 ## Chạy
 
 ```powershell
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 Kiểm tra `http://localhost:8000/health` và Swagger tại `http://localhost:8000/docs`.
@@ -55,7 +54,7 @@ RagQuery dùng `/api/v1/chat/scope` để hỏi về phạm vi và làm rõ câu
 
 Người chấm không cần xin file log trên máy chạy ai-service. Gửi thêm header `X-Debug-Trace: 1` cùng `X-Internal-Key` hợp lệ tới `/api/v1/chat/query` hoặc `/api/v1/drafting/generate`. Phản hồi sẽ có thêm object `debug`, gồm: `run_id`, các chunk đã truy xuất (số hiệu, điều/khoản, điểm trước/sau rerank, hiệu lực, 300 ký tự đầu), từng bản nháp của model, kết quả từng guardrail/validator, lý do từ chối, tên model, thời gian từng bước và các dòng log của request đó.
 
-- Không có header, hoặc key sai/trống, thì phản hồi giữ nguyên như cũ. Khi server không đặt `INTERNAL_API_KEY` (dev), trace luôn tắt.
+- Trace chỉ mở khi `APP_ENV` là `dev`, `development`, `local` hoặc `test`, header yêu cầu trace được gửi và khóa nội bộ khớp. Compose local đặt `APP_ENV=local` và chỉ công bố cổng AI trên loopback. Dùng dữ liệu giả cho các lượt bật trace.
 - `X-Run-Id` (chữ, số, `._:-`, tối đa 64 ký tự) được trả lại trong `debug.run_id` và gắn vào log server dạng `[run=<id>]`, nên tách được log theo lượt chạy. Không gửi thì server tự sinh một id.
 - Script `docs/04-testing/e2e/ai_quality68.py` tự bật trace khi có `AI_INTERNAL_KEY`, đặt `X-Run-Id` là `<AI_RUN_ID hoặc thời điểm chạy>.<id câu>` và lưu `debug` của từng câu trong `ai-quality-results.json`. Tắt bằng `AI_DEBUG_TRACE=0`.
 
