@@ -17,6 +17,7 @@ if str(AI_SERVICE_ROOT) not in sys.path:
 from app.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
 from app.modules.rag.query.query_rewriter import QueryRewriter  # noqa: E402
+from app.schemas.ai_results import ScopeAnalysis  # noqa: E402
 from app.schemas.chat_dto import ChatHistoryTurn, ChatQueryRequest  # noqa: E402
 
 
@@ -298,10 +299,10 @@ class QueryRewriterTests(unittest.TestCase):
         orig_key = settings.INTERNAL_API_KEY
         orig_timeout = settings.REQUEST_TIMEOUT_SECONDS
         settings.INTERNAL_API_KEY = ""
-        settings.REQUEST_TIMEOUT_SECONDS = 0.05
+        settings.REQUEST_TIMEOUT_SECONDS = 0.15
         try:
             def _slow_rewrite(*args, **kwargs):
-                time.sleep(0.1)
+                time.sleep(0.25)
                 return SimpleNamespace(
                     effective_question="Chi phí tiếp khách năm 2025",
                     effective_tax_period="2025",
@@ -310,16 +311,21 @@ class QueryRewriterTests(unittest.TestCase):
 
             with (
                 patch("app.main.init_qdrant"),
-                patch("app.api.routes.QueryRewriter.rewrite", side_effect=_slow_rewrite),
+                patch("app.api.routes.ScopeRouter.analyze", return_value=ScopeAnalysis(
+                    is_cit=True, period_start="2025-01-01", period_end="2025-12-31",
+                    needs_clarification=False,
+                )),
+                patch("app.api.routes.QueryRewriter.rewrite", side_effect=_slow_rewrite) as rewrite,
             ):
                 client = TestClient(app)
                 resp = client.post(
                     "/api/v1/chat/query",
                     json={
-                        "question": "Chi phí này tính thế nào?",
+                        "question": "Chi phí tiếp khách này tính thế nào?",
                         "history": [{"role": "user", "content": "Chi phí tiếp khách năm 2025"}],
                     },
                 )
+                rewrite.assert_called_once()
         finally:
             settings.INTERNAL_API_KEY = orig_key
             settings.REQUEST_TIMEOUT_SECONDS = orig_timeout

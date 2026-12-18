@@ -202,6 +202,8 @@ def _chat_query(
                 rewrite_res = r.QueryRewriter.rewrite(
                     effective_question, history, req.user_tax_period, deadline=deadline
                 )
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Chat request deadline exceeded after query rewriting.")
             effective_question = filter_text(rewrite_res.effective_question)
             record_rewritten_question(effective_question if rewrite_res.was_rewritten else None)
             if rewrite_res.was_rewritten:
