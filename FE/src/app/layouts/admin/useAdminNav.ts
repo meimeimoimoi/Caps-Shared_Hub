@@ -133,7 +133,7 @@ export function useAdminNav(enabled = true) {
   )
 
   // Derive notifications from accessible queues, ordered by urgency.
-  const notifications: ShellNotification[] = [
+  const notifications = [
     overdueDisputes > 0 && {
       id: 'disputes-overdue',
       text: t('notifications.disputesOverdue', { count: overdueDisputes }),
@@ -212,7 +212,7 @@ export function useAdminNav(enabled = true) {
       text: t('dashboard.attention.outsideRange', { count: outsideRange }),
       to: '/admin/pricing',
     },
-  ].filter((n): n is ShellNotification => !!n)
+  ].filter((n): n is ShellNotification & { to: string } => !!n)
 
   return {
     pendingCount: pending.length,

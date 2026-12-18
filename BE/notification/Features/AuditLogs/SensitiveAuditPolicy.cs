@@ -10,7 +10,9 @@ namespace Caps.Notification.Features.AuditLogs;
 public sealed class SensitiveAuditPolicy(
     NotificationDbContext db,
     IConfiguration configuration,
-    TimeProvider clock
+    TimeProvider clock,
+    DisputeAuditArchive? archive = null,
+    AuditAccountNameClient? accountNames = null
 )
 {
     public const string Access = "SENSITIVE_REVIEW_ACCESS";
@@ -24,14 +26,21 @@ public sealed class SensitiveAuditPolicy(
     )
     {
         var now = clock.GetUtcNow();
+        var disputeAccess = entry.Action == Access && entry.Service == "workflow" && entry.EntityType == "REVIEW_CASE";
         if (
             entry.Action == Access
+            && !disputeAccess
             && RetentionEnabled
             && entry.OccurredAt < now.AddMonths(-12)
             && !HeldRecords().Contains(entry.EntityId)
         )
         {
             return [];
+        }
+
+        if (archive is not null && disputeAccess)
+        {
+            await archive.AppendAsync(entry, ct);
         }
 
         if (
@@ -70,7 +79,7 @@ public sealed class SensitiveAuditPolicy(
                 .Select(row => row.CreatedAt)
                 .SingleAsync(ct);
             var records = await ListDeliveriesAsync(actor, storedAt, ct);
-            if (ReachedThreshold(records, storedAt))
+            if (FindAlertWindow(records, storedAt) is { } alertWindow)
             {
                 var id = Guid.NewGuid();
                 db.AuditLogs.Add(
@@ -87,23 +96,35 @@ public sealed class SensitiveAuditPolicy(
                                 outcome = DownloadAlert,
                                 threshold = Threshold,
                                 windowMinutes = 10,
+                                windowStart = alertWindow.Start,
+                                windowEnd = alertWindow.End,
+                                recordCount = alertWindow.RecordCount,
                             }
                         ),
                         now
                     )
                 );
-                notifications = configuration
-                    .GetSection("SensitiveAudit:Investigators")
+                var recipients = configuration
+                    .GetSection("SensitiveAudit:AlertRecipients")
                     .GetChildren()
                     .Select(value => Guid.TryParse(value.Value, out var user) ? user : Guid.Empty)
                     .Where(user => user != Guid.Empty && user != actor)
                     .Distinct()
-                    .Select(user =>
+                    .ToArray();
+                var accountName = recipients.Length > 0 && accountNames is not null
+                    ? await accountNames.GetAsync(actor, ct)
+                    : null;
+                notifications = recipients.Select(user =>
                         UserNotification.Create(
                             user,
                             Guid.NewGuid(),
                             DownloadAlert,
-                            JsonSerializer.Serialize(new { alertId = id }),
+                            JsonSerializer.Serialize(new
+                            {
+                                accountName,
+                                occurredAt = alertWindow.End,
+                                recordCount = alertWindow.RecordCount,
+                            }),
                             now
                         )
                     )
@@ -128,6 +149,8 @@ public sealed class SensitiveAuditPolicy(
         var batch = db
             .AuditLogs.Where(row =>
                 row.Action == Access && row.CreatedAt < cutoff && !holds.Contains(row.EntityId)
+                // Workflow must coordinate case-log deletion with the authoritative hold before it is enabled.
+                && !(row.Service == "workflow" && row.EntityType == "REVIEW_CASE")
             )
             .OrderBy(row => row.CreatedAt)
             .ThenBy(row => row.Id)
@@ -211,7 +234,10 @@ public sealed class SensitiveAuditPolicy(
             );
     }
 
-    private static bool ReachedThreshold(IReadOnlyList<Delivery> records, DateTimeOffset at)
+    private static (DateTimeOffset Start, DateTimeOffset End, int RecordCount)? FindAlertWindow(
+        IReadOnlyList<Delivery> records,
+        DateTimeOffset at
+    )
     {
         var counts = new Dictionary<(string, Guid), int>();
         var left = 0;
@@ -230,10 +256,10 @@ public sealed class SensitiveAuditPolicy(
             }
             if (record.At >= at && records[left].At <= at && counts.Count >= Threshold)
             {
-                return true;
+                return (records[left].At, record.At, counts.Count);
             }
         }
-        return false;
+        return null;
     }
 
     private sealed record Delivery(string EntityType, Guid EntityId, DateTimeOffset At);

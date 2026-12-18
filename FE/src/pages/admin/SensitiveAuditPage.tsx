@@ -12,11 +12,19 @@ type AccessRow = {
   entityId: string
   service: string
   createdAt: string
-  detail: { stage?: string; disclosure?: string; fileId?: string; outcome?: string } | null
+  detail: { stage?: string; disclosure?: string; fileId?: string; outcome?: string; previewRevision?: string | null } | null
 }
 
 type Search = { entityId?: string; actorUserId?: string; alertId?: string; page: number }
 type Page = { items: AccessRow[]; page: number; pageSize: number; total: number }
+
+function disclosureFor(row: AccessRow) {
+  const detail = row.detail
+  if (!detail || row.service !== 'workflow' || detail.disclosure) return detail?.disclosure
+  if (detail.outcome === 'OPEN_REDACTED_SUMMARY') return 'SUMMARY'
+  if (detail.previewRevision || detail.outcome?.includes('IMAGE_PREVIEW')) return 'REDACTED'
+  if (detail.fileId && detail.previewRevision === null) return 'ORIGINAL'
+}
 
 export default function SensitiveAuditPage() {
   const [params] = useSearchParams()
@@ -38,7 +46,7 @@ function AuditSearch({ alertId }: { alertId: string | null }) {
     },
   })
   const title = t('sensitiveAudit.title')
-  const page = search.data
+  const page = search.isSuccess ? search.data : undefined
   const accessLabel = (code: string) => {
     const key = `sensitiveAudit.values.${code}`
     const translated: unknown = i18n.getResource(i18n.resolvedLanguage ?? 'en', 'admin', key)
@@ -98,21 +106,24 @@ function AuditSearch({ alertId }: { alertId: string | null }) {
               </tr>
             </thead>
             <tbody>
-              {page.items.map((row) => (
-                <tr key={row.id}>
-                  <td className="border-b p-2">{new Date(row.createdAt).toLocaleString(i18n.language)}</td>
-                  <td className="border-b p-2">{row.actorUserId ?? '—'}</td>
-                  <td className="border-b p-2">{row.entityId}</td>
-                  <td className="border-b p-2">
-                    {row.detail?.stage ?? row.service}
-                    {row.detail?.disclosure && <> · {accessLabel(row.detail.disclosure)}</>}
-                    {row.detail?.fileId && <div>{row.detail.fileId}</div>}
-                  </td>
-                  <td className="border-b p-2">
-                    {row.detail?.outcome ? accessLabel(row.detail.outcome) : '—'}
-                  </td>
-                </tr>
-              ))}
+              {page.items.map((row) => {
+                const disclosure = disclosureFor(row)
+                return (
+                  <tr key={row.id}>
+                    <td className="border-b p-2">{new Date(row.createdAt).toLocaleString(i18n.language)}</td>
+                    <td className="border-b p-2">{row.actorUserId ?? '—'}</td>
+                    <td className="border-b p-2">{row.entityId}</td>
+                    <td className="border-b p-2">
+                      {row.detail?.stage ?? row.service}
+                      {disclosure && <> · {accessLabel(disclosure)}</>}
+                      {row.detail?.fileId && <div>{row.detail.fileId}</div>}
+                    </td>
+                    <td className="border-b p-2">
+                      {row.detail?.outcome ? accessLabel(row.detail.outcome) : '—'}
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
           <div className="mt-3 flex gap-3">

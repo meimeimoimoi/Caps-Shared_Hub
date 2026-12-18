@@ -6,6 +6,8 @@ using Caps.Workflow.Domain.Review;
 using Caps.Workflow.Domain.Workspace;
 using Caps.Workflow.Infrastructure.Messaging;
 using Caps.Workflow.Infrastructure.Persistence;
+using Caps.Workflow.Infrastructure.Security;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -39,8 +41,8 @@ public sealed class SensitiveAuditDatabaseTests
                 new Dictionary<string, string?>
                 {
                     ["SensitiveAudit:DownloadAlertsEnabled"] = "true",
-                    ["SensitiveAudit:Investigators:0"] = investigator.ToString(),
-                    ["SensitiveAudit:Investigators:1"] = actor.ToString(),
+                    ["SensitiveAudit:AlertRecipients:0"] = investigator.ToString(),
+                    ["SensitiveAudit:AlertRecipients:1"] = actor.ToString(),
                     ["SensitiveAudit:HeldRecordIds:0"] = held.ToString(),
                 }
             )
@@ -124,7 +126,8 @@ public sealed class SensitiveAuditDatabaseTests
         await using var workflow = new WorkflowDbContext(
             new DbContextOptionsBuilder<WorkflowDbContext>()
                 .UseNpgsql(connection.ConnectionString)
-                .Options
+                .Options,
+            new WorkflowContentProtection(new EphemeralDataProtectionProvider())
         );
         await workflow.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
         var source = await CreateDisputeAsync(workflow);
@@ -184,6 +187,10 @@ public sealed class SensitiveAuditDatabaseTests
             }
         );
         await workflow.SaveChangesAsync();
+        // Both disputes are closed. The explicitly held case must still be excluded from cleanup.
+        await workflow.ReviewDisputes
+            .Where(dispute => dispute.Id == source.Id || dispute.Id == heldDispute.Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(dispute => dispute.Status, ReviewDispute.Resolved));
         Assert.Equal(
             1,
             await DisputeAccessRetentionWorker.PurgeAsync(

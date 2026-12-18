@@ -18,6 +18,38 @@ builder.Services.AddNotificationEmail(builder.Configuration);
 builder.Services.AddNotificationInbox(builder.Configuration);
 builder.Services.AddNotificationRealtime();
 builder.Services.AddScoped<SensitiveAuditPolicy>();
+builder.Services.AddHttpClient<AuditAccountNameClient>((_, client) =>
+    {
+        if (Uri.TryCreate(builder.Configuration["SensitiveAudit:AuthUrl"], UriKind.Absolute, out var address)
+            && address.Scheme is "http" or "https")
+        {
+            client.BaseAddress = address;
+        }
+        client.Timeout = TimeSpan.FromSeconds(2);
+    })
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+builder.Services.AddHttpClient<DisputeAuditArchive>(client => client.Timeout = TimeSpan.FromSeconds(10))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+builder.Services.AddHttpClient<DisputeAuditScope>((_, client) =>
+    {
+        if (Uri.TryCreate(builder.Configuration["SensitiveAudit:WorkflowUrl"], UriKind.Absolute, out var address)
+            && address.Scheme is "http" or "https")
+        {
+            client.BaseAddress = address;
+        }
+        client.Timeout = TimeSpan.FromSeconds(5);
+    })
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddHttpClient<DisputeAuditHoldClient>((_, client) =>
+    {
+        if (Uri.TryCreate(builder.Configuration["SensitiveAudit:WorkflowUrl"], UriKind.Absolute, out var address)
+            && address.Scheme is "http" or "https")
+        {
+            client.BaseAddress = address;
+        }
+        client.Timeout = TimeSpan.FromSeconds(5);
+    })
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
 builder.Services.AddHostedService<SensitiveAuditRetentionWorker>();
 builder.Services.AddCapsMessaging(
     builder.Configuration,
@@ -51,7 +83,7 @@ builder.Services.AddCapsMessaging(
         x.AddConsumer<ExpertApplicationSupplementedConsumer>();
         x.AddConsumer<FinalApprovalAlertConsumer>();
         x.AddConsumer<SuspensionAlertConsumer>();
-        x.AddConsumer<AuditRecordedConsumer>();
+        x.AddConsumer<AuditRecordedConsumer, AuditRecordedConsumerDefinition>();
         x.AddConsumer<StaffPasskeyRecoveryNoticeConsumer, StaffPasskeyRecoveryNoticeDefinition>();
     }
 );

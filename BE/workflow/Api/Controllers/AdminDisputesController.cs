@@ -19,6 +19,22 @@ public sealed class AdminDisputesController(ICurrentUser currentUser, DisputeFil
 {
     private Guid UserId => currentUser.RequireUserId();
 
+    /// <summary>Returns the caller's open dispute case IDs for sensitive audit checks.</summary>
+    /// <remarks>The scope is evaluated from current assignments on every request.</remarks>
+    /// <response code="200">The IDs of open disputes currently assigned to the caller.</response>
+    /// <response code="403">The caller lacks a required permission.</response>
+    [HttpGet("disputes/audit-scope")]
+    [RequirePermission(Permission.SensitiveAuditRead), RequireSessionCheck]
+    public async Task<IActionResult> AuditScope(
+        [FromServices] IQueryHandler<GetDisputeAuditScopeQuery, Guid[]> handler,
+        CancellationToken ct
+    )
+    {
+        var caseIds = await handler.HandleAsync(new(UserId), ct);
+        Response.Headers.CacheControl = "private, no-store";
+        return Ok(ApiResponse<Guid[]>.Ok(caseIds));
+    }
+
     /// <summary>Returns the open disputes, earliest decision deadline first, or the closed ones.</summary>
     /// <remarks>
     /// closed=true lists the resolved and withdrawn disputes instead, most recently closed first (at most 200),
