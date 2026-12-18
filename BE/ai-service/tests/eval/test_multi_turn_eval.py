@@ -191,8 +191,8 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
                 {"period_start": "2025-01-01", "period_end": "2025-12-31"},
             )
 
-    def test_scenario_2_mid_conversation_tax_year_change_overrides_to_2026(self):
-        """Scenario 2: Turn 1 uses 2025; Turn 2 explicitly changes to 2026 via question or user_tax_period."""
+    def test_scenario_2_mid_conversation_tax_year_change_checks_the_selected_period(self):
+        """An updated selection applies immediately, while a conflicting year needs clarification."""
         history_2025 = [
             {
                 "role": "user",
@@ -213,7 +213,7 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
             (
                 "change_via_question",
                 {
-                    "question": "Còn quy định này trong năm 2026 thì sao?",
+                    "question": "Thuế suất thuế TNDN phổ thông năm 2026 là bao nhiêu?",
                     "user_tax_period": "2025",
                     "history": history_2025,
                 },
@@ -257,6 +257,12 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
                 mock_gen_llm.invoke.return_value = gen_reply
 
                 body, sse_result = self._post_both(payload)
+
+                if label == "change_via_question":
+                    mock_retrieve.assert_not_called()
+                    for result in (body, sse_result):
+                        self.assertEqual(result["answer_status"], AnswerStatus.NEED_CLARIFICATION.value)
+                    continue
 
                 for call in mock_retrieve.call_args_list:
                     self.assertEqual(call[0][1], "2026-01-01")
@@ -328,9 +334,8 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
                         ["PROVIDE_TAX_PERIOD", "CONFIGURE_TAX_PROFILE"],
                     )
 
-    def test_scenario_4_business_context_reduces_need_clarification(self):
-        """Scenario 4: business_context resolves omitted period (Case A) and revenue_tier facts (Case B)."""
-        # Case A: default_period_start/end resolves period when omitted in question.
+    def test_scenario_4_business_context_does_not_supply_missing_chat_details(self):
+        """Chat asks for missing details instead of using a stored business profile."""
         expense_hit = _hit(1, "Chi phí tiếp khách có hóa đơn hợp pháp được trừ khi tính thuế TNDN.")
         scope_missing_period = SimpleNamespace(
             content='{"is_cit":true,"period_start":null,"period_end":null,"needs_clarification":true,"clarification_msg":"Vui lòng chọn kỳ tính thuế?"}'
@@ -363,12 +368,11 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
                 }
             )
         for result in (body_a, sse_a):
-            self.assertEqual(result["answer_status"], AnswerStatus.ANSWERED.value)
-            self.assertEqual(result["period_start"], "2026-01-01")
-            self.assertEqual(result["period_end"], "2026-12-31")
-            self.assertEqual([a["type"] for a in result["suggested_actions"]], ["TRANSFER_TO_DRAFT"])
+            self.assertEqual(result["answer_status"], AnswerStatus.NEED_CLARIFICATION.value)
+            self.assertIsNone(result["period_start"])
+            self.assertIsNone(result["period_end"])
 
-        # Case B: revenue_tier/business_sector turns NEED_CLARIFICATION into ANSWERED.
+        # A selected tax period still cannot supply missing revenue information.
         rate_chunks = [
             _hit(1, _K1_GENERAL, clause="Khoản 1", score=0.4),
             _hit(2, _K2_UNDER_3B, clause="Khoản 2", score=0.9),
@@ -411,14 +415,9 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
                 }
             )
 
-        for result in (without_ctx, sse_without_ctx):
+        for result in (without_ctx, sse_without_ctx, with_ctx, sse_with_ctx):
             self.assertEqual(result["answer_status"], AnswerStatus.NEED_CLARIFICATION.value)
             self.assertEqual([a["type"] for a in result["suggested_actions"]], ["CONFIGURE_TAX_PROFILE"])
-
-        for result in (with_ctx, sse_with_ctx):
-            self.assertEqual(result["answer_status"], AnswerStatus.ANSWERED.value)
-            self.assertIn("75 triệu", result["answer"])
-            self.assertEqual([a["type"] for a in result["suggested_actions"]], ["TRANSFER_TO_DRAFT"])
 
     def test_scenario_5_deterministic_suggested_actions_across_all_outcomes_and_streams(self):
         """Scenario 5: Verify suggested_actions for ANSWERED, NEED_CLARIFICATION, OUT_OF_SCOPE, and REJECTED."""

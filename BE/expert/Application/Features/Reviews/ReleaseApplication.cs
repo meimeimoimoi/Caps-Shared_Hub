@@ -1,7 +1,6 @@
 using Caps.Common.Application;
 using Caps.Expert.Application.Abstractions;
 using Caps.Expert.Application.Common;
-using Caps.Expert.Application.DTOs.Responses;
 using Caps.Expert.Domain;
 
 namespace Caps.Expert.Application.Features.Reviews;
@@ -14,17 +13,13 @@ public sealed class ReleaseApplicationHandler(
     IApplicantLock locks,
     IExpertApplicationRepository applications,
     IReviewClaimEventRepository claimEvents,
-    IReviewDescriber describer,
     IExpertPolicyProvider policies,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     IRealtimeNotifier realtime
-) : ICommandHandler<ReleaseApplicationCommand, ReviewApplicationResponse>
+) : ICommandHandler<ReleaseApplicationCommand>
 {
-    public async Task<ReviewApplicationResponse> HandleAsync(
-        ReleaseApplicationCommand command,
-        CancellationToken ct
-    )
+    public async Task HandleAsync(ReleaseApplicationCommand command, CancellationToken ct)
     {
         await using var tx = await unitOfWork.BeginTransactionAsync(ct);
         var applicantUserId =
@@ -44,6 +39,5 @@ public sealed class ReleaseApplicationHandler(
             [Permission.ExpertReview, Permission.ExpertApprove],
             ct
         );
-        return await describer.DescribeAsync(application, ct);
     }
 }

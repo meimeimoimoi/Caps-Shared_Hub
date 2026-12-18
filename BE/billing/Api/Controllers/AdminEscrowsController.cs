@@ -52,7 +52,7 @@ public sealed class AdminEscrowsController : ControllerBase
     /// <response code="404">ESCROW_NOT_FOUND.</response>
     /// <response code="409">ESCROW_NOT_HELD: already released or refunded.</response>
     /// <response code="503">SESSION_CHECK_UNAVAILABLE: the session could not be checked.</response>
-    [HttpPost("{reviewCaseId:guid}/release")]
+    [HttpPost("{reviewCaseId:guid}/release"), RequireStaffAction]
     public async Task<IActionResult> Release(
         Guid reviewCaseId,
         ReleaseEscrowRequest r,
@@ -72,7 +72,7 @@ public sealed class AdminEscrowsController : ControllerBase
     /// <response code="404">ESCROW_NOT_FOUND.</response>
     /// <response code="409">ESCROW_NOT_HELD: already released or refunded.</response>
     /// <response code="503">SESSION_CHECK_UNAVAILABLE: the session could not be checked.</response>
-    [HttpPost("{reviewCaseId:guid}/refund")]
+    [HttpPost("{reviewCaseId:guid}/refund"), RequireStaffAction]
     public async Task<IActionResult> Refund(
         Guid reviewCaseId,
         [FromServices] ICommandHandler<RefundEscrowCommand, SettlementResponse> handler,

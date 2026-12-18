@@ -2,9 +2,11 @@ using Caps.Common.Application;
 using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.DTOs.Responses;
+using Caps.Workflow.Application.Features.Attachments;
 using Caps.Workflow.Application.Features.Disputes;
 using Caps.Workflow.Domain;
 using Caps.Workflow.Domain.Review;
+using Caps.Workflow.Domain.Workspace;
 
 namespace Caps.Workflow.UnitTests;
 
@@ -95,11 +97,10 @@ public sealed class AdminDisputeHandlerTests
         await run.Resolve(50);
         // Long past the decision window: a closed dispute is never flagged overdue
         var list = (bool closed) =>
-            new ListOpenDisputesHandler(
-                run.Disputes,
-                new CaseDetailsTests.FakeSources(null),
-                new Clock(T0.AddDays(30))
-            ).HandleAsync(new(closed), default);
+            new ListOpenDisputesHandler(run.Disputes, new Clock(T0.AddDays(30))).HandleAsync(
+                new(closed),
+                default
+            );
 
         Assert.Empty(await list(false));
         var item = Assert.Single(await list(true));
@@ -116,20 +117,174 @@ public sealed class AdminDisputeHandlerTests
 
         var queue = await new ListOpenDisputesHandler(
             run.Disputes,
-            new CaseDetailsTests.FakeSources(null),
             new Clock(T0.AddHours(1 + hours))
         ).HandleAsync(new(), default);
 
         var item = Assert.Single(queue);
         Assert.Equal(run.Case.Id.ToString(), item.ReviewCaseId);
-        // Who the parties are, for the admin only
-        Assert.Equal(
-            ("client@caps.test", ExpertProfile.ToString()),
-            (item.RequesterEmail, item.ExpertProfileId)
-        );
-        Assert.Equal(1_000_000, item.Fee);
+        Assert.Null(item.RequesterEmail);
+        Assert.Empty(item.ExpertProfileId);
+        Assert.Empty(item.Dispute.Description);
+        Assert.Equal(0, item.Fee);
         Assert.Equal(overdue, item.Overdue);
         Assert.Equal("OBLIGATION_NOT_MET", item.Dispute.Reason);
+    }
+
+    [Fact]
+    public void An_original_requires_a_second_staff_member_and_expires_at_the_boundary()
+    {
+        var run = new Run();
+        var second = Guid.NewGuid();
+        var file = new DisputeFileAccess(run.Dispute.Id, run.Case.SourceVersionId);
+        var other = new DisputeFileAccess(run.Dispute.Id, Guid.NewGuid());
+        var request = file.Request(Admin, run.Dispute.FileAccessRevision!.Value, "CHECK_AMOUNT");
+
+        Assert.False(file.CanOpen(Admin, run.Dispute, T0));
+        Assert.Throws<AppException>(() => file.Approve(Admin, request, run.Dispute, T0));
+        Assert.Throws<AppException>(() => file.Approve(second, Guid.NewGuid(), run.Dispute, T0));
+        file.Approve(second, request, run.Dispute, T0);
+
+        Assert.True(file.CanOpen(Admin, run.Dispute, T0.AddMinutes(15).AddTicks(-1)));
+        Assert.False(file.CanOpen(Admin, run.Dispute, T0.AddMinutes(15)));
+        Assert.False(file.CanOpen(second, run.Dispute, T0));
+        Assert.False(other.CanOpen(Admin, run.Dispute, T0));
+        Assert.Throws<AppException>(() => run.Dispute.ChangeAssignment(second, false));
+
+        run.Dispute.ChangeAssignment(Admin, true);
+        run.Dispute.ChangeAssignment(second, false);
+        Assert.False(file.CanOpen(Admin, run.Dispute, T0));
+        run.Dispute.ChangeAssignment(second, true);
+        run.Dispute.ChangeAssignment(Admin, false);
+        Assert.False(file.CanOpen(Admin, run.Dispute, T0));
+    }
+
+    [Fact]
+    public void A_redacted_summary_cannot_carry_an_identity_number_or_arbitrary_text()
+    {
+        var run = new Run();
+        var file = new DisputeFileAccess(run.Dispute.Id, run.Case.SourceVersionId);
+
+        Assert.Throws<AppException>(() => file.SetPreview("name or source URL", null, null));
+        Assert.Throws<AppException>(() => file.SetPreview("IDENTITY", 123_456_789_123, 1));
+        Assert.Throws<AppException>(() => file.SetPreview("PAYROLL", 25_000, 0));
+        file.SetPreview("PAYROLL", 25_000, 2);
+        Assert.Equal(
+            ("PAYROLL", 25_000L, 2),
+            (file.PreviewKind, file.PreviewAmount, file.PreviewPage)
+        );
+    }
+
+    [Fact]
+    public async Task An_original_is_read_only_after_approval_and_stops_after_reassignment()
+    {
+        var run = new Run();
+        var second = Guid.NewGuid();
+        var version = new DocumentVersion { Id = run.Case.SourceVersionId, Content = "{}" };
+        var access = new FakeDisputeFiles();
+        var original = new OriginalSpy();
+        var sut = new DisputeFiles(
+            new FakeCases(run.Case),
+            run.Disputes,
+            new CaseDetailsTests.FakeSources(version),
+            access,
+            original,
+            original,
+            run.UnitOfWork,
+            new Clock(T0.AddHours(5))
+        );
+        var ct = CancellationToken.None;
+        var caseId = run.Case.Id;
+
+        await sut.SavePreviewAsync(caseId, version.Id, Client, new("TAX", 25000, 2), ct);
+        await Assert.ThrowsAsync<AppException>(() => sut.OpenAsync(caseId, null, Admin, ct));
+        Assert.Equal(0, original.Count);
+        var request = await sut.RequestAsync(caseId, version.Id, Admin, "CHECK_AMOUNT", ct);
+        var forApprover = Assert.Single((await sut.ListAsync(caseId, second, ct)).Files);
+        Assert.True(forApprover.CanApprove);
+        Assert.Null(forApprover.Preview);
+        await Assert.ThrowsAsync<AppException>(() =>
+            sut.DecideAsync(caseId, version.Id, Admin, request, false, ct)
+        );
+        await sut.DecideAsync(caseId, version.Id, second, request, false, ct);
+        original.Fail = true;
+        await Assert.ThrowsAsync<IOException>(() => sut.OpenAsync(caseId, null, Admin, ct));
+        Assert.Equal("ORIGINAL_READ_FAILED", access.Events[^1].Action);
+        original.Fail = false;
+        await using var bytes = (await sut.OpenAsync(caseId, null, Admin, ct)).Content;
+        Assert.Equal(2, original.Count);
+        await sut.ChangeAssignmentAsync(caseId, Admin, true, ct);
+        await sut.ChangeAssignmentAsync(caseId, second, false, ct);
+        await Assert.ThrowsAsync<AppException>(() => sut.OpenAsync(caseId, null, Admin, ct));
+        Assert.Equal(2, original.Count);
+        Assert.Equal(
+            new[]
+            {
+                "SAVE_PREVIEW",
+                "DENY_ORIGINAL",
+                "REQUEST_ORIGINAL",
+                "APPROVE_ORIGINAL",
+                "ALLOW_ORIGINAL",
+                "ORIGINAL_READ_FAILED",
+                "ALLOW_ORIGINAL",
+                "ORIGINAL_PREPARED",
+                "RELEASE",
+                "CLAIM",
+                "DENY_ORIGINAL",
+            },
+            access.Events.Select(entry => entry.Action)
+        );
+    }
+
+    private sealed class FakeDisputeFiles : IDisputeFileRepository
+    {
+        private readonly List<DisputeFileAccess> items = [];
+        public List<DisputeFileEvent> Events { get; } = [];
+
+        public Task<DisputeFileAccess?> FindAsync(
+            Guid disputeId,
+            Guid fileId,
+            CancellationToken ct
+        ) =>
+            Task.FromResult(
+                items.SingleOrDefault(x => x.DisputeId == disputeId && x.FileId == fileId)
+            );
+
+        public Task<DisputeFileAccess[]> ListAsync(Guid disputeId, CancellationToken ct) =>
+            Task.FromResult(items.Where(x => x.DisputeId == disputeId).ToArray());
+
+        public void Add(DisputeFileAccess access) => items.Add(access);
+
+        public void Record(DisputeFileEvent entry) => Events.Add(entry);
+
+        public void RecordAccess(
+            Guid caseId,
+            DisputeFileEvent entry,
+            string? previewRevision = null,
+            Guid? accessId = null
+        ) => Record(entry);
+    }
+
+    private sealed class OriginalSpy
+        : IQueryHandler<OpenSourceFileQuery, AttachmentFile>,
+            IQueryHandler<OpenAttachmentQuery, AttachmentFile>
+    {
+        public int Count { get; private set; }
+        public bool Fail { get; set; }
+
+        public Task<AttachmentFile> HandleAsync(OpenSourceFileQuery query, CancellationToken ct)
+        {
+            Count++;
+            if (Fail)
+            {
+                throw new IOException("Synthetic read failure");
+            }
+            return Task.FromResult(
+                new AttachmentFile(new MemoryStream([1, 2, 3]), "application/pdf", "fake.pdf")
+            );
+        }
+
+        public Task<AttachmentFile> HandleAsync(OpenAttachmentQuery query, CancellationToken ct) =>
+            throw new NotSupportedException();
     }
 
     // Delivered at T0, disputed at T0 + 1h
@@ -170,6 +325,7 @@ public sealed class AdminDisputeHandlerTests
             );
             // The admin decides at T0 + 5h, inside the statement window: the expert has explained by then
             Case.AddExpertStatement(Dispute, ExpertProfile, "All parts delivered", T0.AddHours(2));
+            Dispute.ChangeAssignment(Admin, false);
             Disputes = new FakeDisputes(Case, Dispute);
             Escrows = new FakeEscrows(UnitOfWork, billingDown);
         }

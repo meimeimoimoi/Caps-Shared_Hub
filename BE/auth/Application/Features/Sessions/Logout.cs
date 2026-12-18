@@ -10,13 +10,16 @@ public sealed record LogoutCommand(
     Guid UserId,
     string? RefreshToken,
     string? TokenId,
-    DateTimeOffset? TokenExpiresAt
+    DateTimeOffset? TokenExpiresAt,
+    bool RevokeStaffSessions = false
 );
 
-/// <summary>Signs this device out: revokes its refresh token and its access token in every service.</summary>
+/// <summary>Signs this device out; a previously rotated refresh token triggers account-wide revocation.</summary>
 public sealed class LogoutHandler(
     IUserRepository users,
     IRefreshTokenRepository refreshTokens,
+    ISessionIssuer sessions,
+    ISessionRevocationOutbox outbox,
     ISessionRevocationStore revocations,
     IUnitOfWork unitOfWork,
     TimeProvider clock
@@ -24,28 +27,42 @@ public sealed class LogoutHandler(
 {
     public async Task HandleAsync(LogoutCommand command, CancellationToken ct)
     {
-        if (!string.IsNullOrEmpty(command.RefreshToken))
-            await RevokeRefreshTokenAsync(command.UserId, command.RefreshToken, ct);
-        // Only this device: its access token stops working now instead of when it expires
-        if (!string.IsNullOrEmpty(command.TokenId) && command.TokenExpiresAt is { } expiresAt)
-            await revocations.RevokeTokenAsync(command.TokenId, expiresAt, ct);
-    }
-
-    private async Task RevokeRefreshTokenAsync(
-        Guid userId,
-        string refreshToken,
-        CancellationToken ct
-    )
-    {
         await using var tx = await unitOfWork.BeginTransactionAsync(ct);
-        await users.GetLockedAsync(userId, ct);
-        var current = await refreshTokens.FindForUserAsync(
-            OpaqueTokens.Hash(refreshToken),
-            userId,
-            ct
-        );
-        current?.Revoke(clock.GetUtcNow());
+        var user = await users.GetLockedAsync(command.UserId, ct);
+        var now = clock.GetUtcNow();
+        var current = string.IsNullOrEmpty(command.RefreshToken)
+            ? null
+            : await refreshTokens.FindForUserAsync(
+                OpaqueTokens.Hash(command.RefreshToken),
+                command.UserId,
+                ct
+            );
+        var revokeAll =
+            command.RevokeStaffSessions
+            || (
+                current?.IsExpired(now) == false
+                && await refreshTokens.HasSuccessorAsync(current.Id, ct)
+            );
+        if (revokeAll)
+        {
+            // A copied token may already have a live successor on another client.
+            await sessions.RevokeAllAsync(user, ct);
+        }
+        else
+        {
+            current?.Revoke(now);
+        }
+        var revokeAccess =
+            !string.IsNullOrEmpty(command.TokenId)
+            && command.TokenExpiresAt is { } expiry
+            && expiry > now;
+        if (revokeAccess)
+            outbox.RevokeToken(command.UserId, command.TokenId!, command.TokenExpiresAt!.Value);
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        if (revokeAll)
+            await revocations.RevokeAllAsync(user.Id, user.TokenVersion, ct);
+        if (revokeAccess)
+            await revocations.RevokeTokenAsync(command.TokenId!, command.TokenExpiresAt!.Value, ct);
     }
 }

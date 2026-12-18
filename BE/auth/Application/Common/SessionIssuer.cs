@@ -11,24 +11,47 @@ public sealed class SessionIssuer(
     IUserProfileReader profiles,
     IAccessTokenIssuer accessTokens,
     IRefreshTokenRepository refreshTokens,
+    ISessionRevocationOutbox revocationOutbox,
     AuthOptions options,
     TimeProvider clock
 ) : ISessionIssuer
 {
-    public async Task<SessionResult> IssueAsync(
+    public Task<SessionResult> IssueAsync(
         User user,
         CancellationToken ct,
         Guid? rotatedFrom = null,
         bool isNew = false
+    ) => IssueForSessionAsync(user, Guid.NewGuid(), rotatedFrom, isNew, ct);
+
+    public Task<SessionResult> RotateAsync(
+        User user,
+        Guid predecessor,
+        Guid sessionId,
+        CancellationToken ct
+    ) => IssueForSessionAsync(user, sessionId, predecessor, false, ct);
+
+    private async Task<SessionResult> IssueForSessionAsync(
+        User user,
+        Guid sessionId,
+        Guid? rotatedFrom,
+        bool isNew,
+        CancellationToken ct
     )
     {
         var now = clock.GetUtcNow();
         var me = await profiles.DescribeAsync(user, ct, isNew);
-        var access = accessTokens.Issue(user, me.Roles, me.Permissions);
+        var access = accessTokens.Issue(user, me.Roles, me.Permissions, sessionId);
         var raw = OpaqueTokens.NewSecret();
         var expiry = now.AddDays(options.RefreshDays);
         refreshTokens.Add(
-            AuthRefreshToken.Issue(user.Id, OpaqueTokens.Hash(raw), now, expiry, rotatedFrom)
+            AuthRefreshToken.Issue(
+                user.Id,
+                OpaqueTokens.Hash(raw),
+                now,
+                expiry,
+                rotatedFrom,
+                sessionId
+            )
         );
         return new(new(access.Value, access.ExpiresInSeconds, me, isNew), raw, expiry);
     }
@@ -36,6 +59,11 @@ public sealed class SessionIssuer(
     public async Task RevokeAllAsync(User user, CancellationToken ct)
     {
         user.RevokeAllSessions();
+        revocationOutbox.RevokeAll(
+            user.Id,
+            user.TokenVersion,
+            clock.GetUtcNow().AddMinutes(options.AccessMinutes + 2)
+        );
         await refreshTokens.RevokeAllActiveAsync(user.Id, clock.GetUtcNow(), ct);
     }
 }

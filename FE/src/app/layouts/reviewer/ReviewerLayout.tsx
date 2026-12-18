@@ -15,12 +15,13 @@ import { useDialogMotion } from '@/components/ui/motion'
 import { queuePath } from '@/features/reviewer/queueContext'
 import { useReviewerCounts } from '@/features/reviewer/useReviewerQueue'
 import { useAccount } from '@/features/auth'
+import { StaffPasskeyPanel } from '@/features/auth/components/StaffPasskeyPanel'
 import { useNotifications } from '@/features/notifications'
 
 function ReviewerShell() {
   const { t } = useTranslation(['reviewer', 'common'])
   const openCounts = useReviewerCounts()
-  const bell = useNotifications()
+  const bell = useNotifications({ staffAccountPath: '/reviewer/account' })
   const location = useLocation()
   const account = useAccount('reviewer')
   const [collapsed, setCollapsed] = useState(false)
@@ -160,6 +161,7 @@ function ReviewerShell() {
           // Skip-link target only: clicking empty space focuses it, which must not draw a focus ring
           className="mx-auto min-w-0 w-full max-w-[1440px] px-4 py-8 outline-none sm:px-6 lg:px-8"
         >
+          {import.meta.env.VITE_STAFF_VERIFICATION === 'true' && <StaffPasskeyPanel systemAdmin={false} />}
           <Outlet />
         </main>
       </div>

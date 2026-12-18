@@ -21,8 +21,34 @@ public sealed class PaymentTransaction
     public string Status { get; private set; } = PaymentStatus.Pending;
     public DateTimeOffset? PaidAt { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
+    public string? CheckoutUrl { get; private set; }
+    public DateTimeOffset? CheckoutExpiresAt { get; private set; }
 
     public bool IsSucceeded => Status == PaymentStatus.Succeeded;
+
+    public void SetCheckout(string url, DateTimeOffset expiresAt)
+    {
+        if (
+            !Uri.TryCreate(url, UriKind.Absolute, out var checkout)
+            || checkout.Scheme != Uri.UriSchemeHttps
+        )
+        {
+            throw BillingErrors.PaymentUnavailable();
+        }
+        CheckoutUrl = checkout.AbsoluteUri;
+        CheckoutExpiresAt = expiresAt;
+    }
+
+    public DateTimeOffset EffectiveExpiry() =>
+        CheckoutExpiresAt ?? (CreatedAt + PaymentRules.LinkLifetime);
+
+    public string DisplayStatus(DateTimeOffset now) =>
+        Status == PaymentStatus.Pending && EffectiveExpiry() <= now
+            ? PaymentStatus.Expired
+            : Status;
+
+    public string? ActiveCheckout(DateTimeOffset now) =>
+        DisplayStatus(now) == PaymentStatus.Pending ? CheckoutUrl : null;
 
     public static PaymentTransaction StartTopup(
         Guid userId,
@@ -99,6 +125,8 @@ public static class PaymentStatus
     public const string Pending = "PENDING";
     public const string Succeeded = "SUCCEEDED";
     public const string Failed = "FAILED";
+    public const string Expired = "EXPIRED";
+    public const string Cancelled = "CANCELLED";
 }
 
 /// <summary>Payment providers.</summary>

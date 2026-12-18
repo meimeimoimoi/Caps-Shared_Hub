@@ -5,6 +5,7 @@ using Caps.Common.Application;
 using Caps.Common.Domain;
 using Caps.Common.Security;
 using Caps.Notification.Data;
+using Caps.Notification.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,9 +13,15 @@ namespace Caps.Notification.Features.AuditLogs;
 
 /// <summary>The audit trail of staff actions across services, for the System Admin.</summary>
 [ApiController, Route("api/v1/admin/audit-logs")]
-[RequirePermission(Permission.UserManage)]
-public sealed class AuditLogsController(NotificationDbContext db) : ControllerBase
+public sealed class AuditLogsController(
+    NotificationDbContext db,
+    ICurrentUser currentUser,
+    IConfiguration configuration,
+    TimeProvider clock
+) : ControllerBase
 {
+    private const string AuditConsulted = "SENSITIVE_AUDIT_CONSULTED";
+
     /// <summary>Lists audit entries, newest first.</summary>
     /// <remarks>
     /// Every filter is optional and they combine. entityType and entityId find the history of one record (for
@@ -27,6 +34,7 @@ public sealed class AuditLogsController(NotificationDbContext db) : ControllerBa
     /// <response code="401">Missing, invalid or revoked access token.</response>
     /// <response code="403">Missing the UserManage permission.</response>
     [HttpGet]
+    [RequirePermission(Permission.UserManage)]
     public async Task<IActionResult> List(
         CancellationToken ct,
         [FromQuery, MaxLength(64)] string? entityType = null,
@@ -40,6 +48,175 @@ public sealed class AuditLogsController(NotificationDbContext db) : ControllerBa
         [FromQuery, Range(1, 100)] int pageSize = 20
     )
     {
+        var query = db
+            .AuditLogs.AsNoTracking()
+            .Where(x =>
+                x.Action != SensitiveAuditPolicy.Access
+                && x.Action != SensitiveAuditPolicy.DownloadAlert
+                && x.Action != AuditConsulted
+            );
+        return await ListAsync(
+            query,
+            entityType,
+            entityId,
+            actorUserId,
+            action,
+            service,
+            from,
+            to,
+            page,
+            pageSize,
+            ct
+        );
+    }
+
+    /// <summary>Lists access events for cases within the caller's current dispute audit scope.</summary>
+    /// <remarks>Record, actor and alert filters further narrow the authorized case scope.</remarks>
+    /// <response code="403">The caller has no applicable audit scope or the case is outside that scope.</response>
+    /// <response code="503">Workflow could not confirm the current scope.</response>
+    [HttpGet("sensitive")]
+    [RequirePermission(Permission.SensitiveAuditRead), RequireSessionCheck]
+    [RequireStaffAction(RequireEnabledPolicy = true)]
+    public async Task<IActionResult> Sensitive(
+        [FromServices] DisputeAuditScope disputeScope,
+        [FromQuery] Guid? entityId = null,
+        [FromQuery] Guid? actorUserId = null,
+        [FromQuery] Guid? alertId = null,
+        [FromQuery] DateTimeOffset? from = null,
+        [FromQuery] DateTimeOffset? to = null,
+        [FromQuery, Range(1, 1000000)] int page = 1,
+        CancellationToken ct = default
+    )
+    {
+        var investigator = currentUser.RequireUserId();
+        var assigned = configuration.GetSection("SensitiveAudit:Investigators").GetChildren();
+        if (!assigned.Any(value => Guid.TryParse(value.Value, out var id) && id == investigator))
+        {
+            return Forbid();
+        }
+        if (entityId is null && actorUserId is null && alertId is null)
+        {
+            return BadRequest();
+        }
+
+        Response.Headers.CacheControl = "private, no-store";
+        var caseIds = await disputeScope.GetAsync(
+            investigator,
+            Request.Headers.Authorization.ToString(),
+            ct
+        );
+        if (caseIds is null)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+        if (
+            caseIds.Length == 0
+            || (entityId is Guid requestedCase && !caseIds.Contains(requestedCase))
+        )
+        {
+            return Forbid();
+        }
+
+        var query = db
+            .AuditLogs.AsNoTracking()
+            .Where(x =>
+                x.Action == SensitiveAuditPolicy.Access
+                && x.Service == "workflow"
+                && x.EntityType == "REVIEW_CASE"
+                && caseIds.Contains(x.EntityId)
+            );
+        if (alertId is Guid alert)
+        {
+            var record = await db
+                .AuditLogs.AsNoTracking()
+                .SingleOrDefaultAsync(
+                    x => x.Id == alert && x.Action == SensitiveAuditPolicy.DownloadAlert,
+                    ct
+                );
+            query = RestrictToAlert(query, record);
+        }
+        var result = await ListAsync(
+            query,
+            null,
+            entityId,
+            actorUserId,
+            null,
+            null,
+            from,
+            to,
+            page,
+            20,
+            ct
+        );
+        db.AuditLogs.Add(
+            AuditLog.Record(
+                UuidV7.NewGuid(),
+                "notification",
+                "SENSITIVE_AUDIT",
+                alertId ?? entityId ?? actorUserId!.Value,
+                AuditConsulted,
+                investigator,
+                JsonSerializer.Serialize(
+                    new
+                    {
+                        entityId,
+                        actorUserId,
+                        alertId,
+                        from,
+                        to,
+                        page,
+                    }
+                ),
+                clock.GetUtcNow()
+            )
+        );
+        await db.SaveChangesAsync(ct);
+        return result;
+    }
+
+    private static IQueryable<AuditLog> RestrictToAlert(IQueryable<AuditLog> query, AuditLog? alert)
+    {
+        if (alert is not { ActorUserId: Guid actor, Detail: { } detail })
+        {
+            return query.Where(_ => false);
+        }
+
+        // Older alerts do not identify their delivery window. Do not guess one from the alert creation time.
+        using var document = JsonDocument.Parse(detail);
+        var data = document.RootElement;
+        if (
+            data.ValueKind != JsonValueKind.Object
+            || !data.TryGetProperty("windowStart", out var start)
+            || !data.TryGetProperty("windowEnd", out var end)
+            || start.ValueKind != JsonValueKind.String
+            || end.ValueKind != JsonValueKind.String
+            || !start.TryGetDateTimeOffset(out var from)
+            || !end.TryGetDateTimeOffset(out var to)
+            || from > to
+        )
+        {
+            return query.Where(_ => false);
+        }
+
+        return query.Where(row =>
+            row.ActorUserId == actor && row.CreatedAt >= from && row.CreatedAt <= to
+        );
+    }
+
+    private async Task<IActionResult> ListAsync(
+        IQueryable<AuditLog> query,
+        string? entityType,
+        Guid? entityId,
+        Guid? actorUserId,
+        string? action,
+        string? service,
+        DateTimeOffset? from,
+        DateTimeOffset? to,
+        int page,
+        int pageSize,
+        CancellationToken ct
+    )
+    {
         if (from >= to)
         {
             throw new AppException(
@@ -49,7 +226,6 @@ public sealed class AuditLogsController(NotificationDbContext db) : ControllerBa
             );
         }
 
-        var query = db.AuditLogs.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(entityType))
         {
             var type = entityType.Trim().ToUpperInvariant();

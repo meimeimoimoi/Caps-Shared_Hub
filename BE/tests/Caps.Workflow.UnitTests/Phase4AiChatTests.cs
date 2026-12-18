@@ -385,7 +385,7 @@ public sealed class Phase4AiChatTests
         Assert.Equal(2, events.Count);
         Assert.Equal("error", events[0].EventType);
         Assert.Equal(422, events[0].ErrorStatus);
-        Assert.Equal("Unsupported attachment format.", events[0].ErrorMessage);
+        Assert.Equal("Chat attachment could not be read.", events[0].ErrorMessage);
         Assert.Equal("TRANSFER_TO_DRAFT", Assert.Single(events[1].Result!.SuggestedActions!).Type);
     }
 
@@ -397,6 +397,12 @@ public sealed class Phase4AiChatTests
         HttpStatusCode statusCode
     )
     {
+        var expectedMessage = statusCode switch
+        {
+            HttpStatusCode.BadRequest => "Invalid chat attachment.",
+            HttpStatusCode.RequestEntityTooLarge => "Chat attachments exceed the size limit.",
+            _ => "Chat attachment could not be read.",
+        };
         var errorPayload = """{"detail":"Tệp đính kèm không hợp lệ."}""";
         var handler = new CapturingHttpMessageHandler(statusCode, errorPayload);
         using var httpClient = new HttpClient(handler)
@@ -408,14 +414,14 @@ public sealed class Phase4AiChatTests
 
         var queryEx = await Assert.ThrowsAsync<AppException>(() => client.QueryAsync(req, default));
         Assert.Equal("WORKFLOW_INVALID_CHAT_ATTACHMENT", queryEx.Code);
-        Assert.Equal("Tệp đính kèm không hợp lệ.", queryEx.Message);
+        Assert.Equal(expectedMessage, queryEx.Message);
 
         var streamEx = await Assert.ThrowsAsync<AppException>(async () =>
         {
             await foreach (var _ in client.QueryStreamAsync(req, default)) { }
         });
         Assert.Equal("WORKFLOW_INVALID_CHAT_ATTACHMENT", streamEx.Code);
-        Assert.Equal("Tệp đính kèm không hợp lệ.", streamEx.Message);
+        Assert.Equal(expectedMessage, streamEx.Message);
 
         // Mid-stream SSE error event with status 400/413/422 must also throw InvalidChatAttachment and release credit.
         var store = new Store
@@ -784,6 +790,9 @@ public sealed class Phase4AiChatTests
             TaxProfiles[profile.UserId] = profile;
             return Task.CompletedTask;
         }
+
+        Task IUserTaxProfileRepository.UpdateAsync(UserTaxProfile profile, CancellationToken ct) =>
+            ((IUserTaxProfileRepository)this).AddAsync(profile, ct);
 
         public Task<ITransaction> BeginTransactionAsync(CancellationToken ct) =>
             Task.FromResult<ITransaction>(this);

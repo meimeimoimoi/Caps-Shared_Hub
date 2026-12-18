@@ -14,9 +14,10 @@ import requests
 from app.api.dependencies import is_debug_trace_requested
 from app.core.concurrency import run_with_total_timeout
 from app.core.debug_trace import record_chunks, record_refusal, record_rewritten_question, request_trace, stage
-from app.modules.rag.query.attachment_processor import ProcessedAttachments
+from app.modules.rag.query.chat_privacy import attachment_prompt, filter_text, relevant_history
+from app.schemas.ai_results import ScopeAnalysis
 from app.schemas.answers import INSUFFICIENT_KNOWLEDGE_ANSWER, OUT_OF_SCOPE_ANSWER, TAX_PERIOD_CLARIFICATION_ANSWER
-from app.schemas.chat_dto import ChatQueryRequest, ChatQueryResponse
+from app.schemas.chat_dto import ChatQueryRequest, ChatQueryResponse, ChatQuestion, ChatScopeResponse
 from app.schemas.statuses import AnswerStatus, ScopeResult
 
 router = APIRouter()
@@ -29,28 +30,51 @@ def _routes():
     return routes
 
 
-def _prepare_chat_attachments(
-    req: ChatQueryRequest,
-    deadline: float,
-) -> ProcessedAttachments:
-    """Validate and extract chat attachments synchronously under the shared request deadline."""
+def _scope_outcome(analysis: ScopeAnalysis) -> ChatQueryResponse | None:
+    if not analysis.is_cit:
+        record_refusal("out_of_scope")
+        return ChatQueryResponse(
+            scope_result=ScopeResult.OUT_OF_SCOPE,
+            answer_status=AnswerStatus.REJECTED,
+            period_start=None,
+            period_end=None,
+            answer=analysis.out_of_scope_msg or OUT_OF_SCOPE_ANSWER,
+            citations=[],
+            suggested_actions=_routes().suggest_actions(
+                scope_result=ScopeResult.OUT_OF_SCOPE, answer_status=AnswerStatus.REJECTED,
+            ),
+        )
+    intent_question = filter_text(getattr(analysis, "intent_question", None) or "")
+    if intent_question or analysis.needs_clarification or not analysis.period_start or not analysis.period_end:
+        record_refusal("need_clarification")
+        return ChatQueryResponse(
+            scope_result=ScopeResult.IN_SCOPE,
+            answer_status=AnswerStatus.NEED_CLARIFICATION,
+            period_start=analysis.period_start.isoformat() if intent_question and analysis.period_start else None,
+            period_end=analysis.period_end.isoformat() if intent_question and analysis.period_end else None,
+            answer=intent_question or analysis.clarification_msg or TAX_PERIOD_CLARIFICATION_ANSWER,
+            citations=[],
+            suggested_actions=_routes().suggest_actions(
+                scope_result=ScopeResult.IN_SCOPE, answer_status=AnswerStatus.NEED_CLARIFICATION,
+            ),
+        )
+    return None
+
+
+@router.post("/chat/scope", response_model=ChatScopeResponse)
+def chat_scope(req: ChatQuestion):
+    """Decide whether a question needs clarification before the document reader receives a file."""
     r = _routes()
-    try:
-        return r.process_chat_attachments(req.attachments, deadline=deadline)
-    except HTTPException:
-        raise
-    except (httpx.TimeoutException, requests.exceptions.Timeout, TimeoutError) as e:
-        logger.warning("Timed out processing chat attachments")
-        raise HTTPException(
-            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
-            detail="AI chat service timed out.",
-        ) from e
-    except Exception as e:
-        logger.exception("Unhandled error in _prepare_chat_attachments")
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="AI chat service is temporarily unavailable.",
-        ) from e
+    timeout = float(r.settings.REQUEST_TIMEOUT_SECONDS)
+    deadline = time.monotonic() + timeout
+
+    def evaluate():
+        analysis = r.ScopeRouter.analyze(
+            filter_text(req.question), req.user_tax_period, default_tax_period=None, deadline=deadline,
+        )
+        return ChatScopeResponse(answer=_scope_outcome(analysis))
+
+    return _run_chat(evaluate, deadline)
 
 
 def _format_sse_event(event_name: str, payload: dict) -> str:
@@ -69,12 +93,7 @@ def chat_query(
     deadline = time.monotonic() + float(r.settings.REQUEST_TIMEOUT_SECONDS)
     with request_trace("chat/query", enabled=debug_requested, run_id=x_run_id) as trace:
         with stage("total"):
-            processed_attachments = _prepare_chat_attachments(req, deadline)
-            response = _chat_query(
-                req,
-                deadline=deadline,
-                processed_attachments=processed_attachments,
-            )
+            response = _chat_query(req, deadline=deadline)
         return r._with_debug(response, trace)
 
 
@@ -87,7 +106,6 @@ def chat_query_stream(
     """Stream real-time pipeline stages and the guardrail-validated final answer over SSE."""
     r = _routes()
     deadline = time.monotonic() + float(r.settings.REQUEST_TIMEOUT_SECONDS)
-    processed_attachments = _prepare_chat_attachments(req, deadline)
     event_queue: queue.Queue[tuple[str, dict] | None] = queue.Queue()
 
     def _on_stage(stage_name: str) -> None:
@@ -101,7 +119,6 @@ def chat_query_stream(
                         req,
                         on_stage=_on_stage,
                         deadline=deadline,
-                        processed_attachments=processed_attachments,
                     )
                 payload = response.model_dump(mode="json")
                 if trace is not None:
@@ -149,13 +166,10 @@ def _chat_query(
     on_stage: Callable[[str], None] | None = None,
     *,
     deadline: float | None = None,
-    processed_attachments: ProcessedAttachments | None = None,
 ) -> ChatQueryResponse:
     r = _routes()
     if deadline is None:
         deadline = time.monotonic() + float(r.settings.REQUEST_TIMEOUT_SECONDS)
-    if processed_attachments is None:
-        processed_attachments = _prepare_chat_attachments(req, deadline)
 
     def _emit_stage(stage_name: str) -> None:
         if on_stage is not None:
@@ -164,66 +178,48 @@ def _chat_query(
     def _execute() -> ChatQueryResponse:
         _emit_stage("query_rewrite")
         with stage("query_rewrite"):
-            rewrite_res = r.QueryRewriter.rewrite(
-                req.question, req.history, req.user_tax_period, deadline=deadline
-            )
-        effective_question = rewrite_res.effective_question
-        effective_tax_period = rewrite_res.effective_tax_period
-        record_rewritten_question(effective_question if rewrite_res.was_rewritten else None)
-        if time.monotonic() >= deadline:
-            raise TimeoutError("Chat request deadline exceeded after query rewrite.")
-
-        business_context = req.business_context
-        default_tax_period = (
-            f"{business_context.default_period_start}..{business_context.default_period_end}"
-            if business_context
-            and business_context.default_period_start
-            and business_context.default_period_end
-            else None
-        )
+            effective_question = filter_text(req.question)
+        business_context = None
 
         _emit_stage("scope_routing")
         with stage("scope_routing"):
             analysis = r.ScopeRouter.analyze(
                 effective_question,
-                effective_tax_period,
-                default_tax_period=default_tax_period,
+                req.user_tax_period,
+                default_tax_period=None,
                 deadline=deadline,
             )
-        if not analysis.is_cit:
-            record_refusal("out_of_scope")
-            return ChatQueryResponse(
-                scope_result=ScopeResult.OUT_OF_SCOPE,
-                answer_status=AnswerStatus.REJECTED,
-                period_start=None,
-                period_end=None,
-                answer=analysis.out_of_scope_msg or OUT_OF_SCOPE_ANSWER,
-                citations=[],
-                suggested_actions=r.suggest_actions(
-                    scope_result=ScopeResult.OUT_OF_SCOPE,
-                    answer_status=AnswerStatus.REJECTED,
-                    business_context=business_context,
-                ),
-            )
-        if analysis.needs_clarification or not analysis.period_start or not analysis.period_end:
-            record_refusal("need_clarification_tax_period")
+        outcome = _scope_outcome(analysis)
+        if outcome is not None:
+            return outcome
+        if time.monotonic() >= deadline:
+            raise TimeoutError("Chat request deadline exceeded after scope routing.")
+
+        history = relevant_history(effective_question, req.history)
+        canonical_query = getattr(analysis, "canonical_query", None)
+        if history:
+            with stage("query_rewrite"):
+                rewrite_res = r.QueryRewriter.rewrite(
+                    effective_question, history, req.user_tax_period, deadline=deadline
+                )
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Chat request deadline exceeded after query rewriting.")
+            effective_question = filter_text(rewrite_res.effective_question)
+            record_rewritten_question(effective_question if rewrite_res.was_rewritten else None)
+            if rewrite_res.was_rewritten:
+                canonical_query = None
+
+        excerpt = filter_text(req.attachment_excerpt or "")
+        if req.has_attachments and not excerpt:
             return ChatQueryResponse(
                 scope_result=ScopeResult.IN_SCOPE,
                 answer_status=AnswerStatus.NEED_CLARIFICATION,
-                period_start=None,
-                period_end=None,
-                answer=analysis.clarification_msg or TAX_PERIOD_CLARIFICATION_ANSWER,
+                period_start=analysis.period_start.isoformat(),
+                period_end=analysis.period_end.isoformat(),
+                answer="Bạn muốn hỏi về khoản, mục hoặc trang nào? Vui lòng chỉ rõ hoặc gửi đoạn cần xem.",
                 citations=[],
-                suggested_actions=r.suggest_actions(
-                    scope_result=ScopeResult.IN_SCOPE,
-                    answer_status=AnswerStatus.NEED_CLARIFICATION,
-                    period_start=None,
-                    period_end=None,
-                    business_context=business_context,
-                ),
+                suggested_actions=[],
             )
-        if time.monotonic() >= deadline:
-            raise TimeoutError("Chat request deadline exceeded after scope routing.")
 
         p_start, p_end = analysis.period_start.isoformat(), analysis.period_end.isoformat()
         _emit_stage("retrieval")
@@ -232,7 +228,7 @@ def _chat_query(
                 effective_question,
                 p_start,
                 p_end,
-                canonical_query=getattr(analysis, "canonical_query", None),
+                canonical_query=canonical_query,
                 revenue_tier=business_context.revenue_tier if business_context else None,
             )
         record_chunks(retrieved)
@@ -265,8 +261,8 @@ def _chat_query(
                 deadline=deadline,
                 business_context=business_context,
                 used_default_period=getattr(analysis, "used_default_period", False),
-                attachment_context_block=processed_attachments.prompt_block,
-                attachment_text=processed_attachments.extracted_text,
+                attachment_context_block=attachment_prompt(excerpt) if excerpt else None,
+                attachment_text=excerpt or None,
             )
         return ChatQueryResponse(
             scope_result=ScopeResult.IN_SCOPE,
@@ -286,11 +282,15 @@ def _chat_query(
             ),
         )
 
+    return _run_chat(_execute, deadline)
+
+
+def _run_chat(operation, deadline: float):
     try:
         remaining_timeout = deadline - time.monotonic()
         if remaining_timeout <= 0:
             raise TimeoutError("Chat request deadline exceeded.")
-        return run_with_total_timeout(_execute, remaining_timeout)
+        return run_with_total_timeout(operation, remaining_timeout)
     except HTTPException:
         raise
     except (httpx.TimeoutException, requests.exceptions.Timeout, TimeoutError) as e:

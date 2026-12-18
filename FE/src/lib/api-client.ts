@@ -2,6 +2,8 @@ import axios, { type AxiosRequestConfig, type InternalAxiosRequestConfig } from 
 import { SESSION_EXPIRED_EVENT, SESSION_REFRESHED_EVENT } from './session-events'
 import { clearPrivateQueries } from './query-client'
 import { getAccessToken, isSignedIn, setAccessToken } from './access-token'
+import { staffFingerprint, staffPasskey } from './staff-passkeys'
+import { i18n } from './i18n'
 
 export class ApiError extends Error {
   readonly status?: number
@@ -43,9 +45,11 @@ export const apiClient = axios.create({
 })
 
 // A 401 from /api/v1/auth is a business error (wrong password, bad email token, expired cookie…),
-// not an expired access token, so it is not refreshed. resend-verification is the exception (bearer).
+// not an expired access token. Bearer-authenticated auth endpoints are exceptions.
 const canRefresh = (url: string) =>
-  !url.includes('/api/v1/auth/') || url.endsWith('/api/v1/auth/resend-verification')
+  !url.includes('/api/v1/auth/') ||
+  url.endsWith('/api/v1/auth/resend-verification') ||
+  url.endsWith('/api/v1/auth/logout')
 
 apiClient.interceptors.request.use(async (config) => {
   if (!config.headers || config.headers.Authorization) return config
@@ -62,6 +66,15 @@ apiClient.interceptors.request.use(async (config) => {
 type RefreshedSession = { accessToken: string; user: unknown }
 
 let refreshing: Promise<string> | null = null
+let staffSignIn: Promise<unknown> | null = null
+
+export function enrollStaffPasskey(bootstrap?: string, addDevice = false) {
+  return staffPasskey(apiClient.post.bind(apiClient), { enroll: true, bootstrap, addDevice })
+}
+
+export function verifyStaffPasskey() {
+  return staffPasskey(apiClient.post.bind(apiClient))
+}
 
 /** Single-flight: nhiều request cùng gặp 401 chỉ dùng chung một lần refresh,
  * vì BE xoay vòng refresh token và coi việc dùng lại token cũ là bị đánh cắp. */
@@ -106,7 +119,11 @@ apiClient.interceptors.response.use(
   async (error) => {
     if (axios.isCancel(error)) return Promise.reject(error)
     const status = error.response?.status
-    const config = error.config as (InternalAxiosRequestConfig & { _retried?: boolean }) | undefined
+    const config = error.config as (InternalAxiosRequestConfig & {
+      _retried?: boolean
+      _staffSignIn?: boolean
+      _staffAction?: boolean
+    }) | undefined
     const url = config?.url ?? ''
     const hadSession = isSignedIn()
     if (status === 401 && config && hadSession && !config._retried && canRefresh(url)) {
@@ -123,7 +140,43 @@ apiClient.interceptors.response.use(
       expireSession()
     }
     // Rate limiter / JWT middleware có thể trả body rỗng, nên luôn giữ status để phân loại lỗi.
-    const data = error.response?.data
+    let data = error.response?.data
+    if (status === 403 && data instanceof Blob) {
+      data = await data.text().then((value) => JSON.parse(value)).catch(() => null)
+    }
+    if (status === 403 && config && !url.includes('/staff-verification/begin')
+      && !url.includes('/staff-verification/finish')) {
+      try {
+        if (data?.code === 'STAFF_VERIFICATION_REQUIRED' && !config._staffSignIn) {
+          config._staffSignIn = true
+          staffSignIn ??= Promise.resolve().then(() => {
+            if (!window.confirm(i18n.t('staffVerification.signInPrompt', { ns: 'admin' }))) {
+              throw new Error('Staff verification cancelled')
+            }
+            return verifyStaffPasskey()
+          }).finally(() => { staffSignIn = null })
+          await staffSignIn
+          return apiClient(config)
+        }
+        if (data?.code === 'STAFF_ACTION_VERIFICATION_REQUIRED' && !config._staffAction) {
+          config._staffAction = true
+          const resolved = new URL(apiClient.getUri(config), window.location.origin)
+          const target = resolved.pathname + resolved.search
+          const method = (config.method ?? 'GET').toUpperCase()
+          if (!window.confirm(i18n.t('staffVerification.actionPrompt', {
+            ns: 'admin', action: `${method} ${resolved.pathname}`,
+          }))) throw new Error('Staff verification cancelled')
+          if (config.data != null && typeof config.data !== 'string') throw new Error('Unsupported request body')
+          const fingerprint = await staffFingerprint(method, target, config.data ?? '')
+          const proof = await staffPasskey(apiClient.post.bind(apiClient), { fingerprint })
+          if (!proof) throw new Error('No action proof')
+          config.headers.set('X-Caps-Staff-Proof', proof)
+          return apiClient(config)
+        }
+      } catch {
+        // The protected operation did not start; leave the authorization error visible.
+      }
+    }
     const backendMessage =
       (typeof data === 'object' && data && (data.message || data.detail)) || error.message
     return Promise.reject(new ApiError(backendMessage, status, data?.code))

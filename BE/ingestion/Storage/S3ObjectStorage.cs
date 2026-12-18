@@ -1,6 +1,8 @@
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
+using Caps.Common.Persistence;
+using Caps.Common.Security;
 using Microsoft.Extensions.Options;
 
 namespace Caps.Ingestion.Storage;
@@ -10,6 +12,7 @@ public sealed class StorageOptions
 {
     /// <summary>S3 endpoint (SeaweedFS in dev). Leave empty to use real AWS S3 by Region.</summary>
     public string? ServiceUrl { get; set; }
+    public int? LocalFileScanPort { get; set; }
     public string Region { get; set; } = "us-east-1";
     public string AccessKey { get; set; } = "";
     public string SecretKey { get; set; } = "";
@@ -24,15 +27,23 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
 {
     private readonly AmazonS3Client client;
     private readonly StorageOptions o;
+    private readonly StoredFileScan? fileScan;
+    private readonly ManagedFileScan managedScan;
     private readonly SemaphoreSlim bucketLock = new(1, 1);
     private bool bucketReady;
 
     private readonly ILogger<S3ObjectStorage> logger;
 
-    public S3ObjectStorage(IOptions<StorageOptions> options, ILogger<S3ObjectStorage> logger)
+    public S3ObjectStorage(
+        IOptions<StorageOptions> options,
+        ILogger<S3ObjectStorage> logger,
+        ManagedFileScan managedScan
+    )
     {
         this.logger = logger;
+        this.managedScan = managedScan;
         o = options.Value;
+        fileScan = o.LocalFileScanPort is { } port ? new StoredFileScan(port) : null;
         var config = new AmazonS3Config
         {
             // Self-hosted S3 supports neither virtual-host buckets nor the new default checksums of SDK v4.
@@ -73,22 +84,60 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
 
     public async Task PutAsync(string key, byte[] content, string contentType, CancellationToken ct)
     {
-        await EnsureBucket(ct);
-        await client.PutObjectAsync(
-            new PutObjectRequest
+        string? verdict = null;
+        if (managedScan.Enabled || fileScan is not null)
+        {
+            StoredFileScan.CheckSize(content.Length);
+            content = content.ToArray();
+            if (managedScan.Enabled)
             {
-                BucketName = o.Bucket,
-                Key = key,
-                InputStream = new MemoryStream(content, writable: false),
-                ContentType = contentType,
-            },
-            ct
-        );
+                await managedScan.ScanUploadAsync(key, content, ct);
+            }
+            else
+            {
+                verdict = await fileScan!.ScanAsync(content, ct);
+            }
+        }
+        await EnsureBucket(ct);
+        await using var input = new MemoryStream(content, writable: false);
+        var request = new PutObjectRequest
+        {
+            BucketName = o.Bucket,
+            Key = key,
+            InputStream = input,
+            ContentType = contentType,
+        };
+        if (verdict is not null)
+        {
+            request.Metadata[StoredFileScan.MetadataKey] = verdict;
+        }
+        await client.PutObjectAsync(request, ct);
     }
 
     public async Task<Stream> OpenAsync(string key, CancellationToken ct)
     {
         await EnsureBucket(ct);
+        var response = await client.GetObjectAsync(o.Bucket, key, ct);
+        if (!managedScan.Enabled && fileScan is null)
+        {
+            return response.ResponseStream;
+        }
+        using (response)
+        {
+            if (managedScan.Enabled)
+            {
+                return await managedScan.OpenAsync(key, response.ResponseStream, ct);
+            }
+            return await fileScan!.VerifyAsync(
+                response.ResponseStream,
+                response.Metadata[StoredFileScan.MetadataKey],
+                ct
+            );
+        }
+    }
+
+    internal async Task<Stream> OpenForBackfillAsync(string key, CancellationToken ct)
+    {
         var response = await client.GetObjectAsync(o.Bucket, key, ct);
         return response.ResponseStream;
     }
@@ -109,6 +158,7 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
 
     public void Dispose()
     {
+        fileScan?.Dispose();
         client.Dispose();
         bucketLock.Dispose();
     }

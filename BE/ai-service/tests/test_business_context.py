@@ -406,7 +406,7 @@ class BusinessContextEndpointTests(unittest.TestCase):
         settings.INTERNAL_API_KEY = self._orig_key
         self._qdrant_patch.stop()
 
-    def test_chat_query_and_stream_apply_default_period_and_revenue_tier(self):
+    def test_chat_query_and_stream_ignore_stored_period_and_revenue_tier(self):
         scope_reply = SimpleNamespace(
             content='{"is_cit":true,"period_start":null,"period_end":null,"needs_clarification":true,"clarification_msg":null}'
         )
@@ -447,17 +447,17 @@ class BusinessContextEndpointTests(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             body = resp.json()
             self.assertEqual(body["scope_result"], "IN_SCOPE")
-            self.assertEqual(body["answer_status"], "ANSWERED")
-            self.assertEqual(body["period_start"], "2026-01-01")
-            self.assertEqual(body["period_end"], "2026-12-31")
-            self.assertIn("Giả định áp dụng từ hồ sơ doanh nghiệp:", body["answer"])
-            self.assertEqual(mock_retrieve.call_args.kwargs["revenue_tier"], "UNDER_3B")
+            self.assertEqual(body["answer_status"], "NEED_CLARIFICATION")
+            self.assertIsNone(body["period_start"])
+            self.assertIsNone(body["period_end"])
 
             stream_resp = self.client.post("/api/v1/chat/query/stream", json=payload)
             self.assertEqual(stream_resp.status_code, 200)
             self.assertIn("event: result", stream_resp.text)
-            self.assertIn("2026-01-01", stream_resp.text)
-            self.assertIn("Giả định áp dụng từ hồ sơ doanh nghiệp:", stream_resp.text)
+            self.assertIn("NEED_CLARIFICATION", stream_resp.text)
+            self.assertNotIn("2026-01-01", stream_resp.text)
+            mock_retrieve.assert_not_called()
+            mock_gen_llm.invoke.assert_not_called()
 
 
 if __name__ == "__main__":

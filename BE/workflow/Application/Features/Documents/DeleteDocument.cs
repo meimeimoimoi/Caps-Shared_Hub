@@ -20,7 +20,8 @@ public static class DeleteDocument
         IDocumentVersionRepository versions,
         IDocumentDeletion deletion,
         IObjectStorage storage,
-        IUnitOfWork unitOfWork
+        IUnitOfWork unitOfWork,
+        IEnumerable<IBusinessErasure>? erasureRequests = null
     ) : ICommandHandler<DeleteDocumentCommand>
     {
         public async Task HandleAsync(DeleteDocumentCommand command, CancellationToken ct)
@@ -28,13 +29,21 @@ public static class DeleteDocument
             var document =
                 await documents.GetByIdAsync(command.DocumentId, ct)
                 ?? throw WorkflowErrors.DocumentNotFound(command.DocumentId);
+            if (erasureRequests?.Any() == true)
+            {
+                if (document.OwnerUserId != command.UserId)
+                    throw WorkflowErrors.DocumentAccessDenied();
+                throw WorkflowErrors.DocumentErasureRequired();
+            }
+
             var hasReviewCase = await deletion.HasReviewCaseAsync(document.Id, ct);
             document.EnsureDeletableBy(command.UserId, hasReviewCase);
-
             var fileKeys = (await versions.GetByDocumentIdAsync(document.Id, ct))
                 .Select(v => v.FileUrl)
                 .OfType<string>()
                 .ToList();
+            if (fileKeys.Any(key => key.StartsWith("d03/", StringComparison.Ordinal)))
+                throw WorkflowErrors.DocumentInUse();
 
             deletion.Remove(document);
             await unitOfWork.SaveChangesAsync(ct);

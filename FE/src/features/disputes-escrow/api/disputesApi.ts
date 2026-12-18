@@ -59,6 +59,7 @@ interface AdminDisputeDto {
   result: string | null
   reviewSummary: string | null
   overdue: boolean
+  assignedToMe?: boolean
   /** The uploaded document's name; null for a draft written in the app */
   sourceFileName?: string | null
   dispute: {
@@ -105,6 +106,7 @@ function toDispute(x: AdminDisputeDto, expert: string): Dispute {
     id: x.reviewCaseId,
     code: caseCode(x.reviewCaseId),
     kind: 'DELIVERY_ISSUE',
+    assignedToMe: x.assignedToMe,
     client: x.requesterEmail ?? undefined,
     clientUserId: x.requesterUserId,
     expert: expert || undefined,

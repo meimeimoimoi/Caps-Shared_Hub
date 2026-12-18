@@ -32,7 +32,8 @@ public sealed record ReviewQueueRowResponse(
     DateTimeOffset? FinalApprovalDueAt = null,
     bool FinalApprovalOverdue = false,
     int OpenScreeningPoints = 0,
-    string? ScreeningStatus = null
+    string? ScreeningStatus = null,
+    bool IsHeld = false
 );
 
 /// <summary>One page of the review queue, oldest submission first, with the number of matching rows.</summary>

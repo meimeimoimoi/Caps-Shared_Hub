@@ -21,6 +21,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
 
     /// <summary>Returns the caller's cases as client or expert, newest first.</summary>
     /// <response code="200">The cases (may be empty).</response>
+    [RequireSessionCheck]
     [HttpGet]
     public async Task<IActionResult> List(
         [FromServices] IQueryHandler<ListMyReviewCaseQuery, ReviewCaseResponse[]> handler,
@@ -34,6 +35,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// <summary>Returns one case.</summary>
     /// <response code="200">The case.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND (also when the caller is not a party).</response>
+    [RequireSessionCheck]
     [HttpGet("{caseId:guid}")]
     public async Task<IActionResult> Get(
         Guid caseId,
@@ -392,6 +394,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// <remarks>Client always; expert once the case is paid. Versions built in the app have no file.</remarks>
     /// <response code="200">The file bytes.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND or ATTACHMENT_NOT_FOUND.</response>
+    [RequireSessionCheck]
     [HttpGet("{caseId:guid}/source-file")]
     public async Task<IActionResult> SourceFile(
         Guid caseId,

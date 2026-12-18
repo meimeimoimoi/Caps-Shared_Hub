@@ -21,7 +21,10 @@ public static class SessionRevocationCheck
     {
         var store = context.HttpContext.RequestServices.GetService<ISessionRevocationStore>();
         if (store == null)
+        {
+            context.HttpContext.Items[UncheckedItem] = true;
             return;
+        }
         var user = context.Principal!;
         if (
             !Guid.TryParse(user.FindFirstValue(JwtRegisteredClaimNames.Sub), out var userId)
@@ -46,7 +49,8 @@ public static class SessionRevocationCheck
 
 /// <summary>
 /// Marks a sensitive endpoint (money, approvals): when revocation could not be checked (store down) the
-/// request is refused with 503 SESSION_CHECK_UNAVAILABLE instead of trusting the token.
+/// request is refused with 503 SESSION_CHECK_UNAVAILABLE instead of trusting the token. An unconfigured
+/// revocation store is also treated as unavailable.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
 public sealed class RequireSessionCheckAttribute : Attribute, IAuthorizationFilter

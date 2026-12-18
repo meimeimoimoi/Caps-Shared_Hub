@@ -109,57 +109,135 @@ public sealed class Phase4SuggestedActionsAndAttachmentsTests
         Assert.Empty(omittedResponse.SuggestedActions);
     }
 
-    [Fact]
-    public async Task QueryAsync_and_QueryStreamAsync_forward_attachments_as_snake_case_and_omit_when_empty()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Chat_sends_the_original_only_to_the_reader_and_the_excerpt_only_to_ai(
+        bool streaming
+    )
     {
         const string okJson =
             """{"scope_result":"IN_SCOPE","answer_status":"ANSWERED","answer":"OK","citations":[]}""";
-        const string okSse =
-            "event: result\n"
-            + "data: {\"scope_result\":\"IN_SCOPE\",\"answer_status\":\"ANSWERED\",\"answer\":\"OK\",\"citations\":[]}\n\n";
-
-        var attachments = new[]
-        {
-            new RagChatAttachmentDto("invoice.pdf", "application/pdf", "JVBERi0xLjQK"),
-        };
-
-        var jsonHandler = new StubHandler(HttpStatusCode.OK, okJson);
-        var jsonClient = new ChatAiClient(
-            new HttpClient(jsonHandler) { BaseAddress = new Uri("https://ai.test") },
-            NullLogger<ChatAiClient>.Instance
+        var calls = new List<(Uri Url, string? Body)>();
+        var handler = new RouteHandler(
+            calls,
+            path =>
+                path switch
+                {
+                    "/api/v1/chat/scope" => JsonResponse("""{"answer":null}"""),
+                    "/api/v1/chat/documents/capabilities" => JsonResponse(
+                        """{"protocol":"chat-document-reader-v1"}"""
+                    ),
+                    "/api/v1/chat/documents/excerpt" => JsonResponse(
+                        """{"excerpt":"Mã số thuế: 987654321012\nHóa đơn dịch vụ hợp lệ."}"""
+                    ),
+                    "/api/v1/chat/query/stream" => new(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(
+                            $"event: result\ndata: {okJson}\n\n",
+                            Encoding.UTF8,
+                            "text/event-stream"
+                        ),
+                    },
+                    "/api/v1/chat/query" => JsonResponse(okJson),
+                    _ => throw new InvalidOperationException(),
+                }
         );
-        await jsonClient.QueryAsync(
-            new RagQueryRequest("Kiểm tra hóa đơn?", Attachments: attachments)
+        var client = CreateChatClient(handler);
+        var request = new RagQueryRequest(
+            "Kiểm tra hóa đơn dịch vụ? fake@example.test",
+            History: [new("user", "Hóa đơn dịch vụ của lượt trước.")],
+            Attachments: [new("private-invoice.pdf", "application/pdf", "JVBERi0xLjQK")]
         );
 
-        using (var doc = JsonDocument.Parse(jsonHandler.LastBody!))
-        {
-            Assert.True(doc.RootElement.TryGetProperty("attachments", out var el));
-            Assert.Equal(1, el.GetArrayLength());
-            Assert.Equal("invoice.pdf", el[0].GetProperty("file_name").GetString());
-            Assert.Equal("application/pdf", el[0].GetProperty("content_type").GetString());
-            Assert.Equal("JVBERi0xLjQK", el[0].GetProperty("content_base64").GetString());
-        }
-
-        var streamHandler = new StubHandler(
-            HttpStatusCode.OK,
-            okSse,
-            contentType: "text/event-stream"
+        Assert.Equal("OK", (await RunChat(client, request, streaming)).Answer);
+        Assert.Equal(
+            [
+                "/api/v1/chat/scope",
+                "/api/v1/chat/documents/capabilities",
+                "/api/v1/chat/documents/excerpt",
+                streaming ? "/api/v1/chat/query/stream" : "/api/v1/chat/query",
+            ],
+            calls.Select(call => call.Url.AbsolutePath)
         );
-        var streamClient = new ChatAiClient(
-            new HttpClient(streamHandler) { BaseAddress = new Uri("https://ai.test") },
-            NullLogger<ChatAiClient>.Instance
+        Assert.DoesNotContain("fake@example.test", calls[0].Body!);
+        Assert.DoesNotContain("history", calls[0].Body!);
+        Assert.DoesNotContain("attachment_excerpt", calls[0].Body!);
+        Assert.Equal("reader.test", calls[2].Url.Host);
+        using var readerBody = JsonDocument.Parse(calls[2].Body!);
+        var file = Assert.Single(
+            readerBody.RootElement.GetProperty("attachments").EnumerateArray()
         );
-        await foreach (
-            var _ in streamClient.QueryStreamAsync(
-                new RagQueryRequest("Kiểm tra hóa đơn?", Attachments: [])
-            )
-        ) { }
+        Assert.Equal("JVBERi0xLjQK", file.GetProperty("content_base64").GetString());
+        Assert.False(file.TryGetProperty("file_name", out _));
+        Assert.All(
+            calls.Where(call => call.Url.Host == "ai.test"),
+            call =>
+            {
+                Assert.DoesNotContain("JVBERi0xLjQK", call.Body!);
+                Assert.DoesNotContain("private-invoice.pdf", call.Body!);
+                Assert.DoesNotContain("content_base64", call.Body!);
+            }
+        );
+        using var aiBody = JsonDocument.Parse(calls[3].Body!);
+        Assert.Equal(
+            "Hóa đơn dịch vụ hợp lệ.",
+            aiBody.RootElement.GetProperty("attachment_excerpt").GetString()
+        );
+        Assert.True(aiBody.RootElement.GetProperty("has_attachments").GetBoolean());
+        Assert.False(aiBody.RootElement.TryGetProperty("history", out _));
+    }
 
-        using (var doc = JsonDocument.Parse(streamHandler.LastBody!))
-        {
-            Assert.False(doc.RootElement.TryGetProperty("attachments", out _));
-        }
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Chat_returns_clarification_without_sending_files_or_history(bool streaming)
+    {
+        var calls = new List<(Uri Url, string? Body)>();
+        var handler = new RouteHandler(
+            calls,
+            path =>
+                path == "/api/v1/chat/scope"
+                    ? JsonResponse(
+                        """{"answer":{"scope_result":"IN_SCOPE","answer_status":"NEED_CLARIFICATION","answer":"Bạn muốn hỏi điều gì?"}}"""
+                    )
+                    : throw new InvalidOperationException()
+        );
+
+        var response = await RunChat(
+            CreateChatClient(handler),
+            new("Kiểm tra hồ sơ", Attachments: [new("fake.pdf", null, "AA==")]),
+            streaming
+        );
+
+        Assert.Equal("NEED_CLARIFICATION", response.AnswerStatus);
+        Assert.DoesNotContain("AA==", Assert.Single(calls).Body!);
+    }
+
+    [Fact]
+    public async Task Chat_refuses_to_upload_if_the_reader_cannot_identify_itself()
+    {
+        var calls = new List<(Uri Url, string? Body)>();
+        var handler = new RouteHandler(
+            calls,
+            path =>
+                path switch
+                {
+                    "/api/v1/chat/scope" => JsonResponse("""{"answer":null}"""),
+                    "/api/v1/chat/documents/capabilities" => JsonResponse(
+                        """{"protocol":"unexpected"}"""
+                    ),
+                    _ => throw new InvalidOperationException(),
+                }
+        );
+
+        var failure = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            CreateChatClient(handler)
+                .QueryAsync(new("Kiểm tra hồ sơ", Attachments: [new("fake.pdf", null, "AA==")]))
+        );
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, failure.StatusCode);
+        Assert.Equal(2, calls.Count);
+        Assert.Null(calls[1].Body);
     }
 
     [Fact]
@@ -373,40 +451,59 @@ public sealed class Phase4SuggestedActionsAndAttachmentsTests
 
     private static bool TryValidate(object instance, out List<ValidationResult> errors)
     {
-        errors = [];
-        var valid = Validator.TryValidateObject(
-            instance,
-            new ValidationContext(instance),
-            errors,
-            validateAllProperties: true
-        );
+        return ChatAiClientTests.TryValidate(instance, out errors);
+    }
 
-        var type = instance.GetType();
-        var ctor = type.GetConstructors().FirstOrDefault();
-        if (ctor is not null)
+    private static HttpResponseMessage JsonResponse(string json) =>
+        new(HttpStatusCode.OK)
         {
-            foreach (var param in ctor.GetParameters())
-            {
-                var attrs = param
-                    .GetCustomAttributes(typeof(ValidationAttribute), true)
-                    .OfType<ValidationAttribute>()
-                    .ToArray();
-                if (attrs.Length == 0 || param.Name is null)
-                {
-                    continue;
-                }
+            Content = new StringContent(json, Encoding.UTF8, "application/json"),
+        };
 
-                var prop = type.GetProperty(param.Name);
-                var value = prop?.GetValue(instance);
-                var ctx = new ValidationContext(instance) { MemberName = prop?.Name ?? param.Name };
-                if (!Validator.TryValidateValue(value, ctx, errors, attrs))
-                {
-                    valid = false;
-                }
-            }
+    private static ChatAiClient CreateChatClient(RouteHandler handler)
+    {
+        var reader = new HttpClient(handler) { BaseAddress = new Uri("https://reader.test") };
+        reader.DefaultRequestHeaders.Add("X-Internal-Key", "fixture-reader-key");
+        return new(
+            new HttpClient(handler) { BaseAddress = new Uri("https://ai.test") },
+            NullLogger<ChatAiClient>.Instance,
+            new ChatDocumentReaderClient(reader)
+        );
+    }
+
+    private static async Task<RagQueryResponse> RunChat(
+        ChatAiClient client,
+        RagQueryRequest request,
+        bool streaming
+    )
+    {
+        if (!streaming)
+            return await client.QueryAsync(request);
+        var results = new List<RagQueryResponse>();
+        await foreach (var item in client.QueryStreamAsync(request))
+        {
+            if (item.Result is { } result)
+                results.Add(result);
         }
+        return Assert.Single(results);
+    }
 
-        return valid;
+    private sealed class RouteHandler(
+        List<(Uri Url, string? Body)> calls,
+        Func<string, HttpResponseMessage> respond
+    ) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken ct
+        )
+        {
+            var uri = request.RequestUri!;
+            calls.Add(
+                (uri, request.Content is null ? null : await request.Content.ReadAsStringAsync(ct))
+            );
+            return respond(uri.AbsolutePath);
+        }
     }
 
     private sealed class StubHandler(

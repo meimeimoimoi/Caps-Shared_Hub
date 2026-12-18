@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 export interface ShellNotification {
   id: string
   text: string
-  to: string
+  to?: string
   tone?: 'warning'
   /** Read state from the server; ignored unless the bell gets onMarkRead */
   read?: boolean
@@ -43,20 +43,23 @@ export function NotificationBell({
 }: NotificationBellProps) {
   const id = useId()
   const [read, setRead] = useState(loadRead)
-  const serverBacked = Boolean(onMarkRead)
+  const serverBacked = (n: ShellNotification) =>
+    Boolean(onMarkRead && typeof n.read === 'boolean')
   const isReadItem = (n: ShellNotification) =>
-    serverBacked ? Boolean(n.read) : read.includes(keyOf(n))
+    serverBacked(n) ? Boolean(n.read) : read.includes(keyOf(n))
   const unread = notifications.filter((n) => !isReadItem(n))
 
   const markRead = (items: ShellNotification[], all = false) => {
-    if (onMarkRead) {
+    const serverItems = items.filter(serverBacked).filter((n) => !n.read)
+    if (onMarkRead && serverItems.length > 0) {
       if (all && onMarkAllRead) onMarkAllRead()
-      else onMarkRead(items.filter((n) => !n.read).map((n) => n.id))
-      return
+      else onMarkRead(serverItems.map((n) => n.id))
     }
+    const localItems = items.filter((n) => !serverBacked(n))
+    if (!localItems.length) return
     // Retain only keys for notifications that still exist.
     const current = new Set(notifications.map(keyOf))
-    const next = [...new Set([...read, ...items.map(keyOf)])].filter((k) =>
+    const next = [...new Set([...read, ...localItems.map(keyOf)])].filter((k) =>
       current.has(k)
     )
     setRead(next)
@@ -106,7 +109,7 @@ export function NotificationBell({
               const isRead = isReadItem(n)
               return (
                 <li key={n.id} className="flex items-stretch">
-                  <Link
+                  {n.to ? <Link
                     to={n.to}
                     onClick={() => {
                       markRead([n])
@@ -130,7 +133,15 @@ export function NotificationBell({
                     />
                     {n.text}
                     {!isRead && <span className="sr-only">, chưa đọc</span>}
-                  </Link>
+                  </Link> : (
+                    <div className={cn(
+                      'flex min-w-0 flex-1 px-4 py-3 text-sm [overflow-wrap:anywhere]',
+                      isRead ? 'text-fg-muted' : 'text-fg-strong',
+                    )}>
+                      {n.text}
+                      {!isRead && <span className="sr-only">, chưa đọc</span>}
+                    </div>
+                  )}
                   {/* Mark an item read without navigating to its destination. */}
                   {!isRead && (
                     <button

@@ -5,6 +5,7 @@ import type {
   CreditLedgerEntry,
   CreditOverview,
   CreditWallet,
+  PaymentTransaction,
   Topup,
   TopupStatus,
 } from '../types'
@@ -75,13 +76,20 @@ export async function getCreditOverview(
 ): Promise<CreditOverview> {
   if (isExpertDemo)
     return structuredClone((await fixtures()).mockCreditOverview)
-  // ponytail: newest 50 movements only, and billing has no list of payments yet; add paging and that API when needed
-  const [wallet, ledger] = await Promise.all([
+  const [wallet, ledger, payments] = await Promise.all([
     api.get<Envelope<CreditWallet>>(BASE, { signal }),
     api.get<Envelope<{ items: CreditLedgerEntry[] }>>(`${BASE}/ledger`, {
       params: { pageSize: 50 },
       signal,
     }),
+    api.get<Envelope<Array<Omit<PaymentTransaction, 'purpose'> & { purpose: 'CREDIT_TOPUP' | 'CASE_FEE' }>>>(`${BASE}/payments`, { signal }),
   ])
-  return { wallet: wallet.data, ledger: ledger.data.items, payments: [] }
+  return {
+    wallet: wallet.data,
+    ledger: ledger.data.items,
+    payments: payments.data.map((payment) => ({
+      ...payment,
+      purpose: payment.purpose === 'CASE_FEE' ? 'REVIEW_FEE' : 'CREDIT_TOP_UP',
+    })),
+  }
 }

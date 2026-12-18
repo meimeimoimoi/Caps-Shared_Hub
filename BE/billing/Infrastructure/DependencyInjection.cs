@@ -27,10 +27,12 @@ public static class DependencyInjection
         services.AddScoped<ICreditLedgerRepository, CreditLedgerRepository>();
         services.AddScoped<IBankAccountRepository, BankAccountRepository>();
         services.AddScoped<IPaymentTransactionRepository, PaymentTransactionRepository>();
+        services.AddScoped<IPaymentHistory, PaymentTransactionRepository>();
         services.AddScoped<IPayoutRepository, PayoutRepository>();
         services.AddScoped<IBillingNotificationOutbox, BillingNotificationOutbox>();
         services.AddScoped<IEscrowRepository, EscrowRepository>();
         services.AddScoped<ISettlementRepository, SettlementRepository>();
+        services.AddScoped<ISettlementDateReader, SettlementRepository>();
         services.AddScoped<IBillingStatsReader, BillingStatsReader>();
         services.AddHostedService<PayoutReminderJob>();
         services.AddHostedService<PendingPaymentCheckJob>();

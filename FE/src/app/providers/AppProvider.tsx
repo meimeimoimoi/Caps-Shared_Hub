@@ -5,7 +5,8 @@ import { queryClient } from '@/lib/query-client'
 import { useAuthStore } from '@/features/auth'
 import { NotificationStream } from '@/features/notifications'
 import { SESSION_EXPIRED_EVENT, SESSION_REFRESHED_EVENT } from '@/lib/session-events'
-import { authApi, toUser, type BackendMe } from '@/features/auth/api/authApi'
+import { toUser, type BackendMe } from '@/features/auth/api/authApi'
+import { refreshAccessToken } from '@/lib/api-client'
 import { I18nextProvider } from 'react-i18next'
 import { i18n, subscribeLanguageStorage } from '@/lib/i18n'
 
@@ -14,10 +15,11 @@ interface AppProviderProps {
 }
 
 export function AppProvider({ children }: AppProviderProps) {
+  const [restoringSession, setRestoringSession] = React.useState(true)
   React.useEffect(subscribeLanguageStorage, [])
   React.useEffect(() => {
     const expire = () => useAuthStore.getState().clearSession()
-    // api-client tự refresh access token khi gặp 401; đồng bộ token/role mới vào store
+    // Apply the account returned by the refresh cookie.
     const renew = (event: Event) => {
       const { accessToken, user } = (event as CustomEvent<{ accessToken: string; user: BackendMe }>).detail
       useAuthStore.getState().renewSession(toUser(user), accessToken)
@@ -30,30 +32,22 @@ export function AppProvider({ children }: AppProviderProps) {
       window.removeEventListener(SESSION_REFRESHED_EVENT, renew)
     }
   }, [])
-  // App opened or reloaded: reload the profile (status, roles, avatar may have changed elsewhere).
-  // The access token is not persisted, so api-client first gets one through the refresh cookie;
-  // if that fails the session is cleared.
   React.useEffect(() => {
-    const session = useAuthStore.getState()
-    if (!session.isAuthenticated) return
     let cancelled = false
-    authApi
-      .me()
-      .then((user) => {
-        const current = useAuthStore.getState()
-        if (!cancelled && current.sessionScope === session.sessionScope && current.user?.id === user.id)
-          current.updateUser(user)
-      })
+    refreshAccessToken()
       .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setRestoringSession(false)
+      })
     return () => { cancelled = true }
   }, [])
   return (
     <I18nextProvider i18n={i18n}>
       <ThemeProvider>
         <QueryClientProvider client={queryClient}>
-          <NotificationStream />
+          {!restoringSession && <NotificationStream />}
           <div className="bg-desk-2 text-fg min-h-screen antialiased">
-            {children}
+            {!restoringSession && children}
           </div>
         </QueryClientProvider>
       </ThemeProvider>

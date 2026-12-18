@@ -1,5 +1,6 @@
 using Caps.Common.Api;
 using Caps.Common.Application;
+using Caps.Common.Security;
 using Caps.Expert.Application.DTOs.Responses;
 using Caps.Expert.Application.Features.Violations;
 using Caps.Expert.Domain.Applications;
@@ -16,6 +17,7 @@ public sealed class MyViolationsController(ICurrentUser currentUser) : Controlle
 
     /// <summary>Lists the expert's own violations, newest first, with the points that count now.</summary>
     /// <response code="200">The points and the violations (empty before the expert has a profile).</response>
+    [RequireSessionCheck]
     [HttpGet]
     public async Task<IActionResult> List(
         [FromServices] IQueryHandler<ListMyViolationsQuery, ExpertViolationsResponse> handler,
@@ -64,6 +66,7 @@ public sealed class MyViolationsController(ICurrentUser currentUser) : Controlle
     /// <summary>Downloads one evidence file the expert sent with an excuse request.</summary>
     /// <response code="200">The file.</response>
     /// <response code="404">VIOLATION_NOT_FOUND or VIOLATION_FILE_NOT_FOUND.</response>
+    [RequireSessionCheck]
     [HttpGet("{reviewCaseId:guid}/files/{fileId:guid}")]
     public async Task<IActionResult> OpenFile(
         Guid reviewCaseId,

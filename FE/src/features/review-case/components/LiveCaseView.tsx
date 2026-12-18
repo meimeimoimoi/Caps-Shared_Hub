@@ -31,6 +31,7 @@ import type { CaseStatus } from '../types'
 import { CLOSED_STATUSES, fundsOf, useCaseFormat } from '../ui'
 import { CaseAside } from './CaseAside'
 import { CaseAttachments } from './CaseAttachments'
+import { DisputePreviewForm } from './DisputePreviewForm'
 import { RevisedContentView } from './RevisedContentView'
 import { fieldText } from './fieldText'
 import { TemplateLayout } from '@/features/drafting/components/TemplateLayout'
@@ -562,6 +563,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
               }
             />
           </div>
+          {c.status === 'DISPUTED' && <DisputePreviewForm caseId={caseId} sourceId={dto.sourceVersionId} />}
           <CaseDisclosure id="case-original-request" title={t('live.originalRequest')}>
             <div className="border-border-subtle mt-4 border-t pt-4">
               <h3 className="text-fg-muted text-xs font-semibold">

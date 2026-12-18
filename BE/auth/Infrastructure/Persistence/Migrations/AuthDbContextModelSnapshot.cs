@@ -110,6 +110,10 @@ namespace auth.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("rotated_from");
 
+                    b.Property<Guid?>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
                     b.Property<string>("TokenHash")
                         .IsRequired()
                         .HasColumnType("text")
@@ -134,6 +138,66 @@ namespace auth.Migrations
                         .HasDatabaseName("ix_auth_refresh_token_2");
 
                     b.ToTable("auth_refresh_token", "identity");
+                });
+
+            modelBuilder.Entity("Caps.Auth.Domain.Sessions.StaffCredential", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<byte[]>("PublicKey")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTimeOffset>("RegisteredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("SignatureCount")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("staff_credential", "identity");
+                });
+
+            modelBuilder.Entity("Caps.Auth.Domain.Sessions.StaffRecovery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CodeHash")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("FirstAdmin")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SecondAdmin")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "ExpiresAt");
+
+                    b.ToTable("staff_recovery", "identity");
                 });
 
             modelBuilder.Entity("Caps.Auth.Domain.Users.Permission", b =>
@@ -550,6 +614,45 @@ namespace auth.Migrations
                     b.ToTable("auth_email_outbox", "identity");
                 });
 
+            modelBuilder.Entity("Caps.Auth.Infrastructure.Persistence.SessionRevocationOutbox", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeliveredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("delivered_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("TokenId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("token_id");
+
+                    b.Property<int?>("TokenVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("token_version");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeliveredAt", "CreatedAt");
+
+                    b.ToTable("session_revocation_outbox", "identity");
+                });
+
             modelBuilder.Entity("Caps.Auth.Domain.Business.BusinessProfile", b =>
                 {
                     b.HasOne("Caps.Auth.Domain.Users.User", "User")
@@ -579,6 +682,24 @@ namespace auth.Migrations
                     b.Navigation("RotatedFromToken");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Caps.Auth.Domain.Sessions.StaffCredential", b =>
+                {
+                    b.HasOne("Caps.Auth.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Caps.Auth.Domain.Sessions.StaffRecovery", b =>
+                {
+                    b.HasOne("Caps.Auth.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Caps.Auth.Domain.Users.RolePermission", b =>

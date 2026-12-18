@@ -28,16 +28,17 @@ import { eligibilityOutcome } from '../utils/applications'
 export const needsNote = (a: EligibilityAssessment) =>
   !!a.result && a.result !== 'PASS'
 
-export function useApplicationReview(id: string) {
+export function useApplicationReview(id: string, canRead: boolean) {
   const qc = useQueryClient()
   const detailQuery = useQuery({
     queryKey: adminKeys.application(id),
+    enabled: canRead,
     queryFn: ({ signal }) => getApplicationDetail(id, signal),
     // Poll softly while AI extraction is still running; stops once settled or skipped.
     refetchInterval: (query) =>
       query.state.data?.screening?.status === 'RUNNING' ? 3000 : false,
   })
-  const detail = detailQuery.data ?? undefined
+  const detail = canRead && !detailQuery.error ? detailQuery.data ?? undefined : undefined
 
   // Only the reviewer's edits. A re-review starts from the previous decision: requirements that passed (or were
   // not applicable) keep their result and note, the ones sent back start empty so they are judged again.
@@ -84,6 +85,7 @@ export function useApplicationReview(id: string) {
   ) => {
     qc.setQueryData(adminKeys.application(id), updated)
     await qc.invalidateQueries({ queryKey: adminKeys.queueAll() })
+    await qc.invalidateQueries({ queryKey: adminKeys.reviewPreview('GATE_1', id) })
   }
 
   const resolveMutation = useMutation({
@@ -162,6 +164,7 @@ export function useApplicationReview(id: string) {
       setEdits({})
       await qc.invalidateQueries({ queryKey: adminKeys.applications() })
       await qc.invalidateQueries({ queryKey: adminKeys.queueAll() })
+    await qc.invalidateQueries({ queryKey: adminKeys.reviewPreview('GATE_1', id) })
     },
     // The claim expired or moved to another reviewer: reload to show who holds it now
     onError: (e: unknown) => {

@@ -59,6 +59,23 @@ public sealed class ReviewDispute
     public DateTimeOffset? StatementReminderSentAt { get; private set; }
     public Guid? ResolvedBy { get; private set; }
 
+    /// <summary>The staff member currently responsible for an open dispute.</summary>
+    public Guid? AssignedStaffId { get; private set; }
+
+    /// <summary>A new value each time the dispute is assigned or released.</summary>
+    public Guid? FileAccessRevision { get; private set; }
+
+    /// <summary>Claims an unassigned dispute or releases the caller's own assignment.</summary>
+    public void ChangeAssignment(Guid staffId, bool release)
+    {
+        if (Status != Open || (release ? AssignedStaffId != staffId : AssignedStaffId is not null))
+        {
+            throw WorkflowErrors.DisputeFileAccessDenied();
+        }
+        AssignedStaffId = release ? null : staffId;
+        FileAccessRevision = Guid.NewGuid();
+    }
+
     /// <summary>Share of the fee returned to the client, set by the admin.</summary>
     public short? RefundPct { get; private set; }
     public string? ResolutionNote { get; private set; }

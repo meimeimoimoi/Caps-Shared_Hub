@@ -3,7 +3,6 @@ using Caps.Common.Application;
 using Caps.Common.Security;
 using Caps.Workflow.Api.DTOs.Requests;
 using Caps.Workflow.Application.DTOs.Responses;
-using Caps.Workflow.Application.Features.Attachments;
 using Caps.Workflow.Application.Features.Disputes;
 using Microsoft.AspNetCore.Mvc;
 
@@ -15,9 +14,26 @@ namespace Caps.Workflow.Api.Controllers;
 /// </summary>
 [ApiController, RequirePermission(Permission.DisputeResolve)]
 [Route("api/v1/admin/review-cases")]
-public sealed class AdminDisputesController(ICurrentUser currentUser) : ControllerBase
+public sealed class AdminDisputesController(ICurrentUser currentUser, DisputeFiles disputeFiles)
+    : ControllerBase
 {
     private Guid UserId => currentUser.RequireUserId();
+
+    /// <summary>Returns the caller's open dispute case IDs for sensitive audit checks.</summary>
+    /// <remarks>The scope is evaluated from current assignments on every request.</remarks>
+    /// <response code="200">The IDs of open disputes currently assigned to the caller.</response>
+    /// <response code="403">The caller lacks a required permission.</response>
+    [HttpGet("disputes/audit-scope")]
+    [RequirePermission(Permission.SensitiveAuditRead), RequireSessionCheck]
+    public async Task<IActionResult> AuditScope(
+        [FromServices] IQueryHandler<GetDisputeAuditScopeQuery, Guid[]> handler,
+        CancellationToken ct
+    )
+    {
+        var caseIds = await handler.HandleAsync(new(UserId), ct);
+        Response.Headers.CacheControl = "private, no-store";
+        return Ok(ApiResponse<Guid[]>.Ok(caseIds));
+    }
 
     /// <summary>Returns the open disputes, earliest decision deadline first, or the closed ones.</summary>
     /// <remarks>
@@ -29,6 +45,7 @@ public sealed class AdminDisputesController(ICurrentUser currentUser) : Controll
     /// <param name="ct">Cancellation token.</param>
     /// <response code="200">The disputes (may be empty); open overdue ones are flagged.</response>
     /// <response code="403">Missing the DisputeResolve permission.</response>
+    [RequireSessionCheck]
     [HttpGet("disputes")]
     public async Task<IActionResult> ListOpen(
         [FromQuery] bool closed,
@@ -36,7 +53,8 @@ public sealed class AdminDisputesController(ICurrentUser currentUser) : Controll
         CancellationToken ct
     )
     {
-        var queue = await handler.HandleAsync(new(closed), ct);
+        var queue = await handler.HandleAsync(new(closed, UserId), ct);
+        Response.Headers.CacheControl = "private, no-store";
         return Ok(ApiResponse<AdminDisputeResponse[]>.Ok(queue));
     }
 
@@ -46,6 +64,7 @@ public sealed class AdminDisputesController(ICurrentUser currentUser) : Controll
     /// <param name="ct">Cancellation token.</param>
     /// <response code="200">The reports (may be empty, at most 200).</response>
     /// <response code="403">Missing the DisputeResolve permission.</response>
+    [RequireSessionCheck]
     [HttpGet("reports")]
     public async Task<IActionResult> ListReports(
         [FromQuery] bool closed,
@@ -84,6 +103,7 @@ public sealed class AdminDisputesController(ICurrentUser currentUser) : Controll
     /// <response code="404">REVIEW_CASE_NOT_FOUND or DISPUTE_NOT_FOUND.</response>
     /// <response code="409">CASE_STATUS_INVALID: the dispute is already closed.</response>
     /// <response code="503">SERVICE_LINK_UNAVAILABLE or SESSION_CHECK_UNAVAILABLE.</response>
+    [RequireStaffAction]
     [HttpPost("{caseId:guid}/dispute/decision"), RequireSessionCheck]
     public async Task<IActionResult> Resolve(
         Guid caseId,
@@ -122,14 +142,27 @@ public sealed class AdminDisputesController(ICurrentUser currentUser) : Controll
     /// <response code="200">The files (may be empty).</response>
     /// <response code="403">Missing the DisputeResolve permission.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
+    [RequireSessionCheck]
     [HttpGet("{caseId:guid}/attachments")]
-    public async Task<IActionResult> ListAttachments(
-        Guid caseId,
-        [FromServices] IQueryHandler<ListAttachmentsQuery, AttachmentResponse[]> handler,
-        CancellationToken ct
-    )
+    public async Task<IActionResult> ListAttachments(Guid caseId, CancellationToken ct)
     {
-        var files = await handler.HandleAsync(new(null, caseId), ct);
+        var view = await disputeFiles.ListAsync(caseId, UserId, ct);
+        if (!view.AssignedToMe)
+        {
+            throw Caps.Workflow.Domain.WorkflowErrors.DisputeFileAccessDenied();
+        }
+        var files = view
+            .Files.Where(x => !x.Source)
+            .Select(x => new AttachmentResponse(
+                x.FileId.ToString(),
+                x.FileId.ToString(),
+                "application/octet-stream",
+                0,
+                "",
+                DateTimeOffset.UnixEpoch
+            ))
+            .ToArray();
+        Response.Headers.CacheControl = "private, no-store";
         return Ok(ApiResponse<AttachmentResponse[]>.Ok(files));
     }
 
@@ -137,18 +170,19 @@ public sealed class AdminDisputesController(ICurrentUser currentUser) : Controll
     /// <response code="200">The file bytes.</response>
     /// <response code="403">Missing the DisputeResolve permission.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND or ATTACHMENT_NOT_FOUND.</response>
+    [RequireSessionCheck]
+    [RequireStaffAction]
     [HttpGet("{caseId:guid}/attachments/{attachmentId:guid}/file")]
     public async Task<IActionResult> OpenAttachment(
         Guid caseId,
         Guid attachmentId,
-        [FromServices] IQueryHandler<OpenAttachmentQuery, AttachmentFile> handler,
         CancellationToken ct
     )
     {
-        var file = await handler.HandleAsync(new(null, caseId, attachmentId), ct);
+        var file = await disputeFiles.OpenAsync(caseId, attachmentId, UserId, ct);
         Response.Headers.XContentTypeOptions = "nosniff";
         Response.Headers.CacheControl = "private, no-store";
-        return File(file.Content, file.ContentType, file.FileName);
+        return new DisputeDownloadResult(file) { FileDownloadName = file.FileName };
     }
 
     /// <summary>Downloads the uploaded file the case reviews.</summary>
@@ -156,16 +190,14 @@ public sealed class AdminDisputesController(ICurrentUser currentUser) : Controll
     /// <response code="200">The file bytes.</response>
     /// <response code="403">Missing the DisputeResolve permission.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND or ATTACHMENT_NOT_FOUND.</response>
+    [RequireSessionCheck]
+    [RequireStaffAction]
     [HttpGet("{caseId:guid}/source-file")]
-    public async Task<IActionResult> OpenSourceFile(
-        Guid caseId,
-        [FromServices] IQueryHandler<OpenSourceFileQuery, AttachmentFile> handler,
-        CancellationToken ct
-    )
+    public async Task<IActionResult> OpenSourceFile(Guid caseId, CancellationToken ct)
     {
-        var file = await handler.HandleAsync(new(null, caseId), ct);
+        var file = await disputeFiles.OpenAsync(caseId, null, UserId, ct);
         Response.Headers.XContentTypeOptions = "nosniff";
         Response.Headers.CacheControl = "private, no-store";
-        return File(file.Content, file.ContentType, file.FileName);
+        return new DisputeDownloadResult(file) { FileDownloadName = file.FileName };
     }
 }

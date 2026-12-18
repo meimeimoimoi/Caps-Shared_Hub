@@ -21,11 +21,11 @@ import { QRCodeSVG } from 'qrcode.react'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Modal } from '@/components/ui/feedback/modal'
 import { useFormatters } from '@/hooks/useFormatters'
+import { useAuthStore } from '@/features/auth/store/authStore'
 import { Countdown } from '@/features/review-case/components/CaseUi'
 import { createTopup, TOPUP_MAX, TOPUP_MIN } from '../api/creditsApi'
 import { useTopupStatus } from '../hooks/useTopup'
 import {
-  recoverPayment,
   openPayment,
   forgetPayment,
 } from '../hooks/paymentSession'
@@ -127,11 +127,7 @@ function Outcome({
 
 /* Top-up through PayOS: pick an amount, then pay on the PayOS page (its QR code) or by transfer before it expires.
  * Credits arrive when PayOS confirms the transfer; the dialog keeps asking billing until then. */
-export function TopupDialog({
-  initialAmount,
-  casePayment,
-  onClose,
-}: {
+interface TopupDialogProps {
   initialAmount?: number
   /** Pays a review case fee instead of topping up: the link is created on open, onPaid runs once PayOS confirms */
   casePayment?: {
@@ -140,7 +136,19 @@ export function TopupDialog({
     onPaid: () => void
   }
   onClose: () => void
-}) {
+}
+
+export function TopupDialog(props: TopupDialogProps) {
+  const session = useAuthStore((state) => state.sessionScope)
+  const [openedIn] = useState(session)
+  const { onClose } = props
+  useEffect(() => {
+    if (session !== openedIn) onClose()
+  }, [session, openedIn, onClose])
+  return session === openedIn ? <PaymentDialog {...props} /> : null
+}
+
+function PaymentDialog({ initialAmount, casePayment, onClose }: TopupDialogProps) {
   const { t } = useTranslation('reviewCase')
   const amountId = useId()
   const format = useFormatters()
@@ -148,7 +156,7 @@ export function TopupDialog({
     initialAmount ? String(initialAmount) : ''
   )
   const scope = casePayment ? `case:${casePayment.caseId}` : 'wallet'
-  const [topup, setTopup] = useState<Topup | null>(() => recoverPayment(scope))
+  const [topup, setTopup] = useState<Topup | null>(null)
   const [notTransferred, setNotTransferred] = useState(false)
   const creationLock = useRef(false)
   const retryLock = useRef(false)
@@ -163,7 +171,7 @@ export function TopupDialog({
   const expire = useCallback(() => setExpired(true), [])
   const value = Number(amount)
   const paid = status === 'SUCCEEDED'
-  const ended = !paid && (expired || status === 'FAILED')
+  const ended = !paid && (expired || status === 'FAILED' || status === 'CANCELLED' || status === 'EXPIRED')
   // A case payment cannot be dismissed while waiting for the transfer
   const locked = Boolean(topup) && !paid && !ended
   const [confirming, setConfirming] = useState(false)
@@ -508,7 +516,7 @@ export function TopupDialog({
                 )
               : t('wallet.topup.close')}
           </button>
-          {!paid && !ended && (
+          {!paid && !ended && topup.checkoutUrl && (
             <a
               href={topup.checkoutUrl}
               title={t('wallet.topup.providerPageHelp')}
@@ -635,7 +643,7 @@ export function TopupDialog({
             </span>
           </div>
           <div className="grid items-stretch gap-3 md:grid-cols-2">
-            <div
+            {topup.qrCode && (<div
               data-payment-card="qr"
               className="border-border-subtle flex min-w-0 flex-col items-center justify-center gap-3 rounded-xl border p-3"
             >
@@ -652,7 +660,7 @@ export function TopupDialog({
                 <ScanLine size={14} aria-hidden="true" />
                 {t('wallet.topup.scanHint')}
               </p>
-            </div>
+            </div>)}
 
             <dl
               data-payment-card="transfer"

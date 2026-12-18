@@ -111,8 +111,7 @@ public sealed class AccountEmailQueue(
                 user.Email,
                 VerificationPurpose.Appeal,
                 options.FrontendUrl.TrimEnd('/') + "/appeal#token=" + raw,
-                expires,
-                Reason: user.SuspendedReason
+                expires
             )
         );
     }

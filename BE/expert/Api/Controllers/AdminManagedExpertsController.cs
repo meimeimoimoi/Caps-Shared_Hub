@@ -22,6 +22,7 @@ public sealed class AdminManagedExpertsController : ControllerBase
     /// <response code="200">The rows (may be empty).</response>
     /// <response code="401">Missing, invalid or revoked access token.</response>
     /// <response code="403">Missing the ExpertApprove permission.</response>
+    [RequireSessionCheck]
     [HttpGet]
     public async Task<IActionResult> List(
         [FromServices]

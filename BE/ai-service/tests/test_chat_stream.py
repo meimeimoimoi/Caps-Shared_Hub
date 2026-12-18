@@ -142,6 +142,38 @@ class ChatStreamTests(unittest.TestCase):
         self.assertEqual(result["scope_result"], ScopeResult.OUT_OF_SCOPE.value)
         self.assertEqual(result["answer_status"], AnswerStatus.REJECTED.value)
 
+    def test_ambiguous_intent_only_sends_the_filtered_question_to_scope(self):
+        prompt = "Bạn muốn hỏi về thủ tục hay số tiền phải nộp?"
+        with (
+            patch("app.main.init_qdrant"),
+            patch(
+                "app.api.routes.ScopeRouter.analyze",
+                return_value=SimpleNamespace(
+                    is_cit=True,
+                    period_start=None,
+                    period_end=None,
+                    needs_clarification=False,
+                    intent_question=prompt,
+                ),
+            ) as scope,
+            patch("app.api.routes.QueryRewriter.rewrite") as rewrite,
+            patch("app.api.routes.TemporalRetriever.retrieve_for_chat") as retrieve,
+        ):
+            response = TestClient(app).post(
+                "/api/v1/chat/query",
+                json={
+                    "question": "Doanh nghiệp đang quyết toán 2021–2026. fake@example.com",
+                    "history": [{"role": "user", "content": "Doanh nghiệp đang quyết toán thuế."}],
+                },
+                headers={"X-Internal-Key": "test-key"},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["answer_status"], "NEED_CLARIFICATION")
+        self.assertEqual(response.json()["answer"], prompt)
+        self.assertNotIn("fake@example.com", scope.call_args.args[0])
+        rewrite.assert_not_called()
+        retrieve.assert_not_called()
+
     def test_stream_emits_error_event_on_timeout(self):
         with (
             patch("app.main.init_qdrant"),

@@ -93,7 +93,7 @@ services:
     image: chrislusf/seaweedfs:3.97
     container_name: caps_seaweedfs
     restart: always
-    command: server -dir=/data -s3 -s3.config=/etc/seaweedfs/s3.json
+    command: server -dir=/data -ip=127.0.0.1 -ip.bind=127.0.0.1 -s3 -s3.ip.bind=0.0.0.0 -s3.config=/etc/seaweedfs/s3.json
     volumes:
       - seaweedfs_data:/data
       - ./secrets/seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro
@@ -105,23 +105,12 @@ services:
     image: amazon/aws-cli:latest
     container_name: caps_seaweedfs_init
     restart: "no"
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        set -eu
-        until aws --endpoint-url http://seaweedfs:8333 s3 ls >/dev/null 2>&1; do
-          echo "Waiting for SeaweedFS S3..."
-          sleep 2
-        done
-        for b in caps-expert-evidence caps-knowledge caps-review-attachments; do
-          if ! aws --endpoint-url http://seaweedfs:8333 s3api head-bucket --bucket "$$b" >/dev/null 2>&1; then
-            aws --endpoint-url http://seaweedfs:8333 s3api create-bucket --bucket "$$b"
-            echo "Created bucket: $$b"
-          fi
-        done
+    entrypoint: ["/bin/sh", "/scripts/init-storage.sh"]
+    volumes:
+      - ./scripts/init-storage.sh:/scripts/init-storage.sh:ro
     environment:
-      AWS_ACCESS_KEY_ID: ${SEAWEEDFS_ACCESS_KEY:?set SEAWEEDFS_ACCESS_KEY in .env}
-      AWS_SECRET_ACCESS_KEY: ${SEAWEEDFS_SECRET_KEY:?set SEAWEEDFS_SECRET_KEY in .env}
+      AWS_ACCESS_KEY_ID: ${SEAWEEDFS_BOOTSTRAP_ACCESS_KEY:?set SEAWEEDFS_BOOTSTRAP_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${SEAWEEDFS_BOOTSTRAP_SECRET_KEY:?set SEAWEEDFS_BOOTSTRAP_SECRET_KEY}
       AWS_DEFAULT_REGION: us-east-1
     depends_on:
       - seaweedfs
@@ -244,8 +233,8 @@ services:
       AiService__BaseUrl: http://ai-service:8000
       AiService__InternalKey: ${INTERNAL_KEY_AI:?set INTERNAL_KEY_AI in .env}
       Storage__ServiceUrl: http://seaweedfs:8333
-      Storage__AccessKey: ${SEAWEEDFS_ACCESS_KEY}
-      Storage__SecretKey: ${SEAWEEDFS_SECRET_KEY}
+      Storage__AccessKey: ${SEAWEEDFS_EXPERT_ACCESS_KEY:?set SEAWEEDFS_EXPERT_ACCESS_KEY}
+      Storage__SecretKey: ${SEAWEEDFS_EXPERT_SECRET_KEY:?set SEAWEEDFS_EXPERT_SECRET_KEY}
       Storage__Bucket: caps-expert-evidence
       Storage__CreateBucket: "false"
       Cors__AllowedOrigins__0: https://${APP_DOMAIN}
@@ -322,8 +311,8 @@ services:
       Services__AiServiceInternalKey: ${INTERNAL_KEY_AI:?set INTERNAL_KEY_AI in .env}
       Services__AiServiceTimeoutSeconds: ${AI_WORKFLOW_TIMEOUT_SECONDS:-240}
       Storage__ServiceUrl: http://seaweedfs:8333
-      Storage__AccessKey: ${SEAWEEDFS_ACCESS_KEY}
-      Storage__SecretKey: ${SEAWEEDFS_SECRET_KEY}
+      Storage__AccessKey: ${SEAWEEDFS_WORKFLOW_ACCESS_KEY:?set SEAWEEDFS_WORKFLOW_ACCESS_KEY}
+      Storage__SecretKey: ${SEAWEEDFS_WORKFLOW_SECRET_KEY:?set SEAWEEDFS_WORKFLOW_SECRET_KEY}
       Storage__Bucket: caps-review-attachments
       Storage__CreateBucket: "false"
       Cors__AllowedOrigins__0: https://${APP_DOMAIN}
@@ -363,8 +352,8 @@ services:
       AiService__InternalKey: ${INTERNAL_KEY_AI}
       InternalApi__Key: ${INTERNAL_KEY_INGESTION:?set INTERNAL_KEY_INGESTION in .env}
       Storage__ServiceUrl: http://seaweedfs:8333
-      Storage__AccessKey: ${SEAWEEDFS_ACCESS_KEY}
-      Storage__SecretKey: ${SEAWEEDFS_SECRET_KEY}
+      Storage__AccessKey: ${SEAWEEDFS_INGESTION_ACCESS_KEY:?set SEAWEEDFS_INGESTION_ACCESS_KEY}
+      Storage__SecretKey: ${SEAWEEDFS_INGESTION_SECRET_KEY:?set SEAWEEDFS_INGESTION_SECRET_KEY}
       Storage__Bucket: caps-knowledge
       Storage__CreateBucket: "false"
       Cors__AllowedOrigins__0: https://${APP_DOMAIN}
@@ -417,6 +406,7 @@ services:
       Jwt__RequireHttpsMetadata: "false"
       App__WebBaseUrl: https://${APP_DOMAIN}
       Notifications__DisputeEmail: ${DISPUTE_EMAIL:-}
+      SensitiveAudit__WorkflowUrl: http://workflow:8080/
       Notifications__PayoutEmail: ${PAYOUT_EMAIL:-}
       Smtp__Host: ${SMTP_HOST:?set SMTP_HOST in .env}
       Smtp__Port: ${SMTP_PORT:-587}
@@ -505,6 +495,7 @@ services:
     container_name: caps_ai_service
     restart: always
     environment:
+      APP_ENV: production
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
       QDRANT_URL: http://qdrant:6333
       LLM_MODEL: ${LLM_MODEL:-qwen3:8b}

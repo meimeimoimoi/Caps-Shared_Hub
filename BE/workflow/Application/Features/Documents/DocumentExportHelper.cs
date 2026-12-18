@@ -17,7 +17,8 @@ internal static class DocumentExportHelper
         Guid documentId,
         Guid versionId,
         Guid userId,
-        CancellationToken ct
+        CancellationToken ct,
+        IEnumerable<IBusinessErasure>? erasureRequests = null
     )
     {
         var document = await documentRepository.GetByIdAsync(documentId, ct);
@@ -33,6 +34,15 @@ internal static class DocumentExportHelper
 
         var version = await versionRepository.GetByIdAsync(versionId, ct);
         if (version is null || version.DocumentId != document.Id)
+        {
+            throw WorkflowErrors.DocumentVersionNotFound(versionId);
+        }
+
+        if (
+            version.VersionType != Document.ExternalFile
+            && erasureRequests?.SingleOrDefault() is { } erasure
+            && await erasure.IsExportBlockedAsync(document.Id, version.Id, ct)
+        )
         {
             throw WorkflowErrors.DocumentVersionNotFound(versionId);
         }

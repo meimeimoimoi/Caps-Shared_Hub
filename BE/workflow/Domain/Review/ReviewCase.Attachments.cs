@@ -6,21 +6,18 @@ public sealed partial class ReviewCase
     /// <summary>Days after a case closes that its expert can still open its files (the payout hold).</summary>
     public const int ExpertFileAccessDays = 7;
 
-    /// <summary>
-    /// A party may open the case's files; the expert loses them ExpertFileAccessDays after the case closes,
-    /// while the client keeps them. UpdatedAt is the closing time once the case is closed.
-    /// </summary>
-    public void EnsureFilesOpenableBy(Guid userId, DateTimeOffset now)
+    /// <summary>Whether a visible party may open files at the supplied time.</summary>
+    public bool CanOpenFiles(Guid userId, DateTimeOffset now, DateTimeOffset? closedAt)
     {
         EnsureVisibleTo(userId);
-        if (
-            userId == ExpertUserId
-            && !OpenStatuses.Contains(Status)
-            && now > UpdatedAt.AddDays(ExpertFileAccessDays)
-        )
-        {
-            throw WorkflowErrors.AttachmentNotFound();
-        }
+        return userId == RequesterUserId
+            || (
+                AcceptedAt is not null
+                && (
+                    OpenStatuses.Contains(Status)
+                    || (closedAt is { } closed && now < closed.AddDays(ExpertFileAccessDays))
+                )
+            );
     }
 
     /// <summary>

@@ -11,7 +11,8 @@ public sealed record TemplateLegalContext(
     string? Purpose,
     IReadOnlyList<string> Topics,
     IReadOnlyList<string> AnchorDocuments,
-    IReadOnlyList<(FieldCondition When, string Message)> ExpertReviewTriggers
+    IReadOnlyList<(FieldCondition When, string Message)> ExpertReviewTriggers,
+    string? GuidanceUrl
 );
 
 /// <summary>Checks and reads a template version's legal metadata (stored as jsonb).</summary>
@@ -29,6 +30,7 @@ public static class TemplateLegalMetadata
         "topics",
         "anchorDocuments",
         "expertReviewTriggers",
+        "guidanceUrl",
     ];
 
     /// <summary>
@@ -70,6 +72,8 @@ public static class TemplateLegalMetadata
         }
         CheckTexts(root["topics"], "topics");
         CheckTexts(root["anchorDocuments"], "anchorDocuments");
+        if (root["guidanceUrl"] is { } guidance && ReadGuidanceUrl(guidance) is null)
+            throw WorkflowErrors.LegalMetadataInvalid("guidanceUrl must be an HTTPS link");
 
         var ids = fields.Select(f => f.Id).ToHashSet(StringComparer.Ordinal);
         if (root["expertReviewTriggers"] is { } triggers)
@@ -139,7 +143,8 @@ public static class TemplateLegalMetadata
             TextOf(root?["purpose"]),
             TextsOf(root?["topics"]),
             TextsOf(root?["anchorDocuments"]),
-            triggers
+            triggers,
+            ReadGuidanceUrl(root?["guidanceUrl"])
         );
     }
 
@@ -180,6 +185,15 @@ public static class TemplateLegalMetadata
 
     private static List<string> TextsOf(JsonNode? node) =>
         (node as JsonArray)?.Select(TextOf).OfType<string>().ToList() ?? [];
+
+    private static string? ReadGuidanceUrl(JsonNode? node) =>
+        TextOf(node) is { Length: <= 2048 } text
+        && Uri.TryCreate(text, UriKind.Absolute, out var uri)
+        && uri.Scheme == Uri.UriSchemeHttps
+        && uri.Host.Length > 0
+        && uri.UserInfo.Length == 0
+            ? uri.AbsoluteUri
+            : null;
 }
 
 /// <summary>

@@ -88,3 +88,15 @@ Development connection and internal RAG key (database and service role must alre
 .\scripts\set-connections.ps1 -Service workflow
 .\scripts\set-connections.ps1 -Service workflow,rag-query -Name RagQueryInternalKey
 ```
+
+### Local D03 hold review
+
+In an isolated Development fixture with D03 enabled, configure each hold assignment at Workflow startup
+with `D03__HoldReviewAssignments__0__CaseId` and `D03__HoldReviewAssignments__0__ReviewerId`.
+Use the review case ID and the user ID of the assigned Author/Reviewer. Add another indexed entry for
+each additional assignment. Restart Workflow after changing an assignment.
+
+The assigned Author/Reviewer can see hold work for those cases and approve, renew, or release a hold
+with a fresh passkey proof. Enable `StaffVerification__Enabled` in Auth and Workflow for the isolated fixture.
+The proposer cannot make those decisions on their own hold. `D03__Reviewers` remains the separate
+delegation for retention and external-copy review.

@@ -22,6 +22,7 @@ public sealed class ApplicationReviewsController(ICurrentUser currentUser) : Con
     /// <param name="status">Defaults to SUBMITTED (waiting for Gate 1).</param>
     /// <response code="200">The queue (may be empty).</response>
     /// <response code="403">Missing the ExpertReview permission.</response>
+    [RequireSessionCheck]
     [HttpGet]
     public async Task<IActionResult> List(
         [FromQuery] string? status,
@@ -34,7 +35,35 @@ public sealed class ApplicationReviewsController(ICurrentUser currentUser) : Con
     )
     {
         var queue = await handler.HandleAsync(new(status), ct);
-        return Ok(ApiResponse<IReadOnlyList<ReviewQueueItemResponse>>.Ok(queue));
+        var preview = queue
+            .Select(row =>
+                row with
+                {
+                    ApplicantUserId = "",
+                    DisplayName = null,
+                    YearsExperience = null,
+                }
+            )
+            .ToArray();
+        return Ok(ApiResponse<IReadOnlyList<ReviewQueueItemResponse>>.Ok(preview));
+    }
+
+    /// <summary>Returns a limited preview and the caller's current claim state for Gate 1.</summary>
+    /// <response code="200">The review preview.</response>
+    /// <response code="404">The review does not exist.</response>
+    [RequireSessionCheck]
+    [HttpGet("{id:guid}/preview")]
+    [ReviewAccessAudit("GATE_1", "SUMMARY")]
+    public async Task<IActionResult> Preview(
+        Guid id,
+        [FromServices]
+            IQueryHandler<GetApplicationReviewPreviewQuery, ReviewPreviewResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var preview = await handler.HandleAsync(new(id, UserId), ct);
+        Response.Headers.CacheControl = "private, no-store";
+        return Ok(ApiResponse<ReviewPreviewResponse>.Ok(preview));
     }
 
     /// <summary>Returns one application with its files, history and latest Gate 1 results.</summary>
@@ -42,7 +71,9 @@ public sealed class ApplicationReviewsController(ICurrentUser currentUser) : Con
     /// <response code="200">The application.</response>
     /// <response code="403">Missing the ExpertReview permission.</response>
     /// <response code="404">APPLICATION_NOT_FOUND.</response>
+    [RequireSessionCheck]
     [HttpGet("{id:guid}")]
+    [ReviewAccessAudit("GATE_1", "DETAIL")]
     public async Task<IActionResult> Get(
         Guid id,
         [FromServices]
@@ -50,7 +81,8 @@ public sealed class ApplicationReviewsController(ICurrentUser currentUser) : Con
         CancellationToken ct
     )
     {
-        var application = await handler.HandleAsync(new(id), ct);
+        var application = await handler.HandleAsync(new(id, UserId), ct);
+        Response.Headers.CacheControl = "private, no-store";
         return Ok(ApiResponse<ReviewApplicationResponse>.Ok(application));
     }
 
@@ -58,7 +90,10 @@ public sealed class ApplicationReviewsController(ICurrentUser currentUser) : Con
     /// <response code="200">The file bytes.</response>
     /// <response code="403">Missing the ExpertReview permission.</response>
     /// <response code="404">EVIDENCE_NOT_FOUND (also when the file belongs to another application).</response>
+    [RequireSessionCheck]
+    [RequireStaffAction]
     [HttpGet("{id:guid}/evidence/{evidenceId:guid}/file")]
+    [ReviewAccessAudit("GATE_1", "ORIGINAL")]
     public async Task<IActionResult> OpenEvidence(
         Guid id,
         Guid evidenceId,
@@ -66,10 +101,10 @@ public sealed class ApplicationReviewsController(ICurrentUser currentUser) : Con
         CancellationToken ct
     )
     {
-        var file = await handler.HandleAsync(new(id, evidenceId), ct);
+        var file = await handler.HandleAsync(new(id, evidenceId, UserId), ct);
         Response.Headers.XContentTypeOptions = "nosniff";
         Response.Headers.CacheControl = "private, no-store";
-        return File(file.Content, file.ContentType, file.FileName);
+        return new ReviewEvidenceResult(file) { FileDownloadName = file.FileName };
     }
 
     /// <summary>Takes the application from the shared queue so only the caller can decide it.</summary>
@@ -82,6 +117,7 @@ public sealed class ApplicationReviewsController(ICurrentUser currentUser) : Con
     /// <response code="403">Missing the ExpertReview permission, or SELF_REVIEW_NOT_ALLOWED.</response>
     /// <response code="404">APPLICATION_NOT_FOUND.</response>
     /// <response code="409">REVIEW_CLAIMED (another reviewer holds it) or APPLICATION_NOT_IN_REVIEW.</response>
+    [RequireSessionCheck]
     [HttpPost("{id:guid}/claim")]
     public async Task<IActionResult> Claim(
         Guid id,
@@ -90,24 +126,25 @@ public sealed class ApplicationReviewsController(ICurrentUser currentUser) : Con
     )
     {
         var application = await handler.HandleAsync(new(UserId, currentUser.Email, id), ct);
+        Response.Headers.CacheControl = "private, no-store";
         return Ok(ApiResponse<ReviewApplicationResponse>.Ok(application));
     }
 
     /// <summary>Gives the application back to the shared queue.</summary>
-    /// <response code="200">The application without a holder.</response>
+    /// <response code="204">The claim was released.</response>
     /// <response code="403">Missing the ExpertReview permission.</response>
     /// <response code="404">APPLICATION_NOT_FOUND.</response>
     /// <response code="409">REVIEW_NOT_CLAIMED: the caller does not hold it.</response>
+    [RequireSessionCheck]
     [HttpPost("{id:guid}/release")]
     public async Task<IActionResult> Release(
         Guid id,
-        [FromServices]
-            ICommandHandler<ReleaseApplicationCommand, ReviewApplicationResponse> handler,
+        [FromServices] ICommandHandler<ReleaseApplicationCommand> handler,
         CancellationToken ct
     )
     {
-        var application = await handler.HandleAsync(new(UserId, id), ct);
-        return Ok(ApiResponse<ReviewApplicationResponse>.Ok(application));
+        await handler.HandleAsync(new(UserId, id), ct);
+        return NoContent();
     }
 
     /// <summary>Records the Gate 1 decision from the results of EV-01…EV-06.</summary>

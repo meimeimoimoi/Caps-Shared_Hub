@@ -3,6 +3,7 @@ using Caps.Auth.Application.DTOs.Responses;
 using Caps.Auth.Application.Features.Sessions;
 using Caps.Common.Api;
 using Caps.Common.Application;
+using Caps.Common.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -58,6 +59,7 @@ public sealed class SessionsController(ICurrentUser currentUser, RefreshCookie r
     /// <summary>Signs in with a Google ID token, creating the account on first use.</summary>
     /// <remarks>
     /// An existing account with the same verified email is linked to the Google account (and verified if it was pending).
+    /// Activating a pending account removes its unverified password and revokes its existing sessions.
     /// New accounts are active immediately and have no password until one is set through forgot-password.
     /// isNewAccount is true only when this call created the account, so the client can ask for the user's role once.
     /// </remarks>
@@ -95,8 +97,11 @@ public sealed class SessionsController(ICurrentUser currentUser, RefreshCookie r
     }
 
     /// <summary>Signs out this device: revokes its refresh token and access token, and clears the cookie.</summary>
-    /// <remarks>Every service rejects the access token from now on, not only when it expires.</remarks>
-    /// <response code="200">Signed out. Other devices stay signed in.</response>
+    /// <remarks>
+    /// Every service rejects the access token from now on, not only when it expires.
+    /// Submitting a previously rotated refresh token signs out every device because a successor may have been stolen.
+    /// </remarks>
+    /// <response code="200">Signed out. Other devices stay signed in unless a rotated refresh token was submitted.</response>
     /// <response code="401">Missing, expired or revoked access token.</response>
     [Authorize(Policy = "AuthSession"), HttpPost("logout")]
     public async Task<IActionResult> Logout(
@@ -108,7 +113,15 @@ public sealed class SessionsController(ICurrentUser currentUser, RefreshCookie r
             UserId,
             refreshCookie.Read(Request),
             currentUser.TokenId,
-            currentUser.TokenExpiresAt
+            currentUser.TokenExpiresAt,
+            StaffVerification.Enabled(
+                HttpContext.RequestServices.GetRequiredService<IConfiguration>()
+            )
+                && User.FindAll("permission")
+                    .Any(claim =>
+                        Enum.TryParse<Permission>(claim.Value, out var permission)
+                        && StaffVerification.IsStaffPermission(permission)
+                    )
         );
         await handler.HandleAsync(command, ct);
         refreshCookie.Clear(Response);

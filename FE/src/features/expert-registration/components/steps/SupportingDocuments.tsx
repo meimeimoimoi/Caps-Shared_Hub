@@ -288,6 +288,7 @@ export function SupportingDocuments({
           <FileUploader
             id={selectedCriterion}
             centered
+            showFilePreview
             categoryLabel={title}
             error={formErrors[selectedCriterion]}
             files={files[selectedCriterion] ?? []}

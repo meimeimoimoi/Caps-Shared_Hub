@@ -16,6 +16,7 @@ public interface IDocumentFileExporter
         string format,
         string? templateFieldSchemaJson = null,
         byte[]? templateDocxBytes = null,
-        string? snapshotInputJson = null
+        string? snapshotInputJson = null,
+        CancellationToken ct = default
     );
 }

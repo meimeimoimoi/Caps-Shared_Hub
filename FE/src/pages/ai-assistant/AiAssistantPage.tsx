@@ -44,6 +44,11 @@ import type {
 } from '@/features/ai-assistant/types'
 
 export default function AiAssistantPage() {
+  const session = useAuthStore((state) => state.sessionScope)
+  return <AssistantSession key={session} />
+}
+
+function AssistantSession() {
   const { t } = useTranslation(['aiAssistant', 'common', 'navigation'])
   const navigate = useNavigate()
   const {

@@ -5,6 +5,22 @@ namespace Caps.Workflow.Domain;
 /// <summary>Business error codes of the workflow service; the FE relies on these codes.</summary>
 public static class WorkflowErrors
 {
+    /// <summary>The caller cannot use the current dispute assignment or original-file grant.</summary>
+    public static AppException DisputeFileAccessDenied() =>
+        new(
+            ErrorType.Forbidden,
+            "DISPUTE_FILE_ACCESS_DENIED",
+            "Dispute file access is unavailable."
+        );
+
+    /// <summary>The selected preview facts or original-file request are invalid.</summary>
+    public static AppException InvalidDisputeEvidence() =>
+        new(
+            ErrorType.Validation,
+            "DISPUTE_EVIDENCE_INVALID",
+            "Invalid dispute evidence selection."
+        );
+
     public static AppException DossierInvalid(string reason) =>
         new(
             ErrorType.Validation,

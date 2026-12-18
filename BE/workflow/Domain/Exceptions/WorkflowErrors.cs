@@ -5,6 +5,20 @@ namespace Caps.Workflow.Domain.Exceptions;
 /// <summary>Domain error factories for the workflow service.</summary>
 public static class WorkflowErrors
 {
+    public static AppException TemplatePackageUnsafe() =>
+        new(
+            ErrorType.Validation,
+            "WORKFLOW_TEMPLATE_UNSAFE",
+            "The Word template does not meet the supported safety policy."
+        );
+
+    public static AppException DocumentExportUnavailable() =>
+        new(
+            ErrorType.Unavailable,
+            "WORKFLOW_EXPORT_UNAVAILABLE",
+            "Document export is temporarily unavailable. Please try again later."
+        );
+
     // conversation
     public static AppException ConversationNotFound(Guid id) =>
         new(
@@ -121,6 +135,13 @@ public static class WorkflowErrors
             ErrorType.Conflict,
             "WORKFLOW_DOCUMENT_IN_USE",
             "This document has a review case or is under review, so it cannot be deleted."
+        );
+
+    public static AppException DocumentErasureRequired() =>
+        new(
+            ErrorType.Conflict,
+            "WORKFLOW_DOCUMENT_ERASURE_REQUIRED",
+            "Submit an erasure request for this document."
         );
 
     public static AppException InputRevisionChanged() =>

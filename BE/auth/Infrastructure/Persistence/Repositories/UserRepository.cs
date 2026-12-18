@@ -49,4 +49,18 @@ public sealed class UserRepository(AuthDbContext db) : IUserRepository, IUserAcc
 
     public Task<string[]> GetRoleCodesAsync(Guid userId, CancellationToken ct) =>
         db.UserRoles.Where(x => x.UserId == userId).Select(x => x.Role.Code).ToArrayAsync(ct);
+
+    public Task<Guid[]> FilterActiveAccountsByRoleAsync(
+        Guid[] userIds,
+        string roleCode,
+        CancellationToken ct
+    ) =>
+        db
+            .UserRoles.Where(x =>
+                userIds.Contains(x.UserId)
+                && x.Role.Code == roleCode
+                && x.User.Status == UserStatus.Active
+            )
+            .Select(x => x.UserId)
+            .ToArrayAsync(ct);
 }

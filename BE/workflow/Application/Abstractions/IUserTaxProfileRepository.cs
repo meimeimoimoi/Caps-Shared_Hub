@@ -7,4 +7,5 @@ public interface IUserTaxProfileRepository
 {
     Task<UserTaxProfile?> GetByUserIdAsync(Guid userId, CancellationToken ct = default);
     Task AddAsync(UserTaxProfile profile, CancellationToken ct = default);
+    Task UpdateAsync(UserTaxProfile profile, CancellationToken ct = default);
 }

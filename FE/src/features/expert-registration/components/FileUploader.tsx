@@ -11,12 +11,14 @@ import {
   FileImage,
   FileUp,
   ChevronDown,
+  Eye,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { formControlClassName } from '@/components/ui/forms/form-control'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { useFormatters } from '@/hooks/useFormatters'
 import { criterionKey } from '../constants'
+import { useEvidencePreview } from '../hooks/useEvidencePreview'
 import type { EvidenceFile, UploadQuota } from '../types'
 
 export interface FileUploaderProps {
@@ -35,6 +37,7 @@ export interface FileUploaderProps {
   /** Name of what the files are for, read by screen readers; defaults to the evidence group of the id */
   centered?: boolean
   categoryLabel?: string
+  showFilePreview?: boolean
 }
 
 export function FileUploader({
@@ -48,10 +51,12 @@ export function FileUploader({
   onRemoveFile,
   onAddLink,
   categoryLabel,
+  showFilePreview = false,
   centered = id === 'CV',
 }: FileUploaderProps) {
   const { t } = useTranslation('expertRegistration')
   const format = useFormatters()
+  const { fileError, openingId, openFile } = useEvidencePreview()
 
   const [dragging, setDragging] = useState(false)
   const [sourceUrl, setSourceUrl] = useState('')
@@ -302,11 +307,37 @@ export function FileUploader({
                     </>
                   )}
                 </span>
+                {fileError?.id === f.id && (
+                  <span role="alert" className="expert-doc-error">
+                    {fileError.message}
+                  </span>
+                )}
               </span>
+              {showFilePreview && f.id && !f.sourceUrl && !f.uploading && (
+                <button
+                  type="button"
+                  className="expert-file-item-action expert-file-item-preview"
+                  aria-label={t('files.openNamed', { name: f.name })}
+                  title={t('files.openNamed', { name: f.name })}
+                  aria-busy={openingId === f.id}
+                  disabled={openingId !== null}
+                  onClick={() => void openFile(f)}
+                >
+                  {openingId === f.id ? (
+                    <Loader2
+                      size={16}
+                      className="animate-spin motion-reduce:animate-none"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Eye size={16} aria-hidden="true" />
+                  )}
+                </button>
+              )}
               {!disabled && f.canRemove && !f.uploading && (
                 <button
                   type="button"
-                  className="expert-file-item-remove"
+                  className="expert-file-item-action expert-file-item-remove"
                   aria-label={t('files.remove', { name: f.name })}
                   title={t('files.remove', { name: f.name })}
                   onClick={() => onRemoveFile(i)}

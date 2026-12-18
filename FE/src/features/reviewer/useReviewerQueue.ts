@@ -44,7 +44,7 @@ const toRecord = (row: ReviewQueueRow) => {
     id: row.id,
     status: row.status,
     gate: row.gate,
-    name: row.displayName ?? row.applicantUserId,
+    name: row.displayName ?? (row.applicantUserId || `#${row.id.slice(0, 8).toUpperCase()}`),
     years: row.yearsExperience ?? 0,
     fields: row.fields,
     isReapplication: row.isReapplication,
@@ -57,7 +57,7 @@ const toRecord = (row: ReviewQueueRow) => {
     /** Waits for a decision (not for the expert), so a reviewer can claim it */
     claimable: row.status === (gate1 ? 'SUBMITTED' : 'COMPETENCY_REVIEW'),
     holderEmail: row.claimedByEmail ?? null,
-    held: !!row.claimedByUserId,
+    held: row.isHeld ?? !!row.claimedByUserId,
     heldByMe: !!row.heldByMe,
   }
 }

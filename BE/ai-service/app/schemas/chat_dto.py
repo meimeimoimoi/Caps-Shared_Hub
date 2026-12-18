@@ -2,7 +2,7 @@ from datetime import date
 import re
 from typing import Any, List, Literal, Optional  # noqa: UP035
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.config import settings
 from app.schemas.statuses import AnswerStatus, ScopeResult
@@ -78,24 +78,15 @@ class ChatHistoryTurn(BaseModel):
         return cleaned
 
 
-class ChatAttachmentInput(BaseModel):
-    file_name: str = Field(..., min_length=1, max_length=255)
-    content_type: Optional[str] = Field(default=None, max_length=128)
-    content_base64: str = Field(..., min_length=1)
+CHAT_EXCERPT_MAX_CHARS = 1802
 
 
-class ChatQueryRequest(BaseModel):
+class ChatQuestion(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     # Aligned with .NET workflow SendChatMessageRequest (4000) + Clarification suffix (2000).
     question: str = Field(..., min_length=1, max_length=6000)
     user_tax_period: Optional[str] = Field(default=None, max_length=100)
-    history: List[ChatHistoryTurn] = Field(default_factory=list, max_length=10)
-    business_context: Optional[BusinessContext] = None
-    attachments: List[ChatAttachmentInput] = Field(default_factory=list)
-
-    @field_validator("history", "attachments", mode="before")
-    @classmethod
-    def coerce_null_lists(cls, value: object) -> object:
-        return [] if value is None else value
 
     @field_validator("question")
     @classmethod
@@ -109,6 +100,18 @@ class ChatQueryRequest(BaseModel):
                 f"question exceeds maximum length of {max_chars} characters."
             )
         return cleaned
+
+
+class ChatQueryRequest(ChatQuestion):
+    history: List[ChatHistoryTurn] = Field(default_factory=list, max_length=10)
+    business_context: Optional[BusinessContext] = None
+    attachment_excerpt: str | None = Field(default=None, max_length=CHAT_EXCERPT_MAX_CHARS)
+    has_attachments: bool = False
+
+    @field_validator("history", mode="before")
+    @classmethod
+    def coerce_null_history(cls, value: object) -> object:
+        return [] if value is None else value
 
 
 class CitationItem(BaseModel):
@@ -138,3 +141,7 @@ class ChatQueryResponse(BaseModel):
     answer: str
     citations: List[CitationItem] = []
     suggested_actions: List[SuggestedAction] = Field(default_factory=list)
+
+
+class ChatScopeResponse(BaseModel):
+    answer: ChatQueryResponse | None

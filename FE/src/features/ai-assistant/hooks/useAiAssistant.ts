@@ -165,6 +165,7 @@ export function useAiAssistant() {
   })
 
   const sendMutation = useMutation({
+    gcTime: 0,
     mutationFn: async (input: {
       content: string
       conversationId: string | null
@@ -179,6 +180,10 @@ export function useAiAssistant() {
         const created = await createConversation(null)
         targetConversationId = created.id
         unsentConversationId.current = created.id
+      }
+
+      if (useAuthStore.getState().sessionScope !== session) {
+        throw new DOMException('Session changed', 'AbortError')
       }
 
       const result = input.clarifyTargetId
@@ -202,6 +207,7 @@ export function useAiAssistant() {
       return { conversationId: targetConversationId, ...result }
     },
     onSuccess: async (data) => {
+      if (useAuthStore.getState().sessionScope !== session) return
       unsentConversationId.current = null
       setActiveConversationId(data.conversationId)
       qc.setQueryData<ChatMessage[]>(
@@ -384,7 +390,7 @@ export function useAiAssistant() {
           contentBase64: item.contentBase64,
         })
       )
-      await sendMutation.mutateAsync({
+      const result = await sendMutation.mutateAsync({
         content,
         conversationId: activeConversationId,
         clarifyTargetId: clarifyTarget?.id ?? null,
@@ -397,9 +403,16 @@ export function useAiAssistant() {
         attachments:
           attachmentPayload.length > 0 ? attachmentPayload : undefined,
       })
+      if (
+        result.aiMessage.answerStatus === 'NEED_CLARIFICATION' &&
+        useAuthStore.getState().sessionScope === session
+      ) {
+        setAttachments(pendingAttachments)
+      }
       setOptimisticUserMsg(null)
       setActiveStage(null)
     } catch (e: unknown) {
+      if (useAuthStore.getState().sessionScope !== session) return
       setOptimisticUserMsg(null)
       setActiveStage(null)
       setQuestion(content)
@@ -418,6 +431,8 @@ export function useAiAssistant() {
       } else {
         setError('errors.sendFailed')
       }
+    } finally {
+      sendMutation.reset()
     }
   }
 

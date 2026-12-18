@@ -4,14 +4,14 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 import httpx
 
+from app.api.upload_route import BoundedUploadRoute
 from app.core.concurrency import run_with_total_timeout
+from app.core.isolated_document_extractor import FileScanError
+from app.core.upload_limits import AttachmentBudgetError, read_cv_upload
 from app.schemas.cv_dto import CvExtractResponse
 
-router = APIRouter()
+router = APIRouter(route_class=BoundedUploadRoute)
 logger = logging.getLogger(__name__)
-
-_CV_READ_CHUNK_SIZE = 64 * 1024
-
 
 def _routes():
     from app.api import routes
@@ -29,28 +29,20 @@ async def extract_cv_metadata(file: UploadFile = File(...), evidence_type: str =
             detail="Only CV documents may be processed by AI.",
         )
 
-    max_bytes = int(r.settings.CV_MAX_BYTES)
-    chunks: list[bytes] = []
-    total_bytes = 0
-    while True:
-        chunk = await file.read(_CV_READ_CHUNK_SIZE)
-        if not chunk:
-            break
-        total_bytes += len(chunk)
-        if total_bytes > max_bytes:
-            raise HTTPException(
-                status_code=getattr(status, "HTTP_413_CONTENT_TOO_LARGE", 413),
-                detail=f"CV file exceeds maximum size of {max_bytes} bytes.",
-            )
-        chunks.append(chunk)
-    content = b"".join(chunks)
-
     try:
+        content = await read_cv_upload(file)
         return await run_in_threadpool(
             run_with_total_timeout,
             lambda: r.CvExtractor.extract(content=content, evidence_type=evidence_type),
             float(r.settings.CV_EXTRACTION_TIMEOUT_SECONDS),
         )
+    except FileScanError as error:
+        raise HTTPException(
+            status_code=400 if str(error) == "FILE_SCAN_REJECTED" else 503,
+            detail=str(error),
+        ) from None
+    except AttachmentBudgetError:
+        raise HTTPException(status_code=413, detail="CV_UPLOAD_SIZE_LIMIT") from None
     except HTTPException:
         raise
     except (httpx.TimeoutException, TimeoutError) as e:

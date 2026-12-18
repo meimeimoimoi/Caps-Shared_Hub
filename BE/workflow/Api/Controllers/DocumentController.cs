@@ -70,6 +70,7 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
     /// <param name="handler">Query handler for document retrieval.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="200">Paginated list of user documents.</response>
+    [RequireSessionCheck]
     [HttpGet]
     [ProducesResponseType(
         typeof(ApiResponse<PagedResultDto<DocumentSummaryDto>>),
@@ -123,6 +124,7 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
     /// <summary>Reads one owned document's metadata.</summary>
     /// <response code="200">The document summary.</response>
     /// <response code="404">The document does not exist.</response>
+    [RequireSessionCheck]
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetSummary(
         Guid id,
@@ -145,7 +147,7 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
     /// <response code="200">The document was deleted.</response>
     /// <response code="403">Caller does not own the document.</response>
     /// <response code="404">The document does not exist.</response>
-    /// <response code="409">WORKFLOW_DOCUMENT_IN_USE when a review case uses the document.</response>
+    /// <response code="409">The document is in use or must be handled by an erasure request.</response>
     [HttpDelete("{id:guid}")]
     [RequirePermission(Permission.BusinessWrite)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
@@ -162,6 +164,7 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
     /// <summary>Reads the selected or latest saved input for an owned document.</summary>
     /// <response code="200">The snapshot, or null when no input has been saved.</response>
     /// <response code="404">The document or selected snapshot does not exist.</response>
+    [RequireSessionCheck]
     [HttpGet("{id:guid}/snapshots")]
     public async Task<IActionResult> GetSnapshot(
         Guid id,
@@ -214,6 +217,7 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
     /// <param name="handler">Query handler for document versions.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="200">The version history of the document.</response>
+    [RequireSessionCheck]
     [HttpGet("{id:guid}/versions")]
     [ProducesResponseType(
         typeof(ApiResponse<IReadOnlyList<DocumentVersionSummaryDto>>),
@@ -243,6 +247,7 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
     /// <param name="handler">Query handler for version detail.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="200">Detailed content and metadata of the version.</response>
+    [RequireSessionCheck]
     [HttpGet("{id:guid}/versions/{versionId:guid}")]
     [ProducesResponseType(typeof(ApiResponse<DocumentVersionDetailDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetVersionDetail(
@@ -268,6 +273,7 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
     /// <param name="handler">Command handler for document export.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="200">Presigned download URL and file metadata.</response>
+    [RequireSessionCheck]
     [HttpPost("{id:guid}/versions/{versionId:guid}/download")]
     [ProducesResponseType(typeof(ApiResponse<DownloadDocumentResultDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> DownloadVersion(
@@ -299,6 +305,7 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
     /// <response code="200">The exported or stored file bytes.</response>
     /// <response code="403">Caller does not own the document.</response>
     /// <response code="404">Document, version, or stored file was not found.</response>
+    [RequireSessionCheck]
     [HttpGet("{id:guid}/versions/{versionId:guid}/file")]
     [ProducesResponseType(typeof(FileStreamResult), StatusCodes.Status200OK)]
     public async Task<IActionResult> OpenVersionFile(

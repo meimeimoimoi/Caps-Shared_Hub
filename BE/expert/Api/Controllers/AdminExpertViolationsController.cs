@@ -23,6 +23,7 @@ public sealed class AdminExpertViolationsController(ICurrentUser currentUser) : 
     /// <response code="200">The points and the violations (may be empty).</response>
     /// <response code="401">Missing, invalid or revoked access token.</response>
     /// <response code="403">Missing the ExpertApprove permission.</response>
+    [RequireSessionCheck]
     [HttpGet]
     public async Task<IActionResult> List(
         Guid profileId,
@@ -83,6 +84,7 @@ public sealed class AdminExpertViolationsController(ICurrentUser currentUser) : 
     /// <response code="200">The file.</response>
     /// <response code="403">Missing the ExpertApprove permission.</response>
     /// <response code="404">VIOLATION_NOT_FOUND or VIOLATION_FILE_NOT_FOUND.</response>
+    [RequireSessionCheck]
     [HttpGet("{reviewCaseId:guid}/files/{fileId:guid}")]
     public async Task<IActionResult> OpenFile(
         Guid profileId,

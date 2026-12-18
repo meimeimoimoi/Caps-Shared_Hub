@@ -11,13 +11,11 @@ from datetime import date
 from pathlib import Path
 from typing import List, Dict
 
-import pdfplumber
 from slugify import slugify
 
 import config
 from src.models import LegalDocument, record_key
 from src.normalize import normalize_record, parse_vn_date
-from src import ocr
 from src.logger_setup import setup_logger
 
 logger = setup_logger(__name__, config.LOG_DIR)
@@ -28,42 +26,10 @@ logger = setup_logger(__name__, config.LOG_DIR)
 # ============================================================
 
 def extract_text_from_pdf(pdf_path: str) -> tuple[str, bool]:
-    """
-    Trích text từ file PDF bằng pdfplumber (chỉ hoạt động nếu PDF có text layer,
-    tức là PDF được tạo từ văn bản số, KHÔNG phải ảnh scan thuần túy).
-
-    Trả về tuple (text, ocr_required):
-    - text: nội dung trích được (rỗng nếu không trích được gì)
-    - ocr_required: True nếu nghi ngờ đây là PDF dạng ảnh scan (cần OCR ở bước
-      sau, việc OCR nằm ngoài phạm vi tool này - xem PLAN.md phần rủi ro)
-    """
-    try:
-        full_text_parts = []
-        with pdfplumber.open(pdf_path) as pdf:
-            for page in pdf.pages:
-                page_text = page.extract_text() or ""
-                full_text_parts.append(page_text)
-
-        full_text = "\n\n".join(full_text_parts).strip()
-
-        # Heuristic: nếu trích được quá ít ký tự so với số trang, khả năng cao
-        # đây là PDF scan ảnh (không có text layer thật)
-        num_pages = len(full_text_parts)
-        avg_chars_per_page = len(full_text) / max(num_pages, 1)
-
-        ocr_required = avg_chars_per_page < 50  # Ngưỡng kinh nghiệm, có thể chỉnh
-
-        if ocr_required:
-            logger.warning(
-                f"  PDF '{pdf_path}' có vẻ là bản scan ảnh "
-                f"(chỉ {avg_chars_per_page:.0f} ký tự/trang). Đánh dấu ocr_required=True."
-            )
-
-        return full_text, ocr_required
-
-    except Exception as e:
-        logger.error(f"  Lỗi trích text từ PDF '{pdf_path}': {e}")
-        return "", True
+    """Read a downloaded PDF in the isolated file worker."""
+    from src.file_processing import process_path
+    result = process_path(pdf_path, "crawler_pdf_text")
+    return result["text"], result["ocr_required"]
 
 
 def ensure_document_text(doc: LegalDocument) -> LegalDocument:
@@ -104,13 +70,10 @@ def ensure_document_text(doc: LegalDocument) -> LegalDocument:
 
 
 def _ocr_document(doc: LegalDocument, pdf_path: str) -> None:
-    """PDF scan không có text layer -> OCR tiếng Việt (nếu đã cài Tesseract)."""
-    problem = ocr.availability_problem()
-    if problem:
-        logger.warning(f"[{doc.so_hieu}] Cần OCR nhưng bỏ qua: {problem}")
-        return
+    """Run OCR in the isolated worker without probing or executing host Tesseract."""
     try:
-        text = ocr.ocr_pdf(pdf_path)
+        from src.file_processing import process_path
+        text = process_path(pdf_path, "crawler_pdf_ocr")["text"]
     except Exception as e:
         logger.error(f"[{doc.so_hieu}] OCR lỗi: {e}")
         return

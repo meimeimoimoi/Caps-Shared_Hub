@@ -61,6 +61,7 @@ export interface TemplateLegalMetadata {
   purpose?: string
   topics?: string[]
   anchorDocuments?: string[]
+  guidanceUrl?: string
   /** `when` compares fields, e.g. `c3a > 0` or `lien_ket == 'Có'`; a met one warns that an expert should review */
   expertReviewTriggers?: { when: string; message: string }[]
 }

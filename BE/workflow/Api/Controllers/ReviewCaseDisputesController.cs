@@ -18,6 +18,56 @@ public sealed class ReviewCaseDisputesController(ICurrentUser currentUser) : Con
 {
     private Guid UserId => currentUser.RequireUserId();
 
+    /// <summary>Renders an owned source page for selecting the public portion.</summary>
+    [HttpGet("files/{fileId:guid}/preview-page"), RequireSessionCheck]
+    public async Task<IActionResult> PreviewPage(
+        Guid caseId,
+        Guid fileId,
+        int page,
+        [FromServices] DisputeFiles files,
+        CancellationToken ct
+    )
+    {
+        var pixels = await files.RenderOwnerPageAsync(caseId, fileId, UserId, page, null, ct);
+        Response.Headers.CacheControl = "private, no-store";
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return File(pixels, "image/png");
+    }
+
+    /// <summary>Shares only the selected region of an owned source page.</summary>
+    [HttpPut("files/{fileId:guid}/image-preview"), RequireSessionCheck]
+    public async Task<IActionResult> PublishImage(
+        Guid caseId,
+        Guid fileId,
+        DisputeImageRequest request,
+        [FromServices] DisputeFiles files,
+        CancellationToken ct
+    )
+    {
+        await files.PublishImageAsync(caseId, fileId, UserId, request.Page, request.Region, ct);
+        return NoContent();
+    }
+
+    /// <summary>Publishes an allowlisted evidence summary for one file as the case requester.</summary>
+    [HttpPut("files/{fileId:guid}/preview"), RequireSessionCheck]
+    public async Task<IActionResult> SaveFilePreview(
+        Guid caseId,
+        Guid fileId,
+        DisputeEvidencePreviewRequest request,
+        [FromServices] DisputeFiles files,
+        CancellationToken ct
+    )
+    {
+        await files.SavePreviewAsync(
+            caseId,
+            fileId,
+            UserId,
+            new(request.Kind, request.Amount, request.Page),
+            ct
+        );
+        return NoContent();
+    }
+
     /// <summary>Returns the case's dispute.</summary>
     /// <response code="200">The dispute.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND (also when the caller is not a party) or DISPUTE_NOT_FOUND.</response>

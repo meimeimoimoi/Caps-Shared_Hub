@@ -129,6 +129,13 @@
     "knowledge": "Tìm số hiệu hoặc tên văn bản"
   },
   "notifications": {
+    "sensitiveDownloadAlert": "Một tài khoản vừa tải tệp gốc của ít nhất 5 hồ sơ khác nhau trong 10 phút.",
+    "sensitiveDownloadAlertSummary": "Tài khoản {{account}} đã tải tệp gốc của {{count}} hồ sơ trong 10 phút, tính đến {{at}}.",
+    "sensitiveDownloadAlertUnknownAccount": "chưa rõ tên",
+    "staffRecovery": {
+      "requested": "Đã có yêu cầu phục hồi passkey cho tài khoản staff của bạn.",
+      "approved": "Yêu cầu phục hồi passkey đã được duyệt. Thiết bị và phiên cũ đã bị thu hồi."
+    },
     "eligibility": {
       "ELIGIBLE": "Hồ sơ chuyên gia của bạn đã đạt vòng xét duyệt điều kiện.",
       "NEED_MORE_INFORMATION": "Hồ sơ chuyên gia của bạn cần bổ sung thông tin.",

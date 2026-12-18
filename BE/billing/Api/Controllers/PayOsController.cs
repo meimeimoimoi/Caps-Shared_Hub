@@ -48,7 +48,7 @@ public sealed class PayOsController(ICurrentUser currentUser) : ControllerBase
     /// <response code="200">The top-up status.</response>
     /// <response code="401">Missing, invalid or revoked access token.</response>
     /// <response code="404">PAYMENT_NOT_FOUND: unknown id or another user's payment.</response>
-    [HttpGet("topups/{paymentId:guid}")]
+    [HttpGet("topups/{paymentId:guid}"), RequireSessionCheck, ResponseCache(NoStore = true)]
     public async Task<IActionResult> GetTopup(
         Guid paymentId,
         [FromServices] IQueryHandler<GetTopupStatusQuery, TopupStatusResponse> handler,

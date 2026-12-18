@@ -14,10 +14,11 @@ var app = builder.Build();
 
 app.UseForwardedHeaders();
 app.UseSecurityHeaders();
-app.UseCommonApi();
+app.UseD03RestoreGate();
+app.UseRouting();
 
-// After CORS (inside UseCommonApi), so a 429 still carries the CORS headers the browser needs to read it
-app.UseRateLimiter();
+// Limit rejected requests too, after CORS and authentication but before authorization.
+app.UseCommonApi(pipeline => pipeline.UseRateLimiter());
 app.MapReverseProxy();
 
 app.Run();

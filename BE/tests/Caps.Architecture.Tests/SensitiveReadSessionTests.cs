@@ -1,0 +1,241 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Net;
+using System.Reflection;
+using System.Security.Claims;
+using System.Text;
+using Caps.Common.Api;
+using Caps.Common.Application;
+using Caps.Common.Security;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.IdentityModel.Tokens;
+
+namespace Caps.Architecture.Tests;
+
+public sealed class SensitiveReadSessionTests
+{
+    internal static readonly Guid Owner = Guid.Parse("d6f3a875-afda-44f2-9643-a436953a9e73");
+    private static readonly SymmetricSecurityKey Key = new(
+        Encoding.UTF8.GetBytes("dummy-test-signing-key-not-a-real-secret-12345678")
+    );
+
+    [Theory]
+    [InlineData("valid", 200)]
+    [InlineData("revoked", 401)]
+    [InlineData("unavailable", 503)]
+    [InlineData("missing-store", 503)]
+    [InlineData("anonymous", 401)]
+    [InlineData("expired", 401)]
+    [InlineData("invalid-signature", 401)]
+    [InlineData("wrong-owner", 404)]
+    [InlineData("wrong-permission", 403)]
+    public async Task Sensitive_reads_require_a_checkable_authorized_session(
+        string scenario,
+        int expected
+    )
+    {
+        var builder = WebApplication.CreateBuilder(
+            new WebApplicationOptions { EnvironmentName = "Production" }
+        );
+        builder.Logging.ClearProviders();
+        builder
+            .Services.AddControllers()
+            .AddApplicationPart(typeof(SensitiveReadFixtureController).Assembly);
+        builder.Services.AddProblemDetails();
+        builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+        if (scenario != "missing-store")
+            builder.Services.AddSingleton<ISessionRevocationStore>(new Store(scenario));
+        builder.Services.AddSingleton<ReadCounter>();
+        builder
+            .Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(options =>
+            {
+                options.MapInboundClaims = false;
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuer = false,
+                    ValidateAudience = false,
+                    IssuerSigningKey = Key,
+                    ValidateIssuerSigningKey = true,
+                    ClockSkew = TimeSpan.Zero,
+                };
+                options.Events = new JwtBearerEvents
+                {
+                    OnTokenValidated = SessionRevocationCheck.OnTokenValidated,
+                };
+            });
+        builder.Services.AddAuthorization(options =>
+            options.AddPolicy(
+                "fixture-read",
+                p => p.RequireAuthenticatedUser().RequireClaim("permission", "fixture-read")
+            )
+        );
+        await using var app = builder.Build();
+        app.Urls.Add("http://127.0.0.1:0");
+        app.UseExceptionHandler();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapControllers();
+        await app.StartAsync();
+        try
+        {
+            using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+            if (scenario != "anonymous")
+            {
+                var token = new JwtSecurityToken(
+                    claims:
+                    [
+                        new("sub", (scenario == "wrong-owner" ? Guid.NewGuid() : Owner).ToString()),
+                        new("token_version", "0"),
+                        new("jti", "dummy-token-id"),
+                        new("permission", scenario == "wrong-permission" ? "none" : "fixture-read"),
+                    ],
+                    expires: DateTime.UtcNow.AddMinutes(scenario == "expired" ? -1 : 5),
+                    signingCredentials: new SigningCredentials(
+                        scenario == "invalid-signature"
+                            ? new SymmetricSecurityKey(
+                                Encoding.UTF8.GetBytes(
+                                    "dummy-wrong-test-signing-key-not-real-12345678"
+                                )
+                            )
+                            : Key,
+                        SecurityAlgorithms.HmacSha256
+                    )
+                );
+                client.DefaultRequestHeaders.Authorization = new(
+                    "Bearer",
+                    new JwtSecurityTokenHandler().WriteToken(token)
+                );
+            }
+            using var response = await client.GetAsync("/fixture/sensitive-read");
+            Assert.Equal(expected, (int)response.StatusCode);
+            var body = await response.Content.ReadAsStringAsync();
+            Assert.Equal(
+                expected == 200 ? 1 : 0,
+                app.Services.GetRequiredService<ReadCounter>().Count
+            );
+            if (expected != 200)
+                Assert.DoesNotContain("dummy-private-record", body);
+            if (expected == 503)
+                Assert.Contains("SESSION_CHECK_UNAVAILABLE", body);
+            if (scenario is "unavailable" or "missing-store")
+            {
+                Assert.Equal(
+                    HttpStatusCode.OK,
+                    (await client.GetAsync("/fixture/public")).StatusCode
+                );
+            }
+            if (scenario == "unavailable")
+            {
+                ((Store)app.Services.GetRequiredService<ISessionRevocationStore>()).Recovered =
+                    true;
+                Assert.Equal(
+                    HttpStatusCode.OK,
+                    (await client.GetAsync("/fixture/sensitive-read")).StatusCode
+                );
+                Assert.Equal(1, app.Services.GetRequiredService<ReadCounter>().Count);
+            }
+        }
+        finally
+        {
+            await app.StopAsync();
+        }
+    }
+
+    [Fact]
+    public void Sensitive_controller_reads_carry_session_checks()
+    {
+        Type[] controllers =
+        [
+            typeof(Caps.Expert.Api.Controllers.ApplicationsController),
+            typeof(Caps.Expert.Api.Controllers.QualificationsController),
+            typeof(Caps.Expert.Api.Controllers.ApplicationReviewsController),
+            typeof(Caps.Expert.Api.Controllers.QualificationReviewsController),
+            typeof(Caps.Expert.Api.Controllers.QualificationApprovalsController),
+            typeof(Caps.Expert.Api.Controllers.MyViolationsController),
+            typeof(Caps.Expert.Api.Controllers.AdminExpertViolationsController),
+            typeof(Caps.Expert.Api.Controllers.AdminExcuseRequestsController),
+            typeof(Caps.Expert.Api.Controllers.AdminManagedExpertsController),
+            typeof(Caps.Workflow.Api.Controllers.DocumentController),
+            typeof(Caps.Workflow.Api.Controllers.ReviewCasesController),
+            typeof(Caps.Workflow.Api.Controllers.ReviewCaseAttachmentsController),
+            typeof(Caps.Workflow.Api.Controllers.AdminDisputesController),
+            typeof(Caps.Workflow.Api.Controllers.ReviewCaseMessagesController),
+            typeof(Caps.Workflow.Api.Controllers.AdminReviewCaseMessagesController),
+            typeof(Caps.Workflow.Api.Controllers.AdminReviewCasesController),
+            typeof(Caps.Workflow.Api.Controllers.ChatController),
+        ];
+        foreach (var controller in controllers)
+        {
+            foreach (
+                var action in controller.GetMethods(
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly
+                )
+            )
+            {
+                var get = action.GetCustomAttribute<HttpGetAttribute>();
+                var download =
+                    action.GetCustomAttribute<HttpPostAttribute>()?.Template?.EndsWith("/download")
+                    == true;
+                if ((get == null && !download) || get?.Template == "terms")
+                    continue;
+                Assert.True(
+                    action.IsDefined(typeof(RequireSessionCheckAttribute)),
+                    $"Missing session check: {controller.Name}.{action.Name}"
+                );
+            }
+        }
+    }
+
+    private sealed class Store(string scenario) : ISessionRevocationStore
+    {
+        public bool Recovered { get; set; }
+
+        public Task<bool?> IsRevokedAsync(
+            Guid userId,
+            int tokenVersion,
+            string? tokenId,
+            CancellationToken ct
+        ) =>
+            Task.FromResult<bool?>(
+                Recovered ? false
+                : scenario == "revoked" ? true
+                : scenario == "unavailable" ? null
+                : false
+            );
+
+        public Task RevokeAllAsync(Guid userId, int tokenVersion, CancellationToken ct) =>
+            Task.CompletedTask;
+
+        public Task RevokeTokenAsync(
+            string tokenId,
+            DateTimeOffset expiresAt,
+            CancellationToken ct
+        ) => Task.CompletedTask;
+    }
+}
+
+public sealed class ReadCounter
+{
+    public int Count { get; set; }
+}
+
+[ApiController, Route("fixture"), Authorize(Policy = "fixture-read")]
+public sealed class SensitiveReadFixtureController(ReadCounter counter) : ControllerBase
+{
+    [HttpGet("sensitive-read"), RequireSessionCheck]
+    public IActionResult Read()
+    {
+        if (User.FindFirstValue("sub") != SensitiveReadSessionTests.Owner.ToString())
+            return NotFound();
+        counter.Count++;
+        return Ok("dummy-private-record");
+    }
+
+    [HttpGet("public"), AllowAnonymous]
+    public IActionResult Public() => Ok();
+}

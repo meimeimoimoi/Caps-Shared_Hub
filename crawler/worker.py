@@ -13,14 +13,10 @@ Settings (environment or crawler/.env): INGESTION_URL, INTERNAL_API_KEY (= Inter
 RABBITMQ_URL. Run from crawler/: python worker.py
 """
 
-import io
 import json
 import os
 import sys
-import tempfile
 import time
-import xml.etree.ElementTree as ET
-import zipfile
 from pathlib import Path
 from typing import Iterator, Tuple
 
@@ -30,12 +26,12 @@ from dotenv import load_dotenv
 
 import config
 import scraper_agent
-from src import ocr
+from src.file_processing import process_file
+from src.upload_reader import read_upload_response
 from src.exporter import get_export_dir
 from src.keywords import keyword_plan_from_ingestion
 from src.legal_parser import parse_legal_text
 from src.logger_setup import setup_logger
-from src.storage import extract_text_from_pdf
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
 # config was imported before .env was loaded
@@ -53,7 +49,6 @@ CRAWL_QUEUE = "crawler-worker-crawl"
 PARSE_QUEUE = "crawler-worker-parse"
 
 DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 logger = setup_logger("worker", config.LOG_DIR)
 
@@ -210,40 +205,21 @@ def handle_crawl(message: dict) -> None:
 # ---------------------------------------------------------------- uploads
 
 def docx_text(content: bytes) -> str:
-    """Text of a DOCX, one line per paragraph, read with the standard library."""
-    # shortcut: a text box nested in a paragraph is read twice; use python-docx if uploads rely on them
-    with zipfile.ZipFile(io.BytesIO(content)) as package:
-        root = ET.fromstring(package.read("word/document.xml"))
-    lines = []
-    for paragraph in root.iter(W + "p"):
-        parts = []
-        for node in paragraph.iter():
-            if node.tag == W + "t":
-                parts.append(node.text or "")
-            elif node.tag == W + "tab":
-                parts.append("\t")
-            elif node.tag in (W + "br", W + "cr"):
-                parts.append("\n")
-        lines.append("".join(parts))
-    return "\n".join(lines)
+    return process_file(content, "crawler_docx")["text"]
 
 
 def pdf_text(content: bytes) -> str:
-    with tempfile.TemporaryDirectory() as folder:
-        path = os.path.join(folder, "document.pdf")
-        Path(path).write_bytes(content)
-        text, ocr_required = extract_text_from_pdf(path)
-        if ocr_required and config.OCR_ENABLED and not ocr.availability_problem():
-            text = ocr.ocr_pdf(path)
-        return text
+    return process_file(content, "crawler_pdf")["text"]
 
 
 def download_upload(document_id: str) -> requests.Response:
     # The parse request is published just before ingestion commits the upload, so retry a 404 briefly
     for attempt in range(3):
         try:
-            return call("GET", f"/internal/documents/{document_id}/file")
+            return call("GET", f"/internal/documents/{document_id}/file", stream=True)
         except requests.HTTPError as exc:
+            if exc.response is not None:
+                exc.response.close()
             if exc.response.status_code != 404 or attempt == 2:
                 raise
             time.sleep(1)
@@ -253,12 +229,13 @@ def handle_parse(message: dict) -> None:
     document_id = message["documentId"]
     response = download_upload(document_id)
     try:
+        content = read_upload_response(response)
         if response.headers.get("Content-Type", "").startswith(DOCX_TYPE):
-            text = docx_text(response.content)
+            parsed = process_file(content, "crawler_docx")
         else:
-            text = pdf_text(response.content)
-        if text.strip():
-            body = {"contentJson": parse_legal_text(text).to_content_json()}
+            parsed = process_file(content, "crawler_pdf")
+        if parsed["text"].strip():
+            body = {"contentJson": parsed["contentJson"]}
         else:
             body = {"error": "No text found in the file (a scanned PDF needs OCR with Tesseract)."}
     except Exception as exc:

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
+using Caps.Common.Application;
 
 namespace Caps.RagQuery.Dtos;
 
@@ -38,7 +39,7 @@ public static class RagQueryDtos
     public sealed record RagChatAttachmentDto(
         [Required, MaxLength(255)] string FileName,
         [MaxLength(128)] string? ContentType,
-        [Required] string ContentBase64
+        [Required, MaxLength(ChatAttachmentLimits.MaxEncodedChars)] string ContentBase64
     );
 
     /// <summary>
@@ -50,9 +51,16 @@ public static class RagQueryDtos
         [MaxLength(10, ErrorMessage = "History cannot exceed 10 turns.")]
             IReadOnlyList<ChatHistoryTurnDto>? History = null,
         BusinessContextDto? BusinessContext = null,
-        [MaxLength(3, ErrorMessage = "Attachments cannot exceed 3 files.")]
+        [MaxLength(
+            ChatAttachmentLimits.MaxFiles,
+            ErrorMessage = "Attachments cannot exceed 3 files."
+        )]
             IReadOnlyList<RagChatAttachmentDto>? Attachments = null
-    );
+    ) : IValidatableObject
+    {
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) =>
+            ChatAttachmentLimits.Validate(Attachments?.Select(file => file?.ContentBase64));
+    }
 
     /// <summary>
     /// Citation details exposed to the Workflow service.

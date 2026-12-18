@@ -32,6 +32,9 @@ public static class DependencyInjection
         services.AddScoped<IUserStatsReader, UserStatsReader>();
         services.AddScoped<IUserDirectoryReader, UserDirectoryReader>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<ISessionRevocationOutbox, SessionRevocationOutboxWriter>();
+        services.AddScoped<SessionRevocationDispatcher>();
+        services.AddHostedService<SessionRevocationPublisher>();
         services.AddScoped<IVerificationTokenRepository, VerificationTokenRepository>();
         services.AddScoped<IUserAvatarRepository, UserAvatarRepository>();
         services.AddScoped<IBusinessProfileRepository, BusinessProfileRepository>();
@@ -41,6 +44,7 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
         services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
         services.AddSingleton<IGoogleIdTokenValidator, GoogleIdTokenValidator>();
+        services.AddScoped<IStaffPasskeys, StaffPasskeys>();
         return services;
     }
 }

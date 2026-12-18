@@ -2,6 +2,7 @@
   "credits": {
     "paymentsTitle": "Giao dịch thanh toán",
     "emptyPayments": "Chưa có giao dịch thanh toán.",
+    "resumePayment": "Tiếp tục thanh toán",
     "col": {
       "time": "Thời gian",
       "purpose": "Mục đích",
@@ -16,7 +17,8 @@
       "PENDING": "Đang chờ",
       "SUCCEEDED": "Thành công",
       "FAILED": "Thất bại",
-      "CANCELLED": "Đã hủy"
+      "CANCELLED": "Đã hủy",
+      "EXPIRED": "Hết hạn"
     }
   }
 }

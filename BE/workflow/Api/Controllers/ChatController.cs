@@ -36,6 +36,7 @@ public sealed class ChatController(ICurrentUser currentUser) : ControllerBase
     /// <summary>Gets the current user's default business tax profile for AI chat context.</summary>
     /// <remarks>Returns an empty profile object when no business tax profile has been saved yet.</remarks>
     /// <response code="200">The user's saved default business tax profile.</response>
+    [RequireSessionCheck]
     [HttpGet("profile")]
     [ProducesResponseType(typeof(ApiResponse<UserTaxProfileDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetProfile(
@@ -95,6 +96,7 @@ public sealed class ChatController(ICurrentUser currentUser) : ControllerBase
     /// <summary>Lists the current user's AI chat conversations ordered by most recently updated.</summary>
     /// <remarks>Returns conversation summaries for the sidebar history.</remarks>
     /// <response code="200">The user's conversation list.</response>
+    [RequireSessionCheck]
     [HttpGet("conversations")]
     [ProducesResponseType(
         typeof(ApiResponse<IReadOnlyList<ConversationsSummaryDto>>),
@@ -153,6 +155,7 @@ public sealed class ChatController(ICurrentUser currentUser) : ControllerBase
     /// <response code="200">The messages in the conversation.</response>
     /// <response code="403">The conversation belongs to another user.</response>
     /// <response code="404">Conversation not found.</response>
+    [RequireSessionCheck]
     [HttpGet("conversations/{id:guid}/messages")]
     [ProducesResponseType(
         typeof(ApiResponse<IReadOnlyList<ChatMessageDto>>),
@@ -179,6 +182,7 @@ public sealed class ChatController(ICurrentUser currentUser) : ControllerBase
     /// <response code="404">Conversation not found.</response>
     /// <response code="409">INSUFFICIENT_CREDITS when AI billing is enabled and wallet balance is too low.</response>
     [HttpPost("conversations/{id:guid}/messages")]
+    [RequestSizeLimit(ChatAttachmentLimits.MaxRequestBytes)]
     [RequirePermission(Permission.BusinessWrite)]
     [RequireSessionCheck]
     [ProducesResponseType(typeof(ApiResponse<SendChatMessageResultDto>), StatusCodes.Status200OK)]
@@ -211,6 +215,7 @@ public sealed class ChatController(ICurrentUser currentUser) : ControllerBase
     /// <response code="404">Conversation not found.</response>
     /// <response code="409">INSUFFICIENT_CREDITS when AI billing is enabled and wallet balance is too low.</response>
     [HttpPost("conversations/{id:guid}/messages/stream")]
+    [RequestSizeLimit(ChatAttachmentLimits.MaxRequestBytes)]
     [RequirePermission(Permission.BusinessWrite)]
     [RequireSessionCheck]
     [Produces("text/event-stream")]
@@ -299,6 +304,7 @@ public sealed class ChatController(ICurrentUser currentUser) : ControllerBase
     /// <response code="409">INSUFFICIENT_CREDITS when AI billing is enabled and wallet balance is too low.</response>
     /// <response code="422">WORKFLOW_CLARIFICATION_EXPIRED when the 24-hour clarification deadline has passed.</response>
     [HttpPost("messages/{id:guid}/clarify")]
+    [RequestSizeLimit(ChatAttachmentLimits.MaxRequestBytes)]
     [RequirePermission(Permission.BusinessWrite)]
     [RequireSessionCheck]
     [ProducesResponseType(typeof(ApiResponse<SendChatMessageResultDto>), StatusCodes.Status200OK)]
@@ -340,6 +346,7 @@ public sealed class ChatController(ICurrentUser currentUser) : ControllerBase
     /// <remarks>Includes document number, title, article, clause, point, and effective dates.</remarks>
     /// <response code="200">The citations attached to the message.</response>
     /// <response code="404">Message or conversation not found.</response>
+    [RequireSessionCheck]
     [HttpGet("messages/{id:guid}/citations")]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<CitationDto>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMessageCitations(

@@ -13,12 +13,15 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbC
 
     public DbSet<AuthEmailOutbox> EmailOutbox => Set<AuthEmailOutbox>();
     public DbSet<AccountEventOutbox> AccountEventOutbox => Set<AccountEventOutbox>();
+    public DbSet<SessionRevocationOutbox> SessionRevocations => Set<SessionRevocationOutbox>();
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<User> Users => Set<User>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
     public DbSet<Permission> Permissions => Set<Permission>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<AuthRefreshToken> RefreshTokens => Set<AuthRefreshToken>();
+    public DbSet<StaffCredential> StaffCredentials => Set<StaffCredential>();
+    public DbSet<StaffRecovery> StaffRecoveries => Set<StaffRecovery>();
     public DbSet<VerificationToken> VerificationTokens => Set<VerificationToken>();
     public DbSet<BusinessProfile> BusinessProfiles => Set<BusinessProfile>();
     public DbSet<UserAvatar> UserAvatars => Set<UserAvatar>();
@@ -26,6 +29,20 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbC
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
+
+        modelBuilder.Entity<SessionRevocationOutbox>(e =>
+        {
+            e.ToTable("session_revocation_outbox");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.UserId).HasColumnName("user_id");
+            e.Property(x => x.TokenVersion).HasColumnName("token_version");
+            e.Property(x => x.TokenId).HasColumnName("token_id").HasMaxLength(128);
+            e.Property(x => x.ExpiresAt).HasColumnName("expires_at");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.DeliveredAt).HasColumnName("delivered_at");
+            e.HasIndex(x => new { x.DeliveredAt, x.CreatedAt });
+        });
 
         modelBuilder.Entity<AuthEmailOutbox>(e =>
         {
@@ -226,6 +243,7 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbC
             e.Property(x => x.ExpiresAt).HasColumnName("expires_at").IsRequired();
             e.Property(x => x.RevokedAt).HasColumnName("revoked_at");
             e.Property(x => x.RotatedFrom).HasColumnName("rotated_from");
+            e.Property(x => x.SessionId).HasColumnName("session_id");
 
             e.HasIndex(x => new { x.UserId, x.ExpiresAt })
                 .HasDatabaseName("ix_auth_refresh_token_2");
@@ -241,6 +259,22 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbC
                 .HasForeignKey(x => x.RotatedFrom)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("fk_auth_refresh_token_6");
+        });
+
+        modelBuilder.Entity<StaffCredential>(e =>
+        {
+            e.ToTable("staff_credential");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasMaxLength(2048);
+            e.HasIndex(x => x.UserId);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
+        });
+        modelBuilder.Entity<StaffRecovery>(e =>
+        {
+            e.ToTable("staff_recovery");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.UserId, x.ExpiresAt });
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
         });
 
         // Verification Token

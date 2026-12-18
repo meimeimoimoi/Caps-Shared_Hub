@@ -25,6 +25,7 @@ public sealed class QualificationApprovalsController(ICurrentUser currentUser) :
     /// <param name="status">Defaults to COMPETENCY_REVIEW; pass PENDING_FINAL_APPROVAL for the approval queue.</param>
     /// <response code="200">The queue (may be empty).</response>
     /// <response code="403">Missing the ExpertApprove permission.</response>
+    [RequireSessionCheck]
     [HttpGet]
     public async Task<IActionResult> List(
         [FromQuery] string? status,
@@ -49,6 +50,7 @@ public sealed class QualificationApprovalsController(ICurrentUser currentUser) :
     /// <response code="200">The page with the total number of matching qualifications.</response>
     /// <response code="400">INVALID_PAGING.</response>
     /// <response code="403">Missing the ExpertApprove permission.</response>
+    [RequireSessionCheck]
     [HttpGet("queue")]
     public async Task<IActionResult> Queue(
         [FromServices] IQueryHandler<SearchReviewQueueQuery, ReviewQueuePageResponse> handler,
@@ -79,6 +81,7 @@ public sealed class QualificationApprovalsController(ICurrentUser currentUser) :
     /// <summary>Counts qualifications per status, for the approval tabs.</summary>
     /// <response code="200">Counts keyed by status.</response>
     /// <response code="403">Missing the ExpertApprove permission.</response>
+    [RequireSessionCheck]
     [HttpGet("queue/counts")]
     public async Task<IActionResult> QueueCounts(
         [FromServices] IQueryHandler<CountReviewQueueQuery, ReviewQueueCountsResponse> handler,
@@ -93,7 +96,9 @@ public sealed class QualificationApprovalsController(ICurrentUser currentUser) :
     /// <response code="200">The qualification.</response>
     /// <response code="403">Missing the ExpertApprove permission.</response>
     /// <response code="404">QUALIFICATION_NOT_FOUND.</response>
+    [RequireSessionCheck]
     [HttpGet("{id:guid}")]
+    [ReviewAccessAudit("FINAL_APPROVAL", "DETAIL")]
     public async Task<IActionResult> Get(
         Guid id,
         [FromServices]
@@ -101,7 +106,7 @@ public sealed class QualificationApprovalsController(ICurrentUser currentUser) :
         CancellationToken ct
     )
     {
-        var qualification = await handler.HandleAsync(new(id), ct);
+        var qualification = await handler.HandleAsync(new(id, ReviewerUserId: null), ct);
         return Ok(ApiResponse<ReviewQualificationResponse>.Ok(qualification));
     }
 
@@ -109,7 +114,10 @@ public sealed class QualificationApprovalsController(ICurrentUser currentUser) :
     /// <response code="200">The file bytes.</response>
     /// <response code="403">Missing the ExpertApprove permission.</response>
     /// <response code="404">QUALIFICATION_NOT_FOUND or EVIDENCE_NOT_FOUND.</response>
+    [RequireSessionCheck]
+    [RequireStaffAction]
     [HttpGet("{id:guid}/evidence/{evidenceId:guid}/file")]
+    [ReviewAccessAudit("FINAL_APPROVAL", "ORIGINAL")]
     public async Task<IActionResult> OpenEvidence(
         Guid id,
         Guid evidenceId,
@@ -117,10 +125,10 @@ public sealed class QualificationApprovalsController(ICurrentUser currentUser) :
         CancellationToken ct
     )
     {
-        var file = await handler.HandleAsync(new(id, evidenceId), ct);
+        var file = await handler.HandleAsync(new(id, evidenceId, ReviewerUserId: null), ct);
         Response.Headers.XContentTypeOptions = "nosniff";
         Response.Headers.CacheControl = "private, no-store";
-        return File(file.Content, file.ContentType, file.FileName);
+        return new ReviewEvidenceResult(file) { FileDownloadName = file.FileName };
     }
 
     /// <summary>Records the final approval: APPROVE or RETURN_FOR_REVIEW.</summary>

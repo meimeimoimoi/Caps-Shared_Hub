@@ -69,6 +69,7 @@ export interface DocumentPreviewDto {
   chunkCount: number
   /** retire / reopen / reprocess: the reason an admin gave, with who and when */
   metadata?: {
+    attachments?: { file_name?: string; source_url?: string }[]
     retire?: AdminNote
     reopen?: AdminNote
     reprocess?: AdminNote
@@ -262,6 +263,17 @@ export function toDocumentDetail(
     currentVersion: p.versionNo,
     status: p.status,
     hasFile: !!p.fileUrl,
+    sourceUrl: p.sourceUrl?.startsWith('https://') ? p.sourceUrl : undefined,
+    wordFiles: (p.metadata?.attachments ?? []).flatMap((item) =>
+      item.file_name && /\.docx$/i.test(item.file_name)
+        ? [{
+            name: item.file_name,
+            url: item.source_url?.startsWith('https://') && item.source_url !== p.sourceUrl
+              ? item.source_url
+              : undefined,
+          }]
+        : []
+    ),
     effectiveFrom: p.effectiveFrom,
     timeline: [
       p.createdAt,

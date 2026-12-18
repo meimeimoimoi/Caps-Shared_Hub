@@ -2,14 +2,18 @@ using System.Text.Json;
 using Caps.Workflow.Domain.Review;
 using Caps.Workflow.Domain.Workspace;
 using Caps.Workflow.Infrastructure.Messaging;
+using Caps.Workflow.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Caps.Workflow.Infrastructure.Persistence;
 
 /// <summary>The workflow service's database: documents and AI chats (schema workspace) and expert reviews (schema review).</summary>
-public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> options)
-    : DbContext(options)
+public sealed class WorkflowDbContext(
+    DbContextOptions<WorkflowDbContext> options,
+    WorkflowContentProtection? contentProtection = null
+) : DbContext(options)
 {
     // Workspace schema
     public DbSet<Template> Templates => Set<Template>();
@@ -20,7 +24,7 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
     public DbSet<AiQuota> AiQuotas => Set<AiQuota>();
     public DbSet<AiUsage> AiUsages => Set<AiUsage>();
     public DbSet<AiBillingSwitch> AiBillingSwitches => Set<AiBillingSwitch>();
-    public DbSet<UserTaxProfile> UserTaxProfiles => Set<UserTaxProfile>();
+    internal DbSet<UserTaxProfileRow> UserTaxProfiles => Set<UserTaxProfileRow>();
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<InputSnapshot> InputSnapshots => Set<InputSnapshot>();
     public DbSet<DocumentVersion> DocumentVersions => Set<DocumentVersion>();
@@ -37,6 +41,17 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
     public DbSet<CaseMessage> CaseMessages => Set<CaseMessage>();
     public DbSet<CaseReadMarker> CaseReadMarkers => Set<CaseReadMarker>();
     public DbSet<EventOutboxEntry> EventOutbox => Set<EventOutboxEntry>();
+
+    private readonly WorkflowContentProtection protection = contentProtection ?? new(null);
+
+    private ValueConverter<string, string> Protect(string purpose, bool json = false)
+    {
+        var codec = protection;
+        return new ValueConverter<string, string>(
+            value => codec.ProtectColumn(value, purpose, json),
+            value => codec.ReadColumn(value, purpose, json)
+        );
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -110,7 +125,9 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id");
             e.Property(x => x.UserId).HasColumnName("user_id");
-            e.Property(x => x.Title).HasColumnName("title");
+            e.Property(x => x.Title)
+                .HasColumnName("title")
+                .HasConversion((ValueConverter)Protect("workspace.conversation.title"));
             e.Property(x => x.CreatedAt)
                 .HasColumnName("created_at")
                 .HasDefaultValueSql("now()")
@@ -131,12 +148,20 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
             e.Property(x => x.Id).HasColumnName("id");
             e.Property(x => x.ConversationId).HasColumnName("conversation_id");
             e.Property(x => x.Sender).HasColumnName("sender").IsRequired();
-            e.Property(x => x.Content).HasColumnName("content").IsRequired();
+            e.Property(x => x.Content)
+                .HasColumnName("content")
+                .HasConversion(Protect("workspace.chat_message.content"))
+                .IsRequired();
             e.Property(x => x.PeriodStart).HasColumnName("period_start");
             e.Property(x => x.PeriodEnd).HasColumnName("period_end");
             e.Property(x => x.ScopeResult).HasColumnName("scope_result");
             e.Property(x => x.AnswerStatus).HasColumnName("answer_status");
-            e.Property(x => x.Citations).HasColumnName("citations").HasColumnType("jsonb");
+            e.Property(x => x.Citations)
+                .HasColumnName("citations")
+                .HasColumnType("jsonb")
+                .HasConversion(
+                    (ValueConverter)Protect("workspace.chat_message.citations", json: true)
+                );
             e.Property(x => x.RootQuestionId).HasColumnName("root_question_id");
             e.Property(x => x.ClarificationRound)
                 .HasColumnName("clarification_round")
@@ -208,7 +233,7 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
         });
 
         // UserTaxProfile
-        modelBuilder.Entity<UserTaxProfile>(e =>
+        modelBuilder.Entity<UserTaxProfileRow>(e =>
         {
             e.ToTable(
                 "user_tax_profiles",
@@ -223,6 +248,10 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
                         "ck_user_tax_profiles_revenue_tier",
                         "revenue_tier IS NULL OR revenue_tier IN ('UNDER_3B', 'FROM_3B_TO_50B', 'OVER_50B')"
                     );
+                    t.HasCheckConstraint(
+                        UserTaxProfileRow.ProtectedConstraint,
+                        UserTaxProfileRow.ProtectedCondition
+                    );
                 }
             );
             e.HasKey(x => x.UserId);
@@ -235,6 +264,8 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
             e.Property(x => x.BusinessSector)
                 .HasColumnName("business_sector")
                 .HasMaxLength(UserTaxProfileRevenueTiers.MaxBusinessSectorLength);
+            e.Property(x => x.EncryptedProfile).HasColumnName("encrypted_profile");
+            e.Property(x => x.Version).HasColumnName("xmin").IsRowVersion();
             e.Property(x => x.UpdatedAt)
                 .HasColumnName("updated_at")
                 .HasDefaultValueSql("now()")
@@ -290,7 +321,10 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
                 .HasDefaultValue("TEMPLATE")
                 .IsRequired();
             e.Property(x => x.TemplateId).HasColumnName("template_id");
-            e.Property(x => x.Title).HasColumnName("title").IsRequired();
+            e.Property(x => x.Title)
+                .HasColumnName("title")
+                .HasConversion(Protect("workspace.document.title"))
+                .IsRequired();
             e.Property(x => x.PeriodStart).HasColumnName("period_start").IsRequired();
             e.Property(x => x.PeriodEnd).HasColumnName("period_end").IsRequired();
             e.Property(x => x.Status).HasColumnName("status").HasDefaultValue("DRAFT").IsRequired();
@@ -325,7 +359,11 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
             e.Property(x => x.Id).HasColumnName("id");
             e.Property(x => x.DocumentId).HasColumnName("document_id");
             e.Property(x => x.VersionNo).HasColumnName("version_no");
-            e.Property(x => x.Data).HasColumnName("data").HasColumnType("jsonb").IsRequired();
+            e.Property(x => x.Data)
+                .HasColumnName("data")
+                .HasColumnType("jsonb")
+                .HasConversion(Protect("workspace.input_snapshot.data", json: true))
+                .IsRequired();
             e.Property(x => x.CreatedBy).HasColumnName("created_by");
             e.Property(x => x.CreatedAt)
                 .HasColumnName("created_at")
@@ -352,12 +390,30 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
             e.Property(x => x.VersionType).HasColumnName("version_type").IsRequired();
             e.Property(x => x.InputSnapshotId).HasColumnName("input_snapshot_id");
             e.Property(x => x.TemplateVersionId).HasColumnName("template_version_id");
-            e.Property(x => x.Citations).HasColumnName("citations").HasColumnType("jsonb");
-            e.Property(x => x.DraftAssessment).HasColumnName("draft_assessment");
-            e.Property(x => x.DraftIssues).HasColumnName("draft_issues").HasColumnType("jsonb");
+            e.Property(x => x.Citations)
+                .HasColumnName("citations")
+                .HasColumnType("jsonb")
+                .HasConversion(
+                    (ValueConverter)Protect("workspace.document_version.citations", json: true)
+                );
+            e.Property(x => x.DraftAssessment)
+                .HasColumnName("draft_assessment")
+                .HasConversion(
+                    (ValueConverter)Protect("workspace.document_version.draft_assessment")
+                );
+            e.Property(x => x.DraftIssues)
+                .HasColumnName("draft_issues")
+                .HasColumnType("jsonb")
+                .HasConversion(
+                    (ValueConverter)Protect("workspace.document_version.draft_issues", json: true)
+                );
             e.Property(x => x.ReviewCaseId).HasColumnName("review_case_id");
             e.Property(x => x.FileUrl).HasColumnName("file_url");
-            e.Property(x => x.Content).HasColumnName("content").HasColumnType("jsonb").IsRequired();
+            e.Property(x => x.Content)
+                .HasColumnName("content")
+                .HasColumnType("jsonb")
+                .HasConversion(Protect("workspace.document_version.content", json: true))
+                .IsRequired();
             e.Property(x => x.ContentHash).HasColumnName("content_hash").IsRequired();
             e.Property(x => x.IsImmutable).HasColumnName("is_immutable");
             e.Property(x => x.CreatedBy).HasColumnName("created_by");
@@ -493,7 +549,10 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
             e.Property(x => x.RatedAt).HasColumnName("rated_at");
             e.Property(x => x.ReminderSentAt).HasColumnName("reminder_sent_at");
             e.Property(x => x.InfoRequestCount).HasColumnName("info_request_count");
-            e.Property(x => x.ProblemDescription).HasColumnName("problem_description").IsRequired();
+            e.Property(x => x.ProblemDescription)
+                .HasColumnName("problem_description")
+                .HasConversion(Protect("review.review_case.problem_description"))
+                .IsRequired();
             e.Property(x => x.Dossier)
                 .HasColumnName("dossier")
                 .HasColumnType("jsonb")
@@ -504,17 +563,24 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
             e.Property(x => x.AgreedContractVersion)
                 .HasColumnName("agreed_contract_version")
                 .HasMaxLength(16);
-            e.Property(x => x.ExpectedOutcome).HasColumnName("expected_outcome");
+            e.Property(x => x.ExpectedOutcome)
+                .HasColumnName("expected_outcome")
+                .HasConversion((ValueConverter)Protect("review.review_case.expected_outcome"));
             e.Property(x => x.Status)
                 .HasColumnName("status")
                 .HasDefaultValue("PENDING_EXPERT_RESPONSE")
                 .IsRequired();
             e.Property(x => x.Result).HasColumnName("result");
             e.Property(x => x.CannotVerifyReason).HasColumnName("cannot_verify_reason");
-            e.Property(x => x.ReviewSummary).HasColumnName("review_summary");
+            e.Property(x => x.ReviewSummary)
+                .HasColumnName("review_summary")
+                .HasConversion((ValueConverter)Protect("review.review_case.review_summary"));
             e.Property(x => x.RevisedContent)
                 .HasColumnName("revised_content")
-                .HasColumnType("jsonb");
+                .HasColumnType("jsonb")
+                .HasConversion(
+                    (ValueConverter)Protect("review.review_case.revised_content", json: true)
+                );
             e.Property(x => x.Citations).HasColumnName("citations").IsRequired();
             e.Property(x => x.DeclineReason).HasColumnName("decline_reason");
             e.Property(x => x.TerminationReason).HasColumnName("termination_reason");
@@ -661,6 +727,8 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
             e.Property(x => x.StatementDueBy).HasColumnName("statement_due_by");
             e.Property(x => x.StatementReminderSentAt).HasColumnName("statement_reminder_sent_at");
             e.Property(x => x.ResolvedBy).HasColumnName("resolved_by");
+            e.Property(x => x.AssignedStaffId).HasColumnName("assigned_staff_id");
+            e.Property(x => x.FileAccessRevision).HasColumnName("file_access_revision");
             e.Property(x => x.RefundPct).HasColumnName("refund_pct");
             e.Property(x => x.ResolutionNote).HasColumnName("resolution_note");
             e.Property(x => x.ClosedAt).HasColumnName("closed_at");
@@ -674,6 +742,23 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
                 .WithMany()
                 .HasForeignKey(x => x.ReviewCaseId)
                 .HasConstraintName("fk_review_dispute_case");
+        });
+
+        modelBuilder.Entity<DisputeFileAccess>(e =>
+        {
+            e.ToTable("dispute_file_access", "review");
+            e.HasKey(x => new { x.DisputeId, x.FileId });
+            e.Property(x => x.PreviewKind).HasMaxLength(16);
+            e.Property(x => x.ReasonCode).HasMaxLength(32);
+            e.HasOne<ReviewDispute>().WithMany().HasForeignKey(x => x.DisputeId);
+        });
+        modelBuilder.Entity<DisputeFileEvent>(e =>
+        {
+            e.ToTable("dispute_file_event", "review");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Action).HasMaxLength(32);
+            e.Property(x => x.ReasonCode).HasMaxLength(32);
+            e.HasIndex(x => new { x.DisputeId, x.At });
         });
 
         // ChatAnswerReport: no foreign key to chat_message, the report outlives a deleted conversation

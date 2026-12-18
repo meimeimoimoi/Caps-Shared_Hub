@@ -65,9 +65,15 @@ const warningSteps = new Set([
  */
 export function useNotifications({
   bankAccountsPath,
+  staffAccountPath = '/account',
+  staffRecoveryOnly = false,
+  includeSensitiveAuditAlerts = false,
 }: {
   /** Where the user manages their bank accounts: a client's wallet instead of the expert income page */
   bankAccountsPath?: string
+  staffAccountPath?: string
+  staffRecoveryOnly?: boolean
+  includeSensitiveAuditAlerts?: boolean
 } = {}) {
   const { t } = useTranslation('common')
   const client = useQueryClient()
@@ -162,6 +168,50 @@ export function useNotifications({
   }
 
   const toShell = (n: AppNotification): ShellNotification | null => {
+    switch (n.type) {
+      case 'SENSITIVE_DOWNLOAD_ALERT': {
+        const { accountName, occurredAt, recordCount } = n.data
+        if (typeof occurredAt === 'string'
+          && Number.isFinite(Date.parse(occurredAt)) && typeof recordCount === 'number') {
+          return {
+            id: n.id,
+            text: t('notifications.sensitiveDownloadAlertSummary', {
+              account: typeof accountName === 'string' && accountName.trim()
+                ? accountName
+                : t('notifications.sensitiveDownloadAlertUnknownAccount'),
+              count: recordCount,
+              at: new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' })
+                .format(new Date(occurredAt)),
+            }),
+            tone: 'warning',
+            read: n.readAt != null,
+          }
+        }
+        if (!includeSensitiveAuditAlerts) return null
+        return {
+          id: n.id,
+          text: t('notifications.sensitiveDownloadAlert'),
+          to: typeof n.data.alertId === 'string'
+            ? `/admin/sensitive-audit?alert=${encodeURIComponent(n.data.alertId)}`
+            : '/admin/sensitive-audit',
+          tone: 'warning',
+          read: n.readAt != null,
+        }
+      }
+      case 'STAFF_PASSKEY_RECOVERY_REQUESTED':
+      case 'STAFF_PASSKEY_RECOVERY_APPROVED':
+        return {
+          id: n.id,
+          text: t(n.type === 'STAFF_PASSKEY_RECOVERY_REQUESTED'
+            ? 'notifications.staffRecovery.requested'
+            : 'notifications.staffRecovery.approved'),
+          to: staffAccountPath,
+          tone: 'warning',
+          read: n.readAt != null,
+        }
+      default:
+        if (staffRecoveryOnly) return null
+    }
     // The admin took the one extension: the decision is now due later
     if (n.type === 'REVIEW_CASE_DISPUTE_EXTENDED')
       return {
