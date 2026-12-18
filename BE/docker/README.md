@@ -130,6 +130,30 @@ CD runs the init/validation script even when files already exist, so a legacy co
 
 From the repository root, run `python BE/docker/scripts/test-storage-isolation.py`. Requires Python standard library, sh (Git Bash on Windows), Docker and a **preinstalled** `chrislusf/seaweedfs:3.97` image. No packages or images are downloaded. The script uses dummy keys, a dedicated container/network, a dynamic loopback S3 port and tmpfs data; it cleans up its container/network and does not read `.env`, existing storage config or real volumes. It tests authorization at S3, not all application upload flows or actual firewall reachability.
 
+### Approved backup restore (FIX-05)
+
+The System Admin approves the restore. Vương runs the backup and restore with the infrastructure permissions granted for the operation. Keep the System Admin's signing key separate from the age decryption identity. The backup job receives only the public age recipients. Keep the age identity in the recovery vault, store the encrypted bundle separately, and record who retrieved the identity and why.
+
+Use Python 3.12, age and OpenSSH `ssh-keygen`. Provision the restore runner and its private staging parent on the infrastructure host. Pin an administrator-managed OpenSSH allowed-signers file with the `system-admin` principal, the approval public key and the `shared-hub-fix05-restore` namespace. For live restores, the restricted launcher supplies the fixed allowed-signers path and the approved target. The operator must be unable to replace that file or override the launcher settings. File and vault permissions are enforced by the host. On Windows, apply a private ACL to the staging parent before use.
+
+1. When a backup is authorized, stop writes at a common checkpoint. Capture PostgreSQL with `pg_dump -Fc`, globals with `pg_dumpall --globals-only --no-role-passwords`, and the stopped SeaweedFS data volume as a tar file. Keep secret mounts and key directories outside the exports, and protect access to the staged files. Use a new bundle path on a filesystem that supports hard links.
+2. Vương packages the exports on the infrastructure host. Run the examples from `BE/docker` with fixture paths and identifiers.
+
+   ```text
+   python scripts/fix05-backup.py pack --checkpoint-id fix05-fixture --environment fixture --captured-at 2026-12-18T09:00:00Z --postgres-dump exports/postgres.dump --postgres-globals exports/postgres-globals.sql --seaweedfs-tar exports/seaweedfs.tar --recipients-file public-recipients.txt --output backups/fix05-fixture.age
+   ```
+
+3. The System Admin reviews the checkpoint, the SHA-256 of the encrypted bundle and the requested restore target. Save an approval as UTF-8 JSON with `checkpointId`, `backupSha256` (lowercase hex), `target` and `expiresAt` (ISO 8601 with time zone). Sign that file on the approving host with `ssh-keygen -Y sign -f <approval-signing-key> -n shared-hub-fix05-restore approval.json`. Keep the signed file and its detached signature as evidence of approval.
+4. Vương stages the restore with the approved target and the identity issued from the separate vault. The restore output directory must be new and its parent must be private.
+
+   ```text
+   python scripts/fix05-backup.py stage --bundle backups/fix05-fixture.age --approval approval.json --signature approval.json.sig --allowed-signers approved-config/restore-signers --identity separate-vault-mount/restore-identity.txt --target fixture-restore --output private-staging/fixture-restore
+   ```
+
+5. Use the staged files only when `restore-ready.json` is present, the approval remains valid and the target matches. Review the globals and the SeaweedFS snapshot before applying them with the infrastructure restore procedure. Stage and verify on a separate target before opening writes. The tool prepares files for restoration and does not run `pg_restore`, write to a live volume or provision access. The older FIX-05C ZIP uses its existing restore procedure.
+
+[age options](https://manpages.debian.org/unstable/age/age.1.en.html) · [OpenSSH signature verification](https://man.openbsd.org/ssh-keygen)
+
 ### Dispute audit archive (FIX-07)
 
 - Use a separate archive host with a persistent SeaweedFS data volume. Keep Filer and the other SeaweedFS administrative endpoints private to that host. The Notification service receives only the append endpoint and its write key.
