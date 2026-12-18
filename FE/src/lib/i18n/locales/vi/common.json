@@ -160,6 +160,19 @@
       "announced": "Phí nền tảng dịch vụ {{service}} đổi từ {{from}}% thành {{to}}% từ ngày {{date}}. Xem số tiền bạn nhận và điều chỉnh giá nếu cần.",
       "cancelled": "Thay đổi phí nền tảng dịch vụ {{service}} đã được hủy; phí giữ nguyên {{from}}%."
     },
+    "fieldChange": {
+      "APPROVED": "Lĩnh vực {{field}} đã được duyệt và hiện trên hồ sơ công khai",
+      "NEED_MORE_INFORMATION": "Lĩnh vực {{field}} cần bổ sung minh chứng",
+      "REJECTED": "Lĩnh vực {{field}} chưa được duyệt"
+    },
+    "fieldNames": {
+      "CORPORATE_INCOME_TAX": "Thuế thu nhập doanh nghiệp",
+      "TAX_FINALIZATION": "Quyết toán thuế TNDN",
+      "CORPORATE_ACCOUNTING": "Kế toán doanh nghiệp",
+      "FINANCIAL_REPORTING": "Báo cáo tài chính",
+      "AUDIT": "Kiểm toán",
+      "TAX_ADVISORY": "Tư vấn thuế"
+    },
     "applicationSupplemented": "{{name}} đã bổ sung hồ sơ theo yêu cầu của bạn",
     "violation": {
       "LATE": "Bạn bị cộng 1 điểm vi phạm vì giao trễ. Nếu do bất khả kháng, hãy xin miễn trong 2 ngày.",

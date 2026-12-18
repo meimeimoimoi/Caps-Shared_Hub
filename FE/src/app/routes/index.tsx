@@ -29,6 +29,9 @@ const ReviewerQueuePage = lazy(
 const ReviewerAssessmentPage = lazy(
   () => import('@/pages/reviewer/ReviewerAssessmentPage')
 )
+const ReviewerFieldChangesPage = lazy(
+  () => import('@/pages/reviewer/ReviewerFieldChangesPage')
+)
 const ReviewerHistoryPage = lazy(
   () => import('@/pages/reviewer/ReviewerHistoryPage')
 )
@@ -335,6 +338,7 @@ const router = createBrowserRouter(
             path="gate-2/:id"
             element={<ReviewerAssessmentPage gate="GATE_2" />}
           />
+          <Route path="field-changes" element={<ReviewerFieldChangesPage />} />
           <Route path="history" element={<ReviewerHistoryPage />} />
           <Route path="account" element={<AccountSettings role="reviewer" />} />
         </Route>

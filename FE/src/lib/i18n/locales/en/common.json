@@ -160,6 +160,19 @@
       "announced": "The platform fee for {{service}} changes from {{from}}% to {{to}}% on {{date}}. Check what you keep and adjust your price if needed.",
       "cancelled": "The platform fee change for {{service}} was cancelled; the fee stays at {{from}}%."
     },
+    "fieldChange": {
+      "APPROVED": "{{field}} was approved and now shows on your public profile",
+      "NEED_MORE_INFORMATION": "{{field}} needs more evidence",
+      "REJECTED": "{{field}} was not approved"
+    },
+    "fieldNames": {
+      "CORPORATE_INCOME_TAX": "Corporate income tax",
+      "TAX_FINALIZATION": "CIT finalization",
+      "CORPORATE_ACCOUNTING": "Corporate accounting",
+      "FINANCIAL_REPORTING": "Financial reporting",
+      "AUDIT": "Audit",
+      "TAX_ADVISORY": "Tax advisory"
+    },
     "applicationSupplemented": "{{name}} supplied the information you asked for",
     "violation": {
       "LATE": "You got 1 violation point for a late delivery. If it was force majeure, ask for an excuse within 2 days.",

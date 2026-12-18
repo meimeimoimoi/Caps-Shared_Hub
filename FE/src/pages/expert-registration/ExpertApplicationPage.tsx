@@ -138,7 +138,6 @@ export default function ExpertApplicationPage() {
     advance,
     clearFormError,
     updateAvatar,
-    toggleField,
     removeFile,
     saveDraft,
     startReapplication,
@@ -430,7 +429,6 @@ export default function ExpertApplicationPage() {
                         update(key, value)
                         clearFormError(key)
                       }}
-                      onToggleField={toggleField}
                       onCvFilesSelected={(f) => chooseFiles('CV', f)}
                       onRemoveCvFile={(i) => removeFile('CV', i)}
                       onAvatarChange={updateAvatar}

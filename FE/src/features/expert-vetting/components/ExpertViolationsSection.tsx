@@ -5,7 +5,7 @@ import { Modal } from '@/components/ui/feedback/modal'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { ApiError } from '@/lib/api-client'
 import { i18n } from '@/lib/i18n'
-import { declineExcuse, excuseViolation, getExpertViolations } from '../api/adminApi'
+import { declineExcuse, excuseViolation, getExcuseFile, getExpertViolations } from '../api/adminApi'
 import { adminKeys } from '../api/queryKeys'
 import type { ExpertViolation } from '../types'
 import { formatDateTime } from '../utils/applications'
@@ -84,7 +84,7 @@ export function ExpertViolationsSection({
                     <p className="text-fg mt-1 break-words whitespace-pre-wrap">
                       {t('experts.violations.request', { text: v.excuseRequest })}
                     </p>
-                    <ExcuseFiles expertId={expertId} reviewCaseId={v.reviewCaseId} files={v.excuseFiles} />
+                    <ExcuseFiles files={v.excuseFiles} load={(id) => getExcuseFile(expertId, v.reviewCaseId, id)} />
                   </>
                 )}
               </div>

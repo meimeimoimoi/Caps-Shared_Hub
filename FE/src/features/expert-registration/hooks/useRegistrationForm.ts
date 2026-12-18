@@ -22,7 +22,6 @@ import type { EvidenceFile, Profile } from '../types'
 import {
   applicationApi,
   evidenceCode,
-  toFields,
   toFiles,
   toProfile,
   type ExpertApplication,
@@ -38,6 +37,9 @@ export type AutoSaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'failed'
 
 /** Wait after the last keystroke before saving the draft */
 const AUTO_SAVE_DELAY_MS = 1500
+
+/** The application only declares the field its service needs; others are added after approval, each reviewed */
+const fields = [requiredExpertise]
 
 /**
  * The application wizard: drafting, and supplementing when more information is requested (same steps,
@@ -64,8 +66,6 @@ export function useRegistrationForm({
   const pendingUploads = useRef(0)
   const actionInFlight = useRef(false)
   const pendingSave = useRef<Promise<void>>(Promise.resolve())
-  // Corporate income tax is always declared; the other fields are optional
-  const [fields, setFields] = useState<string[]>([requiredExpertise])
   const [activeCriterion, setActiveCriterion] = useState<string>(criteria[0]!)
   // Agreed declaration codes; the wording shown comes from the server
   const [agreed, setAgreed] = useState<string[]>([])
@@ -108,8 +108,6 @@ export function useRegistrationForm({
       // Pre-fill the contact phone from the account; filling it does not save the draft
       if (!next.phone && user?.phone) next.phone = user.phone
       setProfile(next)
-      const loaded = toFields(application)
-      setFields(loaded.includes(requiredExpertise) ? loaded : [requiredExpertise, ...loaded])
       setIndependent(!next.company)
     } else if (user) {
       setProfile((p) => ({
@@ -183,7 +181,7 @@ export function useRegistrationForm({
       AUTO_SAVE_DELAY_MS
     )
     return () => clearTimeout(id)
-  }, [profile, fields, independent])
+  }, [profile, independent])
 
   useEffect(() => {
     const warnUnsaved = (event: BeforeUnloadEvent) => {
@@ -227,7 +225,6 @@ export function useRegistrationForm({
     // The review confirmation says what is missing instead of the generic "required"
     if (errors.confirmed) errors.confirmed = { key: 'validation.confirmed' }
     if (step === PROFILE_STEP) {
-      if (!fields.length) errors.expertise = { key: 'validation.expertise' }
       // Below the policy minimum the application can never be submitted, so the next steps stay closed
       const min = application?.minYearsExperience
       const yearsInput = form.querySelector<HTMLInputElement>('input[name="years"]')
@@ -527,16 +524,6 @@ export function useRegistrationForm({
     if (val) update('company', '')
   }
 
-  function toggleField(f: string) {
-    if (f === requiredExpertise) return
-    dirty.current = true
-    edited.current = true
-    setDraftSaved(false)
-    setAutoSave({ status: 'pending' })
-    setFields((p) => (p.includes(f) ? p.filter((x) => x !== f) : [...p, f]))
-    clearFormError('expertise')
-  }
-
   async function removeFile(criterion: string, i: number) {
     if (actionInFlight.current || pendingUploads.current > 0) return
     const item = files[criterion]?.[i]
@@ -654,7 +641,6 @@ export function useRegistrationForm({
     clearFormError,
     updateAvatar,
     setIndependentStatus,
-    toggleField,
     removeFile,
     saveDraft,
     startReapplication,

@@ -9,6 +9,7 @@ import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
 import {
   declineExcuse,
   excuseViolation,
+  getExcuseFile,
   getExcuseRequests,
 } from '@/features/expert-vetting/api/adminApi'
 import { adminKeys } from '@/features/expert-vetting/api/queryKeys'
@@ -139,9 +140,8 @@ export default function AdminExcuseRequestsPage() {
                   <td className="max-w-md px-4 py-3">
                     <p className="text-fg break-words whitespace-pre-wrap">{v.excuseRequest}</p>
                     <ExcuseFiles
-                      expertId={r.expertProfileId}
-                      reviewCaseId={v.reviewCaseId}
                       files={v.excuseFiles}
+                      load={(id) => getExcuseFile(r.expertProfileId, v.reviewCaseId, id)}
                     />
                   </td>
                   <td className="text-fg-muted num px-4 py-3 text-xs whitespace-nowrap">

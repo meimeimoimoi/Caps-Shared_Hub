@@ -114,7 +114,6 @@ export const SUPPLEMENT_CODE = 'SUPPLEMENT'
 const invert = (map: Record<string, string>) =>
   Object.fromEntries(Object.entries(map).map(([k, v]) => [v, k]))
 const CRITERION_BY_CODE = invert(CRITERION_CODES)
-const FIELD_BY_CODE = invert(FIELD_CODES)
 
 export const evidenceCode = (criterion: string) =>
   CRITERION_CODES[criterion] ?? criterion
@@ -161,9 +160,6 @@ export function toProfile(app: ExpertApplication): Profile {
     highlights: p.highlights ?? '',
   }
 }
-
-export const toFields = (app: ExpertApplication) =>
-  app.profile.fields.map((code) => FIELD_BY_CODE[code] ?? code)
 
 /** Groups evidence by form criterion; supplementary evidence uses the SUPPLEMENT key. */
 export function toFiles(

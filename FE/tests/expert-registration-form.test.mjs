@@ -39,7 +39,7 @@ function harness(overrides = {}, application = fixture()) {
     '@/features/auth/api/authApi': { authApi: { uploadAvatar: async () => '' } },
     '@/features/auth/store/authStore': { useAuthStore },
     '../constants': constants.exports,
-    '../api/applicationApi': { applicationApi: api, evidenceCode, toProfile: () => ({ ...constants.exports.initial, name: 'Expert', phone: '0901234567', years: '5' }), toFields: () => [constants.exports.requiredExpertise], toFiles: (value) => Object.fromEntries(['CV', ...constants.exports.criteria].map((key) => [key, value.evidence.filter((file) => file.code === evidenceCode(key)).map((file) => ({ ...file, uploading: false }))])) },
+    '../api/applicationApi': { applicationApi: api, evidenceCode, toProfile: () => ({ ...constants.exports.initial, name: 'Expert', phone: '0901234567', years: '5' }), toFiles: (value) => Object.fromEntries(['CV', ...constants.exports.criteria].map((key) => [key, value.evidence.filter((file) => file.code === evidenceCode(key)).map((file) => ({ ...file, uploading: false }))])) },
     './useApplicationLifecycle': { messageFor: () => ({ key: 'messages.failed' }) },
   }
   const module = { exports: {} }

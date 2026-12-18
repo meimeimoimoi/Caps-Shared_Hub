@@ -34,6 +34,8 @@ const topicParts: Record<string, string[]> = {
     'qualification',
     'expert-context',
     'experts',
+    'expert-fields',
+    'expert-bio',
   ],
   'expert.pricing': [
     'expert-pricing',

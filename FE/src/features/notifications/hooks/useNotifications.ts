@@ -25,6 +25,22 @@ const competencyOutcomes = {
   FAIL: 'notifications.competency.FAIL',
 } as const
 
+const fieldOutcomes = {
+  APPROVED: 'notifications.fieldChange.APPROVED',
+  NEED_MORE_INFORMATION: 'notifications.fieldChange.NEED_MORE_INFORMATION',
+  REJECTED: 'notifications.fieldChange.REJECTED',
+} as const
+
+// Kept in the common namespace: the bell is on every page, the registration wording is not
+const fieldNames = {
+  CORPORATE_INCOME_TAX: 'notifications.fieldNames.CORPORATE_INCOME_TAX',
+  TAX_FINALIZATION: 'notifications.fieldNames.TAX_FINALIZATION',
+  CORPORATE_ACCOUNTING: 'notifications.fieldNames.CORPORATE_ACCOUNTING',
+  FINANCIAL_REPORTING: 'notifications.fieldNames.FINANCIAL_REPORTING',
+  AUDIT: 'notifications.fieldNames.AUDIT',
+  TAX_ADVISORY: 'notifications.fieldNames.TAX_ADVISORY',
+} as const
+
 const accessChanges = {
   APPROVED: 'notifications.serviceAccess.APPROVED',
   RETURNED_FOR_REVIEW: 'notifications.serviceAccess.RETURNED_FOR_REVIEW',
@@ -107,6 +123,20 @@ export function useNotifications({
       to:
         typeof n.data.link === 'string' ? n.data.link : '/expert/qualifications',
       tone: outcome === 'PENDING_FINAL_APPROVAL' ? undefined : 'warning',
+      read: n.readAt != null,
+    }
+  }
+
+  // Decision on a request to add or replace a field of the public profile
+  const fieldItem = (n: AppNotification): ShellNotification | null => {
+    const outcome = n.data.outcome as keyof typeof fieldOutcomes
+    const field = n.data.field as keyof typeof fieldNames
+    if (!(outcome in fieldOutcomes) || !(field in fieldNames)) return null
+    return {
+      id: n.id,
+      text: t(fieldOutcomes[outcome], { field: t(fieldNames[field]) }),
+      to: '/expert/bio',
+      tone: outcome === 'APPROVED' ? undefined : 'warning',
       read: n.readAt != null,
     }
   }
@@ -289,6 +319,7 @@ export function useNotifications({
       }
     if (n.type === 'EXPERT_COMPETENCY_DECIDED') return competencyItem(n)
     if (n.type === 'EXPERT_SERVICE_ACCESS_CHANGED') return accessItem(n)
+    if (n.type === 'EXPERT_FIELD_CHANGE_DECIDED') return fieldItem(n)
     if (n.type === 'CLIENT_REFUND_ACCOUNT_REJECTED')
       return {
         id: n.id,
