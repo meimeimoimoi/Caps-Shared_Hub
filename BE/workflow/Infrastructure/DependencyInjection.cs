@@ -86,6 +86,7 @@ public static class DependencyInjection
         services.AddSingleton<IDocumentFileExporter, DocumentFileExporter>();
         services.AddSingleton<ITemplateFileInspector, TemplateFileInspector>();
         services.AddScoped<ITemplateRepository, TemplateRepository>();
+        services.AddScoped<IReviewChecklistRepository, ReviewChecklistRepository>();
 
         // RAG query HTTP client
         var ragServiceBaseUrl = configuration["Services:RagQuery"] ?? "http://rag-query:5104";

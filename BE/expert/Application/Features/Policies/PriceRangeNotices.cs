@@ -24,6 +24,8 @@ public static class PriceRangeNotices
         var oldMax = before[PolicySettingKeys.PricingMaxFee];
         var newMin = after[PolicySettingKeys.PricingMinFee];
         var newMax = after[PolicySettingKeys.PricingMaxFee];
+        // ponytail: checks each offering's lowest type price only; a dearer type pushed out just closes
+        // (DocumentTypeOffer.IsOpen). Notify per type if experts miss it
         // A range that only widened leaves nobody out
         if (newMin <= oldMin && newMax >= oldMax)
             return;

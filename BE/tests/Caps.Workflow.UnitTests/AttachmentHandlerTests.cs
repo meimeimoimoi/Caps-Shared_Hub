@@ -112,6 +112,64 @@ public sealed class AttachmentHandlerTests
     }
 
     [Fact]
+    public async Task The_papers_sent_with_the_booking_are_listed_and_open_for_both_parties()
+    {
+        var version = new DocumentVersion
+        {
+            Id = Guid.NewGuid(),
+            VersionNo = 1,
+            FileUrl = "documents/ledger",
+            Content =
+                """{"fileName":"ledger.pdf","contentType":"application/pdf","sizeBytes":13}""",
+        };
+        var run = new Run(
+            dossier: new(
+                Guid.NewGuid(),
+                "03/TNDN",
+                2026,
+                [
+                    new(
+                        "LEDGER",
+                        "Ledger",
+                        ChecklistLevel.Required,
+                        DossierStatus.Attached,
+                        [new(Guid.NewGuid(), version.Id, "ledger.pdf", "hash")]
+                    ),
+                ]
+            )
+        );
+        run.Attachments.Versions.Add(version);
+        run.Storage.Files["documents/ledger"] = Pdf;
+        await run.Upload(Expert);
+        var open = new OpenAttachmentHandler(
+            run.Cases,
+            run.Attachments,
+            run.Storage,
+            TimeProvider.System
+        );
+
+        var listed = await new ListAttachmentsHandler(run.Cases, run.Attachments).HandleAsync(
+            new(Expert, run.Case.Id),
+            default
+        );
+
+        Assert.Equal(["Ledger", null], listed.Select(x => x.PaperName));
+        Assert.Equal(
+            (version.Id.ToString(), "ledger.pdf", 13L, Client.ToString()),
+            (listed[0].Id, listed[0].FileName, listed[0].SizeBytes, listed[0].UploadedBy)
+        );
+        foreach (var party in new[] { Client, Expert })
+        {
+            var file = await open.HandleAsync(new(party, run.Case.Id, version.Id), default);
+            Assert.Equal(("application/pdf", "ledger.pdf"), (file.ContentType, file.FileName));
+        }
+        var e = await Assert.ThrowsAsync<AppException>(() =>
+            open.HandleAsync(new(Guid.NewGuid(), run.Case.Id, version.Id), default)
+        );
+        Assert.Equal("REVIEW_CASE_NOT_FOUND", e.Code);
+    }
+
+    [Fact]
     public async Task A_file_of_another_case_is_not_found()
     {
         var run = new Run();
@@ -301,7 +359,8 @@ public sealed class AttachmentHandlerTests
             bool saveFails = false,
             int existing = 0,
             bool disputedLongAgo = false,
-            int? completedDaysAgo = null
+            int? completedDaysAgo = null,
+            ReviewDossier? dossier = null
         )
         {
             var now = TimeProvider.System.GetUtcNow();
@@ -320,7 +379,8 @@ public sealed class AttachmentHandlerTests
                     "Check my CIT return",
                     null,
                     ReviewCase.ContractVersion,
-                    start
+                    start,
+                    dossier
                 )
                 .Case;
             Case.ConfirmPayment(start);

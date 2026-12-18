@@ -1,7 +1,11 @@
+using Caps.Common.Persistence;
 using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Application.Features.Checklists;
 using Caps.Workflow.Domain.Review;
+using Caps.Workflow.Domain.Workspace;
 using Caps.Workflow.Infrastructure.Jobs;
 using Caps.Workflow.Infrastructure.Persistence;
+using Caps.Workflow.Infrastructure.Persistence.Repositories;
 using Caps.Workflow.Infrastructure.Security;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -138,6 +142,74 @@ Check(
     events.ResponseDue.Count + events.AcceptanceDue.Count == before,
     "a second run does not remind the same cases again"
 );
+
+// Publishing retires the old version in the same save; the one-published-version index must accept that order
+await using (var scope = services.CreateAsyncScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<WorkflowDbContext>();
+    await db.ReviewChecklists.ExecuteDeleteAsync();
+    var rows = new[]
+    {
+        new ChecklistItem("LEDGER", "Sổ cái", ChecklistLevel.Required, "Compare", "Proposal"),
+    };
+    // A checklist belongs to a template, and this database outlives one run
+    var template = Template.Create($"T{Guid.NewGuid():N}"[..16], "Tax return", null, now);
+    db.Add(template);
+    ReviewChecklist? previous = null;
+    for (var i = 0; i < 3; i++)
+    {
+        var next = ReviewChecklist.SaveDraft(previous, template.Code, 2026, rows, client, now);
+        db.Add(next);
+        await db.SaveChangesAsync();
+        next.Publish(previous, client, now);
+        await db.SaveChangesAsync();
+        previous = next;
+    }
+    db.ChangeTracker.Clear();
+    var saved = await db.ReviewChecklists.SingleAsync(x => x.Status == "PUBLISHED");
+    Check(
+        saved.VersionNo == 3 && saved.Items.Single().Name == "Sổ cái",
+        "publishing a checklist leaves one published version, rows intact"
+    );
+
+    // A save that starts while a publish is still open must wait for it, then leave the published rows alone
+    var draft = ReviewChecklist.SaveDraft(saved, saved.DocumentType, 2026, rows, client, now);
+    db.Add(draft);
+    await db.SaveChangesAsync();
+    db.ChangeTracker.Clear();
+
+    await using var publishing = await db.Database.BeginTransactionAsync();
+    var locked = await new ReviewChecklistRepository(db).FindForUpdateAsync(draft.Id, default);
+    var current = await db.ReviewChecklists.SingleAsync(x => x.Status == "PUBLISHED");
+    locked!.Publish(current, client, now);
+    await db.SaveChangesAsync();
+
+    await using var otherScope = services.CreateAsyncScope();
+    var otherDb = otherScope.ServiceProvider.GetRequiredService<WorkflowDbContext>();
+    var saving = new SaveReviewChecklistDraftHandler(
+        new ReviewChecklistRepository(otherDb),
+        new TemplateRepository(otherDb),
+        new EfUnitOfWork<WorkflowDbContext>(otherDb),
+        TimeProvider.System
+    ).HandleAsync(
+        new(client, draft.DocumentType, 2026, [rows[0] with { Name = "Changed" }]),
+        default
+    );
+    await Task.Delay(500);
+    var waited = !saving.IsCompleted;
+    await publishing.CommitAsync();
+    var nextDraft = await saving;
+
+    db.ChangeTracker.Clear();
+    var published = await db.ReviewChecklists.SingleAsync(x => x.Status == "PUBLISHED");
+    Check(
+        waited
+            && published.Id == draft.Id
+            && published.Items.Single().Name == "Sổ cái"
+            && nextDraft is { VersionNo: 5, Status: "DRAFT" },
+        "a save during a publish waits and starts the next version"
+    );
+}
 
 Console.WriteLine($"{passed} checks passed.");
 

@@ -87,7 +87,9 @@ def _mixed_cp1252_repair(text: str) -> Optional[str]:
         try:
             buf += ch.encode("cp1252")
         except UnicodeEncodeError:
-            buf += ch.encode("utf-8")
+            # cp1252 leaves 0x81/0x8D/0x8F/0x90/0x9D undefined: such a C1 char is that single byte
+            # (the 2nd byte of "Đ", "ề", "ờ"...), not text, so it must not become a 2-byte UTF-8 char
+            buf += bytes([ord(ch)]) if "\x80" <= ch <= "\x9f" else ch.encode("utf-8")
     return buf.decode("utf-8", errors="replace")
 
 
@@ -252,6 +254,34 @@ def find_document_detail(payload: str) -> Optional[dict]:
             return value
     return None
 
+
+
+_NEXT_CHUNK_RE = re.compile(r'self\.__next_f\.push\(\[1,"(.*?)"\]\)</script>', re.S)
+
+
+def find_initial_doc(html: str) -> Optional[dict]:
+    """
+    Read the document metadata a detail page embeds in its first HTML as `"initialDoc":{...}`.
+
+    A page opened by id gets no metadata from a server action (only the search hit carries it),
+    but this object has the same shape: id, docNum, docType, title...
+    """
+    parts = []
+    for chunk in _NEXT_CHUNK_RE.findall(html or ""):
+        try:
+            parts.append(json.loads(f'"{chunk}"'))
+        except ValueError:
+            continue
+    body = "".join(parts)
+    key = '"initialDoc":'
+    start = body.find(key)
+    if start < 0:
+        return None
+    try:
+        value, _ = json.JSONDecoder().raw_decode(body, start + len(key))
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) and value.get("id") and "docNum" in value else None
 
 
 def find_document_relations(payload: str, relation_types: Optional[dict] = None) -> Optional[List[dict]]:

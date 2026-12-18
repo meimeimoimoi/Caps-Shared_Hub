@@ -34,9 +34,11 @@ public sealed record MarketplaceExpertResponse(
 public sealed record MarketplaceServiceResponse(
     string ServiceCode,
     string ServiceName,
+    // The lowest price over the document types the expert takes
     long Price,
     int SlaHours,
-    DateTimeOffset? ApprovedAt
+    DateTimeOffset? ApprovedAt,
+    DocumentTypeOfferResponse[]? Types = null
 )
 {
     /// <summary>1-based place in the recommended order of this service's listing.</summary>

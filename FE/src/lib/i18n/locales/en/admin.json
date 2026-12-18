@@ -92,6 +92,7 @@
     "bankAccounts": "Payout accounts",
     "refundAccounts": "Refund accounts",
     "pricing": "Pricing Framework",
+    "reviewChecklists": "Document checklists",
     "system": "System",
     "accounts": "Accounts",
     "settings": "Settings",
@@ -1629,6 +1630,73 @@
     "seeEarlier": "See files at earlier steps",
     "ui": {
       "search": "Search applicant name or email"
+    }
+  },
+  "reviewChecklists": {
+    "title": "Document checklists",
+    "help": "The documents a client submits when booking an expert review, per document type and tax year. Every change is saved as a draft; clients only see the published version. A published version cannot change: editing again starts a new version.",
+    "documentType": "Document template",
+    "search": "Search by template name",
+    "state": "State",
+    "count": "Documents",
+    "updated": "Updated",
+    "none": "No checklist yet",
+    "noMatch": "No document template matches",
+    "back": "Document checklists",
+    "year": "Tax year {{year}}",
+    "noTemplates": "No document template is in use yet. Publish a template first, then make its checklist.",
+    "taxYear": "Tax year",
+    "version": "Version",
+    "versionNo": "Version {{version}}",
+    "status": {
+      "DRAFT": "Draft",
+      "PUBLISHED": "Published",
+      "DEPRECATED": "Retired"
+    },
+    "level": {
+      "REQUIRED": "Required",
+      "REQUIRED_IF_APPLICABLE": "If any"
+    },
+    "updatedAt": "Edited {{at}}",
+    "publishedAt": "Published {{at}}",
+    "empty": "No checklist for tax year {{year}} yet",
+    "addItem": "Add document",
+    "editItem": "Edit document",
+    "editNamed": "Edit {{name}}",
+    "remove": "Remove document",
+    "removeNamed": "Remove {{name}}",
+    "removeBody": "This document leaves the draft. Earlier versions stay as they are.",
+    "saveItem": "Save changes",
+    "saved": "Saved to the draft.",
+    "draftOnly": "Draft saved. Clients do not see this checklist yet.",
+    "draftOver": "Draft saved. Clients still use version {{version}}.",
+    "publish": "Publish",
+    "publishTitle": "Publish version {{version}}?",
+    "publishBody": "Clients will use this checklist when they book. The version published now, if any, is retired, and a published version cannot change.",
+    "published": "Checklist published.",
+    "needRequired": "Add at least one Required document before publishing.",
+    "form": {
+      "name": "Document name",
+      "level": "Level",
+      "purpose": "What the expert checks with it",
+      "basis": "Basis",
+      "source": "Where the client gets it",
+      "required": "This field is required."
+    },
+    "errors": {
+      "CHECKLIST_INVALID": "The checklist is not valid. Check the documents and save again.",
+      "CHECKLIST_NOT_FOUND": "This checklist was not found.",
+      "CHECKLIST_NO_DRAFT": "This draft has already been published.",
+      "failed": "The change was not saved. Please try again.",
+      "TEMPLATE_INVALID": "A field is not valid. Reload the page and choose again.",
+      "TEMPLATE_NOT_FOUND": "This document template was not found."
+    },
+    "expertFields": {
+      "title": "Expert fields",
+      "help": "Experts who hold at least one of the selected fields can review this document type. With none selected, clients cannot book it. Applies to requests sent after saving; running requests are not changed.",
+      "any": "Not open to clients, pick at least one field",
+      "save": "Save fields",
+      "saved": "Expert fields saved."
     }
   },
   "platformFees": {

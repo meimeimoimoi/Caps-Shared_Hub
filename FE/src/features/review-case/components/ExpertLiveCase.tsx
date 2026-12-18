@@ -29,7 +29,7 @@ import { useCaseError, useCaseRun, useLiveCase } from '../hooks/useReviewCases'
 import { caseCode } from '../mapper'
 import { caseText, evidenceOpen, fieldClass, useCaseFormat } from '../ui'
 import { CaseAttachments } from './CaseAttachments'
-import { CaseChat } from './CaseChat'
+import { FloatingCaseChat } from './CaseChat'
 import { Deadline } from './CaseUi'
 import {
   CaseStatusCard,
@@ -1885,14 +1885,8 @@ export function ExpertLiveCase({
           )}
         </div>
 
-        {/* Chat sits beside the work instead of below every form, so the client's messages stay in view */}
-        {/* Without chat the column is short: keep it in view beside the long work column instead of leaving empty space */}
-        <aside
-          className={cn(
-            'min-w-0 space-y-6',
-            !CHAT_STATUSES.includes(dto.status) && 'lg:sticky lg:top-24'
-          )}
-        >
+        {/* A short column: keep it in view beside the long work column instead of leaving empty space */}
+        <aside className="min-w-0 space-y-6 lg:sticky lg:top-24">
           <CaseDisclosure id="expert-original-request" title={t('live.expert.request')}>
             <div className="mt-4 space-y-4">
               <p className="text-fg-strong max-w-[65ch] break-words whitespace-pre-wrap">
@@ -1945,7 +1939,7 @@ export function ExpertLiveCase({
           </div>
 
           {CHAT_STATUSES.includes(dto.status) && (
-            <CaseChat caseId={caseId} role="EXPERT" />
+            <FloatingCaseChat key={caseId} caseId={caseId} role="EXPERT" />
           )}
         </aside>
       </div>

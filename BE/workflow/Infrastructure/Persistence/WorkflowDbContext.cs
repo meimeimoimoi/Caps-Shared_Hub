@@ -1,8 +1,10 @@
+using System.Text.Json;
 using Caps.Workflow.Domain.Review;
 using Caps.Workflow.Domain.Workspace;
 using Caps.Workflow.Infrastructure.Messaging;
 using Caps.Workflow.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Caps.Workflow.Infrastructure.Persistence;
@@ -29,6 +31,7 @@ public sealed class WorkflowDbContext(
 
     // Review schema
     public DbSet<ReviewCase> ReviewCases => Set<ReviewCase>();
+    public DbSet<ReviewChecklist> ReviewChecklists => Set<ReviewChecklist>();
     public DbSet<ReviewTask> ReviewTasks => Set<ReviewTask>();
     public DbSet<InfoRequest> InfoRequests => Set<InfoRequest>();
     public DbSet<ReviewDispute> ReviewDisputes => Set<ReviewDispute>();
@@ -65,6 +68,11 @@ public sealed class WorkflowDbContext(
             e.ToTable("template", "workspace");
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.ExpertFields)
+                .HasColumnName("expert_fields")
+                .HasColumnType("text[]")
+                .HasDefaultValueSql("'{}'::text[]")
+                .IsRequired();
             e.Property(x => x.Code).HasColumnName("code").IsRequired();
             e.HasIndex(x => x.Code).IsUnique();
             e.Property(x => x.Name).HasColumnName("name").IsRequired();
@@ -448,6 +456,51 @@ public sealed class WorkflowDbContext(
 
         // ------------------ REVIEW SCHEMA ------------------
 
+        // ReviewChecklist
+        modelBuilder.Entity<ReviewChecklist>(e =>
+        {
+            e.ToTable("review_checklist", "review");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.DocumentType)
+                .HasColumnName("document_type")
+                .HasMaxLength(32)
+                .IsRequired();
+            e.Property(x => x.TaxYear).HasColumnName("tax_year");
+            e.Property(x => x.VersionNo).HasColumnName("version_no");
+            e.Property(x => x.Status).HasColumnName("status").HasMaxLength(16).IsRequired();
+            // The list is always replaced as a whole, so comparing references is enough to see a change
+            e.Property(x => x.Items)
+                .HasColumnName("items")
+                .HasColumnType("jsonb")
+                .HasConversion(
+                    x => JsonSerializer.Serialize(x, JsonSerializerOptions.Web),
+                    x => JsonSerializer.Deserialize<ChecklistItem[]>(x, JsonSerializerOptions.Web)!,
+                    new ValueComparer<IReadOnlyList<ChecklistItem>>(
+                        (a, b) => ReferenceEquals(a, b),
+                        x => x.Count
+                    )
+                )
+                .IsRequired();
+            e.Property(x => x.UpdatedBy).HasColumnName("updated_by");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            e.Property(x => x.PublishedBy).HasColumnName("published_by");
+            e.Property(x => x.PublishedAt).HasColumnName("published_at");
+
+            e.HasIndex(x => new
+                {
+                    x.DocumentType,
+                    x.TaxYear,
+                    x.VersionNo,
+                })
+                .IsUnique()
+                .HasDatabaseName("ux_review_checklist_version");
+            e.HasIndex(x => new { x.DocumentType, x.TaxYear })
+                .IsUnique()
+                .HasFilter($"status = '{TemplateVersionStatus.Published}'")
+                .HasDatabaseName("ux_review_checklist_published");
+        });
+
         // ReviewCase
         modelBuilder.Entity<ReviewCase>(e =>
         {
@@ -500,6 +553,13 @@ public sealed class WorkflowDbContext(
                 .HasColumnName("problem_description")
                 .HasConversion(Protect("review.review_case.problem_description"))
                 .IsRequired();
+            e.Property(x => x.Dossier)
+                .HasColumnName("dossier")
+                .HasColumnType("jsonb")
+                .HasConversion(
+                    x => JsonSerializer.Serialize(x, JsonSerializerOptions.Web),
+                    x => JsonSerializer.Deserialize<ReviewDossier>(x, JsonSerializerOptions.Web)!
+                );
             e.Property(x => x.AgreedContractVersion)
                 .HasColumnName("agreed_contract_version")
                 .HasMaxLength(16);

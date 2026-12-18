@@ -1,13 +1,15 @@
 using Caps.Common.Application;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.DTOs.Responses;
+using Caps.Workflow.Domain.Workspace;
 
 namespace Caps.Workflow.Application.Features.Templates;
 
 /// <summary>The template library users pick from.</summary>
-public sealed record ListTemplatesQuery;
+/// <param name="IncludeSuspended">Also the suspended ones: no new draft is made from them, but a document of that kind can still be reviewed.</param>
+public sealed record ListTemplatesQuery(bool IncludeSuspended = false);
 
-/// <summary>Lists active templates that have a published version; drafts and retired ones are hidden.</summary>
+/// <summary>Lists templates that have a published version; suspended ones only when asked for.</summary>
 public sealed class ListTemplatesHandler(ITemplateRepository templates)
     : IQueryHandler<ListTemplatesQuery, TemplateSummaryResponse[]>
 {
@@ -16,7 +18,17 @@ public sealed class ListTemplatesHandler(ITemplateRepository templates)
         CancellationToken ct
     )
     {
-        var versions = await templates.ListPublishedAsync(ct);
-        return versions.Select(TemplateSummaryResponse.From).ToArray();
+        if (!query.IncludeSuspended)
+        {
+            var versions = await templates.ListPublishedAsync(ct);
+            return versions.Select(x => TemplateSummaryResponse.From(x.Template, x)).ToArray();
+        }
+        var all = await templates.ListWithVersionsAsync(ct);
+        return (
+            from template in all
+            from version in template.Versions
+            where version.Status == TemplateVersionStatus.Published
+            select TemplateSummaryResponse.From(template, version)
+        ).ToArray();
     }
 }

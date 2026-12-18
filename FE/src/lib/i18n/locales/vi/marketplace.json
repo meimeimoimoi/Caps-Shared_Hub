@@ -52,7 +52,7 @@
   "filters": {
     "label": "Lọc chuyên gia",
     "search": "Tìm theo tên hoặc chủ đề",
-    "searchPlaceholder": "Ví dụ: chi phí lãi vay",
+    "searchPlaceholder": "Thuế thu nhập doanh nghiệp",
     "openOnly": "Chỉ người đang nhận việc",
     "sla": "Thời hạn bàn giao",
     "slaAny": "Mọi thời hạn",
@@ -70,14 +70,18 @@
     "yearsMin": "Từ {{years}} năm",
     "slaMax": "Tối đa {{duration}}",
     "rankingHelpLabel": "Cách xếp “Đề xuất”",
-    "rankingHelp": "Chuyên gia còn nhận việc đứng trước. Trong nhóm này, người cũ xếp theo: ít điểm vi phạm trong 90 ngày, rồi điểm đánh giá hiệu chỉnh = (5 × 3 + điểm trung bình × số lượt) ÷ (5 + số lượt), tức coi như ai cũng có sẵn 5 lượt 3 sao, nên 1 lượt 5 sao (3,33 điểm) không vượt được 40 lượt 4,9 sao (4,69 điểm). Khi chưa tìm hoặc lọc, trong mỗi 10 vị trí, vị trí 3, 6, 9 (1–3 chỗ, theo tỷ lệ) dành cho chuyên gia mới (duyệt chưa quá 90 ngày, dưới 5 đánh giá), xoay vòng mỗi ngày lúc 7 giờ sáng. Nhãn “Mới tham gia” luôn đi cùng số sao và số lượt thật. Không có vị trí trả tiền."
+    "rankingHelp": "Chuyên gia còn nhận việc đứng trước, rồi xếp theo ít vi phạm và đánh giá (ít lượt đánh giá thì được tính thận trọng hơn). Khi bạn tìm hoặc lọc, chuyên gia đã làm tốt với bạn đứng đầu. Khi chưa tìm hay lọc, một vài vị trí dành cho chuyên gia mới. Không có vị trí trả tiền.",
+    "type": "Loại văn bản",
+    "typeAny": "Mọi loại văn bản"
   },
   "results": {
     "count_other": "{{count}} chuyên gia cung cấp dịch vụ này",
-    "filtered_other": "{{count}} trên {{total}} chuyên gia khớp bộ lọc"
+    "filtered_other": "{{count}} trên {{total}} chuyên gia khớp bộ lọc",
+    "forTemplate": "Chỉ hiện chuyên gia nhận rà soát mẫu {{name}} của bản nháp."
   },
   "row": {
     "fee": "Phí dịch vụ",
+    "feeUpTo": "đến {{price}}",
     "delivery": "Bàn giao",
     "rating": "{{rating}} trên 5",
     "reviews_other": "{{count}} đánh giá",
@@ -90,7 +94,8 @@
     "status": "Tình trạng",
     "topics": "Chủ đề thường xử lý",
     "noReviews": "Chưa có đánh giá",
-    "new": "Mới tham gia, đã duyệt hồ sơ"
+    "new": "Mới tham gia, đã duyệt hồ sơ",
+    "bookedBefore_other": "Đã làm cùng bạn {{count}} hồ sơ"
   },
   "sla": {
     "hours_other": "{{count}} giờ",

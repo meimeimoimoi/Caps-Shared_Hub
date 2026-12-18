@@ -148,6 +148,10 @@ public sealed partial class ReviewCase
     /// the client. Null for cases booked before the agreement was recorded.
     /// </summary>
     public string? AgreedContractVersion { get; private set; }
+
+    /// <summary>Supporting documents frozen at booking; null when no checklist was published for the document.</summary>
+    public ReviewDossier? Dossier { get; private set; }
+
     public string Status { get; private set; } = ReviewCaseStatus.AwaitingPayment;
     public string? Result { get; private set; }
     public string? CannotVerifyReason { get; private set; }
@@ -201,7 +205,8 @@ public sealed partial class ReviewCase
         string? problemDescription,
         string? expectedOutcome,
         string? contractVersion,
-        DateTimeOffset now
+        DateTimeOffset now,
+        ReviewDossier? dossier = null
     )
     {
         // No booking without agreeing to the contract in force; one agreed on an outdated page is refused too
@@ -262,6 +267,7 @@ public sealed partial class ReviewCase
             ProblemDescription = RequiredText(problemDescription, "Problem description"),
             ExpectedOutcome = OptionalText(expectedOutcome, "Expected outcome"),
             AgreedContractVersion = contractVersion,
+            Dossier = dossier,
             PaymentDeadline = now + PaymentWindow,
             // The column is NOT NULL: latest possible deadline until payment sets the real one
             ResponseDeadline = now + PaymentWindow + ResponseWindow,

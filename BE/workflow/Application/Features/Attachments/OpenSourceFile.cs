@@ -3,6 +3,7 @@ using Caps.Common.Application;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Domain;
+using Caps.Workflow.Domain.Workspace;
 using static Caps.Workflow.Application.Features.Documents.OpenDocumentVersionFile;
 
 namespace Caps.Workflow.Application.Features.Attachments;
@@ -47,6 +48,16 @@ public sealed class OpenSourceFileHandler(
                 ct
             );
         }
+        return await OpenUploadAsync(storage, version, ct);
+    }
+
+    /// <summary>Streams the file a client uploaded as a document version; not found when the version has none.</summary>
+    internal static async Task<AttachmentFile> OpenUploadAsync(
+        IObjectStorage storage,
+        DocumentVersion? version,
+        CancellationToken ct
+    )
+    {
         if (version?.FileUrl is not { } key)
         {
             throw WorkflowErrors.AttachmentNotFound();
@@ -56,7 +67,7 @@ public sealed class OpenSourceFileHandler(
         var content = await storage.OpenAsync(key, ct);
         return new(
             content,
-            Text(meta, "contentType") ?? "application/octet-stream",
+            TypeOf(meta),
             Text(meta, "fileName") ?? $"document-v{version.VersionNo}"
         );
     }
@@ -64,6 +75,16 @@ public sealed class OpenSourceFileHandler(
     /// <summary>The uploaded file's name kept in an EXTERNAL_FILE version's details; null when absent.</summary>
     public static string? FileNameOf(string content) =>
         Text(JsonDocument.Parse(content).RootElement, "fileName");
+
+    /// <summary>The type and size the upload recorded.</summary>
+    internal static (string ContentType, long SizeBytes) TypeAndSizeOf(string content)
+    {
+        var meta = JsonDocument.Parse(content).RootElement;
+        return (TypeOf(meta), meta.TryGetProperty("sizeBytes", out var size) ? size.GetInt64() : 0);
+    }
+
+    private static string TypeOf(JsonElement meta) =>
+        Text(meta, "contentType") ?? "application/octet-stream";
 
     private static string? Text(JsonElement meta, string name) =>
         meta.ValueKind == JsonValueKind.Object

@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { Award, Info, RotateCw, SearchX, Star } from 'lucide-react'
 import { useFormatters } from '@/hooks/useFormatters'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
@@ -27,6 +28,13 @@ import { useSlaLabel } from '@/features/marketplace/hooks/useSlaLabel'
 import { useMarketplace } from '@/features/marketplace/hooks/useMarketplace'
 import { useServiceText } from '@/features/marketplace/hooks/useServiceText'
 import { useFieldLabel } from '@/features/expert-vetting/hooks/useLabels'
+import { useAuthStore } from '@/features/auth/store/authStore'
+import {
+  getMyDocuments,
+  listReviewCases,
+} from '@/features/review-case/api/reviewCaseApi'
+import { reviewCaseKeys } from '@/features/review-case/hooks/useReviewCases'
+import { useDocumentTypes } from '@/features/marketplace/hooks/useDocumentTypes'
 import {
   useRevealRows,
   withViewTransition,
@@ -35,6 +43,8 @@ import {
   canRequest,
   hasDeliverySla,
   listingsFor,
+  priceForType,
+  priceRange,
   serviceFacts,
   type Listing,
 } from '@/features/marketplace/model'
@@ -53,11 +63,13 @@ function ExpertRow({
   service,
   listingSearch,
   showSla,
+  booked,
 }: {
   listing: Listing
   service: string
   listingSearch: string
   showSla: boolean
+  booked: number
 }) {
   const { t } = useTranslation('marketplace')
   const format = useFormatters()
@@ -66,7 +78,7 @@ function ExpertRow({
   const open = canRequest(e)
   const context = new URLSearchParams(listingSearch)
   const profileParams = new URLSearchParams({ service, listing: listingSearch })
-  for (const key of ['document', 'draftVersion', 'scenario']) {
+  for (const key of ['document', 'draftVersion', 'scenario', 'type']) {
     const value = context.get(key)
     if (value) profileParams.set(key, value)
   }
@@ -106,6 +118,9 @@ function ExpertRow({
           <p className="mk-meta">
             {/* Next to the real rating, never instead of it (all reviews stay visible) */}
             {e.isNew && <span>{t('row.new')}</span>}
+            {booked > 0 && (
+              <span>{t('row.bookedBefore', { count: booked })}</span>
+            )}
             {e.reviews > 0 ? (
               <>
                 <span className="mk-rating">
@@ -141,6 +156,11 @@ function ExpertRow({
         <div className="mk-cell mk-cell-fee">
           <dt>{t('row.fee')}</dt>
           <dd className="mk-num-lg">{format.money(offer.price)}</dd>
+          {offer.maxPrice != null && offer.maxPrice > offer.price && (
+            <dd className="text-fg-muted text-sm">
+              {t('row.feeUpTo', { price: format.money(offer.maxPrice) })}
+            </dd>
+          )}
         </div>
         {showSla && (
           <div className="mk-cell mk-cell-sla">
@@ -190,6 +210,40 @@ export default function MarketplacePage() {
     data.services.find((s) => s.id === requested)?.id ??
     data.services[0]?.id ??
     ''
+  // Only experts who cover the document type can be booked (BR-M61), so only they are listed. The type comes
+  // from the draft the client arrived with, or from the type filter. The template library needs a session,
+  // so a guest sees every expert and the request page narrows the types instead.
+  const signedIn = useAuthStore((s) => s.isAuthenticated)
+  const documentTypes = useDocumentTypes()
+  const documentId = params.get('document')
+  const draftTemplateId = useQuery({
+    queryKey: ['private', 'marketplace-draft-template', documentId],
+    queryFn: async ({ signal }) =>
+      (await getMyDocuments(signal)).find((d) => d.id === documentId)
+        ?.templateId ?? null,
+    enabled: Boolean(documentId) && signedIn && !isExpertDemo,
+  }).data
+  const typeCode = params.get('type')
+  const myCases = useQuery({
+    queryKey: reviewCaseKeys.list(),
+    queryFn: ({ signal }) => listReviewCases(signal),
+    enabled: signedIn && !isExpertDemo,
+  }).data
+  // Experts this client finished a case with and did not rate poorly, with how many times
+  const bookedBefore = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const c of myCases ?? []) {
+      const done = c.status === 'COMPLETED' || c.status === 'AUTO_CONFIRMED'
+      if (done && (c.rating ?? 5) >= 4)
+        counts.set(c.expertProfileId, (counts.get(c.expertProfileId) ?? 0) + 1)
+    }
+    return counts
+  }, [myCases])
+  const draftTemplate = draftTemplateId
+    ? documentTypes?.find((x) => x.id === draftTemplateId)
+    : undefined
+  const openTypes = (documentTypes ?? []).filter((x) => x.expertFields?.length)
+  const pickedType = openTypes.find((x) => x.code === typeCode)
   // Delivery SLA is hidden until the service catalog carries it (none in API mode yet)
   const showSla = useMemo(() => hasDeliverySla(data.experts), [data])
 
@@ -212,18 +266,18 @@ export default function MarketplacePage() {
   const setFilters = useCallback(
     (values: Record<string, string>) =>
       setParams(
-      (previous) => {
-        const next = new URLSearchParams(previous)
-        // Any filter or sort change starts again from the first page
-        next.delete('page')
-        for (const [key, value] of Object.entries(values)) {
-          if (value) next.set(key, value)
-          else next.delete(key)
-        }
-        return next
-      },
-      { replace: true, preventScrollReset: true }
-    ),
+        (previous) => {
+          const next = new URLSearchParams(previous)
+          // Any filter or sort change starts again from the first page
+          next.delete('page')
+          for (const [key, value] of Object.entries(values)) {
+            if (value) next.set(key, value)
+            else next.delete(key)
+          }
+          return next
+        },
+        { replace: true, preventScrollReset: true }
+      ),
     [setParams]
   )
   const sort = showSla || sortChoice !== 'sla' ? sortChoice : 'recommended'
@@ -255,9 +309,45 @@ export default function MarketplacePage() {
     }
   }, [t])
 
-  const catalog = useMemo(() => serviceFacts(data), [data])
+  const catalog = useMemo(
+    () => serviceFacts(data, isExpertDemo ? undefined : documentTypes),
+    [data, documentTypes]
+  )
 
-  const all = useMemo(() => listingsFor(data.experts, service), [data, service])
+  const all = useMemo(() => {
+    const listings = listingsFor(data.experts, service)
+    const type =
+      (draftTemplateId &&
+        documentTypes?.find((x) => x.id === draftTemplateId)) ||
+      documentTypes?.find((x) => x.code === typeCode && x.expertFields?.length)
+    // No type chosen yet: show what the client may pay over the types the expert takes, so the fee
+    // filter and the price sort compare the lowest; an expert who takes no open type cannot be booked.
+    // Demo listings carry no per-type prices and keep their single price.
+    if (isExpertDemo) return listings
+    if (!type)
+      return listings.flatMap((l) => {
+        const range = priceRange(l.offer.types, l.expert.topics, documentTypes)
+        return range
+          ? [
+              {
+                ...l,
+                offer: { ...l.offer, price: range.min, maxPrice: range.max },
+              },
+            ]
+          : []
+      })
+    // A template without fields is not open yet, so nobody can take it; an expert takes a type only at
+    // the price they set for it
+    const needed = type.expertFields
+    return listings.flatMap((l) => {
+      const price = priceForType(l.offer.types, type.code)
+      return needed.length > 0 &&
+        needed.some((f) => l.expert.topics.includes(f)) &&
+        price != null
+        ? [{ ...l, offer: { ...l.offer, price } }]
+        : []
+    })
+  }, [data, service, documentTypes, draftTemplateId, typeCode])
   const shown = useMemo(() => {
     // Accent-insensitive, so "chi phi lai vay" finds "chi phí lãi vay"
     const needle = foldVietnamese(deferredSearch.trim())
@@ -278,10 +368,16 @@ export default function MarketplacePage() {
     })
     const byRating = (a: Listing, b: Listing) =>
       b.expert.rating - a.expert.rating || b.expert.reviews - a.expert.reviews
+    // Once the client names a need (type, draft or search), open experts they already trust go first,
+    // the most booked first; the new-expert places only apply to the unfiltered list, so they do not clash.
+    const focused = Boolean(needle || typeCode || draftTemplateId)
+    const trust = (l: Listing) =>
+      focused && canRequest(l.expert) ? (bookedBefore.get(l.expert.id) ?? 0) : 0
     const sorters: Record<SortKey, (a: Listing, b: Listing) => number> = {
       // The server's published order (taking work, violations, adjusted rating, new-expert places);
       // demo listings carry no rank and fall back to availability, then rating.
       recommended: (a, b) =>
+        trust(b) - trust(a) ||
         (a.offer.rank ?? 0) - (b.offer.rank ?? 0) ||
         Number(canRequest(b.expert)) - Number(canRequest(a.expert)) ||
         byRating(a, b),
@@ -302,6 +398,9 @@ export default function MarketplacePage() {
     sort,
     showSla,
     fieldLabel,
+    typeCode,
+    draftTemplateId,
+    bookedBefore,
   ])
 
   const slaOptions = [
@@ -349,6 +448,7 @@ export default function MarketplacePage() {
   useRevealRows(list, [paged.rows])
 
   const filtered =
+    Boolean(pickedType && !draftTemplate) ||
     search.trim() !== '' ||
     openOnly ||
     slaMax !== 0 ||
@@ -357,7 +457,7 @@ export default function MarketplacePage() {
   const reset = () =>
     withViewTransition(() => {
       setSearch('')
-      setFilters({ q: '', open: '', sla: '', fee: '', years: '' })
+      setFilters({ q: '', open: '', sla: '', fee: '', years: '', type: '' })
     })
 
   return (
@@ -473,14 +573,31 @@ export default function MarketplacePage() {
             aria-label={t('filters.label')}
             onSubmit={(event) => event.preventDefault()}
           >
-            <ListSearchInput label={t('filters.search')} className="min-w-0 flex-[1_1_260px]"
-                value={search}
-                placeholder={t('filters.searchPlaceholder')}
-                onChange={(event) => {
-                  const value = event.target.value
-                  setSearch(value)
-                }}
-               />
+            <ListSearchInput
+              label={t('filters.search')}
+              className="min-w-0 flex-[1_1_260px]"
+              value={search}
+              placeholder={t('filters.searchPlaceholder')}
+              onChange={(event) => {
+                const value = event.target.value
+                setSearch(value)
+              }}
+            />
+            {/* A draft already fixes the type, so the filter is only for a client who brings a document */}
+            {!draftTemplate && openTypes.length > 0 && (
+              <ListFilter
+                className="mk-select"
+                label={t('filters.type')}
+                value={pickedType?.code ?? ''}
+                onChange={(value) =>
+                  withViewTransition(() => setFilters({ type: value }))
+                }
+                options={[
+                  { value: '', label: t('filters.typeAny') },
+                  ...openTypes.map((x) => ({ value: x.code, label: x.name })),
+                ]}
+              />
+            )}
             {showSla && (
               <ListFilter
                 className="mk-select"
@@ -556,8 +673,11 @@ export default function MarketplacePage() {
                   })
                 : t('results.count', { count: all.length }))}
           </p>
-          {(filtered || isExpertDemo) && (
+          {(filtered || isExpertDemo || draftTemplate) && (
             <div className="mk-summary">
+              {draftTemplate && (
+                <p>{t('results.forTemplate', { name: draftTemplate.name })}</p>
+              )}
               {filtered && (
                 <>
                   <p aria-hidden="true">
@@ -619,6 +739,7 @@ export default function MarketplacePage() {
                     service={service}
                     listingSearch={params.toString()}
                     showSla={showSla}
+                    booked={bookedBefore.get(listing.expert.id) ?? 0}
                   />
                 ))}
               </ol>
@@ -628,7 +749,10 @@ export default function MarketplacePage() {
                   pageSize={pageSize}
                   total={paged.total}
                   onPageChange={goToPage}
-                  onPageSizeChange={(size) => { setPageSize(size); setFilters({page:''}) }}
+                  onPageSizeChange={(size) => {
+                    setPageSize(size)
+                    setFilters({ page: '' })
+                  }}
                 />
               )}
             </div>

@@ -12,19 +12,21 @@ public sealed record TemplateSummaryResponse(
     string VersionId,
     int VersionNo,
     DateTimeOffset UpdatedAt,
-    int TaxYear
+    int TaxYear,
+    string[] ExpertFields
 )
 {
-    public static TemplateSummaryResponse From(TemplateVersion v) =>
+    public static TemplateSummaryResponse From(Template t, TemplateVersion v) =>
         new(
-            v.TemplateId.ToString(),
-            v.Template.Code,
-            v.Template.Name,
-            v.Template.Description,
+            t.Id.ToString(),
+            t.Code,
+            t.Name,
+            t.Description,
             v.Id.ToString(),
             v.VersionNo,
             v.CreatedAt,
-            v.TaxYear
+            v.TaxYear,
+            t.ExpertFields
         );
 }
 

@@ -61,6 +61,7 @@ public sealed record ReviewCaseResponse(
     JsonElement? SourceFields = null,
     string? SourceTemplateVersionId = null,
     string? AgreedContractVersion = null,
+    ReviewDossier? Dossier = null,
     bool? CanOpenFiles = null
 )
 {
@@ -162,7 +163,8 @@ public sealed record ReviewCaseResponse(
             sourceFileName,
             Json(sourceFields),
             sourceTemplateVersionId?.ToString(),
-            c.AgreedContractVersion
+            c.AgreedContractVersion,
+            c.Dossier
         );
     }
 

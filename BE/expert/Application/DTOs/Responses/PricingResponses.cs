@@ -1,3 +1,5 @@
+using Caps.Expert.Domain.Pricing;
+
 namespace Caps.Expert.Application.DTOs.Responses;
 
 /// <summary>
@@ -13,7 +15,8 @@ public sealed record MyServiceResponse(
     int PlatformFeePercent,
     long? NetAmount,
     PendingPlatformFeeResponse? PendingPlatformFee,
-    PricingLimitsResponse Limits
+    PricingLimitsResponse Limits,
+    DocumentTypeOfferResponse[]? Types = null
 );
 
 /// <summary>The price and turnaround ranges in force, and the change that shows a red warning.</summary>
@@ -71,3 +74,20 @@ public sealed record ServiceOfferingChangeResponse(
     int NewTurnaroundHours,
     DateTimeOffset ChangedAt
 );
+
+/// <summary>One saved document type choice, old and new side by side; a null fee means no price (not taken).</summary>
+public sealed record DocumentTypeOfferChangeResponse(
+    string DocumentType,
+    long? OldFee,
+    long? NewFee,
+    bool OldAccepting,
+    bool NewAccepting,
+    DateTimeOffset ChangedAt
+);
+
+/// <summary>One document type the expert priced or turned off; it is taken only when Accepting with a Fee.</summary>
+public sealed record DocumentTypeOfferResponse(string DocumentType, long? Fee, bool Accepting)
+{
+    public static DocumentTypeOfferResponse From(DocumentTypeOffer x) =>
+        new(x.DocumentType, x.Fee, x.Accepting);
+}

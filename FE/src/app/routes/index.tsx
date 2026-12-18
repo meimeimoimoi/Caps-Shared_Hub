@@ -110,6 +110,9 @@ const AdminQualificationDetailPage = lazy(
 const AdminPlatformFeesPage = lazy(
   () => import('@/pages/admin/AdminPlatformFeesPage')
 )
+const AdminReviewChecklistsPage = lazy(
+  () => import('@/pages/admin/AdminReviewChecklistsPage')
+)
 const AdminExpertPolicyPage = lazy(
   () => import('@/pages/admin/AdminExpertPolicyPage')
 )
@@ -397,6 +400,11 @@ const router = createBrowserRouter(
         <Route
           path="/admin/experts/pricing"
           element={<Navigate to="/admin/platform-fees" replace />}
+        />
+        {/* Documents a client is asked for when booking a review */}
+        <Route
+          path="/admin/review-checklists"
+          element={<AdminReviewChecklistsPage />}
         />
       </Route>
       {/* Rest of the admin area: system admins only */}
