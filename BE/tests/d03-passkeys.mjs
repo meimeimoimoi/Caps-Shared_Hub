@@ -117,6 +117,16 @@ try {
     await post(Owner, hold, { body: { emergency: true }, status: 403 })
     await post(Unassigned, hold, { body: { emergency: true }, status: 403 })
     await post(Assignee, hold, { body: { emergency: true }, status: 204 })
+    if (process.env.D03_BROWSER_OTHER_HOLD) {
+      await post(Assignee, process.env.D03_BROWSER_OTHER_HOLD, { body: { emergency: true }, status: 204 })
+      const workPath = '/api/v1/admin/review-cases/erasure-holds/work'
+      const items = await post(Reviewer, workPath, { method: 'GET' })
+      const [, caseId, holdId] = hold.match(/review-cases\/([^/]+)\/erasure-holds\/([^/]+)$/)
+      assert.deepEqual(items.map(({ caseId, holdId }) => [caseId, holdId]), [[caseId, holdId]])
+      assert.deepEqual(await post(Assignee, workPath, { method: 'GET' }), [])
+      await post(Unassigned, workPath, { method: 'GET', status: 403 })
+      console.log('PASS: D03 work list includes only assigned holds and excludes the proposer')
+    }
     await post(Reviewer, approve, { status: 403, code: actionRequired })
     const proposerProof = await ceremony(Assignee, { fingerprint: fingerprint(approve) })
     await post(Assignee, approve, { proof: proposerProof, status: 403 })
@@ -129,7 +139,8 @@ try {
     await post(Reviewer, approve, { proof: approvalProof, status: 403, code: actionRequired })
     console.log('PASS: approval requires an independent reviewer and a matching one-time proof')
 
-    const wrongCase = hold.replace(/(\/review-cases\/)[^/]+/, (_, prefix) => `${prefix}${randomUUID()}`)
+    const wrongCase = process.env.D03_BROWSER_OTHER_HOLD
+      ?? hold.replace(/(\/review-cases\/)[^/]+/, (_, prefix) => `${prefix}${randomUUID()}`)
     const wrongCaseReview = `${wrongCase}/review`
     const renewal = { reason: 'The original remains evidence in the assigned dispute.' }
     const reviewProof = await ceremony(Reviewer, { fingerprint: fingerprint(review, 'POST', JSON.stringify(renewal)) })

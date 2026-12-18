@@ -170,7 +170,7 @@ $settings = @('DOTNET_ENVIRONMENT','ASPNETCORE_ENVIRONMENT','D03__Postgres','D03
     'Jwt__DevKeyPath','Jwt__JwksUrl','StaffVerification__RpId','StaffVerification__Origins__0','Auth__DataProtectionKeysPath',
     'Auth__EmailPublisherEnabled','EmailPolicy__CheckMx','Cors__AllowedOrigins__0','Cors__AllowedOrigins__1','RateLimits__AuthPerMinute',
     'D03_UI_EMAIL','D03_UI_PASSWORD','D03_UI_HOLD_ARGS',
-    'D03_BROWSER_URL','D03_BROWSER_HOLD','D03_BROWSER_REQUEST','D03_BOOTSTRAP_Assignee','D03_BOOTSTRAP_Reviewer','D03_BOOTSTRAP_Unassigned','D03__RevokedToken',
+    'D03_BROWSER_URL','D03_BROWSER_HOLD','D03_BROWSER_OTHER_HOLD','D03_BROWSER_REQUEST','D03_BOOTSTRAP_Assignee','D03_BOOTSTRAP_Reviewer','D03_BOOTSTRAP_Unassigned','D03__RevokedToken',
     'D03Restore__Enabled','D03Restore__RecoveryId','D03Restore__ReceiptPath',
     'D03Restore__DecisionManifestPath','D03Restore__DecisionManifestSha256',
     'D03__Sources__BillingUrl','D03__Sources__BillingKey','D03__Sources__NotificationUrl','D03__Sources__NotificationKey',
@@ -374,6 +374,13 @@ try {
         $seedResult = & dotnet $fixturePath $seedMode
         if ($LASTEXITCODE -ne 0) { throw 'Business fixture seed failed' }
         $seed = $seedResult | Select-Object -Last 1 | ConvertFrom-Json
+        $env:D03_BROWSER_OTHER_HOLD = $null
+        if ($authMode -and !$RestoreBackup -and !$ClientUi -and !$ClientUiHold -and !$LegacyInventory -and !$sourcePreview) {
+            $otherSeedResult = & dotnet $fixturePath '--business-erasure-seed'
+            if ($LASTEXITCODE -ne 0) { throw 'Second business fixture seed failed' }
+            $otherSeed = $otherSeedResult | Select-Object -Last 1 | ConvertFrom-Json
+            $env:D03_BROWSER_OTHER_HOLD = "/api/v1/admin/review-cases/$($otherSeed.CaseId)/erasure-holds/$([Guid]::NewGuid())"
+        }
 
         $requestPath = "/api/v1/documents/$($seed.Id)/erasure"
         if ($sourcePreview) {

@@ -75,5 +75,5 @@ public sealed class DisputeErasureHoldsController(
     }
 
     /// <summary>Indicates whether the hold should take effect pending review.</summary>
-    public sealed record HoldRequest(bool Emergency, [property: StringLength(500)] string? Reason = null);
+    public sealed record HoldRequest(bool Emergency, [StringLength(500)] string? Reason = null);
 }

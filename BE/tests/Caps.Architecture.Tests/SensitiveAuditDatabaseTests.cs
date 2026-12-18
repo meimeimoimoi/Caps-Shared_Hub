@@ -1,15 +1,21 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Caps.Common.Api;
+using Caps.Common.Application;
+using Caps.Common.Domain;
 using Caps.Contracts;
 using Caps.Notification.Data;
+using Caps.Notification.Entities;
 using Caps.Notification.Features.AuditLogs;
+using Caps.Notification.Features.Notifications;
 using Caps.Workflow.Domain.Review;
 using Caps.Workflow.Domain.Workspace;
 using Caps.Workflow.Infrastructure.Messaging;
 using Caps.Workflow.Infrastructure.Persistence;
 using Caps.Workflow.Infrastructure.Security;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -53,7 +59,8 @@ public sealed class SensitiveAuditDatabaseTests
                 }
             )
             .Build();
-        using var http = new HttpClient(new AuthStub([investigator, actor]))
+        using var auth = new AuthStub([investigator, actor]);
+        using var http = new HttpClient(auth, disposeHandler: false)
         {
             BaseAddress = new Uri("http://auth.test/"),
         };
@@ -82,6 +89,32 @@ public sealed class SensitiveAuditDatabaseTests
         Assert.Equal(investigator, Assert.Single(results.SelectMany(result => result)).UserId);
         Assert.Empty(await policy.RecordAsync(fifth, default));
         Assert.Single(await notification.Notifications.AsNoTracking().ToListAsync());
+        Assert.True(await accountNames.CanReceiveAlertsAsync(investigator, default));
+        Assert.False(await accountNames.CanReceiveAlertsAsync(otherRole, default));
+        var alert = Assert.Single(results.SelectMany(result => result));
+        var inbox = new NotificationsController(new SignedInAccount(investigator), notification, new Clock(), accountNames);
+        var visible = Assert.IsType<ApiResponse<NotificationListResponse>>(
+            Assert.IsType<OkObjectResult>(await inbox.List(default)).Value
+        ).Data!;
+        Assert.Equal(alert.Id, Assert.Single(visible.Items).Id);
+        configuration["SensitiveAudit:AlertRecipients:0"] = null;
+        configuration["SensitiveAudit:AlertRecipients:3"] = null;
+        Assert.False(await accountNames.CanReceiveAlertsAsync(investigator, default));
+        var ordinaryNotice = UserNotification.Create(investigator, Guid.NewGuid(), "FIXTURE_NOTICE", "{}", Now);
+        notification.Notifications.Add(ordinaryNotice);
+        await notification.SaveChangesAsync();
+        var afterRemoval = Assert.IsType<ApiResponse<NotificationListResponse>>(
+            Assert.IsType<OkObjectResult>(await inbox.List(default)).Value
+        ).Data!;
+        Assert.Equal(ordinaryNotice.Id, Assert.Single(afterRemoval.Items).Id);
+        Assert.Equal(1, afterRemoval.UnreadCount);
+        await Assert.ThrowsAsync<AppException>(() => inbox.MarkRead(alert.Id, default));
+        await inbox.MarkAllRead(default);
+        Assert.Null(await notification.Notifications.AsNoTracking()
+            .Where(row => row.Id == alert.Id).Select(row => row.ReadAt).SingleAsync());
+        Assert.NotNull(await notification.Notifications.AsNoTracking()
+            .Where(row => row.Id == ordinaryNotice.Id).Select(row => row.ReadAt).SingleAsync());
+        configuration["SensitiveAudit:AlertRecipients:0"] = investigator.ToString();
 
         var delayed = Guid.NewGuid();
         foreach (var index in new[] { 1, 2, 3, 4 })
@@ -106,8 +139,21 @@ public sealed class SensitiveAuditDatabaseTests
             OccurredAt = Now.AddMinutes(4).AddTicks(1),
         };
         Assert.Equal(2, (await policy.RecordAsync(preciseFifth, default)).Count);
+
+        auth.Available = false;
+        Assert.False(await accountNames.CanReceiveAlertsAsync(investigator, default));
+        var unverifiedActor = Guid.NewGuid();
+        for (var index = 0; index < 5; index++)
+        {
+            Assert.Empty(await policy.RecordAsync(Download(unverifiedActor, records[index], index), default));
+        }
+        Assert.Equal(5, await notification.Notifications.CountAsync(
+            notice => notice.Type == SensitiveAuditPolicy.DownloadAlert));
+        Assert.True(await notification.AuditLogs.AnyAsync(x =>
+            x.Action == SensitiveAuditPolicy.DownloadAlert && x.ActorUserId == unverifiedActor
+        ));
         Assert.Equal(
-            3,
+            4,
             await notification.AuditLogs.CountAsync(x =>
                 x.Action == SensitiveAuditPolicy.DownloadAlert
             )
@@ -326,13 +372,28 @@ public sealed class SensitiveAuditDatabaseTests
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
+    private sealed class SignedInAccount(Guid id) : ICurrentUser
+    {
+        public string UserId => id.ToString();
+        public string? Email => null;
+        public string AccountStatus => "ACTIVE";
+        public string? TokenId => null;
+        public DateTimeOffset? TokenExpiresAt => null;
+        public bool IsAuthenticated => true;
+    }
+
     private sealed class AuthStub(Guid[] reviewers) : HttpMessageHandler
     {
+        public bool Available { get; set; } = true;
+
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken ct
         )
         {
+            if (!Available)
+                return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+
             if (request.Method == HttpMethod.Post && request.RequestUri?.AbsolutePath == "/internal/audit-accounts/alert-recipients")
             {
                 var candidates = await request.Content!.ReadFromJsonAsync<Guid[]>(ct);
