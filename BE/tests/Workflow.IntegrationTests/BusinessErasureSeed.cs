@@ -5,7 +5,8 @@ using System.Text.RegularExpressions;
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
-using Caps.Workflow.Application.Features.Documents;
+using Caps.Common.Domain;
+using Caps.Common.Persistence;
 using Caps.Workflow.Domain.Review;
 using Caps.Workflow.Domain.Workspace;
 using Caps.Workflow.Infrastructure.Persistence;
@@ -13,6 +14,9 @@ using Caps.Workflow.Infrastructure.Security;
 using Caps.Workflow.Infrastructure.Storage;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 internal static partial class BusinessErasureSeed
@@ -80,26 +84,33 @@ internal static partial class BusinessErasureSeed
 
     public static async Task ReplayAsync(string journal)
     {
-        var (_, bucket, url) = FixtureSettings();
-        using var evidence = JsonDocument.Parse(await File.ReadAllTextAsync(journal));
-        var request =
-            evidence.RootElement.GetProperty("Request").Deserialize<DocumentErasure.Request>()
-            ?? throw new InvalidOperationException("The fixture journal has no request.");
-        using var client = CreateClient(url);
-        var storage = new SyntheticErasureStorage(client, bucket);
-        if (
-            !await DocumentErasure.ReapplyConfirmedAsync(
-                request,
-                storage.EraseAndConfirmAsync,
-                CancellationToken.None
-            )
-        )
-        {
-            throw new InvalidOperationException(
-                "Restored erasure could not be confirmed. Keep the fixture quarantined."
-            );
-        }
+        var (connection, bucket, url) = FixtureSettings();
+        using var configuration = new ConfigurationManager();
+        var protection = FixtureProtection();
+        var options = new DbContextOptionsBuilder<WorkflowDbContext>().UseNpgsql(connection).Options;
+        await using var db = new WorkflowDbContext(options, protection);
+        using var storage = new S3ObjectStorage(
+            Options.Create(new StorageOptions
+            {
+                ServiceUrl = url.AbsoluteUri,
+                Bucket = bucket,
+                AccessKey = Env("Storage__AccessKey"),
+                SecretKey = Env("Storage__SecretKey"),
+            }),
+            NullLogger<S3ObjectStorage>.Instance,
+            new ManagedFileScan(configuration, "workspace", "document_version"),
+            protection
+        );
+        var erasure = new BusinessErasure(db, storage, new WorkCalendar([]), TimeProvider.System,
+            new BusinessErasure.BusinessErasureReviewers(new HashSet<Guid>(),
+                new Dictionary<Guid, IReadOnlySet<Guid>>()));
+        await erasure.ReplayConfirmedAsync(await File.ReadAllTextAsync(journal), CancellationToken.None);
     }
+
+    private static WorkflowContentProtection FixtureProtection() => new(
+        DataProtectionProvider.Create(new DirectoryInfo(Env("ContentProtection__KeyRingPath")),
+            builder => builder.SetApplicationName("caps-workflow-content"))
+    );
 
     public static async Task ProbeLegacyAsync(Guid documentId, Guid caseId)
     {
@@ -264,15 +275,7 @@ internal static partial class BusinessErasureSeed
         var options = new DbContextOptionsBuilder<WorkflowDbContext>()
             .UseNpgsql(connection)
             .Options;
-        await using var db = new WorkflowDbContext(
-            options,
-            new WorkflowContentProtection(
-                DataProtectionProvider.Create(
-                    new DirectoryInfo(Env("ContentProtection__KeyRingPath")),
-                    builder => builder.SetApplicationName("caps-workflow-content")
-                )
-            )
-        );
+        await using var db = new WorkflowDbContext(options, FixtureProtection());
         db.Documents.Add(document);
         db.ReviewCases.Add(review);
         db.ReviewDisputes.Add(dispute);

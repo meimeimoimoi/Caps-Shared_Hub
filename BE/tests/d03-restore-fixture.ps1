@@ -197,8 +197,6 @@ function Invoke-D03FixtureRestore($backup) {
     $refreshRevoked = $revocations.RefreshRevokedAt
     & dotnet $fixturePath '--business-erasure-replay' $journalPath
     if ($LASTEXITCODE -ne 0) { throw 'Erasure replay failed. The fixture stays quarantined.' }
-    $ledgerPayload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($latestState))
-    $null = Docker-Checked exec $restoreDb psql -U postgres -d $fixture -v 'ON_ERROR_STOP=1' -c "UPDATE workspace.document_erasure_local SET state=convert_from(decode('$ledgerPayload','base64'),'UTF8')::jsonb WHERE id='$documentId';"
     $restoredHashes = Read-D03FixtureHashes
     Check ($restoredHashes.SourceHash -eq $backup.Hashes.SourceHash -and $null -eq $restoredHashes.ExtraHash) 'manual replay preserves held bytes and confirms the erased object absent'
     $script:process = Start-Api 4

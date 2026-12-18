@@ -57,6 +57,11 @@ public sealed class BusinessErasure(
 
         var journal = JsonSerializer.Deserialize<Journal>(state)
             ?? throw Conflict("The erasure journal could not be read.");
+        return await IsExportBlockedAsync(journal, versionId, ct);
+    }
+
+    private async Task<bool> IsExportBlockedAsync(Journal journal, Guid versionId, CancellationToken ct)
+    {
         if (!journal.Request.IsSubmitted)
             return false;
 
@@ -70,7 +75,64 @@ public sealed class BusinessErasure(
         return !await db.ReviewDisputes
             .Where(dispute => dispute.Status == ReviewDispute.Open)
             .Join(db.ReviewCases, dispute => dispute.ReviewCaseId, review => review.Id, (_, review) => review)
-            .AnyAsync(review => review.DocumentId == documentId && review.SourceVersionId == versionId, ct);
+            .AnyAsync(review => review.DocumentId == journal.Request.Id && review.SourceVersionId == versionId, ct);
+    }
+
+    /// <summary>Replays confirmed deletions from a verified recovery journal while access is quarantined.</summary>
+    public Task ReplayConfirmedAsync(string verifiedJournal, CancellationToken ct)
+    {
+        var journal = JsonSerializer.Deserialize<Journal>(verifiedJournal)
+            ?? throw Conflict("The recovery journal could not be read.");
+        RequireSubmittedRequest(journal);
+
+        return WithLockAsync(
+            journal.Request.Id,
+            async (_, token) =>
+            {
+                await CheckOwnerAsync(journal.Request.Id, journal.Request.OwnerId, token);
+                var inventory = await ReadInventoryAsync(journal.Request.Id, journal, token);
+                CheckReplayInventory(journal, inventory);
+                var byId = inventory.Copies.ToDictionary(copy => copy.Id);
+
+                var replayed = await ReapplyConfirmedAsync(
+                    journal.Request,
+                    (id, cancellation) =>
+                    {
+                        var copy = byId[id];
+                        return copy.Kind == CopyKind.Export
+                            ? IsExportBlockedAsync(journal, copy.VersionId, cancellation)
+                            : EraseCopyAsync(journal.Request.Id, copy, cancellation);
+                    },
+                    token
+                );
+                if (!replayed)
+                    throw Conflict("Recovery erasure failed to confirm one or more recorded copies.");
+
+                var restoredInventory = await ReadInventoryAsync(journal.Request.Id, journal, token);
+                var verified = CheckReplayInventory(journal, restoredInventory);
+                if (verified.Request.Copies.Count(copy => copy.Status == CopyStatus.Confirmed)
+                    != journal.Request.Copies.Count(copy => copy.Status == CopyStatus.Confirmed))
+                {
+                    throw Conflict("Recovered data is still present for a previously confirmed copy.");
+                }
+
+                return verified;
+            },
+            ct
+        );
+    }
+
+    private static Journal CheckReplayInventory(Journal journal, Inventory inventory)
+    {
+        var recorded = journal.Request.Copies;
+        if (!inventory.Verified || inventory.Copies.Length != recorded.Length
+            || journal.ObjectKeys.Count != recorded.Length
+            || recorded.Select(copy => copy.Id).Distinct().Count() != recorded.Length)
+        {
+            throw Conflict("The restored inventory does not match the recovery journal.");
+        }
+
+        return Refresh(journal, inventory);
     }
 
     public async Task<bool> HasCaseHoldAsync(Guid caseId, CancellationToken ct)
