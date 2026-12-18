@@ -185,7 +185,8 @@
         "RESOLVED": "Khiếu nại đã có quyết định của quản trị viên.",
         "TERMINATED": "Hồ sơ đã kết thúc vì thông tin bổ sung không được gửi đúng hạn.",
         "WITHDRAWN": "Khách hàng đã rút yêu cầu review; phí đã được hoàn cho khách hàng.",
-        "withdrawnClient": "Bạn đã rút yêu cầu rà soát. Toàn bộ phí sẽ được chuyển khoản hoàn lại."
+        "withdrawnClient": "Bạn đã rút yêu cầu rà soát. Toàn bộ phí sẽ được chuyển khoản hoàn lại.",
+        "expertReturned": "Chuyên gia đã trả lại hồ sơ vì tài liệu không khớp yêu cầu bạn đặt. Phí sẽ được chuyển khoản hoàn lại."
       },
       "acceptanceDue": "Kết quả thẩm định sắp tự xác nhận. Hãy nghiệm thu hoặc báo cáo vấn đề trước hạn.",
       "extensionRequested": "Chuyên gia xin thêm {{days}} ngày làm việc để giao kết quả. Hãy đồng ý hoặc từ chối trước hạn; không trả lời thì hạn giữ nguyên.",

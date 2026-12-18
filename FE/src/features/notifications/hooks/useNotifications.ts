@@ -38,6 +38,7 @@ const caseSteps = {
   answered: 'notifications.reviewCase.status.answered',
   EXPERT_DECLINED: 'notifications.reviewCase.status.EXPERT_DECLINED',
   expertWithdrew: 'notifications.reviewCase.status.expertWithdrew',
+  expertReturned: 'notifications.reviewCase.status.expertReturned',
   EXPERT_TIMEOUT: 'notifications.reviewCase.status.EXPERT_TIMEOUT',
   AWAITING_ACCEPTANCE: 'notifications.reviewCase.status.AWAITING_ACCEPTANCE',
   COMPLETED: 'notifications.reviewCase.status.COMPLETED',
@@ -53,6 +54,7 @@ const caseSteps = {
 const warningSteps = new Set([
   'EXPERT_DECLINED',
   'expertWithdrew',
+  'expertReturned',
   'EXPERT_TIMEOUT',
   'DELIVERY_OVERDUE',
   'DISPUTED',
@@ -145,12 +147,14 @@ export function useNotifications({
           : 'accepted'
         : n.data.note === 'EXPERT_WITHDREW'
           ? 'expertWithdrew'
-          : // The client gets their own copy of a withdrawal (their link is /cases/…, the expert's /expert/cases/…)
-            n.data.toStatus === 'WITHDRAWN' &&
-              typeof n.data.link === 'string' &&
-              n.data.link.startsWith('/cases/')
-            ? 'withdrawnClient'
-            : (n.data.toStatus as keyof typeof caseSteps)
+          : n.data.note === 'EXPERT_RETURNED'
+            ? 'expertReturned'
+            : // The client gets their own copy of a withdrawal (their link is /cases/…, the expert's /expert/cases/…)
+              n.data.toStatus === 'WITHDRAWN' &&
+                typeof n.data.link === 'string' &&
+                n.data.link.startsWith('/cases/')
+              ? 'withdrawnClient'
+              : (n.data.toStatus as keyof typeof caseSteps)
     if (!(step in caseSteps)) return null
     return {
       id: n.id,

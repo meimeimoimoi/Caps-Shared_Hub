@@ -19,7 +19,8 @@
         "withdrawnClient": "Khách hàng đã rút yêu cầu",
         "unpaid": "Yêu cầu đã hủy do hết hạn thanh toán",
         "undelivered": "Hồ sơ chấm dứt do chuyên gia không bàn giao đúng thời hạn cho phép",
-        "noResponse": "Hồ sơ chấm dứt do khách không bổ sung thông tin đúng hạn"
+        "noResponse": "Hồ sơ chấm dứt do khách không bổ sung thông tin đúng hạn",
+        "returned": "Bạn đã trả lại hồ sơ trong 2 giờ đầu, không tính vi phạm"
       }
     },
     "completed": {
@@ -82,7 +83,8 @@
       "expertEffect": "Bạn không nhận phí hồ sơ này và bị ghi nhận 2 điểm vi phạm do rút sau khi nhận.",
       "help": "Shared Hub hoàn toàn bộ phí đang giữ cho khách và giải phóng suất nhận hồ sơ của bạn. Xác nhận rút không đồng nghĩa tiền đã về tài khoản ngân hàng của khách. Vi phạm này được tính 2 điểm trong cửa sổ 90 ngày; tổng điểm có thể ảnh hưởng khả năng hiển thị và hoạt động dịch vụ theo quy định hiện hành.",
       "placeholder": "Nêu rõ lý do bạn không thể tiếp tục thẩm định hồ sơ này…",
-      "success": "Đã rút khỏi hồ sơ. Khách được hoàn toàn bộ phí; ghi nhận vi phạm rút sau khi nhận."
+      "success": "Đã rút khỏi hồ sơ. Khách được hoàn toàn bộ phí; ghi nhận vi phạm rút sau khi nhận.",
+      "tryReturn": "Khách nộp sai mẫu văn bản, tệp không đọc được hoặc bạn có xung đột lợi ích? Trả lại hồ sơ thì không bị tính điểm vi phạm."
     },
     "declineConfirm": {
       "title": "Từ chối yêu cầu?",
@@ -99,7 +101,34 @@
     "complaint": "Khiếu nại, giải trình và bằng chứng",
     "decisionDue": "Hạn xử lý dự kiến",
     "amountPending": "Chưa có số tiền quyết toán",
-    "files": "Tệp hồ sơ và tệp bàn giao"
+    "files": "Tệp hồ sơ và tệp bàn giao",
+    "returnConfirm": {
+      "title": "Trả lại hồ sơ không lỗi?",
+      "confirm": "Xác nhận trả lại",
+      "back": "Tiếp tục thẩm định",
+      "closed": "Hồ sơ đóng do bạn trả lại trong 2 giờ đầu",
+      "refund": "Hoàn 100% phí cho khách",
+      "expertEffect": "Bạn không nhận phí hồ sơ này và không bị ghi nhận vi phạm.",
+      "help": "Dùng khi tài liệu không khớp với yêu cầu khách đặt, ví dụ khách chọn công văn giải trình nhưng gửi tờ khai 03/TNDN. Chỉ trả lại được đến {{until}}; sau đó chỉ còn cách rút khỏi hồ sơ (2 điểm vi phạm). Trả lại từ 4 hồ sơ trong 90 ngày thì quản trị viên sẽ xem xét.",
+      "placeholder": "Nêu rõ tài liệu khác yêu cầu ở điểm nào…",
+      "success": "Đã trả lại hồ sơ. Khách được hoàn toàn bộ phí; bạn không bị ghi nhận vi phạm.",
+      "reasonCode": "Lý do trả lại",
+      "detail": "Chi tiết"
+    },
+    "signContract": {
+      "title": "Ký hợp đồng và nhận hồ sơ",
+      "help": "Bấm nhận là chấp nhận toàn bộ đề nghị của khách theo Hợp đồng cung cấp dịch vụ; hợp đồng có hiệu lực từ lúc này. Hệ thống lưu phiên bản hợp đồng và thời điểm bạn ký làm chứng cứ.",
+      "points": [
+        "Bạn tự thực hiện hồ sơ, không giao người khác làm thay.",
+        "Chỉ xem tài liệu trên nền tảng, không tải về, sao chép hay đưa vào công cụ AI bên ngoài.",
+        "Bàn giao trong 1 ngày làm việc kể từ bây giờ.",
+        "Trong 2 giờ đầu, nếu tài liệu không khớp yêu cầu (ví dụ khác loại tài liệu khách đã chọn), bạn được trả lại không lỗi và khách được hoàn 100%."
+      ],
+      "agree": "Tôi đã đọc và đồng ý Hợp đồng cung cấp dịch vụ phiên bản {{version}}.",
+      "read": "Đọc hợp đồng",
+      "confirm": "Ký và nhận hồ sơ",
+      "back": "Để sau"
+    }
   },
   "pageTitle": "Hồ sơ thẩm định",
   "retry": "Thử lại",
@@ -1130,6 +1159,10 @@
       "TERMINATED": {
         "USER_NON_RESPONSE": "Bạn không phản hồi yêu cầu bổ sung đúng hạn. Phí đã được chia theo chính sách đã chốt lúc đặt.",
         "EXPERT_ABANDON": "Chuyên gia không bàn giao đúng hạn. Phí đã được chia theo chính sách đã chốt lúc đặt."
+      },
+      "EXPERT_RETURNED": {
+        "title": "{{name}} đã trả lại hồ sơ",
+        "body": "Chuyên gia mở tài liệu và thấy không khớp với yêu cầu bạn đặt, nên trả lại trong 2 giờ đầu. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Ví. Nếu tài liệu khác loại bạn chọn, hãy đặt lại với đúng loại tài liệu."
       }
     },
     "chat": {
@@ -1152,7 +1185,7 @@
       "loading": "Đang tải tệp…",
       "showMore": "Xem thêm {{count}} tệp",
       "showLess": "Thu gọn",
-      "title": "Tệp đính kèm",
+      "title": "Mẫu văn bản và tệp đính kèm",
       "empty": "Chưa có tệp trao đổi.",
       "add": "Thêm tệp",
       "uploading": "Đang tải lên…",
@@ -1307,7 +1340,10 @@
       "saving": "Đang lưu bản chỉnh sửa…",
       "autoSaved": "Đã tự lưu lúc {{time}}. Khách chỉ thấy bản chỉnh sửa sau khi bạn bàn giao.",
       "decisionLate": "Quyết định đang chậm hơn dự kiến. Phần tiền của bạn vẫn được giữ, bạn sẽ được báo ngay khi có quyết định.",
-      "decision": "Kết quả"
+      "decision": "Kết quả",
+      "bookedType": "Loại tài liệu khách đã đặt: {{type}}",
+      "filesAfterSigning": "Tài liệu và giấy tờ của khách chỉ mở được sau khi bạn ký hợp đồng và nhận hồ sơ.",
+      "return": "Trả lại hồ sơ"
     },
     "notConnected": "Chưa có dữ liệu.",
     "openCases": "Các hồ sơ đang mở của bạn.",
@@ -1321,6 +1357,11 @@
       "completed": "Hồ sơ đã hoàn tất",
       "you": "Bạn",
       "client": "Khách hàng"
+    },
+    "returnReasons": {
+      "WRONG_DOCUMENT_TYPE": "Tài liệu khác loại khách đã đặt",
+      "FILES_UNREADABLE": "Không đọc được tệp của khách",
+      "CONFLICT_OF_INTEREST": "Có xung đột lợi ích"
     }
   },
   "extension": {
@@ -1385,7 +1426,8 @@
       "LATE_FULL_REFUND": "Giao trễ quá khung phạt: hoàn toàn bộ phí",
       "NO_DELIVERY": "Chuyên gia không giao kết quả trước mốc tự hủy: hoàn theo tỷ lệ đã chốt khi đặt, chuyên gia không nhận tiền",
       "DISPUTE_UPHELD": "Khiếu nại được chấp thuận: hoàn theo quyết định của quản trị viên",
-      "CLIENT_NO_RESPONSE": "Khách không trả lời câu hỏi của chuyên gia đúng hạn: chia theo tỷ lệ đã chốt khi đặt"
+      "CLIENT_NO_RESPONSE": "Khách không trả lời câu hỏi của chuyên gia đúng hạn: chia theo tỷ lệ đã chốt khi đặt",
+      "EXPERT_RETURNED": "Chuyên gia trả lại hồ sơ trong 2 giờ đầu vì tài liệu không khớp yêu cầu: hoàn toàn bộ phí"
     }
   }
 }

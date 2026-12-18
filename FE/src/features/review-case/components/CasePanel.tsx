@@ -170,7 +170,14 @@ export function CasePanel({
     case 'WITHDRAWN':
     case 'CANCELLED_UNPAID': {
       const k = c.status
-      const expired = k === 'CANCELLED_UNPAID' && !c.expertWithdrew
+      const expired =
+        k === 'CANCELLED_UNPAID' && !c.expertWithdrew && !c.expertReturned
+      // The expert's step after accepting has its own copy: handed back without fault, or withdrew
+      const ended = c.expertReturned
+        ? 'EXPERT_RETURNED'
+        : c.expertWithdrew
+          ? 'EXPERT_WITHDREW'
+          : k
       const rebookParams = c.rebook
         ? new URLSearchParams({
             // Same service and document, so only the expert and the payment are left to choose
@@ -184,12 +191,7 @@ export function CasePanel({
           who={who.closed}
           expired={expired}
           icon={<CircleSlash size={14} aria-hidden="true" />}
-          title={copy(
-            c.expertWithdrew ? 'EXPERT_WITHDREW.title' : `${k}.title`,
-            {
-              name,
-            }
-          )}
+          title={copy(`${ended}.title`, { name })}
         >
           <div
             className={
@@ -213,7 +215,7 @@ export function CasePanel({
                     }}
                   />
                 ) : (
-                  copy(c.expertWithdrew ? 'EXPERT_WITHDREW.body' : `${k}.body`)
+                  copy(`${ended}.body`)
                 )}
               </Body>
             )}
@@ -264,6 +266,13 @@ export function CasePanel({
           {c.declineReason && (
             <Body className="text-fg-muted text-sm">
               {t('live.declineReason', { reason: c.declineReason })}
+            </Body>
+          )}
+          {c.expertReturned && (
+            <Body className="text-fg-muted text-sm">
+              {t('live.declineReason', {
+                reason: `${tr(`live.returnReasons.${c.expertReturned.code}`)}: ${c.expertReturned.detail}`,
+              })}
             </Body>
           )}
           {c.live && !c.settlement && <CaseRefundStatus caseId={c.id} />}

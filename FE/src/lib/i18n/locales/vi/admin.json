@@ -2041,7 +2041,10 @@
     "search": "Tìm theo chuyên gia, email hoặc mã hồ sơ",
     "noResults": "Không có đơn khớp với từ khóa.",
     "limitReached": "Đã miễn 2/2 lần trong 90 ngày",
-    "limitReachedHint": "Chuyên gia đã dùng hết 2 lượt miễn trong 90 ngày, chỉ có thể từ chối đơn này."
+    "limitReachedHint": "Chuyên gia đã dùng hết 2 lượt miễn trong 90 ngày, chỉ có thể từ chối đơn này.",
+    "bookedType": "Mẫu khách đã đặt: {{type}}",
+    "sourceFile": "Xem văn bản khách nộp",
+    "sourceFailed": "Không mở được văn bản. Hồ sơ soạn trong ứng dụng không có tệp."
   },
   "payouts": {
     "title": "Lệnh chi trả cho chuyên gia và hoàn tiền cho khách",

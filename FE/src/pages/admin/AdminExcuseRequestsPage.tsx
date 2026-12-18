@@ -22,6 +22,9 @@ import { foldVietnamese, formatDateTime } from '@/features/expert-vetting/utils/
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { ListSearchInput } from '@/components/ui/forms/list-toolbar'
 import { caseCode } from '@/features/review-case/mapper'
+import { caseParties } from '@/features/disputes-escrow/api/disputesApi'
+import { downloadSourceFile } from '@/features/review-case/api/reviewCaseApi'
+import { useDocumentTypes } from '@/features/marketplace/hooks/useDocumentTypes'
 
 /** Force-majeure excuse requests from experts, oldest first: read the reason and evidence, then excuse or decline. */
 export default function AdminExcuseRequestsPage() {
@@ -44,6 +47,18 @@ export default function AdminExcuseRequestsPage() {
     ])
 
   const all = requests.data ?? []
+  // The booked document type per case, so a withdrawal over a pricier file can be checked against the file sent
+  const caseIds = all.map((r) => r.violation.reviewCaseId)
+  const parties = useQuery({
+    queryKey: [...adminKeys.excuseRequests(), 'parties', caseIds],
+    queryFn: ({ signal }) => caseParties(caseIds, signal),
+    enabled: caseIds.length > 0,
+  })
+  const documentTypes = useDocumentTypes()
+  const bookedType = (caseId: string) => {
+    const code = parties.data?.find((p) => p.reviewCaseId === caseId)?.documentType
+    return code ? (documentTypes?.find((x) => x.code === code)?.name ?? code) : null
+  }
   // Short queue: filter here by expert name, email or case code (what the email and the drawer show)
   const q = foldVietnamese(query.trim())
   const rows = q
@@ -119,6 +134,7 @@ export default function AdminExcuseRequestsPage() {
                       {' · '}
                       {formatDateTime(v.occurredAt)}
                     </p>
+                    <BookedDocument caseId={v.reviewCaseId} type={bookedType(v.reviewCaseId)} />
                   </td>
                   <td className="max-w-md px-4 py-3">
                     <p className="text-fg break-words whitespace-pre-wrap">{v.excuseRequest}</p>
@@ -193,5 +209,41 @@ export default function AdminExcuseRequestsPage() {
         />
       )}
     </AdminLayout>
+  )
+}
+
+/** The type the client booked and the file they sent, side by side for the reviewer. */
+function BookedDocument({ caseId, type }: { caseId: string; type: string | null }) {
+  const { t } = useTranslation('admin')
+  const [failed, setFailed] = useState(false)
+  const open = async () => {
+    setFailed(false)
+    // Open the tab first: a window opened after an await is blocked as a popup
+    const tab = window.open('', '_blank')
+    try {
+      const url = URL.createObjectURL(await downloadSourceFile(caseId, 'admin'))
+      if (tab) tab.location.href = url
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch {
+      tab?.close()
+      setFailed(true)
+    }
+  }
+  return (
+    <div className="mt-2 text-xs">
+      {type && <p className="text-fg">{t('excuseRequests.bookedType', { type })}</p>}
+      <button
+        type="button"
+        onClick={() => void open()}
+        className="text-accent-text inline-flex items-center gap-1 underline underline-offset-4 hover:no-underline"
+      >
+        {t('excuseRequests.sourceFile')}
+      </button>
+      {failed && (
+        <p role="alert" className="text-danger mt-1">
+          {t('excuseRequests.sourceFailed')}
+        </p>
+      )}
+    </div>
   )
 }

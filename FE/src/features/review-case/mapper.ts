@@ -68,6 +68,21 @@ function ruleOf(d: ReviewCaseDto, dispute?: DisputeDto | null): SettlementRule {
   }
 }
 
+/** Reasons an expert may hand a case back within 2 hours of accepting (ReviewCase.ReturnReasons) */
+export const RETURN_REASONS = [
+  'WRONG_DOCUMENT_TYPE',
+  'FILES_UNREADABLE',
+  'CONFLICT_OF_INTEREST',
+] as const
+
+/** The listed reason and details of a case handed back; the backend stores them as "CODE: details" */
+export function returnOf(declineReason: string | null | undefined) {
+  const m = declineReason?.match(/^([A-Z_]+): ([\s\S]*)$/)
+  return m && (RETURN_REASONS as readonly string[]).includes(m[1])
+    ? { code: m[1], detail: m[2] }
+    : null
+}
+
 function timelineOf(d: ReviewCaseDto): ReviewCase['timeline'] {
   const asked = d.infoRequests ?? []
   const entries: ReviewCase['timeline'] = [
@@ -82,7 +97,14 @@ function timelineOf(d: ReviewCaseDto): ReviewCase['timeline'] {
   ]
   if (d.paidAt) entries.push({ at: d.paidAt, actor: 'USER', event: 'paid' })
   if (d.acceptedAt)
-    entries.push({ at: d.acceptedAt, actor: 'EXPERT', event: 'accepted' })
+    entries.push({
+      at: d.acceptedAt,
+      actor: 'EXPERT',
+      event: 'accepted',
+      ...(d.expertContractVersion
+        ? { contractVersion: d.expertContractVersion }
+        : {}),
+    })
   for (const q of asked) {
     entries.push({ at: q.createdAt, actor: 'EXPERT', event: 'infoRequested' })
     if (q.respondedAt)
@@ -180,11 +202,20 @@ export function toReviewCase(
     expectedOutcome: d.expectedOutcome,
     // Set only by an expert's own words: EXPERT_FULL and SERVICE_SUSPENDED are system codes
     declineReason:
-      d.declineReason && !/^[A-Z_]+$/.test(d.declineReason)
+      d.declineReason &&
+      !/^[A-Z_]+$/.test(d.declineReason) &&
+      !returnOf(d.declineReason)
         ? d.declineReason
         : undefined,
-    // A decline before accepting has no delivery deadline; one after it is the expert withdrawing
-    expertWithdrew: d.status === 'EXPERT_DECLINED' && !!d.deliveryDeadline,
+    // A decline before accepting has no delivery deadline; one after it is the expert withdrawing or
+    // handing the case back
+    expertWithdrew:
+      d.status === 'EXPERT_DECLINED' &&
+      !!d.deliveryDeadline &&
+      !returnOf(d.declineReason),
+    expertReturned:
+      (d.status === 'EXPERT_DECLINED' && returnOf(d.declineReason)) ||
+      undefined,
     rebook: {
       expertId: d.expertProfileId,
       service: d.serviceCode ?? undefined,

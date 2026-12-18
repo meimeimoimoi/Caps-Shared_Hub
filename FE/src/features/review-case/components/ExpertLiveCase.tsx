@@ -24,9 +24,14 @@ import {
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Toast } from '@/components/ui/feedback/toast'
 import { Modal } from '@/components/ui/feedback/modal'
-import { addDisputeStatement, reviewCaseActions } from '../api/reviewCaseApi'
+import {
+  addDisputeStatement,
+  reviewCaseActions,
+  SERVICE_CONTRACT_VERSION,
+} from '../api/reviewCaseApi'
+import { useDocumentTypes } from '@/features/marketplace/hooks/useDocumentTypes'
 import { useCaseError, useCaseRun, useLiveCase } from '../hooks/useReviewCases'
-import { caseCode } from '../mapper'
+import { caseCode, RETURN_REASONS, returnOf } from '../mapper'
 import { caseText, evidenceOpen, fieldClass, useCaseFormat } from '../ui'
 import { CaseAttachments } from './CaseAttachments'
 import { FloatingCaseChat } from './CaseChat'
@@ -753,11 +758,20 @@ export function ExpertLiveCase({
   const { run, busy } = useCaseRun()
   const toMessage = useCaseError()
   const [toast, setToast] = useState<string | null>(null)
-  const [exitMode, setExitMode] = useState<'decline' | 'withdraw' | null>(null)
+  const [exitMode, setExitMode] = useState<
+    'decline' | 'withdraw' | 'return' | null
+  >(null)
   const exitCopy =
     exitMode === 'withdraw'
       ? 'expertDetail.withdrawConfirm'
-      : 'expertDetail.declineConfirm'
+      : exitMode === 'return'
+        ? 'expertDetail.returnConfirm'
+        : 'expertDetail.declineConfirm'
+  const [returnCode, setReturnCode] = useState('')
+  // Accepting signs the service contract the client agreed to, so it goes through its own dialog
+  const [signing, setSigning] = useState(false)
+  const [signed, setSigned] = useState(false)
+  const documentTypes = useDocumentTypes()
   const [exitError, setExitError] = useState<string | null>(null)
   const [exitReason, setExitReason] = useState('')
   const exitReasonId = useId()
@@ -831,6 +845,18 @@ export function ExpertLiveCase({
       : 0
   const canWithdraw =
     dto.status === 'IN_REVIEW' || dto.status === 'AWAITING_USER_INFORMATION'
+  // Handing back without fault closes 2 hours after accepting (ReviewCase.ReturnWindow)
+  const returnUntil = dto.acceptedAt
+    ? new Date(new Date(dto.acceptedAt).getTime() + 2 * 3_600_000)
+    : null
+  const canReturn =
+    canWithdraw && !!returnUntil && returnUntil.getTime() > Date.now()
+  const returned = returnOf(dto.declineReason)
+  const contractVersion = dto.agreedContractVersion ?? SERVICE_CONTRACT_VERSION
+  const bookedType = dto.documentType
+    ? (documentTypes?.find((x) => x.code === dto.documentType)?.name ??
+      dto.documentType)
+    : null
 
   const lateRule =
     dto.expertTerms &&
@@ -870,13 +896,15 @@ export function ExpertLiveCase({
   ].includes(dto.status)
   const closedReason =
     dto.status === 'EXPERT_DECLINED'
-      ? dto.acceptedAt
-        ? 'withdrawnExpert'
-        : dto.declineReason === 'EXPERT_FULL'
-          ? 'full'
-          : dto.declineReason === 'SERVICE_SUSPENDED'
-            ? 'suspended'
-            : 'declined'
+      ? returned
+        ? 'returned'
+        : dto.acceptedAt
+          ? 'withdrawnExpert'
+          : dto.declineReason === 'EXPERT_FULL'
+            ? 'full'
+            : dto.declineReason === 'SERVICE_SUSPENDED'
+              ? 'suspended'
+              : 'declined'
       : dto.status === 'EXPERT_TIMEOUT'
         ? 'timeout'
         : dto.status === 'WITHDRAWN'
@@ -889,7 +917,7 @@ export function ExpertLiveCase({
   const closedPoints =
     dto.status === 'DELIVERY_OVERDUE'
       ? 3
-      : dto.status === 'EXPERT_DECLINED' && dto.acceptedAt
+      : dto.status === 'EXPERT_DECLINED' && dto.acceptedAt && !returned
         ? 2
         : 0
   const archived = completed || closed
@@ -1073,6 +1101,14 @@ export function ExpertLiveCase({
               >
                 <CaseReviewLinks links={reviewLinks} />
               </CaseStatusLayout>
+              {bookedType && (
+                <p className="text-fg-strong text-sm">
+                  {t('live.expert.bookedType', { type: bookedType })}
+                </p>
+              )}
+              <CaseStatusNotice>
+                {t('live.expert.filesAfterSigning')}
+              </CaseStatusNotice>
               {dto.expertTerms && (
                 <dl>
                   <dt className="text-fg-muted text-xs font-medium">
@@ -1100,12 +1136,10 @@ export function ExpertLiveCase({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() =>
-                    perform(
-                      () => a.accept(caseId),
-                      t('live.expert.acceptedFeedback')
-                    )
-                  }
+                  onClick={() => {
+                    setSigned(false)
+                    setSigning(true)
+                  }}
                   className="btn btn-press btn-primary min-h-11 shadow-none! disabled:opacity-60"
                 >
                   {t('live.expert.accept')}
@@ -1198,7 +1232,25 @@ export function ExpertLiveCase({
                     : t('expertDetail.closed.noViolation')}
                 </span>
               </div>
+              {/* Shown open: why it went back is the point of this card, next to what was booked */}
+              {returned && (
+                <div className="space-y-1 text-sm">
+                  <p className="text-fg-strong font-semibold">
+                    {t('expertDetail.returnConfirm.reasonCode')}:{' '}
+                    {tr(`live.returnReasons.${returned.code}`)}
+                  </p>
+                  {bookedType && (
+                    <p className="text-fg">
+                      {t('live.expert.bookedType', { type: bookedType })}
+                    </p>
+                  )}
+                  <p className="text-fg break-words whitespace-pre-wrap">
+                    {returned.detail}
+                  </p>
+                </div>
+              )}
               {dto.declineReason &&
+                !returned &&
                 ![
                   'EXPERT_FULL',
                   'SERVICE_SUSPENDED',
@@ -1865,6 +1917,28 @@ export function ExpertLiveCase({
           )}
           {canWithdraw && (
             <div className="paper border-border-subtle flex flex-wrap items-center justify-end gap-2 rounded-xl border p-5">
+              {canReturn && (
+                <>
+                  <HelpTip label={t('live.expert.return')}>
+                    {t('expertDetail.returnConfirm.help', {
+                      until: f.at(returnUntil!.toISOString()),
+                    })}
+                  </HelpTip>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className="btn btn-secondary max-sm:w-full"
+                    onClick={() => {
+                      setExitError(null)
+                      setExitReason('')
+                      setReturnCode('')
+                      setExitMode('return')
+                    }}
+                  >
+                    {t('live.expert.return')}
+                  </button>
+                </>
+              )}
               <HelpTip label={t('live.expert.withdraw')}>
                 {t('expertDetail.withdrawConfirm.help')}
               </HelpTip>
@@ -1908,32 +1982,34 @@ export function ExpertLiveCase({
             id="expert-case-files"
             className="scroll-mt-24 [&_h2]:text-[17px] [&_h2]:font-semibold"
           >
-            <CaseAttachments
-              presentation="review"
-              viewOnly
-              caseId={caseId}
-              until={dispute?.openedAt}
-              canUpload={
-                UPLOAD_STATUSES.includes(dto.status) &&
-                dto.status !== 'DISPUTED'
-              }
-              canRemove={
-                UPLOAD_STATUSES.includes(dto.status) &&
-                dto.status !== 'DISPUTED'
-              }
-              removeUntilDelivery={
-                dto.status === 'IN_REVIEW' ||
-                dto.status === 'AWAITING_USER_INFORMATION'
-              }
-              requesterUserId={dto.requesterUserId}
-              // A draft written in the app comes back filled into its Word template; an unnamed upload keeps the generic button
-              sourceFileName={
-                dto.sourceFileName ??
-                (dto.sourceContent
-                  ? `${t('live.files.sourceName')}.docx`
-                  : undefined)
-              }
-            />
+            {dto.status === 'PENDING_EXPERT_RESPONSE' ? null : (
+              <CaseAttachments
+                presentation="review"
+                viewOnly
+                caseId={caseId}
+                until={dispute?.openedAt}
+                canUpload={
+                  UPLOAD_STATUSES.includes(dto.status) &&
+                  dto.status !== 'DISPUTED'
+                }
+                canRemove={
+                  UPLOAD_STATUSES.includes(dto.status) &&
+                  dto.status !== 'DISPUTED'
+                }
+                removeUntilDelivery={
+                  dto.status === 'IN_REVIEW' ||
+                  dto.status === 'AWAITING_USER_INFORMATION'
+                }
+                requesterUserId={dto.requesterUserId}
+                // A draft written in the app comes back filled into its Word template; an unnamed upload keeps the generic button
+                sourceFileName={
+                  dto.sourceFileName ??
+                  (dto.sourceContent
+                    ? `${t('live.files.sourceName')}.docx`
+                    : undefined)
+                }
+              />
+            )}
           </div>
 
           {CHAT_STATUSES.includes(dto.status) && (
@@ -1956,12 +2032,15 @@ export function ExpertLiveCase({
           bodyClassName="space-y-5 [&_h2]:font-sans [&_h2]:text-xl"
           onSubmit={() => {
             if (!exitReason.trim() || busy) return
+            if (exitMode === 'return' && !returnCode) return
             setExitError(null)
             run(
               () =>
                 exitMode === 'withdraw'
                   ? a.expertWithdraw(caseId, exitReason.trim())
-                  : a.decline(caseId, exitReason.trim()),
+                  : exitMode === 'return'
+                    ? a.returnCase(caseId, returnCode, exitReason.trim())
+                    : a.decline(caseId, exitReason.trim()),
               {
                 onSuccess: () => {
                   setExitMode(null)
@@ -1970,7 +2049,9 @@ export function ExpertLiveCase({
                     t(
                       exitMode === 'withdraw'
                         ? 'expertDetail.withdrawConfirm.success'
-                        : 'live.expert.declinedFeedback'
+                        : exitMode === 'return'
+                          ? 'expertDetail.returnConfirm.success'
+                          : 'live.expert.declinedFeedback'
                     )
                   )
                 },
@@ -1990,7 +2071,11 @@ export function ExpertLiveCase({
               </button>
               <button
                 type="submit"
-                disabled={busy || !exitReason.trim()}
+                disabled={
+                  busy ||
+                  !exitReason.trim() ||
+                  (exitMode === 'return' && !returnCode)
+                }
                 aria-busy={busy}
                 className="btn bg-danger min-w-44 text-white hover:enabled:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 max-sm:w-full"
               >
@@ -2042,6 +2127,51 @@ export function ExpertLiveCase({
           <CaseStatusNotice tone={exitMode === 'withdraw' ? 'warning' : 'info'}>
             {t(`${exitCopy}.expertEffect`)}
           </CaseStatusNotice>
+          {/* A no-fault reason picked as a withdrawal would cost points: offer the hand-back while it is open */}
+          {exitMode === 'withdraw' && canReturn && (
+            <CaseStatusNotice tone="info">
+              {t('expertDetail.withdrawConfirm.tryReturn')}{' '}
+              <button
+                type="button"
+                disabled={busy}
+                className="text-accent-text font-semibold underline underline-offset-4 hover:no-underline"
+                onClick={() => {
+                  setExitError(null)
+                  setReturnCode('')
+                  setExitMode('return')
+                }}
+              >
+                {t('live.expert.return')}
+              </button>
+            </CaseStatusNotice>
+          )}
+          {exitMode === 'return' && (
+            <fieldset className="space-y-2">
+              <legend className="text-fg-strong text-sm font-semibold">
+                {t('expertDetail.returnConfirm.reasonCode')}{' '}
+                <span aria-hidden="true" className="text-danger">
+                  *
+                </span>
+              </legend>
+              {RETURN_REASONS.map((code) => (
+                <label
+                  key={code}
+                  className="text-fg-strong flex min-h-11 items-center gap-3 text-sm"
+                >
+                  <input
+                    type="radio"
+                    name="return-reason"
+                    value={code}
+                    required
+                    checked={returnCode === code}
+                    disabled={busy}
+                    onChange={() => setReturnCode(code)}
+                  />
+                  {tr(`live.returnReasons.${code}`)}
+                </label>
+              ))}
+            </fieldset>
+          )}
           <div className="space-y-2">
             <label
               htmlFor={exitReasonId}
@@ -2050,7 +2180,9 @@ export function ExpertLiveCase({
               {t(
                 exitMode === 'withdraw'
                   ? 'live.expert.withdrawReason'
-                  : 'live.expert.declineReason'
+                  : exitMode === 'return'
+                    ? 'expertDetail.returnConfirm.detail'
+                    : 'live.expert.declineReason'
               )}{' '}
               <span aria-hidden="true" className="text-danger">
                 *
@@ -2074,6 +2206,92 @@ export function ExpertLiveCase({
               {exitReason.length}/{MAX_TEXT}
             </div>
           </div>
+        </Modal>
+      )}
+      {signing && (
+        <Modal
+          title={t('expertDetail.signContract.title')}
+          titleAddon={
+            <HelpTip label={t('expertDetail.signContract.title')}>
+              {t('expertDetail.signContract.help')}
+            </HelpTip>
+          }
+          onClose={() => setSigning(false)}
+          preventClose={busy}
+          bodyClassName="space-y-5 [&_h2]:font-sans [&_h2]:text-xl"
+          onSubmit={() => {
+            if (!signed || busy) return
+            run(() => a.accept(caseId, contractVersion), {
+              onSuccess: () => {
+                setSigning(false)
+                setActionError(null)
+                setToast(t('live.expert.acceptedFeedback'))
+              },
+              onError: (error) => {
+                setSigning(false)
+                setActionError(toMessage(error))
+              },
+            })
+          }}
+          footer={
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setSigning(false)}
+                className="btn btn-secondary max-sm:w-full"
+              >
+                {t('expertDetail.signContract.back')}
+              </button>
+              <button
+                type="submit"
+                disabled={busy || !signed}
+                aria-busy={busy}
+                className="btn btn-press btn-primary min-w-44 disabled:cursor-not-allowed disabled:opacity-50 max-sm:w-full"
+              >
+                {busy && (
+                  <LoaderCircle
+                    size={17}
+                    aria-hidden="true"
+                    className="animate-spin motion-reduce:animate-none"
+                  />
+                )}
+                {t('expertDetail.signContract.confirm')}
+              </button>
+            </>
+          }
+        >
+          <ul className="text-fg-strong list-disc space-y-2 pl-5 text-sm">
+            {(
+              t('expertDetail.signContract.points', {
+                returnObjects: true,
+              }) as string[]
+            ).map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
+          <label className="text-fg-strong flex items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={signed}
+              disabled={busy}
+              onChange={(event) => setSigned(event.target.checked)}
+            />
+            <span>
+              {t('expertDetail.signContract.agree', {
+                version: contractVersion,
+              })}{' '}
+              <Link
+                to="/contract"
+                target="_blank"
+                rel="noreferrer"
+                className="text-accent-text underline underline-offset-2"
+              >
+                {t('expertDetail.signContract.read')}
+              </Link>
+            </span>
+          </label>
         </Modal>
       )}
       {toast && <Toast message={toast} onDone={() => setToast(null)} />}

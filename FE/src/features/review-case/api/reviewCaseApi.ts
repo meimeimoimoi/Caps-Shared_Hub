@@ -22,7 +22,7 @@ const act = (id: string, path: string, body?: unknown) =>
  * Version of the service contract shown at /contract. Bump it with ReviewCase.ContractVersion in the backend
  * whenever the contract text changes; a booking with any other version is refused with CONTRACT_NOT_AGREED.
  */
-export const SERVICE_CONTRACT_VERSION = '1.0'
+export const SERVICE_CONTRACT_VERSION = '1.1'
 
 export interface NewReviewCase {
   documentId: string
@@ -72,10 +72,15 @@ export const reviewCaseActions = {
   pay: (id: string) => act(id, 'pay'),
   withdraw: (id: string) => act(id, 'withdraw'),
   confirm: (id: string) => act(id, 'confirm'),
-  accept: (id: string) => act(id, 'accept'),
+  /** The expert signs the contract version the client agreed to, then takes the case */
+  accept: (id: string, contractVersion: string) =>
+    act(id, 'accept', { contractVersion }),
   decline: (id: string, reason: string) => act(id, 'decline', { reason }),
   expertWithdraw: (id: string, reason: string) =>
     act(id, 'expert-withdraw', { reason }),
+  /** Hands an accepted case back without fault, within 2 hours of accepting */
+  returnCase: (id: string, reasonCode: string, detail: string) =>
+    act(id, 'return', { reasonCode, detail }),
   requestInformation: (id: string, message: string) =>
     act(id, 'request-information', { message }),
   provideInformation: (id: string, message: string) =>

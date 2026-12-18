@@ -194,6 +194,8 @@ interface CasePartiesDto {
   status: string
   /** When the case's current step runs out; null when nothing runs out */
   nextDeadline: string | null
+  /** The document type code the client booked; null for cases booked before types were kept */
+  documentType?: string | null
 }
 
 // What a held fee waits for, by case status; awaiting acceptance keeps the HELD label (auto-confirm)
@@ -203,7 +205,7 @@ const HELD_NEXT_LABEL: Record<string, Escrow['nextLabel']> = {
 }
 
 // The client's email and the expert of each case on one escrow page; empty until the endpoint exists
-const caseParties = (ids: string[], signal?: AbortSignal) =>
+export const caseParties = (ids: string[], signal?: AbortSignal) =>
   api
     .get<Envelope<CasePartiesDto[]>>(`${CASES}/parties`, {
       params: { ids },

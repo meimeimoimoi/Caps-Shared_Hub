@@ -84,6 +84,8 @@ export interface ReviewCase {
   declineReason?: string
   /** The expert gave up the case after accepting it */
   expertWithdrew?: boolean
+  /** The expert handed the case back without fault: the listed reason and their details */
+  expertReturned?: { code: string; detail: string }
   /** What a new request needs to book the same expert again with the same document (live cases) */
   rebook?: {
     expertId: string
@@ -282,6 +284,10 @@ export interface ReviewCaseDto {
   agreedContractVersion?: string | null
   /** The supporting documents sent with the booking; null when none were asked for */
   dossier?: CaseDossier | null
+  /** Contract version the expert signed when accepting; null before */
+  expertContractVersion?: string | null
+  /** Document type the client booked (template code); null for older cases */
+  documentType?: string | null
 }
 
 export type TimelineEvent =

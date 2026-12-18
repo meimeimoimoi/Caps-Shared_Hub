@@ -19,7 +19,8 @@
         "withdrawnClient": "The client withdrew the request",
         "unpaid": "Request cancelled because the payment window expired",
         "undelivered": "Case terminated because the Expert did not deliver within the permitted window",
-        "noResponse": "Case terminated because the client did not provide information on time"
+        "noResponse": "Case terminated because the client did not provide information on time",
+        "returned": "You handed the case back within the first 2 hours, no violation"
       }
     },
     "completed": {
@@ -82,7 +83,8 @@
       "expertEffect": "You receive no fee for this case and incur 2 violation points for withdrawing after acceptance.",
       "help": "Shared Hub refunds the full held fee and releases your case slot. Confirming withdrawal does not mean funds have reached the client’s bank account. This violation counts as 2 points in a rolling 90-day window; the total may affect marketplace visibility and service operation under current rules.",
       "placeholder": "Explain why you cannot continue reviewing this case…",
-      "success": "Withdrawal confirmed. The client receives a full refund; withdrawal after acceptance is recorded as a violation."
+      "success": "Withdrawal confirmed. The client receives a full refund; withdrawal after acceptance is recorded as a violation.",
+      "tryReturn": "Wrong document type, unreadable files or a conflict of interest? Hand the case back instead: no violation points."
     },
     "declineConfirm": {
       "title": "Decline this request?",
@@ -99,7 +101,34 @@
     "complaint": "Complaint, statement and evidence",
     "decisionDue": "Expected decision deadline",
     "amountPending": "Settlement amount not yet available",
-    "files": "Case and delivery files"
+    "files": "Case and delivery files",
+    "returnConfirm": {
+      "title": "Hand the case back without fault?",
+      "confirm": "Confirm hand-back",
+      "back": "Continue review",
+      "closed": "The case closes because you handed it back within the first 2 hours",
+      "refund": "Full fee refund to the client",
+      "expertEffect": "You receive no fee for this case and no violation is recorded.",
+      "help": "Use this when the documents do not match the booking, for example the client picked an explanation letter but sent a 03/TNDN return. Available until {{until}}; after that you can only withdraw (2 violation points). Handing back 4 cases within 90 days is reviewed by an administrator.",
+      "placeholder": "Explain how the documents differ from the booking…",
+      "success": "Case handed back. The client receives a full refund; no violation is recorded.",
+      "reasonCode": "Reason",
+      "detail": "Details"
+    },
+    "signContract": {
+      "title": "Sign the contract and accept the case",
+      "help": "Accepting takes the client's whole offer under the Service contract; the contract takes effect now. The platform stores the contract version and the time you signed as evidence.",
+      "points": [
+        "You do the review yourself and do not hand it to someone else.",
+        "You view the documents only on the platform: no downloads, copies or external AI tools.",
+        "You deliver within 1 working day from now.",
+        "Within the first 2 hours, if the documents do not match the booking (for example another document type than the client picked), you may hand the case back without fault and the client is refunded in full."
+      ],
+      "agree": "I have read and agree to the Service contract version {{version}}.",
+      "read": "Read the contract",
+      "confirm": "Sign and accept",
+      "back": "Not now"
+    }
   },
   "pageTitle": "Review case",
   "retry": "Try again",
@@ -1132,6 +1161,10 @@
       "TERMINATED": {
         "USER_NON_RESPONSE": "You did not answer the information request in time. The fee was split by the rules fixed at booking.",
         "EXPERT_ABANDON": "The expert did not deliver in time. The fee was split under the policy fixed at booking."
+      },
+      "EXPERT_RETURNED": {
+        "title": "{{name}} handed the case back",
+        "body": "The expert opened the documents, found they do not match what you booked and handed the case back within the first 2 hours. The whole fee will be refunded by bank transfer to the account you added on the Wallet page. If the document is another type than the one you picked, book again with the right type."
       }
     },
     "chat": {
@@ -1154,7 +1187,7 @@
       "loading": "Loading files…",
       "showMore": "Show {{count}} more",
       "showLess": "Show less",
-      "title": "Attachments",
+      "title": "Document and attachments",
       "empty": "No shared files yet.",
       "add": "Add a file",
       "uploading": "Uploading…",
@@ -1309,7 +1342,10 @@
       "saving": "Saving your edits…",
       "autoSaved": "Saved automatically at {{time}}. The client sees your revision only after delivery.",
       "decisionLate": "The decision is taking longer than planned. Your share is still held, and you will be told as soon as it is decided.",
-      "decision": "Decision"
+      "decision": "Decision",
+      "bookedType": "Document type the client booked: {{type}}",
+      "filesAfterSigning": "The client's documents open only after you sign the contract and accept the case.",
+      "return": "Hand the case back"
     },
     "notConnected": "No data yet.",
     "openCases": "Your open cases.",
@@ -1323,6 +1359,11 @@
       "completed": "The case is complete",
       "you": "You",
       "client": "Client"
+    },
+    "returnReasons": {
+      "WRONG_DOCUMENT_TYPE": "Not the document type the client booked",
+      "FILES_UNREADABLE": "The client's files cannot be read",
+      "CONFLICT_OF_INTEREST": "Conflict of interest"
     }
   },
   "extension": {
@@ -1387,7 +1428,8 @@
       "LATE_FULL_REFUND": "Delivered after the penalty window: full refund",
       "NO_DELIVERY": "The expert never delivered before the auto-cancel time: refund at the rate fixed at booking, the expert receives nothing",
       "DISPUTE_UPHELD": "Complaint upheld: refund as decided by the administrator",
-      "CLIENT_NO_RESPONSE": "The client did not answer the expert's question in time: split at the rates fixed at booking"
+      "CLIENT_NO_RESPONSE": "The client did not answer the expert's question in time: split at the rates fixed at booking",
+      "EXPERT_RETURNED": "The expert handed the case back within the first 2 hours because the documents did not match the booking: full refund"
     }
   }
 }
