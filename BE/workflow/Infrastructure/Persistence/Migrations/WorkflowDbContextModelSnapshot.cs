@@ -307,6 +307,11 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("document_id");
 
+                    b.Property<string>("DocumentType")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("document_type");
+
                     b.Property<string>("Dossier")
                         .HasColumnType("jsonb")
                         .HasColumnName("dossier");
@@ -314,6 +319,11 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                     b.Property<string>("ExpectedOutcome")
                         .HasColumnType("text")
                         .HasColumnName("expected_outcome");
+
+                    b.Property<string>("ExpertContractVersion")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("expert_contract_version");
 
                     b.Property<string>("ExpertEmail")
                         .HasColumnType("text")

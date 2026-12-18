@@ -134,6 +134,19 @@ public sealed class ExpertReportRepository(WorkflowDbContext db) : IExpertReport
     }
 
     public void Add(ExpertReport report) => db.ExpertReports.Add(report);
+
+    public Task<int> CountReturnsAsync(
+        Guid expertUserId,
+        DateTimeOffset since,
+        CancellationToken ct
+    ) =>
+        db.ReviewStatusHistories.CountAsync(
+            x =>
+                x.Note == ReviewCase.ExpertReturned
+                && x.ActorUserId == expertUserId
+                && x.CreatedAt >= since,
+            ct
+        );
 }
 
 /// <summary>EF Core store for users' reports about wrong AI chat answers.</summary>

@@ -8,8 +8,8 @@ using Caps.Workflow.Domain.Review;
 
 namespace Caps.Workflow.Application.Features.ReviewCases;
 
-/// <summary>The expert takes a paid request.</summary>
-public sealed record AcceptReviewCommand(Guid UserId, Guid ReviewCaseId);
+/// <summary>The expert signs the service contract the client offered and takes the paid request.</summary>
+public sealed record AcceptReviewCommand(Guid UserId, Guid ReviewCaseId, string? ContractVersion);
 
 /// <summary>Starts the review; the delivery deadline counts from now with the frozen turnaround.</summary>
 public sealed class AcceptReviewHandler(
@@ -38,6 +38,7 @@ public sealed class AcceptReviewHandler(
             throw WorkflowErrors.ReviewCaseNotFound();
         }
 
+        reviewCase.SignAsExpert(command.UserId, command.ContractVersion);
         var accepted = reviewCase.Accept(
             reviewCase.ExpertProfileId,
             command.UserId,

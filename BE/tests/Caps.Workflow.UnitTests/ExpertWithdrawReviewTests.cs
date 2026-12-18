@@ -117,7 +117,47 @@ public sealed class ExpertWithdrawReviewTests
         Assert.Empty(run.Events.StatusChanges);
     }
 
-    private static ReviewCase Paid()
+    [Theory]
+    [InlineData(2, false, 0)]
+    [InlineData(3, false, 1)]
+    [InlineData(6, false, 1)]
+    [InlineData(3, true, 0)]
+    public async Task Every_return_from_the_fourth_in_90_days_is_reported_once(
+        int earlier,
+        bool clientReported,
+        int expected
+    )
+    {
+        var now = TimeProvider.System.GetUtcNow();
+        var reviewCase = Paid(now);
+        reviewCase.Accept(ExpertProfile, Expert, now);
+        var unitOfWork = new FakeUnitOfWork();
+        var reports = new FakeReports(
+            earlier,
+            clientReported
+                ? reviewCase.ReportExpert(Client, "The expert was rude to me in the chat", now)
+                : null
+        );
+
+        await new ReturnReviewHandler(
+            new FakeCases(reviewCase),
+            reports,
+            new FakeEscrows(unitOfWork, down: false),
+            new FakeSlots(),
+            new RecordedEvents(),
+            unitOfWork,
+            TimeProvider.System,
+            new NoContacts()
+        ).HandleAsync(
+            new(Expert, reviewCase.Id, "WRONG_DOCUMENT_TYPE", "A 03/TNDN return"),
+            default
+        );
+
+        Assert.Equal(expected, reports.Added.Count);
+        Assert.True(unitOfWork.Committed);
+    }
+
+    private static ReviewCase Paid(DateTimeOffset? at = null)
     {
         var reviewCase = ReviewCase
             .Request(
@@ -129,10 +169,10 @@ public sealed class ExpertWithdrawReviewTests
                 "Check my CIT return",
                 null,
                 ReviewCase.ContractVersion,
-                Now.AddHours(-3)
+                at ?? Now.AddHours(-3)
             )
             .Case;
-        reviewCase.ConfirmPayment(Now.AddHours(-3));
+        reviewCase.ConfirmPayment(at ?? Now.AddHours(-3));
         return reviewCase;
     }
 
@@ -165,6 +205,33 @@ public sealed class ExpertWithdrawReviewTests
                 TimeProvider.System
             ).HandleAsync(new(userId, Case.Id, "Conflict of interest"), default);
         }
+    }
+
+    private sealed class FakeReports(int returns, ExpertReport? existing) : IExpertReportRepository
+    {
+        public List<ExpertReport> Added { get; } = [];
+
+        public Task<ExpertReport?> FindByCaseAsync(Guid reviewCaseId, CancellationToken ct) =>
+            Task.FromResult(existing);
+
+        public Task<IReadOnlyList<ExpertReport>> ListAsync(bool open, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public void Add(ExpertReport report) => Added.Add(report);
+
+        public Task<int> CountReturnsAsync(
+            Guid expertUserId,
+            DateTimeOffset since,
+            CancellationToken ct
+        ) => Task.FromResult(returns);
+    }
+
+    private sealed class NoContacts : IExpertContacts
+    {
+        public Task<(string? Name, string? Email)> FindAsync(
+            Guid expertProfileId,
+            CancellationToken ct
+        ) => Task.FromResult<(string?, string?)>((null, null));
     }
 
     private sealed class FakeSlots : IExpertSlots

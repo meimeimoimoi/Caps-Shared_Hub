@@ -115,6 +115,20 @@ public static class WorkflowErrors
             "A verified result needs at least one legal citation; at most 20, each up to 500 characters."
         );
 
+    public static AppException ReturnWindowClosed() =>
+        new(
+            ErrorType.Conflict,
+            "RETURN_WINDOW_CLOSED",
+            "A case can be handed back without fault only within 2 hours of accepting it; withdraw instead."
+        );
+
+    public static AppException ReturnReasonInvalid() =>
+        new(
+            ErrorType.Validation,
+            "RETURN_REASON_INVALID",
+            "Pick one of the listed reasons to hand the case back."
+        );
+
     public static AppException ContractNotAgreed() =>
         new(
             ErrorType.Validation,

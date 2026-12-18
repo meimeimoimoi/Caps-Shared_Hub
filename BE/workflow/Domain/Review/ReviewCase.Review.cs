@@ -62,6 +62,74 @@ public sealed partial class ReviewCase
     }
 
     /// <summary>
+    /// The expert signs the contract the client offered at booking, just before accepting: the version must be the
+    /// one the client agreed to (the current one for older cases), so both sides signed the same text.
+    /// </summary>
+    public void SignAsExpert(Guid actorUserId, string? contractVersion)
+    {
+        EnsureStatus(ReviewCaseStatus.PendingExpertResponse);
+        if (
+            actorUserId != ExpertUserId
+            || contractVersion != (AgreedContractVersion ?? ContractVersion)
+        )
+        {
+            throw WorkflowErrors.ContractNotAgreed();
+        }
+        ExpertContractVersion = contractVersion;
+    }
+
+    /// <summary>
+    /// The expert hands an accepted case back without fault within ReturnWindow of accepting (U27), once the
+    /// files show it is not what the booking said. It ends as declined with the note EXPERT_RETURNED, records no
+    /// violation, and the caller refunds the client in full and frees the slot.
+    /// </summary>
+    public ReviewStatusHistory ReturnAccepted(
+        Guid expertProfileId,
+        Guid actorUserId,
+        string? reasonCode,
+        string? detail,
+        DateTimeOffset now
+    )
+    {
+        EnsureExpert(expertProfileId);
+        if (Status is not (ReviewCaseStatus.InReview or ReviewCaseStatus.AwaitingUserInformation))
+        {
+            throw WorkflowErrors.CaseStatusInvalid(Status);
+        }
+        if (now > AcceptedAt + ReturnWindow)
+        {
+            throw WorkflowErrors.ReturnWindowClosed();
+        }
+        if (!ReturnReasons.Contains(reasonCode))
+        {
+            throw WorkflowErrors.ReturnReasonInvalid();
+        }
+        DeclineReason = $"{reasonCode}: {RequiredText(detail, "Return detail")}";
+        return MoveTo(ReviewCaseStatus.ExpertDeclined, actorUserId, ExpertReturned, now);
+    }
+
+    /// <summary>True when the expert handed the case back without fault; DeclineReason starts with the reason code.</summary>
+    public bool WasReturned =>
+        Status == ReviewCaseStatus.ExpertDeclined
+        && AcceptedAt is not null
+        && ReturnReasons.Any(r =>
+            DeclineReason?.StartsWith(r + ": ", StringComparison.Ordinal) == true
+        );
+
+    /// <summary>
+    /// A system report for staff once the expert has handed back ReturnAbuseCount cases within ReturnAbuseDays,
+    /// so accepting only to read the files gets looked at; the reporter is empty (the system).
+    /// </summary>
+    public ExpertReport ReportReturns(int returns, DateTimeOffset now) =>
+        ExpertReport.Create(
+            Id,
+            ExpertUserId,
+            Guid.Empty,
+            $"Hệ thống: chuyên gia đã trả lại {returns} hồ sơ trong {ReturnAbuseDays} ngày. Lần này: {DeclineReason?[..Math.Min(DeclineReason.Length, 1500)]}",
+            now
+        );
+
+    /// <summary>
     /// The client takes the request back before the expert answers. Unpaid, it ends like an unpaid case that
     /// expired (the expert never saw it); paid, it is WITHDRAWN and the caller refunds the fee in full.
     /// </summary>

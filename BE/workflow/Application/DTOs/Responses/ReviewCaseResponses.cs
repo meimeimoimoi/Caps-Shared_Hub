@@ -21,6 +21,8 @@ namespace Caps.Workflow.Application.DTOs.Responses;
 /// <param name="AgreedContractVersion">
 /// Service contract version the client agreed to when booking; null for cases booked before it was recorded.
 /// </param>
+/// <param name="DocumentType">The document type the client booked (template code), so the expert can check the files against it.</param>
+/// <param name="ExpertContractVersion">The version the expert signed when accepting (at AcceptedAt); null before.</param>
 public sealed record ReviewCaseResponse(
     string Id,
     string Status,
@@ -61,7 +63,9 @@ public sealed record ReviewCaseResponse(
     JsonElement? SourceFields = null,
     string? SourceTemplateVersionId = null,
     string? AgreedContractVersion = null,
-    ReviewDossier? Dossier = null
+    ReviewDossier? Dossier = null,
+    string? ExpertContractVersion = null,
+    string? DocumentType = null
 )
 {
     /// <summary>
@@ -163,7 +167,9 @@ public sealed record ReviewCaseResponse(
             Json(sourceFields),
             sourceTemplateVersionId?.ToString(),
             c.AgreedContractVersion,
-            c.Dossier
+            c.Dossier,
+            c.ExpertContractVersion,
+            c.DocumentType ?? c.Dossier?.DocumentType
         );
     }
 
@@ -248,12 +254,14 @@ public sealed record ReviewCaseResponse(
 /// <param name="RequesterEmail">The client's email kept at booking; null for cases booked before it was kept.</param>
 /// <param name="Status">The case status, so a staff list can name what the next deadline is for.</param>
 /// <param name="NextDeadline">When the current step runs out; null when nothing runs out.</param>
+/// <param name="DocumentType">The document type the client booked, so staff can compare it with the file sent.</param>
 public sealed record CasePartiesResponse(
     string ReviewCaseId,
     string? RequesterEmail,
     string ExpertProfileId,
     string Status,
-    DateTimeOffset? NextDeadline
+    DateTimeOffset? NextDeadline,
+    string? DocumentType = null
 );
 
 /// <summary>Open cases of one user, so the staff see what locking the account would leave hanging.</summary>

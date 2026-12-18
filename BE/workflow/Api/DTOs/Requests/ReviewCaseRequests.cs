@@ -39,6 +39,12 @@ public sealed record RequestReviewRequest(
 /// <summary>Why the expert turns the request down, or gives up a case they accepted.</summary>
 public sealed record DeclineReviewRequest(string? Reason);
 
+/// <summary>The service contract version the expert signs when accepting; must match the one the client agreed to.</summary>
+public sealed record AcceptReviewRequest(string? ContractVersion);
+
+/// <summary>Why the expert hands an accepted case back: one of WRONG_DOCUMENT_TYPE, FILES_UNREADABLE, CONFLICT_OF_INTEREST, plus the details.</summary>
+public sealed record ReturnReviewRequest(string? ReasonCode, string? Detail);
+
 /// <summary>A question from the expert or an answer from the client, up to 4000 characters.</summary>
 public sealed record CaseTextRequest(string? Message);
 

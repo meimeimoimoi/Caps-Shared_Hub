@@ -22,7 +22,7 @@ public sealed partial class ReviewCase
     /// Service contract a client agrees to when booking (FE page /contract). Bump it together with the FE's
     /// SERVICE_CONTRACT_VERSION whenever the contract text changes, so a client on an old page reloads first.
     /// </summary>
-    public const string ContractVersion = "1.0";
+    public const string ContractVersion = "1.1";
 
     public const int MaxTurnaroundHours = 720;
     public const int MaxNoResponseDays = 30;
@@ -46,6 +46,24 @@ public sealed partial class ReviewCase
     public const string ServiceSuspended = "SERVICE_SUSPENDED";
     public const string ClientWithdrew = "CLIENT_WITHDREW";
     public const string ExpertWithdrew = "EXPERT_WITHDREW";
+
+    /// <summary>History note of a case the expert handed back without fault (U27, 2026-12-17).</summary>
+    public const string ExpertReturned = "EXPERT_RETURNED";
+
+    /// <summary>How long after accepting the expert may hand a case back without a violation.</summary>
+    public static readonly TimeSpan ReturnWindow = TimeSpan.FromHours(2);
+
+    /// <summary>Why an expert may hand a case back: the files differ from the booking (a pricier document type), cannot be read, or reveal a conflict of interest.</summary>
+    public static readonly string[] ReturnReasons =
+    [
+        "WRONG_DOCUMENT_TYPE",
+        "FILES_UNREADABLE",
+        "CONFLICT_OF_INTEREST",
+    ];
+
+    /// <summary>From this many returns within ReturnAbuseDays, each one files a system report for staff.</summary>
+    public const int ReturnAbuseCount = 4;
+    public const int ReturnAbuseDays = 90;
 
     /// <summary>The client has not paid: the expert never sees these, and no response deadline runs yet.</summary>
     public static readonly string[] UnpaidStatuses =
@@ -148,6 +166,15 @@ public sealed partial class ReviewCase
     /// the client. Null for cases booked before the agreement was recorded.
     /// </summary>
     public string? AgreedContractVersion { get; private set; }
+
+    /// <summary>
+    /// The document type the client booked and paid for (its price); the expert checks the files against it and
+    /// may hand the case back when they are a different type. Null for cases booked before it was recorded.
+    /// </summary>
+    public string? DocumentType { get; private set; }
+
+    /// <summary>Contract version the expert signed when accepting, i.e. at AcceptedAt; null before acceptance or for older cases.</summary>
+    public string? ExpertContractVersion { get; private set; }
 
     /// <summary>Supporting documents frozen at booking; null when no checklist was published for the document.</summary>
     public ReviewDossier? Dossier { get; private set; }
@@ -267,6 +294,7 @@ public sealed partial class ReviewCase
             ProblemDescription = RequiredText(problemDescription, "Problem description"),
             ExpectedOutcome = OptionalText(expectedOutcome, "Expected outcome"),
             AgreedContractVersion = contractVersion,
+            DocumentType = offer.DocumentType,
             Dossier = dossier,
             PaymentDeadline = now + PaymentWindow,
             // The column is NOT NULL: latest possible deadline until payment sets the real one

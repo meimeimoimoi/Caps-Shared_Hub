@@ -204,6 +204,9 @@ public static class ExpertDecisionEmailTemplate
     // Same code as the workflow service sets when an expert gives up an accepted case
     private const string ExpertWithdrew = "EXPERT_WITHDREW";
 
+    // Same code as the workflow service sets when an expert hands a case back within 2 hours of accepting
+    private const string ExpertReturned = "EXPERT_RETURNED";
+
     private static Copy ForStatus(string status, string? note) =>
         status switch
         {
@@ -212,6 +215,13 @@ public static class ExpertDecisionEmailTemplate
                 $"Chuyên gia dừng rà soát hồ sơ của bạn – {Brand}",
                 "Chuyên gia không thể tiếp tục hồ sơ",
                 "Chuyên gia đã dừng rà soát hồ sơ này trước khi giao kết quả. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Ví; bạn có thể chọn chuyên gia khác.",
+                "Xem hồ sơ"
+            ),
+            // The files were not what the booking said, e.g. a pricier document type than the one picked
+            "EXPERT_DECLINED" when note == ExpertReturned => new(
+                $"Chuyên gia trả lại hồ sơ của bạn – {Brand}",
+                "Hồ sơ không khớp yêu cầu đã đặt",
+                "Chuyên gia đã trả lại hồ sơ vì tài liệu không khớp với yêu cầu bạn đặt, ví dụ khác loại tài liệu bạn chọn. Lý do ghi trong hồ sơ. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Ví; bạn có thể đặt lại với đúng loại tài liệu.",
                 "Xem hồ sơ"
             ),
             "EXPERT_DECLINED" => new(
@@ -267,9 +277,9 @@ public static class ExpertDecisionEmailTemplate
     /// <summary>A review case step the client must know about: a refund, a delivery to accept, or an ending.</summary>
     public static Content Build(ReviewCaseStatusChangedEvent m, string email, string link)
     {
-        // EXPERT_WITHDREW is a code the copy already explains, not a note to show
+        // EXPERT_WITHDREW and EXPERT_RETURNED are codes the copy already explains, not notes to show
         var issues =
-            string.IsNullOrWhiteSpace(m.Note) || m.Note == ExpertWithdrew
+            string.IsNullOrWhiteSpace(m.Note) || m.Note is ExpertWithdrew or ExpertReturned
                 ? new List<Issue>()
                 : [new Issue("Ghi chú", "", m.Note)];
         return Render(ForStatus(m.ToStatus, m.Note), "bạn", email, m.OccurredAt, link, issues);

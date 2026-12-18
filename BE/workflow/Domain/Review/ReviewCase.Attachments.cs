@@ -7,16 +7,27 @@ public sealed partial class ReviewCase
     public const int ExpertFileAccessDays = 7;
 
     /// <summary>
-    /// A party may open the case's files; the expert loses them ExpertFileAccessDays after the case closes,
-    /// while the client keeps them. UpdatedAt is the closing time once the case is closed.
+    /// True while the expert has not signed: before accepting they see the booking brief only, never the files
+    /// (decision of 2026-12-08), so a contract binds them before any client data reaches them.
+    /// </summary>
+    public bool FilesLockedFor(Guid userId) =>
+        userId == ExpertUserId && Status == ReviewCaseStatus.PendingExpertResponse;
+
+    /// <summary>
+    /// A party may open the case's files; the expert only once they accepted, and loses them
+    /// ExpertFileAccessDays after the case closes, while the client keeps them. UpdatedAt is the closing time
+    /// once the case is closed.
     /// </summary>
     public void EnsureFilesOpenableBy(Guid userId, DateTimeOffset now)
     {
         EnsureVisibleTo(userId);
         if (
-            userId == ExpertUserId
-            && !OpenStatuses.Contains(Status)
-            && now > UpdatedAt.AddDays(ExpertFileAccessDays)
+            FilesLockedFor(userId)
+            || (
+                userId == ExpertUserId
+                && !OpenStatuses.Contains(Status)
+                && now > UpdatedAt.AddDays(ExpertFileAccessDays)
+            )
         )
         {
             throw WorkflowErrors.AttachmentNotFound();

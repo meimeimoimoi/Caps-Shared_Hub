@@ -131,18 +131,21 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
         return Ok(ApiResponse<CasePaymentResponse>.Ok(payment));
     }
 
-    /// <summary>The expert accepts a paid request; the delivery deadline starts now.</summary>
+    /// <summary>The expert signs the service contract and accepts a paid request; the delivery deadline starts now.</summary>
+    /// <remarks>`contractVersion` must be the version the client agreed to at booking (agreedContractVersion, or the current one for older cases); it is stored as expertContractVersion and AcceptedAt is the signing time.</remarks>
     /// <response code="200">The case, IN_REVIEW.</response>
+    /// <response code="400">CONTRACT_NOT_AGREED.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND (also when the caller is not the case's expert).</response>
     /// <response code="409">CASE_STATUS_INVALID or CASE_DEADLINE_PASSED.</response>
     [HttpPost("{caseId:guid}/accept")]
     public async Task<IActionResult> Accept(
         Guid caseId,
+        AcceptReviewRequest r,
         [FromServices] ICommandHandler<AcceptReviewCommand, ReviewCaseResponse> handler,
         CancellationToken ct
     )
     {
-        var reviewCase = await handler.HandleAsync(new(UserId, caseId), ct);
+        var reviewCase = await handler.HandleAsync(new(UserId, caseId, r.ContractVersion), ct);
         return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
     }
 
@@ -180,6 +183,25 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     )
     {
         var reviewCase = await handler.HandleAsync(new(UserId, caseId, r.Reason), ct);
+        return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
+    }
+
+    /// <summary>The expert hands an accepted case back without fault; the client is refunded in full.</summary>
+    /// <remarks>Within 2 hours of accepting, in IN_REVIEW or AWAITING_USER_INFORMATION, when the files are not what the booking said. The case ends EXPERT_DECLINED with the note EXPERT_RETURNED, no violation is recorded and the slot is freed; the 4th return within 90 days files a system report for staff.</remarks>
+    /// <response code="200">The case, EXPERT_DECLINED.</response>
+    /// <response code="400">RETURN_REASON_INVALID, TEXT_REQUIRED or TEXT_TOO_LONG (detail).</response>
+    /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
+    /// <response code="409">CASE_STATUS_INVALID or RETURN_WINDOW_CLOSED.</response>
+    /// <response code="503">SERVICE_LINK_UNAVAILABLE or SESSION_CHECK_UNAVAILABLE.</response>
+    [HttpPost("{caseId:guid}/return"), RequireSessionCheck]
+    public async Task<IActionResult> Return(
+        Guid caseId,
+        ReturnReviewRequest r,
+        [FromServices] ICommandHandler<ReturnReviewCommand, ReviewCaseResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var reviewCase = await handler.HandleAsync(new(UserId, caseId, r.ReasonCode, r.Detail), ct);
         return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
     }
 

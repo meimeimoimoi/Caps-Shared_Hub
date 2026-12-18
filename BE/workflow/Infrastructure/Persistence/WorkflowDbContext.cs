@@ -504,6 +504,10 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
             e.Property(x => x.AgreedContractVersion)
                 .HasColumnName("agreed_contract_version")
                 .HasMaxLength(16);
+            e.Property(x => x.ExpertContractVersion)
+                .HasColumnName("expert_contract_version")
+                .HasMaxLength(16);
+            e.Property(x => x.DocumentType).HasColumnName("document_type").HasMaxLength(64);
             e.Property(x => x.ExpectedOutcome).HasColumnName("expected_outcome");
             e.Property(x => x.Status)
                 .HasColumnName("status")

@@ -30,8 +30,11 @@ public sealed class GetReviewCaseHandler(
             ?? throw WorkflowErrors.ReviewCaseNotFound();
         reviewCase.EnsureVisibleTo(query.UserId);
         var questions = await infoRequests.ListAsync(reviewCase.Id, ct);
-        // An upload file's version holds file details, not draft fields: send its name instead of its content
-        var source = await attachments.FindSourceAsync(reviewCase.SourceVersionId, ct);
+        // An upload file's version holds file details, not draft fields: send its name instead of its content.
+        // An expert who has not signed yet gets neither
+        var source = reviewCase.FilesLockedFor(query.UserId)
+            ? null
+            : await attachments.FindSourceAsync(reviewCase.SourceVersionId, ct);
         var uploaded = source?.FileUrl is not null;
         // A draft opens filled into its Word template, under the name the export gives it
         var draft = source is null || uploaded || documents is null ? null : source;

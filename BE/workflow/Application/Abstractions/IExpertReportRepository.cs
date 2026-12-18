@@ -12,4 +12,7 @@ public interface IExpertReportRepository
     Task<IReadOnlyList<ExpertReport>> ListAsync(bool open, CancellationToken ct);
 
     void Add(ExpertReport report);
+
+    /// <summary>Cases the expert handed back without fault since the given time (saved ones only).</summary>
+    Task<int> CountReturnsAsync(Guid expertUserId, DateTimeOffset since, CancellationToken ct);
 }

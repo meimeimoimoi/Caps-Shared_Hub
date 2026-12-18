@@ -88,6 +88,8 @@ public sealed partial class ReviewCase
         {
             ReviewCaseStatus.Withdrawn => "CLIENT_WITHDREW",
             ReviewCaseStatus.ExpertTimeout => "EXPERT_TIMEOUT",
+            // Handed back within the return window: no violation
+            ReviewCaseStatus.ExpertDeclined when WasReturned => ExpertReturned,
             // Accepted first, then given up: the expert withdrew (2 violation points)
             ReviewCaseStatus.ExpertDeclined when AcceptedAt is not null => "EXPERT_WITHDREW",
             // Closed by the system before an answer: the expert filled up or the service was suspended
