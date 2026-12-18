@@ -104,13 +104,9 @@ public sealed class SensitiveAuditPolicy(
                         now
                     )
                 );
-                var recipients = configuration
-                    .GetSection("SensitiveAudit:AlertRecipients")
-                    .GetChildren()
-                    .Select(value => Guid.TryParse(value.Value, out var user) ? user : Guid.Empty)
-                    .Where(user => user != Guid.Empty && user != actor)
-                    .Distinct()
-                    .ToArray();
+                var recipients = accountNames is null
+                    ? []
+                    : await accountNames.GetAlertRecipientsAsync(actor, ct);
                 var accountName = recipients.Length > 0 && accountNames is not null
                     ? await accountNames.GetAsync(actor, ct)
                     : null;

@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Caps.Contracts;
 using Caps.Notification.Data;
@@ -35,6 +37,7 @@ public sealed class SensitiveAuditDatabaseTests
         Assert.True(await notification.Database.EnsureCreatedAsync());
         var actor = Guid.NewGuid();
         var investigator = Guid.NewGuid();
+        var otherRole = Guid.NewGuid();
         var held = Guid.NewGuid();
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(
@@ -43,11 +46,19 @@ public sealed class SensitiveAuditDatabaseTests
                     ["SensitiveAudit:DownloadAlertsEnabled"] = "true",
                     ["SensitiveAudit:AlertRecipients:0"] = investigator.ToString(),
                     ["SensitiveAudit:AlertRecipients:1"] = actor.ToString(),
+                    ["SensitiveAudit:AlertRecipients:2"] = otherRole.ToString(),
+                    ["SensitiveAudit:AlertRecipients:3"] = investigator.ToString(),
+                    ["SensitiveAudit:AuthLookupKey"] = "fixture-auth-key",
                     ["SensitiveAudit:HeldRecordIds:0"] = held.ToString(),
                 }
             )
             .Build();
-        var policy = new SensitiveAuditPolicy(notification, configuration, new Clock());
+        using var http = new HttpClient(new AuthStub([investigator, actor]))
+        {
+            BaseAddress = new Uri("http://auth.test/"),
+        };
+        var accountNames = new AuditAccountNameClient(http, configuration);
+        var policy = new SensitiveAuditPolicy(notification, configuration, new Clock(), accountNames: accountNames);
         var records = Enumerable.Range(0, 6).Select(_ => Guid.NewGuid()).ToArray();
         for (var index = 0; index < 4; index++)
         {
@@ -63,7 +74,7 @@ public sealed class SensitiveAuditDatabaseTests
         Assert.Empty(await policy.RecordAsync(Download(Guid.NewGuid(), records[4], 4), default));
         var fifth = Download(actor, records[4], 5);
         await using var second = OpenNotification(connection.ConnectionString);
-        var concurrent = new SensitiveAuditPolicy(second, configuration, new Clock());
+        var concurrent = new SensitiveAuditPolicy(second, configuration, new Clock(), accountNames: accountNames);
         var results = await Task.WhenAll(
             policy.RecordAsync(fifth, default),
             concurrent.RecordAsync(Download(actor, records[5], 6, workflow: true), default)
@@ -313,6 +324,26 @@ public sealed class SensitiveAuditDatabaseTests
     private sealed class Clock : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private sealed class AuthStub(Guid[] reviewers) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken ct
+        )
+        {
+            if (request.Method == HttpMethod.Post && request.RequestUri?.AbsolutePath == "/internal/audit-accounts/alert-recipients")
+            {
+                var candidates = await request.Content!.ReadFromJsonAsync<Guid[]>(ct);
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new { success = true, data = candidates!.Intersect(reviewers).ToArray() }),
+                };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        }
     }
 
     private sealed class IsolatedPostgresFactAttribute : FactAttribute
