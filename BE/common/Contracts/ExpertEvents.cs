@@ -58,6 +58,31 @@ public sealed record ExpertCompetencyDecidedEvent(
 public sealed record CompetencyIssue(string Code, string Result, string? Note);
 
 /// <summary>
+/// A reviewer decided an approved expert's request to add or replace an expertise field. Published by the
+/// expert service through its outbox; the notification service emails the expert and keeps an in-app notification.
+/// </summary>
+/// <param name="Id">Event id, also used to ignore a redelivered message.</param>
+/// <param name="UserId">Expert account id (identity service).</param>
+/// <param name="Field">Code of the field asked for.</param>
+/// <param name="ReplacesField">Code of the field it takes the place of; null when adding.</param>
+/// <param name="Outcome">APPROVED, NEED_MORE_INFORMATION or REJECTED.</param>
+/// <param name="EarliestReapplyAt">When the field can be asked for again (REJECTED only).</param>
+/// <param name="Issues">Competencies to supplement or not met, with the reviewer's note.</param>
+public sealed record ExpertFieldChangeDecidedEvent(
+    Guid Id,
+    Guid UserId,
+    string Email,
+    string DisplayName,
+    Guid RequestId,
+    string Field,
+    string? ReplacesField,
+    string Outcome,
+    DateTimeOffset DecidedAt,
+    DateTimeOffset? EarliestReapplyAt,
+    IReadOnlyList<CompetencyIssue> Issues
+);
+
+/// <summary>
 /// A System Admin changed whether an expert may offer a service: final approval, return for review,
 /// suspension or reinstatement. Published through the expert outbox; the notification service tells the expert.
 /// </summary>

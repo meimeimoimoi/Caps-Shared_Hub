@@ -636,4 +636,81 @@ public static class ExpertErrors
 
     public static AppException ViolationFileNotFound() =>
         new(ErrorType.NotFound, "VIOLATION_FILE_NOT_FOUND", "The file was not found.");
+
+    public static AppException FieldNotInRegistration(string required) =>
+        new(
+            ErrorType.Validation,
+            "FIELD_NOT_IN_REGISTRATION",
+            $"The application only takes the field {required}; add other fields after approval."
+        );
+
+    public static AppException FieldChangeNotAllowed() =>
+        new(
+            ErrorType.Conflict,
+            "FIELD_CHANGE_NOT_ALLOWED",
+            "Fields can be changed once a service is approved."
+        );
+
+    public static AppException FieldAlreadyHeld(string field) =>
+        new(ErrorType.Conflict, "FIELD_ALREADY_HELD", $"{field} is already on the profile.");
+
+    public static AppException LastField() =>
+        new(ErrorType.Conflict, "FIELD_LAST", "The profile keeps at least one field.");
+
+    public static AppException FieldInUse(string field) =>
+        new(ErrorType.Conflict, "FIELD_IN_USE", $"An approved service needs {field}.");
+
+    public static AppException FieldChangePending(string field) =>
+        new(ErrorType.Conflict, "FIELD_CHANGE_PENDING", $"{field} is part of an open request.");
+
+    public static AppException FieldLimit(int max) =>
+        new(
+            ErrorType.Conflict,
+            "FIELD_LIMIT",
+            $"At most {max} fields, counting those under review; replace one instead."
+        );
+
+    public static AppException FieldChangeExplanationRequired() =>
+        new(
+            ErrorType.Validation,
+            "FIELD_CHANGE_EXPLANATION_REQUIRED",
+            "Describe the experience in this field."
+        );
+
+    public static AppException FieldChangeFileLimit(int max) =>
+        new(ErrorType.Validation, "FIELD_CHANGE_FILE_LIMIT", $"Attach at most {max} files.");
+
+    public static AppException FieldChangeNotFound() =>
+        new(ErrorType.NotFound, "FIELD_CHANGE_NOT_FOUND", "The field request was not found.");
+
+    public static AppException FieldChangeFileNotFound() =>
+        new(ErrorType.NotFound, "FIELD_CHANGE_FILE_NOT_FOUND", "The file was not found.");
+
+    public static AppException FieldChangeLocked(string status) =>
+        new(
+            ErrorType.Conflict,
+            "FIELD_CHANGE_LOCKED",
+            $"The field request is {status} and cannot take this action."
+        );
+
+    public static AppException FieldChangeUpdated() =>
+        new(
+            ErrorType.Conflict,
+            "FIELD_CHANGE_UPDATED",
+            "The expert sent more since you opened this request; read it again before deciding."
+        );
+
+    public static AppException FieldChangeOnHold() =>
+        new(
+            ErrorType.Conflict,
+            "FIELD_CHANGE_ON_HOLD",
+            "The expert is suspended; the request can be decided once they are active again."
+        );
+
+    public static AppException FieldChangeCriteriaInvalid(string codes) =>
+        new(
+            ErrorType.Validation,
+            "FIELD_CHANGE_CRITERIA_INVALID",
+            $"Give exactly one result for each of {codes}."
+        );
 }

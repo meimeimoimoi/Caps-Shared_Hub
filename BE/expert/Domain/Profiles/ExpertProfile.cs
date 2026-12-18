@@ -134,13 +134,12 @@ public sealed class ExpertProfile
 
     /// <summary>
     /// The public profile clients read on the marketplace, edited by the expert at any stage once a profile
-    /// exists. Years of experience stay as reviewed at Gate 1; submitted applications keep their snapshot.
+    /// exists. Years of experience and fields stay as reviewed; submitted applications keep their snapshot.
     /// </summary>
     public void UpdatePublicProfile(
         string? title,
         string? location,
         string? bio,
-        string[] fields,
         string? highlights,
         DateTimeOffset now
     )
@@ -148,10 +147,60 @@ public sealed class ExpertProfile
         Title = Clean(title);
         Location = Clean(location);
         Bio = Clean(bio);
-        // Workflow matches templates on these codes, so an unknown one is refused, not stored
-        Fields = ApplicationRules.NormalizeFields(fields.Where(f => !string.IsNullOrWhiteSpace(f)));
         Highlights = Clean(highlights);
         UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// Takes one field off the profile at once, no review needed. The last field, a field an approved service
+    /// needs and a field waiting to be replaced stay.
+    /// </summary>
+    /// <param name="approvedServices">Codes of the services the expert is approved for.</param>
+    /// <param name="requests">The expert's field requests, in any status.</param>
+    public void RemoveField(
+        string field,
+        IReadOnlyCollection<string> approvedServices,
+        IEnumerable<FieldChangeRequest> requests,
+        DateTimeOffset now
+    )
+    {
+        if (approvedServices.Count == 0)
+            throw ExpertErrors.FieldChangeNotAllowed();
+        if (!Fields.Contains(field))
+            throw ExpertErrors.InvalidField(field);
+        if (Fields.Length == 1)
+            throw ExpertErrors.LastField();
+        if (FieldChangeRules.RequiredFields(approvedServices).Contains(field))
+            throw ExpertErrors.FieldInUse(field);
+        if (requests.Any(x => x.IsOpen && x.ReplacesField == field))
+            throw ExpertErrors.FieldChangePending(field);
+        Fields = Fields.Where(x => x != field).ToArray();
+        UpdatedAt = now;
+    }
+
+    /// <summary>Puts an approved field on the profile, in place of the one it replaces if any.</summary>
+    public void ApplyFieldChange(string field, string? replaces, DateTimeOffset now)
+    {
+        Fields = Fields.Where(x => x != replaces).Append(field).Distinct().ToArray();
+        UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// Final approval publishes only reviewed fields: the ones the services need and those a field request
+    /// approved. Applications sent before 2026-12-18 could declare any field without a review.
+    /// </summary>
+    public void KeepReviewedFields(
+        IEnumerable<string> approvedServices,
+        IEnumerable<FieldChangeRequest> requests
+    )
+    {
+        var reviewed = FieldChangeRules
+            .RequiredFields(approvedServices)
+            .Concat(
+                requests.Where(x => x.Status == FieldChangeStatus.Approved).Select(x => x.Field)
+            )
+            .ToHashSet();
+        Fields = Fields.Where(reviewed.Contains).ToArray();
     }
 
     /// <summary>Keeps the account status reported by auth; blank values are ignored.</summary>

@@ -23,6 +23,7 @@ builder.Services.AddCapsMessaging(
         x.AddConsumer<AuthEmailConsumer>();
         x.AddConsumer<ExpertEligibilityDecidedConsumer>();
         x.AddConsumer<ExpertCompetencyDecidedConsumer>();
+        x.AddConsumer<ExpertFieldChangeDecidedConsumer>();
         x.AddConsumer<ExpertServiceAccessChangedConsumer>();
         x.AddConsumer<PlatformFeeChangeAnnouncedConsumer>();
         x.AddConsumer<ExpertPriceOutOfRangeConsumer>();

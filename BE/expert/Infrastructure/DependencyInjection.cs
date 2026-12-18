@@ -30,6 +30,7 @@ public static class DependencyInjection
         services.AddScoped<IExpertCaseSlots, ExpertCaseSlots>();
         services.AddScoped<IExpertCaseRatings, ExpertCaseRatings>();
         services.AddScoped<IExpertViolations, ExpertViolations>();
+        services.AddScoped<IFieldChangeRequests, FieldChangeRequests>();
         services.AddScoped<IExpertApplicationRepository, ExpertApplicationRepository>();
         services.AddScoped<IReviewQueueReader, ReviewQueueReader>();
         services.AddScoped<IExpertStatsReader, ExpertStatsReader>();

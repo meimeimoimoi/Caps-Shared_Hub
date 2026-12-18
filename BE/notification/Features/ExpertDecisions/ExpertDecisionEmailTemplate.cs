@@ -110,6 +110,65 @@ public static class ExpertDecisionEmailTemplate
         return Render(copy, m.DisplayName, m.Email, m.DecidedAt, link, issues);
     }
 
+    // Same codes and wording as the fields on the public profile
+    private static readonly Dictionary<string, string> FieldNames = new()
+    {
+        ["CORPORATE_INCOME_TAX"] = "Thuế thu nhập doanh nghiệp",
+        ["TAX_FINALIZATION"] = "Quyết toán thuế TNDN",
+        ["CORPORATE_ACCOUNTING"] = "Kế toán doanh nghiệp",
+        ["FINANCIAL_REPORTING"] = "Báo cáo tài chính",
+        ["AUDIT"] = "Kiểm toán",
+        ["TAX_ADVISORY"] = "Tư vấn thuế",
+    };
+
+    /// <summary>Decision on a request to add or replace a field, listing what to supplement or was not met.</summary>
+    public static Content Build(ExpertFieldChangeDecidedEvent m, string link)
+    {
+        var field = FieldNames.GetValueOrDefault(m.Field, m.Field);
+        var reapply = Day(m.EarliestReapplyAt);
+        var copy = m.Outcome switch
+        {
+            "APPROVED" => new Copy(
+                $"Lĩnh vực {field} đã được duyệt – {Brand}",
+                "Lĩnh vực mới đã được duyệt",
+                m.ReplacesField == null
+                    ? $"Lĩnh vực {field} đã hiện trên hồ sơ công khai của bạn. Nếu lĩnh vực này mở thêm loại văn bản, hãy đặt giá để khách hàng có thể chọn bạn."
+                    : $"Lĩnh vực {field} đã thay cho {FieldNames.GetValueOrDefault(m.ReplacesField, m.ReplacesField)} trên hồ sơ công khai của bạn. Nếu lĩnh vực này mở thêm loại văn bản, hãy đặt giá để khách hàng có thể chọn bạn.",
+                "Xem hồ sơ công khai"
+            ),
+            "NEED_MORE_INFORMATION" => new Copy(
+                $"Cần bổ sung minh chứng cho lĩnh vực {field} – {Brand}",
+                "Yêu cầu đổi lĩnh vực cần bổ sung",
+                $"Người đánh giá cần thêm minh chứng cho lĩnh vực {field}. Hãy xem các mục bên dưới và bổ sung. Trong lúc chờ, bạn vẫn nhận hồ sơ với các lĩnh vực hiện có.",
+                "Bổ sung minh chứng"
+            ),
+            _ => new Copy(
+                $"Kết quả đánh giá lĩnh vực {field} – {Brand}",
+                "Lĩnh vực chưa được duyệt",
+                $"Rất tiếc, bạn chưa đạt đánh giá cho lĩnh vực {field}. Các lĩnh vực hiện có của bạn giữ nguyên."
+                    + (
+                        reapply == null
+                            ? ""
+                            : $" Bạn có thể gửi lại từ ngày {reapply}, kèm minh chứng mới."
+                    ),
+                "Xem kết quả"
+            ),
+        };
+        var issues = m
+            .Issues.Select(i => new Issue(
+                i.Code switch
+                {
+                    "C1" => $"Kiến thức về {field}",
+                    "C4" => $"Phân tích và áp dụng quy định về {field}",
+                    _ => i.Code,
+                },
+                i.Result == "FAIL" ? "Chưa đạt" : "Cần bổ sung",
+                i.Note
+            ))
+            .ToList();
+        return Render(copy, m.DisplayName, m.Email, m.DecidedAt, link, issues);
+    }
+
     /// <summary>
     /// Review cases reuse this layout: the expert asked the client something, and the case ends if they do not
     /// answer in time.

@@ -1179,6 +1179,76 @@ namespace Caps.Expert.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Caps.Expert.Domain.Profiles.FieldChangeRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<DateTimeOffset?>("EarliestReapplyAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("earliest_reapply_at");
+
+                    b.Property<Guid>("ExpertProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("expert_profile_id");
+
+                    b.Property<string>("Explanation")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("explanation");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("field");
+
+                    b.Property<int>("InformationRounds")
+                        .HasColumnType("integer")
+                        .HasColumnName("information_rounds");
+
+                    b.Property<string>("ReplacesField")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("replaces_field");
+
+                    b.Property<Guid?>("ReviewerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewer_user_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpertProfileId", "Field")
+                        .IsUnique()
+                        .HasDatabaseName("ux_field_change_request_open")
+                        .HasFilter("status IN ('PENDING_REVIEW', 'NEED_MORE_INFORMATION')");
+
+                    b.HasIndex("Status", "SubmittedAt")
+                        .HasDatabaseName("ix_field_change_request_queue");
+
+                    b.ToTable("field_change_request", "expert");
+                });
+
             modelBuilder.Entity("Caps.Expert.Domain.Qualifications.CompetencyAssessment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1774,6 +1844,9 @@ namespace Caps.Expert.Infrastructure.Persistence.Migrations
                             b1.Property<Guid>("Id")
                                 .HasColumnType("uuid");
 
+                            b1.Property<string>("Sha256")
+                                .HasColumnType("text");
+
                             b1.Property<long>("SizeBytes")
                                 .HasColumnType("bigint");
 
@@ -1792,6 +1865,93 @@ namespace Caps.Expert.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("ExcuseFiles");
+                });
+
+            modelBuilder.Entity("Caps.Expert.Domain.Profiles.FieldChangeRequest", b =>
+                {
+                    b.HasOne("Caps.Expert.Domain.Profiles.ExpertProfile", "ExpertProfile")
+                        .WithMany()
+                        .HasForeignKey("ExpertProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_field_change_request_profile");
+
+                    b.OwnsMany("Caps.Expert.Domain.Profiles.ExcuseFile", "Files", b1 =>
+                        {
+                            b1.Property<Guid>("FieldChangeRequestId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("ContentType")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.Property<string>("FileName")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("Sha256")
+                                .HasColumnType("text");
+
+                            b1.Property<long>("SizeBytes")
+                                .HasColumnType("bigint");
+
+                            b1.Property<string>("StorageKey")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.HasKey("FieldChangeRequestId", "__synthesizedOrdinal");
+
+                            b1.ToTable("field_change_request", "expert");
+
+                            b1.ToJson("files");
+
+                            b1.WithOwner()
+                                .HasForeignKey("FieldChangeRequestId");
+                        });
+
+                    b.OwnsMany("Caps.Expert.Domain.Profiles.FieldChangeResult", "Results", b1 =>
+                        {
+                            b1.Property<Guid>("FieldChangeRequestId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("Code")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.Property<string>("Note")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.Property<string>("Result")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.HasKey("FieldChangeRequestId", "__synthesizedOrdinal");
+
+                            b1.ToTable("field_change_request", "expert");
+
+                            b1.ToJson("results");
+
+                            b1.WithOwner()
+                                .HasForeignKey("FieldChangeRequestId");
+                        });
+
+                    b.Navigation("ExpertProfile");
+
+                    b.Navigation("Files");
+
+                    b.Navigation("Results");
                 });
 
             modelBuilder.Entity("Caps.Expert.Domain.Qualifications.CompetencyAssessment", b =>
