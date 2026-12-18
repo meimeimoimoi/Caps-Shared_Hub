@@ -5,6 +5,7 @@ using Caps.Workflow.Domain.Review;
 
 namespace Caps.Workflow.Application.Features.Disputes;
 
+/// <summary>Requests the audit retention hold decision for a single review case.</summary>
 public sealed record GetDisputeAuditHoldQuery(Guid CaseId, bool ExplicitHold);
 
 /// <summary>Checks the authoritative dispute status. An unresolved case ID cannot release a hold.</summary>

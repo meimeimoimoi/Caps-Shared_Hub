@@ -3,8 +3,10 @@ using Caps.Common.Application;
 
 namespace Caps.Auth.Application.Features.Users;
 
+/// <summary>Looks up the display name of the account associated with an audit event.</summary>
 public sealed record GetAuditAccountNameQuery(Guid AccountId);
 
+/// <summary>Returns the account's display name when the account exists.</summary>
 public sealed class GetAuditAccountNameHandler(IUserRepository users)
     : IQueryHandler<GetAuditAccountNameQuery, string?>
 {

@@ -5,6 +5,7 @@ namespace Caps.Workflow.Application.Features.Documents;
 /// <summary>Read-only evaluation of the approved local retention rules.</summary>
 public static class D03Retention
 {
+    /// <summary>Classifies the data or evidence that is subject to a retention rule.</summary>
     [JsonConverter(typeof(JsonStringEnumConverter<Kind>))]
     public enum Kind
     {
@@ -27,8 +28,10 @@ public static class D03Retention
         RecoveryBackup,
     }
 
+    /// <summary>Supplies the classification and date anchors for one retention rule.</summary>
     public sealed record Basis(Kind Kind, DateTimeOffset? AnchorAt, DateTimeOffset? OtherAnchorAt);
 
+    /// <summary>Indicates whether a record can be considered for retention review.</summary>
     public enum Status
     {
         NeedsEvidence,
@@ -37,6 +40,7 @@ public static class D03Retention
         DueForReview,
     }
 
+    /// <summary>Reports the retention decision and the latest applicable retain-until date.</summary>
     public sealed record Preview(Status Status, DateTimeOffset? RetainUntil);
 
     public static Preview Evaluate(

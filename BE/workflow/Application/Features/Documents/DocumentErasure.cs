@@ -62,8 +62,10 @@ public static class DocumentErasure
         }
     }
 
+    /// <summary>Records a reviewer's decision to continue an existing hold.</summary>
     public sealed record HoldReview(Guid ReviewerId, DateTimeOffset At, string Reason);
 
+    /// <summary>Identifies the review action currently due for a hold.</summary>
     public enum HoldWorkKind
     {
         Escalated,
@@ -71,6 +73,7 @@ public static class DocumentErasure
         AwaitingApproval,
     }
 
+    /// <summary>Identifies a case hold requiring action and the associated deadline.</summary>
     public sealed record HoldWork(
         Guid CaseId,
         Guid HoldId,
@@ -79,6 +82,7 @@ public static class DocumentErasure
         DateTimeOffset ReviewAt
     );
 
+    /// <summary>Specifies where a copy outside the Workflow inventory is recorded.</summary>
     [JsonConverter(typeof(JsonStringEnumConverter<ExternalLocation>))]
     public enum ExternalLocation
     {
@@ -88,6 +92,7 @@ public static class DocumentErasure
         Download,
     }
 
+    /// <summary>Describes the current verification status of an external copy.</summary>
     [JsonConverter(typeof(JsonStringEnumConverter<ExternalState>))]
     public enum ExternalState
     {
@@ -98,12 +103,14 @@ public static class DocumentErasure
         OutsideControl,
     }
 
+    /// <summary>Identifies an external copy by location and reference and records its status.</summary>
     public sealed record ExternalCopy(
         ExternalLocation Location,
         Guid ReferenceId,
         ExternalState State
     );
 
+    /// <summary>Records an independent reviewer's external-copy attestation at a given time.</summary>
     public sealed record ExternalReview(Guid ReviewerId, DateTimeOffset At, ExternalCopy[] Copies);
 
     /// <summary>The erasure request, its exact copy inventory, and persistent hold history.</summary>
