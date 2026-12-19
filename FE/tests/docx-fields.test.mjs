@@ -120,6 +120,27 @@ test('a two-row header names columns from its sub-header; a tax-code column is i
   })
 })
 
+test('the tax allocation total row detects its monetary cells by their columns', () => {
+  const table = [
+    ['STT', 'Chỉ tiêu', 'Mã số thuế', 'Địa bàn hoạt động', 'Cơ quan thuế', 'Xác định tỷ lệ phân bổ',
+      'Số thuế TNDN phải nộp', 'Số thuế TNDN nộp thừa kỳ trước', 'Số thuế TNDN đã tạm nộp',
+      'Chênh lệch giữa số thuế phải nộp và số thuế đã tạm nộp', 'Số thuế TNDN còn phải nộp'],
+    ['', '', '', 'Xã/phường', 'Tỉnh', '', 'Chi phí của cơ sở sản xuất', 'Tỷ lệ phân bổ (%)', '', '', '', '', ''],
+    Array.from({ length: 13 }, (_, i) => `(${i + 1})`),
+    ['', 'Tổng cộng', '', '', '', '', '...', '', '', '[06]', '[07] ...', '', ''],
+  ].map((row) => row.map((cell) => [cell]))
+  const totals = fieldsFromDocx([table])
+  assert.ok(totals.every((field) => field.type === 'money'))
+  assert.deepEqual(totals.map(({ label, anchor }) => [label, anchor]), [
+    ['Tổng cộng - Chi phí của cơ sở sản xuất', { block: 0, cell: [3, 6] }],
+    ['Tổng cộng - Số thuế TNDN phải nộp', { block: 0, cell: [3, 8] }],
+    ['[06] Tổng cộng', { block: 0, cell: [3, 9], find: '[06]' }],
+    ['[07] Tổng cộng', { block: 0, cell: [3, 10], find: '[07]' }],
+    ['Tổng cộng - Chênh lệch giữa số thuế phải nộp và số thuế đã tạm nộp', { block: 0, cell: [3, 11] }],
+    ['Tổng cộng - Số thuế TNDN còn phải nộp', { block: 0, cell: [3, 12] }],
+  ])
+})
+
 test('found fields survive the round trip through the quick-entry text', () => {
   const fields = fieldsFromDocx(form).map(({ anchor: _anchor, ...f }) => f)
   assert.deepEqual(parseQuickFields(toQuickText(fields)), fields)

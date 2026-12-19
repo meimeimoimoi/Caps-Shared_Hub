@@ -26,6 +26,8 @@ const CONTRACT_DATE = /ngày\s*(?:\.{2,}|…)+(?!\s*tháng)/i
 const ROMAN = /^[IVX]+\.?$/
 const CELL_CODE = /^\[\d+[a-z]?\]$/i
 const NUMBERING = /^\(\d+\)$/
+const TAX_TOTAL_COLUMN = /^(chi phí|số (?:thuế|tiền)|chênh lệch)(?:\s|$)/i
+const TOTAL_CODE = /^(\[\d+[a-z]?\])\s*(?:\.{2,}|…)*$/i
 // An unticked box as Word stores it: the Unicode one, or a Wingdings symbol in the private-use area
 export const BOXES = /[☐□❏❐❑❒\uF06F-\uF072\uF0A8]/g
 const BOX = new RegExp(BOXES.source)
@@ -161,6 +163,18 @@ export function fieldsFromDocx(blocks: DocxBlock[]): FoundField[] {
         section = r[0].replace('.', '')
         group = `${section}. ${r[1]}`
         n = 0
+        return
+      }
+      if (/^tổng cộng$/i.test(r[1] ?? '') && cols.some((col) => /^số thuế/i.test(col))) {
+        r.forEach((cell, ci) => {
+          const column = cols[ci] ?? ''
+          const code = TOTAL_CODE.exec(cell)?.[1]
+          if (code) {
+            add(group, `${code} Tổng cộng`, { block: b, cell: [ri, ci], find: code }, 'money')
+          } else if (TAX_TOTAL_COLUMN.test(column) && (!cell || DOTS.test(cell))) {
+            add(group, `Tổng cộng - ${column}`, { block: b, cell: [ri, ci] }, 'money')
+          }
+        })
         return
       }
       // A total row may carry several codes ("Tổng cộng | … | [06] | [07]")
