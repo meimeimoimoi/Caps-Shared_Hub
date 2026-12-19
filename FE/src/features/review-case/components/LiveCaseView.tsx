@@ -110,6 +110,16 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
     | null
   >(openPay ? 'pay' : null)
   const [toast, setToast] = useState<string | null>(null)
+  const [focusedField, setFocusedField] = useState<string | undefined>()
+  const changedIds = new Set(
+    dto?.sourceContent && dto?.revisedContent
+      ? Object.keys({ ...dto.sourceContent, ...dto.revisedContent }).filter(
+          (k) =>
+            fieldText(dto.sourceContent?.[k]) !==
+            fieldText(dto.revisedContent?.[k])
+        )
+      : []
+  )
   const [reportError, setReportError] = useState<string | null>(null)
   const [acceptError, setAcceptError] = useState<string | null>(null)
   const [disputeError, setDisputeError] = useState<string | null>(null)
@@ -480,12 +490,15 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
                 caseId={c.code ?? ''}
                 expert={c.expert}
               />
-              {dto.sourceContent && dto.revisedContent && (
-                <RevisedContentView
-                  source={dto.sourceContent}
-                  revised={dto.revisedContent}
-                />
-              )}
+              {dto.sourceContent &&
+                dto.revisedContent &&
+                !(dto.sourceFields && dto.sourceTemplateVersionId) && (
+                  <RevisedContentView
+                    source={dto.sourceContent}
+                    revised={dto.revisedContent}
+                    schema={dto.sourceFields}
+                  />
+                )}
               <div id="expert-delivery-files" className="scroll-mt-24">
                 <CaseAttachments
                   caseId={caseId}
@@ -499,38 +512,16 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
               </div>
             </DeliveryContainer>
           )}
-          {!c.result && dto.sourceContent && dto.revisedContent && (
-            <RevisedContentView
-              source={dto.sourceContent}
-              revised={dto.revisedContent}
-            />
-          )}
-          {/* The whole sample with the expert's values, not only the fields they changed */}
-          {dto.sourceFields && dto.sourceTemplateVersionId && dto.sourceContent && (
-            <TemplateLayout
-              template={{
-                id: dto.sourceTemplateVersionId,
-                templateId: '',
-                version: 0,
-                title: '',
-                description: '',
-                category: '',
-                status: 'ACTIVE',
-                updatedAt: '',
-                fields: dto.sourceFields,
-                hasFile: true,
-              }}
-              input={Object.fromEntries(
-                Object.entries({ ...dto.sourceContent, ...dto.revisedContent }).map(
-                  ([k, v]) => [k, fieldText(v)]
-                )
-              )}
-              scroll={false}
-              disabled
-            />
-          )}
-
-
+          {!c.result &&
+            dto.sourceContent &&
+            dto.revisedContent &&
+            !(dto.sourceFields && dto.sourceTemplateVersionId) && (
+              <RevisedContentView
+                source={dto.sourceContent}
+                revised={dto.revisedContent}
+                schema={dto.sourceFields}
+              />
+            )}
           {CHAT_STATUSES.includes(c.status) && (
             <FloatingCaseChat
               key={caseId}
@@ -597,6 +588,50 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
           <CaseAside c={c} compact />
         </div>
       </div>
+
+      {/* Template layout and compact change summary aligned with the main/sidebar columns */}
+      {dto.sourceFields && dto.sourceTemplateVersionId && dto.sourceContent && (
+        <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
+          <div className="min-w-0">
+            <TemplateLayout
+              template={{
+                id: dto.sourceTemplateVersionId,
+                templateId: '',
+                version: 0,
+                title: '',
+                description: '',
+                category: '',
+                status: 'ACTIVE',
+                updatedAt: '',
+                fields: dto.sourceFields,
+                hasFile: true,
+              }}
+              input={Object.fromEntries(
+                Object.entries({
+                  ...dto.sourceContent,
+                  ...dto.revisedContent,
+                }).map(([k, v]) => [k, fieldText(v)])
+              )}
+              scroll={false}
+              disabled
+              focusId={focusedField}
+              changedIds={changedIds}
+            />
+          </div>
+          {dto.revisedContent && (
+            <div className="[&_.paper]:border-border min-w-0 xl:sticky xl:top-24 [&_.paper]:rounded-xl [&_.paper]:border [&_.paper]:p-5 [&_.paper]:shadow-none">
+              <RevisedContentView
+                source={dto.sourceContent}
+                revised={dto.revisedContent}
+                schema={dto.sourceFields}
+                compact
+                selectedKey={focusedField}
+                onSelectField={setFocusedField}
+              />
+            </div>
+          )}
+        </div>
+      )}
 
       {dialog === 'pay' && c.status === 'AWAITING_PAYMENT' && (
         <TopupDialog

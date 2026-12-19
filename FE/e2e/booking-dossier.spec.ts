@@ -115,6 +115,12 @@ test('a client sends the documents the published checklist asks for', async ({
     { id: 't2', code: 'GIAI_TRINH', name: 'Công văn giải trình', expertFields: ['CIT'] },
     { id: 't3', code: 'KHAC', name: 'Mẫu chưa có danh mục', expertFields: ['CIT'] },
   ])
+  await answer('**/api/v1/templates', [
+    { id: 't1', code: '03/TNDN', name: 'Tờ khai 03/TNDN', versionId: 'tv1' },
+  ])
+  await answer('**/api/v1/templates/versions/tv1', {
+    schema: { hasFile: true, fieldSchema: [] },
+  })
   const uploads: string[] = []
   await page.route('**/api/v1/documents/upload', (route) => {
     uploads.push(route.request().postDataBuffer()?.toString('latin1') ?? '')
@@ -303,9 +309,15 @@ test('a client sends the documents the published checklist asks for', async ({
   })
 
   // An uploaded document is named once, in the picker, and can be deleted below it
-  await main.getByLabel('Tải tệp cho Tài liệu cần thẩm định').setInputFiles(excel('03.TNDN.docx'))
+  const mainUpload = main.getByLabel('Tải tệp cho Tài liệu cần thẩm định')
+  await expect(mainUpload).toBeDisabled()
+  await main.getByRole('combobox', { name: /Mẫu bản nháp/ }).click()
+  await page.getByRole('option', { name: '03/TNDN — Tờ khai 03/TNDN' }).click()
+  await expect(mainUpload).toBeEnabled()
+  await mainUpload.setInputFiles(excel('03.TNDN.docx'))
   const picker = page.locator('[aria-controls$="document-options"]')
   await expect(picker).toHaveText('03.TNDN.docx')
+  expect(uploads[3]).toMatch(/name="TemplateId"\s+t1/)
   await expect(main.getByRole('radio')).toHaveCount(0)
   await section.screenshot({ path: 'test-results/booking-uploaded.png' })
   await choose('Tờ khai năm nay')

@@ -348,7 +348,8 @@ function DeliverForm({
                   {group}
                 </h4>
               )}
-              {keys.map((key) => {
+              {keys.map((key, keyIndex) => {
+                const fieldDomId = `${id}-f-${keyIndex}`
                 const original = key in source ? fieldText(source[key]) : ''
                 const edited =
                   !removed.includes(key) && fields[key] !== original
@@ -356,7 +357,7 @@ function DeliverForm({
                   <div key={key} className="space-y-1">
                     <div className="flex flex-wrap items-center gap-x-2">
                       <label
-                        htmlFor={`${id}-f-${key}`}
+                        htmlFor={fieldDomId}
                         className="text-fg text-sm"
                       >
                         {labelOf(key)}
@@ -379,7 +380,7 @@ function DeliverForm({
                       )}
                     </div>
                     <textarea
-                      id={`${id}-f-${key}`}
+                      id={fieldDomId}
                       rows={1}
                       disabled={removed.includes(key)}
                       value={fields[key]}

@@ -33,14 +33,27 @@ public sealed class DocumentVersion
     public const string ExpertReviewed = "EXPERT_REVIEWED";
 
     /// <summary>
-    /// The draft fields this version holds, as JSON: none for an uploaded file; for an expert's result only its
-    /// revised draft ("document"), never the review fields around it (result, summary, sourceVersionId).
+    /// The draft fields this version holds, as JSON: for an uploaded file, its extracted "draftContent" object
+    /// when present; for an expert's result only its revised draft ("document"), never the review fields around
+    /// it (result, summary, sourceVersionId).
     /// </summary>
     public string? DraftContent()
     {
         if (FileUrl is not null)
         {
-            return null;
+            try
+            {
+                using var uploadedJson = JsonDocument.Parse(Content);
+                return
+                    uploadedJson.RootElement.TryGetProperty("draftContent", out var uploadedDraft)
+                    && uploadedDraft.ValueKind == JsonValueKind.Object
+                    ? uploadedDraft.GetRawText()
+                    : null;
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
         }
         if (VersionType != ExpertReviewed)
         {

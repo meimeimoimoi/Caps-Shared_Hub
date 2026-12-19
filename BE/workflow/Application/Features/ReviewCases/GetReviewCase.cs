@@ -33,8 +33,9 @@ public sealed class GetReviewCaseHandler(
         // An upload file's version holds file details, not draft fields: send its name instead of its content
         var source = await attachments.FindSourceAsync(reviewCase.SourceVersionId, ct);
         var uploaded = source?.FileUrl is not null;
-        // A draft opens filled into its Word template, under the name the export gives it
-        var draft = source is null || uploaded || documents is null ? null : source;
+        var hasDraft = source?.DraftContent() is not null;
+        // A draft (or an uploaded file with extracted draft fields) opens filled into its Word template if matched
+        var draft = source is null || (uploaded && !hasDraft) || documents is null ? null : source;
         var document = draft is null
             ? null
             : await documents!.GetByIdAsync(reviewCase.DocumentId, ct);
