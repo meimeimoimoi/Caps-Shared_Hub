@@ -48,6 +48,8 @@ function put(el: Element, [start, end]: [number, number], node: Element) {
     start > 0 && !/\s/.test(full[start - 1])
       ? [document.createTextNode(' '), node]
       : [node]
+  if (end > start && /[.…]$/.test(full.slice(start, end)) && /^\p{L}/u.test(full.slice(end)))
+    nodes.push(document.createTextNode(' '))
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
   const list: Text[] = []
   for (let t = walker.nextNode(); t; t = walker.nextNode()) list.push(t as Text)

@@ -205,6 +205,29 @@ test('a "Từ … đến …" period becomes two dates, each filling its own day
   assert.equal(fillRanges(line, 'đến', 3).length, 3)
 })
 
+test('a coded contract detects the number and date as two separate Word blanks', () => {
+  const line = '[10] Hợp đồng dịch vụ làm thủ tục về thuế: Số..........ngày ...............'
+  const fields = fieldsFromDocx([line])
+  assert.deepEqual(fields.map((f) => [f.label, f.type, f.anchor.find]), [
+    ['[10] Hợp đồng dịch vụ làm thủ tục về thuế', 'text', '[10]'],
+    ['[10] Ngày hợp đồng', 'date', 'ngày'],
+  ])
+  const [number, date] = fields.map((field) => fillRanges(line, field.anchor.find)[0])
+  assert.equal(line.slice(...number), '..........')
+  assert.equal(line.slice(...date), '...............')
+  assert.equal(line.slice(number[1], date[0]).trim(), 'ngày')
+})
+
+test('the 03/TNDN contract date can use a Word tab leader instead of dots', () => {
+  const line = '[10] Hợp đồng dịch vụ làm thủ tục về thuế: Số............................ngày'
+  const fields = fieldsFromDocx([line])
+  assert.deepEqual(fields.map((f) => [f.type, f.anchor.find]), [
+    ['text', '[10]'],
+    ['date', 'ngày'],
+  ])
+  assert.deepEqual(fillRanges(line + ' \u2003', fields[1].anchor.find, 3), [[line.length, line.length]])
+})
+
 test('the title and scope line are read from the top of the file, not the circular or the motto', () => {
   const top = [
     'Mẫu số: 03/TNDN',

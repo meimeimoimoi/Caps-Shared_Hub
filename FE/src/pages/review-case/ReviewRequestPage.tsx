@@ -31,16 +31,20 @@ import {
   type ToastContent,
 } from '@/components/ui/feedback/toast-content'
 import { usePublicExpert } from '@/features/marketplace/hooks/useMarketplace'
+import { TemplateLayout } from '@/features/drafting/components/TemplateLayout'
+import type { InputValues, TemplateVersion } from '@/features/drafting/types'
 import { FilePicker, Initials } from '@/features/review-case/components/CaseUi'
 import {
   FilePreview,
   type PreviewFile,
 } from '@/features/review-case/components/FilePreview'
+import { fieldText } from '@/features/review-case/components/fieldText'
 import {
   ACCEPT,
   MAX_BYTES,
 } from '@/features/review-case/components/CaseAttachments'
 import { useFileDrop } from '@/features/review-case/hooks/useFileDrop'
+import { checkDocumentTemplate, checkDocumentTemplateTitle } from '@/features/review-case/utils/documentTemplateCode'
 import { fieldClass, useCaseFormat } from '@/features/review-case/ui'
 import { DEMO_CASES, REVIEWABLE_DRAFTS } from '@/features/review-case/fixtures'
 import {
@@ -56,10 +60,7 @@ import {
   SERVICE_CONTRACT_VERSION,
   uploadDocument,
   type UploadedDocument,
-  type UploadTemplateOption,
 } from '@/features/review-case/api/reviewCaseApi'
-import { TemplateLayout } from '@/features/drafting/components/TemplateLayout'
-import { fieldText } from '@/features/review-case/components/fieldText'
 import {
   reviewCaseKeys,
   useCaseError,
@@ -139,13 +140,11 @@ export default function ReviewRequestPage() {
   // The draft handoff and Marketplace pass the version as draftVersion; version is kept for older links
   const versionId = params.get('draftVersion') ?? params.get('version')
   const [uploaded, setUploaded] = useState<
-    (UploadedDocument & { name: string }) | null
+    (UploadedDocument & {
+      name: string
+      parsedPreview: { template: TemplateVersion; input: InputValues } | null
+    }) | null
   >(null)
-  const [uploadedParseStatus, setUploadedParseStatus] = useState<'success' | 'failed' | null>(null)
-  const [uploadedExtractedText, setUploadedExtractedText] = useState<string | null>(null)
-  const [uploadedParsedContent, setUploadedParsedContent] = useState<Record<string, unknown> | null>(null)
-  const [uploadedTemplate, setUploadedTemplate] = useState<UploadTemplateOption | null>(null)
-  const [showTemplatePreview, setShowTemplatePreview] = useState(false)
   const myDocuments = useQuery({
     queryKey: ['my-documents'],
     queryFn: ({ signal }) => getMyDocuments(signal),
@@ -218,17 +217,24 @@ export default function ReviewRequestPage() {
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [uploadNotice, setUploadNotice] = useState<string | null>(null)
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null)
-  const templates = useQuery({
+  const { data: templates, isPending: templatesPending, isError: templatesError } = useQuery({
     queryKey: ['private', 'templates'],
     queryFn: ({ signal }) => listTemplates(signal),
     enabled: !isExpertDemo,
-  }).data
+  })
+  const chosenTemplate = templates?.find((template) => template.id === selectedTemplateId)
+  const uploadDisabled = !chosenTemplate || parsing || uploading || !periodStart || !periodEnd
   const toMessage = useCaseError()
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
   const [draftId, setDraftId] = useState<string>(retryId ? versionId ?? '' : '')
   const [documentsOpen, setDocumentsOpen] = useState(false)
-  const [previewing, setPreviewing] = useState<PreviewFile | null>(null)
+  const [previewing, setPreviewing] = useState<PreviewFile | 'parsed' | null>(null)
+  const uploadedFile = uploaded && {
+    key: uploaded.id,
+    name: uploaded.name,
+    load: () => downloadDocumentVersion(uploaded.documentId, uploaded.id),
+  }
   // A listed document loads its versions once chosen; the client picks one, the newest is preselected
   const chosenListed = listed.find((d) => d.id === draftId)
   const versions = useQuery({
@@ -258,19 +264,13 @@ export default function ReviewRequestPage() {
 
   // The uploaded file becomes version 1 of a new document and is chosen for this request
   const upload = async (file: File | undefined) => {
-    if (!file) return
+    if (!file || !chosenTemplate) return
     setUploadError(null)
     setUploadNotice(null)
-    setUploadedParseStatus(null)
-    setUploadedExtractedText(null)
-    setUploadedParsedContent(null)
-    setUploadedTemplate(null)
-    setShowTemplatePreview(false)
     if (file.size > MAX_BYTES)
       return setUploadError(t('errors.ATTACHMENT_TOO_LARGE'))
 
     let parsedContent: Record<string, unknown> | null = null
-    let matchedTemplate: UploadTemplateOption | null = null
     const lowerName = file.name.toLowerCase()
     const isPdf = file.type === 'application/pdf' || lowerName.endsWith('.pdf')
     const isDocx =
@@ -281,58 +281,50 @@ export default function ReviewRequestPage() {
     if (isPdf || isDocx) {
       setParsing(true)
       try {
-        if (isPdf) {
-          const { extractPdfDraft } = await import(
-            '@/features/review-case/utils/pdfParser'
-          )
-          const res = await extractPdfDraft(file)
-          parsedContent = res.draftContent
-          if (res.isScanned) {
-            setUploadNotice(t('request.upload.scanNotice'))
-            setUploadedParseStatus(null)
-          } else if (!parsedContent) {
-            setUploadNotice(t('request.upload.unstructuredNotice'))
-            setUploadedParseStatus('failed')
-          } else {
-            setUploadedParseStatus('success')
-          }
-          // Store the extracted text
-          setUploadedExtractedText(res.extractedText)
-        } else {
-          const { extractDocxDraft } = await import(
-            '@/features/review-case/utils/extractDraft'
-          )
-          const res = await extractDocxDraft(file)
-          parsedContent = res.parsedContent
-          if (!parsedContent) {
-            setUploadNotice(t('request.upload.unstructuredNotice'))
-            setUploadedParseStatus('failed')
-          } else {
-            setUploadedParseStatus('success')
-          }
-          // Store the extracted text
-          setUploadedExtractedText(res.extractedText)
+        const { readDocxDraftBlocks, extractDraftFromBlocks, mapDraftToTemplateFields } = await import(
+          '@/features/review-case/utils/extractDraft'
+        )
+        const readBlocks = isPdf
+          ? (await import('@/features/review-case/utils/pdfParser')).parsePdfToDocxBlocks
+          : readDocxDraftBlocks
+        const blocks = await readBlocks(file)
+        const templateCheck = checkDocumentTemplate(blocks, chosenTemplate.code)
+        if (templateCheck.kind === 'mismatch') {
+          setUploadError(t('request.upload.templateMismatch', {
+            found: templateCheck.code,
+            selected: chosenTemplate.code,
+          }))
+          return
         }
-        const chosenTemplate = selectedTemplateId
-          ? templates?.find((tpl) => tpl.id === selectedTemplateId)
-          : undefined
-        if (chosenTemplate && chosenTemplate.fields.length > 0) {
-          const { mapDraftToTemplateFields } = await import(
-            '@/features/review-case/utils/extractDraft'
-          )
-          parsedContent = mapDraftToTemplateFields(
-            parsedContent,
-            chosenTemplate.fields
-          )
-          matchedTemplate = chosenTemplate
+        let templateMatched = templateCheck.kind === 'matched'
+        if (!templateMatched && blocks.length > 0) {
+          const { templateFile } = await import('@/features/drafting/api/httpDraftApi')
+          const templateBlocks = await readDocxDraftBlocks(await templateFile(chosenTemplate.versionId))
+          const titleCheck = checkDocumentTemplateTitle(blocks, templateBlocks)
+          if (titleCheck.kind === 'mismatch') {
+            setUploadError(t('request.upload.templateTitleMismatch'))
+            return
+          }
+          templateMatched = titleCheck.kind === 'matched'
+        }
+        if (!templateMatched) {
+          setUploadNotice(t(isPdf && blocks.length === 0 ? 'request.upload.scanNotice' : 'request.upload.templateUnverified'))
+        } else {
+          const extracted = extractDraftFromBlocks(blocks)
+          parsedContent = chosenTemplate.fields.length
+            ? mapDraftToTemplateFields(extracted, chosenTemplate.fields)
+            : extracted
+          if (!parsedContent || Object.keys(parsedContent).length === 0)
+            setUploadNotice(t('request.upload.unstructuredNotice'))
         }
       } catch {
         parsedContent = null
         setUploadNotice(t('request.upload.parseErrorNotice'))
-        setUploadedParseStatus('failed')
       } finally {
         setParsing(false)
       }
+    } else {
+      setUploadNotice(t('request.upload.templateUnverified'))
     }
 
     setUploading(true)
@@ -342,12 +334,30 @@ export default function ReviewRequestPage() {
       periodStart,
       periodEnd,
       parsedContent,
-      selectedTemplateId ?? null
+      chosenTemplate.id
     )
       .then((v) => {
-        setUploaded({ id: v.id, documentId: v.documentId, name: file.name })
-        setUploadedParsedContent(parsedContent)
-        setUploadedTemplate(matchedTemplate)
+        const entries = Object.entries(parsedContent ?? {})
+        setUploaded({
+          id: v.id,
+          documentId: v.documentId,
+          name: file.name,
+          parsedPreview: entries.length ? {
+            template: {
+              id: chosenTemplate.versionId,
+              templateId: chosenTemplate.id,
+              version: 0,
+              title: chosenTemplate.name,
+              description: '',
+              category: '',
+              status: 'ACTIVE',
+              updatedAt: '',
+              fields: chosenTemplate.fields,
+              hasFile: true,
+            },
+            input: Object.fromEntries(entries.map(([key, value]) => [key, fieldText(value)])),
+          } : null,
+        })
         setDraftId(v.id)
       })
       .catch((err: unknown) => setUploadError(toMessage(err)))
@@ -374,14 +384,7 @@ export default function ReviewRequestPage() {
           (d) => 'documentId' in d && d.documentId === documentId
         )
         if (gone && draftId === gone.id) setDraftId('')
-        if (uploaded?.documentId === documentId) {
-          setUploaded(null)
-          setUploadedParseStatus(null)
-          setUploadedExtractedText(null)
-          setUploadedParsedContent(null)
-          setUploadedTemplate(null)
-          setShowTemplatePreview(false)
-        }
+        if (uploaded?.documentId === documentId) setUploaded(null)
         setToast(t('request.myDocs.deleted', { name }))
         return client.invalidateQueries({ queryKey: ['my-documents'] })
       })
@@ -397,7 +400,7 @@ export default function ReviewRequestPage() {
     (files) => {
       void upload(files[0])
     },
-    parsing || uploading || !periodStart || !periodEnd
+    uploadDisabled
   )
 
   const submit = (e: FormEvent) => {
@@ -559,17 +562,32 @@ export default function ReviewRequestPage() {
                             }
                           }}
                         >
-                          <button
-                            type="button"
-                            aria-expanded={documentsOpen}
-                            aria-controls={`${id}-document-options`}
-                            onClick={() => setDocumentsOpen((open) => !open)}
-                            className="text-fg-strong hover:bg-sunken flex min-h-14 w-full items-center gap-3 rounded-lg border-0 px-4 py-3 text-left text-sm focus-visible:!outline-none focus-visible:!shadow-none focus-visible:bg-accent-soft"
-                          >
-                            <FileText size={19} className="text-accent-text shrink-0" aria-hidden="true" />
-                            <span className="min-w-0 flex-1 break-words font-medium">{drafts.find((d) => d.id === draftId)?.name ?? t('request.myDocs.choose')}</span>
-                            <ChevronDown size={18} className={cn('text-accent-text shrink-0 transition-transform duration-300 motion-reduce:transition-none', documentsOpen && 'rotate-180')} aria-hidden="true" />
-                          </button>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              aria-expanded={documentsOpen}
+                              aria-controls={`${id}-document-options`}
+                              onClick={() => setDocumentsOpen((open) => !open)}
+                              className="text-fg-strong hover:bg-sunken flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-lg border-0 px-4 py-3 text-left text-sm focus-visible:!outline-none focus-visible:!shadow-none focus-visible:bg-accent-soft"
+                            >
+                              <FileText size={19} className="text-accent-text shrink-0" aria-hidden="true" />
+                              <span className="min-w-0 flex-1 break-words font-medium">{drafts.find((d) => d.id === draftId)?.name ?? t('request.myDocs.choose')}</span>
+                              <ChevronDown size={18} className={cn('text-accent-text shrink-0 transition-transform duration-300 motion-reduce:transition-none', documentsOpen && 'rotate-180')} aria-hidden="true" />
+                            </button>
+                            {draftId && (
+                              <button
+                                type="button"
+                                className="btn btn-ghost shrink-0"
+                                onClick={(event) => {
+                                  setDraftId('')
+                                  setDocumentsOpen(false)
+                                  event.currentTarget.parentElement?.querySelector<HTMLButtonElement>('[aria-expanded]')?.focus()
+                                }}
+                              >
+                                {t('request.myDocs.clearSelection')}
+                              </button>
+                            )}
+                          </div>
                           <div
                             id={`${id}-document-options`}
                             inert={!documentsOpen}
@@ -588,7 +606,7 @@ export default function ReviewRequestPage() {
                                         type="button"
                                         aria-pressed={draftId === d.id}
                                         onClick={(event) => {
-                                          setDraftId(d.id)
+                                          setDraftId(draftId === d.id ? '' : d.id)
                                           setDocQuery('')
                                           setDocumentsOpen(false)
                                           event.currentTarget.closest('[id]')?.parentElement?.querySelector<HTMLButtonElement>('[aria-expanded]')?.focus()
@@ -649,7 +667,7 @@ export default function ReviewRequestPage() {
                             onChange={(value) => setPickedVersions((picked) => ({ ...picked, [chosenListed.documentId]: value }))}
                           />
                         )}
-                        {previewing && (
+                        {previewing && previewing !== 'parsed' && (
                           <FilePreview
                             files={[previewing]}
                             index={0}
@@ -679,15 +697,13 @@ export default function ReviewRequestPage() {
                           {t('request.upload.hint')}
                         </HelpTip>
                       </div>
-                      {templates && templates.length > 0 && (
-                        <CustomSelect
-                          label={t('request.upload.template')}
-                          value={selectedTemplateId ?? ''}
-                          options={templates.map((tpl) => ({ value: tpl.id, label: `${tpl.code} — ${tpl.name}` }))}
-                          onChange={(value) => setSelectedTemplateId(value || null)}
-                          placeholder={t('request.upload.templatePlaceholder')}
-                        />
-                      )}
+                      <CustomSelect
+                        label={t('request.upload.template')}
+                        value={chosenTemplate?.id ?? ''}
+                        options={templates?.map((tpl) => ({ value: tpl.id, label: `${tpl.code} — ${tpl.name}` })) ?? []}
+                        onChange={setSelectedTemplateId}
+                        placeholder={t(templatesPending ? 'live.loading' : templatesError ? 'request.upload.templatesError' : templates?.length ? 'request.upload.templatePlaceholder' : 'request.upload.templatesUnavailable')}
+                      />
                       <div className="grid gap-3 sm:grid-cols-2">
                         {/* The app's own calendar (Vietnamese, dd/mm/yyyy), not the browser's; a tax period may end in the future */}
                         <div className="text-fg space-y-1 text-sm">
@@ -724,7 +740,9 @@ export default function ReviewRequestPage() {
                         {...drop.props}
                         className={cn(
                           'group focus-within:outline-accent flex w-full cursor-pointer flex-col items-center justify-center gap-4 rounded-xl px-5 py-10 text-center transition-colors focus-within:outline-2 focus-within:outline-offset-2 sm:py-12',
-                          drop.over
+                          uploadDisabled
+                            ? 'cursor-not-allowed bg-accent-soft/60'
+                            : drop.over
                             ? 'bg-accent-soft'
                             : 'bg-accent-soft/60 hover:bg-accent-soft'
                         )}
@@ -732,12 +750,19 @@ export default function ReviewRequestPage() {
                         <span className="border-border bg-paper text-accent-text grid size-14 place-items-center rounded-xl border">
                           <FileUp size={28} aria-hidden="true" />
                         </span>
-                        <span className="text-fg-strong text-base font-semibold">
-                          {drop.over
-                            ? t('live.files.dropHere')
-                            : t('live.files.evidence.dropTitle')}
+                        <span className="text-center">
+                          <span className="text-fg-strong block text-base font-semibold">
+                            {drop.over
+                              ? t('live.files.dropHere')
+                              : t('live.files.evidence.dropTitle')}
+                          </span>
+                          {!chosenTemplate && (
+                            <span className="text-fg-muted mt-1 block text-sm">
+                              {t('request.upload.chooseTemplateFirst')}
+                            </span>
+                          )}
                         </span>
-                        <span className="btn btn-primary group-has-[:focus-visible]:underline">
+                        <span className={cn('btn btn-primary group-has-[:focus-visible]:underline', uploadDisabled && 'opacity-60')}>
                           <Upload size={16} aria-hidden="true" />
                           {parsing
                             ? t('request.upload.reading')
@@ -755,7 +780,7 @@ export default function ReviewRequestPage() {
                           type="file"
                           accept={ACCEPT}
                           aria-describedby={`${id}-upload-hint`}
-                          disabled={parsing || uploading || !periodStart || !periodEnd}
+                          disabled={uploadDisabled}
                           onChange={(e) => {
                             void upload(e.target.files?.[0])
                             e.target.value = ''
@@ -777,8 +802,8 @@ export default function ReviewRequestPage() {
                               <div className="min-w-0 flex-1">
                                 <h3 className="text-fg-strong font-sans text-lg font-semibold break-words">{uploaded.name}</h3>
                                 <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-                                  <span className={cn('ep-status max-w-full shrink-0 tracking-normal break-words whitespace-normal normal-case before:hidden', uploadedParseStatus === 'success' ? 'ep-status-accent' : 'ep-status-neutral')}>
-                                    {uploadedParseStatus === 'success'
+                                  <span className={cn('ep-status max-w-full shrink-0 tracking-normal break-words whitespace-normal normal-case before:hidden', uploaded.parsedPreview ? 'ep-status-accent' : 'ep-status-neutral')}>
+                                    {uploaded.parsedPreview
                                       ? t('request.upload.parsed')
                                       : t('request.upload.parseFailed')}
                                   </span>
@@ -795,32 +820,7 @@ export default function ReviewRequestPage() {
                               className="btn btn-ghost shrink-0"
                               aria-label={t('live.files.preview', { name: uploaded.name })}
                               title={t('live.files.preview', { name: uploaded.name })}
-                              onClick={() => {
-                                if (
-                                  uploadedParseStatus === 'success' &&
-                                  uploadedTemplate &&
-                                  uploadedParsedContent
-                                ) {
-                                  setShowTemplatePreview(true)
-                                } else if (uploadedExtractedText) {
-                                  setPreviewing({
-                                    key: uploaded.id,
-                                    name: uploaded.name,
-                                    load: async () => {
-                                      // Return a blob with the extracted text
-                                      return new Blob([uploadedExtractedText], { type: 'text/plain' })
-                                    },
-                                  })
-                                } else {
-                                  setPreviewing({
-                                    key: uploaded.id,
-                                    name: uploaded.name,
-                                    load: async () => {
-                                      return downloadDocumentVersion(uploaded.documentId, uploaded.id)
-                                    },
-                                  })
-                                }
-                              }}
+                              onClick={() => setPreviewing(uploaded.parsedPreview ? 'parsed' : uploadedFile)}
                             >
                               <Eye size={18} aria-hidden="true" />
                             </button>
@@ -830,43 +830,6 @@ export default function ReviewRequestPage() {
                           </div>
                         )}
                       </div>
-                      {uploaded &&
-                        uploadedParseStatus === 'success' &&
-                        uploadedTemplate &&
-                        uploadedParsedContent &&
-                        showTemplatePreview && (
-                          <Modal
-                            title={uploaded.name}
-                            size="xl"
-                            closeOnBackdrop
-                            onClose={() => setShowTemplatePreview(false)}
-                          >
-                            <div className="mt-4">
-                              <TemplateLayout
-                                template={{
-                                  id: uploadedTemplate.versionId,
-                                  templateId: uploadedTemplate.id,
-                                  version: 0,
-                                  title: uploadedTemplate.name,
-                                  description: '',
-                                  category: '',
-                                  status: 'ACTIVE',
-                                  updatedAt: '',
-                                  fields: uploadedTemplate.fields,
-                                  hasFile: true,
-                                }}
-                                input={Object.fromEntries(
-                                  Object.entries(uploadedParsedContent).map(([k, v]) => [
-                                    k,
-                                    fieldText(v),
-                                  ])
-                                )}
-                                scroll
-                                disabled
-                              />
-                            </div>
-                          </Modal>
-                        )}
                       {uploadNotice && (
                         <p
                           role="status"
@@ -1130,6 +1093,22 @@ export default function ReviewRequestPage() {
             </aside>
           </div>
         </>
+      )}
+      {previewing === 'parsed' && uploaded?.parsedPreview && (
+        <Modal
+          title={t('request.upload.parsed')}
+          size="xl"
+          onClose={() => setPreviewing(null)}
+          footer={(
+            <button type="button" className="btn btn-secondary" onClick={() => setPreviewing(uploadedFile)}>
+              {t('request.upload.previewOriginal')}
+            </button>
+          )}
+        >
+          <div className="mt-4">
+            <TemplateLayout {...uploaded.parsedPreview} scroll={false} disabled />
+          </div>
+        </Modal>
       )}
       {toDelete && (
         <Modal

@@ -1,4 +1,4 @@
-import { docxBlocks, renderDocx, type DocxBlock } from '@/lib/docxBlocks'
+import { docxBlocks, renderDocx, type DocxBlock } from '../../../lib/docxBlocks.ts'
 import type { SchemaField } from '@/features/drafting/types'
 import {
   BOXES,
@@ -6,7 +6,7 @@ import {
   CODE,
   DOTS,
   NEXT_CODE,
-} from '@/features/knowledgeAdmin-templates/utils/docxFields'
+} from '../../knowledgeAdmin-templates/utils/docxFields.ts'
 
 const MAX_DRAFT_JSON_CHARS = 55_000
 const PLACEHOLDER_ONLY = /^[.…\s_-]+$/
@@ -73,7 +73,22 @@ function extractFromLine(
         continue
       }
       const cleaned = segment.replace(/^[:：\s]+/, '').trim()
-      if (!isBlankValue(cleaned) && !new RegExp(BOXES.source).test(cleaned)) {
+      if (/^kỳ tính thuế(?:\s|$)/i.test(rawName)) {
+        const [year, period] = cleaned.split(/\btừ\s+/i, 2)
+        add(label, year.replace(/^năm(?:\s+|$)/i, '').trim())
+        if (period) {
+          const [from, to] = period.split(/\s+đến\s+/i, 2)
+          if (from && SHORT_DATE.test(from.trim())) add('Từ ngày', from.trim())
+          if (to && SHORT_DATE.test(to.trim())) add('Đến ngày', to.trim())
+        }
+        matched = true
+      } else if (/^hợp đồng\b/i.test(rawName) && /^số\s+/i.test(cleaned)) {
+        const contract = cleaned.replace(/^số\s+/i, '')
+        const date = CONTRACT_DATE.exec(contract)
+        add(label, date ? contract.slice(0, date.index).trim() : contract)
+        if (date?.[1]) add(`[${code}] Ngày hợp đồng`, date[1])
+        matched = true
+      } else if (!isBlankValue(cleaned) && !new RegExp(BOXES.source).test(cleaned)) {
         add(label, cleaned)
         matched = true
       }
@@ -301,26 +316,13 @@ function trimToLimit(
   return Object.keys(trimmed).length > 0 ? trimmed : null
 }
 
-/** Parses a .docx file in the browser and extracts its filled draft fields. */
-export async function extractDocxDraft(
-  file: File
-): Promise<{
-  parsedContent: Record<string, unknown> | null
-  extractedText: string
-}> {
-  const rendered = await renderDocx(file)
-  const blocks = docxBlocks(rendered)
-  const parsedContent = extractDraftFromBlocks(blocks)
-  const text = blocks
-    .map((b) => (typeof b === 'string' ? b : JSON.stringify(b)))
-    .join('\n')
-  return {
-    parsedContent,
-    extractedText: text,
-  }
+export async function readDocxDraftBlocks(file: File): Promise<DocxBlock[]> {
+  return docxBlocks(await renderDocx(file))
 }
 
 const ITEM_CODE_RE = /\[([A-Za-z0-9]+)\]/
+const SHORT_DATE = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/
+const CONTRACT_DATE = /ngày\s*(?:(\d{1,2}[/-]\d{1,2}[/-]\d{4})|[.…/\s]*)$/i
 
 function normalizeLabel(text: string): string {
   return text
@@ -343,7 +345,7 @@ function formatForField(field: SchemaField, raw: unknown): string {
     return /^\d+$/.test(digits) ? digits : text
   }
   if (field.type === 'date') {
-    const dmy = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(text)
+    const dmy = SHORT_DATE.exec(text)
     if (dmy) {
       return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`
     }
@@ -352,7 +354,7 @@ function formatForField(field: SchemaField, raw: unknown): string {
       return `${vnDate[3]}-${vnDate[2].padStart(2, '0')}-${vnDate[1].padStart(2, '0')}`
     }
   }
-  return text
+  return field.label.includes('%') ? text.replace(/\s*%\s*$/, '') : text
 }
 
 /**
@@ -374,11 +376,14 @@ export function mapDraftToTemplateFields(
   for (const field of fields) {
     const fieldCode = ITEM_CODE_RE.exec(field.label)?.[1]?.toLowerCase() ?? null
     const fieldNorm = normalizeLabel(field.label)
+    const contractField = /hợp đồng/i.test(fieldNorm)
 
     // Coded fields (e.g. "[01] Kỳ tính thuế") must only match the exact same code to prevent
     // bleeding into uncoded table columns that mention similar phrases.
     const match = fieldCode
-      ? entries.find((e) => e.code === fieldCode)
+      ? entries.find((e) => e.code === fieldCode && (
+        !contractField || e.norm.startsWith('ngày hợp đồng') === (field.type === 'date')
+      ))
       : entries.find((e) => !e.code && e.norm && e.norm === fieldNorm) ??
         entries.find(
           (e) =>

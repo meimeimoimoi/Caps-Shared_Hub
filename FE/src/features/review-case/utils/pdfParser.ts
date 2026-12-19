@@ -1,5 +1,4 @@
 import type { DocxBlock } from '@/lib/docxBlocks'
-import { extractDraftFromBlocks } from './extractDraft'
 
 interface PositionedText {
   x: number
@@ -109,26 +108,4 @@ export async function parsePdfToDocxBlocks(file: File): Promise<DocxBlock[]> {
   }
 
   return blocks
-}
-
-/**
- * Reads a PDF file, detects scanned PDFs, and extracts structured draft fields when possible.
- */
-export async function extractPdfDraft(file: File): Promise<{
-  draftContent: Record<string, unknown> | null
-  isScanned: boolean
-  extractedText: string
-}> {
-  const blocks = await parsePdfToDocxBlocks(file)
-  if (blocks.length === 0) {
-    return { draftContent: null, isScanned: true, extractedText: '' }
-  }
-  const text = blocks
-    .map((b) => (typeof b === 'string' ? b : (b as string[][][]).flat(3).join(' ')))
-    .join('\n')
-  return {
-    draftContent: extractDraftFromBlocks(blocks),
-    isScanned: false,
-    extractedText: text,
-  }
 }
