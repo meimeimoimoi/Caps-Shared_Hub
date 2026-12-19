@@ -189,8 +189,13 @@ export function useAuth() {
   }
 
   const logout = async () => {
-    // Revoke the refresh cookie; network failures still allow local sign-out.
-    await authApi.logout().catch(() => undefined)
+    // Keep the session visible when server-side sign-out could not be completed.
+    try {
+      await authApi.logout()
+    } catch {
+      setError('errors.unavailable')
+      return
+    }
     // Leave the protected route before clearing the session so its guard cannot capture a return path.
     await navigate('/login', { replace: true, state: null, flushSync: true })
     clearSession()

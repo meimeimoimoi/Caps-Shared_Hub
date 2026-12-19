@@ -207,6 +207,7 @@ public sealed class Phase4SuggestedActionsAndAttachmentsTests
             queryClient.QueryAsync(new RagQueryRequest("Question"))
         );
         Assert.Equal(expectedStatus, queryEx.StatusCode);
+        Assert.DoesNotContain("Attachment error", queryEx.Message);
 
         var streamHandler = new StubHandler(expectedStatus, """{"detail":"Attachment error"}""");
         var streamClient = new ChatAiClient(
@@ -220,6 +221,7 @@ public sealed class Phase4SuggestedActionsAndAttachmentsTests
             { }
         });
         Assert.Equal(expectedStatus, streamEx.StatusCode);
+        Assert.DoesNotContain("Attachment error", streamEx.Message);
     }
 
     [Theory]
@@ -342,6 +344,7 @@ public sealed class Phase4SuggestedActionsAndAttachmentsTests
         var errText = await new StreamReader(errBody, Encoding.UTF8).ReadToEndAsync();
         Assert.Contains("event: error", errText);
         Assert.Contains("\"status\":422", errText);
+        Assert.DoesNotContain("Unsupported attachment", errText);
     }
 
     [Fact]

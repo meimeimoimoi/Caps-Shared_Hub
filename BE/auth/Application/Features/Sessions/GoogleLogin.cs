@@ -23,7 +23,8 @@ public sealed class GoogleLoginHandler(
     IAccountEventOutbox accountEvents,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
-    IAccountEmailQueue emailQueue
+    IAccountEmailQueue emailQueue,
+    ISessionRevocationStore revocations
 ) : ICommandHandler<GoogleLoginCommand, SessionResult>
 {
     public async Task<SessionResult> HandleAsync(GoogleLoginCommand command, CancellationToken ct)
@@ -50,12 +51,19 @@ public sealed class GoogleLoginHandler(
         }
         var wasPending = user.IsPendingVerification;
         user.LinkGoogle(identity.Subject, clock.GetUtcNow());
-        // Linking a verified Google account activates a pending account
-        if (wasPending && !user.IsPendingVerification)
+        var activated = wasPending && !user.IsPendingVerification;
+        if (activated)
+        {
+            // Sessions created before email ownership was proved cannot inherit active access.
+            await sessions.RevokeAllAsync(user, ct);
             accountEvents.StatusChanged(user);
+        }
         var session = await sessions.IssueAsync(user, ct);
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        // Publish only committed revocations; the new session uses the incremented token version.
+        if (activated)
+            await revocations.RevokeAllAsync(user.Id, user.TokenVersion, ct);
         return session;
     }
 

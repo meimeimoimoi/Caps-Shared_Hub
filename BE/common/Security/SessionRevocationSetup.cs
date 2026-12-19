@@ -11,7 +11,7 @@ public static class SessionRevocationSetup
 {
     /// <summary>
     /// Registers the Redis revocation store when ConnectionStrings:Redis is set; without it the service
-    /// skips the check (and trusts tokens until they expire).
+    /// skips the check; endpoints marked RequireSessionCheck refuse access instead of trusting the token.
     /// </summary>
     public static IServiceCollection AddCapsSessionRevocation(
         this IServiceCollection services,

@@ -11,6 +11,7 @@ public sealed class SessionIssuer(
     IUserProfileReader profiles,
     IAccessTokenIssuer accessTokens,
     IRefreshTokenRepository refreshTokens,
+    ISessionRevocationOutbox revocationOutbox,
     AuthOptions options,
     TimeProvider clock
 ) : ISessionIssuer
@@ -36,6 +37,11 @@ public sealed class SessionIssuer(
     public async Task RevokeAllAsync(User user, CancellationToken ct)
     {
         user.RevokeAllSessions();
+        revocationOutbox.RevokeAll(
+            user.Id,
+            user.TokenVersion,
+            clock.GetUtcNow().AddMinutes(options.AccessMinutes + 2)
+        );
         await refreshTokens.RevokeAllActiveAsync(user.Id, clock.GetUtcNow(), ct);
     }
 }

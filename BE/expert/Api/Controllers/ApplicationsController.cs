@@ -1,5 +1,6 @@
 using Caps.Common.Api;
 using Caps.Common.Application;
+using Caps.Common.Security;
 using Caps.Expert.Api.DTOs.Requests;
 using Caps.Expert.Application.Common;
 using Caps.Expert.Application.DTOs.Responses;
@@ -27,6 +28,7 @@ public sealed class ApplicationsController(ICurrentUser currentUser) : Controlle
 
     /// <summary>Returns the signed-in user's latest expert application.</summary>
     /// <response code="200">The application with its files, history and missing requirements; data = null when none exists.</response>
+    [RequireSessionCheck]
     [HttpGet]
     public async Task<IActionResult> Get(
         [FromServices] IQueryHandler<GetMyApplicationQuery, ExpertApplicationResponse?> handler,
@@ -119,6 +121,7 @@ public sealed class ApplicationsController(ICurrentUser currentUser) : Controlle
     /// <summary>Downloads one of the applicant's own files.</summary>
     /// <response code="200">The file bytes.</response>
     /// <response code="404">EVIDENCE_NOT_FOUND (also for other users' files).</response>
+    [RequireSessionCheck]
     [HttpGet("evidence/{id:guid}/file")]
     public async Task<IActionResult> OpenEvidence(
         Guid id,

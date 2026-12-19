@@ -46,7 +46,7 @@ def _prepare_chat_attachments(
             detail="AI chat service timed out.",
         ) from e
     except Exception as e:
-        logger.exception("Unhandled error in _prepare_chat_attachments")
+        logger.error("Unhandled error in _prepare_chat_attachments")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="AI chat service is temporarily unavailable.",
@@ -110,7 +110,7 @@ def chat_query_stream(
         except HTTPException as exc:
             event_queue.put(("error", {"status": exc.status_code, "detail": str(exc.detail)}))
         except Exception:
-            logger.exception("Unhandled error in chat_query_stream")
+            logger.error("Unhandled error in chat_query_stream")
             event_queue.put(
                 (
                     "error",
@@ -297,7 +297,7 @@ def _chat_query(
         logger.warning("Timed out processing chat_query")
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="AI chat service timed out.") from e
     except Exception as e:
-        logger.exception("Unhandled error in chat_query")
+        logger.error("Unhandled error in chat_query")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="AI chat service is temporarily unavailable.",

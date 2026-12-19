@@ -22,6 +22,7 @@ public sealed class ApplicationReviewsController(ICurrentUser currentUser) : Con
     /// <param name="status">Defaults to SUBMITTED (waiting for Gate 1).</param>
     /// <response code="200">The queue (may be empty).</response>
     /// <response code="403">Missing the ExpertReview permission.</response>
+    [RequireSessionCheck]
     [HttpGet]
     public async Task<IActionResult> List(
         [FromQuery] string? status,
@@ -42,6 +43,7 @@ public sealed class ApplicationReviewsController(ICurrentUser currentUser) : Con
     /// <response code="200">The application.</response>
     /// <response code="403">Missing the ExpertReview permission.</response>
     /// <response code="404">APPLICATION_NOT_FOUND.</response>
+    [RequireSessionCheck]
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(
         Guid id,
@@ -58,6 +60,7 @@ public sealed class ApplicationReviewsController(ICurrentUser currentUser) : Con
     /// <response code="200">The file bytes.</response>
     /// <response code="403">Missing the ExpertReview permission.</response>
     /// <response code="404">EVIDENCE_NOT_FOUND (also when the file belongs to another application).</response>
+    [RequireSessionCheck]
     [HttpGet("{id:guid}/evidence/{evidenceId:guid}/file")]
     public async Task<IActionResult> OpenEvidence(
         Guid id,

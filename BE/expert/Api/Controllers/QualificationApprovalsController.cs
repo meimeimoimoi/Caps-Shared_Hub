@@ -25,6 +25,7 @@ public sealed class QualificationApprovalsController(ICurrentUser currentUser) :
     /// <param name="status">Defaults to COMPETENCY_REVIEW; pass PENDING_FINAL_APPROVAL for the approval queue.</param>
     /// <response code="200">The queue (may be empty).</response>
     /// <response code="403">Missing the ExpertApprove permission.</response>
+    [RequireSessionCheck]
     [HttpGet]
     public async Task<IActionResult> List(
         [FromQuery] string? status,
@@ -49,6 +50,7 @@ public sealed class QualificationApprovalsController(ICurrentUser currentUser) :
     /// <response code="200">The page with the total number of matching qualifications.</response>
     /// <response code="400">INVALID_PAGING.</response>
     /// <response code="403">Missing the ExpertApprove permission.</response>
+    [RequireSessionCheck]
     [HttpGet("queue")]
     public async Task<IActionResult> Queue(
         [FromServices] IQueryHandler<SearchReviewQueueQuery, ReviewQueuePageResponse> handler,
@@ -79,6 +81,7 @@ public sealed class QualificationApprovalsController(ICurrentUser currentUser) :
     /// <summary>Counts qualifications per status, for the approval tabs.</summary>
     /// <response code="200">Counts keyed by status.</response>
     /// <response code="403">Missing the ExpertApprove permission.</response>
+    [RequireSessionCheck]
     [HttpGet("queue/counts")]
     public async Task<IActionResult> QueueCounts(
         [FromServices] IQueryHandler<CountReviewQueueQuery, ReviewQueueCountsResponse> handler,
@@ -93,6 +96,7 @@ public sealed class QualificationApprovalsController(ICurrentUser currentUser) :
     /// <response code="200">The qualification.</response>
     /// <response code="403">Missing the ExpertApprove permission.</response>
     /// <response code="404">QUALIFICATION_NOT_FOUND.</response>
+    [RequireSessionCheck]
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(
         Guid id,
@@ -109,6 +113,7 @@ public sealed class QualificationApprovalsController(ICurrentUser currentUser) :
     /// <response code="200">The file bytes.</response>
     /// <response code="403">Missing the ExpertApprove permission.</response>
     /// <response code="404">QUALIFICATION_NOT_FOUND or EVIDENCE_NOT_FOUND.</response>
+    [RequireSessionCheck]
     [HttpGet("{id:guid}/evidence/{evidenceId:guid}/file")]
     public async Task<IActionResult> OpenEvidence(
         Guid id,
