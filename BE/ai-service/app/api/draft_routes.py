@@ -140,7 +140,7 @@ def _draft_document(req: GenerateDraftRequest) -> GenerateDraftResponse:
         logger.warning("Timed out processing draft_document for document %s", req.document_id)
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="AI drafting service timed out.") from e
     except Exception as e:
-        logger.exception("Unhandled error in draft_document for document %s", req.document_id)
+        logger.error("Unhandled error in draft_document for document %s", req.document_id)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="AI drafting service is temporarily unavailable.",

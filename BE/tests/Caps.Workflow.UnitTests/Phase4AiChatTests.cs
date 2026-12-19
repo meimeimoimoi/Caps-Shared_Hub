@@ -362,7 +362,7 @@ public sealed class Phase4AiChatTests
 
         var sseBody =
             "event: error\n"
-            + "data: {\"status\":422,\"message\":\"Unsupported attachment format.\"}\n\n"
+            + "data: {\"status\":422,\"message\":\"Synthetic private detail from upstream\"}\n\n"
             + "event: result\n"
             + $"data: {jsonResponse.Replace("\r", "").Replace("\n", "")}\n\n";
         var sseHandler = new CapturingHttpMessageHandler(
@@ -385,7 +385,7 @@ public sealed class Phase4AiChatTests
         Assert.Equal(2, events.Count);
         Assert.Equal("error", events[0].EventType);
         Assert.Equal(422, events[0].ErrorStatus);
-        Assert.Equal("Unsupported attachment format.", events[0].ErrorMessage);
+        Assert.Equal("Tệp đính kèm không hợp lệ.", events[0].ErrorMessage);
         Assert.Equal("TRANSFER_TO_DRAFT", Assert.Single(events[1].Result!.SuggestedActions!).Type);
     }
 
@@ -397,7 +397,7 @@ public sealed class Phase4AiChatTests
         HttpStatusCode statusCode
     )
     {
-        var errorPayload = """{"detail":"Tệp đính kèm không hợp lệ."}""";
+        var errorPayload = """{"detail":"Synthetic private detail from upstream"}""";
         var handler = new CapturingHttpMessageHandler(statusCode, errorPayload);
         using var httpClient = new HttpClient(handler)
         {

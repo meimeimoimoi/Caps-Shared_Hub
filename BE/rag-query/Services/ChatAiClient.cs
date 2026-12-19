@@ -1,3 +1,4 @@
+using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
@@ -46,33 +47,33 @@ public class ChatAiClient : IChatAiClient
                 cancellationToken
             );
         }
-        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            _logger.LogError(ex, "Request to Python AI service timed out.");
+            _logger.LogError("Request to Python AI service timed out.");
             throw new HttpRequestException(
                 "AI service request timed out.",
-                ex,
-                System.Net.HttpStatusCode.GatewayTimeout
+                null,
+                HttpStatusCode.GatewayTimeout
             );
         }
-        catch (HttpRequestException ex)
+        catch (HttpRequestException)
         {
-            _logger.LogError(ex, "Failed to connect to Python AI service.");
+            _logger.LogError("Failed to connect to Python AI service.");
             throw;
         }
 
-        if (!response.IsSuccessStatusCode)
+        using var upstreamResponse = response;
+        if (!upstreamResponse.IsSuccessStatusCode)
         {
-            var rawError = await response.Content.ReadAsStringAsync(cancellationToken);
-            _logger.LogError(
-                "AI Service returned HTTP {StatusCode}: {ErrorBody}",
-                response.StatusCode,
-                rawError
+            _logger.LogError("AI Service returned HTTP {StatusCode}", upstreamResponse.StatusCode);
+            throw new HttpRequestException(
+                "AI service request failed.",
+                null,
+                upstreamResponse.StatusCode
             );
-            throw CreateUpstreamException(response.StatusCode, rawError);
         }
 
-        var pythonResponse = await response.Content.ReadFromJsonAsync<PythonQueryResponse>(
+        var pythonResponse = await upstreamResponse.Content.ReadFromJsonAsync<PythonQueryResponse>(
             cancellationToken
         );
         return MapPythonResponse(pythonResponse);
@@ -106,18 +107,18 @@ public class ChatAiClient : IChatAiClient
                 cancellationToken
             );
         }
-        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            _logger.LogError(ex, "Streaming request to Python AI service timed out.");
+            _logger.LogError("Streaming request to Python AI service timed out.");
             throw new HttpRequestException(
                 "AI service request timed out.",
-                ex,
-                System.Net.HttpStatusCode.GatewayTimeout
+                null,
+                HttpStatusCode.GatewayTimeout
             );
         }
-        catch (HttpRequestException ex)
+        catch (HttpRequestException)
         {
-            _logger.LogError(ex, "Failed to connect to Python AI service for streaming.");
+            _logger.LogError("Failed to connect to Python AI service for streaming.");
             throw;
         }
 
@@ -125,13 +126,15 @@ public class ChatAiClient : IChatAiClient
         {
             if (!response.IsSuccessStatusCode)
             {
-                var rawError = await response.Content.ReadAsStringAsync(cancellationToken);
                 _logger.LogError(
-                    "AI Service stream returned HTTP {StatusCode}: {ErrorBody}",
-                    response.StatusCode,
-                    rawError
+                    "AI Service stream returned HTTP {StatusCode}",
+                    response.StatusCode
                 );
-                throw CreateUpstreamException(response.StatusCode, rawError);
+                throw new HttpRequestException(
+                    "AI service request failed.",
+                    null,
+                    response.StatusCode
+                );
             }
 
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
@@ -244,68 +247,6 @@ public class ChatAiClient : IChatAiClient
     private static string? NormalizeOptionalText(string? value)
     {
         return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-    }
-
-    private static HttpRequestException CreateUpstreamException(
-        System.Net.HttpStatusCode statusCode,
-        string rawError
-    )
-    {
-        if (
-            statusCode
-            is System.Net.HttpStatusCode.BadRequest
-                or System.Net.HttpStatusCode.RequestEntityTooLarge
-                or System.Net.HttpStatusCode.UnprocessableEntity
-        )
-        {
-            var detail = ExtractErrorDetail(rawError, statusCode);
-            return new HttpRequestException(detail, null, statusCode);
-        }
-
-        return new HttpRequestException(
-            $"AI service error (HTTP {statusCode}): {rawError}",
-            null,
-            statusCode
-        );
-    }
-
-    private static string ExtractErrorDetail(string rawError, System.Net.HttpStatusCode statusCode)
-    {
-        if (!string.IsNullOrWhiteSpace(rawError))
-        {
-            try
-            {
-                using var doc = JsonDocument.Parse(rawError);
-                if (doc.RootElement.ValueKind == JsonValueKind.Object)
-                {
-                    if (
-                        doc.RootElement.TryGetProperty("detail", out var detailEl)
-                        && detailEl.ValueKind == JsonValueKind.String
-                        && !string.IsNullOrWhiteSpace(detailEl.GetString())
-                    )
-                    {
-                        return detailEl.GetString()!;
-                    }
-
-                    if (
-                        doc.RootElement.TryGetProperty("message", out var msgEl)
-                        && msgEl.ValueKind == JsonValueKind.String
-                        && !string.IsNullOrWhiteSpace(msgEl.GetString())
-                    )
-                    {
-                        return msgEl.GetString()!;
-                    }
-                }
-            }
-            catch (JsonException)
-            {
-                // Fall back to the raw body when upstream did not return JSON.
-            }
-
-            return rawError.Trim();
-        }
-
-        return $"AI service error (HTTP {(int)statusCode}).";
     }
 
     private static RagQueryResponse MapPythonResponse(PythonQueryResponse? pythonResponse)

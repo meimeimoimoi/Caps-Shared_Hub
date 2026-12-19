@@ -51,26 +51,24 @@ public class InternalRagController : ControllerBase
         }
         catch (HttpRequestException ex) when (IsClientValidationStatus(ex.StatusCode))
         {
-            var detail = ExtractUpstreamDetail(ex.Message);
+            const string detail = "Invalid chat request.";
             _logger.LogWarning(
-                ex,
-                "Upstream AI service rejected request with HTTP {StatusCode}: {Detail}",
-                (int)ex.StatusCode!.Value,
-                detail
+                "Upstream AI service rejected request with HTTP {StatusCode}",
+                (int)ex.StatusCode!.Value
             );
             return StatusCode((int)ex.StatusCode.Value, new { detail, message = detail });
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.GatewayTimeout)
         {
-            _logger.LogError(ex, "Upstream AI service timed out.");
+            _logger.LogError("Upstream AI service timed out.");
             return StatusCode(
                 StatusCodes.Status504GatewayTimeout,
                 new { message = "AI service request timed out." }
             );
         }
-        catch (HttpRequestException ex)
+        catch (HttpRequestException)
         {
-            _logger.LogError(ex, "Error communicating with upstream AI service.");
+            _logger.LogError("Error communicating with upstream AI service.");
             return StatusCode(
                 StatusCodes.Status503ServiceUnavailable,
                 new { message = "Upstream AI service is temporarily unavailable." }
@@ -143,7 +141,7 @@ public class InternalRagController : ControllerBase
                         new
                         {
                             status = ev.ErrorStatus ?? StatusCodes.Status503ServiceUnavailable,
-                            message = ev.ErrorMessage ?? "Upstream AI service error.",
+                            message = "Upstream AI service error.",
                         },
                         cancellationToken
                     );
@@ -158,24 +156,20 @@ public class InternalRagController : ControllerBase
             when (!headersStarted && !Response.HasStarted && IsClientValidationStatus(ex.StatusCode)
             )
         {
-            var detail = ExtractUpstreamDetail(ex.Message);
+            const string detail = "Invalid chat request.";
             _logger.LogWarning(
-                ex,
-                "Upstream AI stream rejected request with HTTP {StatusCode}: {Detail}",
-                (int)ex.StatusCode!.Value,
-                detail
+                "Upstream AI stream rejected request with HTTP {StatusCode}",
+                (int)ex.StatusCode!.Value
             );
             Response.StatusCode = (int)ex.StatusCode.Value;
             await Response.WriteAsJsonAsync(new { detail, message = detail }, cancellationToken);
         }
         catch (HttpRequestException ex) when (IsClientValidationStatus(ex.StatusCode))
         {
-            var detail = ExtractUpstreamDetail(ex.Message);
+            const string detail = "Invalid chat request.";
             _logger.LogWarning(
-                ex,
-                "Upstream AI stream failed with HTTP {StatusCode}: {Detail}",
-                (int)ex.StatusCode!.Value,
-                detail
+                "Upstream AI stream failed with HTTP {StatusCode}",
+                (int)ex.StatusCode!.Value
             );
             await WriteEventAsync(
                 "error",
@@ -185,7 +179,7 @@ public class InternalRagController : ControllerBase
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.GatewayTimeout)
         {
-            _logger.LogError(ex, "Upstream AI stream timed out.");
+            _logger.LogError("Upstream AI stream timed out.");
             await WriteEventAsync(
                 "error",
                 new
@@ -196,9 +190,9 @@ public class InternalRagController : ControllerBase
                 CancellationToken.None
             );
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            _logger.LogError(ex, "Error streaming from upstream AI service.");
+            _logger.LogError("Error streaming from upstream AI service.");
             await WriteEventAsync(
                 "error",
                 new
@@ -217,56 +211,6 @@ public class InternalRagController : ControllerBase
             is HttpStatusCode.BadRequest
                 or HttpStatusCode.RequestEntityTooLarge
                 or HttpStatusCode.UnprocessableEntity;
-    }
-
-    private static string ExtractUpstreamDetail(string message)
-    {
-        if (string.IsNullOrWhiteSpace(message))
-        {
-            return "Invalid chat request.";
-        }
-
-        var candidate = message.Trim();
-        const string prefix = "AI service error (";
-        if (candidate.StartsWith(prefix, StringComparison.Ordinal))
-        {
-            var colonIndex = candidate.IndexOf("):", StringComparison.Ordinal);
-            if (colonIndex >= 0 && colonIndex + 2 < candidate.Length)
-            {
-                candidate = candidate[(colonIndex + 2)..].Trim();
-            }
-        }
-
-        if (candidate.StartsWith('{'))
-        {
-            try
-            {
-                using var doc = JsonDocument.Parse(candidate);
-                if (
-                    doc.RootElement.TryGetProperty("detail", out var detailEl)
-                    && detailEl.ValueKind == JsonValueKind.String
-                    && !string.IsNullOrWhiteSpace(detailEl.GetString())
-                )
-                {
-                    return detailEl.GetString()!;
-                }
-
-                if (
-                    doc.RootElement.TryGetProperty("message", out var msgEl)
-                    && msgEl.ValueKind == JsonValueKind.String
-                    && !string.IsNullOrWhiteSpace(msgEl.GetString())
-                )
-                {
-                    return msgEl.GetString()!;
-                }
-            }
-            catch (JsonException)
-            {
-                // Keep plain-text candidate when not valid JSON.
-            }
-        }
-
-        return candidate;
     }
 
     private async Task WriteSseEventAsync(

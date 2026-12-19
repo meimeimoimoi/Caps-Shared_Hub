@@ -35,13 +35,9 @@ public sealed class AiDraftingClient(HttpClient httpClient, ILogger<AiDraftingCl
             using var snapshotDoc = JsonDocument.Parse(request.SnapshotDataJson);
             snapshotElement = snapshotDoc.RootElement.Clone();
         }
-        catch (JsonException ex)
+        catch (JsonException)
         {
-            logger.LogError(
-                ex,
-                "Invalid snapshot JSON for document {DocumentId}",
-                request.DocumentId
-            );
+            logger.LogError("Invalid snapshot JSON for document {DocumentId}", request.DocumentId);
             throw WorkflowErrors.DraftGenerationFailed();
         }
 
@@ -53,10 +49,9 @@ public sealed class AiDraftingClient(HttpClient httpClient, ILogger<AiDraftingCl
                 using var templateDoc = JsonDocument.Parse(request.TemplateSchemaJson);
                 templateElement = templateDoc.RootElement.Clone();
             }
-            catch (JsonException ex)
+            catch (JsonException)
             {
                 logger.LogWarning(
-                    ex,
                     "Invalid template schema JSON for document {DocumentId}; falling back to empty schema",
                     request.DocumentId
                 );
@@ -97,21 +92,19 @@ public sealed class AiDraftingClient(HttpClient httpClient, ILogger<AiDraftingCl
             when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
         {
             logger.LogError(
-                ex,
                 "Failed to contact AI drafting service for document {DocumentId}",
                 request.DocumentId
             );
             throw WorkflowErrors.DraftGenerationFailed();
         }
 
-        if (!response.IsSuccessStatusCode)
+        using var upstreamResponse = response;
+        if (!upstreamResponse.IsSuccessStatusCode)
         {
-            var errorBody = await response.Content.ReadAsStringAsync(ct);
             logger.LogError(
-                "AI drafting service returned HTTP {StatusCode} for document {DocumentId}: {ErrorBody}",
-                (int)response.StatusCode,
-                request.DocumentId,
-                errorBody
+                "AI drafting service returned HTTP {StatusCode} for document {DocumentId}",
+                (int)upstreamResponse.StatusCode,
+                request.DocumentId
             );
             throw WorkflowErrors.DraftGenerationFailed();
         }
@@ -119,12 +112,14 @@ public sealed class AiDraftingClient(HttpClient httpClient, ILogger<AiDraftingCl
         AiDraftRawResponse? result;
         try
         {
-            result = await response.Content.ReadFromJsonAsync<AiDraftRawResponse>(JsonOptions, ct);
+            result = await upstreamResponse.Content.ReadFromJsonAsync<AiDraftRawResponse>(
+                JsonOptions,
+                ct
+            );
         }
-        catch (JsonException ex)
+        catch (JsonException)
         {
             logger.LogError(
-                ex,
                 "AI drafting service returned invalid JSON for document {DocumentId}",
                 request.DocumentId
             );

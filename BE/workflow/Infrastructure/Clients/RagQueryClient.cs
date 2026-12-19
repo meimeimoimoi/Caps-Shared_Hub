@@ -16,6 +16,8 @@ namespace Caps.Workflow.Infrastructure.Clients;
 public sealed class RagQueryClient(HttpClient httpClient, ILogger<RagQueryClient> logger)
     : IRagQueryClient
 {
+    private const string InvalidAttachmentMessage = "Tệp đính kèm không hợp lệ.";
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -42,34 +44,34 @@ public sealed class RagQueryClient(HttpClient httpClient, ILogger<RagQueryClient
             when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
         {
             logger.LogError(
-                ex,
                 "Failed to contact RAG query service for conversation {ConversationId}",
                 request.ConversationId
             );
             throw WorkflowErrors.RagQueryFailed();
         }
 
-        if (!response.IsSuccessStatusCode)
+        using var upstreamResponse = response;
+        if (!upstreamResponse.IsSuccessStatusCode)
         {
-            var errorBody = await response.Content.ReadAsStringAsync(ct);
             logger.LogError(
-                "RAG query service returned HTTP {StatusCode} for conversation {ConversationId}: {ErrorBody}",
-                (int)response.StatusCode,
-                request.ConversationId,
-                errorBody
+                "RAG query service returned HTTP {StatusCode} for conversation {ConversationId}",
+                (int)upstreamResponse.StatusCode,
+                request.ConversationId
             );
-            throw CreateUpstreamException(response.StatusCode, errorBody);
+            throw CreateUpstreamException(upstreamResponse.StatusCode);
         }
 
         RagQueryRawResponse? result;
         try
         {
-            result = await response.Content.ReadFromJsonAsync<RagQueryRawResponse>(JsonOptions, ct);
+            result = await upstreamResponse.Content.ReadFromJsonAsync<RagQueryRawResponse>(
+                JsonOptions,
+                ct
+            );
         }
-        catch (JsonException ex)
+        catch (JsonException)
         {
             logger.LogError(
-                ex,
                 "RAG query service returned invalid JSON for conversation {ConversationId}",
                 request.ConversationId
             );
@@ -107,7 +109,6 @@ public sealed class RagQueryClient(HttpClient httpClient, ILogger<RagQueryClient
             when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
         {
             logger.LogError(
-                ex,
                 "Failed to contact RAG query stream for conversation {ConversationId}",
                 request.ConversationId
             );
@@ -118,14 +119,12 @@ public sealed class RagQueryClient(HttpClient httpClient, ILogger<RagQueryClient
         {
             if (!response.IsSuccessStatusCode)
             {
-                var errorBody = await response.Content.ReadAsStringAsync(ct);
                 logger.LogError(
-                    "RAG query stream returned HTTP {StatusCode} for conversation {ConversationId}: {ErrorBody}",
+                    "RAG query stream returned HTTP {StatusCode} for conversation {ConversationId}",
                     (int)response.StatusCode,
-                    request.ConversationId,
-                    errorBody
+                    request.ConversationId
                 );
-                throw CreateUpstreamException(response.StatusCode, errorBody);
+                throw CreateUpstreamException(response.StatusCode);
             }
 
             await using var stream = await response.Content.ReadAsStreamAsync(ct);
@@ -261,73 +260,19 @@ public sealed class RagQueryClient(HttpClient httpClient, ILogger<RagQueryClient
         };
     }
 
-    private static AppException CreateUpstreamException(HttpStatusCode statusCode, string errorBody)
+    private static AppException CreateUpstreamException(HttpStatusCode statusCode)
     {
-        if (
-            statusCode
+        return IsClientValidationStatus(statusCode)
+            ? WorkflowErrors.InvalidChatAttachment(InvalidAttachmentMessage)
+            : WorkflowErrors.RagQueryFailed();
+    }
+
+    private static bool IsClientValidationStatus(HttpStatusCode? statusCode)
+    {
+        return statusCode
             is HttpStatusCode.BadRequest
                 or HttpStatusCode.RequestEntityTooLarge
-                or HttpStatusCode.UnprocessableEntity
-        )
-        {
-            var detail = ExtractErrorDetail(errorBody);
-            return WorkflowErrors.InvalidChatAttachment(detail);
-        }
-
-        return WorkflowErrors.RagQueryFailed();
-    }
-
-    private static string ExtractErrorDetail(string errorBody)
-    {
-        if (!string.IsNullOrWhiteSpace(errorBody))
-        {
-            try
-            {
-                using var doc = JsonDocument.Parse(errorBody);
-                if (doc.RootElement.ValueKind == JsonValueKind.Object)
-                {
-                    if (
-                        TryGetNonEmptyString(doc.RootElement, "detail", out var detail)
-                        || TryGetNonEmptyString(doc.RootElement, "message", out detail)
-                        || TryGetNonEmptyString(doc.RootElement, "title", out detail)
-                    )
-                    {
-                        return detail;
-                    }
-                }
-            }
-            catch (JsonException)
-            {
-                // Fall back to plain text body when upstream did not return JSON.
-            }
-
-            return errorBody.Trim();
-        }
-
-        return "Invalid chat attachment.";
-    }
-
-    private static bool TryGetNonEmptyString(
-        JsonElement element,
-        string propertyName,
-        out string value
-    )
-    {
-        if (
-            element.TryGetProperty(propertyName, out var prop)
-            && prop.ValueKind == JsonValueKind.String
-        )
-        {
-            var raw = prop.GetString();
-            if (!string.IsNullOrWhiteSpace(raw))
-            {
-                value = raw.Trim();
-                return true;
-            }
-        }
-
-        value = string.Empty;
-        return false;
+                or HttpStatusCode.UnprocessableEntity;
     }
 
     private RagQueryResponse MapRawResponse(RagQueryRawResponse? result, Guid conversationId)
@@ -410,27 +355,21 @@ public sealed class RagQueryClient(HttpClient httpClient, ILogger<RagQueryClient
             if (normalized == "error")
             {
                 using var doc = JsonDocument.Parse(rawData);
-                if (
-                    !TryGetNonEmptyString(doc.RootElement, "message", out var message)
-                    && !TryGetNonEmptyString(doc.RootElement, "detail", out message)
-                )
-                {
-                    message = "RAG query stream failed.";
-                }
-
                 int? status =
                     doc.RootElement.TryGetProperty("status", out var statusEl)
                     && statusEl.TryGetInt32(out var statusCode)
                         ? statusCode
                         : null;
 
+                var message = IsClientValidationStatus((HttpStatusCode?)status)
+                    ? InvalidAttachmentMessage
+                    : "RAG query stream failed.";
                 return new RagStreamEvent("error", ErrorMessage: message, ErrorStatus: status);
             }
         }
-        catch (JsonException ex)
+        catch (JsonException)
         {
             logger.LogError(
-                ex,
                 "RAG query stream returned invalid JSON for conversation {ConversationId}",
                 conversationId
             );
