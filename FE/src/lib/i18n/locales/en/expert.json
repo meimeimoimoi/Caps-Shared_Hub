@@ -355,6 +355,7 @@
   "readyToStart": "Ready to start",
   "waitingForInfo": "Waiting for info",
   "awaitingAcceptance": "Awaiting acceptance",
+  "awaitingFix": "Fix requested",
   "disputed": "Disputed",
   "workQueueAlternative": "Work queue",
   "activeCasesAlternative": "Active Cases",
@@ -713,6 +714,7 @@
   "adminDecisionDue": "Awaiting admin dispute decision",
   "deliveryDue": "Delivery due",
   "expertResponseDue": "Expert response due",
+  "fixDue": "Fix due",
   "reviewStartDue": "Review start due",
   "userInformationDue": "User information due",
   "userAcceptanceDue": "User acceptance due",
@@ -954,7 +956,7 @@
     "REQUESTS_TURNED_OFF": "You turned off new requests for this service.",
     "CAPACITY_NOT_SET": "Capacity not set yet.",
     "ACCOUNT_INACTIVE": "Your account is not active.",
-    "VIOLATION_POINTS": "Hidden from the marketplace: 6 or more violation points in 90 days (late, withdrawn or undelivered cases). You reappear once older points expire.",
+    "VIOLATION_POINTS": "Hidden from the marketplace: 6 or more violation points in 90 days (unanswered requests, late, withdrawn, disputed or undelivered cases). You reappear once older points expire.",
     "COMPETENCY_EVIDENCE_PENDING": "Submit competency evidence to be assessed."
   },
   "availabilityPage": {
@@ -983,11 +985,12 @@
     },
     "violations": {
       "title": "Violations",
-      "help": "Late +1, withdrew after accepting +2, never delivered +3. Points count for the last {{days}} days: 6 hide you from the marketplace, 9 suspend every service. For force majeure (illness, bereavement, disaster, a platform outage) ask for an excuse within 2 days and attach the evidence to the request.",
+      "help": "Request left unanswered past its deadline +1, late +1, withdrew after accepting +2, never delivered +3. Points count for the last {{days}} days: 6 hide you from the marketplace, 9 suspend every service. You are told as soon as you reach a limit; it applies 5 days later. For force majeure (illness, bereavement, disaster, a platform outage) ask for an excuse within 2 days and attach the evidence to the request.",
       "points_one": "{{count}} point / {{days}} days",
       "points_other": "{{count}} points / {{days}} days",
       "none": "You have no violations.",
       "kind": {
+        "NO_RESPONSE": "Request not answered",
         "LATE": "Late delivery",
         "WITHDREW": "Withdrew after accepting",
         "DISPUTE_UPHELD": "Dispute upheld",

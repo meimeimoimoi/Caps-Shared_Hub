@@ -74,8 +74,10 @@ test('the expert signs the contract to accept, then hands back a case of another
     deliveredAt: null,
     settlement: null,
     infoRequests: [],
-    agreedContractVersion: '1.1',
+    agreedContractVersion: '1.2',
     documentType: 'GIAI_TRINH',
+    periodStart: '2025-01-01',
+    periodEnd: '2025-12-31',
     createdAt: at(-3),
     updatedAt: at(-2),
   }
@@ -93,7 +95,7 @@ test('the expert signs the contract to accept, then hands back a case of another
       status: 'IN_REVIEW',
       acceptedAt: at(0),
       deliveryDeadline: at(24),
-      expertContractVersion: '1.1',
+      expertContractVersion: '1.2',
     }
     return route.fulfill({ json: { success: true, data: reviewCase } })
   })
@@ -107,6 +109,7 @@ test('the expert signs the contract to accept, then hands back a case of another
   await page.goto(`/expert/cases/${id}`)
   // Before signing: the booked type and no file of the client
   await expect(page.getByText('Loại tài liệu khách đã đặt: Công văn giải trình')).toBeVisible()
+  await expect(page.getByText('Kỳ tính thuế: 2025')).toBeVisible()
   await expect(page.getByText(/chỉ mở được sau khi bạn ký hợp đồng/)).toBeVisible()
 
   await page.getByRole('button', { name: 'Nhận hồ sơ', exact: true }).click()
@@ -117,7 +120,7 @@ test('the expert signs the contract to accept, then hands back a case of another
   await page.screenshot({ path: 'test-results/expert-sign-contract.png' })
   await sign.click()
   await expect(dialog).toHaveCount(0)
-  expect(sent.accept).toEqual({ contractVersion: '1.1' })
+  expect(sent.accept).toEqual({ contractVersion: '1.2' })
 
   // After 2 hours only the withdrawal is left; before that its dialog points to the hand-back
   const withdraw = page.getByRole('button', { name: 'Rút khỏi hồ sơ', exact: true })

@@ -373,7 +373,7 @@ export async function setExpertServiceStatus(
 
 const VIOLATIONS = (expertId: string) => `/api/v1/admin/experts/${expertId}/violations`
 
-/** Violation points of one expert (late +1, withdrew +2, never delivered +3, counted 90 days) */
+/** Violation points of one expert (unanswered or late +1, withdrew +2, never delivered +3, counted 90 days) */
 export async function getExpertViolations(expertId: string, signal?: AbortSignal) {
   if (isExpertDemo) {
     return { points: 0, excusesLeft: 2, windowDays: 90, items: [] } satisfies ExpertViolations

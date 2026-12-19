@@ -355,6 +355,7 @@
   "readyToStart": "Sẵn sàng bắt đầu",
   "waitingForInfo": "Chờ bổ sung thông tin",
   "awaitingAcceptance": "Chờ nghiệm thu",
+  "awaitingFix": "Khách yêu cầu sửa",
   "disputed": "Có tranh chấp",
   "workQueueAlternative": "Hàng đợi công việc",
   "activeCasesAlternative": "Hồ sơ đang xử lý",
@@ -711,6 +712,7 @@
   "adminDecisionDue": "Chờ admin quyết định tranh chấp",
   "deliveryDue": "Hạn bàn giao",
   "expertResponseDue": "Hạn chuyên gia phản hồi",
+  "fixDue": "Hạn sửa kết quả",
   "reviewStartDue": "Hạn bắt đầu rà soát",
   "userInformationDue": "Hạn người dùng bổ sung thông tin",
   "userAcceptanceDue": "Hạn người dùng nghiệm thu",
@@ -952,7 +954,7 @@
     "REQUESTS_TURNED_OFF": "Bạn đang tắt nhận yêu cầu cho dịch vụ này.",
     "CAPACITY_NOT_SET": "Chưa đặt số hồ sơ làm cùng lúc.",
     "ACCOUNT_INACTIVE": "Tài khoản chưa hoạt động.",
-    "VIOLATION_POINTS": "Tạm ẩn khỏi Sàn: có từ 6 điểm vi phạm trong 90 ngày (giao trễ, tự hủy hoặc không bàn giao). Bạn tự hiện lại khi điểm cũ hết hạn.",
+    "VIOLATION_POINTS": "Tạm ẩn khỏi Sàn: có từ 6 điểm vi phạm trong 90 ngày (không trả lời yêu cầu, giao trễ, tự hủy, thua khiếu nại hoặc không bàn giao). Bạn tự hiện lại khi điểm cũ hết hạn.",
     "COMPETENCY_EVIDENCE_PENDING": "Nộp minh chứng năng lực để được đánh giá."
   },
   "availabilityPage": {
@@ -981,11 +983,12 @@
     },
     "violations": {
       "title": "Vi phạm",
-      "help": "Giao trễ +1, nhận rồi tự hủy +2, không bàn giao +3. Điểm tính trong {{days}} ngày gần nhất: đủ 6 điểm bạn bị ẩn khỏi Sàn, đủ 9 điểm mọi dịch vụ tự tạm ngưng. Bất khả kháng (ốm đau, tang, thiên tai, sự cố hệ thống) thì xin miễn trong 2 ngày, kèm tệp bằng chứng ngay trong đơn.",
+      "help": "Để yêu cầu quá hạn mà không nhận hay từ chối +1, giao trễ +1, nhận rồi tự hủy +2, không bàn giao +3. Điểm tính trong {{days}} ngày gần nhất: đủ 6 điểm bạn bị ẩn khỏi Sàn, đủ 9 điểm mọi dịch vụ tự tạm ngưng. Bạn được báo ngay khi đủ điểm, 5 ngày sau mới áp dụng. Bất khả kháng (ốm đau, tang, thiên tai, sự cố hệ thống) thì xin miễn trong 2 ngày, kèm tệp bằng chứng ngay trong đơn.",
       "points_one": "{{count}} điểm / {{days}} ngày",
       "points_other": "{{count}} điểm / {{days}} ngày",
       "none": "Bạn chưa có vi phạm.",
       "kind": {
+        "NO_RESPONSE": "Không trả lời yêu cầu",
         "LATE": "Giao trễ",
         "WITHDREW": "Nhận rồi tự hủy",
         "DISPUTE_UPHELD": "Khiếu nại được chấp nhận",

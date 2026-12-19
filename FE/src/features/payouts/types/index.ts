@@ -21,6 +21,8 @@ export interface MyPayout {
   bankRef?: string | null
   /** When staff must have sent it: 2 working days after it became ready; null until a verified account exists */
   dueAt?: string | null
+  /** Money paid twice or by mistake, sent back on its own: not the case's refund */
+  isExtra?: boolean
 }
 
 export interface MyPayoutPage {

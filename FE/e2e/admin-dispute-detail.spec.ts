@@ -78,6 +78,50 @@ test('dispute detail distinguishes waiting, ready and resolved states without su
     new Date(Date.now() + hours * 3600000).toISOString()
   let state: 'waiting' | 'ready' | 'resolved' = 'waiting'
   let writes = 0
+  const version = (kind: string, vat: string) => ({
+    kind,
+    createdAt: stamp(-50),
+    fileName: null,
+    content: { vat },
+    result: kind === 'ORIGINAL' ? null : 'VERIFIED',
+    summary: kind === 'ORIGINAL' ? null : `Tóm tắt ${kind}`,
+    cannotVerifyReason: null,
+    citations: [],
+    contentHash: 'x',
+    hashMatches: kind === 'ORIGINAL' ? null : true,
+  })
+  await page.route(`**/api/v1/admin/review-cases/${id}/evidence`, (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          versions: [
+            version('ORIGINAL', '8%'),
+            version('DELIVERY', '9%'),
+            version('FIXED', '10%'),
+          ],
+          fix: {
+            items: [{ error: 'Sai thuế suất', fixed: true, reply: 'Đã sửa 10%' }],
+            requestedAt: stamp(-40),
+            dueAt: stamp(-20),
+            answeredAt: stamp(-30),
+          },
+          steps: [
+            {
+              fromStatus: 'AWAITING_ACCEPTANCE',
+              toStatus: 'AWAITING_FIX',
+              actor: 'CLIENT',
+              note: null,
+              at: stamp(-40),
+            },
+          ],
+          fileOpens: [
+            { role: 'EXPERT', fileName: 'to-khai.pdf', openedAt: stamp(-45) },
+          ],
+        },
+      },
+    })
+  )
   await page.route('**/api/v1/admin/review-cases/disputes?*', (route) => {
     const closed =
       new URL(route.request().url()).searchParams.get('closed') === 'true'
@@ -153,6 +197,12 @@ test('dispute detail distinguishes waiting, ready and resolved states without su
   await expect(page.getByText('Nguyễn Minh Anh', { exact: true })).toBeVisible()
   // Papers sent with the booking carry the checklist name
   await expect(page.getByText('Sổ doanh thu, chi phí', { exact: true })).toBeVisible()
+  // The three locked versions, each compared with the one before it
+  await expect(page.getByText('Bản gốc của khách hàng', { exact: true })).toBeVisible()
+  await expect(page.getByText('Nội dung còn nguyên')).toHaveCount(2)
+  await page.getByText('So sánh với: Bản chuyên gia bàn giao lần đầu').click()
+  await expect(page.getByText(/→\s*10%/)).toBeVisible()
+  await expect(page.getByText('Đã sửa 10%')).toBeVisible()
   await expect(page.getByRole('radio')).toHaveCount(0)
   await expect(page.getByText('2.500.000 ₫', { exact: true })).toBeVisible()
   await page.screenshot({

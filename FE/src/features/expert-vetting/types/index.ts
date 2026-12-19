@@ -426,7 +426,7 @@ export interface Expert {
 /** One review case that counted against the expert */
 export interface ExpertViolation {
   reviewCaseId: string
-  kind: 'LATE' | 'WITHDREW' | 'DISPUTE_UPHELD' | 'NO_DELIVERY'
+  kind: 'NO_RESPONSE' | 'LATE' | 'WITHDREW' | 'DISPUTE_UPHELD' | 'NO_DELIVERY'
   points: number
   occurredAt: string
   /** Still counts: within the window and not excused */

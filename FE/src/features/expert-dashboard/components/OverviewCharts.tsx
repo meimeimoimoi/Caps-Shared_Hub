@@ -24,6 +24,7 @@ export function OverviewCharts({
       color: 'var(--ui-chart-information)',
     },
     { status: 'AWAITING_ACCEPTANCE', color: 'var(--ui-chart-acceptance)' },
+    { status: 'AWAITING_FIX', color: 'var(--ui-accent)' },
     { status: 'DISPUTED', color: 'var(--ui-chart-disputed)' },
   ]
   const segments = stages

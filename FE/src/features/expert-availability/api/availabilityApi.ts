@@ -39,7 +39,7 @@ export const violationKeys = {
   all: ['private', 'expert', 'violations'] as const,
 }
 
-/** The expert's own violation points (late +1, withdrew +2, never delivered +3, counted 90 days) */
+/** The expert's own violation points (unanswered or late +1, withdrew +2, never delivered +3, counted 90 days) */
 export async function getMyViolations(signal?: AbortSignal) {
   return (await api.get<Envelope<ExpertViolations>>(VIOLATIONS, { signal })).data
 }

@@ -17,10 +17,13 @@ export type PayoutStatus = 'PENDING' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED'
 /** One transfer to an expert (billing PayoutResponse); bank details are copied when it is created */
 export interface Payout {
   id: string
-  settlementId: string
+  /** Null for money paid by mistake */
+  settlementId: string | null
   /** The review case the payout settles; null in a transfer's own response */
   reviewCaseId: string | null
   payoutType: string
+  /** A client paid twice or the wrong amount: this sends that money back, not the case fee */
+  isExtra?: boolean
   recipientUserId: string
   amount: number
   bankName: string | null

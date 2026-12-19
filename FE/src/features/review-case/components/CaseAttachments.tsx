@@ -43,7 +43,7 @@ const breakable = (name: string) =>
     .split(/(?<=[_.-])/)
     .flatMap((part, i) => (i ? [<wbr key={i} />, part] : [part]))
 
-async function save(blob: Blob, name: string) {
+export async function save(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url

@@ -110,6 +110,8 @@ export interface ReviewCase {
     grace?: string
     info?: string
     acceptance?: string
+    /** When the expert must have answered the fix request */
+    fix?: string
     /** Window to challenge a USER_NON_RESPONSE termination */
     challenge?: string
   }
@@ -125,6 +127,9 @@ export interface ReviewCase {
     response?: string
   }
   result?: ReviewResult
+  /** The client may still send the result back once */
+  fixAvailable?: boolean
+  fixRequest?: FixRequestDto
   dispute?: {
     kind: DisputeKind
     issue?: IssueCode
@@ -183,6 +188,87 @@ export interface InfoRequestDto {
   response: string | null
   respondedAt: string | null
   createdAt: string
+}
+
+/** One error the client listed when sending the result back; fixed is null until the expert answers. */
+export interface FixItemDto {
+  error: string
+  fixed: boolean | null
+  reply: string | null
+}
+
+/** The client's one fix request. */
+export interface FixRequestDto {
+  items: FixItemDto[]
+  requestedAt: string
+  dueAt: string
+  answeredAt: string | null
+}
+
+/** One locked version of the case's document, as it was sent. */
+export interface CaseVersionDto {
+  /** The client's original, the expert's first result, or the result after the fix request */
+  kind: 'ORIGINAL' | 'DELIVERY' | 'FIXED'
+  createdAt: string
+  fileName: string | null
+  content: Record<string, unknown> | null
+  result: 'VERIFIED' | 'CANNOT_VERIFY' | null
+  summary: string | null
+  cannotVerifyReason: string | null
+  citations: string[]
+  contentHash: string
+  /** Null when this version cannot be checked again */
+  hashMatches: boolean | null
+}
+
+export interface CaseEvidenceDto {
+  versions: CaseVersionDto[]
+  fix: FixRequestDto | null
+  steps: {
+    fromStatus: string | null
+    toStatus: string
+    actor: 'CLIENT' | 'EXPERT' | 'ADMIN' | 'SYSTEM'
+    note: string | null
+    at: string
+  }[]
+  fileOpens: { role: 'CLIENT' | 'EXPERT'; fileName: string; openedAt: string }[]
+}
+
+export type ClaimStatus =
+  | 'SUBMITTED'
+  | 'REJECTED'
+  | 'AWAITING_EXPERT'
+  | 'NEGOTIATING'
+  | 'CLOSED'
+
+/** A compensation claim of a case that ended; amounts in VND. */
+export interface ClaimDto {
+  id: string
+  status: ClaimStatus
+  description: string
+  fineAmount: number
+  lateInterestAmount: number
+  fixingCostAmount: number
+  documentId: string
+  documentName: string
+  submittedAt: string
+  checkNote: string | null
+  replyDueBy: string | null
+  expertReply: string | null
+  secondOpinion: string | null
+  negotiateBy: string | null
+  /** Once closed: false means mediation or court, outside the platform */
+  agreed: boolean | null
+  outcomeNote: string | null
+}
+
+export interface AdminClaimDto {
+  reviewCaseId: string
+  requesterEmail: string | null
+  requesterUserId: string
+  expertUserId: string
+  fee: number
+  claim: ClaimDto
 }
 
 /** A complaint about a delivery (GET /review-cases/{id}/dispute). */
@@ -288,6 +374,12 @@ export interface ReviewCaseDto {
   expertContractVersion?: string | null
   /** Document type the client booked (template code); null for older cases */
   documentType?: string | null
+  /** Tax period of the document under review (yyyy-MM-dd); only the case detail has it */
+  periodStart?: string | null
+  periodEnd?: string | null
+  /** The signed contract includes the fix round and the client has not used it */
+  fixAvailable?: boolean
+  fixRequest?: FixRequestDto | null
 }
 
 export type TimelineEvent =
@@ -305,6 +397,9 @@ export type TimelineEvent =
   | 'infoAnswered'
   | 'overdue'
   | 'delivered'
+  | 'fixRequested'
+  | 'fixed'
+  | 'fixExpired'
   | 'userAccepted'
   | 'autoConfirmed'
   | 'disputed'
@@ -319,6 +414,10 @@ export type IssueCode =
   | 'SLA_BREACH'
   | 'OBLIGATION_NOT_MET'
   | 'PROFESSIONAL_JUDGMENT'
+  // Fraud or a confidentiality breach: the only reason that skips the fix round
+  | 'SERIOUS_BREACH'
+  // Set by the system when the expert leaves the fix request unanswered
+  | 'FIX_NOT_DELIVERED'
 
 /** One message of the case chat between the client and the expert. */
 export interface CaseChatMessage {

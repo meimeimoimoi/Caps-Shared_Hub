@@ -35,6 +35,18 @@ const LAST_EVENT: Record<string, [Actor, TimelineEvent]> = {
   DELIVERY_OVERDUE: ['SYSTEM', 'terminated'],
 }
 
+/**
+ * Mirrors ReviewCase.Claimable: the case ended with a result, or without one by the expert's fault (never
+ * delivered, or withdrew after accepting), which can make the client miss a tax deadline.
+ */
+export const claimable = (d: ReviewCaseDto) =>
+  ['COMPLETED', 'AUTO_CONFIRMED', 'RESOLVED', 'DELIVERY_OVERDUE'].includes(
+    d.status
+  ) ||
+  (d.status === 'EXPERT_DECLINED' &&
+    Boolean(d.acceptedAt) &&
+    !returnOf(d.declineReason))
+
 export const caseCode = (id: string) => `RC-${id.slice(-8).toUpperCase()}`
 
 /** The client's description is the only title a case has until the documents API exists. */
@@ -112,9 +124,23 @@ function timelineOf(d: ReviewCaseDto): ReviewCase['timeline'] {
   }
   if (d.deliveredAt)
     entries.push({ at: d.deliveredAt, actor: 'EXPERT', event: 'delivered' })
+  const fix = d.fixRequest
+  const fixExpired = !!fix && !fix.answeredAt && d.status !== 'AWAITING_FIX'
+  if (fix) {
+    entries.push({ at: fix.requestedAt, actor: 'USER', event: 'fixRequested' })
+    if (fix.answeredAt)
+      entries.push({ at: fix.answeredAt, actor: 'EXPERT', event: 'fixed' })
+    if (fixExpired)
+      entries.push({ at: fix.dueAt, actor: 'SYSTEM', event: 'fixExpired' })
+  }
   // The step that ended the case has no time of its own: the last update is it
   const last = LAST_EVENT[d.status]
-  if (last && !entries.some((e) => e.event === last[1]))
+  // An unanswered fix request opened the dispute, not the client
+  if (
+    last &&
+    !(fixExpired && d.status === 'DISPUTED') &&
+    !entries.some((e) => e.event === last[1])
+  )
     entries.push({ at: d.updatedAt, actor: last[0], event: last[1] })
   return entries.sort((a, b) => b.at.localeCompare(a.at))
 }
@@ -240,6 +266,7 @@ export function toReviewCase(
         d.status === 'AWAITING_ACCEPTANCE'
           ? (d.acceptanceDeadline ?? undefined)
           : undefined,
+      fix: d.status === 'AWAITING_FIX' ? d.fixRequest?.dueAt : undefined,
     },
     termination:
       d.status === 'DELIVERY_OVERDUE'
@@ -257,6 +284,8 @@ export function toReviewCase(
           }
         : undefined,
     result: resultOf(d),
+    fixAvailable: d.fixAvailable,
+    fixRequest: d.fixRequest ?? undefined,
     dispute: disputeOf(extras.dispute),
     settlement: d.settlement
       ? {
@@ -279,3 +308,14 @@ export function toReviewCase(
     updatedAt: d.updatedAt,
   }
 }
+
+// "2026-01-01" -> "01/01/2026"; a tax period is a calendar day, so no time zone is involved
+const dayOf = (date: string) => date.split('-').reverse().join('/')
+
+/** A tax period as "2026" when it is one full calendar year, else "01/01/2026 – 31/03/2026". */
+export const taxPeriod = (from: string, to: string) =>
+  from.slice(0, 4) === to.slice(0, 4) &&
+  from.slice(5) === '01-01' &&
+  to.slice(5) === '12-31'
+    ? from.slice(0, 4)
+    : `${dayOf(from)} – ${dayOf(to)}`

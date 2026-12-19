@@ -51,7 +51,9 @@ export function PayoutDetail({
 }) {
   const { t } = useTranslation(['admin', 'common'])
   const kind = t(
-    p.payoutType === 'USER_REFUND'
+    p.isExtra
+      ? 'payouts.kind.clientExtra'
+      : p.payoutType === 'USER_REFUND'
       ? 'payouts.kind.clientRefund'
       : 'payouts.kind.expertPayout'
   )

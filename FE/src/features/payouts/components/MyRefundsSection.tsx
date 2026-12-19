@@ -55,7 +55,7 @@ export function CaseRefundStatus({ caseId }: { caseId: string }) {
   const format = useFormatters()
   const stage = useRefundStage()
   const { data } = useMyPayouts()
-  const refund = data?.items.find((p) => p.reviewCaseId === caseId)
+  const refund = data?.items.find((p) => p.reviewCaseId === caseId && !p.isExtra)
   if (!refund) return null
   const s = stage(refund)
   return (
@@ -110,6 +110,7 @@ export function MyRefundsSection() {
                   {p.reviewCaseId
                     ? caseCode(p.reviewCaseId)
                     : t('wallet.refunds.case')}
+                  {p.isExtra && ` · ${t('wallet.refunds.extra')}`}
                 </p>
                 <p className={`mt-0.5 text-sm ${s.tone}`}>{s.text}</p>
                 {p.bankRef && (

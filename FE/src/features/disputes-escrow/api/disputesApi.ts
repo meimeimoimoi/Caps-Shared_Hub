@@ -90,6 +90,8 @@ const REASON_KEY = {
   DELIVERABLE_INCOMPLETE: 'disputes.reason.DELIVERABLE_INCOMPLETE',
   OBLIGATION_NOT_MET: 'disputes.reason.OBLIGATION_NOT_MET',
   PROFESSIONAL_JUDGMENT: 'disputes.reason.PROFESSIONAL_JUDGMENT',
+  SERIOUS_BREACH: 'disputes.reason.SERIOUS_BREACH',
+  FIX_NOT_DELIVERED: 'disputes.reason.FIX_NOT_DELIVERED',
   // No longer accepted (the late rule refunds lateness); kept so older disputes still read
   SLA_BREACH: 'disputes.reason.SLA_BREACH',
 } as const

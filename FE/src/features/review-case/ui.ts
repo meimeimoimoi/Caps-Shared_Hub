@@ -71,6 +71,13 @@ export const fundsOf = (c: ReviewCase) =>
         ? 'none'
         : 'held'
 
+export const FUNDS_TONE = {
+  none: 'neutral',
+  held: 'info',
+  locked: 'warning',
+  settled: 'success',
+} as const
+
 /**
  * Both parties add evidence until the statement window ends; an extension reopens it until the new decision
  * deadline (the API refuses after that). A dispute without the dates (demo data) stays open.

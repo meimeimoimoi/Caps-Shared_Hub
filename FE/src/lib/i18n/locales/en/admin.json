@@ -65,6 +65,7 @@
     "soonGroup": "Coming soon",
     "excuseRequests": "Excuse requests",
     "lockedAccounts": "Locked accounts",
+    "claims": "Compensation claims",
     "expertReports": "Expert reports"
 ,
     "chatReports": "AI answer reports"
@@ -204,6 +205,8 @@
     "refundFailed": "{{count}} client refunds failed",
     "appeals_one": "{{count}} suspension appeal waiting",
     "appeals_other": "{{count}} suspension appeals waiting",
+    "claims_one": "{{count}} compensation claim needs attention",
+    "claims_other": "{{count}} compensation claims need attention",
     "expertReports_one": "{{count}} expert report waiting",
     "expertReports_other": "{{count}} expert reports waiting",
     "excuseRequests_one": "{{count}} violation excuse request waiting",
@@ -281,13 +284,14 @@
     "expertCount_other": "{{count}} experts",
     "violations": {
       "title": "Violations",
-      "help": "Late +1, withdrew after accepting +2, never delivered +3. Points count for the last {{days}} days: 6 hide the expert from the marketplace, 9 suspend every service (only an admin reinstates). Excuse only for proven force majeure; the case's money does not change.",
+      "help": "Request left unanswered past its deadline +1, late +1, withdrew after accepting +2, never delivered +3. Points count for the last {{days}} days: 6 hide the expert from the marketplace, 9 suspend every service (only an admin reinstates). The expert is told as soon as the limit is reached; it applies 5 days later. Excuse only for proven force majeure; the case's money does not change.",
       "points_one": "{{count}} point / {{days}} days",
       "points_other": "{{count}} points / {{days}} days",
       "excusesLeft_one": "{{count}} excuse left",
       "excusesLeft_other": "{{count}} excuses left",
       "none": "No violations.",
       "kind": {
+        "NO_RESPONSE": "Request not answered",
         "LATE": "Late delivery",
         "WITHDREW": "Withdrew after accepting",
         "DISPUTE_UPHELD": "Dispute upheld",
@@ -749,6 +753,8 @@
       "DELIVERABLE_INCOMPLETE": "Delivery is incomplete",
       "OBLIGATION_NOT_MET": "Expert did not meet an obligation",
       "PROFESSIONAL_JUDGMENT": "Disagrees with the professional judgment",
+      "SERIOUS_BREACH": "Fraud, leaked information or another serious breach",
+      "FIX_NOT_DELIVERED": "Did not answer the fix request in time",
       "SLA_BREACH": "Late delivery (former reason)"
     },
     "expertSide": {
@@ -2206,6 +2212,7 @@
     "noAccountClient": "The client has no default account yet",
     "kind": {
       "expertPayout": "Expert payout",
+      "clientExtra": "Extra payment refund",
       "clientRefund": "Client refund"
     },
     "ui": {

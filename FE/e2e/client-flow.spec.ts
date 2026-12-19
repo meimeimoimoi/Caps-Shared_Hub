@@ -161,7 +161,7 @@ test('Bước 6-7 · báo cáo vấn đề giữ nguyên khoản thanh toán', a
   ).toHaveCount(0)
 })
 
-test('Workspace · tổng quan → hồ sơ → lọc → ví → logo về trang chủ', async ({
+test('Workspace · tổng quan → hồ sơ → lọc → thanh toán → logo về trang chủ', async ({
   page,
 }) => {
   await page.goto('/dashboard')
@@ -181,9 +181,12 @@ test('Workspace · tổng quan → hồ sơ → lọc → ví → logo về tran
   await expect(page).toHaveURL(/filter=COMPLETED/)
   await expect(page.getByRole('row')).toHaveCount(2) // Header and the completed case.
 
-  await page.getByRole('link', { name: 'Ví & điểm' }).click()
-  await expect(heading(page, 'Ví & điểm')).toBeVisible()
-  await expect(page.getByText('Điểm khả dụng')).toBeVisible()
+  await page.getByRole('link', { name: 'Thanh toán', exact: true }).click()
+  await expect(heading(page, 'Thanh toán và hoàn tiền')).toBeVisible()
+  await expect(heading(page, 'Phí hồ sơ đã thanh toán')).toBeVisible()
+  await expect(page.getByText('Đã quyết toán').first()).toBeVisible()
+  // The wallet is gone: no balance, packages or top-up
+  await expect(page.getByText(/Nạp điểm|Điểm khả dụng|Gói nạp/)).toHaveCount(0)
 
   await page.getByRole('link', { name: 'Về trang chủ Shared Hub' }).click()
   await expect(page).toHaveURL(/\/$/)

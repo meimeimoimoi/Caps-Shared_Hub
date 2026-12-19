@@ -41,6 +41,7 @@ import {
   MAX_BYTES,
 } from '@/features/review-case/components/CaseAttachments'
 import { useFileDrop } from '@/features/review-case/hooks/useFileDrop'
+import { taxPeriod } from '@/features/review-case/mapper'
 import { fieldClass, useCaseFormat } from '@/features/review-case/ui'
 import { DEMO_CASES, REVIEWABLE_DRAFTS } from '@/features/review-case/fixtures'
 import {
@@ -88,6 +89,7 @@ const OPEN_CASE_STATUSES = new Set([
   'IN_REVIEW',
   'AWAITING_USER_INFORMATION',
   'AWAITING_ACCEPTANCE',
+  'AWAITING_FIX',
   'DISPUTED',
 ])
 
@@ -102,15 +104,6 @@ const initialsOf = (name: string) =>
 
 // The current tax year (00 section 3a); the client can pick another period before uploading
 const TAX_YEAR = new Date().getFullYear()
-// "2026-01-01" -> "01/01/2026"; a tax period is a calendar day, so no time zone is involved
-const dayOf = (date: string) => date.split('-').reverse().join('/')
-// A period from 1 Jan to 31 Dec of one year reads as that year
-const fullYear = (from: string, to: string) =>
-  from.slice(0, 4) === to.slice(0, 4) &&
-  from.slice(5) === '01-01' &&
-  to.slice(5) === '12-31'
-    ? from.slice(0, 4)
-    : null
 
 // Moves keyboard and screen-reader users to the second step once it opens
 const focusOnMount = (el: HTMLElement | null) => el?.focus()
@@ -270,12 +263,9 @@ export default function ReviewRequestPage() {
     const end = periodOf(docId)?.periodEnd
     return !end || Number(end.slice(0, 4)) === taxYear
   }
-  const shownDocuments = drafts.filter(
-    (d) =>
-      (!('documentId' in d) || inTaxYear(d.documentId)) &&
-      d.name.toLowerCase().includes(docQuery.trim().toLowerCase())
-  )
   const allTypes = checklists.data?.types ?? []
+  const templateOf = (docId: string | null) =>
+    myDocuments?.find((d) => d.id === docId)?.templateId
   // Only open types this expert covers; the backend refuses the others (DOCUMENT_TYPE_NOT_OPEN, EXPERT_FIELD_MISSING)
   const documentTypes = allTypes.filter(
     (x) =>
@@ -286,9 +276,27 @@ export default function ReviewRequestPage() {
   const retryDossier = retryRequest.data?.dossier
   const [editedType, setDocumentType] = useState<string | null>(null)
   // A type picked on the marketplace comes along in ?type=
+  // A handed-over draft brings the type it was made from
+  const handedTemplate = templateOf(documentId)
   const documentType =
-    editedType ?? retryDossier?.documentType ?? params.get('type') ?? ''
-  const typeName = documentTypes.find((x) => x.code === documentType)?.name
+    editedType ??
+    retryDossier?.documentType ??
+    params.get('type') ??
+    (handedTemplate && allTypes.find((x) => x.id === handedTemplate)?.code) ??
+    ''
+  const chosenType = documentTypes.find((x) => x.code === documentType)
+  const typeName = chosenType?.name
+  // A draft can only be booked as the type it was made from (DOSSIER_INVALID); an uploaded file has none
+  const fitsType = (docId: string) => {
+    const madeFrom = templateOf(docId)
+    return !madeFrom || !chosenType || madeFrom === chosenType.id
+  }
+  const shownDocuments = drafts.filter(
+    (d) =>
+      (!('documentId' in d) ||
+        (inTaxYear(d.documentId) && fitsType(d.documentId))) &&
+      d.name.toLowerCase().includes(docQuery.trim().toLowerCase())
+  )
   // Prices are per document type (a type the expert has not priced is not listed above); demo
   // listings carry a single price
   const fee =
@@ -554,7 +562,7 @@ export default function ReviewRequestPage() {
                             {doc && <span className="text-fg-muted mt-1 block text-xs">
                               {t(doc.source === 'TEMPLATE' ? 'request.myDocs.ai' : 'request.myDocs.upload')}
                               {doc.createdAt && ` · ${f.at(doc.createdAt)}`}
-                              {doc.periodStart && doc.periodEnd && ` · ${fullYear(doc.periodStart, doc.periodEnd) ? t('request.myDocs.year', { year: fullYear(doc.periodStart, doc.periodEnd) }) : t('request.myDocs.period', { from: dayOf(doc.periodStart), to: dayOf(doc.periodEnd) })}`}
+                              {doc.periodStart && doc.periodEnd && ` · ${t('request.myDocs.period', { period: taxPeriod(doc.periodStart, doc.periodEnd) })}`}
                             </span>}
                           </span>
                           {draftId === d.id && <CircleCheck size={18} className="text-accent-text shrink-0" aria-hidden="true" />}
@@ -837,7 +845,13 @@ export default function ReviewRequestPage() {
                           label: x.name,
                         }))}
                         error={typeAsked && needsType ? t('request.dossier.typeRequired') : undefined}
-                        onChange={setDocumentType}
+                        onChange={(code) => {
+                          setDocumentType(code)
+                          // A draft made from another template cannot go with the new type
+                          const madeFrom = templateOf(chosenDocumentId)
+                          if (madeFrom && madeFrom !== allTypes.find((x) => x.code === code)?.id)
+                            setDraftId('')
+                        }}
                       />
                       <HelpTip label={t('request.dossier.type')}>
                         {t('request.dossier.typeHelp')}
@@ -901,9 +915,7 @@ export default function ReviewRequestPage() {
                 <div className="border-border-subtle mb-6 flex flex-wrap items-center justify-between gap-3 border-b pb-4 text-sm">
                   <p className="text-fg-strong font-medium">
                     {typeName && `${typeName} · `}
-                    {fullYear(shownStart, shownEnd)
-                      ? t('request.myDocs.year', { year: fullYear(shownStart, shownEnd) })
-                      : t('request.myDocs.period', { from: dayOf(shownStart), to: dayOf(shownEnd) })}
+                    {t('request.myDocs.period', { period: taxPeriod(shownStart, shownEnd) })}
                   </p>
                   <button type="button" className="btn btn-secondary" onClick={() => goTo(null)}>
                     {t('request.change')}

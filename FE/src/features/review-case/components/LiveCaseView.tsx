@@ -27,10 +27,13 @@ import {
 import { TopupDialog } from '@/features/credits/components/TopupDialog'
 import { useCaseError, useCaseRun, useLiveCase } from '../hooks/useReviewCases'
 import { ExtensionStatus } from './CaseExtension'
+import { claimable } from '../mapper'
 import type { CaseStatus } from '../types'
 import { CLOSED_STATUSES, fundsOf, useCaseFormat } from '../ui'
 import { CaseAside } from './CaseAside'
 import { CaseAttachments } from './CaseAttachments'
+import { CaseEvidence } from './CaseEvidence'
+import { CompensationClaim } from './CompensationClaim'
 import { RevisedContentView } from './RevisedContentView'
 import { fieldText } from './fieldText'
 import { TemplateLayout } from '@/features/drafting/components/TemplateLayout'
@@ -40,6 +43,7 @@ import {
   ChallengeDialog,
   EarlyCancelDialog,
   ReportDialog,
+  RequestFixDialog,
 } from './CaseDialogs'
 import { CasePanel, type PanelActions } from './CasePanel'
 import { ReviewResultView } from './ReviewResultView'
@@ -58,6 +62,7 @@ const RAIL_STEP: Partial<Record<CaseStatus, number>> = {
   AWAITING_USER_INFORMATION: 2,
   TERMINATED: 2,
   AWAITING_ACCEPTANCE: 3,
+  AWAITING_FIX: 3,
   DISPUTED: 3,
   COMPLETED: 4,
   RESOLVED: 4,
@@ -70,8 +75,12 @@ const CHAT_STATUSES: CaseStatus[] = [
   'IN_REVIEW',
   'AWAITING_USER_INFORMATION',
   'AWAITING_ACCEPTANCE',
+  'AWAITING_FIX',
 ]
-const UPLOAD_STATUSES: CaseStatus[] = [...CHAT_STATUSES, 'DISPUTED']
+// The client sends no new documents while the expert fixes the result
+const REMOVE_STATUSES: CaseStatus[] = CHAT_STATUSES.filter(
+  (s) => s !== 'AWAITING_FIX'
+)
 // Before payment no expert has worked on the case, so there is nobody to report
 const REPORT_HIDDEN: CaseStatus[] = ['AWAITING_PAYMENT', 'CANCELLED_UNPAID']
 
@@ -104,6 +113,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
     | 'accept'
     | 'earlyCancel'
     | 'report'
+    | 'requestFix'
     | 'reportExpert'
     | 'pay'
     | 'withdrawDispute'
@@ -113,6 +123,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
   const [reportError, setReportError] = useState<string | null>(null)
   const [acceptError, setAcceptError] = useState<string | null>(null)
   const [disputeError, setDisputeError] = useState<string | null>(null)
+  const [fixError, setFixError] = useState<string | null>(null)
   const [withdrawError, setWithdrawError] = useState<string | null>(null)
   const expire = useCallback(() => {
     void refetch()
@@ -200,7 +211,18 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
       },
     })
 
+  const openReport = () => {
+    setDisputeError(null)
+    setDialog('report')
+  }
   const actions: PanelActions = {
+    requestFix: c.fixAvailable
+      ? () => {
+          setFixError(null)
+          setDialog('requestFix')
+        }
+      : undefined,
+    report: c.fixRequest ? openReport : undefined,
     accept: () => {
       setAcceptError(null)
       setDialog('accept')
@@ -255,13 +277,9 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
             !REPORT_HIDDEN.includes(c.status) ? (
               <CaseReportMenu
                 onReportIssue={
-                  c.status === 'AWAITING_ACCEPTANCE'
-                    ? () => {
-                        setDisputeError(null)
-                        setDialog('report')
-                      }
-                    : undefined
+                  c.status === 'AWAITING_ACCEPTANCE' ? openReport : undefined
                 }
+                serious={c.fixAvailable}
                 busy={busy}
                 onReport={() => {
                   setReportError(null)
@@ -366,6 +384,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
                 'IN_REVIEW',
                 'AWAITING_USER_INFORMATION',
                 'AWAITING_ACCEPTANCE',
+                'AWAITING_FIX',
                 'DISPUTED',
               ].includes(c.status)}
             />
@@ -499,6 +518,17 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
               </div>
             </DeliveryContainer>
           )}
+          {['DISPUTED', 'RESOLVED'].includes(c.status) && (
+            <CaseEvidence caseId={caseId} />
+          )}
+          {/* Once the case ended, damage the tax authority finds is claimed here, apart from a dispute */}
+          {claimable(dto) && (
+            <CompensationClaim
+              caseId={caseId}
+              role="client"
+              withEvidence={c.status !== 'RESOLVED'}
+            />
+          )}
           {!c.result && dto.sourceContent && dto.revisedContent && (
             <RevisedContentView
               source={dto.sourceContent}
@@ -549,9 +579,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
               presentation="review"
               caseId={caseId}
               until={c.dispute?.openedAt}
-              canRemove={
-                UPLOAD_STATUSES.includes(c.status) && c.status !== 'DISPUTED'
-              }
+              canRemove={REMOVE_STATUSES.includes(c.status)}
               requesterUserId={dto.requesterUserId}
               // A draft written in the app comes back filled into its Word template
               sourceFileName={
@@ -663,8 +691,26 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
             }
           />
         )}
+      {dialog === 'requestFix' && (
+        <RequestFixDialog
+          busy={busy}
+          error={fixError}
+          onClose={() => setDialog(null)}
+          onSubmit={(errors) => {
+            setFixError(null)
+            run(() => reviewCaseActions.requestFix(caseId, errors), {
+              onSuccess: () => {
+                setDialog(null)
+                setToast(t('fix.requested'))
+              },
+              onError: (error) => setFixError(toMessage(error)),
+            })
+          }}
+        />
+      )}
       {dialog === 'report' && (
         <ReportDialog
+          seriousOnly={c.fixAvailable}
           busy={busy}
           error={disputeError}
           disputeRefund={c.clientTerms?.disputeRefund}
@@ -709,10 +755,13 @@ function CaseReportMenu({
   busy,
   onReport,
   onReportIssue,
+  serious = false,
 }: {
   busy: boolean
   onReport: () => void
   onReportIssue?: () => void
+  /** The fix round is still open, so only a serious breach goes straight to an admin */
+  serious?: boolean
 }) {
   const { t } = useTranslation('reviewCase')
   const [open, setOpen] = useState(false)
@@ -782,7 +831,7 @@ function CaseReportMenu({
               className="text-fg-strong hover:bg-sunken focus-visible:outline-accent flex min-h-11 w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium focus-visible:outline-2 disabled:opacity-60"
             >
               <CircleAlert size={16} aria-hidden="true" />
-              {t('live.reportDelivery')}
+              {t(serious ? 'fix.reportSerious' : 'live.reportDelivery')}
             </button>
           )}
           <button

@@ -67,16 +67,17 @@ test('a client sends the documents the published checklist asks for', async ({
     freeSlots: 2,
     isNew: true,
   })
-  const year = (title: string, id: string, y: number) => ({
+  const year = (title: string, id: string, y: number, templateId?: string) => ({
     id,
     title,
     source: 'TEMPLATE',
+    templateId,
     status: 'DRAFT',
     periodStart: `${y}-01-01`,
     periodEnd: `${y}-12-31`,
   })
   await answer('**/api/v1/documents?*', {
-    items: [year('Tờ khai năm nay', 'd26', 2026), year('Tờ khai cũ', 'd25', 2025)],
+    items: [year('Tờ khai năm nay', 'd26', 2026), year('Tờ khai cũ', 'd25', 2025), year('Công văn nháp', 'd27', 2026, 't2')],
   })
   await answer('**/api/v1/documents/*/versions', [
     { id: 'v1', versionNo: 1, versionType: 'AI_DRAFT', createdAt: '2026-12-01T00:00:00Z' },
@@ -181,6 +182,8 @@ test('a client sends the documents the published checklist asks for', async ({
   await page.screenshot({ path: 'test-results/booking-papers-empty.png' })
   await page.locator('[aria-controls$="document-options"]').click()
   await expect(page.getByRole('button', { name: /^Tờ khai cũ/ })).toHaveCount(0)
+  // A draft made from another template is refused by the backend, so it is not offered
+  await expect(page.getByRole('button', { name: /^Công văn nháp/ })).toHaveCount(0)
   await page.keyboard.press('Escape')
   await page.goBack()
   await expect(type).toContainText('Tờ khai 03/TNDN')

@@ -8,7 +8,7 @@ export function useCaseRefundLine(caseId: string) {
   const format = useFormatters()
   const { data } = useMyPayouts()
   // ponytail: reads the newest page of refunds only, like CaseRefundStatus
-  const refund = data?.items.find((p) => p.reviewCaseId === caseId)
+  const refund = data?.items.find((p) => p.reviewCaseId === caseId && !p.isExtra)
   if (!refund) return null
   const day = (at: string) =>
     format.timestamp(at, 'Asia/Ho_Chi_Minh', {

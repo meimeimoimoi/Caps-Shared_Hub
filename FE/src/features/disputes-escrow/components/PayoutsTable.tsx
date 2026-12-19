@@ -941,7 +941,9 @@ export function PayoutsTable({
                         showIndicator={false}
                         status={{
                           label: t(
-                            isRefund(p)
+                            p.isExtra
+                              ? 'payouts.kind.clientExtra'
+                              : isRefund(p)
                               ? 'payouts.kind.clientRefund'
                               : 'payouts.kind.expertPayout'
                           ),

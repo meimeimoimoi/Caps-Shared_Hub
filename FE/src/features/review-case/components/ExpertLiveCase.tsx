@@ -1,5 +1,5 @@
 import { CaseDisclosure } from './CaseDisclosure'
-import type { DraftField } from '../types'
+import type { DraftField, FixItemDto } from '../types'
 import { TemplateLayout } from '@/features/drafting/components/TemplateLayout'
 import {
   useCallback,
@@ -31,9 +31,11 @@ import {
 } from '../api/reviewCaseApi'
 import { useDocumentTypes } from '@/features/marketplace/hooks/useDocumentTypes'
 import { useCaseError, useCaseRun, useLiveCase } from '../hooks/useReviewCases'
-import { caseCode, RETURN_REASONS, returnOf } from '../mapper'
+import { caseCode, claimable, RETURN_REASONS, returnOf, taxPeriod } from '../mapper'
 import { caseText, evidenceOpen, fieldClass, useCaseFormat } from '../ui'
 import { CaseAttachments } from './CaseAttachments'
+import { CaseEvidence } from './CaseEvidence'
+import { CompensationClaim } from './CompensationClaim'
 import { FloatingCaseChat } from './CaseChat'
 import { Deadline } from './CaseUi'
 import {
@@ -43,6 +45,7 @@ import {
   CaseStatusNotice,
   CaseReviewLinks,
 } from './CaseStatusCard'
+import { FixRequestList } from './FixRequestList'
 import { RevisedContentView } from './RevisedContentView'
 import { SettlementStatement } from './SettlementStatement'
 import { useSettlementReason } from '../hooks/useSettlementReason'
@@ -66,8 +69,8 @@ const CHAT_STATUSES = [
   'IN_REVIEW',
   'AWAITING_USER_INFORMATION',
   'AWAITING_ACCEPTANCE',
+  'AWAITING_FIX',
 ]
-const UPLOAD_STATUSES = [...CHAT_STATUSES, 'DISPUTED']
 
 /** A required text and one button; used for every action that needs the expert's words. */
 // Expert-side deadlines turn amber within the last 24 hours
@@ -79,6 +82,7 @@ function TextAction({
   danger,
   primary = false,
   placeholder,
+  second,
   onSubmit,
 }: {
   label: string
@@ -87,41 +91,55 @@ function TextAction({
   danger?: boolean
   primary?: boolean
   placeholder?: string
-  onSubmit: (text: string) => void
+  /** A second required field; the server counts both against one limit */
+  second?: { label: string; placeholder: string }
+  onSubmit: (text: string, second: string) => void
 }) {
   const id = useId()
   const [text, setText] = useState('')
+  const [more, setMore] = useState('')
+  const ready = !!text.trim() && (!second || !!more.trim())
+  const fields = [
+    { id, label, placeholder, value: text, set: setText },
+    ...(second
+      ? [{ id: `${id}-2`, ...second, value: more, set: setMore }]
+      : []),
+  ]
   return (
     <form
       className="space-y-3"
       onSubmit={(e: FormEvent) => {
         e.preventDefault()
-        if (text.trim()) onSubmit(text.trim())
+        if (ready) onSubmit(text.trim(), more.trim())
       }}
     >
-      <label
-        htmlFor={id}
-        className="text-fg-strong block text-sm font-semibold"
-      >
-        {label}{' '}
-        <span className="text-danger" aria-hidden="true">
-          *
-        </span>
-      </label>
-      <textarea
-        id={id}
-        placeholder={placeholder}
-        required
-        rows={3}
-        maxLength={MAX_TEXT}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        className={cn(expertFieldClass, 'resize-y')}
-      />
+      {fields.map((field) => (
+        <div key={field.id} className="space-y-3">
+          <label
+            htmlFor={field.id}
+            className="text-fg-strong block text-sm font-semibold"
+          >
+            {field.label}{' '}
+            <span className="text-danger" aria-hidden="true">
+              *
+            </span>
+          </label>
+          <textarea
+            id={field.id}
+            placeholder={field.placeholder}
+            required
+            rows={3}
+            maxLength={second ? MAX_TEXT / 2 - 50 : MAX_TEXT}
+            value={field.value}
+            onChange={(e) => field.set(e.target.value)}
+            className={cn(expertFieldClass, 'resize-y')}
+          />
+        </div>
+      ))}
       <CaseStatusActions>
         <button
           type="submit"
-          disabled={busy || !text.trim()}
+          disabled={busy || !ready}
           className={cn(
             'btn btn-press disabled:opacity-60',
             danger
@@ -145,6 +163,8 @@ function DeliverForm({
   canDeliver,
   schema,
   templateVersionId,
+  fixItems = null,
+  delivered,
   onSaveDraft,
   onSubmit,
 }: {
@@ -155,6 +175,15 @@ function DeliverForm({
   templateVersionId: string | null
   /** False while waiting for the client's information: the draft can be saved but not delivered */
   canDeliver: boolean
+  /** The errors the client listed: each one needs an answer before the result goes back */
+  fixItems?: FixItemDto[] | null
+  /** The first result, to start the fixed one from */
+  delivered?: {
+    result: 'VERIFIED' | 'CANNOT_VERIFY'
+    summary: string
+    reason: string
+    citations: string[]
+  }
   /** The AI draft under review; its fields can be edited or removed. */
   source: Record<string, unknown> | null
   /** The revision the expert saved earlier, so edits survive leaving the page */
@@ -166,15 +195,27 @@ function DeliverForm({
     summary: string,
     reason: string | null,
     citations: string[],
-    revised: Record<string, unknown> | null
+    revised: Record<string, unknown> | null,
+    fixReplies: { fixed: boolean; reply: string }[] | null
   ) => void
 }) {
   const { t } = useTranslation('reviewCase')
   const id = useId()
-  const [result, setResult] = useState<'VERIFIED' | 'CANNOT_VERIFY'>('VERIFIED')
-  const [summary, setSummary] = useState('')
-  const [reason, setReason] = useState('')
-  const [citeText, setCiteText] = useState('')
+  const [result, setResult] = useState<'VERIFIED' | 'CANNOT_VERIFY'>(
+    delivered?.result ?? 'VERIFIED'
+  )
+  const [summary, setSummary] = useState(delivered?.summary ?? '')
+  const [reason, setReason] = useState(delivered?.reason ?? '')
+  const [citeText, setCiteText] = useState(
+    delivered?.citations.join('\n') ?? ''
+  )
+  const [replies, setReplies] = useState<
+    { fixed: boolean | null; reply: string }[]
+  >(() => (fixItems ?? []).map(() => ({ fixed: null, reply: '' })))
+  const setReplyAt = (i: number, change: Partial<(typeof replies)[number]>) =>
+    setReplies((all) =>
+      all.map((r, at) => (at === i ? { ...r, ...change } : r))
+    )
   // T1-T3 must be confirmed before delivery (attestation)
   const [checked, setChecked] = useState<string[]>([])
   const citations = citeText
@@ -201,6 +242,8 @@ function DeliverForm({
   const tasks = ATTESTED_TASKS.filter((k) => k !== 'T2' || source)
   // What still blocks delivery, named by the field labels the expert sees
   const missing = [
+    replies.some((r) => r.fixed === null || !r.reply.trim()) &&
+      t('fix.missingReplies'),
     !summary.trim() && t('live.expert.summary'),
     cannot && !reason.trim() && t('live.expert.cannotVerifyReason'),
     !cannot && citations.length === 0 && t('live.expert.citations'),
@@ -311,6 +354,55 @@ function DeliverForm({
         if (ready && canDeliver) setConfirming(true)
       }}
     >
+      {fixItems && (
+        <ol className="space-y-4">
+          {fixItems.map((item, i) => (
+            <li
+              key={i}
+              className="border-border-subtle space-y-3 rounded-lg border p-4"
+            >
+              <fieldset className="space-y-3">
+                <legend className="text-fg-strong text-sm font-semibold">
+                  {t('fix.error', { n: i + 1 })}
+                </legend>
+                <p className="text-fg-strong break-words whitespace-pre-wrap">
+                  {item.error}
+                </p>
+                <div className="flex flex-wrap gap-4 text-sm">
+                  {[true, false].map((fixed) => (
+                    <label
+                      key={String(fixed)}
+                      className="flex items-center gap-2"
+                    >
+                      <input
+                        type="radio"
+                        name={`${id}-fix-${i}`}
+                        checked={replies[i].fixed === fixed}
+                        onChange={() => setReplyAt(i, { fixed })}
+                        className="accent-ink size-4"
+                      />
+                      {t(fixed ? 'fix.fixed' : 'fix.kept')}
+                    </label>
+                  ))}
+                </div>
+                <textarea
+                  aria-label={t('fix.replyLabel', { n: i + 1 })}
+                  rows={2}
+                  maxLength={MAX_TEXT}
+                  placeholder={t(
+                    replies[i].fixed === false
+                      ? 'fix.keptPlaceholder'
+                      : 'fix.fixedPlaceholder'
+                  )}
+                  value={replies[i].reply}
+                  onChange={(e) => setReplyAt(i, { reply: e.target.value })}
+                  className={cn(expertFieldClass, 'resize-y')}
+                />
+              </fieldset>
+            </li>
+          ))}
+        </ol>
+      )}
       <fieldset>
         <legend className="text-fg-strong text-sm font-semibold">
           {t('live.expert.result')}
@@ -550,7 +642,7 @@ function DeliverForm({
             disabled={busy}
             className="btn btn-press btn-primary disabled:opacity-60"
           >
-            {t('live.expert.deliver')}
+            {t(fixItems ? 'fix.deliver' : 'live.expert.deliver')}
           </button>
         )}
       </CaseStatusActions>
@@ -589,7 +681,12 @@ function DeliverForm({
                     summary.trim(),
                     cannot ? reason.trim() : null,
                     citations,
-                    revised()
+                    revised(),
+                    fixItems &&
+                      replies.map((r) => ({
+                        fixed: r.fixed === true,
+                        reply: r.reply.trim(),
+                      }))
                   )
                 }}
               >
@@ -857,6 +954,14 @@ export function ExpertLiveCase({
     ? (documentTypes?.find((x) => x.code === dto.documentType)?.name ??
       dto.documentType)
     : null
+  const period = dto.periodStart &&
+    dto.periodEnd && (
+      <p className="text-fg-strong text-sm">
+        {t('live.expert.taxPeriod', {
+          period: taxPeriod(dto.periodStart, dto.periodEnd),
+        })}
+      </p>
+    )
 
   const lateRule =
     dto.expertTerms &&
@@ -875,7 +980,9 @@ export function ExpertLiveCase({
       ? { at: view.due.delivery, label: t('panel.IN_REVIEW.due') }
       : view.due?.acceptance
         ? { at: view.due.acceptance, label: t('panel.AWAITING_ACCEPTANCE.due') }
-        : null
+        : view.due?.fix
+          ? { at: view.due.fix, label: t('fix.due') }
+          : null
   const statementOpen =
     dto.status === 'DISPUTED' &&
     dispute &&
@@ -973,11 +1080,15 @@ export function ExpertLiveCase({
                 },
               ]
             : []),
-          ...(dto.status === 'IN_REVIEW'
+          ...(dto.status === 'IN_REVIEW' || dto.status === 'AWAITING_FIX'
             ? [
                 {
                   target: '#expert-delivery',
-                  label: t('live.expert.deliverTitle'),
+                  label: t(
+                    dto.status === 'AWAITING_FIX'
+                      ? 'fix.expertTitle'
+                      : 'live.expert.deliverTitle'
+                  ),
                 },
               ]
             : []),
@@ -1046,7 +1157,8 @@ export function ExpertLiveCase({
             <span
               className={cn(
                 'ep-status max-w-full shrink-0 tracking-normal! break-words whitespace-normal! normal-case! before:hidden!',
-                dto.status === 'PENDING_EXPERT_RESPONSE'
+                dto.status === 'PENDING_EXPERT_RESPONSE' ||
+                  dto.status === 'AWAITING_FIX'
                   ? 'ep-status-accent'
                   : dto.status === 'IN_REVIEW'
                     ? 'ep-status-info'
@@ -1086,6 +1198,13 @@ export function ExpertLiveCase({
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-6">
+          {claimable(dto) && (
+            <CompensationClaim
+              caseId={caseId}
+              role="expert"
+              withEvidence={dto.status !== 'RESOLVED'}
+            />
+          )}
           {dto.status === 'PENDING_EXPERT_RESPONSE' && (
             <Card title={t('live.expert.decisionTitle')}>
               <CaseStatusLayout
@@ -1106,6 +1225,7 @@ export function ExpertLiveCase({
                   {t('live.expert.bookedType', { type: bookedType })}
                 </p>
               )}
+              {period}
               <CaseStatusNotice>
                 {t('live.expert.filesAfterSigning')}
               </CaseStatusNotice>
@@ -1178,6 +1298,11 @@ export function ExpertLiveCase({
                 {open && dto.status === 'AWAITING_USER_INFORMATION' && (
                   <CaseStatusNotice>
                     {t('live.expert.deliveryPaused')}
+                  </CaseStatusNotice>
+                )}
+                {dto.status === 'AWAITING_FIX' && (
+                  <CaseStatusNotice tone="warning">
+                    {t('fix.expertNotice')}
                   </CaseStatusNotice>
                 )}
                 {lateRule && deliveryUrgent && dto.status === 'IN_REVIEW' && (
@@ -1636,11 +1761,6 @@ export function ExpertLiveCase({
                     caseId={caseId}
                     since={dispute.openedAt}
                     requesterUserId={dto.requesterUserId}
-                    canUpload={
-                      dto.status === 'DISPUTED' && evidenceOpen(dispute)
-                    }
-                    uploadLabel={t('live.files.evidence.add')}
-                    uploadPresentation="panel"
                     emptyMessage={t('expertDetail.dispute.noEvidence')}
                   />
                   {dto.status === 'DISPUTED' && !evidenceOpen(dispute) && (
@@ -1659,6 +1779,14 @@ export function ExpertLiveCase({
                   </CaseStatusNotice>
                 )}
               </DisputeContainer>
+            </Card>
+          )}
+          {['DISPUTED', 'RESOLVED'].includes(dto.status) && (
+            <CaseEvidence caseId={caseId} />
+          )}
+          {dto.fixRequest?.answeredAt && !archived && (
+            <Card title={t('fix.listTitle')} collapsed>
+              <FixRequestList fix={dto.fixRequest} />
             </Card>
           )}
           {dto.settlement && dto.status !== 'RESOLVED' && !archived && (
@@ -1712,19 +1840,45 @@ export function ExpertLiveCase({
           )}{' '}
           {/* While waiting for the client, only the AI draft fields can be edited and saved */}
           {(dto.status === 'IN_REVIEW' ||
+            dto.status === 'AWAITING_FIX' ||
             (dto.status === 'AWAITING_USER_INFORMATION' &&
               dto.sourceContent)) && (
             <Card
               anchor="expert-delivery"
-              title={t('live.expert.deliverTitle')}
+              title={t(
+                dto.status === 'AWAITING_FIX'
+                  ? 'fix.expertTitle'
+                  : 'live.expert.deliverTitle'
+              )}
               // Far from the deadline the late rule is reference only; close to it, it becomes the warning below
-              help={lateRule && !deliveryUrgent ? lateRule : undefined}
+              help={
+                dto.status === 'AWAITING_FIX'
+                  ? t('fix.expertHelp')
+                  : lateRule && !deliveryUrgent
+                    ? lateRule
+                    : undefined
+              }
             >
               <DeliverForm
+                // The fix starts from the delivered result, so its form is a new one
+                key={dto.status === 'AWAITING_FIX' ? 'fix' : 'review'}
                 busy={busy}
+                fixItems={
+                  dto.status === 'AWAITING_FIX' ? dto.fixRequest?.items : null
+                }
+                delivered={
+                  dto.status === 'AWAITING_FIX'
+                    ? {
+                        result: dto.result ?? 'VERIFIED',
+                        summary: dto.reviewSummary ?? '',
+                        reason: dto.cannotVerifyReason ?? '',
+                        citations: dto.citations ?? [],
+                      }
+                    : undefined
+                }
                 source={dto.sourceContent}
                 draft={dto.revisedContent}
-                canDeliver={dto.status === 'IN_REVIEW'}
+                canDeliver={dto.status !== 'AWAITING_USER_INFORMATION'}
                 schema={dto.sourceFields ?? null}
                 templateVersionId={dto.sourceTemplateVersionId ?? null}
                 onSaveDraft={(revisedContent) =>
@@ -1735,7 +1889,8 @@ export function ExpertLiveCase({
                   summary,
                   cannotVerifyReason,
                   citations,
-                  revisedContent
+                  revisedContent,
+                  fixReplies
                 ) =>
                   perform(
                     () =>
@@ -1747,6 +1902,7 @@ export function ExpertLiveCase({
                         // The form only submits once T1-T3 are all ticked
                         attested: true,
                         revisedContent,
+                        fixReplies,
                       }),
                     t('live.expert.deliveredFeedback')
                   )
@@ -1822,11 +1978,15 @@ export function ExpertLiveCase({
                     label={t('live.expert.askLabel')}
                     primary
                     placeholder={t('expertDetail.information.placeholder')}
+                    second={{
+                      label: t('live.expert.askWhyLabel'),
+                      placeholder: t('expertDetail.information.whyPlaceholder'),
+                    }}
                     submit={t('live.expert.ask')}
                     busy={busy}
-                    onSubmit={(m) =>
+                    onSubmit={(m, why) =>
                       perform(
-                        () => a.requestInformation(caseId, m),
+                        () => a.requestInformation(caseId, m, why),
                         t('expertDetail.information.sent')
                       )
                     }
@@ -1966,6 +2126,8 @@ export function ExpertLiveCase({
               <p className="text-fg-strong max-w-[65ch] break-words whitespace-pre-wrap">
                 {requestBody}
               </p>
+              {/* Kept in reach after accepting: the filing deadline follows from it */}
+              {dto.status !== 'PENDING_EXPERT_RESPONSE' && period}
               {dto.expectedOutcome && (
                 <div>
                   <h3 className="text-fg-strong text-sm font-semibold">
@@ -1988,14 +2150,8 @@ export function ExpertLiveCase({
                 viewOnly
                 caseId={caseId}
                 until={dispute?.openedAt}
-                canUpload={
-                  UPLOAD_STATUSES.includes(dto.status) &&
-                  dto.status !== 'DISPUTED'
-                }
-                canRemove={
-                  UPLOAD_STATUSES.includes(dto.status) &&
-                  dto.status !== 'DISPUTED'
-                }
+                canUpload={CHAT_STATUSES.includes(dto.status)}
+                canRemove={CHAT_STATUSES.includes(dto.status)}
                 removeUntilDelivery={
                   dto.status === 'IN_REVIEW' ||
                   dto.status === 'AWAITING_USER_INFORMATION'

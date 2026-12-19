@@ -140,6 +140,7 @@ const AdminChatReportsPage = lazy(
 )
 const AdminAccountPage = lazy(() => import('@/pages/admin/AdminAccountPage'))
 const AdminUsersPage = lazy(() => import('@/pages/admin/AdminUsersPage'))
+const AdminClaimsPage = lazy(() => import('@/pages/admin/AdminClaimsPage'))
 const AdminExpertReportsPage = lazy(
   () => import('@/pages/admin/AdminExpertReportsPage')
 )
@@ -415,6 +416,8 @@ const router = createBrowserRouter(
           path="/admin/disputes/:id"
           element={<AdminDisputeDetailPage />}
         />
+        <Route path="/admin/claims" element={<AdminClaimsPage />} />
+        <Route path="/admin/claims/:id" element={<AdminClaimsPage />} />
         <Route path="/admin/escrow" element={<AdminEscrowPage />} />
         <Route
           path="/admin/bank-accounts"

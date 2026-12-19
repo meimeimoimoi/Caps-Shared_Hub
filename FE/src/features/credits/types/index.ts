@@ -37,7 +37,7 @@ export interface PaymentTransaction {
   createdAt: string
 }
 
-/** A started top-up (billing TopupResponse); credits arrive only when PayOS confirms the transfer */
+/** A started payment (billing TopupResponse); it counts only when PayOS confirms the transfer */
 export interface Topup {
   paymentId: string
   orderCode: number
@@ -55,7 +55,7 @@ export interface Topup {
 
 export interface TopupStatus {
   paymentId: string
-  status: 'PENDING' | 'SUCCEEDED' | 'FAILED'
+  status: 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'REFUNDED'
   expiresAt: string
 }
 

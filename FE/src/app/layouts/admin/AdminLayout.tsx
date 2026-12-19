@@ -10,6 +10,7 @@ import {
   Lock,
   LayoutDashboard,
   Flag,
+  Scale,
   ShieldAlert,
   MessageSquareWarning,
   ShieldQuestion,
@@ -79,6 +80,7 @@ interface AdminLayoutProps extends ShellPageProps {
     | 'experts'
     | 'excuseRequests'
     | 'disputes'
+    | 'claims'
     | 'expertReports'
     | 'chatReports'
     | 'escrow'
@@ -101,6 +103,8 @@ interface AdminLayoutProps extends ShellPageProps {
   appealCount?: number
   /** Clients' reports about experts waiting for staff */
   reportCount?: number
+  /** Compensation claims waiting for the admin's next step */
+  claimCount?: number
   /** The users endpoint is not on the server yet */
   usersUnavailable?: boolean
   /** Payouts and refunds that failed and need a retry */
@@ -120,6 +124,7 @@ export function AdminLayout({
   excuseRequestCount,
   appealCount,
   reportCount,
+  claimCount,
   usersUnavailable,
   payoutFailedCount,
   bankAccountCount,
@@ -202,6 +207,16 @@ export function AdminLayout({
             : undefined,
           active: section === 'disputes',
           badge: disputeCount,
+        },
+        {
+          label: t('navigation.claims'),
+          icon: Scale,
+          to: '/admin/claims',
+          lockedHint: disputesUnavailable
+            ? t('navigation.notConnected')
+            : undefined,
+          active: section === 'claims',
+          badge: claimCount,
         },
         {
           label: t('navigation.expertReports'),
@@ -315,6 +330,7 @@ export function AdminLayout({
     '/admin',
     '/admin/experts',
     '/admin/disputes',
+    '/admin/claims',
     '/admin/expert-reports',
     '/admin/chat-reports',
     '/admin/escrow',

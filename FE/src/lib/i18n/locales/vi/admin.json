@@ -65,6 +65,7 @@
     "soonGroup": "Sắp có",
     "excuseRequests": "Đơn miễn vi phạm",
     "lockedAccounts": "Tài khoản bị khóa",
+    "claims": "Yêu cầu bồi thường",
     "expertReports": "Báo cáo chuyên gia"
 ,
     "chatReports": "Báo cáo câu trả lời AI"
@@ -199,6 +200,8 @@
     "refundFailed": "{{count}} khoản hoàn tiền cho khách bị lỗi",
     "appeals_one": "{{count}} giải trình khóa tài khoản đang chờ xem",
     "appeals_other": "{{count}} giải trình khóa tài khoản đang chờ xem",
+    "claims_one": "{{count}} yêu cầu bồi thường cần xử lý",
+    "claims_other": "{{count}} yêu cầu bồi thường cần xử lý",
     "expertReports_one": "{{count}} báo cáo chuyên gia đang chờ xử lý",
     "expertReports_other": "{{count}} báo cáo chuyên gia đang chờ xử lý",
     "excuseRequests_one": "{{count}} đơn xin miễn vi phạm đang chờ xét",
@@ -275,13 +278,14 @@
     "expertCount_other": "{{count}} chuyên gia",
     "violations": {
       "title": "Vi phạm",
-      "help": "Giao trễ +1, nhận rồi tự hủy +2, không bàn giao +3. Điểm tính trong {{days}} ngày gần nhất: đủ 6 điểm thì chuyên gia bị ẩn khỏi Sàn, đủ 9 điểm thì mọi dịch vụ tự tạm ngưng (chỉ admin mở lại). Miễn vi phạm chỉ cho bất khả kháng có bằng chứng; tiền của Case không đổi.",
+      "help": "Để yêu cầu quá hạn mà không nhận hay từ chối +1, giao trễ +1, nhận rồi tự hủy +2, không bàn giao +3. Điểm tính trong {{days}} ngày gần nhất: đủ 6 điểm thì chuyên gia bị ẩn khỏi Sàn, đủ 9 điểm thì mọi dịch vụ tự tạm ngưng (chỉ admin mở lại). Chuyên gia được báo ngay khi đủ điểm, 5 ngày sau mới áp dụng. Miễn vi phạm chỉ cho bất khả kháng có bằng chứng; tiền của Case không đổi.",
       "points_one": "{{count}} điểm / {{days}} ngày",
       "points_other": "{{count}} điểm / {{days}} ngày",
       "excusesLeft_one": "còn miễn được {{count}} lần",
       "excusesLeft_other": "còn miễn được {{count}} lần",
       "none": "Chưa có vi phạm.",
       "kind": {
+        "NO_RESPONSE": "Không trả lời yêu cầu",
         "LATE": "Giao trễ",
         "WITHDREW": "Nhận rồi tự hủy",
         "DISPUTE_UPHELD": "Khiếu nại được chấp nhận",
@@ -740,6 +744,8 @@
       "DELIVERABLE_INCOMPLETE": "Kết quả bàn giao chưa đủ",
       "OBLIGATION_NOT_MET": "Chuyên gia chưa làm đúng nghĩa vụ",
       "PROFESSIONAL_JUDGMENT": "Không đồng ý với nhận định chuyên môn",
+      "SERIOUS_BREACH": "Gian lận, lộ thông tin hoặc vi phạm nghiêm trọng",
+      "FIX_NOT_DELIVERED": "Không trả lời yêu cầu sửa đúng hạn",
       "SLA_BREACH": "Bàn giao trễ hạn (lý do cũ)"
     },
     "expertSide": {
@@ -2196,6 +2202,7 @@
     "noAccountClient": "Khách hàng chưa có tài khoản mặc định",
     "kind": {
       "expertPayout": "Chi trả chuyên gia",
+      "clientExtra": "Hoàn khoản chuyển dư",
       "clientRefund": "Hoàn phí khách hàng"
     },
     "ui": {
