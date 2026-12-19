@@ -17,6 +17,7 @@ public sealed class AdminReviewCaseMessagesController : ControllerBase
     /// <response code="200">The messages (may be empty).</response>
     /// <response code="403">Missing the UserManage permission.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND or MESSAGE_NOT_FOUND (cursor).</response>
+    [RequireSessionCheck]
     [HttpGet("{caseId:guid}/messages")]
     public async Task<IActionResult> List(
         Guid caseId,

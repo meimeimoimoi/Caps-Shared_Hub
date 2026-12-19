@@ -616,10 +616,12 @@
   "request": {
     "title": "Send a review request",
     "lead": "Choose the AI file you want an expert to verify. You pay right after sending; the fee is held until you accept the result.",
-    "drafts": "File to review",
+    "drafts": "Document to review",
     "draftMeta": "{{aiDraft}} · {{snapshot}} · {{template}}",
     "draftCounts": "{{citations}} citations · {{documents}} documents",
-    "draftRequired": "Choose a file to send for review.",
+    "next": "Continue",
+    "change": "Change",
+    "draftRequired": "Choose a document you already have or upload a file.",
     "noDrafts": "You don't have an AI file ready for review yet.",
     "noDraftsCta": "Create a file",
     "scope": "Scope notes for the expert",
@@ -678,7 +680,7 @@
       "pick": "Choose a file to upload",
       "dropTitle": "Drop a PDF, image or Word (.docx) file here",
       "pickShort": "Choose file",
-      "hint": "PDF, JPEG, PNG, WebP or Word (.docx), up to 50 MB. The uploaded file is chosen as the document to review.",
+      "hint": "This is the document the expert will review. Choose one you already have or upload one PDF, JPEG, PNG, WebP or Word (.docx) file, up to 50 MB.",
       "readySelected": "Uploaded · Selected for review",
       "parsed": "Parsed successfully",
       "previewOriginal": "View original file",
@@ -694,6 +696,7 @@
     },
     "workingDaysLabel": "About working days",
     "workingDays": "Working days leave out Saturdays, Sundays and solar-calendar public holidays. A deadline that falls on a day off moves to the next working day, same time.",
+    "caseScope": "Each request covers 1 document for 1 tax period. The expert reads your description before accepting and may decline if the work does not fit in 1 working day. To have the expert check your corrected version after the result, send a new request and pay a new fee.",
     "noVersion": "This document has no version to send for review yet. Choose another document or upload a file.",
     "myDocs": {
       "title": "Your documents",
@@ -725,6 +728,26 @@
       "payment": "Pay within <keyword>15 minutes</keyword>",
       "review": "<keyword>Expert</keyword> accepts the request",
       "result": "Receive and <keyword>accept the result</keyword>"
+    },
+    "dossier": {
+      "title": "Papers to submit",
+      "progress": "Required: {{done}} of {{total}} done",
+      "help": "The first row is the document to review. The expert checks it against the papers in the other rows. An item marked * needs a file. The others are optional. PDF, images, Word (.docx) and Excel (.xlsx) are accepted, up to 50 MB each. Cover ID numbers, bank account numbers and other people's personal details before uploading.",
+      "type": "Type of document to review",
+      "done": "Done",
+      "typeHelp": "Choose the template that matches the document you want checked. Each template needs different papers.",
+      "typeRequired": "Choose the document type to see what is needed.",
+      "purpose": "Used to check: {{text}}",
+      "mainSource": "A draft you made on Shared Hub, or a file on your device.",
+      "required": "(required)",
+      "basis": "Basis: {{text}}",
+      "add": "Upload",
+      "addMore": "Add a file",
+      "addNamed": "Upload a file for {{name}}",
+      "rowRequired": "Upload this document to send the request.",
+      "limit": "A request takes at most {{count}} supporting files.",
+      "typeInvalid": "Only PDF, JPEG, PNG, WebP, Word (.docx) or Excel (.xlsx) without macros.",
+      "loadError": "Couldn't load the list of documents needed."
     }
   },
   "nav": {
@@ -1031,6 +1054,9 @@
     "DOCUMENT_NOT_FOUND": "That document version was not found.",
     "DRAFT_EMPTY": "This draft has no data for an expert to review yet. Fill it in and generate the draft before sending it.",
     "EXPERT_SERVICE_UNAVAILABLE": "The expert is not taking this service right now.",
+    "EXPERT_FIELD_MISSING": "This expert does not review the document type you chose. Pick another type or another expert.",
+    "DOCUMENT_TYPE_NOT_TAKEN": "This expert is not taking the document type you chose right now. Pick another type or another expert.",
+    "DOCUMENT_TYPE_NOT_OPEN": "This document type is not open for expert review yet. Pick another type or try again later.",
     "CONTRACT_NOT_AGREED": "The service contract was just updated. Reload the page to read the new version, then send again.",
     "PRICE_CHANGED": "The expert just changed the price. The new price is shown alongside; send again if you agree.",
     "EXPERT_FULL": "The expert has no free slot.",
@@ -1066,7 +1092,9 @@
     "DISPUTE_AWAITING_STATEMENT": "The expert can still explain; the dispute cannot be decided yet.",
     "DISPUTE_STATEMENT_CLOSED": "The statement window for this dispute has ended.",
     "DISPUTE_EVIDENCE_CLOSED": "The time to add evidence to this dispute has ended.",
-    "ATTACHMENT_NOT_REMOVABLE": "You can only remove your own file: the expert before delivery, otherwise within 15 minutes of uploading; never during a dispute."
+    "ATTACHMENT_NOT_REMOVABLE": "You can only remove your own file: the expert before delivery, otherwise within 15 minutes of uploading; never during a dispute.",
+    "DOSSIER_INVALID": "The supporting documents are incomplete, or the document type does not match the chosen document. Check them, then send again.",
+    "CHECKLIST_CHANGED": "The document list was just updated. Check the items, then send again."
   },
   "live": {
     "reportTitle": "Suspect the expert of fraud or abuse?",
@@ -1150,7 +1178,7 @@
       "empty": "No shared files yet.",
       "add": "Add a file",
       "uploading": "Uploading…",
-      "hint": "PDF, JPEG, PNG, WebP or Word (.docx) · up to 50 MB each",
+      "hint": "PDF, JPEG, PNG, WebP, Word (.docx) or Excel (.xlsx) · up to 50 MB each",
       "orDrop": "or drag and drop here",
       "dropHere": "Drop files here",
       "download": "Download {{name}}",
@@ -1161,6 +1189,9 @@
       "previewLoading": "Opening the file",
       "previewFailed": "This file could not be opened. Download it to view it.",
       "previewUnsupported": "This file type cannot be previewed. Download it to view it.",
+      "previewViewOnly": "This file cannot be shown on the page. Ask the client to send another copy, such as a PDF.",
+      "moreRows": "Show more ({{count}} rows left)",
+      "emptySheet": "This sheet is empty.",
       "guard": {
         "screenshot": "Do not take screenshots of the client's documents. Doing so breaches the confidentiality duty in the partnership agreement.",
         "devtools": "Close the developer tools (DevTools) and set the browser zoom to 100% to keep viewing the document.",
@@ -1243,7 +1274,10 @@
       "editFields": "Edit the draft",
       "removeField": "Remove this field",
       "otherFields": "Other fields",
-      "fieldLabels": { "can_cu_phap_ly": "Legal basis", "noi_dung_giai_trinh": "Explanation" },
+      "fieldLabels": {
+        "can_cu_phap_ly": "Legal basis",
+        "noi_dung_giai_trinh": "Explanation"
+      },
       "fieldChanged": "Edited",
       "undo": "Undo",
       "cannotVerifyReason": "Why it cannot be verified",

@@ -2,7 +2,9 @@ using Caps.Workflow.Domain.Review;
 
 namespace Caps.Workflow.Application.DTOs.Responses;
 
-/// <summary>A file added to a review case.</summary>
+/// <summary>
+/// A file of a review case. PaperName is the checklist paper it was sent as with the booking; null for a file added later.
+/// </summary>
 /// <param name="UploadedBy">The account that added it: the case's client or expert.</param>
 public sealed record AttachmentResponse(
     string Id,
@@ -10,7 +12,8 @@ public sealed record AttachmentResponse(
     string ContentType,
     long SizeBytes,
     string UploadedBy,
-    DateTimeOffset UploadedAt
+    DateTimeOffset UploadedAt,
+    string? PaperName = null
 )
 {
     public static AttachmentResponse From(ReviewAttachment a) =>

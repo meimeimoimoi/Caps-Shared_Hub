@@ -39,6 +39,7 @@ public sealed class MarketplaceListing(
         var profileIds = candidates.Select(x => x.ExpertProfileId).Distinct().ToArray();
         var prices = await offerings.ListAsync(profileIds, ct);
         var policy = await policies.GetPricingAsync(ct);
+        var types = await offerings.ListTypesAsync(profileIds, ct);
         var points = await violations.PointsAsync(
             profileIds,
             now.AddDays(-ViolationRules.WindowDays),
@@ -56,12 +57,21 @@ public sealed class MarketplaceListing(
                         var price = prices.FirstOrDefault(p =>
                             p.ExpertProfileId == profile.Id && p.ServiceCode == q.ServiceCode
                         );
+                        var own = types
+                            .Where(t =>
+                                t.ExpertProfileId == profile.Id && t.ServiceCode == q.ServiceCode
+                            )
+                            .ToArray();
+                        // Prices are per document type: bookable once one type is taken at an allowed price
+                        var open = own.Where(t => t.IsOpen(policy))
+                            .Select(t => t.Fee!.Value)
+                            .ToArray();
                         var listed = MarketplaceRules.IsListed(
                             new(
                                 q.Status,
                                 profile.IsAccountActive,
                                 services.ContainsKey(q.ServiceCode),
-                                price != null && policy.Allows(price.Fee),
+                                price != null && open.Length > 0,
                                 q.AcceptingRequests,
                                 profile.Capacity > 0,
                                 points.GetValueOrDefault(profile.Id) < ViolationRules.HideAt
@@ -71,9 +81,16 @@ public sealed class MarketplaceListing(
                             ? new MarketplaceServiceResponse(
                                 q.ServiceCode,
                                 services[q.ServiceCode].Name,
-                                price!.Fee,
-                                price.TurnaroundHours,
-                                q.DecidedAt
+                                open.Min(),
+                                price!.TurnaroundHours,
+                                q.DecidedAt,
+                                [
+                                    .. own.Select(t => new DocumentTypeOfferResponse(
+                                        t.DocumentType,
+                                        t.Fee,
+                                        t.IsOpen(policy)
+                                    )),
+                                ]
                             )
                             : null;
                     })

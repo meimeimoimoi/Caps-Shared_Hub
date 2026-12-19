@@ -35,32 +35,6 @@ public sealed class ServicesController(ICurrentUser currentUser) : ControllerBas
         return Ok(ApiResponse<IReadOnlyList<MyServiceResponse>>.Ok(services));
     }
 
-    /// <summary>Sets the price and delivery time of one service; returns what the expert receives.</summary>
-    /// <remarks>
-    /// The expert must be approved for the service (Gate 2) and the System Admin must have set its platform
-    /// fee. netAmount = fee × (100 − platformFeePercent) / 100, rounded down. Booked cases keep their price.
-    /// </remarks>
-    /// <response code="200">The saved price with the platform fee and net amount.</response>
-    /// <response code="400">FEE_INVALID or TURNAROUND_INVALID: outside the admin's ranges.</response>
-    /// <response code="403">PRICING_NOT_ALLOWED: not approved for this service (Gate 2) or it is suspended.</response>
-    /// <response code="409">OFFERING_CONFLICT: saved twice at the same time.</response>
-    /// <response code="422">PLATFORM_FEE_NOT_SET: the service is not open for pricing yet.</response>
-    /// <response code="503">SESSION_CHECK_UNAVAILABLE: the session could not be checked.</response>
-    [HttpPut("{serviceCode}"), RequireSessionCheck]
-    public async Task<IActionResult> Set(
-        string serviceCode,
-        SetServiceRequest r,
-        [FromServices] ICommandHandler<SetMyServiceCommand, MyServiceResponse> handler,
-        CancellationToken ct
-    )
-    {
-        var service = await handler.HandleAsync(
-            new(UserId, serviceCode, r.Fee, r.TurnaroundHours),
-            ct
-        );
-        return Ok(ApiResponse<MyServiceResponse>.Ok(service));
-    }
-
     /// <summary>Lists every price the expert saved for one service, most recent first.</summary>
     /// <remarks>The history is append-only; booked cases keep the price frozen on them.</remarks>
     /// <response code="200">Old and new price and turnaround of each save; empty before the first price.</response>
@@ -77,5 +51,56 @@ public sealed class ServicesController(ICurrentUser currentUser) : ControllerBas
     {
         var history = await handler.HandleAsync(new(UserId, serviceCode), ct);
         return Ok(ApiResponse<IReadOnlyList<ServiceOfferingChangeResponse>>.Ok(history));
+    }
+
+    /// <summary>Takes one document type of a service at its own price, or stops taking it.</summary>
+    /// <remarks>
+    /// Prices are set per document type only: taking a type needs a fee in the admin's range, and a type with no
+    /// saved choice is not taken. The first priced type opens the service; the lowest open price becomes its
+    /// "from" price. Applies to new requests; booked cases keep their price. The workflow service still refuses a
+    /// type whose expert fields the expert lacks (EXPERT_FIELD_MISSING).
+    /// </remarks>
+    /// <response code="200">The saved choice.</response>
+    /// <response code="400">FEE_INVALID (missing when taken, or outside the admin's range) or DOCUMENT_TYPE_INVALID.</response>
+    /// <response code="403">PRICING_NOT_ALLOWED: not approved for the service, or suspended.</response>
+    /// <response code="409">OFFERING_CONFLICT: saved twice at the same time.</response>
+    /// <response code="422">PLATFORM_FEE_NOT_SET: the service is not open for pricing yet.</response>
+    /// <response code="503">SESSION_CHECK_UNAVAILABLE: the session could not be checked.</response>
+    [HttpPut("{serviceCode}/types/{documentType}"), RequireSessionCheck]
+    public async Task<IActionResult> SetType(
+        string serviceCode,
+        string documentType,
+        SetDocumentTypeRequest r,
+        [FromServices] ICommandHandler<SetMyDocumentTypeCommand, DocumentTypeOfferResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var type = await handler.HandleAsync(
+            // A code such as 03-2/TNDN reaches the route still escaped (%2F is not decoded in a route value)
+            new(UserId, serviceCode, Uri.UnescapeDataString(documentType), r.Fee, r.Accepting),
+            ct
+        );
+        return Ok(ApiResponse<DocumentTypeOfferResponse>.Ok(type));
+    }
+
+    /// <summary>Lists every document type choice the expert saved for one service, most recent first.</summary>
+    /// <remarks>
+    /// The history is append-only (BR-E20). A null fee means no price (not taken); booked cases keep the price
+    /// frozen on them.
+    /// </remarks>
+    /// <response code="200">Old and new price and on/off of each save; empty before the first one.</response>
+    [HttpGet("{serviceCode}/types/history")]
+    public async Task<IActionResult> TypeHistory(
+        string serviceCode,
+        [FromServices]
+            IQueryHandler<
+            ListMyDocumentTypeHistoryQuery,
+            IReadOnlyList<DocumentTypeOfferChangeResponse>
+        > handler,
+        CancellationToken ct
+    )
+    {
+        var history = await handler.HandleAsync(new(UserId, serviceCode), ct);
+        return Ok(ApiResponse<IReadOnlyList<DocumentTypeOfferChangeResponse>>.Ok(history));
     }
 }

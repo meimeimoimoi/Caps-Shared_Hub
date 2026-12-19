@@ -526,6 +526,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
             <FloatingCaseChat
               key={caseId}
               caseId={caseId}
+              role="CLIENT"
               peerName={expertName}
               peerAvatar={expertAvatar}
             />

@@ -54,7 +54,9 @@ public sealed class GetReviewOfferHandler(
             fee.NoResponseExpertPercent,
             profile.FreeSlots,
             fee.NoDeliveryRefundPercent,
-            profile.ContactEmail
+            profile.ContactEmail,
+            profile.Fields,
+            listed.SelectMany(e => e.Services).First(s => s.ServiceCode == code).Types
         );
     }
 }

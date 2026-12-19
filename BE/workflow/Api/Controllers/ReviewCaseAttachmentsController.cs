@@ -1,5 +1,6 @@
 using Caps.Common.Api;
 using Caps.Common.Application;
+using Caps.Common.Security;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Application.Features.Attachments;
 using Caps.Workflow.Domain.Review;
@@ -9,7 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Caps.Workflow.Api.Controllers;
 
 /// <summary>
-/// Files the client and the expert add to a review case: PDF, JPEG, PNG, WebP or Word (.docx), up to 50 MB each and
+/// Files the client and the expert add to a review case: PDF, JPEG, PNG, WebP, Word (.docx) or Excel (.xlsx), up to 50 MB each and
 /// 10 per party (client, expert), while the review runs or, in a dispute, until the evidence window ends. Only
 /// the two parties see them.
 /// </summary>
@@ -47,9 +48,10 @@ public sealed class ReviewCaseAttachmentsController(ICurrentUser currentUser) : 
         return Ok(ApiResponse<AttachmentResponse>.Ok(attachment));
     }
 
-    /// <summary>Returns the case's files, oldest first.</summary>
+    /// <summary>Returns the papers sent with the booking (with paperName), then the added files, oldest first.</summary>
     /// <response code="200">The files (may be empty).</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND (also when the caller is not a party).</response>
+    [RequireSessionCheck]
     [HttpGet]
     public async Task<IActionResult> List(
         Guid caseId,
@@ -64,6 +66,7 @@ public sealed class ReviewCaseAttachmentsController(ICurrentUser currentUser) : 
     /// <summary>Downloads one file.</summary>
     /// <response code="200">The file bytes.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND or ATTACHMENT_NOT_FOUND.</response>
+    [RequireSessionCheck]
     [HttpGet("{attachmentId:guid}/file")]
     public async Task<IActionResult> Open(
         Guid caseId,

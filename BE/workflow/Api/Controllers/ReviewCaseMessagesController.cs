@@ -1,5 +1,6 @@
 using Caps.Common.Api;
 using Caps.Common.Application;
+using Caps.Common.Security;
 using Caps.Workflow.Api.DTOs.Requests;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Application.Features.CaseChat;
@@ -25,6 +26,7 @@ public sealed class ReviewCaseMessagesController(ICurrentUser currentUser) : Con
     /// </remarks>
     /// <response code="200">The messages (may be empty).</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND (also when the caller is not a party) or MESSAGE_NOT_FOUND (cursor).</response>
+    [RequireSessionCheck]
     [HttpGet("{caseId:guid}/messages")]
     public async Task<IActionResult> List(
         Guid caseId,
@@ -75,6 +77,7 @@ public sealed class ReviewCaseMessagesController(ICurrentUser currentUser) : Con
     /// <summary>Returns the number of unread messages per case the caller takes part in.</summary>
     /// <remarks>Cases without unread messages are left out.</remarks>
     /// <response code="200">The counts (may be empty).</response>
+    [RequireSessionCheck]
     [HttpGet("messages/unread")]
     public async Task<IActionResult> Unread(
         [FromServices] IQueryHandler<GetUnreadCaseMessagesQuery, CaseUnreadResponse[]> handler,

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, Download, LoaderCircle } from 'lucide-react'
 import { Modal } from '@/components/ui/feedback/modal'
 import { blockedShortcut, devtoolsLookOpen } from './viewGuard'
+import { XlsxView } from './XlsxView'
 
 /** One file of the case the viewer may open: its name, the type the server detected, and how to fetch it. */
 export interface PreviewFile {
@@ -12,7 +13,7 @@ export interface PreviewFile {
   load: () => Promise<Blob>
 }
 
-type Kind = 'pdf' | 'image' | 'docx' | 'other'
+type Kind = 'pdf' | 'image' | 'docx' | 'xlsx' | 'other'
 type Shown =
   | { state: 'loading' }
   | { state: 'ready'; kind: Kind; url: string; blob: Blob }
@@ -20,8 +21,9 @@ type Shown =
 
 const DOCX =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
-// The server detects the type from the bytes (PDF, JPEG, PNG, WebP, .docx only), so no HTML or SVG can reach
+// The server detects the type from the bytes (PDF, JPEG, PNG, WebP, .docx, .xlsx only), so no HTML or SVG can reach
 // here; the name's extension is a fallback for the source document, whose type the download does not carry
 const kindOf = (type: string, name: string): Kind => {
   if (type === 'application/pdf' || /\.pdf$/i.test(name)) return 'pdf'
@@ -31,6 +33,7 @@ const kindOf = (type: string, name: string): Kind => {
   )
     return 'image'
   if (type === DOCX || /\.docx$/i.test(name)) return 'docx'
+  if (type === XLSX || /\.xlsx$/i.test(name)) return 'xlsx'
   return 'other'
 }
 
@@ -70,7 +73,7 @@ function useViewOnlyGuard(active: boolean) {
   return { reason: active ? reason : null, dismiss: () => setReason(null) }
 }
 
-/** Shows a case file inside the page (PDF, image or Word), with previous and next across the case's files. */
+/** Shows a case file inside the page (PDF, image, Word or Excel), with previous and next across the case's files. */
 export function FilePreview({
   files,
   index,
@@ -229,7 +232,11 @@ export function FilePreview({
           />
         ) : current.state === 'failed' ? (
           <p role="alert" className="text-danger text-sm">
-            {t('live.files.previewFailed')}
+            {t(
+              downloadable
+                ? 'live.files.previewFailed'
+                : 'live.files.previewViewOnly'
+            )}
           </p>
         ) : current.kind === 'pdf' ? (
           <iframe
@@ -250,11 +257,23 @@ export function FilePreview({
           // A document reads as paper in either theme: the rendered Word file inherits no dark colours
           <div
             ref={docxBox}
-            className="h-full w-full overflow-auto bg-white p-4 text-black [color-scheme:light] [&_p]:!text-black [&_span]:!text-black [&_input:focus]:!bg-white [&_input:focus]:!text-black"
+            className="h-full w-full overflow-auto bg-white p-4 text-black [color-scheme:light] [&_input:focus]:!bg-white [&_input:focus]:!text-black [&_p]:!text-black [&_span]:!text-black"
+          />
+        ) : current.kind === 'xlsx' ? (
+          <XlsxView
+            key={file.key}
+            blob={current.blob}
+            onFail={() =>
+              setShown({ key: file.key, value: { state: 'failed' } })
+            }
           />
         ) : (
           <p className="text-fg-muted text-sm">
-            {t('live.files.previewUnsupported')}
+            {t(
+              downloadable
+                ? 'live.files.previewUnsupported'
+                : 'live.files.previewViewOnly'
+            )}
           </p>
         )}
       </div>

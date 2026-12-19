@@ -127,7 +127,22 @@ test('dispute detail distinguishes waiting, ready and resolved states without su
     })
   })
   await page.route(`**/api/v1/admin/review-cases/${id}/attachments`, (route) =>
-    route.fulfill({ json: { success: true, data: [] } })
+    route.fulfill({
+      json: {
+        success: true,
+        data: [
+          {
+            id: 'paper-1',
+            fileName: 'so-doanh-thu.pdf',
+            contentType: 'application/pdf',
+            sizeBytes: 2048,
+            uploadedBy: 'client',
+            uploadedAt: '2026-01-01T00:00:00Z',
+            paperName: 'Sổ doanh thu, chi phí',
+          },
+        ],
+      },
+    })
   )
   await page.route(`**/api/v1/admin/review-cases/${id}/dispute/**`, (route) => {
     writes++
@@ -136,6 +151,8 @@ test('dispute detail distinguishes waiting, ready and resolved states without su
   await page.setViewportSize({ width: 1920, height: 1080 })
   await page.goto(`/admin/disputes/${id}`)
   await expect(page.getByText('Nguyễn Minh Anh', { exact: true })).toBeVisible()
+  // Papers sent with the booking carry the checklist name
+  await expect(page.getByText('Sổ doanh thu, chi phí', { exact: true })).toBeVisible()
   await expect(page.getByRole('radio')).toHaveCount(0)
   await expect(page.getByText('2.500.000 ₫', { exact: true })).toBeVisible()
   await page.screenshot({

@@ -201,6 +201,20 @@ def _build_attachments(item: SearchResultItem) -> List[Attachment]:
             )
         )
 
+    # Files seen in the "Tải về" tab but neither listed by the server nor downloaded (downloads off)
+    for name in item.listed_files:
+        if not _ATTACHMENT_EXT_RE.search(name) or name.casefold() in listed:
+            continue
+        listed.add(name.casefold())
+        attachments.append(
+            Attachment(
+                file_name=name,
+                source_url=item.visited_url or item.requested_url or "",
+                file_type=name.rsplit(".", 1)[-1].lower(),
+                downloaded=False,
+            )
+        )
+
     return attachments
 
 

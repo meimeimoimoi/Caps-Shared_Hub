@@ -45,12 +45,16 @@ public static class CommonApiExtensions
         return services;
     }
 
-    public static WebApplication UseCommonApi(this WebApplication app)
+    public static WebApplication UseCommonApi(
+        this WebApplication app,
+        Action<WebApplication>? beforeAuthorization = null
+    )
     {
         app.UseExceptionHandler();
         app.UseCors("spa");
         // NOTE: UseAuthentication must come before UseAuthorization (was missing in template).
         app.UseAuthentication();
+        beforeAuthorization?.Invoke(app);
         app.UseAuthorization();
         app.MapControllers();
         // Liveness: the process answers. Readiness: its dependencies (database) answer too.

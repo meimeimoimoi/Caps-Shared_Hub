@@ -1,9 +1,6 @@
 import { api } from '@/lib/api-client'
-import {
-  type MyService,
-  type PriceChange,
-  type PricingInput,
-} from './model'
+import type { TypeOffer } from '@/features/marketplace/types'
+import type { MyService } from './model'
 
 interface Envelope<T> {
   success: boolean
@@ -19,22 +16,36 @@ export async function getMyServices(signal?: AbortSignal) {
   return res.data
 }
 
-/** Sets the price; applies at once, no approval. The server keeps the turnaround (deadline is one working day) */
-export async function saveMyService(serviceCode: string, input: PricingInput) {
-  const res = await api.put<Envelope<MyService>>(
-    `${BASE}/${encodeURIComponent(serviceCode)}`,
-    { fee: Number(input.fee) }
+/** Takes a document type at its price (required to take it), or stops taking it; applies to new requests */
+export async function saveDocumentType(
+  serviceCode: string,
+  documentType: string,
+  body: { fee: number | null; accepting: boolean }
+) {
+  const res = await api.put<Envelope<TypeOffer>>(
+    `${BASE}/${encodeURIComponent(serviceCode)}/types/${encodeURIComponent(documentType)}`,
+    body
   )
   return res.data
 }
 
-/** Every price the expert saved for the service, most recent first */
-export async function getMyServiceHistory(
+/** One saved document type choice; a null fee means no price (not taken) */
+export interface TypeChange {
+  documentType: string
+  oldFee: number | null
+  newFee: number | null
+  oldAccepting: boolean
+  newAccepting: boolean
+  changedAt: string
+}
+
+/** Every document type choice the expert saved for the service, most recent first */
+export async function getDocumentTypeHistory(
   serviceCode: string,
   signal?: AbortSignal
 ) {
-  const res = await api.get<Envelope<PriceChange[]>>(
-    `${BASE}/${encodeURIComponent(serviceCode)}/history`,
+  const res = await api.get<Envelope<TypeChange[]>>(
+    `${BASE}/${encodeURIComponent(serviceCode)}/types/history`,
     { signal }
   )
   return res.data

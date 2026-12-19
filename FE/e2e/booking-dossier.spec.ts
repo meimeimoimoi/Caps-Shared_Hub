@@ -1,0 +1,340 @@
+import { test, expect } from '@playwright/test'
+
+test('a client sends the documents the published checklist asks for', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const user = {
+    id: 'booking-ui-test',
+    name: 'Client',
+    email: 'client@example.test',
+    status: 'ACTIVE',
+    emailVerified: true,
+    roles: ['CUSTOMER'],
+    permissions: [],
+  }
+  const backend = { ...user, userId: user.id, displayName: user.name }
+  await page.addInitScript(
+    (account) =>
+      localStorage.setItem(
+        'caps-auth',
+        JSON.stringify({
+          state: { user: account, isAuthenticated: true },
+          version: 1,
+        })
+      ),
+    user
+  )
+  await page.route(/\/api\/v1\//, (route) =>
+    route.fulfill({ status: 503, json: { message: 'Unavailable' } })
+  )
+  const answer = (url: string, data: unknown) =>
+    page.route(url, (route) => route.fulfill({ json: { success: true, data } }))
+  await answer('**/api/v1/auth/refresh-token', {
+    accessToken: 'test-token',
+    expiresIn: 3600,
+    user: backend,
+  })
+  await answer('**/api/v1/users/me', backend)
+  await answer('**/api/v1/marketplace/experts/e1', {
+    expertId: 'e1',
+    displayName: 'Nguyễn Văn An',
+    title: null,
+    company: null,
+    location: null,
+    yearsExperience: 5,
+    fields: ['CIT'],
+    bio: null,
+    highlights: null,
+    ratingAvg: 0,
+    ratingCount: 0,
+    services: [
+      {
+        serviceCode: 'HUMAN_VERIFICATION',
+        serviceName: 'Thẩm định',
+        price: 500000,
+        slaHours: 24,
+        approvedAt: null,
+        rank: 1,
+        // Prices are per document type
+        types: ['03/TNDN', 'GIAI_TRINH', 'KHAC'].map((documentType) => ({
+          documentType,
+          fee: 500000,
+          accepting: true,
+        })),
+      },
+    ],
+    freeSlots: 2,
+    isNew: true,
+  })
+  const year = (title: string, id: string, y: number) => ({
+    id,
+    title,
+    source: 'TEMPLATE',
+    status: 'DRAFT',
+    periodStart: `${y}-01-01`,
+    periodEnd: `${y}-12-31`,
+  })
+  await answer('**/api/v1/documents?*', {
+    items: [year('Tờ khai năm nay', 'd26', 2026), year('Tờ khai cũ', 'd25', 2025)],
+  })
+  await answer('**/api/v1/documents/*/versions', [
+    { id: 'v1', versionNo: 1, versionType: 'AI_DRAFT', createdAt: '2026-12-01T00:00:00Z' },
+  ])
+  const row = (code: string, name: string, level: string) => ({
+    code,
+    name,
+    level,
+    purpose: `Kiểm tra ${code}`,
+    basis: 'Đề xuất của nhóm',
+    source: 'Kế toán',
+  })
+  const checklist = (id: string, documentType: string, documentName: string, items: unknown[]) => ({
+    id,
+    documentType,
+    documentName,
+    taxYear: 2026,
+    versionNo: 1,
+    status: 'PUBLISHED',
+    items,
+    updatedAt: '2026-12-01T00:00:00Z',
+    publishedAt: '2026-12-01T00:00:00Z',
+  })
+  await answer('**/api/v1/review-cases/checklists', [
+    checklist('c1', '03/TNDN', 'Tờ khai 03/TNDN', [
+      row('LEDGER', 'Sổ doanh thu, chi phí', 'REQUIRED'),
+      row('LOSS', 'Bảng theo dõi lỗ', 'REQUIRED_IF_APPLICABLE'),
+      row('PAID', 'Chứng từ tạm nộp', 'REQUIRED_IF_APPLICABLE'),
+    ]),
+    checklist('c2', 'GIAI_TRINH', 'Công văn giải trình', [
+      row('NOTICE', 'Văn bản của cơ quan thuế', 'REQUIRED'),
+    ]),
+  ])
+  await answer('**/api/v1/templates?includeSuspended=true', [
+    { id: 't1', code: '03/TNDN', name: 'Tờ khai 03/TNDN', expertFields: ['CIT'] },
+    { id: 't2', code: 'GIAI_TRINH', name: 'Công văn giải trình', expertFields: ['CIT'] },
+    { id: 't3', code: 'KHAC', name: 'Mẫu chưa có danh mục', expertFields: ['CIT'] },
+  ])
+  await answer('**/api/v1/templates', [
+    { id: 't1', code: '03/TNDN', name: 'Tờ khai 03/TNDN', versionId: 'tv1' },
+  ])
+  await answer('**/api/v1/templates/versions/tv1', {
+    schema: { hasFile: true, fieldSchema: [] },
+  })
+  const uploads: string[] = []
+  await page.route('**/api/v1/documents/upload', (route) => {
+    uploads.push(route.request().postDataBuffer()?.toString('latin1') ?? '')
+    const n = uploads.length
+    return route.fulfill({
+      json: { data: { id: `fv${n}`, documentId: `fd${n}` } },
+    })
+  })
+  const deleted: string[] = []
+  await page.route(/\/api\/v1\/documents\/fd\d$/, (route) => {
+    deleted.push(route.request().url().split('/').at(-1)!)
+    return route.fulfill({ status: 204 })
+  })
+  let sent: Record<string, unknown> | null = null
+  await page.route('**/api/v1/review-cases', (route) => {
+    if (route.request().method() === 'GET')
+      return route.fulfill({ json: { data: [] } })
+    sent = route.request().postDataJSON()
+    return route.fulfill({ status: 409, json: { code: 'CHECKLIST_CHANGED' } })
+  })
+
+  await page.goto('/cases/new?expert=e1&service=HUMAN_VERIFICATION')
+  const section = page.getByRole('region', { name: 'Thành phần hồ sơ' })
+  // Without a checklist the second step is the plain document picker
+  const plain = page.getByRole('region', { name: 'Tài liệu cần thẩm định' })
+  const type = page.getByRole('combobox', { name: /Loại tài liệu/ })
+  const pickType = async (name: string) => {
+    await type.click()
+    await page.getByRole('option', { name }).click()
+  }
+  const choose = async (name: string) => {
+    await page.locator('[aria-controls$="document-options"]').click()
+    await page.getByRole('button', { name: new RegExp(`^${name}`) }).click()
+  }
+
+  const next = page.getByRole('button', { name: 'Tiếp tục', exact: true })
+  const back = page.getByRole('button', { name: 'Đổi', exact: true })
+  const submit = page.getByRole('button', { name: 'Tiếp tục thanh toán' })
+
+  // The first or last day of a year, through the app's own calendar
+  const setDate = async (label: RegExp, year: string, day: 'first' | 'last') => {
+    await page.getByLabel(label).click()
+    const calendar = page.locator('[data-popup-open="true"][data-date-picker-panel]')
+    await calendar.getByRole('button', { name: 'Chọn năm' }).click()
+    await calendar.getByRole('button', { name: year, exact: true }).click()
+    for (let i = 0; i < 2; i++)
+      await calendar.locator('[data-calendar-cell]')[day]().click()
+    await expect(calendar).toHaveCount(0)
+  }
+
+  // First step: the type and the tax period only
+  await expect(type).toBeVisible()
+  await expect(section).toHaveCount(0)
+  await expect(submit).toHaveCount(0)
+  await next.click()
+  await expect(page.getByText('Chọn loại tài liệu để biết')).toBeVisible()
+  await pickType('Tờ khai 03/TNDN')
+  await page.screenshot({ path: 'test-results/booking-step1.png' })
+  await next.click()
+
+  // Second step: the papers, with documents of that tax year only; the browser's Back keeps the type
+  await expect(section).toBeVisible()
+  await page.setViewportSize({ width: 1440, height: 1100 })
+  await page.screenshot({ path: 'test-results/booking-papers-empty.png' })
+  await page.locator('[aria-controls$="document-options"]').click()
+  await expect(page.getByRole('button', { name: /^Tờ khai cũ/ })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.goBack()
+  await expect(type).toContainText('Tờ khai 03/TNDN')
+
+  // A tax year without a published list asks for the document only
+  await setDate(/^Kỳ tính thuế từ ngày/, '2025', 'first')
+  await setDate(/^Đến ngày/, '2025', 'last')
+  await next.click()
+  await choose('Tờ khai cũ')
+  await expect(section).toHaveCount(0)
+  await back.click()
+  await setDate(/^Đến ngày/, '2026', 'last')
+  await setDate(/^Kỳ tính thuế từ ngày/, '2026', 'first')
+
+  // So does a template without a published list
+  await pickType('Mẫu chưa có danh mục')
+  await next.click()
+  await expect(plain.getByText('Chọn tệp', { exact: true })).toBeVisible()
+  await page.setViewportSize({ width: 1440, height: 1100 })
+  await page.screenshot({ path: 'test-results/booking-no-checklist.png' })
+  await expect(section).toHaveCount(0)
+  await back.click()
+  await pickType('Tờ khai 03/TNDN')
+  await next.click()
+  const consent = page.getByRole('checkbox', { name: /Tôi đã đọc/ })
+  const note = page.locator('textarea').first()
+  // Each press moves to the first thing still missing, even with the consent box empty
+  await page.setViewportSize({ width: 1280, height: 500 })
+  await submit.click()
+  const main = section.getByRole('listitem').first()
+  await expect(main).toBeFocused()
+  await expect(main.getByText('Chọn tài liệu có sẵn hoặc tải tệp lên.')).toBeInViewport()
+  await choose('Tờ khai năm nay')
+  const rows = section.getByRole('listitem')
+  const ledger = rows.filter({ hasText: 'Sổ doanh thu' })
+  const loss = rows.filter({ hasText: 'Bảng theo dõi lỗ' })
+  const paid = rows.filter({ hasText: 'Chứng từ tạm nộp' })
+  // Only the required paper is asked for; the optional ones may stay empty
+  await submit.click()
+  await expect(section.getByRole('alert')).toHaveCount(1)
+  await expect(ledger).toBeFocused()
+  await expect(ledger.getByRole('alert')).toBeInViewport()
+  expect(sent).toBeNull()
+  // Each row says where to get the paper, and only a required one has the mark
+  await expect(ledger.getByText('Kế toán', { exact: true })).toBeVisible()
+  await expect(ledger.getByText('(bắt buộc)')).toHaveCount(1)
+  await expect(loss.getByText('(bắt buộc)')).toHaveCount(0)
+
+  const excel = (name: string) => ({
+    name,
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from('x'),
+  })
+  const input = section.getByLabel('Tải tệp cho Sổ doanh thu, chi phí')
+  await input.setInputFiles([excel('so-1.xlsx'), excel('so-2.xlsx')])
+  await expect(section.getByText('so-2.xlsx')).toBeVisible()
+  expect(uploads[0]).toMatch(/name="supporting"\s+true/)
+  await section.getByRole('button', { name: 'Gỡ so-1.xlsx' }).click()
+  await expect(section.getByText('so-1.xlsx')).toHaveCount(0)
+  expect(deleted).toEqual(['fd1'])
+
+  await expect(section.getByText('Bắt buộc: đã xong 2/2')).toBeVisible()
+  await expect(section.getByRole('alert')).toHaveCount(0)
+  await submit.click()
+  await expect(note).toBeFocused()
+  await note.fill('Kiểm tra giúp tôi')
+  await submit.click()
+  await expect(consent).toBeFocused()
+  await consent.check()
+  expect(sent).toBeNull()
+  await page.setViewportSize({ width: 1440, height: 1100 })
+  await page.screenshot({ path: 'test-results/booking-dossier-desktop.png' })
+
+  // Switching the type and back keeps the answers
+  await back.click()
+  await pickType('Công văn giải trình')
+  await next.click()
+  await expect(
+    section.getByLabel('Tải tệp cho Văn bản của cơ quan thuế')
+  ).toBeAttached()
+  await back.click()
+  await pickType('Tờ khai 03/TNDN')
+  await next.click()
+  await expect(section.getByText('so-2.xlsx')).toBeVisible()
+
+  // The admin publishes a new version while the client is filling in the old one
+  await answer('**/api/v1/review-cases/checklists', [
+    checklist('c1-v2', '03/TNDN', 'Tờ khai 03/TNDN', [
+      row('LEDGER', 'Sổ doanh thu, chi phí', 'REQUIRED'),
+      row('LOSS', 'Bảng theo dõi lỗ', 'REQUIRED_IF_APPLICABLE'),
+      row('NEW', 'Giấy tờ mới thêm', 'REQUIRED'),
+    ]),
+  ])
+  await submit.click()
+  await expect(page.getByText('Danh mục giấy tờ vừa được cập nhật')).toBeVisible()
+  expect(sent).toMatchObject({
+    documentId: 'd26',
+    documentType: '03/TNDN',
+    checklistId: 'c1',
+    answers: [
+      { code: 'LEDGER', status: 'ATTACHED', fileVersionIds: ['fv2'] },
+      { code: 'LOSS', status: 'NOT_APPLICABLE', fileVersionIds: [] },
+      { code: 'PAID', status: 'NOT_APPLICABLE', fileVersionIds: [] },
+    ],
+  })
+  // Earlier answers stay; only the added row is asked for, and the new version is what gets sent
+  await expect(section.getByText('so-2.xlsx')).toBeVisible()
+  await expect(paid).toHaveCount(0)
+  await expect(section.getByRole('alert')).toHaveCount(1)
+  await section.getByLabel('Tải tệp cho Giấy tờ mới thêm').setInputFiles(excel('moi.xlsx'))
+  await expect(section.getByText('moi.xlsx')).toBeVisible()
+  await submit.click()
+  await expect.poll(() => sent).toMatchObject({
+    checklistId: 'c1-v2',
+    answers: [
+      { code: 'LEDGER', status: 'ATTACHED', fileVersionIds: ['fv2'] },
+      { code: 'LOSS', status: 'NOT_APPLICABLE', fileVersionIds: [] },
+      { code: 'NEW', status: 'ATTACHED', fileVersionIds: ['fv3'] },
+    ],
+  })
+
+  // An uploaded document is named once, in the picker, and can be deleted below it
+  const mainUpload = main.getByLabel('Tải tệp cho Tài liệu cần thẩm định')
+  await expect(mainUpload).toBeDisabled()
+  await main.getByRole('combobox', { name: /Mẫu bản nháp/ }).click()
+  await page.getByRole('option', { name: '03/TNDN — Tờ khai 03/TNDN' }).click()
+  await expect(mainUpload).toBeEnabled()
+  await mainUpload.setInputFiles(excel('03.TNDN.docx'))
+  const picker = page.locator('[aria-controls$="document-options"]')
+  await expect(picker).toHaveText('03.TNDN.docx')
+  expect(uploads[3]).toMatch(/name="TemplateId"\s+t1/)
+  await expect(main.getByRole('radio')).toHaveCount(0)
+  await section.screenshot({ path: 'test-results/booking-uploaded.png' })
+  await choose('Tờ khai năm nay')
+  await expect(main.getByText('Đang chọn để gửi')).toHaveCount(0)
+  await choose('03.TNDN.docx')
+  await main.getByRole('button', { name: 'Xóa 03.TNDN.docx' }).click()
+  await page.getByRole('button', { name: 'Xóa tài liệu', exact: true }).click()
+  await expect(picker).toHaveText('Chọn tài liệu có sẵn')
+  expect(deleted.at(-1)).toBe('fd4')
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth
+      )
+    )
+    .toBe(true)
+  await section.screenshot({ path: 'test-results/booking-dossier-mobile.png' })
+})

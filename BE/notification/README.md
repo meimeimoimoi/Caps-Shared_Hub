@@ -29,7 +29,10 @@ moves the message to the error queue (no retry policy is configured yet).
   notification row is stored, `notificationCreated` `{ id, type }` goes to every connection of that account and
   the FE refetches. Any service can also push a data change: inject `IRealtimeNotifier` (registered by
   `AddCapsMessaging`) and call `ChangedAsync(topic, userIds, permissions)` after committing; the hub puts each
-  connection in `permission:<name>` groups, and `RealtimeChangedConsumer` sends `changed` `{ topic }`. Add the
+  connection in `permission:<name>` groups, and `RealtimeChangedConsumer` sends `changed` `{ topic }`. Both push paths
+  select individual connections only after checking JWT expiry and current Redis revocation state; revoked,
+  expired or uncheckable connections are aborted and receive no private metadata. Connections also close when
+  authentication expires. Configure Redis for realtime delivery; missing/unavailable revocation checks fail closed. Add the
   topic to `topicParts` in the FE `useNotificationStream` (an unknown topic refetches every private query). Single instance only: several instances would need a backplane (e.g. Redis).
 - `Features/AuditLogs/`: stores each `AuditRecordedEvent` once (the event id is the row id) and serves
   `GET /api/v1/admin/audit-logs` (permission `UserManage`; filters `entityType`, `entityId`, `actorUserId`,

@@ -1,4 +1,5 @@
 import type { SchemaField } from '@/features/drafting/types'
+import type { CaseDossier } from '@/features/review-checklists/dossier'
 import type { CASE_STATUS } from '@/lib/constants'
 import type { SettlementRule } from './settlement'
 
@@ -223,6 +224,8 @@ export interface AttachmentDto {
   sizeBytes: number
   uploadedBy: string
   uploadedAt: string
+  /** The checklist paper this file was sent as with the booking; null for a file added later */
+  paperName?: string | null
 }
 
 /** A review case as the workflow API returns it (ReviewCaseResponse). */
@@ -277,6 +280,8 @@ export interface ReviewCaseDto {
   createdAt: string
   /** Service contract version the client agreed to when booking; null for cases booked before it was recorded */
   agreedContractVersion?: string | null
+  /** The supporting documents sent with the booking; null when none were asked for */
+  dossier?: CaseDossier | null
 }
 
 export type TimelineEvent =

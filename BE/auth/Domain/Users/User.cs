@@ -16,7 +16,7 @@ public sealed class User
     public Guid Id { get; } = UuidV7.NewGuid();
     public string Email { get; private set; } = default!;
 
-    /// <summary>Null for accounts created through Google that never set a password.</summary>
+    /// <summary>Null for Google-only accounts, including pending accounts first verified through Google.</summary>
     public string? PasswordHash { get; private set; }
 
     /// <summary>Google account id ("sub" claim) once the account signs in with Google.</summary>
@@ -123,6 +123,8 @@ public sealed class User
         GoogleSubject = googleSubject;
         if (IsPendingVerification)
         {
+            // Email ownership does not establish who chose the unverified password.
+            PasswordHash = null;
             EmailVerifiedAt = now;
             Status = UserStatus.Active;
         }

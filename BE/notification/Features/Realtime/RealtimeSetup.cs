@@ -15,6 +15,7 @@ public static class RealtimeSetup
         services.AddSignalR();
         services.AddSingleton<IUserIdProvider, SubjectUserIdProvider>();
         services.AddSingleton<NotificationPush>();
+        services.AddSingleton<NotificationConnections>();
         services.PostConfigure<JwtBearerOptions>(
             JwtBearerDefaults.AuthenticationScheme,
             o =>

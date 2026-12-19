@@ -47,6 +47,7 @@ public sealed class GetMyContextHandler(
         var latest =
             profile == null ? [] : await qualifications.ListLatestByProfileAsync(profile.Id, ct);
         var prices = profile == null ? [] : await offerings.ListAsync([profile.Id], ct);
+        var types = profile == null ? [] : await offerings.ListTypesAsync([profile.Id], ct);
         var services = await catalog.ListActiveAsync(ct);
         var policy = await policies.GetPricingAsync(ct);
         var now = clock.GetUtcNow();
@@ -73,9 +74,9 @@ public sealed class GetMyContextHandler(
                     application?.Status,
                     qualification,
                     prices.FirstOrDefault(x => x.ServiceCode == service.Code),
+                    types.Any(t => t.ServiceCode == service.Code && t.IsOpen(policy)),
                     accountActive,
                     capacitySet,
-                    policy,
                     points < ViolationRules.HideAt
                 );
             })
@@ -109,9 +110,9 @@ public sealed class GetMyContextHandler(
         string? applicationStatus,
         ExpertServiceQualification? qualification,
         ServiceOffering? offering,
+        bool anyTypeOpen,
         bool accountActive,
         bool capacitySet,
-        PricingPolicy policy,
         bool goodStanding
     )
     {
@@ -123,7 +124,9 @@ public sealed class GetMyContextHandler(
                     qualification.Status,
                     accountActive,
                     service.IsActive,
-                    offering != null && policy.Allows(offering.Fee),
+                    // Prices are per document type: one taken at an allowed price is enough
+                    offering != null
+                        && anyTypeOpen,
                     accepting,
                     capacitySet,
                     goodStanding

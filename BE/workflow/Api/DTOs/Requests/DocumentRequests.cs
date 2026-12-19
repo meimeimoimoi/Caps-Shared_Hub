@@ -39,6 +39,7 @@ public static class DocumentRequests
         [Required] DateOnly PeriodEnd,
         IFormFile? File,
         [MaxLength(60_000)] string? ParsedContent = null,
-        Guid? TemplateId = null
+        Guid? TemplateId = null,
+        bool Supporting = false
     );
 }

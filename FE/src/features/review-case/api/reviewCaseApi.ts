@@ -1,5 +1,6 @@
 import { api, apiClient } from '@/lib/api-client'
 import type { Topup } from '@/features/credits/types'
+import type { BookingAnswer } from '@/features/review-checklists/dossier'
 import type {
   AttachmentDto,
   ClientTerms,
@@ -34,6 +35,10 @@ export interface NewReviewCase {
   expectedFee?: number | null
   /** The contract version the client ticked to agree to; stored on the case as evidence */
   contractVersion: string
+  /** Required once a checklist is published for the document's tax year */
+  documentType?: string
+  checklistId?: string
+  answers?: BookingAnswer[]
 }
 
 export const listReviewCases = (signal?: AbortSignal) =>
@@ -46,11 +51,12 @@ export const getReviewCase = (id: string, signal?: AbortSignal) =>
 export const getBookingTerms = (
   expertProfileId: string,
   serviceCode: string,
+  documentType?: string,
   signal?: AbortSignal
 ) =>
   unwrap(
     api.get<Envelope<ClientTerms>>(`${base}/terms`, {
-      params: { expertProfileId, serviceCode },
+      params: { expertProfileId, serviceCode, documentType },
       signal,
     })
   )
@@ -135,6 +141,8 @@ export interface ClientDocument {
   title: string
   /** TEMPLATE: drafted with AI from a template; EXTERNAL_FILE: uploaded by the client */
   source: string
+  /** The template a draft was made from; null for an uploaded file */
+  templateId?: string | null
   /** DRAFT, IN_REVIEW or VERIFIED */
   status: string
   periodStart: string | null
@@ -225,12 +233,16 @@ export async function listTemplates(
   return details.filter((t) => t.hasFile)
 }
 
-/** Uploads the client's own file as a new document so it can be sent for expert review. */
+/**
+ * Uploads the client's own file as a new document so it can be sent for expert review. A supporting file goes
+ * along with a booking instead: Excel is allowed and it stays out of the document list.
+ */
 export function uploadDocument(
   file: File,
   title: string,
   periodStart: string,
   periodEnd: string,
+  supporting = false,
   parsedContent?: Record<string, unknown> | null,
   templateId?: string | null
 ) {
@@ -238,6 +250,7 @@ export function uploadDocument(
   form.append('title', title)
   form.append('periodStart', periodStart)
   form.append('periodEnd', periodEnd)
+  form.append('supporting', String(supporting))
   form.append('file', file)
   if (parsedContent != null) {
     form.append('parsedContent', JSON.stringify(parsedContent))

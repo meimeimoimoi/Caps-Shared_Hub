@@ -1,3 +1,4 @@
+import type { TypeOffer } from '@/features/marketplace/types'
 /** Price and delivery limits set by the System Admin (expert policy); the server checks the same rules */
 export interface PricingLimits {
   minFee: number
@@ -15,7 +16,7 @@ export interface PendingPlatformFee {
   effectiveFrom: string
 }
 
-/** One service open for pricing; fee, turnaroundHours and netAmount are null until the expert prices it */
+/** One service open for pricing; fee (the lowest type price), turnaroundHours and netAmount are null until a type is priced */
 export interface MyService {
   serviceCode: string
   fee: number | null
@@ -24,15 +25,8 @@ export interface MyService {
   netAmount: number | null
   pendingPlatformFee: PendingPlatformFee | null
   limits: PricingLimits
-}
-
-/** One saved price, old and new values side by side; old values are null for the first price */
-export interface PriceChange {
-  oldFee: number | null
-  newFee: number
-  oldTurnaroundHours: number | null
-  newTurnaroundHours: number
-  changedAt: string
+  /** Document types the expert priced or turned off; only a type taken with a fee is bookable */
+  types?: TypeOffer[] | null
 }
 
 export interface PricingInput {
@@ -42,8 +36,6 @@ export interface PricingInput {
 export type PricingErrors = Partial<
   Record<keyof PricingInput, 'feeInvalid'>
 >
-
-export const HOURS_PER_DAY = 24
 
 const whole = (value: string) =>
   /^\d+$/.test(value.trim()) ? Number(value.trim()) : NaN
@@ -69,13 +61,3 @@ export function validatePricing(
 /** What the expert receives after the platform fee, rounded down like the server */
 export const netOf = (fee: number, percent: number) =>
   Math.floor((fee * (100 - percent)) / 100)
-
-/** True when the new price differs from the old one by more than the warning percent */
-export const isBigChange = (
-  oldFee: number | null,
-  newFee: number,
-  warningPercent: number
-) =>
-  oldFee != null &&
-  oldFee > 0 &&
-  (Math.abs(newFee - oldFee) * 100) / oldFee > warningPercent

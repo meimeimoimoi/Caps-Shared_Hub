@@ -40,6 +40,7 @@ public sealed class ExpertProfile
     /// the Marketplace only lists ACTIVE accounts (BR-M01).
     /// </summary>
     public string? AccountStatus { get; private set; }
+    public DateTimeOffset? AccountStatusChangedAt { get; private set; }
 
     public bool IsAccountActive => AccountStatus == ActiveAccountStatus;
 
@@ -148,7 +149,8 @@ public sealed class ExpertProfile
         Title = Clean(title);
         Location = Clean(location);
         Bio = Clean(bio);
-        Fields = [.. fields.Select(f => f.Trim()).Where(f => f.Length > 0).Distinct()];
+        // Workflow matches templates on these codes, so an unknown one is refused, not stored
+        Fields = ApplicationRules.NormalizeFields(fields.Where(f => !string.IsNullOrWhiteSpace(f)));
         Highlights = Clean(highlights);
         UpdatedAt = now;
     }
@@ -156,8 +158,26 @@ public sealed class ExpertProfile
     /// <summary>Keeps the account status reported by auth; blank values are ignored.</summary>
     public void RecordAccountStatus(string? status)
     {
-        if (!string.IsNullOrWhiteSpace(status))
+        // Token snapshots may initialize a profile, but must not overwrite authoritative events.
+        if (AccountStatusChangedAt == null && !string.IsNullOrWhiteSpace(status))
             AccountStatus = status.Trim();
+    }
+
+    /// <summary>Applies an authoritative account event only when it advances the recorded state.</summary>
+    public void RecordAccountStatus(string status, DateTimeOffset changedAt)
+    {
+        // PostgreSQL timestamps retain microseconds; normalize before ordering and persistence.
+        changedAt = new DateTimeOffset(
+            changedAt.UtcTicks - (changedAt.UtcTicks % 10),
+            TimeSpan.Zero
+        );
+        if (string.IsNullOrWhiteSpace(status) || changedAt < AccountStatusChangedAt)
+            return;
+        // At the same timestamp, a restrictive state wins over ACTIVE.
+        if (changedAt == AccountStatusChangedAt && status.Trim() == ActiveAccountStatus)
+            return;
+        AccountStatus = status.Trim();
+        AccountStatusChangedAt = changedAt;
     }
 
     /// <summary>Keeps the latest email the applicant signed in with; blank values are ignored.</summary>

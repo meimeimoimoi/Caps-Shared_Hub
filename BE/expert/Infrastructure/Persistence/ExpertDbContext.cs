@@ -33,6 +33,9 @@ public sealed class ExpertDbContext(DbContextOptions<ExpertDbContext> options) :
     public DbSet<ExpertCaseRating> ExpertCaseRatings => Set<ExpertCaseRating>();
     public DbSet<ExpertViolation> ExpertViolations => Set<ExpertViolation>();
     public DbSet<ServiceOffering> ServiceOfferings => Set<ServiceOffering>();
+    public DbSet<DocumentTypeOffer> DocumentTypeOffers => Set<DocumentTypeOffer>();
+    public DbSet<DocumentTypeOfferChange> DocumentTypeOfferChanges =>
+        Set<DocumentTypeOfferChange>();
     public DbSet<ServiceOfferingChange> ServiceOfferingChanges => Set<ServiceOfferingChange>();
     public DbSet<ServiceCatalogItem> ServiceCatalog => Set<ServiceCatalogItem>();
     public DbSet<NotificationOutboxEntry> NotificationOutbox => Set<NotificationOutboxEntry>();
@@ -70,6 +73,7 @@ public sealed class ExpertDbContext(DbContextOptions<ExpertDbContext> options) :
             e.Property(x => x.Phone).HasColumnName("phone").HasMaxLength(32);
             e.Property(x => x.ContactEmail).HasColumnName("contact_email").HasMaxLength(256);
             e.Property(x => x.AccountStatus).HasColumnName("account_status").HasMaxLength(32);
+            e.Property(x => x.AccountStatusChangedAt).HasColumnName("account_status_changed_at");
             e.Property(x => x.YearsExperience).HasColumnName("years_experience");
             e.Property(x => x.Bio).HasColumnName("bio");
             e.Property(x => x.Title).HasColumnName("title");
@@ -639,6 +643,69 @@ public sealed class ExpertDbContext(DbContextOptions<ExpertDbContext> options) :
                 .HasForeignKey(x => x.ServiceCode)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("fk_service_offering_service");
+        });
+
+        modelBuilder.Entity<DocumentTypeOffer>(e =>
+        {
+            // A row per type the expert priced or turned off; no row means not taken
+            e.ToTable(
+                "document_type_offer",
+                t => t.HasCheckConstraint("ck_document_type_offer_fee", "fee IS NULL OR fee > 0")
+            );
+            e.HasKey(x => new
+            {
+                x.ExpertProfileId,
+                x.ServiceCode,
+                x.DocumentType,
+            });
+            e.Property(x => x.ExpertProfileId).HasColumnName("expert_profile_id");
+            e.Property(x => x.ServiceCode).HasColumnName("service_code").HasMaxLength(64);
+            e.Property(x => x.DocumentType)
+                .HasColumnName("document_type")
+                .HasMaxLength(DocumentTypeOffer.MaxCodeLength);
+            e.Property(x => x.Fee).HasColumnName("fee");
+            e.Property(x => x.Accepting).HasColumnName("accepting");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
+            e.HasOne<ExpertProfile>()
+                .WithMany()
+                .HasForeignKey(x => x.ExpertProfileId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_document_type_offer_profile");
+        });
+
+        modelBuilder.Entity<DocumentTypeOfferChange>(e =>
+        {
+            // Append-only: a trigger created in the migration rejects UPDATE and DELETE
+            e.ToTable("document_type_offer_change");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.ExpertProfileId).HasColumnName("expert_profile_id");
+            e.Property(x => x.ServiceCode)
+                .HasColumnName("service_code")
+                .HasMaxLength(64)
+                .IsRequired();
+            e.Property(x => x.DocumentType)
+                .HasColumnName("document_type")
+                .HasMaxLength(DocumentTypeOffer.MaxCodeLength)
+                .IsRequired();
+            e.Property(x => x.OldFee).HasColumnName("old_fee");
+            e.Property(x => x.NewFee).HasColumnName("new_fee");
+            e.Property(x => x.OldAccepting).HasColumnName("old_accepting");
+            e.Property(x => x.NewAccepting).HasColumnName("new_accepting");
+            e.Property(x => x.ChangedBy).HasColumnName("changed_by");
+            e.Property(x => x.ChangedAt).HasColumnName("changed_at").IsRequired();
+            e.HasIndex(x => new
+                {
+                    x.ExpertProfileId,
+                    x.ServiceCode,
+                    x.ChangedAt,
+                })
+                .HasDatabaseName("ix_document_type_offer_change_history");
+            e.HasOne<ExpertProfile>()
+                .WithMany()
+                .HasForeignKey(x => x.ExpertProfileId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_document_type_offer_change_profile");
         });
 
         modelBuilder.Entity<ServiceOfferingChange>(e =>

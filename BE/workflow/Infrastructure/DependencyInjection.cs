@@ -60,6 +60,7 @@ public static class DependencyInjection
         services.AddSingleton<IObjectStorage, S3ObjectStorage>();
         services.AddSingleton<IDocumentFileExporter, DocumentFileExporter>();
         services.AddScoped<ITemplateRepository, TemplateRepository>();
+        services.AddScoped<IReviewChecklistRepository, ReviewChecklistRepository>();
 
         // RAG query HTTP client
         var ragServiceBaseUrl = configuration["Services:RagQuery"] ?? "http://rag-query:5104";

@@ -18,7 +18,8 @@ public static class UploadDocument
         string? FileName,
         byte[] Content,
         string? ParsedContent = null,
-        Guid? TemplateId = null
+        Guid? TemplateId = null,
+        bool Supporting = false
     );
 
     /// <summary>Stores the file, then saves the document; a failed save removes the stored bytes.</summary>
@@ -50,7 +51,8 @@ public static class UploadDocument
                 command.Content,
                 clock.GetUtcNow(),
                 command.ParsedContent,
-                command.TemplateId
+                command.TemplateId,
+                command.Supporting
             );
             var version = document.Versions.Single();
             var contentType = System

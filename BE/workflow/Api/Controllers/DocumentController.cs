@@ -29,6 +29,7 @@ namespace Caps.Workflow.Api.Controllers;
 public sealed class DocumentController(ICurrentUser currentUser) : ControllerBase
 {
     private Guid UserId => currentUser.RequireUserId();
+
     // Extra 512 KB accommodates multipart headers and UTF-8 parsedContent alongside a 50 MB file
     private const long UploadLimit = ReviewAttachment.MaxBytes + (512 * 1024);
 
@@ -71,6 +72,7 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
     /// <param name="handler">Query handler for document retrieval.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="200">Paginated list of user documents.</response>
+    [RequireSessionCheck]
     [HttpGet]
     [ProducesResponseType(
         typeof(ApiResponse<PagedResultDto<DocumentSummaryDto>>),
@@ -124,6 +126,7 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
     /// <summary>Reads one owned document's metadata.</summary>
     /// <response code="200">The document summary.</response>
     /// <response code="404">The document does not exist.</response>
+    [RequireSessionCheck]
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetSummary(
         Guid id,
@@ -163,6 +166,7 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
     /// <summary>Reads the selected or latest saved input for an owned document.</summary>
     /// <response code="200">The snapshot, or null when no input has been saved.</response>
     /// <response code="404">The document or selected snapshot does not exist.</response>
+    [RequireSessionCheck]
     [HttpGet("{id:guid}/snapshots")]
     public async Task<IActionResult> GetSnapshot(
         Guid id,
@@ -215,6 +219,7 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
     /// <param name="handler">Query handler for document versions.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="200">The version history of the document.</response>
+    [RequireSessionCheck]
     [HttpGet("{id:guid}/versions")]
     [ProducesResponseType(
         typeof(ApiResponse<IReadOnlyList<DocumentVersionSummaryDto>>),
@@ -244,6 +249,7 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
     /// <param name="handler">Query handler for version detail.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="200">Detailed content and metadata of the version.</response>
+    [RequireSessionCheck]
     [HttpGet("{id:guid}/versions/{versionId:guid}")]
     [ProducesResponseType(typeof(ApiResponse<DocumentVersionDetailDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetVersionDetail(
@@ -269,6 +275,7 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
     /// <param name="handler">Command handler for document export.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="200">Presigned download URL and file metadata.</response>
+    [RequireSessionCheck]
     [HttpPost("{id:guid}/versions/{versionId:guid}/download")]
     [ProducesResponseType(typeof(ApiResponse<DownloadDocumentResultDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> DownloadVersion(
@@ -300,6 +307,7 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
     /// <response code="200">The exported or stored file bytes.</response>
     /// <response code="403">Caller does not own the document.</response>
     /// <response code="404">Document, version, or stored file was not found.</response>
+    [RequireSessionCheck]
     [HttpGet("{id:guid}/versions/{versionId:guid}/file")]
     [ProducesResponseType(typeof(FileStreamResult), StatusCodes.Status200OK)]
     public async Task<IActionResult> OpenVersionFile(
@@ -331,7 +339,7 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
     /// Next step: book a review with POST /api/v1/review-cases, passing documentId and the returned id as
     /// sourceVersionId. GET /api/v1/documents/{id}/versions/{versionId}/file downloads the stored file.
     /// </remarks>
-    /// <param name="request">Title, tax period and the file to upload.</param>
+    /// <param name="request">Title, tax period, the file, and whether it only supports a booking (Excel allowed, left out of lists).</param>
     /// <param name="handler">Command handler that stores the file and creates the document.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="200">The first version: id (use as sourceVersionId), documentId, versionNo = 1, versionType = EXTERNAL_FILE.</response>
@@ -366,7 +374,8 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
             request.File?.FileName,
             buffer.ToArray(),
             request.ParsedContent,
-            request.TemplateId
+            request.TemplateId,
+            request.Supporting
         );
         var version = await handler.HandleAsync(command, ct);
         return Ok(ApiResponse<DocumentVersionSummaryDto>.Ok(version));

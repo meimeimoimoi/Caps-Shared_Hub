@@ -21,6 +21,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
 
     /// <summary>Returns the caller's cases as client or expert, newest first.</summary>
     /// <response code="200">The cases (may be empty).</response>
+    [RequireSessionCheck]
     [HttpGet]
     public async Task<IActionResult> List(
         [FromServices] IQueryHandler<ListMyReviewCaseQuery, ReviewCaseResponse[]> handler,
@@ -34,6 +35,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// <summary>Returns one case.</summary>
     /// <response code="200">The case.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND (also when the caller is not a party).</response>
+    [RequireSessionCheck]
     [HttpGet("{caseId:guid}")]
     public async Task<IActionResult> Get(
         Guid caseId,
@@ -48,22 +50,25 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// <summary>What booking an expert's service would cost the client in each case, in VND.</summary>
     /// <remarks>
     /// Read from the offer a booking would freeze now: a late or missed delivery, an unanswered question and
-    /// an upheld dispute. The platform fee and the expert's share are not returned.
+    /// an upheld dispute. With documentType, the expert's own price for that type is used. The platform fee
+    /// and the expert's share are not returned.
     /// </remarks>
     /// <response code="200">The client's terms.</response>
     /// <response code="400">serviceCode is missing.</response>
     /// <response code="404">EXPERT_SERVICE_UNAVAILABLE: the expert does not sell this service now.</response>
+    /// <response code="409">DOCUMENT_TYPE_NOT_TAKEN: the expert does not take this document type now.</response>
     /// <response code="503">SERVICE_LINK_UNAVAILABLE: the expert service cannot be reached.</response>
     [HttpGet("terms")]
     public async Task<IActionResult> Terms(
         [FromQuery] Guid expertProfileId,
         [FromQuery] string serviceCode,
+        [FromQuery] string? documentType,
         [FromServices]
             IQueryHandler<GetBookingTermsQuery, ReviewCaseResponse.ClientTermsResponse> handler,
         CancellationToken ct
     )
     {
-        var terms = await handler.HandleAsync(new(expertProfileId, serviceCode), ct);
+        var terms = await handler.HandleAsync(new(expertProfileId, serviceCode, documentType), ct);
         return Ok(ApiResponse<ReviewCaseResponse.ClientTermsResponse>.Ok(terms));
     }
 
@@ -74,7 +79,12 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// <response code="200">The case, AWAITING_PAYMENT.</response>
     /// <response code="400">TEXT_REQUIRED, TEXT_TOO_LONG, or CONTRACT_NOT_AGREED: no agreement to the current contract version.</response>
     /// <response code="404">DOCUMENT_NOT_FOUND or EXPERT_SERVICE_UNAVAILABLE.</response>
-    /// <response code="409">REVIEW_CASE_ALREADY_OPEN: the document already has an open case, whatever the version or the expert.</response>
+    /// <response code="409">
+    /// REVIEW_CASE_ALREADY_OPEN: the document already has an open case, whatever the version or the expert;
+    /// DOCUMENT_TYPE_NOT_OPEN: no system administrator has named the expert fields of this document type yet;
+    /// EXPERT_FIELD_MISSING: the expert holds none of the fields the document type's template names;
+    /// DOCUMENT_TYPE_NOT_TAKEN: the expert turned this document type off.
+    /// </response>
     /// <response code="503">SERVICE_LINK_UNAVAILABLE: the expert service cannot be reached.</response>
     [HttpPost]
     public async Task<IActionResult> Create(
@@ -384,6 +394,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// <remarks>Client always; expert once the case is paid. Versions built in the app have no file.</remarks>
     /// <response code="200">The file bytes.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND or ATTACHMENT_NOT_FOUND.</response>
+    [RequireSessionCheck]
     [HttpGet("{caseId:guid}/source-file")]
     public async Task<IActionResult> SourceFile(
         Guid caseId,

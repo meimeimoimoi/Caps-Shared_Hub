@@ -30,6 +30,7 @@ public sealed class ListMyServicesHandler(
         var rates = await fees.ListCurrentAsync(now, ct);
         var pending = await fees.ListAllPendingAsync(now, ct);
         var mine = profile == null ? [] : await offerings.ListAsync([profile.Id], ct);
+        var types = profile == null ? [] : await offerings.ListTypesAsync([profile.Id], ct);
         var limits = PlatformFeeRows.Limits(await policies.GetPricingAsync(ct));
         return rates
             .Select(rate =>
@@ -52,7 +53,13 @@ public sealed class ListMyServicesHandler(
                             PlatformFeeRows.NoResponseOf(next),
                             next.EffectiveFrom
                         ),
-                    limits
+                    limits,
+                    Types:
+                    [
+                        .. types
+                            .Where(t => t.ServiceCode == rate.ServiceCode)
+                            .Select(DocumentTypeOfferResponse.From),
+                    ]
                 );
             })
             .OrderBy(x => x.ServiceCode, StringComparer.Ordinal)

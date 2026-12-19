@@ -35,7 +35,7 @@ public sealed class BioController(ICurrentUser currentUser) : ControllerBase
     /// Clients see the change right away; no review is needed. Years of experience are kept as reviewed.
     /// </remarks>
     /// <response code="200">The saved public profile.</response>
-    /// <response code="400">Invalid input.</response>
+    /// <response code="400">Invalid input, or INVALID_FIELD: an unknown expertise field code.</response>
     /// <response code="403">EMAIL_NOT_VERIFIED.</response>
     /// <response code="404">EXPERT_NOT_FOUND: no draft has been saved yet.</response>
     [HttpPut]

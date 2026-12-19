@@ -19,7 +19,7 @@ services:
       CAPS_INGESTION_DB_PASSWORD: ${CAPS_INGESTION_DB_PASSWORD:?set it in docker/.env}
       CAPS_NOTIFICATION_DB_PASSWORD: ${CAPS_NOTIFICATION_DB_PASSWORD:?set it in docker/.env}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./postgres/init-service-roles.sh:/docker-entrypoint-initdb.d/10-service-roles.sh:ro
@@ -82,18 +82,33 @@ services:
       - caps_network
 
   # S3-compatible object storage (SeaweedFS): stores expert applications/evidence.
-  # S3 API: http://localhost:8333 · file browser: http://localhost:8899 · dev keys in seaweedfs/s3.json
+  # S3 is host-local; Filer is not published. Generate isolated credentials before startup.
   seaweedfs:
     image: chrislusf/seaweedfs:3.97
     container_name: caps_seaweedfs
     restart: always
-    command: server -dir=/data -s3 -s3.config=/etc/seaweedfs/s3.json
+    command: server -dir=/data -ip=127.0.0.1 -ip.bind=127.0.0.1 -s3 -s3.ip.bind=0.0.0.0 -s3.config=/etc/seaweedfs/s3.json
     ports:
-      - "8333:8333" # S3 API
-      - "8899:8888" # Filer (duyệt file khi dev); 8888 hay bị Windows/Hyper-V giữ
+      - "127.0.0.1:8333:8333" # S3 API
     volumes:
       - seaweedfs_data:/data
-      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+      - ./secrets/seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro
+    networks:
+      - caps_network
+
+  seaweedfs-init:
+    image: amazon/aws-cli:latest
+    container_name: caps_seaweedfs_init
+    restart: "no"
+    entrypoint: ["/bin/sh", "/scripts/init-storage.sh"]
+    volumes:
+      - ./scripts/init-storage.sh:/scripts/init-storage.sh:ro
+    environment:
+      AWS_ACCESS_KEY_ID: ${SEAWEEDFS_BOOTSTRAP_ACCESS_KEY:?set SEAWEEDFS_BOOTSTRAP_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${SEAWEEDFS_BOOTSTRAP_SECRET_KEY:?set SEAWEEDFS_BOOTSTRAP_SECRET_KEY}
+      AWS_DEFAULT_REGION: us-east-1
+    depends_on:
+      - seaweedfs
     networks:
       - caps_network
 
@@ -155,10 +170,11 @@ services:
       # Verify tokens with auth's public keys; plain HTTP is acceptable only inside this network
       Jwt__JwksUrl: http://auth:8080/.well-known/jwks.json
       Jwt__RequireHttpsMetadata: "false"
-      # SeaweedFS dev keys (seaweedfs/s3.json); real deployments use a secret store
+      # The expert runtime identity cannot provision buckets or access other buckets
       Storage__ServiceUrl: http://seaweedfs:8333
-      Storage__AccessKey: caps-dev-access
-      Storage__SecretKey: caps-dev-secret-change-me
+      Storage__AccessKey: ${SEAWEEDFS_EXPERT_ACCESS_KEY:?set SEAWEEDFS_EXPERT_ACCESS_KEY}
+      Storage__SecretKey: ${SEAWEEDFS_EXPERT_SECRET_KEY:?set SEAWEEDFS_EXPERT_SECRET_KEY}
+      Storage__CreateBucket: "false"
       # Internal Python AI service for Gate 1 CV/certificate screening
       AiService__BaseUrl: http://ai-service:8000
       AiService__InternalKey: ${AI_SERVICE_INTERNAL_KEY:-}
@@ -170,6 +186,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      seaweedfs-init:
+        condition: service_completed_successfully
     networks:
       - caps_network
 

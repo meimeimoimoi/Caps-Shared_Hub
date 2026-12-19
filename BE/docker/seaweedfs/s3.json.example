@@ -1,14 +1,63 @@
 {
   "identities": [
     {
-      "name": "caps-prod",
+      "name": "caps-expert",
       "credentials": [
         {
-          "accessKey": "REPLACE_WITH_SEAWEEDFS_ACCESS_KEY",
-          "secretKey": "REPLACE_WITH_SEAWEEDFS_SECRET_KEY"
+          "accessKey": "REPLACE_WITH_SEAWEEDFS_EXPERT_ACCESS_KEY",
+          "secretKey": "REPLACE_WITH_SEAWEEDFS_EXPERT_SECRET_KEY"
         }
       ],
-      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+      "actions": [
+        "Read:caps-expert-evidence/experts/*",
+        "Read:caps-expert-evidence/violations/*",
+        "Write:caps-expert-evidence/experts/*",
+        "Write:caps-expert-evidence/violations/*"
+      ]
+    },
+    {
+      "name": "caps-workflow",
+      "credentials": [
+        {
+          "accessKey": "REPLACE_WITH_SEAWEEDFS_WORKFLOW_ACCESS_KEY",
+          "secretKey": "REPLACE_WITH_SEAWEEDFS_WORKFLOW_SECRET_KEY"
+        }
+      ],
+      "actions": [
+        "Read:caps-review-attachments/documents/*",
+        "Read:caps-review-attachments/review-cases/*",
+        "Read:caps-review-attachments/templates/*",
+        "Write:caps-review-attachments/documents/*",
+        "Write:caps-review-attachments/review-cases/*",
+        "Write:caps-review-attachments/templates/*"
+      ]
+    },
+    {
+      "name": "caps-ingestion",
+      "credentials": [
+        {
+          "accessKey": "REPLACE_WITH_SEAWEEDFS_INGESTION_ACCESS_KEY",
+          "secretKey": "REPLACE_WITH_SEAWEEDFS_INGESTION_SECRET_KEY"
+        }
+      ],
+      "actions": [
+        "Read:caps-knowledge/knowledge/*",
+        "Write:caps-knowledge/knowledge/*"
+      ]
+    },
+    {
+      "name": "caps-bootstrap",
+      "credentials": [
+        {
+          "accessKey": "REPLACE_WITH_SEAWEEDFS_BOOTSTRAP_ACCESS_KEY",
+          "secretKey": "REPLACE_WITH_SEAWEEDFS_BOOTSTRAP_SECRET_KEY"
+        }
+      ],
+      "actions": [
+        "Admin:caps-expert-evidence",
+        "Admin:caps-review-attachments",
+        "Admin:caps-knowledge"
+      ]
     }
   ]
 }

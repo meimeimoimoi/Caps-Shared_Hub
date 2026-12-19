@@ -676,8 +676,8 @@ def collect_vbpl_documents(
     # danh sách file đã tải. Ở đây chỉ map + bổ sung text từ PDF nếu cần.
     logger.info(f"\n### [vbpl.vn] DUNG METADATA CHI TIET {len(search_results)} VAN BAN ###\n")
     documents = []
-    for i, item in enumerate(tqdm(search_results, desc="Dung metadata chi tiet")):
-        on_progress("DETAILS", i, len(search_results), "vbpl.vn")
+    # DETAILS progress is reported per page visited in search_client; this loop is offline
+    for item in tqdm(search_results, desc="Dung metadata chi tiet"):
         doc = scrape_document_detail(item)
 
         # Bảo đảm có text: ưu tiên text từ trang web, nếu không có thì trích từ PDF

@@ -35,13 +35,22 @@ public sealed class AttachmentTests
         Assert.Equal(ReviewAttachment.Docx, attachment.ContentType);
     }
 
-    [Theory]
-    [InlineData("xl/workbook.xml")] // an Excel workbook is a zip too, but not a Word document
-    [InlineData("readme.txt")]
-    public void Another_zip_is_rejected(string entry) =>
+    [Fact]
+    public void The_client_answers_the_expert_with_an_excel_file()
+    {
+        var attachment = AwaitingInfo()
+            .AddAttachment(Client, "so-cai.xlsx", Zip("xl/workbook.xml"), [], Now);
+
+        Assert.Equal(ReviewAttachment.Xlsx, attachment.ContentType);
+    }
+
+    [Fact]
+    public void Another_zip_is_rejected() =>
         Assert.Equal(
             "ATTACHMENT_TYPE_INVALID",
-            Errors.CodeOf(() => AwaitingInfo().AddAttachment(Client, "a.docx", Zip(entry), [], Now))
+            Errors.CodeOf(() =>
+                AwaitingInfo().AddAttachment(Client, "a.docx", Zip("readme.txt"), [], Now)
+            )
         );
 
     [Fact]

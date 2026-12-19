@@ -9,6 +9,7 @@ namespace Caps.Notification.Features.Realtime;
 /// </summary>
 public sealed class NotificationPush(
     IHubContext<NotificationHub> hub,
+    NotificationConnections connections,
     ILogger<NotificationPush> logger
 )
 {
@@ -19,8 +20,11 @@ public sealed class NotificationPush(
     {
         try
         {
+            var recipients = await connections.AuthorizedAsync([notification.UserId], [], ct);
+            if (recipients.Count == 0)
+                return;
             await hub
-                .Clients.User(notification.UserId.ToString())
+                .Clients.Clients(recipients)
                 .SendAsync(CreatedMethod, new { notification.Id, notification.Type }, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

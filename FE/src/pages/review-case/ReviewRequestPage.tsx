@@ -15,7 +15,6 @@ import {
   FilePlus2,
   FileText,
   FileUp,
-
   Trash2,
   Upload,
 } from 'lucide-react'
@@ -33,6 +32,7 @@ import {
 import { usePublicExpert } from '@/features/marketplace/hooks/useMarketplace'
 import { TemplateLayout } from '@/features/drafting/components/TemplateLayout'
 import type { InputValues, TemplateVersion } from '@/features/drafting/types'
+import { priceForType, priceRange } from '@/features/marketplace/model'
 import { FilePicker, Initials } from '@/features/review-case/components/CaseUi'
 import {
   FilePreview,
@@ -66,6 +66,19 @@ import {
   reviewCaseKeys,
   useCaseError,
 } from '@/features/review-case/hooks/useReviewCases'
+import {
+  getDocumentTypes,
+  getPublishedChecklists,
+} from '@/features/review-checklists/api/reviewChecklistApi'
+import {
+  DossierFields,
+  PaperRow,
+} from '@/features/review-checklists/components/DossierFields'
+import {
+  answersOf,
+  toBookingAnswer,
+  type DossierAnswers,
+} from '@/features/review-checklists/dossier'
 import { ApiError } from '@/lib/api-client'
 import { isExpertDemo } from '@/lib/expert-data-source'
 import { PendingRefundNote } from '@/features/payouts/components/PendingRefundNote'
@@ -105,12 +118,15 @@ const fullYear = (from: string, to: string) =>
     ? from.slice(0, 4)
     : null
 
+// Moves keyboard and screen-reader users to the second step once it opens
+const focusOnMount = (el: HTMLElement | null) => el?.focus()
+
 export default function ReviewRequestPage() {
-  const { t } = useTranslation(['reviewCase', 'common'])
+  const { t } = useTranslation(['reviewCase', 'common', 'admin'])
   const f = useCaseFormat()
   const id = useId()
   const navigate = useNavigate()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const expertId = params.get('expert') ?? undefined
   const retryId = params.get('retry')
   const retryRequest = useQuery({
@@ -123,19 +139,6 @@ export default function ReviewRequestPage() {
   const service = bio?.services.find(
     (s) => s.serviceId === params.get('service')
   )
-  // The money rules this booking would freeze, shown before the client agrees and pays
-  const terms = useQuery({
-    queryKey: [
-      'private',
-      'client',
-      'booking-terms',
-      expertId,
-      service?.serviceId,
-    ],
-    queryFn: ({ signal }) =>
-      getBookingTerms(expertId!, service!.serviceId, signal),
-    enabled: !isExpertDemo && Boolean(expertId && service),
-  }).data
 
   const documentId = params.get('document')
   // The draft handoff and Marketplace pass the version as draftVersion; version is kept for older links
@@ -143,6 +146,8 @@ export default function ReviewRequestPage() {
   const [uploaded, setUploaded] = useState<
     (UploadedDocument & {
       name: string
+      periodStart: string
+      periodEnd: string
       parsedPreview: { template: TemplateVersion; input: InputValues } | null
     }) | null
   >(null)
@@ -208,11 +213,9 @@ export default function ReviewRequestPage() {
       }))
   const drafts = isExpertDemo ? REVIEWABLE_DRAFTS : [...picked, ...listed]
   const [docQuery, setDocQuery] = useState('')
-  const shownDocuments = drafts.filter((d) => d.id !== uploaded?.id).filter((d) =>
-    d.name.toLowerCase().includes(docQuery.trim().toLowerCase())
-  )
-  const [periodStart, setPeriodStart] = useState(`${TAX_YEAR}-01-01`)
-  const [periodEnd, setPeriodEnd] = useState(`${TAX_YEAR}-12-31`)
+  // Null until the client types one; a handed-off document starts with its own period
+  const [periodStart, setPeriodStart] = useState<string | null>(null)
+  const [periodEnd, setPeriodEnd] = useState<string | null>(null)
   const [parsing, setParsing] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
@@ -224,7 +227,6 @@ export default function ReviewRequestPage() {
     enabled: !isExpertDemo,
   })
   const chosenTemplate = templates?.find((template) => template.id === selectedTemplateId)
-  const uploadDisabled = !chosenTemplate || parsing || uploading || !periodStart || !periodEnd
   const toMessage = useCaseError()
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
@@ -250,6 +252,130 @@ export default function ReviewRequestPage() {
   const chosenVersion = chosenListed
     ? (pickedVersions[chosenListed.documentId] ?? versions?.[0]?.id)
     : undefined
+
+  // The supporting documents asked for depend on the tax year of the chosen document and on its type
+  const checklists = useQuery({
+    queryKey: ['private', 'published-checklists'],
+    queryFn: async ({ signal }) => {
+      const [types, lists] = await Promise.all([
+        getDocumentTypes(signal),
+        getPublishedChecklists(signal),
+      ])
+      return { types, lists }
+    },
+    enabled: !isExpertDemo,
+  })
+  const chosen = drafts.find((d) => d.id === draftId)
+  const chosenDocumentId =
+    chosen && 'documentId' in chosen ? chosen.documentId : null
+  const periodOf = (docId: string | null) =>
+    docId && uploaded?.documentId === docId
+      ? uploaded
+      : myDocuments?.find((d) => d.id === docId)
+  // The period shown is the chosen document's own; typing another one drops that document
+  const period = periodOf(chosenDocumentId)
+  const handedPeriod = periodOf(documentId)
+  const shownStart =
+    period?.periodStart ?? periodStart ?? handedPeriod?.periodStart ?? `${TAX_YEAR}-01-01`
+  const shownEnd =
+    period?.periodEnd ?? periodEnd ?? handedPeriod?.periodEnd ?? `${TAX_YEAR}-12-31`
+  const uploadDisabled = !chosenTemplate || parsing || uploading || !shownStart || !shownEnd
+  const changePeriod = (start: string, end: string) => {
+    setPeriodStart(start)
+    setPeriodEnd(end)
+    setDraftId('')
+  }
+  const taxYear = Number(shownEnd.slice(0, 4))
+  // Only documents of the tax year picked in the first step
+  const inTaxYear = (docId: string) => {
+    const end = periodOf(docId)?.periodEnd
+    return !end || Number(end.slice(0, 4)) === taxYear
+  }
+  const shownDocuments = drafts.filter(
+    (d) =>
+      (!('documentId' in d) || inTaxYear(d.documentId)) &&
+      d.name.toLowerCase().includes(docQuery.trim().toLowerCase())
+  )
+  const allTypes = checklists.data?.types ?? []
+  // Only open types this expert covers; the backend refuses the others (DOCUMENT_TYPE_NOT_OPEN, EXPERT_FIELD_MISSING)
+  const documentTypes = allTypes.filter(
+    (x) =>
+      x.expertFields?.length &&
+      x.expertFields.some((f) => bio?.expertise.includes(f)) &&
+      priceForType(service?.types, x.code) != null
+  )
+  const retryDossier = retryRequest.data?.dossier
+  const [editedType, setDocumentType] = useState<string | null>(null)
+  // A type picked on the marketplace comes along in ?type=
+  const documentType =
+    editedType ?? retryDossier?.documentType ?? params.get('type') ?? ''
+  const typeName = documentTypes.find((x) => x.code === documentType)?.name
+  // Prices are per document type (a type the expert has not priced is not listed above); demo
+  // listings carry a single price
+  const fee =
+    service?.price == null
+      ? null
+      : isExpertDemo
+        ? Number(service.price)
+        : priceForType(service.types, typeName ? documentType : null)
+  // Until a type is chosen the client sees what they may pay over the types this expert takes
+  const range =
+    service?.price == null || !bio
+      ? null
+      : priceRange(service.types, bio.expertise, allTypes)
+  // The money rules this booking would freeze, shown before the client agrees and pays
+  const terms = useQuery({
+    queryKey: [
+      'private',
+      'client',
+      'booking-terms',
+      expertId,
+      service?.serviceId,
+      fee,
+    ],
+    queryFn: ({ signal }) =>
+      getBookingTerms(
+        expertId!,
+        service!.serviceId,
+        typeName ? documentType : undefined,
+        signal
+      ),
+    enabled: !isExpertDemo && Boolean(expertId && service),
+  }).data
+  // A type without a published list for the year asks for the document only
+  const checklist = checklists.data?.lists.find(
+    (c) => c.documentType === documentType && c.taxYear === taxYear
+  )
+  // As on the public service portal: pick the type and the tax period first, then submit the papers
+  const needsType = allTypes.length > 0 && !typeName
+  const onPapers =
+    isExpertDemo ||
+    (params.get('step') === 'papers' && checklists.isSuccess && !needsType)
+  const goTo = (step: 'papers' | null) =>
+    setParams((old) => {
+      const next = new URLSearchParams(old)
+      if (step) next.set('step', step)
+      else next.delete('step')
+      return next
+    })
+  const [typeAsked, setTypeAsked] = useState(false)
+  const toPapers = (e: FormEvent) => {
+    e.preventDefault()
+    setTypeAsked(true)
+    if (needsType) return document.getElementById(`${id}-type`)?.focus()
+    goTo('papers')
+  }
+  // Kept per type and year, so switching back and forth loses nothing and never mixes two years
+  const [editedAnswers, setEditedAnswers] = useState<
+    Record<string, DossierAnswers>
+  >({})
+  const dossierKey = `${documentType}-${taxYear}`
+  const sentAnswers: DossierAnswers =
+    retryDossier && dossierKey === `${retryDossier.documentType}-${retryDossier.taxYear}`
+      ? answersOf(retryDossier)
+      : {}
+  const answers = editedAnswers[dossierKey] ?? sentAnswers
+
   const [editedScope, setScope] = useState<string | null>(null)
   const scope = editedScope ?? retryRequest.data?.problemDescription ?? ''
   const [editedOutcome, setOutcome] = useState<string | null>(null)
@@ -259,13 +385,12 @@ export default function ReviewRequestPage() {
   const draftError = submitted && !draftId
   const consentError = submitted && !consent
   const scopeError = !isExpertDemo && submitted && !scope.trim()
-  const fee = service?.price == null ? null : Number(service.price)
 
   usePageTitle(t('request.title'))
 
   // The uploaded file becomes version 1 of a new document and is chosen for this request
   const upload = async (file: File | undefined) => {
-    if (!file || !chosenTemplate) return
+    if (!file || !chosenTemplate || uploadDisabled) return
     setUploadError(null)
     setUploadNotice(null)
     if (file.size > MAX_BYTES)
@@ -335,8 +460,9 @@ export default function ReviewRequestPage() {
     uploadDocument(
       file,
       file.name.slice(0, 200),
-      periodStart,
-      periodEnd,
+      shownStart,
+      shownEnd,
+      false,
       parsedContent,
       chosenTemplate.id
     )
@@ -346,6 +472,8 @@ export default function ReviewRequestPage() {
           id: v.id,
           documentId: v.documentId,
           name: file.name,
+          periodStart: shownStart,
+          periodEnd: shownEnd,
           parsedPreview: entries.length ? {
             template: {
               id: chosenTemplate.versionId,
@@ -367,6 +495,11 @@ export default function ReviewRequestPage() {
       .catch((err: unknown) => setUploadError(toMessage(err)))
       .finally(() => setUploading(false))
   }
+  // One document per request: a drop of several files takes the first
+  const drop = useFileDrop(
+    (files) => void upload(files[0]),
+    uploadDisabled
+  )
 
   // A mistaken or duplicate upload is deleted for good after the client confirms
   const client = useQueryClient()
@@ -399,25 +532,29 @@ export default function ReviewRequestPage() {
       })
   }
 
-  // One document per request: a drop of several files takes the first
-  const drop = useFileDrop(
-    (files) => {
-      void upload(files[0])
-    },
-    uploadDisabled
-  )
-
   const submit = (e: FormEvent) => {
     e.preventDefault()
     setSubmitted(true)
     if (retryId && !retryRequest.data && !isExpertDemo) return
-    if (!draftId || !consent) return
+    const unanswered = checklist?.items.find(
+      (item) => !toBookingAnswer(item, answers[item.code])
+    )
+    // The first thing still missing, in page order
+    const missing = !mainDone
+      ? `${id}-${checklist ? 'main' : 'papers'}`
+      : unanswered
+        ? `${id}-dossier-${unanswered.code}`
+        : !isExpertDemo && !scope.trim()
+          ? `${id}-scope`
+          : !consent && `${id}-consent`
+    if (missing) {
+      const target = document.getElementById(missing)
+      // Centred, so the sticky header never covers it
+      target?.scrollIntoView({ block: 'center' })
+      return target?.focus({ preventScroll: true })
+    }
     if (isExpertDemo) return navigate(`/cases/${DEMO_CASES[0].id}`)
-    const chosen = drafts.find((d) => d.id === draftId)
-    const chosenDocument =
-      chosen && 'documentId' in chosen ? chosen.documentId : null
-    if (!scope.trim() || sending || !chosenDocument || !expertId || !service)
-      return
+    if (sending || !chosenDocumentId || !expertId || !service) return
     // A listed document still loading its versions waits; one with none cannot be booked
     if (chosenListed && !versions) return
     const sourceVersionId = chosenListed ? chosenVersion : draftId
@@ -425,27 +562,327 @@ export default function ReviewRequestPage() {
     setSending(true)
     setSendError(null)
     createReviewCase({
-      documentId: chosenDocument,
+      documentId: chosenDocumentId,
       sourceVersionId,
       expertProfileId: expertId,
       serviceCode: service.serviceId,
       problemDescription: scope.trim(),
       expectedOutcome: expectedOutcome.trim() || null,
-      expectedFee: service.price == null ? null : Number(service.price),
+      expectedFee: fee,
       // Sent only once the consent box is ticked (checked above)
       contractVersion: SERVICE_CONTRACT_VERSION,
+      documentType: documentType || undefined,
+      ...(checklist && {
+        checklistId: checklist.id,
+        answers: checklist.items.flatMap(
+          (item) => toBookingAnswer(item, answers[item.code]) ?? []
+        ),
+      }),
     })
       .then((c) => navigate(`/cases/${c.id}`, { state: { pay: true } }))
       .catch((err: unknown) => {
         // The expert changed the price meanwhile: show the new one so the client can send again
         if (err instanceof ApiError && err.code === 'PRICE_CHANGED')
           void query.refetch()
+        if (err instanceof ApiError && err.code === 'CHECKLIST_CHANGED')
+          void checklists.refetch()
         setSendError(toMessage(err))
         setSending(false)
       })
   }
 
   const profileHref = `/experts/${expertId ?? ''}`
+  const mainDone = Boolean(draftId) && versions?.length !== 0
+  const required = checklist?.items.filter((x) => x.level === 'REQUIRED') ?? []
+
+  // The document under review: row 1 of the papers, or the whole section when nothing else is asked for
+  const mainDocument = (
+    <fieldset
+      aria-labelledby={checklist ? `${id}-main-name` : `${id}-papers`}
+      aria-describedby={draftError ? `${id}-draft-error` : undefined}
+      className={checklist ? 'grid items-start gap-3 @xl:grid-cols-[minmax(0,1fr)_auto]' : 'space-y-3'}
+    >
+      {drafts.length === 0 ? (
+        <div className="border-border-control rounded-surface border border-dashed p-6 text-center">
+          <p className="text-fg-muted">{t('request.noDrafts')}</p>
+          <Link to="/drafts" className="btn btn-secondary mt-4">
+            <FilePlus2 size={16} aria-hidden="true" />
+            {t('request.noDraftsCta')}
+          </Link>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <div className="space-y-3">
+            <div
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setDocumentsOpen(false)
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  event.preventDefault()
+                  setDocumentsOpen(false)
+                  event.currentTarget.querySelector<HTMLButtonElement>('[aria-expanded]')?.focus()
+                }
+              }}
+            >
+              <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-expanded={documentsOpen}
+                aria-controls={`${id}-document-options`}
+                onClick={() => setDocumentsOpen((open) => !open)}
+                className={cn('text-fg-strong hover:bg-sunken flex w-full items-center gap-3 rounded-lg text-left text-sm focus-visible:!outline-none focus-visible:!shadow-none focus-visible:bg-accent-soft', checklist ? 'border-border-control min-h-11 border px-3 py-2' : 'min-h-14 border-0 px-4 py-3')}
+              >
+                <FileText size={19} className="text-accent-text shrink-0" aria-hidden="true" />
+                <span className="min-w-0 flex-1 break-words font-medium">{drafts.find((d) => d.id === draftId)?.name ?? t('request.myDocs.choose')}</span>
+                <ChevronDown size={18} className={cn('text-accent-text shrink-0 transition-transform duration-300 motion-reduce:transition-none', documentsOpen && 'rotate-180')} aria-hidden="true" />
+              </button>
+              {draftId && (
+                <button
+                  type="button"
+                  className="btn btn-ghost shrink-0"
+                  onClick={(event) => {
+                    setDraftId('')
+                    setDocumentsOpen(false)
+                    event.currentTarget.parentElement?.querySelector<HTMLButtonElement>('[aria-expanded]')?.focus()
+                  }}
+                >
+                  {t('request.myDocs.clearSelection')}
+                </button>
+              )}
+              </div>
+              <div
+                id={`${id}-document-options`}
+                inert={!documentsOpen}
+                className={cn('grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none', documentsOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}
+              >
+                <div className="min-h-0 overflow-hidden">
+                  <div className="py-3">
+                    <ListSearchInput label={t('request.myDocs.search')} value={docQuery} onChange={(event) => setDocQuery(event.target.value)} placeholder={t('request.myDocs.search')} />
+                  </div>
+                  <ul className="max-h-64 overflow-y-auto overscroll-contain p-1">
+                    {shownDocuments.map((d) => {
+                      const doc = listed.find((item) => item.id === d.id)?.doc
+                      return (
+                      <li key={d.id} className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          aria-pressed={draftId === d.id}
+                          onClick={(event) => {
+                            setDraftId(draftId === d.id ? '' : d.id)
+                            setDocQuery('')
+                            setDocumentsOpen(false)
+                            event.currentTarget.closest('[id]')?.parentElement?.querySelector<HTMLButtonElement>('[aria-expanded]')?.focus()
+                          }}
+                          className={cn('hover:bg-accent-soft focus-visible:bg-accent-soft flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left', draftId === d.id && 'bg-accent-soft')}
+                        >
+                          <FileText size={18} className="text-fg-muted shrink-0" aria-hidden="true" />
+                          <span className="min-w-0 flex-1">
+                            <span className="text-fg-strong block break-words text-sm font-medium">{d.name}</span>
+                            {doc && <span className="text-fg-muted mt-1 block text-xs">
+                              {t(doc.source === 'TEMPLATE' ? 'request.myDocs.ai' : 'request.myDocs.upload')}
+                              {doc.createdAt && ` · ${f.at(doc.createdAt)}`}
+                              {doc.periodStart && doc.periodEnd && ` · ${fullYear(doc.periodStart, doc.periodEnd) ? t('request.myDocs.year', { year: fullYear(doc.periodStart, doc.periodEnd) }) : t('request.myDocs.period', { from: dayOf(doc.periodStart), to: dayOf(doc.periodEnd) })}`}
+                            </span>}
+                          </span>
+                          {draftId === d.id && <CircleCheck size={18} className="text-accent-text shrink-0" aria-hidden="true" />}
+                        </button>
+                        {'documentId' in d && (
+                          <button
+                            type="button"
+                            aria-label={t('live.files.preview', { name: d.name })}
+                            title={t('live.files.preview', { name: d.name })}
+                            onClick={() =>
+                              setPreviewing(d.id === uploaded?.id && uploaded.parsedPreview ? 'parsed' : {
+                                key: d.id,
+                                // An uploaded file keeps its extension; a title may already end in a dot ("03.")
+                                name: /\.(pdf|jpe?g|png|webp|docx)$/i.test(d.name)
+                                  ? d.name
+                                  : `${d.name.replace(/\.+$/, '')}.docx`,
+                                // A handed-off or chosen version is shown as is; otherwise the newest one
+                                load: async () => {
+                                  const version =
+                                    listed.some((l) => l.id === d.id)
+                                      ? (d.id === chosenListed?.id && chosenVersion) ||
+                                        (await getDocumentVersions(d.documentId))[0]?.id
+                                      : d.id
+                                  if (!version) throw new Error(t('request.noVersion'))
+                                  return downloadDocumentVersion(d.documentId, version)
+                                },
+                              })
+                            }
+                            className="btn btn-ghost !size-11 shrink-0 !p-0"
+                          >
+                            <Eye size={18} aria-hidden="true" />
+                          </button>
+                        )}
+                      </li>
+                    )})}
+                    {shownDocuments.length === 0 && <li className="text-fg-muted px-3 py-4 text-sm">{t('request.myDocs.none')}</li>}
+                  </ul>
+                </div>
+              </div>
+            </div>
+              {chosenListed && versions && versions.length > 1 && (
+                <CustomSelect
+                  label={t('request.myDocs.version')}
+                  value={chosenVersion ?? ''}
+                  options={versions.map((v, i) => ({ value: v.id, label: t('request.myDocs.versionOption', { no: v.versionNo, kind: t(v.versionType === 'EXTERNAL_FILE' ? 'request.myDocs.upload' : v.versionType === 'EXPERT_REVIEWED' ? 'request.myDocs.expertReviewed' : 'request.myDocs.ai'), at: f.at(v.createdAt) }) + (i === 0 ? ` · ${t('request.myDocs.newest')}` : '') }))}
+                  onChange={(value) => setPickedVersions((picked) => ({ ...picked, [chosenListed.documentId]: value }))}
+                />
+              )}
+              {previewing && previewing !== 'parsed' && (
+                <FilePreview
+                  files={[previewing]}
+                  index={0}
+                  onIndex={() => undefined}
+                  // The client's own document: downloadable, so the expert's view-only guard stays off
+                  onDownload={(file) =>
+                    void file.load().then((blob) => {
+                      const link = document.createElement('a')
+                      link.href = URL.createObjectURL(blob)
+                      link.download = file.name
+                      link.click()
+                      URL.revokeObjectURL(link.href)
+                    })
+                  }
+                  onClose={() => setPreviewing(null)}
+                />
+              )}
+              {chosenListed && versions?.length === 0 && <p className="text-danger text-sm" role="alert">{t('request.noVersion')}</p>}
+          </div>
+        </div>
+      )}
+      {!isExpertDemo && (
+        <CustomSelect
+          className={checklist ? '@xl:col-span-full' : undefined}
+          label={t('request.upload.template')}
+          value={chosenTemplate?.id ?? ''}
+          options={templates?.map((tpl) => ({ value: tpl.id, label: `${tpl.code} — ${tpl.name}` })) ?? []}
+          onChange={setSelectedTemplateId}
+          placeholder={t(templatesPending ? 'live.loading' : templatesError ? 'request.upload.templatesError' : templates?.length ? 'request.upload.templatePlaceholder' : 'request.upload.templatesUnavailable')}
+        />
+      )}
+      {!isExpertDemo && checklist && (
+        <label className="btn btn-secondary has-[:focus-visible]:outline-ink relative cursor-pointer justify-self-end !text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2">
+          <Upload size={16} aria-hidden="true" />
+          <span aria-hidden="true">{t('request.dossier.add')}</span>
+          <input
+            type="file"
+            accept={ACCEPT}
+            aria-label={t('request.dossier.addNamed', { name: t('request.drafts') })}
+            disabled={uploadDisabled}
+            onChange={(e) => {
+              void upload(e.target.files?.[0])
+              e.target.value = ''
+            }}
+            className="sr-only"
+          />
+        </label>
+      )}
+      {!isExpertDemo && !checklist && (
+        <div className="space-y-3 pt-3">
+          <div className="text-fg-strong flex items-center gap-2 text-sm font-semibold">
+            {t('request.upload.title')}
+            <HelpTip label={t('request.upload.title')}>
+              {t('request.upload.hint')}
+            </HelpTip>
+          </div>
+          <label
+            {...drop.props}
+            className={cn(
+              'group focus-within:outline-accent flex w-full cursor-pointer flex-col items-center justify-center gap-4 rounded-xl px-5 py-10 text-center transition-colors focus-within:outline-2 focus-within:outline-offset-2 sm:py-12',
+              drop.over
+                ? 'bg-accent-soft'
+                : 'bg-accent-soft/60 hover:bg-accent-soft'
+            )}
+          >
+            <span className="border-border bg-paper text-accent-text grid size-14 place-items-center rounded-xl border">
+              <FileUp size={28} aria-hidden="true" />
+            </span>
+            <span className="text-fg-strong text-base font-semibold">
+              {drop.over
+                ? t('live.files.dropHere')
+                : t('live.files.evidence.dropTitle')}
+            </span>
+            {!chosenTemplate && (
+              <span className="text-fg-muted text-sm">{t('request.upload.chooseTemplateFirst')}</span>
+            )}
+            <span className={cn('btn btn-primary group-has-[:focus-visible]:underline', uploadDisabled && 'opacity-60')}>
+              <Upload size={16} aria-hidden="true" />
+              {parsing ? t('request.upload.reading') : uploading
+                ? t('live.files.uploading')
+                : t('request.upload.pickShort')}
+            </span>
+            <span
+              id={`${id}-upload-hint`}
+              className="text-fg rounded-md px-3 py-1 text-sm leading-relaxed font-medium"
+            >
+              {t('live.files.hint')}
+            </span>
+            <input
+              type="file"
+              accept={ACCEPT}
+              aria-describedby={`${id}-upload-hint`}
+              disabled={uploadDisabled}
+              onChange={(e) => {
+                void upload(e.target.files?.[0])
+                e.target.value = ''
+              }}
+              className="sr-only"
+            />
+          </label>
+        </div>
+      )}
+      {!isExpertDemo && (
+        <div className="space-y-3 has-[[aria-live]:empty:only-child]:absolute @xl:col-span-full">
+          <div aria-live="polite" aria-atomic="true">
+            {parsing || uploading ? (
+              <div role="status" className="text-accent-text flex min-h-11 items-center gap-2 text-sm font-medium">
+                <LoaderCircle size={18} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                {parsing ? t('request.upload.reading') : t('live.files.uploading')}
+              </div>
+            ) : uploaded && draftId === uploaded.id && (
+              // The picker above already names the file, so this is a plain line, not another card
+              <div className="text-success flex items-center gap-1.5 text-sm">
+                <CircleCheck size={15} className="shrink-0" aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  {t('request.upload.readySelected')}
+                  {uploaded.parsedPreview && ` · ${t('request.upload.parsed')}`}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-ghost !size-11 shrink-0 !p-0"
+                  aria-label={t('live.files.preview', { name: uploaded.name })}
+                  onClick={() => setPreviewing(uploaded.parsedPreview ? 'parsed' : uploadedFile)}
+                >
+                  <Eye size={18} aria-hidden="true" />
+                </button>
+                <button type="button" className="btn btn-ghost !size-11 shrink-0 !p-0" aria-label={t('request.myDocs.delete', { name: uploaded.name })} onClick={() => setToDelete({ documentId: uploaded.documentId, name: uploaded.name })}>
+                  <Trash2 size={17} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </div>
+          {uploadNotice && <p role="status" className="text-fg-muted text-sm">{uploadNotice}</p>}
+          {uploadError && (
+            <p role="alert" className="text-danger text-sm">
+              {uploadError}
+            </p>
+          )}
+        </div>
+      )}
+      {draftError && (
+        <p
+          id={`${id}-draft-error`}
+          role="alert"
+          className="text-danger text-sm @xl:col-span-full"
+        >
+          {t('request.draftRequired')}
+        </p>
+      )}
+    </fieldset>
+  )
 
   return (
     <div className="[&_.paper]:border-border-subtle min-w-0 [&_.paper]:rounded-xl [&_.paper]:border [&_.paper]:shadow-none [&_h2]:font-sans [&_h3]:font-sans">
@@ -532,385 +969,218 @@ export default function ReviewRequestPage() {
           <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
             <form
               noValidate
-              onSubmit={submit}
+              onSubmit={onPapers ? submit : toPapers}
               className="min-w-0 space-y-5"
             >
               <div className="paper p-5 md:p-6">
-                <fieldset
-                  aria-describedby={draftError ? `${id}-draft-error` : undefined}
-                >
-                  <legend className="text-fg-strong mb-4 font-sans text-base font-semibold">
+              {!onPapers && (
+                <div className="space-y-4">
+                  {allTypes.length > 0 && (
+                    <div
+                      id={`${id}-type`}
+                      tabIndex={-1}
+                      className="flex items-end gap-2 outline-none"
+                    >
+                      <CustomSelect
+                        className="min-w-0 flex-1 space-y-1 text-sm"
+                        label={t('request.dossier.type')}
+                        value={typeName ? documentType : ''}
+                        options={documentTypes.map((x) => ({
+                          value: x.code,
+                          label: x.name,
+                        }))}
+                        error={typeAsked && needsType ? t('request.dossier.typeRequired') : undefined}
+                        onChange={setDocumentType}
+                      />
+                      <HelpTip label={t('request.dossier.type')}>
+                        {t('request.dossier.typeHelp')}
+                      </HelpTip>
+                    </div>
+                  )}
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {/* The app's own calendar (Vietnamese, dd/mm/yyyy), not the browser's; a tax period may end in the future */}
+                    <div className="text-fg space-y-1 text-sm">
+                      <label htmlFor={`${id}-period-start`}>
+                        {t('request.upload.periodStart')}
+                        <span className="text-danger ml-1" aria-hidden="true">*</span>
+                      </label>
+                      <DatePicker
+                        id={`${id}-period-start`}
+                        name="periodStart"
+                        errorId={`${id}-period-start-error`}
+                        max={shownEnd || null}
+                        value={shownStart}
+                        onChange={(value) => changePeriod(value, shownEnd)}
+                      />
+                    </div>
+                    <div className="text-fg space-y-1 text-sm">
+                      <label htmlFor={`${id}-period-end`}>
+                        {t('request.upload.periodEnd')}
+                        <span className="text-danger ml-1" aria-hidden="true">*</span>
+                      </label>
+                      <DatePicker
+                        id={`${id}-period-end`}
+                        name="periodEnd"
+                        errorId={`${id}-period-end-error`}
+                        min={shownStart || undefined}
+                        max={null}
+                        value={shownEnd}
+                        onChange={(value) => changePeriod(shownStart, value)}
+                      />
+                    </div>
+                  </div>
+                  {checklists.isError && (
+                    <div role="alert" className="text-danger flex flex-wrap items-center gap-3 text-sm">
+                      {t('request.dossier.loadError')}
+                      <button type="button" className="btn btn-secondary" onClick={() => void checklists.refetch()}>
+                        {t('retry')}
+                      </button>
+                    </div>
+                  )}
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={!checklists.isSuccess || !shownStart || !shownEnd}
+                      className="btn btn-press btn-primary min-h-11 disabled:opacity-60 max-sm:w-full"
+                    >
+                      {t('request.next')}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {onPapers && (
+              <>
+              {!isExpertDemo && (
+                <div className="border-border-subtle mb-6 flex flex-wrap items-center justify-between gap-3 border-b pb-4 text-sm">
+                  <p className="text-fg-strong font-medium">
+                    {typeName && `${typeName} · `}
+                    {fullYear(shownStart, shownEnd)
+                      ? t('request.myDocs.year', { year: fullYear(shownStart, shownEnd) })
+                      : t('request.myDocs.period', { from: dayOf(shownStart), to: dayOf(shownEnd) })}
+                  </p>
+                  <button type="button" className="btn btn-secondary" onClick={() => goTo(null)}>
+                    {t('request.change')}
+                  </button>
+                </div>
+              )}
+              <section aria-labelledby={`${id}-papers`} className="@container">
+              <h2
+                id={`${id}-papers`}
+                ref={isExpertDemo ? undefined : focusOnMount}
+                tabIndex={-1}
+                className="text-fg-strong mb-4 flex items-center gap-2 text-base font-semibold outline-none"
+              >
+                {checklist ? (
+                  <>
+                    {t('request.dossier.title')}
+                    <HelpTip label={t('request.dossier.title')}>
+                      {t('request.dossier.help')}
+                    </HelpTip>
+                    <span className="num text-fg ml-auto text-sm font-normal">
+                      {t('request.dossier.progress', {
+                        done:
+                          required.filter((x) => toBookingAnswer(x, answers[x.code])).length +
+                          (mainDone ? 1 : 0),
+                        total: required.length + 1,
+                      })}
+                    </span>
+                  </>
+                ) : (
+                  <span>
                     {t('request.drafts')}
                     <span className="text-danger ml-1" aria-hidden="true">*</span>
-                  </legend>
-                  {drafts.length === 0 ? (
-                    <div className="border-border-control rounded-surface border border-dashed p-6 text-center">
-                      <p className="text-fg-muted">{t('request.noDrafts')}</p>
-                      <Link to="/drafts" className="btn btn-secondary mt-4">
-                        <FilePlus2 size={16} aria-hidden="true" />
-                        {t('request.noDraftsCta')}
-                      </Link>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      <div className="space-y-3">
-                        <div
-                          onBlur={(event) => {
-                            if (!event.currentTarget.contains(event.relatedTarget)) setDocumentsOpen(false)
-                          }}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Escape') {
-                              event.preventDefault()
-                              setDocumentsOpen(false)
-                              event.currentTarget.querySelector<HTMLButtonElement>('[aria-expanded]')?.focus()
-                            }
-                          }}
-                        >
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              aria-expanded={documentsOpen}
-                              aria-controls={`${id}-document-options`}
-                              onClick={() => setDocumentsOpen((open) => !open)}
-                              className="text-fg-strong hover:bg-sunken flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-lg border-0 px-4 py-3 text-left text-sm focus-visible:!outline-none focus-visible:!shadow-none focus-visible:bg-accent-soft"
-                            >
-                              <FileText size={19} className="text-accent-text shrink-0" aria-hidden="true" />
-                              <span className="min-w-0 flex-1 break-words font-medium">{drafts.find((d) => d.id === draftId)?.name ?? t('request.myDocs.choose')}</span>
-                              <ChevronDown size={18} className={cn('text-accent-text shrink-0 transition-transform duration-300 motion-reduce:transition-none', documentsOpen && 'rotate-180')} aria-hidden="true" />
-                            </button>
-                            {draftId && (
-                              <button
-                                type="button"
-                                className="btn btn-ghost shrink-0"
-                                onClick={(event) => {
-                                  setDraftId('')
-                                  setDocumentsOpen(false)
-                                  event.currentTarget.parentElement?.querySelector<HTMLButtonElement>('[aria-expanded]')?.focus()
-                                }}
-                              >
-                                {t('request.myDocs.clearSelection')}
-                              </button>
-                            )}
-                          </div>
-                          <div
-                            id={`${id}-document-options`}
-                            inert={!documentsOpen}
-                            className={cn('grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none', documentsOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}
-                          >
-                            <div className="min-h-0 overflow-hidden">
-                              <div className="py-3">
-                                <ListSearchInput label={t('request.myDocs.search')} value={docQuery} onChange={(event) => setDocQuery(event.target.value)} placeholder={t('request.myDocs.search')} />
-                              </div>
-                              <ul className="max-h-64 overflow-y-auto overscroll-contain p-1">
-                                {shownDocuments.map((d) => {
-                                  const doc = listed.find((item) => item.id === d.id)?.doc
-                                  return (
-                                    <li key={d.id} className="flex items-center gap-1">
-                                      <button
-                                        type="button"
-                                        aria-pressed={draftId === d.id}
-                                        onClick={(event) => {
-                                          setDraftId(draftId === d.id ? '' : d.id)
-                                          setDocQuery('')
-                                          setDocumentsOpen(false)
-                                          event.currentTarget.closest('[id]')?.parentElement?.querySelector<HTMLButtonElement>('[aria-expanded]')?.focus()
-                                        }}
-                                        className={cn('hover:bg-accent-soft focus-visible:bg-accent-soft flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left', draftId === d.id && 'bg-accent-soft')}
-                                      >
-                                        <FileText size={18} className="text-fg-muted shrink-0" aria-hidden="true" />
-                                        <span className="min-w-0 flex-1">
-                                          <span className="text-fg-strong block break-words text-sm font-medium">{d.name}</span>
-                                          {doc && <span className="text-fg-muted mt-1 block text-xs">
-                                            {t(doc.source === 'TEMPLATE' ? 'request.myDocs.ai' : 'request.myDocs.upload')}
-                                            {doc.createdAt && ` · ${f.at(doc.createdAt)}`}
-                                            {doc.periodStart && doc.periodEnd && ` · ${fullYear(doc.periodStart, doc.periodEnd) ? t('request.myDocs.year', { year: fullYear(doc.periodStart, doc.periodEnd) }) : t('request.myDocs.period', { from: dayOf(doc.periodStart), to: dayOf(doc.periodEnd) })}`}
-                                          </span>}
-                                        </span>
-                                        {draftId === d.id && <CircleCheck size={18} className="text-accent-text shrink-0" aria-hidden="true" />}
-                                      </button>
-                                      {'documentId' in d && (
-                                        <button
-                                          type="button"
-                                          aria-label={t('live.files.preview', { name: d.name })}
-                                          title={t('live.files.preview', { name: d.name })}
-                                          onClick={() =>
-                                            setPreviewing({
-                                              key: d.id,
-                                              // A title may already end in a dot ("03.")
-                                              name: `${d.name.replace(/\.+$/, '')}.docx`,
-                                              // A handed-off or chosen version is shown as is; otherwise the newest one
-                                              load: async () => {
-                                                const version =
-                                                  listed.some((l) => l.id === d.id)
-                                                    ? (d.id === chosenListed?.id && chosenVersion) ||
-                                                    (await getDocumentVersions(d.documentId))[0]?.id
-                                                    : d.id
-                                                if (!version) throw new Error(t('request.noVersion'))
-                                                return downloadDocumentVersion(d.documentId, version)
-                                              },
-                                            })
-                                          }
-                                          className="btn btn-ghost !size-11 shrink-0 !p-0"
-                                        >
-                                          <Eye size={18} aria-hidden="true" />
-                                        </button>
-                                      )}
-                                    </li>
-                                  )
-                                })}
-                                {shownDocuments.length === 0 && <li className="text-fg-muted px-3 py-4 text-sm">{t('request.myDocs.none')}</li>}
-                              </ul>
-                            </div>
-                          </div>
-                        </div>
-                        {chosenListed && versions && versions.length > 1 && (
-                          <CustomSelect
-                            label={t('request.myDocs.version')}
-                            value={chosenVersion ?? ''}
-                            options={versions.map((v, i) => ({ value: v.id, label: t('request.myDocs.versionOption', { no: v.versionNo, kind: t(v.versionType === 'EXTERNAL_FILE' ? 'request.myDocs.upload' : v.versionType === 'EXPERT_REVIEWED' ? 'request.myDocs.expertReviewed' : 'request.myDocs.ai'), at: f.at(v.createdAt) }) + (i === 0 ? ` · ${t('request.myDocs.newest')}` : '') }))}
-                            onChange={(value) => setPickedVersions((picked) => ({ ...picked, [chosenListed.documentId]: value }))}
-                          />
-                        )}
-                        {previewing && previewing !== 'parsed' && (
-                          <FilePreview
-                            files={[previewing]}
-                            index={0}
-                            onIndex={() => undefined}
-                            // The client's own document: downloadable, so the expert's view-only guard stays off
-                            onDownload={(file) =>
-                              void file.load().then((blob) => {
-                                const link = document.createElement('a')
-                                link.href = URL.createObjectURL(blob)
-                                link.download = file.name
-                                link.click()
-                                URL.revokeObjectURL(link.href)
-                              })
-                            }
-                            onClose={() => setPreviewing(null)}
-                          />
-                        )}
-                        {chosenListed && versions?.length === 0 && <p className="text-danger text-sm" role="alert">{t('request.noVersion')}</p>}
-                      </div>
-                    </div>
-                  )}
-                  {!isExpertDemo && (
-                    <div className="mt-6 space-y-3">
-                      <div className="text-fg-strong flex items-center gap-2 text-sm font-semibold">
-                        {t('request.upload.title')}
-                        <HelpTip label={t('request.upload.title')}>
-                          {t('request.upload.hint')}
-                        </HelpTip>
-                      </div>
-                      <CustomSelect
-                        label={t('request.upload.template')}
-                        value={chosenTemplate?.id ?? ''}
-                        options={templates?.map((tpl) => ({ value: tpl.id, label: `${tpl.code} — ${tpl.name}` })) ?? []}
-                        onChange={setSelectedTemplateId}
-                        placeholder={t(templatesPending ? 'live.loading' : templatesError ? 'request.upload.templatesError' : templates?.length ? 'request.upload.templatePlaceholder' : 'request.upload.templatesUnavailable')}
-                      />
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        {/* The app's own calendar (Vietnamese, dd/mm/yyyy), not the browser's; a tax period may end in the future */}
-                        <div className="text-fg space-y-1 text-sm">
-                          <label htmlFor={`${id}-period-start`}>
-                            {t('request.upload.periodStart')}
-                            <span className="text-danger ml-1" aria-hidden="true">*</span>
-                          </label>
-                          <DatePicker
-                            id={`${id}-period-start`}
-                            name="periodStart"
-                            errorId={`${id}-period-start-error`}
-                            max={periodEnd || null}
-                            value={periodStart}
-                            onChange={setPeriodStart}
-                          />
-                        </div>
-                        <div className="text-fg space-y-1 text-sm">
-                          <label htmlFor={`${id}-period-end`}>
-                            {t('request.upload.periodEnd')}
-                            <span className="text-danger ml-1" aria-hidden="true">*</span>
-                          </label>
-                          <DatePicker
-                            id={`${id}-period-end`}
-                            name="periodEnd"
-                            errorId={`${id}-period-end-error`}
-                            min={periodStart || undefined}
-                            max={null}
-                            value={periodEnd}
-                            onChange={setPeriodEnd}
-                          />
-                        </div>
-                      </div>
-                      <label
-                        {...drop.props}
-                        className={cn(
-                          'group focus-within:outline-accent flex w-full cursor-pointer flex-col items-center justify-center gap-4 rounded-xl px-5 py-10 text-center transition-colors focus-within:outline-2 focus-within:outline-offset-2 sm:py-12',
-                          uploadDisabled
-                            ? 'cursor-not-allowed bg-accent-soft/60'
-                            : drop.over
-                            ? 'bg-accent-soft'
-                            : 'bg-accent-soft/60 hover:bg-accent-soft'
-                        )}
-                      >
-                        <span className="border-border bg-paper text-accent-text grid size-14 place-items-center rounded-xl border">
-                          <FileUp size={28} aria-hidden="true" />
-                        </span>
-                        <span className="text-center">
-                          <span className="text-fg-strong block text-base font-semibold">
-                            {drop.over
-                              ? t('live.files.dropHere')
-                              : t('live.files.evidence.dropTitle')}
-                          </span>
-                          {!chosenTemplate && (
-                            <span className="text-fg-muted mt-1 block text-sm">
-                              {t('request.upload.chooseTemplateFirst')}
-                            </span>
-                          )}
-                        </span>
-                        <span className={cn('btn btn-primary group-has-[:focus-visible]:underline', uploadDisabled && 'opacity-60')}>
-                          <Upload size={16} aria-hidden="true" />
-                          {parsing
-                            ? t('request.upload.reading')
-                            : uploading
-                              ? t('live.files.uploading')
-                              : t('request.upload.pickShort')}
-                        </span>
-                        <span
-                          id={`${id}-upload-hint`}
-                          className="text-fg rounded-md px-3 py-1 text-sm leading-relaxed font-medium"
-                        >
-                          {t('live.files.hint')}
-                        </span>
-                        <input
-                          type="file"
-                          accept={ACCEPT}
-                          aria-describedby={`${id}-upload-hint`}
-                          disabled={uploadDisabled}
-                          onChange={(e) => {
-                            void upload(e.target.files?.[0])
-                            e.target.value = ''
-                          }}
-                          className="sr-only"
-                        />
-                      </label>
-                      <div aria-live="polite" aria-atomic="true">
-                        {parsing || uploading ? (
-                          <div role="status" className="text-accent-text flex items-center gap-2 rounded-lg bg-accent-soft p-4 text-sm font-medium">
-                            <LoaderCircle size={18} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                            {parsing
-                              ? t('request.upload.reading')
-                              : t('live.files.uploading')}
-                          </div>
-                        ) : uploaded && (
-                          <div className={cn('border-border-subtle bg-paper rounded-xl border p-5 md:p-6', draftId === uploaded.id ? 'border-success/30 bg-success-soft' : '')}>
-                            <div className="flex items-start justify-between gap-4">
-                              <div className="min-w-0 flex-1">
-                                <h3 className="text-fg-strong font-sans text-lg font-semibold break-words">{uploaded.name}</h3>
-                                <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-                                  <span className={cn('ep-status max-w-full shrink-0 tracking-normal break-words whitespace-normal normal-case before:hidden', uploaded.parsedPreview ? 'ep-status-accent' : 'ep-status-neutral')}>
-                                    {uploaded.parsedPreview
-                                      ? t('request.upload.parsed')
-                                      : t('request.upload.parseFailed')}
-                                  </span>
-                                  <span className="text-fg-muted">
-                                    {t(draftId === uploaded.id ? 'request.upload.readySelected' : 'request.upload.ready')}
-                                  </span>
-                                </div>
-                              </div>
-                              <input type="radio" name="draft" id={`${id}-uploaded`} checked={draftId === uploaded.id} onChange={() => setDraftId(uploaded.id)} className="accent-accent size-4 shrink-0 mt-1" />
-                            </div>
-                            <label htmlFor={`${id}-uploaded`} className="sr-only">{uploaded.name}</label>
-                            <button
-                              type="button"
-                              className="btn btn-ghost shrink-0"
-                              aria-label={t('live.files.preview', { name: uploaded.name })}
-                              title={t('live.files.preview', { name: uploaded.name })}
-                              onClick={() => setPreviewing(uploaded.parsedPreview ? 'parsed' : uploadedFile)}
-                            >
-                              <Eye size={18} aria-hidden="true" />
-                            </button>
-                            <button type="button" className="btn btn-ghost shrink-0" aria-label={t('request.myDocs.delete', { name: uploaded.name })} onClick={() => setToDelete({ documentId: uploaded.documentId, name: uploaded.name })}>
-                              <Trash2 size={17} aria-hidden="true" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                      {uploadNotice && (
-                        <p
-                          role="status"
-                          className="border-warning/40 bg-warning-soft text-fg rounded-lg border px-3 py-2 text-sm"
-                        >
-                          {uploadNotice}
-                        </p>
-                      )}
-                      {uploadError && (
-                        <p role="alert" className="text-danger text-sm">
-                          {uploadError}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                  {draftError && (
-                    <p
-                      id={`${id}-draft-error`}
-                      role="alert"
-                      className="text-danger mt-2 text-sm"
-                    >
-                      {t('request.draftRequired')}
-                    </p>
-                  )}
-                </fieldset>
-
-                <div className="mt-8">
-                  <FormField
-                    label={t('request.scope')}
-                    required={!isExpertDemo}
-                    htmlFor={`${id}-scope`}
-                    help={t('request.scopeHint')}
-                    error={scopeError ? t('live.scopeRequired') : undefined}
-                    errorId={`${id}-scope-error`}
-                  >
-                    <textarea
-                      id={`${id}-scope`}
-                      required={!isExpertDemo}
-                      rows={4}
-                      maxLength={1000}
-                      value={scope}
-                      aria-invalid={scopeError}
-                      aria-describedby={
-                        scopeError ? `${id}-scope-error` : undefined
+                  </span>
+                )}
+              </h2>
+              {checklist ? (
+              <ul className="border-border-subtle divide-border-subtle divide-y border-y">
+                <PaperRow
+                  id={`${id}-main`}
+                  no={1}
+                  name={typeName ?? t('request.drafts')}
+                  help={t('request.upload.hint')}
+                  source={t('request.dossier.mainSource')}
+                  required
+                  done={mainDone}
+                >
+                  {mainDocument}
+                </PaperRow>
+                <DossierFields
+                  id={`${id}-dossier`}
+                  checklist={checklist}
+                  answers={answers}
+                  onAnswer={(code, change) =>
+                    setEditedAnswers((all) => {
+                      const current = all[dossierKey] ?? sentAnswers
+                      return {
+                        ...all,
+                        [dossierKey]: {
+                          ...current,
+                          [code]: change(current[code] ?? { files: [] }),
+                        },
                       }
-                      onChange={(e) => setScope(e.target.value)}
-                      className={cn(
-                        fieldClass,
-                        'resize-y rounded-lg !shadow-none focus:!border-border-control focus:!outline-none focus-visible:!outline-none focus:!shadow-none focus-visible:!shadow-none'
-                      )}
+                    })
+                  }
+                  period={{ start: shownStart, end: shownEnd }}
+                  submitted={submitted}
+                />
+              </ul>
+              ) : mainDocument}
+              </section>
+
+              <div className="mt-8">
+                <FormField
+                  label={t('request.scope')}
+                  required={!isExpertDemo}
+                  htmlFor={`${id}-scope`}
+                  help={t('request.scopeHint')}
+                  error={scopeError ? t('live.scopeRequired') : undefined}
+                  errorId={`${id}-scope-error`}
+                >
+                  <textarea
+                    id={`${id}-scope`}
+                    required={!isExpertDemo}
+                    rows={4}
+                    maxLength={1000}
+                    value={scope}
+                    aria-invalid={scopeError}
+                    aria-describedby={
+                      scopeError ? `${id}-scope-error` : undefined
+                    }
+                    onChange={(e) => setScope(e.target.value)}
+                    className={cn(
+                      fieldClass,
+                      'resize-y rounded-lg !shadow-none focus:!border-border-control focus:!outline-none focus-visible:!outline-none focus:!shadow-none focus-visible:!shadow-none'
+                    )}
+                  />
+                </FormField>
+                {retryRequest.data?.expectedOutcome && (
+                  <FormField label={t('request.retryOutcome')} htmlFor={`${id}-outcome`}>
+                    <textarea
+                      id={`${id}-outcome`}
+                      rows={3}
+                      value={expectedOutcome}
+                      onChange={(e) => setOutcome(e.target.value)}
+                      className={cn(fieldClass, 'resize-y rounded-lg !shadow-none focus:!border-border-control focus:!outline-none focus-visible:!outline-none focus:!shadow-none focus-visible:!shadow-none')}
                     />
                   </FormField>
-                  {retryRequest.data?.expectedOutcome && (
-                    <FormField label={t('request.retryOutcome')} htmlFor={`${id}-outcome`}>
-                      <textarea
-                        id={`${id}-outcome`}
-                        rows={3}
-                        value={expectedOutcome}
-                        onChange={(e) => setOutcome(e.target.value)}
-                        className={cn(fieldClass, 'resize-y rounded-lg !shadow-none focus:!border-border-control focus:!outline-none focus-visible:!outline-none focus:!shadow-none focus-visible:!shadow-none')}
-                      />
-                    </FormField>
-                  )}
-                  {isExpertDemo && (
-                    <FormField
-                      label={t('request.files')}
-                      htmlFor={`${id}-files`}
-                      help={t('request.filesHint')}
-                    >
-                      <FilePicker id={`${id}-files`} />
-                    </FormField>
-                  )}
-                </div>
+                )}
+                {isExpertDemo && (
+                  <FormField
+                    label={t('request.files')}
+                    htmlFor={`${id}-files`}
+                    help={t('request.filesHint')}
+                  >
+                    <FilePicker id={`${id}-files`} />
+                  </FormField>
+                )}
+              </div>
+              </>
+              )}
 
               </div>
               {/* What comes back in each case: the case on the left, the amount on the right, so it scans */}
-              {terms && (
+              {onPapers && terms && (
                 <section aria-labelledby={`${id}-terms`} className="paper p-5 text-sm md:p-6">
                   <h2 id={`${id}-terms`} className="text-fg-strong mb-3 flex items-center gap-2 text-base font-semibold">
                     {t('request.terms.title')}
@@ -960,12 +1230,14 @@ export default function ReviewRequestPage() {
                 </section>
               )}
 
+              {onPapers && (
               <div className="paper flex flex-wrap items-center justify-between gap-4 p-5 md:p-6">
                 {/* One line to agree to; the refund and outcome details sit in the HelpTip, outside the label so
                   opening it does not tick the box */}
                 <div className="flex min-w-0 flex-1 basis-64 items-center gap-2 text-sm">
                   <label className="flex cursor-pointer items-start gap-3">
                     <input
+                      id={`${id}-consent`}
                       type="checkbox"
                       checked={consent}
                       onChange={(e) => setConsent(e.target.checked)}
@@ -1039,6 +1311,7 @@ export default function ReviewRequestPage() {
                   </button>
                 </div>
               </div>
+              )}
             </form>
 
             <aside className="min-w-0 space-y-5 max-xl:order-first">
@@ -1060,7 +1333,13 @@ export default function ReviewRequestPage() {
                       {!isExpertDemo && <PendingRefundNote iconOnly />}
                     </dt>
                     <dd className="num text-accent-text text-xl font-semibold">
-                      {service.price == null ? t('request.priceOnRequest') : f.money(Number(service.price))}
+                      {fee != null
+                        ? f.money(fee)
+                        : !range
+                          ? t('request.priceOnRequest')
+                          : range.min === range.max
+                            ? f.money(range.min)
+                            : `${f.money(range.min)} – ${f.money(range.max)}`}
                     </dd>
                   </div>
                 </dl>
@@ -1081,6 +1360,7 @@ export default function ReviewRequestPage() {
                       ))}
                     </ol>
                     <p>{t('request.workingDays')}</p>
+                    <p>{t('request.caseScope')}</p>
                   </HelpTip>
                 </div>
                 <ol className="divide-border-subtle mt-3 divide-y">
