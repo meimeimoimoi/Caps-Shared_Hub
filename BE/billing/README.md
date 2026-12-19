@@ -35,8 +35,6 @@ PENDING expert payout), staff refund, staff review of bank accounts and staff pa
 | GET | `/api/v1/admin/billing/payouts` | `PayoutManage`, session check | optional `status`, paging as the ledger |
 | POST | `/api/v1/admin/billing/payouts/{payoutId}/transfer` | `PayoutManage`, session check | PENDING or FAILED only; sends it to the expert's bank |
 | POST | `/api/v1/admin/billing/payouts/{payoutId}/refresh` | `PayoutManage`, session check | reads a PROCESSING payout's outcome from PayOS |
-| POST | `/api/v1/admin/billing/escrows/{reviewCaseId}/release` | `PayoutManage`, session check | `expertUserId`, `platformFeePct` (0–100, fee rounded down) |
-| POST | `/api/v1/admin/billing/escrows/{reviewCaseId}/refund` | `PayoutManage`, session check | held credits back to the payer's balance |
 
 ## Rules to keep when changing code
 
@@ -52,6 +50,13 @@ PENDING expert payout), staff refund, staff review of bank accounts and staff pa
 - `topups/{paymentId}` also asks PayOS (`GET v2/payment-requests/{orderCode}`) while a top-up has not succeeded and
   credits a PAID order through the same `TopupCrediting` as the webhook, so local runs work without a tunnel and a
   lost webhook is caught up. Each poll of an unpaid top-up is one PayOS call.
+- One payable link per case: `create-topup` for a case first cancels its older links at PayOS. If an older one was
+  already paid it is credited instead and the call answers `PAYMENT_ALREADY_SUCCEEDED`.
+- Money beyond the case fee never becomes credits: a second payment, the excess of a too large transfer, a too small
+  transfer (payment becomes `REFUNDED` once its link ended) go to the manual refund queue as a `USER_REFUND` payout
+  with `payment_id` set. `CheckPendingPayments` closes links 20 minutes after creation, then asks about closed ones
+  every hour for 3 days: what PayOS received (`amountPaid`) minus what was credited and already sent back is sent
+  back too. Money that arrives later than that is only visible in PayOS.
 - The client may skip the PayOS page: `create-topup` also returns the receiving account (`bankBin`, `accountNumber`,
   `accountName`) and `transferNote`, shown next to the `qrCode` (VietQR). They are null when PayOS omits them, so the
   client must fall back to the QR code or `checkoutUrl`. The client then polls `topups/{paymentId}`.
@@ -63,6 +68,9 @@ PENDING expert payout), staff refund, staff review of bank accounts and staff pa
   webhook: staff call `refresh`, which looks the payout up by its PayOS id, or by reference when the answer was lost.
   A reference PayOS still does not know 10 minutes later becomes FAILED (`NOT_RECEIVED`). A payout without a usable
   account (none, or the expert removed it) takes the expert's current default account when it is sent.
+- `suspended_account` copies which accounts a System Admin locked (auth's `AccountStatusChangedEvent`). Every new
+  payout goes through `SuspendedPayouts.HoldIfSuspendedAsync`, so money settled after the lock is held too; unlocking
+  releases nothing, staff decide each payout.
 - Bank accounts start UNVERIFIED; staff verify one (the holder name in a banking app matches the expert's registered
   name) or reject it with a reason, once. Payouts are only sent to VERIFIED accounts: the snapshot account when it is
   still linked and verified, otherwise the expert's verified default (`PAYOUT_ACCOUNT_NOT_VERIFIED` otherwise). Full

@@ -83,7 +83,7 @@ public sealed class SendPayoutRemindersHandler(
                 .OrderBy(x => x.DueAt(calendar))
                 .Take(20)
                 .Select(x => new PayoutDigestItem(
-                    x.Settlement?.ReviewCaseId,
+                    x.ReviewCaseId,
                     x.PayoutType,
                     x.Amount,
                     x.DueAt(calendar)!.Value,

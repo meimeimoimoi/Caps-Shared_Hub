@@ -6,7 +6,7 @@ namespace Caps.Billing.Application.DTOs.Responses;
 /// <summary>One payout or refund transfer, with the bank details copied when it was created.</summary>
 public sealed record PayoutResponse(
     string Id,
-    string SettlementId,
+    string? SettlementId,
     string? ReviewCaseId,
     string PayoutType,
     string RecipientUserId,
@@ -27,18 +27,16 @@ public sealed record PayoutResponse(
     string? HoldReason,
     DateTimeOffset? HoldReviewBy,
     long? TransferFee,
-    PayoutHistoryResponse[] History
+    PayoutHistoryResponse[] History,
+    bool IsExtra
 )
 {
     public static PayoutResponse From(PayoutTransaction x, WorkCalendar calendar) =>
         new(
             x.Id.ToString(),
-            x.SettlementId.ToString(),
+            x.SettlementId?.ToString(),
             // Loaded with the list; null in a transfer's own response, which the page reloads anyway
-            x.Settlement
-                is { } settlement
-                ? settlement.ReviewCaseId.ToString()
-                : null,
+            x.ReviewCaseId?.ToString(),
             x.PayoutType,
             x.RecipientUserId.ToString(),
             x.Amount,
@@ -69,7 +67,8 @@ public sealed record PayoutResponse(
                         h.Note,
                         h.At
                     )),
-            ]
+            ],
+            x.IsExtra
         );
 }
 
@@ -103,13 +102,14 @@ public sealed record MyPayoutResponse(
     DateTimeOffset TransferableFrom,
     DateTimeOffset? CompletedAt,
     string? BankRef = null,
-    DateTimeOffset? DueAt = null
+    DateTimeOffset? DueAt = null,
+    bool IsExtra = false
 )
 {
     public static MyPayoutResponse From(PayoutTransaction x, WorkCalendar calendar) =>
         new(
             x.Id.ToString(),
-            x.Settlement?.ReviewCaseId.ToString(),
+            x.ReviewCaseId?.ToString(),
             x.Amount,
             x.SnapBankName,
             x.SnapAccountLast4,
@@ -123,7 +123,8 @@ public sealed record MyPayoutResponse(
             x.Status == PayoutStatus.Succeeded
                 ? x.ProviderRef
                 : null,
-            x.DueAt(calendar)
+            x.DueAt(calendar),
+            x.IsExtra
         );
 }
 

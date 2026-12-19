@@ -20,11 +20,12 @@ public sealed record HoldCaseEscrowRequest(
 public sealed record CreateCaseFeePaymentRequest(
     [Required] Guid? UserId,
     [Range(1, long.MaxValue)] long Amount,
-    DateTimeOffset? PayBy = null
+    DateTimeOffset? PayBy = null,
+    [EmailAddress, MaxLength(256)] string? PayerEmail = null
 )
 {
     public CreateTopupCommand ToCommand(Guid reviewCaseId) =>
-        new(UserId!.Value, Amount, reviewCaseId, PayBy);
+        new(UserId!.Value, Amount, reviewCaseId, PayBy, PayerEmail);
 }
 
 /// <summary>The split of a completed case; the three amounts must add up to the held fee.</summary>

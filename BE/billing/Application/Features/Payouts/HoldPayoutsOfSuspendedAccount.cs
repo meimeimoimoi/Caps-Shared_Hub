@@ -10,17 +10,20 @@ public sealed record HoldPayoutsOfSuspendedAccountCommand(
     Guid UserId,
     string Status,
     string? Reason,
-    Guid? ChangedBy
+    Guid? ChangedBy,
+    DateTimeOffset ChangedAt
 );
 
 /// <summary>
 /// Holds every unsent payout of a suspended account so staff cannot send it by mistake (advisor 2026-11-28:
 /// pay the right person, never pay automatically). The admin who suspended the account is the approver and
-/// review lasts the maximum 30 days. Lifting the suspension releases nothing: staff decide each payout.
+/// review lasts the maximum 30 days. The lock is remembered, so payouts created later are held too. Lifting the suspension releases nothing: staff decide each payout.
 /// Safe to run again on a redelivered event, since held payouts are skipped.
 /// </summary>
 public sealed class HoldPayoutsOfSuspendedAccountHandler(
     IPayoutRepository payouts,
+    ISuspendedAccounts accounts,
+    IBillingUserLock userLock,
     IBillingNotificationOutbox outbox,
     IUnitOfWork unitOfWork,
     TimeProvider clock
@@ -31,11 +34,25 @@ public sealed class HoldPayoutsOfSuspendedAccountHandler(
         CancellationToken ct
     )
     {
-        if (command.Status != "SUSPENDED" || command.ChangedBy is not { } admin)
+        if (command.Status != "SUSPENDED")
+        {
+            await accounts.LiftAsync(command.UserId, command.ChangedAt, ct);
             return 0;
-        var reason = string.IsNullOrWhiteSpace(command.Reason)
-            ? "Tài khoản chuyên gia bị khóa"
-            : $"Tài khoản bị khóa: {command.Reason.Trim()}";
+        }
+        if (command.ChangedBy is not { } admin)
+            return 0;
+        await using (var saving = await unitOfWork.BeginTransactionAsync(ct))
+        {
+            await userLock.AcquireAsync(command.UserId, ct);
+            await accounts.SaveAsync(
+                SuspendedAccount.Of(command.UserId, command.Reason, admin, command.ChangedAt),
+                ct
+            );
+            await saving.CommitAsync(ct);
+        }
+        // An old event delivered again after the lock was lifted holds nothing
+        if (await accounts.FindAsync(command.UserId, ct) is not { } account)
+            return 0;
         var held = 0;
         foreach (var id in await payouts.ListUnsentIdsForAsync(command.UserId, ct))
         {
@@ -45,7 +62,12 @@ public sealed class HoldPayoutsOfSuspendedAccountHandler(
             if (payout is not { CanTransfer: true, IsHeld: false })
                 continue;
             var now = clock.GetUtcNow();
-            payout.Hold(admin, reason, PayoutTransaction.MaxHoldReviewDays, now);
+            payout.Hold(
+                account.SuspendedBy,
+                account.HoldReason,
+                PayoutTransaction.MaxHoldReviewDays,
+                now
+            );
             PayoutNotices.Enqueue(outbox, payout, now, "HELD");
             await unitOfWork.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);

@@ -31,7 +31,8 @@ public sealed class SettleCaseEscrowHandler(
     IBillingUserLock userLock,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
-    IBillingNotificationOutbox outbox
+    IBillingNotificationOutbox outbox,
+    SuspendedPayouts suspended
 ) : ICommandHandler<SettleCaseEscrowCommand>
 {
     public async Task HandleAsync(SettleCaseEscrowCommand command, CancellationToken ct)
@@ -41,9 +42,19 @@ public sealed class SettleCaseEscrowHandler(
         var escrow =
             await escrows.LockByReviewCaseAsync(command.ReviewCaseId, ct)
             ?? throw BillingErrors.EscrowNotFound();
-        if (escrow.Status == EscrowStatus.Released)
+        if (escrow.Status != EscrowStatus.Held)
         {
-            return;
+            // A retry of the same split is done; another split would be a decision nobody carries out
+            var done = await settlements.FindByReviewCaseAsync(command.ReviewCaseId, ct);
+            if (
+                done?.UserRefundAmount == command.UserRefund
+                && done.PlatformFeeAmount == command.PlatformFee
+                && done.ExpertPayoutAmount == command.ExpertPayout
+            )
+            {
+                return;
+            }
+            throw BillingErrors.EscrowNotHeld();
         }
         var now = clock.GetUtcNow();
         var settlement = Settlement.ForSplit(
@@ -72,6 +83,7 @@ public sealed class SettleCaseEscrowHandler(
                 now
             );
             settlement.PayoutTransactions.Add(refund);
+            await suspended.HoldIfSuspendedAsync(refund, now, ct);
             PayoutNotices.Enqueue(outbox, refund, now);
         }
         if (settlement.ExpertPayoutAmount > 0)
@@ -86,6 +98,7 @@ public sealed class SettleCaseEscrowHandler(
                 now
             );
             settlement.PayoutTransactions.Add(payout);
+            await suspended.HoldIfSuspendedAsync(payout, now, ct);
             PayoutNotices.Enqueue(outbox, payout, now);
         }
         settlements.Add(settlement);

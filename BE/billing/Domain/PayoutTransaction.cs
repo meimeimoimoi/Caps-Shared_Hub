@@ -9,8 +9,20 @@ public sealed class PayoutTransaction
     private PayoutTransaction() { }
 
     public Guid Id { get; } = UuidV7.NewGuid();
-    public Guid SettlementId { get; private set; }
-    public Settlement Settlement { get; private set; } = default!;
+
+    /// <summary>The case ending that owes the money; null for an extra payment sent back.</summary>
+    public Guid? SettlementId { get; private set; }
+    public Settlement? Settlement { get; private set; }
+
+    /// <summary>The payment this order sends back in full or in part: paid twice, or the wrong amount.</summary>
+    public Guid? PaymentId { get; private set; }
+    public PaymentTransaction? Payment { get; private set; }
+
+    /// <summary>True when the money never belonged to the case: its own refund, if any, is another order.</summary>
+    public bool IsExtra => PaymentId != null;
+
+    /// <summary>Needs Settlement or Payment loaded.</summary>
+    public Guid? ReviewCaseId => Settlement?.ReviewCaseId ?? Payment?.ReviewCaseId;
 
     public string PayoutType { get; private set; } = default!;
     public Guid RecipientUserId { get; private set; }
@@ -155,6 +167,34 @@ public sealed class PayoutTransaction
             PayoutType = Domain.PayoutType.UserRefund,
             RecipientUserId = clientUserId,
             Amount = settlement.UserRefundAmount,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+        if (account != null)
+            payout.Snapshot(account);
+        payout.Record(null, now);
+        return payout;
+    }
+
+    /// <summary>
+    /// Money a client transferred by mistake (the same case twice, or the wrong amount), which staff send back like
+    /// any refund; it never becomes wallet credits.
+    /// </summary>
+    public static PayoutTransaction ExtraToClient(
+        PaymentTransaction payment,
+        long amount,
+        BankAccount? account,
+        DateTimeOffset now
+    )
+    {
+        var payout = new PayoutTransaction
+        {
+            PaymentId = payment.Id,
+            Payment = payment,
+            PayoutType = Domain.PayoutType.UserRefund,
+            RecipientUserId = payment.UserId,
+            RecipientEmail = payment.PayerEmail,
+            Amount = amount,
             CreatedAt = now,
             UpdatedAt = now,
         };

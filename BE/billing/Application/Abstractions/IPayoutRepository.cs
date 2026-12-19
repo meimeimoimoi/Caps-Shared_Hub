@@ -6,6 +6,8 @@ namespace Caps.Billing.Application.Abstractions;
 /// <summary>Payout and refund transfers, read newest first; a null status means every status.</summary>
 public interface IPayoutRepository
 {
+    void Add(PayoutTransaction payout);
+
     Task<IReadOnlyList<PayoutTransaction>> ListAsync(
         PayoutFilter filter,
         int skip,

@@ -11,9 +11,22 @@ public interface IPaymentTransactionRepository
     /// <summary>Read-only, for display.</summary>
     Task<PaymentTransaction?> FindAsync(Guid id, CancellationToken ct);
 
-    /// <summary>Read-only: payments still pending that were created at or after <paramref name="since"/>.</summary>
-    Task<IReadOnlyList<PaymentTransaction>> ListPendingSinceAsync(
+    /// <summary>
+    /// Read-only: payments created at or after <paramref name="since"/> that are still pending or, with
+    /// <paramref name="closed"/>, no longer are.
+    /// </summary>
+    Task<IReadOnlyList<PaymentTransaction>> ListSinceAsync(
         DateTimeOffset since,
+        bool closed,
+        CancellationToken ct
+    );
+
+    /// <summary>How much of this payment already goes back to the client by bank.</summary>
+    Task<long> SentBackAsync(Guid paymentId, CancellationToken ct);
+
+    /// <summary>Read-only: the case's payments whose link may still be payable.</summary>
+    Task<IReadOnlyList<PaymentTransaction>> ListPendingForCaseAsync(
+        Guid reviewCaseId,
         CancellationToken ct
     );
 

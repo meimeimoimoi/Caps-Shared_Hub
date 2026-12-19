@@ -7,13 +7,16 @@ using Caps.Common.Domain;
 
 namespace Caps.Billing.Application.Features.Payments;
 
-/// <summary>Asks the provider about recent pending payments, run by the pending payment job.</summary>
-public sealed record CheckPendingPaymentsCommand;
+/// <summary>
+/// Asks the provider about recent pending payments, run by the pending payment job; with <paramref name="Closed"/>
+/// about recent closed ones instead, for money that arrived too late.
+/// </summary>
+public sealed record CheckPendingPaymentsCommand(bool Closed = false);
 
 /// <summary>
 /// Credits a paid order even when nobody is polling it: the webhook cannot reach a local server, and the client may
-/// close the QR dialog after paying. Looks back a little past the link lifetime so a transfer made just before expiry
-/// is still caught. Crediting is idempotent, so a webhook or a poll running at the same time is harmless.
+/// close the QR dialog after paying. A little past its lifetime an unpaid link is closed, so each order is asked about
+/// only until then, and a part payment goes back to the client; looking back a day covers an outage. Crediting is idempotent, so a webhook or a poll running at the same time is harmless.
 /// </summary>
 public sealed class CheckPendingPaymentsHandler(
     IPaymentTransactionRepository payments,
@@ -23,11 +26,16 @@ public sealed class CheckPendingPaymentsHandler(
 ) : ICommandHandler<CheckPendingPaymentsCommand>
 {
     private static readonly TimeSpan Grace = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan LookBack = TimeSpan.FromDays(1);
+
+    // ponytail: money arriving later than this is only visible in PayOS; raise it if that ever happens
+    private static readonly TimeSpan ClosedLookBack = TimeSpan.FromDays(3);
 
     public async Task HandleAsync(CheckPendingPaymentsCommand command, CancellationToken ct)
     {
-        var since = clock.GetUtcNow() - PaymentRules.LinkLifetime - Grace;
-        foreach (var payment in await payments.ListPendingSinceAsync(since, ct))
+        var now = clock.GetUtcNow();
+        var since = now - (command.Closed ? ClosedLookBack : LookBack);
+        foreach (var payment in await payments.ListSinceAsync(since, command.Closed, ct))
         {
             try
             {
@@ -35,12 +43,22 @@ public sealed class CheckPendingPaymentsHandler(
                     long.Parse(payment.OrderCode, CultureInfo.InvariantCulture),
                     ct
                 );
-                if (notice.Paid)
+                if (
+                    notice.Paid
+                    && notice.Amount >= payment.Amount
+                    && payment.Status is PaymentStatus.Pending or PaymentStatus.Failed
+                )
+                {
                     await crediting.CreditAsync(notice, ct);
+                }
+                else if (now >= payment.CreatedAt + PaymentRules.LinkLifetime + Grace)
+                {
+                    await crediting.SendBackUncreditedAsync(notice, ct);
+                }
             }
-            catch (AppException e) when (e.Type == ErrorType.Unavailable)
+            catch (AppException)
             {
-                // PayOS unreachable for this order; the next run asks again
+                // PayOS unreachable or no clear answer: only this order waits, never the ones after it
             }
         }
     }

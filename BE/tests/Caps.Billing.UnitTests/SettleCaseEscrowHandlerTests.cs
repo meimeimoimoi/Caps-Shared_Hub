@@ -75,6 +75,27 @@ public sealed class SettleCaseEscrowHandlerTests
         Assert.Equal(Now.AddDays(PayoutTransaction.HoldDays), notice.TransferableFrom);
     }
 
+    // Locked on the 10th, a case accepted on the 12th: that income must wait for the admin too (2026-12-19)
+    [Fact]
+    public async Task Income_settled_while_the_expert_is_locked_is_held()
+    {
+        var run = new Run();
+        var admin = Guid.NewGuid();
+        await run.Suspended.SaveAsync(
+            SuspendedAccount.Of(run.Expert, "gian lận", admin, Now.AddDays(-2)),
+            default
+        );
+
+        await run.SettleAsync(100_000, 300_000, 600_000);
+
+        var payouts = Assert.Single(run.Settlements.Added).PayoutTransactions;
+        var income = payouts.Single(x => x.PayoutType == PayoutType.ExpertPayout);
+        Assert.Equal((admin, "Tài khoản bị khóa: gian lận"), (income.HeldBy, income.HoldReason));
+        // The client is not locked: their refund goes out as usual
+        Assert.False(payouts.Single(x => x.PayoutType == PayoutType.UserRefund).IsHeld);
+        Assert.Equal(["RECORDED", "HELD"], run.Outbox.Sent.Select(x => x.Change));
+    }
+
     [Fact]
     public async Task An_on_time_case_pays_the_expert_and_empties_the_held_credits()
     {
@@ -97,6 +118,20 @@ public sealed class SettleCaseEscrowHandlerTests
         Assert.Single(run.Ledger.Added);
         Assert.Equal(1, run.UnitOfWork.Saves);
         Assert.Equal(1, run.UnitOfWork.Commits);
+    }
+
+    // The accept reached billing but its answer was lost; the client then disputes and wins 50%
+    [Fact]
+    public async Task A_different_split_after_the_money_moved_is_refused_not_ignored()
+    {
+        var run = new Run();
+        await run.SettleAsync(0, 400_000, 600_000);
+
+        await run.SettleAsync(0, 400_000, 600_000);
+        var e = await Assert.ThrowsAsync<AppException>(() => run.SettleAsync(500_000, 500_000, 0));
+
+        Assert.Equal("ESCROW_NOT_HELD", e.Code);
+        Assert.Single(run.Settlements.Added);
     }
 
     [Fact]
@@ -225,6 +260,7 @@ public sealed class SettleCaseEscrowHandlerTests
         public BankAccounts BankAccounts { get; } = new();
         public UnitOfWork UnitOfWork { get; } = new();
         public FakeNotificationOutbox Outbox { get; } = new();
+        public FakeSuspendedAccounts Suspended { get; } = new();
         public SettleCaseEscrowHandler Handler { get; }
 
         public Run()
@@ -243,7 +279,8 @@ public sealed class SettleCaseEscrowHandlerTests
                 new UserLock(),
                 UnitOfWork,
                 new FixedClock(),
-                Outbox
+                Outbox,
+                Suspended.Payouts
             );
         }
 
@@ -315,6 +352,9 @@ public sealed class SettleCaseEscrowHandlerTests
         public List<Settlement> Added { get; } = [];
 
         public void Add(Settlement settlement) => Added.Add(settlement);
+
+        public Task<Settlement?> FindByReviewCaseAsync(Guid reviewCaseId, CancellationToken ct) =>
+            Task.FromResult(Added.SingleOrDefault(x => x.ReviewCaseId == reviewCaseId));
     }
 
     private sealed class BankAccounts : IBankAccountRepository

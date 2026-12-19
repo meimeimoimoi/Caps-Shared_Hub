@@ -365,6 +365,11 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("paid_at");
 
+                    b.Property<string>("PayerEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("payer_email");
+
                     b.Property<string>("Provider")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -499,6 +504,10 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("last_error");
 
+                    b.Property<Guid?>("PaymentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payment_id");
+
                     b.Property<string>("PayoutType")
                         .IsRequired()
                         .HasColumnType("text")
@@ -527,7 +536,7 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("released_at");
 
-                    b.Property<Guid>("SettlementId")
+                    b.Property<Guid?>("SettlementId")
                         .HasColumnType("uuid")
                         .HasColumnName("settlement_id");
 
@@ -567,6 +576,8 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("BankAccountId");
+
+                    b.HasIndex("PaymentId");
 
                     b.HasIndex("ProviderRef")
                         .IsUnique();
@@ -630,6 +641,33 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
                     b.ToTable("settlement", "billing");
                 });
 
+            modelBuilder.Entity("Caps.Billing.Domain.SuspendedAccount", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset?>("LiftedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lifted_at");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset>("SuspendedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("suspended_at");
+
+                    b.Property<Guid>("SuspendedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("suspended_by");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("suspended_account", "billing");
+                });
+
             modelBuilder.Entity("Caps.Billing.Infrastructure.Messaging.NotificationOutboxEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -691,14 +729,21 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
                         .HasForeignKey("BankAccountId")
                         .HasConstraintName("fk_payout_transaction_61");
 
+                    b.HasOne("Caps.Billing.Domain.PaymentTransaction", "Payment")
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_payout_transaction_payment");
+
                     b.HasOne("Caps.Billing.Domain.Settlement", "Settlement")
                         .WithMany("PayoutTransactions")
                         .HasForeignKey("SettlementId")
                         .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
                         .HasConstraintName("fk_payout_transaction_60");
 
                     b.Navigation("BankAccount");
+
+                    b.Navigation("Payment");
 
                     b.Navigation("Settlement");
                 });

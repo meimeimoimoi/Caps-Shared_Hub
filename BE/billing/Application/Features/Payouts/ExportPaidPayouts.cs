@@ -50,7 +50,7 @@ public sealed class ExportPaidPayoutsHandler(IPayoutRepository payouts)
             string[] cells =
             [
                 p.Id.ToString(),
-                p.Settlement.ReviewCaseId.ToString(),
+                p.ReviewCaseId?.ToString() ?? "",
                 p.RecipientUserId.ToString(),
                 p.RecipientEmail ?? "",
                 p.SnapBankName ?? "",
