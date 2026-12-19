@@ -8,7 +8,8 @@ namespace Caps.Contracts;
 /// <param name="Id">Event id, also used to ignore a redelivered message.</param>
 /// <param name="Email">The expert's contact email from the review case; null tells them in-app only.</param>
 /// <param name="Change">
-/// RECORDED, SUCCEEDED, FAILED, ACCOUNT_NEEDED, ACCOUNT_MISSING, HELD (under review) or RELEASED.
+/// RECORDED, SUCCEEDED, FAILED, ACCOUNT_NEEDED, ACCOUNT_MISSING, HELD (under review) or RELEASED; EXTRA_RECORDED
+/// when a client paid twice or the wrong amount and that money goes back.
 /// </param>
 public sealed record ExpertPayoutNoticeEvent(
     Guid Id,

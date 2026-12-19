@@ -81,6 +81,24 @@ public sealed record ReviewCaseAcceptanceDueEvent(
 );
 
 /// <summary>
+/// A case still waits for one party's work a few hours before the deadline: the client's answer
+/// (AWAITING_USER_INFORMATION), the expert's delivery (IN_REVIEW) or fix (AWAITING_FIX). Published once per
+/// deadline by the workflow service; the notification service reminds that party in the app and by email.
+/// </summary>
+/// <param name="Status">The case status, which tells what is awaited and from whom.</param>
+/// <param name="UserId">The party to remind.</param>
+/// <param name="Email">Only to email that party themselves; null for older cases.</param>
+public sealed record ReviewCaseWorkDueEvent(
+    Guid Id,
+    Guid ReviewCaseId,
+    string Status,
+    Guid UserId,
+    string? Email,
+    DateTimeOffset DueAt,
+    DateTimeOffset OccurredAt
+);
+
+/// <summary>
 /// An open dispute is past its decision deadline without a decision. Published by the workflow service every
 /// day until it is decided; the notification service emails the operations inbox each time and, on the first
 /// alert of a deadline, tells the client and the expert that the decision is late.
