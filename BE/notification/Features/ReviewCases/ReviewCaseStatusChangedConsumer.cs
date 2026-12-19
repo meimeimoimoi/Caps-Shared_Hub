@@ -33,11 +33,18 @@ public sealed class ReviewCaseStatusChangedConsumer(
             "IN_REVIEW" when from == "AWAITING_USER_INFORMATION" => (false, false, true),
             "IN_REVIEW" => (true, false, false),
             "EXPERT_DECLINED" or "EXPERT_TIMEOUT" or "AWAITING_ACCEPTANCE" => (true, true, false),
-            "COMPLETED" or "DISPUTED" => (false, false, true),
+            // The expert left the fix request unanswered, so the system opened the dispute: both hear it
+            "DISPUTED" when from == "AWAITING_FIX" => (true, true, true),
+            "COMPLETED" or "DISPUTED" or "AWAITING_FIX" => (false, false, true),
             "AUTO_CONFIRMED" => (true, true, true),
             "DELIVERY_OVERDUE" or "RESOLVED" or "TERMINATED" => (true, true, true),
             // A paid request the client withdrew: the refund is confirmed to them by email (01 Flow 5 Step 8)
             "WITHDRAWN" => (true, true, true),
+            // A compensation claim moved on; the case's own status did not change
+            "CLAIM_REJECTED" => (true, true, false),
+            "CLAIM_ACCEPTED" => (true, false, true),
+            "CLAIM_REPLIED" => (true, false, false),
+            "CLAIM_NEGOTIATING" or "CLAIM_CLOSED" => (true, true, true),
             _ => (false, false, false),
         };
 
@@ -79,6 +86,19 @@ public sealed class ReviewCaseStatusChangedConsumer(
                 links.Value.Link($"/admin/disputes/{m.ReviewCaseId}")
             );
             await SendAsync(inbox, content, ct);
+        }
+        // The papers wait for an admin, or the expert answered and the second opinion is next
+        if (
+            m.ToStatus is "CLAIM_SUBMITTED" or "CLAIM_REPLIED"
+            && config["Notifications:DisputeEmail"] is { Length: > 0 } claimInbox
+        )
+        {
+            var content = ExpertDecisionEmailTemplate.BuildClaimAlert(
+                m,
+                claimInbox,
+                links.Value.Link($"/admin/claims/{m.ReviewCaseId}")
+            );
+            await SendAsync(claimInbox, content, ct);
         }
     }
 

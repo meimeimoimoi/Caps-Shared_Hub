@@ -35,6 +35,7 @@ builder.Services.AddCapsMessaging(
         x.AddConsumer<ReviewCaseRequestedConsumer>();
         x.AddConsumer<ReviewCaseInfoRequestedConsumer>();
         x.AddConsumer<ReviewCaseAcceptanceDueConsumer>();
+        x.AddConsumer<ReviewCaseWorkDueConsumer>();
         x.AddConsumer<ReviewCaseStatusChangedConsumer>();
         x.AddConsumer<ReviewCaseResponseDueConsumer>();
         x.AddConsumer<ReviewCaseStatementDueConsumer>();
