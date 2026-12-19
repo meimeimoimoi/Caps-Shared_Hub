@@ -96,6 +96,37 @@ public sealed class ReturnReviewTests
         Assert.Equal(ReviewCase.ContractVersion, reviewCase.ExpertContractVersion);
     }
 
+    // The expert who turns a request down, lets it lapse or sees it withdrawn never signed anything
+    [Fact]
+    public void An_expert_who_never_accepted_never_reads_the_files()
+    {
+        var declined = Paid();
+        declined.Decline(ExpertProfile, Expert, "Too busy", Now);
+        var lapsed = Paid();
+        lapsed.ExpireIfOverdue(Now.AddDays(10));
+        var withdrawn = Paid();
+        withdrawn.Withdraw(Client, Now);
+
+        foreach (var closed in new[] { declined, lapsed, withdrawn })
+        {
+            Assert.False(closed.MayOpenFiles(Expert, closed.UpdatedAt), closed.Status);
+            Assert.True(closed.MayOpenFiles(Client, closed.UpdatedAt));
+        }
+    }
+
+    // A conflict of interest is a reason to stop reading the client's files at once, not a week later
+    [Fact]
+    public void Handing_the_case_back_ends_the_file_access()
+    {
+        var returned = Accepted();
+        returned.ReturnAccepted(ExpertProfile, Expert, "CONFLICT_OF_INTEREST", "Rival", Now);
+        var withdrawn = Accepted();
+        withdrawn.WithdrawAccepted(ExpertProfile, Expert, "Ill", Now);
+
+        Assert.False(returned.MayOpenFiles(Expert, Now));
+        Assert.False(withdrawn.MayOpenFiles(Expert, Now));
+    }
+
     private static ReviewCase Paid()
     {
         var reviewCase = ReviewCase

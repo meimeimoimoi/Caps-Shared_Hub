@@ -1,0 +1,33 @@
+using Caps.Common.Application;
+using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Application.DTOs.Responses;
+using Caps.Workflow.Domain;
+using Caps.Workflow.Domain.Review;
+
+namespace Caps.Workflow.Application.Features.Claims;
+
+/// <summary>A case's claim, for a party or (UserId null) a system admin.</summary>
+public sealed record GetClaimQuery(Guid? UserId, Guid ReviewCaseId);
+
+/// <summary>Returns the latest claim, or null; the expert sees it only once an admin has accepted its papers.</summary>
+public sealed class GetClaimHandler(
+    IReviewCaseRepository cases,
+    ICompensationClaimRepository claims
+) : IQueryHandler<GetClaimQuery, AdminClaimResponse?>
+{
+    public async Task<AdminClaimResponse?> HandleAsync(GetClaimQuery query, CancellationToken ct)
+    {
+        var reviewCase =
+            await cases.FindAsync(query.ReviewCaseId, ct)
+            ?? throw WorkflowErrors.ReviewCaseNotFound();
+        if (query.UserId is { } userId)
+        {
+            reviewCase.EnsureVisibleTo(userId);
+        }
+        var claim = await claims.FindLatestAsync(reviewCase.Id, ct);
+        var hidden =
+            query.UserId == reviewCase.ExpertUserId
+            && claim?.Status is CompensationClaim.Submitted or CompensationClaim.Rejected;
+        return claim is null || hidden ? null : ListClaimsHandler.ToResponse(claim, reviewCase);
+    }
+}

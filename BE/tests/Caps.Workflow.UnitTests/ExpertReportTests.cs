@@ -12,8 +12,9 @@ public sealed class ExpertReportTests
     private static readonly Guid Staff = Guid.NewGuid();
     private const string Reason = "The expert asked me to pay outside the platform.";
 
-    private static ReviewCase Case() =>
-        ReviewCase
+    private static ReviewCase Case()
+    {
+        var reviewCase = ReviewCase
             .Request(
                 Client,
                 "client@caps.test",
@@ -23,9 +24,12 @@ public sealed class ExpertReportTests
                 "Check my CIT return",
                 null,
                 ReviewCase.ContractVersion,
-                Now.AddHours(-2)
+                Now.AddMinutes(-10)
             )
             .Case;
+        reviewCase.ConfirmPayment(Now.AddMinutes(-5));
+        return reviewCase;
+    }
 
     [Fact]
     public void The_client_reports_the_expert_of_their_case()

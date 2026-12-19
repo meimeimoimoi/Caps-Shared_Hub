@@ -158,6 +158,7 @@ public sealed class AcceptReviewTests
         var fakeCases = new FakeCases(cases);
         return new(
             fakeCases,
+            escrows,
             slots,
             new WaitingRequestRefunds(
                 fakeCases,
@@ -190,7 +191,7 @@ public sealed class AcceptReviewTests
         }
 
         public Task ReleaseAsync(Guid expertProfileId, Guid reviewCaseId, CancellationToken ct) =>
-            throw new NotSupportedException();
+            Task.CompletedTask;
     }
 
     private sealed class FakeEscrows(bool down = false) : IEscrows
@@ -198,7 +199,7 @@ public sealed class AcceptReviewTests
         public List<Guid> Refunded { get; } = [];
 
         public Task HoldAsync(Guid userId, Guid reviewCaseId, long amount, CancellationToken ct) =>
-            throw new NotSupportedException();
+            Task.CompletedTask;
 
         public Task RefundAsync(Guid reviewCaseId, CancellationToken ct)
         {

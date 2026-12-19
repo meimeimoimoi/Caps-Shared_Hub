@@ -129,7 +129,7 @@ public sealed class AdminDisputeHandlerTests
         );
         Assert.Equal(1_000_000, item.Fee);
         Assert.Equal(overdue, item.Overdue);
-        Assert.Equal("OBLIGATION_NOT_MET", item.Dispute.Reason);
+        Assert.Equal(ReviewDispute.SeriousBreach, item.Dispute.Reason);
     }
 
     // Delivered at T0, disputed at T0 + 1h
@@ -164,7 +164,7 @@ public sealed class AdminDisputeHandlerTests
             );
             (Dispute, _) = Case.OpenDispute(
                 Client,
-                "OBLIGATION_NOT_MET",
+                ReviewDispute.SeriousBreach,
                 "Delivered late",
                 T0.AddHours(1)
             );

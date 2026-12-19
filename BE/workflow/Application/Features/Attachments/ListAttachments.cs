@@ -28,7 +28,14 @@ public sealed class ListAttachmentsHandler(
             reviewCase.EnsureVisibleTo(userId);
         }
         var files = await attachments.ListAsync(reviewCase.Id, ct);
-        return [.. await ListPapersAsync(reviewCase, ct), .. files.Select(AttachmentResponse.From)];
+        var visible = files.Where(x =>
+            query.UserId is not { } reader || !reviewCase.HidesFrom(reader, x)
+        );
+        return
+        [
+            .. await ListPapersAsync(reviewCase, ct),
+            .. visible.Select(AttachmentResponse.From),
+        ];
     }
 
     // ponytail: one query per file, at most 30 files; load them in one query if the list gets slow

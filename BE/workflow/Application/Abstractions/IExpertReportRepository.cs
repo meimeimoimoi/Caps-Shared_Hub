@@ -15,4 +15,12 @@ public interface IExpertReportRepository
 
     /// <summary>Cases the expert handed back without fault since the given time (saved ones only).</summary>
     Task<int> CountReturnsAsync(Guid expertUserId, DateTimeOffset since, CancellationToken ct);
+
+    /// <summary>The expert's saved cases of one ReviewCase.EasyPayKind closed since the given time, newest first.</summary>
+    Task<IReadOnlyList<Guid>> ListEasyPaidAsync(
+        Guid expertUserId,
+        string kind,
+        DateTimeOffset since,
+        CancellationToken ct
+    );
 }

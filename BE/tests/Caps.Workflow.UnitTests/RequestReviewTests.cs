@@ -100,7 +100,7 @@ public sealed class RequestReviewTests
                     cases,
                     new FakeUnitOfWork(),
                     source: source,
-                    templateId: hasTemplate ? Guid.NewGuid() : null
+                    templateId: hasTemplate ? Listed.Id : null
                 )
                 .HandleAsync(command, default)
         );
@@ -183,6 +183,20 @@ public sealed class RequestReviewTests
         {
             Assert.Null(Assert.Single(cases.Added).Dossier);
         }
+    }
+
+    [Fact]
+    public async Task A_draft_is_never_booked_as_another_cheaper_type()
+    {
+        var cases = new FakeCases();
+
+        var e = await Assert.ThrowsAsync<AppException>(() =>
+            Handler(cases, new FakeUnitOfWork(), templateId: Unlisted.Id)
+                .HandleAsync(Command() with { DocumentType = Listed.Code }, default)
+        );
+
+        Assert.Equal("DOSSIER_INVALID", e.Code);
+        Assert.Empty(cases.Added);
     }
 
     [Theory]

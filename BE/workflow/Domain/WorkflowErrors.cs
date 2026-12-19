@@ -150,6 +150,30 @@ public static class WorkflowErrors
             "Choose one of the listed dispute reasons."
         );
 
+    public static AppException FixFirst() =>
+        new(
+            ErrorType.Conflict,
+            "FIX_FIRST",
+            "Ask the expert to fix the result once before disputing it."
+        );
+
+    public static AppException FixNotAvailable() =>
+        new(
+            ErrorType.Conflict,
+            "FIX_NOT_AVAILABLE",
+            "The one fix request was used, or this case's contract does not include it."
+        );
+
+    public static AppException FixItemsInvalid(int max) =>
+        new(ErrorType.Validation, "FIX_ITEMS_INVALID", $"List 1 to {max} errors to fix.");
+
+    public static AppException FixRepliesInvalid() =>
+        new(
+            ErrorType.Validation,
+            "FIX_REPLIES_INVALID",
+            "Answer every error the client listed: fixed, or kept with the reason."
+        );
+
     public static AppException DisputeStatementExists() =>
         new(
             ErrorType.Conflict,
@@ -207,6 +231,13 @@ public static class WorkflowErrors
 
     public static AppException DraftEmpty() =>
         new(ErrorType.Validation, "DRAFT_EMPTY", "The draft has no filled fields to review.");
+
+    public static AppException FeeAlreadySettled() =>
+        new(
+            ErrorType.Conflict,
+            "CASE_FEE_SETTLED",
+            "The fee of this case was already settled; repeat the last action to close the case."
+        );
 
     public static AppException ExpertServiceUnavailable() =>
         new(
@@ -402,6 +433,40 @@ public static class WorkflowErrors
 
     public static AppException ExpertReportNotFound() =>
         new(ErrorType.NotFound, "EXPERT_REPORT_NOT_FOUND", "This case has no report.");
+
+    public static AppException AdminIsParty() =>
+        new(
+            ErrorType.Forbidden,
+            "ADMIN_IS_PARTY",
+            "You are a party of this case; another admin must handle it."
+        );
+
+    public static AppException ClaimNotFound() =>
+        new(ErrorType.NotFound, "CLAIM_NOT_FOUND", "This case has no compensation claim.");
+
+    public static AppException ClaimExists() =>
+        new(ErrorType.Conflict, "CLAIM_EXISTS", "This case already has a compensation claim.");
+
+    public static AppException ClaimAmountInvalid(long max) =>
+        new(
+            ErrorType.Validation,
+            "CLAIM_AMOUNT_INVALID",
+            $"Amounts are 0 to {max} VND, with at least one above zero."
+        );
+
+    public static AppException ClaimStatusInvalid(string status) =>
+        new(
+            ErrorType.Conflict,
+            "CLAIM_STATUS_INVALID",
+            $"This action is not allowed while the claim is {status}."
+        );
+
+    public static AppException ClaimAwaitingReply(DateTimeOffset until) =>
+        new(
+            ErrorType.Conflict,
+            "CLAIM_AWAITING_REPLY",
+            $"The expert may still answer until {until:O}."
+        );
 
     public static AppException ExpertReportClosed() =>
         new(ErrorType.Conflict, "EXPERT_REPORT_CLOSED", "This report was already closed.");

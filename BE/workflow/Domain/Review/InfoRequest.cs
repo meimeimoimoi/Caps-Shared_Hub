@@ -25,6 +25,24 @@ public sealed class InfoRequest
 
     public ICollection<ReviewAttachment> Attachments { get; } = [];
 
+    /// <summary>
+    /// The text the client reads: what is missing and why the review needs it. Both are required, because a client
+    /// who does not answer in time loses the fee.
+    /// </summary>
+    // ponytail: one column for both parts; split it when a screen needs them apart
+    public static string Question(string? needed, string? reason)
+    {
+        if (string.IsNullOrWhiteSpace(needed))
+        {
+            throw WorkflowErrors.TextRequired("Message", ReviewCase.MaxTextLength);
+        }
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            throw WorkflowErrors.TextRequired("Reason", ReviewCase.MaxTextLength);
+        }
+        return $"{needed.Trim()}\n\nVì sao cần: {reason.Trim()}";
+    }
+
     // Only ReviewCase opens and closes requests, so the case status always matches
     internal static InfoRequest Create(
         Guid reviewCaseId,

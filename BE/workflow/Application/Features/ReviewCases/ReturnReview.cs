@@ -53,9 +53,9 @@ public sealed class ReturnReviewHandler(
             command.Detail,
             now
         );
-        // Money and slot before saving: if either call fails the case keeps running and the expert can retry
-        await escrows.RefundAsync(reviewCase.Id, ct);
+        // Slot, then money, then save: if a call fails the case keeps running with its fee still held
         await slots.ReleaseAsync(reviewCase.ExpertProfileId, reviewCase.Id, ct);
+        await escrows.RefundAsync(reviewCase.Id, ct);
         cases.AddHistory(returned);
         await events.StatusChangedAsync(reviewCase, returned, ct);
         var earlier = await reports.CountReturnsAsync(

@@ -230,12 +230,12 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     [HttpPost("{caseId:guid}/request-information")]
     public async Task<IActionResult> RequestInformation(
         Guid caseId,
-        CaseTextRequest r,
+        RequestInformationRequest r,
         [FromServices] ICommandHandler<RequestInformationCommand, ReviewCaseResponse> handler,
         CancellationToken ct
     )
     {
-        var reviewCase = await handler.HandleAsync(new(UserId, caseId, r.Message), ct);
+        var reviewCase = await handler.HandleAsync(new(UserId, caseId, r.Message, r.Reason), ct);
         return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
     }
 
@@ -309,7 +309,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// <response code="200">The case with the saved draft.</response>
     /// <response code="400">REVISED_CONTENT_INVALID.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
-    /// <response code="409">CASE_STATUS_INVALID (only IN_REVIEW or AWAITING_USER_INFORMATION).</response>
+    /// <response code="409">CASE_STATUS_INVALID (only IN_REVIEW, AWAITING_USER_INFORMATION or AWAITING_FIX).</response>
     [HttpPost("{caseId:guid}/revisions")]
     public async Task<IActionResult> SaveRevision(
         Guid caseId,
@@ -326,8 +326,9 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     }
 
     /// <summary>The expert delivers the result; the client has 1 working day to confirm, then it auto-confirms.</summary>
+    /// <remarks>While AWAITING_FIX this answers the fix request and needs one fixReplies entry per listed error.</remarks>
     /// <response code="200">The case, AWAITING_ACCEPTANCE.</response>
-    /// <response code="400">RESULT_INVALID, TEXT_REQUIRED, TEXT_TOO_LONG or REVISED_CONTENT_INVALID or ATTESTATION_REQUIRED or CITATIONS_INVALID.</response>
+    /// <response code="400">RESULT_INVALID, TEXT_REQUIRED, TEXT_TOO_LONG or REVISED_CONTENT_INVALID or ATTESTATION_REQUIRED or CITATIONS_INVALID or FIX_REPLIES_INVALID.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
     /// <response code="409">CASE_STATUS_INVALID or CASE_DEADLINE_PASSED (past the late cancel hours).</response>
     [HttpPost("{caseId:guid}/deliver")]
@@ -347,10 +348,32 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
                 r.CannotVerifyReason,
                 r.Citations,
                 r.Attested,
-                r.RevisedContent?.GetRawText()
+                r.RevisedContent?.GetRawText(),
+                r.FixReplies
             ),
             ct
         );
+        return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
+    }
+
+    /// <summary>The client sends the result back to the expert once, listing every error to fix.</summary>
+    /// <remarks>
+    /// The fee stays held. The expert answers each error within 1 working day through deliver; without an answer a
+    /// system admin takes the case as a dispute. Cases under contract 1.1 or older have no fix round.
+    /// </remarks>
+    /// <response code="200">The case, AWAITING_FIX.</response>
+    /// <response code="400">FIX_ITEMS_INVALID or TEXT_REQUIRED.</response>
+    /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
+    /// <response code="409">CASE_STATUS_INVALID, CASE_DEADLINE_PASSED or FIX_NOT_AVAILABLE.</response>
+    [HttpPost("{caseId:guid}/request-fix")]
+    public async Task<IActionResult> RequestFix(
+        Guid caseId,
+        RequestFixRequest r,
+        [FromServices] ICommandHandler<RequestFixCommand, ReviewCaseResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var reviewCase = await handler.HandleAsync(new(UserId, caseId, r.Errors), ct);
         return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
     }
 

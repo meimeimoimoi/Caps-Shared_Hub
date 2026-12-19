@@ -24,9 +24,10 @@ public sealed class ConfirmPaymentOnCaseFeePaidConsumer(
                 context.CancellationToken
             );
         }
-        catch (AppException)
+        catch (AppException e) when (e.Type != ErrorType.Unavailable)
         {
-            // A refusal (deadline passed, service no longer bookable) is final; the expiry job settles the money
+            // A refusal (deadline passed, service no longer bookable) is final; the expiry job settles the money.
+            // A service that is down is no refusal: the message is retried
         }
     }
 }

@@ -442,6 +442,28 @@ public sealed class ReviewCaseTests
         Assert.Equal(new ReviewSettlement(500_000, 500_000, 0), reviewCase.Outcome());
     }
 
+    [Theory]
+    [InlineData(null, "The books differ")]
+    [InlineData("  ", "The books differ")]
+    [InlineData("The Q3 invoices", null)]
+    [InlineData("The Q3 invoices", " ")]
+    public void A_question_needs_what_is_missing_and_why(string? needed, string? reason) =>
+        Assert.Equal("TEXT_REQUIRED", Errors.CodeOf(() => InfoRequest.Question(needed, reason)));
+
+    [Fact]
+    public void The_client_reads_both_parts_of_the_question()
+    {
+        var (request, _) = InReview()
+            .RequestInformation(
+                Expert,
+                ExpertUser,
+                InfoRequest.Question(" The Q3 invoices ", "The books differ"),
+                Now
+            );
+
+        Assert.Equal("The Q3 invoices\n\nVì sao cần: The books differ", request.Message);
+    }
+
     [Fact]
     public void Answer_in_time_resumes_review_and_pushes_the_delivery_deadline()
     {
@@ -692,6 +714,19 @@ public sealed class ReviewCaseTests
 
         Assert.Equal(ReviewCaseStatus.DeliveryOverdue, overdue.ToStatus);
         Assert.Equal(ReviewCase.NoDeliveryViolation, reviewCase.ViolationOf(overdue));
+    }
+
+    [Fact]
+    public void Letting_a_request_expire_is_a_violation_but_declining_is_not()
+    {
+        var silent = Paid();
+        var expired = silent.ExpireIfOverdue(silent.ResponseDeadline)!;
+        Assert.Equal(ReviewCaseStatus.ExpertTimeout, expired.ToStatus);
+        Assert.Equal(ReviewCase.NoResponseViolation, silent.ViolationOf(expired));
+
+        var answered = Paid();
+        var declined = answered.Decline(Expert, ExpertUser, "Out of my field", Now);
+        Assert.Null(answered.ViolationOf(declined));
     }
 
     [Fact]

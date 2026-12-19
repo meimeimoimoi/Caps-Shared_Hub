@@ -31,9 +31,11 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
     public DbSet<ReviewTask> ReviewTasks => Set<ReviewTask>();
     public DbSet<InfoRequest> InfoRequests => Set<InfoRequest>();
     public DbSet<ReviewDispute> ReviewDisputes => Set<ReviewDispute>();
+    public DbSet<CompensationClaim> CompensationClaims => Set<CompensationClaim>();
     public DbSet<ExpertReport> ExpertReports => Set<ExpertReport>();
     public DbSet<ReviewAttachment> ReviewAttachments => Set<ReviewAttachment>();
     public DbSet<ReviewStatusHistory> ReviewStatusHistories => Set<ReviewStatusHistory>();
+    public DbSet<CaseFileOpen> CaseFileOpens => Set<CaseFileOpen>();
     public DbSet<CaseMessage> CaseMessages => Set<CaseMessage>();
     public DbSet<CaseReadMarker> CaseReadMarkers => Set<CaseReadMarker>();
     public DbSet<EventOutboxEntry> EventOutbox => Set<EventOutboxEntry>();
@@ -538,6 +540,24 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
                 .HasMaxLength(32);
             e.Property(x => x.ExtensionDecidedAt).HasColumnName("extension_decided_at");
             e.Property(x => x.AcceptanceDeadline).HasColumnName("acceptance_deadline");
+            e.Property(x => x.FixItems)
+                .HasColumnName("fix_items")
+                .HasColumnType("jsonb")
+                .HasConversion(
+                    x => JsonSerializer.Serialize(x, JsonSerializerOptions.Web),
+                    x => JsonSerializer.Deserialize<FixItem[]>(x, JsonSerializerOptions.Web)!,
+                    // The case replaces the whole array, never an item in place
+                    new ValueComparer<FixItem[]>(
+                        (a, b) => a == b || (a != null && b != null && a.SequenceEqual(b)),
+                        x => x.Length,
+                        x => x
+                    )
+                );
+            e.Property(x => x.FixRequestedAt).HasColumnName("fix_requested_at");
+            e.Property(x => x.ClaimOpen).HasColumnName("claim_open").HasDefaultValue(false);
+            e.Property(x => x.FixDeadline).HasColumnName("fix_deadline");
+            e.Property(x => x.FixedAt).HasColumnName("fixed_at");
+            e.Property(x => x.FixDraft).HasColumnName("fix_draft").HasColumnType("jsonb");
             e.Property(x => x.CompletedAt).HasColumnName("completed_at");
             e.Property(x => x.CreatedAt)
                 .HasColumnName("created_at")
@@ -680,6 +700,63 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
                 .HasConstraintName("fk_review_dispute_case");
         });
 
+        // CompensationClaim
+        modelBuilder.Entity<CompensationClaim>(e =>
+        {
+            e.ToTable(
+                "compensation_claim",
+                "review",
+                t =>
+                    t.HasCheckConstraint(
+                        "ck_compensation_claim_amounts",
+                        "fine_amount >= 0 AND late_interest_amount >= 0 AND fixing_cost_amount >= 0"
+                            + " AND fine_amount + late_interest_amount + fixing_cost_amount > 0"
+                    )
+            );
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.ReviewCaseId).HasColumnName("review_case_id");
+            e.Property(x => x.Status).HasColumnName("status").HasMaxLength(16).IsRequired();
+            e.Property(x => x.Description).HasColumnName("description").IsRequired();
+            e.Property(x => x.FineAmount).HasColumnName("fine_amount");
+            e.Property(x => x.LateInterestAmount).HasColumnName("late_interest_amount");
+            e.Property(x => x.FixingCostAmount).HasColumnName("fixing_cost_amount");
+            e.Property(x => x.DocumentId).HasColumnName("document_id");
+            e.Property(x => x.DocumentName)
+                .HasColumnName("document_name")
+                .HasMaxLength(ReviewAttachment.MaxFileNameLength)
+                .IsRequired();
+            e.Property(x => x.SubmittedAt).HasColumnName("submitted_at");
+            e.Property(x => x.CheckedBy).HasColumnName("checked_by");
+            e.Property(x => x.CheckedAt).HasColumnName("checked_at");
+            e.Property(x => x.CheckNote).HasColumnName("check_note");
+            e.Property(x => x.ReplyDueBy).HasColumnName("reply_due_by");
+            e.Property(x => x.ExpertReply).HasColumnName("expert_reply");
+            e.Property(x => x.ExpertReplyAt).HasColumnName("expert_reply_at");
+            e.Property(x => x.SecondOpinion).HasColumnName("second_opinion");
+            e.Property(x => x.SecondOpinionAt).HasColumnName("second_opinion_at");
+            e.Property(x => x.NegotiateBy).HasColumnName("negotiate_by");
+            e.Property(x => x.Agreed).HasColumnName("agreed");
+            e.Property(x => x.OutcomeNote).HasColumnName("outcome_note");
+            e.Property(x => x.ClosedBy).HasColumnName("closed_by");
+            e.Property(x => x.ClosedAt).HasColumnName("closed_at");
+
+            // One claim per case; a refused one may be sent again with better papers
+            e.HasIndex(x => x.ReviewCaseId)
+                .IsUnique()
+                .HasFilter("status <> 'REJECTED'")
+                .HasDatabaseName("ux_compensation_claim_case");
+
+            e.HasOne<ReviewCase>()
+                .WithMany()
+                .HasForeignKey(x => x.ReviewCaseId)
+                .HasConstraintName("fk_compensation_claim_case");
+            e.HasOne<ReviewAttachment>()
+                .WithMany()
+                .HasForeignKey(x => x.DocumentId)
+                .HasConstraintName("fk_compensation_claim_document");
+        });
+
         // ChatAnswerReport: no foreign key to chat_message, the report outlives a deleted conversation
         modelBuilder.Entity<ChatAnswerReport>(e =>
         {
@@ -763,6 +840,7 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
                 .HasMaxLength(128)
                 .IsRequired();
             e.Property(x => x.SizeBytes).HasColumnName("size_bytes");
+            e.Property(x => x.ContentHash).HasColumnName("content_hash").HasMaxLength(64);
             e.Property(x => x.UploadedBy).HasColumnName("uploaded_by");
             e.Property(x => x.UploadedAt)
                 .HasColumnName("uploaded_at")
@@ -835,6 +913,24 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
                 .HasForeignKey(x => x.ReviewCaseId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("fk_case_message_55");
+        });
+
+        // CaseFileOpen
+        modelBuilder.Entity<CaseFileOpen>(e =>
+        {
+            e.ToTable("case_file_open", "review");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.ReviewCaseId).HasColumnName("review_case_id");
+            e.Property(x => x.UserId).HasColumnName("user_id");
+            e.Property(x => x.FileName).HasColumnName("file_name").IsRequired();
+            e.Property(x => x.OpenedAt).HasColumnName("opened_at");
+            e.HasIndex(x => new { x.ReviewCaseId, x.OpenedAt })
+                .HasDatabaseName("ix_case_file_open_case");
+            e.HasOne<ReviewCase>()
+                .WithMany()
+                .HasForeignKey(x => x.ReviewCaseId)
+                .HasConstraintName("fk_case_file_open_case");
         });
 
         // CaseReadMarker

@@ -62,7 +62,8 @@ public sealed class CaseDetailsTests
         var response = await new GetReviewCaseHandler(
             new FakeCases(reviewCase),
             new FakeInfoRequests(question),
-            new FakeSources(null)
+            new FakeSources(null),
+            TimeProvider.System
         ).HandleAsync(new(Client, reviewCase.Id), default);
 
         var shown = Assert.Single(response.InfoRequests!);
@@ -127,6 +128,7 @@ public sealed class CaseDetailsTests
             new FakeCases(reviewCase),
             new FakeInfoRequests(null),
             new FakeSources(empty),
+            TimeProvider.System,
             new TitledDocuments("03.", template.Id),
             new DocumentHandlerTests.PublishedTemplates(published)
         ).HandleAsync(new(Client, reviewCase.Id), default);
@@ -176,16 +178,37 @@ public sealed class CaseDetailsTests
             );
     }
 
+    [Fact]
+    public async Task An_expert_sees_the_tax_period_but_no_content_before_signing()
+    {
+        var reviewCase = Paid();
+        var source = new DocumentVersion
+        {
+            Id = reviewCase.SourceVersionId,
+            VersionNo = 1,
+            Content = """{"title":"03.","sections":[]}""",
+        };
+
+        var detail = await Detail(reviewCase, source, Expert);
+
+        Assert.Equal(new DateOnly(2025, 1, 1), detail.PeriodStart);
+        Assert.Equal(new DateOnly(2025, 12, 31), detail.PeriodEnd);
+        Assert.Null(detail.SourceContent);
+        Assert.Null(detail.SourceFileName);
+    }
+
     private static Task<Application.DTOs.Responses.ReviewCaseResponse> Detail(
         ReviewCase reviewCase,
-        DocumentVersion source
+        DocumentVersion source,
+        Guid? viewer = null
     ) =>
         new GetReviewCaseHandler(
             new FakeCases(reviewCase),
             new FakeInfoRequests(null),
             new FakeSources(source),
+            TimeProvider.System,
             new TitledDocuments("Phụ lục chuyển lỗ")
-        ).HandleAsync(new(Client, reviewCase.Id), default);
+        ).HandleAsync(new(viewer ?? Client, reviewCase.Id), default);
 
     private sealed class TitledDocuments(string title, Guid? templateId = null)
         : IDocumentRepository
@@ -197,6 +220,8 @@ public sealed class CaseDetailsTests
                     Id = id,
                     Title = title,
                     TemplateId = templateId,
+                    PeriodStart = new(2025, 1, 1),
+                    PeriodEnd = new(2025, 12, 31),
                 }
             );
 
@@ -225,7 +250,8 @@ public sealed class CaseDetailsTests
     }
 
     // Shared with AdminDisputeHandlerTests: only the reviewed document version is ever looked up
-    internal sealed class FakeSources(DocumentVersion? source) : IReviewAttachmentRepository
+    internal sealed class FakeSources(DocumentVersion? source, params ReviewAttachment[] files)
+        : IReviewAttachmentRepository
     {
         public Task<DocumentVersion?> FindSourceAsync(Guid versionId, CancellationToken ct) =>
             Task.FromResult(source?.Id == versionId ? source : null);
@@ -233,13 +259,13 @@ public sealed class CaseDetailsTests
         public Task<IReadOnlyList<ReviewAttachment>> ListAsync(
             Guid reviewCaseId,
             CancellationToken ct
-        ) => throw new NotSupportedException();
+        ) => Task.FromResult<IReadOnlyList<ReviewAttachment>>(files);
 
         public Task<ReviewAttachment?> FindAsync(
             Guid reviewCaseId,
             Guid attachmentId,
             CancellationToken ct
-        ) => throw new NotSupportedException();
+        ) => Task.FromResult(files.SingleOrDefault(x => x.Id == attachmentId));
 
         public void Add(ReviewAttachment attachment) => throw new NotSupportedException();
 
@@ -275,7 +301,7 @@ public sealed class CaseDetailsTests
         return reviewCase;
     }
 
-    private sealed class FakeInfoRequests(InfoRequest? question) : IInfoRequestRepository
+    internal sealed class FakeInfoRequests(InfoRequest? question) : IInfoRequestRepository
     {
         public Task<IReadOnlyList<InfoRequest>> ListAsync(
             Guid reviewCaseId,
@@ -288,7 +314,7 @@ public sealed class CaseDetailsTests
         public void Add(InfoRequest request) => throw new NotSupportedException();
     }
 
-    private sealed class FakeCases(ReviewCase reviewCase) : IReviewCaseRepository
+    internal sealed class FakeCases(ReviewCase reviewCase) : IReviewCaseRepository
     {
         public Task<DateTimeOffset?> FindLastStatusAtAsync(
             Guid reviewCaseId,

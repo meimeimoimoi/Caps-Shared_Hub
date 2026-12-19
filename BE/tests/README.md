@@ -7,7 +7,7 @@
 | `Caps.Workflow.UnitTests` | Review case lifecycle: frozen offer, who may act, step deadlines, information requests and the cron timeouts | `dotnet test Caps.sln` |
 | `Caps.Expert.UnitTests` | Application lifecycle, file validation by content, field and birth date rules, missing requirements | `dotnet test Caps.sln` |
 | `Auth.IntegrationTests` | 87 end-to-end checks through the gateway: sign-up, sessions, CSRF, lockout, emails, RS256/JWKS, session revocation, expert application, expertise field requests | `run-auth-integration.ps1` |
-| `Workflow.IntegrationTests` | The review case expiry job's raw SQL against Postgres: expert and client reminders carry the right ids and emails, and are sent once | `dotnet run --project tests/Workflow.IntegrationTests` with `WORKFLOW_TEST_CONNECTION` (database ending `_test`) |
+| `Workflow.IntegrationTests` | The review case expiry job's raw SQL against Postgres: expert and client reminders carry the right ids and emails, and are sent once; the fix round keeps three locked versions and an unanswered fix becomes a dispute; a refused compensation claim can be sent again | `dotnet run --project tests/Workflow.IntegrationTests` with `WORKFLOW_TEST_CONNECTION` (database ending `_test`) |
 
 ## Unit and architecture tests
 

@@ -39,9 +39,9 @@ public sealed class ExpertWithdrawReviewHandler(
             command.Reason,
             clock.GetUtcNow()
         );
-        // Money and slot before saving: if either call fails the case keeps running and the expert can retry
-        await escrows.RefundAsync(reviewCase.Id, ct);
+        // Slot, then money, then save: if a call fails the case keeps running with its fee still held
         await slots.ReleaseAsync(reviewCase.ExpertProfileId, reviewCase.Id, ct);
+        await escrows.RefundAsync(reviewCase.Id, ct);
         cases.AddHistory(withdrawn);
         await events.StatusChangedAsync(reviewCase, withdrawn, ct);
         await unitOfWork.SaveChangesAsync(ct);

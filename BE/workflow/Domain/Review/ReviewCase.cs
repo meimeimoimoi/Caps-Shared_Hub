@@ -22,7 +22,7 @@ public sealed partial class ReviewCase
     /// Service contract a client agrees to when booking (FE page /contract). Bump it together with the FE's
     /// SERVICE_CONTRACT_VERSION whenever the contract text changes, so a client on an old page reloads first.
     /// </summary>
-    public const string ContractVersion = "1.1";
+    public const string ContractVersion = "1.2";
 
     public const int MaxTurnaroundHours = 720;
     public const int MaxNoResponseDays = 30;
@@ -33,6 +33,12 @@ public sealed partial class ReviewCase
 
     /// <summary>How long before the response deadline the expert is reminded of a waiting request.</summary>
     public const int ReminderHours = 3;
+
+    /// <summary>
+    /// How long before the deadline to answer a question, deliver or fix its owner is reminded: longer, as each is
+    /// real work and missing it costs money.
+    /// </summary>
+    public const int WorkReminderHours = 12;
     public const string Verified = "VERIFIED";
     public const string CannotVerify = "CANNOT_VERIFY";
     public const string AttestationNote =
@@ -65,6 +71,10 @@ public sealed partial class ReviewCase
     public const int ReturnAbuseCount = 4;
     public const int ReturnAbuseDays = 90;
 
+    /// <summary>From this many cases of one EasyPayKind within EasyPayDays, each one files a system report for staff.</summary>
+    public const int EasyPayCount = 3;
+    public const int EasyPayDays = 90;
+
     /// <summary>The client has not paid: the expert never sees these, and no response deadline runs yet.</summary>
     public static readonly string[] UnpaidStatuses =
     [
@@ -80,6 +90,7 @@ public sealed partial class ReviewCase
         ReviewCaseStatus.InReview,
         ReviewCaseStatus.AwaitingUserInformation,
         ReviewCaseStatus.AwaitingAcceptance,
+        ReviewCaseStatus.AwaitingFix,
         ReviewCaseStatus.Disputed,
     ];
 
@@ -155,6 +166,7 @@ public sealed partial class ReviewCase
             ReviewCaseStatus.PendingExpertResponse => ResponseDeadline,
             ReviewCaseStatus.InReview => DeliveryDeadline,
             ReviewCaseStatus.AwaitingAcceptance => AcceptanceDeadline,
+            ReviewCaseStatus.AwaitingFix => FixDeadline,
             _ => null,
         };
 
@@ -369,6 +381,7 @@ public sealed partial class ReviewCase
                 ReviewCaseStatus.InReview
                 or ReviewCaseStatus.AwaitingUserInformation
                 or ReviewCaseStatus.AwaitingAcceptance
+                or ReviewCaseStatus.AwaitingFix
             )
         )
         {
@@ -406,9 +419,10 @@ public sealed partial class ReviewCase
         return history;
     }
 
-    private static string RequiredText(string? value, string field)
+    // Hides contact details, so the parties cannot move the case off the platform; staff may give a hotline
+    private static string RequiredText(string? value, string field, bool fromStaff = false)
     {
-        var text = value?.Trim();
+        var text = fromStaff ? value?.Trim() : ContactText.Hide(value?.Trim());
         if (string.IsNullOrEmpty(text) || text.Length > MaxTextLength)
         {
             throw WorkflowErrors.TextRequired(field, MaxTextLength);
@@ -416,9 +430,9 @@ public sealed partial class ReviewCase
         return text;
     }
 
-    private static string? OptionalText(string? value, string field)
+    private static string? OptionalText(string? value, string field, bool fromStaff = false)
     {
-        var text = value?.Trim();
+        var text = fromStaff ? value?.Trim() : ContactText.Hide(value?.Trim());
         if (text?.Length > MaxTextLength)
         {
             throw WorkflowErrors.TextTooLong(field, MaxTextLength);

@@ -61,6 +61,7 @@ public sealed class ReviewCaseExpiryJob(
                     WHERE ((c.status = {ReviewCaseStatus.AwaitingPayment} AND c.payment_deadline <= {now})
                         OR (c.status = {ReviewCaseStatus.PendingExpertResponse} AND c.response_deadline <= {now})
                         OR (c.status = {ReviewCaseStatus.AwaitingAcceptance} AND c.acceptance_deadline <= {now})
+                        OR (c.status = {ReviewCaseStatus.AwaitingFix} AND c.fix_deadline <= {now})
                         -- ponytail: continuous hours end no later than working hours, so this finds a superset;
                         -- ExpireIfOverdue decides with the calendar. Store cancel_at if the re-checks ever cost
                         OR (c.status = {ReviewCaseStatus.InReview}
@@ -141,7 +142,7 @@ public sealed class ReviewCaseExpiryJob(
                     $"""
                     UPDATE review.review_case SET reminder_sent_at = {now}
                     WHERE status = {ReviewCaseStatus.AwaitingAcceptance}
-                        AND (reminder_sent_at IS NULL OR reminder_sent_at < delivered_at)
+                        AND (reminder_sent_at IS NULL OR reminder_sent_at < COALESCE(fixed_at, delivered_at))
                         AND acceptance_deadline > {now}
                         AND acceptance_deadline - make_interval(hours => {ReviewCase.ReminderHours}) <= {now}
                     RETURNING id AS "Id", requester_user_id AS "RequesterUserId",
@@ -156,6 +157,48 @@ public sealed class ReviewCaseExpiryJob(
                     a.RequesterUserId,
                     a.RequesterEmail,
                     a.AcceptanceDeadline,
+                    ct
+                );
+            }
+
+            // The client's answer, the expert's delivery or fix. A mark inside the deadline's own reminder window
+            // means it was sent, so a deadline moved later (extension, time spent waiting) is reminded again
+            var working = await db
+                .Database.SqlQuery<DueWork>(
+                    $"""
+                    WITH due AS (
+                        SELECT c.id, CASE c.status
+                            WHEN {ReviewCaseStatus.InReview} THEN c.delivery_deadline
+                            WHEN {ReviewCaseStatus.AwaitingFix} THEN c.fix_deadline
+                            ELSE (SELECT r.due_at FROM review.info_request r
+                                WHERE r.review_case_id = c.id AND r.status = {InfoRequest.Open}
+                                LIMIT 1) END AS due_at
+                        FROM review.review_case c
+                        WHERE c.status IN ({ReviewCaseStatus.InReview}, {ReviewCaseStatus.AwaitingFix},
+                            {ReviewCaseStatus.AwaitingUserInformation})
+                    )
+                    UPDATE review.review_case c SET reminder_sent_at = {now}
+                    FROM due
+                    WHERE c.id = due.id
+                        AND due.due_at > {now}
+                        AND due.due_at - make_interval(hours => {ReviewCase.WorkReminderHours}) <= {now}
+                        AND (c.reminder_sent_at IS NULL OR c.reminder_sent_at
+                            < due.due_at - make_interval(hours => {ReviewCase.WorkReminderHours}))
+                    RETURNING c.id AS "Id", c.status AS "Status", due.due_at AS "DueAt",
+                        c.requester_user_id AS "RequesterUserId", c.requester_email AS "RequesterEmail",
+                        c.expert_user_id AS "ExpertUserId", c.expert_email AS "ExpertEmail"
+                    """
+                )
+                .ToListAsync(ct);
+            foreach (var w in working)
+            {
+                var client = w.Status == ReviewCaseStatus.AwaitingUserInformation;
+                await events.WorkDueAsync(
+                    w.Id,
+                    w.Status,
+                    client ? w.RequesterUserId : w.ExpertUserId,
+                    client ? w.RequesterEmail : w.ExpertEmail,
+                    w.DueAt,
                     ct
                 );
             }
@@ -261,6 +304,17 @@ public sealed class ReviewCaseExpiryJob(
         public Guid RequesterUserId { get; init; }
         public string? RequesterEmail { get; init; }
         public DateTimeOffset AcceptanceDeadline { get; init; }
+    }
+
+    private sealed class DueWork
+    {
+        public Guid Id { get; init; }
+        public string Status { get; init; } = default!;
+        public DateTimeOffset DueAt { get; init; }
+        public Guid RequesterUserId { get; init; }
+        public string? RequesterEmail { get; init; }
+        public Guid ExpertUserId { get; init; }
+        public string? ExpertEmail { get; init; }
     }
 
     private sealed class OverdueDispute

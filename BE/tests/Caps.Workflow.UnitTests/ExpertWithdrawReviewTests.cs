@@ -112,7 +112,6 @@ public sealed class ExpertWithdrawReviewTests
         var e = await Assert.ThrowsAsync<AppException>(() => run.Withdraw(Expert));
 
         Assert.Equal("SERVICE_LINK_UNAVAILABLE", e.Code);
-        Assert.Empty(run.Slots.Released);
         Assert.False(run.UnitOfWork.Committed);
         Assert.Empty(run.Events.StatusChanges);
     }
@@ -224,6 +223,13 @@ public sealed class ExpertWithdrawReviewTests
             DateTimeOffset since,
             CancellationToken ct
         ) => Task.FromResult(returns);
+
+        public Task<IReadOnlyList<Guid>> ListEasyPaidAsync(
+            Guid expertUserId,
+            string kind,
+            DateTimeOffset since,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
     }
 
     private sealed class NoContacts : IExpertContacts

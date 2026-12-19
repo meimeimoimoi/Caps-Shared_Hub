@@ -201,12 +201,16 @@ public sealed partial class ReviewCase
         return (request, MoveTo(ReviewCaseStatus.AwaitingUserInformation, actorUserId, null, now));
     }
 
-    /// <summary>The requester answers; the delivery deadline moves back by the time spent waiting.</summary>
+    /// <summary>
+    /// The requester answers; the delivery deadline moves back by the working time spent waiting, so it never lands
+    /// on a day off and a weekend is not added twice.
+    /// </summary>
     public ReviewStatusHistory ProvideInformation(
         InfoRequest request,
         Guid requesterUserId,
         string? message,
-        DateTimeOffset now
+        DateTimeOffset now,
+        WorkCalendar? calendar = null
     )
     {
         EnsureRequester(requesterUserId);
@@ -216,15 +220,32 @@ public sealed partial class ReviewCase
             throw WorkflowErrors.ReviewCaseNotFound();
         }
         request.Answer(RequiredText(message, "Answer"), now);
-        DeliveryDeadline += now - request.CreatedAt;
+        // ponytail: rounded up to a whole hour, as WorkCalendar adds whole hours; give it a TimeSpan for exact minutes
+        var days = calendar ?? WorkCalendar.WeekendsOnly;
+        var waited = 0;
+        while (days.AddWorkingHours(request.CreatedAt, waited) < now)
+        {
+            waited++;
+        }
+        DeliveryDeadline = days.AddWorkingHours(DeliveryDeadline!.Value, waited);
         return MoveTo(ReviewCaseStatus.InReview, requesterUserId, null, now);
     }
 
-    /// <summary>Saves the expert's draft revision; it goes out with the delivery unless replaced.</summary>
+    /// <summary>
+    /// Saves the expert's draft revision; it goes out with the delivery unless replaced. During a fix it is kept
+    /// apart from the delivered revision, which stays as the client received it.
+    /// </summary>
     public void SaveRevision(Guid expertProfileId, string? revisedContent, DateTimeOffset now)
     {
         EnsureExpert(expertProfileId);
-        if (Status is not (ReviewCaseStatus.InReview or ReviewCaseStatus.AwaitingUserInformation))
+        if (
+            Status
+            is not (
+                ReviewCaseStatus.InReview
+                or ReviewCaseStatus.AwaitingUserInformation
+                or ReviewCaseStatus.AwaitingFix
+            )
+        )
         {
             throw WorkflowErrors.CaseStatusInvalid(Status);
         }
@@ -232,10 +253,21 @@ public sealed partial class ReviewCase
         {
             throw WorkflowErrors.RevisedContentInvalid();
         }
-        RevisedContent = revisedContent;
+        if (Status == ReviewCaseStatus.AwaitingFix)
+        {
+            FixDraft = revisedContent;
+        }
+        else
+        {
+            RevisedContent = revisedContent;
+        }
         UpdatedAt = now;
     }
 
+    /// <summary>
+    /// The expert delivers: the review, or (AWAITING_FIX) the answer to the client's fix request with one reply per
+    /// listed error. The document keeps each delivery as its own locked version.
+    /// </summary>
     public ReviewStatusHistory Deliver(
         Guid expertProfileId,
         Guid actorUserId,
@@ -246,11 +278,20 @@ public sealed partial class ReviewCase
         bool attested,
         DateTimeOffset now,
         string? revisedContent = null,
-        WorkCalendar? calendar = null
+        WorkCalendar? calendar = null,
+        FixReply[]? fixReplies = null
     )
     {
         EnsureExpert(expertProfileId);
-        EnsureStep(ReviewCaseStatus.InReview, CancelAt(calendar), now);
+        var fixing = Status == ReviewCaseStatus.AwaitingFix;
+        if (fixing)
+        {
+            EnsureStep(ReviewCaseStatus.AwaitingFix, FixDeadline, now);
+        }
+        else
+        {
+            EnsureStep(ReviewCaseStatus.InReview, CancelAt(calendar), now);
+        }
         if (result is not (Verified or CannotVerify))
         {
             throw WorkflowErrors.ResultInvalid();
@@ -278,18 +319,27 @@ public sealed partial class ReviewCase
         {
             throw WorkflowErrors.RevisedContentInvalid();
         }
-        var due = DeliveryDeadline!.Value;
-        LateRefundPct =
-            now <= due ? (short)0
-            : now <= (calendar ?? WorkCalendar.WeekendsOnly).AddWorkingHours(due, LatePenaltyHours)
-                ? LatePenaltyPct
-            : (short)100;
+        if (fixing)
+        {
+            FixItems = AnswerFix(fixReplies);
+            FixedAt = now;
+        }
+        else
+        {
+            var due = DeliveryDeadline!.Value;
+            LateRefundPct =
+                now <= due ? (short)0
+                : now
+                <= (calendar ?? WorkCalendar.WeekendsOnly).AddWorkingHours(due, LatePenaltyHours)
+                    ? LatePenaltyPct
+                : (short)100;
+            DeliveredAt = now;
+        }
         Result = result;
         ReviewSummary = text;
         CannotVerifyReason = reason;
         Citations = sources;
-        RevisedContent = revisedContent ?? RevisedContent;
-        DeliveredAt = now;
+        RevisedContent = revisedContent ?? FixDraft ?? RevisedContent;
         AcceptanceDeadline = (calendar ?? WorkCalendar.WeekendsOnly).AddWorkingDays(
             now,
             WorkingDaysToAccept

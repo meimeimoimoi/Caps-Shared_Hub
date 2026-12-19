@@ -104,6 +104,12 @@ public sealed class RequestReviewHandler(
         {
             throw WorkflowErrors.DossierInvalid("choose a document type");
         }
+        // A draft knows its template: booked as another type it would skip the papers or pay the price of that type.
+        // An uploaded file does not: there the expert sees what it is and may return it
+        if (document.TemplateId is { } madeFrom && madeFrom != template.Id)
+        {
+            throw WorkflowErrors.DossierInvalid("the document was made from another template");
+        }
         if (template is { IsOpenForReview: false })
         {
             throw WorkflowErrors.DocumentTypeNotOpen();
@@ -166,20 +172,6 @@ public sealed class RequestReviewHandler(
         var checklist = published.FirstOrDefault(x => x.DocumentType == command.DocumentType);
         if (checklist is null)
         {
-            var chosen =
-                await templates.FindByCodeAsync(command.DocumentType ?? "", ct)
-                ?? throw WorkflowErrors.DossierInvalid("unknown document type");
-            // A draft knows its template, so picking another type cannot skip that template's checklist.
-            // An uploaded file does not: there the expert sees what it is and asks for what is missing
-            if (
-                document.TemplateId is { } madeFrom
-                && madeFrom != chosen.Id
-                && await templates.FindWithVersionsAsync(madeFrom, ct) is { } own
-                && published.Any(x => x.DocumentType == own.Code)
-            )
-            {
-                throw WorkflowErrors.DossierInvalid("the document was made from another template");
-            }
             return null;
         }
         if (command.ChecklistId != checklist.Id)

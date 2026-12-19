@@ -14,6 +14,7 @@ public sealed record AcceptReviewCommand(Guid UserId, Guid ReviewCaseId, string?
 /// <summary>Starts the review; the delivery deadline counts from now with the frozen turnaround.</summary>
 public sealed class AcceptReviewHandler(
     IReviewCaseRepository cases,
+    IEscrows escrows,
     IExpertSlots slots,
     WaitingRequestRefunds refunds,
     IReviewCaseEvents events,
@@ -45,13 +46,22 @@ public sealed class AcceptReviewHandler(
             clock.GetUtcNow(),
             calendar
         );
+        await escrows.EnsureFeeHeldAsync(reviewCase, ct);
         cases.AddHistory(accepted);
-        // Atomic in the expert service: a full expert fails here and the case stays pending. A failed save after
-        // the take leaves a slot held; retrying the accept reuses it (the slot is keyed by case)
-        var freeSlots = await slots.TakeAsync(reviewCase.ExpertProfileId, reviewCase.Id, ct);
-        await events.StatusChangedAsync(reviewCase, accepted, ct);
-        await unitOfWork.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
+        int freeSlots;
+        try
+        {
+            // Atomic in the expert service: a full expert fails here and the case stays pending
+            freeSlots = await slots.TakeAsync(reviewCase.ExpertProfileId, reviewCase.Id, ct);
+            await events.StatusChangedAsync(reviewCase, accepted, ct);
+            await unitOfWork.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+        catch
+        {
+            await GiveBackAsync(reviewCase);
+            throw;
+        }
         if (freeSlots == 0)
         {
             // The expert is full: the other paid requests could only wait out the response deadline
@@ -59,5 +69,22 @@ public sealed class AcceptReviewHandler(
             await refunds.RefundAsync(waiting, ReviewCase.ExpertFull, ct);
         }
         return ReviewCaseResponse.From(reviewCase, command.UserId);
+    }
+
+    // Nothing else frees the slot of a request that was never accepted, so it would shrink the capacity for good
+    private async Task GiveBackAsync(ReviewCase reviewCase)
+    {
+        try
+        {
+            await slots.ReleaseAsync(
+                reviewCase.ExpertProfileId,
+                reviewCase.Id,
+                CancellationToken.None
+            );
+        }
+        catch (AppException)
+        {
+            // The expert service is down: accepting again reuses the slot (it is keyed by case)
+        }
     }
 }

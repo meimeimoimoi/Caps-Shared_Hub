@@ -27,7 +27,14 @@ public sealed class ReviewDispute
         "DELIVERABLE_INCOMPLETE",
         "OBLIGATION_NOT_MET",
         "PROFESSIONAL_JUDGMENT",
+        SeriousBreach,
     ];
+
+    /// <summary>Suspected fraud or a confidentiality breach: the client need not ask for a fix first.</summary>
+    public const string SeriousBreach = "SERIOUS_BREACH";
+
+    /// <summary>Opened by the system when the expert left a fix request unanswered; clients cannot choose it.</summary>
+    public const string FixNotDelivered = "FIX_NOT_DELIVERED";
 
     private ReviewDispute() { }
 

@@ -14,16 +14,15 @@ internal static class CaseDocuments
 
     public static async Task SyncAsync(WorkflowDbContext db, CancellationToken ct)
     {
-        // A client's new version after verification is a new draft (expert versions come from the cases below)
-        var newVersion = db
+        var newVersions = db
             .ChangeTracker.Entries<DocumentVersion>()
-            .Where(e =>
-                e.State == EntityState.Added
-                && e.Entity.VersionType != DocumentVersion.ExpertReviewed
-            )
+            .Where(e => e.State == EntityState.Added)
             .Select(e => e.Entity)
             .ToList();
-        foreach (var version in newVersion)
+        // A client's new version after verification is a new draft (expert versions come from the cases below)
+        foreach (
+            var version in newVersions.Where(v => v.VersionType != DocumentVersion.ExpertReviewed)
+        )
         {
             var document = await db.Documents.FindAsync([version.DocumentId], ct);
             document?.StartNewDraft(version.CreatedAt);
@@ -35,6 +34,12 @@ internal static class CaseDocuments
             .ToList();
         foreach (var move in moves)
         {
+            // A closed case never moves again: this is a step of its compensation claim, which must not bring an
+            // old result back over the drafts and cases the document had since
+            if (move.FromStatus is { } from && !ReviewCase.OpenStatuses.Contains(from))
+            {
+                continue;
+            }
             var reviewCase = await db.ReviewCases.FindAsync([move.ReviewCaseId], ct);
             if (
                 reviewCase is null
@@ -54,13 +59,13 @@ internal static class CaseDocuments
                 await SyncDocumentAsync(db, reviewCase, true, null, move.CreatedAt, ct);
             }
             else if (
-                move.FromStatus == ReviewCaseStatus.InReview
+                move.FromStatus is ReviewCaseStatus.InReview or ReviewCaseStatus.AwaitingFix
                 && move.ToStatus == ReviewCaseStatus.AwaitingAcceptance
             )
             {
                 // A retried save must not add the expert's version twice
                 if (
-                    db.DocumentVersions.Local.Any(v =>
+                    newVersions.Any(v =>
                         v.ReviewCaseId == reviewCase.Id
                         && v.VersionType == DocumentVersion.ExpertReviewed
                     )
@@ -86,6 +91,8 @@ internal static class CaseDocuments
                             v.ReviewCaseId == reviewCase.Id
                             && v.VersionType == DocumentVersion.ExpertReviewed
                         )
+                        // A fixed delivery replaces the first one as the version the client keeps
+                        .OrderByDescending(v => v.VersionNo)
                         .Select(v => (Guid?)v.Id)
                         .FirstOrDefaultAsync(ct)
                     : null;

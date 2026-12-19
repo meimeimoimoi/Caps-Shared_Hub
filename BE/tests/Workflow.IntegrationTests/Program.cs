@@ -1,6 +1,9 @@
+using Caps.Common.Application;
 using Caps.Common.Persistence;
 using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Application.Common;
 using Caps.Workflow.Application.Features.Checklists;
+using Caps.Workflow.Application.Features.ReviewCases;
 using Caps.Workflow.Domain.Review;
 using Caps.Workflow.Domain.Workspace;
 using Caps.Workflow.Infrastructure.Jobs;
@@ -37,9 +40,24 @@ var services = new ServiceCollection()
             n => n.MigrationsHistoryTable("__EFMigrationsHistory_Workflow", "workspace")
         )
     )
+    // No billing here: a case whose expiry moves money fails, the job logs it and goes on
+    .AddScoped<ICommandHandler<ExpireReviewCaseCommand>>(x =>
+    {
+        var db = x.GetRequiredService<WorkflowDbContext>();
+        return new ExpireReviewCaseHandler(
+            new ReviewCaseRepository(db),
+            new InfoRequestRepository(db),
+            new ReviewDisputeRepository(db),
+            null!,
+            null!,
+            new EasyPayReports(new ExpertReportRepository(db), null!, events, TimeProvider.System),
+            events,
+            new EfUnitOfWork<WorkflowDbContext>(db),
+            TimeProvider.System
+        );
+    })
     .BuildServiceProvider();
 
-// The expiry step has no handler registered here: the job logs and skips it, which these checks do not need
 var job = ActivatorUtilities.CreateInstance<ReviewCaseExpiryJob>(services);
 
 await using (var scope = services.CreateAsyncScope())
@@ -208,6 +226,284 @@ await using (var scope = services.CreateAsyncScope())
     );
 }
 
+// The client's answer, the expert's delivery and fix: one reminder per deadline, again when the deadline moved
+await using (var scope = services.CreateAsyncScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<WorkflowDbContext>();
+    await db.Database.OpenConnectionAsync();
+    await db.Database.ExecuteSqlRawAsync("SET session_replication_role = replica");
+    ReviewCase Accepted()
+    {
+        var reviewCase = NewCase();
+        reviewCase.ConfirmPayment(now);
+        reviewCase.Accept(expertProfile, expertUser, now);
+        return reviewCase;
+    }
+    var (working, asked, early) = (Accepted(), Accepted(), Accepted());
+    db.AddRange(working, asked, early);
+    db.Add(asked.RequestInformation(expertProfile, expertUser, "Which year?", now).Request);
+    await db.SaveChangesAsync();
+    // The reminder to accept the request was sent long before, and must not swallow these
+    await db.Database.ExecuteSqlAsync(
+        $"UPDATE review.review_case SET delivery_deadline = {now.AddHours(11)}, reminder_sent_at = {now.AddDays(-2)} WHERE id = {working.Id}"
+    );
+    await db.Database.ExecuteSqlAsync(
+        $"UPDATE review.info_request SET due_at = {now.AddHours(11)} WHERE review_case_id = {asked.Id}"
+    );
+    await db.Database.ExecuteSqlAsync(
+        $"UPDATE review.review_case SET delivery_deadline = {now.AddHours(14)} WHERE id = {early.Id}"
+    );
+    await job.RunOnceAsync(CancellationToken.None);
+    await job.RunOnceAsync(CancellationToken.None);
+    Check(
+        events.WorkDue.Count(x => x == (working.Id, "IN_REVIEW", expertUser, "expert@caps.test"))
+            == 1
+            && events.WorkDue.Count(x =>
+                x == (asked.Id, "AWAITING_USER_INFORMATION", client, "client@caps.test")
+            ) == 1
+            && events.WorkDue.All(x => x.Id != early.Id),
+        "each party is reminded once of the work they owe, and not too early"
+    );
+    // An extension: the mark now lies before the new deadline's reminder window
+    await db.Database.ExecuteSqlAsync(
+        $"UPDATE review.review_case SET reminder_sent_at = {now.AddDays(-1)} WHERE id = {working.Id}"
+    );
+    await job.RunOnceAsync(CancellationToken.None);
+    Check(events.WorkDue.Count(x => x.Id == working.Id) == 2, "a moved deadline is reminded again");
+}
+
+// Endings paid without a result are found per kind, inside the window and for this expert only
+await using (var scope = services.CreateAsyncScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<WorkflowDbContext>();
+    await db.Database.OpenConnectionAsync();
+    await db.Database.ExecuteSqlRawAsync("SET session_replication_role = replica");
+    ReviewCase Accepted()
+    {
+        var reviewCase = NewCase();
+        reviewCase.ConfirmPayment(now);
+        reviewCase.Accept(expertProfile, expertUser, now);
+        return reviewCase;
+    }
+    ReviewCase Delivered(string result)
+    {
+        var reviewCase = Accepted();
+        reviewCase.Deliver(
+            expertProfile,
+            expertUser,
+            result,
+            "Result",
+            result == ReviewCase.CannotVerify ? "The ledger is missing" : null,
+            ["Article 9, CIT Law"],
+            true,
+            now
+        );
+        reviewCase.Confirm(client, now);
+        return reviewCase;
+    }
+    var silent = Accepted();
+    var question = silent.RequestInformation(expertProfile, expertUser, "Which year?", now).Request;
+    var (unverified, verified) = (
+        Delivered(ReviewCase.CannotVerify),
+        Delivered(ReviewCase.Verified)
+    );
+    silent.TerminateForNoResponse(question, now.AddDays(10));
+    db.AddRange(silent, question, unverified, verified);
+    await db.SaveChangesAsync();
+    var reports = new ExpertReportRepository(db);
+    Task<IReadOnlyList<Guid>> PaidAsync(Guid expert, string kind, DateTimeOffset since) =>
+        reports.ListEasyPaidAsync(expert, kind, since, CancellationToken.None);
+    var since = now.AddDays(-ReviewCase.EasyPayDays);
+    var silences = await PaidAsync(expertUser, ReviewCase.UserNonResponse, since);
+    var unverifieds = await PaidAsync(expertUser, ReviewCase.CannotVerify, since);
+    Check(
+        silences.Contains(silent.Id)
+            && !silences.Contains(unverified.Id)
+            && unverifieds.Contains(unverified.Id)
+            && !unverifieds.Contains(verified.Id)
+            && (await PaidAsync(expertUser, ReviewCase.CannotVerify, now.AddDays(30))).Count == 0
+            && (await PaidAsync(Guid.NewGuid(), ReviewCase.CannotVerify, since)).Count == 0,
+        "cases paid without a result are found per kind, window and expert"
+    );
+}
+
+// One fix round: three locked versions, and a fix request left unanswered goes to a system admin
+await using (var scope = services.CreateAsyncScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<WorkflowDbContext>();
+    ReviewCase OnDocument(Document document) =>
+        ReviewCase
+            .Request(
+                client,
+                "client@caps.test",
+                document.Id,
+                document.Versions.Single().Id,
+                offer,
+                "Check",
+                null,
+                ReviewCase.ContractVersion,
+                now
+            )
+            .Case;
+    Document Uploaded() =>
+        Document.Upload(
+            client,
+            "Tax return",
+            new DateOnly(2025, 1, 1),
+            new DateOnly(2025, 12, 31),
+            "return.pdf",
+            "%PDF-"u8.ToArray(),
+            now
+        );
+    async Task SaveAsync(ReviewStatusHistory history)
+    {
+        db.Add(history);
+        await db.SaveChangesAsync();
+    }
+
+    var (document, ignored) = (Uploaded(), Uploaded());
+    db.AddRange(document, ignored);
+    await db.SaveChangesAsync();
+    var (fixedCase, unanswered) = (OnDocument(document), OnDocument(ignored));
+    db.AddRange(fixedCase, unanswered);
+    await db.SaveChangesAsync();
+    foreach (var reviewCase in new[] { fixedCase, unanswered })
+    {
+        await SaveAsync(reviewCase.ConfirmPayment(now));
+        await SaveAsync(reviewCase.Accept(expertProfile, expertUser, now));
+        await SaveAsync(
+            reviewCase.Deliver(
+                expertProfile,
+                expertUser,
+                ReviewCase.Verified,
+                "First",
+                null,
+                ["Art. 9"],
+                true,
+                now,
+                revisedContent: """{"b": 1.50, "a": "Thuế"}"""
+            )
+        );
+        await SaveAsync(reviewCase.RequestFix(client, ["Line 3 is wrong"], now));
+    }
+    await SaveAsync(
+        fixedCase.Deliver(
+            expertProfile,
+            expertUser,
+            ReviewCase.Verified,
+            "Second",
+            null,
+            ["Art. 9"],
+            true,
+            now,
+            revisedContent: """{"b": 2, "a": "Thuế"}""",
+            fixReplies: [new(true, "Corrected")]
+        )
+    );
+    await db.Database.ExecuteSqlAsync(
+        $"UPDATE review.review_case SET acceptance_deadline = {now.AddHours(1)}, reminder_sent_at = {now.AddMinutes(-1)} WHERE id = {fixedCase.Id}"
+    );
+    await db.Database.ExecuteSqlAsync(
+        $"UPDATE review.review_case SET fix_deadline = {now.AddMinutes(-1)} WHERE id = {unanswered.Id}"
+    );
+    db.ChangeTracker.Clear();
+
+    var versions = await db
+        .DocumentVersions.Where(x => x.DocumentId == document.Id)
+        .OrderBy(x => x.VersionNo)
+        .ToListAsync();
+    Check(
+        versions.Count == 3 && versions.All(x => x.IsImmutable),
+        "the original, the first delivery and the fixed delivery are three locked versions"
+    );
+    Check(
+        versions[1].HashMatches() == true && versions[2].HashMatches() == true,
+        "a delivery's hash can be checked again after Postgres stored it"
+    );
+
+    await job.RunOnceAsync(CancellationToken.None);
+    Check(
+        events.AcceptanceDue.Count(x => x.Id == fixedCase.Id) == 1,
+        "the client is reminded again to accept the fixed delivery"
+    );
+    var escalated = await db.ReviewCases.SingleAsync(x => x.Id == unanswered.Id);
+    var dispute = await db.Set<ReviewDispute>().SingleAsync(x => x.ReviewCaseId == unanswered.Id);
+    Check(
+        escalated.Status == ReviewCaseStatus.Disputed
+            && dispute.Reason == ReviewDispute.FixNotDelivered,
+        "a fix request left unanswered becomes a dispute"
+    );
+
+    var accepted = await db.ReviewCases.SingleAsync(x => x.Id == fixedCase.Id);
+    await SaveAsync(accepted.Confirm(client, now));
+    db.ChangeTracker.Clear();
+    var verified = await db.Documents.SingleAsync(x => x.Id == document.Id);
+    Check(
+        verified.VerifiedVersionId == versions[2].Id,
+        "the client keeps the fixed delivery as the verified version"
+    );
+
+    // A compensation claim: a refused one leaves room for another, a running one does not
+    var claims = new CompensationClaimRepository(db);
+    var settled = await db.ReviewCases.SingleAsync(x => x.Id == fixedCase.Id);
+    // Months later the client has already started a new draft of the same document
+    db.DocumentVersions.Add(
+        new DocumentVersion
+        {
+            DocumentId = document.Id,
+            VersionNo = 4,
+            VersionType = "USER_DRAFT",
+            Content = "{}",
+            ContentHash = "x",
+            CreatedBy = client,
+            CreatedAt = now.AddMinutes(1),
+        }
+    );
+    await db.SaveChangesAsync();
+    var cases = new ReviewCaseRepository(db);
+    var settledAt = await cases.FindLastStatusAtAsync(settled.Id, CancellationToken.None);
+    CompensationClaim Claim(byte[] file, CompensationClaim? latest)
+    {
+        var (claim, paper, history) = settled.SubmitClaim(
+            client,
+            "Fined",
+            new(1_000_000, 0, 0),
+            "decision.pdf",
+            file,
+            latest,
+            now.AddMinutes(file.Length)
+        );
+        db.AddRange(paper, claim, history);
+        return claim;
+    }
+    var refused = Claim("%PDF-1"u8.ToArray(), null);
+    await SaveAsync(settled.CheckClaim(refused, Guid.NewGuid(), false, "Unsigned", now));
+    var running = Claim("%PDF-12"u8.ToArray(), refused);
+    await SaveAsync(settled.CheckClaim(running, Guid.NewGuid(), true, null, now));
+    db.ChangeTracker.Clear();
+    Check(
+        (await claims.FindLatestAsync(settled.Id, CancellationToken.None))!.Id == running.Id
+            && (await db.ReviewCases.SingleAsync(x => x.Id == settled.Id)).ClaimOpen,
+        "a refused claim can be sent again and the accepted one opens the case's files"
+    );
+    Check(
+        (await db.Documents.SingleAsync(x => x.Id == document.Id)).Status == "DRAFT",
+        "a claim does not mark the client's newer draft as verified"
+    );
+    Check(
+        await cases.FindLastStatusAtAsync(settled.Id, CancellationToken.None) == settledAt,
+        "a claim does not move the date the case was settled"
+    );
+    var open = await claims.ListAsync(true, CancellationToken.None);
+    var ended = await claims.ListAsync(false, CancellationToken.None);
+    Check(
+        open.Any(x => x.Claim.Id == running.Id)
+            && ended.Any(x => x.Claim.Id == refused.Id)
+            && open.All(x => x.Claim.Id != refused.Id),
+        "the admin queue lists running and ended claims apart"
+    );
+}
+
 Console.WriteLine($"{passed} checks passed.");
 
 /// <summary>Records the reminders the job asks for; the other events are not under test.</summary>
@@ -216,7 +512,22 @@ sealed class RecordingEvents : IReviewCaseEvents
     public List<(Guid Id, Guid ExpertUserId, string? Email)> ResponseDue { get; } = [];
     public List<(Guid Id, Guid RequesterUserId, string? Email)> AcceptanceDue { get; } = [];
 
+    public List<(Guid Id, string Status, Guid UserId, string? Email)> WorkDue { get; } = [];
+
     public Task RequestedAsync(ReviewCase reviewCase, CancellationToken ct) => Task.CompletedTask;
+
+    public Task WorkDueAsync(
+        Guid reviewCaseId,
+        string status,
+        Guid userId,
+        string? email,
+        DateTimeOffset dueAt,
+        CancellationToken ct
+    )
+    {
+        WorkDue.Add((reviewCaseId, status, userId, email));
+        return Task.CompletedTask;
+    }
 
     public Task InfoRequestedAsync(
         ReviewCase reviewCase,

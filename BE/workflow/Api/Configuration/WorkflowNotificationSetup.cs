@@ -1,6 +1,7 @@
 using Caps.Common.Messaging;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Infrastructure.Messaging;
+using MassTransit;
 
 namespace Caps.Workflow.Api.Configuration;
 

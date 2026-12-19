@@ -5,6 +5,7 @@ namespace Caps.Workflow.Domain.Review;
 // How a case ends without a user action, and how its fee splits
 public sealed partial class ReviewCase
 {
+    public const string NoResponseViolation = "NO_RESPONSE";
     public const string LateViolation = "LATE";
     public const string WithdrewViolation = "WITHDREW";
     public const string NoDeliveryViolation = "NO_DELIVERY";
@@ -17,10 +18,14 @@ public sealed partial class ReviewCase
     public string? ViolationOf(ReviewStatusHistory change) =>
         change.ToStatus switch
         {
+            // Let a paid request expire unanswered; declining it is free (2026-12-19)
+            ReviewCaseStatus.ExpertTimeout => NoResponseViolation,
             ReviewCaseStatus.DeliveryOverdue => NoDeliveryViolation,
             ReviewCaseStatus.ExpertDeclined when change.Note == ExpertWithdrew => WithdrewViolation,
-            ReviewCaseStatus.AwaitingAcceptance when DeliveredAt > DeliveryDeadline =>
-                LateViolation,
+            // The fixed delivery is not a second late delivery
+            ReviewCaseStatus.AwaitingAcceptance
+                when change.FromStatus == ReviewCaseStatus.InReview
+                    && DeliveredAt > DeliveryDeadline => LateViolation,
             // An upheld dispute counts like Amazon's lost A-to-z claims; a rejected or withdrawn one does not
             ReviewCaseStatus.Resolved when DisputeRefundPct > 0 => DisputeUpheldViolation,
             _ => null,
@@ -154,11 +159,43 @@ public sealed partial class ReviewCase
         return MoveTo(ReviewCaseStatus.Terminated, null, UserNonResponse, now);
     }
 
-    /// <summary>The client kept a VERIFIED result: accepted, auto-confirmed, or a dispute that did not refund it all.</summary>
+    /// <summary>
+    /// How the expert was paid without giving a result: USER_NON_RESPONSE (the client went silent on a question),
+    /// CANNOT_VERIFY (the client kept that result), or null. A dispute is left out: an admin already judged it.
+    /// </summary>
+    public string? EasyPayKind =>
+        TerminationReason == UserNonResponse ? UserNonResponse
+        : Result == CannotVerify
+        && Status is ReviewCaseStatus.Completed or ReviewCaseStatus.AutoConfirmed
+            ? CannotVerify
+        : null;
+
+    /// <summary>The system report for staff about this case and the earlier ones of the same kind.</summary>
+    public ExpertReport ReportEasyPay(IReadOnlyList<Guid> earlier, DateTimeOffset now)
+    {
+        var what =
+            EasyPayKind == UserNonResponse
+                ? "kết thúc vì khách hàng không trả lời câu hỏi của chuyên gia"
+                : "có kết quả \"chưa thể xác minh\"";
+        // The same short code the pages show, so staff can look the cases up
+        var codes = string.Join(
+            ", ",
+            earlier.Take(20).Select(x => $"RC-{x.ToString()[^8..].ToUpperInvariant()}")
+        );
+        return ExpertReport.Create(
+            Id,
+            ExpertUserId,
+            Guid.Empty,
+            $"Hệ thống: {earlier.Count + 1} hồ sơ của chuyên gia trong {EasyPayDays} ngày {what} mà chuyên gia vẫn được trả phí. Hãy xem có cố ý hay không. Các hồ sơ trước: {codes}",
+            now
+        );
+    }
+
+    /// <summary>The client kept a VERIFIED result: accepted, auto-confirmed, or kept after a rejected dispute.</summary>
     public bool VerifiedOutcome =>
         Result == Verified
         && (
             Status is ReviewCaseStatus.Completed or ReviewCaseStatus.AutoConfirmed
-            || (Status == ReviewCaseStatus.Resolved && DisputeRefundPct < 100)
+            || (Status == ReviewCaseStatus.Resolved && DisputeRefundPct == 0)
         );
 }

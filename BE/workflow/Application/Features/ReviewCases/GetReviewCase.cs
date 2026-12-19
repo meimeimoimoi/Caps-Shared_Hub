@@ -16,6 +16,7 @@ public sealed class GetReviewCaseHandler(
     IReviewCaseRepository cases,
     IInfoRequestRepository infoRequests,
     IReviewAttachmentRepository attachments,
+    TimeProvider clock,
     IDocumentRepository? documents = null,
     ITemplateRepository? templates = null
 ) : IQueryHandler<GetReviewCaseQuery, ReviewCaseResponse>
@@ -31,17 +32,18 @@ public sealed class GetReviewCaseHandler(
         reviewCase.EnsureVisibleTo(query.UserId);
         var questions = await infoRequests.ListAsync(reviewCase.Id, ct);
         // An upload file's version holds file details, not draft fields: send its name instead of its content.
-        // An expert who has not signed yet gets neither
-        var source = reviewCase.FilesLockedFor(query.UserId)
+        // An expert who has not signed yet gets neither, nor one whose access to the files has ended
+        var mayOpen = reviewCase.MayOpenFiles(query.UserId, clock.GetUtcNow());
+        var source = !mayOpen
             ? null
             : await attachments.FindSourceAsync(reviewCase.SourceVersionId, ct);
         var uploaded = source?.FileUrl is not null;
         // A draft opens filled into its Word template, under the name the export gives it
         var draft = source is null || uploaded || documents is null ? null : source;
-        var document = draft is null
+        var document = documents is null
             ? null
-            : await documents!.GetByIdAsync(reviewCase.DocumentId, ct);
-        var draftTitle = document?.Title;
+            : await documents.GetByIdAsync(reviewCase.DocumentId, ct);
+        var draftTitle = draft is null ? null : document?.Title;
         // A draft saved before any generation has no template version: its document's published one stands in,
         // the same fallback the export uses, so the expert can still fill the form
         var published =
@@ -53,7 +55,7 @@ public sealed class GetReviewCaseHandler(
         var fields = draft?.TemplateVersionId is { } templateVersionId
             ? await documents!.GetTemplateFieldSchemaAsync(templateVersionId, ct)
             : published?.FieldSchema;
-        return ReviewCaseResponse.From(
+        var response = ReviewCaseResponse.From(
             reviewCase,
             query.UserId,
             questions,
@@ -68,6 +70,13 @@ public sealed class GetReviewCaseHandler(
                 : await cases.FindLastStatusAtAsync(reviewCase.Id, ct),
             fields,
             fields is null ? null : draft!.TemplateVersionId ?? published!.Id
-        );
+        ) with
+        {
+            // Shown before signing too: the expert must know which period they would answer for
+            PeriodStart = document?.PeriodStart,
+            PeriodEnd = document?.PeriodEnd,
+        };
+        // The revision holds the client's figures too
+        return mayOpen ? response : response with { RevisedContent = null };
     }
 }

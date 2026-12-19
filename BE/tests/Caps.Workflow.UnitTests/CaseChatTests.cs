@@ -103,6 +103,11 @@ public sealed class CaseChatTests
         "Fee 2.000.000 for 2026, code 0101234567",
         "Fee 2.000.000 for 2026, code 0101234567"
     )]
+    // A real tax code of Ho Chi Minh City looks like a mobile number
+    [InlineData("Mã số thuế: 0300588569", "Mã số thuế: 0300588569")]
+    [InlineData("MST 0300588569-001", "MST 0300588569-001")]
+    [InlineData("Call 0300588569", "Call [đã ẩn liên hệ]")]
+    [InlineData("MST 0912345678", "MST [đã ẩn liên hệ]")]
     public void Contact_details_are_hidden(string sent, string stored) =>
         Assert.Equal(stored, CaseMessage.Post(Case(), Client, sent, Now).Content);
 

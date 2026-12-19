@@ -118,6 +118,21 @@ public sealed class AdminDisputesController(ICurrentUser currentUser) : Controll
         return Ok(ApiResponse<DisputeResponse>.Ok(dispute));
     }
 
+    /// <summary>Returns the case's evidence: its locked versions, the fix request, every step and who opened which file.</summary>
+    /// <response code="200">The evidence; hashMatches is false when stored content no longer matches its hash.</response>
+    /// <response code="403">Missing the DisputeResolve permission.</response>
+    /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
+    [HttpGet("{caseId:guid}/evidence")]
+    public async Task<IActionResult> Evidence(
+        Guid caseId,
+        [FromServices] IQueryHandler<GetCaseEvidenceQuery, CaseEvidenceResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var evidence = await handler.HandleAsync(new(null, caseId), ct);
+        return Ok(ApiResponse<CaseEvidenceResponse>.Ok(evidence));
+    }
+
     /// <summary>Returns the case's files, to weigh a dispute.</summary>
     /// <response code="200">The files (may be empty).</response>
     /// <response code="403">Missing the DisputeResolve permission.</response>

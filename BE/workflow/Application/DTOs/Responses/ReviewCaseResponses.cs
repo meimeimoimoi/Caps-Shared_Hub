@@ -22,6 +22,15 @@ namespace Caps.Workflow.Application.DTOs.Responses;
 /// Service contract version the client agreed to when booking; null for cases booked before it was recorded.
 /// </param>
 /// <param name="DocumentType">The document type the client booked (template code), so the expert can check the files against it.</param>
+/// <param name="PeriodStart">
+/// First day of the tax period of the document under review, so the expert can work out its statutory deadline
+/// before accepting. Only the case detail fills it.
+/// </param>
+/// <param name="PeriodEnd">Last day of that tax period.</param>
+/// <param name="FixAvailable">
+/// The client may still send the result back once; a dispute other than SERIOUS_BREACH waits until they did.
+/// </param>
+/// <param name="FixRequest">The errors the client listed and the expert's answers; null when never requested.</param>
 /// <param name="ExpertContractVersion">The version the expert signed when accepting (at AcceptedAt); null before.</param>
 public sealed record ReviewCaseResponse(
     string Id,
@@ -65,7 +74,11 @@ public sealed record ReviewCaseResponse(
     string? AgreedContractVersion = null,
     ReviewDossier? Dossier = null,
     string? ExpertContractVersion = null,
-    string? DocumentType = null
+    string? DocumentType = null,
+    bool FixAvailable = false,
+    FixRequestResponse? FixRequest = null,
+    DateOnly? PeriodStart = null,
+    DateOnly? PeriodEnd = null
 )
 {
     /// <summary>
@@ -96,7 +109,12 @@ public sealed record ReviewCaseResponse(
             c.DeliveredAt
                 is not null
             || forExpert
-                ? Json(c.RevisedContent)
+                ? Json(
+                    // During a fix the expert goes on from their own draft; the client keeps the first delivery
+                    forExpert && c.Status == ReviewCaseStatus.AwaitingFix
+                        ? c.FixDraft ?? c.RevisedContent
+                        : c.RevisedContent
+                )
                 : null,
             c.DeclineReason,
             c.DocumentId.ToString(),
@@ -169,7 +187,9 @@ public sealed record ReviewCaseResponse(
             c.AgreedContractVersion,
             c.Dossier,
             c.ExpertContractVersion,
-            c.DocumentType ?? c.Dossier?.DocumentType
+            c.DocumentType ?? c.Dossier?.DocumentType,
+            c.FixAvailable,
+            FixRequestResponse.From(c)
         );
     }
 
