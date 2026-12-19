@@ -29,6 +29,10 @@ public sealed class ExpertViolation
     public bool ExcusePending =>
         ExcuseRequestedAt != null && ExcuseDeclinedAt == null && ExcusedAt == null;
 
+    /// <summary>Its points still count: not excused and inside the rolling window.</summary>
+    public bool CountsAt(DateTimeOffset now) =>
+        ExcusedAt == null && OccurredAt > now.AddDays(-ViolationRules.WindowDays);
+
     public static ExpertViolation Record(
         Guid reviewCaseId,
         Guid expertProfileId,

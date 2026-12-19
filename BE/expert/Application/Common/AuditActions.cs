@@ -14,6 +14,9 @@ public static class AuditActions
     public const string FinalApproved = "FINAL_APPROVED";
     public const string ReturnedForReview = "RETURNED_FOR_REVIEW";
     public const string ServiceSuspended = "SERVICE_SUSPENDED";
+
+    /// <summary>The expert was told that violation points will hide or suspend the service, and from when.</summary>
+    public const string RestrictionNoticed = "RESTRICTION_NOTICED";
     public const string ServiceReinstated = "SERVICE_REINSTATED";
     public const string PolicyUpdated = "POLICY_UPDATED";
 

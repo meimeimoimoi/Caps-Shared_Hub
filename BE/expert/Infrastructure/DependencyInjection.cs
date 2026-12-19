@@ -1,6 +1,7 @@
 using Caps.Common.Persistence;
 using Caps.Expert.Application.Abstractions;
 using Caps.Expert.Infrastructure.Ai;
+using Caps.Expert.Infrastructure.Jobs;
 using Caps.Expert.Infrastructure.Messaging;
 using Caps.Expert.Infrastructure.Persistence;
 using Caps.Expert.Infrastructure.Storage;
@@ -55,6 +56,7 @@ public static class DependencyInjection
         services.AddSingleton<IScreeningWakeup>(sp =>
             sp.GetRequiredService<EvidenceScreeningWakeup>()
         );
+        services.AddHostedService<ViolationSuspensionJob>();
         services.AddSingleton<IObjectStorage, S3ObjectStorage>();
         return services;
     }

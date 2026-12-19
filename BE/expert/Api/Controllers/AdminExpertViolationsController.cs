@@ -17,7 +17,7 @@ public sealed class AdminExpertViolationsController(ICurrentUser currentUser) : 
 
     /// <summary>Lists the expert's violations, newest first, with the points that count now.</summary>
     /// <remarks>
-    /// Late +1, withdrew +2, never delivered +3. Points count for 90 days; 6 hide the expert from the
+    /// Unanswered request +1, late +1, withdrew +2, never delivered +3. Points count for 90 days; 6 hide the expert from the
     /// Marketplace, 9 suspend every approved service. ExcusesLeft: excuses still allowed in the window.
     /// </remarks>
     /// <response code="200">The points and the violations (may be empty).</response>

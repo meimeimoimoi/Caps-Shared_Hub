@@ -9,10 +9,13 @@ public interface IExpertViolations
     Task<bool> AddAsync(ExpertViolation violation, CancellationToken ct);
 
     /// <summary>Points of each profile that are not excused and happened after <paramref name="since"/>.</summary>
+    /// <param name="profileIds">Only these profiles; null for every expert.</param>
+    /// <param name="until">Only violations up to then; null for all. Restrictions count those past their notice.</param>
     Task<IReadOnlyDictionary<Guid, int>> PointsAsync(
-        IReadOnlyCollection<Guid> profileIds,
+        IReadOnlyCollection<Guid>? profileIds,
         DateTimeOffset since,
-        CancellationToken ct
+        CancellationToken ct,
+        DateTimeOffset? until = null
     );
 
     /// <summary>Every violation of the expert, newest first.</summary>

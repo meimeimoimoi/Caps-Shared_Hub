@@ -4,7 +4,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Caps.Expert.Infrastructure.Persistence;
 
-/// <summary>Inserts with ON CONFLICT so a redelivered event counts once, and inside the caller's transaction.</summary>
+/// <summary>
+/// Inserts with ON CONFLICT so a redelivered event counts once, and inside the caller's transaction. One row per case:
+/// a graver violation on the same case (late, then an upheld complaint) replaces the lighter one,
+/// with the excuse asked for it.
+/// </summary>
 public sealed class ExpertViolations(ExpertDbContext db) : IExpertViolations
 {
     public async Task<bool> AddAsync(ExpertViolation violation, CancellationToken ct) =>
@@ -12,21 +16,26 @@ public sealed class ExpertViolations(ExpertDbContext db) : IExpertViolations
             $"""
             INSERT INTO expert.expert_violation (review_case_id, expert_profile_id, kind, points, occurred_at, excuse_files)
             VALUES ({violation.ReviewCaseId}, {violation.ExpertProfileId}, {violation.Kind}, {violation.Points}, {violation.OccurredAt}, '[]')
-            ON CONFLICT (review_case_id) DO NOTHING
+            ON CONFLICT (review_case_id) DO UPDATE
+            SET kind = EXCLUDED.kind, points = EXCLUDED.points, occurred_at = EXCLUDED.occurred_at,
+                excuse_request = NULL, excuse_requested_at = NULL, excuse_declined_at = NULL, excuse_files = '[]'
+            WHERE expert_violation.points < EXCLUDED.points AND expert_violation.excused_at IS NULL
             """,
             ct
         ) == 1;
 
     public async Task<IReadOnlyDictionary<Guid, int>> PointsAsync(
-        IReadOnlyCollection<Guid> profileIds,
+        IReadOnlyCollection<Guid>? profileIds,
         DateTimeOffset since,
-        CancellationToken ct
+        CancellationToken ct,
+        DateTimeOffset? until = null
     ) =>
         await db
             .ExpertViolations.Where(x =>
-                profileIds.Contains(x.ExpertProfileId)
+                (profileIds == null || profileIds.Contains(x.ExpertProfileId))
                 && x.ExcusedAt == null
                 && x.OccurredAt > since
+                && (until == null || x.OccurredAt <= until)
             )
             .GroupBy(x => x.ExpertProfileId)
             .Select(g => new { g.Key, Points = g.Sum(x => (int)x.Points) })

@@ -6,16 +6,51 @@ public static class ViolationRules
     public const int WindowDays = 90;
     public const int HideAt = 6;
     public const int SuspendAt = 9;
+
+    /// <summary>
+    /// Hiding and suspending wait this long after the violation that reached the limit: a marketplace tells the
+    /// seller 5 days before restricting them (Law 122/2025, article 17.2g; agreed 2026-12-19).
+    /// </summary>
+    public const int NoticeDays = 5;
     public const int MaxExcuses = 2;
     public const int MaxExcuseFiles = 5;
 
     /// <summary>The expert asks for an excuse within this many days of the violation.</summary>
     public const int RequestWithinDays = 2;
 
-    /// <summary>LATE 1, WITHDREW 2, DISPUTE_UPHELD 2, NO_DELIVERY 3 (workflow's ExpertViolationRecordedEvent kinds).</summary>
+    /// <summary>
+    /// When the restriction at <paramref name="limit"/> points starts, or started: NoticeDays after the violation
+    /// that reached the limit. Null while the points that count stay below it.
+    /// </summary>
+    /// <param name="after">
+    /// Only a violation after this time triggers it: points an admin already weighed when reinstating do not.
+    /// </param>
+    // ponytail: the 5 days run from the violation, not from when its event arrived; store a received time if the
+    // broker is ever down long enough to shorten the notice
+    public static DateTimeOffset? RestrictedFrom(
+        IEnumerable<ExpertViolation> violations,
+        int limit,
+        DateTimeOffset now,
+        DateTimeOffset? after = null
+    )
+    {
+        var points = 0;
+        foreach (var v in violations.Where(v => v.CountsAt(now)).OrderBy(v => v.OccurredAt))
+        {
+            points += v.Points;
+            if (points >= limit && (after == null || v.OccurredAt > after))
+            {
+                return v.OccurredAt.AddDays(NoticeDays);
+            }
+        }
+        return null;
+    }
+
+    /// <summary>NO_RESPONSE 1, LATE 1, WITHDREW 2, DISPUTE_UPHELD 2, NO_DELIVERY 3 (workflow's ExpertViolationRecordedEvent kinds).</summary>
     public static short PointsOf(string kind) =>
         kind switch
         {
+            "NO_RESPONSE" => 1,
             "LATE" => 1,
             "WITHDREW" => 2,
             "DISPUTE_UPHELD" => 2,
