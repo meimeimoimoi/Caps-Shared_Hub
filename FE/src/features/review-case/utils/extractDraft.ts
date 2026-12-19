@@ -1,5 +1,6 @@
 import { docxBlocks, renderDocx, type DocxBlock } from '../../../lib/docxBlocks.ts'
 import type { SchemaField } from '@/features/drafting/types'
+import { isTaxAllocation } from './taxAllocationTable.ts'
 import {
   BOXES,
   CHECKED,
@@ -15,6 +16,7 @@ const NOISE_KEY = /^(stt|mã\s*chỉ\s*tiêu|chỉ\s*tiêu|số\s*tiền|localho
 const PRINT_FOOTER = /^(https?:\/\/|localhost[:/]|about:blank|\d{1,2}\/\d{1,2}\/\d{2,4},?\s+\d{1,2}:\d{2}\s*(AM|PM)?)/i
 const LABEL_VALUE_LINE = /(?:^|;\s*)([^:;[\]…]{2,60}?)\s*:\s*([^;]+)$/
 const NUMBERING = /^\(\d+\)$/
+const CODED_LABEL_ROW = /^\[\d+[a-z]?\]\s*[^:[\]]+[:：]/i
 
 // Keys hidden by ExpertLiveCase (HIDDEN_FIELDS) must not be emitted as draft fields
 const RESERVED_KEYS = new Set(['title', 'sections'])
@@ -147,6 +149,24 @@ const LOSS_TABLE_COLS = [
 interface TableState {
   section: string
   yearIndex: number
+  indicatorTable: boolean
+}
+
+const INDICATOR_CODE = /^(?:\[([a-z\d]+)\]|([a-z]+\d*|\d+))$/i
+const INDICATOR_AMOUNT = /^-?\d+(?:[.,\s]\d+)*$/
+
+function extractIndicatorAmount(
+  row: string[],
+  add: (label: string, value: string) => void,
+  codeColumn?: number
+): boolean {
+  const index = codeColumn ?? row.length - 2
+  const rawCode = (row[index] ?? '').split('=')[0].trim()
+  const code = INDICATOR_CODE.exec(rawCode)
+  const amount = row.slice(index + 1).find((cell) => INDICATOR_AMOUNT.test(cell))
+  if (!code || !amount || (codeColumn === undefined && !code[1] && (index < 1 || /^\d+$/.test(rawCode)))) return false
+  add(`[${code[1] ?? code[2]}] ${row[index - 1] ?? ''}`.trim(), amount)
+  return true
 }
 
 function extractFromTable(
@@ -155,11 +175,36 @@ function extractFromTable(
   fallbackParagraphs: string[],
   state: TableState
 ) {
-  const rows = table.map((r) => r.map((c) => c.join(' ').trim()))
+  const remaining = table.filter((row) => {
+    const line = row.map((cell) => cell.join(' ').trim()).join('  ').trim()
+    if (!CODED_LABEL_ROW.test(line)) return true
+    // A PDF can split a label and its value into two columns above the main table.
+    extractFromLine(line, add)
+    return false
+  })
+  if (remaining.length === 0) return
+  const rows = remaining.map((r) => r.map((c) => c.join(' ').trim()))
   const header = rows[0] ?? []
+  const codeCol = header.findIndex((c) => /^mã chỉ tiêu/i.test(c))
+  if (codeCol > 0) {
+    state.indicatorTable = true
+    for (const row of rows.slice(1)) {
+      if (!extractIndicatorAmount(row, add, codeCol))
+        extractIndicatorAmount(row, add)
+    }
+    return
+  }
+  // PDF rows can arrive in a new block after a full-width section or a wrapped label.
+  if (state.indicatorTable) {
+    let extracted = false
+    for (const row of rows) {
+      if (extractIndicatorAmount(row, add)) extracted = true
+    }
+    if (extracted) return
+  }
 
   if (header.length < 2) {
-    for (const row of table) {
+    for (const row of remaining) {
       for (const cell of row) {
         for (const p of cell) {
           if (!extractFromLine(p, add) && !isBlankValue(p)) {
@@ -201,22 +246,6 @@ function extractFromTable(
   }
   if (handledSectionedRows) return
 
-  const codeCol = header.findIndex((c) => /^mã chỉ tiêu/i.test(c))
-  if (codeCol > 0) {
-    for (let ri = 1; ri < rows.length; ri++) {
-      const r = rows[ri]
-      if (r.some((c) => NUMBERING.test(c))) continue
-      const code = (r[codeCol] ?? '').split('=')[0].trim()
-      if (!code) continue
-      const name = r[codeCol - 1] ?? ''
-      const valueCell = r.slice(codeCol + 1).find((c) => !isBlankValue(c))
-      if (valueCell) {
-        add(`[${code}] ${name}`.trim(), valueCell)
-      }
-    }
-    return
-  }
-
   // Two-column key/value table
   if (header.length === 2) {
     for (const r of rows) {
@@ -255,11 +284,15 @@ export function extractDraftFromBlocks(
   const structured: Record<string, unknown> = {}
   const add = makeAdder(structured)
   const fallbackParagraphs: string[] = []
-  const tableState: TableState = { section: '', yearIndex: 0 }
+  const tableState: TableState = { section: '', yearIndex: 0, indicatorTable: false }
 
   for (const block of blocks) {
     if (typeof block === 'string') {
       const trimmed = block.trim()
+      if (/^(tôi cam đoan|ghi chú:|cộng h[òo]a xã hội)/i.test(trimmed))
+        tableState.indicatorTable = false
+      if (tableState.indicatorTable && extractIndicatorAmount(trimmed.split(/\s{2,}/), add))
+        continue
       const secMatch = /^([IVX]+)\s+(.*(?:lỗ|hoạt động|mục).*)$/i.exec(trimmed)
       if (secMatch) {
         tableState.section = secMatch[1]
@@ -340,10 +373,14 @@ function formatForField(field: SchemaField, raw: unknown): string {
   if (field.type === 'checkbox') {
     return /^(có|true|1|x|☒)$/i.test(text) ? 'true' : 'false'
   }
-  if (field.type === 'money') {
-    const digits = text.replace(/[.,\s]/g, '')
-    return /^\d+$/.test(digits) ? digits : text
+  if (field.type === 'money' || /tổng (?:số thuế|chi phí)/i.test(field.label)) {
+    if (/^\[[a-z\d]+\]$/i.test(text)) return ''
+    const amount = text.replace(/(?:\s*(?:đồng|₫))+\s*$/i, '')
+    const digits = amount.replace(/[.,\s]/g, '')
+    return /^\d+$/.test(digits) ? digits : amount
   }
+  if (/^mã (?:số thuế|địa điểm kinh doanh)/i.test(normalizeLabel(field.label)) &&
+      !/^\d+(?:\s*-\s*\d+)?$/.test(text)) return ''
   if (field.type === 'date') {
     const dmy = SHORT_DATE.exec(text)
     if (dmy) {
@@ -363,36 +400,46 @@ function formatForField(field: SchemaField, raw: unknown): string {
  */
 export function mapDraftToTemplateFields(
   extracted: Record<string, unknown> | null,
-  fields: SchemaField[]
+  fields: SchemaField[],
+  allocationCells?: ReadonlyMap<string, string>
 ): Record<string, string> {
-  if (!extracted) return {}
-  const entries = Object.entries(extracted).map(([k, v]) => ({
+  const entries = Object.entries(extracted ?? {}).map(([k, v]) => ({
     code: ITEM_CODE_RE.exec(k)?.[1]?.toLowerCase() ?? null,
     norm: normalizeLabel(k),
     value: v,
   }))
+  const taxAllocation = isTaxAllocation(fields)
 
   const mapped: Record<string, string> = {}
   for (const field of fields) {
     const fieldCode = ITEM_CODE_RE.exec(field.label)?.[1]?.toLowerCase() ?? null
     const fieldNorm = normalizeLabel(field.label)
     const contractField = /hợp đồng/i.test(fieldNorm)
+    const matchesCode = (entry: typeof entries[number]) =>
+      entry.code === fieldCode &&
+      (!contractField || entry.norm.startsWith('ngày hợp đồng') === (field.type === 'date'))
+    const exact = entries.find((entry) => matchesCode(entry) && entry.norm && entry.norm === fieldNorm)
+    const allocationRow = taxAllocation && (field.anchor?.cell || /\(dòng\s*\d+\)$/i.test(field.label))
+    const cell = taxAllocation && field.anchor?.cell
+    if (cell && allocationCells?.size) {
+      const value = formatForField(field, allocationCells.get(cell.join(':')))
+      if (value) mapped[field.id] = value
+      continue
+    }
 
     // Coded fields (e.g. "[01] Kỳ tính thuế") must only match the exact same code to prevent
     // bleeding into uncoded table columns that mention similar phrases.
-    const match = fieldCode
-      ? entries.find((e) => e.code === fieldCode && (
-        !contractField || e.norm.startsWith('ngày hợp đồng') === (field.type === 'date')
-      ))
-      : entries.find((e) => !e.code && e.norm && e.norm === fieldNorm) ??
-        entries.find(
+    const match = exact ?? (fieldCode
+      ? entries.find(matchesCode)
+      : allocationRow || /\([ivx]+,\s*năm\s*\d+\)/i.test(field.label)
+        ? undefined
+        : entries.find(
           (e) =>
             !e.code &&
-            !/\([ivx]+,\s*năm\s*\d+\)/i.test(field.label) &&
             e.norm.length >= 6 &&
             fieldNorm.length >= 6 &&
             (e.norm.includes(fieldNorm) || fieldNorm.includes(e.norm))
-        )
+        ))
 
     if (match) {
       const formatted = formatForField(field, match.value)

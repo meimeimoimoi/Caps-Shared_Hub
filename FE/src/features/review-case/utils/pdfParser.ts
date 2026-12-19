@@ -1,11 +1,5 @@
 import type { DocxBlock } from '@/lib/docxBlocks'
-
-interface PositionedText {
-  x: number
-  y: number
-  width: number
-  str: string
-}
+import { readTaxAllocationCells, type PositionedText } from './taxAllocationTable'
 
 const LINE_Y_TOLERANCE = 3
 const WORD_GAP_THRESHOLD = 1.5
@@ -15,7 +9,7 @@ const COLUMN_GAP_THRESHOLD = 18
  * Extracts text blocks and simple tables from a digital PDF in the browser.
  * Scanned PDFs (no text layer) return an empty array.
  */
-export async function parsePdfToDocxBlocks(file: File): Promise<DocxBlock[]> {
+export async function readPdfDraft(file: File, taxAllocation: boolean) {
   const [pdfjs, workerMod] = await Promise.all([
     import('pdfjs-dist'),
     import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
@@ -25,6 +19,7 @@ export async function parsePdfToDocxBlocks(file: File): Promise<DocxBlock[]> {
   const data = new Uint8Array(await file.arrayBuffer())
   const doc = await pdfjs.getDocument({ data }).promise
   const blocks: DocxBlock[] = []
+  const allocationCells = new Map<string, string>()
 
   try {
     for (let pageNo = 1; pageNo <= doc.numPages; pageNo++) {
@@ -80,6 +75,9 @@ export async function parsePdfToDocxBlocks(file: File): Promise<DocxBlock[]> {
         cells.push(current.trim())
         return cells.filter(Boolean)
       })
+      if (taxAllocation)
+        for (const [cell, value] of readTaxAllocationCells(lines))
+          allocationCells.set(cell, value)
 
       let tableRows: string[][][] = []
       const flushTable = () => {
@@ -107,5 +105,5 @@ export async function parsePdfToDocxBlocks(file: File): Promise<DocxBlock[]> {
     await doc.cleanup()
   }
 
-  return blocks
+  return { blocks, allocationCells }
 }

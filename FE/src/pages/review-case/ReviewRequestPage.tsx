@@ -44,6 +44,7 @@ import {
   MAX_BYTES,
 } from '@/features/review-case/components/CaseAttachments'
 import { useFileDrop } from '@/features/review-case/hooks/useFileDrop'
+import { isTaxAllocation } from '@/features/review-case/utils/taxAllocationTable'
 import { checkDocumentTemplate, checkDocumentTemplateTitle } from '@/features/review-case/utils/documentTemplateCode'
 import { fieldClass, useCaseFormat } from '@/features/review-case/ui'
 import { DEMO_CASES, REVIEWABLE_DRAFTS } from '@/features/review-case/fixtures'
@@ -284,10 +285,13 @@ export default function ReviewRequestPage() {
         const { readDocxDraftBlocks, extractDraftFromBlocks, mapDraftToTemplateFields } = await import(
           '@/features/review-case/utils/extractDraft'
         )
-        const readBlocks = isPdf
-          ? (await import('@/features/review-case/utils/pdfParser')).parsePdfToDocxBlocks
-          : readDocxDraftBlocks
-        const blocks = await readBlocks(file)
+        const pdf = isPdf
+          ? await (await import('@/features/review-case/utils/pdfParser')).readPdfDraft(
+            file,
+            isTaxAllocation(chosenTemplate.fields)
+          )
+          : null
+        const blocks = pdf?.blocks ?? await readDocxDraftBlocks(file)
         const templateCheck = checkDocumentTemplate(blocks, chosenTemplate.code)
         if (templateCheck.kind === 'mismatch') {
           setUploadError(t('request.upload.templateMismatch', {
@@ -312,7 +316,7 @@ export default function ReviewRequestPage() {
         } else {
           const extracted = extractDraftFromBlocks(blocks)
           parsedContent = chosenTemplate.fields.length
-            ? mapDraftToTemplateFields(extracted, chosenTemplate.fields)
+            ? mapDraftToTemplateFields(extracted, chosenTemplate.fields, pdf?.allocationCells)
             : extracted
           if (!parsedContent || Object.keys(parsedContent).length === 0)
             setUploadNotice(t('request.upload.unstructuredNotice'))
