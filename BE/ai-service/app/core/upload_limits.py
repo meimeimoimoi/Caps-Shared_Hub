@@ -1,6 +1,7 @@
 """Input budgets checked before binary decoding or unbounded file reads."""
 
 CHAT_REQUEST_MAX_BYTES = 16 * 1024 * 1024
+CV_READ_CHUNK_SIZE = 64 * 1024
 CV_UPLOAD_MAX_BYTES = 10 * 1024 * 1024
 CV_REQUEST_MAX_BYTES = CV_UPLOAD_MAX_BYTES + 64 * 1024
 
@@ -28,9 +29,12 @@ def check_attachment_budgets(payloads, *, max_files, max_file_bytes, max_total_b
             raise AttachmentBudgetError("ATTACHMENT_TOTAL_LIMIT")
 
 
-async def read_cv_upload(file, *, max_bytes=None):
-    limit = CV_UPLOAD_MAX_BYTES if max_bytes is None else min(max_bytes, CV_UPLOAD_MAX_BYTES)
-    content = await file.read(limit + 1)
-    if len(content) > limit:
-        raise AttachmentBudgetError("CV_UPLOAD_SIZE_LIMIT")
-    return content
+async def read_cv_upload(file, *, limit):
+    chunks: list[bytes] = []
+    total_bytes = 0
+    while chunk := await file.read(CV_READ_CHUNK_SIZE):
+        total_bytes += len(chunk)
+        if total_bytes > limit:
+            raise AttachmentBudgetError("CV_UPLOAD_SIZE_LIMIT")
+        chunks.append(chunk)
+    return b"".join(chunks)

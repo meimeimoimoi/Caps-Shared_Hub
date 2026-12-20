@@ -5,7 +5,7 @@ import base64
 import io
 import unittest
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, Mock, call, patch
 
 from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.testclient import TestClient
@@ -67,17 +67,15 @@ class AttachmentPreflightTests(unittest.TestCase):
 
 class CvReadTests(unittest.IsolatedAsyncioTestCase):
     async def test_cv_read_is_bounded_and_exact_limit_passes(self):
-        file = SimpleNamespace(read=AsyncMock(return_value=b"abcd"))
-        with patch.object(upload_limits, "CV_UPLOAD_MAX_BYTES", 4):
-            self.assertEqual(await upload_limits.read_cv_upload(file), b"abcd")
-        file.read.assert_awaited_once_with(5)
+        file = SimpleNamespace(read=AsyncMock(side_effect=[b"ab", b"cd", b""]))
+        self.assertEqual(await upload_limits.read_cv_upload(file, limit=4), b"abcd")
+        self.assertEqual(file.read.await_args_list, [call(upload_limits.CV_READ_CHUNK_SIZE)] * 3)
 
     async def test_cv_excess_is_rejected(self):
-        file = SimpleNamespace(read=AsyncMock(return_value=b"abcde"))
-        with patch.object(upload_limits, "CV_UPLOAD_MAX_BYTES", 4):
-            with self.assertRaisesRegex(upload_limits.AttachmentBudgetError, "CV_UPLOAD_SIZE_LIMIT"):
-                await upload_limits.read_cv_upload(file)
-        file.read.assert_awaited_once_with(5)
+        file = SimpleNamespace(read=AsyncMock(side_effect=[b"ab", b"cde"]))
+        with self.assertRaisesRegex(upload_limits.AttachmentBudgetError, "CV_UPLOAD_SIZE_LIMIT"):
+            await upload_limits.read_cv_upload(file, limit=4)
+        self.assertEqual(file.read.await_args_list, [call(upload_limits.CV_READ_CHUNK_SIZE)] * 2)
 
 
 class CvEndpointLimitTests(unittest.TestCase):

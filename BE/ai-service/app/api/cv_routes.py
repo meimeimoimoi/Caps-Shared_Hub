@@ -5,9 +5,9 @@ from fastapi.concurrency import run_in_threadpool
 import httpx
 
 from app.api.upload_route import BoundedUploadRoute
+from app.core import upload_limits
 from app.core.concurrency import run_with_total_timeout
 from app.core.isolated_document_extractor import FileScanError
-from app.core.upload_limits import AttachmentBudgetError, read_cv_upload
 from app.schemas.cv_dto import CvExtractResponse
 
 router = APIRouter(route_class=BoundedUploadRoute)
@@ -30,15 +30,19 @@ async def extract_cv_metadata(file: UploadFile = File(...), evidence_type: str =
             detail="Only CV documents may be processed by AI.",
         )
 
+    limit = min(int(r.settings.CV_MAX_BYTES), upload_limits.CV_UPLOAD_MAX_BYTES)
     try:
-        content = await read_cv_upload(file, max_bytes=int(r.settings.CV_MAX_BYTES))
+        content = await upload_limits.read_cv_upload(file, limit=limit)
         return await run_in_threadpool(
             run_with_total_timeout,
             lambda: r.CvExtractor.extract(content=content, evidence_type=evidence_type),
             float(r.settings.CV_EXTRACTION_TIMEOUT_SECONDS),
         )
-    except AttachmentBudgetError:
-        raise HTTPException(status_code=413, detail="CV_UPLOAD_SIZE_LIMIT") from None
+    except upload_limits.AttachmentBudgetError:
+        raise HTTPException(
+            status_code=413,
+            detail=f"CV file exceeds maximum size of {limit} bytes.",
+        ) from None
     except FileScanError as error:
         raise HTTPException(
             status_code=400 if str(error) == "FILE_SCAN_REJECTED" else 503,
