@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Caps.Common.Application;
 using Caps.Common.Security;
 using Caps.RagQuery.Services.Interfaces;
 using Microsoft.AspNetCore.Http.Features;
@@ -28,6 +29,7 @@ public class InternalRagController : ControllerBase
     /// Processes RAG queries received from internal services (e.g. Workflow service).
     /// </summary>
     [HttpPost("query")]
+    [RequestSizeLimit(ChatAttachmentLimits.MaxRequestBytes)]
     [ProducesResponseType(typeof(RagQueryResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
@@ -80,6 +82,7 @@ public class InternalRagController : ControllerBase
     /// Streams RAG pipeline stages and the final validated answer over Server-Sent Events.
     /// </summary>
     [HttpPost("query/stream")]
+    [RequestSizeLimit(ChatAttachmentLimits.MaxRequestBytes)]
     [Produces("text/event-stream")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

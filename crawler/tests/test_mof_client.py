@@ -110,8 +110,8 @@ def _scanned_doc(tmp_path) -> LegalDocument:
 
 def test_scanned_pdf_is_ocred(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "extract_text_from_pdf", lambda p: ("", True))
-    monkeypatch.setattr(ocr, "availability_problem", lambda: None)
-    monkeypatch.setattr(ocr, "ocr_pdf", lambda p: "Điều 1. Phạm vi điều chỉnh")
+    from src import file_processing
+    monkeypatch.setattr(file_processing, "process_path", lambda *args: {"text": "Điều 1. Phạm vi điều chỉnh"})
     monkeypatch.setattr(config, "OCR_ENABLED", True)
     doc = storage.ensure_document_text(_scanned_doc(tmp_path))
     assert doc.text_source == "pdf_ocr"
@@ -119,9 +119,12 @@ def test_scanned_pdf_is_ocred(tmp_path, monkeypatch):
     assert doc.noi_dung_text == "Điều 1. Phạm vi điều chỉnh"
 
 
-def test_missing_tesseract_keeps_ocr_required(tmp_path, monkeypatch):
+def test_unavailable_worker_keeps_ocr_required(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "extract_text_from_pdf", lambda p: ("", True))
-    monkeypatch.setattr(ocr, "availability_problem", lambda: "chưa cài Tesseract")
+    from src import file_processing
+    def unavailable(*args):
+        raise RuntimeError("FILE_WORKER_UNAVAILABLE")
+    monkeypatch.setattr(file_processing, "process_path", unavailable)
     monkeypatch.setattr(config, "OCR_ENABLED", True)
     doc = storage.ensure_document_text(_scanned_doc(tmp_path))
     assert doc.text_source == "pdf_extraction"
@@ -130,7 +133,8 @@ def test_missing_tesseract_keeps_ocr_required(tmp_path, monkeypatch):
 
 def test_no_ocr_flag_skips_ocr(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "extract_text_from_pdf", lambda p: ("", True))
-    monkeypatch.setattr(ocr, "ocr_pdf", lambda p: pytest.fail("không được OCR khi tắt"))
+    from src import file_processing
+    monkeypatch.setattr(file_processing, "process_path", lambda *args: pytest.fail("OCR must remain disabled"))
     monkeypatch.setattr(config, "OCR_ENABLED", False)
     doc = storage.ensure_document_text(_scanned_doc(tmp_path))
     assert doc.ocr_required is True

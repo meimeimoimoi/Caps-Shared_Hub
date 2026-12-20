@@ -1,9 +1,11 @@
 """Shared document text extraction and Tesseract OCR utilities for PDF, DOCX, and image files."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 import io
 import logging
+import math
+import struct
 import os
 from pathlib import Path
 import re
@@ -28,6 +30,71 @@ _DOCX_MAX_TOTAL_XML_BYTES = 10 * 1024 * 1024
 _DOCX_MAX_COMPRESSION_RATIO = 100
 _DOCX_INSPECTED_ENTRY_RE = re.compile(r"^word/(?:document|header\d*|footer\d*)\.xml$")
 _UNSAFE_XML_DECL_RE = re.compile(rb"<!(?:doctype|entity)\b", re.IGNORECASE)
+
+
+_MAX_PAGE_PIXELS = 12_000_000
+_MAX_TOTAL_PIXELS = 60_000_000
+_MAX_EXTRACTED_CHARS = 1_000_000
+
+
+class ProcessingLimitError(ValueError):
+    """Fixed, non-sensitive reason for rejecting excessive document work."""
+
+
+def _pixel_count(width: float, height: float, scale: float = 1) -> int:
+    if not all(math.isfinite(v) and v > 0 for v in (width, height, scale)):
+        raise ProcessingLimitError("PIXEL_LIMIT")
+    # Round outward to match renderer allocation, including fractional page bounds.
+    scaled_width, scaled_height = width * scale, height * scale
+    if not math.isfinite(scaled_width) or not math.isfinite(scaled_height):
+        raise ProcessingLimitError("PIXEL_LIMIT")
+    pixels = (math.ceil(scaled_width) + 1) * (math.ceil(scaled_height) + 1)
+    if pixels > _MAX_PAGE_PIXELS:
+        raise ProcessingLimitError("PIXEL_LIMIT")
+    return pixels
+
+
+def _image_dimensions(data: bytes) -> tuple[int, int]:
+    """Read PNG/JPEG dimensions without decoding raster data."""
+    if data.startswith(_PNG_MAGIC):
+        if len(data) < 33 or data[8:16] != b"\x00\x00\x00\x0dIHDR":
+            raise ValueError("CORRUPT_IMAGE")
+        return struct.unpack_from(">II", data, 16)
+    if not data.startswith(_JPEG_MAGIC):
+        raise ValueError("CORRUPT_IMAGE")
+    offset = 2
+    dimensions = None
+    while offset < len(data):
+        if data[offset] != 0xFF:
+            break
+        while offset < len(data) and data[offset] == 0xFF:
+            offset += 1
+        if offset >= len(data):
+            break
+        marker = data[offset]
+        offset += 1
+        if marker in (0xD9, 0xDA):
+            if dimensions is not None:
+                return dimensions
+            break
+        if marker == 0x01 or 0xD0 <= marker <= 0xD8:
+            continue
+        if offset + 2 > len(data):
+            break
+        size = int.from_bytes(data[offset:offset + 2], "big")
+        if size < 2 or offset + size > len(data):
+            break
+        if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7,
+                      0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+            if size < 8:
+                break
+            if dimensions is not None:
+                raise ValueError("CORRUPT_IMAGE")
+            height, width = struct.unpack_from(">HH", data, offset + 3)
+            dimensions = width, height
+            _pixel_count(width, height)
+        offset += size
+    raise ValueError("CORRUPT_IMAGE")
 
 
 @dataclass(frozen=True)
@@ -141,7 +208,7 @@ def ocr_pixmap(pix: pymupdf.Pixmap, language: str, tessdata: str) -> str:
 
 
 def ocr_pixmaps(
-    pixmaps: list[pymupdf.Pixmap],
+    pixmaps: Iterable[pymupdf.Pixmap],
     *,
     min_text_chars: int | None = None,
     resolve_tessdata_fn: Callable[[], str | None] = resolve_tessdata,
@@ -163,7 +230,17 @@ def ocr_pixmaps(
         return None, "OCR_UNAVAILABLE"
 
     try:
-        ocr_parts = [ocr_pixmap_fn(pix, language, tessdata) for pix in pixmaps]
+        ocr_parts = []
+        total_chars = 0
+        for pix in pixmaps:
+            text = ocr_pixmap_fn(pix, language, tessdata)
+            del pix
+            total_chars += len(text) + 1
+            if total_chars > _MAX_EXTRACTED_CHARS:
+                raise ProcessingLimitError("TEXT_LIMIT")
+            ocr_parts.append(text)
+    except ProcessingLimitError as exc:
+        return None, str(exc)
     except Exception:
         logger.warning("Tesseract OCR failed while parsing document.", exc_info=True)
         return None, "OCR_UNAVAILABLE"
@@ -341,7 +418,7 @@ def extract_document_text(
     max_chars: int | None = None,
     allow_docx: bool = True,
     detect_kind_fn: Callable[[bytes], str | None] | None = None,
-    ocr_pixmaps_fn: Callable[[list[pymupdf.Pixmap]], tuple[str | None, str | None]] | None = None,
+    ocr_pixmaps_fn: Callable[[Iterable[pymupdf.Pixmap]], tuple[str | None, str | None]] | None = None,
 ) -> ExtractedDocumentText:
     """Extract text from a PDF, DOCX, or image buffer using magic-byte detection and OCR fallback."""
     detector = detect_kind_fn or detect_file_kind
@@ -359,7 +436,14 @@ def extract_document_text(
 
     if kind == "image":
         try:
+            width, height = _image_dimensions(data)
+            _pixel_count(width, height)
             pix = pymupdf.Pixmap(data)
+            _pixel_count(pix.width, pix.height)
+        except ProcessingLimitError as exc:
+            return ExtractedDocumentText(
+                ok=False, kind="image", is_image=True, unreadable_reason=str(exc)
+            )
         except Exception:
             return ExtractedDocumentText(
                 ok=False,
@@ -377,6 +461,9 @@ def extract_document_text(
                 unreadable_reason=reason,
             )
 
+        if len(ocr_text) > _MAX_EXTRACTED_CHARS:
+            return ExtractedDocumentText(ok=False, kind="image", is_image=True,
+                                         unreadable_reason="TEXT_LIMIT")
         final_text, truncated = _truncate_text(ocr_text, max_chars)
         return ExtractedDocumentText(
             ok=True,
@@ -412,8 +499,19 @@ def extract_document_text(
                 unreadable_reason="CORRUPT_PDF",
             )
 
-        page_limit = min(doc.page_count, max_pages)
-        text_parts = [doc[i].get_text("text") or "" for i in range(page_limit)]
+        if doc.page_count > max_pages:
+            return ExtractedDocumentText(ok=False, kind="pdf", page_count=doc.page_count,
+                                         unreadable_reason="PAGE_LIMIT")
+        page_limit = doc.page_count
+        text_parts = []
+        total_chars = 0
+        for i in range(page_limit):
+            text = doc[i].get_text("text") or ""
+            total_chars += len(text) + 1
+            if total_chars > _MAX_EXTRACTED_CHARS:
+                return ExtractedDocumentText(ok=False, kind="pdf", page_count=doc.page_count,
+                                             unreadable_reason="TEXT_LIMIT")
+            text_parts.append(text)
         combined_text = "\n".join(text_parts).strip()
 
         if len(combined_text) >= min_text_chars:
@@ -432,12 +530,34 @@ def extract_document_text(
                 truncated=truncated,
             )
 
-        ocr_limit = min(doc.page_count, ocr_max_pages)
-        rendered_pages = [
-            doc[idx].get_pixmap(dpi=settings.OCR_DPI, alpha=False)
-            for idx in range(ocr_limit)
-        ]
-        ocr_text, reason = run_ocr(rendered_pages)
+        if doc.page_count > ocr_max_pages:
+            return ExtractedDocumentText(ok=False, kind="pdf", page_count=doc.page_count,
+                                         is_scanned=True, unreadable_reason="OCR_PAGE_LIMIT")
+        try:
+            total_pixels = 0
+            for idx in range(doc.page_count):
+                rect = doc[idx].rect
+                total_pixels += _pixel_count(rect.width, rect.height, settings.OCR_DPI / 72)
+                if total_pixels > _MAX_TOTAL_PIXELS:
+                    raise ProcessingLimitError("PIXEL_TOTAL_LIMIT")
+        except ProcessingLimitError as exc:
+            return ExtractedDocumentText(ok=False, kind="pdf", page_count=doc.page_count,
+                                         is_scanned=True, unreadable_reason=str(exc))
+
+        def rendered_pages():
+            for idx in range(doc.page_count):
+                pix = doc[idx].get_pixmap(dpi=settings.OCR_DPI, alpha=False)
+                try:
+                    _pixel_count(pix.width, pix.height)
+                    yield pix
+                finally:
+                    del pix
+
+        pages = rendered_pages()
+        try:
+            ocr_text, reason = run_ocr(pages)
+        finally:
+            pages.close()
         if reason or ocr_text is None:
             return ExtractedDocumentText(
                 ok=False,
@@ -447,6 +567,9 @@ def extract_document_text(
                 unreadable_reason=reason,
             )
 
+        if len(ocr_text) > _MAX_EXTRACTED_CHARS:
+            return ExtractedDocumentText(ok=False, kind="pdf", page_count=doc.page_count,
+                                         is_scanned=True, unreadable_reason="TEXT_LIMIT")
         final_text, truncated = _truncate_text(
             ocr_text,
             max_chars,

@@ -1,6 +1,7 @@
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
+using Caps.Common.Security;
 using Caps.Expert.Application.Abstractions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -12,6 +13,7 @@ public sealed class StorageOptions
 {
     /// <summary>S3 endpoint (SeaweedFS in dev). Leave empty to use real AWS S3 by Region.</summary>
     public string? ServiceUrl { get; set; }
+    public int? LocalFileScanPort { get; set; }
     public string Region { get; set; } = "us-east-1";
     public string AccessKey { get; set; } = "";
     public string SecretKey { get; set; } = "";
@@ -26,6 +28,7 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
 {
     private readonly AmazonS3Client client;
     private readonly StorageOptions o;
+    private readonly StoredFileScan? fileScan;
     private readonly SemaphoreSlim bucketLock = new(1, 1);
     private bool bucketReady;
 
@@ -35,6 +38,7 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
     {
         this.logger = logger;
         o = options.Value;
+        fileScan = o.LocalFileScanPort is { } port ? new StoredFileScan(port) : null;
         var config = new AmazonS3Config
         {
             // Self-hosted S3 supports neither virtual-host buckets nor the new default checksums of SDK v4.
@@ -75,24 +79,45 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
 
     public async Task PutAsync(string key, byte[] content, string contentType, CancellationToken ct)
     {
+        string? verdict = null;
+        if (fileScan is not null)
+        {
+            StoredFileScan.CheckSize(content.Length);
+            content = content.ToArray();
+            verdict = await fileScan.ScanAsync(content, ct);
+        }
         await EnsureBucket(ct);
-        await client.PutObjectAsync(
-            new PutObjectRequest
-            {
-                BucketName = o.Bucket,
-                Key = key,
-                InputStream = new MemoryStream(content, writable: false),
-                ContentType = contentType,
-            },
-            ct
-        );
+        await using var input = new MemoryStream(content, writable: false);
+        var request = new PutObjectRequest
+        {
+            BucketName = o.Bucket,
+            Key = key,
+            InputStream = input,
+            ContentType = contentType,
+        };
+        if (verdict is not null)
+        {
+            request.Metadata[StoredFileScan.MetadataKey] = verdict;
+        }
+        await client.PutObjectAsync(request, ct);
     }
 
     public async Task<Stream> OpenAsync(string key, CancellationToken ct)
     {
         await EnsureBucket(ct);
         var response = await client.GetObjectAsync(o.Bucket, key, ct);
-        return response.ResponseStream;
+        if (fileScan is null)
+        {
+            return response.ResponseStream;
+        }
+        using (response)
+        {
+            return await fileScan.VerifyAsync(
+                response.ResponseStream,
+                response.Metadata[StoredFileScan.MetadataKey],
+                ct
+            );
+        }
     }
 
     public async Task DeleteQuietlyAsync(string key)
@@ -111,6 +136,7 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
 
     public void Dispose()
     {
+        fileScan?.Dispose();
         client.Dispose();
         bucketLock.Dispose();
     }

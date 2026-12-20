@@ -6,12 +6,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Caps.Workflow.UnitTests" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <ProjectReference Include="..\Application\Application.csproj" />
     <ProjectReference Include="..\..\common\Persistence\Persistence.csproj" />
     <ProjectReference Include="..\..\common\Messaging\Messaging.csproj" />
+    <ProjectReference Include="..\..\common\Security\Security.csproj" />
     <PackageReference Include="AWSSDK.S3" />
     <PackageReference Include="QuestPDF" />
     <PackageReference Include="DocumentFormat.OpenXml" />

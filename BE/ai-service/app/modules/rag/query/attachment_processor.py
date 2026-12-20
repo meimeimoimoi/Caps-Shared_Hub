@@ -9,7 +9,8 @@ import time
 from fastapi import HTTPException, status
 
 from app.config import settings
-from app.core.document_extractor import extract_document_text
+from app.core.isolated_document_extractor import extract_document_text
+from app.core.upload_limits import AttachmentBudgetError, check_attachment_budgets
 from app.schemas.chat_dto import ChatAttachmentInput
 
 _HTTP_413 = getattr(status, "HTTP_413_CONTENT_TOO_LARGE", 413)
@@ -43,10 +44,19 @@ def process_chat_attachments(
         return ProcessedAttachments(prompt_block=None, extracted_text=None, file_count=0)
 
     if len(attachments) > settings.CHAT_ATTACHMENT_MAX_FILES:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Too many attachments (maximum {settings.CHAT_ATTACHMENT_MAX_FILES} files per message).",
+        raise HTTPException(status_code=400, detail="TOO_MANY_ATTACHMENTS")
+    try:
+        check_attachment_budgets(
+            [attachment.content_base64 for attachment in attachments],
+            max_files=settings.CHAT_ATTACHMENT_MAX_FILES,
+            max_file_bytes=settings.CHAT_ATTACHMENT_MAX_BYTES,
+            max_total_bytes=settings.CHAT_ATTACHMENT_MAX_TOTAL_BYTES,
         )
+    except AttachmentBudgetError as exc:
+        raise HTTPException(
+            status_code=400 if str(exc) == "TOO_MANY_ATTACHMENTS" else _HTTP_413,
+            detail=str(exc),
+        ) from None
 
     total_bytes = 0
     remaining_chars = settings.CHAT_ATTACHMENT_MAX_CHARS
@@ -108,12 +118,16 @@ def process_chat_attachments(
         extraction_char_limit = max(remaining_chars, 1)
         extracted = extract_document_text(
             raw_bytes,
+            deadline=deadline,
             max_pages=settings.CHAT_ATTACHMENT_MAX_PAGES,
             ocr_max_pages=settings.CHAT_ATTACHMENT_OCR_MAX_PAGES,
             min_text_chars=settings.CHAT_ATTACHMENT_MIN_TEXT_CHARS,
             max_chars=extraction_char_limit,
             allow_docx=True,
         )
+        if extracted.truncated and extracted.kind in ("pdf", "image"):
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                                detail="Attachment extraction exceeds the text limit.")
         if not extracted.ok:
             reason = extracted.unreadable_reason or "UNREADABLE_FILE"
             raise HTTPException(

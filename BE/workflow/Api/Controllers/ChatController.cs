@@ -182,6 +182,7 @@ public sealed class ChatController(ICurrentUser currentUser) : ControllerBase
     /// <response code="404">Conversation not found.</response>
     /// <response code="409">INSUFFICIENT_CREDITS when AI billing is enabled and wallet balance is too low.</response>
     [HttpPost("conversations/{id:guid}/messages")]
+    [RequestSizeLimit(ChatAttachmentLimits.MaxRequestBytes)]
     [RequirePermission(Permission.BusinessWrite)]
     [RequireSessionCheck]
     [ProducesResponseType(typeof(ApiResponse<SendChatMessageResultDto>), StatusCodes.Status200OK)]
@@ -214,6 +215,7 @@ public sealed class ChatController(ICurrentUser currentUser) : ControllerBase
     /// <response code="404">Conversation not found.</response>
     /// <response code="409">INSUFFICIENT_CREDITS when AI billing is enabled and wallet balance is too low.</response>
     [HttpPost("conversations/{id:guid}/messages/stream")]
+    [RequestSizeLimit(ChatAttachmentLimits.MaxRequestBytes)]
     [RequirePermission(Permission.BusinessWrite)]
     [RequireSessionCheck]
     [Produces("text/event-stream")]
@@ -302,6 +304,7 @@ public sealed class ChatController(ICurrentUser currentUser) : ControllerBase
     /// <response code="409">INSUFFICIENT_CREDITS when AI billing is enabled and wallet balance is too low.</response>
     /// <response code="422">WORKFLOW_CLARIFICATION_EXPIRED when the 24-hour clarification deadline has passed.</response>
     [HttpPost("messages/{id:guid}/clarify")]
+    [RequestSizeLimit(ChatAttachmentLimits.MaxRequestBytes)]
     [RequirePermission(Permission.BusinessWrite)]
     [RequireSessionCheck]
     [ProducesResponseType(typeof(ApiResponse<SendChatMessageResultDto>), StatusCodes.Status200OK)]

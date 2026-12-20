@@ -30,15 +30,25 @@ public sealed class RagQueryClient(HttpClient httpClient, ILogger<RagQueryClient
     {
         var payload = BuildPayload(request);
 
+        using var httpRequest = new HttpRequestMessage(
+            HttpMethod.Post,
+            "/api/v1/internal/rag/query"
+        )
+        {
+            Content = JsonContent.Create(payload, options: JsonOptions),
+        };
         HttpResponseMessage response;
         try
         {
-            response = await httpClient.PostAsJsonAsync(
-                "/api/v1/internal/rag/query",
-                payload,
-                JsonOptions,
+            response = await httpClient.SendAsync(
+                httpRequest,
+                HttpCompletionOption.ResponseHeadersRead,
                 ct
             );
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
             when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
@@ -104,6 +114,10 @@ public sealed class RagQueryClient(HttpClient httpClient, ILogger<RagQueryClient
                 HttpCompletionOption.ResponseHeadersRead,
                 ct
             );
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
             when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
@@ -294,10 +308,8 @@ public sealed class RagQueryClient(HttpClient httpClient, ILogger<RagQueryClient
         )
         {
             logger.LogError(
-                "RAG query service returned incomplete response for conversation {ConversationId}. ScopeResult='{ScopeResult}', AnswerStatus='{AnswerStatus}', HasContent={HasContent}",
+                "RAG query service returned incomplete response for conversation {ConversationId}. HasContent={HasContent}",
                 conversationId,
-                result.ScopeResult,
-                result.AnswerStatus,
                 !string.IsNullOrWhiteSpace(content)
             );
             throw WorkflowErrors.RagQueryFailed();

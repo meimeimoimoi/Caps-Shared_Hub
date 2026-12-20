@@ -33,17 +33,20 @@ public class ChatAiClient : IChatAiClient
         var pythonRequest = BuildPythonRequest(request);
 
         _logger.LogInformation(
-            "Forwarding query to AI Service. TaxPeriod: {TaxPeriod}, HistoryTurns: {HistoryCount}",
-            request.UserTaxPeriod,
+            "Forwarding query to AI Service. HistoryTurns: {HistoryCount}",
             pythonRequest.History?.Count ?? 0
         );
 
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "api/v1/chat/query")
+        {
+            Content = JsonContent.Create(pythonRequest),
+        };
         HttpResponseMessage response;
         try
         {
-            response = await _httpClient.PostAsJsonAsync(
-                "api/v1/chat/query",
-                pythonRequest,
+            response = await _httpClient.SendAsync(
+                httpRequest,
+                HttpCompletionOption.ResponseHeadersRead,
                 cancellationToken
             );
         }
@@ -87,8 +90,7 @@ public class ChatAiClient : IChatAiClient
         var pythonRequest = BuildPythonRequest(request);
 
         _logger.LogInformation(
-            "Forwarding streaming query to AI Service. TaxPeriod: {TaxPeriod}, HistoryTurns: {HistoryCount}",
-            request.UserTaxPeriod,
+            "Forwarding streaming query to AI Service. HistoryTurns: {HistoryCount}",
             pythonRequest.History?.Count ?? 0
         );
 
@@ -305,6 +307,18 @@ public class ChatAiClient : IChatAiClient
 
     private static RagStreamEventDto? ParseSseEvent(string? eventName, string rawData)
     {
+        try
+        {
+            return ParseSsePayload(eventName, rawData);
+        }
+        catch (JsonException)
+        {
+            throw new InvalidOperationException("AI service stream returned invalid JSON.");
+        }
+    }
+
+    private static RagStreamEventDto? ParseSsePayload(string? eventName, string rawData)
+    {
         if (string.IsNullOrWhiteSpace(rawData))
         {
             return null;
@@ -337,15 +351,16 @@ public class ChatAiClient : IChatAiClient
         if (normalized == "error")
         {
             using var doc = JsonDocument.Parse(rawData);
-            var detail = doc.RootElement.TryGetProperty("detail", out var detailEl)
-                ? detailEl.GetString()
-                : "AI chat service error.";
             var status =
                 doc.RootElement.TryGetProperty("status", out var statusEl)
                 && statusEl.TryGetInt32(out var statusCode)
                     ? statusCode
                     : StatusCodes.Status503ServiceUnavailable;
-            return new RagStreamEventDto("error", ErrorMessage: detail, ErrorStatus: status);
+            return new RagStreamEventDto(
+                "error",
+                ErrorMessage: SafeErrorMessage((System.Net.HttpStatusCode)status),
+                ErrorStatus: status
+            );
         }
 
         return null;

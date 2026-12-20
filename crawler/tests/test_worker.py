@@ -4,11 +4,25 @@ import io
 import json
 import sys
 import zipfile
+import pytest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import worker  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def file_worker_unit_boundary(monkeypatch):
+    """Keep worker callback tests independent of Docker; sandbox integration tests cover the real boundary."""
+    from src.docx_reader import docx_text
+
+    def process(content, operation):
+        assert operation == "crawler_docx"
+        text = docx_text(content)
+        return {"text": text, "contentJson": worker.parse_legal_text(text).to_content_json()}
+
+    monkeypatch.setattr(worker, "process_file", process)
 
 
 def test_export_payloads_yields_json_files_listed_in_manifest(tmp_path):
@@ -69,6 +83,95 @@ def test_docx_text_is_split_into_articles():
     assert parsed["parse_status"] == "PARSED"
     articles = [a["number"] for c in parsed["chapters"] for a in c["articles"]]
     assert articles == ["1", "2"]
+
+
+def test_parse_upload_rejects_unsafe_docx_without_posting_content(monkeypatch):
+    import requests
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as package:
+        package.writestr("word/document.xml", '<!DOCTYPE document><document/>')
+    response = requests.Response()
+    response.status_code = 200
+    response.headers["Content-Type"] = worker.DOCX_TYPE
+    response._content = buffer.getvalue()
+    response._content_consumed = True
+    posted = []
+    monkeypatch.setattr(worker, "download_upload", lambda _: response)
+    monkeypatch.setattr(worker, "call", lambda *args, **kwargs: posted.append((args, kwargs)))
+
+    worker.handle_parse({"documentId": "fixture-unsafe-docx"})
+
+    assert len(posted) == 1
+    args, kwargs = posted[0]
+    assert args == ("POST", "/internal/documents/fixture-unsafe-docx/content")
+    assert kwargs["json"] == {"error": "Could not read the file: DOCX_UNSAFE_XML"}
+
+
+def test_parse_upload_posts_articles_for_valid_docx(monkeypatch):
+    import requests
+
+    response = requests.Response()
+    response.status_code = 200
+    response.headers["Content-Type"] = worker.DOCX_TYPE
+    response._content = _docx(_p("Điều 1. Demo"), _p("1. Fictional content."))
+    response._content_consumed = True
+    posted = []
+    monkeypatch.setattr(worker, "download_upload", lambda _: response)
+    monkeypatch.setattr(worker, "call", lambda *args, **kwargs: posted.append((args, kwargs)))
+
+    worker.handle_parse({"documentId": "fixture-valid-docx"})
+
+    assert len(posted) == 1
+    assert posted[0][1]["json"]["contentJson"]["parse_status"] == "PARSED"
+
+
+def test_download_upload_requests_streaming(monkeypatch):
+    calls = []
+    response = object()
+    monkeypatch.setattr(worker, "call", lambda *args, **kwargs: calls.append((args, kwargs)) or response)
+    assert worker.download_upload("fixture-id") is response
+    assert calls == [(("GET", "/internal/documents/fixture-id/file"), {"stream": True})]
+
+
+def test_streaming_download_closes_failed_attempt_before_retry(monkeypatch):
+    error = _http_error(404)
+    closed = []
+    calls = []
+    success = object()
+    monkeypatch.setattr(error.response, "close", lambda: closed.append(True))
+    monkeypatch.setattr(worker.time, "sleep", lambda _: None)
+
+    def request(*args, **kwargs):
+        calls.append(kwargs)
+        if len(calls) == 1:
+            raise error
+        return success
+
+    monkeypatch.setattr(worker, "call", request)
+    assert worker.download_upload("fixture-retry") is success
+    assert closed == [True]
+    assert calls == [{"stream": True}, {"stream": True}]
+
+
+def test_oversized_download_posts_error_without_running_parser(monkeypatch):
+    from src import upload_reader
+
+    class Response:
+        headers = {"Content-Type": worker.DOCX_TYPE, "Content-Length": "5"}
+        closed = False
+        def close(self): self.closed = True
+        def iter_content(self, **kwargs): raise AssertionError("Oversize response was read")
+
+    response = Response()
+    posted = []
+    monkeypatch.setattr(upload_reader, "MAX_UPLOAD_BYTES", 4)
+    monkeypatch.setattr(worker, "download_upload", lambda _: response)
+    monkeypatch.setattr(worker, "docx_text", lambda *_: (_ for _ in ()).throw(AssertionError("Parser ran")))
+    monkeypatch.setattr(worker, "call", lambda *args, **kwargs: posted.append(kwargs["json"]))
+    worker.handle_parse({"documentId": "fixture-oversized"})
+    assert response.closed
+    assert posted == [{"error": "Could not read the file: UPLOAD_SIZE_LIMIT"}]
 
 
 def _payload(related: bool, reasons: list) -> dict:
