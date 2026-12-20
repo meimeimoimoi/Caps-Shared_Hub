@@ -73,3 +73,21 @@ Phạm vi chưa làm: scanner/quarantine, gate 03-F, rollout production, test t�
 - **E2 đã nối:** upload/publish/activate và tải mẫu gốc admin/public bắt buộc kiểm tra trong worker. Lấy slot trước đọc object/clone/serialize; đọc tối đa 50 MiB + 1 byte; trả đúng snapshot đã kiểm tra, không mở lại object. Upload body vẫn theo guard HTTP hiện có, không được chặn trước model binding bằng slot này.
 - Activate kiểm tra published (hoặc draft khi chưa published); deactivate vẫn làm được khi worker lỗi. Mẫu schema-only không có Word giữ hành vi hiện có. Chưa thêm DB concurrency lock, verdict cache, scanner hoặc backfill.
 - Worker E2 có operation inspect chỉ trả ack cố định; không nhận key/credential. Worker cũ/header sai bị từ chối. 564 Workflow (12 Docker, không skip) + 102 Architecture = 666 pass bằng dữ liệu giả; chưa test API toàn luồng hoặc dữ liệu thật. Xem kết quả E2 trong SECURITY-PLAN.md.
+## Quét file bằng Microsoft Defender Antivirus
+
+Chạy scanner bằng Python trên máy Windows có Microsoft Defender Antivirus đang hoạt động. Dùng PowerShell có quyền chạy công cụ quét của Defender. Scanner chỉ lắng nghe loopback và giữ tệp trong thư mục tạm của tài khoản chạy scanner trong lúc quét. Chỉ dùng tệp giả khi thử. Kiểm tra chính sách gửi mẫu lên Microsoft trước khi quét hồ sơ thật.
+
+Từ gốc repo, chạy scanner ở một terminal và xuất manifest từ terminal khác. Tạo trước thư mục riêng chỉ quản trị viên vận hành được ghi.
+
+```powershell
+python BE/docker/scripts/scanner_signatures.py serve --port 3320
+python BE/docker/scripts/scanner_signatures.py publish <private-folder>/defender.json 3320
+python BE/docker/scripts/scanner_signatures.py status <private-folder>/defender.json
+```
+
+Đặt đường dẫn tuyệt đối của manifest qua `Storage__FileScanManifest` cho Expert, Workflow và Ingestion, và qua `FILE_WORKER_SCAN_MANIFEST` cho launcher AI/crawler. Các tiến trình phải gọi được scanner trên loopback của chính chúng. Container Linux không dùng được loopback của Windows host. Chế độ thử qua cổng `Storage__LocalFileScanPort` hoặc `FILE_WORKER_LOCAL_SCAN_PORT` cũng dùng scanner Defender, còn môi trường cần ledger sử dụng manifest.
+
+- Chạy `scanner_signatures.py update` để kiểm tra cập nhật theo chính sách Windows. Chạy lại `publish <manifest> <port>` sau cập nhật để kiểm tra tệp giả và phát hành trạng thái chữ ký đã xác minh. Khi phiên bản đổi mà chưa publish, luồng dùng manifest báo `FILE_SCAN_UNAVAILABLE`.
+- Nếu có manifest từ engine cũ, lần publish đầu vượt thế hệ cũ và yêu cầu quét lại tệp. Dùng `--require-rescan` khi cần tăng mức tối thiểu ở những lần sau. Kết quả chặn trước đó vẫn được giữ theo digest.
+- `Storage__FileScanInventoryOnly=true` kiểm kê tham chiếu. `Storage__FileScanBackfill=true` quét lại theo lô sau khi áp migration ledger cho các DB thử, theo quyền kho từng service.
+- Kiểm tra định kỳ bằng `status`. Dữ liệu chữ ký quá 72 giờ, công cụ quét lỗi hoặc kết quả không nhận diện được đều chặn xử lý. Bộ đọc đầu ra hiện dùng thông báo CLI tiếng Anh.

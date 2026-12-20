@@ -22,8 +22,36 @@ class SandboxError(RuntimeError):
     """A fixed public failure code without worker output or document contents."""
 
 
+def _scan_manifest(path):
+    try:
+        with Path(path).open("rb") as stream:
+            data = stream.read(4097)
+        if len(data) > 4096:
+            raise ValueError
+        manifest = json.loads(data)
+        now = int(time.time())
+        port, generation, minimum, published, checked = (
+            manifest[key] for key in ("Port", "Generation", "MinimumGeneration", "PublishedAt", "CheckedAt")
+        )
+        revision = manifest["Revision"]
+        version = manifest["EngineVersion"]
+        if (not all(type(value) is int for value in (port, generation, minimum, published, checked))
+                or not 1 <= port <= 65535 or not 1 <= minimum <= generation
+                or not now - 72 * 3600 <= published <= checked <= now + 300
+                or not isinstance(revision, str) or len(revision) != 64
+                or any(char not in "0123456789abcdefABCDEF" for char in revision)
+                or not isinstance(version, str) or not version.startswith("Microsoft Defender ")
+                or len(version) > 256 or not version.isascii()):
+            raise ValueError
+        return manifest
+    except (OSError, ValueError, KeyError, TypeError):
+        raise SandboxError("FILE_SCAN_UNAVAILABLE") from None
+
+
 def _scan_file(content, deadline, cancel_event):
-    scanner_port = os.environ.get("FILE_WORKER_LOCAL_SCAN_PORT")
+    manifest_path = os.environ.get("FILE_WORKER_SCAN_MANIFEST")
+    manifest = _scan_manifest(manifest_path) if manifest_path else None
+    scanner_port = manifest["Port"] if manifest else os.environ.get("FILE_WORKER_LOCAL_SCAN_PORT")
     if scanner_port is None:
         return
     if not content:
@@ -37,9 +65,29 @@ def _scan_file(content, deadline, cancel_event):
             raise SandboxError("FILE_WORKER_TIMEOUT")
         return seconds
 
+    def require_version():
+        if manifest is None:
+            return
+        reply = bytearray()
+        with socket.create_connection(("127.0.0.1", int(scanner_port)), remaining()) as version_stream:
+            version_stream.sendall(b"zENGINE\0")
+            while len(reply) < 512:
+                version_stream.settimeout(remaining())
+                fragment = version_stream.recv(1)
+                if not fragment:
+                    break
+                if fragment == b"\0":
+                    state = json.loads(reply)
+                    if isinstance(state, dict) and state.get("version") == manifest["EngineVersion"]:
+                        return
+                    break
+                reply.extend(fragment)
+        raise SandboxError("FILE_SCAN_UNAVAILABLE")
+
     try:
+        require_version()
         with socket.create_connection(("127.0.0.1", int(scanner_port)), remaining()) as stream:
-            stream.sendall(b"zINSTREAM\0")
+            stream.sendall(b"zSCAN\0")
             view = memoryview(content)
             for offset in range(0, len(view), 65536):
                 chunk = view[offset:offset + 65536]
@@ -56,8 +104,14 @@ def _scan_file(content, deadline, cancel_event):
                     break
                 if byte == b"\0":
                     if reply == b"stream: OK":
+                        require_version()
+                        if manifest_path and _scan_manifest(manifest_path) != manifest:
+                            raise SandboxError("FILE_SCAN_UNAVAILABLE")
                         return
                     if reply.startswith(b"stream: ") and reply.endswith(b" FOUND"):
+                        require_version()
+                        if manifest_path and _scan_manifest(manifest_path) != manifest:
+                            raise SandboxError("FILE_SCAN_UNAVAILABLE")
                         raise SandboxError("FILE_SCAN_REJECTED")
                     break
                 reply.extend(byte)

@@ -20,7 +20,12 @@ public sealed class StoredFileScanTests
             (await scanner.ScanAsync("ordinary test document"u8.ToArray(), default)).Length
         );
         var error = await Assert.ThrowsAsync<AppException>(() =>
-            scanner.ScanAsync("caps synthetic signature fixture 03f"u8.ToArray(), default)
+            scanner.ScanAsync(
+                System.Text.Encoding.ASCII.GetBytes(
+                    @"X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+                ),
+                default
+            )
         );
         Assert.Equal("FILE_SCAN_REJECTED", error.Code);
     }
@@ -78,14 +83,14 @@ public sealed class StoredFileScanTests
         var pending = scanner.ScanAsync(content, ct);
         using var connection = await listener.AcceptTcpClientAsync(ct);
         await using var stream = connection.GetStream();
-        var frame = new byte[10 + 4 + content.Length + 4];
+        var frame = new byte[6 + 4 + content.Length + 4];
         await stream.ReadExactlyAsync(frame, ct);
-        Assert.Equal("zINSTREAM\0"u8.ToArray(), frame[..10]);
+        Assert.Equal("zSCAN\0"u8.ToArray(), frame[..6]);
         Assert.Equal(
             content.Length,
-            System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(frame.AsSpan(10, 4))
+            System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(frame.AsSpan(6, 4))
         );
-        Assert.Equal(content, frame[14..^4]);
+        Assert.Equal(content, frame[10..^4]);
         Assert.Equal(new byte[4], frame[^4..]);
         await stream.WriteAsync(System.Text.Encoding.ASCII.GetBytes(reply + "\0"), ct);
         return await pending;
@@ -98,7 +103,7 @@ internal sealed class LocalScannerFactAttribute : FactAttribute
     {
         if (Environment.GetEnvironmentVariable("CAPS_LOCAL_SCANNER_TEST_PORT") is null)
         {
-            Skip = "Requires the disposable 03-F scanner and synthetic signature database.";
+            Skip = "Requires the local Defender scanner.";
         }
     }
 }

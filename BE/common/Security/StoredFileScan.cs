@@ -2,12 +2,13 @@ using System.Buffers.Binary;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Caps.Common.Domain;
 
 namespace Caps.Common.Security;
 
 /// <summary>Checks one bounded file through a scanner on the local machine.</summary>
-public sealed class StoredFileScan(int port) : IDisposable
+public sealed class StoredFileScan(int port, string? expectedVersion = null) : IDisposable
 {
     public const string MetadataKey = "caps-file-scan-v1";
     private const int MaxBytes = 50 * 1024 * 1024;
@@ -25,10 +26,11 @@ public sealed class StoredFileScan(int port) : IDisposable
         var token = deadline.Token;
         try
         {
+            await RequireVersionAsync(token);
             using var client = new TcpClient(AddressFamily.InterNetwork);
             await client.ConnectAsync(System.Net.IPAddress.Loopback, port, token);
             await using var stream = client.GetStream();
-            await stream.WriteAsync("zINSTREAM\0"u8.ToArray(), token);
+            await stream.WriteAsync("zSCAN\0"u8.ToArray(), token);
             var length = new byte[sizeof(int)];
             for (var offset = 0; offset < content.Length; )
             {
@@ -54,6 +56,7 @@ public sealed class StoredFileScan(int port) : IDisposable
                 var result = Encoding.ASCII.GetString(reply, 0, i);
                 if (result == "stream: OK")
                 {
+                    await RequireVersionAsync(token);
                     return Digest(content);
                 }
                 if (
@@ -61,10 +64,15 @@ public sealed class StoredFileScan(int port) : IDisposable
                     && result.EndsWith(" FOUND", StringComparison.Ordinal)
                 )
                 {
+                    await RequireVersionAsync(token);
                     throw Rejected();
                 }
                 break;
             }
+            throw Unavailable();
+        }
+        catch (JsonException)
+        {
             throw Unavailable();
         }
         catch (SocketException)
@@ -83,6 +91,43 @@ public sealed class StoredFileScan(int port) : IDisposable
         {
             slot.Release();
         }
+    }
+
+    private async Task RequireVersionAsync(CancellationToken ct)
+    {
+        if (expectedVersion is null)
+        {
+            return;
+        }
+        using var client = new TcpClient(AddressFamily.InterNetwork);
+        await client.ConnectAsync(System.Net.IPAddress.Loopback, port, ct);
+        await using var stream = client.GetStream();
+        await stream.WriteAsync("zENGINE\0"u8.ToArray(), ct);
+        var reply = new byte[512];
+        for (var index = 0; index < reply.Length; index++)
+        {
+            if (await stream.ReadAsync(reply.AsMemory(index, 1), ct) == 0)
+            {
+                break;
+            }
+            if (reply[index] != 0)
+            {
+                continue;
+            }
+
+            using var state = JsonDocument.Parse(reply.AsMemory(0, index));
+            if (
+                state.RootElement.ValueKind == JsonValueKind.Object
+                && state.RootElement.TryGetProperty("version", out var version)
+                && version.ValueKind == JsonValueKind.String
+                && version.GetString() == expectedVersion
+            )
+            {
+                return;
+            }
+            break;
+        }
+        throw Unavailable();
     }
 
     public async Task<Stream> VerifyAsync(Stream input, string? verdict, CancellationToken ct)

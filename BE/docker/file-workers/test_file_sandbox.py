@@ -20,6 +20,26 @@ sandbox = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(sandbox)
 
 
+@pytest.mark.parametrize(
+    ("status", "output", "expected"),
+    [
+        (0, "Scanning {path} found no threats.", b"stream: OK"),
+        (2, "Scanning {path} found 1 threats.\nThreat : SyntheticDetection", b"stream: Defender FOUND"),
+        (2, "[Failed][0x80070002] The system cannot find the file specified.", b"stream: Defender ERROR"),
+        (0, "Scan finished.", b"stream: Defender ERROR"),
+    ],
+)
+def test_defender_verdict_uses_scan_output_not_only_exit_code(tmp_path, status, output, expected):
+    spec = importlib.util.spec_from_file_location(
+        "defender_scanner", Path(__file__).parents[1] / "scripts/scanner_signatures.py"
+    )
+    scanner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(scanner)
+    path = tmp_path / "ordinary.bin"
+    path.write_bytes(b"ordinary synthetic document")
+    assert scanner.classify_scan(path, status, output.format(path=path)) == expected
+
+
 @pytest.fixture
 def probe(monkeypatch):
     monkeypatch.setenv("FILE_WORKER_IMAGE", "caps-file-probe:fix03d")
@@ -44,7 +64,7 @@ def assert_removed(name):
 def test_local_scanner_rejects_before_serialization(monkeypatch):
     port = os.environ.get("CAPS_LOCAL_SCANNER_TEST_PORT")
     if port is None:
-        pytest.skip("Requires the disposable scanner and synthetic signature database.")
+        pytest.skip("Requires the local Defender scanner.")
     monkeypatch.setenv("FILE_WORKER_LOCAL_SCAN_PORT", port)
     sandbox._scan_file(b"ordinary test document", time.monotonic() + 5, None)
 
@@ -54,7 +74,7 @@ def test_local_scanner_rejects_before_serialization(monkeypatch):
     with pytest.raises(sandbox.SandboxError, match="^FILE_SCAN_REJECTED$"):
         sandbox.run_job(
             unexpected_payload,
-            scan_content=b"caps synthetic signature fixture 03f",
+            scan_content=br"X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*",
         )
 
 
