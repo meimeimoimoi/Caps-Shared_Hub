@@ -13,6 +13,8 @@ import {
 } from 'lucide-react'
 import { useDialogMotion } from '@/components/ui/motion'
 import { useAccount } from '@/features/auth'
+import { StaffPasskeyPanel } from '@/features/auth/components/StaffPasskeyPanel'
+import { useNotifications } from '@/features/notifications/hooks/useNotifications'
 import { KNOWLEDGE_WORKSPACE_CLASS } from '@/features/knowledgeAdmin-review-approval/constants'
 import { AppHeader } from '@/components/ui/layout/app-header'
 import {
@@ -65,6 +67,7 @@ export function KnowledgeLayout({
   const drawerTrigger = useRef<HTMLButtonElement>(null)
   // Tài khoản thật hoặc minh họa; dùng chung với trang Tài khoản nên đổi ảnh là header đổi theo
   const account = useAccount('knowledge')
+  const recoveryBell = useNotifications({ staffAccountPath: '/knowledge/account', staffRecoveryOnly: true })
 
   const groups: SidebarGroup[] = [
     {
@@ -228,12 +231,14 @@ export function KnowledgeLayout({
               },
             ],
           }}
-          notifications={notifications}
+          notifications={[...recoveryBell.notifications, ...notifications]}
+          onMarkNotificationsRead={recoveryBell.onMarkRead}
         />
         <main
           id="knowledge-main"
           className="px-4 pt-6 pb-12 md:px-6 md:pt-8 lg:px-8"
         >
+          {import.meta.env.VITE_STAFF_VERIFICATION === 'true' && <StaffPasskeyPanel systemAdmin={false} />}
           {children}
         </main>
       </div>

@@ -5,6 +5,7 @@ using Caps.Common.Application;
 using Caps.Common.Domain;
 using Caps.Common.Security;
 using Caps.Notification.Data;
+using Caps.Notification.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,9 +13,15 @@ namespace Caps.Notification.Features.AuditLogs;
 
 /// <summary>The audit trail of staff actions across services, for the System Admin.</summary>
 [ApiController, Route("api/v1/admin/audit-logs")]
-[RequirePermission(Permission.UserManage)]
-public sealed class AuditLogsController(NotificationDbContext db) : ControllerBase
+public sealed class AuditLogsController(
+    NotificationDbContext db,
+    ICurrentUser currentUser,
+    IConfiguration configuration,
+    TimeProvider clock
+) : ControllerBase
 {
+    private const string AuditConsulted = "SENSITIVE_AUDIT_CONSULTED";
+
     /// <summary>Lists audit entries, newest first.</summary>
     /// <remarks>
     /// Every filter is optional and they combine. entityType and entityId find the history of one record (for
@@ -27,6 +34,7 @@ public sealed class AuditLogsController(NotificationDbContext db) : ControllerBa
     /// <response code="401">Missing, invalid or revoked access token.</response>
     /// <response code="403">Missing the UserManage permission.</response>
     [HttpGet]
+    [RequirePermission(Permission.UserManage)]
     public async Task<IActionResult> List(
         CancellationToken ct,
         [FromQuery, MaxLength(64)] string? entityType = null,
@@ -40,6 +48,119 @@ public sealed class AuditLogsController(NotificationDbContext db) : ControllerBa
         [FromQuery, Range(1, 100)] int pageSize = 20
     )
     {
+        var query = db
+            .AuditLogs.AsNoTracking()
+            .Where(x =>
+                x.Action != SensitiveAuditPolicy.Access
+                && x.Action != SensitiveAuditPolicy.DownloadAlert
+                && x.Action != AuditConsulted
+            );
+        return await ListAsync(
+            query,
+            entityType,
+            entityId,
+            actorUserId,
+            action,
+            service,
+            from,
+            to,
+            page,
+            pageSize,
+            ct
+        );
+    }
+
+    /// <summary>Lists the access history of a specific record, or the activity of a specific account.</summary>
+    [HttpGet("sensitive")]
+    [RequirePermission(Permission.SensitiveAuditRead), RequireSessionCheck]
+    [RequireStaffAction(RequireEnabledPolicy = true)]
+    public async Task<IActionResult> Sensitive(
+        CancellationToken ct,
+        [FromQuery] Guid? entityId = null,
+        [FromQuery] Guid? actorUserId = null,
+        [FromQuery] Guid? alertId = null,
+        [FromQuery] DateTimeOffset? from = null,
+        [FromQuery] DateTimeOffset? to = null,
+        [FromQuery, Range(1, 1000000)] int page = 1
+    )
+    {
+        var investigator = currentUser.RequireUserId();
+        var assigned = configuration.GetSection("SensitiveAudit:Investigators").GetChildren();
+        if (!assigned.Any(value => Guid.TryParse(value.Value, out var id) && id == investigator))
+        {
+            return Forbid();
+        }
+        if (entityId is null && actorUserId is null && alertId is null)
+        {
+            return BadRequest();
+        }
+
+        var query = db
+            .AuditLogs.AsNoTracking()
+            .Where(x =>
+                x.Action == SensitiveAuditPolicy.Access
+                || x.Action == SensitiveAuditPolicy.DownloadAlert
+            );
+        if (alertId is Guid alert)
+        {
+            query = query.Where(x =>
+                x.Id == alert && x.Action == SensitiveAuditPolicy.DownloadAlert
+            );
+        }
+        var result = await ListAsync(
+            query,
+            null,
+            entityId,
+            actorUserId,
+            null,
+            null,
+            from,
+            to,
+            page,
+            20,
+            ct
+        );
+        db.AuditLogs.Add(
+            AuditLog.Record(
+                UuidV7.NewGuid(),
+                "notification",
+                "SENSITIVE_AUDIT",
+                alertId ?? entityId ?? actorUserId!.Value,
+                AuditConsulted,
+                investigator,
+                JsonSerializer.Serialize(
+                    new
+                    {
+                        entityId,
+                        actorUserId,
+                        alertId,
+                        from,
+                        to,
+                        page,
+                    }
+                ),
+                clock.GetUtcNow()
+            )
+        );
+        await db.SaveChangesAsync(ct);
+        Response.Headers.CacheControl = "private, no-store";
+        return result;
+    }
+
+    private async Task<IActionResult> ListAsync(
+        IQueryable<AuditLog> query,
+        string? entityType,
+        Guid? entityId,
+        Guid? actorUserId,
+        string? action,
+        string? service,
+        DateTimeOffset? from,
+        DateTimeOffset? to,
+        int page,
+        int pageSize,
+        CancellationToken ct
+    )
+    {
         if (from >= to)
         {
             throw new AppException(
@@ -49,7 +170,6 @@ public sealed class AuditLogsController(NotificationDbContext db) : ControllerBa
             );
         }
 
-        var query = db.AuditLogs.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(entityType))
         {
             var type = entityType.Trim().ToUpperInvariant();

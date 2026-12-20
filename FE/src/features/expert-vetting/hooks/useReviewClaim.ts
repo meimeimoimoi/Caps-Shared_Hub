@@ -23,14 +23,19 @@ export function useReviewClaim(gate: Gate, id: string, state?: ReviewClaimState)
   const { t } = useTranslation('admin')
   const qc = useQueryClient()
   const detailKey = gate === 'GATE_1' ? adminKeys.application(id) : adminKeys.qualification('review', id)
+  const previewKey = adminKeys.reviewPreview(gate, id)
 
   const settle = {
     onSuccess: async (updated: unknown) => {
       qc.setQueryData(detailKey, updated)
+      await qc.invalidateQueries({ queryKey: previewKey })
       await qc.invalidateQueries({ queryKey: adminKeys.queueAll() })
     },
     onError: (e: unknown) => {
-      if (isClaimConflict(e)) void qc.invalidateQueries({ queryKey: detailKey })
+      if (isClaimConflict(e)) {
+        void qc.invalidateQueries({ queryKey: previewKey })
+        void qc.invalidateQueries({ queryKey: detailKey })
+      }
     },
   }
   const claim = useMutation({
@@ -39,7 +44,13 @@ export function useReviewClaim(gate: Gate, id: string, state?: ReviewClaimState)
   })
   const release = useMutation({
     mutationFn: () => (gate === 'GATE_1' ? releaseApplication(id) : releaseQualification(id)),
-    ...settle,
+    onSuccess: async () => {
+      await qc.cancelQueries({ queryKey: detailKey })
+      qc.removeQueries({ queryKey: detailKey })
+      await qc.invalidateQueries({ queryKey: previewKey })
+      await qc.invalidateQueries({ queryKey: adminKeys.queueAll() })
+    },
+    onError: settle.onError,
   })
 
   const who = (email: string | null) => email ?? t('claim.someone')

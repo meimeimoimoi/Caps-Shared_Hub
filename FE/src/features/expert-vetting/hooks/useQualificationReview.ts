@@ -26,14 +26,16 @@ export const isComplete = (a: CompetencyAssessment) =>
 
 export function useQualificationReview(
   id: string,
-  scope: QualificationScope = 'review'
+  scope: QualificationScope,
+  canRead: boolean
 ) {
   const qc = useQueryClient()
   const detailQuery = useQuery({
     queryKey: adminKeys.qualification(scope, id),
+    enabled: canRead,
     queryFn: ({ signal }) => getQualificationDetail(scope, id, signal),
   })
-  const detail = detailQuery.data ?? undefined
+  const detail = canRead && !detailQuery.error ? detailQuery.data ?? undefined : undefined
 
   // Only the reviewer's edits. A first review starts empty (no auto-pass, BR-E08); a re-review after more
   // information keeps what a reviewer already passed (result, note, cited files), like Gate 1, so only the
@@ -84,6 +86,7 @@ export function useQualificationReview(
       setEdits({})
       await qc.invalidateQueries({ queryKey: adminKeys.qualifications(scope) })
       await qc.invalidateQueries({ queryKey: adminKeys.queueAll() })
+    await qc.invalidateQueries({ queryKey: adminKeys.reviewPreview('GATE_2', id) })
     },
     // The claim expired or moved to another reviewer: reload to show who holds it now
     onError: (e: unknown) => {
@@ -101,6 +104,7 @@ export function useQualificationReview(
       qc.setQueryData(adminKeys.qualification(scope, id), updated)
       await qc.invalidateQueries({ queryKey: adminKeys.qualifications(scope) })
       await qc.invalidateQueries({ queryKey: adminKeys.queueAll() })
+    await qc.invalidateQueries({ queryKey: adminKeys.reviewPreview('GATE_2', id) })
     },
   })
 
@@ -114,6 +118,7 @@ export function useQualificationReview(
       qc.setQueryData(adminKeys.qualification(scope, id), updated)
       await qc.invalidateQueries({ queryKey: adminKeys.qualifications(scope) })
       await qc.invalidateQueries({ queryKey: adminKeys.queueAll() })
+    await qc.invalidateQueries({ queryKey: adminKeys.reviewPreview('GATE_2', id) })
     },
   })
 

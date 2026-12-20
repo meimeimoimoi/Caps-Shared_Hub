@@ -10,5 +10,6 @@ public sealed record ReviewQueueScope(
 {
     public string SortBy { get; init; } = "queue";
     public bool SortDescending { get; init; }
+    public bool ReviewerPreview { get; init; }
     public DateTimeOffset ExpiredBefore => Now - Hold;
 }

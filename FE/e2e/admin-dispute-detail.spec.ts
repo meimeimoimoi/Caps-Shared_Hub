@@ -78,6 +78,7 @@ test('dispute detail distinguishes waiting, ready and resolved states without su
     new Date(Date.now() + hours * 3600000).toISOString()
   let state: 'waiting' | 'ready' | 'resolved' = 'waiting'
   let writes = 0
+  let legacyAttachmentReads = 0
   await page.route('**/api/v1/admin/review-cases/disputes?*', (route) => {
     const closed =
       new URL(route.request().url()).searchParams.get('closed') === 'true'
@@ -94,6 +95,7 @@ test('dispute detail distinguishes waiting, ready and resolved states without su
                 expertProfileId: 'expert',
                 fee: 2500000,
                 platformFeePct: 40,
+                assignedToMe: state !== 'resolved',
                 sourceFileName: 'Ho-so-thue-2026.pdf',
                 result: 'VERIFIED',
                 reviewSummary:
@@ -126,8 +128,9 @@ test('dispute detail distinguishes waiting, ready and resolved states without su
       },
     })
   })
-  await page.route(`**/api/v1/admin/review-cases/${id}/attachments`, (route) =>
-    route.fulfill({
+  await page.route(`**/api/v1/admin/review-cases/${id}/attachments`, (route) => {
+    legacyAttachmentReads++
+    return route.fulfill({
       json: {
         success: true,
         data: [
@@ -143,16 +146,30 @@ test('dispute detail distinguishes waiting, ready and resolved states without su
         ],
       },
     })
-  )
+  })
   await page.route(`**/api/v1/admin/review-cases/${id}/dispute/**`, (route) => {
     writes++
     return route.fulfill({ status: 400, json: {} })
   })
+  await page.route(`**/api/v1/admin/review-cases/${id}/dispute/files`, (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          assignedToMe: true,
+          canClaim: false,
+          originalsUnlockedUntil: null,
+          files: [],
+        },
+      },
+    })
+  )
   await page.setViewportSize({ width: 1920, height: 1080 })
   await page.goto(`/admin/disputes/${id}`)
   await expect(page.getByText('Nguyễn Minh Anh', { exact: true })).toBeVisible()
-  // Papers sent with the booking carry the checklist name
-  await expect(page.getByText('Sổ doanh thu, chi phí', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Mở tài liệu gốc của vụ' })).toBeVisible()
+  await expect(page.getByText('Sổ doanh thu, chi phí', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Tải bản gốc' })).toHaveCount(0)
   await expect(page.getByRole('radio')).toHaveCount(0)
   await expect(page.getByText('2.500.000 ₫', { exact: true })).toBeVisible()
   await page.screenshot({
@@ -269,4 +286,5 @@ test('dispute detail distinguishes waiting, ready and resolved states without su
     page.getByText(/Đã kiểm tra và chấp thuận hoàn một phần phí/)
   ).toBeVisible()
   expect(writes).toBe(0)
+  expect(legacyAttachmentReads).toBe(0)
 })

@@ -98,6 +98,7 @@ public sealed class QualificationApprovalsController(ICurrentUser currentUser) :
     /// <response code="404">QUALIFICATION_NOT_FOUND.</response>
     [RequireSessionCheck]
     [HttpGet("{id:guid}")]
+    [ReviewAccessAudit("FINAL_APPROVAL", "DETAIL")]
     public async Task<IActionResult> Get(
         Guid id,
         [FromServices]
@@ -105,7 +106,7 @@ public sealed class QualificationApprovalsController(ICurrentUser currentUser) :
         CancellationToken ct
     )
     {
-        var qualification = await handler.HandleAsync(new(id), ct);
+        var qualification = await handler.HandleAsync(new(id, ReviewerUserId: null), ct);
         return Ok(ApiResponse<ReviewQualificationResponse>.Ok(qualification));
     }
 
@@ -114,7 +115,9 @@ public sealed class QualificationApprovalsController(ICurrentUser currentUser) :
     /// <response code="403">Missing the ExpertApprove permission.</response>
     /// <response code="404">QUALIFICATION_NOT_FOUND or EVIDENCE_NOT_FOUND.</response>
     [RequireSessionCheck]
+    [RequireStaffAction]
     [HttpGet("{id:guid}/evidence/{evidenceId:guid}/file")]
+    [ReviewAccessAudit("FINAL_APPROVAL", "ORIGINAL")]
     public async Task<IActionResult> OpenEvidence(
         Guid id,
         Guid evidenceId,
@@ -122,10 +125,10 @@ public sealed class QualificationApprovalsController(ICurrentUser currentUser) :
         CancellationToken ct
     )
     {
-        var file = await handler.HandleAsync(new(id, evidenceId), ct);
+        var file = await handler.HandleAsync(new(id, evidenceId, ReviewerUserId: null), ct);
         Response.Headers.XContentTypeOptions = "nosniff";
         Response.Headers.CacheControl = "private, no-store";
-        return File(file.Content, file.ContentType, file.FileName);
+        return new ReviewEvidenceResult(file) { FileDownloadName = file.FileName };
     }
 
     /// <summary>Records the final approval: APPROVE or RETURN_FOR_REVIEW.</summary>
@@ -139,6 +142,7 @@ public sealed class QualificationApprovalsController(ICurrentUser currentUser) :
     /// <response code="404">QUALIFICATION_NOT_FOUND.</response>
     /// <response code="409">QUALIFICATION_NOT_PENDING_APPROVAL.</response>
     /// <response code="503">SESSION_CHECK_UNAVAILABLE: the session could not be checked.</response>
+    [RequireStaffAction(RequireEnabledPolicy = true)]
     [HttpPost("{id:guid}/final-decision"), RequireSessionCheck]
     public async Task<IActionResult> Decide(
         Guid id,

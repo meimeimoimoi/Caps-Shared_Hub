@@ -44,6 +44,13 @@ public sealed class AccountEventPublisher(
                         var appeal = JsonSerializer.Deserialize<AccountAppealedEvent>(row.Payload)!;
                         await bus.Publish(appeal, ctx => ctx.MessageId = row.Id, stoppingToken);
                     }
+                    else if (row.MessageType == nameof(StaffPasskeyRecoveryNoticeEvent))
+                    {
+                        var notice = JsonSerializer.Deserialize<StaffPasskeyRecoveryNoticeEvent>(
+                            row.Payload
+                        )!;
+                        await bus.Publish(notice, ctx => ctx.MessageId = row.Id, stoppingToken);
+                    }
                     else
                     {
                         var message = JsonSerializer.Deserialize<AccountStatusChangedEvent>(

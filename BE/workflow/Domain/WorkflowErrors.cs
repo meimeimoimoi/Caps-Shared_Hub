@@ -22,6 +22,22 @@ public static class WorkflowErrors
     public static AppException ChecklistChanged() =>
         new(ErrorType.Conflict, "CHECKLIST_CHANGED", "The checklist has a newer version.");
 
+    /// <summary>The caller cannot use the current dispute assignment or original-file grant.</summary>
+    public static AppException DisputeFileAccessDenied() =>
+        new(
+            ErrorType.Forbidden,
+            "DISPUTE_FILE_ACCESS_DENIED",
+            "Dispute file access is unavailable."
+        );
+
+    /// <summary>The selected preview facts or original-file request are invalid.</summary>
+    public static AppException InvalidDisputeEvidence() =>
+        new(
+            ErrorType.Validation,
+            "DISPUTE_EVIDENCE_INVALID",
+            "Invalid dispute evidence selection."
+        );
+
     public static AppException ReviewCaseNotFound() =>
         new(ErrorType.NotFound, "REVIEW_CASE_NOT_FOUND", "Review case not found.");
 

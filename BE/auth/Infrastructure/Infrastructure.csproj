@@ -10,6 +10,7 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="DnsClient" />
+    <PackageReference Include="Fido2" />
     <ProjectReference Include="..\Application\Application.csproj" />
     <ProjectReference Include="..\..\common\Contracts\Contracts.csproj" />
     <ProjectReference Include="..\..\common\Persistence\Persistence.csproj" />

@@ -21,6 +21,35 @@ public sealed class CaseDetailsTests
     }
 
     [Fact]
+    public void Expert_file_access_requires_acceptance_and_ends_at_the_closed_case_deadline()
+    {
+        var pending = Paid();
+        Assert.False(pending.CanOpenFiles(Expert, Now, null));
+        Assert.True(pending.CanOpenFiles(Client, Now, null));
+
+        var reviewCase = InReview();
+        Assert.True(reviewCase.CanOpenFiles(Expert, Now, null));
+        reviewCase.Deliver(
+            ExpertProfile,
+            Expert,
+            ReviewCase.Verified,
+            "Done",
+            null,
+            ["Article 9, CIT Law"],
+            true,
+            Now
+        );
+        reviewCase.Confirm(Client, Now);
+
+        var expiry = Now.AddDays(ReviewCase.ExpertFileAccessDays);
+        Assert.True(reviewCase.CanOpenFiles(Expert, expiry.AddTicks(-1), Now));
+        Assert.False(reviewCase.CanOpenFiles(Expert, expiry, Now));
+        Assert.False(reviewCase.CanOpenFiles(Expert, expiry.AddTicks(1), Now));
+        Assert.False(reviewCase.CanOpenFiles(Expert, Now, null));
+        Assert.True(reviewCase.CanOpenFiles(Client, expiry.AddTicks(1), Now));
+    }
+
+    [Fact]
     public void A_declined_request_was_refunded_in_full()
     {
         var reviewCase = Paid();
@@ -224,7 +253,7 @@ public sealed class CaseDetailsTests
             throw new NotSupportedException();
     }
 
-    // Shared with AdminDisputeHandlerTests: only the reviewed document version is ever looked up
+    // Supplies a reviewed document version with no review attachments.
     internal sealed class FakeSources(DocumentVersion? source) : IReviewAttachmentRepository
     {
         public Task<DocumentVersion?> FindSourceAsync(Guid versionId, CancellationToken ct) =>
@@ -233,7 +262,7 @@ public sealed class CaseDetailsTests
         public Task<IReadOnlyList<ReviewAttachment>> ListAsync(
             Guid reviewCaseId,
             CancellationToken ct
-        ) => throw new NotSupportedException();
+        ) => Task.FromResult<IReadOnlyList<ReviewAttachment>>([]);
 
         public Task<ReviewAttachment?> FindAsync(
             Guid reviewCaseId,

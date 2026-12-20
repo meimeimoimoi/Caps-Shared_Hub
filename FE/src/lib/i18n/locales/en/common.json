@@ -129,6 +129,11 @@
     "knowledge": "Search document number or title"
   },
   "notifications": {
+    "sensitiveDownloadAlert": "An account downloaded originals from at least five distinct records within ten minutes.",
+    "staffRecovery": {
+      "requested": "A passkey recovery request was opened for your staff account.",
+      "approved": "Passkey recovery was approved. Your previous passkeys and sessions were revoked."
+    },
     "eligibility": {
       "ELIGIBLE": "Your expert application passed the eligibility review.",
       "NEED_MORE_INFORMATION": "Your expert application needs more information.",

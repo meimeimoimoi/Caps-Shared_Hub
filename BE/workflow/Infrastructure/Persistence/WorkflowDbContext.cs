@@ -660,6 +660,8 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
             e.Property(x => x.ExpertStatementAt).HasColumnName("expert_statement_at");
             e.Property(x => x.StatementDueBy).HasColumnName("statement_due_by");
             e.Property(x => x.StatementReminderSentAt).HasColumnName("statement_reminder_sent_at");
+            e.Property(x => x.AssignedStaffId).HasColumnName("assigned_staff_id");
+            e.Property(x => x.FileAccessRevision).HasColumnName("file_access_revision");
             e.Property(x => x.ResolvedBy).HasColumnName("resolved_by");
             e.Property(x => x.RefundPct).HasColumnName("refund_pct");
             e.Property(x => x.ResolutionNote).HasColumnName("resolution_note");
@@ -714,6 +716,23 @@ public sealed class WorkflowDbContext(DbContextOptions<WorkflowDbContext> option
                 .HasDatabaseName("ux_chat_answer_report_message_reporter");
             e.HasIndex(x => new { x.Status, x.CreatedAt })
                 .HasDatabaseName("ix_chat_answer_report_status");
+        });
+
+        modelBuilder.Entity<DisputeFileAccess>(e =>
+        {
+            e.ToTable("dispute_file_access", "review");
+            e.HasKey(x => new { x.DisputeId, x.FileId });
+            e.Property(x => x.PreviewKind).HasMaxLength(16);
+            e.Property(x => x.ReasonCode).HasMaxLength(32);
+            e.HasOne<ReviewDispute>().WithMany().HasForeignKey(x => x.DisputeId);
+        });
+        modelBuilder.Entity<DisputeFileEvent>(e =>
+        {
+            e.ToTable("dispute_file_event", "review");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Action).HasMaxLength(32);
+            e.Property(x => x.ReasonCode).HasMaxLength(32);
+            e.HasIndex(x => new { x.DisputeId, x.At });
         });
 
         // ExpertReport: a client's report about the expert of their case, one per case

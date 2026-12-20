@@ -1,3 +1,5 @@
+import { useReviewAccess } from '@/features/expert-vetting/hooks/useReviewAccess'
+import { ReviewPreviewPanel } from '@/features/expert-vetting/components/ReviewPreviewPanel'
 import { ReviewerAssessmentHeader } from '@/features/reviewer/ReviewerAssessmentHeader'
 import { readQueueContext, queueBackLink } from '@/features/reviewer/queueContext'
 import { useMotion } from '@/components/ui/motion'
@@ -66,7 +68,8 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
   const { id = '' } = useParams()
   const [params] = useSearchParams()
   const nav = useAdminNav(!embedded)
-  const review = useApplicationReview(id)
+  const access = useReviewAccess('GATE_1', id)
+  const review = useApplicationReview(id, access.canRead)
   const { detail, status } = review
   const claim = useReviewClaim('GATE_1', id, detail?.claim)
   // Set after concluding or releasing, to offer the next review in the reviewer workspace
@@ -100,6 +103,19 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
     </Link>
   )
 
+  if (access.preview && !access.canRead) {
+    return (
+      <ReviewPageLayout embedded={embedded} {...nav} section="pending" breadcrumb={listLink}>
+        <ReviewPreviewPanel
+          preview={access.preview}
+          pending={claim.pending}
+          onClaim={() => void claim.claim().then(() => setHandedOff(false)).catch(() => setToast(errorToast(t('admin:claim.errors.failed'))))}
+        />
+        {toast && <Toast message={toast} onDone={clearToast} />}
+      </ReviewPageLayout>
+    )
+  }
+
   if (!detail || !status) {
     return (
       <ReviewPageLayout
@@ -110,13 +126,13 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
         pendingCount={nav.pendingCount}
       >
         <h1 className="text-h1" aria-live="polite">
-          {review.isLoading
+          {(access.isLoading || review.isLoading)
             ? t('common:loading')
-            : review.error && !isMissingEndpoint(review.error)
+            : (access.error || review.error) && !isMissingEndpoint(access.error ?? review.error)
               ? t('common:states.loadFailed')
               : t('admin:detail.notFound')}
         </h1>
-        {review.error && !isMissingEndpoint(review.error) && <LoadError className="paper mt-6 px-4 py-8" />}
+        {(access.error || review.error) && !isMissingEndpoint(access.error ?? review.error) && <LoadError className="paper mt-6 px-4 py-8" />}
         <Link
           to={listPath}
           className="text-accent-text mt-3 inline-block underline"

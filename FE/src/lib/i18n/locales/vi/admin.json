@@ -1,4 +1,43 @@
 {
+  "sensitiveAudit": {
+    "alert": "Mã cảnh báo",
+    "title": "Lịch sử truy cập hồ sơ",
+    "searchBy": "Tìm theo",
+    "record": "Hồ sơ hoặc vụ việc",
+    "actor": "Tài khoản truy cập",
+    "identifier": "Mã định danh",
+    "search": "Tra cứu",
+    "loading": "Đang tra cứu",
+    "unavailable": "Chưa thể tra cứu. Hãy kiểm tra quyền được giao và xác minh bằng passkey.",
+    "empty": "Không tìm thấy lượt truy cập.",
+    "time": "Thời điểm",
+    "access": "Nội dung truy cập",
+    "outcome": "Kết quả",
+    "previous": "Trang trước",
+    "next": "Trang sau",
+    "values": {
+      "SENSITIVE_DOWNLOAD_ALERT": "Tải file gốc của 5 hồ sơ trong 10 phút",
+      "SUMMARY": "Bản tóm tắt",
+      "DETAIL": "Chi tiết hồ sơ",
+      "ORIGINAL": "File gốc",
+      "PREPARED": "Máy chủ đã chuẩn bị dữ liệu",
+      "DENIED": "Bị từ chối",
+      "CANCELLED": "Đã hủy",
+      "PREPARATION_FAILED": "Không chuẩn bị được dữ liệu",
+      "SERVER_WRITE_COMPLETED": "Máy chủ gửi xong",
+      "SEND_INTERRUPTED": "Gửi bị gián đoạn",
+      "SEND_FAILED": "Gửi lỗi",
+      "OPEN_IMAGE_PREVIEW": "Đã mở bản ảnh che",
+      "DENY_IMAGE_PREVIEW": "Từ chối bản ảnh che",
+      "IMAGE_PREVIEW_READ_FAILED": "Lỗi đọc bản ảnh che",
+      "ALLOW_ORIGINAL": "Cho phép mở file gốc",
+      "DENY_ORIGINAL": "Từ chối file gốc",
+      "ORIGINAL_PREPARED": "Đã chuẩn bị file gốc",
+      "ORIGINAL_READ_FAILED": "Lỗi đọc file gốc",
+      "FULL_BANK_ACCOUNTS": "Danh sách tài khoản ngân hàng đầy đủ",
+      "PAYOUT_CSV": "Tệp CSV chi trả"
+    }
+  },
   "listUi": {
     "searchUser": "Tìm theo tên hoặc email",
     "noAccounts": "Không có tài khoản phù hợp với bộ lọc",
@@ -622,6 +661,79 @@
       "notFound": "Không tìm thấy báo cáo này",
       "refreshing": "Đang cập nhật báo cáo…"
     }
+  },
+  "disputeImage": {
+    "title": "Bản xem đã che dữ liệu",
+    "page": "Trang PDF hoặc ảnh (trang 1)",
+    "load": "Xem trang để chọn vùng",
+    "hide": "Đóng bản xem",
+    "ownerPage": "Trang của bạn và vùng sẽ được chia sẻ",
+    "bounds": {
+      "left": "Trái (%)",
+      "top": "Trên (%)",
+      "right": "Phải (%)",
+      "bottom": "Dưới (%)"
+    },
+    "confirm": "Tôi đã kiểm tra vùng sáng. Chỉ vùng này được chia sẻ cho staff xử lý tranh chấp.",
+    "publish": "Chia sẻ vùng đã chọn",
+    "published": "Đã chia sẻ bản xem.",
+    "error": "Không dựng được trang hoặc không chia sẻ được. Hỗ trợ PDF, PNG và JPEG tối đa 12 MiB.",
+    "staffOpen": "Xem phần đã được chia sẻ",
+    "unavailable": "Bản xem đã che dữ liệu hiện chưa có hoặc bạn đã mất quyền."
+  },
+  "disputeFiles": {
+    "unlock": "Mở tài liệu gốc của vụ",
+    "title": "File tranh chấp",
+    "claim": "Nhận xử lý tranh chấp",
+    "release": "Trả tranh chấp",
+    "loading": "Đang kiểm tra quyền mở file…",
+    "error": "Hiện chưa thực hiện được thao tác với file. Hãy làm mới và thử lại.",
+    "unassigned": "Nhận vụ để xem bằng chứng. Mở bản gốc cần được duyệt riêng.",
+    "reasonLabel": "Lý do mở bản gốc",
+    "source": "Tài liệu nguồn",
+    "attachment": "Tệp đính kèm",
+    "preview": "Tóm tắt bằng chứng đã che dữ liệu",
+    "page": "Trang {{value}}",
+    "noPreview": "Khách hàng chưa cung cấp bản tóm tắt đã che cho file này.",
+    "expires": "Quyền mở bản gốc hết hạn lúc {{value}}.",
+    "approve": "Duyệt trong 15 phút",
+    "request": "Xin mở bản gốc",
+    "download": "Tải bản gốc",
+    "revoke": "Hủy yêu cầu hoặc thu hồi",
+    "fileLabel": "File bằng chứng",
+    "kindLabel": "Nhóm bằng chứng",
+    "pageLabel": "Trang liên quan (không bắt buộc)",
+    "amountLabel": "Số tiền liên quan, đơn vị đồng (không bắt buộc)",
+    "save": "Chia sẻ tóm tắt",
+    "saved": "Đã lưu bản tóm tắt.",
+    "kinds": {
+      "PAYROLL": "Bảng lương",
+      "TAX": "Hồ sơ thuế",
+      "STATEMENT": "Sao kê",
+      "IDENTITY": "Giấy tờ tùy thân"
+    },
+    "reasons": {
+      "CHECK_ORIGINAL": "Đối chiếu tài liệu gốc",
+      "CHECK_SIGNATURE": "Đối chiếu chữ ký",
+      "CHECK_AMOUNT": "Đối chiếu số tiền"
+    }
+  },
+  "staffVerification": {
+    "title": "Xác minh quản trị",
+    "invitation": "Mã mời hoặc mã phục hồi",
+    "enroll": "Đăng ký passkey",
+    "verify": "Xác minh để vào khu quản trị",
+    "addDevice": "Thêm thiết bị dự phòng",
+    "recovery": "Phục hồi khi mất thiết bị",
+    "targetId": "Mã tài khoản cần phục hồi",
+    "requestId": "Mã yêu cầu phục hồi",
+    "openRecovery": "Tạo yêu cầu phục hồi",
+    "approveRecovery": "Duyệt phục hồi",
+    "recoveryCode": "Chuyển mã một lần qua kênh nội bộ đã xác minh:",
+    "done": "Đã hoàn thành.",
+    "error": "Không xác minh được. Kiểm tra thiết bị, mã và quyền rồi thử lại.",
+    "signInPrompt": "Dùng passkey để xác minh và vào khu vực staff?",
+    "actionPrompt": "Xác minh lại trước thao tác {{action}}?"
   },
   "disputes": {
     "closed": {
@@ -1892,6 +2004,20 @@
     "ui": {
       "otherAdmin": "Quản trị viên khác"
     }
+  },
+  "reviewPreview": {
+    "experience": "Kinh nghiệm khai báo",
+    "title": "Xem trước hồ sơ",
+    "help": "Bản xem trước chỉ hiển thị thông tin cần để quyết định nhận hồ sơ.",
+    "submittedAt": "Ngày nộp",
+    "service": "Dịch vụ",
+    "evidence": "Tóm tắt minh chứng",
+    "fileCount_one": "{{count}} minh chứng",
+    "fileCount_other": "{{count}} minh chứng",
+    "hasDescription": "Có mô tả",
+    "heldByOther": "Reviewer khác đang giữ hồ sơ.",
+    "filesLocked": "File gốc chỉ mở sau khi bạn nhận hồ sơ.",
+    "notAvailable": "Hồ sơ hiện không mở để nhận."
   },
   "claim": {
     "free": "Chưa ai nhận hồ sơ này",

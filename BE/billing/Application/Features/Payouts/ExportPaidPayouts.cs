@@ -10,7 +10,7 @@ namespace Caps.Billing.Application.Features.Payouts;
 public sealed record ExportPaidPayoutsQuery(DateTimeOffset From, DateTimeOffset To);
 
 /// <summary>A CSV file ready to download.</summary>
-public sealed record PayoutCsvFile(byte[] Content, string FileName);
+public sealed record PayoutCsvFile(byte[] Content, string FileName, int RecordCount);
 
 /// <summary>
 /// One row per paid payout with what a statement line shows (bank transaction id, amount, time) and who
@@ -72,7 +72,8 @@ public sealed class ExportPaidPayoutsHandler(IPayoutRepository payouts)
         );
         return new(
             [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(csv.ToString())],
-            name
+            name,
+            rows.Count
         );
     }
 
