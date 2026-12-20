@@ -59,10 +59,14 @@ public class ChatAiClient : IChatAiClient
                 HttpStatusCode.GatewayTimeout
             );
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException error)
         {
             _logger.LogError("Failed to connect to Python AI service.");
-            throw;
+            throw new HttpRequestException(
+                "AI service request failed.",
+                null,
+                error.StatusCode ?? HttpStatusCode.ServiceUnavailable
+            );
         }
 
         using var upstreamResponse = response;
@@ -118,10 +122,14 @@ public class ChatAiClient : IChatAiClient
                 HttpStatusCode.GatewayTimeout
             );
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException error)
         {
             _logger.LogError("Failed to connect to Python AI service for streaming.");
-            throw;
+            throw new HttpRequestException(
+                "AI service request failed.",
+                null,
+                error.StatusCode ?? HttpStatusCode.ServiceUnavailable
+            );
         }
 
         using (response)
@@ -358,7 +366,15 @@ public class ChatAiClient : IChatAiClient
                     : StatusCodes.Status503ServiceUnavailable;
             return new RagStreamEventDto(
                 "error",
-                ErrorMessage: SafeErrorMessage((System.Net.HttpStatusCode)status),
+                ErrorMessage: status switch
+                {
+                    StatusCodes.Status400BadRequest => "Invalid chat attachment.",
+                    StatusCodes.Status413PayloadTooLarge =>
+                        "Chat attachments exceed the size limit.",
+                    StatusCodes.Status422UnprocessableEntity =>
+                        "Chat attachment could not be read.",
+                    _ => "AI service request failed.",
+                },
                 ErrorStatus: status
             );
         }

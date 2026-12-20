@@ -18,6 +18,7 @@ from app.core.document_extractor import (
     resolve_tessdata as shared_resolve_tessdata,
     select_ocr_language as shared_select_ocr_language,
 )
+from app.core.isolated_document_extractor import extract_document_text
 from app.core.models import is_qwen3_model
 from app.modules.cv_screening.prompts import (
     SYSTEM_PROMPT,
