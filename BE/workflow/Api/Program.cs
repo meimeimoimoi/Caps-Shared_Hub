@@ -9,6 +9,7 @@ using Caps.Workflow.Infrastructure.Persistence;
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
 var postgres = config.GetRequiredConnectionString("Postgres");
+builder.ConfigureDevelopmentProtection();
 
 builder.Services.AddCommonApi(config, "workflow");
 builder.Services.AddWorkflowAiBilling(config);
@@ -22,6 +23,10 @@ builder.Services.AddWorkflowNotifications(config, builder.Environment);
 
 var app = builder.Build();
 app.MigrateInDevelopment<WorkflowDbContext>();
+if (await app.RunTaxProfileBackfillIfRequestedAsync())
+{
+    return;
+}
 app.UseCommonApi();
 app.MapHub<CaseChatHub>(WorkflowRealtimeSetup.CaseChatHubPath);
-app.Run();
+await app.RunAsync();

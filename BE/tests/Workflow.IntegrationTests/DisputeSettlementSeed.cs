@@ -1,11 +1,15 @@
 using System.Text.Json;
-using Amazon.Runtime;
-using Amazon.S3;
-using Amazon.S3.Model;
+using Caps.Common.Persistence;
 using Caps.Workflow.Domain.Review;
 using Caps.Workflow.Domain.Workspace;
 using Caps.Workflow.Infrastructure.Persistence;
+using Caps.Workflow.Infrastructure.Security;
+using Caps.Workflow.Infrastructure.Storage;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 internal static class DisputeSettlementSeed
@@ -25,21 +29,33 @@ internal static class DisputeSettlementSeed
             throw new InvalidOperationException("Use the isolated loopback FIX-04 fixture.");
         }
 
-        using var storage = new AmazonS3Client(
-            new BasicAWSCredentials(Setting("Storage__AccessKey"), Setting("Storage__SecretKey")),
-            new AmazonS3Config
-            {
-                ServiceURL = origin.AbsoluteUri,
-                ForcePathStyle = true,
-                AuthenticationRegion = "us-east-1",
-            }
+        var protection = new WorkflowContentProtection(
+            DataProtectionProvider.Create(
+                new DirectoryInfo(Setting("ContentProtection__KeyRingPath")),
+                builder => builder.SetApplicationName("caps-workflow-content")
+            )
         );
-        await storage.PutBucketAsync(new PutBucketRequest { BucketName = bucket });
+        using var scan = new ManagedFileScan(new ConfigurationBuilder().Build(), "workspace", "");
+        using var storage = new S3ObjectStorage(
+            Options.Create(
+                new StorageOptions
+                {
+                    ServiceUrl = origin.AbsoluteUri,
+                    AccessKey = Setting("Storage__AccessKey"),
+                    SecretKey = Setting("Storage__SecretKey"),
+                    Bucket = bucket,
+                    CreateBucket = true,
+                }
+            ),
+            NullLogger<S3ObjectStorage>.Instance,
+            scan,
+            protection
+        );
 
         var options = new DbContextOptionsBuilder<WorkflowDbContext>()
             .UseNpgsql(connection.ConnectionString)
             .Options;
-        await using var db = new WorkflowDbContext(options);
+        await using var db = new WorkflowDbContext(options, protection);
         var owner = Guid.Parse(Setting("FIX04_OWNER"));
         var admin = Guid.Parse(Setting("FIX04_ADMIN"));
         var result = new List<Seed>();
@@ -57,18 +73,11 @@ internal static class DisputeSettlementSeed
             );
             var source = document.Versions.Single();
             source.FileUrl = $"documents/{document.Id}/{source.Id}";
-            await using var content = new MemoryStream(
-                "%PDF-1.7\nSynthetic FIX-04 original"u8.ToArray()
-            );
-            await storage.PutObjectAsync(
-                new PutObjectRequest
-                {
-                    BucketName = bucket,
-                    Key = source.FileUrl,
-                    InputStream = content,
-                    ContentType = "application/pdf",
-                    UseChunkEncoding = false,
-                }
+            await storage.PutAsync(
+                source.FileUrl,
+                "%PDF-1.7\nSynthetic FIX-04 original"u8.ToArray(),
+                "application/pdf",
+                CancellationToken.None
             );
 
             var profile = Guid.NewGuid();

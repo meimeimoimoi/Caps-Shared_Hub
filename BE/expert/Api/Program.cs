@@ -4,14 +4,17 @@ using Caps.Expert.Api;
 using Caps.Expert.Api.Configuration;
 using Caps.Expert.Infrastructure;
 using Caps.Expert.Infrastructure.Persistence;
+using Caps.Expert.Infrastructure.Storage;
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
 var env = builder.Environment;
 var postgres = config.GetRequiredConnectionString("Postgres");
+builder.ConfigureDevelopmentEvidenceProtection();
 
 builder.Services.AddCommonApi(config, "expert");
 builder.Services.AddExpertStorage(config, env);
+builder.Services.AddSingleton(ExpertEvidenceProtection.FromConfiguration(config, env));
 builder.Services.AddExpertPolicy(config);
 builder.Services.AddExpertNotifications(config, env);
 builder.Services.AddExpertScreening(config);
