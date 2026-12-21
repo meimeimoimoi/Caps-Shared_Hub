@@ -71,6 +71,7 @@
 
   "draftDataAndSources": "Data & sources",
   "draftSourceCount": "{{count}} sources",
+  "viewTemplateGuidance": "View guidance",
   "viewDraftInput": "View input used",
   "draftInputHelp": "The confirmed input used to create this draft. Editing creates a new version without changing the saved input.",
 

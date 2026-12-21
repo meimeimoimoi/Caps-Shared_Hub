@@ -12,6 +12,7 @@ export interface SchemaField {
   semanticRole?: string
   /** For computed fields: field ids, numbers, + - * / and brackets, worked out by workflow */
   formula?: string
+  sourceFields?: string[]
   /** The choices of a select field */
   options?: string[]
   min?: number
@@ -37,6 +38,8 @@ export interface TemplateVersion {
   changelog?: string[]
   /** The version has a sample .docx to show the values in its own layout */
   hasFile?: boolean
+  guidanceUrl?: string
+  draftFields?: SchemaField[]
 }
 export interface Snapshot {
   id: string
