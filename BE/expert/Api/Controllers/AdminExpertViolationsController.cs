@@ -17,7 +17,8 @@ public sealed class AdminExpertViolationsController(ICurrentUser currentUser) : 
 
     /// <summary>Lists the expert's violations, newest first, with the points that count now.</summary>
     /// <remarks>
-    /// Unanswered request +1, late +1, withdrew +2, never delivered +3. Points count for 90 days; 6 hide the expert from the
+    /// Unanswered request or fix +1, late +1, withdrew +2, complaint upheld +2, never delivered +3. One case
+    /// adds its delivery fault and its complaint fault, the gravest of each. Points count for 90 days; 6 hide the expert from the
     /// Marketplace, 9 suspend every approved service. ExcusesLeft: excuses still allowed in the window.
     /// </remarks>
     /// <response code="200">The points and the violations (may be empty).</response>
@@ -36,26 +37,27 @@ public sealed class AdminExpertViolationsController(ICurrentUser currentUser) : 
 
     /// <summary>Excuses one violation for force majeure; it stops counting.</summary>
     /// <remarks>
-    /// Reason required. At most 2 excuses per expert in 90 days. The money split of the case does not change,
+    /// Kind: which violation of the case. Reason required. An upheld complaint cannot be excused. At most 2 excuses per expert in 90 days. The money split of the case does not change,
     /// and a service already suspended stays suspended until an admin reinstates it.
     /// </remarks>
     /// <response code="200">The expert's violations after the change.</response>
     /// <response code="400">VIOLATION_EXCUSE_REASON_REQUIRED.</response>
     /// <response code="403">Missing the ExpertApprove permission.</response>
     /// <response code="404">VIOLATION_NOT_FOUND.</response>
-    /// <response code="409">VIOLATION_ALREADY_EXCUSED or VIOLATION_EXCUSE_LIMIT.</response>
+    /// <response code="409">VIOLATION_ALREADY_EXCUSED, VIOLATION_NOT_EXCUSABLE or VIOLATION_EXCUSE_LIMIT.</response>
     /// <response code="503">SESSION_CHECK_UNAVAILABLE: the session could not be checked.</response>
     [HttpPost("{reviewCaseId:guid}/excuse"), RequireSessionCheck]
     public async Task<IActionResult> Excuse(
         Guid profileId,
         Guid reviewCaseId,
+        [FromQuery] string kind,
         ExcuseViolationRequest r,
         [FromServices] ICommandHandler<ExcuseViolationCommand> excuse,
         [FromServices] IQueryHandler<ListViolationsQuery, ExpertViolationsResponse> list,
         CancellationToken ct
     )
     {
-        await excuse.HandleAsync(r.ToCommand(UserId, profileId, reviewCaseId), ct);
+        await excuse.HandleAsync(r.ToCommand(UserId, profileId, reviewCaseId, kind), ct);
         var violations = await list.HandleAsync(new(profileId), ct);
         return Ok(ApiResponse<ExpertViolationsResponse>.Ok(violations));
     }
@@ -69,12 +71,13 @@ public sealed class AdminExpertViolationsController(ICurrentUser currentUser) : 
     public async Task<IActionResult> DeclineExcuse(
         Guid profileId,
         Guid reviewCaseId,
+        [FromQuery] string kind,
         [FromServices] ICommandHandler<DeclineExcuseCommand> decline,
         [FromServices] IQueryHandler<ListViolationsQuery, ExpertViolationsResponse> list,
         CancellationToken ct
     )
     {
-        await decline.HandleAsync(new(UserId, profileId, reviewCaseId), ct);
+        await decline.HandleAsync(new(UserId, profileId, reviewCaseId, kind), ct);
         var violations = await list.HandleAsync(new(profileId), ct);
         return Ok(ApiResponse<ExpertViolationsResponse>.Ok(violations));
     }
@@ -82,7 +85,7 @@ public sealed class AdminExpertViolationsController(ICurrentUser currentUser) : 
     /// <summary>Downloads one evidence file of the expert's excuse request.</summary>
     /// <response code="200">The file.</response>
     /// <response code="403">Missing the ExpertApprove permission.</response>
-    /// <response code="404">VIOLATION_NOT_FOUND or VIOLATION_FILE_NOT_FOUND.</response>
+    /// <response code="404">VIOLATION_FILE_NOT_FOUND.</response>
     [HttpGet("{reviewCaseId:guid}/files/{fileId:guid}")]
     public async Task<IActionResult> OpenFile(
         Guid profileId,

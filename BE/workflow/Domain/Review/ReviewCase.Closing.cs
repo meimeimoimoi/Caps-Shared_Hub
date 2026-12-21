@@ -7,6 +7,7 @@ public sealed partial class ReviewCase
 {
     public const string NoResponseViolation = "NO_RESPONSE";
     public const string LateViolation = "LATE";
+    public const string FixIgnoredViolation = "FIX_IGNORED";
     public const string WithdrewViolation = "WITHDREW";
     public const string NoDeliveryViolation = "NO_DELIVERY";
     public const string DisputeUpheldViolation = "DISPUTE_UPHELD";
@@ -21,11 +22,16 @@ public sealed partial class ReviewCase
             // Let a paid request expire unanswered; declining it is free (2026-12-19)
             ReviewCaseStatus.ExpertTimeout => NoResponseViolation,
             ReviewCaseStatus.DeliveryOverdue => NoDeliveryViolation,
-            ReviewCaseStatus.ExpertDeclined when change.Note == ExpertWithdrew => WithdrewViolation,
+            ReviewCaseStatus.ExpertDeclined when change.Note == ExpertWithdrew => noticeTooLate
+                ? NoDeliveryViolation
+                : WithdrewViolation,
             // The fixed delivery is not a second late delivery
             ReviewCaseStatus.AwaitingAcceptance
                 when change.FromStatus == ReviewCaseStatus.InReview
                     && DeliveredAt > DeliveryDeadline => LateViolation,
+            // The fix round is part of the signed contract; the client withdrawing later does not undo it (2026-12-20)
+            ReviewCaseStatus.Disputed when change.Note == ReviewDispute.FixNotDelivered =>
+                FixIgnoredViolation,
             // An upheld dispute counts like Amazon's lost A-to-z claims; a rejected or withdrawn one does not
             ReviewCaseStatus.Resolved when DisputeRefundPct > 0 => DisputeUpheldViolation,
             _ => null,
@@ -39,6 +45,11 @@ public sealed partial class ReviewCase
     /// </summary>
     public ReviewSettlement Settle()
     {
+        // An admin's decision replaces whatever the clock decided
+        if (ReviewedSplit is { } row)
+        {
+            return SplitOf(row);
+        }
         if (TerminationReason == UserNonResponse)
         {
             var back = Fee * NoResponseRefundPct / 100;
@@ -91,11 +102,13 @@ public sealed partial class ReviewCase
     public string? RefundReason() =>
         Status switch
         {
+            _ when ReviewedSplit is not null => "OUTCOME_REVIEWED",
             ReviewCaseStatus.Withdrawn => "CLIENT_WITHDREW",
+            ReviewCaseStatus.ExpertDeclined when DeclineReason == ExpertLocked => ExpertLocked,
             ReviewCaseStatus.ExpertTimeout => "EXPERT_TIMEOUT",
             // Handed back within the return window: no violation
             ReviewCaseStatus.ExpertDeclined when WasReturned => ExpertReturned,
-            // Accepted first, then given up: the expert withdrew (2 violation points)
+            // Accepted first, then reported as impossible to complete
             ReviewCaseStatus.ExpertDeclined when AcceptedAt is not null => "EXPERT_WITHDREW",
             // Closed by the system before an answer: the expert filled up or the service was suspended
             ReviewCaseStatus.ExpertDeclined when DeclineReason == ExpertFull => "EXPERT_FULL",

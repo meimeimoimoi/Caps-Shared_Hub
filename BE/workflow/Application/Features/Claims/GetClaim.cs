@@ -28,6 +28,19 @@ public sealed class GetClaimHandler(
         var hidden =
             query.UserId == reviewCase.ExpertUserId
             && claim?.Status is CompensationClaim.Submitted or CompensationClaim.Rejected;
-        return claim is null || hidden ? null : ListClaimsHandler.ToResponse(claim, reviewCase);
+        if (claim is null || hidden)
+        {
+            return null;
+        }
+        var response = ListClaimsHandler.ToResponse(claim, reviewCase);
+        if (query.UserId is not null)
+        {
+            return response;
+        }
+        var others = await claims.ListOthersAsync(reviewCase, ct);
+        return response with
+        {
+            Others = [.. others.Select(x => ListClaimsHandler.ToResponse(x.Claim, x.Case))],
+        };
     }
 }

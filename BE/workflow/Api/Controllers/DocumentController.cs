@@ -337,7 +337,7 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
     /// <response code="400">
     /// ATTACHMENT_REQUIRED (no file or empty file), ATTACHMENT_TOO_LARGE (over 50 MB), ATTACHMENT_TYPE_INVALID
     /// (not PDF, JPEG, PNG, WebP or .docx), TEXT_REQUIRED (missing title or file name),
-    /// WORKFLOW_DOCUMENT_INVALID_PERIOD (periodEnd before periodStart) or a missing/too-long field.
+    /// WORKFLOW_DOCUMENT_INVALID_PERIOD (periodEnd before periodStart, or a period over 15 months) or a missing/too-long field.
     /// </response>
     /// <response code="401">Missing or invalid access token.</response>
     /// <response code="403">The account lacks the permission to create documents.</response>

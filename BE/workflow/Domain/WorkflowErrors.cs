@@ -101,6 +101,13 @@ public static class WorkflowErrors
             "This document type is not open for review yet."
         );
 
+    public static AppException TaxYearNotOpen(IEnumerable<int> open) =>
+        new(
+            ErrorType.Conflict,
+            "TAX_YEAR_NOT_OPEN",
+            $"This document type only takes tax years {string.Join(", ", open)}."
+        );
+
     public static AppException AttestationRequired() =>
         new(
             ErrorType.Validation,
@@ -172,6 +179,13 @@ public static class WorkflowErrors
             ErrorType.Validation,
             "FIX_REPLIES_INVALID",
             "Answer every error the client listed: fixed, or kept with the reason."
+        );
+
+    public static AppException FixUnchanged() =>
+        new(
+            ErrorType.Validation,
+            "FIX_UNCHANGED",
+            "Nothing changed since the first delivery. Correct the result, or keep it and say why."
         );
 
     public static AppException DisputeStatementExists() =>
@@ -461,11 +475,28 @@ public static class WorkflowErrors
             $"This action is not allowed while the claim is {status}."
         );
 
-    public static AppException ClaimAwaitingReply(DateTimeOffset until) =>
+    public static AppException OutcomeReviewNotFound() =>
+        new(
+            ErrorType.NotFound,
+            "OUTCOME_REVIEW_NOT_FOUND",
+            "Nobody asked for a review of this case's outcome."
+        );
+
+    public static AppException OutcomeReviewExists() =>
         new(
             ErrorType.Conflict,
-            "CLAIM_AWAITING_REPLY",
-            $"The expert may still answer until {until:O}."
+            "OUTCOME_REVIEW_EXISTS",
+            "A review of this case's outcome was already requested."
+        );
+
+    public static AppException OutcomeReviewClosed() =>
+        new(ErrorType.Conflict, "OUTCOME_REVIEW_CLOSED", "This review was already decided.");
+
+    public static AppException OutcomeSplitInvalid() =>
+        new(
+            ErrorType.Validation,
+            "OUTCOME_SPLIT_INVALID",
+            "Choose another row of the split table, or keep the outcome."
         );
 
     public static AppException ExpertReportClosed() =>

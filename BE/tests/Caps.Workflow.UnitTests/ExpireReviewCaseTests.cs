@@ -103,7 +103,11 @@ public sealed class ExpireReviewCaseTests
 
         Assert.Equal(ReviewCaseStatus.DeliveryOverdue, reviewCase.Status);
         Assert.Equal(["settle"], run.Escrows.Calls);
-        Assert.Equal(new ReviewSettlement(500_000, 500_000, 0), run.Escrows.Settlement);
+        // The refund waits the working day the expert has to contest it
+        Assert.Equal(
+            new ReviewSettlement(500_000, 500_000, 0) { RefundFrom = reviewCase.RefundFrom() },
+            run.Escrows.Settlement
+        );
         Assert.Equal([(ExpertProfile, reviewCase.Id)], run.Slots.Released);
         Assert.True(run.UnitOfWork.Committed);
     }

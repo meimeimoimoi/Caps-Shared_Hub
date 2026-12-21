@@ -83,4 +83,37 @@ public sealed class InternalEscrowsController : ControllerBase
         await handler.HandleAsync(r.ToCommand(reviewCaseId), ct);
         return NoContent();
     }
+
+    /// <summary>A party asked for a review of the case's outcome: its unsent money waits; repeating succeeds.</summary>
+    /// <response code="204">Nothing of the case is sent until the review ends.</response>
+    /// <response code="401">INTERNAL_KEY_INVALID.</response>
+    /// <response code="404">ESCROW_NOT_FOUND: the case is not settled.</response>
+    [HttpPut("review")]
+    public async Task<IActionResult> StartReview(
+        Guid reviewCaseId,
+        [FromServices] ICommandHandler<StartCaseReviewCommand> handler,
+        CancellationToken ct
+    )
+    {
+        await handler.HandleAsync(new(reviewCaseId), ct);
+        return NoContent();
+    }
+
+    /// <summary>Ends the review with the admin's split, the same or another; repeating succeeds.</summary>
+    /// <response code="204">The payouts carry the final amounts and may be sent.</response>
+    /// <response code="400">SETTLEMENT_MISMATCH: the parts do not add up to the fee.</response>
+    /// <response code="401">INTERNAL_KEY_INVALID.</response>
+    /// <response code="404">ESCROW_NOT_FOUND: the case is not settled.</response>
+    /// <response code="409">PAYOUT_NOT_TRANSFERABLE: a party was already sent more than the new share.</response>
+    [HttpPost("review/decision")]
+    public async Task<IActionResult> EndReview(
+        Guid reviewCaseId,
+        SettleCaseEscrowRequest r,
+        [FromServices] ICommandHandler<EndCaseReviewCommand> handler,
+        CancellationToken ct
+    )
+    {
+        await handler.HandleAsync(r.ToReviewDecision(reviewCaseId), ct);
+        return NoContent();
+    }
 }

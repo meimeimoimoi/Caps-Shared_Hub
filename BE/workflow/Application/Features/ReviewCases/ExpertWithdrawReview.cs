@@ -1,11 +1,13 @@
 using Caps.Common.Application;
+using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Domain;
+using Caps.Workflow.Domain.Review;
 
 namespace Caps.Workflow.Application.Features.ReviewCases;
 
-/// <summary>The expert gives up a case they accepted but cannot deliver, with a reason.</summary>
+/// <summary>The expert reports that they cannot complete a case they accepted, with a reason.</summary>
 public sealed record ExpertWithdrawReviewCommand(Guid UserId, Guid ReviewCaseId, string? Reason);
 
 /// <summary>Closes the case, refunds the client in full and frees the expert's slot.</summary>
@@ -15,7 +17,8 @@ public sealed class ExpertWithdrawReviewHandler(
     IExpertSlots slots,
     IReviewCaseEvents events,
     IUnitOfWork unitOfWork,
-    TimeProvider clock
+    TimeProvider clock,
+    WorkCalendar? calendar = null
 ) : ICommandHandler<ExpertWithdrawReviewCommand, ReviewCaseResponse>
 {
     public async Task<ReviewCaseResponse> HandleAsync(
@@ -33,11 +36,18 @@ public sealed class ExpertWithdrawReviewHandler(
             throw WorkflowErrors.ReviewCaseNotFound();
         }
 
+        // Waiting for the client stops the clock: what counts is when the question was asked
+        var pausedAt =
+            reviewCase.Status == ReviewCaseStatus.AwaitingUserInformation
+                ? await cases.FindLastStatusAtAsync(reviewCase.Id, ct)
+                : null;
         var withdrawn = reviewCase.WithdrawAccepted(
             reviewCase.ExpertProfileId,
             command.UserId,
             command.Reason,
-            clock.GetUtcNow()
+            clock.GetUtcNow(),
+            calendar,
+            pausedAt
         );
         // Slot, then money, then save: if a call fails the case keeps running with its fee still held
         await slots.ReleaseAsync(reviewCase.ExpertProfileId, reviewCase.Id, ct);

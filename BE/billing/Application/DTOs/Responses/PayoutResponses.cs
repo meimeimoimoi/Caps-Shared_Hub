@@ -28,7 +28,9 @@ public sealed record PayoutResponse(
     DateTimeOffset? HoldReviewBy,
     long? TransferFee,
     PayoutHistoryResponse[] History,
-    bool IsExtra
+    bool IsExtra,
+    bool UnderReview = false,
+    int HoldDaysLeft = PayoutTransaction.MaxHoldReviewDays
 )
 {
     public static PayoutResponse From(PayoutTransaction x, WorkCalendar calendar) =>
@@ -68,7 +70,9 @@ public sealed record PayoutResponse(
                         h.At
                     )),
             ],
-            x.IsExtra
+            x.IsExtra,
+            x.UnderReview,
+            x.HoldDaysLeft
         );
 }
 

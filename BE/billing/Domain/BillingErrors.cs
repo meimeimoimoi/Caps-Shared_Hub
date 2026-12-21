@@ -178,6 +178,13 @@ public static class BillingErrors
             $"The payout is on hold for review until {reviewBy:O}."
         );
 
+    public static AppException PayoutUnderReview() =>
+        new(
+            ErrorType.Conflict,
+            "PAYOUT_UNDER_REVIEW",
+            "An admin is reviewing how the case ended; nothing is sent until the decision."
+        );
+
     public static AppException PayoutAmountMismatch(long expected) =>
         new(
             ErrorType.Validation,
@@ -220,7 +227,7 @@ public static class BillingErrors
         new(
             ErrorType.Validation,
             "PAYOUT_HOLD_INVALID",
-            $"A hold needs a reason of at least 10 characters and a review within 1 to {maxDays} days."
+            $"A hold needs a reason of at least 10 characters and a review within 1 to {maxDays} days; past 30 days in all it also needs a request from an authority or both parties' agreement."
         );
 
     public static AppException AiCreditHoldNotFound() =>

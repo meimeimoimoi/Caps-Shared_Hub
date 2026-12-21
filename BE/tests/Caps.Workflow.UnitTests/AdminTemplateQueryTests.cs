@@ -45,11 +45,15 @@ public sealed class AdminTemplateQueryTests
         unpublished.Versions.Add(
             TemplateVersion.SaveDraft(unpublished, null, Fields, Admin, Now, 2026)
         );
-        var handler = new ListTemplatesHandler(new FakeTemplates(suspended, unpublished));
+        var handler = new ListTemplatesHandler(
+            new FakeTemplates(suspended, unpublished),
+            new RequestReviewTests.FakeChecklists(null)
+        );
 
         var item = Assert.Single(await handler.HandleAsync(new(IncludeSuspended: true), default));
 
         Assert.Equal(("03/TNDN", 1), (item.Code, item.VersionNo));
+        Assert.Equal([2026], item.OpenTaxYears!);
     }
 
     [Fact]

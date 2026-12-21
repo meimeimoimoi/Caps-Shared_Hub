@@ -22,7 +22,7 @@ public sealed partial class ReviewCase
     /// Service contract a client agrees to when booking (FE page /contract). Bump it together with the FE's
     /// SERVICE_CONTRACT_VERSION whenever the contract text changes, so a client on an old page reloads first.
     /// </summary>
-    public const string ContractVersion = "1.2";
+    public const string ContractVersion = "1.3";
 
     public const int MaxTurnaroundHours = 720;
     public const int MaxNoResponseDays = 30;
@@ -35,10 +35,19 @@ public sealed partial class ReviewCase
     public const int ReminderHours = 3;
 
     /// <summary>
-    /// How long before the deadline to answer a question, deliver or fix its owner is reminded: longer, as each is
-    /// real work and missing it costs money.
+    /// How long before the deadline to answer a question or fix its owner is reminded: longer, as each is real work
+    /// and missing it costs money.
     /// </summary>
     public const int WorkReminderHours = 12;
+
+    /// <summary>
+    /// An expert who cannot deliver must say so at least this many working hours before the deadline, so the client
+    /// still has time to find someone else; later counts as not delivering (2026-12-20).
+    /// </summary>
+    public const int NoticeHours = 12;
+
+    /// <summary>The delivery reminder, in working hours before the deadline: 2 hours before the notice ends.</summary>
+    public const int DeliveryReminderHours = NoticeHours + 2;
     public const string Verified = "VERIFIED";
     public const string CannotVerify = "CANNOT_VERIFY";
     public const string AttestationNote =
@@ -59,13 +68,16 @@ public sealed partial class ReviewCase
     /// <summary>How long after accepting the expert may hand a case back without a violation.</summary>
     public static readonly TimeSpan ReturnWindow = TimeSpan.FromHours(2);
 
-    /// <summary>Why an expert may hand a case back: the files differ from the booking (a pricier document type), cannot be read, or reveal a conflict of interest.</summary>
-    public static readonly string[] ReturnReasons =
-    [
-        "WRONG_DOCUMENT_TYPE",
-        "FILES_UNREADABLE",
-        "CONFLICT_OF_INTEREST",
-    ];
+    /// <summary>Why an expert may hand a case back: the files differ from the booking (a pricier document type), cannot be read, or reveal a conflict of interest. Each code has the words staff read in a system report.</summary>
+    public static readonly IReadOnlyDictionary<string, string> ReturnReasons = new Dictionary<
+        string,
+        string
+    >
+    {
+        ["WRONG_DOCUMENT_TYPE"] = "tài liệu khác loại hoặc khác kỳ tính thuế khách đã đặt",
+        ["FILES_UNREADABLE"] = "không đọc được tệp của khách",
+        ["CONFLICT_OF_INTEREST"] = "có xung đột lợi ích",
+    };
 
     /// <summary>From this many returns within ReturnAbuseDays, each one files a system report for staff.</summary>
     public const int ReturnAbuseCount = 4;

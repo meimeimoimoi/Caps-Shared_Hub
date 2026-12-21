@@ -41,6 +41,7 @@ public sealed record ReviewCaseInfoRequestedEvent(
 /// </summary>
 /// <param name="Note">The step's note when it has one: decline reason, dispute reason or the admin's decision.</param>
 /// <param name="RequesterEmail">Only to email the client themselves; null for older cases.</param>
+/// <param name="ExpertEmail">Only to email the expert themselves; null for older cases.</param>
 public sealed record ReviewCaseStatusChangedEvent(
     Guid Id,
     Guid ReviewCaseId,
@@ -50,7 +51,8 @@ public sealed record ReviewCaseStatusChangedEvent(
     Guid RequesterUserId,
     string? RequesterEmail,
     Guid ExpertUserId,
-    DateTimeOffset OccurredAt
+    DateTimeOffset OccurredAt,
+    string? ExpertEmail = null
 );
 
 /// <summary>

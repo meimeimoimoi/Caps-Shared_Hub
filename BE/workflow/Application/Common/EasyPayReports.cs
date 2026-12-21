@@ -28,11 +28,7 @@ public sealed class EasyPayReports(
             now.AddDays(-ReviewCase.EasyPayDays),
             ct
         );
-        // A case holds one report (unique index): when the client already filed one, staff look at this case anyway
-        if (
-            earlier.Count + 1 < ReviewCase.EasyPayCount
-            || await reports.FindByCaseAsync(reviewCase.Id, ct) is not null
-        )
+        if (earlier.Count + 1 < ReviewCase.EasyPayCount)
         {
             return;
         }

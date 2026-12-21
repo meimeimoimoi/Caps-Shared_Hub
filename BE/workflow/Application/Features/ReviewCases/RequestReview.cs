@@ -92,13 +92,13 @@ public sealed class RequestReviewHandler(
             ?? throw WorkflowErrors.ExpertServiceUnavailable();
 
         // The template names the fields its reviewer needs and the expert's price for it
-        var template =
-            !string.IsNullOrWhiteSpace(command.DocumentType)
-                ? await templates.FindByCodeAsync(command.DocumentType, ct)
-                    ?? throw WorkflowErrors.DossierInvalid("unknown document type")
-            : document.TemplateId is { } templateId
-                ? await templates.FindWithVersionsAsync(templateId, ct)
-            : null;
+        var bookedId = string.IsNullOrWhiteSpace(command.DocumentType)
+            ? document.TemplateId
+            : (
+                await templates.FindByCodeAsync(command.DocumentType, ct)
+                ?? throw WorkflowErrors.DossierInvalid("unknown document type")
+            ).Id;
+        var template = bookedId is { } id ? await templates.FindWithVersionsAsync(id, ct) : null;
         // Prices are per document type, so a booking without one has no price
         if (template is null)
         {
@@ -110,23 +110,37 @@ public sealed class RequestReviewHandler(
         {
             throw WorkflowErrors.DossierInvalid("the document was made from another template");
         }
-        if (template is { IsOpenForReview: false })
+        var published = await checklists.ListAsync(publishedOnly: true, ct);
+        var openYears = template.OpenTaxYears(published);
+        if (!template.IsOpenForReview || openYears.Length == 0)
         {
             throw WorkflowErrors.DocumentTypeNotOpen();
         }
-        if (template?.CanBeReviewedBy(offer.ExpertFields ?? []) == false)
+        // Again here: older uploads and documents created without a template were never checked
+        Document.EnsurePeriod(document.PeriodStart, document.PeriodEnd);
+        if (!openYears.Contains(document.TaxYear))
+        {
+            throw WorkflowErrors.TaxYearNotOpen(openYears);
+        }
+        if (!template.CanBeReviewedBy(offer.ExpertFields ?? []))
         {
             throw WorkflowErrors.ExpertFieldMissing();
         }
         // The expert may not take this type, or price it on its own; the client must have seen that price
-        offer = offer.ForDocumentType(template?.Code);
+        offer = offer.ForDocumentType(template.Code);
         // BR-M35: book the price the client saw; one changed meanwhile is never booked silently
         if (command.ExpectedFee is { } seen && seen != offer.Fee)
         {
             throw WorkflowErrors.PriceChanged(seen, offer.Fee);
         }
         var now = clock.GetUtcNow();
-        var dossier = await BuildDossierAsync(command, document, now, ct);
+        // Looked up by the resolved template, so a draft sent without its type still owes its papers
+        var checklist = published.FirstOrDefault(x =>
+            x.DocumentType == template.Code && x.TaxYear == document.TaxYear
+        );
+        var dossier = checklist is null
+            ? null
+            : await BuildDossierAsync(command, checklist, now, ct);
         var (reviewCase, opened) = ReviewCase.Request(
             command.UserId,
             command.UserEmail,
@@ -154,26 +168,13 @@ public sealed class RequestReviewHandler(
         return ReviewCaseResponse.From(reviewCase, command.UserId);
     }
 
-    /// <summary>Null when the chosen document type has no published checklist for the tax year: nothing more is asked.</summary>
-    private async Task<ReviewDossier?> BuildDossierAsync(
+    private async Task<ReviewDossier> BuildDossierAsync(
         RequestReviewCommand command,
-        Document document,
+        ReviewChecklist checklist,
         DateTimeOffset now,
         CancellationToken ct
     )
     {
-        var published = (await checklists.ListAsync(publishedOnly: true, ct))
-            .Where(x => x.TaxYear == document.PeriodEnd.Year)
-            .ToArray();
-        if (published.Length == 0)
-        {
-            return null;
-        }
-        var checklist = published.FirstOrDefault(x => x.DocumentType == command.DocumentType);
-        if (checklist is null)
-        {
-            return null;
-        }
         if (command.ChecklistId != checklist.Id)
         {
             throw WorkflowErrors.ChecklistChanged();

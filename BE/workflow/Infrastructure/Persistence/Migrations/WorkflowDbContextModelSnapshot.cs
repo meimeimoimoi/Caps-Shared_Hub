@@ -280,9 +280,9 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ReviewCaseId")
+                    b.HasIndex("ReviewCaseId", "ReporterUserId")
                         .IsUnique()
-                        .HasDatabaseName("ux_expert_report_case");
+                        .HasDatabaseName("ux_expert_report_case_reporter");
 
                     b.ToTable("expert_report", "review");
                 });
@@ -338,6 +338,61 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_info_request_2");
 
                     b.ToTable("info_request", "review");
+                });
+
+            modelBuilder.Entity("Caps.Workflow.Domain.Review.OutcomeReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("DecideBy")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decide_by");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("DecisionNote")
+                        .HasColumnType("text")
+                        .HasColumnName("decision_note");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<Guid>("ReviewCaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("review_case_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReviewCaseId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_outcome_review_case");
+
+                    b.ToTable("outcome_review", "review");
                 });
 
             modelBuilder.Entity("Caps.Workflow.Domain.Review.ReviewAttachment", b =>
@@ -628,6 +683,11 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                     b.Property<string>("ReviewSummary")
                         .HasColumnType("text")
                         .HasColumnName("review_summary");
+
+                    b.Property<string>("ReviewedSplit")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("reviewed_split");
 
                     b.Property<string>("RevisedContent")
                         .HasColumnType("jsonb")
@@ -1741,6 +1801,16 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_info_request_49");
 
                     b.Navigation("ReviewCase");
+                });
+
+            modelBuilder.Entity("Caps.Workflow.Domain.Review.OutcomeReview", b =>
+                {
+                    b.HasOne("Caps.Workflow.Domain.Review.ReviewCase", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewCaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_outcome_review_case");
                 });
 
             modelBuilder.Entity("Caps.Workflow.Domain.Review.ReviewAttachment", b =>

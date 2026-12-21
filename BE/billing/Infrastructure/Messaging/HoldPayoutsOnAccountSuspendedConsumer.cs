@@ -5,8 +5,11 @@ using MassTransit;
 
 namespace Caps.Billing.Infrastructure.Messaging;
 
-/// <summary>Holds the payouts of an account a System Admin suspended in auth, until it is active again.</summary>
-public sealed class AccountStatusChangedConsumer(
+/// <summary>
+/// Holds the payouts of an account a System Admin suspended in auth. Named apart from the expert service's consumer
+/// of the same event: queues are named after the class, and a shared queue gives each event to only one of them.
+/// </summary>
+public sealed class HoldPayoutsOnAccountSuspendedConsumer(
     ICommandHandler<HoldPayoutsOfSuspendedAccountCommand, int> handler
 ) : IConsumer<AccountStatusChangedEvent>
 {

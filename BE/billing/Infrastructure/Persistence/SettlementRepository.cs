@@ -11,4 +11,22 @@ public sealed class SettlementRepository(BillingDbContext db) : ISettlementRepos
 
     public Task<Settlement?> FindByReviewCaseAsync(Guid reviewCaseId, CancellationToken ct) =>
         db.Settlements.AsNoTracking().SingleOrDefaultAsync(x => x.ReviewCaseId == reviewCaseId, ct);
+
+    public async Task<Settlement?> LockWithPayoutsAsync(Guid reviewCaseId, CancellationToken ct)
+    {
+        var settlement = await db.Settlements.SingleOrDefaultAsync(
+            x => x.ReviewCaseId == reviewCaseId,
+            ct
+        );
+        if (settlement is not null)
+        {
+            // Tracking fills settlement.PayoutTransactions
+            await db
+                .PayoutTransactions.FromSqlInterpolated(
+                    $"SELECT * FROM billing.payout_transaction WHERE settlement_id = {settlement.Id} FOR UPDATE"
+                )
+                .LoadAsync(ct);
+        }
+        return settlement;
+    }
 }

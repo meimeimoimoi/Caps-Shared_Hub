@@ -93,6 +93,24 @@ public sealed class ExpertWithdrawReviewTests
         Assert.True(run.UnitOfWork.Committed);
     }
 
+    [Theory]
+    [InlineData(1, ReviewCase.WithdrewViolation)]
+    [InlineData(20, ReviewCase.NoDeliveryViolation)]
+    public async Task A_waiting_case_is_judged_by_when_the_question_was_asked(
+        int askedAfterHours,
+        string kind
+    )
+    {
+        var asked = Now.AddHours(askedAfterHours);
+        var reviewCase = Accepted();
+        reviewCase.RequestInformation(ExpertProfile, Expert, "Send the ledger", asked);
+        var run = new Run(reviewCase, lastStatusAt: asked);
+
+        await run.Withdraw(Expert);
+
+        Assert.Equal([kind], run.Events.Violations);
+    }
+
     [Fact]
     public async Task Another_user_gets_not_found()
     {
@@ -117,13 +135,11 @@ public sealed class ExpertWithdrawReviewTests
     }
 
     [Theory]
-    [InlineData(2, false, 0)]
-    [InlineData(3, false, 1)]
-    [InlineData(6, false, 1)]
-    [InlineData(3, true, 0)]
-    public async Task Every_return_from_the_fourth_in_90_days_is_reported_once(
+    [InlineData(2, 0)]
+    [InlineData(3, 1)]
+    [InlineData(6, 1)]
+    public async Task Every_return_from_the_fourth_in_90_days_is_reported_and_the_client_still_can(
         int earlier,
-        bool clientReported,
         int expected
     )
     {
@@ -131,12 +147,7 @@ public sealed class ExpertWithdrawReviewTests
         var reviewCase = Paid(now);
         reviewCase.Accept(ExpertProfile, Expert, now);
         var unitOfWork = new FakeUnitOfWork();
-        var reports = new FakeReports(
-            earlier,
-            clientReported
-                ? reviewCase.ReportExpert(Client, "The expert was rude to me in the chat", now)
-                : null
-        );
+        var reports = new FakeReports(earlier);
 
         await new ReturnReviewHandler(
             new FakeCases(reviewCase),
@@ -154,6 +165,24 @@ public sealed class ExpertWithdrawReviewTests
 
         Assert.Equal(expected, reports.Added.Count);
         Assert.True(unitOfWork.Committed);
+
+        // The system's report never takes the client's place; the client still reports only once
+        Task ClientReports() =>
+            new ReportExpertHandler(
+                new FakeCases(reviewCase),
+                reports,
+                new RecordedEvents(),
+                unitOfWork,
+                TimeProvider.System,
+                new NoContacts()
+            ).HandleAsync(
+                new(Client, reviewCase.Id, "The expert was rude to me in the chat"),
+                default
+            );
+        await ClientReports();
+        Assert.Equal(expected + 1, reports.Added.Count);
+        var e = await Assert.ThrowsAsync<AppException>(ClientReports);
+        Assert.Equal("EXPERT_ALREADY_REPORTED", e.Code);
     }
 
     private static ReviewCase Paid(DateTimeOffset? at = null)
@@ -182,7 +211,11 @@ public sealed class ExpertWithdrawReviewTests
         return reviewCase;
     }
 
-    private sealed class Run(ReviewCase reviewCase, bool billingDown = false)
+    private sealed class Run(
+        ReviewCase reviewCase,
+        bool billingDown = false,
+        DateTimeOffset? lastStatusAt = null
+    )
     {
         public ReviewCase Case { get; } = reviewCase;
         public FakeUnitOfWork UnitOfWork { get; } = new();
@@ -196,7 +229,7 @@ public sealed class ExpertWithdrawReviewTests
         {
             Escrows = new FakeEscrows(UnitOfWork, billingDown);
             return new ExpertWithdrawReviewHandler(
-                new FakeCases(Case),
+                new FakeCases(Case, lastStatusAt),
                 Escrows,
                 Slots,
                 Events,
@@ -206,15 +239,34 @@ public sealed class ExpertWithdrawReviewTests
         }
     }
 
-    private sealed class FakeReports(int returns, ExpertReport? existing) : IExpertReportRepository
+    private sealed class FakeReports(int returns) : IExpertReportRepository
     {
         public List<ExpertReport> Added { get; } = [];
 
-        public Task<ExpertReport?> FindByCaseAsync(Guid reviewCaseId, CancellationToken ct) =>
-            Task.FromResult(existing);
+        public Task<ExpertReport?> FindAsync(
+            Guid reviewCaseId,
+            Guid reportId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
 
-        public Task<IReadOnlyList<ExpertReport>> ListAsync(bool open, CancellationToken ct) =>
-            throw new NotSupportedException();
+        public Task<bool> ExistsAsync(
+            Guid reviewCaseId,
+            Guid reporterUserId,
+            CancellationToken ct
+        ) =>
+            Task.FromResult(
+                Added.Any(x => x.ReviewCaseId == reviewCaseId && x.ReporterUserId == reporterUserId)
+            );
+
+        public Task<IReadOnlyList<(ExpertReport Report, ReviewCase Case)>> ListAsync(
+            bool open,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<ReviewCase>> ListStuckAsync(
+            Guid expertUserId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
 
         public void Add(ExpertReport report) => Added.Add(report);
 
@@ -305,12 +357,13 @@ public sealed class ExpertWithdrawReviewTests
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
-    private sealed class FakeCases(ReviewCase reviewCase) : IReviewCaseRepository
+    private sealed class FakeCases(ReviewCase reviewCase, DateTimeOffset? lastStatusAt = null)
+        : IReviewCaseRepository
     {
         public Task<DateTimeOffset?> FindLastStatusAtAsync(
             Guid reviewCaseId,
             CancellationToken ct
-        ) => Task.FromResult<DateTimeOffset?>(null);
+        ) => Task.FromResult(lastStatusAt);
 
         public Task<ReviewCase?> FindForUpdateAsync(Guid reviewCaseId, CancellationToken ct) =>
             Task.FromResult<ReviewCase?>(reviewCase.Id == reviewCaseId ? reviewCase : null);

@@ -201,7 +201,12 @@ public sealed class BookingRealCaseTests
                     TimeProvider.System,
                     null!
                 ).HandleAsync(
-                    new(Expert, world.Case.Id, ReviewCase.ReturnReasons[0], "Another form"),
+                    new(
+                        Expert,
+                        world.Case.Id,
+                        ReviewCase.ReturnReasons.Keys.First(),
+                        "Another form"
+                    ),
                     default
                 ),
                 _ => new ExpireReviewCaseHandler(
@@ -293,7 +298,14 @@ public sealed class BookingRealCaseTests
                     clock
                 ).HandleAsync(new(Expert, waiting.Case.Id, ReviewCase.ContractVersion), default),
             () =>
-                new DeliverReviewHandler(running, running, events, running, clock).HandleAsync(
+                new DeliverReviewHandler(
+                    running,
+                    new CaseDetailsTests.FakeSources(null),
+                    running,
+                    events,
+                    running,
+                    clock
+                ).HandleAsync(
                     new(
                         Expert,
                         running.Case.Id,

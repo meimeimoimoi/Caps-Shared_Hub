@@ -596,6 +596,13 @@ public static class ExpertErrors
     public static AppException ViolationAlreadyExcused() =>
         new(ErrorType.Conflict, "VIOLATION_ALREADY_EXCUSED", "The violation is already excused.");
 
+    public static AppException ViolationNotExcusable() =>
+        new(
+            ErrorType.Conflict,
+            "VIOLATION_NOT_EXCUSABLE",
+            "An upheld complaint cannot be excused."
+        );
+
     public static AppException ViolationExcuseReasonRequired() =>
         new(
             ErrorType.Validation,

@@ -33,7 +33,10 @@ public sealed class EscrowRepository(BillingDbContext db) : IEscrowRepository
     ) =>
         await db
             .PayoutTransactions.AsNoTracking()
-            .Where(x => reviewCaseIds.Contains(x.Settlement!.ReviewCaseId))
+            .Where(x =>
+                reviewCaseIds.Contains(x.Settlement!.ReviewCaseId)
+                && x.Status != PayoutStatus.Cancelled
+            )
             // Projected in SQL: the settlement is not loaded on the entity
             .Select(x => new CaseTransfer(
                 x.Settlement!.ReviewCaseId,

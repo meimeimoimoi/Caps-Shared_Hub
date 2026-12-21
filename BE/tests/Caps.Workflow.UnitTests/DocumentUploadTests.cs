@@ -52,6 +52,15 @@ public sealed class DocumentUploadTests
             "WORKFLOW_DOCUMENT_INVALID_PERIOD",
             Errors.CodeOf(() => Document.Upload(Owner, "Q1", Mar31, Jan1, "a.pdf", Pdf, Now))
         );
+        // 15 months is the longest annual period; one more day is a second year in one document
+        var last = Jan1.AddMonths(15).AddDays(-1);
+        Document.Upload(Owner, "Y", Jan1, last, "a.pdf", Pdf, Now);
+        Assert.Equal(
+            "WORKFLOW_DOCUMENT_INVALID_PERIOD",
+            Errors.CodeOf(() =>
+                Document.Upload(Owner, "Y", Jan1, last.AddDays(1), "a.pdf", Pdf, Now)
+            )
+        );
     }
 
     [Fact]

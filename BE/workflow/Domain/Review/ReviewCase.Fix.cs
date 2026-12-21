@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Caps.Common.Domain;
 
 namespace Caps.Workflow.Domain.Review;
@@ -83,6 +84,18 @@ public sealed partial class ReviewCase
                         }
             ),
         ];
+    }
+
+    // By value: jsonb gives the stored copy back with other spacing and key order
+    private static bool SameJson(string? a, string? b)
+    {
+        if (a is null || b is null)
+        {
+            return a == b;
+        }
+        using var x = JsonDocument.Parse(a);
+        using var y = JsonDocument.Parse(b);
+        return JsonElement.DeepEquals(x.RootElement, y.RootElement);
     }
 
     /// <summary>

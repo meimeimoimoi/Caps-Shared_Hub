@@ -52,6 +52,9 @@ public sealed record DocumentTypePrice(string Code, long? Fee, bool Accepting);
 /// <summary>How the held fee splits when a case completes, in VND.</summary>
 public sealed record ReviewSettlement(long ClientRefund, long PlatformFee, long ExpertAmount)
 {
+    /// <summary>When the client's part may first be sent, while the expert may contest it; null for at once.</summary>
+    public DateTimeOffset? RefundFrom { get; init; }
+
     /// <summary>
     /// The split of a delivered case whose client gets latePct back (0 when on time): the refund comes out of
     /// the platform's share first, so the expert keeps theirs unless latePct is above the platform fee.

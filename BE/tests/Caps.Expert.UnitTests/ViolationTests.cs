@@ -27,6 +27,7 @@ public class ViolationTests
     [Theory]
     [InlineData("NO_RESPONSE", 1)]
     [InlineData("LATE", 1)]
+    [InlineData("FIX_IGNORED", 1)]
     [InlineData("WITHDREW", 2)]
     [InlineData("DISPUTE_UPHELD", 2)]
     [InlineData("NO_DELIVERY", 3)]
@@ -35,6 +36,33 @@ public class ViolationTests
             points,
             ExpertViolation.Record(Guid.NewGuid(), Guid.NewGuid(), kind, Now).Points
         );
+
+    // 2026-12-20: a case adds its delivery fault and its complaint fault; the store keeps one row per pair
+    [Theory]
+    [InlineData("NO_RESPONSE", false)]
+    [InlineData("LATE", false)]
+    [InlineData("WITHDREW", false)]
+    [InlineData("NO_DELIVERY", false)]
+    [InlineData("FIX_IGNORED", true)]
+    [InlineData("DISPUTE_UPHELD", true)]
+    public void Delivery_and_complaint_faults_of_a_case_count_apart(string kind, bool complaint) =>
+        Assert.Equal(complaint, At(kind, 0).IsComplaint);
+
+    [Fact]
+    public void An_upheld_complaint_is_never_excused()
+    {
+        var upheld = At("DISPUTE_UPHELD", 0);
+
+        Assert.Equal(
+            "VIOLATION_NOT_EXCUSABLE",
+            Errors.CodeOf(() => upheld.RequestExcuse("In hospital", [], 0, Now))
+        );
+        Assert.Equal(
+            "VIOLATION_NOT_EXCUSABLE",
+            Errors.CodeOf(() => upheld.Excuse(Admin, "In hospital", 0, Now))
+        );
+        Assert.True(upheld.CountsAt(Now));
+    }
 
     // Reaching a limit announces the restriction; it applies 5 days later (Law 122/2025, article 17.2g)
     [Fact]
@@ -304,6 +332,7 @@ public class ViolationTests
         public Task<ExpertViolation?> FindAsync(
             Guid profileId,
             Guid reviewCaseId,
+            string kind,
             CancellationToken ct
         ) => throw new NotSupportedException();
     }

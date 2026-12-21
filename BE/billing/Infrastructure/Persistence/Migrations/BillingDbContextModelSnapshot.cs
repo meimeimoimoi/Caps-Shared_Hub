@@ -491,6 +491,12 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("held_by");
 
+                    b.Property<int>("HeldDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("held_days");
+
                     b.Property<string>("HoldReason")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
@@ -536,6 +542,10 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("released_at");
 
+                    b.Property<DateTimeOffset?>("SendFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("send_from");
+
                     b.Property<Guid?>("SettlementId")
                         .HasColumnType("uuid")
                         .HasColumnName("settlement_id");
@@ -567,6 +577,12 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("transfer_fee");
 
+                    b.Property<bool>("UnderReview")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("under_review");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -585,7 +601,8 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
                     b.HasIndex("RecipientUserId");
 
                     b.HasIndex("SettlementId", "PayoutType")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("status IN ('PENDING', 'PROCESSING', 'FAILED')");
 
                     b.HasIndex("Status", "CreatedAt")
                         .HasDatabaseName("ix_payout_transaction_4");

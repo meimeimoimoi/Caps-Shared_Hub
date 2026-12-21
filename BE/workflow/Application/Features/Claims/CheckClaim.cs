@@ -14,7 +14,10 @@ public sealed record CheckClaimCommand(
     string? Note
 );
 
-/// <summary>Accepting tells the expert and opens the case's files to them again; a refusal needs a reason.</summary>
+/// <summary>
+/// Accepting tells the expert and opens the case's files to them again; a refusal needs a reason, and so does
+/// accepting while the same client claims on another case.
+/// </summary>
 public sealed class CheckClaimHandler(
     IReviewCaseRepository cases,
     ICompensationClaimRepository claims,
@@ -32,13 +35,15 @@ public sealed class CheckClaimHandler(
             ?? throw WorkflowErrors.ReviewCaseNotFound();
         var claim =
             await claims.FindLatestAsync(reviewCase.Id, ct) ?? throw WorkflowErrors.ClaimNotFound();
+        var others = await claims.ListOthersAsync(reviewCase, ct);
         var history = reviewCase.CheckClaim(
             claim,
             command.AdminUserId,
             command.Accepted,
             command.Note,
             clock.GetUtcNow(),
-            calendar
+            calendar,
+            others.Count > 0
         );
         cases.AddHistory(history);
         await events.StatusChangedAsync(reviewCase, history, ct);

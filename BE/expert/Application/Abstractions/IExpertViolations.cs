@@ -2,10 +2,10 @@ using Caps.Expert.Domain.Profiles;
 
 namespace Caps.Expert.Application.Abstractions;
 
-/// <summary>Violation points of experts, kept one row per review case.</summary>
+/// <summary>Violation points of experts, kept one row per review case and count (delivery, complaint).</summary>
 public interface IExpertViolations
 {
-    /// <summary>Saves the violation at once; false when the case was already counted.</summary>
+    /// <summary>Saves the violation at once; false when the case already counts it or something graver.</summary>
     Task<bool> AddAsync(ExpertViolation violation, CancellationToken ct);
 
     /// <summary>Points of each profile that are not excused and happened after <paramref name="since"/>.</summary>
@@ -22,7 +22,12 @@ public interface IExpertViolations
     Task<IReadOnlyList<ExpertViolation>> ListAsync(Guid profileId, CancellationToken ct);
 
     /// <summary>The violation, tracked for changes; null when it is not this expert's.</summary>
-    Task<ExpertViolation?> FindAsync(Guid profileId, Guid reviewCaseId, CancellationToken ct);
+    Task<ExpertViolation?> FindAsync(
+        Guid profileId,
+        Guid reviewCaseId,
+        string kind,
+        CancellationToken ct
+    );
 
     /// <summary>How many of the expert's violations were excused after <paramref name="since"/>.</summary>
     Task<int> CountExcusedAsync(Guid profileId, DateTimeOffset since, CancellationToken ct);

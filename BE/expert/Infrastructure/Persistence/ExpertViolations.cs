@@ -5,21 +5,22 @@ using Microsoft.EntityFrameworkCore;
 namespace Caps.Expert.Infrastructure.Persistence;
 
 /// <summary>
-/// Inserts with ON CONFLICT so a redelivered event counts once, and inside the caller's transaction. One row per case:
-/// a graver violation on the same case (late, then an upheld complaint) replaces the lighter one,
-/// with the excuse asked for it.
+/// Inserts with ON CONFLICT so a redelivered event counts once, and inside the caller's transaction. A case
+/// has one row for the delivery and one for the complaint: a graver violation in the same row (fix ignored, then the
+/// complaint upheld) replaces the lighter one, with the excuse asked or granted for it.
 /// </summary>
 public sealed class ExpertViolations(ExpertDbContext db) : IExpertViolations
 {
     public async Task<bool> AddAsync(ExpertViolation violation, CancellationToken ct) =>
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"""
-            INSERT INTO expert.expert_violation (review_case_id, expert_profile_id, kind, points, occurred_at, excuse_files)
-            VALUES ({violation.ReviewCaseId}, {violation.ExpertProfileId}, {violation.Kind}, {violation.Points}, {violation.OccurredAt}, '[]')
-            ON CONFLICT (review_case_id) DO UPDATE
+            INSERT INTO expert.expert_violation (review_case_id, is_complaint, expert_profile_id, kind, points, occurred_at, excuse_files)
+            VALUES ({violation.ReviewCaseId}, {violation.IsComplaint}, {violation.ExpertProfileId}, {violation.Kind}, {violation.Points}, {violation.OccurredAt}, '[]')
+            ON CONFLICT (review_case_id, is_complaint) DO UPDATE
             SET kind = EXCLUDED.kind, points = EXCLUDED.points, occurred_at = EXCLUDED.occurred_at,
+                excused_at = NULL, excused_by = NULL, excused_reason = NULL,
                 excuse_request = NULL, excuse_requested_at = NULL, excuse_declined_at = NULL, excuse_files = '[]'
-            WHERE expert_violation.points < EXCLUDED.points AND expert_violation.excused_at IS NULL
+            WHERE expert_violation.points < EXCLUDED.points
             """,
             ct
         ) == 1;
@@ -54,10 +55,11 @@ public sealed class ExpertViolations(ExpertDbContext db) : IExpertViolations
     public Task<ExpertViolation?> FindAsync(
         Guid profileId,
         Guid reviewCaseId,
+        string kind,
         CancellationToken ct
     ) =>
         db.ExpertViolations.SingleOrDefaultAsync(
-            x => x.ReviewCaseId == reviewCaseId && x.ExpertProfileId == profileId,
+            x => x.ReviewCaseId == reviewCaseId && x.Kind == kind && x.ExpertProfileId == profileId,
             ct
         );
 

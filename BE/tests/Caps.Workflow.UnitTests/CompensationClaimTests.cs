@@ -152,6 +152,29 @@ public sealed class CompensationClaimTests
     }
 
     [Fact]
+    public void Accepting_needs_a_note_when_the_client_also_claims_on_another_case()
+    {
+        var (reviewCase, claim) = Claimed();
+        Assert.Equal(
+            "TEXT_REQUIRED",
+            Errors.CodeOf(() =>
+                reviewCase.CheckClaim(claim, Admin, true, " ", Later, claimsElsewhere: true)
+            )
+        );
+
+        reviewCase.CheckClaim(
+            claim,
+            Admin,
+            true,
+            "The other claim is for the 2025 return",
+            Later,
+            claimsElsewhere: true
+        );
+
+        Assert.Equal(CompensationClaim.AwaitingExpert, claim.Status);
+    }
+
+    [Fact]
     public void The_expert_opens_the_files_again_only_while_a_checked_claim_runs()
     {
         var (reviewCase, claim) = Claimed();
@@ -168,17 +191,13 @@ public sealed class CompensationClaimTests
     }
 
     [Fact]
-    public void The_second_opinion_waits_for_the_expert_then_30_days_run()
+    public void An_answer_or_its_deadline_starts_the_30_days_and_silence_admits_nothing()
     {
         var (reviewCase, claim) = Claimed();
         reviewCase.CheckClaim(claim, Admin, true, null, Later);
         Assert.Equal(WorkCalendar.WeekendsOnly.AddWorkingDays(Later, 5), claim.ReplyDueBy);
-        void Opinion(DateTimeOffset at) =>
-            reviewCase.RecordClaimOpinion(claim, Admin, "Both sides at fault", at);
-
-        Assert.Equal(
-            "CLAIM_AWAITING_REPLY",
-            Errors.CodeOf(() => Opinion(claim.ReplyDueBy!.Value.AddMinutes(-1)))
+        Assert.Null(
+            reviewCase.NegotiateWithoutReply(claim, claim.ReplyDueBy!.Value.AddMinutes(-1))
         );
         // Without an answer there is nothing the parties could have agreed on
         Assert.Equal(
@@ -187,12 +206,17 @@ public sealed class CompensationClaimTests
         );
 
         var due = claim.ReplyDueBy!.Value;
-        Opinion(due);
+        var moved = reviewCase.NegotiateWithoutReply(claim, due)!;
+        Assert.Equal((ReviewCase.ClaimNegotiating, null), (moved.ToStatus, moved.ActorUserId));
         Assert.Equal(due.AddDays(30), claim.NegotiateBy);
-        Assert.Equal(
-            "CLAIM_STATUS_INVALID",
-            Errors.CodeOf(() => reviewCase.ReplyToClaim(claim, Expert, "Too late", due))
-        );
+        Assert.Null(claim.ExpertReply);
+        Assert.Null(claim.Agreed);
+        Assert.Null(reviewCase.NegotiateWithoutReply(claim, due));
+
+        // A late answer is still heard, without starting the 30 days over
+        reviewCase.ReplyToClaim(claim, Expert, "Too late", due.AddDays(1));
+        Assert.Equal("Too late", claim.ExpertReply);
+        Assert.Equal(due.AddDays(30), claim.NegotiateBy);
 
         var closed = reviewCase.CloseClaim(claim, Admin, false, "Going to court", due);
         Assert.Equal(ReviewCase.ClaimClosed, closed.ToStatus);

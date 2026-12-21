@@ -48,21 +48,6 @@ public sealed class EasyPayReportTests
         Assert.Empty(reports.Added);
     }
 
-    // One report per case (unique index): a second one would make the save fail and block the client's acceptance
-    [Fact]
-    public async Task A_case_the_client_already_reported_gets_no_second_report()
-    {
-        var reviewCase = CannotVerify();
-        var reports = new EasyPaid(5)
-        {
-            Existing = reviewCase.ReportExpert(Client, "The expert did nothing at all", Now),
-        };
-
-        await Service(reports).ReportIfRepeatedAsync(reviewCase, default);
-
-        Assert.Empty(reports.Added);
-    }
-
     private static EasyPayReports Service(EasyPaid reports) =>
         new(reports, reports, new RecordedEvents(), new Clock());
 
@@ -123,15 +108,24 @@ public sealed class EasyPayReportTests
 internal sealed class EasyPaid(int earlier) : IExpertReportRepository, IExpertContacts
 {
     public List<ExpertReport> Added { get; } = [];
-    public ExpertReport? Existing { get; init; }
     public string? AskedKind { get; private set; }
     public DateTimeOffset? AskedSince { get; private set; }
 
-    public Task<ExpertReport?> FindByCaseAsync(Guid reviewCaseId, CancellationToken ct) =>
-        Task.FromResult(Existing);
-
-    public Task<IReadOnlyList<ExpertReport>> ListAsync(bool open, CancellationToken ct) =>
+    public Task<ExpertReport?> FindAsync(Guid reviewCaseId, Guid reportId, CancellationToken ct) =>
         throw new NotSupportedException();
+
+    public Task<bool> ExistsAsync(Guid reviewCaseId, Guid reporterUserId, CancellationToken ct) =>
+        throw new NotSupportedException();
+
+    public Task<IReadOnlyList<(ExpertReport Report, ReviewCase Case)>> ListAsync(
+        bool open,
+        CancellationToken ct
+    ) => throw new NotSupportedException();
+
+    public Task<IReadOnlyList<ReviewCase>> ListStuckAsync(
+        Guid expertUserId,
+        CancellationToken ct
+    ) => throw new NotSupportedException();
 
     public void Add(ExpertReport report) => Added.Add(report);
 

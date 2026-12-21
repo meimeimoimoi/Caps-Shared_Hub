@@ -1120,9 +1120,12 @@ namespace Caps.Expert.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Caps.Expert.Domain.Profiles.ExpertViolation", b =>
                 {
                     b.Property<Guid>("ReviewCaseId")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("review_case_id");
+
+                    b.Property<bool>("IsComplaint")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_complaint");
 
                     b.Property<DateTimeOffset?>("ExcuseDeclinedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1168,7 +1171,7 @@ namespace Caps.Expert.Infrastructure.Persistence.Migrations
                         .HasColumnType("smallint")
                         .HasColumnName("points");
 
-                    b.HasKey("ReviewCaseId");
+                    b.HasKey("ReviewCaseId", "IsComplaint");
 
                     b.HasIndex("ExpertProfileId", "OccurredAt")
                         .HasDatabaseName("ix_expert_violation_profile_time");
@@ -1829,6 +1832,9 @@ namespace Caps.Expert.Infrastructure.Persistence.Migrations
                             b1.Property<Guid>("ExpertViolationReviewCaseId")
                                 .HasColumnType("uuid");
 
+                            b1.Property<bool>("ExpertViolationIsComplaint")
+                                .HasColumnType("boolean");
+
                             b1.Property<int>("__synthesizedOrdinal")
                                 .ValueGeneratedOnAdd()
                                 .HasColumnType("integer");
@@ -1854,14 +1860,14 @@ namespace Caps.Expert.Infrastructure.Persistence.Migrations
                                 .IsRequired()
                                 .HasColumnType("text");
 
-                            b1.HasKey("ExpertViolationReviewCaseId", "__synthesizedOrdinal");
+                            b1.HasKey("ExpertViolationReviewCaseId", "ExpertViolationIsComplaint", "__synthesizedOrdinal");
 
                             b1.ToTable("expert_violation", "expert");
 
                             b1.ToJson("excuse_files");
 
                             b1.WithOwner()
-                                .HasForeignKey("ExpertViolationReviewCaseId");
+                                .HasForeignKey("ExpertViolationReviewCaseId", "ExpertViolationIsComplaint");
                         });
 
                     b.Navigation("ExcuseFiles");

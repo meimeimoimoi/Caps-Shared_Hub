@@ -8,6 +8,15 @@ public interface ICompensationClaimRepository
     /// <summary>The case's latest claim, tracked; null when the client never claimed.</summary>
     Task<CompensationClaim?> FindLatestAsync(Guid reviewCaseId, CancellationToken ct);
 
+    /// <summary>
+    /// The same client's claims on other cases that were not refused, untracked: matched by client, as a document
+    /// uploaded again is a new file.
+    /// </summary>
+    Task<IReadOnlyList<(CompensationClaim Claim, ReviewCase Case)>> ListOthersAsync(
+        ReviewCase reviewCase,
+        CancellationToken ct
+    );
+
     /// <summary>Tracks a new claim.</summary>
     void Add(CompensationClaim claim);
 

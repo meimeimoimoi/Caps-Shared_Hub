@@ -145,8 +145,9 @@ public sealed class ExpertDbContext(DbContextOptions<ExpertDbContext> options) :
                 "expert_violation",
                 t => t.HasCheckConstraint("ck_expert_violation_points", "points BETWEEN 1 AND 3")
             );
-            e.HasKey(x => x.ReviewCaseId);
+            e.HasKey(x => new { x.ReviewCaseId, x.IsComplaint });
             e.Property(x => x.ReviewCaseId).HasColumnName("review_case_id");
+            e.Property(x => x.IsComplaint).HasColumnName("is_complaint");
             e.Property(x => x.ExpertProfileId).HasColumnName("expert_profile_id");
             e.Property(x => x.Kind).HasColumnName("kind").HasMaxLength(20).IsRequired();
             e.Property(x => x.Points).HasColumnName("points");

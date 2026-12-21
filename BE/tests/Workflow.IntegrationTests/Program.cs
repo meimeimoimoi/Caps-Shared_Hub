@@ -1,8 +1,10 @@
 using Caps.Common.Application;
+using Caps.Common.Domain;
 using Caps.Common.Persistence;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.Common;
 using Caps.Workflow.Application.Features.Checklists;
+using Caps.Workflow.Application.Features.Claims;
 using Caps.Workflow.Application.Features.ReviewCases;
 using Caps.Workflow.Domain.Review;
 using Caps.Workflow.Domain.Workspace;
@@ -33,6 +35,7 @@ var events = new RecordingEvents();
 var services = new ServiceCollection()
     .AddLogging(x => x.AddConsole().SetMinimumLevel(LogLevel.Warning))
     .AddSingleton(TimeProvider.System)
+    .AddSingleton(WorkCalendar.WeekendsOnly)
     .AddSingleton<IReviewCaseEvents>(events)
     .AddDbContext<WorkflowDbContext>(o =>
         o.UseNpgsql(
@@ -51,6 +54,17 @@ var services = new ServiceCollection()
             null!,
             null!,
             new EasyPayReports(new ExpertReportRepository(db), null!, events, TimeProvider.System),
+            events,
+            new EfUnitOfWork<WorkflowDbContext>(db),
+            TimeProvider.System
+        );
+    })
+    .AddScoped<ICommandHandler<StartClaimNegotiationCommand>>(x =>
+    {
+        var db = x.GetRequiredService<WorkflowDbContext>();
+        return new StartClaimNegotiationHandler(
+            new ReviewCaseRepository(db),
+            new CompensationClaimRepository(db),
             events,
             new EfUnitOfWork<WorkflowDbContext>(db),
             TimeProvider.System
@@ -239,19 +253,20 @@ await using (var scope = services.CreateAsyncScope())
         reviewCase.Accept(expertProfile, expertUser, now);
         return reviewCase;
     }
+    var calendar = services.GetRequiredService<WorkCalendar>();
     var (working, asked, early) = (Accepted(), Accepted(), Accepted());
     db.AddRange(working, asked, early);
     db.Add(asked.RequestInformation(expertProfile, expertUser, "Which year?", now).Request);
     await db.SaveChangesAsync();
     // The reminder to accept the request was sent long before, and must not swallow these
     await db.Database.ExecuteSqlAsync(
-        $"UPDATE review.review_case SET delivery_deadline = {now.AddHours(11)}, reminder_sent_at = {now.AddDays(-2)} WHERE id = {working.Id}"
+        $"UPDATE review.review_case SET accepted_at = {now.AddDays(-5)}, delivery_deadline = {calendar.AddWorkingHours(now, 13)}, reminder_sent_at = {now.AddDays(-5)} WHERE id = {working.Id}"
     );
     await db.Database.ExecuteSqlAsync(
         $"UPDATE review.info_request SET due_at = {now.AddHours(11)} WHERE review_case_id = {asked.Id}"
     );
     await db.Database.ExecuteSqlAsync(
-        $"UPDATE review.review_case SET delivery_deadline = {now.AddHours(14)} WHERE id = {early.Id}"
+        $"UPDATE review.review_case SET delivery_deadline = {calendar.AddWorkingHours(now, 15)} WHERE id = {early.Id}"
     );
     await job.RunOnceAsync(CancellationToken.None);
     await job.RunOnceAsync(CancellationToken.None);
@@ -266,7 +281,7 @@ await using (var scope = services.CreateAsyncScope())
     );
     // An extension: the mark now lies before the new deadline's reminder window
     await db.Database.ExecuteSqlAsync(
-        $"UPDATE review.review_case SET reminder_sent_at = {now.AddDays(-1)} WHERE id = {working.Id}"
+        $"UPDATE review.review_case SET reminder_sent_at = {now.AddDays(-5)} WHERE id = {working.Id}"
     );
     await job.RunOnceAsync(CancellationToken.None);
     Check(events.WorkDue.Count(x => x.Id == working.Id) == 2, "a moved deadline is reminded again");
@@ -324,6 +339,35 @@ await using (var scope = services.CreateAsyncScope())
             && (await PaidAsync(expertUser, ReviewCase.CannotVerify, now.AddDays(30))).Count == 0
             && (await PaidAsync(Guid.NewGuid(), ReviewCase.CannotVerify, since)).Count == 0,
         "cases paid without a result are found per kind, window and expert"
+    );
+
+    // One report from the client and one from the system fit on a case; a second from the client does not
+    const string reason = "The expert did nothing at all";
+    var (bySystem, byClient) = (
+        unverified.ReportEasyPay([], now),
+        unverified.ReportExpert(client, reason, now)
+    );
+    reports.Add(bySystem);
+    reports.Add(byClient);
+    await db.SaveChangesAsync();
+    var refused = false;
+    reports.Add(unverified.ReportExpert(client, reason, now));
+    try
+    {
+        await db.SaveChangesAsync();
+    }
+    catch (DbUpdateException)
+    {
+        refused = true;
+    }
+    db.ChangeTracker.Clear();
+    var found = await reports.FindAsync(unverified.Id, bySystem.Id, CancellationToken.None);
+    Check(
+        refused
+            && found?.ReporterUserId == Guid.Empty
+            && await reports.ExistsAsync(unverified.Id, client, CancellationToken.None)
+            && !await reports.ExistsAsync(verified.Id, client, CancellationToken.None),
+        "the client and the system can each report a case once"
     );
 }
 
@@ -486,6 +530,14 @@ await using (var scope = services.CreateAsyncScope())
             && (await db.ReviewCases.SingleAsync(x => x.Id == settled.Id)).ClaimOpen,
         "a refused claim can be sent again and the accepted one opens the case's files"
     );
+    var elsewhere = await claims.ListOthersAsync(NewCase(), CancellationToken.None);
+    var own = await claims.ListOthersAsync(settled, CancellationToken.None);
+    Check(
+        elsewhere.Any(x => x.Claim.Id == running.Id)
+            && elsewhere.All(x => x.Claim.Id != refused.Id)
+            && own.All(x => x.Claim.Id != running.Id),
+        "the client's running claim shows on their other cases, not a refused one nor the case's own"
+    );
     Check(
         (await db.Documents.SingleAsync(x => x.Id == document.Id)).Status == "DRAFT",
         "a claim does not mark the client's newer draft as verified"
@@ -501,6 +553,93 @@ await using (var scope = services.CreateAsyncScope())
             && ended.Any(x => x.Claim.Id == refused.Id)
             && open.All(x => x.Claim.Id != refused.Id),
         "the admin queue lists running and ended claims apart"
+    );
+
+    // An expert who stays silent admits nothing: the job starts the 30 days of negotiation
+    await db
+        .CompensationClaims.Where(x => x.Id == running.Id)
+        .ExecuteUpdateAsync(x => x.SetProperty(c => c.ReplyDueBy, now.AddMinutes(-1)));
+    await job.RunOnceAsync(CancellationToken.None);
+    db.ChangeTracker.Clear();
+    var silentClaim = await db.CompensationClaims.SingleAsync(x => x.Id == running.Id);
+    Check(
+        silentClaim is { Status: CompensationClaim.Negotiating, ExpertReply: null, Agreed: null },
+        "an unanswered claim goes to the negotiation without an answer"
+    );
+}
+
+// How a case ended, contested by the expert, and the cases a locked expert leaves behind
+await using (var scope = services.CreateAsyncScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<WorkflowDbContext>();
+    // The cases have no real document behind them
+    await db.Database.OpenConnectionAsync();
+    await db.Database.ExecuteSqlRawAsync("SET session_replication_role = replica");
+    var admin = Guid.NewGuid();
+    ReviewCase Running()
+    {
+        var reviewCase = NewCase();
+        reviewCase.ConfirmPayment(now);
+        reviewCase.Accept(expertProfile, expertUser, now);
+        db.ReviewCases.Add(reviewCase);
+        return reviewCase;
+    }
+    var ended = Running();
+    ended.ExpireIfOverdue(now.AddDays(30));
+    var stuck = Running();
+    await db.SaveChangesAsync();
+
+    var (review, asked) = ended.RequestOutcomeReview(
+        expertUser,
+        "The platform was down",
+        null,
+        now.AddDays(30).AddMinutes(1)
+    );
+    var reviews = new OutcomeReviewRepository(db);
+    reviews.Add(review);
+    db.ReviewStatusHistories.Add(asked);
+    await db.SaveChangesAsync();
+    var queued = await reviews.ListAsync(true, CancellationToken.None);
+    db.ReviewStatusHistories.Add(
+        ended.DecideOutcomeReview(
+            review,
+            admin,
+            ReviewCase.OnTimeSplit,
+            "Outage confirmed",
+            now.AddDays(31)
+        )
+    );
+    await db.SaveChangesAsync();
+    db.ChangeTracker.Clear();
+    var reloaded = await db.ReviewCases.SingleAsync(x => x.Id == ended.Id);
+    var decided = await reviews.ListAsync(false, CancellationToken.None);
+    Check(
+        queued.Any(x => x.Review.Id == review.Id && x.Case.Id == ended.Id)
+            && decided.Any(x =>
+                x.Review.Id == review.Id && x.Review.Status == OutcomeReview.Changed
+            )
+            && reloaded.Settle() == reloaded.SplitOf(ReviewCase.OnTimeSplit)
+            && reloaded.Status == ReviewCaseStatus.DeliveryOverdue,
+        "a decided review leaves the queue and its split stays with the case"
+    );
+    Check(
+        await new ReviewCaseRepository(db).FindLastStatusAtAsync(ended.Id, CancellationToken.None)
+            is null,
+        "a review does not count as a status change of the case"
+    );
+
+    var reports = new ExpertReportRepository(db);
+    var left = await reports.ListStuckAsync(expertUser, CancellationToken.None);
+    var report = stuck.ReportLockedExpert(admin, now);
+    reports.Add(report);
+    await db.SaveChangesAsync();
+    var filed = await reports.ListAsync(true, CancellationToken.None);
+    Check(
+        left.Any(x => x.Id == stuck.Id)
+            && left.All(x => x.Id != ended.Id)
+            && filed.Single(x => x.Report.Id == report.Id) is var row
+            && row.Case.RefundableBy(row.Report),
+        "a locked expert's running case is reported and can be refunded from the report"
     );
 }
 

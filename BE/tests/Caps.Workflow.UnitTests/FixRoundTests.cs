@@ -54,19 +54,21 @@ public sealed class FixRoundTests
         DateTimeOffset at,
         string? content = null,
         FixReply[]? replies = null,
-        string summary = "First result"
+        string? summary = null,
+        bool newFile = false
     ) =>
         reviewCase.Deliver(
             Profile,
             Expert,
             ReviewCase.Verified,
-            summary,
+            summary ?? (replies is null ? "First result" : "Fixed result"),
             null,
             ["Article 9, CIT Law"],
             true,
             at,
             content,
-            fixReplies: replies
+            fixReplies: replies,
+            newFile: newFile
         );
 
     private static ReviewCase Fixing(int hoursLate = 0)
@@ -188,6 +190,48 @@ public sealed class FixRoundTests
             "CASE_DEADLINE_PASSED",
             Errors.CodeOf(() => Deliver(reviewCase, reviewCase.FixDeadline!.Value, null, Replies))
         );
+    }
+
+    // 2026-12-20: "fixed" over the very same result is refused; keeping the result with a reason is not
+    [Fact]
+    public void An_error_marked_fixed_needs_a_change_in_the_result()
+    {
+        const string same = "First result";
+        // Other spacing is not a change
+        const string sameJson = """{ "vat": "10%" }""";
+        FixReply[] kept = [new(false, "8% ended in June"), new(false, "Page 2 is in the appendix")];
+
+        void Refused(string? content)
+        {
+            var reviewCase = Fixing();
+            var at = reviewCase.FixRequestedAt!.Value.AddHours(1);
+            Assert.Equal(
+                "FIX_UNCHANGED",
+                Errors.CodeOf(() => Deliver(reviewCase, at, content, Replies, same))
+            );
+            // Still the expert's turn, nothing saved
+            Assert.Equal(ReviewCaseStatus.AwaitingFix, reviewCase.Status);
+            Assert.Null(reviewCase.FixItems![0].Fixed);
+        }
+        Refused(null);
+        Refused(sameJson);
+
+        void Accepted(
+            string? content,
+            FixReply[] replies,
+            string summary = same,
+            bool newFile = false
+        )
+        {
+            var reviewCase = Fixing();
+            var at = reviewCase.FixRequestedAt!.Value.AddHours(1);
+            Deliver(reviewCase, at, content, replies, summary, newFile);
+            Assert.Equal(ReviewCaseStatus.AwaitingAcceptance, reviewCase.Status);
+        }
+        Accepted(sameJson, kept);
+        Accepted("""{"vat":"8%"}""", Replies);
+        Accepted(null, Replies, "Rate corrected");
+        Accepted(null, Replies, newFile: true);
     }
 
     [Fact]
@@ -356,6 +400,33 @@ public sealed class FixRoundTests
             "REVIEW_CASE_NOT_FOUND",
             (await Assert.ThrowsAsync<AppException>(() => Read(Guid.NewGuid(), Pdf))).Code
         );
+    }
+
+    [Fact]
+    public void Ignoring_a_fix_counts_and_the_client_withdrawing_does_not_undo_it()
+    {
+        var reviewCase = Fixing();
+        var now = reviewCase.FixDeadline!.Value;
+        var (dispute, escalated) = reviewCase.EscalateUnansweredFix(now)!.Value;
+        Assert.Equal(ReviewCase.FixIgnoredViolation, reviewCase.ViolationOf(escalated));
+
+        var withdrawn = reviewCase.WithdrawDispute(dispute, Client, now.AddHours(1));
+        Assert.Null(reviewCase.ViolationOf(withdrawn));
+        // The client took the first result, so the expert is paid as usual
+        Assert.True(reviewCase.Settle().ExpertAmount > 0);
+    }
+
+    [Fact]
+    public void A_dispute_the_client_opens_counts_only_once_upheld()
+    {
+        var reviewCase = Delivered();
+        var (_, opened) = reviewCase.OpenDispute(
+            Client,
+            ReviewDispute.SeriousBreach,
+            "Shared my file",
+            reviewCase.DeliveredAt!.Value.AddHours(1)
+        );
+        Assert.Null(reviewCase.ViolationOf(opened));
     }
 
     private static ReviewCase ReviewCaseInReview()

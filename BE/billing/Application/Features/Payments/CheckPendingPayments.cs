@@ -31,12 +31,21 @@ public sealed class CheckPendingPaymentsHandler(
     // ponytail: money arriving later than this is only visible in PayOS; raise it if that ever happens
     private static readonly TimeSpan ClosedLookBack = TimeSpan.FromDays(3);
 
+    // PayOS cut off a burst of about 30 lookups on 2026-12-20
+    // ponytail: the sweep takes one second per closed order; batch it if three days ever hold thousands
+    private static readonly TimeSpan ClosedPause = TimeSpan.FromSeconds(1);
+
     public async Task HandleAsync(CheckPendingPaymentsCommand command, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         var since = now - (command.Closed ? ClosedLookBack : LookBack);
-        foreach (var payment in await payments.ListSinceAsync(since, command.Closed, ct))
+        var found = await payments.ListSinceAsync(since, command.Closed, ct);
+        foreach (var (index, payment) in found.Index())
         {
+            if (command.Closed && index > 0)
+            {
+                await Task.Delay(ClosedPause, ct);
+            }
             try
             {
                 var notice = await gateway.FindPaymentAsync(

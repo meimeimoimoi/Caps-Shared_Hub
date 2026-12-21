@@ -1,4 +1,5 @@
 using Caps.Common.Application;
+using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.Abstractions.Documents;
 using Caps.Workflow.Application.DTOs.Responses;
@@ -18,7 +19,8 @@ public sealed class GetReviewCaseHandler(
     IReviewAttachmentRepository attachments,
     TimeProvider clock,
     IDocumentRepository? documents = null,
-    ITemplateRepository? templates = null
+    ITemplateRepository? templates = null,
+    WorkCalendar? calendar = null
 ) : IQueryHandler<GetReviewCaseQuery, ReviewCaseResponse>
 {
     public async Task<ReviewCaseResponse> HandleAsync(
@@ -75,6 +77,7 @@ public sealed class GetReviewCaseHandler(
             // Shown before signing too: the expert must know which period they would answer for
             PeriodStart = document?.PeriodStart,
             PeriodEnd = document?.PeriodEnd,
+            NoticeDeadline = reviewCase.NoticeDeadline(calendar),
         };
         // The revision holds the client's figures too
         return mayOpen ? response : response with { RevisedContent = null };

@@ -4,6 +4,7 @@ using Caps.Workflow.Domain.Workspace;
 namespace Caps.Workflow.Application.DTOs.Responses;
 
 /// <summary>A template users can draft from, with the published version they would use.</summary>
+/// <param name="OpenTaxYears">Tax years a review can be booked for, newest first; null outside the booking list.</param>
 public sealed record TemplateSummaryResponse(
     string Id,
     string Code,
@@ -13,7 +14,8 @@ public sealed record TemplateSummaryResponse(
     int VersionNo,
     DateTimeOffset UpdatedAt,
     int TaxYear,
-    string[] ExpertFields
+    string[] ExpertFields,
+    int[]? OpenTaxYears = null
 )
 {
     public static TemplateSummaryResponse From(Template t, TemplateVersion v) =>

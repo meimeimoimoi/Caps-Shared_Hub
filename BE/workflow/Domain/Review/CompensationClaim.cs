@@ -20,7 +20,7 @@ public sealed class CompensationClaim
     /// <summary>Working days the expert has to answer once the papers are checked.</summary>
     public const int WorkingDaysToReply = 5;
 
-    /// <summary>Calendar days the parties negotiate after the second expert's opinion.</summary>
+    /// <summary>Calendar days the parties negotiate, from the expert's answer or the end of its deadline.</summary>
     public const int NegotiationDays = 30;
 
     /// <summary>Largest amount per line, in VND: a typing slip, not a legal cap.</summary>
@@ -50,9 +50,9 @@ public sealed class CompensationClaim
     public string? ExpertReply { get; private set; }
     public DateTimeOffset? ExpertReplyAt { get; private set; }
 
-    /// <summary>What a second expert says about the fault, recorded by the admin.</summary>
-    public string? SecondOpinion { get; private set; }
-    public DateTimeOffset? SecondOpinionAt { get; private set; }
+    /// <summary>What a second expert said, on claims from before 2026-12-21; no longer asked for.</summary>
+    public string? SecondOpinion { get; }
+    public DateTimeOffset? SecondOpinionAt { get; }
     public DateTimeOffset? NegotiateBy { get; private set; }
 
     /// <summary>True when the parties settled; false when they go to mediation or court.</summary>
@@ -104,33 +104,41 @@ public sealed class CompensationClaim
         ReplyDueBy = accepted ? calendar.AddWorkingDays(now, WorkingDaysToReply) : null;
     }
 
-    // A late answer still counts until the admin goes on without it
-    internal void Reply(string reply, DateTimeOffset now)
+    // The answer starts the negotiation; a late one still counts and does not start it again
+    internal bool Reply(string reply, DateTimeOffset now)
     {
-        Ensure(Status == AwaitingExpert && ExpertReply is null);
+        Ensure(Status is AwaitingExpert or Negotiating && ExpertReply is null);
         ExpertReply = reply;
         ExpertReplyAt = now;
+        if (Status == Negotiating)
+        {
+            return false;
+        }
+        Negotiate(now);
+        return true;
     }
 
-    internal void RecordOpinion(string opinion, DateTimeOffset now)
+    // Silence admits nothing (2026-12-21): the parties negotiate all the same. False while the expert may still answer,
+    // or once the claim moved on
+    internal bool GoOnWithoutReply(DateTimeOffset now)
     {
-        Ensure(Status == AwaitingExpert);
-        if (ExpertReply is null && now < ReplyDueBy)
+        if (Status != AwaitingExpert || now < ReplyDueBy)
         {
-            throw WorkflowErrors.ClaimAwaitingReply(ReplyDueBy.Value);
+            return false;
         }
+        Negotiate(now);
+        return true;
+    }
+
+    private void Negotiate(DateTimeOffset now)
+    {
         Status = Negotiating;
-        SecondOpinion = opinion;
-        SecondOpinionAt = now;
         NegotiateBy = now.AddDays(NegotiationDays);
     }
 
-    // An expert who admits the fault can settle without a second opinion
     internal void Close(Guid adminUserId, bool agreed, string note, DateTimeOffset now)
     {
-        Ensure(
-            Status == Negotiating || (agreed && Status == AwaitingExpert && ExpertReply is not null)
-        );
+        Ensure(Status == Negotiating);
         Status = Closed;
         Agreed = agreed;
         OutcomeNote = note;

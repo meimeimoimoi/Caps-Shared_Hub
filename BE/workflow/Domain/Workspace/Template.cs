@@ -1,4 +1,5 @@
 using Caps.Common.Domain;
+using Caps.Workflow.Domain.Review;
 
 namespace Caps.Workflow.Domain.Workspace;
 
@@ -71,6 +72,26 @@ public sealed class Template
     /// <summary>True when the expert holds at least one field this template belongs to.</summary>
     public bool CanBeReviewedBy(IReadOnlyCollection<string> expertFields) =>
         ExpertFields.Any(expertFields.Contains);
+
+    /// <summary>
+    /// Tax years a review can be booked for, newest first: a version of the form was published for the year, and so was
+    /// its list of papers. A template that never had a list asks for the document only. Needs <see cref="Versions"/>.
+    /// </summary>
+    public int[] OpenTaxYears(IEnumerable<ReviewChecklist> published)
+    {
+        var listed = published
+            .Where(x => x.DocumentType == Code)
+            .Select(x => x.TaxYear)
+            .ToHashSet();
+        return Versions
+            // A deprecated version was published once, so its year stays open
+            .Where(x => x.Status != TemplateVersionStatus.Draft)
+            .Select(x => x.TaxYear)
+            .Distinct()
+            .Where(x => listed.Count == 0 || listed.Contains(x))
+            .OrderDescending()
+            .ToArray();
+    }
 
     private static string Required(string? value, string field) =>
         string.IsNullOrWhiteSpace(value)

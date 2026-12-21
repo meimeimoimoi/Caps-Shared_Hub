@@ -72,9 +72,40 @@ public sealed class PayoutTransaction
     /// <summary>The first send and up to three retries; after that staff sort it out with the expert.</summary>
     public const int MaxAttempts = 4;
 
-    // A client's refund is owed at once; only an expert's share waits out the hold
+    /// <summary>
+    /// Set on a refund the expert may still contest: it waits until then. Null for any other refund, owed at once.
+    /// </summary>
+    public DateTimeOffset? SendFrom { get; private set; }
+
+    // A client's refund is owed at once (or from SendFrom); only an expert's share waits out the hold
     public DateTimeOffset TransferableFrom =>
-        PayoutType == Domain.PayoutType.UserRefund ? CreatedAt : CreatedAt.AddDays(HoldDays);
+        PayoutType == Domain.PayoutType.UserRefund
+            ? SendFrom ?? CreatedAt
+            : CreatedAt.AddDays(HoldDays);
+
+    /// <summary>
+    /// A party asked an admin to look again at how the case ended (2026-12-21): nothing is sent until the decision.
+    /// Apart from a staff hold, so neither one lifts the other.
+    /// </summary>
+    public bool UnderReview { get; private set; }
+
+    /// <summary>Days staff already held it before the current hold; all holds together last MaxHoldReviewDays.</summary>
+    public int HeldDays { get; private set; }
+
+    public int HoldDaysLeft => Math.Max(0, MaxHoldReviewDays - HeldDays);
+
+    /// <summary>
+    /// The only grounds to hold for longer than MaxHoldReviewDays in all (2026-12-21), with the words kept in the
+    /// reason: a court or authority asked, or both parties agreed.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> LongHoldGrounds = new Dictionary<
+        string,
+        string
+    >
+    {
+        ["AUTHORITY_REQUEST"] = "Tòa án hoặc cơ quan có thẩm quyền yêu cầu",
+        ["BOTH_AGREED"] = "Khách hàng và chuyên gia cùng đồng ý",
+    };
 
     /// <summary>Every allowed attempt failed: no more retries to the same account.</summary>
     public bool AttemptsExhausted => Status == PayoutStatus.Failed && AttemptCount >= MaxAttempts;
@@ -84,7 +115,10 @@ public sealed class PayoutTransaction
     public const int MaxHoldReviewDays = 30;
     public const int MinHoldReasonLength = 10;
 
-    public bool IsHeld => HoldReason != null;
+    /// <summary>It cannot be sent now: staff hold it, or the case's outcome is being reviewed.</summary>
+    public bool IsHeld => OnStaffHold || UnderReview;
+
+    public bool OnStaffHold => HoldReason != null;
 
     /// <summary>
     /// When the payout could first be sent: the hold end, or later when the expert's account was verified after
@@ -129,7 +163,8 @@ public sealed class PayoutTransaction
         Guid expertUserId,
         string? recipientEmail,
         BankAccount? account,
-        DateTimeOffset now
+        DateTimeOffset now,
+        long? amount = null
     )
     {
         var payout = new PayoutTransaction
@@ -139,7 +174,7 @@ public sealed class PayoutTransaction
             PayoutType = Domain.PayoutType.ExpertPayout,
             RecipientUserId = expertUserId,
             RecipientEmail = recipientEmail,
-            Amount = settlement.ExpertPayoutAmount,
+            Amount = amount ?? settlement.ExpertPayoutAmount,
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -153,11 +188,14 @@ public sealed class PayoutTransaction
     /// The client's share of a settlement: the case fee was paid by bank, so staff transfer it back by hand.
     /// Without a bank account the snapshot stays empty until the client adds one.
     /// </summary>
+    /// <param name="amount">Only the part still owed, when some of the refund was sent before; null for all of it.</param>
     public static PayoutTransaction ToClient(
         Settlement settlement,
         Guid clientUserId,
         BankAccount? account,
-        DateTimeOffset now
+        DateTimeOffset now,
+        DateTimeOffset? sendFrom = null,
+        long? amount = null
     )
     {
         var payout = new PayoutTransaction
@@ -166,7 +204,8 @@ public sealed class PayoutTransaction
             Settlement = settlement,
             PayoutType = Domain.PayoutType.UserRefund,
             RecipientUserId = clientUserId,
-            Amount = settlement.UserRefundAmount,
+            Amount = amount ?? settlement.UserRefundAmount,
+            SendFrom = sendFrom,
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -224,7 +263,11 @@ public sealed class PayoutTransaction
     {
         if (!CanTransfer)
             throw BillingErrors.PayoutNotTransferable();
-        if (IsHeld)
+        if (UnderReview)
+        {
+            throw BillingErrors.PayoutUnderReview();
+        }
+        if (OnStaffHold)
         {
             throw BillingErrors.PayoutHeld(HoldReviewBy!.Value);
         }
@@ -329,20 +372,53 @@ public sealed class PayoutTransaction
         SnapHolderName = account.AccountHolderName;
     }
 
-    /// <summary>Staff hold an unsent payout for review, with a reason and a review deadline (1 to 30 days).</summary>
-    public void Hold(Guid staffId, string? reason, int reviewDays, DateTimeOffset now)
+    /// <summary>
+    /// Staff hold an unsent payout for review, with a reason and a review deadline. All its holds together last at
+    /// most MaxHoldReviewDays; then staff send it, or go on holding (also while it is held) only on one of the
+    /// LongHoldGrounds, up to MaxHoldReviewDays more each time (2026-12-21).
+    /// </summary>
+    public void Hold(
+        Guid staffId,
+        string? reason,
+        int reviewDays,
+        DateTimeOffset now,
+        string? ground = null
+    )
     {
         if (!CanTransfer)
             throw BillingErrors.PayoutNotTransferable();
         var text = reason?.Trim();
+        var words = ground is null ? null : LongHoldGrounds.GetValueOrDefault(ground);
         if (
-            IsHeld
+            (OnStaffHold && ground is null)
+            || (ground is not null && words is null)
             || text is not { Length: >= MinHoldReasonLength }
-            || reviewDays is < 1 or > MaxHoldReviewDays
+            || reviewDays < 1
+            || reviewDays > (ground is null ? HoldDaysLeft : MaxHoldReviewDays)
         )
         {
-            throw BillingErrors.PayoutHoldInvalid(MaxHoldReviewDays);
+            throw BillingErrors.PayoutHoldInvalid(
+                ground is null ? HoldDaysLeft : MaxHoldReviewDays
+            );
         }
+        StartHold(staffId, words is null ? text : $"{words}: {text}", reviewDays, now);
+    }
+
+    /// <summary>
+    /// Holds it because the recipient's account is locked: even with no days left it waits one more, so staff decide
+    /// before anything is sent to a locked account. Does nothing when staff already hold it.
+    /// </summary>
+    public bool HoldForLockedAccount(Guid adminId, string reason, DateTimeOffset now)
+    {
+        if (!CanTransfer || OnStaffHold)
+            return false;
+        StartHold(adminId, reason, Math.Max(1, HoldDaysLeft), now);
+        return true;
+    }
+
+    private void StartHold(Guid staffId, string text, int reviewDays, DateTimeOffset now)
+    {
+        CountHeldDays(now);
         HoldReason = text;
         HeldBy = staffId;
         HeldAt = now;
@@ -354,8 +430,9 @@ public sealed class PayoutTransaction
     /// <summary>Staff lift the hold after review; the payout can be sent and its deadline restarts.</summary>
     public void Release(Guid staffId, string? note, DateTimeOffset now)
     {
-        if (!IsHeld)
+        if (!OnStaffHold)
             throw BillingErrors.PayoutNotHeld();
+        CountHeldDays(now);
         HoldReason = null;
         HeldBy = null;
         HeldAt = null;
@@ -363,6 +440,48 @@ public sealed class PayoutTransaction
         ReleasedAt = now;
         UpdatedAt = now;
         history.Add(PayoutStatusHistory.Of(this, staffId, now, "RELEASED", note?.Trim()));
+    }
+
+    // A started day counts whole, so holding again every day never outlasts the limit
+    private void CountHeldDays(DateTimeOffset now)
+    {
+        if (HeldAt is { } since)
+            HeldDays += (int)Math.Ceiling((now - since).TotalDays);
+    }
+
+    /// <summary>Stops an unsent payout until the admin decided how the case ends; one already sent is left alone.</summary>
+    internal void StartReview(DateTimeOffset now)
+    {
+        if (!CanTransfer || UnderReview)
+            return;
+        UnderReview = true;
+        UpdatedAt = now;
+    }
+
+    internal void EndReview(DateTimeOffset now)
+    {
+        if (!UnderReview)
+            return;
+        UnderReview = false;
+        ReleasedAt = now;
+        UpdatedAt = now;
+    }
+
+    /// <summary>The reviewed outcome gives this recipient another amount; 0 cancels the payout.</summary>
+    internal void ChangeAmount(long amount, DateTimeOffset now)
+    {
+        if (amount == 0)
+        {
+            Status = PayoutStatus.Cancelled;
+            UpdatedAt = now;
+            Record(null, now);
+            return;
+        }
+        history.Add(
+            PayoutStatusHistory.Of(this, null, now, "ADJUSTED", $"{Amount:N0} → {amount:N0} VND")
+        );
+        Amount = amount;
+        UpdatedAt = now;
     }
 
     private void Record(Guid? actorUserId, DateTimeOffset now) =>
@@ -385,4 +504,7 @@ public static class PayoutStatus
     public const string Processing = "PROCESSING";
     public const string Succeeded = "SUCCEEDED";
     public const string Failed = "FAILED";
+
+    /// <summary>Never sent: an admin reviewed how the case ended and this recipient gets nothing.</summary>
+    public const string Cancelled = "CANCELLED";
 }

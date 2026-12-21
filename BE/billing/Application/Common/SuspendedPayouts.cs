@@ -17,12 +17,7 @@ public sealed class SuspendedPayouts(ISuspendedAccounts accounts, IBillingUserLo
         await userLock.AcquireAsync(payout.RecipientUserId, ct);
         if (await accounts.FindAsync(payout.RecipientUserId, ct) is { } account)
         {
-            payout.Hold(
-                account.SuspendedBy,
-                account.HoldReason,
-                PayoutTransaction.MaxHoldReviewDays,
-                now
-            );
+            payout.HoldForLockedAccount(account.SuspendedBy, account.HoldReason, now);
         }
     }
 }

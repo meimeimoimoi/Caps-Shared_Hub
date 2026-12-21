@@ -69,26 +69,31 @@ public sealed partial class ReviewCase
         return (claim, document, ClaimStep(ClaimSubmitted, requesterUserId, null, now));
     }
 
-    /// <summary>The admin accepts the papers and tells the expert, or refuses them with a reason.</summary>
+    /// <summary>
+    /// The admin accepts the papers and tells the expert, or refuses them with a reason. When the client claims on
+    /// another case too, accepting needs a note saying the two do not cover the same damage (2026-12-20).
+    /// </summary>
     public ReviewStatusHistory CheckClaim(
         CompensationClaim claim,
         Guid adminUserId,
         bool accepted,
         string? note,
         DateTimeOffset now,
-        WorkCalendar? calendar = null
+        WorkCalendar? calendar = null,
+        bool claimsElsewhere = false
     )
     {
         EnsureNeutral(adminUserId);
-        var text = accepted
-            ? OptionalText(note, "Note", fromStaff: true)
-            : RequiredText(note, "Note", fromStaff: true);
+        var text =
+            accepted && !claimsElsewhere
+                ? OptionalText(note, "Note", fromStaff: true)
+                : RequiredText(note, "Note", fromStaff: true);
         claim.Check(adminUserId, accepted, text, now, calendar ?? WorkCalendar.WeekendsOnly);
         ClaimOpen = accepted;
         return ClaimStep(accepted ? ClaimAccepted : ClaimRejected, adminUserId, text, now);
     }
 
-    /// <summary>The expert's one answer to the claim.</summary>
+    /// <summary>The expert's one answer to the claim; the parties then have 30 days to agree.</summary>
     public ReviewStatusHistory ReplyToClaim(
         CompensationClaim claim,
         Guid expertUserId,
@@ -100,22 +105,15 @@ public sealed partial class ReviewCase
         {
             throw WorkflowErrors.ReviewCaseNotFound();
         }
-        claim.Reply(RequiredText(reply, "Reply"), now);
-        return ClaimStep(ClaimReplied, expertUserId, null, now);
+        var started = claim.Reply(RequiredText(reply, "Reply"), now);
+        return ClaimStep(started ? ClaimNegotiating : ClaimReplied, expertUserId, null, now);
     }
 
-    /// <summary>The admin records the second expert's opinion; the parties then have 30 days to agree.</summary>
-    public ReviewStatusHistory RecordClaimOpinion(
+    /// <summary>The expert's working days to answer ended: the 30 days start without them. Null when not due.</summary>
+    public ReviewStatusHistory? NegotiateWithoutReply(
         CompensationClaim claim,
-        Guid adminUserId,
-        string? opinion,
         DateTimeOffset now
-    )
-    {
-        EnsureNeutral(adminUserId);
-        claim.RecordOpinion(RequiredText(opinion, "Opinion", fromStaff: true), now);
-        return ClaimStep(ClaimNegotiating, adminUserId, null, now);
-    }
+    ) => claim.GoOnWithoutReply(now) ? ClaimStep(ClaimNegotiating, null, null, now) : null;
 
     /// <summary>The admin records how the negotiation ended; the expert's file access ends with it.</summary>
     public ReviewStatusHistory CloseClaim(
@@ -135,7 +133,7 @@ public sealed partial class ReviewCase
 
     private ReviewStatusHistory ClaimStep(
         string step,
-        Guid actorUserId,
+        Guid? actorUserId,
         string? note,
         DateTimeOffset now
     ) => ReviewStatusHistory.Record(Id, Status, step, actorUserId, note, now);

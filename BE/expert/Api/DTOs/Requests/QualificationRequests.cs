@@ -102,6 +102,10 @@ public sealed record ServiceAccessRequest(
 /// <summary>Why the violation is excused (force majeure).</summary>
 public sealed record ExcuseViolationRequest([Required, MaxLength(1000)] string Reason)
 {
-    public ExcuseViolationCommand ToCommand(Guid adminUserId, Guid profileId, Guid reviewCaseId) =>
-        new(adminUserId, profileId, reviewCaseId, Reason);
+    public ExcuseViolationCommand ToCommand(
+        Guid adminUserId,
+        Guid profileId,
+        Guid reviewCaseId,
+        string kind
+    ) => new(adminUserId, profileId, reviewCaseId, kind, Reason);
 }

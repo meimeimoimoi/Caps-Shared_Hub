@@ -158,7 +158,11 @@ public sealed class AdminPayoutsController(ICurrentUser currentUser) : Controlle
         return Ok(ApiResponse<PayoutResponse>.Ok(payout));
     }
 
-    /// <summary>Holds an unsent payout for review: a reason (10+ characters) and a review deadline (1–30 days).</summary>
+    /// <summary>Holds an unsent payout for review: a reason (10+ characters) and a review deadline.</summary>
+    /// <remarks>
+    /// All holds of one payout last 30 days together. Holding on, also while it is held, needs ground:
+    /// AUTHORITY_REQUEST or BOTH_AGREED. Nothing is ever sent by itself when a hold runs out.
+    /// </remarks>
     /// <response code="200">Held; it cannot be sent and its deadline waits.</response>
     /// <response code="409">PAYOUT_NOT_TRANSFERABLE (being sent or paid).</response>
     /// <response code="422">PAYOUT_HOLD_INVALID.</response>
@@ -171,7 +175,7 @@ public sealed class AdminPayoutsController(ICurrentUser currentUser) : Controlle
     )
     {
         var payout = await handler.HandleAsync(
-            new(payoutId, UserId, false, r.Reason, r.ReviewDays),
+            new(payoutId, UserId, false, r.Reason, r.ReviewDays, r.Ground),
             ct
         );
         return Ok(ApiResponse<PayoutResponse>.Ok(payout));

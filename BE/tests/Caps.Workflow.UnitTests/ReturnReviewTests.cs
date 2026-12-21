@@ -29,7 +29,7 @@ public sealed class ReturnReviewTests
         Assert.Equal("EXPERT_RETURNED", reviewCase.RefundReason());
         Assert.Equal(new ReviewSettlement(1_000_000, 0, 0), reviewCase.Outcome());
         Assert.Contains(
-            "lần này: WRONG_DOCUMENT_TYPE",
+            "lần này: tài liệu khác loại hoặc khác kỳ tính thuế khách đã đặt: Booked as",
             reviewCase.ReportReturns(4, Now).Reason,
             StringComparison.OrdinalIgnoreCase
         );

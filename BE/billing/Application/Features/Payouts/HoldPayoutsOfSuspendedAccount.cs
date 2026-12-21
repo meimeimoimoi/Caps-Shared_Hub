@@ -59,15 +59,14 @@ public sealed class HoldPayoutsOfSuspendedAccountHandler(
             await using var tx = await unitOfWork.BeginTransactionAsync(ct);
             // Read again under the lock: staff may have started sending it meanwhile
             var payout = await payouts.LockAsync(id, ct);
-            if (payout is not { CanTransfer: true, IsHeld: false })
-                continue;
             var now = clock.GetUtcNow();
-            payout.Hold(
-                account.SuspendedBy,
-                account.HoldReason,
-                PayoutTransaction.MaxHoldReviewDays,
-                now
-            );
+            if (
+                payout?.HoldForLockedAccount(account.SuspendedBy, account.HoldReason, now)
+                is not true
+            )
+            {
+                continue;
+            }
             PayoutNotices.Enqueue(outbox, payout, now, "HELD");
             await unitOfWork.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);

@@ -26,6 +26,7 @@ public sealed record DeliverReviewCommand(
 /// <summary>Hands the result to the client, who then has the acceptance window to confirm.</summary>
 public sealed class DeliverReviewHandler(
     IReviewCaseRepository cases,
+    IReviewAttachmentRepository attachments,
     IEscrows escrows,
     IReviewCaseEvents events,
     IUnitOfWork unitOfWork,
@@ -47,6 +48,12 @@ public sealed class DeliverReviewHandler(
             throw WorkflowErrors.ReviewCaseNotFound();
         }
 
+        // A corrected file sent during the fix is a change too
+        var newFile =
+            reviewCase.Status == ReviewCaseStatus.AwaitingFix
+            && (await attachments.ListAsync(reviewCase.Id, ct)).Any(x =>
+                x.UploadedBy == command.UserId && x.UploadedAt >= reviewCase.FixRequestedAt
+            );
         var delivered = reviewCase.Deliver(
             reviewCase.ExpertProfileId,
             command.UserId,
@@ -58,7 +65,8 @@ public sealed class DeliverReviewHandler(
             clock.GetUtcNow(),
             command.RevisedContent,
             calendar,
-            command.FixReplies
+            command.FixReplies,
+            newFile
         );
         await escrows.EnsureFeeHeldAsync(reviewCase, ct);
         cases.AddHistory(delivered);

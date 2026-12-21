@@ -16,7 +16,7 @@ public sealed record RecordViolationCommand(
 );
 
 /// <summary>
-/// Stores the violation once per case. When the points reach a limit (6 hides, 9 suspends), tells the expert at
+/// Stores the violation once per case and count (delivery, complaint). When the points reach a limit (6 hides, 9 suspends), tells the expert at
 /// once from when it applies, ViolationRules.NoticeDays later; a violation during the wait is told again, also to
 /// the operations inbox. SuspendForViolations does the suspending.
 /// </summary>
@@ -130,7 +130,8 @@ public sealed class RecordViolationHandler(
         {
             "NO_RESPONSE" => "không trả lời yêu cầu trong hạn",
             "LATE" => "giao trễ",
-            "WITHDREW" => "rút khỏi hồ sơ đã nhận",
+            "FIX_IGNORED" => "không trả lời yêu cầu sửa trong hạn",
+            "WITHDREW" => "báo không thể hoàn thành hồ sơ đã nhận",
             "DISPUTE_UPHELD" => "khiếu nại của khách được chấp nhận",
             _ => "không giao hồ sơ",
         };

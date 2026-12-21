@@ -55,11 +55,15 @@ public sealed record ClaimResponse(
 }
 
 /// <summary>A claim in the admin queue, with who the parties are.</summary>
+/// <param name="Others">
+/// The same client's claims on other cases, so one damage is not paid twice; only the admin's detail fills it.
+/// </param>
 public sealed record AdminClaimResponse(
     string ReviewCaseId,
     string? RequesterEmail,
     string RequesterUserId,
     string ExpertUserId,
     long Fee,
-    ClaimResponse Claim
+    ClaimResponse Claim,
+    AdminClaimResponse[]? Others = null
 );

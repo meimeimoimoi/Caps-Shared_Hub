@@ -355,6 +355,9 @@ public sealed class SettleCaseEscrowHandlerTests
 
         public Task<Settlement?> FindByReviewCaseAsync(Guid reviewCaseId, CancellationToken ct) =>
             Task.FromResult(Added.SingleOrDefault(x => x.ReviewCaseId == reviewCaseId));
+
+        public Task<Settlement?> LockWithPayoutsAsync(Guid reviewCaseId, CancellationToken ct) =>
+            FindByReviewCaseAsync(reviewCaseId, ct);
     }
 
     private sealed class BankAccounts : IBankAccountRepository

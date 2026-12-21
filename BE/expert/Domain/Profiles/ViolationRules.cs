@@ -46,12 +46,22 @@ public static class ViolationRules
         return null;
     }
 
-    /// <summary>NO_RESPONSE 1, LATE 1, WITHDREW 2, DISPUTE_UPHELD 2, NO_DELIVERY 3 (workflow's ExpertViolationRecordedEvent kinds).</summary>
+    /// <summary>
+    /// Which of a case's two counts the kind belongs to (2026-12-20): what went wrong with the delivery, or with
+    /// the client's complaint. The two add up; inside each only the gravest counts, so one fault is not counted twice.
+    /// </summary>
+    public static bool IsComplaint(string kind) => kind is "FIX_IGNORED" or "DISPUTE_UPHELD";
+
+    /// <summary>An upheld complaint is wrong work, never force majeure (2026-12-20).</summary>
+    public static bool CanExcuse(string kind) => kind != "DISPUTE_UPHELD";
+
+    /// <summary>NO_RESPONSE 1, LATE 1, FIX_IGNORED 1, WITHDREW 2, DISPUTE_UPHELD 2, NO_DELIVERY 3 (workflow's ExpertViolationRecordedEvent kinds).</summary>
     public static short PointsOf(string kind) =>
         kind switch
         {
             "NO_RESPONSE" => 1,
             "LATE" => 1,
+            "FIX_IGNORED" => 1,
             "WITHDREW" => 2,
             "DISPUTE_UPHELD" => 2,
             "NO_DELIVERY" => 3,

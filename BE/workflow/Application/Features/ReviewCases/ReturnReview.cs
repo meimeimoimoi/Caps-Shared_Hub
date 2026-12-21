@@ -63,11 +63,7 @@ public sealed class ReturnReviewHandler(
             now.AddDays(-ReviewCase.ReturnAbuseDays),
             ct
         );
-        // A case holds one report (unique index): when the client already filed one, staff look at this case anyway
-        if (
-            earlier + 1 >= ReviewCase.ReturnAbuseCount
-            && await reports.FindByCaseAsync(reviewCase.Id, ct) is null
-        )
+        if (earlier + 1 >= ReviewCase.ReturnAbuseCount)
         {
             var report = reviewCase.ReportReturns(earlier + 1, now);
             reports.Add(report);

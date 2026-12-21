@@ -79,7 +79,8 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// <response code="404">DOCUMENT_NOT_FOUND or EXPERT_SERVICE_UNAVAILABLE.</response>
     /// <response code="409">
     /// REVIEW_CASE_ALREADY_OPEN: the document already has an open case, whatever the version or the expert;
-    /// DOCUMENT_TYPE_NOT_OPEN: no system administrator has named the expert fields of this document type yet;
+    /// DOCUMENT_TYPE_NOT_OPEN: the type was never published, or no system administrator has named its expert fields yet;
+    /// TAX_YEAR_NOT_OPEN: the form or its paper list is not published for the year the document's period starts in;
     /// EXPERT_FIELD_MISSING: the expert holds none of the fields the document type's template names;
     /// DOCUMENT_TYPE_NOT_TAKEN: the expert turned this document type off.
     /// </response>
@@ -167,8 +168,8 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
         return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
     }
 
-    /// <summary>The expert gives up a case they accepted but have not delivered; the client is refunded in full.</summary>
-    /// <remarks>Allowed in IN_REVIEW and AWAITING_USER_INFORMATION. The case ends EXPERT_DECLINED with the note EXPERT_WITHDREW and the expert's slot is freed.</remarks>
+    /// <summary>The expert reports that they cannot complete a case they accepted; the client is refunded in full.</summary>
+    /// <remarks>Allowed in IN_REVIEW and AWAITING_USER_INFORMATION. The case ends EXPERT_DECLINED with the note EXPERT_WITHDREW and the expert's slot is freed. Records 2 violation points, or 3 (counted as not delivered) less than 12 working hours before the delivery deadline or after it.</remarks>
     /// <response code="200">The case, EXPERT_DECLINED.</response>
     /// <response code="400">TEXT_REQUIRED or TEXT_TOO_LONG (reason).</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
@@ -328,7 +329,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// <summary>The expert delivers the result; the client has 1 working day to confirm, then it auto-confirms.</summary>
     /// <remarks>While AWAITING_FIX this answers the fix request and needs one fixReplies entry per listed error.</remarks>
     /// <response code="200">The case, AWAITING_ACCEPTANCE.</response>
-    /// <response code="400">RESULT_INVALID, TEXT_REQUIRED, TEXT_TOO_LONG or REVISED_CONTENT_INVALID or ATTESTATION_REQUIRED or CITATIONS_INVALID or FIX_REPLIES_INVALID.</response>
+    /// <response code="400">RESULT_INVALID, TEXT_REQUIRED, TEXT_TOO_LONG or REVISED_CONTENT_INVALID or ATTESTATION_REQUIRED or CITATIONS_INVALID or FIX_REPLIES_INVALID or FIX_UNCHANGED (an error marked fixed, the result identical).</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
     /// <response code="409">CASE_STATUS_INVALID or CASE_DEADLINE_PASSED (past the late cancel hours).</response>
     [HttpPost("{caseId:guid}/deliver")]

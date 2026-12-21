@@ -248,13 +248,13 @@ public static class ExpertDecisionEmailTemplate
             "AWAITING_FIX" => new Copy(
                 $"Sắp hết hạn sửa kết quả – {Brand}",
                 "Khách hàng đang chờ bản sửa",
-                $"Vui lòng gửi bản sửa trước {due}; quá hạn, hồ sơ chuyển thành khiếu nại cho quản trị viên quyết định.",
+                $"Vui lòng gửi bản sửa trước {due}; quá hạn, hồ sơ chuyển thành khiếu nại cho quản trị viên quyết định và bạn bị cộng 1 điểm vi phạm.",
                 "Xem hồ sơ"
             ),
             _ => new Copy(
                 $"Sắp hết hạn giao kết quả – {Brand}",
                 "Hồ sơ sắp đến hạn giao",
-                $"Vui lòng giao kết quả trước {due}. Giao trễ bị trừ phí và tính điểm vi phạm.",
+                $"Vui lòng giao kết quả trước {due}. Nếu không thể hoàn thành, hãy báo ngay, trước hạn giao ít nhất 12 giờ làm việc: bạn bị cộng 2 điểm vi phạm; báo muộn hơn được coi là không giao, 3 điểm. Giao trễ trong 24 giờ làm việc bị cộng 1 điểm.",
                 "Xem hồ sơ"
             ),
         };
@@ -295,6 +295,9 @@ public static class ExpertDecisionEmailTemplate
     // Same code as the workflow service sets when an expert hands a case back within 2 hours of accepting
     private const string ExpertReturned = "EXPERT_RETURNED";
 
+    // Same code as the workflow service sets when an admin ends the case of a locked expert
+    private const string ExpertLocked = "EXPERT_LOCKED";
+
     private static Copy ForStatus(string status, string? note) =>
         status switch
         {
@@ -309,7 +312,13 @@ public static class ExpertDecisionEmailTemplate
             "EXPERT_DECLINED" when note == ExpertReturned => new(
                 $"Chuyên gia trả lại hồ sơ của bạn – {Brand}",
                 "Hồ sơ không khớp yêu cầu đã đặt",
-                "Chuyên gia đã trả lại hồ sơ vì tài liệu không khớp với yêu cầu bạn đặt, ví dụ khác loại tài liệu bạn chọn. Lý do ghi trong hồ sơ. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Thanh toán và hoàn tiền; bạn có thể đặt lại với đúng loại tài liệu.",
+                "Chuyên gia đã trả lại hồ sơ vì tài liệu không khớp với yêu cầu bạn đặt, ví dụ khác loại tài liệu hoặc khác kỳ tính thuế bạn chọn. Lý do ghi trong hồ sơ. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Thanh toán và hoàn tiền; bạn có thể đặt lại với đúng loại tài liệu và kỳ tính thuế.",
+                "Xem hồ sơ"
+            ),
+            "EXPERT_DECLINED" when note == ExpertLocked => new(
+                $"Hồ sơ của bạn đã được đóng và hoàn phí – {Brand}",
+                "Chuyên gia không thể tiếp tục hồ sơ",
+                "Quản trị hệ thống đã đóng hồ sơ này vì chuyên gia không còn tiếp tục làm việc trên hệ thống. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Thanh toán và hoàn tiền; bạn có thể chọn chuyên gia khác.",
                 "Xem hồ sơ"
             ),
             "EXPERT_DECLINED" => new(
@@ -333,7 +342,7 @@ public static class ExpertDecisionEmailTemplate
             "DELIVERY_OVERDUE" => new(
                 $"Hồ sơ quá hạn giao kết quả – {Brand}",
                 "Chuyên gia không giao kết quả đúng hạn",
-                "Chuyên gia không giao kết quả trong thời hạn cho phép. Phần phí được hoàn theo quy định đã chốt lúc đặt sẽ được chuyển khoản vào tài khoản ngân hàng bạn khai báo.",
+                "Chuyên gia không giao kết quả trong thời hạn cho phép. Phần phí được hoàn theo quy định đã chốt lúc đặt sẽ được chuyển khoản vào tài khoản ngân hàng bạn khai báo, sau khi hết 1 ngày làm việc dành cho chuyên gia yêu cầu xem lại.",
                 "Xem hồ sơ"
             ),
             "DISPUTED" => new(
@@ -357,7 +366,7 @@ public static class ExpertDecisionEmailTemplate
             "AUTO_CONFIRMED" => new(
                 $"Hồ sơ rà soát đã tự xác nhận hoàn tất – {Brand}",
                 "Hồ sơ đã hoàn tất",
-                "Hết hạn nghiệm thu nên hệ thống đã tự xác nhận kết quả. Phí được quyết toán theo tỉ lệ đã chốt lúc đặt; khoản hoàn (nếu có) sẽ được chuyển khoản vào tài khoản ngân hàng bạn khai báo.",
+                "Hết hạn nghiệm thu nên hệ thống đã tự xác nhận kết quả. Phí được quyết toán theo tỉ lệ đã chốt lúc đặt; khoản hoàn (nếu có) sẽ được chuyển khoản vào tài khoản ngân hàng bạn khai báo. Nếu không đồng ý, bạn có 7 ngày để gửi yêu cầu xem lại trong hồ sơ; quản trị hệ thống sẽ quyết định.",
                 "Xem kết quả"
             ),
             "CLAIM_REJECTED" => new(
@@ -368,8 +377,8 @@ public static class ExpertDecisionEmailTemplate
             ),
             "CLAIM_NEGOTIATING" => new(
                 $"Bắt đầu thương lượng bồi thường – {Brand}",
-                "Đã có ý kiến của chuyên gia thứ hai",
-                "Ý kiến của chuyên gia thứ hai đã có trong hồ sơ. Hai bên có 30 ngày để thương lượng; nếu không thỏa thuận được, bạn có thể chọn hòa giải hoặc khởi kiện.",
+                "Hai bên bắt đầu thương lượng",
+                "Chuyên gia đã trả lời, hoặc đã hết hạn trả lời; xem trong hồ sơ. Hai bên có 30 ngày để thương lượng; nếu không thỏa thuận được, bạn có thể chọn hòa giải hoặc khởi kiện.",
                 "Xem hồ sơ"
             ),
             "CLAIM_CLOSED" => new(
@@ -378,10 +387,22 @@ public static class ExpertDecisionEmailTemplate
                 "Quản trị hệ thống đã ghi nhận kết quả thương lượng bồi thường. Chi tiết ở trong hồ sơ.",
                 "Xem hồ sơ"
             ),
+            "OUTCOME_REVIEW_REQUESTED" => new(
+                $"Chuyên gia yêu cầu xem lại kết quả hồ sơ – {Brand}",
+                "Khoản hoàn của bạn đang chờ quản trị viên",
+                "Chuyên gia không đồng ý với cách hồ sơ kết thúc và đã yêu cầu quản trị hệ thống xem lại. Khoản hoàn cho bạn tạm chưa được chuyển cho đến khi có quyết định, dự kiến trong 2 ngày làm việc.",
+                "Xem hồ sơ"
+            ),
+            "OUTCOME_REVIEW_DECIDED" => new(
+                $"Đã có quyết định cho yêu cầu xem lại – {Brand}",
+                "Quản trị viên đã quyết định",
+                "Quản trị hệ thống đã xem lại cách hồ sơ kết thúc. Lý do ghi bên dưới; số tiền cuối cùng ghi trong hồ sơ. Quyết định này là quyết định cuối cùng trên hệ thống.",
+                "Xem hồ sơ"
+            ),
             _ => new(
                 $"Hồ sơ rà soát đã kết thúc – {Brand}",
                 "Hồ sơ đã kết thúc",
-                "Hồ sơ kết thúc vì chưa nhận được thông tin bổ sung đúng hạn. Phí được quyết toán theo quy định đã chốt lúc đặt; chi tiết ở trong hồ sơ.",
+                "Hồ sơ kết thúc vì chưa nhận được thông tin bổ sung đúng hạn. Phí được quyết toán theo quy định đã chốt lúc đặt; chi tiết ở trong hồ sơ. Nếu không đồng ý, bạn có 7 ngày để gửi yêu cầu xem lại trong hồ sơ; quản trị hệ thống sẽ quyết định.",
                 "Xem hồ sơ"
             ),
         };
@@ -389,12 +410,54 @@ public static class ExpertDecisionEmailTemplate
     /// <summary>A review case step the client must know about: a refund, a delivery to accept, or an ending.</summary>
     public static Content Build(ReviewCaseStatusChangedEvent m, string email, string link)
     {
-        // EXPERT_WITHDREW and EXPERT_RETURNED are codes the copy already explains, not notes to show
+        // Codes such as EXPERT_WITHDREW or FIX_NOT_DELIVERED are explained by the copy, not notes to show
         var issues =
-            string.IsNullOrWhiteSpace(m.Note) || m.Note is ExpertWithdrew or ExpertReturned
+            string.IsNullOrWhiteSpace(m.Note)
+            || m.Note.All(c => char.IsAsciiLetterUpper(c) || c == '_')
                 ? new List<Issue>()
                 : [new Issue("Ghi chú", "", m.Note)];
         return Render(ForStatus(m.ToStatus, m.Note), "bạn", email, m.OccurredAt, link, issues);
+    }
+
+    /// <summary>
+    /// Tells the expert to answer a fix request or a dispute, or that they may contest a missed delivery, within one
+    /// working day; or what a review decided. The client's words stay in the case, out of the email.
+    /// </summary>
+    public static Content BuildForExpert(ReviewCaseStatusChangedEvent m, string email, string link)
+    {
+        var copy = m switch
+        {
+            { ToStatus: "AWAITING_FIX" } => new Copy(
+                $"Khách hàng yêu cầu sửa kết quả – {Brand}",
+                "Khách hàng yêu cầu bạn sửa kết quả",
+                "Khách hàng đã gửi lại kết quả kèm danh sách lỗi. Bạn có 1 ngày làm việc để sửa, hoặc giải thích vì sao giữ nguyên từng lỗi; hạn chính xác ghi trong hồ sơ. Quá hạn, hồ sơ chuyển cho quản trị hệ thống quyết định và bạn bị cộng 1 điểm vi phạm.",
+                "Xem danh sách lỗi"
+            ),
+            { ToStatus: "DELIVERY_OVERDUE" } => new Copy(
+                $"Hồ sơ kết thúc vì không giao kết quả – {Brand}",
+                "Hồ sơ đã kết thúc vì không có kết quả",
+                "Hệ thống ghi nhận bạn không giao kết quả trong thời hạn, nên phí được hoàn cho khách hàng và bạn bị cộng điểm vi phạm. Nếu không đồng ý, bạn có 1 ngày làm việc để gửi yêu cầu xem lại trong hồ sơ; quản trị hệ thống sẽ quyết định.",
+                "Xem hồ sơ"
+            ),
+            { ToStatus: "OUTCOME_REVIEW_DECIDED" } => ForStatus(m.ToStatus, m.Note),
+            { FromStatus: "AWAITING_FIX" } => new Copy(
+                $"Hồ sơ đã chuyển quản trị hệ thống xử lý – {Brand}",
+                "Bạn chưa trả lời yêu cầu sửa đúng hạn",
+                "Hồ sơ đã chuyển cho quản trị hệ thống quyết định và bạn bị cộng 1 điểm vi phạm. Bạn có 1 ngày làm việc để gửi giải trình, chỉ được gửi một lần; hạn chính xác ghi trong hồ sơ. Quá hạn, quản trị hệ thống quyết định mà không có giải trình của bạn.",
+                "Gửi giải trình"
+            ),
+            _ => new Copy(
+                $"Khách hàng khiếu nại kết quả – {Brand}",
+                "Khách hàng đã khiếu nại kết quả của bạn",
+                "Bạn có 1 ngày làm việc để gửi giải trình, chỉ được gửi một lần; hạn chính xác ghi trong hồ sơ. Quá hạn, quản trị hệ thống quyết định mà không có giải trình của bạn. Phí vẫn được giữ cho đến khi có quyết định.",
+                "Gửi giải trình"
+            ),
+        };
+        List<Issue> issues =
+            m.ToStatus == "OUTCOME_REVIEW_DECIDED" && !string.IsNullOrWhiteSpace(m.Note)
+                ? [new Issue("Lý do của quản trị viên", "", m.Note)]
+                : [];
+        return Render(copy, "bạn", email, m.OccurredAt, link, issues);
     }
 
     /// <summary>Tells the operations inbox a client opened a dispute; it must be decided within 2 working days.</summary>
@@ -413,23 +476,31 @@ public static class ExpertDecisionEmailTemplate
         return Render(copy, "Quản trị viên", email, m.OccurredAt, link, []);
     }
 
-    /// <summary>Tells the operations inbox a compensation claim waits for them: new papers, or the expert answered.</summary>
+    /// <summary>Tells the operations inbox a party contests how a case ended; its money waits for the decision.</summary>
+    public static Content BuildOutcomeReviewAlert(
+        ReviewCaseStatusChangedEvent m,
+        string email,
+        string link
+    )
+    {
+        var copy = new Copy(
+            $"Có yêu cầu xem lại kết quả hồ sơ – {Brand}",
+            "Có yêu cầu xem lại mới",
+            $"{(m.FromStatus == "DELIVERY_OVERDUE" ? "Chuyên gia" : "Khách hàng")} không đồng ý với cách hệ thống kết thúc hồ sơ. Tiền của hồ sơ đang được giữ lại chờ quyết định của bạn, trong 2 ngày làm việc.",
+            "Mở yêu cầu"
+        );
+        return Render(copy, "Quản trị viên", email, m.OccurredAt, link, []);
+    }
+
+    /// <summary>Tells the operations inbox a new compensation claim waits for its papers to be checked.</summary>
     public static Content BuildClaimAlert(ReviewCaseStatusChangedEvent m, string email, string link)
     {
-        var copy =
-            m.ToStatus == "CLAIM_SUBMITTED"
-                ? new Copy(
-                    $"Có yêu cầu bồi thường mới – {Brand}",
-                    "Có yêu cầu bồi thường mới",
-                    "Một khách hàng yêu cầu bồi thường thiệt hại. Vui lòng kiểm tra văn bản của cơ quan thuế trước khi báo cho chuyên gia.",
-                    "Mở yêu cầu"
-                )
-                : new Copy(
-                    $"Chuyên gia đã trả lời yêu cầu bồi thường – {Brand}",
-                    "Chuyên gia đã trả lời",
-                    "Chuyên gia đã trả lời yêu cầu bồi thường. Bước tiếp theo là lấy ý kiến của chuyên gia thứ hai.",
-                    "Mở yêu cầu"
-                );
+        var copy = new Copy(
+            $"Có yêu cầu bồi thường mới – {Brand}",
+            "Có yêu cầu bồi thường mới",
+            "Một khách hàng yêu cầu bồi thường thiệt hại. Vui lòng kiểm tra văn bản của cơ quan thuế trước khi báo cho chuyên gia.",
+            "Mở yêu cầu"
+        );
         return Render(copy, "Quản trị viên", email, m.OccurredAt, link, []);
     }
 
@@ -456,6 +527,23 @@ public static class ExpertDecisionEmailTemplate
 
     public static Content BuildExpertReported(ExpertReportedEvent m, string email, string link)
     {
+        // The workflow service files its own reports with this prefix, e.g. a locked expert or repeated returns
+        if (m.Reason.StartsWith("Hệ thống:", StringComparison.Ordinal))
+        {
+            return Render(
+                new Copy(
+                    $"Hệ thống cảnh báo về một hồ sơ – {Brand}",
+                    "Có cảnh báo cần bạn xem",
+                    $"Hệ thống gửi cảnh báo cho hồ sơ {m.ReviewCaseId.ToString()[..8]}. Vui lòng mở báo cáo và quyết định; hệ thống không tự xử lý.",
+                    "Mở báo cáo"
+                ),
+                "Quản trị viên",
+                email,
+                m.OccurredAt,
+                link,
+                [new Issue("Nội dung cảnh báo", "", m.Reason)]
+            );
+        }
         var copy = new Copy(
             $"Khách hàng báo cáo chuyên gia – {Brand}",
             "Có báo cáo về chuyên gia",
@@ -584,14 +672,15 @@ public static class ExpertDecisionEmailTemplate
         {
             "NO_RESPONSE" => "không trả lời yêu cầu trong hạn",
             "LATE" => "giao trễ",
-            "WITHDREW" => "nhận rồi tự hủy",
+            "FIX_IGNORED" => "không trả lời yêu cầu sửa trong hạn",
+            "WITHDREW" => "báo không thể hoàn thành hồ sơ",
             "DISPUTE_UPHELD" => "khiếu nại được chấp nhận",
             _ => "không bàn giao",
         };
         var copy = new Copy(
             $"Chuyên gia xin miễn vi phạm – {Brand}",
             "Có đơn xin miễn vi phạm mới",
-            $"{m.ExpertName ?? "Một chuyên gia"} xin miễn vi phạm {kind} do bất khả kháng, kèm {m.FileCount} tệp bằng chứng. Lý do: {m.Reason}",
+            $"{m.ExpertName ?? "Một chuyên gia"} xin miễn vi phạm {kind}, kèm {m.FileCount} tệp bằng chứng. Lý do: {m.Reason}",
             "Mở danh sách đơn"
         );
         return Render(copy, "Quản trị viên", email, m.OccurredAt, link, []);
@@ -675,7 +764,7 @@ public static class ExpertDecisionEmailTemplate
                 new(
                     $"Dịch vụ {service} tạm ngưng – {Brand}",
                     "Dịch vụ của bạn đang tạm ngưng",
-                    $"Dịch vụ {service} tạm thời không hiển thị trên Marketplace. Các hồ sơ đang thực hiện vẫn tiếp tục. Quản trị viên sẽ xem xét lịch sử vi phạm trước khi mở lại; nếu vi phạm do bất khả kháng, hãy gửi đơn xin miễn ở trang Vi phạm.",
+                    $"Dịch vụ {service} tạm thời không hiển thị trên Marketplace. Các hồ sơ đang thực hiện vẫn tiếp tục. Quản trị viên sẽ xem xét lịch sử vi phạm trước khi mở lại; nếu vi phạm do bất khả kháng, hoặc do khách gian dối hay yêu cầu trái luật, hãy gửi đơn xin miễn ở trang Vi phạm.",
                     "Xem chi tiết"
                 ),
                 "Tạm ngưng"
@@ -684,7 +773,7 @@ public static class ExpertDecisionEmailTemplate
                 new(
                     $"Dịch vụ {service} sắp bị ẩn khỏi Marketplace – {Brand}",
                     "Dịch vụ của bạn sắp bị ẩn",
-                    $"Bạn đã đủ điểm vi phạm để dịch vụ {service} bị ẩn khỏi Marketplace. Thời điểm áp dụng và lý do ở bên dưới. Nếu tiếp tục vi phạm và đủ 9 điểm, dịch vụ sẽ bị tạm ngưng. Nếu vi phạm do bất khả kháng, hãy gửi đơn xin miễn trong 2 ngày kể từ lúc vi phạm.",
+                    $"Bạn đã đủ điểm vi phạm để dịch vụ {service} bị ẩn khỏi Marketplace. Thời điểm áp dụng và lý do ở bên dưới. Nếu tiếp tục vi phạm và đủ 9 điểm, dịch vụ sẽ bị tạm ngưng. Nếu vi phạm do bất khả kháng, hoặc do khách gian dối hay yêu cầu trái luật, hãy gửi đơn xin miễn trong 2 ngày kể từ lúc vi phạm.",
                     "Xem vi phạm của tôi"
                 ),
                 "Báo trước"
@@ -693,7 +782,7 @@ public static class ExpertDecisionEmailTemplate
                 new(
                     $"Dịch vụ {service} sắp bị tạm ngưng – {Brand}",
                     "Dịch vụ của bạn sắp bị tạm ngưng",
-                    $"Bạn đã đủ điểm vi phạm để dịch vụ {service} bị tạm ngưng nhận hồ sơ mới. Thời điểm áp dụng và lý do ở bên dưới. Nếu vi phạm do bất khả kháng, hãy gửi đơn xin miễn trong 2 ngày kể từ lúc vi phạm.",
+                    $"Bạn đã đủ điểm vi phạm để dịch vụ {service} bị tạm ngưng nhận hồ sơ mới. Thời điểm áp dụng và lý do ở bên dưới. Nếu vi phạm do bất khả kháng, hoặc do khách gian dối hay yêu cầu trái luật, hãy gửi đơn xin miễn trong 2 ngày kể từ lúc vi phạm.",
                     "Xem vi phạm của tôi"
                 ),
                 "Báo trước"

@@ -22,6 +22,7 @@ public static class WorkflowNotificationSetup
                 x =>
                 {
                     x.AddConsumer<RefundOnServiceSuspendedConsumer>();
+                    x.AddConsumer<ReportCasesOnAccountSuspendedConsumer>();
                     x.AddConsumer<ConfirmPaymentOnCaseFeePaidConsumer>();
                 }
             );

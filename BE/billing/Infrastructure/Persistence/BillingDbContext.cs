@@ -217,7 +217,10 @@ public sealed class BillingDbContext(DbContextOptions<BillingDbContext> options)
             e.Property(x => x.Id).HasColumnName("id");
             e.Property(x => x.SettlementId).HasColumnName("settlement_id");
             e.Property(x => x.PayoutType).HasColumnName("payout_type").IsRequired();
-            e.HasIndex(x => new { x.SettlementId, x.PayoutType }).IsUnique();
+            // One order to send per party; a part already sent, or a cancelled one, stays beside it
+            e.HasIndex(x => new { x.SettlementId, x.PayoutType })
+                .IsUnique()
+                .HasFilter("status IN ('PENDING', 'PROCESSING', 'FAILED')");
             e.Property(x => x.PaymentId).HasColumnName("payment_id");
             // Not unique: more money may arrive on a link after the first part went back
             e.HasIndex(x => x.PaymentId);
@@ -256,6 +259,9 @@ public sealed class BillingDbContext(DbContextOptions<BillingDbContext> options)
             e.Property(x => x.HeldAt).HasColumnName("held_at");
             e.Property(x => x.HoldReviewBy).HasColumnName("hold_review_by");
             e.Property(x => x.ReleasedAt).HasColumnName("released_at");
+            e.Property(x => x.SendFrom).HasColumnName("send_from");
+            e.Property(x => x.UnderReview).HasColumnName("under_review").HasDefaultValue(false);
+            e.Property(x => x.HeldDays).HasColumnName("held_days").HasDefaultValue(0);
             e.Property(x => x.TransferFee).HasColumnName("transfer_fee");
 
             e.HasIndex(x => new { x.Status, x.CreatedAt })

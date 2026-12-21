@@ -42,14 +42,17 @@ public sealed partial class ReviewCase
     }
 
     /// <summary>
-    /// The expert gives up an accepted case before delivering it. It ends as declined (EXPERT_WITHDREW) and the
-    /// caller refunds the client in full and frees the slot, so the client never waits out the late rule.
+    /// The expert reports that they cannot complete an accepted case. It ends as declined (EXPERT_WITHDREW) and the
+    /// caller refunds the client in full and frees the slot, so the client never waits out the late rule. After
+    /// NoticeDeadline it counts as not delivering; while the client owes an answer the clock stands at pausedAt.
     /// </summary>
     public ReviewStatusHistory WithdrawAccepted(
         Guid expertProfileId,
         Guid actorUserId,
         string? reason,
-        DateTimeOffset now
+        DateTimeOffset now,
+        WorkCalendar? calendar = null,
+        DateTimeOffset? pausedAt = null
     )
     {
         EnsureExpert(expertProfileId);
@@ -58,7 +61,47 @@ public sealed partial class ReviewCase
             throw WorkflowErrors.CaseStatusInvalid(Status);
         }
         DeclineReason = RequiredText(reason, "Withdraw reason");
+        noticeTooLate = (pausedAt ?? now) > NoticeDeadline(calendar);
         return MoveTo(ReviewCaseStatus.ExpertDeclined, actorUserId, ExpertWithdrew, now);
+    }
+
+    // Only ViolationOf reads it, while the same request publishes the step
+    private bool noticeTooLate;
+
+    /// <summary>
+    /// Until when the expert may report that they cannot complete the case without it counting as not delivered;
+    /// null before acceptance and for contracts older than 1.3, which did not have this limit.
+    /// </summary>
+    public DateTimeOffset? NoticeDeadline(WorkCalendar? calendar = null) =>
+        DeliveryDeadline is { } due
+        && Version.TryParse(AgreedContractVersion, out var agreed)
+        && agreed >= new Version(1, 3)
+            ? WorkingHoursBefore(
+                due,
+                NoticeHours,
+                calendar ?? WorkCalendar.WeekendsOnly,
+                AcceptedAt
+            )
+            : null;
+
+    /// <summary>
+    /// The latest moment (in whole hours from the deadline) that still leaves `hours` working hours before it.
+    /// A case accepted on a day off can be due before that many working hours have passed, which would put the
+    /// moment before acceptance; then plain hours count (2026-12-20).
+    /// </summary>
+    public static DateTimeOffset WorkingHoursBefore(
+        DateTimeOffset deadline,
+        int hours,
+        WorkCalendar calendar,
+        DateTimeOffset? acceptedAt = null
+    )
+    {
+        var at = deadline.AddHours(-hours);
+        while (calendar.AddWorkingHours(at, hours) > deadline)
+        {
+            at = at.AddHours(-1);
+        }
+        return at < acceptedAt ? deadline.AddHours(-hours) : at;
     }
 
     /// <summary>
@@ -100,7 +143,7 @@ public sealed partial class ReviewCase
         {
             throw WorkflowErrors.ReturnWindowClosed();
         }
-        if (!ReturnReasons.Contains(reasonCode))
+        if (reasonCode == null || !ReturnReasons.ContainsKey(reasonCode))
         {
             throw WorkflowErrors.ReturnReasonInvalid();
         }
@@ -112,7 +155,7 @@ public sealed partial class ReviewCase
     public bool WasReturned =>
         Status == ReviewCaseStatus.ExpertDeclined
         && AcceptedAt is not null
-        && ReturnReasons.Any(r =>
+        && ReturnReasons.Keys.Any(r =>
             DeclineReason?.StartsWith(r + ": ", StringComparison.Ordinal) == true
         );
 
@@ -120,14 +163,18 @@ public sealed partial class ReviewCase
     /// A system report for staff once the expert has handed back ReturnAbuseCount cases within ReturnAbuseDays,
     /// so accepting only to read the files gets looked at; the reporter is empty (the system).
     /// </summary>
-    public ExpertReport ReportReturns(int returns, DateTimeOffset now) =>
-        ExpertReport.Create(
+    public ExpertReport ReportReturns(int returns, DateTimeOffset now)
+    {
+        // "CODE: details", written by ReturnAccepted
+        var reason = DeclineReason!.Split(": ", 2);
+        return ExpertReport.Create(
             Id,
             ExpertUserId,
             Guid.Empty,
-            $"Hệ thống: chuyên gia đã trả lại {returns} hồ sơ trong {ReturnAbuseDays} ngày. Lần này: {DeclineReason?[..Math.Min(DeclineReason.Length, 1500)]}",
+            $"Hệ thống: chuyên gia đã trả lại {returns} hồ sơ trong {ReturnAbuseDays} ngày. Lần này: {ReturnReasons[reason[0]]}: {reason[1][..Math.Min(reason[1].Length, 1500)]}",
             now
         );
+    }
 
     /// <summary>
     /// The client takes the request back before the expert answers. Unpaid, it ends like an unpaid case that
@@ -279,7 +326,8 @@ public sealed partial class ReviewCase
         DateTimeOffset now,
         string? revisedContent = null,
         WorkCalendar? calendar = null,
-        FixReply[]? fixReplies = null
+        FixReply[]? fixReplies = null,
+        bool newFile = false
     )
     {
         EnsureExpert(expertProfileId);
@@ -319,9 +367,24 @@ public sealed partial class ReviewCase
         {
             throw WorkflowErrors.RevisedContentInvalid();
         }
+        var content = revisedContent ?? FixDraft ?? RevisedContent;
         if (fixing)
         {
-            FixItems = AnswerFix(fixReplies);
+            var answered = AnswerFix(fixReplies);
+            // "Fixed" over the very same result misleads the client and spends their only fix round (2026-12-20)
+            if (
+                answered.Any(x => x.Fixed == true)
+                && !newFile
+                && result == Result
+                && text == ReviewSummary
+                && reason == CannotVerifyReason
+                && sources.SequenceEqual(Citations)
+                && SameJson(content, RevisedContent)
+            )
+            {
+                throw WorkflowErrors.FixUnchanged();
+            }
+            FixItems = answered;
             FixedAt = now;
         }
         else
@@ -339,7 +402,7 @@ public sealed partial class ReviewCase
         ReviewSummary = text;
         CannotVerifyReason = reason;
         Citations = sources;
-        RevisedContent = revisedContent ?? FixDraft ?? RevisedContent;
+        RevisedContent = content;
         AcceptanceDeadline = (calendar ?? WorkCalendar.WeekendsOnly).AddWorkingDays(
             now,
             WorkingDaysToAccept

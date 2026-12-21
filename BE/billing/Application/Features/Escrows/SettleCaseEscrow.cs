@@ -15,7 +15,8 @@ public sealed record SettleCaseEscrowCommand(
     long UserRefund,
     long PlatformFee,
     long ExpertPayout,
-    string? ExpertEmail = null
+    string? ExpertEmail = null,
+    DateTimeOffset? RefundFrom = null
 );
 
 /// <summary>
@@ -80,7 +81,8 @@ public sealed class SettleCaseEscrowHandler(
                 settlement,
                 escrow.UserId,
                 clientAccounts.FirstOrDefault(x => x.IsDefault),
-                now
+                now,
+                command.RefundFrom
             );
             settlement.PayoutTransactions.Add(refund);
             await suspended.HoldIfSuspendedAsync(refund, now, ct);

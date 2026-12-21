@@ -705,6 +705,58 @@ public sealed class ReviewCaseTests
         Assert.Equal(ReviewCase.WithdrewViolation, reviewCase.ViolationOf(withdrawn));
     }
 
+    // Rule of 2026-12-20: accepted Tuesday 15:00, due Wednesday 15:00, so the notice ends Wednesday 03:00
+    [Theory]
+    [InlineData(12, ReviewCase.WithdrewViolation)] // exactly 12 working hours before the deadline
+    [InlineData(13, ReviewCase.NoDeliveryViolation)]
+    [InlineData(40, ReviewCase.NoDeliveryViolation)] // already overdue
+    public void Reporting_too_late_counts_as_not_delivering(int reportedAfterHours, string kind)
+    {
+        var reviewCase = InReview();
+        var reported = reviewCase.WithdrawAccepted(
+            Expert,
+            ExpertUser,
+            "Taken ill",
+            Now.AddHours(reportedAfterHours)
+        );
+
+        Assert.Equal(kind, reviewCase.ViolationOf(reported));
+        // The client is refunded in full either way
+        Assert.Equal(new ReviewSettlement(1_000_000, 0, 0), reviewCase.Outcome());
+    }
+
+    [Theory]
+    [InlineData(11, ReviewCase.WithdrewViolation)]
+    [InlineData(23, ReviewCase.NoDeliveryViolation)] // a last-minute question does not reopen the notice
+    public void Waiting_for_the_client_stops_the_notice_clock(int askedAfterHours, string kind)
+    {
+        var reviewCase = InReview();
+        var asked = Now.AddHours(askedAfterHours);
+        reviewCase.RequestInformation(Expert, ExpertUser, "Which year?", asked);
+        var reported = reviewCase.WithdrawAccepted(
+            Expert,
+            ExpertUser,
+            "Taken ill",
+            Now.AddHours(30),
+            pausedAt: asked
+        );
+
+        Assert.Equal(kind, reviewCase.ViolationOf(reported));
+    }
+
+    [Fact]
+    public void A_case_signed_under_contract_1_2_has_no_notice_deadline()
+    {
+        var reviewCase = InReview();
+        typeof(ReviewCase)
+            .GetProperty(nameof(ReviewCase.AgreedContractVersion))!
+            .SetValue(reviewCase, "1.2");
+
+        Assert.Null(reviewCase.NoticeDeadline());
+        var reported = reviewCase.WithdrawAccepted(Expert, ExpertUser, "Ill", Now.AddHours(40));
+        Assert.Equal(ReviewCase.WithdrewViolation, reviewCase.ViolationOf(reported));
+    }
+
     [Fact]
     public void Never_delivering_counts_as_a_violation()
     {

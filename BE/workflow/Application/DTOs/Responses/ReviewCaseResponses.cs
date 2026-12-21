@@ -27,6 +27,10 @@ namespace Caps.Workflow.Application.DTOs.Responses;
 /// before accepting. Only the case detail fills it.
 /// </param>
 /// <param name="PeriodEnd">Last day of that tax period.</param>
+/// <param name="NoticeDeadline">
+/// Reporting that the case cannot be completed after this counts as not delivering; null for contracts older than
+/// 1.3. Only the case detail fills it.
+/// </param>
 /// <param name="FixAvailable">
 /// The client may still send the result back once; a dispute other than SERIOUS_BREACH waits until they did.
 /// </param>
@@ -78,7 +82,8 @@ public sealed record ReviewCaseResponse(
     bool FixAvailable = false,
     FixRequestResponse? FixRequest = null,
     DateOnly? PeriodStart = null,
-    DateOnly? PeriodEnd = null
+    DateOnly? PeriodEnd = null,
+    DateTimeOffset? NoticeDeadline = null
 )
 {
     /// <summary>
