@@ -11,7 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.api.body_limit import RequestBodyLimitMiddleware
 from app.api.exception_handlers import register_exception_handlers
 from app.api.file_job_cancellation import FileJobCancellationMiddleware
-from app.core.isolated_document_extractor import FileScanError
+from app.core import chat_worker
+from app.core.isolated_document_extractor import FileScanError, chat_worker_path
 from app.modules.rag.query.attachment_processor import ChatAttachmentInput, process_chat_attachments
 from app.modules.rag.query.chat_privacy import document_excerpts
 
@@ -49,6 +50,11 @@ def healthz():
 @app.get("/api/v1/chat/documents/capabilities", dependencies=[Depends(verify_reader_key)])
 def capabilities(response: Response):
     response.headers["Cache-Control"] = "no-store"
+    try:
+        if path := chat_worker_path():
+            chat_worker.request(path)
+    except (chat_worker.WorkerUnavailable, TimeoutError):
+        raise HTTPException(status_code=503, detail="DOCUMENT_READER_UNAVAILABLE") from None
     return {"protocol": "chat-document-reader-v1"}
 
 

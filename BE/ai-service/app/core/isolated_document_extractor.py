@@ -1,10 +1,13 @@
 """Production boundary for native parsers. No in-process fallback is permitted."""
 import base64
 import importlib.util
+import os
 from pathlib import Path
 import time
 
+from app.api.dependencies import is_internal_key_required
 from app.config import settings
+from app.core import chat_worker
 from app.core.document_extractor import ExtractedDocumentText
 from app.core.file_job_context import current_file_cancel
 
@@ -17,6 +20,25 @@ if _launcher is not None:
 
 class FileScanError(RuntimeError):
     """A rejected file or an unavailable local scanner."""
+
+
+def chat_worker_path():
+    path = os.environ.get("CHAT_DOCUMENT_WORKER_SOCKET")
+    if not path and (_launcher is None or is_internal_key_required()):
+        raise chat_worker.WorkerUnavailable
+    return path
+
+
+def extract_chat_document(data: bytes, *, deadline=None, **kwargs):
+    path = chat_worker_path()
+    if not path:
+        return extract_document_text(data, deadline=deadline, **kwargs)
+    try:
+        result = chat_worker.request(path, data, deadline=deadline,
+                                     cancel=current_file_cancel.get(), **kwargs)
+    except chat_worker.ScanRejected:
+        raise FileScanError("FILE_SCAN_REJECTED") from None
+    return ExtractedDocumentText(**result)
 
 
 def extract_document_text(data: bytes, *, deadline=None, **kwargs):

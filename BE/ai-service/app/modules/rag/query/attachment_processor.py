@@ -9,7 +9,7 @@ from fastapi import HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.config import settings
-from app.core.isolated_document_extractor import extract_document_text
+from app.core.isolated_document_extractor import extract_chat_document as extract_document_text
 from app.core.upload_limits import AttachmentBudgetError, check_attachment_budgets
 
 _HTTP_413 = getattr(status, "HTTP_413_CONTENT_TOO_LARGE", 413)
