@@ -18,7 +18,8 @@ public static class DeleteAllConversations
         IConversationRepository conversationRepository,
         IAiUsageRepository aiUsageRepository,
         IUnitOfWork unitOfWork,
-        TimeProvider timeProvider
+        TimeProvider timeProvider,
+        ITemporaryChatStore? temporary = null
     ) : ICommandHandler<DeleteAllConversationsCommand, int>
     {
         public async Task<int> HandleAsync(
@@ -49,6 +50,7 @@ public static class DeleteAllConversations
             }
 
             await unitOfWork.SaveChangesAsync(ct);
+            temporary?.Clear(command.UserId, null, null);
             return conversations.Count;
         }
     }
