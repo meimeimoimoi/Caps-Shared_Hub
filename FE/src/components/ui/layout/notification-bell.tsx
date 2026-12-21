@@ -22,17 +22,7 @@ interface NotificationBellProps {
 }
 
 // Browser read state is used when server callbacks are unavailable.
-const STORAGE_KEY = 'shared-hub-read-notifications'
-/** Include content so changed aggregate counts become unread again. */
-const keyOf = (n: ShellNotification) => `${n.id}:${n.text}`
-
-function loadRead(): string[] {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')
-  } catch {
-    return []
-  }
-}
+const keyOf = (n: ShellNotification) => String(n.id)
 
 /** Native popover handles dismissal; CSS starts entry motion on the opening frame. */
 export function NotificationBell({
@@ -42,7 +32,7 @@ export function NotificationBell({
   onMarkAllRead,
 }: NotificationBellProps) {
   const id = useId()
-  const [read, setRead] = useState(loadRead)
+  const [read, setRead] = useState<string[]>([])
   const serverBacked = (n: ShellNotification) =>
     Boolean(onMarkRead && typeof n.read === 'boolean')
   const isReadItem = (n: ShellNotification) =>
@@ -63,11 +53,7 @@ export function NotificationBell({
       current.has(k)
     )
     setRead(next)
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
-    } catch {
-      /* Keep session read state if browser storage is blocked. */
-    }
+
   }
 
   return (
