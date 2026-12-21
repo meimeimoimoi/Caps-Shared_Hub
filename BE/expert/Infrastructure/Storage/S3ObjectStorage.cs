@@ -178,6 +178,30 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
             ct
         );
 
+    internal async Task<bool> EraseFixtureAsync(string database, string key, CancellationToken ct)
+    {
+        if (
+            !string.Equals(o.Bucket, database, StringComparison.Ordinal)
+            || !Uri.TryCreate(o.ServiceUrl, UriKind.Absolute, out var uri)
+            || !uri.IsLoopback
+            || uri.Scheme != "http"
+        )
+        {
+            throw new InvalidOperationException("Fixture bucket mismatch.");
+        }
+        await client.DeleteObjectAsync(o.Bucket, key, ct);
+        var result = await client.ListObjectsV2Async(
+            new ListObjectsV2Request
+            {
+                BucketName = o.Bucket,
+                Prefix = key,
+                MaxKeys = 1,
+            },
+            ct
+        );
+        return result.S3Objects?.Any(item => item.Key == key) != true;
+    }
+
     public async Task DeleteQuietlyAsync(string key)
     {
         try
@@ -188,7 +212,10 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
         catch (Exception e)
         {
             // An orphaned file only wastes space and leaks nothing; log it for later cleanup.
-            logger.LogWarning(e, "Could not delete orphan evidence object {Key}", key);
+            logger.LogWarning(
+                "Could not delete orphan evidence ({ExceptionType})",
+                e.GetType().Name
+            );
         }
     }
 
