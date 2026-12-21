@@ -1891,6 +1891,9 @@ public sealed class AiChatHandlerTests
             return Task.CompletedTask;
         }
 
+        Task IUserTaxProfileRepository.UpdateAsync(UserTaxProfile profile, CancellationToken ct) =>
+            ((IUserTaxProfileRepository)this).AddAsync(profile, ct);
+
         public Task<ITransaction> BeginTransactionAsync(CancellationToken ct) =>
             Task.FromResult<ITransaction>(this);
 
