@@ -54,7 +54,8 @@ public sealed record TemplateField(
     IReadOnlyList<string>? Options,
     decimal? Min,
     decimal? Max,
-    bool Required = true
+    bool Required = true,
+    IReadOnlyList<string>? SourceFields = null
 );
 
 /// <summary>Reads and checks a template's field schema, computes its formula fields and checks user input against it.</summary>
@@ -102,6 +103,22 @@ public static class TemplateFields
                 );
             }
             fields.Add(field);
+        }
+        var byId = fields.ToDictionary(field => field.Id, StringComparer.Ordinal);
+        foreach (var field in fields)
+        {
+            if (
+                field.SourceFields?.Any(id =>
+                    !byId.TryGetValue(id, out var source)
+                    || source.Type != MoneyType
+                    || source.FillMode is not (FieldFillMode.UserInput or FieldFillMode.Computed)
+                ) == true
+            )
+            {
+                throw WorkflowErrors.FieldSchemaInvalid(
+                    $"{field.Label}: sourceFields must name monetary input or computed fields"
+                );
+            }
         }
         return OrderForComputing(fields);
     }
@@ -239,6 +256,30 @@ public static class TemplateFields
             item.TryGetProperty("required", out var requiredRaw)
             && requiredRaw.ValueKind == JsonValueKind.False
         );
+        IReadOnlyList<string>? sourceFields = null;
+        if (item.TryGetProperty("sourceFields", out var sources))
+        {
+            if (
+                fillMode != FieldFillMode.AiNarrative
+                || sources.ValueKind != JsonValueKind.Array
+                || sources
+                    .EnumerateArray()
+                    .Any(source =>
+                        source.ValueKind != JsonValueKind.String
+                        || string.IsNullOrWhiteSpace(source.GetString())
+                    )
+            )
+            {
+                throw WorkflowErrors.FieldSchemaInvalid(
+                    $"{label}: sourceFields must be a list of ids for an AI field"
+                );
+            }
+            sourceFields = sources
+                .EnumerateArray()
+                .Select(source => source.GetString()!)
+                .Distinct()
+                .ToArray();
+        }
 
         return new TemplateField(
             id,
@@ -250,7 +291,8 @@ public static class TemplateFields
             options,
             min,
             max,
-            required
+            required,
+            sourceFields
         );
     }
 
@@ -316,7 +358,7 @@ public static class TemplateFields
         return ordered;
     }
 
-    internal static decimal? NumberOf(JsonElement input, string id) =>
+    public static decimal? NumberOf(JsonElement input, string id) =>
         input.ValueKind == JsonValueKind.Object && input.TryGetProperty(id, out var raw)
             ? ToNumber(raw)
             : null;

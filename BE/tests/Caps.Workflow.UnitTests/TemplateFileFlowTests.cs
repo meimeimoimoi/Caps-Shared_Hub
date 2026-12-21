@@ -119,6 +119,70 @@ public sealed class TemplateFileFlowTests
         Assert.Equal(0, store.Saves);
     }
 
+    [Theory]
+    [InlineData("publish")]
+    [InlineData("activate")]
+    [InlineData("reactivate")]
+    public async Task Earlier_schema_with_private_ai_source_cannot_be_released(string flow)
+    {
+        var store = new TemplateFlowStore();
+        var original = store.Latest;
+        if (flow != "activate")
+            original.Publish(null);
+        if (flow == "publish")
+            store.AddVersion();
+        store.Template.SetActive(false);
+
+        // Materialize an older schema that was accepted before field-level source validation.
+        typeof(TemplateVersion)
+            .GetProperty(nameof(TemplateVersion.FieldSchema))!
+            .SetValue(
+                store.Latest,
+                """[{"id":"payer","type":"text"},{"id":"note","fillMode":"ai_narrative","sourceFields":["payer"]}]"""
+            );
+        var error = await Assert.ThrowsAsync<AppException>(() =>
+            Run(flow == "reactivate" ? "activate" : flow, store, new RecordingTemplateInspector())
+        );
+        Assert.Contains("FIELD_SCHEMA_INVALID", error.Code);
+        Assert.False(store.Template.IsActive);
+        Assert.Equal(0, store.Saves);
+        if (flow != "activate")
+            Assert.Equal(TemplateVersionStatus.Published, original.Status);
+        if (flow != "reactivate")
+            Assert.Equal(TemplateVersionStatus.Draft, store.Latest.Status);
+    }
+
+    [Fact]
+    public async Task Reviewed_word_schema_preserves_only_the_approved_amount_reference()
+    {
+        var store = new TemplateFlowStore(withFile: false);
+        var inspector = new RecordingTemplateInspector();
+        const string schema = """
+            [{"id":"payer","type":"text"},{"id":"cost","type":"money"},
+             {"id":"note","fillMode":"ai_narrative","sourceFields":["cost"]}]
+            """;
+        await new SaveTemplateDraftHandler(store, store, TimeProvider.System).HandleAsync(
+            new(Guid.NewGuid(), store.Template.Code, store.Template.Name, null, schema, 2026),
+            default
+        );
+        await Run("upload", store, inspector);
+        var query = new GetTemplateSchemaHandler(store);
+        await Assert.ThrowsAsync<AppException>(() =>
+            query.HandleAsync(new(store.Template.Id), default)
+        );
+        await Run("publish", store, inspector);
+        var visible = await query.HandleAsync(new(store.Template.Id), default);
+        Assert.True(visible.HasFile);
+        Assert.Equal(store.Latest.Id.ToString(), visible.TemplateVersionId);
+        var note = visible.FieldSchema[2];
+        Assert.Equal(
+            "cost",
+            Assert.Single(note.GetProperty("sourceFields").EnumerateArray()).GetString()
+        );
+        await Run("public", store, inspector);
+        Assert.Equal(3, inspector.Calls);
+    }
+
     [Fact]
     public async Task Publish_checks_before_retiring_previous_version()
     {

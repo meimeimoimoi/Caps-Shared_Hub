@@ -30,6 +30,8 @@ public sealed class SetTemplateActiveHandler(
         {
             var published = await templates.FindPublishedVersionAsync(command.TemplateId, ct);
             var shown = published ?? latest;
+            if (published is not null)
+                Domain.Workspace.TemplateFields.Parse(published.FieldSchema);
             if (published is null && latest.Status != Domain.Workspace.TemplateVersionStatus.Draft)
             {
                 throw WorkflowErrors.TemplateNoDraft();

@@ -36,6 +36,7 @@ public static class DraftIssueCode
     public const string FabricatedLegalBasis = "FABRICATED_LEGAL_BASIS";
     public const string UngroundedLegalSection = "UNGROUNDED_LEGAL_SECTION";
     public const string UnauthorizedNumbers = "UNAUTHORIZED_NUMBERS";
+    public const string FormulaMismatch = "FORMULA_MISMATCH";
     public const string MissingRequiredSection = "MISSING_REQUIRED_SECTION";
     public const string MissingOptionalField = "MISSING_OPTIONAL_FIELD";
     public const string UntraceableRequiredCitation = "UNTRACEABLE_REQUIRED_CITATION";
@@ -83,7 +84,8 @@ public static class DraftReadinessEvaluator
         string? citationsJson,
         bool hasUnauthorizedNumbers,
         IReadOnlyList<string> unauthorizedNumbers,
-        IReadOnlyList<DraftIssue>? aiIssues = null
+        IReadOnlyList<DraftIssue>? aiIssues = null,
+        bool requireCitations = true
     )
     {
         var issues = new List<DraftIssue>();
@@ -132,7 +134,7 @@ public static class DraftReadinessEvaluator
         );
         if (citations.Count == 0)
         {
-            if (!hasGroundingIssue)
+            if (requireCitations && !hasGroundingIssue)
             {
                 AddUnique(
                     new DraftIssue(
@@ -287,7 +289,7 @@ public static class DraftReadinessEvaluator
         }
     }
 
-    private static bool IsTraceableCitation(JsonElement citation)
+    public static bool IsTraceableCitation(JsonElement citation)
     {
         if (citation.ValueKind != JsonValueKind.Object)
         {
@@ -443,7 +445,7 @@ public static class DraftReadinessEvaluator
             }
 
             var label = ReadStringProperty(item, "label", "title") ?? id;
-            var required = TryReadBoolProperty(item, "required", out var isRequired) && isRequired;
+            var required = !TryReadBoolProperty(item, "required", out var isRequired) || isRequired;
             result.Add(new TemplateFieldSpec(id, label, required));
         }
 

@@ -33,13 +33,15 @@ public sealed record TemplateSummaryResponse(
 /// <summary>The fields of a template's published version, to build the input form.</summary>
 /// <param name="FieldSchema">The stored JSON array, returned as JSON (not as a string).</param>
 /// <param name="HasFile">Whether the version has a sample .docx to show the values in.</param>
+/// <param name="GuidanceUrl">An optional guidance document selected for this version.</param>
 public sealed record TemplateSchemaResponse(
     string TemplateId,
     string TemplateVersionId,
     int VersionNo,
     JsonElement FieldSchema,
     bool HasFile,
-    int TaxYear
+    int TaxYear,
+    string? GuidanceUrl
 )
 {
     public static TemplateSchemaResponse From(TemplateVersion v) =>
@@ -49,7 +51,8 @@ public sealed record TemplateSchemaResponse(
             v.VersionNo,
             JsonSerializer.Deserialize<JsonElement>(v.FieldSchema),
             v.FileKey != null,
-            v.TaxYear
+            v.TaxYear,
+            TemplateLegalMetadata.Read(v.LegalMetadata).GuidanceUrl
         );
 }
 

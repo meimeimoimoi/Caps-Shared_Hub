@@ -10,14 +10,22 @@ using Caps.Workflow.Application.Common;
 using Caps.Workflow.Domain.Exceptions;
 using Caps.Workflow.Domain.Workspace;
 using static Caps.Workflow.Application.Features.Documents.DTOs.DocumentDtos;
+using TemplateErrors = Caps.Workflow.Domain.WorkflowErrors;
 
 namespace Caps.Workflow.Application.Features.Documents;
 
-/// <summary>Use case for generating an AI document draft version via the Python AI service.</summary>
+/// <summary>Creates a draft from confirmed inputs and the released template.</summary>
 public static class GenerateDraft
 {
     private static readonly ConcurrentDictionary<Guid, byte> InFlightDocuments = new();
     private static readonly TimeSpan DuplicateCooldown = TimeSpan.FromSeconds(30);
+    private static readonly string[] CitationParts =
+    [
+        "document_number",
+        "article",
+        "clause",
+        "point",
+    ];
 
     private static readonly JsonWriterOptions CanonicalWriterOptions = new()
     {
@@ -108,45 +116,100 @@ public static class GenerateDraft
 
             try
             {
-                // 3. Load template schema from explicit version or the document's published template
-                Guid? resolvedTemplateVersionId = command.TemplateVersionId;
-                string? templateSchema;
+                var pinnedVersionId = DocumentSummaryDto.ReadPinnedTemplateVersion(
+                    document.Metadata
+                );
+                if (
+                    pinnedVersionId.HasValue
+                    && command.TemplateVersionId is { } requestedId
+                    && requestedId != pinnedVersionId
+                )
+                {
+                    throw TemplateErrors.TemplateNotFound();
+                }
+                var resolvedTemplateVersionId = pinnedVersionId ?? command.TemplateVersionId;
                 TemplateVersion? templateVersion = null;
-                if (resolvedTemplateVersionId.HasValue)
+                if (resolvedTemplateVersionId is { } versionId)
                 {
-                    templateSchema = await documentRepository.GetTemplateFieldSchemaAsync(
-                        resolvedTemplateVersionId.Value,
-                        ct
-                    );
                     templateVersion = await templateRepository.FindReleasedVersionAsync(
-                        resolvedTemplateVersionId.Value,
+                        versionId,
                         ct
                     );
+                    if (
+                        templateVersion is null
+                        || templateVersion.TemplateId != document.TemplateId
+                    )
+                    {
+                        throw TemplateErrors.TemplateNotFound();
+                    }
                 }
-                else if (document.TemplateId.HasValue)
+                else if (document.TemplateId is { } templateId)
                 {
-                    var publishedTemplate = await templateRepository.FindPublishedAsync(
-                        document.TemplateId.Value,
-                        ct
-                    );
-                    resolvedTemplateVersionId = publishedTemplate?.Id;
-                    templateSchema = publishedTemplate?.FieldSchema;
-                    templateVersion = publishedTemplate;
+                    templateVersion =
+                        await templateRepository.FindPublishedAsync(templateId, ct)
+                        ?? throw TemplateErrors.TemplateNotFound();
+                    resolvedTemplateVersionId = templateVersion.Id;
                 }
-                else
-                {
-                    templateSchema = null;
-                }
-
-                // Formula fields are computed here, not by the model, so their figures are exact and count as input
+                var templateSchema = templateVersion?.FieldSchema;
+                var fields = templateVersion is null ? null : TemplateFields.Parse(templateSchema);
+                var usesAi = fields?.Any(f => f.FillMode == FieldFillMode.AiNarrative) ?? false;
                 var snapshotData = snapshot.Data;
-                if (TemplateFields.TryParse(templateSchema) is { } fields)
+                var formIssues = new List<DraftIssue>();
+                if (fields is not null)
                 {
                     using var input = JsonDocument.Parse(snapshot.Data);
-                    snapshotData = TemplateFields.WithComputed(
-                        snapshot.Data,
-                        TemplateFields.Compute(fields, input.RootElement)
-                    );
+                    var userValues = fields
+                        .Where(f =>
+                            f.FillMode == FieldFillMode.UserInput
+                            && input.RootElement.TryGetProperty(f.Id, out _)
+                        )
+                        .ToDictionary(f => f.Id, f => input.RootElement.GetProperty(f.Id));
+                    using var cleanInput = JsonDocument.Parse(JsonSerializer.Serialize(userValues));
+                    var computed = TemplateFields.Compute(fields, cleanInput.RootElement);
+                    foreach (var field in fields.Where(f => f.FillMode == FieldFillMode.Computed))
+                    {
+                        if (computed.TryGetValue(field.Id, out var calculated))
+                        {
+                            userValues[field.Id] = JsonSerializer.SerializeToElement(calculated);
+                            if (
+                                TemplateFields.NumberOf(input.RootElement, field.Id)
+                                    is { } submitted
+                                && submitted != calculated
+                            )
+                            {
+                                formIssues.Add(
+                                    new(
+                                        DraftIssueCode.FormulaMismatch,
+                                        DraftIssueType.NumericalIntegrity,
+                                        DraftIssueSeverity.Warning,
+                                        $"Giá trị đã nhập cho '{field.Label}' khác kết quả tính theo mẫu. Bản nháp dùng kết quả tính.",
+                                        FieldId: field.Id
+                                    )
+                                );
+                            }
+                        }
+                    }
+                    snapshotData = JsonSerializer.Serialize(userValues);
+                    // Validate each selected source before reserving credits or contacting the model.
+                    var selected = fields.SelectMany(field => field.SourceFields ?? []).ToHashSet();
+                    using var prepared = JsonDocument.Parse(snapshotData);
+                    foreach (var field in fields.Where(f => selected.Contains(f.Id)))
+                    {
+                        var number = TemplateFields.NumberOf(prepared.RootElement, field.Id);
+                        if (number is null || number < field.Min || number > field.Max)
+                        {
+                            usesAi = false;
+                            formIssues.Add(
+                                new(
+                                    DraftIssueCode.MissingRequiredSection,
+                                    DraftIssueType.TemplateCompleteness,
+                                    DraftIssueSeverity.Blocking,
+                                    $"Kiểm tra số tiền của ô '{field.Label}' trước khi dùng AI.",
+                                    FieldId: field.Id
+                                )
+                            );
+                        }
+                    }
                 }
                 var legal = TemplateLegalMetadata.Read(templateVersion?.LegalMetadata);
                 IReadOnlyList<string> expertReasons;
@@ -172,37 +235,46 @@ public static class GenerateDraft
 
                 // 4. Reserve billing credits (no-op when paid AI is off) before invoking AI service
                 var billingNote = $"AI draft for document {document.Id}";
-                var reservation = await aiCreditChargeService.ReserveAsync(
-                    command.UserId,
-                    AiChargeKind.Draft,
-                    billingNote,
-                    now,
-                    ct
-                );
+                var reservation = usesAi
+                    ? await aiCreditChargeService.ReserveAsync(
+                        command.UserId,
+                        AiChargeKind.Draft,
+                        billingNote,
+                        now,
+                        ct
+                    )
+                    : null;
 
                 try
                 {
                     // 5. Generate JSON draft content via Python AI service (RAG + unauthorized_numbers check)
-                    var draftResponse = await aiDraftingClient.GenerateDraftAsync(
-                        new AiDraftRequest(
-                            document.Id,
-                            snapshotData,
-                            templateSchema,
-                            document.PeriodStart,
-                            document.PeriodEnd,
-                            templateContext
-                        ),
-                        ct
+                    var request = new AiDraftRequest(
+                        document.Id,
+                        snapshotData,
+                        templateSchema,
+                        document.PeriodStart,
+                        document.PeriodEnd,
+                        templateContext
                     );
+                    var draftResponse =
+                        fields is not null && usesAi
+                            ? await FillNarrativesAsync(request, fields, ct)
+                            : null;
 
                     // 6. Canonicalize JSON before jsonb storage & compute deterministic SHA-256 hash
-                    var canonicalContent = CanonicalizeJson(draftResponse.Content);
+                    using var filledForm = JsonDocument.Parse(snapshotData);
+                    var canonicalContent = CanonicalizeJson(
+                        draftResponse?.Content ?? filledForm.RootElement
+                    );
                     var hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(canonicalContent));
                     var contentHash = Convert.ToHexStringLower(hashBytes);
 
-                    var normalizedCitations = NormalizeJsonb(command.Citations);
+                    var normalizedCitations = fields is null
+                        ? NormalizeJsonb(command.Citations)
+                        : null;
                     if (
                         normalizedCitations is null
+                        && draftResponse is not null
                         && draftResponse.Citations.ValueKind == JsonValueKind.Array
                         && draftResponse.Citations.GetArrayLength() > 0
                     )
@@ -211,7 +283,7 @@ public static class GenerateDraft
                     }
 
                     // 7. Evaluate draft grounding and readiness (READY / READY_WITH_WARNINGS / NOT_READY)
-                    var aiIssues = (draftResponse.Issues ?? [])
+                    var aiIssues = (draftResponse?.Issues ?? [])
                         .Select(i => new DraftIssue(
                             i.Code,
                             i.Type,
@@ -221,6 +293,7 @@ public static class GenerateDraft
                             i.CitationId
                         ))
                         .ToList();
+                    aiIssues.AddRange(formIssues);
                     // An admin-declared trigger asks for an expert; it warns, the draft stays usable
                     aiIssues.AddRange(
                         expertReasons.Select(reason => new DraftIssue(
@@ -235,9 +308,10 @@ public static class GenerateDraft
                         snapshotData,
                         templateSchema,
                         normalizedCitations,
-                        draftResponse.HasUnauthorizedNumbers,
-                        draftResponse.UnauthorizedNumbers,
-                        aiIssues
+                        draftResponse?.HasUnauthorizedNumbers ?? false,
+                        draftResponse?.UnauthorizedNumbers ?? [],
+                        aiIssues,
+                        requireCitations: usesAi
                     );
                     var serializedIssues = DraftReadinessEvaluator.SerializeIssues(
                         readiness.Issues
@@ -273,23 +347,29 @@ public static class GenerateDraft
                     document.UpdatedAt = settledAt;
 
                     await using var tx = await unitOfWork.BeginTransactionAsync(ct);
-                    await aiCreditChargeService.RecordCapturedUsageAsync(
-                        reservation,
-                        command.UserId,
-                        conversationId: null,
-                        questionId: null,
-                        settledAt,
-                        ct
-                    );
+                    if (reservation is not null)
+                    {
+                        await aiCreditChargeService.RecordCapturedUsageAsync(
+                            reservation,
+                            command.UserId,
+                            conversationId: null,
+                            questionId: null,
+                            settledAt,
+                            ct
+                        );
+                    }
                     await documentVersionRepository.AddAsync(documentVersion, ct);
                     await unitOfWork.SaveChangesAsync(ct);
 
-                    await aiCreditChargeService.CaptureHeldCreditAsync(
-                        reservation,
-                        documentVersion.Id,
-                        billingNote,
-                        ct
-                    );
+                    if (reservation is not null)
+                    {
+                        await aiCreditChargeService.CaptureHeldCreditAsync(
+                            reservation,
+                            documentVersion.Id,
+                            billingNote,
+                            ct
+                        );
+                    }
                     await tx.CommitAsync(ct);
 
                     var issueDtos = readiness
@@ -322,10 +402,13 @@ public static class GenerateDraft
                 }
                 catch
                 {
-                    await aiCreditChargeService.ReleaseOnErrorAsync(
-                        reservation,
-                        "AI draft generation failed"
-                    );
+                    if (reservation is not null)
+                    {
+                        await aiCreditChargeService.ReleaseOnErrorAsync(
+                            reservation,
+                            "AI draft generation failed"
+                        );
+                    }
                     throw;
                 }
             }
@@ -333,6 +416,141 @@ public static class GenerateDraft
             {
                 InFlightDocuments.TryRemove(document.Id, out _);
             }
+        }
+
+        private async Task<AiDraftResponse> FillNarrativesAsync(
+            AiDraftRequest request,
+            IReadOnlyList<TemplateField> fields,
+            CancellationToken ct
+        )
+        {
+            using var snapshot = JsonDocument.Parse(request.SnapshotDataJson);
+            var content = snapshot
+                .RootElement.EnumerateObject()
+                .ToDictionary(p => p.Name, p => p.Value);
+            var citations = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+            var numbers = new HashSet<string>(StringComparer.Ordinal);
+            var issues = new List<AiDraftIssue>();
+            var unauthorized = false;
+            foreach (
+                var target in fields.Where(field => field.FillMode == FieldFillMode.AiNarrative)
+            )
+            {
+                var approved = fields
+                    .Where(field => target.SourceFields?.Contains(field.Id) == true)
+                    .ToArray();
+                var data = approved
+                    .Where(field => snapshot.RootElement.TryGetProperty(field.Id, out _))
+                    .ToDictionary(
+                        field => field.Id,
+                        field => snapshot.RootElement.GetProperty(field.Id)
+                    );
+                var schema = approved
+                    .Select(field => new
+                    {
+                        id = field.Id,
+                        label = field.Label,
+                        type = field.Type,
+                        fillMode = FieldFillMode.UserInput,
+                        required = false,
+                        semanticRole = field.SemanticRole,
+                    })
+                    .Append(
+                        new
+                        {
+                            id = target.Id,
+                            label = target.Label,
+                            type = target.Type,
+                            fillMode = FieldFillMode.AiNarrative,
+                            required = target.Required,
+                            semanticRole = (string?)null,
+                        }
+                    );
+                var response = await aiDraftingClient.GenerateDraftAsync(
+                    request with
+                    {
+                        SnapshotDataJson = JsonSerializer.Serialize(data),
+                        TemplateSchemaJson = JsonSerializer.Serialize(schema),
+                    },
+                    ct
+                );
+                if (
+                    !response.HasUnauthorizedNumbers
+                    && response.UnauthorizedNumbers.Count == 0
+                    && response.Content.ValueKind == JsonValueKind.Object
+                    && response.Content.TryGetProperty(target.Id, out var text)
+                    && text.ValueKind == JsonValueKind.String
+                )
+                {
+                    content[target.Id] = text;
+                }
+                if (response.Citations.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var citation in response.Citations.EnumerateArray())
+                        citations.TryAdd(CanonicalizeJson(citation), citation);
+                }
+                var hasTraceableCitation =
+                    response.Citations.ValueKind == JsonValueKind.Array
+                    && response
+                        .Citations.EnumerateArray()
+                        .Any(DraftReadinessEvaluator.IsTraceableCitation);
+                if (
+                    !hasTraceableCitation
+                    && response.Issues?.Any(issue => issue.Type == DraftIssueType.GroundingIssue)
+                        != true
+                )
+                {
+                    issues.Add(
+                        new(
+                            DraftIssueCode.MissingLegalBasis,
+                            DraftIssueType.GroundingIssue,
+                            DraftIssueSeverity.Blocking,
+                            $"Chưa có căn cứ pháp lý truy vết được cho '{target.Label}'.",
+                            FieldId: target.Id
+                        )
+                    );
+                }
+                numbers.UnionWith(response.UnauthorizedNumbers);
+                unauthorized |= response.HasUnauthorizedNumbers;
+                issues.AddRange(response.Issues ?? []);
+            }
+            var legalBasis = string.Join(
+                "\n",
+                citations
+                    .Values.Where(DraftReadinessEvaluator.IsTraceableCitation)
+                    .Select(citation =>
+                        string.Join(
+                            " · ",
+                            CitationParts
+                                .Select(key =>
+                                    citation.TryGetProperty(key, out var value)
+                                    && value.ValueKind == JsonValueKind.String
+                                        ? value.GetString()
+                                        : null
+                                )
+                                .Where(value => !string.IsNullOrWhiteSpace(value))
+                        )
+                    )
+                    .Where(line => line.Length > 0)
+                    .Distinct()
+            );
+            if (legalBasis.Length > 0)
+            {
+                foreach (
+                    var field in fields.Where(field => field.FillMode == FieldFillMode.LegalBasis)
+                )
+                {
+                    content[field.Id] = JsonSerializer.SerializeToElement(legalBasis);
+                }
+            }
+            return new(
+                JsonSerializer.SerializeToElement(content),
+                "",
+                unauthorized,
+                numbers.ToArray(),
+                JsonSerializer.SerializeToElement(citations.Values),
+                Issues: issues
+            );
         }
 
         private static string CanonicalizeJson(JsonElement element)
