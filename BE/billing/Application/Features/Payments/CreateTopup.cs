@@ -69,6 +69,7 @@ public sealed class CreateTopupHandler(
                 ),
                 ct
             );
+            payment.SetCheckout(link.CheckoutUrl, expiresAt);
         }
         catch
         {
@@ -76,6 +77,7 @@ public sealed class CreateTopupHandler(
             await unitOfWork.SaveChangesAsync(CancellationToken.None);
             throw;
         }
+        await unitOfWork.SaveChangesAsync(CancellationToken.None);
         return new TopupResponse(
             payment.Id.ToString(),
             orderCode,

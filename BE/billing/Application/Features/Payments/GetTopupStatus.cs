@@ -19,7 +19,8 @@ public sealed record GetTopupStatusQuery(Guid UserId, Guid PaymentId);
 public sealed class GetTopupStatusHandler(
     IPaymentTransactionRepository payments,
     IPaymentGateway gateway,
-    ITopupCrediting crediting
+    ITopupCrediting crediting,
+    TimeProvider timeProvider
 ) : IQueryHandler<GetTopupStatusQuery, TopupStatusResponse>
 {
     public async Task<TopupStatusResponse> HandleAsync(
@@ -31,12 +32,14 @@ public sealed class GetTopupStatusHandler(
         if (payment == null || payment.UserId != query.UserId)
             throw BillingErrors.PaymentNotFound();
 
+        string? providerStatus = null;
         if (!payment.IsSucceeded)
         {
             var orderCode = long.Parse(payment.OrderCode, CultureInfo.InvariantCulture);
             try
             {
                 var notice = await gateway.FindPaymentAsync(orderCode, ct);
+                providerStatus = notice.ProviderStatus;
                 if (notice.Paid)
                 {
                     await crediting.CreditAsync(notice, ct);
@@ -49,13 +52,26 @@ public sealed class GetTopupStatusHandler(
             }
         }
 
+        var now = timeProvider.GetUtcNow();
+        var status =
+            payment.IsSucceeded ? PaymentStatus.Succeeded
+            : providerStatus is "CANCELLED" ? PaymentStatus.Cancelled
+            : providerStatus is "EXPIRED" ? PaymentStatus.Expired
+            : payment.DisplayStatus(now);
+        if (status != PaymentStatus.Pending && payment.CheckoutUrl is not null)
+            await payments.ClearCheckoutAsync(payment.Id, ct);
         return new TopupStatusResponse(
             payment.Id.ToString(),
             long.Parse(payment.OrderCode, CultureInfo.InvariantCulture),
             payment.Amount,
-            payment.Status,
-            payment.CreatedAt + PaymentRules.LinkLifetime,
-            payment.PaidAt
+            status,
+            payment.EffectiveExpiry(),
+            payment.PaidAt,
+            // Only a confirmed pending provider order can be reopened.
+            providerStatus == "PENDING"
+            && status == PaymentStatus.Pending
+                ? payment.ActiveCheckout(now)
+                : null
         );
     }
 }

@@ -59,10 +59,12 @@ public sealed class PayOsClient(HttpClient http, PayOsOptions options, ILogger<P
                 );
                 throw BillingErrors.PaymentUnavailable();
             }
+            var status = data.GetProperty("status").GetString();
             return new PaymentNotice(
                 orderCode,
                 data.GetProperty("amountPaid").GetInt64(),
-                data.GetProperty("status").GetString() == "PAID"
+                status == "PAID",
+                status
             );
         }
         catch (Exception e)

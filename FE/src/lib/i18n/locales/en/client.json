@@ -2,6 +2,7 @@
   "credits": {
     "paymentsTitle": "Payments",
     "emptyPayments": "No payments yet.",
+    "resumePayment": "Continue payment",
     "col": {
       "time": "Time",
       "purpose": "Purpose",
@@ -16,7 +17,8 @@
       "PENDING": "Pending",
       "SUCCEEDED": "Succeeded",
       "FAILED": "Failed",
-      "CANCELLED": "Cancelled"
+      "CANCELLED": "Cancelled",
+      "EXPIRED": "Expired"
     }
   }
 }

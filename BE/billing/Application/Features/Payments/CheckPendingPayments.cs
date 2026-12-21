@@ -37,6 +37,8 @@ public sealed class CheckPendingPaymentsHandler(
                 );
                 if (notice.Paid)
                     await crediting.CreditAsync(notice, ct);
+                else if (notice.ProviderStatus is "CANCELLED" or "EXPIRED")
+                    await payments.ClearCheckoutAsync(payment.Id, ct);
             }
             catch (AppException e) when (e.Type == ErrorType.Unavailable)
             {
