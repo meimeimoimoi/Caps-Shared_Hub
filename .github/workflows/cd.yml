@@ -13,6 +13,7 @@ on:
 
 env:
   REGISTRY: ghcr.io
+  STAFF_VERIFICATION_ENABLED: ${{ vars.STAFF_VERIFICATION_ENABLED == 'true' && 'true' || 'false' }}
 
 # Only one deploy at a time; queue the next, cancel nothing in-flight
 concurrency:
@@ -119,6 +120,7 @@ jobs:
               - 'BE/docker/scripts/run-migrations.sh'
             frontend:
               - 'FE/**'
+              - '.github/workflows/cd.yml'
             ai-service:
               - 'BE/ai-service/**'
             crawler:
@@ -256,7 +258,7 @@ jobs:
   build-frontend:
     name: Build frontend
     needs: changes
-    if: needs.changes.outputs.frontend == 'true'
+    if: needs.changes.outputs.frontend == 'true' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/prod')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -278,6 +280,7 @@ jobs:
           build-args: |
             VITE_API_URL=https://${{ vars.APP_DOMAIN }}
             VITE_GOOGLE_CLIENT_ID=${{ vars.VITE_GOOGLE_CLIENT_ID }}
+            VITE_STAFF_VERIFICATION=${{ env.STAFF_VERIFICATION_ENABLED }}
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,scope=frontend,mode=max
           push: true
@@ -386,6 +389,7 @@ jobs:
         if: steps.vps.outputs.configured == 'true'
         uses: appleboy/ssh-action@v1
         with:
+          envs: STAFF_VERIFICATION_ENABLED
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
