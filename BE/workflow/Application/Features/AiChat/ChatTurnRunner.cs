@@ -132,11 +132,14 @@ internal static class ChatTurnRunner
         IReadOnlyList<string>? priorClarificationPrompts = null,
         IReadOnlyList<string>? priorUserClarifications = null,
         IReadOnlyCollection<Guid>? threadQuestionIds = null,
-        Func<string, CancellationToken, Task>? onStage = null
+        Func<string, CancellationToken, Task>? onStage = null,
+        bool temporary = false
     )
     {
         var now = timeProvider.GetUtcNow();
-        var note = $"AI chat question in conversation {conversation.Id}";
+        var note = temporary
+            ? "Temporary AI chat"
+            : $"AI chat question in conversation {conversation.Id}";
         var reservation = await aiCreditChargeService.ReserveAsync(
             userId,
             AiChargeKind.Chat,
@@ -231,8 +234,11 @@ internal static class ChatTurnRunner
 
             await using var tx = await unitOfWork.BeginTransactionAsync(ct);
             clarifiedTarget?.MarkClarificationResolved(settledAt);
-            await chatMessageRepository.AddAsync(userMessage, ct);
-            await chatMessageRepository.AddAsync(aiMessage, ct);
+            if (!temporary)
+            {
+                await chatMessageRepository.AddAsync(userMessage, ct);
+                await chatMessageRepository.AddAsync(aiMessage, ct);
+            }
 
             if (updateTitleWhenNew && conversation.Title == "New Conversation")
             {
@@ -252,8 +258,8 @@ internal static class ChatTurnRunner
                 await aiCreditChargeService.RecordCapturedUsageAsync(
                     reservation,
                     userId,
-                    conversation.Id,
-                    userMessage.Id,
+                    temporary ? null : conversation.Id,
+                    temporary ? null : userMessage.Id,
                     settledAt,
                     ct
                 );
@@ -270,8 +276,8 @@ internal static class ChatTurnRunner
                 await aiCreditChargeService.RecordRefundedCreditUsageAsync(
                     reservation,
                     userId,
-                    conversation.Id,
-                    userMessage.Id,
+                    temporary ? null : conversation.Id,
+                    temporary ? null : userMessage.Id,
                     settledAt,
                     ct
                 );

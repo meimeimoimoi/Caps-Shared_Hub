@@ -4,6 +4,8 @@ using Amazon.S3.Model;
 using Caps.Common.Persistence;
 using Caps.Common.Security;
 using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Domain.Review;
+using Caps.Workflow.Infrastructure.Security;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -31,6 +33,7 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
     private readonly StorageOptions o;
     private readonly StoredFileScan? fileScan;
     private readonly ManagedFileScan managedScan;
+    private readonly WorkflowContentProtection protection;
     private readonly SemaphoreSlim bucketLock = new(1, 1);
     private bool bucketReady;
 
@@ -39,11 +42,13 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
     public S3ObjectStorage(
         IOptions<StorageOptions> options,
         ILogger<S3ObjectStorage> logger,
-        ManagedFileScan managedScan
+        ManagedFileScan managedScan,
+        WorkflowContentProtection protection
     )
     {
         this.logger = logger;
         this.managedScan = managedScan;
+        this.protection = protection;
         o = options.Value;
         fileScan = o.LocalFileScanPort is { } port ? new StoredFileScan(port) : null;
         var config = new AmazonS3Config
@@ -84,12 +89,24 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
         }
     }
 
-    public async Task PutAsync(string key, byte[] content, string contentType, CancellationToken ct)
+    public Task PutAsync(string key, byte[] content, string contentType, CancellationToken ct) =>
+        PutObjectAsync(key, content, ifNoneMatch: null, ct);
+
+    /// <summary>Scans and protects a legacy copy without replacing an object at the destination.</summary>
+    public Task PutIfAbsentAsync(string key, byte[] content, CancellationToken ct) =>
+        PutObjectAsync(key, content, ifNoneMatch: "*", ct);
+
+    private async Task PutObjectAsync(
+        string key,
+        byte[] content,
+        string? ifNoneMatch,
+        CancellationToken ct
+    )
     {
+        StoredFileScan.CheckSize(content.Length);
         string? verdict = null;
         if (managedScan.Enabled || fileScan is not null)
         {
-            StoredFileScan.CheckSize(content.Length);
             content = content.ToArray();
             if (managedScan.Enabled)
             {
@@ -101,14 +118,21 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
             }
         }
         await EnsureBucket(ct);
-        await using var input = new MemoryStream(content, writable: false);
+        await using var input = new MemoryStream(
+            protection.ProtectFile(content, o.Bucket, key),
+            writable: false
+        );
         var request = new PutObjectRequest
         {
             BucketName = o.Bucket,
             Key = key,
             InputStream = input,
-            ContentType = contentType,
+            ContentType = "application/octet-stream",
+            UseChunkEncoding = false,
+            IfNoneMatch = ifNoneMatch,
         };
+        request.Metadata[WorkflowContentProtection.FileFormatMetadata] =
+            WorkflowContentProtection.FileFormatVersion;
         if (verdict is not null)
         {
             request.Metadata[StoredFileScan.MetadataKey] = verdict;
@@ -119,30 +143,55 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
     public async Task<Stream> OpenAsync(string key, CancellationToken ct)
     {
         await EnsureBucket(ct);
-        var response = await client.GetObjectAsync(o.Bucket, key, ct);
+        using var response = await client.GetObjectAsync(o.Bucket, key, ct);
+        var plaintext = await ReadProtectedObjectAsync(key, response, ct);
         if (!managedScan.Enabled && fileScan is null)
         {
-            return response.ResponseStream;
+            return plaintext;
         }
-        using (response)
-        {
-            if (managedScan.Enabled)
-            {
-                return await managedScan.OpenAsync(key, response.ResponseStream, ct);
-            }
-            return await fileScan!.VerifyAsync(
-                response.ResponseStream,
+        await using var scannedInput = plaintext;
+        return managedScan.Enabled
+            ? await managedScan.OpenAsync(key, scannedInput, ct)
+            : await fileScan!.VerifyAsync(
+                scannedInput,
                 response.Metadata[StoredFileScan.MetadataKey],
                 ct
             );
+    }
+
+    internal async Task<Stream> CheckArchivedAsync(string key, byte[] bytes, CancellationToken ct)
+    {
+        if (managedScan.Enabled)
+        {
+            await using var stream = new MemoryStream(bytes, writable: false);
+            return await managedScan.OpenAsync(key, stream, ct);
         }
+        if (fileScan is not null)
+            await fileScan.ScanAsync(bytes, ct);
+        return new MemoryStream(bytes, writable: false);
     }
 
     internal async Task<Stream> OpenForBackfillAsync(string key, CancellationToken ct)
     {
-        var response = await client.GetObjectAsync(o.Bucket, key, ct);
-        return response.ResponseStream;
+        await EnsureBucket(ct);
+        using var response = await client.GetObjectAsync(o.Bucket, key, ct);
+        return await ReadProtectedObjectAsync(key, response, ct);
     }
+
+    private Task<Stream> ReadProtectedObjectAsync(
+        string key,
+        GetObjectResponse response,
+        CancellationToken ct
+    ) =>
+        protection.ReadFileAsync(
+            response.ResponseStream,
+            response.ContentLength,
+            response.Metadata[WorkflowContentProtection.FileFormatMetadata],
+            o.Bucket,
+            key,
+            ReviewAttachment.MaxBytes,
+            ct
+        );
 
     public async Task DeleteQuietlyAsync(string key)
     {
@@ -154,7 +203,84 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
         catch (Exception e)
         {
             // An orphaned file only wastes space and leaks nothing; log it for later cleanup.
-            logger.LogWarning(e, "Could not delete orphan attachment object {Key}", key);
+            logger.LogWarning(
+                "Could not delete orphan attachment ({ExceptionType})",
+                e.GetType().Name
+            );
+        }
+    }
+
+    internal async Task<IReadOnlyList<string>?> ListErasureObjectsAsync(
+        string prefix,
+        CancellationToken ct
+    )
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(3));
+        var keys = new List<string>();
+        string? continuation = null;
+        try
+        {
+            do
+            {
+                var page = await client.ListObjectsV2Async(
+                    new ListObjectsV2Request
+                    {
+                        BucketName = o.Bucket,
+                        Prefix = prefix,
+                        ContinuationToken = continuation,
+                    },
+                    timeout.Token
+                );
+                keys.AddRange((page.S3Objects ?? []).Select(item => item.Key));
+                if (page.IsTruncated == true && string.IsNullOrEmpty(page.NextContinuationToken))
+                    return null;
+                continuation = page.IsTruncated == true ? page.NextContinuationToken : null;
+            } while (continuation is not null);
+            return keys;
+        }
+        catch (Exception exception)
+            when (!ct.IsCancellationRequested
+                && exception
+                    is AmazonServiceException
+                        or HttpRequestException
+                        or IOException
+                        or OperationCanceledException
+            )
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Deletes an object and verifies its absence through the bucket's listing.</summary>
+    public async Task<bool> EraseAndConfirmAsync(string key, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(3));
+        try
+        {
+            await client.DeleteObjectAsync(o.Bucket, key, timeout.Token);
+            var result = await client.ListObjectsV2Async(
+                new ListObjectsV2Request
+                {
+                    BucketName = o.Bucket,
+                    Prefix = key,
+                    MaxKeys = 1,
+                },
+                timeout.Token
+            );
+            return result.S3Objects?.Any(item => item.Key == key) != true;
+        }
+        catch (Exception exception)
+            when (!ct.IsCancellationRequested
+                && exception
+                    is AmazonServiceException
+                        or HttpRequestException
+                        or IOException
+                        or OperationCanceledException
+            )
+        {
+            return false;
         }
     }
 

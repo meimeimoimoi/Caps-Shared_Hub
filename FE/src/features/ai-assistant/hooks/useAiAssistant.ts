@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { readNotices } from '@/features/privacy/api/policy'
+import { TemporaryFiles } from './temporaryFiles'
 import { useLocation } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@/lib/api-client'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import {
-  clarifyChatMessage,
+  clarifyChatMessage, startTemporary, listContext, dropContext, sendContext,
   createConversation,
   deleteAllConversations,
   deleteConversation,
@@ -92,6 +94,8 @@ export type AssistantError =
   | 'errors.deleteFailed'
   | 'errors.profileSaveFailed'
 
+const localContext = import.meta.env.DEV && import.meta.env.VITE_D03_ERASURE === 'true' && !isAiAssistantDemo
+
 export function useAiAssistant() {
   const location = useLocation()
   const qc = useQueryClient()
@@ -109,6 +113,110 @@ export function useAiAssistant() {
   const [error, setError] = useState<AssistantError | null>(null)
   const [errorDetail, setErrorDetail] = useState<string | null>(null)
   const [attachments, setAttachments] = useState<PendingChatAttachment[]>([])
+
+  const [temporary, setTemporary] = useState<{ id: string; idleMinutes: number } | null>(null)
+  const [volatileMessages, setVolatileMessages] = useState<ChatMessage[]>([])
+  const [opening, setOpening] = useState(false)
+  const [revision, refreshFiles] = useState(0)
+  const notices = useQuery({
+    queryKey: ['retention-notices', scope],
+    queryFn: ({signal}) => readNotices(signal),
+    enabled: localContext && Boolean(userId),
+    gcTime: 0,
+    retry: false,
+  })
+  const deadline = notices.data?.find(n => n.kind === 'chat-warning' && n.id === activeConversationId)?.deadline
+  const [files] = useState(() => new TemporaryFiles())
+  const [saved, setSaved] = useState<(Omit<PendingChatAttachment, 'contentBase64'> & {expiresAt?:string})[]>([])
+  const [selected, setSelected] = useState<string[]>([])
+  useEffect(() => {
+    setAttachments([])
+    setSelected([])
+    setSaved([])
+    setActiveConversationId(null)
+    setTemporary(null)
+    setVolatileMessages([])
+    setOptimisticUserMsg(null)
+    unsentConversationId.current = null
+    return () => files.clear()
+  }, [files, scope])
+
+  useEffect(() => {
+    setSelected([])
+    if (localContext) {
+      setSaved([])
+      if (!activeConversationId) return
+      let live = true
+      const sync = async () => {
+        try {
+          const refs = await listContext(activeConversationId, Boolean(temporary))
+          if (!live) return
+          setSaved(refs.filter(f => Date.parse(f.expiresAt) > Date.now()).map(f => ({
+            ...f, contentType: null,
+          })))
+        } catch (error) {
+          if (!live) return
+          setSaved([])
+          if (temporary && error instanceof ApiError && error.status === 404) {
+            // Only the session listing confirms expiry. A missing file alone does not.
+            setTemporary(null)
+            setVolatileMessages([])
+            setSelected([])
+            setActiveConversationId(null)
+            setOptimisticUserMsg(null)
+            setQuestion('')
+            setAttachments([])
+            setPeriodOverride(null)
+            setError(null)
+            setErrorDetail('Phiên chat tạm đã hết hạn. Hãy mở phiên mới để tiếp tục.')
+          }
+        }
+      }
+      void sync()
+      const timer = window.setInterval(sync, 30_000)
+      return () => { live = false; window.clearInterval(timer) }
+    }
+    const refresh = () => {
+      const list = files.list(scope, activeConversationId ?? '', Date.now())
+      setSaved(list)
+    }
+    refresh()
+    const timer = window.setInterval(refresh, 60_000)
+    return () => window.clearInterval(timer)
+  }, [files, scope, activeConversationId, temporary, revision])
+
+  useEffect(() => {
+    if (!temporary) return
+    return () => { void dropContext(temporary.id, true).catch(() => undefined) }
+  }, [temporary])
+
+  async function openTemporary() {
+    if (opening || isSending || temporary) return
+    setOpening(true)
+    try {
+      const chat = await startTemporary()
+      if (session !== useAuthStore.getState().sessionScope) return
+      handleNewConversation()
+      setTemporary(chat)
+      setActiveConversationId(chat.id)
+    } catch {
+      setErrorDetail('Không thể mở chat tạm. Vui lòng thử lại.')
+    } finally {
+      setOpening(false)
+    }
+  }
+
+  function forgetFile(id: string) {
+    if (localContext && activeConversationId) {
+      void dropContext(activeConversationId, Boolean(temporary), id).then(
+        () => refreshFiles(n => n + 1),
+        () => { setErrorDetail('Chưa thể xóa tệp. Hãy thử lại.'); refreshFiles(n => n + 1) }
+      )
+    }
+    files.remove(id)
+    setSelected(ids => ids.filter(item => item !== id))
+    setSaved(items => items.filter(item => item.id !== id))
+  }
 
   // Demo-only local state when VITE_AI_ASSISTANT_DATA_SOURCE=mock in development.
   const [demoLocalMessages, setDemoLocalMessages] =
@@ -161,10 +269,11 @@ export function useAiAssistant() {
   const messagesQuery = useQuery({
     queryKey: aiAssistantKeys.messages(scope, activeConversationId ?? ''),
     queryFn: ({ signal }) => getConversationMessages(activeConversationId!, signal),
-    enabled: !isAiAssistantDemo && Boolean(activeConversationId),
+    enabled: !temporary && !isAiAssistantDemo && Boolean(activeConversationId),
   })
 
   const sendMutation = useMutation({
+    gcTime: 0,
     mutationFn: async (input: {
       content: string
       conversationId: string | null
@@ -181,7 +290,16 @@ export function useAiAssistant() {
         unsentConversationId.current = created.id
       }
 
-      const result = input.clarifyTargetId
+      if (useAuthStore.getState().sessionScope !== session) {
+        throw new DOMException('Session changed', 'AbortError')
+      }
+
+      const result = localContext && (temporary || selected.length || input.attachments?.length)
+        ? await sendContext(targetConversationId, Boolean(temporary), {
+            content: input.content, attachments: input.attachments,
+            periodStart: input.periodStart, periodEnd: input.periodEnd,
+          }, selected, input.clarifyTargetId)
+        : input.clarifyTargetId
         ? await clarifyChatMessage(input.clarifyTargetId, {
             clarificationText: input.content,
             periodStart: input.periodStart,
@@ -202,7 +320,13 @@ export function useAiAssistant() {
       return { conversationId: targetConversationId, ...result }
     },
     onSuccess: async (data) => {
+      if (useAuthStore.getState().sessionScope !== session) return
       unsentConversationId.current = null
+      if (temporary) {
+        setVolatileMessages(prev => [...prev, data.userMessage, data.aiMessage])
+        if (data.aiMessage.answerStatus !== 'NEED_CLARIFICATION') setPeriodOverride(null)
+        return
+      }
       setActiveConversationId(data.conversationId)
       qc.setQueryData<ChatMessage[]>(
         aiAssistantKeys.messages(scope, data.conversationId),
@@ -254,7 +378,7 @@ export function useAiAssistant() {
     ? demoConversationList
     : (conversationsQuery.data ?? [])
 
-  const serverMessages = activeConversationId
+  const serverMessages = temporary ? volatileMessages : activeConversationId
     ? isAiAssistantDemo
       ? (demoLocalMessages[activeConversationId] ?? [])
       : (messagesQuery.data ?? [])
@@ -265,6 +389,19 @@ export function useAiAssistant() {
     : serverMessages
 
   const isSending = isAiAssistantDemo ? demoSending : sendMutation.isPending
+  useEffect(() => {
+    if (!temporary || isSending) return
+    const timer = window.setTimeout(() => {
+      setTemporary(null)
+      setActiveConversationId(null)
+      setVolatileMessages([])
+      setAttachments([])
+      setQuestion('')
+      setErrorDetail('Phiên chat tạm đã hết hạn. Hãy chọn lại chế độ chat trước khi gửi.')
+    }, temporary.idleMinutes * 60_000)
+    return () => window.clearTimeout(timer)
+  }, [temporary, isSending])
+
   const taxProfile: UserTaxProfile | null = isAiAssistantDemo
     ? demoTaxProfile
     : (taxProfileQuery.data ?? null)
@@ -286,6 +423,8 @@ export function useAiAssistant() {
 
   function handleSelectConversation(id: string) {
     if (isSending) return
+    setTemporary(null)
+    setVolatileMessages([])
     setActiveConversationId(id)
     setQuestion('')
     setAttachments([])
@@ -305,6 +444,19 @@ export function useAiAssistant() {
     const content = question.trim()
     if (!content || isSending || isSavingTaxProfile) return
     const pendingAttachments = attachments
+    const reusable = selected.filter(id => saved.some(item => item.id === id &&
+      (!item.expiresAt || Date.parse(item.expiresAt)>Date.now())))
+    if (reusable.length !== selected.length) {
+      setSelected([])
+      setErrorDetail('Tệp đã hết hạn. Hãy tải lại nếu câu hỏi cần tệp này.')
+      return
+    }
+    if (pendingAttachments.length + reusable.length > 3 ||
+      [...pendingAttachments, ...saved.filter(item => reusable.includes(item.id))]
+        .reduce((sum, item) => sum + item.sizeBytes, 0) > 10 * 1024 * 1024) {
+      setErrorDetail('Mỗi lượt tối đa 3 tệp và 10 MB.')
+      return
+    }
 
     if (isAiAssistantDemo) {
       const conversationId = activeConversationId ?? crypto.randomUUID()
@@ -377,14 +529,25 @@ export function useAiAssistant() {
     setOptimisticUserMsg(pendingMsg)
 
     try {
-      const attachmentPayload: ChatAttachmentInput[] = pendingAttachments.map(
+      const now = Date.now()
+      const reused = localContext ? [] : await Promise.all(reusable.map(id => files.read(scope, activeConversationId ?? '', id, now)))
+      const toSend = [...pendingAttachments, ...reused.filter((item): item is PendingChatAttachment => !!item)]
+      if (!localContext && toSend.length !== pendingAttachments.length + selected.length) {
+        setErrorDetail('Tệp không còn khả dụng. Hãy tải lại nếu cần.')
+        setSelected([])
+        setOptimisticUserMsg(null)
+        setQuestion(content)
+        setAttachments(pendingAttachments)
+        return
+      }
+      const attachmentPayload: ChatAttachmentInput[] = toSend.map(
         (item) => ({
           fileName: item.fileName,
           contentType: item.contentType,
           contentBase64: item.contentBase64,
         })
       )
-      await sendMutation.mutateAsync({
+      const result = await sendMutation.mutateAsync({
         content,
         conversationId: activeConversationId,
         clarifyTargetId: clarifyTarget?.id ?? null,
@@ -397,13 +560,40 @@ export function useAiAssistant() {
         attachments:
           attachmentPayload.length > 0 ? attachmentPayload : undefined,
       })
+      if (
+        result.aiMessage.answerStatus === 'NEED_CLARIFICATION' &&
+        useAuthStore.getState().sessionScope === session
+      ) {
+        setAttachments(pendingAttachments)
+        setSelected(reusable)
+      } else if (useAuthStore.getState().sessionScope === session) {
+        setSelected([])
+        if (localContext) {
+          refreshFiles(n => n + 1)
+        } else if (result.aiMessage.answerStatus === 'ANSWERED') {
+          for (const file of toSend) {
+            if (useAuthStore.getState().sessionScope !== session) return
+            if (reusable.includes(file.id) && !files.list(scope, result.conversationId, Date.now()).some(item => item.id === file.id))
+              continue
+            await files.remember(scope, result.conversationId, file, Date.now()).catch(() => undefined)
+          }
+          setSaved(files.list(scope, result.conversationId, Date.now()))
+        }
+      }
       setOptimisticUserMsg(null)
       setActiveStage(null)
     } catch (e: unknown) {
+      if (useAuthStore.getState().sessionScope !== session) return
       setOptimisticUserMsg(null)
       setActiveStage(null)
       setQuestion(content)
-      setAttachments(pendingAttachments)
+      for (const id of reusable) forgetFile(id)
+      if (localContext && (reusable.length || temporary) && e instanceof ApiError && e.status === 404) {
+        if (temporary) refreshFiles(n => n + 1)
+        setErrorDetail('Phiên hoặc tệp đã hết hạn. Hãy mở phiên mới hoặc tải lại tệp.')
+        return
+      }
+      setAttachments([])
       if (e instanceof ApiError && e.code === 'INSUFFICIENT_CREDITS') {
         setError('errors.insufficientCredits')
       } else if (
@@ -418,11 +608,16 @@ export function useAiAssistant() {
       } else {
         setError('errors.sendFailed')
       }
+    } finally {
+      sendMutation.reset()
     }
   }
 
   function handleNewConversation() {
     if (isSending) return
+    setTemporary(null)
+    setVolatileMessages([])
+    unsentConversationId.current = null
     setActiveConversationId(null)
     setOptimisticUserMsg(null)
     setQuestion('')
@@ -446,6 +641,7 @@ export function useAiAssistant() {
     } else {
       await deleteMutation.mutateAsync(id)
     }
+    files.clear(id)
     // Deleting the open chat returns to the empty new-question screen.
     if (id === activeConversationId) handleNewConversation()
   }
@@ -457,6 +653,7 @@ export function useAiAssistant() {
       setDemoConversationList([])
     } else {
       await deleteAllMutation.mutateAsync()
+      files.clear()
     }
     handleNewConversation()
   }
@@ -464,7 +661,7 @@ export function useAiAssistant() {
   async function handleTransferDraft(
     messageId: string
   ): Promise<TransferDraftContext | null> {
-    if (isAiAssistantDemo || !activeConversationId) return null
+    if (temporary || isAiAssistantDemo || !activeConversationId) return null
     return transferMutation.mutateAsync({
       conversationId: activeConversationId,
       messageId,
@@ -476,6 +673,7 @@ export function useAiAssistant() {
     setQuestion,
     attachments,
     setAttachments: handleAttachmentsChange,
+    saved, selected, setSelected, forgetFile, localContext, temporary, openTemporary, opening, deadline,
     messages,
     conversationTitle,
     handleSend,

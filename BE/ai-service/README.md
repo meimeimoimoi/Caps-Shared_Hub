@@ -12,11 +12,10 @@ Các lệnh dưới đây chạy bằng PowerShell tại `BE/ai-service`.
 - Nếu chưa có `.env`, sao chép `.env.example` thành `.env`. Giữ nguyên `.env` hiện có.
 - Khi mở `ai-service` ra ngoài máy local (ví dụ qua `ngrok` hoặc môi trường dùng chung), **bắt buộc** đặt `INTERNAL_API_KEY` đủ mạnh và `REQUIRE_INTERNAL_API_KEY=true` trong `.env`, đồng thời cấu hình cùng giá trị đó cho các service `.NET` (`AiService:InternalKey` ở `rag-query`, `ingestion`, `expert` và `Services:AiServiceInternalKey` ở `workflow`).
 
-Compose chung tại `BE/docker/docker-compose.yml` hiện chưa cung cấp Qdrant.
-Tạo container riêng với volume lưu dữ liệu:
+Compose local tại `BE/docker/docker-compose.yml` đã có Qdrant và chỉ công bố cổng trên loopback. Nếu chạy AI ngoài Compose và chưa có Qdrant local, có thể tạo container riêng với volume lưu dữ liệu:
 
 ```powershell
-docker run -d --name caps_qdrant --restart unless-stopped -p 6333:6333 -v caps_qdrant_data:/qdrant/storage qdrant/qdrant:v1.11.3
+docker run -d --name caps_qdrant --restart unless-stopped -p 127.0.0.1:6333:6333 -v caps_qdrant_data:/qdrant/storage qdrant/qdrant:v1.11.3
 ```
 
 Nếu container `caps_qdrant` đã tồn tại, dùng `docker start caps_qdrant`.
@@ -33,7 +32,7 @@ Nếu dùng Qdrant hoặc Ollama ở máy khác, chỉnh `QDRANT_URL` hoặc `OL
 ## Chạy
 
 ```powershell
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 Kiểm tra `http://localhost:8000/health` và Swagger tại `http://localhost:8000/docs`.
@@ -43,7 +42,7 @@ Kiểm tra `http://localhost:8000/health` và Swagger tại `http://localhost:80
 
 Người chấm không cần xin file log trên máy chạy ai-service. Gửi thêm header `X-Debug-Trace: 1` cùng `X-Internal-Key` hợp lệ tới `/api/v1/chat/query` hoặc `/api/v1/drafting/generate`. Phản hồi sẽ có thêm object `debug`, gồm: `run_id`, các chunk đã truy xuất (số hiệu, điều/khoản, điểm trước/sau rerank, hiệu lực, 300 ký tự đầu), từng bản nháp của model, kết quả từng guardrail/validator, lý do từ chối, tên model, thời gian từng bước và các dòng log của request đó.
 
-- Không có header, hoặc key sai/trống, thì phản hồi giữ nguyên như cũ. Khi server không đặt `INTERNAL_API_KEY` (dev), trace luôn tắt.
+- Trace chỉ mở khi `APP_ENV` là `dev`, `development`, `local` hoặc `test`, header yêu cầu trace được gửi và khóa nội bộ khớp. Compose local đặt `APP_ENV=local` và chỉ công bố cổng AI trên loopback. Dùng dữ liệu giả cho các lượt bật trace.
 - `X-Run-Id` (chữ, số, `._:-`, tối đa 64 ký tự) được trả lại trong `debug.run_id` và gắn vào log server dạng `[run=<id>]`, nên tách được log theo lượt chạy. Không gửi thì server tự sinh một id.
 - Script `docs/04-testing/e2e/ai_quality68.py` tự bật trace khi có `AI_INTERNAL_KEY`, đặt `X-Run-Id` là `<AI_RUN_ID hoặc thời điểm chạy>.<id câu>` và lưu `debug` của từng câu trong `ai-quality-results.json`. Tắt bằng `AI_DEBUG_TRACE=0`.
 
@@ -60,3 +59,24 @@ Qdrant bị từ chối. Kiểm tra Docker Desktop, container Qdrant, port 6333 
 Nếu `.venv\Scripts\python.exe` báo `No Python at ...`, Python gốc dùng tạo môi
 trường không còn truy cập được. Kiểm tra Python 3.11 trên máy và tạo lại môi
 trường phù hợp trước khi cài dependency từ `requirements.txt`.
+
+## Đọc tệp Chatbox trên Linux
+
+`rag-query` gọi API nội bộ của trình đọc. Trình đọc nhận tệp, gửi từng tệp qua Unix socket cho tiến trình điều phối trên cùng máy, lọc dữ liệu riêng tư rồi trả đoạn trích. Tiến trình điều phối quét đúng dữ liệu sẽ đưa vào [worker FIX-03](../docker/file-workers/README.md). Chỉ tiến trình điều phối cần quyền chạy worker Docker. Không gắn Docker socket vào trình đọc, API hay worker.
+
+| Tiến trình | Cấu hình cần truyền trực tiếp vào môi trường |
+| --- | --- |
+| RAG Query | `ChatDocumentReader__BaseUrl` trỏ tới trình đọc nội bộ, ví dụ `http://chat-document-reader:8010`. Đặt `ChatDocumentReader__InternalKey` trùng khóa của trình đọc. |
+| Trình đọc, chạy từ `BE/ai-service` bằng `python -m uvicorn app.chat_document_reader:app --host 0.0.0.0 --port 8010` trên mạng nội bộ | `APP_ENV=production`, `CHAT_DOCUMENT_READER_KEY` riêng, `CHAT_DOCUMENT_WORKER_SOCKET` là đường dẫn tuyệt đối tới socket. Chỉ chia sẻ thư mục chứa socket với trình đọc, dạng chỉ đọc. |
+| Tiến trình điều phối, chạy từ gốc repo bằng `python3 BE/docker/scripts/chat_document_worker.py` | Python 3.11+, Docker CLI cục bộ, `CHAT_DOCUMENT_WORKER_SOCKET`, `FILE_WORKER_IMAGE` và đúng một cấu hình quét bên dưới. Dùng cùng phiên bản mã nguồn với trình đọc. |
+
+- Đặt socket trong thư mục riêng do tài khoản điều phối sở hữu, ví dụ `/run/caps-reader/worker.sock`. Thư mục có quyền `0750`, socket `0660`. Cấp quyền nhóm cho trình đọc. Hai tiến trình cần truy cập cùng socket. Không công khai cổng đọc tệp.
+- Chuẩn bị sẵn image Python của FIX-03 đã kiểm chứng trên Docker cục bộ. Tiến trình điều phối cố định ID của image khi khởi động và không tự tải image. Không dùng image của API làm worker.
+- Chọn `FILE_WORKER_SCAN_MANIFEST` khi có scanner FIX-03 và manifest hợp lệ với scanner truy cập được qua loopback của tiến trình điều phối. Hoặc, nếu đã dùng ClamD trên Linux, đặt `CHAT_DOCUMENT_CLAMD_SOCKET` tới Unix socket của ClamD có hỗ trợ [INSTREAM](https://docs.clamav.net/manual/Usage/ClamdProtocol.html#instream). Không cần chạy cả hai. Khi chưa có bộ quét, không bật luồng nhận tệp. Không dùng cổng thử nghiệm thay cho cấu hình quét.
+- Tiến trình điều phối chỉ nhận tác vụ Chatbox, một tệp mỗi lượt, tối đa 5 MiB/tệp và 6.000 ký tự. Giữ các giới hạn ở trình đọc trong phạm vi đó. Không lưu bản gốc vào thư mục dùng chung.
+
+### Kiểm tra kết nối
+
+Gọi `GET /api/v1/chat/documents/capabilities` trên trình đọc từ mạng RAG Query, truyền khóa qua `X-Internal-Key`. Kết quả `chat-document-reader-v1` xác nhận đường kết nối và giao thức. `/healthz` chỉ xác nhận tiến trình HTTP còn chạy. Kiểm tra tiếp bằng DOCX giả qua Gateway và hỏi lại trong cùng cuộc trò chuyện. Khi scanner lỗi hoặc worker mất kết nối, trình đọc trả 503 và không tự đọc tệp trong API. Tệp bị bộ quét từ chối trả 400.
+
+Chạy `python -m pytest tests/unit/test_chat_worker.py -q` từ `BE/ai-service`. Linux chạy thêm các ca Unix socket với bộ quét mô phỏng. Đặt `CAPS_RUN_CHAT_WORKER_TEST=1` để thử worker Docker thật bằng DOCX giả và bộ quét mô phỏng khi đã có image `caps-file-python:fix03d`. Các kiểm tra này không thay thế việc thử scanner thật trên môi trường triển khai.

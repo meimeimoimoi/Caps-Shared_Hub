@@ -55,6 +55,7 @@ builder.Services.AddCapsMessaging(
         x.AddConsumer<StaffPasskeyRecoveryNoticeConsumer, StaffPasskeyRecoveryNoticeDefinition>();
     }
 );
+builder.AddFixtureClosure<NotificationDbContext, NotificationClosureStep>();
 var app = builder.Build();
 app.MigrateInDevelopment<NotificationDbContext>();
 app.UseCommonApi();

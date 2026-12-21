@@ -16,6 +16,16 @@ builder.Services.AddBillingApplication();
 builder.Services.AddBillingInfrastructure(postgres);
 builder.Services.AddBillingNotifications(config, builder.Environment);
 
+if (
+    builder.Environment.IsDevelopment()
+    && config.GetValue<bool>("Fix06:Enabled")
+    && config.GetValue<bool>("Fix06:RunMaintenance")
+    && config.GetValue<Guid>("Fix06:FixtureId") != Guid.Empty
+)
+{
+    builder.Services.AddScoped<LocalFinancialReview>();
+}
+builder.AddFixtureClosure<BillingDbContext, BillingClosureStep>();
 var app = builder.Build();
 app.MigrateInDevelopment<BillingDbContext>();
 app.UseCommonApi();

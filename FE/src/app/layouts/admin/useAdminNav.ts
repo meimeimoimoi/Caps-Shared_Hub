@@ -18,6 +18,8 @@ import { disputeHoursLeft } from '@/features/disputes-escrow/utils/disputes'
 import { usePricingOverview } from '@/features/service-pricing/hooks/usePricingOverview'
 import { hasAnyPermission, Permission, useAuthStore } from '@/features/auth'
 import { isExpertDemo } from '@/lib/expert-data-source'
+import { closureQueue } from '@/features/privacy/api/closure'
+import { readIdentityQueue } from '@/features/privacy/api/policy'
 import { isMissingEndpoint } from '@/lib/api-client'
 import { getUsers } from '@/features/user-management/api/usersApi'
 import { usersKeys } from '@/features/user-management/api/queryKeys'
@@ -132,8 +134,43 @@ export function useAdminNav(enabled = true) {
     0
   )
 
+  const session = useAuthStore(s => s.sessionScope)
+  const local = import.meta.env.DEV && canApprove && !!user?.id
+  const identityEnabled = local && import.meta.env.VITE_FIX06_IDENTITY === 'true'
+  const closureEnabled = local && import.meta.env.VITE_FIX06_CLOSURE === 'true'
+    && hasAnyPermission(user, [Permission.UserManage])
+  const identity = useQuery({
+    queryKey: ['private', 'identity-review', user?.id, session],
+    queryFn: ({ signal }) => readIdentityQueue(signal),
+    enabled: identityEnabled, retry: false, gcTime: 0, refetchInterval: 30000,
+  })
+  const closure = useQuery({
+    queryKey: ['private', 'closure-inbox', user?.id, session],
+    queryFn: ({ signal }) => closureQueue(signal),
+    enabled: closureEnabled, retry: false, gcTime: 0, refetchInterval: 30000,
+  })
+  const waiting = identityEnabled && !identity.isError
+    ? (identity.data ?? []).filter(item =>
+      item.stage === 'pending-warning' || item.stage === 'review-required'
+      || (item.stage === 'response-required' && item.canRecord)) : []
+  const progress = closureEnabled && !closure.isError ? closure.data?.progress : undefined
+  const left = progress?.pending.length ? Date.parse(progress.completeBy) - Date.now() : Infinity
+  const requests = '/admin/data-policy?view=requests'
+
   // Derive notifications from accessible queues, ordered by urgency.
   const notifications: ShellNotification[] = [
+    left <= 2 * 86400000 && {
+      id: 'closure-due-' + progress?.completeBy,
+      text: left <= 0 ? 'Đã quá hạn xử lý yêu cầu đóng tài khoản' : 'Sắp đến hạn xử lý yêu cầu đóng tài khoản',
+      to: requests,
+      tone: 'warning' as const,
+    },
+    waiting.length > 0 && {
+      id: 'identity-due-' + waiting.length + '-' + waiting.filter(item => item.stage === 'review-required').length,
+      text: waiting.length + ' giấy tờ định danh cần rà soát',
+      to: requests,
+      tone: 'warning' as const,
+    },
     overdueDisputes > 0 && {
       id: 'disputes-overdue',
       text: t('notifications.disputesOverdue', { count: overdueDisputes }),

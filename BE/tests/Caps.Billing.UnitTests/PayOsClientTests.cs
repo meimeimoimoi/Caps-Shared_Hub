@@ -97,7 +97,7 @@ public sealed class PayOsClientTests
             )
             .FindPaymentAsync(Request.OrderCode, CancellationToken.None);
 
-        Assert.Equal(new PaymentNotice(Request.OrderCode, amountPaid, paid), notice);
+        Assert.Equal(new PaymentNotice(Request.OrderCode, amountPaid, paid, status), notice);
     }
 
     [Fact]

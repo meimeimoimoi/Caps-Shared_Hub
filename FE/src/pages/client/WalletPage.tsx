@@ -3,7 +3,8 @@ import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useTableSort } from '@/hooks/useTableSort'
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { paymentReturn } from '@/features/credits/hooks/paymentSession'
+import { getTopupStatus } from '@/features/credits/api/creditsApi'
+import { useAuthStore } from '@/features/auth/store/authStore'
 import { ChevronDown, Plus } from 'lucide-react'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { Trans, useTranslation } from 'react-i18next'
@@ -31,10 +32,16 @@ const PAYMENT_TONE = {
   SUCCEEDED: 'success',
   FAILED: 'danger',
   CANCELLED: 'plain',
+  EXPIRED: 'plain',
 } as const satisfies Record<PaymentTransaction['status'], StatusMeta['tone']>
 
 // Package availability and pricing come from the existing admin fixtures until a public API is available.
 export default function WalletPage() {
+  const scope = useAuthStore((state) => state.sessionScope)
+  return <Wallet key={scope} />
+}
+
+function Wallet() {
   const { t } = useTranslation('reviewCase')
   const { t: tc } = useTranslation('client')
   const f = useCaseFormat()
@@ -57,7 +64,11 @@ export default function WalletPage() {
   )
   const [paymentPage, setPaymentPage] = useState(1)
   const [paymentSize, setPaymentSize] = useState(DEFAULT_PAGE_SIZE)
-  const transactions = payments.data?.payments ?? []
+  const [checkedPayments, setCheckedPayments] = useState<Record<string, PaymentTransaction['status']>>({})
+  const transactions = payments.data?.payments.map((payment) => ({
+    ...payment,
+    status: payment.status === 'PENDING' ? checkedPayments[payment.id] ?? payment.status : payment.status,
+  })) ?? []
   const paymentSorting = useTableSort(transactions, {
     date: (entry) => entry.createdAt,
     purpose: (entry) => tc(`credits.purpose.${entry.purpose}`),
@@ -71,22 +82,59 @@ export default function WalletPage() {
   // null = closed; 0 = opened without a package, the user types the amount
   const [topupAmount, setTopupAmount] = useState<number | null>(null)
   const [unknownPaymentReturn, setUnknownPaymentReturn] = useState(false)
+  const [checkingPayment, setCheckingPayment] = useState<string | null>(null)
+  const [paymentError, setPaymentError] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
   useEffect(() => {
     const orderCode = new URLSearchParams(location.search).get('orderCode')
     if (!orderCode) return
-    const recovered = paymentReturn(orderCode)
-    if (recovered) setUnknownPaymentReturn(false)
-    if (recovered?.scope.startsWith('case:')) {
-      navigate(`/cases/${encodeURIComponent(recovered.scope.slice(5))}`, { replace: true, state: { pay: true } })
-    } else if (recovered?.scope === 'wallet') {
-      setTopupAmount(recovered.payment.amount)
-      navigate(location.pathname, { replace: true })
-    } else {
-      setUnknownPaymentReturn(true)
+    if (!payments.data) return
+    const recovered = payments.data.payments.find((payment) => payment.orderCode === orderCode)
+    setUnknownPaymentReturn(!recovered)
+    if (recovered) {
+      const session = useAuthStore.getState().sessionScope
+      void getTopupStatus(recovered.id).then((status) => {
+        if (useAuthStore.getState().sessionScope !== session) return
+        setCheckedPayments((current) => ({ ...current, [recovered.id]: status.status }))
+        return payments.refetch()
+      }).catch(() => undefined)
     }
-  }, [location.search, location.pathname, navigate])
+    navigate(location.pathname, { replace: true })
+  }, [location.search, location.pathname, navigate, payments.data, payments.refetch])
+
+  const resumePayment = async (id: string) => {
+    const session = useAuthStore.getState().sessionScope
+    setCheckingPayment(id)
+    setPaymentError(false)
+    try {
+      const payment = await getTopupStatus(id)
+      if (useAuthStore.getState().sessionScope !== session) return
+      setCheckedPayments((current) => ({ ...current, [id]: payment.status }))
+      if (payment.status === 'PENDING' && payment.checkoutUrl) {
+        window.location.assign(payment.checkoutUrl)
+      } else if (payment.status === 'PENDING') {
+        setPaymentError(true)
+      } else {
+        void payments.refetch()
+      }
+    } catch {
+      if (useAuthStore.getState().sessionScope === session) setPaymentError(true)
+    } finally {
+      if (useAuthStore.getState().sessionScope === session) setCheckingPayment(null)
+    }
+  }
+  const paymentAction = (payment: PaymentTransaction) =>
+    payment.status === 'PENDING' && payment.canResume && (
+      <button
+        type="button"
+        disabled={checkingPayment !== null}
+        onClick={() => void resumePayment(payment.id)}
+        className="text-accent-text block min-h-10 text-left text-sm underline"
+      >
+        {tc('credits.resumePayment')}
+      </button>
+    )
   const [heldPage, setHeldPage] = useState(1)
   const [heldSize, setHeldSize] = useState(DEFAULT_PAGE_SIZE)
   const clientCases = useClientCases()
@@ -118,6 +166,7 @@ export default function WalletPage() {
       } />
 
       {unknownPaymentReturn && <div role="status" className="bg-info-soft text-info mt-5 rounded-lg p-4 text-sm">{t('wallet.topup.unknownReturn')}</div>}
+      {paymentError && <p role="alert" className="text-danger mt-5 text-sm">{t('wallet.topup.checkFailed')}</p>}
       <section
         aria-label={t('wallet.available')}
         className="mt-6 grid gap-5 sm:grid-cols-2"
@@ -427,6 +476,7 @@ export default function WalletPage() {
                           }}
                           showIndicator={false}
                         />
+                        {paymentAction(p)}
                       </td>
                     </tr>
                   ))}
@@ -469,6 +519,7 @@ export default function WalletPage() {
                       showIndicator={false}
                     />
                   </div>
+                  {paymentAction(p)}
                 </li>
               ))}
               {/* Card-sized placeholders, so the sections below move less when entries arrive */}

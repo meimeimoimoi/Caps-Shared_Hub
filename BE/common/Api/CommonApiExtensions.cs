@@ -22,6 +22,27 @@ public static class CommonApiExtensions
         string serviceName
     )
     {
+        var environment =
+            services
+                .LastOrDefault(item => item.ServiceType == typeof(IHostEnvironment))
+                ?.ImplementationInstance as IHostEnvironment;
+        if (
+            environment?.IsDevelopment() == true
+            && config.GetValue<bool>("Fix06:Enabled")
+            && config.GetValue<Guid?>("Fix06:FixtureId") is { } fixture
+            && fixture != Guid.Empty
+        )
+        {
+            services.AddSingleton(provider => new LocalFixturePolicy(
+                fixture,
+                provider.GetRequiredService<TimeProvider>()
+            ));
+            services.AddSingleton(provider => new FixtureRequestLog(
+                serviceName,
+                provider.GetRequiredService<LocalFixturePolicy>(),
+                provider.GetRequiredService<TimeProvider>()
+            ));
+        }
         services.AddControllers();
         services.AddEndpointsApiExplorer();
         services.AddCapsSwagger(serviceName);
@@ -50,6 +71,13 @@ public static class CommonApiExtensions
         Action<WebApplication>? beforeAuthorization = null
     )
     {
+        if (
+            app.Environment.IsDevelopment()
+            && app.Services.GetService<FixtureRequestLog>() is { } log
+        )
+        {
+            app.Use(log.CaptureAsync);
+        }
         app.UseExceptionHandler();
         app.UseCors("spa");
         // NOTE: UseAuthentication must come before UseAuthorization (was missing in template).

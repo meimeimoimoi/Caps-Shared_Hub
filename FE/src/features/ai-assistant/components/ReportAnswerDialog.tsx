@@ -103,6 +103,7 @@ export function ReportAnswerDialog({
         </>
       }
     >
+      <p className="mb-3 text-sm">Báo cáo lưu riêng câu hỏi, câu trả lời, trích dẫn và phần bạn cung cấp, kể cả khi kết thúc chat tạm hoặc xóa cuộc trò chuyện.</p>
       <CustomSelect
         label={t('report.reason')}
         placeholder={t('report.reasonPlaceholder')}

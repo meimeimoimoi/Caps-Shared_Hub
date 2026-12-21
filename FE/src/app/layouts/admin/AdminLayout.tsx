@@ -77,6 +77,7 @@ interface AdminLayoutProps extends ShellPageProps {
     | 'approvals'
     | 'platformFees'
     | 'expertPolicy'
+    | 'dataPolicy'
     | 'assignments'
     | 'experts'
     | 'excuseRequests'
@@ -272,6 +273,12 @@ export function AdminLayout({
           to: '/admin/experts/policy',
           active: section === 'expertPolicy',
         },
+        ...(import.meta.env.DEV ? [{
+          label: 'Chính sách bảo vệ dữ liệu',
+          icon: SlidersHorizontal,
+          to: '/admin/data-policy',
+          active: section === 'dataPolicy',
+        }] : []),
       ],
     },
     {
@@ -318,6 +325,7 @@ export function AdminLayout({
     '/admin/experts/approvals',
     '/admin/experts/assignments',
     '/admin/experts/policy',
+    '/admin/data-policy',
     '/admin/experts/excuse-requests',
   ]
   const adminRoutes = [

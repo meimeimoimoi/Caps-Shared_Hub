@@ -44,6 +44,11 @@ import type {
 } from '@/features/ai-assistant/types'
 
 export default function AiAssistantPage() {
+  const session = useAuthStore((state) => state.sessionScope)
+  return <AssistantSession key={session} />
+}
+
+function AssistantSession() {
   const { t } = useTranslation(['aiAssistant', 'common', 'navigation'])
   const navigate = useNavigate()
   const {
@@ -51,6 +56,7 @@ export default function AiAssistantPage() {
     setQuestion,
     attachments,
     setAttachments,
+    saved, selected, setSelected, forgetFile, localContext, temporary, openTemporary, opening, deadline,
     messages,
     conversationTitle,
     handleSend,
@@ -151,7 +157,7 @@ export default function AiAssistantPage() {
     setReportBusy(true)
     setReportError(null)
     try {
-      await reportAnswer(messageId, input)
+      await reportAnswer(messageId, input, temporary?.id)
       setToast(t('aiAssistant:report.sent'))
     } catch (err) {
       const alreadyReported =
@@ -436,6 +442,17 @@ export default function AiAssistantPage() {
               </MotionReveal>
             </div>
 
+            {localContext && (
+              <div className="flex flex-wrap items-center gap-3 px-5 py-2 text-sm md:px-10">
+                {temporary ? <>
+                  <span role="status">Chat tạm · Kết thúc khi rời cuộc trò chuyện hoặc sau {temporary.idleMinutes} phút không hoạt động. Chỉ lưu thông tin tính phí.</span>
+                  <button type="button" disabled={isSending} onClick={handleNewConversation} className="underline">Kết thúc</button>
+                </> : <>
+                  <button type="button" disabled={isSending || opening} onClick={openTemporary} className="rounded-lg border px-3 py-2 font-medium">Mở chat tạm</button>
+                  {deadline && <span role="status">Lịch sử sẽ bị xóa vào {new Date(deadline).toLocaleDateString('vi-VN')} nếu bạn không nhắn tiếp.</span>}
+                </>}
+              </div>
+            )}
             <div
               ref={scrollArea}
               className={cn(
@@ -461,7 +478,7 @@ export default function AiAssistantPage() {
                   activeStage={activeStage}
                   isTransferring={isTransferring}
                   onCopy={copyAnswer}
-                  onTransferDraft={isAiAssistantDemo ? undefined : onTransferDraft}
+                  onTransferDraft={temporary || isAiAssistantDemo ? undefined : onTransferDraft}
                   onContactExpert={handleContactExpert}
                   onOpenTaxContext={handleOpenTaxContext}
                   onReport={isAiAssistantDemo ? undefined : openReport}
@@ -470,9 +487,28 @@ export default function AiAssistantPage() {
               )}
             </div>
 
-            {/* Đã có hội thoại: ô hỏi ghim ở đáy; tôn trọng vùng an toàn trên điện thoại */}
+            {/* Keep the composer within the mobile safe area. */}
             {!isEmpty && (
               <div className="bg-canvas before:from-canvas relative px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:-top-8 before:h-8 before:bg-linear-to-t before:to-transparent md:px-10 md:pb-5">
+                {saved.length > 0 && (
+                  <fieldset disabled={isSending} className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+                    <legend className="mb-1">Dùng lại tệp trong phiên này</legend>
+                    {saved.map(file => <div key={file.id} className="flex max-w-full items-center gap-2 rounded-lg border px-2 py-1">
+                      <label className="flex min-w-0 items-center gap-2">
+                        <input type="checkbox" checked={selected.includes(file.id)}
+                          onChange={() => setSelected(ids => ids.includes(file.id)
+                            ? ids.filter(id => id !== file.id) : [...ids, file.id])} />
+                        <span className="truncate">{file.fileName}</span>
+                        {saved.some(other => other.id !== file.id && other.fileName === file.fileName) &&
+                          <span className="font-mono">#{file.id.slice(0, 6)}</span>}
+                        {file.expiresAt && <time dateTime={file.expiresAt} className="whitespace-nowrap">
+                          Hết hạn {new Date(file.expiresAt).toLocaleTimeString('vi-VN', {hour:'2-digit',minute:'2-digit'})}
+                        </time>}
+                      </label>
+                      <button type="button" className="underline" onClick={() => forgetFile(file.id)}>Gỡ</button>
+                    </div>)}
+                  </fieldset>
+                )}
                 <ChatComposer {...composerProps} />
               </div>
             )}

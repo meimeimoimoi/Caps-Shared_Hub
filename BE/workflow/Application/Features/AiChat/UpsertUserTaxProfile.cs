@@ -53,6 +53,7 @@ public static class UpsertUserTaxProfile
                     command.BusinessSector,
                     now
                 );
+                await userTaxProfileRepository.UpdateAsync(profile, ct);
             }
 
             await unitOfWork.SaveChangesAsync(ct);

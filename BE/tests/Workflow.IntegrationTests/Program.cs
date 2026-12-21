@@ -6,9 +6,47 @@ using Caps.Workflow.Domain.Workspace;
 using Caps.Workflow.Infrastructure.Jobs;
 using Caps.Workflow.Infrastructure.Persistence;
 using Caps.Workflow.Infrastructure.Persistence.Repositories;
+using Caps.Workflow.Infrastructure.Security;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+
+if (args is ["--synthetic-erasure"])
+{
+    await DocumentErasureScenario.RunAsync();
+    return;
+}
+
+if (args is ["--business-erasure-seed"])
+{
+    await BusinessErasureSeed.RunAsync();
+    return;
+}
+
+if (args is ["--business-erasure-legacy-seed"])
+{
+    await BusinessErasureSeed.RunAsync(legacy: true);
+    return;
+}
+
+if (args is ["--business-erasure-legacy-probe", var documentId, var caseId])
+{
+    await BusinessErasureSeed.ProbeLegacyAsync(Guid.Parse(documentId), Guid.Parse(caseId));
+    return;
+}
+
+if (args is ["--business-erasure-probe", var sourceId, var extraId])
+{
+    await BusinessErasureSeed.ProbeAsync(Guid.Parse(sourceId), Guid.Parse(extraId));
+    return;
+}
+
+if (args is ["--business-erasure-replay", var journal])
+{
+    await BusinessErasureSeed.ReplayAsync(journal);
+    return;
+}
 
 if (args is ["--fix04-dispute-seed"])
 {
@@ -36,6 +74,7 @@ var events = new RecordingEvents();
 var services = new ServiceCollection()
     .AddLogging(x => x.AddConsole().SetMinimumLevel(LogLevel.Warning))
     .AddSingleton(TimeProvider.System)
+    .AddSingleton(new WorkflowContentProtection(new EphemeralDataProtectionProvider()))
     .AddSingleton<IReviewCaseEvents>(events)
     .AddDbContext<WorkflowDbContext>(o =>
         o.UseNpgsql(

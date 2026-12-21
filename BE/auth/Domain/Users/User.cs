@@ -116,6 +116,7 @@ public sealed class User
     /// </summary>
     public void LinkGoogle(string googleSubject, DateTimeOffset now)
     {
+        EnsureCanSignIn();
         if (GoogleSubject == googleSubject)
             return;
         if (GoogleSubject != null)
@@ -171,6 +172,8 @@ public sealed class User
 
     public void ChangePassword(string passwordHash, DateTimeOffset now)
     {
+        if (Status is UserStatus.Closing or UserStatus.Closed)
+            throw AuthErrors.InvalidCredentials();
         PasswordHash = passwordHash;
         UpdatedAt = now;
     }
@@ -190,6 +193,8 @@ public sealed class User
             throw AuthErrors.CannotSuspendSelf();
         if (IsSuspended)
             throw AuthErrors.UserAlreadySuspended();
+        // A later reinstatement must never reopen an account in the closure workflow.
+        EnsureCanSignIn();
         if (string.IsNullOrWhiteSpace(reason))
             throw AuthErrors.SuspendReasonRequired();
         var trimmed = AdminActionReason.Require(reason);
@@ -228,6 +233,38 @@ public sealed class User
 
     /// <summary>Invalidates every access token already issued (they carry the old version).</summary>
     public void RevokeAllSessions() => TokenVersion++;
+
+    /// <summary>Block re-entry separately from disciplinary suspensions while services reconcile obligations.</summary>
+    public void BeginClosure(DateTimeOffset now)
+    {
+        if (!IsActive)
+        {
+            throw AuthErrors.InvalidCredentials();
+        }
+        Status = UserStatus.Closing;
+        GoogleSubject = null;
+        PasswordHash = null;
+        Phone = null;
+        FullName = "Closed account";
+        UpdatedAt = now;
+    }
+
+    /// <summary>Removes the remaining contact identifier after all scoped receipts have been reviewed.</summary>
+    public void CompleteClosure(Guid alias, DateTimeOffset now)
+    {
+        if (Status != UserStatus.Closing || alias == Guid.Empty)
+            throw AuthErrors.InvalidCredentials();
+        Status = UserStatus.Closed;
+        Email = $"closed-{alias:N}@account.invalid";
+        EmailVerifiedAt = null;
+        PasswordHash = null;
+        GoogleSubject = null;
+        FullName = "Closed account";
+        Phone = null;
+        LockoutEnd = null;
+        FailedLoginAttempts = 0;
+        UpdatedAt = now;
+    }
 
     /// <summary>Profile page: the display name is required.</summary>
     public void UpdateProfile(string displayName, string? phone, DateTimeOffset now)

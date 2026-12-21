@@ -33,8 +33,10 @@ export interface PaymentTransaction {
   /** VND */
   amount: number
   orderCode: string
-  status: 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED'
+  status: 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED' | 'EXPIRED'
   createdAt: string
+  reviewCaseId?: string | null
+  canResume?: boolean
 }
 
 /** A started top-up (billing TopupResponse); credits arrive only when PayOS confirms the transfer */
@@ -42,7 +44,7 @@ export interface Topup {
   paymentId: string
   orderCode: number
   amount: number
-  checkoutUrl: string
+  checkoutUrl: string | null
   /** VietQR payload, rendered as a QR code */
   qrCode: string
   expiresAt: string
@@ -55,8 +57,11 @@ export interface Topup {
 
 export interface TopupStatus {
   paymentId: string
-  status: 'PENDING' | 'SUCCEEDED' | 'FAILED'
+  status: PaymentTransaction['status']
   expiresAt: string
+  checkoutUrl: string | null
+  orderCode: number
+  amount: number
 }
 
 export interface CreditOverview {

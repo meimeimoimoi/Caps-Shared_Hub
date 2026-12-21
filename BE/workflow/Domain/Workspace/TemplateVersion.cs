@@ -100,6 +100,8 @@ public sealed class TemplateVersion
     {
         if (Status != TemplateVersionStatus.Draft)
             throw WorkflowErrors.TemplateNoDraft();
+        // Drafts saved before a policy change must meet the current AI source rules.
+        TemplateFields.Parse(FieldSchema);
         if (current != null)
             current.Status = TemplateVersionStatus.Deprecated;
         Status = TemplateVersionStatus.Published;

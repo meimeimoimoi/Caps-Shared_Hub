@@ -137,6 +137,13 @@ public static class WorkflowErrors
             "This document has a review case or is under review, so it cannot be deleted."
         );
 
+    public static AppException DocumentErasureRequired() =>
+        new(
+            ErrorType.Conflict,
+            "WORKFLOW_DOCUMENT_ERASURE_REQUIRED",
+            "Submit an erasure request for this document."
+        );
+
     public static AppException InputRevisionChanged() =>
         new(
             ErrorType.Conflict,

@@ -19,7 +19,9 @@ public static class GetDocumentVersionDetail
     /// <summary>Handles verifying document ownership and returning full version details.</summary>
     public sealed class GetDocumentVersionDetailHandler(
         IDocumentRepository documentRepository,
-        IDocumentVersionRepository versionRepository
+        IDocumentVersionRepository versionRepository,
+        ILocalRetention? retention = null,
+        IEnumerable<IBusinessErasure>? erasureRequests = null
     ) : IQueryHandler<GetDocumentVersionDetailQuery, DocumentVersionDetailDto>
     {
         public async Task<DocumentVersionDetailDto> HandleAsync(
@@ -44,6 +46,18 @@ public static class GetDocumentVersionDetail
                 throw WorkflowErrors.DocumentVersionNotFound(query.VersionId);
             }
 
+            await DocumentExportHelper.EnsureArchiveAccessAsync(version, retention, ct);
+            if (retention is not null && version.IsImmutable)
+            {
+                if (
+                    erasureRequests?.SingleOrDefault() is { } erasure
+                    && await erasure.IsExportBlockedAsync(document.Id, version.Id, ct)
+                )
+                {
+                    throw WorkflowErrors.DocumentVersionNotFound(version.Id);
+                }
+                await retention.LoadSnapshotAsync(version, query.UserId, false, ct);
+            }
             var draftIssues = version.DraftIssues is not null
                 ? DraftReadinessEvaluator
                     .DeserializeIssues(version.DraftIssues)

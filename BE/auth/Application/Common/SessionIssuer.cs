@@ -38,6 +38,7 @@ public sealed class SessionIssuer(
         CancellationToken ct
     )
     {
+        user.EnsureCanSignIn();
         var now = clock.GetUtcNow();
         var me = await profiles.DescribeAsync(user, ct, isNew);
         var access = accessTokens.Issue(user, me.Roles, me.Permissions, sessionId);

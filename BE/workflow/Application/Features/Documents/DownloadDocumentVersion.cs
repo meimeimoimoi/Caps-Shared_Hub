@@ -20,7 +20,9 @@ public static class DownloadDocumentVersion
     public sealed class DownloadDocumentVersionHandler(
         IDocumentRepository documentRepository,
         IDocumentVersionRepository versionRepository,
-        TimeProvider timeProvider
+        TimeProvider timeProvider,
+        IEnumerable<IBusinessErasure>? erasureRequests = null,
+        ILocalRetention? retention = null
     ) : ICommandHandler<DownloadDocumentVersionCommand, DownloadDocumentResultDto>
     {
         public async Task<DownloadDocumentResultDto> HandleAsync(
@@ -34,7 +36,9 @@ public static class DownloadDocumentVersion
                 command.DocumentId,
                 command.VersionId,
                 command.UserId,
-                ct
+                ct,
+                erasureRequests,
+                retention
             );
 
             var expiresAt = timeProvider.GetUtcNow().AddHours(2);

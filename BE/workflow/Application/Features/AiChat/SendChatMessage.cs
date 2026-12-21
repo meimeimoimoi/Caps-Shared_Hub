@@ -1,5 +1,6 @@
 using Caps.Common.Application;
 using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Application.Abstractions.Documents;
 using Caps.Workflow.Application.Common;
 using Caps.Workflow.Domain.Exceptions;
 using Caps.Workflow.Domain.Workspace;
@@ -10,7 +11,6 @@ namespace Caps.Workflow.Application.Features.AiChat;
 /// <summary>Use case for sending a user question to the AI legal chatbot.</summary>
 public static class SendChatMessage
 {
-    private const int MaxHistoryMessages = 6;
     private const int MaxAssistantHistoryChars = 600;
     private const int MaxUserHistoryChars = 6000;
 
@@ -22,7 +22,8 @@ public static class SendChatMessage
         DateOnly? PeriodStart,
         DateOnly? PeriodEnd,
         Func<string, CancellationToken, Task>? OnStage = null,
-        IReadOnlyList<ChatAttachmentInputDto>? Attachments = null
+        IReadOnlyList<ChatAttachmentInputDto>? Attachments = null,
+        ChatContinuation? Continuation = null
     );
 
     /// <summary>Handles optional credit hold fallback, RAG query execution, usage tracking, and persistence.</summary>
@@ -33,7 +34,8 @@ public static class SendChatMessage
         AiCreditChargeService aiCreditChargeService,
         IUnitOfWork unitOfWork,
         TimeProvider timeProvider,
-        IUserTaxProfileRepository? userTaxProfileRepository = null
+        IUserTaxProfileRepository? userTaxProfileRepository = null,
+        ILocalPrivacyJournal? privacy = null
     ) : ICommandHandler<SendChatMessageCommand, SendChatMessageResultDto>
     {
         public async Task<SendChatMessageResultDto> HandleAsync(
@@ -41,10 +43,21 @@ public static class SendChatMessage
             CancellationToken ct
         )
         {
-            var conversation = await conversationRepository.GetByIdAsync(
-                command.ConversationId,
-                ct
-            );
+            var continuation = command.Continuation;
+            if (
+                continuation != null
+                && (
+                    continuation.Scope.Owner != command.UserId
+                    || continuation.Scope.Conversation != command.ConversationId
+                )
+            )
+            {
+                throw WorkflowErrors.ConversationAccessDenied();
+            }
+            var temporary = continuation?.Scope.Temporary == true;
+            var conversation = temporary
+                ? new Conversation { Id = command.ConversationId, UserId = command.UserId }
+                : await conversationRepository.GetByIdAsync(command.ConversationId, ct);
             if (conversation is null)
             {
                 throw WorkflowErrors.ConversationNotFound(command.ConversationId);
@@ -56,17 +69,19 @@ public static class SendChatMessage
             }
 
             var validatedAttachments = ChatTurnRunner.ValidateAndMapAttachments(
-                command.Attachments
+                continuation == null
+                    ? command.Attachments
+                    : continuation.Files.Concat(command.Attachments ?? []).ToArray()
             );
 
-            var priorMessages = await chatMessageRepository.GetByConversationIdAsync(
-                command.ConversationId,
-                ct
-            );
-            var history = BuildHistory(priorMessages);
-            var profile = userTaxProfileRepository is not null
-                ? await userTaxProfileRepository.GetByUserIdAsync(command.UserId, ct)
-                : null;
+            var priorMessages = temporary
+                ? continuation!.History
+                : await chatMessageRepository.GetByConversationIdAsync(command.ConversationId, ct);
+            var history = BuildHistory(priorMessages, command.Content);
+            var profile =
+                !temporary && userTaxProfileRepository is not null
+                    ? await userTaxProfileRepository.GetByUserIdAsync(command.UserId, ct)
+                    : null;
             var businessContext = BuildBusinessContext(
                 profile,
                 command.PeriodStart.HasValue || command.PeriodEnd.HasValue
@@ -104,11 +119,15 @@ public static class SendChatMessage
                 timeProvider,
                 ct,
                 rootQuestionId: userMessage.Id,
-                onStage: command.OnStage
+                onStage: command.OnStage,
+                temporary: temporary
             );
         }
 
-        private static List<RagHistoryTurn>? BuildHistory(IReadOnlyList<ChatMessage> messages)
+        private List<RagHistoryTurn>? BuildHistory(
+            IReadOnlyList<ChatMessage> messages,
+            string question
+        )
         {
             if (messages.Count == 0)
             {
@@ -195,9 +214,8 @@ public static class SendChatMessage
                 return null;
             }
 
-            return eligible.Count > MaxHistoryMessages
-                ? eligible.TakeLast(MaxHistoryMessages).ToList()
-                : eligible;
+            var limit = 2 * (privacy?.ReadSetting("pairs", null) ?? 6);
+            return ChatWorkingFacts.Window(eligible, question, limit);
         }
 
         internal static RagBusinessContext? BuildBusinessContext(

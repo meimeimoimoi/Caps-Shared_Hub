@@ -44,13 +44,21 @@ test('clicking a non-link cell opens review without automatically approving a re
     approvals++
     return route.fulfill({ json: { success: true, data: {} } })
   })
-  await page.goto('/knowledge/queue')
+  await page.goto('/knowledge/documents')
   const row = page
     .getByRole('row')
     .filter({ hasText: 'Văn bản kiểm tra thao tác dòng' })
-  await expect(
-    row.getByRole('button', { name: 'Duyệt và lập chỉ mục', exact: true })
-  ).toBeVisible()
+  await expect(row).toBeVisible()
+  const approve = row.getByRole('button', { name: 'Duyệt và lập chỉ mục', exact: true })
+  // A legacy, unscoped marker cannot authorize a different session.
+  await expect(approve).toHaveCount(0)
+  await page.evaluate(async (documentId) => {
+    const path = '/src/features/knowledgeAdmin-review-approval/utils/crosscheckDraft.ts'
+    const { saveReviewReady } = await import(path)
+    saveReviewReady(documentId, true)
+  }, id)
+  await page.locator('a[href="/knowledge/queue"]:visible').first().click()
+  await expect(approve).toBeVisible()
   await row.getByRole('cell', { name: 'Mới', exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`/knowledge/documents/${id}/review$`))
   expect(approvals).toBe(0)

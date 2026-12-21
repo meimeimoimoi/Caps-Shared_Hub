@@ -17,7 +17,9 @@ internal static class DocumentExportHelper
         Guid documentId,
         Guid versionId,
         Guid userId,
-        CancellationToken ct
+        CancellationToken ct,
+        IEnumerable<IBusinessErasure>? erasureRequests = null,
+        ILocalRetention? retention = null
     )
     {
         var document = await documentRepository.GetByIdAsync(documentId, ct);
@@ -37,6 +39,17 @@ internal static class DocumentExportHelper
             throw WorkflowErrors.DocumentVersionNotFound(versionId);
         }
 
+        await EnsureArchiveAccessAsync(version, retention, ct);
+
+        if (
+            (version.VersionType != Document.ExternalFile || retention is not null)
+            && erasureRequests?.SingleOrDefault() is { } erasure
+            && await erasure.IsExportBlockedAsync(document.Id, version.Id, ct)
+        )
+        {
+            throw WorkflowErrors.DocumentVersionNotFound(versionId);
+        }
+
         // The client reads the expert's revision on the case; the file comes only once they accept it, so a
         // download cannot be followed by a dispute that refunds half the fee
         // shortcut: any paid case still open on the document holds it, check that version's own case if two run at once
@@ -48,7 +61,34 @@ internal static class DocumentExportHelper
             throw WorkflowErrors.ReviewResultNotAccepted();
         }
 
+        if (retention is not null && version.IsImmutable)
+            await retention.LoadSnapshotAsync(version, userId, false, ct);
         return (document, version);
+    }
+
+    internal static async Task EnsureArchiveAccessAsync(
+        DocumentVersion version,
+        ILocalRetention? retention,
+        CancellationToken ct
+    )
+    {
+        if (
+            retention is not null
+            && version.IsImmutable
+            && (
+                (
+                    version.ReviewCaseId is { } reviewId
+                    && !await retention.WithinDownloadWindowAsync(reviewId, ct)
+                )
+                || (
+                    version.VersionType == DocumentVersion.ExpertReviewed
+                    && !version.ReviewCaseId.HasValue
+                )
+            )
+        )
+        {
+            throw WorkflowErrors.DocumentVersionNotFound(version.Id);
+        }
     }
 
     public static string NormalizeFormat(string? format) =>

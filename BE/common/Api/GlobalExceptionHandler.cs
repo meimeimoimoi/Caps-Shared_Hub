@@ -22,9 +22,8 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
         if (exception is AppException app)
         {
             logger.LogInformation(
-                "Request rejected: {Code} {Message}. TraceId={TraceId}",
+                "Request rejected: {Code}. TraceId={TraceId}",
                 app.Code,
-                app.Message,
                 httpContext.TraceIdentifier
             );
             await ApiErrors.WriteAsync(httpContext, app, cancellationToken);
@@ -32,8 +31,8 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
         }
 
         logger.LogError(
-            exception,
-            "Unhandled exception. TraceId={TraceId}",
+            "Unhandled {ErrorType}. TraceId={TraceId}",
+            exception.GetType().Name,
             httpContext.TraceIdentifier
         );
         httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;

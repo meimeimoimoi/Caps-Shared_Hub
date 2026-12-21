@@ -24,12 +24,13 @@ internal static class DocumentExportValueFormatter
 
     public static Dictionary<string, JsonElement> BuildMergedValues(
         string? primaryJson,
-        string? fallbackSnapshotJson
+        string? fallbackSnapshotJson,
+        IReadOnlySet<string>? fallbackFields = null
     )
     {
         var merged = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
 
-        void MergeObject(string? json)
+        void MergeObject(string? json, IReadOnlySet<string>? allowedFields = null)
         {
             if (string.IsNullOrWhiteSpace(json))
             {
@@ -46,6 +47,8 @@ internal static class DocumentExportValueFormatter
 
                 foreach (var prop in doc.RootElement.EnumerateObject())
                 {
+                    if (allowedFields?.Contains(prop.Name) == false)
+                        continue;
                     if (IsEmpty(prop.Value) && merged.ContainsKey(prop.Name))
                     {
                         continue;
@@ -60,7 +63,7 @@ internal static class DocumentExportValueFormatter
             }
         }
 
-        MergeObject(fallbackSnapshotJson);
+        MergeObject(fallbackSnapshotJson, fallbackFields);
         MergeObject(primaryJson);
         return merged;
     }

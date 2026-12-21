@@ -18,9 +18,11 @@ builder.Services.AddAuthEmail(config, env);
 builder.Services.AddAuthApplication();
 builder.Services.AddAuthInfrastructure(postgres);
 builder.Services.AddAuthEdge(config);
+builder.ConfigureFixtureClosure(postgres);
 
 var app = builder.Build();
 app.MigrateInDevelopment<AuthDbContext>();
+await app.InitializeFixtureClosureAsync();
 app.UseAuthPipeline();
 app.Run();
 

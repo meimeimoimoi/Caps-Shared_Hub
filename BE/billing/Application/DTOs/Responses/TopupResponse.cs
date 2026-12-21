@@ -28,5 +28,6 @@ public sealed record TopupStatusResponse(
     long Amount,
     string Status,
     DateTimeOffset ExpiresAt,
-    DateTimeOffset? PaidAt
+    DateTimeOffset? PaidAt,
+    string? CheckoutUrl
 );

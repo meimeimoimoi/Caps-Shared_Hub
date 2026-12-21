@@ -1,5 +1,6 @@
 using Caps.Common.Application;
 using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Application.Abstractions.Documents;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Domain;
 using Caps.Workflow.Domain.Review;
@@ -13,7 +14,9 @@ public sealed record ListAttachmentsQuery(Guid UserId, Guid ReviewCaseId);
 public sealed class ListAttachmentsHandler(
     IReviewCaseRepository cases,
     IReviewAttachmentRepository attachments,
-    TimeProvider? clock = null
+    TimeProvider? clock = null,
+    ILocalPrivacyJournal? policy = null,
+    ILocalRetention? retention = null
 ) : IQueryHandler<ListAttachmentsQuery, AttachmentResponse[]>
 {
     public async Task<AttachmentResponse[]> HandleAsync(
@@ -30,7 +33,9 @@ public sealed class ListAttachmentsHandler(
                 query.UserId,
                 cases,
                 clock ?? TimeProvider.System,
-                ct
+                ct,
+                policy,
+                retention
             )
         )
         {

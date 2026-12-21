@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '@/features/auth'
+import { readNotices, readPolicyNotices } from '@/features/privacy/api/policy'
 import type { ShellNotification } from '@/components/ui/layout/notification-bell'
 import {
   getMyNotifications,
@@ -79,6 +80,58 @@ export function useNotifications({
   const client = useQueryClient()
   const userId = useAuthStore((s) => s.user?.id)
   const token = useAuthStore((s) => s.token)
+  const session = useAuthStore((s) => s.sessionScope)
+  const scope = String(userId ?? 'anon') + ':' + session
+  const enabled = import.meta.env.DEV && import.meta.env.VITE_D03_ERASURE === 'true'
+    && Boolean(token && userId) && !staffRecoveryOnly
+  const options = { enabled, retry: false, gcTime: 0, refetchInterval: 60_000, refetchOnWindowFocus: true }
+  const policy = useQuery({
+    ...options,
+    queryKey: ['policy-notices', scope],
+    queryFn: ({ signal }) => readPolicyNotices(signal),
+  })
+  const reminders = useQuery({
+    ...options,
+    queryKey: ['retention-notices', scope],
+    queryFn: ({ signal }) => readNotices(signal),
+  })
+  const local: ShellNotification[] = []
+  if (enabled) {
+    const date = (value: string) => new Date(value).toLocaleString('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short',
+    })
+    for (const notice of policy.data ?? []) {
+      if (Date.parse(notice.effectiveAt) <= Date.now()) continue
+      const show = (value: number) => notice.unit === 'bật'
+        ? value ? 'Bật' : 'Tắt' : value + ' ' + notice.unit
+      local.push({
+        id: ['policy', scope, notice.version].join(':'),
+        text: [notice.label, show(notice.previous) + ' → ' + show(notice.value),
+          'Từ ' + date(notice.effectiveAt), notice.retroactive ? 'Áp dụng cả dữ liệu cũ' : 'Chỉ dữ liệu mới'].join(' · '),
+        to: '/privacy',
+        tone: 'warning',
+      })
+    }
+    for (const item of reminders.data ?? []) {
+      if (!item.deadline || Date.parse(item.deadline) <= Date.now()) continue
+      const id = encodeURIComponent(item.id)
+      const targets: Record<string, [string, string]> = {
+        'draft-warning': ['Sắp hết hạn bản nháp', '/drafts/' + id + '/history'],
+        'draft-final-warning': ['Nhắc lần cuối trước khi xóa bản nháp', '/drafts/' + id + '/history'],
+        'chat-warning': ['Sắp hết hạn hội thoại', '/ai-assistant'],
+        'working-warning': ['Sắp hết hạn hồ sơ làm việc', '/cases/' + id],
+        'archive-warning': ['Sắp hết hạn tải hồ sơ', '/cases/' + id],
+      }
+      const target = targets[item.kind]
+      if (!target) continue
+      local.push({
+        id: [scope, item.kind, item.id, item.deadline].join(':'),
+        text: target[0] + ' · ' + date(item.deadline),
+        to: target[1],
+        tone: 'warning',
+      })
+    }
+  }
   const key = notificationsKey(userId ?? 'anonymous')
   const query = useQuery({
     queryKey: key,
@@ -430,14 +483,14 @@ export function useNotifications({
   }
 
   return {
-    notifications: (query.data?.items ?? []).flatMap((n) => {
+    notifications: [...local, ...(query.data?.items ?? []).flatMap((n) => {
       const item = toShell(n)
       if (!item) return []
       // Case notices name their case, so several open cases can be told apart in the bell
       return typeof n.data.reviewCaseId === 'string'
         ? { ...item, text: `${caseCode(n.data.reviewCaseId)} · ${item.text}` }
         : item
-    }),
+    })],
     onMarkRead: (ids: string[]) => markRead.mutate(ids),
     onMarkAllRead: () => markAllRead.mutate(),
   }

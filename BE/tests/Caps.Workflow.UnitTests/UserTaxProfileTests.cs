@@ -250,6 +250,12 @@ public sealed class UserTaxProfileTests
             return Task.CompletedTask;
         }
 
+        public Task UpdateAsync(UserTaxProfile profile, CancellationToken ct = default)
+        {
+            Profiles[profile.UserId] = profile;
+            return Task.CompletedTask;
+        }
+
         public Task<ITransaction> BeginTransactionAsync(CancellationToken ct = default) =>
             throw new NotSupportedException();
 

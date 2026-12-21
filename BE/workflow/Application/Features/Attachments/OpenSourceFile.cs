@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Caps.Common.Application;
 using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Application.Abstractions.Documents;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Domain;
 using Caps.Workflow.Domain.Workspace;
@@ -23,7 +24,9 @@ public sealed class OpenSourceFileHandler(
     IReviewAttachmentRepository attachments,
     IObjectStorage storage,
     TimeProvider clock,
-    IQueryHandler<OpenDocumentVersionFileQuery, AttachmentFile>? exportVersion = null
+    IQueryHandler<OpenDocumentVersionFileQuery, AttachmentFile>? exportVersion = null,
+    ILocalPrivacyJournal? policy = null,
+    ILocalRetention? retention = null
 ) : IQueryHandler<OpenSourceFileQuery, AttachmentFile>
 {
     public async Task<AttachmentFile> HandleAsync(OpenSourceFileQuery query, CancellationToken ct)
@@ -33,7 +36,15 @@ public sealed class OpenSourceFileHandler(
             ?? throw WorkflowErrors.ReviewCaseNotFound();
         if (!query.HasDisputeGrant)
         {
-            await ParticipantFileAccess.EnsureOpenAsync(reviewCase, query.UserId, cases, clock, ct);
+            await ParticipantFileAccess.EnsureOpenAsync(
+                reviewCase,
+                query.UserId,
+                cases,
+                clock,
+                ct,
+                policy,
+                retention
+            );
         }
         var version = await attachments.FindSourceAsync(reviewCase.SourceVersionId, ct);
         if (version is not null && version.FileUrl is null && exportVersion is not null)

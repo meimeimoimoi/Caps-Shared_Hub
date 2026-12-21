@@ -1,5 +1,6 @@
 using Caps.Common.Application;
 using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Application.Abstractions.Documents;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Domain;
 
@@ -16,7 +17,9 @@ public sealed class OpenAttachmentHandler(
     IReviewCaseRepository cases,
     IReviewAttachmentRepository attachments,
     IObjectStorage storage,
-    TimeProvider clock
+    TimeProvider clock,
+    ILocalPrivacyJournal? policy = null,
+    ILocalRetention? retention = null
 ) : IQueryHandler<OpenAttachmentQuery, AttachmentFile>
 {
     public async Task<AttachmentFile> HandleAsync(OpenAttachmentQuery query, CancellationToken ct)
@@ -26,7 +29,15 @@ public sealed class OpenAttachmentHandler(
             ?? throw WorkflowErrors.ReviewCaseNotFound();
         if (!query.HasDisputeGrant)
         {
-            await ParticipantFileAccess.EnsureOpenAsync(reviewCase, query.UserId, cases, clock, ct);
+            await ParticipantFileAccess.EnsureOpenAsync(
+                reviewCase,
+                query.UserId,
+                cases,
+                clock,
+                ct,
+                policy,
+                retention
+            );
         }
         // A paper sent with the booking is listed by its version id
         if (

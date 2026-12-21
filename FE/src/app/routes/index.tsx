@@ -113,6 +113,8 @@ const AdminPlatformFeesPage = lazy(
 const AdminReviewChecklistsPage = lazy(
   () => import('@/pages/admin/AdminReviewChecklistsPage')
 )
+const LocalClosurePage = lazy(() => import('@/pages/LocalClosurePage'))
+const AdminPrivacyPage = lazy(() => import('@/pages/admin/AdminPrivacyPage'))
 const AdminExpertPolicyPage = lazy(
   () => import('@/pages/admin/AdminExpertPolicyPage')
 )
@@ -290,6 +292,9 @@ const router = createBrowserRouter(
     >
       <Route path="/" element={<HomePage />} />
       <Route path="/login" element={<LoginPage />} />
+      {import.meta.env.DEV && import.meta.env.VITE_FIX06_CLOSURE === 'true' && (
+        <Route path="/local/account-closure" element={<LocalClosurePage />} />
+      )}
       <Route path="/terms" element={<LegalPage kind="terms" />} />
       <Route path="/privacy" element={<LegalPage kind="privacy" />} />
       <Route path="/contract" element={<LegalPage kind="contract" />} />
@@ -390,6 +395,9 @@ const router = createBrowserRouter(
           path="/admin/experts/policy"
           element={<AdminExpertPolicyPage />}
         />
+        {import.meta.env.DEV && (
+          <Route path="/admin/data-policy" element={<AdminPrivacyPage />} />
+        )}
       </Route>
       {/* Platform fee per service; experts set their own prices (System Admin) */}
       <Route element={<PermissionRoute anyOf={PRICING_MANAGE} />}>

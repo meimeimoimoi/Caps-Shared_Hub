@@ -71,6 +71,7 @@
 
   "draftDataAndSources": "Dữ liệu & nguồn",
   "draftSourceCount": "{{count}} nguồn",
+  "viewTemplateGuidance": "Xem hướng dẫn",
   "viewDraftInput": "Xem dữ liệu đã dùng",
   "draftInputHelp": "Dữ liệu đã xác nhận dùng để tạo bản nháp này. Chỉnh sửa dữ liệu sẽ tạo phiên bản mới, không thay đổi bản đã lưu.",
 

@@ -60,7 +60,7 @@ class ChatDtoHistoryTests(unittest.TestCase):
             ChatQueryRequest.model_validate(
                 {
                     "question": "Thuế suất TNDN năm 2026 là bao nhiêu?",
-                    "history": ten_turns + [{"role": "user", "content": "Turn 10"}],
+                    "history": ten_turns * 2 + ten_turns[:5],
                 }
             )
 

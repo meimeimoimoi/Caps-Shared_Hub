@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../workflow/Infrastructure/Infrastructure.csproj" />
+    <ProjectReference Include="../../expert/Infrastructure/Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

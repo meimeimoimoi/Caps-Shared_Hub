@@ -7,7 +7,12 @@ public sealed partial class ReviewCase
     public const int ExpertFileAccessDays = 7;
 
     /// <summary>Whether a visible party may open files at the supplied time.</summary>
-    public bool CanOpenFiles(Guid userId, DateTimeOffset now, DateTimeOffset? closedAt)
+    public bool CanOpenFiles(
+        Guid userId,
+        DateTimeOffset now,
+        DateTimeOffset? closedAt,
+        int accessDays = ExpertFileAccessDays
+    )
     {
         EnsureVisibleTo(userId);
         return userId == RequesterUserId
@@ -15,7 +20,10 @@ public sealed partial class ReviewCase
                 AcceptedAt is not null
                 && (
                     OpenStatuses.Contains(Status)
-                    || (closedAt is { } closed && now < closed.AddDays(ExpertFileAccessDays))
+                    || (
+                        closedAt is { } closed
+                        && now < closed.AddDays(Math.Clamp(accessDays, 0, ExpertFileAccessDays))
+                    )
                 )
             );
     }

@@ -1,8 +1,13 @@
+import { useAuthStore } from '@/features/auth/store/authStore'
 import { CROSSCHECK, type CrosscheckKey } from '../constants'
 
-/* Crosscheck ticks of a review in progress, kept for the browser tab so a reload does not wipe them.
- * Storage can be missing or blocked (private mode), so every access is guarded. */
-const key = (documentId: string) => `knowledge-crosscheck:${documentId}`
+// Session scope changes on sign-in, account switch and sign-out. A new tab cannot inherit approvals.
+function scoped(documentId: string) {
+  const {user, sessionScope} = useAuthStore.getState()
+  return [user?.id,sessionScope,documentId].join(':')
+}
+
+const key = (documentId: string) => 'knowledge-crosscheck:' + scoped(documentId)
 
 export function loadCrosscheck(documentId: string): CrosscheckKey[] {
   try {
@@ -27,7 +32,7 @@ export function saveCrosscheck(documentId: string, checked: CrosscheckKey[]) {
 
 /* Set by the review page while every approval blocker is cleared, so the queue can offer approval in
  * one click. Kept per tab like the ticks, because the crosscheck is not stored on the server. */
-const readyKey = (documentId: string) => `knowledge-review-ready:${documentId}`
+const readyKey = (documentId: string) => 'knowledge-review-ready:' + scoped(documentId)
 
 export function isReviewReady(documentId: string): boolean {
   try {

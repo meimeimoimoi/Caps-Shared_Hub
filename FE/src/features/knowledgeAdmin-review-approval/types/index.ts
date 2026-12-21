@@ -161,6 +161,8 @@ export interface DocumentDetail {
   status?: string
   /** Set when the original upload is stored */
   hasFile?: boolean
+  sourceUrl?: string
+  wordFiles?: { name: string; url?: string }[]
   effectiveFrom?: string | null
 }
 

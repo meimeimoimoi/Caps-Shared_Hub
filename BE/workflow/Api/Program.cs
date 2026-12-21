@@ -6,9 +6,16 @@ using Caps.Workflow.Api.Realtime;
 using Caps.Workflow.Infrastructure;
 using Caps.Workflow.Infrastructure.Persistence;
 
+if (args is ["--synthetic-erasure-api"])
+{
+    await SyntheticErasureSetup.RunAsync();
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
 var postgres = config.GetRequiredConnectionString("Postgres");
+builder.ConfigureDevelopmentProtection();
 
 builder.Services.AddCommonApi(config, "workflow");
 builder.Services.AddWorkflowAiBilling(config);
@@ -19,9 +26,17 @@ builder.Services.AddWorkflowServiceLinks(config);
 builder.Services.AddWorkflowRealtime();
 builder.Services.AddWorkflowStorage(config, builder.Environment);
 builder.Services.AddWorkflowNotifications(config, builder.Environment);
+builder.ConfigureBusinessErasure(postgres);
+builder.ConfigureLocalPrivacy();
 
+builder.AddFixtureClosure<WorkflowDbContext, WorkflowClosureStep>();
 var app = builder.Build();
 app.MigrateInDevelopment<WorkflowDbContext>();
+await app.InitializeBusinessErasureAsync();
+if (await app.RunTaxProfileBackfillIfRequestedAsync())
+{
+    return;
+}
 app.UseCommonApi();
 app.MapHub<CaseChatHub>(WorkflowRealtimeSetup.CaseChatHubPath);
-app.Run();
+await app.RunAsync();

@@ -84,7 +84,7 @@ services:
   # S3-compatible object storage (SeaweedFS): stores expert applications/evidence.
   # S3 is host-local; Filer is not published. Generate isolated credentials before startup.
   seaweedfs:
-    image: chrislusf/seaweedfs:3.97
+    image: chrislusf/seaweedfs:4.58
     container_name: caps_seaweedfs
     restart: always
     command: server -dir=/data -ip=127.0.0.1 -ip.bind=127.0.0.1 -s3 -s3.ip.bind=0.0.0.0 -s3.config=/etc/seaweedfs/s3.json
@@ -224,7 +224,7 @@ services:
     container_name: caps_qdrant
     restart: always
     ports:
-      - "6333:6333"
+      - "127.0.0.1:6333:6333"
     volumes:
       - qdrant_data:/qdrant/storage
     networks:
@@ -237,6 +237,7 @@ services:
     container_name: caps_ai_service
     restart: always
     environment:
+      APP_ENV: local
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       QDRANT_URL: http://qdrant:6333
       INTERNAL_API_KEY: ${AI_SERVICE_INTERNAL_KEY:-}
@@ -244,7 +245,7 @@ services:
     volumes:
       - ai_hf_cache:/data/hf-cache
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       - qdrant
     networks:

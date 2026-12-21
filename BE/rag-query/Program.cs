@@ -12,6 +12,32 @@ builder.Services.Configure<AiServiceOptions>(
     builder.Configuration.GetSection(AiServiceOptions.SectionName)
 );
 
+builder.Services.Configure<ChatDocumentReaderOptions>(
+    builder.Configuration.GetSection(ChatDocumentReaderOptions.SectionName)
+);
+builder
+    .Services.AddHttpClient<ChatDocumentReaderClient>(
+        (services, client) =>
+        {
+            var reader = services
+                .GetRequiredService<Microsoft.Extensions.Options.IOptions<ChatDocumentReaderOptions>>()
+                .Value;
+            client.BaseAddress = new Uri(reader.BaseUrl.TrimEnd('/') + "/");
+            client.Timeout = TimeSpan.FromSeconds(65);
+            client.MaxResponseContentBufferSize = 32 * 1024;
+            if (!string.IsNullOrWhiteSpace(reader.InternalKey))
+            {
+                client.DefaultRequestHeaders.Add(
+                    RequireInternalKeyAttribute.Header,
+                    reader.InternalKey
+                );
+            }
+        }
+    )
+    .ConfigurePrimaryHttpMessageHandler(() =>
+        new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }
+    );
+
 builder.Services.AddHttpClient<IChatAiClient, ChatAiClient>(
     (serviceProvider, httpClient) =>
     {
