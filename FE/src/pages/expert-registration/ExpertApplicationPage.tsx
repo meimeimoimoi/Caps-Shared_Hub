@@ -1,3 +1,4 @@
+import { IdentityPreview } from '@/features/privacy/components/IdentityPreview'
 import { useTranslation } from 'react-i18next'
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -262,6 +263,8 @@ export default function ExpertApplicationPage() {
           <RegistrationJourney phase={registrationPhase(application?.status)} attention={supplementing ? 'supplement' : undefined} />
           {supplementing && application && <CaseDisclosure title={t('gate1.supplement.title')} defaultOpen className="mb-6"><Gate1Requests application={application} /></CaseDisclosure>}
         </>}
+          {import.meta.env.DEV && import.meta.env.VITE_FIX06_IDENTITY === 'true' && application?.status === 'DRAFT' && step === DOCUMENTS_STEP &&
+            <IdentityPreview key={application.id} application={application.id} />}
         {loading || loadFailed ? (
           <section className="expert-wizard" aria-busy={loading}>
             {loading ? (
