@@ -13,13 +13,14 @@ function compile(path) {
 
 function clientFixture(initialToken = 'expired') {
   let token = initialToken
+  let epoch = 0
   let refreshes = 0
   const handlers = {}
   const retries = []
   const client = async (config) => { retries.push(config); return { data: 'logged-out' } }
   client.interceptors = {
     request: { use: (handler) => { handlers.request = handler } },
-    response: { use: (_, handler) => { handlers.failure = handler } },
+    response: { use: (ok, handler) => { handlers.success = ok; handlers.failure = handler } },
   }
   client.post = async (url) => {
     assert.equal(url, '/api/v1/auth/refresh-token')
@@ -28,8 +29,8 @@ function clientFixture(initialToken = 'expired') {
   }
   const module = { exports: {} }
   const mocks = {
-    axios: { create: () => client, isCancel: () => false },
-    './access-token': { getAccessToken: () => token, isSignedIn: () => true, setAccessToken: (value) => { token = value } },
+    axios: { CanceledError: Error, create: () => client, isCancel: () => false },
+    './access-token': { currentEpoch: () => epoch, getAccessToken: () => token, isSignedIn: () => true, setAccessToken: (value) => { token = value } },
     './session-events': { SESSION_EXPIRED_EVENT: 'expired', SESSION_REFRESHED_EVENT: 'refreshed' },
     './query-client': { clearPrivateQueries: () => {} },
   }
@@ -37,7 +38,7 @@ function clientFixture(initialToken = 'expired') {
     window: { dispatchEvent: () => {} },
     CustomEvent: class {}, Event: class {},
   })((name) => mocks[name], module, module.exports)
-  return { handlers, retries, refreshes: () => refreshes, token: () => token }
+  return { handlers, retries, switchSession: () => epoch++, refreshes: () => refreshes, token: () => token }
 }
 
 test('logout retries with a fresh access token after expiry', async () => {
@@ -92,4 +93,14 @@ test('failed server logout does not clear the local session or navigate away', a
   )
   await module.exports.useAuth().logout()
   assert.deepEqual(events, ['errors.unavailable'])
+})
+
+test('a previous session cannot deliver a cached response or retry with the next user', async () => {
+  const fixture = clientFixture()
+  const config = await fixture.handlers.request({ url: '/api/v1/chat/conversations', headers: {} })
+  fixture.switchSession()
+  assert.throws(() => fixture.handlers.success({ config, data: 'fixture' }), /Session changed/)
+  await assert.rejects(fixture.handlers.failure({ config, response: { status: 401 } }), /Session changed/)
+  assert.equal(fixture.refreshes(), 0)
+  assert.equal(fixture.retries.length, 0)
 })

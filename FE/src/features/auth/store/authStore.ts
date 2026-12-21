@@ -1,8 +1,7 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
 import type { User } from '../types'
 import { clearPrivateQueries } from '@/lib/query-client'
-import { setAccessToken } from '@/lib/access-token'
+import { endEpoch, setAccessToken } from '@/lib/access-token'
 
 interface AuthStore {
   user: User | null
@@ -20,27 +19,34 @@ interface AuthStore {
 
 /* Tabs share the session through this channel (same origin only) instead of localStorage:
  * sign-in, refresh and sign-out in one tab reach the others without writing the token to storage. */
-type SessionMessage = { type: 'session'; user: User; token: string } | { type: 'signed-out' }
+type SessionMessage = { type: 'session'; newSession?: boolean; user: User; token: string } | { type: 'signed-out' }
 const channel =
-  typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('caps-auth-session')
+  typeof window === 'undefined' || typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('caps-auth-session')
 const broadcast = (message: SessionMessage) => channel?.postMessage(message)
 
-// Older builds kept the token in these keys; remove them so no token stays in storage.
+// Remove account and payment data left by older versions of the application.
 try {
+  localStorage.removeItem('shared-hub-read-notifications')
   localStorage.removeItem('auth_token')
   localStorage.removeItem('auth_user')
+  localStorage.removeItem('caps-auth')
+  for (let index = localStorage.length - 1; index >= 0; index--) {
+    const key = localStorage.key(index)
+    if (key?.startsWith('caps-payment:')) localStorage.removeItem(key)
+  }
+  sessionStorage.removeItem('reviewer.queueContext')
 } catch {
   // Storage may be unavailable (private mode); nothing to clean up then.
 }
 
 type Set = (fn: (s: AuthStore) => Partial<AuthStore>) => void
 
-function applySession(set: Set, user: User, token: string) {
+function applySession(set: Set, user: User, token: string, newSession = false) {
   setAccessToken(token)
   set((s) => {
     // Another account signed in: drop the previous account's data
-    if (s.user && s.user.id !== user.id) {
-      clearPrivateQueries()
+    if (newSession || (s.user && s.user.id !== user.id)) {
+      clearAccountData()
       return { user, token, isAuthenticated: true, sessionScope: crypto.randomUUID() }
     }
     return { user, token, isAuthenticated: true }
@@ -48,23 +54,21 @@ function applySession(set: Set, user: User, token: string) {
 }
 
 function applySignOut(set: Set) {
-  clearPrivateQueries()
+  clearAccountData()
   setAccessToken(null)
   set(() => ({ user: null, token: null, isAuthenticated: false, sessionScope: crypto.randomUUID() }))
 }
 
-export const useAuthStore = create<AuthStore>()(
-  persist(
-    (set) => ({
+export const useAuthStore = create<AuthStore>()((set) => ({
       user: null,
       token: null,
       isAuthenticated: false,
       sessionScope: crypto.randomUUID(),
       setSession: (user, token) => {
-        clearPrivateQueries()
+        clearAccountData()
         setAccessToken(token)
         set({ user, token, isAuthenticated: true, sessionScope: crypto.randomUUID() })
-        broadcast({ type: 'session', user, token })
+        broadcast({ type: 'session', user, token, newSession: true })
       },
       renewSession: (user, token) => {
         applySession(set, user, token)
@@ -76,25 +80,25 @@ export const useAuthStore = create<AuthStore>()(
         applySignOut(set)
         broadcast({ type: 'signed-out' })
       },
-    }),
-    {
-      name: 'caps-auth',
-      // Only what the UI needs to render right away; the token is never written to storage
-      partialize: (s) => ({ user: s.user, isAuthenticated: s.isAuthenticated }) as AuthStore,
-      version: 1,
-      // Version 0 also stored the token: drop it
-      migrate: (persisted) => {
-        const { user = null, isAuthenticated = false } = (persisted ?? {}) as Partial<AuthStore>
-        return { user, isAuthenticated } as AuthStore
-      },
-      // A reloaded tab is still signed in through the refresh cookie; api-client gets a new access token
-      onRehydrateStorage: () => (state) => setAccessToken(null, state?.isAuthenticated ?? false),
-    },
-  ),
-)
+}))
 
 channel?.addEventListener('message', (event: MessageEvent<SessionMessage>) => {
   const set: Set = (fn) => useAuthStore.setState(fn)
-  if (event.data.type === 'session') applySession(set, event.data.user, event.data.token)
+  if (event.data.type === 'session') applySession(set, event.data.user, event.data.token, event.data.newSession)
   else if (useAuthStore.getState().isAuthenticated) applySignOut(set)
 })
+
+function clearAccountData() {
+  endEpoch()
+  clearPrivateQueries()
+  try {
+    for (let index = sessionStorage.length - 1; index >= 0; index--) {
+      const key = sessionStorage.key(index)
+      if (key && /^(knowledge-crosscheck|knowledge-review-ready):/.test(key))
+        sessionStorage.removeItem(key)
+    }
+    sessionStorage.removeItem('reviewer.queueContext')
+  } catch {
+    // Storage may be unavailable.
+  }
+}

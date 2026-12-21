@@ -3,6 +3,10 @@
 
 let token: string | null = null
 let signedIn = false
+let sessionEpoch = 0
+
+export function currentEpoch() { return sessionEpoch }
+export function endEpoch() { sessionEpoch++ }
 
 export function getAccessToken() {
   return token

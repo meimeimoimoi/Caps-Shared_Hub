@@ -1,7 +1,7 @@
 import axios, { type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios'
 import { SESSION_EXPIRED_EVENT, SESSION_REFRESHED_EVENT } from './session-events'
 import { clearPrivateQueries } from './query-client'
-import { getAccessToken, isSignedIn, setAccessToken } from './access-token'
+import { currentEpoch, getAccessToken, isSignedIn, setAccessToken } from './access-token'
 import { staffFingerprint, staffPasskey } from './staff-passkeys'
 import { i18n } from './i18n'
 
@@ -51,7 +51,16 @@ const canRefresh = (url: string) =>
   url.endsWith('/api/v1/auth/resend-verification') ||
   url.endsWith('/api/v1/auth/logout')
 
-apiClient.interceptors.request.use(async (config) => {
+type ScopedConfig = InternalAxiosRequestConfig & { _epoch?: number }
+function ensureCurrent(config?: ScopedConfig) {
+  if (config?._epoch !== undefined && config._epoch !== currentEpoch()) {
+    throw new axios.CanceledError('Session changed')
+  }
+}
+
+apiClient.interceptors.request.use(async (config: ScopedConfig) => {
+  ensureCurrent(config)
+  config._epoch = currentEpoch()
   if (!config.headers || config.headers.Authorization) return config
   let token = getAccessToken()
   // After a reload only the refresh cookie survives: get an access token before the first call.
@@ -59,6 +68,7 @@ apiClient.interceptors.request.use(async (config) => {
   if (!token && isSignedIn() && canRefresh(config.url ?? '')) {
     token = await refreshAccessToken().catch(() => null)
   }
+  ensureCurrent(config)
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
@@ -79,7 +89,9 @@ export function verifyStaffPasskey() {
 /** Single-flight: nhiều request cùng gặp 401 chỉ dùng chung một lần refresh,
  * vì BE xoay vòng refresh token và coi việc dùng lại token cũ là bị đánh cắp. */
 export function refreshAccessToken(staleToken?: string | null): Promise<string> {
+  const epoch = currentEpoch()
   refreshing ??= withRefreshLock(async () => {
+    if (currentEpoch() !== epoch) throw new axios.CanceledError('Session changed')
     // Another tab may have refreshed while this one waited for the lock and shared its token:
     // use it instead of rotating the refresh cookie again.
     const current = getAccessToken()
@@ -89,6 +101,7 @@ export function refreshAccessToken(staleToken?: string | null): Promise<string> 
       {},
       { withCredentials: true },
     )
+    if (currentEpoch() !== epoch) throw new axios.CanceledError('Session changed')
     const { accessToken, user } = data.data
     setAccessToken(accessToken)
     window.dispatchEvent(
@@ -115,7 +128,7 @@ function expireSession() {
 }
 
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => { ensureCurrent(response.config); return response },
   async (error) => {
     if (axios.isCancel(error)) return Promise.reject(error)
     const status = error.response?.status
@@ -124,6 +137,7 @@ apiClient.interceptors.response.use(
       _staffSignIn?: boolean
       _staffAction?: boolean
     }) | undefined
+    ensureCurrent(config)
     const url = config?.url ?? ''
     const hadSession = isSignedIn()
     if (status === 401 && config && hadSession && !config._retried && canRefresh(url)) {
@@ -134,6 +148,7 @@ apiClient.interceptors.response.use(
         config.headers.Authorization = `Bearer ${token}`
         return apiClient(config)
       } catch {
+        ensureCurrent(config)
         expireSession()
       }
     } else if (status === 401 && hadSession && config?._retried) {

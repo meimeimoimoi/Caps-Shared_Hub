@@ -246,6 +246,15 @@ function DocumentView({
               Mở tài liệu gốc
             </button>
           )}
+          {doc.sourceUrl && (
+            <Link
+              to="/knowledge/templates/new"
+              state={{ crawledSource: { page: doc.sourceUrl, files: doc.wordFiles ?? [] } }}
+              className="btn btn-secondary"
+            >
+              Dùng làm mẫu soạn thảo
+            </Link>
+          )}
         </div>
       </header>
       {fileError && (
