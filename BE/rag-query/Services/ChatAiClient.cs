@@ -18,11 +18,17 @@ public class ChatAiClient : IChatAiClient
 
     private readonly HttpClient _httpClient;
     private readonly ILogger<ChatAiClient> _logger;
+    private readonly ChatDocumentReaderClient? _reader;
 
-    public ChatAiClient(HttpClient httpClient, ILogger<ChatAiClient> logger)
+    public ChatAiClient(
+        HttpClient httpClient,
+        ILogger<ChatAiClient> logger,
+        ChatDocumentReaderClient? reader = null
+    )
     {
         _httpClient = httpClient;
         _logger = logger;
+        _reader = reader;
     }
 
     public async Task<RagQueryDtos.RagQueryResponse> QueryAsync(
@@ -30,7 +36,9 @@ public class ChatAiClient : IChatAiClient
         CancellationToken cancellationToken = default
     )
     {
-        var pythonRequest = BuildPythonRequest(request);
+        var (pythonRequest, earlyAnswer) = await PrepareQueryAsync(request, cancellationToken);
+        if (earlyAnswer is not null)
+            return earlyAnswer;
 
         _logger.LogInformation(
             "Forwarding query to AI Service. HistoryTurns: {HistoryCount}",
@@ -56,34 +64,38 @@ public class ChatAiClient : IChatAiClient
             throw new HttpRequestException(
                 "AI service request timed out.",
                 null,
-                HttpStatusCode.GatewayTimeout
+                System.Net.HttpStatusCode.GatewayTimeout
             );
         }
-        catch (HttpRequestException error)
+        catch (HttpRequestException ex)
         {
-            _logger.LogError("Failed to connect to Python AI service.");
-            throw new HttpRequestException(
-                "AI service request failed.",
-                null,
-                error.StatusCode ?? HttpStatusCode.ServiceUnavailable
+            _logger.LogError(
+                "Failed to connect to Python AI service. Status={Status}",
+                ex.StatusCode
+            );
+            throw CreateUpstreamException(
+                ex.StatusCode ?? System.Net.HttpStatusCode.ServiceUnavailable
             );
         }
 
-        using var upstreamResponse = response;
-        if (!upstreamResponse.IsSuccessStatusCode)
+        using var responseScope = response;
+        if (!response.IsSuccessStatusCode)
         {
-            _logger.LogError("AI Service returned HTTP {StatusCode}", upstreamResponse.StatusCode);
-            throw new HttpRequestException(
-                "AI service request failed.",
-                null,
-                upstreamResponse.StatusCode
-            );
+            _logger.LogError("AI Service returned HTTP {StatusCode}", response.StatusCode);
+            throw CreateUpstreamException(response.StatusCode);
         }
 
-        var pythonResponse = await upstreamResponse.Content.ReadFromJsonAsync<PythonQueryResponse>(
-            cancellationToken
-        );
-        return MapPythonResponse(pythonResponse);
+        try
+        {
+            var pythonResponse = await response.Content.ReadFromJsonAsync<PythonQueryResponse>(
+                cancellationToken
+            );
+            return MapPythonResponse(pythonResponse);
+        }
+        catch (JsonException)
+        {
+            throw new InvalidOperationException("AI service returned invalid JSON.");
+        }
     }
 
     public async IAsyncEnumerable<RagStreamEventDto> QueryStreamAsync(
@@ -91,7 +103,12 @@ public class ChatAiClient : IChatAiClient
         [EnumeratorCancellation] CancellationToken cancellationToken = default
     )
     {
-        var pythonRequest = BuildPythonRequest(request);
+        var (pythonRequest, earlyAnswer) = await PrepareQueryAsync(request, cancellationToken);
+        if (earlyAnswer is not null)
+        {
+            yield return new RagStreamEventDto("result", Result: earlyAnswer);
+            yield break;
+        }
 
         _logger.LogInformation(
             "Forwarding streaming query to AI Service. HistoryTurns: {HistoryCount}",
@@ -119,16 +136,17 @@ public class ChatAiClient : IChatAiClient
             throw new HttpRequestException(
                 "AI service request timed out.",
                 null,
-                HttpStatusCode.GatewayTimeout
+                System.Net.HttpStatusCode.GatewayTimeout
             );
         }
-        catch (HttpRequestException error)
+        catch (HttpRequestException ex)
         {
-            _logger.LogError("Failed to connect to Python AI service for streaming.");
-            throw new HttpRequestException(
-                "AI service request failed.",
-                null,
-                error.StatusCode ?? HttpStatusCode.ServiceUnavailable
+            _logger.LogError(
+                "Failed to connect to Python AI service for streaming. Status={Status}",
+                ex.StatusCode
+            );
+            throw CreateUpstreamException(
+                ex.StatusCode ?? System.Net.HttpStatusCode.ServiceUnavailable
             );
         }
 
@@ -140,11 +158,7 @@ public class ChatAiClient : IChatAiClient
                     "AI Service stream returned HTTP {StatusCode}",
                     response.StatusCode
                 );
-                throw new HttpRequestException(
-                    "AI service request failed.",
-                    null,
-                    response.StatusCode
-                );
+                throw CreateUpstreamException(response.StatusCode);
             }
 
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
@@ -198,66 +212,108 @@ public class ChatAiClient : IChatAiClient
         }
     }
 
+    private async Task<(
+        PythonQueryRequest Request,
+        RagQueryResponse? EarlyAnswer
+    )> PrepareQueryAsync(RagQueryRequest request, CancellationToken ct)
+    {
+        var filtered = BuildPythonRequest(request);
+        if (request.Attachments is not { Count: > 0 } files)
+            return (filtered, null);
+
+        using var preparation = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        preparation.CancelAfter(_httpClient.Timeout);
+        try
+        {
+            using var response = await _httpClient.PostAsJsonAsync(
+                "api/v1/chat/scope",
+                new PythonScopeRequest(filtered.Question, filtered.UserTaxPeriod, filtered.History),
+                preparation.Token
+            );
+            if (!response.IsSuccessStatusCode)
+                throw CreateUpstreamException(response.StatusCode);
+
+            var scope =
+                await response.Content.ReadFromJsonAsync<PythonScopeResponse>(preparation.Token)
+                ?? throw new InvalidOperationException(
+                    "AI service returned an empty scope response."
+                );
+            if (scope.Answer is { } earlyAnswer)
+                return (filtered, MapPythonResponse(earlyAnswer));
+
+            var reader = _reader ?? throw ChatDocumentReaderClient.Unavailable();
+            var excerpt = await reader.ReadExcerptAsync(
+                _httpClient.BaseAddress,
+                ChatPrivacy.Filter(scope.ReaderQuestion ?? filtered.Question),
+                files,
+                preparation.Token
+            );
+            return (filtered with { AttachmentExcerpt = excerpt, HasAttachments = true }, null);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new HttpRequestException(
+                "Chat preparation timed out.",
+                null,
+                HttpStatusCode.GatewayTimeout
+            );
+        }
+        catch (JsonException)
+        {
+            throw new InvalidOperationException("Chat preparation returned invalid JSON.");
+        }
+    }
+
     private static PythonQueryRequest BuildPythonRequest(RagQueryRequest request)
     {
-        List<PythonHistoryTurnDto>? history = request.History is { Count: > 0 }
-            ? request
-                .History.Select(turn => new PythonHistoryTurnDto(
-                    Role: turn.Role,
-                    Content: turn.Content,
-                    PeriodStart: turn.PeriodStart,
-                    PeriodEnd: turn.PeriodEnd
-                ))
-                .ToList()
-            : null;
-
-        PythonBusinessContextDto? businessContext = null;
-        if (request.BusinessContext is { } ctx)
+        var question = ChatPrivacy.Filter(request.Question);
+        var source = request.History?.ToList() ?? [];
+        if (ChatPrivacy.IsTopicSwitch(question))
         {
-            var defaultPeriodStart = NormalizeOptionalText(ctx.DefaultPeriodStart);
-            var defaultPeriodEnd = NormalizeOptionalText(ctx.DefaultPeriodEnd);
-            var revenueTier = NormalizeOptionalText(ctx.RevenueTier);
-            var businessSector = NormalizeOptionalText(ctx.BusinessSector);
-
-            if (
-                defaultPeriodStart is not null
-                || defaultPeriodEnd is not null
-                || revenueTier is not null
-                || businessSector is not null
-            )
-            {
-                businessContext = new PythonBusinessContextDto(
-                    DefaultPeriodStart: defaultPeriodStart,
-                    DefaultPeriodEnd: defaultPeriodEnd,
-                    RevenueTier: revenueTier,
-                    BusinessSector: businessSector
-                );
-            }
+            source.Clear();
         }
-
-        List<PythonChatAttachmentDto>? attachments = request.Attachments is { Count: > 0 }
-            ? request
-                .Attachments.Select(a => new PythonChatAttachmentDto(
-                    FileName: a.FileName,
-                    ContentType: NormalizeOptionalText(a.ContentType),
-                    ContentBase64: a.ContentBase64
-                ))
-                .ToList()
-            : null;
+        else
+        {
+            var change = source.FindLastIndex(turn =>
+                turn.Role == "user" && ChatPrivacy.IsTopicSwitch(turn.Content)
+            );
+            if (change >= 0)
+                source = source.Skip(change).ToList();
+        }
+        var history = source
+            .Select(turn => new PythonHistoryTurnDto(
+                Role: turn.Role,
+                Content: ChatPrivacy.Filter(turn.Content),
+                PeriodStart: turn.PeriodStart,
+                PeriodEnd: turn.PeriodEnd
+            ))
+            .Where(turn => turn.Content.Length > 0)
+            .TakeLast(24)
+            .Select(turn =>
+                turn.Content.Length <= 600 ? turn : turn with { Content = turn.Content[..600] }
+            )
+            .ToList();
 
         return new PythonQueryRequest(
-            Question: request.Question,
+            Question: question.Length > 0 ? question : "[đã ẩn]",
             UserTaxPeriod: request.UserTaxPeriod,
-            History: history,
-            BusinessContext: businessContext,
-            Attachments: attachments
+            History: history is { Count: > 0 } ? history : null
         );
     }
 
-    private static string? NormalizeOptionalText(string? value)
-    {
-        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-    }
+    private static HttpRequestException CreateUpstreamException(
+        System.Net.HttpStatusCode statusCode
+    ) => new(SafeErrorMessage(statusCode), null, statusCode);
+
+    private static string SafeErrorMessage(System.Net.HttpStatusCode statusCode) =>
+        statusCode switch
+        {
+            System.Net.HttpStatusCode.BadRequest => "Invalid chat attachment.",
+            System.Net.HttpStatusCode.RequestEntityTooLarge =>
+                "Chat attachments exceed the size limit.",
+            System.Net.HttpStatusCode.UnprocessableEntity => "Chat attachment could not be read.",
+            _ => "AI service request failed.",
+        };
 
     private static RagQueryResponse MapPythonResponse(PythonQueryResponse? pythonResponse)
     {
@@ -366,15 +422,7 @@ public class ChatAiClient : IChatAiClient
                     : StatusCodes.Status503ServiceUnavailable;
             return new RagStreamEventDto(
                 "error",
-                ErrorMessage: status switch
-                {
-                    StatusCodes.Status400BadRequest => "Invalid chat attachment.",
-                    StatusCodes.Status413PayloadTooLarge =>
-                        "Chat attachments exceed the size limit.",
-                    StatusCodes.Status422UnprocessableEntity =>
-                        "Chat attachment could not be read.",
-                    _ => "AI service request failed.",
-                },
+                ErrorMessage: SafeErrorMessage((System.Net.HttpStatusCode)status),
                 ErrorStatus: status
             );
         }

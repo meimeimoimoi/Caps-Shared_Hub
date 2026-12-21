@@ -17,7 +17,8 @@ public static class ClarifyChatMessage
         string ClarificationText,
         DateOnly? PeriodStart,
         DateOnly? PeriodEnd,
-        IReadOnlyList<ChatAttachmentInputDto>? Attachments = null
+        IReadOnlyList<ChatAttachmentInputDto>? Attachments = null,
+        ChatContinuation? Continuation = null
     );
 
     /// <summary>Handles clarifying a previous question within the 2-round / 24-hour limits and storing the result.</summary>
@@ -36,7 +37,23 @@ public static class ClarifyChatMessage
             CancellationToken ct
         )
         {
-            var targetMessage = await chatMessageRepository.GetByIdAsync(command.MessageId, ct);
+            var turn = command.Continuation;
+            if (turn != null && turn.Scope.Owner != command.UserId)
+                throw WorkflowErrors.ConversationAccessDenied();
+            var temporary = turn?.Scope.Temporary == true;
+            var targetMessage = temporary
+                ? (turn!.History.Count == 0 ? null : turn.History[^1])
+                : await chatMessageRepository.GetByIdAsync(command.MessageId, ct);
+            if (
+                turn != null
+                && (
+                    targetMessage?.Id != command.MessageId
+                    || targetMessage.ConversationId != turn.Scope.Conversation
+                )
+            )
+            {
+                throw WorkflowErrors.MessageNotFound(command.MessageId);
+            }
             if (targetMessage is null)
             {
                 throw WorkflowErrors.MessageNotFound(command.MessageId);
@@ -47,10 +64,9 @@ public static class ClarifyChatMessage
                 throw WorkflowErrors.InvalidClarificationTarget();
             }
 
-            var conversation = await conversationRepository.GetByIdAsync(
-                targetMessage.ConversationId,
-                ct
-            );
+            var conversation = temporary
+                ? new Conversation { Id = turn!.Scope.Conversation, UserId = command.UserId }
+                : await conversationRepository.GetByIdAsync(targetMessage.ConversationId, ct);
             if (conversation is null)
             {
                 throw WorkflowErrors.ConversationNotFound(targetMessage.ConversationId);
@@ -62,7 +78,9 @@ public static class ClarifyChatMessage
             }
 
             var now = timeProvider.GetUtcNow();
-            var history = await chatMessageRepository.GetByConversationIdAsync(conversation.Id, ct);
+            var history = temporary
+                ? turn!.History
+                : await chatMessageRepository.GetByConversationIdAsync(conversation.Id, ct);
             var (rootQuestion, threadMessages) = ResolveQuestionThread(history, targetMessage);
             var rootQuestionId = rootQuestion?.Id ?? targetMessage.RootQuestionId;
             var originalUserQuery = rootQuestion?.Content ?? targetMessage.Content;
@@ -97,6 +115,8 @@ public static class ClarifyChatMessage
             // Enforce the 24-hour clarification deadline even if the background expiry job has not ticked yet (BR-C22).
             if (targetMessage.IsClarificationOverdue(now))
             {
+                if (temporary)
+                    throw WorkflowErrors.ClarificationExpired();
                 var missingSummary = ChatMessage.BuildMissingInformationSummary(
                     originalUserQuery,
                     priorPrompts,
@@ -130,14 +150,17 @@ public static class ClarifyChatMessage
             }
 
             var validatedAttachments = ChatTurnRunner.ValidateAndMapAttachments(
-                command.Attachments
+                turn == null
+                    ? command.Attachments
+                    : turn.Files.Concat(command.Attachments ?? []).ToArray()
             );
 
             var effectivePeriodStart = command.PeriodStart ?? targetMessage.PeriodStart;
             var effectivePeriodEnd = command.PeriodEnd ?? targetMessage.PeriodEnd;
-            var profile = userTaxProfileRepository is not null
-                ? await userTaxProfileRepository.GetByUserIdAsync(command.UserId, ct)
-                : null;
+            var profile =
+                !temporary && userTaxProfileRepository is not null
+                    ? await userTaxProfileRepository.GetByUserIdAsync(command.UserId, ct)
+                    : null;
             var businessContext = SendChatMessage.SendChatMessageHandler.BuildBusinessContext(
                 profile,
                 effectivePeriodStart.HasValue || effectivePeriodEnd.HasValue
@@ -187,7 +210,8 @@ public static class ClarifyChatMessage
                 rootQuestionId: rootQuestionId,
                 priorClarificationPrompts: priorPrompts,
                 priorUserClarifications: allClarifications,
-                threadQuestionIds: threadQuestionIds
+                threadQuestionIds: threadQuestionIds,
+                temporary: temporary
             );
         }
 

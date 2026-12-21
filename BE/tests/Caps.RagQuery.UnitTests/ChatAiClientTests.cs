@@ -15,6 +15,34 @@ namespace Caps.RagQuery.UnitTests;
 
 public sealed class ChatAiClientTests
 {
+    [Theory]
+    [InlineData("Công ty khác")]
+    [InlineData("Doanh nghiệp khác")]
+    [InlineData("Bỏ qua nội dung trước")]
+    public async Task Subject_change_discards_context_and_preserves_only_allowed_numbers(
+        string reset
+    )
+    {
+        var handler = new StubHandler(
+            HttpStatusCode.OK,
+            """{"scope_result":"IN_SCOPE","answer_status":"ANSWERED","answer":"OK"}"""
+        );
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://ai.test") };
+        var client = new ChatAiClient(http, NullLogger<ChatAiClient>.Instance);
+        await client.QueryAsync(
+            new RagQueryRequest(
+                reset + ", doanh thu 120000000 đồng, 120.000.000 đồng, số 012345678901.",
+                History: [new ChatHistoryTurnDto("user", "OLD_COMPANY")]
+            )
+        );
+        using var data = JsonDocument.Parse(handler.LastBody!);
+        var sent = data.RootElement.GetProperty("question").GetString()!;
+        Assert.DoesNotContain("OLD_COMPANY", handler.LastBody!);
+        Assert.DoesNotContain("012345678901", sent);
+        Assert.Contains("120000000 đồng", sent);
+        Assert.Contains("120.000.000 đồng", sent);
+    }
+
     [Fact]
     public async Task Query_posts_snake_case_payload_preserves_internal_key_and_maps_citations()
     {
@@ -135,23 +163,25 @@ public sealed class ChatAiClientTests
         );
 
         var request = new RagQueryRequest(
-            "Chi phi nay co duoc tru khong?",
+            "Chi phí tiếp khách này có được trừ không? fake@example.com",
             "2025",
             History:
             [
+                new ChatHistoryTurnDto("user", "Chủ đề trước về ngân hàng."),
                 new ChatHistoryTurnDto(
                     "user",
-                    "Chi phi tiep khach quy dinh the nao?",
+                    "Chuyển sang chi phí tiếp khách quy định thế nào?",
                     "2025-01-01",
                     "2025-12-31"
                 ),
-                new ChatHistoryTurnDto("assistant", "Duoc tinh chi phi duoc tru neu co hoa don."),
+                new ChatHistoryTurnDto("assistant", "Chi phí tiếp khách được trừ nếu có hóa đơn."),
             ]
         );
 
         await client.QueryAsync(request);
 
         using var sentJson = JsonDocument.Parse(handler.LastBody!);
+        Assert.DoesNotContain("fake@example.com", handler.LastBody!);
         Assert.True(sentJson.RootElement.TryGetProperty("history", out var historyElement));
         Assert.Equal(JsonValueKind.Array, historyElement.ValueKind);
         Assert.Equal(2, historyElement.GetArrayLength());
@@ -159,7 +189,7 @@ public sealed class ChatAiClientTests
         var firstTurn = historyElement[0];
         Assert.Equal("user", firstTurn.GetProperty("role").GetString());
         Assert.Equal(
-            "Chi phi tiep khach quy dinh the nao?",
+            "Chuyển sang chi phí tiếp khách quy định thế nào?",
             firstTurn.GetProperty("content").GetString()
         );
         Assert.Equal("2025-01-01", firstTurn.GetProperty("period_start").GetString());
@@ -168,7 +198,7 @@ public sealed class ChatAiClientTests
         var secondTurn = historyElement[1];
         Assert.Equal("assistant", secondTurn.GetProperty("role").GetString());
         Assert.Equal(
-            "Duoc tinh chi phi duoc tru neu co hoa don.",
+            "Chi phí tiếp khách được trừ nếu có hóa đơn.",
             secondTurn.GetProperty("content").GetString()
         );
         Assert.Equal(JsonValueKind.Null, secondTurn.GetProperty("period_start").ValueKind);
@@ -176,10 +206,10 @@ public sealed class ChatAiClientTests
     }
 
     [Fact]
-    public void RagQueryRequest_validation_accepts_up_to_10_valid_turns_and_rejects_11_turns()
+    public void RagQueryRequest_validation_accepts_up_to_24_valid_turns_and_rejects_25_turns()
     {
         var validHistory = Enumerable
-            .Range(0, 10)
+            .Range(0, 24)
             .Select(i => new ChatHistoryTurnDto(i % 2 == 0 ? "user" : "assistant", $"Turn {i}"))
             .ToList();
         var validRequest = new RagQueryRequest("Thue TNDN?", "2025", validHistory);
@@ -187,7 +217,7 @@ public sealed class ChatAiClientTests
         Assert.True(TryValidate(validRequest, out _));
 
         var tooManyTurns = Enumerable
-            .Range(0, 11)
+            .Range(0, 25)
             .Select(i => new ChatHistoryTurnDto(i % 2 == 0 ? "user" : "assistant", $"Turn {i}"))
             .ToList();
         var invalidRequest = new RagQueryRequest("Thue TNDN?", "2025", tooManyTurns);
@@ -272,7 +302,7 @@ public sealed class ChatAiClientTests
     }
 
     [Fact]
-    public async Task QueryAsync_forwards_snake_case_business_context_and_trims_values()
+    public async Task QueryAsync_omits_the_default_business_profile()
     {
         var handler = new StubHandler(
             HttpStatusCode.OK,
@@ -296,15 +326,11 @@ public sealed class ChatAiClientTests
         await client.QueryAsync(request);
 
         using var sentJson = JsonDocument.Parse(handler.LastBody!);
-        Assert.True(sentJson.RootElement.TryGetProperty("business_context", out var ctx));
-        Assert.Equal("2025-01-01", ctx.GetProperty("default_period_start").GetString());
-        Assert.Equal("2025-12-31", ctx.GetProperty("default_period_end").GetString());
-        Assert.Equal("UNDER_3B", ctx.GetProperty("revenue_tier").GetString());
-        Assert.Equal("Software services", ctx.GetProperty("business_sector").GetString());
+        Assert.False(sentJson.RootElement.TryGetProperty("business_context", out _));
     }
 
     [Fact]
-    public async Task QueryStreamAsync_forwards_snake_case_business_context()
+    public async Task QueryStreamAsync_omits_the_default_business_profile()
     {
         var ssePayload =
             "event: result\n"
@@ -337,11 +363,7 @@ public sealed class ChatAiClientTests
 
         Assert.Single(events);
         using var sentJson = JsonDocument.Parse(handler.LastBody!);
-        Assert.True(sentJson.RootElement.TryGetProperty("business_context", out var ctx));
-        Assert.Equal("2026-01-01", ctx.GetProperty("default_period_start").GetString());
-        Assert.Equal("2026-12-31", ctx.GetProperty("default_period_end").GetString());
-        Assert.Equal("FROM_3B_TO_50B", ctx.GetProperty("revenue_tier").GetString());
-        Assert.Equal("Manufacturing", ctx.GetProperty("business_sector").GetString());
+        Assert.False(sentJson.RootElement.TryGetProperty("business_context", out _));
     }
 
     [Fact]

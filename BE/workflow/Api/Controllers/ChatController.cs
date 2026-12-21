@@ -3,6 +3,8 @@ using Caps.Common.Api;
 using Caps.Common.Application;
 using Caps.Common.Domain;
 using Caps.Common.Security;
+using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Application.Abstractions.Documents;
 using Caps.Workflow.Application.DTOs.Responses;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
@@ -27,11 +29,160 @@ namespace Caps.Workflow.Api.Controllers;
 /// Endpoints for user AI legal chat conversations, message history, citations, and draft transfer.
 /// </summary>
 [Route("api/v1/chat")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [ApiController]
 [RequirePermission(Permission.BusinessRead)]
 public sealed class ChatController(ICurrentUser currentUser) : ControllerBase
 {
     private Guid UserId => currentUser.RequireUserId();
+
+    private Guid ChatSession =>
+        Guid.TryParse(User.FindFirst("sid")?.Value, out var id) && id != Guid.Empty
+            ? id
+            : throw CommonErrors.Forbidden();
+
+    private static ITemporaryChatStore ContextStore(IEnumerable<ITemporaryChatStore> stores) =>
+        stores.SingleOrDefault() ?? throw CommonErrors.NotFound();
+
+    /// <summary>Opens a temporary conversation tied to the authenticated session.</summary>
+    [HttpPost("temporary"), RequireSessionCheck, RequirePermission(Permission.BusinessWrite)]
+    public IActionResult StartTemporary(
+        [FromServices] IEnumerable<ITemporaryChatStore> stores,
+        [FromServices] IEnumerable<ILocalPrivacyJournal> policies
+    )
+    {
+        var scope = ContextStore(stores).Start(UserId, ChatSession);
+        return Ok(
+            new
+            {
+                Data = new
+                {
+                    Id = scope.Conversation,
+                    IdleMinutes = policies.Single().ReadSetting("temporary", null),
+                },
+            }
+        );
+    }
+
+    /// <summary>Lists reusable file references without disclosing their contents.</summary>
+    [
+        HttpGet("context/{id:guid}"),
+        RequireSessionCheck,
+        ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)
+    ]
+    public IActionResult ContextFiles(
+        Guid id,
+        [FromQuery] bool temporary,
+        [FromServices] IEnumerable<ITemporaryChatStore> stores
+    )
+    {
+        var data = ContextStore(stores).Files(new(UserId, ChatSession, id, temporary));
+        return Ok(new { Data = data });
+    }
+
+    /// <summary>Forgets a selected attachment or the whole session-bound context.</summary>
+    [HttpDelete("context/{id:guid}"), RequireSessionCheck]
+    public IActionResult Forget(
+        Guid id,
+        [FromQuery] bool temporary,
+        [FromQuery] Guid? file,
+        [FromServices] IEnumerable<ITemporaryChatStore> stores
+    )
+    {
+        ContextStore(stores).Forget(new(UserId, ChatSession, id, temporary), file);
+        return NoContent();
+    }
+
+    /// <summary>Discards all volatile chat data of the authenticated session.</summary>
+    [HttpDelete("context"), RequireSessionCheck]
+    public IActionResult EndSession([FromServices] IEnumerable<ITemporaryChatStore> stores)
+    {
+        ContextStore(stores).Clear(UserId, null, ChatSession);
+        return NoContent();
+    }
+
+    /// <summary>Sends a turn with explicitly selected files from the current session.</summary>
+    [
+        HttpPost("context/{id:guid}"),
+        RequireSessionCheck,
+        RequirePermission(Permission.BusinessWrite)
+    ]
+    [RequestSizeLimit(ChatAttachmentLimits.MaxRequestBytes)]
+    public async Task<IActionResult> ContinueChat(
+        Guid id,
+        [FromQuery] bool temporary,
+        [FromBody] ChatContextRequest request,
+        [FromServices]
+            ICommandHandler<ClarifyChatMessageCommand, SendChatMessageResultDto> clarification,
+        [FromServices] IEnumerable<ITemporaryChatStore> stores,
+        [FromServices] ICommandHandler<SendChatMessageCommand, SendChatMessageResultDto> handler,
+        CancellationToken ct
+    )
+    {
+        var store = ContextStore(stores);
+        var uploads = MapAttachments(request.Attachments);
+        var turn = store.Begin(new(UserId, ChatSession, id, temporary), request.FileIds ?? []);
+        SendChatMessageResultDto? result = null;
+        try
+        {
+            var command = new SendChatMessageCommand(
+                id,
+                UserId,
+                request.Content,
+                request.PeriodStart,
+                request.PeriodEnd,
+                Attachments: uploads,
+                Continuation: turn
+            );
+            result = request.ClarifyTargetId is { } target
+                ? await clarification.HandleAsync(
+                    new(
+                        target,
+                        UserId,
+                        request.Content,
+                        request.PeriodStart,
+                        request.PeriodEnd,
+                        uploads,
+                        turn
+                    ),
+                    ct
+                )
+                : await handler.HandleAsync(command, ct);
+        }
+        finally
+        {
+            store.Finish(turn, result, uploads);
+        }
+        return Ok(ApiResponse<SendChatMessageResultDto>.Ok(result));
+    }
+
+    /// <summary>Lists approved local privacy changes during their advance notice period.</summary>
+    /// <remarks>Only public policy fields are returned. This does not record consent.</remarks>
+    /// <response code="200">Upcoming changes in effective date order.</response>
+    /// <response code="404">Local policy management is disabled.</response>
+    [HttpGet("policy-notices"), RequireSessionCheck]
+    public IActionResult PolicyNotices([FromServices] IEnumerable<ILocalPrivacyJournal> journals)
+    {
+        var journal = journals.SingleOrDefault() ?? throw CommonErrors.NotFound();
+        var notices = journal.Announcements();
+        return Ok(new { Data = notices });
+    }
+
+    /// <summary>Lists only the current user's pending expiry reminders.</summary>
+    [
+        HttpGet("retention-notices"),
+        RequireSessionCheck,
+        ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)
+    ]
+    public async Task<IActionResult> Notices(
+        [FromServices] IEnumerable<ILocalRetention> services,
+        CancellationToken ct
+    )
+    {
+        var operations = services.SingleOrDefault() ?? throw CommonErrors.NotFound();
+        var data = await operations.NoticesAsync(UserId, ct);
+        return Ok(new { Data = data });
+    }
 
     /// <summary>Gets the current user's default business tax profile for AI chat context.</summary>
     /// <remarks>Returns an empty profile object when no business tax profile has been saved yet.</remarks>
@@ -239,7 +390,7 @@ public sealed class ChatController(ICurrentUser currentUser) : ControllerBase
             headersStarted = true;
             HttpContext.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
             Response.Headers.ContentType = "text/event-stream; charset=utf-8";
-            Response.Headers.CacheControl = "no-cache";
+            Response.Headers.CacheControl = "no-store";
             Response.Headers["X-Accel-Buffering"] = "no";
         }
 
@@ -373,12 +524,13 @@ public sealed class ChatController(ICurrentUser currentUser) : ControllerBase
     /// <response code="403">WORKFLOW_CONVERSATION_ACCESS_DENIED when the message is in another user's chat.</response>
     /// <response code="404">WORKFLOW_MESSAGE_NOT_FOUND.</response>
     /// <response code="409">WORKFLOW_CHAT_ANSWER_ALREADY_REPORTED.</response>
-    [HttpPost("messages/{id:guid}/reports")]
+    [HttpPost("messages/{id:guid}/reports"), RequireSessionCheck]
     [RequirePermission(Permission.BusinessWrite)]
     [ProducesResponseType(typeof(ApiResponse<ChatAnswerReportSummary>), StatusCodes.Status200OK)]
     public async Task<IActionResult> ReportAnswer(
         [FromRoute] Guid id,
         [FromBody] ReportChatAnswerRequest request,
+        [FromQuery] Guid? temporaryChat,
         [FromServices] ICommandHandler<ReportChatAnswerCommand, ChatAnswerReportSummary> handler,
         CancellationToken ct
     )
@@ -390,7 +542,8 @@ public sealed class ChatController(ICurrentUser currentUser) : ControllerBase
             request.ReasonNote,
             request.CitationIndex,
             request.QuotedText,
-            request.SuggestedSource
+            request.SuggestedSource,
+            temporaryChat is { } chat ? new ChatScope(UserId, ChatSession, chat, true) : null
         );
         var report = await handler.HandleAsync(command, ct);
 

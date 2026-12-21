@@ -11,6 +11,7 @@ namespace Caps.RagQuery.Controllers;
 
 [ApiController]
 [RequireInternalKey]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/v1/internal/rag")]
 public class InternalRagController : ControllerBase
 {
@@ -115,7 +116,7 @@ public class InternalRagController : ControllerBase
             headersStarted = true;
             HttpContext.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
             Response.Headers.ContentType = "text/event-stream; charset=utf-8";
-            Response.Headers.CacheControl = "no-cache";
+            Response.Headers.CacheControl = "no-store";
             Response.Headers["X-Accel-Buffering"] = "no";
         }
 
