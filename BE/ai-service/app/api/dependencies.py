@@ -39,8 +39,8 @@ def is_debug_trace_requested(
     x_debug_trace: str | None = Header(default=None, alias="X-Debug-Trace"),
     x_internal_key: str | None = Header(default=None, alias="X-Internal-Key"),
 ) -> bool:
-    """Debug trace only for callers that hold the configured internal key; never on an empty key."""
-    if (x_debug_trace or "").strip() != "1":
+    """Allow content-bearing evaluation traces only in development and with the internal key."""
+    if settings.APP_ENV.strip().lower() not in _DEV_ENVIRONMENTS or (x_debug_trace or "").strip() != "1":
         return False
     expected = settings.INTERNAL_API_KEY.strip()
     return bool(expected and x_internal_key and secrets.compare_digest(x_internal_key, expected))

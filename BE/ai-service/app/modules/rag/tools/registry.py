@@ -144,11 +144,11 @@ class ToolRegistry:
     ) -> CitCalcHint | MissingFacts | None:
         """Validate arguments and run the matching tool, returning None on invalid inputs."""
         if allowed_names is not None and call.name not in allowed_names:
-            logger.warning("Skipping disallowed tool call: %s", call.name)
+            logger.warning("Skipping disallowed tool call")
             return None
         spec = self.get(call.name)
         if spec is None:
-            logger.warning("Skipping unknown tool call: %s", call.name)
+            logger.warning("Skipping unknown tool call")
             return None
 
         raw_args = call.arguments if isinstance(call.arguments, dict) else {}
@@ -156,7 +156,7 @@ class ToolRegistry:
         try:
             validated = spec.args_model.model_validate(sanitized_args)
         except ValidationError as exc:
-            logger.warning("Tool %s argument validation failed: %s", call.name, exc)
+            logger.warning("Tool argument validation failed (%d errors)", exc.error_count())
             return None
 
         return spec.execute(validated, ctx)
