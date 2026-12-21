@@ -652,7 +652,12 @@ core.AddLogging();
 core.AddCapsSessionRevocation(
     new ConfigurationBuilder()
         .AddInMemoryCollection(
-            new Dictionary<string, string?> { ["ConnectionStrings:Redis"] = "127.0.0.1:6379" }
+            new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Redis"] =
+                    Environment.GetEnvironmentVariable("ConnectionStrings__Redis")
+                    ?? "127.0.0.1:6379",
+            }
         )
         .Build()
 );
@@ -725,12 +730,14 @@ Check(
     "concurrent refresh accepts old token once"
 );
 await using (var db = new AuthDbContext(options))
+{
     Check(
         !await db.RefreshTokens.AnyAsync(x =>
             x.UserId.ToString() == racedSession.Response.User.UserId && x.RevokedAt == null
         ),
         "replay revokes remaining refresh sessions"
     );
+}
 var raceVerify = await EmailToken(raceEmail, "VERIFY_EMAIL");
 var verifications = await Task.WhenAll(
     Enumerable
@@ -783,6 +790,7 @@ for (var i = 0; i < 5; i++)
     });
 }
 await using (var db = new AuthDbContext(options))
+{
     Check(
         await Status(async () =>
         {
@@ -790,6 +798,7 @@ await using (var db = new AuthDbContext(options))
         }) == 401,
         "lockout blocks correct password after repeated failure"
     );
+}
 
 // Resend invalidates older links; checked through the service to avoid the HTTP quota.
 var resendEmail = "resend-" + Guid.NewGuid().ToString("N") + "@caps.test";
@@ -798,16 +807,20 @@ await using (var db = new AuthDbContext(options))
     pending = await RegisterAsync(resendEmail, password);
 var oldVerify = await EmailToken(resendEmail, "VERIFY_EMAIL");
 await using (var db = new AuthDbContext(options))
+{
     Check(
         await Status(() => ResendAsync(Guid.Parse(pending.Response.User.UserId))) == 429,
         "resend cooldown"
     );
+}
 await using (var db = new AuthDbContext(options))
+{
     await db
         .VerificationTokens.Where(x => x.UserId.ToString() == pending.Response.User.UserId)
         .ExecuteUpdateAsync(x =>
             x.SetProperty(v => v.CreatedAt, DateTimeOffset.UtcNow.AddMinutes(-2))
         );
+}
 Bearer(c, pending.Response.AccessToken);
 Check(
     (await Post(c, "/api/v1/auth/resend-verification", new { })).Response.IsSuccessStatusCode,
@@ -817,6 +830,7 @@ await using (var db = new AuthDbContext(options))
     Check(await Status(() => VerifyAsync(oldVerify)) == 401, "resend invalidates previous link");
 
 // In-memory broker and fake loopback SMTP: no email leaves the machine.
+var expectedCode = await EmailCode(resendEmail);
 await using var smtp = new LocalSmtpSink();
 var services = new ServiceCollection();
 services.AddLogging();
@@ -848,8 +862,6 @@ var publisher = sp.GetRequiredService<AuthEmailPublisher>();
 await publisher.StartAsync(default);
 try
 {
-    var body = await smtp.Message.Task.WaitAsync(TimeSpan.FromSeconds(20));
-    var normalizedMail = body.Replace("\r\n", "\n");
     // Emails are multipart (plain text, HTML, embedded logo): decode each text part with its own encoding.
     static string DecodePart(string part)
     {
@@ -864,28 +876,42 @@ try
                 StringComparison.OrdinalIgnoreCase
             )
         )
+        {
             return headers.Contains("Content-Type: text", StringComparison.OrdinalIgnoreCase)
                 ? System.Text.Encoding.UTF8.GetString(
                     Convert.FromBase64String(string.Concat(content.Split('\n')).Trim())
                 )
                 : "";
+        }
         if (headers.Contains("quoted-printable", StringComparison.OrdinalIgnoreCase))
+        {
             return System.Text.RegularExpressions.Regex.Replace(
                 content.Replace("=\n", ""),
                 "=([0-9A-Fa-f]{2})",
                 x => ((char)Convert.ToInt32(x.Groups[1].Value, 16)).ToString()
             );
+        }
         return content;
     }
-    var mailContent = string.Join(
-        "\n",
-        System
-            .Text.RegularExpressions.Regex.Split(normalizedMail, "\n--[^\n]+\n")
-            .Select(DecodePart)
-    );
+    // Several verification and reset emails may arrive out of order. Match the latest resend.
+    using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+    string mailContent;
+    do
+    {
+        var body = await smtp.Messages.Reader.ReadAsync(deadline.Token);
+        mailContent = string.Join(
+            "\n",
+            System
+                .Text.RegularExpressions.Regex.Split(body.Replace("\r\n", "\n"), "\n--[^\n]+\n")
+                .Select(DecodePart)
+        );
+    } while (!mailContent.Contains(resendEmail) || !mailContent.Contains(expectedCode));
     Check(
-        mailContent.Contains("Shared Hub") && mailContent.Contains("token="),
-        "encrypted outbox to broker consumer to SMTP"
+        expectedCode.Length == 6
+            && expectedCode.All(char.IsAsciiDigit)
+            && mailContent.Contains("Shared Hub")
+            && !mailContent.Contains("token=", StringComparison.OrdinalIgnoreCase),
+        "encrypted outbox to broker consumer to SMTP delivers the verification code without a token link"
     );
     for (var i = 0; i < 30; i++)
     {
@@ -916,8 +942,8 @@ sealed class LocalSmtpSink : IAsyncDisposable
     private readonly CancellationTokenSource stop = new();
     private readonly Task running;
     public int Port => ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
-    public TaskCompletionSource<string> Message { get; } =
-        new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public System.Threading.Channels.Channel<string> Messages { get; } =
+        System.Threading.Channels.Channel.CreateUnbounded<string>();
 
     public LocalSmtpSink()
     {
@@ -932,9 +958,13 @@ sealed class LocalSmtpSink : IAsyncDisposable
             while (!stop.IsCancellationRequested)
             {
                 using var client = await listener.AcceptTcpClientAsync(stop.Token);
-                using var stream = client.GetStream();
+                await using var stream = client.GetStream();
                 using var reader = new StreamReader(stream);
-                using var writer = new StreamWriter(stream) { AutoFlush = true, NewLine = "\r\n" };
+                await using var writer = new StreamWriter(stream)
+                {
+                    AutoFlush = true,
+                    NewLine = "\r\n",
+                };
                 await writer.WriteLineAsync("220 localhost test SMTP");
                 var body = new System.Text.StringBuilder();
                 var data = false;
@@ -945,14 +975,19 @@ sealed class LocalSmtpSink : IAsyncDisposable
                         if (line == ".")
                         {
                             data = false;
-                            Message.TrySetResult(body.ToString());
+                            Messages.Writer.TryWrite(body.ToString());
+                            body.Clear();
                             await writer.WriteLineAsync("250 accepted");
                         }
                         else
+                        {
                             body.AppendLine(line);
+                        }
                     }
                     else if (line.StartsWith("EHLO"))
+                    {
                         await writer.WriteLineAsync("250 localhost");
+                    }
                     else if (line == "DATA")
                     {
                         data = true;
@@ -964,7 +999,9 @@ sealed class LocalSmtpSink : IAsyncDisposable
                         break;
                     }
                     else
+                    {
                         await writer.WriteLineAsync("250 ok");
+                    }
                 }
             }
         }
