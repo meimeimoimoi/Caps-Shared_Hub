@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Caps.Billing.Api.DTOs.Requests;
 using Caps.Billing.Application.DTOs.Responses;
+using Caps.Billing.Application.Features;
 using Caps.Billing.Application.Features.BankAccounts;
 using Caps.Common.Api;
 using Caps.Common.Application;
@@ -29,10 +30,12 @@ public sealed class AdminBankAccountsController(ICurrentUser currentUser) : Cont
     /// <response code="401">Missing, invalid or revoked access token.</response>
     /// <response code="403">The account lacks the PayoutManage permission.</response>
     /// <response code="503">SESSION_CHECK_UNAVAILABLE: the session could not be checked.</response>
+    [RequireStaffAction]
     [HttpGet]
     public async Task<IActionResult> List(
         [FromServices]
             IQueryHandler<ListBankAccountsForReviewQuery, ReviewBankAccountPageResponse> handler,
+        [FromServices] ICommandHandler<RecordSensitiveBillingAccessCommand> audit,
         CancellationToken ct,
         [FromQuery, MaxLength(32)] string? status = null,
         [FromQuery] int page = 1,
@@ -41,6 +44,8 @@ public sealed class AdminBankAccountsController(ICurrentUser currentUser) : Cont
     )
     {
         var accounts = await handler.HandleAsync(new(status, page, pageSize, owner), ct);
+        await audit.HandleAsync(new(UserId, "FULL_BANK_ACCOUNTS", accounts.Items.Length), ct);
+        Response.Headers.CacheControl = "private, no-store";
         return Ok(ApiResponse<ReviewBankAccountPageResponse>.Ok(accounts));
     }
 
@@ -51,6 +56,7 @@ public sealed class AdminBankAccountsController(ICurrentUser currentUser) : Cont
     /// <response code="404">BANK_ACCOUNT_NOT_FOUND (unknown or removed).</response>
     /// <response code="409">BANK_ACCOUNT_ALREADY_REVIEWED.</response>
     /// <response code="503">SESSION_CHECK_UNAVAILABLE: the session could not be checked.</response>
+    [RequireStaffAction]
     [HttpPost("{id:guid}/verify")]
     public async Task<IActionResult> Verify(
         Guid id,
@@ -71,6 +77,7 @@ public sealed class AdminBankAccountsController(ICurrentUser currentUser) : Cont
     /// <response code="404">BANK_ACCOUNT_NOT_FOUND (unknown or removed).</response>
     /// <response code="409">BANK_ACCOUNT_ALREADY_REVIEWED.</response>
     /// <response code="503">SESSION_CHECK_UNAVAILABLE: the session could not be checked.</response>
+    [RequireStaffAction]
     [HttpPost("{id:guid}/reject")]
     public async Task<IActionResult> Reject(
         Guid id,

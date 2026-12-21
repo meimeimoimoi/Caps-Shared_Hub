@@ -12,7 +12,6 @@ import { ListToolbar, ListSearchInput, ListFilter } from '@/components/ui/forms/
 import { Pagination } from '@/components/ui/navigation/pagination'
 import { Button } from '@/components/ui/actions/button'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
-import { useFieldLabel } from '@/features/expert-vetting/hooks/useLabels'
 import { formatDate } from '@/lib/utils'
 import { isOverdue } from '@/features/expert-vetting/hooks/useReviewSlaDays'
 import { Toast } from '@/components/ui/feedback/toast'
@@ -24,16 +23,22 @@ import { claimQualification } from '@/features/expert-vetting/api/qualificationA
 import { adminKeys } from '@/features/expert-vetting/api/queryKeys'
 import { saveQueueContext, readQueueView, queuePath } from '@/features/reviewer/queueContext'
 import type { ClaimFilter } from '@/features/expert-vetting/api/reviewQueueApi'
+import { useAuthStore } from '@/features/auth/store/authStore'
 
 const CLAIM_FILTERS: ClaimFilter[] = ['MINE_OR_UNCLAIMED', 'MINE', 'UNCLAIMED', 'ALL']
 // Column headers keep server sorting available without another toolbar control.
 type QueueSort = `${'queue' | 'submittedAt' | 'name'}:${'asc' | 'desc'}`
 
 export default function ReviewerQueuePage({ history = false, gate: routeGate = 'ALL' }: { history?: boolean; gate?: 'ALL' | 'GATE_1' | 'GATE_2' }) {
+  const sessionScope = useAuthStore((state) => state.sessionScope)
+  return <ReviewerQueue key={sessionScope} history={history} routeGate={routeGate} />
+}
+
+function ReviewerQueue({ history, routeGate }: { history: boolean; routeGate: 'ALL' | 'GATE_1' | 'GATE_2' }) {
   const { t } = useTranslation('reviewer')
   const [params, setParams] = useSearchParams()
   const view = readQueueView(params)
-  const { query } = view
+  const [query, setSearch] = useState('')
   const updateView = (key: string, value: string, resetPage = true) => {
     setParams((current) => {
       const next = new URLSearchParams(current)
@@ -41,10 +46,12 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
       else next.delete(key)
       if (resetPage) next.delete('page')
       return next
-    }, { replace: key === 'q' })
+    })
   }
-  const setQuery = (value: string) => updateView('q', value)
-  const fieldLabel = useFieldLabel()
+  const setQuery = (value: string) => {
+    setSearch(value)
+    updateView('page', '')
+  }
   const navigate = useNavigate()
   const gate = history ? 'ALL' : routeGate
   const status: ReviewerStatusFilter = !history && ['PENDING_REVIEW', 'NEED_MORE_INFORMATION'].includes(params.get('status') ?? '') ? params.get('status') as ReviewerStatusFilter : 'ALL'
@@ -52,7 +59,7 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
   const claimFilter = view.claim
   const setClaimFilter = (value: ClaimFilter) => updateView('claim', value === 'MINE_OR_UNCLAIMED' ? '' : value)
   const defaultSort: QueueSort = history ? 'submittedAt:desc' : 'queue:asc'
-  const sort = (params.has('sort') ? view.sort : defaultSort) as QueueSort
+  const sort = (params.has('sort') && !view.sort.startsWith('name:') ? view.sort : defaultSort) as QueueSort
   const setSort = (value: QueueSort) => updateView('sort', value === defaultSort ? '' : value)
   const [sortBy, sortDirection] = sort.split(':')
   const sorting = {
@@ -65,7 +72,12 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
   // Paging, search and status filtering run on the server; the search waits for typing to pause
   const search = useDebouncedValue(query)
   // Remember this view so "next review" on the detail page follows the same filters and order
-  const queryString = params.toString()
+  const filters = new URLSearchParams(params)
+  filters.delete('q')
+  const queryString = filters.toString()
+  useEffect(() => {
+    if (params.has('q')) setParams(queryString, { replace: true })
+  }, [params, queryString, setParams])
   useEffect(() => {
     if (!history) saveQueueContext({ gate, search, status, claim: claimFilter, sortBy, sortDescending: sortDirection === 'desc', queueHref: `${queuePath(gate)}${queryString ? `?${queryString}` : ''}` })
   }, [history, gate, search, status, claimFilter, sortBy, sortDirection, queryString])
@@ -97,7 +109,7 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
   const [now] = useState(() => Date.now())
   const waitedDays = (iso: string) => Math.max(0, Math.floor((now - new Date(iso).getTime()) / 86_400_000))
   const showStage = gate === 'ALL'
-  const clear = () => setParams({})
+  const clear = () => { setSearch(''); setParams({}) }
   const searchId = useId()
   const hasFilters = Boolean(query || status !== 'ALL' || (!history && claimFilter !== 'MINE_OR_UNCLAIMED') || sort !== defaultSort)
   const title = t(history ? 'history' : gate === 'GATE_1' ? 'gate1' : gate === 'GATE_2' ? 'gate2' : 'queue')
@@ -121,7 +133,7 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
     },
   })
   const holder = (row: (typeof records)[number]) =>
-    row.heldByMe ? t('holderMe') : row.held ? (row.holderEmail ?? t('holderSomeone')) : t('holderNone')
+    row.heldByMe ? t('holderMe') : row.held ? t('holderSomeone') : t('holderNone')
   return (
     <div className="mx-auto min-w-0 w-full max-w-7xl space-y-6 font-sans tabular-nums [&_h1]:font-sans [&_h1]:text-[30px]! max-sm:[&_h1]:text-[27px]!">
       <PageHeader
@@ -230,7 +242,7 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
               <caption className="sr-only">{title}</caption>
               <thead className="bg-sunken text-fg-muted">
                 <tr className="[&>th]:px-3 [&>th]:py-3 [&>th]:font-medium">
-                  <SortableTh column="name" sort={sorting.sort} onSort={sorting.onSort} className={showStage ? 'w-[16%]' : 'w-[24%]'}>{t('applicant')}</SortableTh>
+                  <th scope="col" className={showStage ? 'w-[16%]' : 'w-[24%]'}>{t('recordReference')}</th>
                   {showStage && <th scope="col" className="w-[16%]">{t('gateFilter')}</th>}
                   <SortableTh column="submittedAt" sort={sorting.sort} onSort={sorting.onSort} className={showStage ? 'w-[12%]' : 'w-[13%]'}>{t('submitted')}</SortableTh>
                   <th scope="col" className={showStage ? 'w-[11%]' : 'w-[12%]'}>{t('waitingTime')}</th>
@@ -241,7 +253,6 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
               </thead>
               <tbody>
               {rows.map((row) => {
-                const fields = (row.fields ?? []).slice(0, 2).map(fieldLabel).join(', ')
                 const overdue = row.claimable && isOverdue(waitedDays(row.submittedAt), slaDays)
                 return (
                   <tr
@@ -254,8 +265,8 @@ export default function ReviewerQueuePage({ history = false, gate: routeGate = '
                         <Link
                           to={reviewPath(row)}
                           className="text-fg-strong hover:text-accent-text focus-visible:outline-accent min-w-0 rounded-sm font-semibold break-words focus-visible:outline-2"
-                          title={[t('yearsExperience', { count: row.years }), fields].filter(Boolean).join(' · ')}
                         >{row.name}</Link>
+                        {row.serviceLabel && <span className="text-fg-muted text-xs">{row.serviceLabel}</span>}
                         {row.isReapplication && <span className="bg-sunken text-fg-muted rounded px-1.5 py-0.5 text-xs">{t('reapplication')}</span>}
                       </div>
                     </td>

@@ -47,7 +47,8 @@ public static class PermissionMatrix
             or Permission.PayoutManage
             or Permission.ExpertApprove
             or Permission.PricingManage
-            or Permission.DisputeResolve => SystemAdmin,
+            or Permission.DisputeResolve
+            or Permission.SensitiveAuditRead => SystemAdmin,
         };
 #pragma warning restore CS8524
 }

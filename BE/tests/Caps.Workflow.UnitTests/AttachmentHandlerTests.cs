@@ -76,20 +76,18 @@ public sealed class AttachmentHandlerTests
     }
 
     [Fact]
-    public async Task Parties_and_admins_list_the_files_and_nobody_else()
+    public async Task Parties_list_the_files_and_nobody_else()
     {
         var run = new Run();
         await run.Upload(Expert);
         var handler = new ListAttachmentsHandler(run.Cases, run.Attachments);
 
         var forClient = await handler.HandleAsync(new(Client, run.Case.Id), default);
-        var forAdmin = await handler.HandleAsync(new(null, run.Case.Id), default);
         var e = await Assert.ThrowsAsync<AppException>(() =>
             handler.HandleAsync(new(Guid.NewGuid(), run.Case.Id), default)
         );
 
         Assert.Single(forClient);
-        Assert.Single(forAdmin);
         Assert.Equal("REVIEW_CASE_NOT_FOUND", e.Code);
     }
 
@@ -189,7 +187,7 @@ public sealed class AttachmentHandlerTests
     }
 
     [Fact]
-    public async Task The_expert_and_an_admin_open_the_uploaded_source_file()
+    public async Task The_expert_opens_the_uploaded_source_file()
     {
         var run = new Run();
         var key = run.UploadedSource("""{"fileName":"tax.pdf","contentType":"application/pdf"}""");
@@ -201,13 +199,11 @@ public sealed class AttachmentHandlerTests
         );
 
         var file = await handler.HandleAsync(new(Expert, run.Case.Id), default);
-        var forAdmin = await handler.HandleAsync(new(null, run.Case.Id), default);
 
         Assert.Equal(("application/pdf", "tax.pdf"), (file.ContentType, file.FileName));
         await using var reader = new MemoryStream();
         await file.Content.CopyToAsync(reader);
         Assert.Equal(Pdf, reader.ToArray());
-        Assert.Equal("tax.pdf", forAdmin.FileName);
         Assert.True(run.Storage.Files.ContainsKey(key));
     }
 
@@ -566,7 +562,7 @@ public sealed class AttachmentHandlerTests
         public Task<DateTimeOffset?> FindLastStatusAtAsync(
             Guid reviewCaseId,
             CancellationToken ct
-        ) => Task.FromResult<DateTimeOffset?>(null);
+        ) => Task.FromResult(reviewCase.Id == reviewCaseId ? reviewCase.CompletedAt : null);
 
         public Task<ReviewCase?> FindForUpdateAsync(Guid reviewCaseId, CancellationToken ct) =>
             Task.FromResult<ReviewCase?>(reviewCase.Id == reviewCaseId ? reviewCase : null);

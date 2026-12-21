@@ -14,6 +14,14 @@ public interface ISessionIssuer
         bool isNew = false
     );
 
+    /// <summary>Issues the next token pair with the same browser session identifier.</summary>
+    Task<SessionResult> RotateAsync(
+        User user,
+        Guid predecessor,
+        Guid sessionId,
+        CancellationToken ct
+    ) => IssueAsync(user, ct, rotatedFrom: predecessor);
+
     /// <summary>Signs out every device: bumps the token version and revokes all refresh tokens.</summary>
     Task RevokeAllAsync(User user, CancellationToken ct);
 }

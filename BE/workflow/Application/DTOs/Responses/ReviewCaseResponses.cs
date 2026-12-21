@@ -61,7 +61,8 @@ public sealed record ReviewCaseResponse(
     JsonElement? SourceFields = null,
     string? SourceTemplateVersionId = null,
     string? AgreedContractVersion = null,
-    ReviewDossier? Dossier = null
+    ReviewDossier? Dossier = null,
+    bool? CanOpenFiles = null
 )
 {
     /// <summary>

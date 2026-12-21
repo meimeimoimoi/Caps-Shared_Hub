@@ -11,6 +11,7 @@ public sealed class AuthRefreshToken
 
     public Guid Id { get; } = UuidV7.NewGuid();
     public Guid UserId { get; private set; }
+    public Guid? SessionId { get; private set; }
     public User User { get; } = default!;
 
     public string TokenHash { get; private set; } = default!;
@@ -28,7 +29,8 @@ public sealed class AuthRefreshToken
         string tokenHash,
         DateTimeOffset now,
         DateTimeOffset expiresAt,
-        Guid? rotatedFrom
+        Guid? rotatedFrom,
+        Guid? sessionId = null
     ) =>
         new()
         {
@@ -37,6 +39,7 @@ public sealed class AuthRefreshToken
             IssuedAt = now,
             ExpiresAt = expiresAt,
             RotatedFrom = rotatedFrom,
+            SessionId = sessionId,
         };
 
     public bool IsRevoked => RevokedAt != null;

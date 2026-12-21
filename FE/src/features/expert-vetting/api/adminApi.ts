@@ -104,7 +104,7 @@ interface ReviewApplication {
 
 const toQueueRow = (a: ReviewQueueItem): ExpertApplication => ({
   id: a.id,
-  name: a.displayName ?? a.applicantUserId,
+  name: a.displayName ?? (a.applicantUserId || `#${a.id.slice(0, 8).toUpperCase()}`),
   years: a.yearsExperience ?? 0,
   aiFlags: a.openScreeningPoints ?? 0,
   screeningStatus: a.screeningStatus ?? null,
@@ -226,9 +226,8 @@ export async function claimApplication(id: string): Promise<ApplicationDetail> {
 }
 
 /** Gives the application back to the shared queue */
-export async function releaseApplication(id: string): Promise<ApplicationDetail> {
-  const res = await api.post<Envelope<ReviewApplication>>(`${REVIEW_BASE}/${id}/release`)
-  return toDetail(res.data)
+export async function releaseApplication(id: string): Promise<void> {
+  await api.post<void>(`${REVIEW_BASE}/${id}/release`)
 }
 
 /** Resolves or reopens one Gate 1 screening point */

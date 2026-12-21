@@ -2,9 +2,11 @@ using Caps.Common.Application;
 using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.DTOs.Responses;
+using Caps.Workflow.Application.Features.Attachments;
 using Caps.Workflow.Application.Features.Disputes;
 using Caps.Workflow.Domain;
 using Caps.Workflow.Domain.Review;
+using Caps.Workflow.Domain.Workspace;
 
 namespace Caps.Workflow.UnitTests;
 
@@ -95,11 +97,10 @@ public sealed class AdminDisputeHandlerTests
         await run.Resolve(50);
         // Long past the decision window: a closed dispute is never flagged overdue
         var list = (bool closed) =>
-            new ListOpenDisputesHandler(
-                run.Disputes,
-                new CaseDetailsTests.FakeSources(null),
-                new Clock(T0.AddDays(30))
-            ).HandleAsync(new(closed), default);
+            new ListOpenDisputesHandler(run.Disputes, new Clock(T0.AddDays(30))).HandleAsync(
+                new(closed),
+                default
+            );
 
         Assert.Empty(await list(false));
         var item = Assert.Single(await list(true));
@@ -116,20 +117,168 @@ public sealed class AdminDisputeHandlerTests
 
         var queue = await new ListOpenDisputesHandler(
             run.Disputes,
-            new CaseDetailsTests.FakeSources(null),
             new Clock(T0.AddHours(1 + hours))
         ).HandleAsync(new(), default);
 
         var item = Assert.Single(queue);
         Assert.Equal(run.Case.Id.ToString(), item.ReviewCaseId);
-        // Who the parties are, for the admin only
-        Assert.Equal(
-            ("client@caps.test", ExpertProfile.ToString()),
-            (item.RequesterEmail, item.ExpertProfileId)
-        );
-        Assert.Equal(1_000_000, item.Fee);
+        Assert.Null(item.RequesterEmail);
+        Assert.Empty(item.ExpertProfileId);
+        Assert.Empty(item.Dispute.Description);
+        Assert.Equal(0, item.Fee);
         Assert.Equal(overdue, item.Overdue);
         Assert.Equal("OBLIGATION_NOT_MET", item.Dispute.Reason);
+    }
+
+    [Fact]
+    public async Task Original_access_is_temporary_and_bound_to_the_dispute_assignment_and_session()
+    {
+        var run = new Run();
+        var second = Guid.NewGuid();
+        var version = new DocumentVersion { Id = run.Case.SourceVersionId, Content = "{}" };
+        var audit = new FakeDisputeFiles();
+        var original = new OriginalSpy();
+        var clock = new AdjustableClock(T0);
+        var sut = new DisputeFiles(
+            new FakeCases(run.Case),
+            run.Disputes,
+            new CaseDetailsTests.FakeSources(version),
+            audit,
+            original,
+            original,
+            run.UnitOfWork,
+            clock,
+            new OriginalAccess()
+        );
+        var ct = CancellationToken.None;
+        var caseId = run.Case.Id;
+        const string session = "staff-session";
+        const string otherSession = "other-session";
+
+        Assert.Empty((await sut.ListAsync(caseId, Admin, session, ct)).Files);
+        await Assert.ThrowsAsync<AppException>(() => sut.UnlockAsync(caseId, second, session, ct));
+        await Assert.ThrowsAsync<AppException>(() =>
+            sut.OpenAsync(caseId, null, Admin, session, ct)
+        );
+        Assert.Equal(0, original.Count);
+
+        await sut.UnlockAsync(caseId, Admin, session, ct);
+        var view = await sut.ListAsync(caseId, Admin, session, ct);
+        Assert.Equal(T0.AddMinutes(15), view.OriginalsUnlockedUntil);
+        Assert.Equal(version.Id, Assert.Single(view.Files).FileId);
+        Assert.Empty((await sut.ListAsync(caseId, Admin, otherSession, ct)).Files);
+        await Assert.ThrowsAsync<AppException>(() =>
+            sut.OpenAsync(caseId, null, Admin, otherSession, ct)
+        );
+
+        original.Fail = true;
+        await Assert.ThrowsAsync<IOException>(() =>
+            sut.OpenAsync(caseId, null, Admin, session, ct)
+        );
+        Assert.Equal("ORIGINAL_READ_FAILED", audit.Events[^1].Action);
+        original.Fail = false;
+        await using var first = (await sut.OpenAsync(caseId, null, Admin, session, ct)).Content;
+        await using var secondRead = (
+            await sut.OpenAsync(caseId, null, Admin, session, ct)
+        ).Content;
+        var prepared = audit.Events.Where(entry => entry.Action == "ORIGINAL_PREPARED").ToArray();
+        Assert.Equal(2, prepared.Length);
+        Assert.Equal(prepared[0].RequestId, prepared[1].RequestId);
+        Assert.NotEqual(prepared[0].Id, prepared[1].Id);
+
+        clock.Now = T0.AddMinutes(15);
+        await Assert.ThrowsAsync<AppException>(() =>
+            sut.OpenAsync(caseId, null, Admin, session, ct)
+        );
+        await sut.UnlockAsync(caseId, Admin, session, ct);
+        await sut.ChangeAssignmentAsync(caseId, Admin, true, ct);
+        await sut.ChangeAssignmentAsync(caseId, second, false, ct);
+        await sut.ChangeAssignmentAsync(caseId, second, true, ct);
+        await sut.ChangeAssignmentAsync(caseId, Admin, false, ct);
+        await Assert.ThrowsAsync<AppException>(() =>
+            sut.OpenAsync(caseId, null, Admin, session, ct)
+        );
+        Assert.Equal(3, original.Count);
+    }
+
+    private sealed class AdjustableClock(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private sealed class OriginalAccess : IDisputeOriginalAccess
+    {
+        private readonly Dictionary<DisputeOriginalAccessKey, DisputeOriginalAccessGrant> grants =
+        [];
+
+        public Task SetAsync(
+            DisputeOriginalAccessKey key,
+            DisputeOriginalAccessGrant grant,
+            CancellationToken ct
+        )
+        {
+            grants[key] = grant;
+            return Task.CompletedTask;
+        }
+
+        public Task<DisputeOriginalAccessGrant?> FindAsync(
+            DisputeOriginalAccessKey key,
+            CancellationToken ct
+        ) => Task.FromResult(grants.GetValueOrDefault(key));
+    }
+
+    private sealed class FakeDisputeFiles : IDisputeFileRepository
+    {
+        private readonly List<DisputeFileAccess> items = [];
+        public List<DisputeFileEvent> Events { get; } = [];
+
+        public Task<DisputeFileAccess?> FindAsync(
+            Guid disputeId,
+            Guid fileId,
+            CancellationToken ct
+        ) =>
+            Task.FromResult(
+                items.SingleOrDefault(x => x.DisputeId == disputeId && x.FileId == fileId)
+            );
+
+        public Task<DisputeFileAccess[]> ListAsync(Guid disputeId, CancellationToken ct) =>
+            Task.FromResult(items.Where(x => x.DisputeId == disputeId).ToArray());
+
+        public void Add(DisputeFileAccess access) => items.Add(access);
+
+        public void Record(DisputeFileEvent entry) => Events.Add(entry);
+
+        public void RecordAccess(
+            Guid caseId,
+            DisputeFileEvent entry,
+            string? previewRevision = null,
+            Guid? accessId = null
+        ) => Record(entry);
+    }
+
+    private sealed class OriginalSpy
+        : IQueryHandler<OpenSourceFileQuery, AttachmentFile>,
+            IQueryHandler<OpenAttachmentQuery, AttachmentFile>
+    {
+        public int Count { get; private set; }
+        public bool Fail { get; set; }
+
+        public Task<AttachmentFile> HandleAsync(OpenSourceFileQuery query, CancellationToken ct)
+        {
+            Count++;
+            if (Fail)
+            {
+                throw new IOException("Synthetic read failure");
+            }
+            return Task.FromResult(
+                new AttachmentFile(new MemoryStream([1, 2, 3]), "application/pdf", "fake.pdf")
+            );
+        }
+
+        public Task<AttachmentFile> HandleAsync(OpenAttachmentQuery query, CancellationToken ct) =>
+            throw new NotSupportedException();
     }
 
     // Delivered at T0, disputed at T0 + 1h
@@ -170,6 +319,7 @@ public sealed class AdminDisputeHandlerTests
             );
             // The admin decides at T0 + 5h, inside the statement window: the expert has explained by then
             Case.AddExpertStatement(Dispute, ExpertProfile, "All parts delivered", T0.AddHours(2));
+            Dispute.ChangeAssignment(Admin, false);
             Disputes = new FakeDisputes(Case, Dispute);
             Escrows = new FakeEscrows(UnitOfWork, billingDown);
         }

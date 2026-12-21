@@ -69,7 +69,8 @@ public sealed class ReviewQueueReader(ExpertDbContext db, IScreeningRepository s
                     null,
                     false,
                     0,
-                    null
+                    null,
+                    false
                 ),
                 x.ClaimedByUserId != null
                 && (x.Status == WaitingForExpert || x.ClaimedAt > expiredBefore)
@@ -171,7 +172,8 @@ public sealed class ReviewQueueReader(ExpertDbContext db, IScreeningRepository s
                     null,
                     false,
                     0,
-                    null
+                    null,
+                    false
                 ),
                 x.ClaimedByUserId != null
                 && (x.Status == WaitingForExpert || x.ClaimedAt > expiredBefore)
@@ -270,6 +272,11 @@ public sealed class ReviewQueueReader(ExpertDbContext db, IScreeningRepository s
         if (search == null)
             return query;
         var pattern = Like(search);
+        if (scope.ReviewerPreview)
+        {
+            var referencePrefix = pattern[1..];
+            return query.Where(x => EF.Functions.ILike(x.Id.ToString(), referencePrefix));
+        }
         return query.Where(x =>
             EF.Functions.ILike(x.ExpertProfile.DisplayName ?? "", pattern)
             || EF.Functions.ILike(x.ExpertProfile.ContactEmail ?? "", pattern)
@@ -290,6 +297,14 @@ public sealed class ReviewQueueReader(ExpertDbContext db, IScreeningRepository s
         if (search == null)
             return query;
         var pattern = Like(search);
+        if (scope.ReviewerPreview)
+        {
+            var referencePrefix = pattern[1..];
+            return query.Where(x =>
+                EF.Functions.ILike(x.Id.ToString(), referencePrefix)
+                || matchingServiceCodes.Contains(x.ServiceCode)
+            );
+        }
         return query.Where(x =>
             EF.Functions.ILike(x.ExpertProfile.DisplayName ?? "", pattern)
             || EF.Functions.ILike(x.ExpertProfile.ContactEmail ?? "", pattern)
@@ -363,20 +378,32 @@ public sealed class ReviewQueueReader(ExpertDbContext db, IScreeningRepository s
         string? HolderEmail
     )
     {
-        public ReviewQueueRowResponse ToResponse(ReviewQueueScope scope) =>
-            HolderUserId == null
-                ? Row
-                : Row with
+        public ReviewQueueRowResponse ToResponse(ReviewQueueScope scope)
+        {
+            var row = scope.ReviewerPreview
+                ? Row with
                 {
-                    ClaimedByUserId = HolderUserId.ToString(),
-                    ClaimedByEmail = HolderEmail,
-                    ClaimExpiresAt = ReviewClaimRules.ExpiresAt(
-                        HolderUserId,
-                        ClaimedAt,
-                        WaitingForExpert,
-                        scope.Hold
-                    ),
-                    HeldByMe = HolderUserId == scope.ViewerUserId,
-                };
+                    ApplicantUserId = "",
+                    DisplayName = null,
+                }
+                : Row;
+            if (HolderUserId == null)
+            {
+                return row;
+            }
+            return row with
+            {
+                ClaimedByUserId = scope.ReviewerPreview ? null : HolderUserId.ToString(),
+                ClaimedByEmail = scope.ReviewerPreview ? null : HolderEmail,
+                ClaimExpiresAt = ReviewClaimRules.ExpiresAt(
+                    HolderUserId,
+                    ClaimedAt,
+                    WaitingForExpert,
+                    scope.Hold
+                ),
+                HeldByMe = HolderUserId == scope.ViewerUserId,
+                IsHeld = true,
+            };
+        }
     }
 }

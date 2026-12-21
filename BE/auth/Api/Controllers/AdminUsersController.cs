@@ -49,6 +49,7 @@ public sealed class AdminUsersController(ICurrentUser currentUser) : ControllerB
     /// <response code="409">USER_ALREADY_SUSPENDED.</response>
     /// <response code="422">CANNOT_SUSPEND_SELF.</response>
     /// <response code="503">SESSION_CHECK_UNAVAILABLE: the session could not be checked.</response>
+    [RequireStaffAction]
     [HttpPost("{id:guid}/lock"), RequireSessionCheck]
     public async Task<IActionResult> Lock(
         Guid id,
@@ -73,6 +74,7 @@ public sealed class AdminUsersController(ICurrentUser currentUser) : ControllerB
     /// <response code="404">USER_NOT_FOUND.</response>
     /// <response code="409">USER_NOT_SUSPENDED.</response>
     /// <response code="503">SESSION_CHECK_UNAVAILABLE: the session could not be checked.</response>
+    [RequireStaffAction]
     [HttpPost("{id:guid}/unlock"), RequireSessionCheck]
     public async Task<IActionResult> Unlock(
         Guid id,
@@ -93,6 +95,7 @@ public sealed class AdminUsersController(ICurrentUser currentUser) : ControllerB
     /// <response code="404">USER_NOT_FOUND.</response>
     /// <response code="409">APPEAL_NOT_WAITING: no explanation, or it was already answered.</response>
     /// <response code="503">SESSION_CHECK_UNAVAILABLE: the session could not be checked.</response>
+    [RequireStaffAction]
     [HttpPost("{id:guid}/keep-lock"), RequireSessionCheck]
     public async Task<IActionResult> KeepLock(
         Guid id,
@@ -118,6 +121,7 @@ public sealed class AdminUsersController(ICurrentUser currentUser) : ControllerB
     /// <response code="409">USER_CANNOT_SIGN_IN: the account is locked.</response>
     /// <response code="429">EMAIL_COOLDOWN: one was sent too recently.</response>
     /// <response code="503">SESSION_CHECK_UNAVAILABLE: the session could not be checked.</response>
+    [RequireStaffAction]
     [HttpPost("{id:guid}/password-reset"), RequireSessionCheck]
     public async Task<IActionResult> SendPasswordReset(
         Guid id,

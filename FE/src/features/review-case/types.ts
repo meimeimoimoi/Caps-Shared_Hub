@@ -241,6 +241,7 @@ export interface ReviewCaseDto {
   sourceContent: Record<string, unknown> | null
   /** Name of the file the client uploaded for review; null for a draft written in the app */
   sourceFileName?: string | null
+  canOpenFiles?: boolean | null
   /** The draft's template fields (detail only; null for an upload or a draft without a template version) */
   sourceFields?: DraftField[] | null
   /** The template version those fields come from, whose Word layout the expert types into */

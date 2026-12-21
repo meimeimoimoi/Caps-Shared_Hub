@@ -54,5 +54,6 @@ public sealed record AdminDisputeResponse(
     string? ReviewSummary,
     bool Overdue,
     DisputeResponse Dispute,
-    string? SourceFileName = null
+    string? SourceFileName = null,
+    bool AssignedToMe = false
 );

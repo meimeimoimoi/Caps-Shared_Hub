@@ -10,12 +10,15 @@ using Caps.Notification.Features.ExpertDecisions;
 using Caps.Notification.Features.Payouts;
 using Caps.Notification.Features.Realtime;
 using Caps.Notification.Features.ReviewCases;
+using MassTransit;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddCommonApi(builder.Configuration, "notification");
 builder.Services.AddNotificationEmail(builder.Configuration);
 builder.Services.AddNotificationInbox(builder.Configuration);
 builder.Services.AddNotificationRealtime();
+builder.Services.AddScoped<SensitiveAuditPolicy>();
+builder.Services.AddHostedService<SensitiveAuditRetentionWorker>();
 builder.Services.AddCapsMessaging(
     builder.Configuration,
     x =>
@@ -49,6 +52,7 @@ builder.Services.AddCapsMessaging(
         x.AddConsumer<FinalApprovalAlertConsumer>();
         x.AddConsumer<SuspensionAlertConsumer>();
         x.AddConsumer<AuditRecordedConsumer>();
+        x.AddConsumer<StaffPasskeyRecoveryNoticeConsumer, StaffPasskeyRecoveryNoticeDefinition>();
     }
 );
 var app = builder.Build();

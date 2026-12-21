@@ -51,3 +51,12 @@ public sealed record AccountAppealedEvent(
     string Appeal,
     DateTimeOffset OccurredAt
 );
+
+/// <summary>Notifies the affected staff member of a passkey recovery request or approval.</summary>
+public sealed record StaffPasskeyRecoveryNoticeEvent(
+    Guid Id,
+    Guid UserId,
+    string Email,
+    bool Approved,
+    DateTimeOffset OccurredAt
+);

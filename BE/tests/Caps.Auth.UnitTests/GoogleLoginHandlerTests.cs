@@ -181,6 +181,9 @@ public sealed class GoogleLoginHandlerTests
         public void StatusChanged(User user) => StatusChanges++;
 
         public void Appealed(User user) => throw new NotSupportedException();
+
+        public void StaffRecoveryNotice(User user, bool approved) =>
+            throw new NotSupportedException();
     }
 
     private sealed class FakeUnitOfWork : IUnitOfWork, ITransaction

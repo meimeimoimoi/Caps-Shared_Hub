@@ -103,7 +103,7 @@ interface ReviewQualification {
 
 const toRow = (q: QueueItem): QualificationRow => ({
   id: q.id,
-  name: q.displayName ?? q.applicantUserId,
+  name: q.displayName ?? (q.applicantUserId || `#${q.id.slice(0, 8).toUpperCase()}`),
   years: q.yearsExperience ?? 0,
   fields: q.fields,
   serviceCode: q.serviceCode,
@@ -260,9 +260,8 @@ export async function claimQualification(id: string): Promise<QualificationDetai
 }
 
 /** Gives the qualification back to the shared Gate 2 queue */
-export async function releaseQualification(id: string): Promise<QualificationDetail> {
-  const res = await api.post<Envelope<ReviewQualification>>(`${BASES.review}/${id}/release`)
-  return toDetail(res.data)
+export async function releaseQualification(id: string): Promise<void> {
+  await api.post<void>(`${BASES.review}/${id}/release`)
 }
 
 /** Suspends an approved service (note required) or reinstates a suspended one */

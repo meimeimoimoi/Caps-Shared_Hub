@@ -36,7 +36,7 @@ export function FinalApprovalPanel({
   onDecide,
   onAccess,
 }: FinalApprovalPanelProps) {
-  const { t } = useTranslation(['admin', 'common'])
+  const { t } = useTranslation(['admin', 'common', 'reviewer'])
   const [note, setNote] = useState('')
   const [tried, setTried] = useState(false)
   // Every decision here is confirmed first: approve opens the service, return undoes the Gate 2 result
@@ -228,6 +228,8 @@ export function FinalApprovalPanel({
           }
         >
           <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+            <dt className="text-fg-muted">{t('reviewer:recordReference')}</dt>
+            <dd className="text-fg-strong break-all">#{detail.id.slice(0, 8).toUpperCase()}</dd>
             <dt className="text-fg-muted">{t('finalApproval.gate1')}</dt>
             <dd className="num text-fg-strong">
               {gate1.length

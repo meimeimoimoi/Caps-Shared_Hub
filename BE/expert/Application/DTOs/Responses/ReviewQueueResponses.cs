@@ -32,13 +32,56 @@ public sealed record ReviewQueueRowResponse(
     DateTimeOffset? FinalApprovalDueAt = null,
     bool FinalApprovalOverdue = false,
     int OpenScreeningPoints = 0,
-    string? ScreeningStatus = null
+    string? ScreeningStatus = null,
+    bool IsHeld = false
 );
 
 /// <summary>One page of the review queue, oldest submission first, with the number of matching rows.</summary>
 /// <param name="SlaDays">Days a review may wait before it is flagged (policy ReviewSlaDays).</param>
 public sealed record ReviewQueuePageResponse(
     ReviewQueueRowResponse[] Items,
+    int Page,
+    int PageSize,
+    int Total,
+    int SlaDays
+);
+
+/// <summary>Limited queue data for reviewers, including records they currently hold.</summary>
+public sealed record ReviewerQueueRowResponse(
+    string Id,
+    string Gate,
+    string? ServiceCode,
+    string? ServiceName,
+    string Status,
+    DateTimeOffset? SubmittedAt,
+    bool IsReapplication,
+    DateTimeOffset? ClaimExpiresAt,
+    bool HeldByMe,
+    bool IsHeld,
+    int OpenScreeningPoints,
+    string? ScreeningStatus
+)
+{
+    public static ReviewerQueueRowResponse From(ReviewQueueRowResponse row) =>
+        new(
+            row.Id,
+            row.Gate,
+            row.ServiceCode,
+            row.ServiceName,
+            row.Status,
+            row.SubmittedAt,
+            row.IsReapplication,
+            row.ClaimExpiresAt,
+            row.HeldByMe,
+            row.IsHeld,
+            row.OpenScreeningPoints,
+            row.ScreeningStatus
+        );
+}
+
+/// <summary>A page of the limited reviewer queue.</summary>
+public sealed record ReviewerQueuePageResponse(
+    ReviewerQueueRowResponse[] Items,
     int Page,
     int PageSize,
     int Total,

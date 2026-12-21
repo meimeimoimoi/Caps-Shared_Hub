@@ -8,6 +8,7 @@ using Caps.Workflow.Infrastructure.Integrations;
 using Caps.Workflow.Infrastructure.Jobs;
 using Caps.Workflow.Infrastructure.Persistence;
 using Caps.Workflow.Infrastructure.Persistence.Repositories;
+using Caps.Workflow.Infrastructure.Security;
 using Caps.Workflow.Infrastructure.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -55,6 +56,9 @@ public static class DependencyInjection
         services.AddScoped<IInputSnapshotRepository, InputSnapshotRepository>();
         services.AddScoped<IInfoRequestRepository, InfoRequestRepository>();
         services.AddScoped<IReviewDisputeRepository, ReviewDisputeRepository>();
+        services.AddScoped<IDisputeFileRepository, DisputeFileRepository>();
+        services.AddScoped<Caps.Workflow.Application.Features.Disputes.DisputeFiles>();
+        services.AddScoped<IDisputeOriginalAccess, RedisDisputeOriginalAccess>();
         services.AddScoped<IExpertReportRepository, ExpertReportRepository>();
         services.AddScoped<IReviewAttachmentRepository, ReviewAttachmentRepository>();
         services.AddSingleton(sp => new ManagedFileScan(
