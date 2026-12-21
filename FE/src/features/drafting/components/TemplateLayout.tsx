@@ -24,6 +24,7 @@ export function TemplateLayout({
   embedded = false,
   focusId,
   changedIds,
+  fileOverride,
 }: {
   template: TemplateVersion
   input: InputValues
@@ -34,10 +35,12 @@ export function TemplateLayout({
   embedded?: boolean
   focusId?: string
   changedIds?: ReadonlySet<string>
+  fileOverride?: File
 }) {
   const { t } = useTranslation('drafting')
   const display = useDraftPresentation()
-  const file = useTemplateFile(template)
+  const templateFile = useTemplateFile(template)
+  const file = fileOverride ? { ...templateFile, data: fileOverride } : templateFile
   const [zoomIndex, setZoomIndex] = useState(ZOOM_STEPS.indexOf(1))
   const zoom = ZOOM_STEPS[zoomIndex]
   // Full screen shows the whole panel (toolbar and live blanks) on the screen, not a copy of it
