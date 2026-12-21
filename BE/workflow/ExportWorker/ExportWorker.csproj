@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Caps.Workflow.ExportWorker</RootNamespace>
+    <AssemblyName>Caps.Workflow.ExportWorker</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Domain\Domain.csproj" />
+    <PackageReference Include="QuestPDF" />
+    <PackageReference Include="DocumentFormat.OpenXml" />
+    <Compile Include="..\Infrastructure\Documents\*.cs"
+             Exclude="..\Infrastructure\Documents\DocumentFileExporter.cs;..\Infrastructure\Documents\DocumentExportSandbox.cs;..\Infrastructure\Documents\TemplateFileInspector.cs"
+             Link="Documents\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

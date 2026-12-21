@@ -21,11 +21,11 @@ public sealed class ReviewQueueController(ICurrentUser currentUser) : Controller
     /// <summary>Lists one page of the queue, oldest submission first.</summary>
     /// <remarks>
     /// Repeat applicationStatus and qualificationStatus to include several statuses; leave one out to skip that
-    /// kind of record (e.g. only qualificationStatus for the competency queue). q matches the expert's name or
-    /// email, and the service name of a qualification. claim keeps MINE (held by the caller), UNCLAIMED (held by
-    /// nobody, expired claims included), ALL, or by default MINE_OR_UNCLAIMED. Each row carries its holder.
+    /// kind of record (e.g. only qualificationStatus for the competency queue). q matches a record reference
+    /// or a qualification service. claim keeps MINE (held by the caller), UNCLAIMED (held by
+    /// nobody, expired claims included), ALL, or by default MINE_OR_UNCLAIMED. Rows include only the claim state.
     /// Opening the queue also records the caller as a reviewer a System Admin can hand reviews to.
-    /// sortBy accepts name, years, submittedAt or waiting; omitted values keep the queue's default order.
+    /// sortBy accepts submittedAt or waiting; omitted values keep the queue's default order.
     /// sortDescending reverses the chosen column before pagination.
     /// </remarks>
     /// <response code="200">The page with the total number of matching records.</response>
@@ -56,10 +56,18 @@ public sealed class ReviewQueueController(ICurrentUser currentUser) : Controller
             UserId,
             claim,
             sortBy,
-            sortDescending
+            sortDescending,
+            ReviewerPreview: true
         );
         var queue = await handler.HandleAsync(query, ct);
-        return Ok(ApiResponse<ReviewQueuePageResponse>.Ok(queue));
+        var preview = new ReviewerQueuePageResponse(
+            queue.Items.Select(ReviewerQueueRowResponse.From).ToArray(),
+            queue.Page,
+            queue.PageSize,
+            queue.Total,
+            queue.SlaDays
+        );
+        return Ok(ApiResponse<ReviewerQueuePageResponse>.Ok(preview));
     }
 
     /// <summary>Counts applications and qualifications per status.</summary>

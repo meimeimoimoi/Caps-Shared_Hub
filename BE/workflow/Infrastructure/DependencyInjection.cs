@@ -8,6 +8,7 @@ using Caps.Workflow.Infrastructure.Integrations;
 using Caps.Workflow.Infrastructure.Jobs;
 using Caps.Workflow.Infrastructure.Persistence;
 using Caps.Workflow.Infrastructure.Persistence.Repositories;
+using Caps.Workflow.Infrastructure.Security;
 using Caps.Workflow.Infrastructure.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -55,10 +56,28 @@ public static class DependencyInjection
         services.AddScoped<IInputSnapshotRepository, InputSnapshotRepository>();
         services.AddScoped<IInfoRequestRepository, InfoRequestRepository>();
         services.AddScoped<IReviewDisputeRepository, ReviewDisputeRepository>();
+        services.AddScoped<IDisputeFileRepository, DisputeFileRepository>();
+        services.AddScoped<Caps.Workflow.Application.Features.Disputes.DisputeFiles>();
+        services.AddScoped<IDisputeOriginalAccess, RedisDisputeOriginalAccess>();
         services.AddScoped<IExpertReportRepository, ExpertReportRepository>();
         services.AddScoped<IReviewAttachmentRepository, ReviewAttachmentRepository>();
-        services.AddSingleton<IObjectStorage, S3ObjectStorage>();
+        services.AddSingleton(sp => new ManagedFileScan(
+            sp.GetRequiredService<IConfiguration>(),
+            "workspace",
+            """
+            SELECT file_url AS object_key FROM workspace.document_version
+            UNION SELECT file_key FROM workspace.template_version
+            UNION SELECT file_url FROM review.review_attachment
+            """
+        ));
+        services.AddSingleton<S3ObjectStorage>();
+        services.AddSingleton<IObjectStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());
+        ManagedFileScan.AddBackfill<S3ObjectStorage>(
+            services,
+            (storage, key, ct) => storage.OpenForBackfillAsync(key, ct)
+        );
         services.AddSingleton<IDocumentFileExporter, DocumentFileExporter>();
+        services.AddSingleton<ITemplateFileInspector, TemplateFileInspector>();
         services.AddScoped<ITemplateRepository, TemplateRepository>();
         services.AddScoped<IReviewChecklistRepository, ReviewChecklistRepository>();
 

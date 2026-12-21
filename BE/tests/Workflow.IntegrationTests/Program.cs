@@ -10,6 +10,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
+if (args is ["--fix04-dispute-seed"])
+{
+    await DisputeSettlementSeed.RunAsync();
+    return;
+}
+
 // Runs the expiry job's raw SQL against a real Postgres (PR #142 broke its RETURNING columns, which no unit test sees).
 var connection =
     Environment.GetEnvironmentVariable("WORKFLOW_TEST_CONNECTION")

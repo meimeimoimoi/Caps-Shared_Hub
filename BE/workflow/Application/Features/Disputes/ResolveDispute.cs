@@ -40,6 +40,10 @@ public sealed class ResolveDisputeHandler(
         var dispute =
             await disputes.FindByCaseAsync(reviewcase.Id, ct)
             ?? throw WorkflowErrors.DisputeNotFound();
+        if (dispute.AssignedStaffId != command.AdminUserId)
+        {
+            throw WorkflowErrors.DisputeFileAccessDenied();
+        }
         var resolved = reviewcase.ResolveDispute(
             dispute,
             command.AdminUserId,

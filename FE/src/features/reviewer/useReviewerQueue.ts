@@ -44,9 +44,7 @@ const toRecord = (row: ReviewQueueRow) => {
     id: row.id,
     status: row.status,
     gate: row.gate,
-    name: row.displayName ?? row.applicantUserId,
-    years: row.yearsExperience ?? 0,
-    fields: row.fields,
+    name: `#${row.id.slice(0, 8).toUpperCase()}`,
     isReapplication: row.isReapplication,
     submittedAt: row.submittedAt ?? '',
     serviceLabel: gate1 ? '' : (row.serviceName ?? row.serviceCode ?? ''),
@@ -56,8 +54,7 @@ const toRecord = (row: ReviewQueueRow) => {
     open: (gate1 ? openApplications : openQualifications).includes(row.status),
     /** Waits for a decision (not for the expert), so a reviewer can claim it */
     claimable: row.status === (gate1 ? 'SUBMITTED' : 'COMPETENCY_REVIEW'),
-    holderEmail: row.claimedByEmail ?? null,
-    held: !!row.claimedByUserId,
+    held: !!row.isHeld,
     heldByMe: !!row.heldByMe,
   }
 }

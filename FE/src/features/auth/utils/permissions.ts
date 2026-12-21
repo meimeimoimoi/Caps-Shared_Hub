@@ -13,6 +13,7 @@ export const Permission = {
   PricingManage: 'PricingManage',
   PayoutManage: 'PayoutManage',
   DisputeResolve: 'DisputeResolve',
+  SensitiveAuditRead: 'SensitiveAuditRead',
 } as const
 
 export type PermissionName = (typeof Permission)[keyof typeof Permission]

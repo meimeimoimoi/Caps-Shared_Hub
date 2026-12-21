@@ -21,7 +21,8 @@ public sealed record SearchReviewQueueQuery(
     Guid ViewerUserId,
     string? ClaimFilter,
     string? SortBy = null,
-    bool SortDescending = false
+    bool SortDescending = false,
+    bool ReviewerPreview = false
 );
 
 /// <summary>Counts and pages in the database; when both gates are asked for, merges the two by submission time.</summary>
@@ -66,8 +67,8 @@ public sealed class SearchReviewQueueHandler(
         // Claims expire when read, so the filter and each row use the same server time
         var sortBy = query.SortBy?.ToLowerInvariant() switch
         {
-            "name" => "name",
-            "years" => "years",
+            "name" when !query.ReviewerPreview => "name",
+            "years" when !query.ReviewerPreview => "years",
             "submittedat" or "waiting" => "submittedAt",
             _ => "queue",
         };
@@ -79,6 +80,7 @@ public sealed class SearchReviewQueueHandler(
         )
         {
             SortBy = sortBy,
+            ReviewerPreview = query.ReviewerPreview,
             SortDescending =
                 query.SortDescending
                 ^ string.Equals(query.SortBy, "waiting", StringComparison.OrdinalIgnoreCase),

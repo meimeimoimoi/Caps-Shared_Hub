@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Caps.Billing.Api.DTOs.Requests;
 using Caps.Billing.Application.DTOs.Responses;
+using Caps.Billing.Application.Features;
 using Caps.Billing.Application.Features.Payouts;
 using Caps.Common.Api;
 using Caps.Common.Application;
@@ -72,15 +73,18 @@ public sealed class AdminPayoutsController(ICurrentUser currentUser) : Controlle
     /// </remarks>
     /// <response code="200">The CSV file (UTF-8 with BOM).</response>
     /// <response code="400">PAYOUT_EXPORT_RANGE_INVALID.</response>
-    [HttpGet("export")]
+    [HttpGet("export"), RequireStaffAction]
     public async Task<IActionResult> Export(
         [FromQuery, Required] DateTimeOffset from,
         [FromQuery, Required] DateTimeOffset to,
         [FromServices] IQueryHandler<ExportPaidPayoutsQuery, PayoutCsvFile> handler,
+        [FromServices] ICommandHandler<RecordSensitiveBillingAccessCommand> audit,
         CancellationToken ct
     )
     {
         var file = await handler.HandleAsync(new(from, to), ct);
+        await audit.HandleAsync(new(UserId, "PAYOUT_CSV", file.RecordCount), ct);
+        Response.Headers.CacheControl = "private, no-store";
         return File(file.Content, "text/csv; charset=utf-8", file.FileName);
     }
 
@@ -125,7 +129,7 @@ public sealed class AdminPayoutsController(ICurrentUser currentUser) : Controlle
     /// <response code="404">PAYOUT_NOT_FOUND.</response>
     /// <response code="409">PAYOUT_NOT_TRANSFERABLE (PROCESSING or SUCCEEDED) or PAYOUT_NO_BANK_ACCOUNT.</response>
     /// <response code="503">PAYMENT_UNAVAILABLE (payout keys missing or PayOS unreachable) or SESSION_CHECK_UNAVAILABLE.</response>
-    [HttpPost("{payoutId:guid}/transfer")]
+    [HttpPost("{payoutId:guid}/transfer"), RequireStaffAction]
     public async Task<IActionResult> Transfer(
         Guid payoutId,
         [FromServices] ICommandHandler<TransferPayoutCommand, PayoutResponse> handler,
@@ -180,7 +184,7 @@ public sealed class AdminPayoutsController(ICurrentUser currentUser) : Controlle
     /// <summary>Lifts a hold after review, with an optional note; the deadline restarts.</summary>
     /// <response code="200">Released.</response>
     /// <response code="409">PAYOUT_NOT_HELD.</response>
-    [HttpPost("{payoutId:guid}/release")]
+    [HttpPost("{payoutId:guid}/release"), RequireStaffAction]
     public async Task<IActionResult> Release(
         Guid payoutId,
         ReleasePayoutRequest r,
@@ -200,7 +204,7 @@ public sealed class AdminPayoutsController(ICurrentUser currentUser) : Controlle
     /// <response code="200">The transfer details.</response>
     /// <response code="404">PAYOUT_NOT_FOUND.</response>
     /// <response code="409">PAYOUT_NOT_TRANSFERABLE, PAYOUT_NO_BANK_ACCOUNT or PAYOUT_ACCOUNT_NOT_VERIFIED.</response>
-    [HttpGet("{payoutId:guid}/manual")]
+    [HttpGet("{payoutId:guid}/manual"), RequireStaffAction]
     public async Task<IActionResult> ManualInfo(
         Guid payoutId,
         [FromServices]
@@ -221,7 +225,7 @@ public sealed class AdminPayoutsController(ICurrentUser currentUser) : Controlle
     /// <response code="404">PAYOUT_NOT_FOUND.</response>
     /// <response code="409">PAYOUT_BANK_REF_USED, PAYOUT_CHANNEL_AVAILABLE, PAYOUT_NOT_TRANSFERABLE, PAYOUT_ON_HOLD, PAYOUT_HELD, PAYOUT_ATTEMPTS_EXHAUSTED or an account error.</response>
     /// <response code="400">PAYOUT_AMOUNT_MISMATCH or PAYOUT_MANUAL_INVALID (time in the future).</response>
-    [HttpPost("{payoutId:guid}/manual/confirm")]
+    [HttpPost("{payoutId:guid}/manual/confirm"), RequireStaffAction]
     public async Task<IActionResult> ConfirmManual(
         Guid payoutId,
         ConfirmManualPayoutRequest r,

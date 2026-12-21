@@ -10,7 +10,8 @@ public sealed record LogoutCommand(
     Guid UserId,
     string? RefreshToken,
     string? TokenId,
-    DateTimeOffset? TokenExpiresAt
+    DateTimeOffset? TokenExpiresAt,
+    bool RevokeStaffSessions = false
 );
 
 /// <summary>Signs this device out; a previously rotated refresh token triggers account-wide revocation.</summary>
@@ -37,8 +38,11 @@ public sealed class LogoutHandler(
                 ct
             );
         var revokeAll =
-            current?.IsExpired(now) == false
-            && await refreshTokens.HasSuccessorAsync(current.Id, ct);
+            command.RevokeStaffSessions
+            || (
+                current?.IsExpired(now) == false
+                && await refreshTokens.HasSuccessorAsync(current.Id, ct)
+            );
         if (revokeAll)
         {
             // A copied token may already have a live successor on another client.

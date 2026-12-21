@@ -16,10 +16,10 @@ interface Envelope<T> {
 export interface ReviewQueueRow {
   id: string
   gate: 'GATE_1' | 'GATE_2'
-  applicantUserId: string
-  displayName: string | null
-  yearsExperience: number | null
-  fields: string[]
+  applicantUserId?: string
+  displayName?: string | null
+  yearsExperience?: number | null
+  fields?: string[]
   serviceCode: string | null
   serviceName: string | null
   status: string
@@ -31,6 +31,7 @@ export interface ReviewQueueRow {
   /** Server time when the claim lapses; null while waiting for the expert */
   claimExpiresAt?: string | null
   heldByMe?: boolean
+  isHeld?: boolean
   /** Waiting for final approval: when it is due and whether that has passed */
   finalApprovalDueAt?: string | null
   finalApprovalOverdue?: boolean
@@ -145,21 +146,21 @@ export function toPaged<T>(rows: T[], page: number, pageSize: number, total: num
 
 export const toApplicationRow = (r: ReviewQueueRow): ExpertApplication => ({
   id: r.id,
-  name: r.displayName ?? r.applicantUserId,
+  name: r.displayName ?? (r.applicantUserId || `#${r.id.slice(0, 8).toUpperCase()}`),
   years: r.yearsExperience ?? 0,
   aiFlags: r.openScreeningPoints ?? 0,
   screeningStatus: r.screeningStatus ?? null,
   submittedAt: r.submittedAt ?? '',
   status: r.status as ApplicationStatus,
-  fields: r.fields,
+  fields: r.fields ?? [],
   isReapplication: r.isReapplication,
 })
 
 export const toQualificationRow = (r: ReviewQueueRow): QualificationRow => ({
   id: r.id,
-  name: r.displayName ?? r.applicantUserId,
+  name: r.displayName ?? (r.applicantUserId || `#${r.id.slice(0, 8).toUpperCase()}`),
   years: r.yearsExperience ?? 0,
-  fields: r.fields,
+  fields: r.fields ?? [],
   serviceCode: r.serviceCode ?? '',
   serviceName: r.serviceName ?? undefined,
   status: r.status as QualificationStatus,

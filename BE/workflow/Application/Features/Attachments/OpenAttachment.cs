@@ -5,8 +5,11 @@ using Caps.Workflow.Domain;
 
 namespace Caps.Workflow.Application.Features.Attachments;
 
-/// <summary>One file of the case, for a party or (UserId null) a system admin handling a dispute.</summary>
-public sealed record OpenAttachmentQuery(Guid? UserId, Guid ReviewCaseId, Guid AttachmentId);
+/// <summary>One file of the case for a participant or a checked dispute reviewer.</summary>
+public sealed record OpenAttachmentQuery(Guid UserId, Guid ReviewCaseId, Guid AttachmentId)
+{
+    internal bool HasDisputeGrant { get; init; }
+}
 
 /// <summary>Streams the file; a file of another case is not found, so ids cannot be probed across cases.</summary>
 public sealed class OpenAttachmentHandler(
@@ -21,9 +24,9 @@ public sealed class OpenAttachmentHandler(
         var reviewCase =
             await cases.FindAsync(query.ReviewCaseId, ct)
             ?? throw WorkflowErrors.ReviewCaseNotFound();
-        if (query.UserId is { } userId)
+        if (!query.HasDisputeGrant)
         {
-            reviewCase.EnsureFilesOpenableBy(userId, clock.GetUtcNow());
+            await ParticipantFileAccess.EnsureOpenAsync(reviewCase, query.UserId, cases, clock, ct);
         }
         // A paper sent with the booking is listed by its version id
         if (

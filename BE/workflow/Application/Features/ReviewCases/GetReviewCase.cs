@@ -17,7 +17,8 @@ public sealed class GetReviewCaseHandler(
     IInfoRequestRepository infoRequests,
     IReviewAttachmentRepository attachments,
     IDocumentRepository? documents = null,
-    ITemplateRepository? templates = null
+    ITemplateRepository? templates = null,
+    TimeProvider? clock = null
 ) : IQueryHandler<GetReviewCaseQuery, ReviewCaseResponse>
 {
     public async Task<ReviewCaseResponse> HandleAsync(
@@ -31,7 +32,16 @@ public sealed class GetReviewCaseHandler(
         reviewCase.EnsureVisibleTo(query.UserId);
         var questions = await infoRequests.ListAsync(reviewCase.Id, ct);
         // An upload file's version holds file details, not draft fields: send its name instead of its content
-        var source = await attachments.FindSourceAsync(reviewCase.SourceVersionId, ct);
+        var canOpenFiles = await ParticipantFileAccess.CanOpenAsync(
+            reviewCase,
+            query.UserId,
+            cases,
+            clock ?? TimeProvider.System,
+            ct
+        );
+        var source = canOpenFiles
+            ? await attachments.FindSourceAsync(reviewCase.SourceVersionId, ct)
+            : null;
         var uploaded = source?.FileUrl is not null;
         var hasDraft = source?.DraftContent() is not null;
         // A draft (or an uploaded file with extracted draft fields) opens filled into its Word template if matched
@@ -66,6 +76,9 @@ public sealed class GetReviewCaseHandler(
                 : await cases.FindLastStatusAtAsync(reviewCase.Id, ct),
             fields,
             fields is null ? null : draft!.TemplateVersionId ?? published!.Id
-        );
+        ) with
+        {
+            CanOpenFiles = canOpenFiles,
+        };
     }
 }

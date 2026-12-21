@@ -1,6 +1,7 @@
 export const adminKeys = {
   all: ['private', 'admin', 'expert-vetting'] as const,
   applications: () => [...adminKeys.all, 'applications'] as const,
+  reviewPreview: (gate: string, id: string) => [...adminKeys.all, 'review-preview', gate, id] as const,
   application: (id: string) => [...adminKeys.all, 'application', id] as const,
   experts: () => [...adminKeys.all, 'experts'] as const,
   violations: (expertId: string) =>

@@ -190,7 +190,13 @@ services:
     image: ghcr.io/${GHCR_OWNER:-meimeimoimoi}/caps-auth:latest
     container_name: caps_auth
     restart: always
+    env_file:
+      - path: ./secrets/staff-passkey-bootstrap.env
+        required: false
     environment:
+      StaffVerification__Enabled: ${STAFF_VERIFICATION_ENABLED:-false}
+      StaffVerification__RpId: ${APP_DOMAIN}
+      StaffVerification__Origins__0: https://${APP_DOMAIN}
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=caps_db;Username=caps_auth;Password=${CAPS_AUTH_DB_PASSWORD}
@@ -222,6 +228,7 @@ services:
     container_name: caps_expert
     restart: always
     environment:
+      StaffVerification__Enabled: ${STAFF_VERIFICATION_ENABLED:-false}
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=caps_db;Username=caps_expert;Password=${CAPS_EXPERT_DB_PASSWORD}
@@ -257,6 +264,7 @@ services:
     container_name: caps_billing
     restart: always
     environment:
+      StaffVerification__Enabled: ${STAFF_VERIFICATION_ENABLED:-false}
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=caps_db;Username=caps_billing;Password=${CAPS_BILLING_DB_PASSWORD}
@@ -294,6 +302,7 @@ services:
     container_name: caps_workflow
     restart: always
     environment:
+      StaffVerification__Enabled: ${STAFF_VERIFICATION_ENABLED:-false}
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=caps_db;Username=caps_workflow;Password=${CAPS_WORKFLOW_DB_PASSWORD}
@@ -341,6 +350,7 @@ services:
     container_name: caps_ingestion
     restart: always
     environment:
+      StaffVerification__Enabled: ${STAFF_VERIFICATION_ENABLED:-false}
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=caps_db;Username=caps_ingestion;Password=${CAPS_INGESTION_DB_PASSWORD}
@@ -397,6 +407,7 @@ services:
     container_name: caps_notification
     restart: always
     environment:
+      StaffVerification__Enabled: ${STAFF_VERIFICATION_ENABLED:-false}
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=caps_db;Username=caps_notification;Password=${CAPS_NOTIFICATION_DB_PASSWORD}

@@ -1929,10 +1929,12 @@ export function ExpertLiveCase({
               requesterUserId={dto.requesterUserId}
               // A draft written in the app comes back filled into its Word template; an unnamed upload keeps the generic button
               sourceFileName={
-                dto.sourceFileName ??
-                (dto.sourceContent
-                  ? `${t('live.files.sourceName')}.docx`
-                  : undefined)
+                dto.canOpenFiles === false
+                  ? null
+                  : (dto.sourceFileName ??
+                    (dto.sourceContent
+                      ? `${t('live.files.sourceName')}.docx`
+                      : undefined))
               }
             />
           </div>

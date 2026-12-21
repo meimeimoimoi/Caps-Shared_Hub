@@ -34,4 +34,7 @@ public enum Permission
 
     /// <summary>Deciding or extending a client's dispute about a review delivery.</summary>
     DisputeResolve,
+
+    /// <summary>Eligibility to investigate access to sensitive records when explicitly assigned.</summary>
+    SensitiveAuditRead,
 }

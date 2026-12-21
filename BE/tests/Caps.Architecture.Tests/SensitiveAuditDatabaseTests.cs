@@ -1,0 +1,321 @@
+using System.Text.Json;
+using Caps.Contracts;
+using Caps.Notification.Data;
+using Caps.Notification.Features.AuditLogs;
+using Caps.Workflow.Domain.Review;
+using Caps.Workflow.Domain.Workspace;
+using Caps.Workflow.Infrastructure.Messaging;
+using Caps.Workflow.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Configuration;
+using Npgsql;
+
+namespace Caps.Architecture.Tests;
+
+public sealed class SensitiveAuditDatabaseTests
+{
+    private const string ConnectionVariable = "SHAREDHUB_04D_TEST_POSTGRES";
+    private static readonly DateTimeOffset Now = new(2026, 12, 15, 10, 0, 0, TimeSpan.Zero);
+
+    [IsolatedPostgresFact]
+    public async Task Policies_use_event_time_and_preserve_held_records()
+    {
+        var connection = new NpgsqlConnectionStringBuilder(
+            Environment.GetEnvironmentVariable(ConnectionVariable)
+        );
+        Assert.Equal("127.0.0.1", connection.Host);
+        Assert.NotEqual(5432, connection.Port);
+        Assert.StartsWith("sharedhub_04d_fixture_", connection.Database);
+
+        await using var notification = OpenNotification(connection.ConnectionString);
+        Assert.True(await notification.Database.EnsureCreatedAsync());
+        var actor = Guid.NewGuid();
+        var investigator = Guid.NewGuid();
+        var held = Guid.NewGuid();
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["SensitiveAudit:DownloadAlertsEnabled"] = "true",
+                    ["SensitiveAudit:Investigators:0"] = investigator.ToString(),
+                    ["SensitiveAudit:Investigators:1"] = actor.ToString(),
+                    ["SensitiveAudit:HeldRecordIds:0"] = held.ToString(),
+                }
+            )
+            .Build();
+        var policy = new SensitiveAuditPolicy(notification, configuration, new Clock());
+        var records = Enumerable.Range(0, 6).Select(_ => Guid.NewGuid()).ToArray();
+        for (var index = 0; index < 4; index++)
+        {
+            Assert.Empty(await policy.RecordAsync(Download(actor, records[index], index), default));
+        }
+        Assert.Empty(await policy.RecordAsync(Download(actor, records[0], 4), default));
+        Assert.Empty(
+            await policy.RecordAsync(Download(actor, records[4], 4, redacted: true), default)
+        );
+        Assert.Empty(
+            await policy.RecordAsync(Download(actor, records[4], 4, failed: true), default)
+        );
+        Assert.Empty(await policy.RecordAsync(Download(Guid.NewGuid(), records[4], 4), default));
+        var fifth = Download(actor, records[4], 5);
+        await using var second = OpenNotification(connection.ConnectionString);
+        var concurrent = new SensitiveAuditPolicy(second, configuration, new Clock());
+        var results = await Task.WhenAll(
+            policy.RecordAsync(fifth, default),
+            concurrent.RecordAsync(Download(actor, records[5], 6, workflow: true), default)
+        );
+        Assert.Equal(investigator, Assert.Single(results.SelectMany(result => result)).UserId);
+        Assert.Empty(await policy.RecordAsync(fifth, default));
+        Assert.Single(await notification.Notifications.AsNoTracking().ToListAsync());
+
+        var delayed = Guid.NewGuid();
+        foreach (var index in new[] { 1, 2, 3, 4 })
+        {
+            Assert.Empty(
+                await policy.RecordAsync(Download(delayed, records[index], index + 6), default)
+            );
+        }
+        Assert.Empty(await policy.RecordAsync(Download(delayed, records[0], -1), default));
+        var delayedNotices = await policy.RecordAsync(Download(delayed, records[0], 0), default);
+        Assert.Equal(2, delayedNotices.Count);
+        Assert.Contains(delayedNotices, notice => notice.UserId == investigator);
+        var precise = Guid.NewGuid();
+        for (var index = 0; index < 4; index++)
+        {
+            Assert.Empty(
+                await policy.RecordAsync(Download(precise, records[index], index), default)
+            );
+        }
+        var preciseFifth = Download(precise, records[4], 4) with
+        {
+            OccurredAt = Now.AddMinutes(4).AddTicks(1),
+        };
+        Assert.Equal(2, (await policy.RecordAsync(preciseFifth, default)).Count);
+        Assert.Equal(
+            3,
+            await notification.AuditLogs.CountAsync(x =>
+                x.Action == SensitiveAuditPolicy.DownloadAlert
+            )
+        );
+
+        var cutoff = Now.AddMonths(-12);
+        var expired = Download(actor, Guid.NewGuid(), 0) with { OccurredAt = cutoff.AddHours(-1) };
+        var kept = expired with { Id = Guid.NewGuid(), EntityId = held };
+        var boundary = expired with { Id = Guid.NewGuid(), OccurredAt = cutoff };
+        var decision = expired with { Id = Guid.NewGuid(), Action = "FINAL_APPROVED" };
+        foreach (var entry in new[] { expired, kept, boundary, decision })
+        {
+            await policy.RecordAsync(entry, default);
+        }
+        Assert.Equal(0, await policy.PurgeAsync(default));
+        configuration["SensitiveAudit:RetentionEnabled"] = "true";
+        Assert.Equal(1, await policy.PurgeAsync(default));
+        await policy.RecordAsync(expired, default);
+        Assert.False(await notification.AuditLogs.AnyAsync(x => x.Id == expired.Id));
+        Assert.Equal(
+            3,
+            await notification.AuditLogs.CountAsync(x =>
+                x.Id == kept.Id || x.Id == boundary.Id || x.Id == decision.Id
+            )
+        );
+
+        await using var workflow = new WorkflowDbContext(
+            new DbContextOptionsBuilder<WorkflowDbContext>()
+                .UseNpgsql(connection.ConnectionString)
+                .Options
+        );
+        await workflow.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+        var source = await CreateDisputeAsync(workflow);
+        var heldDispute = await CreateDisputeAsync(workflow);
+        var accessId = Guid.NewGuid();
+        var pendingId = Guid.NewGuid();
+        var publishedId = Guid.NewGuid();
+        var heldId = Guid.NewGuid();
+        var oldTime = cutoff.AddDays(-1);
+        workflow.AddRange(
+            new DisputeFileEvent(
+                accessId,
+                source.Id,
+                Guid.NewGuid(),
+                actor,
+                null,
+                "SERVER_WRITE_COMPLETED",
+                null,
+                oldTime
+            ),
+            new DisputeFileEvent(
+                pendingId,
+                source.Id,
+                Guid.NewGuid(),
+                actor,
+                null,
+                "ALLOW_ORIGINAL",
+                null,
+                oldTime
+            ),
+            new DisputeFileEvent(
+                publishedId,
+                source.Id,
+                Guid.NewGuid(),
+                actor,
+                null,
+                "PUBLISH_IMAGE_PREVIEW",
+                null,
+                oldTime
+            ),
+            new DisputeFileEvent(
+                heldId,
+                heldDispute.Id,
+                Guid.NewGuid(),
+                actor,
+                null,
+                "DENY_ORIGINAL",
+                null,
+                oldTime
+            ),
+            new EventOutboxEntry
+            {
+                Id = pendingId,
+                MessageType = nameof(AuditRecordedEvent),
+                Payload = "{}",
+                CreatedAt = oldTime,
+            }
+        );
+        await workflow.SaveChangesAsync();
+        Assert.Equal(
+            1,
+            await DisputeAccessRetentionWorker.PurgeAsync(
+                workflow,
+                Now,
+                [heldDispute.ReviewCaseId],
+                default
+            )
+        );
+        var remaining = await workflow
+            .Set<DisputeFileEvent>()
+            .AsNoTracking()
+            .Select(x => x.Id)
+            .ToListAsync();
+        Assert.Equal(new[] { pendingId, publishedId, heldId }.Order(), remaining.Order());
+    }
+
+    private static NotificationDbContext OpenNotification(string connection) =>
+        new(new DbContextOptionsBuilder<NotificationDbContext>().UseNpgsql(connection).Options);
+
+    private static AuditRecordedEvent Download(
+        Guid actor,
+        Guid record,
+        int minute,
+        bool workflow = false,
+        bool redacted = false,
+        bool failed = false
+    ) =>
+        new(
+            Guid.NewGuid(),
+            workflow || redacted ? "workflow" : "expert",
+            workflow || redacted ? "REVIEW_CASE" : "EXPERT_APPLICATION",
+            record,
+            SensitiveAuditPolicy.Access,
+            actor,
+            JsonSerializer.Serialize(
+                new
+                {
+                    disclosure = "ORIGINAL",
+                    outcome = failed ? "SEND_FAILED" : "SERVER_WRITE_COMPLETED",
+                    fileId = Guid.NewGuid(),
+                    previewRevision = redacted ? Guid.NewGuid().ToString("N") : null,
+                }
+            ),
+            Now.AddMinutes(minute)
+        );
+
+    private static async Task<ReviewDispute> CreateDisputeAsync(WorkflowDbContext db)
+    {
+        var client = Guid.NewGuid();
+        var expert = Guid.NewGuid();
+        var profile = Guid.NewGuid();
+        var document = new Document
+        {
+            OwnerUserId = client,
+            Title = "Synthetic audit fixture",
+            PeriodStart = new DateOnly(2026, 1, 1),
+            PeriodEnd = new DateOnly(2026, 12, 31),
+        };
+        var version = new DocumentVersion
+        {
+            DocumentId = document.Id,
+            VersionNo = 1,
+            VersionType = "DRAFT",
+            Content = "{}",
+            ContentHash = "synthetic",
+            CreatedBy = client,
+        };
+        var offer = new ReviewOffer(
+            profile,
+            expert,
+            Guid.NewGuid(),
+            "HUMAN_VERIFICATION",
+            1_000_000,
+            20,
+            48,
+            24,
+            30,
+            72,
+            3,
+            50,
+            30
+        );
+        var request = ReviewCase
+            .Request(
+                client,
+                null,
+                document.Id,
+                version.Id,
+                offer,
+                "Synthetic review",
+                null,
+                ReviewCase.ContractVersion,
+                Now.AddHours(-2)
+            )
+            .Case;
+        request.ConfirmPayment(Now.AddHours(-2));
+        request.Accept(profile, expert, Now.AddHours(-1));
+        request.Deliver(
+            profile,
+            expert,
+            ReviewCase.Verified,
+            "Synthetic delivery",
+            null,
+            ["Test"],
+            true,
+            Now
+        );
+        var (dispute, _) = request.OpenDispute(
+            client,
+            "OBLIGATION_NOT_MET",
+            "Synthetic dispute",
+            Now.AddHours(1)
+        );
+        db.AddRange(document, version, request, dispute);
+        await db.SaveChangesAsync();
+        return dispute;
+    }
+
+    private sealed class Clock : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private sealed class IsolatedPostgresFactAttribute : FactAttribute
+    {
+        public IsolatedPostgresFactAttribute()
+        {
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(ConnectionVariable)))
+            {
+                Skip = $"Set {ConnectionVariable} to a new isolated fixture database.";
+            }
+        }
+    }
+}

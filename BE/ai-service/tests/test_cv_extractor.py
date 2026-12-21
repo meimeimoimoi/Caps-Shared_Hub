@@ -17,9 +17,10 @@ AI_SERVICE_ROOT = Path(__file__).resolve().parents[1]
 if str(AI_SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_ROOT))
 
-from app.api.cv_routes import _CV_READ_CHUNK_SIZE, extract_cv_metadata  # noqa: E402
+from app.api.cv_routes import extract_cv_metadata  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.core import concurrency  # noqa: E402
+from app.core.upload_limits import CV_READ_CHUNK_SIZE  # noqa: E402
 from app.main import app  # noqa: E402
 from app.modules.cv_screening.extractor import CvExtractor  # noqa: E402
 
@@ -677,7 +678,7 @@ class CvExtractorTests(unittest.TestCase):
             asyncio.run(extract_cv_metadata(file=_ChunkedUploadFile(), evidence_type="CV"))
 
         self.assertEqual(ctx.exception.status_code, 413)
-        self.assertEqual(read_sizes, [_CV_READ_CHUNK_SIZE, _CV_READ_CHUNK_SIZE])
+        self.assertEqual(read_sizes, [CV_READ_CHUNK_SIZE, CV_READ_CHUNK_SIZE])
 
     def test_run_with_total_timeout_timeouterror_returns_504(self):
         pdf = _make_text_pdf(

@@ -4,6 +4,10 @@ using System.Text;
 using System.Text.Json;
 using Caps.Common.Security;
 using Caps.RagQuery.Services;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using static Caps.RagQuery.Dtos.RagQueryDtos;
 
@@ -385,42 +389,28 @@ public sealed class ChatAiClientTests
         }
     }
 
-    private static bool TryValidate(object instance, out List<ValidationResult> errors)
+    internal static bool TryValidate(object instance, out List<ValidationResult> errors)
     {
-        errors = [];
-        var valid = Validator.TryValidateObject(
-            instance,
-            new ValidationContext(instance),
-            errors,
-            validateAllProperties: true
+        // MVC validates primary-constructor metadata for records, unlike Validator.TryValidateObject.
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddControllers();
+        using var provider = services.BuildServiceProvider();
+        var context = new ActionContext(
+            new DefaultHttpContext { RequestServices = provider },
+            new(),
+            new()
         );
-
-        var type = instance.GetType();
-        var ctor = type.GetConstructors().FirstOrDefault();
-        if (ctor is not null)
-        {
-            foreach (var param in ctor.GetParameters())
-            {
-                var attrs = param
-                    .GetCustomAttributes(typeof(ValidationAttribute), true)
-                    .OfType<ValidationAttribute>()
-                    .ToArray();
-                if (attrs.Length == 0 || param.Name is null)
-                {
-                    continue;
-                }
-
-                var prop = type.GetProperty(param.Name);
-                var value = prop?.GetValue(instance);
-                var ctx = new ValidationContext(instance) { MemberName = prop?.Name ?? param.Name };
-                if (!Validator.TryValidateValue(value, ctx, errors, attrs))
-                {
-                    valid = false;
-                }
-            }
-        }
-
-        return valid;
+        provider.GetRequiredService<IObjectModelValidator>().Validate(context, null, "", instance);
+        errors = context
+            .ModelState.SelectMany(entry =>
+                entry.Value!.Errors.Select(error => new ValidationResult(
+                    error.ErrorMessage,
+                    [entry.Key]
+                ))
+            )
+            .ToList();
+        return context.ModelState.IsValid;
     }
 
     private sealed class StubHandler(

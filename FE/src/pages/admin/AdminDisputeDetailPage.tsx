@@ -24,7 +24,7 @@ import { useAdminNav } from '@/app/layouts/admin/useAdminNav'
 import { useDispute } from '../../features/disputes-escrow/hooks/useDispute'
 import { OperationsUnavailable } from '@/features/disputes-escrow/components/OperationsUnavailable'
 import { LoadError } from '@/components/ui/feedback/load-error'
-import { CaseAttachments } from '@/features/review-case/components/CaseAttachments'
+import { DisputeFilesPanel } from '@/features/disputes-escrow/components/DisputeFilesPanel'
 
 export default function AdminDisputeDetailPage() {
   const id = useParams().id!
@@ -334,21 +334,11 @@ export default function AdminDisputeDetailPage() {
               )}
             </section>
 
-            {/* A real case: the files both parties added and the document under review */}
-            {dispute.decideBy && (
-              <CaseAttachments
+            {dispute.decideBy && !dispute.resolvedAt && (
+              <DisputeFilesPanel
                 caseId={dispute.id}
-                scope="admin"
-                presentation="review"
-                sourceFileName={dispute.sourceFileName}
-                dispute={
-                  dispute.clientUserId
-                    ? {
-                        clientUserId: dispute.clientUserId,
-                        openedAt: dispute.openedAt,
-                      }
-                    : undefined
-                }
+                userId={user?.id}
+                onAssignmentChange={() => void refetch()}
               />
             )}
 
@@ -375,6 +365,7 @@ export default function AdminDisputeDetailPage() {
           </div>
 
           <div className="min-w-0 xl:sticky xl:top-24">
+            {(dispute.assignedToMe || dispute.resolvedAt || !dispute.decideBy) && (
             <DisputeDecision
               hoursLeft={hoursLeft}
               slaHours={disputeSlaHours(dispute)}
@@ -403,6 +394,7 @@ export default function AdminDisputeDetailPage() {
                 )
               }
             />
+            )}
           </div>
         </div>
       </div>

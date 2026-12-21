@@ -10,4 +10,7 @@ public interface IAccountEventOutbox
 
     /// <summary>Queues the owner's appeal of their suspension as an AccountAppealedEvent.</summary>
     void Appealed(User user);
+
+    /// <summary>Queues a recovery notice for the affected account without including the recovery code.</summary>
+    void StaffRecoveryNotice(User user, bool approved);
 }

@@ -6,13 +6,14 @@ using Caps.Workflow.Domain.Review;
 
 namespace Caps.Workflow.Application.Features.Attachments;
 
-/// <summary>The case's files, for a party or (UserId null) a system admin handling a dispute.</summary>
-public sealed record ListAttachmentsQuery(Guid? UserId, Guid ReviewCaseId);
+/// <summary>The case's files visible to a participant with file access.</summary>
+public sealed record ListAttachmentsQuery(Guid UserId, Guid ReviewCaseId);
 
 /// <summary>Returns the booking's papers, then the added files oldest first; to anyone but the parties or an admin the case does not exist.</summary>
 public sealed class ListAttachmentsHandler(
     IReviewCaseRepository cases,
-    IReviewAttachmentRepository attachments
+    IReviewAttachmentRepository attachments,
+    TimeProvider? clock = null
 ) : IQueryHandler<ListAttachmentsQuery, AttachmentResponse[]>
 {
     public async Task<AttachmentResponse[]> HandleAsync(
@@ -23,9 +24,17 @@ public sealed class ListAttachmentsHandler(
         var reviewCase =
             await cases.FindAsync(query.ReviewCaseId, ct)
             ?? throw WorkflowErrors.ReviewCaseNotFound();
-        if (query.UserId is { } userId)
+        if (
+            !await ParticipantFileAccess.CanOpenAsync(
+                reviewCase,
+                query.UserId,
+                cases,
+                clock ?? TimeProvider.System,
+                ct
+            )
+        )
         {
-            reviewCase.EnsureVisibleTo(userId);
+            return [];
         }
         var files = await attachments.ListAsync(reviewCase.Id, ct);
         return [.. await ListPapersAsync(reviewCase, ct), .. files.Select(AttachmentResponse.From)];

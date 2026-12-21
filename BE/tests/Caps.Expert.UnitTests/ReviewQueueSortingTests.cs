@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Caps.Expert.Application.Abstractions;
 using Caps.Expert.Application.DTOs.Responses;
 using Caps.Expert.Application.Features.Reviews;
@@ -12,6 +13,44 @@ namespace Caps.Expert.UnitTests;
 public sealed class ReviewQueueSortingTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 19, 0, 0, 0, TimeSpan.Zero);
+
+    [Theory]
+    [InlineData("GATE_1", false)]
+    [InlineData("GATE_2", true)]
+    public void Reviewer_queue_serializes_only_operational_fields(string gate, bool heldByMe)
+    {
+        var full = new ReviewQueueRowResponse(
+            "review-id",
+            gate,
+            "applicant-id",
+            "Test Applicant",
+            9,
+            ["sensitive field"],
+            "tax",
+            "Tax review",
+            "SUBMITTED",
+            Now,
+            false,
+            "reviewer-id",
+            "reviewer@example.test",
+            Now,
+            heldByMe,
+            IsHeld: true
+        );
+        var json = JsonSerializer.SerializeToElement(
+            ReviewerQueueRowResponse.From(full),
+            JsonSerializerOptions.Web
+        );
+
+        Assert.Equal(heldByMe, json.GetProperty("heldByMe").GetBoolean());
+        Assert.Equal("Tax review", json.GetProperty("serviceName").GetString());
+        Assert.False(json.TryGetProperty("applicantUserId", out _));
+        Assert.False(json.TryGetProperty("displayName", out _));
+        Assert.False(json.TryGetProperty("yearsExperience", out _));
+        Assert.False(json.TryGetProperty("fields", out _));
+        Assert.False(json.TryGetProperty("claimedByUserId", out _));
+        Assert.False(json.TryGetProperty("claimedByEmail", out _));
+    }
 
     [Theory]
     [InlineData(false, "Bella")]

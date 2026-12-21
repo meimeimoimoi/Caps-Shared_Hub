@@ -50,7 +50,12 @@ public sealed class RefreshSessionHandler(
             throw AuthErrors.InvalidCredentials();
         }
         current.Revoke(now);
-        var session = await sessions.IssueAsync(user, ct, rotatedFrom: current.Id);
+        var session = await sessions.RotateAsync(
+            user,
+            current.Id,
+            current.SessionId ?? current.Id,
+            ct
+        );
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return session;
