@@ -7,7 +7,7 @@ namespace Caps.Notification.Features.ExpertDecisions;
 
 /// <summary>
 /// Email telling an expert a Gate 1 or Gate 2 result. Same layout as the auth emails (tables + inline styles,
-/// embedded logo); reviewer notes are shown so the applicant knows what to do next.
+/// embedded logo). The recipient opens Shared Hub for case details.
 /// </summary>
 public static class ExpertDecisionEmailTemplate
 {
@@ -27,16 +27,6 @@ public static class ExpertDecisionEmailTemplate
 
     private sealed record Copy(string Subject, string Heading, string Intro, string Button);
 
-    private static readonly Dictionary<string, string> CriterionNames = new()
-    {
-        ["EV-01"] = "Thông tin cá nhân",
-        ["EV-02"] = "Lĩnh vực chuyên môn",
-        ["EV-03"] = "Kinh nghiệm làm việc",
-        ["EV-04"] = "Bằng cấp, chứng chỉ",
-        ["EV-05"] = "Tài liệu minh chứng",
-        ["EV-06"] = "Cam kết và điều khoản",
-    };
-
     private static Copy For(string outcome, string? reapply) =>
         outcome switch
         {
@@ -49,7 +39,7 @@ public static class ExpertDecisionEmailTemplate
             "NEED_MORE_INFORMATION" => new(
                 $"Hồ sơ chuyên gia cần bổ sung thông tin – {Brand}",
                 "Hồ sơ của bạn cần bổ sung",
-                "Người xét duyệt cần thêm thông tin để đánh giá hồ sơ của bạn. Hãy xem các mục bên dưới và bổ sung trong hồ sơ.",
+                "Người xét duyệt cần thêm thông tin. Hãy mở hồ sơ để xem các mục cần bổ sung.",
                 "Bổ sung hồ sơ"
             ),
             _ => new(
@@ -61,15 +51,6 @@ public static class ExpertDecisionEmailTemplate
                 "Xem kết quả"
             ),
         };
-
-    private static readonly Dictionary<string, string> CompetencyNames = new()
-    {
-        ["C1"] = "Kiến thức Thuế TNDN phù hợp phạm vi dịch vụ",
-        ["C2"] = "Rà soát và hiệu chỉnh AI Draft",
-        ["C3"] = "Rà soát thông tin và bằng chứng",
-        ["C4"] = "Phân tích và áp dụng quy định Thuế TNDN",
-        ["C5"] = "Xét đoán nghề nghiệp và kết luận xác minh",
-    };
 
     private static Copy ForCompetency(string outcome, string service, string? reapply) =>
         outcome switch
@@ -83,7 +64,7 @@ public static class ExpertDecisionEmailTemplate
             "NEED_MORE_INFORMATION" => new(
                 $"Cần bổ sung bằng chứng năng lực cho dịch vụ {service} – {Brand}",
                 "Hồ sơ năng lực cần bổ sung",
-                $"Người đánh giá cần thêm bằng chứng để đánh giá năng lực của bạn cho dịch vụ {service}. Hãy xem các mục bên dưới và bổ sung.",
+                $"Người đánh giá cần thêm bằng chứng cho dịch vụ {service}. Hãy mở hồ sơ để xem và bổ sung.",
                 "Bổ sung bằng chứng"
             ),
             _ => new(
@@ -96,18 +77,11 @@ public static class ExpertDecisionEmailTemplate
             ),
         };
 
-    /// <summary>Gate 2 result for one service, listing the competencies to supplement or not met.</summary>
+    /// <summary>Gate 2 result for one service.</summary>
     public static Content Build(ExpertCompetencyDecidedEvent m, string link)
     {
         var copy = ForCompetency(m.Outcome, m.ServiceName, Day(m.EarliestReapplyAt));
-        var issues = m
-            .Issues.Select(i => new Issue(
-                $"{i.Code} · {CompetencyNames.GetValueOrDefault(i.Code, i.Code)}",
-                i.Result == "FAIL" ? "Chưa đạt" : "Cần bổ sung",
-                i.Note
-            ))
-            .ToList();
-        return Render(copy, m.DisplayName, m.Email, m.DecidedAt, link, issues);
+        return Render(copy, "bạn", m.Email, m.DecidedAt, link, []);
     }
 
     /// <summary>
@@ -122,17 +96,10 @@ public static class ExpertDecisionEmailTemplate
         var copy = new Copy(
             $"Chuyên gia cần bạn bổ sung thông tin – {Brand}",
             "Chuyên gia cần bạn bổ sung thông tin",
-            $"Chuyên gia đang rà soát hồ sơ của bạn và có câu hỏi bên dưới. Vui lòng trả lời trước {due}; quá hạn, hồ sơ sẽ kết thúc và bạn chỉ được hoàn một phần phí.",
+            $"Chuyên gia có câu hỏi trong hồ sơ. Vui lòng mở hồ sơ và trả lời trước {due}. Nếu quá hạn, hồ sơ sẽ kết thúc và bạn chỉ được hoàn một phần phí.",
             "Trả lời chuyên gia"
         );
-        return Render(
-            copy,
-            "bạn",
-            email,
-            m.OccurredAt,
-            link,
-            [new Issue("Câu hỏi của chuyên gia", $"hạn {due}", m.Message)]
-        );
+        return Render(copy, "bạn", email, m.OccurredAt, link, []);
     }
 
     /// <summary>
@@ -149,14 +116,7 @@ public static class ExpertDecisionEmailTemplate
             $"Chuyên gia đang rà soát hồ sơ của bạn và xin thêm {m.Days} ngày làm việc để giao kết quả. Vui lòng đồng ý hoặc từ chối trước {due}; nếu bạn không trả lời, hạn giao kết quả giữ nguyên.",
             "Trả lời chuyên gia"
         );
-        return Render(
-            copy,
-            "bạn",
-            email,
-            m.OccurredAt,
-            link,
-            [new Issue("Lý do của chuyên gia", $"thêm {m.Days} ngày làm việc", m.Reason)]
-        );
+        return Render(copy, "bạn", email, m.OccurredAt, link, []);
     }
 
     public static Content Build(ReviewCaseAcceptanceDueEvent m, string email, string link)
@@ -267,12 +227,7 @@ public static class ExpertDecisionEmailTemplate
     /// <summary>A review case step the client must know about: a refund, a delivery to accept, or an ending.</summary>
     public static Content Build(ReviewCaseStatusChangedEvent m, string email, string link)
     {
-        // EXPERT_WITHDREW is a code the copy already explains, not a note to show
-        var issues =
-            string.IsNullOrWhiteSpace(m.Note) || m.Note == ExpertWithdrew
-                ? new List<Issue>()
-                : [new Issue("Ghi chú", "", m.Note)];
-        return Render(ForStatus(m.ToStatus, m.Note), "bạn", email, m.OccurredAt, link, issues);
+        return Render(ForStatus(m.ToStatus, m.Note), "bạn", email, m.OccurredAt, link, []);
     }
 
     /// <summary>Tells the operations inbox a client opened a dispute; it must be decided within 2 working days.</summary>
@@ -317,24 +272,10 @@ public static class ExpertDecisionEmailTemplate
         var copy = new Copy(
             $"Khách hàng báo cáo chuyên gia – {Brand}",
             "Có báo cáo về chuyên gia",
-            // Older cases have no expert email; the report page shows the expert's name, never a raw id here
-            $"Khách hàng của case {m.ReviewCaseId.ToString()[..8]} báo cáo chuyên gia{(m.ExpertName, m.ExpertEmail) switch
-            {
-                ({ Length: > 0 } name, { Length: > 0 } mail) => $" {name} ({mail})",
-                ({ Length: > 0 } name, _) => $" {name}",
-                (_, { Length: > 0 } mail) => $" {mail}",
-                _ => " phụ trách case",
-            }} có dấu hiệu gian lận hoặc lạm dụng. Mở báo cáo để xem tên chuyên gia và tin nhắn trong case; giữ payout của chuyên gia nếu cần, và báo System Admin nếu phải khóa tài khoản.",
+            "Có báo cáo cần xem xét. Mở báo cáo để kiểm tra nội dung và quyết định bước xử lý.",
             "Mở báo cáo"
         );
-        return Render(
-            copy,
-            "Quản trị viên",
-            email,
-            m.OccurredAt,
-            link,
-            [new Issue("Nội dung báo cáo", "", m.Reason)]
-        );
+        return Render(copy, "Quản trị viên", email, m.OccurredAt, link, []);
     }
 
     public static Content BuildAccountAppealed(AccountAppealedEvent m, string email, string link)
@@ -342,14 +283,10 @@ public static class ExpertDecisionEmailTemplate
         var copy = new Copy(
             $"Giải trình khóa tài khoản – {Brand}",
             "Có giải trình mới",
-            $"Tài khoản {m.Email} đã gửi giải trình cho quyết định khóa. Vui lòng xem xét, mở khóa hoặc giữ nguyên, rồi trả lời người dùng qua email.",
+            "Có giải trình cho quyết định khóa tài khoản. Mở Shared Hub để xem xét và trả lời người dùng.",
             "Mở trang người dùng"
         );
-        var lines = new List<Issue>();
-        if (!string.IsNullOrWhiteSpace(m.Reason))
-            lines.Add(new Issue("Lý do khóa", "", m.Reason));
-        lines.Add(new Issue("Giải trình", "", m.Appeal));
-        return Render(copy, "Quản trị viên", email, m.OccurredAt, link, lines);
+        return Render(copy, "Quản trị viên", email, m.OccurredAt, link, []);
     }
 
     public static Content BuildPayoutDigest(PayoutDigestEvent m, string email, string link)
@@ -448,7 +385,7 @@ public static class ExpertDecisionEmailTemplate
         var copy = new Copy(
             $"Chuyên gia xin miễn vi phạm – {Brand}",
             "Có đơn xin miễn vi phạm mới",
-            $"{m.ExpertName ?? "Một chuyên gia"} xin miễn vi phạm {kind} do bất khả kháng, kèm {m.FileCount} tệp bằng chứng. Lý do: {m.Reason}",
+            $"Có yêu cầu miễn vi phạm {kind}. Mở hồ sơ để xem và xử lý.",
             "Mở danh sách đơn"
         );
         return Render(copy, "Quản trị viên", email, m.OccurredAt, link, []);
@@ -463,7 +400,7 @@ public static class ExpertDecisionEmailTemplate
         var copy = new Copy(
             $"Hồ sơ chuyên gia đã được bổ sung – {Brand}",
             "Hồ sơ bạn yêu cầu đã được bổ sung",
-            $"{m.ExpertName ?? "Chuyên gia"} đã gửi thông tin bổ sung theo yêu cầu của bạn. Hồ sơ vẫn do bạn giữ, mời bạn mở để đánh giá tiếp.",
+            "Hồ sơ có thông tin bổ sung. Mời bạn mở Shared Hub để đánh giá tiếp.",
             "Mở hồ sơ"
         );
         return Render(copy, "Người đánh giá", email, m.OccurredAt, link, []);
@@ -478,7 +415,7 @@ public static class ExpertDecisionEmailTemplate
         var copy = new Copy(
             $"Hồ sơ chờ phê duyệt cuối – {Brand}",
             "Có hồ sơ năng lực chờ phê duyệt cuối",
-            $"{m.DisplayName} đã đạt đánh giá năng lực cho dịch vụ {m.ServiceName}. Hồ sơ đang chờ System Admin phê duyệt cuối để mở dịch vụ.",
+            "Hồ sơ đã qua đánh giá năng lực và đang chờ phê duyệt cuối. Mở Shared Hub để kiểm tra.",
             "Mở hàng đợi phê duyệt"
         );
         return Render(copy, "Quản trị viên", email, m.DecidedAt, link, []);
@@ -493,7 +430,7 @@ public static class ExpertDecisionEmailTemplate
         var copy = new Copy(
             $"Dịch vụ của chuyên gia bị tạm ngưng – {Brand}",
             "Một dịch vụ vừa bị tạm ngưng",
-            $"Dịch vụ {m.ServiceName} của {m.DisplayName} đã bị tạm ngưng. Lý do: {m.Note ?? "không ghi"}. Chỉ System Admin mở lại được, sau khi xem xét.",
+            $"Dịch vụ {m.ServiceName} đã bị tạm ngưng. Mở Shared Hub để xem hồ sơ và quyết định có mở lại dịch vụ hay không.",
             "Mở danh sách chuyên gia"
         );
         return Render(copy, "Quản trị viên", email, m.ChangedAt, link, []);
@@ -543,11 +480,8 @@ public static class ExpertDecisionEmailTemplate
     /// <summary>Final approval, return for review, suspension or reinstatement of one service.</summary>
     public static Content Build(ExpertServiceAccessChangedEvent m, string link)
     {
-        var (copy, label) = ForAccess(m.Change, m.ServiceName);
-        var issues = string.IsNullOrWhiteSpace(m.Note)
-            ? new List<Issue>()
-            : [new Issue(m.ServiceName, label, m.Note)];
-        return Render(copy, m.DisplayName, m.Email, m.ChangedAt, link, issues);
+        var (copy, _) = ForAccess(m.Change, m.ServiceName);
+        return Render(copy, "bạn", m.Email, m.ChangedAt, link, []);
     }
 
     public static Content Build(PlatformFeeChangeAnnouncedEvent m, string link)
@@ -566,11 +500,7 @@ public static class ExpertDecisionEmailTemplate
                 $"Từ {day}, phí nền tảng của dịch vụ {m.ServiceName} đổi từ {m.CurrentPercent}% thành {m.NewPercent}%. Với giá hiện tại {Vnd(m.Fee)}, bạn đang nhận {Vnd(m.NetNow)} mỗi hồ sơ; từ {day} sẽ nhận {Vnd(m.NetNew)}. Hồ sơ đặt trước ngày đó giữ mức phí cũ. Bạn có thể điều chỉnh giá hoặc tạm ngưng nhận hồ sơ trước ngày áp dụng.",
                 "Xem bảng giá"
             );
-        var issues =
-            m.Cancelled || string.IsNullOrWhiteSpace(m.Reason)
-                ? new List<Issue>()
-                : [new Issue(m.ServiceName, "Lý do thay đổi", m.Reason)];
-        return Render(copy, m.DisplayName, m.Email, m.OccurredAt, link, issues);
+        return Render(copy, "bạn", m.Email, m.OccurredAt, link, []);
     }
 
     private static string Vnd(long amount) =>
@@ -584,14 +514,7 @@ public static class ExpertDecisionEmailTemplate
             $"Khoảng giá cho phép vừa đổi thành {Vnd(m.MinFee)} – {Vnd(m.MaxFee)}. Giá {Vnd(m.Fee)} của bạn cho dịch vụ {m.ServiceName} nằm ngoài khoảng này, nên dịch vụ đang tạm ẩn khỏi sàn và không nhận yêu cầu mới. Hồ sơ khách đã đặt vẫn giữ giá cũ. Hãy chỉnh giá về trong khoảng mới để dịch vụ hiện lại trên sàn.",
             "Chỉnh giá"
         );
-        return Render(
-            copy,
-            m.DisplayName,
-            m.Email,
-            m.OccurredAt,
-            link,
-            [new Issue(m.ServiceName, "Lý do thay đổi", m.Reason)]
-        );
+        return Render(copy, "bạn", m.Email, m.OccurredAt, link, []);
     }
 
     public static Content Build(ExpertPayoutNoticeEvent m, string link)
@@ -608,37 +531,37 @@ public static class ExpertDecisionEmailTemplate
             "FAILED" => new Copy(
                 $"Chuyển tiền chưa thành công – {Brand}",
                 "Chuyển tiền chưa thành công",
-                $"Lần chuyển {amount} vào tài khoản ngân hàng của bạn chưa thành công. Shared Hub sẽ kiểm tra và chuyển lại; bạn chưa cần làm gì.",
+                "Giao dịch chuyển tiền chưa thành công. Shared Hub sẽ kiểm tra và chuyển lại.",
                 "Xem thu nhập"
             ),
             "ACCOUNT_NEEDED" => new Copy(
                 $"Cần cập nhật tài khoản nhận tiền – {Brand}",
                 "Cần tài khoản nhận tiền khác",
-                $"Shared Hub đã chuyển {amount} nhiều lần nhưng chưa thành công. Hãy thêm một tài khoản ngân hàng khác đứng tên bạn; sau khi tài khoản được xác minh, khoản tiền sẽ được chuyển lại.",
+                "Hãy thêm một tài khoản ngân hàng khác đứng tên bạn để Shared Hub chuyển lại khoản tiền sau khi xác minh.",
                 "Cập nhật tài khoản"
             ),
             "HELD" => new Copy(
                 $"Khoản thu nhập đang được rà soát – {Brand}",
                 "Khoản thu nhập đang được rà soát",
-                $"Khoản {amount} đang được Shared Hub rà soát trước khi chuyển. Chúng tôi sẽ báo bạn ngay khi rà soát xong.",
+                "Shared Hub đang rà soát giao dịch trước khi chuyển tiền.",
                 "Xem thu nhập"
             ),
             "RELEASED" => new Copy(
                 $"Khoản thu nhập đã rà soát xong – {Brand}",
                 "Khoản thu nhập đã rà soát xong",
-                $"Khoản {amount} đã được rà soát xong và sẽ được chuyển vào tài khoản ngân hàng đã xác minh của bạn.",
+                "Shared Hub đã rà soát xong và sẽ chuyển tiền vào tài khoản đã xác minh của bạn.",
                 "Xem thu nhập"
             ),
             "ACCOUNT_MISSING" => new Copy(
                 $"Bạn chưa có tài khoản nhận tiền – {Brand}",
                 "Hãy thêm tài khoản nhận tiền",
-                $"Khoản {amount} đã chuyển được từ {Day(m.TransferableFrom)} nhưng bạn chưa có tài khoản ngân hàng đã được xác minh. Hãy thêm tài khoản đứng tên bạn để nhận tiền.",
+                "Hãy thêm tài khoản ngân hàng đứng tên bạn để nhận tiền.",
                 "Thêm tài khoản"
             ),
             _ => new Copy(
                 $"Thu nhập mới đã được ghi nhận – {Brand}",
                 "Bạn có khoản thu nhập mới",
-                $"Khoản {amount} từ một hồ sơ đã hoàn tất đã được ghi nhận. Tiền được giữ 7 ngày để đối soát, chuyển được từ {Day(m.TransferableFrom)} vào tài khoản ngân hàng đã xác minh của bạn. Hãy kiểm tra tài khoản nhận tiền đã được xác minh.",
+                $"Khoản thu nhập mới đã được ghi nhận và có thể chuyển từ ngày {Day(m.TransferableFrom)}. Hãy kiểm tra tài khoản nhận tiền trong Shared Hub.",
                 "Xem thu nhập"
             ),
         };
@@ -650,27 +573,21 @@ public static class ExpertDecisionEmailTemplate
         var copy = new Copy(
             $"Tài khoản nhận tiền chưa được xác minh – {Brand}",
             "Tài khoản nhận tiền chưa được xác minh",
-            $"Tài khoản {m.BankName} •••• {m.AccountLast4} của bạn chưa được xác minh. Hãy thêm một tài khoản ngân hàng khác đứng tên bạn để nhận tiền.",
+            "Hãy mở Shared Hub để xem kết quả xác minh và cập nhật tài khoản nhận tiền.",
             "Thêm tài khoản"
         );
-        var reason = string.IsNullOrWhiteSpace(m.Reason)
-            ? new List<Issue>()
-            : [new Issue($"{m.BankName} •••• {m.AccountLast4}", "Lý do", m.Reason)];
-        return Render(copy, "bạn", m.Email!, m.OccurredAt, link, reason);
+        return Render(copy, "bạn", m.Email!, m.OccurredAt, link, []);
     }
 
     public static Content Build(ClientRefundAccountRejectedEvent m, string link)
     {
         var copy = new Copy(
-            $"Tài khoản nhận hoàn tiền chưa được xác minh – {Brand}",
-            "Tài khoản nhận hoàn tiền chưa được xác minh",
-            $"Tài khoản {m.BankName} •••• {m.AccountLast4} bạn cung cấp chưa được xác minh. Vui lòng cung cấp lại tài khoản ngân hàng đứng tên bạn để chúng tôi hoàn tiền.",
+            $"Thông tin nhận hoàn tiền cần cập nhật – {Brand}",
+            "Thông tin nhận hoàn tiền cần cập nhật",
+            "Hãy mở Shared Hub để xem kết quả xác minh và cập nhật tài khoản nhận hoàn tiền.",
             "Cập nhật tài khoản"
         );
-        var reason = string.IsNullOrWhiteSpace(m.Reason)
-            ? new List<Issue>()
-            : [new Issue($"{m.BankName} •••• {m.AccountLast4}", "Lý do", m.Reason)];
-        return Render(copy, "bạn", m.Email!, m.OccurredAt, link, reason);
+        return Render(copy, "bạn", m.Email!, m.OccurredAt, link, []);
     }
 
     private static string? Day(DateTimeOffset? at) =>
@@ -696,14 +613,7 @@ public static class ExpertDecisionEmailTemplate
     public static Content Build(ExpertEligibilityDecidedEvent m, string link)
     {
         var copy = For(m.Outcome, Day(m.EarliestReapplyAt));
-        var issues = m
-            .Issues.Select(i => new Issue(
-                CriterionNames.GetValueOrDefault(i.Code, i.Code),
-                i.Result == "FAIL" ? "Chưa đạt" : "Cần bổ sung",
-                i.Note
-            ))
-            .ToList();
-        return Render(copy, m.DisplayName, m.Email, m.DecidedAt, link, issues);
+        return Render(copy, "bạn", m.Email, m.DecidedAt, link, []);
     }
 
     private sealed record Issue(string Name, string Result, string? Note);
