@@ -14,6 +14,7 @@ var app = builder.Build();
 
 app.UseForwardedHeaders();
 app.UseSecurityHeaders();
+app.UseD03RestoreGate();
 app.UseRouting();
 
 // Limit rejected requests too, after CORS and authentication but before authorization.
