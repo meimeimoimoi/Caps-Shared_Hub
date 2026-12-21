@@ -70,6 +70,11 @@ const caseSteps = {
   TERMINATED: 'notifications.reviewCase.status.TERMINATED',
   WITHDRAWN: 'notifications.reviewCase.status.WITHDRAWN',
   withdrawnClient: 'notifications.reviewCase.status.withdrawnClient',
+  expertLocked: 'notifications.reviewCase.status.expertLocked',
+  OUTCOME_REVIEW_REQUESTED:
+    'notifications.reviewCase.status.OUTCOME_REVIEW_REQUESTED',
+  OUTCOME_REVIEW_DECIDED:
+    'notifications.reviewCase.status.OUTCOME_REVIEW_DECIDED',
   CLAIM_REJECTED: 'notifications.reviewCase.status.CLAIM_REJECTED',
   CLAIM_ACCEPTED: 'notifications.reviewCase.status.CLAIM_ACCEPTED',
   claimAgainstExpert: 'notifications.reviewCase.status.claimAgainstExpert',
@@ -86,6 +91,8 @@ const warningSteps = new Set([
   'EXPERT_DECLINED',
   'expertWithdrew',
   'expertReturned',
+  'expertLocked',
+  'OUTCOME_REVIEW_REQUESTED',
   'EXPERT_TIMEOUT',
   'DELIVERY_OVERDUE',
   'DISPUTED',
@@ -193,20 +200,22 @@ export function useNotifications({
           : 'accepted'
         : n.data.toStatus === 'DISPUTED' && n.data.fromStatus === 'AWAITING_FIX'
           ? 'fixNotDelivered'
-        : n.data.toStatus === 'CLAIM_ACCEPTED' &&
-            typeof n.data.link === 'string' &&
-            n.data.link.startsWith('/expert/')
-          ? 'claimAgainstExpert'
-        : n.data.note === 'EXPERT_WITHDREW'
-          ? 'expertWithdrew'
-          : n.data.note === 'EXPERT_RETURNED'
-            ? 'expertReturned'
-            : // The client gets their own copy of a withdrawal (their link is /cases/…, the expert's /expert/cases/…)
-              n.data.toStatus === 'WITHDRAWN' &&
-                typeof n.data.link === 'string' &&
-                n.data.link.startsWith('/cases/')
-              ? 'withdrawnClient'
-              : (n.data.toStatus as keyof typeof caseSteps)
+          : n.data.toStatus === 'CLAIM_ACCEPTED' &&
+              typeof n.data.link === 'string' &&
+              n.data.link.startsWith('/expert/')
+            ? 'claimAgainstExpert'
+            : n.data.note === 'EXPERT_LOCKED'
+              ? 'expertLocked'
+              : n.data.note === 'EXPERT_WITHDREW'
+                ? 'expertWithdrew'
+                : n.data.note === 'EXPERT_RETURNED'
+                  ? 'expertReturned'
+                  : // The client gets their own copy of a withdrawal (their link is /cases/…, the expert's /expert/cases/…)
+                    n.data.toStatus === 'WITHDRAWN' &&
+                      typeof n.data.link === 'string' &&
+                      n.data.link.startsWith('/cases/')
+                    ? 'withdrawnClient'
+                    : (n.data.toStatus as keyof typeof caseSteps)
     if (!(step in caseSteps)) return null
     return {
       id: n.id,
@@ -246,10 +255,11 @@ export function useNotifications({
         tone: 'warning',
         read: n.readAt != null,
       }
-    // A case counted against the expert; points by kind as in ViolationRules (unanswered or late 1, withdrew or lost dispute 2, never delivered 3)
+    // A case counted against the expert; points by kind as in ViolationRules (unanswered request or fix, or late 1, withdrew or lost dispute 2, never delivered 3)
     if (n.type === 'EXPERT_VIOLATION_RECORDED') {
       const kind =
         n.data.kind === 'NO_RESPONSE' ||
+        n.data.kind === 'FIX_IGNORED' ||
         n.data.kind === 'WITHDREW' ||
         n.data.kind === 'DISPUTE_UPHELD' ||
         n.data.kind === 'NO_DELIVERY'

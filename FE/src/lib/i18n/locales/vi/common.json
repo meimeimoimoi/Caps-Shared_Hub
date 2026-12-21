@@ -178,10 +178,11 @@
     "applicationSupplemented": "{{name}} đã bổ sung hồ sơ theo yêu cầu của bạn",
     "violation": {
       "NO_RESPONSE": "Bạn bị cộng 1 điểm vi phạm vì để yêu cầu quá hạn mà không nhận hay từ chối. Nếu do bất khả kháng, hãy xin miễn trong 2 ngày.",
-      "LATE": "Bạn bị cộng 1 điểm vi phạm vì giao trễ. Nếu do bất khả kháng, hãy xin miễn trong 2 ngày.",
-      "WITHDREW": "Bạn bị cộng 2 điểm vi phạm vì rút khỏi hồ sơ đã nhận. Nếu do bất khả kháng, hãy xin miễn trong 2 ngày.",
-      "DISPUTE_UPHELD": "Bạn bị cộng 2 điểm vi phạm vì khiếu nại của khách được chấp nhận. Nếu do bất khả kháng, hãy xin miễn trong 2 ngày.",
-      "NO_DELIVERY": "Bạn bị cộng 3 điểm vi phạm vì không bàn giao. Nếu do bất khả kháng, hãy xin miễn trong 2 ngày."
+      "LATE": "Bạn bị cộng 1 điểm vi phạm vì giao trễ. Nếu do bất khả kháng, khách gian dối hoặc yêu cầu trái luật, hãy xin miễn trong 2 ngày.",
+      "FIX_IGNORED": "Bạn bị cộng 1 điểm vi phạm vì không trả lời yêu cầu sửa của khách trong hạn. Nếu do bất khả kháng, hãy xin miễn trong 2 ngày.",
+      "WITHDREW": "Bạn bị cộng 2 điểm vi phạm vì báo không thể hoàn thành hồ sơ đã nhận. Nếu do bất khả kháng, khách gian dối hoặc yêu cầu trái luật, hãy xin miễn trong 2 ngày.",
+      "DISPUTE_UPHELD": "Bạn bị cộng 2 điểm vi phạm vì khiếu nại của khách được chấp nhận.",
+      "NO_DELIVERY": "Bạn bị cộng 3 điểm vi phạm vì không bàn giao. Nếu do bất khả kháng, khách gian dối hoặc yêu cầu trái luật, hãy xin miễn trong 2 ngày."
     },
     "reviewCase": {
       "requested": "Bạn có yêu cầu review mới. Hãy nhận hoặc từ chối trước hạn phản hồi.",
@@ -198,7 +199,7 @@
         "fixNotDelivered": "Yêu cầu sửa không được trả lời đúng hạn; hồ sơ đã chuyển cho quản trị viên. Khoản tiền vẫn được giữ.",
         "COMPLETED": "Khách hàng đã xác nhận kết quả rà soát.",
         "AUTO_CONFIRMED": "Kết quả rà soát đã được tự động xác nhận.",
-        "DELIVERY_OVERDUE": "Hồ sơ quá hạn giao kết quả; phí đã được hoàn cho khách hàng.",
+        "DELIVERY_OVERDUE": "Hồ sơ quá hạn giao kết quả; phí được hoàn cho khách hàng. Chuyên gia có 1 ngày làm việc để yêu cầu xem lại.",
         "DISPUTED": "Khách hàng đã khiếu nại kết quả. Bạn có thể gửi giải trình.",
         "RESOLVED": "Khiếu nại đã có quyết định của quản trị viên.",
         "TERMINATED": "Hồ sơ đã kết thúc vì thông tin bổ sung không được gửi đúng hạn.",
@@ -209,13 +210,16 @@
         "CLAIM_ACCEPTED": "Giấy tờ bồi thường đã đủ. Chuyên gia có 5 ngày làm việc để trả lời.",
         "claimAgainstExpert": "Khách hàng yêu cầu bồi thường thiệt hại. Vui lòng trả lời trong 5 ngày làm việc.",
         "CLAIM_REPLIED": "Chuyên gia đã trả lời yêu cầu bồi thường.",
-        "CLAIM_NEGOTIATING": "Đã có ý kiến của chuyên gia thứ hai. Hai bên có 30 ngày để thương lượng.",
-        "CLAIM_CLOSED": "Yêu cầu bồi thường đã kết thúc."
+        "CLAIM_NEGOTIATING": "Bắt đầu thương lượng bồi thường. Hai bên có 30 ngày.",
+        "CLAIM_CLOSED": "Yêu cầu bồi thường đã kết thúc.",
+        "expertLocked": "Quản trị viên đã đóng hồ sơ vì chuyên gia không thể tiếp tục. Toàn bộ phí sẽ được chuyển khoản hoàn lại.",
+        "OUTCOME_REVIEW_REQUESTED": "Bên kia đã yêu cầu quản trị viên xem lại kết quả hồ sơ. Tiền được giữ lại cho đến khi có quyết định.",
+        "OUTCOME_REVIEW_DECIDED": "Quản trị viên đã quyết định yêu cầu xem lại. Xem lý do trong hồ sơ."
       },
       "acceptanceDue": "Kết quả thẩm định sắp tự xác nhận. Hãy nghiệm thu hoặc báo cáo vấn đề trước hạn.",
       "answerDue": "Sắp hết hạn trả lời chuyên gia. Quá hạn, hồ sơ kết thúc và bạn có thể mất toàn bộ phí.",
-      "deliveryDue": "Một hồ sơ sắp đến hạn giao kết quả. Giao trễ bị trừ phí và tính điểm vi phạm.",
-      "fixDue": "Sắp hết hạn gửi bản sửa. Quá hạn, hồ sơ chuyển thành khiếu nại.",
+      "deliveryDue": "Một hồ sơ sắp đến hạn giao kết quả. Không thể hoàn thành thì báo ngay, trước hạn giao ít nhất 12 giờ làm việc; báo muộn hơn tính là không giao, 3 điểm.",
+      "fixDue": "Sắp hết hạn gửi bản sửa. Quá hạn, hồ sơ chuyển thành khiếu nại và bạn bị cộng 1 điểm vi phạm.",
       "extensionRequested": "Chuyên gia xin thêm {{days}} ngày làm việc để giao kết quả. Hãy đồng ý hoặc từ chối trước hạn; không trả lời thì hạn giữ nguyên.",
       "extensionAccepted": "Khách hàng đã đồng ý gia hạn {{days}} ngày làm việc; hạn giao kết quả đã dời.",
       "extensionDeclined": "Khách hàng không đồng ý gia hạn; hạn giao kết quả giữ nguyên.",

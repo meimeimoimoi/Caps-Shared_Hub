@@ -85,7 +85,8 @@ async function open(
   userId: 'client' | 'expert' | 'admin',
   start: object | null,
   next: (path: string) => object,
-  overrides: object = {}
+  overrides: object = {},
+  others: object[] = []
 ) {
   const shown = { ...reviewCase, ...overrides }
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -153,6 +154,7 @@ async function open(
       expertUserId: 'expert',
       fee: 500000,
       claim: current,
+      others,
     }
   await page.route('**/admin/review-cases/claims?*', (route) =>
     route.fulfill({ json: { success: true, data: [row()] } })
@@ -188,9 +190,7 @@ test('the client claims damage with the tax authority document', async ({
   await expect(
     page.getByText('Nhập ít nhất một khoản lớn hơn 0.')
   ).toBeVisible()
-  await expect(
-    page.getByText('Chọn văn bản của cơ quan thuế.')
-  ).toBeVisible()
+  await expect(page.getByText('Chọn văn bản của cơ quan thuế.')).toBeVisible()
   expect(sent).toHaveLength(0)
 
   // Pasted with separators: only the digits count
@@ -252,40 +252,91 @@ for (const [name, ending, offered] of [
     })
   })
 
-test('the expert answers the claim once', async ({ page }) => {
-  const waiting = { ...claim, status: 'AWAITING_EXPERT', replyDueBy: at(100) }
-  const sent = await open(page, 'expert', waiting, () => ({
-    ...waiting,
-    expertReply: 'Tôi áp sai thuế suất',
-  }))
-  await page.goto(`/expert/cases/${id}`)
+// A late answer still counts while the parties negotiate
+for (const status of ['AWAITING_EXPERT', 'NEGOTIATING'])
+  test(`the expert answers the claim once: ${status}`, async ({ page }) => {
+    const waiting = {
+      ...claim,
+      status,
+      replyDueBy: at(100),
+      negotiateBy: at(720),
+    }
+    const sent = await open(page, 'expert', waiting, () => ({
+      ...waiting,
+      expertReply: 'Tôi áp sai thuế suất',
+    }))
+    await page.goto(`/expert/cases/${id}`)
 
-  await page.getByLabel('Trả lời yêu cầu bồi thường').fill('Tôi áp sai thuế suất')
+    await page
+      .getByLabel('Trả lời yêu cầu bồi thường')
+      .fill('Tôi áp sai thuế suất')
+    await page.screenshot({
+      path: 'test-results/claim-expert.png',
+      fullPage: true,
+    })
+    await page.getByRole('button', { name: 'Gửi trả lời' }).click()
+
+    await expect(page.getByLabel('Trả lời yêu cầu bồi thường')).toHaveCount(0)
+    await expect(page.getByText('Tôi áp sai thuế suất')).toBeVisible()
+    expect(sent).toEqual([
+      { path: 'reply', body: { reply: 'Tôi áp sai thuế suất' } },
+    ])
+  })
+
+test('the admin must explain why a second claim of the same client is not the same damage', async ({
+  page,
+}) => {
+  const other = {
+    reviewCaseId: '00000000-0000-0000-0000-000000000009',
+    requesterEmail: 'client@example.test',
+    requesterUserId: 'client',
+    expertUserId: 'expert-2',
+    fee: 700000,
+    claim: { ...claim, id: 'other', documentName: 'quyet-dinh-ban-2.pdf' },
+  }
+  const sent = await open(
+    page,
+    'admin',
+    claim,
+    () => ({ ...claim, status: 'AWAITING_EXPERT', replyDueBy: at(100) }),
+    {},
+    [other]
+  )
+  await page.goto(`/admin/claims/${id}`)
+
+  await expect(page.getByText('Yêu cầu khác của khách này')).toBeVisible()
+  await expect(page.getByText(/quyet-dinh-ban-2\.pdf/)).toBeVisible()
+  await expect(
+    page.locator(`a[href="/admin/claims/${other.reviewCaseId}"]`)
+  ).toBeVisible()
+  const accept = page.getByRole('button', {
+    name: 'Giấy tờ đủ, báo chuyên gia',
+  })
+  await accept.click()
+  await expect(page.getByText('Nhập nội dung trước khi gửi.')).toBeVisible()
+  expect(sent).toHaveLength(0)
   await page.screenshot({
-    path: 'test-results/claim-expert.png',
+    path: 'test-results/claim-others.png',
     fullPage: true,
   })
-  await page.getByRole('button', { name: 'Gửi trả lời' }).click()
 
-  await expect(page.getByLabel('Trả lời yêu cầu bồi thường')).toHaveCount(0)
-  await expect(page.getByText('Tôi áp sai thuế suất')).toBeVisible()
-  expect(sent).toEqual([
-    { path: 'reply', body: { reply: 'Tôi áp sai thuế suất' } },
-  ])
+  await page.getByLabel(/Ghi chú kiểm tra giấy tờ/).fill('Khác kỳ tính thuế')
+  await accept.click()
+  await expect
+    .poll(() => sent)
+    .toEqual([
+      { path: 'check', body: { accepted: true, note: 'Khác kỳ tính thuế' } },
+    ])
 })
 
-test('the admin checks the papers, records the second opinion and the outcome', async ({
+test('the admin checks the papers and records the outcome of the negotiation', async ({
   page,
 }) => {
   const steps: Record<string, object> = {
+    // The expert stayed silent: the server starts the 30 days by itself, it is no admission
     check: {
-      status: 'AWAITING_EXPERT',
-      replyDueBy: at(-1),
-    },
-    opinion: {
       status: 'NEGOTIATING',
       replyDueBy: at(-1),
-      secondOpinion: 'Lỗi của chuyên gia',
       negotiateBy: at(720),
     },
     close: {
@@ -305,25 +356,17 @@ test('the admin checks the papers, records the second opinion and the outcome', 
   await page.getByRole('button', { name: 'Trả lại để bổ sung' }).click()
   await expect(page.getByText('Nhập nội dung trước khi gửi.')).toBeVisible()
   expect(sent).toHaveLength(0)
-  await page.screenshot({ path: 'test-results/claim-admin.png', fullPage: true })
+  await page.screenshot({
+    path: 'test-results/claim-admin.png',
+    fullPage: true,
+  })
   await page.getByRole('button', { name: 'Giấy tờ đủ, báo chuyên gia' }).click()
-
-  // No answer from the expert: nothing the parties could have agreed on yet
-  const opinion = page.getByLabel('Họ tên và ý kiến của chuyên gia thứ hai')
-  await opinion.fill('Lỗi của chuyên gia')
-  await expect(
-    page.getByRole('button', { name: 'Hai bên đã thỏa thuận' })
-  ).toHaveCount(0)
-  await page
-    .getByRole('button', { name: 'Ghi ý kiến, bắt đầu thương lượng' })
-    .click()
 
   await page.getByLabel('Kết quả thương lượng').fill('Khách chọn khởi kiện')
   await page.getByRole('button', { name: 'Không thỏa thuận được' }).click()
   await expect(page.getByText(/hòa giải hoặc khởi kiện/)).toBeVisible()
   expect(sent).toEqual([
     { path: 'check', body: { accepted: true, note: '' } },
-    { path: 'opinion', body: { opinion: 'Lỗi của chuyên gia' } },
     { path: 'close', body: { agreed: false, note: 'Khách chọn khởi kiện' } },
   ])
 

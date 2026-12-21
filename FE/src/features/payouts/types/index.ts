@@ -1,4 +1,5 @@
-export type PayoutStatus = 'PENDING' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED'
+export type PayoutStatus =
+  'PENDING' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED'
 
 /** One of the signed-in expert's payouts (billing MyPayoutResponse) */
 export interface MyPayout {
@@ -9,7 +10,7 @@ export interface MyPayout {
   bankName: string | null
   accountLast4: string | null
   status: PayoutStatus
-  /** Staff hold it for review; the reason is not shown to the expert */
+  /** Staff hold it, or the case's outcome is under review; the reason is not shown to the recipient */
   isHeld: boolean
   /** Every transfer attempt failed: the expert must link another verified account */
   attemptsExhausted: boolean

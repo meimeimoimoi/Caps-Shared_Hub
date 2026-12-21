@@ -112,9 +112,9 @@ test('a client sends the documents the published checklist asks for', async ({
     ]),
   ])
   await answer('**/api/v1/templates?includeSuspended=true', [
-    { id: 't1', code: '03/TNDN', name: 'Tờ khai 03/TNDN', expertFields: ['CIT'] },
-    { id: 't2', code: 'GIAI_TRINH', name: 'Công văn giải trình', expertFields: ['CIT'] },
-    { id: 't3', code: 'KHAC', name: 'Mẫu chưa có danh mục', expertFields: ['CIT'] },
+    { id: 't1', code: '03/TNDN', name: 'Tờ khai 03/TNDN', expertFields: ['CIT'], openTaxYears: [2026] },
+    { id: 't2', code: 'GIAI_TRINH', name: 'Công văn giải trình', expertFields: ['CIT'], openTaxYears: [2026] },
+    { id: 't3', code: 'KHAC', name: 'Mẫu chưa có danh mục', expertFields: ['CIT'], openTaxYears: [2026, 2025] },
   ])
   const uploads: string[] = []
   await page.route('**/api/v1/documents/upload', (route) => {
@@ -188,9 +188,19 @@ test('a client sends the documents the published checklist asks for', async ({
   await page.goBack()
   await expect(type).toContainText('Tờ khai 03/TNDN')
 
-  // A tax year without a published list asks for the document only
+  // Two years in one request, then a year the admins have not opened: both stop here, before any file
   await setDate(/^Kỳ tính thuế từ ngày/, '2025', 'first')
+  await expect(page.getByText('Kỳ tính thuế dài nhất 15 tháng')).toBeVisible()
   await setDate(/^Đến ngày/, '2025', 'last')
+  await expect(page.getByText('chỉ nhận hồ sơ năm 2026')).toBeVisible()
+  await page.screenshot({ path: 'test-results/booking-year-closed.png' })
+  await next.click()
+  await expect(type).toBeVisible()
+  await expect(plain).toHaveCount(0)
+
+  // Another template has that year open
+  await pickType('Mẫu chưa có danh mục')
+  await expect(page.getByText('chỉ nhận hồ sơ năm')).toHaveCount(0)
   await next.click()
   await choose('Tờ khai cũ')
   await expect(section).toHaveCount(0)
@@ -198,8 +208,7 @@ test('a client sends the documents the published checklist asks for', async ({
   await setDate(/^Đến ngày/, '2026', 'last')
   await setDate(/^Kỳ tính thuế từ ngày/, '2026', 'first')
 
-  // So does a template without a published list
-  await pickType('Mẫu chưa có danh mục')
+  // A template without a published list asks for the document only
   await next.click()
   await expect(plain.getByText('Chọn tệp', { exact: true })).toBeVisible()
   await page.setViewportSize({ width: 1440, height: 1100 })
@@ -328,4 +337,54 @@ test('a client sends the documents the published checklist asks for', async ({
     )
     .toBe(true)
   await section.screenshot({ path: 'test-results/booking-dossier-mobile.png' })
+})
+
+test('a guest never sees the price of a type whose field the expert has lost', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.route(/\/api\/v1\//, (route) =>
+    route.fulfill({ status: 503, json: { message: 'Unavailable' } })
+  )
+  const answer = (url: string, data: unknown) =>
+    page.route(url, (route) => route.fulfill({ json: { success: true, data } }))
+  const expert = {
+    expertId: 'e1',
+    displayName: 'Nguyễn Văn An',
+    title: null,
+    company: null,
+    location: null,
+    yearsExperience: 5,
+    fields: ['CORPORATE_INCOME_TAX'],
+    bio: null,
+    highlights: null,
+    ratingAvg: 0,
+    ratingCount: 0,
+    services: [
+      {
+        serviceCode: 'HUMAN_VERIFICATION',
+        serviceName: 'Thẩm định',
+        price: 1000000,
+        approvedAt: null,
+        rank: 1,
+        types: [
+          { documentType: 'CIT', fee: 2000000, accepting: true },
+          { documentType: 'AUDIT', fee: 1000000, accepting: true },
+        ],
+      },
+    ],
+    freeSlots: 2,
+    isNew: true,
+  }
+  await answer('**/api/v1/marketplace/experts', [expert])
+  await answer('**/api/v1/marketplace/experts/e1', expert)
+  await answer('**/api/v1/templates?*', [
+    { id: 't1', code: 'CIT', name: 'Tờ khai', expertFields: ['CORPORATE_INCOME_TAX'], openTaxYears: [2026] },
+    { id: 't2', code: 'AUDIT', name: 'Kiểm toán', expertFields: ['AUDIT'], openTaxYears: [2026] },
+  ])
+  for (const path of ['/', '/marketplace', '/experts/e1', '/experts/unknown']) {
+    await page.goto(path)
+    await expect(page.getByText(/2\.000\.000/).first()).toBeAttached()
+    await expect(page.getByText(/1\.000\.000/)).toHaveCount(0)
+  }
 })

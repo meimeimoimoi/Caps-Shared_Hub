@@ -27,13 +27,14 @@ import {
 import { TopupDialog } from '@/features/credits/components/TopupDialog'
 import { useCaseError, useCaseRun, useLiveCase } from '../hooks/useReviewCases'
 import { ExtensionStatus } from './CaseExtension'
-import { claimable } from '../mapper'
+import { claimable, CONTESTABLE } from '../mapper'
 import type { CaseStatus } from '../types'
 import { CLOSED_STATUSES, fundsOf, useCaseFormat } from '../ui'
 import { CaseAside } from './CaseAside'
 import { CaseAttachments } from './CaseAttachments'
 import { CaseEvidence } from './CaseEvidence'
 import { CompensationClaim } from './CompensationClaim'
+import { OutcomeReview } from './OutcomeReview'
 import { RevisedContentView } from './RevisedContentView'
 import { fieldText } from './fieldText'
 import { TemplateLayout } from '@/features/drafting/components/TemplateLayout'
@@ -521,6 +522,9 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
           {['DISPUTED', 'RESOLVED'].includes(c.status) && (
             <CaseEvidence caseId={caseId} />
           )}
+          {CONTESTABLE.includes(dto.status) && (
+            <OutcomeReview caseId={caseId} />
+          )}
           {/* Once the case ended, damage the tax authority finds is claimed here, apart from a dispute */}
           {claimable(dto) && (
             <CompensationClaim
@@ -640,6 +644,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
       {dialog === 'withdrawDispute' && c.status === 'DISPUTED' && (
         <AcceptDialog
           withdrawDispute
+          fixIgnored={c.dispute?.issue === 'FIX_NOT_DELIVERED'}
           busy={busy}
           error={withdrawError}
           refund={c.clientTerms?.acceptRefund}

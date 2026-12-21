@@ -39,7 +39,7 @@ export const violationKeys = {
   all: ['private', 'expert', 'violations'] as const,
 }
 
-/** The expert's own violation points (unanswered or late +1, withdrew +2, never delivered +3, counted 90 days) */
+/** The expert's own violation points (unanswered request or fix +1, late +1, withdrew +2, never delivered +3, counted 90 days) */
 export async function getMyViolations(signal?: AbortSignal) {
   return (await api.get<Envelope<ExpertViolations>>(VIOLATIONS, { signal })).data
 }
@@ -53,14 +53,24 @@ export async function getMyExcuseFile(reviewCaseId: string, fileId: string) {
 }
 
 /** Asks the admin to excuse one violation for force majeure (once, within 2 days of it), with evidence files */
-export async function requestExcuse(reviewCaseId: string, reason: string, files: File[]) {
+export async function requestExcuse(
+  reviewCaseId: string,
+  kind: string,
+  reason: string,
+  files: File[]
+) {
   const form = new FormData()
   form.append('reason', reason)
   for (const file of files) form.append('files', file)
   return (
-    await api.post<Envelope<ExpertViolations>>(`${VIOLATIONS}/${reviewCaseId}/excuse-request`, form, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-      timeout: 120_000,
-    })
+    await api.post<Envelope<ExpertViolations>>(
+      `${VIOLATIONS}/${reviewCaseId}/excuse-request`,
+      form,
+      {
+        params: { kind },
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 120_000,
+      }
+    )
   ).data
 }

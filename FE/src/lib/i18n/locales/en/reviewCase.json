@@ -5,13 +5,13 @@
       "help": "Amounts are actual settlement values, not confirmation of a bank transfer. Unpaid cases have no fee to allocate. Client non-response follows the agreed settlement terms, not an assumed full refund.",
       "noPayment": "No payment made",
       "violationTitle": "Violation from this closure",
-      "violationHelp": "Withdrawal after acceptance: 2 points; no delivery by automatic termination: 3 points. Other closure reasons add no points for this closure. These are not the current 90-day total or exemption outcomes; prior late-delivery violations are separate.",
+      "violationHelp": "Reporting that you cannot complete the case at least 12 working hours before the deadline: 2 points. Reporting later, or no delivery by automatic termination: 3 points. Other closure reasons add no points for this closure. These are not the current 90-day total or exemption outcomes; prior late-delivery violations are separate.",
       "points_one": "+{{count}} violation point",
       "points_other": "+{{count}} violation points",
       "noViolation": "No violation from this closure",
       "reasonDetails": "Reason submitted by the Expert",
       "reasons": {
-        "withdrawnExpert": "You withdrew after accepting the case",
+        "withdrawnExpert": "You reported that you could not complete the case",
         "full": "Request closed because the Expert reached capacity",
         "suspended": "Request closed because the service is no longer accepting cases",
         "declined": "The Expert declined before acceptance",
@@ -20,7 +20,8 @@
         "unpaid": "Request cancelled because the payment window expired",
         "undelivered": "Case terminated because the Expert did not deliver within the permitted window",
         "noResponse": "Case terminated because the client did not provide information on time",
-        "returned": "You handed the case back within the first 2 hours, no violation"
+        "returned": "You handed the case back within the first 2 hours, no violation",
+        "locked": "An administrator closed the case because your account was locked"
       }
     },
     "completed": {
@@ -76,16 +77,18 @@
       "requestedAt": "Sent at {{at}}"
     },
     "withdrawConfirm": {
-      "title": "Withdraw from this accepted case?",
-      "confirm": "Confirm withdrawal",
+      "title": "Report that you cannot complete this case?",
+      "confirm": "Confirm I cannot complete it",
       "back": "Continue review",
-      "closed": "The case closes because you withdrew after acceptance",
+      "closed": "The case closes because you cannot complete it",
       "refund": "Full fee refund to the client",
-      "expertEffect": "You receive no fee for this case and incur 2 violation points for withdrawing after acceptance.",
-      "help": "Shared Hub refunds the full held fee and releases your case slot. Confirming withdrawal does not mean funds have reached the client’s bank account. This violation counts as 2 points in a rolling 90-day window; the total may affect marketplace visibility and service operation under current rules.",
+      "expertEffect": "You receive no fee for this case and get 2 violation points. The client may still claim compensation for any damage.",
+      "help": "Shared Hub refunds the full held fee and releases your case slot. Confirming does not mean funds have reached the client’s bank account. Violation points count for 90 days.",
       "placeholder": "Explain why you cannot continue reviewing this case…",
-      "success": "Withdrawal confirmed. The client receives a full refund; withdrawal after acceptance is recorded as a violation.",
-      "tryReturn": "Wrong document type, unreadable files or a conflict of interest? Hand the case back instead: no violation points."
+      "success": "Reported. The client receives a full refund and the violation is recorded.",
+      "tryReturn": "Wrong document type, unreadable files or a conflict of interest? Hand the case back instead: no violation points.",
+      "expertEffectLate": "The time to report ended at {{until}}, so this counts as not delivered: you receive no fee and get 3 violation points. The client may still claim compensation for any damage. If you can still do it, delivering within 24 working hours after the deadline costs only 1 point and you are still paid.",
+      "notice": "Report before {{until}}, at least 12 working hours before the delivery deadline; later counts as not delivered, 3 points."
     },
     "declineConfirm": {
       "title": "Decline this request?",
@@ -94,7 +97,7 @@
       "closed": "The case closes as Declined",
       "refund": "Full fee refund to the client",
       "expertEffect": "You receive no fee for this case. Declining before acceptance does not record a violation.",
-      "help": "Shared Hub refunds the full held fee to the client. Confirming a decline does not mean funds have reached the client’s bank account. This action declines an unaccepted request; withdrawing from an accepted case has separate violation rules.",
+      "help": "Shared Hub refunds the full held fee to the client. Confirming a decline does not mean funds have reached the client’s bank account. This action declines an unaccepted request; reporting that you cannot complete an accepted case has separate violation rules.",
       "placeholder": "Explain why you cannot accept this review request…"
     },
     "fullRefund": "Complaint upheld: the client receives a full refund.",
@@ -110,7 +113,7 @@
       "closed": "The case closes because you handed it back within the first 2 hours",
       "refund": "Full fee refund to the client",
       "expertEffect": "You receive no fee for this case and no violation is recorded.",
-      "help": "Use this when the documents do not match the booking, for example the client picked an explanation letter but sent a 03/TNDN return. Available until {{until}}; after that you can only withdraw (2 violation points). Handing back 4 cases within 90 days is reviewed by an administrator.",
+      "help": "Use this when the documents do not match the booking, for example the client picked an explanation letter but sent a 03/TNDN return. Available until {{until}}; after that you can only report that you cannot complete the case (2 or 3 violation points). Handing back 4 cases within 90 days is reviewed by an administrator.",
       "placeholder": "Explain how the documents differ from the booking…",
       "success": "Case handed back. The client receives a full refund; no violation is recorded.",
       "reasonCode": "Reason",
@@ -123,7 +126,7 @@
         "You do the review yourself and do not hand it to someone else.",
         "You view the documents only on the platform: no downloads, copies or external AI tools.",
         "You deliver within 1 working day from now.",
-        "Within the first 2 hours, if the documents do not match the booking (for example another document type than the client picked), you may hand the case back without fault and the client is refunded in full."
+        "Within the first 2 hours, if the documents do not match the booking (for example another document type or tax period than the client picked), you may hand the case back without fault and the client is refunded in full."
       ],
       "agree": "I have read and agree to the Service contract version {{version}}.",
       "read": "Read the contract",
@@ -363,7 +366,8 @@
       "escalation": "If the dispute needs professional judgment, it is escalated to an independent expert reviewer; admins do not replace the expert's professional conclusion.",
       "late": "The decision is taking longer than expected; the fee stays safely on hold and you will be told as soon as it is decided.",
       "decideBy": "Decision due by {{at}}.",
-      "decideByExtended": "Decision due by {{at}} (extended once)."
+      "decideByExtended": "Decision due by {{at}} (extended once).",
+      "extensionReason": "Reason for the extension: {{reason}}"
     },
     "RESOLVED": {
       "contextTitle": "Decision reason and related information",
@@ -529,6 +533,7 @@
   },
   "dialogs": {
     "withdrawDispute": {
+      "fixIgnored": "The expert has not answered your fix request. Withdrawing accepts the first delivery and the expert is still paid.",
       "warningShort": "Confirming accepts the result. The dispute ends and cannot be reopened.",
       "refundUnknownShort": "Refund information is unavailable. Review the terms before confirming.",
       "refundTransferShort": "Track your refund in Payments and refunds; confirmation does not mean an immediate bank transfer.",
@@ -709,6 +714,8 @@
       "title": "Or upload a document you already have",
       "periodStart": "Tax period from",
       "periodEnd": "To",
+      "yearClosed": "This document type only takes tax year {{years}} for now. The year is the one the tax period starts in.",
+      "periodTooLong": "A tax period is at most 15 months. Each request reviews 1 tax period.",
       "pick": "Choose a file to upload",
       "dropTitle": "Drop a PDF, image or Word (.docx) file here",
       "pickShort": "Choose file",
@@ -938,7 +945,9 @@
       "open": "See it on the Payments and refunds page",
       "sent": "Transferred {{date}}",
       "failed": "The transfer did not go through. Please check and add the correct account below.",
-      "bankRef": "Bank reference: {{ref}}"
+      "bankRef": "Bank reference: {{ref}}",
+      "paused": "Paused, waiting for an administrator's decision",
+      "cancelled": "Cancelled after the outcome review"
     }
   },
   "rating": {
@@ -981,6 +990,7 @@
     "FIX_NOT_AVAILABLE": "This case already used its fix request, or its contract has no fix round.",
     "FIX_ITEMS_INVALID": "List between 1 and 20 errors.",
     "FIX_REPLIES_INVALID": "Answer every error the client listed.",
+    "FIX_UNCHANGED": "You chose Fixed but nothing in the result changed. Correct the result, or choose Kept as is and say why.",
     "REVIEW_CASE_NOT_FOUND": "Case not found.",
     "REVIEW_CASE_ALREADY_OPEN": "This document already has a review in progress. Wait for it to finish or withdraw that request.",
     "CASE_SELF_REVIEW": "You cannot review your own document.",
@@ -990,6 +1000,7 @@
     "EXPERT_FIELD_MISSING": "This expert does not review the document type you chose. Pick another type or another expert.",
     "DOCUMENT_TYPE_NOT_TAKEN": "This expert is not taking the document type you chose right now. Pick another type or another expert.",
     "DOCUMENT_TYPE_NOT_OPEN": "This document type is not open for expert review yet. Pick another type or try again later.",
+    "TAX_YEAR_NOT_OPEN": "This document type does not take the tax year you chose yet. Check the tax period.",
     "CONTRACT_NOT_AGREED": "The service contract was just updated. Reload the page to read the new version, then send again.",
     "PRICE_CHANGED": "The expert just changed the price. The new price is shown alongside; send again if you agree.",
     "EXPERT_FULL": "The expert has no free slot.",
@@ -1032,7 +1043,11 @@
     "CLAIM_EXISTS": "This case already has a compensation claim.",
     "CLAIM_AMOUNT_INVALID": "Enter at least one amount above 0, each up to 1,000 billion VND.",
     "CLAIM_STATUS_INVALID": "The claim has moved on. Reload the page.",
-    "CLAIM_AWAITING_REPLY": "The expert still has time to answer."
+    "OUTCOME_REVIEW_EXISTS": "This case already has a review request.",
+    "OUTCOME_REVIEW_CLOSED": "This request has already been decided. Reload the page.",
+    "OUTCOME_REVIEW_NOT_FOUND": "This case has no review request.",
+    "OUTCOME_SPLIT_INVALID": "This split is the same as the current outcome. Choose Keep the outcome.",
+    "PAYOUT_NOT_TRANSFERABLE": "A transfer of this case is under way. Decide again once it is done."
   },
   "live": {
     "reportTitle": "Suspect the expert of fraud or abuse?",
@@ -1093,7 +1108,11 @@
       },
       "EXPERT_RETURNED": {
         "title": "{{name}} handed the case back",
-        "body": "The expert opened the documents, found they do not match what you booked and handed the case back within the first 2 hours. The whole fee will be refunded by bank transfer to the account you added on the Payments and refunds page. If the document is another type than the one you picked, book again with the right type."
+        "body": "The expert opened the documents, found they do not match what you booked and handed the case back within the first 2 hours. The whole fee will be refunded by bank transfer to the account you added on the Payments and refunds page. If the document is another type or tax period than the one you picked, book again with the right one."
+      },
+      "EXPERT_LOCKED": {
+        "title": "An administrator closed this case",
+        "body": "The expert can no longer work on the platform. The whole fee will be refunded by bank transfer to the account you added on the Payments and refunds page."
       }
     },
     "chat": {
@@ -1240,9 +1259,9 @@
       "asked": "You asked",
       "statement": "Your statement",
       "sendStatement": "Send statement",
-      "withdraw": "Withdraw from the case",
+      "withdraw": "Report cannot complete",
       "withdrawHint": "The client gets a full refund, you receive nothing and you get 2 violation points.",
-      "withdrawReason": "Reason for withdrawing",
+      "withdrawReason": "Why you cannot complete it",
       "acceptedFeedback": "Case accepted. You can start the review.",
       "declinedFeedback": "Case declined.",
       "deliveredFeedback": "Review sent to the client.",
@@ -1293,7 +1312,7 @@
       "client": "Client"
     },
     "returnReasons": {
-      "WRONG_DOCUMENT_TYPE": "Not the document type the client booked",
+      "WRONG_DOCUMENT_TYPE": "Not the document type or tax period the client booked",
       "FILES_UNREADABLE": "The client's files cannot be read",
       "CONFLICT_OF_INTEREST": "Conflict of interest"
     }
@@ -1355,13 +1374,15 @@
       "EXPERT_TIMEOUT": "The expert did not answer within 1 working day: full refund",
       "EXPERT_FULL": "The expert reached their capacity and the request was closed: full refund",
       "SERVICE_SUSPENDED": "The expert's service was suspended while the request waited: full refund",
-      "EXPERT_WITHDREW": "The expert gave up an accepted case: full refund",
+      "EXPERT_WITHDREW": "The expert reported they could not complete the case: full refund",
       "LATE_DELIVERY": "Delivered late within the penalty window: refund at the late rate fixed at booking",
       "LATE_FULL_REFUND": "Delivered after the penalty window: full refund",
       "NO_DELIVERY": "The expert never delivered before the auto-cancel time: refund at the rate fixed at booking, the expert receives nothing",
       "DISPUTE_UPHELD": "Complaint upheld: refund as decided by the administrator",
       "CLIENT_NO_RESPONSE": "The client did not answer the expert's question in time: split at the rates fixed at booking",
-      "EXPERT_RETURNED": "The expert handed the case back within the first 2 hours because the documents did not match the booking: full refund"
+      "EXPERT_RETURNED": "The expert handed the case back within the first 2 hours because the documents did not match the booking: full refund",
+      "OUTCOME_REVIEWED": "An administrator reviewed the case and decided the split",
+      "EXPERT_LOCKED": "The expert's account was locked and an administrator closed the case: full refund"
     }
   },
   "fix": {
@@ -1394,7 +1415,7 @@
     "missingReplies": "an answer to every listed error",
     "deliver": "Send the fixed result",
     "expertTitle": "Fix the client's errors",
-    "expertHelp": "Choose Fixed or Kept as is for each error and say why. Your first delivery stays stored separately. Fixing in time adds no violation points.",
+    "expertHelp": "Choose Fixed or Kept as is for each error and say why. Fixed needs a change in the result. Your first delivery stays stored separately. Answering in time adds no violation points; missing the deadline adds 1.",
     "expertNotice": "This is the only fix round. If you do not answer in time, the case goes to an administrator."
   },
   "evidence": {
@@ -1440,13 +1461,15 @@
       "CLAIM_REJECTED": "Claim sent back",
       "CLAIM_ACCEPTED": "Claim papers accepted",
       "CLAIM_REPLIED": "Expert answered the claim",
-      "CLAIM_NEGOTIATING": "Second opinion recorded, negotiation started",
-      "CLAIM_CLOSED": "Claim closed"
+      "CLAIM_NEGOTIATING": "Negotiation started",
+      "CLAIM_CLOSED": "Claim closed",
+      "OUTCOME_REVIEW_REQUESTED": "Outcome review requested",
+      "OUTCOME_REVIEW_DECIDED": "Administrator reviewed the outcome"
     }
   },
   "claim": {
     "title": "Compensation claim",
-    "help": "For when a tax authority document shows you lost money because the result was wrong, late or never delivered, or the expert withdrew. Fines, late-payment interest and reasonable fixing costs count; the original tax does not. For a missed deadline, state the tax deadline and when you told the expert about it. Once the papers are enough, the expert can open the case's files again to answer. The platform keeps the evidence and the deadlines and does not decide the amount.",
+    "help": "For when a tax authority document shows you lost money because the result was wrong, late or never delivered, or the expert reported they could not complete it. Fines, late-payment interest and reasonable fixing costs count, including the extra fee of hiring another expert; the original tax does not. For a missed deadline, state the tax deadline and when you told the expert about it. Once the papers are enough, the expert can open the case's files again to answer. The platform keeps the evidence and the deadlines and does not decide the amount.",
     "start": "Send a compensation claim",
     "again": "Send the claim again",
     "submit": "Send claim",
@@ -1473,7 +1496,7 @@
     "checkNote": "Note on the papers",
     "expertReply": "Expert's answer",
     "replyDue": "The expert answers by {{at}}.",
-    "replyMissed": "No answer by the deadline, {{at}}.",
+    "replyMissed": "No answer by the deadline, {{at}}. Not answering does not admit a fault.",
     "secondOpinion": "Second expert's opinion",
     "negotiateBy": "Negotiate until",
     "agreed": "The parties agreed",
@@ -1483,7 +1506,7 @@
     "sendReply": "Send answer",
     "admin": {
       "title": "Compensation claims",
-      "help": "Check the papers, record the second expert's opinion and how the negotiation ended. Administrators do not decide the amount.",
+      "help": "Check the papers and record how the negotiation ended. The negotiation starts with the expert's answer or when their time to answer ends. Administrators do not decide the amount.",
       "back": "All compensation claims",
       "print": "Print the evidence file",
       "open": "In progress",
@@ -1500,12 +1523,63 @@
       "checkLabel": "Note on the papers (required when sending back)",
       "accept": "Papers are enough, tell the expert",
       "reject": "Send back for more papers",
-      "opinionLabel": "The second expert's name and opinion",
-      "opinionOrAgreedLabel": "The second expert's name and opinion, or what the parties agreed",
-      "sendOpinion": "Record opinion, start negotiation",
       "outcomeLabel": "How the negotiation ended",
       "agreed": "The parties agreed",
-      "notAgreed": "No agreement"
+      "notAgreed": "No agreement",
+      "others": "This client's other claims",
+      "checkLabelOthers": "Note on the papers (required; when accepting, say why the damage does not overlap with the other claims)"
+    }
+  },
+  "outcome": {
+    "title": "Outcome review",
+    "help": "The system ended this case when a deadline passed. If you disagree, an administrator looks again and has the final say on the platform. Each case can be reviewed once. Money of this case that has not been sent waits until then.",
+    "askUntil": "You can ask until {{at}}.",
+    "start": "Ask for a review",
+    "reasonLabel": "Why is this outcome wrong?",
+    "submit": "Send request",
+    "loadFailed": "The review request could not be loaded.",
+    "status": {
+      "OPEN": "Waiting for an administrator",
+      "KEPT": "Outcome kept",
+      "CHANGED": "Outcome changed"
+    },
+    "by": "Asked by",
+    "client": "Client",
+    "expert": "Expert",
+    "requestedAt": "Sent at",
+    "reason": "Reason",
+    "decideBy": "Decision expected by",
+    "decidedAt": "Decided at",
+    "decisionNote": "Reason for the decision",
+    "moneyHeld": "Money of this case that has not been sent waits until the decision.",
+    "admin": {
+      "title": "Outcome reviews",
+      "help": "A client or an expert disagrees with how the system ended a case. You have the final say: keep the outcome or choose another split, always with a reason. The system never decides when this is overdue.",
+      "back": "All outcome reviews",
+      "open": "Waiting for a decision",
+      "closed": "Decided",
+      "none": "No requests.",
+      "col": {
+        "case": "Case",
+        "by": "Asked by",
+        "ended": "How it ended",
+        "fee": "Fee",
+        "decideBy": "Decide by",
+        "status": "Status"
+      },
+      "splitLabel": "Decision",
+      "finalSplit": "Final split",
+      "split": {
+        "CURRENT": "Keep the outcome",
+        "ON_TIME": "Split as delivered on time",
+        "LATE": "Split as delivered late",
+        "UPHELD": "Split as an upheld complaint",
+        "NO_DELIVERY": "Split as not delivered"
+      },
+      "amounts": "Client {{client}} · Expert {{expert}} · Platform {{platform}}",
+      "noteLabel": "Reason for the decision (both parties read it)",
+      "submit": "Confirm decision",
+      "splitRequired": "Choose a decision."
     }
   }
 }

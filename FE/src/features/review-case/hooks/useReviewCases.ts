@@ -31,6 +31,10 @@ export const reviewCaseKeys = {
     [...reviewCaseKeys.all, 'claim', id, scope] as const,
   claims: (closed: boolean) =>
     [...reviewCaseKeys.all, 'claims', closed] as const,
+  outcome: (id: string, scope: string) =>
+    [...reviewCaseKeys.all, 'outcome', id, scope] as const,
+  outcomes: (closed: boolean) =>
+    [...reviewCaseKeys.all, 'outcomes', closed] as const,
   attachments: (id: string) =>
     [...reviewCaseKeys.all, 'attachments', id] as const,
 }

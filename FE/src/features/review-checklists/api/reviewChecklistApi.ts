@@ -62,6 +62,8 @@ export interface DocumentType {
   name: string
   /** Expert field codes a reviewer must hold; empty lets any approved expert review */
   expertFields: string[]
+  /** Tax years a review can be booked for, newest first; empty while nothing is published */
+  openTaxYears: number[]
 }
 
 /** The document types of a booking and of its checklist. A suspended template only stops new drafts, so it stays here */

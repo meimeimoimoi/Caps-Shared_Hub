@@ -484,7 +484,12 @@ function ProfileMissing({
   const listing = params.get('listing')
   const marketplaceHref = listing ? `/marketplace?${listing}` : '/marketplace'
   const market = useMarketplace()
-  const suggestions = featuredExperts(market.data?.experts ?? [], 3, expertId)
+  const suggestions = featuredExperts(
+    market.data?.experts ?? [],
+    3,
+    expertId,
+    useDocumentTypes()
+  )
   return (
     <>
       <header className="mk-head mk-head-profile mk-head-missing">

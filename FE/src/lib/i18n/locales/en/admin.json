@@ -66,6 +66,7 @@
     "excuseRequests": "Excuse requests",
     "lockedAccounts": "Locked accounts",
     "claims": "Compensation claims",
+    "outcomeReviews": "Outcome reviews",
     "expertReports": "Expert reports"
 ,
     "chatReports": "AI answer reports"
@@ -207,6 +208,8 @@
     "appeals_other": "{{count}} suspension appeals waiting",
     "claims_one": "{{count}} compensation claim needs attention",
     "claims_other": "{{count}} compensation claims need attention",
+    "outcomeReviews_one": "{{count}} outcome review waits for a decision",
+    "outcomeReviews_other": "{{count}} outcome reviews wait for a decision",
     "expertReports_one": "{{count}} expert report waiting",
     "expertReports_other": "{{count}} expert reports waiting",
     "excuseRequests_one": "{{count}} violation excuse request waiting",
@@ -284,7 +287,7 @@
     "expertCount_other": "{{count}} experts",
     "violations": {
       "title": "Violations",
-      "help": "Request left unanswered past its deadline +1, late +1, withdrew after accepting +2, never delivered +3. Points count for the last {{days}} days: 6 hide the expert from the marketplace, 9 suspend every service (only an admin reinstates). The expert is told as soon as the limit is reached; it applies 5 days later. Excuse only for proven force majeure; the case's money does not change.",
+      "help": "Request left unanswered past its deadline +1, late +1, fix request left unanswered +1, reported as impossible to complete +2 (+3 less than 12 working hours before the deadline), dispute upheld +2, never delivered +3. One case adds its delivery fault and its dispute fault, the gravest of each. Points count for the last {{days}} days: 6 hide the expert from the marketplace, 9 suspend every service (only an admin reinstates). The expert is told as soon as the limit is reached; it applies 5 days later. Excuse only for proven force majeure, a dishonest client or an illegal request, never for an upheld dispute; the case's money does not change.",
       "points_one": "{{count}} point / {{days}} days",
       "points_other": "{{count}} points / {{days}} days",
       "excusesLeft_one": "{{count}} excuse left",
@@ -293,7 +296,8 @@
       "kind": {
         "NO_RESPONSE": "Request not answered",
         "LATE": "Late delivery",
-        "WITHDREW": "Withdrew after accepting",
+        "FIX_IGNORED": "Fix request not answered",
+        "WITHDREW": "Reported they could not complete",
         "DISPUTE_UPHELD": "Dispute upheld",
         "NO_DELIVERY": "Never delivered"
       },
@@ -304,7 +308,7 @@
       "expired": "No longer counted",
       "excused": "Excused: {{reason}}",
       "excuse": "Excuse",
-      "excuseTitle": "Excuse this violation for force majeure?",
+      "excuseTitle": "Excuse this violation?",
       "excuseBody": "{{kind}} on case {{id}} will stop counting. The case's money split does not change; a suspended service still has to be reinstated by hand.",
       "reason": "Reason and evidence checked (required)",
       "reasonMissing": "Enter the reason for the excuse.",
@@ -312,6 +316,7 @@
       "failed": "Couldn't excuse. Try again.",
       "errors": {
         "VIOLATION_EXCUSE_LIMIT": "This expert already had 2 excuses in 90 days.",
+        "VIOLATION_NOT_EXCUSABLE": "An upheld dispute cannot be excused.",
         "VIOLATION_ALREADY_EXCUSED": "This violation is already excused.",
         "VIOLATION_NOT_FOUND": "Violation not found.",
         "VIOLATION_EXCUSE_REASON_REQUIRED": "Enter the reason for the excuse."
@@ -599,6 +604,7 @@
     "noneClosed": "No reports closed yet.",
     "expert": "Expert",
     "reporter": "Reported by",
+    "system": "System",
     "at": "Reported at",
     "reason": "Report",
     "outcome": "Outcome",
@@ -629,6 +635,9 @@
       "confirmTitle": "Confirm report closure",
       "confirmBody": "The resolution is saved with the report for future reference and reconciliation.",
       "closeFailed": "Unable to close the report. Please try again.",
+      "refund": "Close the case and refund 100%",
+      "refundConfirmTitle": "Close the case and refund the client in full?",
+      "refundConfirmBody": "The case ends, the whole fee is recorded as a refund to the client and the expert gets nothing. This cannot be undone. You still send the refund on the Refunds and payouts page.",
       "noMatches": "No reports match the filters",
       "notFound": "This report could not be found",
       "refreshing": "Updating reports…"
@@ -2046,7 +2055,7 @@
   },
   "excuseRequests": {
     "title": "Violation excuse requests",
-    "help": "Experts ask to have a violation excused for force majeure (illness, bereavement, disaster, a platform outage), with a reason and evidence files. An excused violation stops counting; the case's money split does not change. At most 2 excuses per expert in 90 days.",
+    "help": "Experts ask to have a violation excused for force majeure (illness, bereavement, disaster, a platform outage), or because the client was dishonest or asked for something illegal, with a reason and evidence files. An excused violation stops counting; the case's money split does not change. At most 2 excuses per expert in 90 days.",
     "count_one": "{{count}} request waiting",
     "count_other": "{{count}} requests waiting",
     "expert": "Expert",
@@ -2080,7 +2089,8 @@
       "PENDING": "Awaiting transfer",
       "PROCESSING": "Transferring",
       "SUCCEEDED": "Transferred",
-      "FAILED": "Transfer failed"
+      "FAILED": "Transfer failed",
+      "CANCELLED": "Cancelled"
     },
     "transfer": "Transfer",
     "retry": "Transfer again",
@@ -2107,7 +2117,20 @@
       "held": "Payout held; the expert is told it is under review.",
       "released": "Hold released; the deadline restarts now.",
       "historyHeld": "Held",
-      "historyReleased": "Released"
+      "historyReleased": "Released",
+      "extend": "Hold longer",
+      "daysLeft": "{{count}} hold days left",
+      "limitReached": "This payout has been held for all 30 days. Hold it longer only on a ground below; otherwise send it.",
+      "ground": "Ground for holding past 30 days",
+      "groundPick": "Choose a ground",
+      "grounds": {
+        "AUTHORITY_REQUEST": "A court or authority asked",
+        "BOTH_AGREED": "Both parties agreed"
+      },
+      "extended": "Hold extended.",
+      "historyAdjusted": "Amount changed by the outcome review",
+      "underReview": "Waiting for the outcome review",
+      "openReview": "Open the review"
     },
     "filters": {
       "from": "From",
@@ -2161,7 +2184,8 @@
       "PENDING": "The payout has not been sent.",
       "PROCESSING": "Sent through PayOS, waiting for the bank.",
       "SUCCEEDED": "The expert has been paid.",
-      "FAILED": "The transfer was refused; the reason is shown in the table."
+      "FAILED": "The transfer was refused; the reason is shown in the table.",
+      "CANCELLED": "The payout was cancelled."
     },
     "errors": {
       "notTransferable": "This payout is already being transferred or has been paid.",
@@ -2169,7 +2193,8 @@
       "notFound": "Payout not found.",
       "onHold": "This payout is still in its 7-day hold after settlement and cannot be sent yet.",
       "held": "This payout is on hold; release it before sending.",
-      "holdInvalid": "A hold needs a reason of at least 10 characters and a review within 1 to 30 days.",
+      "holdInvalid": "A hold needs a reason of at least 10 characters. All holds together last at most 30 days; longer needs an authority's request or both parties' agreement.",
+      "underReview": "This case is under review; send the money only after the decision.",
       "notHeld": "This payout is no longer on hold.",
       "insufficientBalance": "The PayOS payout balance is short for this payout. No attempt was used; top it up and send again.",
       "attemptsExhausted": "This payout has no retries left. The expert must add another account and have it verified.",

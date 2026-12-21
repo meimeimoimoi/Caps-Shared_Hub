@@ -8,7 +8,9 @@ import type {
   DisputeDto,
   ReviewCaseDto,
   AdminClaimDto,
+  AdminOutcomeReviewDto,
   ClaimDto,
+  MyOutcomeReviewDto,
 } from '../types'
 
 const base = '/api/v1/review-cases'
@@ -25,7 +27,7 @@ const act = (id: string, path: string, body?: unknown) =>
  * Version of the service contract shown at /contract. Bump it with ReviewCase.ContractVersion in the backend
  * whenever the contract text changes; a booking with any other version is refused with CONTRACT_NOT_AGREED.
  */
-export const SERVICE_CONTRACT_VERSION = '1.2'
+export const SERVICE_CONTRACT_VERSION = '1.3'
 
 export interface NewReviewCase {
   documentId: string
@@ -249,7 +251,7 @@ export const getCaseEvidence = (
     )
   )
 
-/** The case's compensation claim after acceptance, or null. */
+/** The case's compensation claim after acceptance, or null; an admin also gets the client's other claims. */
 export const getCaseClaim = (
   id: string,
   scope: AttachmentScope,
@@ -260,7 +262,7 @@ export const getCaseClaim = (
         api.get<Envelope<AdminClaimDto | null>>(`${adminBase}/${id}/claim`, {
           signal,
         })
-      ).then((x) => x?.claim ?? null)
+      ).then((x) => x && { ...x.claim, others: x.others })
     : unwrap(
         api.get<Envelope<ClaimDto | null>>(`${base}/${id}/claim`, { signal })
       )
@@ -285,11 +287,44 @@ export const claimActions = {
     api.post(`${base}/${id}/claim/reply`, { reply }),
   check: (id: string, accepted: boolean, note: string) =>
     api.post(`${adminBase}/${id}/claim/check`, { accepted, note }),
-  opinion: (id: string, opinion: string) =>
-    api.post(`${adminBase}/${id}/claim/opinion`, { opinion }),
   close: (id: string, agreed: boolean, note: string) =>
     api.post(`${adminBase}/${id}/claim/close`, { agreed, note }),
 }
+
+/** Whether the viewer may contest how the system ended the case, and the request once there is one. */
+export const getMyOutcomeReview = (id: string, signal?: AbortSignal) =>
+  unwrap(
+    api.get<Envelope<MyOutcomeReviewDto>>(`${base}/${id}/outcome-review`, {
+      signal,
+    })
+  )
+
+export const askOutcomeReview = (id: string, reason: string) =>
+  api.post(`${base}/${id}/outcome-review`, { reason })
+
+/** The admin queue: requests waiting for a decision, or the decided ones. */
+export const listOutcomeReviews = (closed: boolean, signal?: AbortSignal) =>
+  unwrap(
+    api.get<Envelope<AdminOutcomeReviewDto[]>>(`${adminBase}/outcome-reviews`, {
+      params: { closed },
+      signal,
+    })
+  )
+
+export const getOutcomeReview = (id: string, signal?: AbortSignal) =>
+  unwrap(
+    api.get<Envelope<AdminOutcomeReviewDto>>(
+      `${adminBase}/${id}/outcome-review`,
+      { signal }
+    )
+  )
+
+/** Final: another row of the split table, or null to keep the outcome. */
+export const decideOutcomeReview = (
+  id: string,
+  split: string | null,
+  note: string
+) => api.post(`${adminBase}/${id}/outcome-review/decision`, { split, note })
 
 export const listCaseAttachments = (
   id: string,

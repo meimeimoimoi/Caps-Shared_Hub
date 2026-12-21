@@ -47,6 +47,9 @@ export const claimable = (d: ReviewCaseDto) =>
     Boolean(d.acceptedAt) &&
     !returnOf(d.declineReason))
 
+/** Endings a deadline decided: a party may ask an admin to look again (the server says who and until when). */
+export const CONTESTABLE = ['AUTO_CONFIRMED', 'TERMINATED', 'DELIVERY_OVERDUE']
+
 export const caseCode = (id: string) => `RC-${id.slice(-8).toUpperCase()}`
 
 /** The client's description is the only title a case has until the documents API exists. */
@@ -180,6 +183,7 @@ function disputeOf(dispute?: DisputeDto | null): ReviewCase['dispute'] {
     expertStatement: dispute.expertStatement,
     expertStatementAt: dispute.expertStatementAt,
     extended: dispute.extended,
+    extensionReason: dispute.extensionReason,
     decision:
       dispute.status === 'RESOLVED' &&
       dispute.closedAt &&
@@ -239,6 +243,7 @@ export function toReviewCase(
       d.status === 'EXPERT_DECLINED' &&
       !!d.deliveryDeadline &&
       !returnOf(d.declineReason),
+    expertLocked: d.declineReason === 'EXPERT_LOCKED',
     expertReturned:
       (d.status === 'EXPERT_DECLINED' && returnOf(d.declineReason)) ||
       undefined,

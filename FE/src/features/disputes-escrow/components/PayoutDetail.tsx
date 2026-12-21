@@ -23,6 +23,7 @@ const TONES = {
   PROCESSING: 'info',
   SUCCEEDED: 'success',
   FAILED: 'danger',
+  CANCELLED: 'neutral',
 } as const
 
 /** Read the recipient, account and audit trail before invoking the existing payment workflow. */
@@ -83,9 +84,10 @@ export function PayoutDetail({
             showIndicator={false}
             variant="solid"
             status={{
-              label: p.holdReason
-                ? t('payouts.ui.held')
-                : t(`payouts.status.${p.status}`),
+              label:
+                p.holdReason || p.underReview
+                  ? t('payouts.ui.held')
+                  : t(`payouts.status.${p.status}`),
               tone: TONES[p.status],
             }}
           />
@@ -252,6 +254,8 @@ export function PayoutDetail({
                           ? t('payouts.hold.historyHeld')
                           : entry.status === 'RELEASED'
                             ? t('payouts.hold.historyReleased')
+                            : entry.status === 'ADJUSTED'
+                              ? t('payouts.hold.historyAdjusted')
                             : t(`payouts.status.${entry.status}`)}
                         {entry.attemptNo > 0 &&
                           ` · ${t('payouts.history.attempt', { n: entry.attemptNo })}`}

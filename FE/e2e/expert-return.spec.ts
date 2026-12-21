@@ -43,7 +43,7 @@ test('the expert signs the contract to accept, then hands back a case of another
     services: [],
   })
   await answer('**/api/v1/templates?includeSuspended=true', [
-    { id: 't2', code: 'GIAI_TRINH', name: 'Công văn giải trình', expertFields: ['CIT'] },
+    { id: 't2', code: 'GIAI_TRINH', name: 'Công văn giải trình', expertFields: ['CIT'], openTaxYears: [2026] },
   ])
   await answer(`**/api/v1/review-cases/${id}/attachments`, [])
   await answer('**/api/v1/review-cases/messages/unread', [])
@@ -122,14 +122,45 @@ test('the expert signs the contract to accept, then hands back a case of another
   await expect(dialog).toHaveCount(0)
   expect(sent.accept).toEqual({ contractVersion: '1.2' })
 
-  // After 2 hours only the withdrawal is left; before that its dialog points to the hand-back
-  const withdraw = page.getByRole('button', { name: 'Rút khỏi hồ sơ', exact: true })
+  // After 2 hours only the report is left; before that its dialog points to the hand-back
+  const withdraw = page.getByRole('button', { name: 'Báo không thể hoàn thành', exact: true })
   const handBack = page.getByRole('button', { name: 'Trả lại hồ sơ', exact: true })
   const accepted = reviewCase
   reviewCase = { ...accepted, acceptedAt: at(-2.1) }
   await page.reload()
   await expect(withdraw).toBeVisible()
   await expect(handBack).toHaveCount(0)
+
+  // 12 working hours before the deadline the report turns from 2 points into "not delivered", 3 points
+  for (const [noticeDeadline, infoRequests, points] of [
+    [at(1), [], 2],
+    [at(-1), [], 3],
+    // A question stopped the clock before the mark
+    [at(-1), [{ id: 'q', message: 'Sổ cái?', status: 'OPEN', dueAt: at(20), createdAt: at(-1.5), response: null, respondedAt: null }], 2],
+  ] as const) {
+    reviewCase = {
+      ...reviewCase,
+      status: infoRequests.length ? 'AWAITING_USER_INFORMATION' : 'IN_REVIEW',
+      noticeDeadline,
+      infoRequests,
+    }
+    await page.reload()
+    await withdraw.click()
+    await expect(
+      page.getByRole('dialog').getByText(new RegExp(`bị cộng ${points} điểm vi phạm`))
+    ).toBeVisible()
+    if (points === 3)
+      await page.screenshot({ path: 'test-results/expert-cannot-complete-late.png' })
+  }
+  reviewCase = {
+    ...reviewCase,
+    status: 'EXPERT_DECLINED',
+    declineReason: 'Ốm',
+    infoRequests: [],
+    settlement: { clientRefund: null, expertAmount: 0, refundReason: 'EXPERT_WITHDREW', settledAt: at(0) },
+  }
+  await page.reload()
+  await expect(page.getByText('+3 điểm vi phạm')).toBeVisible()
   reviewCase = accepted
   await page.reload()
 
@@ -140,7 +171,7 @@ test('the expert signs the contract to accept, then hands back a case of another
   const confirm = back.getByRole('button', { name: 'Xác nhận trả lại' })
   await back.getByRole('textbox').fill('Khách gửi tờ khai 03/TNDN')
   await expect(confirm).toBeDisabled()
-  await back.getByRole('radio', { name: 'Tài liệu khác loại khách đã đặt' }).check()
+  await back.getByRole('radio', { name: 'Tài liệu khác loại hoặc khác kỳ tính thuế khách đã đặt' }).check()
   await page.screenshot({ path: 'test-results/expert-return.png' })
   await confirm.click()
   expect(sent.return).toEqual({ reasonCode: 'WRONG_DOCUMENT_TYPE', detail: 'Khách gửi tờ khai 03/TNDN' })

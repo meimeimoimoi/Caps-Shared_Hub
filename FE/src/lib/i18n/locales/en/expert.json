@@ -171,7 +171,8 @@
       "holding": "On hold until {{date}}",
       "due": "Expected by {{date}}",
       "waiting": "Awaiting transfer",
-      "needsVerifiedAccount": "Awaiting account verification"
+      "needsVerifiedAccount": "Awaiting account verification",
+      "cancelled": "Cancelled after the outcome review"
     }
   },
   "incomeDemoNotice": "Sample figures for demo mode.",
@@ -956,7 +957,7 @@
     "REQUESTS_TURNED_OFF": "You turned off new requests for this service.",
     "CAPACITY_NOT_SET": "Capacity not set yet.",
     "ACCOUNT_INACTIVE": "Your account is not active.",
-    "VIOLATION_POINTS": "Hidden from the marketplace: 6 or more violation points in 90 days (unanswered requests, late, withdrawn, disputed or undelivered cases). You reappear once older points expire.",
+    "VIOLATION_POINTS": "Hidden from the marketplace: 6 or more violation points in 90 days (unanswered requests or fixes, late, uncompleted, disputed or undelivered cases). You reappear once older points expire.",
     "COMPETENCY_EVIDENCE_PENDING": "Submit competency evidence to be assessed."
   },
   "availabilityPage": {
@@ -985,14 +986,15 @@
     },
     "violations": {
       "title": "Violations",
-      "help": "Request left unanswered past its deadline +1, late +1, withdrew after accepting +2, never delivered +3. Points count for the last {{days}} days: 6 hide you from the marketplace, 9 suspend every service. You are told as soon as you reach a limit; it applies 5 days later. For force majeure (illness, bereavement, disaster, a platform outage) ask for an excuse within 2 days and attach the evidence to the request.",
+      "help": "Request left unanswered past its deadline +1, late +1, fix request left unanswered +1, reported as impossible to complete +2 (+3 less than 12 working hours before the deadline), dispute upheld +2, never delivered +3. One case adds its delivery fault and its dispute fault, the gravest of each. Points count for the last {{days}} days: 6 hide you from the marketplace, 9 suspend every service. You are told as soon as you reach a limit; it applies 5 days later. For force majeure (illness, bereavement, disaster, a platform outage), or a client who was dishonest or asked for something illegal, ask for an excuse within 2 days and attach the evidence to the request; an upheld dispute cannot be excused.",
       "points_one": "{{count}} point / {{days}} days",
       "points_other": "{{count}} points / {{days}} days",
       "none": "You have no violations.",
       "kind": {
         "NO_RESPONSE": "Request not answered",
         "LATE": "Late delivery",
-        "WITHDREW": "Withdrew after accepting",
+        "FIX_IGNORED": "Fix request not answered",
+        "WITHDREW": "Reported they could not complete",
         "DISPUTE_UPHELD": "Dispute upheld",
         "NO_DELIVERY": "Never delivered"
       },
@@ -1001,7 +1003,7 @@
       "case": "Case {{id}}",
       "excused": "Excused because: {{reason}}",
       "yourRequest": "You asked: {{text}}",
-      "ask": "Ask for a force-majeure excuse",
+      "ask": "Ask for an excuse",
       "reason": "Reason (required)",
       "evidence": "Attach the hospital note, outage notice… if you have one. You can ask only once per violation; a request without grounds may be declined.",
       "send": "Send request",
@@ -1009,6 +1011,7 @@
       "errors": {
         "VIOLATION_EXCUSE_ALREADY_REQUESTED": "You already asked about this violation.",
         "VIOLATION_EXCUSE_REQUEST_CLOSED": "More than 2 days have passed since the violation.",
+        "VIOLATION_NOT_EXCUSABLE": "An upheld dispute cannot be excused.",
         "VIOLATION_ALREADY_EXCUSED": "This violation is already excused.",
         "VIOLATION_EXCUSE_REASON_REQUIRED": "Enter a reason.",
         "VIOLATION_EXCUSE_FILE_LIMIT": "Attach at most 5 files.",

@@ -180,6 +180,8 @@ export function CasePanel({
       // The expert's step after accepting has its own copy: handed back without fault, or withdrew
       const ended = c.expertReturned
         ? 'EXPERT_RETURNED'
+        : c.expertLocked
+          ? 'EXPERT_LOCKED'
         : c.expertWithdrew
           ? 'EXPERT_WITHDREW'
           : k
@@ -741,6 +743,13 @@ export function CasePanel({
                 )}
               </span>
             </div>
+          )}
+          {dispute?.extensionReason && open && (
+            <p className="text-fg text-sm break-words">
+              {t('panel.DISPUTED.extensionReason', {
+                reason: dispute.extensionReason,
+              })}
+            </p>
           )}
           {dispute?.decisionLate && (
             <p

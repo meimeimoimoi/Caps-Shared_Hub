@@ -114,8 +114,10 @@ export default function AdminExcuseRequestsPage() {
               const v = r.violation
               // Used up: excusing would fail, so only declining is offered
               const usedUp = r.excusesLeft <= 0
+              // Asked before 2026-12-20, when an upheld complaint could still be excused
+              const refused = v.kind === 'DISPUTE_UPHELD'
               return (
-                <tr key={v.reviewCaseId} className="align-top">
+                <tr key={`${v.reviewCaseId}-${v.kind}`} className="align-top">
                   <td className="px-4 py-3">
                     <p className="text-fg-strong font-semibold">{r.expertName ?? '—'}</p>
                     <p className="text-fg-muted text-xs">{r.expertEmail}</p>
@@ -151,8 +153,16 @@ export default function AdminExcuseRequestsPage() {
                     <div className="flex justify-end gap-2">
                       <button
                         type="button"
-                        disabled={usedUp}
-                        title={usedUp ? t('excuseRequests.limitReachedHint') : undefined}
+                        disabled={usedUp || refused}
+                        title={
+                          refused
+                            ? t(
+                                'experts.violations.errors.VIOLATION_NOT_EXCUSABLE'
+                              )
+                            : usedUp
+                              ? t('excuseRequests.limitReachedHint')
+                              : undefined
+                        }
                         onClick={() => setExcusing(r)}
                         className="btn btn-press btn-primary disabled:cursor-not-allowed disabled:opacity-60"
                       >
@@ -192,7 +202,11 @@ export default function AdminExcuseRequestsPage() {
         <DeclineExcuseDialog
           expertName={declining.expertName ?? '—'}
           onConfirm={async () => {
-            await declineExcuse(declining.expertProfileId, declining.violation.reviewCaseId)
+            await declineExcuse(
+              declining.expertProfileId,
+              declining.violation.reviewCaseId,
+              declining.violation.kind
+            )
             await refresh(declining)
           }}
           onClose={() => setDeclining(null)}
@@ -202,7 +216,12 @@ export default function AdminExcuseRequestsPage() {
         <ExcuseDialog
           violation={excusing.violation}
           onConfirm={async (reason) => {
-            await excuseViolation(excusing.expertProfileId, excusing.violation.reviewCaseId, reason)
+            await excuseViolation(
+              excusing.expertProfileId,
+              excusing.violation.reviewCaseId,
+              excusing.violation.kind,
+              reason
+            )
             await refresh(excusing)
           }}
           onClose={() => setExcusing(null)}

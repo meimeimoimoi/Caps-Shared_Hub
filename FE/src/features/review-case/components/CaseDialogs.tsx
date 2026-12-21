@@ -33,6 +33,7 @@ export function AcceptDialog({
   busy = false,
   error,
   withdrawDispute = false,
+  fixIgnored = false,
 }: {
   onConfirm: () => void
   onClose: () => void
@@ -41,6 +42,8 @@ export function AcceptDialog({
   busy?: boolean
   error?: string | null
   withdrawDispute?: boolean
+  /** The dispute is there because the expert never answered the fix request: withdrawing gives that up */
+  fixIgnored?: boolean
 }) {
   const { t } = useTranslation(['reviewCase', 'common'])
   const f = useCaseFormat()
@@ -165,7 +168,16 @@ export function AcceptDialog({
             aria-hidden="true"
             className="mt-0.5 shrink-0"
           />
-          <p>{t(withdrawDispute ? 'dialogs.withdrawDispute.warningShort' : 'dialogs.accept.finalWarning')}</p>
+          <div className="space-y-1">
+            {fixIgnored && <p>{t('dialogs.withdrawDispute.fixIgnored')}</p>}
+            <p>
+              {t(
+                withdrawDispute
+                  ? 'dialogs.withdrawDispute.warningShort'
+                  : 'dialogs.accept.finalWarning'
+              )}
+            </p>
+          </div>
         </div>
         {error && (
           <p role="alert" className="text-danger text-sm">

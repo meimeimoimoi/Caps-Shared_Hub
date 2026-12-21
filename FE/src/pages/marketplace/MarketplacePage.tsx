@@ -211,8 +211,7 @@ export default function MarketplacePage() {
     data.services[0]?.id ??
     ''
   // Only experts who cover the document type can be booked (BR-M61), so only they are listed. The type comes
-  // from the draft the client arrived with, or from the type filter. The template library needs a session,
-  // so a guest sees every expert and the request page narrows the types instead.
+  // from the draft the client arrived with, or from the type filter.
   const signedIn = useAuthStore((s) => s.isAuthenticated)
   const documentTypes = useDocumentTypes()
   const documentId = params.get('document')

@@ -14,6 +14,31 @@ test.beforeEach(async ({ page }) => {
   await expect(page).toHaveURL(/\/ai-assistant$/)
 })
 
+test('Trang Trợ lý AI cũng có thông báo hồ sơ', async ({ page }) => {
+  await page.route('**/api/v1/notifications/me', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          unreadCount: 1,
+          items: [
+            {
+              id: 'n1',
+              type: 'REVIEW_CASE_STATUS_CHANGED',
+              data: { toStatus: 'AWAITING_ACCEPTANCE', link: '/cases/c1' },
+              readAt: null,
+              createdAt: '2026-12-20T08:00:00Z',
+            },
+          ],
+        },
+      },
+    })
+  )
+  await page.reload()
+  await expect(page).toHaveURL(/\/ai-assistant$/)
+  await page.getByRole('button', { name: 'Thông báo, 1 chưa đọc' }).click()
+  await expect(page.locator('a[href="/cases/c1"]')).toBeVisible()
+})
+
 test('Bước 1 · gửi yêu cầu từ Sàn tới hồ sơ chờ chuyên gia nhận', async ({
   page,
 }) => {

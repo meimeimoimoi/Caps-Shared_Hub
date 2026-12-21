@@ -102,8 +102,15 @@ const initialsOf = (name: string) =>
     .join('')
     .toUpperCase()
 
-// The current tax year (00 section 3a); the client can pick another period before uploading
-const TAX_YEAR = new Date().getFullYear()
+// Only until the open years are loaded, and for the demo
+const CURRENT_YEAR = new Date().getFullYear()
+
+// At most 15 months, the same rule as Document.MaxPeriodMonths
+const overMaxPeriod = (start: string, end: string) => {
+  const limit = new Date(`${start}T00:00:00Z`)
+  limit.setUTCMonth(limit.getUTCMonth() + 15)
+  return end >= limit.toISOString().slice(0, 10)
+}
 
 // Moves keyboard and screen-reader users to the second step once it opens
 const focusOnMount = (el: HTMLElement | null) => el?.focus()
@@ -248,21 +255,6 @@ export default function ReviewRequestPage() {
   // The period shown is the chosen document's own; typing another one drops that document
   const period = periodOf(chosenDocumentId)
   const handedPeriod = periodOf(documentId)
-  const shownStart =
-    period?.periodStart ?? periodStart ?? handedPeriod?.periodStart ?? `${TAX_YEAR}-01-01`
-  const shownEnd =
-    period?.periodEnd ?? periodEnd ?? handedPeriod?.periodEnd ?? `${TAX_YEAR}-12-31`
-  const changePeriod = (start: string, end: string) => {
-    setPeriodStart(start)
-    setPeriodEnd(end)
-    setDraftId('')
-  }
-  const taxYear = Number(shownEnd.slice(0, 4))
-  // Only documents of the tax year picked in the first step
-  const inTaxYear = (docId: string) => {
-    const end = periodOf(docId)?.periodEnd
-    return !end || Number(end.slice(0, 4)) === taxYear
-  }
   const allTypes = checklists.data?.types ?? []
   const templateOf = (docId: string | null) =>
     myDocuments?.find((d) => d.id === docId)?.templateId
@@ -270,6 +262,7 @@ export default function ReviewRequestPage() {
   const documentTypes = allTypes.filter(
     (x) =>
       x.expertFields?.length &&
+      x.openTaxYears?.length &&
       x.expertFields.some((f) => bio?.expertise.includes(f)) &&
       priceForType(service?.types, x.code) != null
   )
@@ -286,6 +279,42 @@ export default function ReviewRequestPage() {
     ''
   const chosenType = documentTypes.find((x) => x.code === documentType)
   const typeName = chosenType?.name
+  // Admins open a year by publishing its form and paper list; the newest one is filled in
+  const openYears = chosenType?.openTaxYears ?? []
+  const defaultYear =
+    openYears[0] ??
+    (Math.max(0, ...documentTypes.flatMap((x) => x.openTaxYears)) ||
+      CURRENT_YEAR)
+  const shownStart =
+    period?.periodStart ??
+    periodStart ??
+    handedPeriod?.periodStart ??
+    `${defaultYear}-01-01`
+  const shownEnd =
+    period?.periodEnd ??
+    periodEnd ??
+    handedPeriod?.periodEnd ??
+    `${defaultYear}-12-31`
+  const changePeriod = (start: string, end: string) => {
+    setPeriodStart(start)
+    setPeriodEnd(end)
+    setDraftId('')
+  }
+  // The year a period starts in, as the backend counts it
+  const taxYear = Number(shownStart.slice(0, 4))
+  const periodError =
+    isExpertDemo || !shownStart || !shownEnd
+      ? null
+      : overMaxPeriod(shownStart, shownEnd)
+        ? t('request.upload.periodTooLong')
+        : chosenType && !openYears.includes(taxYear)
+          ? t('request.upload.yearClosed', { years: openYears.join(', ') })
+          : null
+  // Only documents of the tax year picked in the first step
+  const inTaxYear = (docId: string) => {
+    const start = periodOf(docId)?.periodStart
+    return !start || Number(start.slice(0, 4)) === taxYear
+  }
   // A draft can only be booked as the type it was made from (DOSSIER_INVALID); an uploaded file has none
   const fitsType = (docId: string) => {
     const madeFrom = templateOf(docId)
@@ -337,7 +366,10 @@ export default function ReviewRequestPage() {
   const needsType = allTypes.length > 0 && !typeName
   const onPapers =
     isExpertDemo ||
-    (params.get('step') === 'papers' && checklists.isSuccess && !needsType)
+    (params.get('step') === 'papers' &&
+      checklists.isSuccess &&
+      !needsType &&
+      !periodError)
   const goTo = (step: 'papers' | null) =>
     setParams((old) => {
       const next = new URLSearchParams(old)
@@ -350,6 +382,8 @@ export default function ReviewRequestPage() {
     e.preventDefault()
     setTypeAsked(true)
     if (needsType) return document.getElementById(`${id}-type`)?.focus()
+    if (periodError)
+      return document.getElementById(`${id}-period-start`)?.focus()
     goTo('papers')
   }
   // Kept per type and year, so switching back and forth loses nothing and never mixes two years
@@ -890,6 +924,11 @@ export default function ReviewRequestPage() {
                       />
                     </div>
                   </div>
+                  {periodError && (
+                    <p role="alert" className="text-danger text-sm">
+                      {periodError}
+                    </p>
+                  )}
                   {checklists.isError && (
                     <div role="alert" className="text-danger flex flex-wrap items-center gap-3 text-sm">
                       {t('request.dossier.loadError')}

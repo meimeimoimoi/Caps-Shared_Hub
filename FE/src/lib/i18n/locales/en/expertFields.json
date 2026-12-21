@@ -17,7 +17,7 @@
     "action": "Remove",
     "label": "Remove {{field}}",
     "title": "Remove {{field}}?",
-    "body": "Clients will no longer see this field and you will stop taking document types that need it, unless they accept another field you hold. To get it back you must send a request and have it approved.",
+    "body": "Clients will no longer see this field and you will stop taking document types that need it, unless they accept another field you hold. Requests clients already sent stay valid: accept or decline them before the deadline. To get it back you must send a request and have it approved.",
     "confirm": "Remove field"
   },
   "form": {

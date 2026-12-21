@@ -5,13 +5,13 @@
       "help": "Các khoản tiền là kết quả quyết toán thực tế, không phải xác nhận đã chuyển về ngân hàng. Hồ sơ chưa thanh toán không có khoản phí để phân bổ. Hồ sơ chấm dứt vì khách không phản hồi được quyết toán theo điều khoản đã chốt, không mặc định hoàn toàn bộ phí.",
       "noPayment": "Không phát sinh thanh toán",
       "violationTitle": "Vi phạm do đóng hồ sơ",
-      "violationHelp": "Rút sau khi nhận: 2 điểm; không bàn giao đến mốc tự chấm dứt: 3 điểm. Các lý do đóng còn lại không phát sinh điểm do lần đóng này. Đây không phải tổng điểm 90 ngày hay kết quả miễn trừ; vi phạm trễ hạn trước đó tính riêng.",
+      "violationHelp": "Báo không thể hoàn thành trước hạn giao ít nhất 12 giờ làm việc: 2 điểm. Báo muộn hơn, hoặc không bàn giao đến mốc tự chấm dứt: 3 điểm. Các lý do đóng còn lại không phát sinh điểm do lần đóng này. Đây không phải tổng điểm 90 ngày hay kết quả miễn trừ; vi phạm trễ hạn trước đó tính riêng.",
       "points_one": "+{{count}} điểm vi phạm",
       "points_other": "+{{count}} điểm vi phạm",
       "noViolation": "Không phát sinh vi phạm do lần đóng này",
       "reasonDetails": "Lý do chuyên gia đã gửi",
       "reasons": {
-        "withdrawnExpert": "Bạn đã rút khỏi hồ sơ sau khi nhận",
+        "withdrawnExpert": "Bạn đã báo không thể hoàn thành hồ sơ",
         "full": "Yêu cầu đóng do chuyên gia đã đủ số hồ sơ đang nhận",
         "suspended": "Yêu cầu đóng do dịch vụ không còn được nhận hồ sơ",
         "declined": "Chuyên gia đã từ chối yêu cầu trước khi nhận",
@@ -20,7 +20,8 @@
         "unpaid": "Yêu cầu đã hủy do hết hạn thanh toán",
         "undelivered": "Hồ sơ chấm dứt do chuyên gia không bàn giao đúng thời hạn cho phép",
         "noResponse": "Hồ sơ chấm dứt do khách không bổ sung thông tin đúng hạn",
-        "returned": "Bạn đã trả lại hồ sơ trong 2 giờ đầu, không tính vi phạm"
+        "returned": "Bạn đã trả lại hồ sơ trong 2 giờ đầu, không tính vi phạm",
+        "locked": "Quản trị viên đã đóng hồ sơ vì tài khoản của bạn bị khóa"
       }
     },
     "completed": {
@@ -76,16 +77,18 @@
       "requestedAt": "Đã gửi lúc {{at}}"
     },
     "withdrawConfirm": {
-      "title": "Rút khỏi hồ sơ đã nhận?",
-      "confirm": "Xác nhận rút khỏi hồ sơ",
+      "title": "Báo không thể hoàn thành hồ sơ?",
+      "confirm": "Xác nhận không thể hoàn thành",
       "back": "Tiếp tục thẩm định",
-      "closed": "Hồ sơ đóng do bạn rút sau khi nhận",
+      "closed": "Hồ sơ đóng do bạn báo không thể hoàn thành",
       "refund": "Hoàn 100% phí cho khách",
-      "expertEffect": "Bạn không nhận phí hồ sơ này và bị ghi nhận 2 điểm vi phạm do rút sau khi nhận.",
-      "help": "Shared Hub hoàn toàn bộ phí đang giữ cho khách và giải phóng suất nhận hồ sơ của bạn. Xác nhận rút không đồng nghĩa tiền đã về tài khoản ngân hàng của khách. Vi phạm này được tính 2 điểm trong cửa sổ 90 ngày; tổng điểm có thể ảnh hưởng khả năng hiển thị và hoạt động dịch vụ theo quy định hiện hành.",
+      "expertEffect": "Bạn không nhận phí hồ sơ này và bị cộng 2 điểm vi phạm. Khách vẫn được yêu cầu bồi thường nếu bị thiệt hại.",
+      "help": "Shared Hub hoàn toàn bộ phí đang giữ cho khách và giải phóng suất nhận hồ sơ của bạn. Xác nhận không đồng nghĩa tiền đã về tài khoản ngân hàng của khách. Điểm vi phạm được tính trong 90 ngày.",
       "placeholder": "Nêu rõ lý do bạn không thể tiếp tục thẩm định hồ sơ này…",
-      "success": "Đã rút khỏi hồ sơ. Khách được hoàn toàn bộ phí; ghi nhận vi phạm rút sau khi nhận.",
-      "tryReturn": "Khách nộp sai mẫu văn bản, tệp không đọc được hoặc bạn có xung đột lợi ích? Trả lại hồ sơ thì không bị tính điểm vi phạm."
+      "success": "Đã báo không thể hoàn thành. Khách được hoàn toàn bộ phí; vi phạm đã được ghi nhận.",
+      "tryReturn": "Khách nộp sai mẫu văn bản, tệp không đọc được hoặc bạn có xung đột lợi ích? Trả lại hồ sơ thì không bị tính điểm vi phạm.",
+      "expertEffectLate": "Đã quá hạn báo {{until}} nên tính là không giao: bạn không nhận phí và bị cộng 3 điểm vi phạm. Khách vẫn được yêu cầu bồi thường nếu bị thiệt hại. Nếu vẫn làm được, giao trễ trong 24 giờ làm việc sau hạn chỉ bị 1 điểm và vẫn nhận phí.",
+      "notice": "Phải báo trước {{until}}, tức ít nhất 12 giờ làm việc trước hạn giao; báo sau mốc này tính là không giao, 3 điểm."
     },
     "declineConfirm": {
       "title": "Từ chối yêu cầu?",
@@ -94,7 +97,7 @@
       "closed": "Hồ sơ đóng với trạng thái Đã từ chối",
       "refund": "Hoàn 100% phí cho khách",
       "expertEffect": "Bạn không nhận phí hồ sơ này. Từ chối trước khi nhận hồ sơ không bị ghi nhận vi phạm.",
-      "help": "Shared Hub hoàn toàn bộ khoản phí đang giữ cho khách hàng. Việc xác nhận từ chối không đồng nghĩa tiền đã về tài khoản ngân hàng của khách. Đây là từ chối yêu cầu chưa nhận; rút khỏi hồ sơ đã nhận có quy tắc vi phạm riêng.",
+      "help": "Shared Hub hoàn toàn bộ khoản phí đang giữ cho khách hàng. Việc xác nhận từ chối không đồng nghĩa tiền đã về tài khoản ngân hàng của khách. Đây là từ chối yêu cầu chưa nhận; báo không thể hoàn thành hồ sơ đã nhận có quy tắc vi phạm riêng.",
       "placeholder": "Nêu rõ lý do bạn chưa thể nhận thẩm định hồ sơ này…"
     },
     "fullRefund": "Khiếu nại được chấp thuận: khách hàng được hoàn toàn bộ phí.",
@@ -110,7 +113,7 @@
       "closed": "Hồ sơ đóng do bạn trả lại trong 2 giờ đầu",
       "refund": "Hoàn 100% phí cho khách",
       "expertEffect": "Bạn không nhận phí hồ sơ này và không bị ghi nhận vi phạm.",
-      "help": "Dùng khi tài liệu không khớp với yêu cầu khách đặt, ví dụ khách chọn công văn giải trình nhưng gửi tờ khai 03/TNDN. Chỉ trả lại được đến {{until}}; sau đó chỉ còn cách rút khỏi hồ sơ (2 điểm vi phạm). Trả lại từ 4 hồ sơ trong 90 ngày thì quản trị viên sẽ xem xét.",
+      "help": "Dùng khi tài liệu không khớp với yêu cầu khách đặt, ví dụ khách chọn công văn giải trình nhưng gửi tờ khai 03/TNDN. Chỉ trả lại được đến {{until}}; sau đó chỉ còn cách báo không thể hoàn thành (2 hoặc 3 điểm vi phạm). Trả lại từ 4 hồ sơ trong 90 ngày thì quản trị viên sẽ xem xét.",
       "placeholder": "Nêu rõ tài liệu khác yêu cầu ở điểm nào…",
       "success": "Đã trả lại hồ sơ. Khách được hoàn toàn bộ phí; bạn không bị ghi nhận vi phạm.",
       "reasonCode": "Lý do trả lại",
@@ -123,7 +126,7 @@
         "Bạn tự thực hiện hồ sơ, không giao người khác làm thay.",
         "Chỉ xem tài liệu trên nền tảng, không tải về, sao chép hay đưa vào công cụ AI bên ngoài.",
         "Bàn giao trong 1 ngày làm việc kể từ bây giờ.",
-        "Trong 2 giờ đầu, nếu tài liệu không khớp yêu cầu (ví dụ khác loại tài liệu khách đã chọn), bạn được trả lại không lỗi và khách được hoàn 100%."
+        "Trong 2 giờ đầu, nếu tài liệu không khớp yêu cầu (ví dụ khác loại tài liệu hoặc khác kỳ tính thuế khách đã chọn), bạn được trả lại không lỗi và khách được hoàn 100%."
       ],
       "agree": "Tôi đã đọc và đồng ý Hợp đồng cung cấp dịch vụ phiên bản {{version}}.",
       "read": "Đọc hợp đồng",
@@ -363,7 +366,8 @@
       "escalation": "Nếu tranh chấp cần đánh giá chuyên môn, hồ sơ được chuyển tới chuyên gia thẩm định độc lập; quản trị viên không thay thế kết luận chuyên môn.",
       "late": "Quyết định đang chậm hơn dự kiến; khoản tiền vẫn được giữ an toàn và bạn sẽ được báo ngay khi có quyết định.",
       "decideBy": "Hạn ra quyết định: {{at}}.",
-      "decideByExtended": "Hạn ra quyết định: {{at}} (đã gia hạn một lần)."
+      "decideByExtended": "Hạn ra quyết định: {{at}} (đã gia hạn một lần).",
+      "extensionReason": "Lý do gia hạn: {{reason}}"
     },
     "RESOLVED": {
       "contextTitle": "Lý do quyết định và thông tin liên quan",
@@ -529,6 +533,7 @@
   },
   "dialogs": {
     "withdrawDispute": {
+      "fixIgnored": "Chuyên gia chưa trả lời yêu cầu sửa. Rút khiếu nại là chấp nhận bản đã giao và chuyên gia vẫn được trả phí.",
       "warningShort": "Xác nhận là đồng ý nghiệm thu. Khiếu nại kết thúc và không thể mở lại.",
       "refundUnknownShort": "Chưa có dữ liệu khoản hoàn. Kiểm tra điều khoản trước khi xác nhận.",
       "refundTransferShort": "Theo dõi khoản hoàn tại trang Thanh toán và hoàn tiền; tiền không về ngân hàng ngay khi xác nhận.",
@@ -709,6 +714,8 @@
       "title": "Hoặc tải lên tài liệu bạn có sẵn",
       "periodStart": "Kỳ tính thuế từ ngày",
       "periodEnd": "Đến ngày",
+      "yearClosed": "Mẫu này hiện chỉ nhận hồ sơ năm {{years}}. Năm tính theo ngày bắt đầu kỳ tính thuế.",
+      "periodTooLong": "Kỳ tính thuế dài nhất 15 tháng. Mỗi yêu cầu chỉ thẩm định 1 kỳ tính thuế.",
       "pick": "Chọn tệp để tải lên",
       "dropTitle": "Kéo thả tệp PDF, ảnh hoặc Word (.docx) vào đây",
       "pickShort": "Chọn tệp",
@@ -937,7 +944,9 @@
       "open": "Xem ở trang Thanh toán và hoàn tiền",
       "sent": "Đã chuyển khoản {{date}}",
       "failed": "Chuyển chưa thành công. Vui lòng kiểm tra và thêm lại số tài khoản đúng bên dưới.",
-      "bankRef": "Mã giao dịch ngân hàng: {{ref}}"
+      "bankRef": "Mã giao dịch ngân hàng: {{ref}}",
+      "paused": "Tạm dừng, chờ quản trị viên quyết định",
+      "cancelled": "Đã hủy theo quyết định xem lại"
     }
   },
   "rating": {
@@ -980,6 +989,7 @@
     "FIX_NOT_AVAILABLE": "Hồ sơ này đã dùng lần yêu cầu sửa, hoặc hợp đồng của hồ sơ không có bước sửa.",
     "FIX_ITEMS_INVALID": "Nêu từ 1 đến 20 lỗi.",
     "FIX_REPLIES_INVALID": "Cần trả lời từng lỗi khách đã nêu.",
+    "FIX_UNCHANGED": "Bạn chọn Đã sửa nhưng kết quả chưa thay đổi gì. Hãy sửa kết quả, hoặc chọn Giữ nguyên và nêu lý do.",
     "REVIEW_CASE_NOT_FOUND": "Không tìm thấy hồ sơ.",
     "REVIEW_CASE_ALREADY_OPEN": "Tài liệu này đang có yêu cầu thẩm định chưa kết thúc. Hãy chờ yêu cầu đó xong hoặc rút yêu cầu cũ.",
     "CASE_SELF_REVIEW": "Bạn không thể tự thẩm định hồ sơ của mình.",
@@ -989,6 +999,7 @@
     "EXPERT_FIELD_MISSING": "Chuyên gia này chưa nhận rà soát loại văn bản bạn chọn. Hãy chọn loại khác hoặc chuyên gia khác.",
     "DOCUMENT_TYPE_NOT_TAKEN": "Chuyên gia này hiện không nhận loại văn bản bạn chọn. Hãy chọn loại khác hoặc chuyên gia khác.",
     "DOCUMENT_TYPE_NOT_OPEN": "Loại văn bản này chưa mở để đặt chuyên gia. Vui lòng chọn loại khác hoặc thử lại sau.",
+    "TAX_YEAR_NOT_OPEN": "Mẫu này chưa nhận hồ sơ của năm tính thuế bạn chọn. Vui lòng kiểm tra lại kỳ tính thuế.",
     "CONTRACT_NOT_AGREED": "Hợp đồng cung cấp dịch vụ vừa được cập nhật. Tải lại trang để đọc bản mới rồi gửi lại.",
     "PRICE_CHANGED": "Chuyên gia vừa đổi giá. Giá mới đã hiện bên cạnh; bấm Gửi lại nếu bạn đồng ý.",
     "EXPERT_FULL": "Chuyên gia đã đủ số hồ sơ đang nhận.",
@@ -1031,7 +1042,11 @@
     "CLAIM_EXISTS": "Hồ sơ này đã có yêu cầu bồi thường.",
     "CLAIM_AMOUNT_INVALID": "Nhập ít nhất một khoản lớn hơn 0, mỗi khoản tối đa 1.000 tỷ đồng.",
     "CLAIM_STATUS_INVALID": "Yêu cầu bồi thường đã chuyển sang bước khác. Tải lại trang.",
-    "CLAIM_AWAITING_REPLY": "Chuyên gia vẫn còn thời hạn trả lời."
+    "OUTCOME_REVIEW_EXISTS": "Hồ sơ này đã có yêu cầu xem lại.",
+    "OUTCOME_REVIEW_CLOSED": "Yêu cầu này đã được quyết định. Tải lại trang.",
+    "OUTCOME_REVIEW_NOT_FOUND": "Hồ sơ này chưa có yêu cầu xem lại.",
+    "OUTCOME_SPLIT_INVALID": "Cách chia này không khác kết quả hiện tại. Hãy chọn Giữ nguyên.",
+    "PAYOUT_NOT_TRANSFERABLE": "Có một khoản của hồ sơ này đang được chuyển. Chờ chuyển xong rồi quyết định lại."
   },
   "live": {
     "reportTitle": "Nghi chuyên gia gian lận hoặc lạm dụng?",
@@ -1092,7 +1107,11 @@
       },
       "EXPERT_RETURNED": {
         "title": "{{name}} đã trả lại hồ sơ",
-        "body": "Chuyên gia mở tài liệu và thấy không khớp với yêu cầu bạn đặt, nên trả lại trong 2 giờ đầu. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Thanh toán và hoàn tiền. Nếu tài liệu khác loại bạn chọn, hãy đặt lại với đúng loại tài liệu."
+        "body": "Chuyên gia mở tài liệu và thấy không khớp với yêu cầu bạn đặt, nên trả lại trong 2 giờ đầu. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Thanh toán và hoàn tiền. Nếu tài liệu khác loại hoặc khác kỳ tính thuế bạn chọn, hãy đặt lại cho đúng."
+      },
+      "EXPERT_LOCKED": {
+        "title": "Quản trị viên đã đóng hồ sơ",
+        "body": "Chuyên gia không thể tiếp tục làm việc trên hệ thống. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Thanh toán và hoàn tiền."
       }
     },
     "chat": {
@@ -1239,9 +1258,9 @@
       "asked": "Bạn hỏi",
       "statement": "Giải trình của bạn",
       "sendStatement": "Gửi giải trình",
-      "withdraw": "Rút khỏi hồ sơ",
+      "withdraw": "Báo không thể hoàn thành",
       "withdrawHint": "Khách hàng được hoàn toàn bộ phí, bạn không nhận được khoản nào và bị cộng 2 điểm vi phạm.",
-      "withdrawReason": "Lý do rút khỏi hồ sơ",
+      "withdrawReason": "Lý do không thể hoàn thành",
       "acceptedFeedback": "Đã nhận hồ sơ. Bạn có thể bắt đầu rà soát.",
       "declinedFeedback": "Đã từ chối hồ sơ.",
       "deliveredFeedback": "Đã gửi kết quả rà soát cho khách hàng.",
@@ -1292,7 +1311,7 @@
       "client": "Khách hàng"
     },
     "returnReasons": {
-      "WRONG_DOCUMENT_TYPE": "Tài liệu khác loại khách đã đặt",
+      "WRONG_DOCUMENT_TYPE": "Tài liệu khác loại hoặc khác kỳ tính thuế khách đã đặt",
       "FILES_UNREADABLE": "Không đọc được tệp của khách",
       "CONFLICT_OF_INTEREST": "Có xung đột lợi ích"
     }
@@ -1354,13 +1373,15 @@
       "EXPERT_TIMEOUT": "Chuyên gia không phản hồi trong 1 ngày làm việc: hoàn toàn bộ phí",
       "EXPERT_FULL": "Chuyên gia đã nhận đủ số việc, yêu cầu được đóng: hoàn toàn bộ phí",
       "SERVICE_SUSPENDED": "Dịch vụ của chuyên gia bị tạm ngưng khi yêu cầu còn chờ: hoàn toàn bộ phí",
-      "EXPERT_WITHDREW": "Chuyên gia bỏ hồ sơ đã nhận: hoàn toàn bộ phí",
+      "EXPERT_WITHDREW": "Chuyên gia báo không thể hoàn thành hồ sơ: hoàn toàn bộ phí",
       "LATE_DELIVERY": "Giao trễ trong khung phạt: hoàn theo tỷ lệ phạt trễ đã chốt khi đặt",
       "LATE_FULL_REFUND": "Giao trễ quá khung phạt: hoàn toàn bộ phí",
       "NO_DELIVERY": "Chuyên gia không giao kết quả trước mốc tự hủy: hoàn theo tỷ lệ đã chốt khi đặt, chuyên gia không nhận tiền",
       "DISPUTE_UPHELD": "Khiếu nại được chấp thuận: hoàn theo quyết định của quản trị viên",
       "CLIENT_NO_RESPONSE": "Khách không trả lời câu hỏi của chuyên gia đúng hạn: chia theo tỷ lệ đã chốt khi đặt",
-      "EXPERT_RETURNED": "Chuyên gia trả lại hồ sơ trong 2 giờ đầu vì tài liệu không khớp yêu cầu: hoàn toàn bộ phí"
+      "EXPERT_RETURNED": "Chuyên gia trả lại hồ sơ trong 2 giờ đầu vì tài liệu không khớp yêu cầu: hoàn toàn bộ phí",
+      "OUTCOME_REVIEWED": "Quản trị viên đã xem lại và quyết định cách chia phí",
+      "EXPERT_LOCKED": "Tài khoản chuyên gia bị khóa, quản trị viên đóng hồ sơ: hoàn toàn bộ phí"
     }
   },
   "fix": {
@@ -1393,7 +1414,7 @@
     "missingReplies": "trả lời từng lỗi khách đã nêu",
     "deliver": "Gửi kết quả đã sửa",
     "expertTitle": "Sửa theo yêu cầu của khách",
-    "expertHelp": "Mỗi lỗi chọn Đã sửa hoặc Giữ nguyên và ghi rõ lý do. Bản bàn giao đầu vẫn được lưu riêng. Sửa đúng hạn không bị cộng điểm vi phạm.",
+    "expertHelp": "Mỗi lỗi chọn Đã sửa hoặc Giữ nguyên và ghi rõ lý do. Chọn Đã sửa thì kết quả phải có thay đổi. Bản bàn giao đầu vẫn được lưu riêng. Trả lời đúng hạn không bị cộng điểm vi phạm; để quá hạn bị cộng 1 điểm.",
     "expertNotice": "Đây là lần sửa duy nhất. Không trả lời đúng hạn, hồ sơ chuyển cho quản trị viên."
   },
   "evidence": {
@@ -1439,13 +1460,15 @@
       "CLAIM_REJECTED": "Trả lại yêu cầu bồi thường",
       "CLAIM_ACCEPTED": "Giấy tờ bồi thường đã đủ",
       "CLAIM_REPLIED": "Chuyên gia trả lời yêu cầu bồi thường",
-      "CLAIM_NEGOTIATING": "Có ý kiến thứ hai, bắt đầu thương lượng",
-      "CLAIM_CLOSED": "Kết thúc yêu cầu bồi thường"
+      "CLAIM_NEGOTIATING": "Bắt đầu thương lượng",
+      "CLAIM_CLOSED": "Kết thúc yêu cầu bồi thường",
+      "OUTCOME_REVIEW_REQUESTED": "Yêu cầu xem lại kết quả",
+      "OUTCOME_REVIEW_DECIDED": "Quản trị viên đã xem lại kết quả"
     }
   },
   "claim": {
     "title": "Yêu cầu bồi thường thiệt hại",
-    "help": "Dùng khi cơ quan thuế ra văn bản cho thấy bạn bị thiệt hại vì kết quả sai, giao trễ, không giao hoặc chuyên gia rút khỏi hồ sơ. Tính tiền phạt, tiền chậm nộp và chi phí khắc phục hợp lý; không tính số thuế gốc. Nếu do trễ hạn, ghi hạn nộp thuế và lúc bạn báo hạn này cho chuyên gia. Khi giấy tờ đủ, chuyên gia được mở lại tệp của hồ sơ để trả lời. Nền tảng giữ bằng chứng và thời hạn, không quyết định mức bồi thường.",
+    "help": "Dùng khi cơ quan thuế ra văn bản cho thấy bạn bị thiệt hại vì kết quả sai, giao trễ, không giao hoặc chuyên gia báo không thể hoàn thành. Tính tiền phạt, tiền chậm nộp và chi phí khắc phục hợp lý, kể cả phần phí chênh lệch khi thuê chuyên gia khác; không tính số thuế gốc. Nếu do trễ hạn, ghi hạn nộp thuế và lúc bạn báo hạn này cho chuyên gia. Khi giấy tờ đủ, chuyên gia được mở lại tệp của hồ sơ để trả lời. Nền tảng giữ bằng chứng và thời hạn, không quyết định mức bồi thường.",
     "start": "Gửi yêu cầu bồi thường",
     "again": "Gửi lại yêu cầu",
     "submit": "Gửi yêu cầu",
@@ -1472,7 +1495,7 @@
     "checkNote": "Ghi chú kiểm tra giấy tờ",
     "expertReply": "Trả lời của chuyên gia",
     "replyDue": "Chuyên gia trả lời trước {{at}}.",
-    "replyMissed": "Chưa trả lời khi hết hạn {{at}}.",
+    "replyMissed": "Chưa trả lời khi hết hạn {{at}}. Không trả lời không có nghĩa là thừa nhận lỗi.",
     "secondOpinion": "Ý kiến chuyên gia thứ hai",
     "negotiateBy": "Thương lượng đến",
     "agreed": "Hai bên đã thỏa thuận",
@@ -1482,7 +1505,7 @@
     "sendReply": "Gửi trả lời",
     "admin": {
       "title": "Yêu cầu bồi thường",
-      "help": "Kiểm tra giấy tờ, ghi ý kiến chuyên gia thứ hai và kết quả thương lượng. Quản trị viên không quyết định mức bồi thường.",
+      "help": "Kiểm tra giấy tờ và ghi kết quả thương lượng. Thương lượng bắt đầu khi chuyên gia trả lời hoặc hết hạn trả lời. Quản trị viên không quyết định mức bồi thường.",
       "back": "Danh sách yêu cầu bồi thường",
       "print": "In hồ sơ bằng chứng",
       "open": "Đang xử lý",
@@ -1499,12 +1522,63 @@
       "checkLabel": "Ghi chú kiểm tra giấy tờ (bắt buộc khi trả lại)",
       "accept": "Giấy tờ đủ, báo chuyên gia",
       "reject": "Trả lại để bổ sung",
-      "opinionLabel": "Họ tên và ý kiến của chuyên gia thứ hai",
-      "opinionOrAgreedLabel": "Họ tên và ý kiến của chuyên gia thứ hai, hoặc nội dung hai bên đã thỏa thuận",
-      "sendOpinion": "Ghi ý kiến, bắt đầu thương lượng",
       "outcomeLabel": "Kết quả thương lượng",
       "agreed": "Hai bên đã thỏa thuận",
-      "notAgreed": "Không thỏa thuận được"
+      "notAgreed": "Không thỏa thuận được",
+      "others": "Yêu cầu khác của khách này",
+      "checkLabelOthers": "Ghi chú kiểm tra giấy tờ (bắt buộc; nếu chấp nhận, ghi rõ vì sao không trùng thiệt hại với yêu cầu khác)"
+    }
+  },
+  "outcome": {
+    "title": "Yêu cầu xem lại kết quả",
+    "help": "Hệ thống tự kết thúc hồ sơ này khi hết hạn. Nếu bạn không đồng ý, quản trị viên sẽ xem lại và quyết định cuối cùng trên hệ thống. Mỗi hồ sơ chỉ được yêu cầu một lần. Trong lúc chờ, khoản tiền chưa chuyển của hồ sơ được giữ lại.",
+    "askUntil": "Bạn có thể gửi yêu cầu đến {{at}}.",
+    "start": "Yêu cầu xem lại",
+    "reasonLabel": "Vì sao kết quả này chưa đúng?",
+    "submit": "Gửi yêu cầu",
+    "loadFailed": "Chưa tải được yêu cầu xem lại.",
+    "status": {
+      "OPEN": "Chờ quản trị viên",
+      "KEPT": "Giữ nguyên kết quả",
+      "CHANGED": "Đã thay đổi kết quả"
+    },
+    "by": "Người yêu cầu",
+    "client": "Khách hàng",
+    "expert": "Chuyên gia",
+    "requestedAt": "Gửi lúc",
+    "reason": "Lý do",
+    "decideBy": "Dự kiến quyết định trước",
+    "decidedAt": "Quyết định lúc",
+    "decisionNote": "Lý do quyết định",
+    "moneyHeld": "Khoản tiền chưa chuyển của hồ sơ được giữ lại cho đến khi có quyết định.",
+    "admin": {
+      "title": "Yêu cầu xem lại",
+      "help": "Khách hàng hoặc chuyên gia không đồng ý với cách hệ thống tự kết thúc hồ sơ. Bạn quyết định cuối cùng: giữ nguyên hoặc chọn cách chia khác, luôn ghi lý do. Hệ thống không tự quyết định khi quá hạn.",
+      "back": "Danh sách yêu cầu xem lại",
+      "open": "Chờ quyết định",
+      "closed": "Đã quyết định",
+      "none": "Không có yêu cầu nào.",
+      "col": {
+        "case": "Hồ sơ",
+        "by": "Người yêu cầu",
+        "ended": "Cách kết thúc",
+        "fee": "Phí",
+        "decideBy": "Hạn quyết định",
+        "status": "Trạng thái"
+      },
+      "splitLabel": "Quyết định",
+      "finalSplit": "Cách chia cuối cùng",
+      "split": {
+        "CURRENT": "Giữ nguyên kết quả",
+        "ON_TIME": "Chia như giao đúng hạn",
+        "LATE": "Chia như giao trễ",
+        "UPHELD": "Chia như khiếu nại đúng",
+        "NO_DELIVERY": "Chia như không giao kết quả"
+      },
+      "amounts": "Khách hàng {{client}} · Chuyên gia {{expert}} · Nền tảng {{platform}}",
+      "noteLabel": "Lý do quyết định (hai bên đều đọc được)",
+      "submit": "Xác nhận quyết định",
+      "splitRequired": "Chọn một quyết định."
     }
   }
 }

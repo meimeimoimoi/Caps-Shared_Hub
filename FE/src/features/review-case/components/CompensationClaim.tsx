@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
@@ -11,6 +12,7 @@ import {
   useCaseError,
   useCaseRun,
 } from '../hooks/useReviewCases'
+import { caseCode } from '../mapper'
 import type { ClaimDto, ClaimStatus } from '../types'
 import { fieldClass, useCaseFormat } from '../ui'
 import { save } from './CaseAttachments'
@@ -26,6 +28,8 @@ export const claimTone: Record<ClaimStatus, Tone> = {
 }
 type Role = 'client' | 'expert' | 'admin'
 const AMOUNTS = ['fineAmount', 'lateInterestAmount', 'fixingCostAmount'] as const
+const totalOf = (claim: ClaimDto) =>
+  AMOUNTS.reduce((sum, key) => sum + claim[key], 0)
 const FILE_TYPES = '.pdf,.jpg,.jpeg,.png,.webp,.docx,.xlsx'
 
 /**
@@ -111,7 +115,9 @@ export function CompensationClaim({
             </button>
           ))}
         {role === 'expert' &&
-          claim?.status === 'AWAITING_EXPERT' &&
+          claim &&
+          // A late answer still counts while the parties negotiate
+          ['AWAITING_EXPERT', 'NEGOTIATING'].includes(claim.status) &&
           !claim.expertReply && (
             <TextAction
               label={t('claim.replyLabel')}
@@ -156,12 +162,7 @@ function ClaimDetails({
       t(`claim.${key}`),
       f.money(claim[key]),
     ]),
-    [
-      t('claim.total'),
-      <strong key="total">
-        {f.money(AMOUNTS.reduce((sum, key) => sum + claim[key], 0))}
-      </strong>,
-    ],
+    [t('claim.total'), <strong key="total">{f.money(totalOf(claim))}</strong>],
     [t('claim.description'), claim.description],
     [
       t('claim.document'),
@@ -175,6 +176,24 @@ function ClaimDetails({
       </button>,
     ],
   ]
+  // Matched by client: the same damage may come back on another case with the file uploaded again
+  if (claim.others?.length)
+    rows.push([
+      t('claim.admin.others'),
+      <ul key="others" className="space-y-2">
+        {claim.others.map((x) => (
+          <li key={x.claim.id}>
+            <Link
+              to={`/admin/claims/${x.reviewCaseId}`}
+              className="text-accent-text font-semibold underline underline-offset-4"
+            >
+              {caseCode(x.reviewCaseId)}
+            </Link>
+            {` · ${f.money(totalOf(x.claim))} · ${x.claim.documentName} · ${t(`claim.status.${x.claim.status}`)}`}
+          </li>
+        ))}
+      </ul>,
+    ])
   if (claim.checkNote) rows.push([t('claim.checkNote'), claim.checkNote])
   if (claim.replyDueBy)
     rows.push([
@@ -371,7 +390,11 @@ function AdminActions({ caseId, claim }: { caseId: string; claim: ClaimDto }) {
     return (
       <TextAction
         key="check"
-        label={t('claim.admin.checkLabel')}
+        label={t(
+          claim.others?.length
+            ? 'claim.admin.checkLabelOthers'
+            : 'claim.admin.checkLabel'
+        )}
         actions={[
           {
             label: t('claim.admin.reject'),
@@ -380,49 +403,27 @@ function AdminActions({ caseId, claim }: { caseId: string; claim: ClaimDto }) {
           },
           {
             label: t('claim.admin.accept'),
-            optional: true,
+            optional: !claim.others?.length,
             run: (text) => claimActions.check(caseId, true, text),
           },
         ]}
       />
     )
-  const settled = {
-    label: t('claim.admin.agreed'),
-    run: (text: string) => claimActions.close(caseId, true, text),
-  }
-  if (claim.status === 'NEGOTIATING')
-    return (
-      <TextAction
-        key="close"
-        label={t('claim.admin.outcomeLabel')}
-        actions={[
-          {
-            label: t('claim.admin.notAgreed'),
-            secondary: true,
-            run: (text) => claimActions.close(caseId, false, text),
-          },
-          settled,
-        ]}
-      />
-    )
-  // The server waits for the expert's answer or the end of their 5 working days
-  const ready =
-    claim.expertReply != null ||
-    (claim.replyDueBy != null && Date.parse(claim.replyDueBy) <= Date.now())
-  if (claim.status !== 'AWAITING_EXPERT' || !ready) return null
+  // The negotiation starts by itself: with the expert's answer, or when their time to answer ends
+  if (claim.status !== 'NEGOTIATING') return null
   return (
     <TextAction
-      key="opinion"
-      label={t(
-        claim.expertReply
-          ? 'claim.admin.opinionOrAgreedLabel'
-          : 'claim.admin.opinionLabel'
-      )}
+      key="close"
+      label={t('claim.admin.outcomeLabel')}
       actions={[
-        ...(claim.expertReply ? [{ ...settled, secondary: true }] : []),
         {
-          label: t('claim.admin.sendOpinion'),
-          run: (text) => claimActions.opinion(caseId, text),
+          label: t('claim.admin.notAgreed'),
+          secondary: true,
+          run: (text) => claimActions.close(caseId, false, text),
+        },
+        {
+          label: t('claim.admin.agreed'),
+          run: (text) => claimActions.close(caseId, true, text),
         },
       ]}
     />
@@ -430,7 +431,7 @@ function AdminActions({ caseId, claim }: { caseId: string; claim: ClaimDto }) {
 }
 
 /** One text box and the buttons that send it: every step after the claim is sent works this way. */
-function TextAction({
+export function TextAction({
   label,
   actions,
 }: {
@@ -441,6 +442,8 @@ function TextAction({
     secondary?: boolean
     /** The step can go without a text */
     optional?: boolean
+    /** What is still missing outside the text box */
+    blocked?: string
   }[]
 }) {
   const { t } = useTranslation('reviewCase')
@@ -469,6 +472,10 @@ function TextAction({
             type="button"
             disabled={busy}
             onClick={() => {
+              if (action.blocked) {
+                setError(action.blocked)
+                return
+              }
               if (!text.trim() && !action.optional) {
                 setError(t('claim.textRequired'))
                 return

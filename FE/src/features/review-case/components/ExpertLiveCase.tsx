@@ -31,11 +31,19 @@ import {
 } from '../api/reviewCaseApi'
 import { useDocumentTypes } from '@/features/marketplace/hooks/useDocumentTypes'
 import { useCaseError, useCaseRun, useLiveCase } from '../hooks/useReviewCases'
-import { caseCode, claimable, RETURN_REASONS, returnOf, taxPeriod } from '../mapper'
+import {
+  caseCode,
+  claimable,
+  CONTESTABLE,
+  RETURN_REASONS,
+  returnOf,
+  taxPeriod,
+} from '../mapper'
 import { caseText, evidenceOpen, fieldClass, useCaseFormat } from '../ui'
 import { CaseAttachments } from './CaseAttachments'
 import { CaseEvidence } from './CaseEvidence'
 import { CompensationClaim } from './CompensationClaim'
+import { OutcomeReview } from './OutcomeReview'
 import { FloatingCaseChat } from './CaseChat'
 import { Deadline } from './CaseUi'
 import {
@@ -948,6 +956,15 @@ export function ExpertLiveCase({
     : null
   const canReturn =
     canWithdraw && !!returnUntil && returnUntil.getTime() > Date.now()
+  // Reporting after the notice deadline counts as not delivered; an open question has stopped the clock when asked
+  const reportedLate =
+    !!dto.noticeDeadline &&
+    new Date(
+      open?.createdAt ??
+        (canWithdraw
+          ? Date.now()
+          : (dto.settlement?.settledAt ?? dto.updatedAt))
+    ).getTime() > new Date(dto.noticeDeadline).getTime()
   const returned = returnOf(dto.declineReason)
   const contractVersion = dto.agreedContractVersion ?? SERVICE_CONTRACT_VERSION
   const bookedType = dto.documentType
@@ -1005,6 +1022,8 @@ export function ExpertLiveCase({
     dto.status === 'EXPERT_DECLINED'
       ? returned
         ? 'returned'
+        : dto.declineReason === 'EXPERT_LOCKED'
+          ? 'locked'
         : dto.acceptedAt
           ? 'withdrawnExpert'
           : dto.declineReason === 'EXPERT_FULL'
@@ -1024,8 +1043,10 @@ export function ExpertLiveCase({
   const closedPoints =
     dto.status === 'DELIVERY_OVERDUE'
       ? 3
-      : dto.status === 'EXPERT_DECLINED' && dto.acceptedAt && !returned
-        ? 2
+      : closedReason === 'withdrawnExpert'
+        ? reportedLate
+          ? 3
+          : 2
         : 0
   const archived = completed || closed
   const HistoryContainer = archived ? CaseDisclosure : 'div'
@@ -1198,6 +1219,9 @@ export function ExpertLiveCase({
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-6">
+          {CONTESTABLE.includes(dto.status) && (
+            <OutcomeReview caseId={caseId} />
+          )}
           {claimable(dto) && (
             <CompensationClaim
               caseId={caseId}
@@ -1380,6 +1404,7 @@ export function ExpertLiveCase({
                   'EXPERT_FULL',
                   'SERVICE_SUSPENDED',
                   'EXPERT_WITHDREW',
+                  'EXPERT_LOCKED',
                   'CLIENT_WITHDREW',
                 ].includes(dto.declineReason) && (
                   <details>
@@ -1776,6 +1801,8 @@ export function ExpertLiveCase({
                       : t('expertDetail.dispute.waitDecision', {
                           at: f.at(dispute.decideBy),
                         })}
+                    {dispute.extensionReason &&
+                      ` ${t('panel.DISPUTED.extensionReason', { reason: dispute.extensionReason })}`}
                   </CaseStatusNotice>
                 )}
               </DisputeContainer>
@@ -2101,6 +2128,8 @@ export function ExpertLiveCase({
               )}
               <HelpTip label={t('live.expert.withdraw')}>
                 {t('expertDetail.withdrawConfirm.help')}
+                {dto.noticeDeadline &&
+                  ` ${t('expertDetail.withdrawConfirm.notice', { until: f.at(dto.noticeDeadline) })}`}
               </HelpTip>
               <button
                 type="button"
@@ -2281,9 +2310,13 @@ export function ExpertLiveCase({
             </div>
           </div>
           <CaseStatusNotice tone={exitMode === 'withdraw' ? 'warning' : 'info'}>
-            {t(`${exitCopy}.expertEffect`)}
+            {exitMode === 'withdraw' && reportedLate
+              ? t('expertDetail.withdrawConfirm.expertEffectLate', {
+                  until: f.at(dto.noticeDeadline!),
+                })
+              : t(`${exitCopy}.expertEffect`)}
           </CaseStatusNotice>
-          {/* A no-fault reason picked as a withdrawal would cost points: offer the hand-back while it is open */}
+          {/* A no-fault reason reported as impossible to complete would cost points: offer the hand-back while it is open */}
           {exitMode === 'withdraw' && canReturn && (
             <CaseStatusNotice tone="info">
               {t('expertDetail.withdrawConfirm.tryReturn')}{' '}

@@ -55,7 +55,7 @@ export function ExpertViolationsSection({
         <ol className="divide-border-subtle mt-3 divide-y text-sm">
           {data.items.map((v) => (
             <li
-              key={v.reviewCaseId}
+              key={`${v.reviewCaseId}-${v.kind}`}
               className="grid gap-2 py-3 sm:grid-cols-[140px_minmax(0,1fr)_auto] sm:items-center sm:gap-5"
             >
               <time dateTime={v.occurredAt} className="text-fg-muted num text-xs">
@@ -89,15 +89,17 @@ export function ExpertViolationsSection({
                 )}
               </div>
               <div className="flex flex-wrap gap-2 justify-self-start">
-                {v.counted && data.excusesLeft > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setExcusing(v)}
-                    className="btn btn-press btn-secondary"
-                  >
-                    {t('experts.violations.excuse')}
-                  </button>
-                )}
+                {v.counted &&
+                  v.kind !== 'DISPUTE_UPHELD' &&
+                  data.excusesLeft > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setExcusing(v)}
+                      className="btn btn-press btn-secondary"
+                    >
+                      {t('experts.violations.excuse')}
+                    </button>
+                  )}
                 {v.excuseRequestedAt && !v.excuseDeclinedAt && !v.excusedAt && (
                   <button
                     type="button"
@@ -116,7 +118,12 @@ export function ExpertViolationsSection({
         <ExcuseDialog
           violation={excusing}
           onConfirm={async (reason) => {
-            const next = await excuseViolation(expertId, excusing.reviewCaseId, reason)
+            const next = await excuseViolation(
+              expertId,
+              excusing.reviewCaseId,
+              excusing.kind,
+              reason
+            )
             qc.setQueryData(adminKeys.violations(expertId), next)
             void qc.invalidateQueries({ queryKey: adminKeys.excuseRequests() })
           }}
@@ -127,7 +134,11 @@ export function ExpertViolationsSection({
         <DeclineExcuseDialog
           expertName={expertName}
           onConfirm={async () => {
-            const next = await declineExcuse(expertId, declining.reviewCaseId)
+            const next = await declineExcuse(
+              expertId,
+              declining.reviewCaseId,
+              declining.kind
+            )
             qc.setQueryData(adminKeys.violations(expertId), next)
             void qc.invalidateQueries({ queryKey: adminKeys.excuseRequests() })
           }}

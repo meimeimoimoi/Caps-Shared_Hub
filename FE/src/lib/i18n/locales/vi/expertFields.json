@@ -17,7 +17,7 @@
     "action": "Gỡ",
     "label": "Gỡ {{field}}",
     "title": "Gỡ lĩnh vực {{field}}?",
-    "body": "Khách hàng sẽ không còn thấy lĩnh vực này và bạn không nhận được loại văn bản cần lĩnh vực này, trừ loại chấp nhận lĩnh vực khác bạn đang có. Muốn có lại, bạn phải gửi yêu cầu và được duyệt.",
+    "body": "Khách hàng sẽ không còn thấy lĩnh vực này và bạn không nhận được loại văn bản cần lĩnh vực này, trừ loại chấp nhận lĩnh vực khác bạn đang có. Yêu cầu khách đã gửi trước đó vẫn còn hiệu lực, hãy nhận hoặc từ chối trước hạn. Muốn có lại, bạn phải gửi yêu cầu và được duyệt.",
     "confirm": "Gỡ lĩnh vực"
   },
   "form": {

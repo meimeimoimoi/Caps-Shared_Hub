@@ -82,6 +82,8 @@ export interface ReviewCase {
   problemDescription?: string
   expectedOutcome?: string | null
   declineReason?: string
+  /** An admin closed the case of a locked expert */
+  expertLocked?: boolean
   /** The expert gave up the case after accepting it */
   expertWithdrew?: boolean
   /** The expert handed the case back without fault: the listed reason and their details */
@@ -144,6 +146,7 @@ export interface ReviewCase {
     expertStatement?: string | null
     expertStatementAt?: string | null
     extended?: boolean
+    extensionReason?: string | null
     decision?: {
       outcome: Extract<SettlementRule, `RESOLVE_${string}`>
       reason: string
@@ -260,6 +263,8 @@ export interface ClaimDto {
   /** Once closed: false means mediation or court, outside the platform */
   agreed: boolean | null
   outcomeNote: string | null
+  /** From AdminClaimDto: the same client's claims on other cases, so one damage is not paid twice */
+  others?: AdminClaimDto[] | null
 }
 
 export interface AdminClaimDto {
@@ -269,6 +274,48 @@ export interface AdminClaimDto {
   expertUserId: string
   fee: number
   claim: ClaimDto
+  /** The same client's claims on other cases; only the admin's detail has them */
+  others?: AdminClaimDto[] | null
+}
+
+export type OutcomeReviewStatus = 'OPEN' | 'KEPT' | 'CHANGED'
+
+/** A request to look again at how the system ended a case. */
+export interface OutcomeReviewDto {
+  id: string
+  status: OutcomeReviewStatus
+  /** False: the expert asked */
+  byClient: boolean
+  reason: string
+  requestedAt: string
+  decideBy: string
+  decisionNote: string | null
+  decidedAt: string | null
+}
+
+export interface MyOutcomeReviewDto {
+  /** The viewer may ask until then; null when they may not */
+  askUntil: string | null
+  review: OutcomeReviewDto | null
+}
+
+/** One way to split the fee, in VND; CURRENT is the split that stands now. */
+export interface OutcomeSplitDto {
+  row: 'CURRENT' | 'ON_TIME' | 'LATE' | 'UPHELD' | 'NO_DELIVERY'
+  clientRefund: number
+  platformFee: number
+  expertAmount: number
+}
+
+export interface AdminOutcomeReviewDto {
+  reviewCaseId: string
+  caseStatus: string
+  requesterEmail: string | null
+  expertUserId: string
+  fee: number
+  /** CURRENT first, then the rows with other amounts */
+  splits: OutcomeSplitDto[]
+  review: OutcomeReviewDto
 }
 
 /** A complaint about a delivery (GET /review-cases/{id}/dispute). */
@@ -281,6 +328,8 @@ export interface DisputeDto {
   decideBy: string
   /** The admin used the one extension; decideBy is the extended deadline */
   extended: boolean
+  /** Why the admin needs more time; both parties read it */
+  extensionReason?: string | null
   expertStatement: string | null
   expertStatementAt: string | null
   /** The expert explains before then; the admin waits for it unless the statement came earlier */
@@ -377,6 +426,11 @@ export interface ReviewCaseDto {
   /** Tax period of the document under review (yyyy-MM-dd); only the case detail has it */
   periodStart?: string | null
   periodEnd?: string | null
+  /**
+   * Reporting that the case cannot be completed after this counts as not delivered; only the case detail has it,
+   * null under contracts older than 1.3
+   */
+  noticeDeadline?: string | null
   /** The signed contract includes the fix round and the client has not used it */
   fixAvailable?: boolean
   fixRequest?: FixRequestDto | null

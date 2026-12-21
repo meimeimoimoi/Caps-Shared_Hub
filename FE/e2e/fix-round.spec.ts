@@ -208,18 +208,30 @@ test('the expert answers every listed error before sending the fixed result', as
     path: 'test-results/fix-expert-form.png',
     fullPage: true,
   })
-  await deliver.click()
-  await page
+  const confirm = page
     .getByRole('dialog')
     .getByRole('button', { name: 'Xác nhận bàn giao' })
-    .click()
+  // "Fixed" with nothing changed: the server refuses, the answers stay in the form
+  await page.route(
+    '**/deliver',
+    (route) => route.fulfill({ status: 400, json: { code: 'FIX_UNCHANGED', message: 'x' } }),
+    { times: 1 }
+  )
+  await deliver.click()
+  await confirm.click()
+  await expect(page.getByText(/kết quả chưa thay đổi gì/)).toBeVisible()
+  await expect(first.getByLabel('Trả lời lỗi 1')).toHaveValue('Đã cộng thêm')
+  const summary = `${base.reviewSummary} Đã cộng lãi vay tháng 12.`
+  await page.getByRole('textbox', { name: 'Nội dung kết luận' }).fill(summary)
+  await deliver.click()
+  await confirm.click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(sent).toHaveLength(1)
   expect(sent[0].path).toBe('deliver')
-  // The form starts from the first result, so an unchanged summary and citations go back with it
+  // The form starts from the first result, so the unchanged citations go back with it
   expect(sent[0].body).toMatchObject({
     result: 'VERIFIED',
-    summary: base.reviewSummary,
+    summary,
     citations: base.citations,
     revisedContent: { lai_vay: '120' },
     fixReplies: [
@@ -317,4 +329,36 @@ test('a quick answer fills the box and goes out only when sent', async ({
       },
     },
   ])
+})
+
+test('withdrawing after an ignored fix warns that the expert is still paid', async ({
+  page,
+}) => {
+  const disputed = { ...asked, status: 'DISPUTED' }
+  await open(page, 'client', disputed, disputed)
+  await page.route(`**/api/v1/review-cases/${id}/dispute`, (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          id: 'x1',
+          reviewCaseId: id,
+          reason: 'FIX_NOT_DELIVERED',
+          description: '1. Thiếu lãi vay tháng 12',
+          status: 'OPEN',
+          openedAt: at(-1),
+          decideBy: at(47),
+          extended: false,
+          statementDueBy: at(23),
+        },
+      },
+    })
+  )
+  await page.goto(`/cases/${id}`)
+
+  await page.getByRole('button', { name: 'Rút khiếu nại và nghiệm thu' }).click()
+  await expect(page.getByRole('dialog')).toContainText(
+    'Chuyên gia chưa trả lời yêu cầu sửa'
+  )
+  await page.screenshot({ path: 'test-results/fix-ignored-withdraw.png' })
 })
