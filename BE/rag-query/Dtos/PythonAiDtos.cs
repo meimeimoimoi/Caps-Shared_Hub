@@ -33,13 +33,15 @@ public static class PythonAiDtos
             string? BusinessSector = null
     );
 
-    /// <summary>
-    /// Ephemeral chat attachment forwarded to the Python AI service (snake_case).
-    /// </summary>
-    public sealed record PythonChatAttachmentDto(
-        [property: JsonPropertyName("file_name")] string FileName,
-        [property: JsonPropertyName("content_type")] string? ContentType,
-        [property: JsonPropertyName("content_base64")] string ContentBase64
+    public sealed record PythonScopeRequest(
+        [property: JsonPropertyName("question")] string Question,
+        [property: JsonPropertyName("user_tax_period")] string? UserTaxPeriod,
+        [property: JsonPropertyName("history")] IReadOnlyList<PythonHistoryTurnDto>? History
+    );
+
+    public sealed record PythonScopeResponse(
+        [property: JsonRequired] PythonQueryResponse? Answer,
+        [property: JsonPropertyName("reader_question")] string? ReaderQuestion = null
     );
 
     /// <summary>
@@ -51,12 +53,12 @@ public static class PythonAiDtos
         [property: JsonPropertyName("history")]
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             IReadOnlyList<PythonHistoryTurnDto>? History = null,
-        [property: JsonPropertyName("business_context")]
+        [property: JsonPropertyName("attachment_excerpt")]
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-            PythonBusinessContextDto? BusinessContext = null,
-        [property: JsonPropertyName("attachments")]
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-            IReadOnlyList<PythonChatAttachmentDto>? Attachments = null
+            string? AttachmentExcerpt = null,
+        [property: JsonPropertyName("has_attachments")]
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+            bool HasAttachments = false
     );
 
     /// <summary>

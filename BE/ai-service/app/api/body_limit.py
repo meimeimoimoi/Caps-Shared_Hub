@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from starlette.responses import JSONResponse
 from starlette.formparsers import MultiPartException
 
-from app.core.upload_limits import CHAT_REQUEST_MAX_BYTES, CV_REQUEST_MAX_BYTES
+from app.core.upload_limits import CHAT_DOCUMENT_REQUEST_MAX_BYTES, CHAT_REQUEST_MAX_BYTES, CV_REQUEST_MAX_BYTES
 
 
 class RequestBodyLimitMiddleware:
@@ -15,8 +15,10 @@ class RequestBodyLimitMiddleware:
         if scope["type"] != "http" or scope.get("method") != "POST":
             return await self.app(scope, receive, send)
         path = scope.get("path", "").rstrip("/")
-        if path in ("/api/v1/chat/query", "/api/v1/chat/query/stream"):
+        if path in ("/api/v1/chat/query", "/api/v1/chat/query/stream", "/api/v1/chat/scope"):
             limit = CHAT_REQUEST_MAX_BYTES
+        elif path == "/api/v1/chat/documents/excerpt":
+            limit = CHAT_DOCUMENT_REQUEST_MAX_BYTES
         elif path == "/api/v1/cv/extract":
             limit = CV_REQUEST_MAX_BYTES
         else:

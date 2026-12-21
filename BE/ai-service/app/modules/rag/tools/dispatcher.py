@@ -459,7 +459,7 @@ def dispatch_tax_tools(
     except Exception as exc:
         logger.warning(
             "Tax tool-calling failed (%s); falling back to deterministic calculators.",
-            exc,
+            type(exc).__name__,
         )
         return _deterministic_fallback(
             question,
@@ -477,11 +477,7 @@ def dispatch_tax_tools(
 
     for call in response.tool_calls:
         if not _is_tool_call_grounded(call, inventory):
-            logger.warning(
-                "Rejected hallucinated tool call %s with ungrounded numeric arguments: %s",
-                call.name,
-                call.arguments,
-            )
+            logger.warning("Rejected tool call with ungrounded numeric arguments")
             rejected_tools.append(call.name)
             continue
 

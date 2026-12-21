@@ -11,6 +11,25 @@ public sealed class UserTests
         User.Register("  Someone@Caps.Test ", displayName, "hash", Now);
 
     [Fact]
+    public void Closure_denies_sign_in_without_becoming_an_appealable_suspension()
+    {
+        var user = NewUser();
+        user.VerifyEmail(Now);
+        user.BeginClosure(Now);
+        Assert.False(user.CanSignIn);
+        Assert.False(user.IsSuspended);
+        Assert.Null(user.PasswordHash);
+        Assert.Null(user.GoogleSubject);
+        Assert.Throws<AppException>(() => user.EnsureCanSignIn());
+        Assert.Throws<AppException>(() => user.LinkGoogle("fixture", Now));
+        Assert.Throws<AppException>(() => user.Suspend(Guid.NewGuid(), "Synthetic reason", Now));
+        Assert.Throws<AppException>(() => user.Reinstate("Synthetic reason", Now));
+        Assert.Throws<AppException>(() => user.ResetPassword("another", Now));
+        Assert.False(user.CanSignIn);
+        Assert.Null(user.PasswordHash);
+    }
+
+    [Fact]
     public void Register_normalizes_the_email_and_waits_for_verification()
     {
         var user = NewUser();

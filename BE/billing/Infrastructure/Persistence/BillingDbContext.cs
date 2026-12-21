@@ -60,6 +60,8 @@ public sealed class BillingDbContext(DbContextOptions<BillingDbContext> options)
                 .HasDefaultValue("PENDING")
                 .IsRequired();
             e.Property(x => x.PaidAt).HasColumnName("paid_at");
+            e.Property(x => x.CheckoutUrl).HasColumnName("checkout_url");
+            e.Property(x => x.CheckoutExpiresAt).HasColumnName("checkout_expires_at");
             e.Property(x => x.CreatedAt)
                 .HasColumnName("created_at")
                 .HasDefaultValueSql("now()")

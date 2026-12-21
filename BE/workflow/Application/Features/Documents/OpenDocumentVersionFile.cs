@@ -24,7 +24,9 @@ public static class OpenDocumentVersionFile
         IObjectStorage objectStorage,
         IDocumentFileExporter fileExporter,
         ITemplateRepository? templateRepository = null,
-        IInputSnapshotRepository? snapshotRepository = null
+        IInputSnapshotRepository? snapshotRepository = null,
+        IEnumerable<IBusinessErasure>? erasureRequests = null,
+        ILocalRetention? retention = null
     ) : IQueryHandler<OpenDocumentVersionFileQuery, AttachmentFile>
     {
         public async Task<AttachmentFile> HandleAsync(
@@ -38,7 +40,9 @@ public static class OpenDocumentVersionFile
                 query.DocumentId,
                 query.VersionId,
                 query.UserId,
-                ct
+                ct,
+                erasureRequests,
+                retention
             );
 
             if (version.VersionType == Document.ExternalFile)
@@ -50,7 +54,11 @@ public static class OpenDocumentVersionFile
 
                 var (storedContentType, storedFileName) =
                     DocumentExportHelper.ReadStoredFileMetadata(version.Content, version.VersionNo);
-                var stream = await objectStorage.OpenAsync(storageKey, ct);
+                var archived =
+                    retention is null || !version.IsImmutable
+                        ? null
+                        : await retention.LoadSnapshotAsync(version, query.UserId, true, ct);
+                var stream = archived ?? await objectStorage.OpenAsync(storageKey, ct);
                 return new AttachmentFile(stream, storedContentType, storedFileName);
             }
 

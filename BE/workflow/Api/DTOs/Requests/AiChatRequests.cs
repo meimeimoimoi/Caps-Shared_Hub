@@ -25,6 +25,20 @@ public static class AiChatRequests
             ChatAttachmentLimits.Validate(Attachments?.Select(file => file?.ContentBase64));
     }
 
+    public sealed record ChatContextRequest(
+        [Required, MaxLength(4000)] string Content,
+        DateOnly? PeriodStart,
+        DateOnly? PeriodEnd,
+        [MaxLength(ChatAttachmentLimits.MaxFiles)]
+            IReadOnlyList<ChatAttachmentRequest>? Attachments = null,
+        [MaxLength(ChatAttachmentLimits.MaxFiles)] Guid[]? FileIds = null,
+        Guid? ClarifyTargetId = null
+    ) : IValidatableObject
+    {
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) =>
+            ChatAttachmentLimits.Validate(Attachments?.Select(file => file?.ContentBase64));
+    }
+
     public sealed record ClarifyChatMessageRequest(
         [Required, MaxLength(2000)] string ClarificationText,
         DateOnly? PeriodStart,

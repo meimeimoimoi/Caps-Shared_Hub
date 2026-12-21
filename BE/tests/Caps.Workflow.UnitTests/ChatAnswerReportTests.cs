@@ -145,7 +145,7 @@ public sealed class ChatAnswerReportTests
     }
 
     [Fact]
-    public async Task Reporting_snapshots_the_answer_and_the_three_turns_before_it()
+    public async Task Reporting_only_snapshots_the_answer_and_its_question()
     {
         var store = new Store();
         var conversation = Conversation.Create(Owner, "CIT", Now);
@@ -174,8 +174,8 @@ public sealed class ChatAnswerReportTests
             (reported.Id, 1, "20%"),
             (summary.MessageId, summary.CitationIndex, summary.QuotedText)
         );
-        Assert.Equal(7, detail.Snapshot.Count);
-        Assert.Equal("Q1", detail.Snapshot[1].Content); // starts three turns back, at the answer to Q0
+        Assert.Equal(2, detail.Snapshot.Count);
+        Assert.Equal("Q3", detail.Snapshot[0].Content);
         Assert.Equal(reported.Id, detail.Snapshot[^1].Id);
         Assert.Equal("320/2025/ND-CP", detail.Snapshot[^1].Citations![1].DocNumber);
         Assert.True(store.Saved);

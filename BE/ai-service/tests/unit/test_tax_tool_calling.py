@@ -1195,3 +1195,30 @@ def test_ollama_tool_and_structured_clients_default_to_settings_num_ctx(monkeypa
     assert len(captured_payloads) == 2
     assert captured_payloads[0]["options"]["num_ctx"] == settings.OLLAMA_NUM_CTX
     assert captured_payloads[1]["options"]["num_ctx"] == settings.OLLAMA_NUM_CTX
+
+
+def test_tool_warnings_do_not_copy_upstream_content_or_arguments(monkeypatch, caplog):
+    marker = "fixture-private-06"
+    tool = "app.modules.rag.tools.dispatcher.invoke_ollama_tools"
+    question = "Doanh thu 10 tỷ, chi phí được trừ 6 tỷ."
+    hits = [_make_hit(CIT_RATE_LAW_TEXT)]
+    monkeypatch.setattr(tool, MagicMock(side_effect=ValueError(marker)))
+    dispatch_tax_tools(question, hits)
+    assert "ValueError" in caplog.text
+    assert marker not in caplog.text
+
+    caplog.clear()
+    monkeypatch.setattr(tool, MagicMock(return_value=ToolCallResponse(
+        tool_calls=[ToolCall(name=marker, arguments={"revenue": 123456789})],
+        latency_ms=1,
+    )))
+    dispatch_tax_tools(question, hits)
+    assert "ungrounded numeric arguments" in caplog.text
+    registry = build_default_registry()
+    ctx = TaxToolContext.from_chunks(question, hits)
+    for name in [marker, "calc_cit_payable"]:
+        registry.execute_tool_call(ToolCall(name=name, arguments={"revenue": marker}), ctx)
+    assert "Skipping unknown tool call" in caplog.text
+    assert "argument validation failed" in caplog.text
+    assert marker not in caplog.text
+    assert "123456789" not in caplog.text

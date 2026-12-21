@@ -11,6 +11,7 @@ var config = builder.Configuration;
 var env = builder.Environment;
 var postgres = config.GetRequiredConnectionString("Postgres");
 builder.ConfigureDevelopmentEvidenceProtection();
+builder.ConfigureLocalIdentity();
 
 builder.Services.AddCommonApi(config, "expert");
 builder.Services.AddExpertStorage(config, env);
@@ -21,6 +22,7 @@ builder.Services.AddExpertScreening(config);
 builder.Services.AddExpertApplication();
 builder.Services.AddExpertInfrastructure(postgres);
 
+builder.AddFixtureClosure<ExpertDbContext, ExpertClosureStep>();
 var app = builder.Build();
 app.MigrateInDevelopment<ExpertDbContext>();
 app.UseCommonApi();

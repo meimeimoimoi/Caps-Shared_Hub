@@ -13,6 +13,17 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Caps.Workflow.UnitTests;
 
+public sealed class LocalChatStackFactAttribute : FactAttribute
+{
+    public LocalChatStackFactAttribute()
+    {
+        if (Environment.GetEnvironmentVariable("FIX06_CHAT_LOOPBACK") != "1")
+        {
+            Skip = "Run the isolated ai-service/tests/unit/run_fix06_chat.py fixture.";
+        }
+    }
+}
+
 public sealed class AiChatHandlerTests
 {
     private static readonly Guid Owner = Guid.NewGuid();
@@ -20,6 +31,416 @@ public sealed class AiChatHandlerTests
     private static readonly DateTimeOffset Now = new(2026, 11, 15, 10, 0, 0, TimeSpan.Zero);
     private static readonly DateOnly Jan1 = new(2026, 1, 1);
     private static readonly DateOnly Dec31 = new(2026, 12, 31);
+
+    private sealed class VolatileClock : TimeProvider
+    {
+        public DateTimeOffset Current = Now;
+
+        public override DateTimeOffset GetUtcNow() => Current;
+    }
+
+    private sealed class PrivateResponseHandler()
+        : DelegatingHandler(
+            new HttpClientHandler
+            {
+                AllowAutoRedirect = false,
+                UseCookies = false,
+                UseProxy = false,
+            }
+        )
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken ct
+        )
+        {
+            var response = await base.SendAsync(request, ct);
+            if (response.IsSuccessStatusCode)
+                Assert.True(response.Headers.CacheControl?.NoStore);
+            return response;
+        }
+    }
+
+    [LocalChatStackFact]
+    public async Task Local_chat_stack_reuses_only_the_chosen_file_across_http_and_sse()
+    {
+        var port = int.Parse(Environment.GetEnvironmentVariable("FIX06_RAG_PORT")!);
+        Assert.InRange(port, 1024, 65535);
+        using var http = new HttpClient(new PrivateResponseHandler())
+        {
+            BaseAddress = new Uri($"http://127.0.0.1:{port}"),
+            Timeout = TimeSpan.FromSeconds(30),
+        };
+        http.DefaultRequestHeaders.Add(
+            "X-Internal-Key",
+            Environment.GetEnvironmentVariable("FIX06_RAG_KEY")!
+        );
+        var db = new Store();
+        var clock = new VolatileClock();
+        var journal = new Infrastructure.Persistence.LocalPrivacyJournal(
+            Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()),
+            [],
+            [],
+            clock
+        );
+        using var cache = new Infrastructure.Persistence.TemporaryChatStore(clock, journal);
+        var scope = cache.Start(Owner, Guid.NewGuid());
+        var rag = new RagQueryClient(http, NullLogger<RagQueryClient>.Instance);
+        var charges = new AiCreditChargeService(db, db, db, db, FreeBillingSettings, clock);
+        var handler = new SendChatMessage.SendChatMessageHandler(
+            db,
+            db,
+            rag,
+            charges,
+            db,
+            clock,
+            db,
+            journal
+        );
+        const string mime =
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        Application.AiChat.DTOs.ChatDtos.ChatAttachmentInputDto[] files =
+        [
+            new("same.docx", mime, Environment.GetEnvironmentVariable("FIX06_DOC_A")!),
+            new("same.docx", mime, Environment.GetEnvironmentVariable("FIX06_DOC_B")!),
+        ];
+        var turn = cache.Begin(scope, []);
+        var first = await handler.HandleAsync(
+            new(
+                scope.Conversation,
+                Owner,
+                "Chi phí dịch vụ trên hóa đơn được trừ khi tính thuế TNDN năm 2025?",
+                null,
+                null,
+                Attachments: files,
+                Continuation: turn
+            ),
+            default
+        );
+        Assert.Equal(ChatMessageAnswerStatus.Answered, first.AiMessageDto.AnswerStatus);
+        cache.Finish(turn, first, files);
+        var refs = cache.Files(scope);
+        Assert.Equal(2, refs.Length);
+        Assert.NotEqual(refs[0].Id, refs[1].Id);
+        var stages = new List<string>();
+        for (var i = 0; i < 2; i++)
+        {
+            clock.Current = clock.Current.AddMinutes(1);
+            var selected = cache.Begin(scope, [refs[i].Id]);
+            Assert.Equal(files[i], Assert.Single(selected.Files));
+            var result = await handler.HandleAsync(
+                new(
+                    scope.Conversation,
+                    Owner,
+                    "Còn năm 2026?",
+                    Jan1,
+                    Dec31,
+                    OnStage: i == 0
+                        ? null
+                        : (stage, _) =>
+                        {
+                            stages.Add(stage);
+                            return Task.CompletedTask;
+                        },
+                    Continuation: selected
+                ),
+                default
+            );
+            Assert.Equal(ChatMessageAnswerStatus.Answered, result.AiMessageDto.AnswerStatus);
+            Assert.Equal(Jan1, result.AiMessageDto.PeriodStart);
+            Assert.NotEmpty(result.AiMessageDto.Citations!);
+            cache.Finish(selected, result, null);
+        }
+        Assert.NotEmpty(stages);
+        clock.Current = clock.Current.AddMinutes(1);
+        var reset = cache.Begin(scope, []);
+        var changed = await handler.HandleAsync(
+            new(
+                scope.Conversation,
+                Owner,
+                "Công ty khác, thuế TNDN năm 2026 được tính như thế nào?",
+                Jan1,
+                Dec31,
+                Continuation: reset
+            ),
+            default
+        );
+        Assert.Equal(ChatMessageAnswerStatus.Answered, changed.AiMessageDto.AnswerStatus);
+        cache.Finish(reset, changed, null);
+        Assert.Empty(db.Messages);
+        Assert.Empty(db.Conversations);
+        Assert.All(db.Usages, u => Assert.Null(u.ConversationId));
+        clock.Current = clock.Current.AddHours(5);
+        Assert.Throws<AppException>(() => cache.Begin(scope, [refs[1].Id]));
+    }
+
+    [Fact]
+    public async Task Temporary_turns_are_isolated_expire_and_do_not_persist_history()
+    {
+        var db = new Store();
+        var clock = new VolatileClock();
+        var journal = new Infrastructure.Persistence.LocalPrivacyJournal(
+            Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()),
+            [],
+            [],
+            clock
+        );
+        using var cache = new Infrastructure.Persistence.TemporaryChatStore(clock, journal);
+        var scope = cache.Start(Owner, Guid.NewGuid());
+        var first = cache.Begin(scope, []);
+        Assert.Throws<AppException>(() => cache.Begin(scope, []));
+        var result = await SendHandler(db)
+            .HandleAsync(
+                new(
+                    scope.Conversation,
+                    Owner,
+                    "Synthetic question",
+                    Jan1,
+                    Dec31,
+                    Continuation: first
+                ),
+                default
+            );
+        Assert.Empty(db.Messages);
+        Assert.Empty(db.Conversations);
+        Assert.Null(Assert.Single(db.Usages).ConversationId);
+        cache.Finish(first, result, [new("fixture.txt", "text/plain", "YWJj")]);
+        var file = Assert.Single(cache.Files(scope));
+        Assert.Equal(3, file.SizeBytes);
+        Assert.Throws<AppException>(() => cache.Begin(scope with { Owner = Stranger }, [file.Id]));
+        Assert.Throws<AppException>(() =>
+            cache.Begin(scope with { Session = Guid.NewGuid() }, [file.Id])
+        );
+        Assert.Throws<AppException>(() =>
+            cache.Begin(scope with { Conversation = Guid.NewGuid() }, [file.Id])
+        );
+        var next = cache.Begin(scope, [file.Id]);
+        Assert.Equal("Synthetic question", next.History[0].Content);
+        Assert.Equal("Default", next.History[1].Content);
+        Assert.Equal("YWJj", Assert.Single(next.Files).ContentBase64);
+        cache.Finish(next, null, null);
+        Assert.Empty(cache.Files(scope));
+        clock.Current = Now.AddMinutes(60);
+        Assert.Throws<AppException>(() => cache.Begin(scope, []));
+    }
+
+    [Fact]
+    public async Task Temporary_clarification_keeps_the_question_period_and_round_without_database_history()
+    {
+        var db = new Store();
+        var clock = new VolatileClock();
+        var journal = new Infrastructure.Persistence.LocalPrivacyJournal(
+            Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()),
+            [],
+            [],
+            clock
+        );
+        using var cache = new Infrastructure.Persistence.TemporaryChatStore(clock, journal);
+        var scope = cache.Start(Owner, Guid.NewGuid());
+        var turn = cache.Begin(scope, []);
+        db.NextRagResponse = new(
+            "Which amount?",
+            ChatMessageScopeResult.InScope,
+            ChatMessageAnswerStatus.NeedClarification,
+            null,
+            null,
+            []
+        );
+        var ask = await SendHandler(db)
+            .HandleAsync(
+                new(
+                    scope.Conversation,
+                    Owner,
+                    "Which cost is deductible?",
+                    Jan1,
+                    Dec31,
+                    Continuation: turn
+                ),
+                default
+            );
+        cache.Finish(turn, ask, null);
+        var next = cache.Begin(scope, []);
+        var id = ask.AiMessageDto.Id;
+        await Assert.ThrowsAsync<AppException>(() =>
+            ClarifyHandler(db)
+                .HandleAsync(new(id, Stranger, "other", null, null, Continuation: next), default)
+        );
+        db.NextRagResponse = new(
+            "Synthetic answer",
+            ChatMessageScopeResult.InScope,
+            ChatMessageAnswerStatus.Answered,
+            null,
+            null,
+            []
+        );
+        var answer = await ClarifyHandler(db)
+            .HandleAsync(
+                new(
+                    id,
+                    Owner,
+                    "The second amount",
+                    null,
+                    null,
+                    [new("document.pdf", "application/pdf", "JVBERi0xLjQ=")],
+                    next
+                ),
+                default
+            );
+        Assert.Equal("Which cost is deductible?", db.LastRagRequest!.Query);
+        Assert.Equal("The second amount", db.LastRagRequest.Clarification);
+        Assert.Equal(Jan1, db.LastRagRequest.PeriodStart);
+        Assert.Single(db.LastRagRequest.Attachments!);
+        cache.Finish(next, answer, null);
+        var persisted = cache.Begin(scope, []).History;
+        Assert.Equal(4, persisted.Count);
+        Assert.False(persisted[1].IsAwaitingClarification);
+        Assert.Equal(persisted[0].Id, persisted[3].RootQuestionId);
+        Assert.Empty(db.Messages);
+        Assert.Empty(db.Conversations);
+    }
+
+    [Fact]
+    public async Task Follow_up_keeps_prior_period_and_distinct_file_versions_until_expiry()
+    {
+        var db = new Store();
+        var chat = db.AddConversation(Owner, "Synthetic");
+        var clock = new VolatileClock();
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        var journal = new Infrastructure.Persistence.LocalPrivacyJournal(path, [], [], clock);
+        using var cache = new Infrastructure.Persistence.TemporaryChatStore(clock, journal);
+        var scope = new ChatScope(Owner, Guid.NewGuid(), chat.Id, false);
+        var first = cache.Begin(scope, []);
+        var a = new Application.AiChat.DTOs.ChatDtos.ChatAttachmentInputDto(
+            "sample.pdf",
+            "application/pdf",
+            "JVBERi0xLjQKQQ=="
+        );
+        var b = a with { ContentBase64 = "JVBERi0xLjQKQg==" };
+        const string query = "Doanh thu là 120000000 đồng";
+        var answer = await SendHandler(db)
+            .HandleAsync(
+                new(chat.Id, Owner, query, Jan1, Dec31, Attachments: [a], Continuation: first),
+                default
+            );
+        cache.Finish(first, answer, [a]);
+        var file = Assert.Single(cache.Files(scope));
+        var next = cache.Begin(scope, [file.Id]);
+        var compared = await SendHandler(db)
+            .HandleAsync(
+                new(
+                    chat.Id,
+                    Owner,
+                    "So sánh hai tài liệu",
+                    null,
+                    null,
+                    Attachments: [b],
+                    Continuation: next
+                ),
+                default
+            );
+        var request = db.LastRagRequest!;
+        Assert.Contains(
+            request.History!,
+            h => h.Content == query && h.PeriodStart == Jan1 && h.PeriodEnd == Dec31
+        );
+        Assert.Equal(
+            new[] { a.ContentBase64, b.ContentBase64 },
+            request.Attachments!.Select(f => f.ContentBase64)
+        );
+        cache.Finish(next, compared, [b]);
+        var second = Assert.Single(cache.Files(scope), f => f.Id != file.Id);
+        cache.Forget(scope, file.Id);
+        Assert.Throws<AppException>(() => cache.Begin(scope, [file.Id]));
+        var interrupted = cache.Begin(scope, [second.Id]);
+        Assert.Equal(b.ContentBase64, Assert.Single(interrupted.Files).ContentBase64);
+        File.WriteAllText(path, "{");
+        Assert.Throws<JsonException>(() => cache.Finish(interrupted, compared, null));
+        File.WriteAllText(path, "[]");
+        var retry = cache.Begin(scope, [second.Id]);
+        cache.Finish(retry, compared, null);
+        clock.Current = Now.AddMinutes(60);
+        Assert.Throws<AppException>(() => cache.Begin(scope, [second.Id]));
+        var resumed = cache.Begin(scope, []);
+        var final = await SendHandler(db)
+            .HandleAsync(
+                new(chat.Id, Owner, "Còn khoản đó?", null, null, Continuation: resumed),
+                default
+            );
+        Assert.Null(db.LastRagRequest!.Attachments);
+        Assert.Contains(db.LastRagRequest.History!, h => h.Content == query);
+        cache.Finish(resumed, final, null);
+    }
+
+    [Fact]
+    public async Task Reuse_does_not_extend_absolute_lifetime_and_logout_invalidates_pending_writes()
+    {
+        var db = new Store();
+        var chat = db.AddConversation(Owner, "sample");
+        var result = await SendHandler(db)
+            .HandleAsync(new(chat.Id, Owner, "sample", Jan1, Dec31), default);
+        var clock = new VolatileClock();
+        var journal = new Infrastructure.Persistence.LocalPrivacyJournal(
+            Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()),
+            [],
+            [],
+            clock
+        );
+        using var cache = new Infrastructure.Persistence.TemporaryChatStore(clock, journal);
+        var scope = new ChatScope(Owner, Guid.NewGuid(), chat.Id, false);
+        cache.Finish(cache.Begin(scope, []), result, [new("fixture.txt", "text/plain", "YWJj")]);
+        var file = Assert.Single(cache.Files(scope));
+        for (var i = 1; i <= 4; i++)
+        {
+            clock.Current = Now.AddMinutes(55 * i);
+            cache.Finish(cache.Begin(scope, [file.Id]), result, null);
+        }
+        Assert.Equal(Now.AddHours(4), Assert.Single(cache.Files(scope)).ExpiresAt);
+        clock.Current = Now.AddHours(4);
+        Assert.Empty(cache.Files(scope));
+        var pending = cache.Begin(scope, []);
+        cache.Clear(Owner, null, scope.Session);
+        Assert.Throws<AppException>(() => cache.Finish(pending, result, null));
+    }
+
+    [Theory]
+    [InlineData("Giả sử doanh thu là 900 triệu đồng", true)]
+    [InlineData("Đổi công ty, xem xét hồ sơ mới", false)]
+    [InlineData("Doanh thu đúng là 130 triệu đồng", false)]
+    public async Task Long_chat_rebuilds_user_amount_without_importing_old_assistant_content(
+        string change,
+        bool retain
+    )
+    {
+        var db = new Store();
+        var chat = db.AddConversation(Owner, "sample");
+        for (var i = 0; i < 20; i++)
+        {
+            var content =
+                i == 0 ? "Doanh thu là 120.000.000 đồng"
+                : i == 14 ? change
+                : $"Q{i}";
+            db.Messages.Add(
+                ChatMessage.CreateUserMessage(chat.Id, content, null, null, Now.AddMinutes(i - 30))
+            );
+            db.Messages.Add(
+                ChatMessage.CreateAiMessage(
+                    chat.Id,
+                    "A" + i,
+                    ChatMessageScopeResult.InScope,
+                    ChatMessageAnswerStatus.Answered,
+                    null,
+                    null,
+                    null,
+                    Now.AddMinutes(i - 30).AddSeconds(1)
+                )
+            );
+        }
+        await SendHandler(db).HandleAsync(new(chat.Id, Owner, "Còn thực tế?", null, null), default);
+        var history = db.LastRagRequest!.History!;
+        Assert.True(history.Count <= 12);
+        Assert.Equal(retain, history.Any(t => t.Content.Contains("120.000.000 đồng")));
+        Assert.DoesNotContain(history, t => t.Content == "A0");
+    }
 
     [Fact]
     public async Task Create_and_list_conversations_persist_and_return_owner_items()
@@ -904,7 +1325,7 @@ public sealed class AiChatHandlerTests
     }
 
     [Fact]
-    public async Task Send_forwards_up_to_six_recent_history_turns_in_chronological_order_with_user_before_ai_tiebreak()
+    public async Task Send_forwards_four_recent_pairs_in_chronological_order_with_user_before_ai_tiebreak()
     {
         var store = new Store();
         var conversation = store.AddConversation(Owner, "Tax question");
@@ -987,9 +1408,11 @@ public sealed class AiChatHandlerTests
 
         var history = store.LastRagRequest?.History;
         Assert.NotNull(history);
-        Assert.Equal(6, history.Count);
+        Assert.Equal(8, history.Count);
         Assert.Equal(
             [
+                new RagHistoryTurn("user", "Q1", period2025Start, period2025End),
+                new RagHistoryTurn("assistant", "A1", period2025Start, period2025End),
                 new RagHistoryTurn("user", "Q2", period2025Start, period2025End),
                 new RagHistoryTurn("assistant", "A2", period2025Start, period2025End),
                 new RagHistoryTurn("user", "Q3"),

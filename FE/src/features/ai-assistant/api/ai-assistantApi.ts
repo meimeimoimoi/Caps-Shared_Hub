@@ -187,10 +187,11 @@ export async function deleteConversation(conversationId: string): Promise<void> 
 /** Reports an AI answer as wrong; the server keeps a snapshot of the turns around it. */
 export async function reportAnswer(
   messageId: string,
-  input: AnswerReportInput
+  input: AnswerReportInput,
+  temporaryChat?: string
 ): Promise<void> {
   await api.post(
-    `${chatBase}/messages/${encodeURIComponent(messageId)}/reports`,
+    `${chatBase}/messages/${encodeURIComponent(messageId)}/reports` + (temporaryChat ? "?temporaryChat=" + encodeURIComponent(temporaryChat) : ""),
     input
   )
 }
@@ -475,4 +476,26 @@ export async function sendQuestionDemo(
       },
     ],
   }
+}
+
+type ContextFile = { id: string; fileName: string; expiresAt: string; sizeBytes: number }
+const contextPath = (id: string, temporary: boolean) =>
+  chatBase + '/context/' + encodeURIComponent(id) + '?temporary=' + temporary
+
+export const startTemporary = async () =>
+  (await api.post<Envelope<{ id: string; idleMinutes: number }>>(chatBase + '/temporary', {})).data
+
+export const listContext = async (id: string, temporary: boolean) =>
+  (await api.get<Envelope<ContextFile[]>>(contextPath(id, temporary))).data
+
+export const dropContext = (id: string, temporary: boolean, file?: string) =>
+  api.del(contextPath(id, temporary) + (file ? '&file=' + encodeURIComponent(file) : ''))
+
+export async function sendContext(
+  id: string, temporary: boolean, payload: Parameters<typeof sendChatMessage>[1], fileIds: string[], clarifyTargetId: string | null
+) {
+  const response = await api.post<Envelope<SendChatMessageResultDto>>(
+    contextPath(id, temporary), { ...payload, fileIds, clarifyTargetId }, { timeout: 0 }
+  )
+  return mapTurnResult(response.data)
 }

@@ -35,7 +35,8 @@ internal static class DocumentExportModelBuilder
         var schemaFields = DocumentExportParsers.ParseSchemaFields(templateFieldSchemaJson);
         var mergedValues = DocumentExportValueFormatter.BuildMergedValues(
             version.DraftContent() ?? version.Content,
-            snapshotInputJson
+            snapshotInputJson,
+            SnapshotFields(templateFieldSchemaJson)
         );
         var citations = DocumentExportParsers.ParseCitations(version.Citations);
 
@@ -84,7 +85,8 @@ internal static class DocumentExportModelBuilder
         var schemaFields = DocumentExportParsers.ParseSchemaFields(templateFieldSchemaJson);
         var mergedValues = DocumentExportValueFormatter.BuildMergedValues(
             version.DraftContent() ?? version.Content,
-            snapshotInputJson
+            snapshotInputJson,
+            SnapshotFields(templateFieldSchemaJson)
         );
         var citations = DocumentExportParsers.ParseCitations(version.Citations);
 
@@ -122,6 +124,13 @@ internal static class DocumentExportModelBuilder
             Citations: citations
         );
     }
+
+    private static HashSet<string>? SnapshotFields(string? schema) =>
+        TemplateFields
+            .TryParse(schema)
+            ?.Where(field => field.FillMode == FieldFillMode.UserInput)
+            .Select(field => field.Id)
+            .ToHashSet(StringComparer.Ordinal);
 
     private static List<DocxTemplateFiller.AppendixEntry> BuildUnanchoredAppendixEntries(
         IReadOnlyList<SchemaFieldMeta> schemaFields,

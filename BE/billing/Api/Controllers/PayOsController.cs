@@ -17,6 +17,22 @@ public sealed class PayOsController(ICurrentUser currentUser) : ControllerBase
 
     private Guid UserId => currentUser.RequireUserId();
 
+    /// <summary>Looks up a live order after a reload or when opening another tab.</summary>
+    [
+        HttpPost("active"),
+        RequireSessionCheck,
+        ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)
+    ]
+    public async Task<IActionResult> Active(
+        [FromBody] ActiveCheckoutRequest request,
+        [FromServices] IQueryHandler<FindActiveCheckoutQuery, ActiveCheckoutResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var data = await handler.HandleAsync(new(UserId, request.CaseId, request.Amount), ct);
+        return Ok(ApiResponse<ActiveCheckoutResponse>.Ok(data));
+    }
+
     /// <summary>Creates a PayOS payment link (checkout page and VietQR) to buy credits.</summary>
     /// <remarks>
     /// The link expires after 15 minutes. Instead of opening checkoutUrl, the client can render qrCode (VietQR)
@@ -48,7 +64,7 @@ public sealed class PayOsController(ICurrentUser currentUser) : ControllerBase
     /// <response code="200">The top-up status.</response>
     /// <response code="401">Missing, invalid or revoked access token.</response>
     /// <response code="404">PAYMENT_NOT_FOUND: unknown id or another user's payment.</response>
-    [HttpGet("topups/{paymentId:guid}")]
+    [HttpGet("topups/{paymentId:guid}"), RequireSessionCheck, ResponseCache(NoStore = true)]
     public async Task<IActionResult> GetTopup(
         Guid paymentId,
         [FromServices] IQueryHandler<GetTopupStatusQuery, TopupStatusResponse> handler,

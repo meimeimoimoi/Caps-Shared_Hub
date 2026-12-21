@@ -11,9 +11,6 @@ namespace Caps.Workflow.Application.Features.AiChat;
 /// <summary>Use case for a user reporting that an AI answer in their conversation is wrong.</summary>
 public static class ReportChatAnswer
 {
-    /// <summary>How many messages before the reported one go into the snapshot (three question/answer turns).</summary>
-    public const int ContextMessages = 6;
-
     /// <summary>The report: a reason, and optionally the wrong citation, the wrong passage and the right source.</summary>
     public sealed record ReportChatAnswerCommand(
         Guid UserId,
@@ -22,7 +19,8 @@ public static class ReportChatAnswer
         string? ReasonNote,
         int? CitationIndex,
         string? QuotedText,
-        string? SuggestedSource
+        string? SuggestedSource,
+        ChatScope? Temporary = null
     );
 
     /// <summary>Checks the user owns the answer, snapshots the turns around it and stores the report.</summary>
@@ -31,7 +29,8 @@ public static class ReportChatAnswer
         IChatMessageRepository messages,
         IChatAnswerReportRepository reports,
         IUnitOfWork unitOfWork,
-        TimeProvider clock
+        TimeProvider clock,
+        IEnumerable<ITemporaryChatStore>? stores = null
     ) : ICommandHandler<ReportChatAnswerCommand, ChatAnswerReportSummary>
     {
         public async Task<ChatAnswerReportSummary> HandleAsync(
@@ -39,15 +38,35 @@ public static class ReportChatAnswer
             CancellationToken ct
         )
         {
-            var message =
-                await messages.GetByIdAsync(command.MessageId, ct)
-                ?? throw WorkflowErrors.MessageNotFound(command.MessageId);
-            var conversation =
-                await conversations.GetByIdAsync(message.ConversationId, ct)
-                ?? throw WorkflowErrors.ConversationNotFound(message.ConversationId);
-            if (conversation.UserId != command.UserId)
+            ChatMessage message;
+            IReadOnlyList<ChatMessage> history;
+            if (command.Temporary is { } scope)
             {
-                throw WorkflowErrors.ConversationAccessDenied();
+                if (!scope.Temporary || scope.Owner != command.UserId)
+                {
+                    throw WorkflowErrors.ConversationAccessDenied();
+                }
+                var store = stores?.SingleOrDefault() ?? throw CommonErrors.NotFound();
+                var turn = store.Begin(scope, []);
+                history = turn.History;
+                store.Finish(turn, null, null);
+                message =
+                    history.SingleOrDefault(m => m.Id == command.MessageId)
+                    ?? throw WorkflowErrors.MessageNotFound(command.MessageId);
+            }
+            else
+            {
+                message =
+                    await messages.GetByIdAsync(command.MessageId, ct)
+                    ?? throw WorkflowErrors.MessageNotFound(command.MessageId);
+                var conversation =
+                    await conversations.GetByIdAsync(message.ConversationId, ct)
+                    ?? throw WorkflowErrors.ConversationNotFound(message.ConversationId);
+                if (conversation.UserId != command.UserId)
+                {
+                    throw WorkflowErrors.ConversationAccessDenied();
+                }
+                history = await messages.GetByConversationIdAsync(message.ConversationId, ct);
             }
             // The unique index is the last guard; this gives the user a readable error first
             if (await reports.ExistsAsync(message.Id, command.UserId, ct))
@@ -55,7 +74,6 @@ public static class ReportChatAnswer
                 throw WorkflowErrors.ChatAnswerAlreadyReported();
             }
 
-            var history = await messages.GetByConversationIdAsync(message.ConversationId, ct);
             var report = ChatAnswerReport.Create(
                 message,
                 command.UserId,
@@ -65,7 +83,7 @@ public static class ReportChatAnswer
                 ParseCitations(message.Citations)?.Count ?? 0,
                 command.QuotedText,
                 command.SuggestedSource,
-                Snapshot(history, message.Id),
+                Snapshot(history, message),
                 clock.GetUtcNow()
             );
             reports.Add(report);
@@ -73,21 +91,32 @@ public static class ReportChatAnswer
             return ChatAnswerReportSummary.From(report);
         }
 
-        /// <summary>The reported message and up to <see cref="ContextMessages"/> messages before it, as JSON.</summary>
-        private static string Snapshot(IReadOnlyList<ChatMessage> history, Guid messageId)
+        /// <summary>Keep only the reported answer and its own question, excluding unrelated turns.</summary>
+        private static string Snapshot(IReadOnlyList<ChatMessage> history, ChatMessage answer)
         {
-            var end = history.ToList().FindIndex(m => m.Id == messageId);
-            var start = Math.Max(0, end - ContextMessages);
-            var turns = history
-                .Skip(start)
-                .Take(end - start + 1)
-                .Select(m => new ChatReportSnapshotMessage(
-                    m.Id,
-                    m.Sender,
-                    m.Content,
-                    ParseCitations(m.Citations),
-                    m.CreatedAt
-                ));
+            var preceding = history.TakeWhile(m => m.Id != answer.Id).ToArray();
+            var question = answer.RootQuestionId is { } root
+                ? preceding.LastOrDefault(m => m.Id == root && m.Sender == ChatMessageSender.User)
+                : preceding.LastOrDefault();
+            var turns = new List<ChatReportSnapshotMessage>();
+            if (
+                question?.Sender == ChatMessageSender.User
+                && question.ConversationId == answer.ConversationId
+            )
+            {
+                turns.Add(
+                    new(question.Id, question.Sender, question.Content, null, question.CreatedAt)
+                );
+            }
+            turns.Add(
+                new(
+                    answer.Id,
+                    answer.Sender,
+                    answer.Content,
+                    ParseCitations(answer.Citations),
+                    answer.CreatedAt
+                )
+            );
             return JsonSerializer.Serialize(turns);
         }
 

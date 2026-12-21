@@ -16,6 +16,20 @@ namespace Caps.Billing.Api.Controllers;
 [ApiController, RequireInternalKey, Route("internal/escrows/{reviewCaseId:guid}")]
 public sealed class InternalEscrowsController : ControllerBase
 {
+    /// <summary>Reads the recorded settlement timestamp for retention assessment.</summary>
+    /// <response code="200">The timestamp, or null when Billing has no settlement.</response>
+    [HttpGet("settlement-date")]
+    public async Task<IActionResult> SettlementDate(
+        Guid reviewCaseId,
+        [FromServices] IQueryHandler<GetCaseSettlementDateQuery, DateTimeOffset?> handler,
+        CancellationToken ct
+    )
+    {
+        var settledAt = await handler.HandleAsync(new(reviewCaseId), ct);
+        Response.Headers.CacheControl = "no-store";
+        return Ok(new { CaseId = reviewCaseId, SettledAt = settledAt });
+    }
+
     /// <summary>Holds the case fee from the client's credits; repeating the same hold succeeds.</summary>
     /// <response code="204">The fee is held.</response>
     /// <response code="400">INVALID_AMOUNT or a missing field.</response>

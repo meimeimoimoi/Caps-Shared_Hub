@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { CircleCheck, Lock } from 'lucide-react'
@@ -29,10 +29,25 @@ export default function AppealPage() {
   const [text, setText] = useState('')
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [reason, setReason] = useState<string | null>(null)
   const [status, setStatus] = useState<'form' | 'done' | 'invalid' | 'already'>(
     token ? 'form' : 'invalid'
   )
   const tooShort = text.trim().length < MIN
+
+  useEffect(() => {
+    if (!token) return
+    const request = new AbortController()
+    api.post<{ data: { reason: string | null } }>('/api/v1/auth/appeal/details', { token }, { signal: request.signal })
+      .then(({ data }) => { if (!request.signal.aborted) setReason(data.reason) })
+      .catch((error: unknown) => {
+        if (!request.signal.aborted && error instanceof ApiError) {
+          if (error.status === 401) setStatus('invalid')
+          if (error.code === 'APPEAL_NOT_ALLOWED') setStatus('already')
+        }
+      })
+    return () => request.abort()
+  }, [token])
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -99,6 +114,12 @@ export default function AppealPage() {
                   {t('appeal.description')}
                 </p>
               </div>
+              {reason && (
+                <div className="mb-5 text-sm text-[var(--body)]">
+                  <h2 className="font-semibold">{t('appeal.reason')}</h2>
+                  <p className="break-words whitespace-pre-wrap">{reason}</p>
+                </div>
+              )}
               <form onSubmit={submit} noValidate className="font-sans">
                 <div className="mb-5 text-left">
                   <label htmlFor={`${id}-text`} className={LABEL_CLASS}>

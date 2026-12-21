@@ -12,6 +12,42 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
+if (args is ["--synthetic-erasure"])
+{
+    await DocumentErasureScenario.RunAsync();
+    return;
+}
+
+if (args is ["--business-erasure-seed"])
+{
+    await BusinessErasureSeed.RunAsync();
+    return;
+}
+
+if (args is ["--business-erasure-legacy-seed"])
+{
+    await BusinessErasureSeed.RunAsync(legacy: true);
+    return;
+}
+
+if (args is ["--business-erasure-legacy-probe", var documentId, var caseId])
+{
+    await BusinessErasureSeed.ProbeLegacyAsync(Guid.Parse(documentId), Guid.Parse(caseId));
+    return;
+}
+
+if (args is ["--business-erasure-probe", var sourceId, var extraId])
+{
+    await BusinessErasureSeed.ProbeAsync(Guid.Parse(sourceId), Guid.Parse(extraId));
+    return;
+}
+
+if (args is ["--business-erasure-replay", var journal])
+{
+    await BusinessErasureSeed.ReplayAsync(journal);
+    return;
+}
+
 if (args is ["--fix04-dispute-seed"])
 {
     await DisputeSettlementSeed.RunAsync();

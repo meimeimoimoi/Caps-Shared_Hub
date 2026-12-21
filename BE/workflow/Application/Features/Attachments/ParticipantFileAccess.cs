@@ -1,4 +1,5 @@
 using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Application.Abstractions.Documents;
 using Caps.Workflow.Domain;
 using Caps.Workflow.Domain.Review;
 
@@ -11,7 +12,9 @@ internal static class ParticipantFileAccess
         Guid userId,
         IReviewCaseRepository cases,
         TimeProvider clock,
-        CancellationToken ct
+        CancellationToken ct,
+        ILocalPrivacyJournal? policy = null,
+        ILocalRetention? retention = null
     )
     {
         reviewCase.EnsureVisibleTo(userId);
@@ -21,7 +24,14 @@ internal static class ParticipantFileAccess
             && !ReviewCase.OpenStatuses.Contains(reviewCase.Status)
                 ? await cases.FindLastStatusAtAsync(reviewCase.Id, ct)
                 : null;
-        return reviewCase.CanOpenFiles(userId, clock.GetUtcNow(), closedAt);
+        if (userId == reviewCase.RequesterUserId && retention != null)
+        {
+            return await retention.WithinDownloadWindowAsync(reviewCase.Id, ct);
+        }
+        var days =
+            policy?.ReadSetting("expertView", reviewCase.CreatedAt)
+            ?? ReviewCase.ExpertFileAccessDays;
+        return reviewCase.CanOpenFiles(userId, clock.GetUtcNow(), closedAt, days);
     }
 
     public static async Task EnsureOpenAsync(
@@ -29,10 +39,12 @@ internal static class ParticipantFileAccess
         Guid userId,
         IReviewCaseRepository cases,
         TimeProvider clock,
-        CancellationToken ct
+        CancellationToken ct,
+        ILocalPrivacyJournal? policy = null,
+        ILocalRetention? retention = null
     )
     {
-        if (!await CanOpenAsync(reviewCase, userId, cases, clock, ct))
+        if (!await CanOpenAsync(reviewCase, userId, cases, clock, ct, policy, retention))
         {
             throw WorkflowErrors.AttachmentNotFound();
         }

@@ -48,7 +48,7 @@ public static class RagQueryDtos
     public sealed record RagQueryRequest(
         [Required(ErrorMessage = "Question is required.")] string Question,
         string? UserTaxPeriod = null,
-        [MaxLength(10, ErrorMessage = "History cannot exceed 10 turns.")]
+        [MaxLength(24, ErrorMessage = "History cannot exceed 24 turns.")]
             IReadOnlyList<ChatHistoryTurnDto>? History = null,
         BusinessContextDto? BusinessContext = null,
         [MaxLength(

@@ -54,7 +54,7 @@ public static class AuthEmailTemplate
                 $"Tài khoản của bạn đã bị tạm khóa – {Brand}",
                 "Bạn có thể gửi giải trình để quản trị viên xem xét lại.",
                 "Tài khoản đã bị tạm khóa",
-                $"Quản trị viên đã tạm khóa tài khoản {Brand} của bạn. Lý do: {m.Reason ?? "không được ghi"}. Nếu bạn cho rằng quyết định chưa đúng, hãy gửi giải trình; quản trị viên sẽ xem xét và trả lời bạn qua email.",
+                $"Quản trị viên đã tạm khóa tài khoản {Brand} của bạn. Mở liên kết để xem lý do và gửi giải trình nếu cần.",
                 "Gửi giải trình",
                 "Không cần giải trình?",
                 "Bạn có thể bỏ qua email này; tài khoản vẫn bị khóa cho tới khi quản trị viên mở lại."
@@ -63,7 +63,7 @@ public static class AuthEmailTemplate
                 $"Tài khoản của bạn đã được mở lại – {Brand}",
                 "Bạn có thể đăng nhập lại ngay bây giờ.",
                 "Tài khoản đã được mở lại",
-                $"Quản trị viên đã mở lại tài khoản {Brand} của bạn. Lý do: {m.Reason}.",
+                $"Quản trị viên đã mở lại tài khoản {Brand} của bạn.",
                 "Đăng nhập",
                 "Cần hỗ trợ?",
                 "Liên hệ bộ phận hỗ trợ nếu bạn gặp vấn đề khi đăng nhập."
@@ -72,7 +72,7 @@ public static class AuthEmailTemplate
                 $"Kết quả xem xét giải trình – {Brand}",
                 "Quản trị viên đã xem xét giải trình của bạn.",
                 "Tài khoản vẫn bị khóa",
-                $"Quản trị viên đã xem xét giải trình của bạn và quyết định giữ khóa tài khoản. Trả lời của quản trị viên: {m.Reason}",
+                "Quản trị viên đã xem xét giải trình của bạn và quyết định giữ khóa tài khoản.",
                 "Về trang chủ",
                 "Cần hỗ trợ thêm?",
                 "Liên hệ bộ phận hỗ trợ của Shared Hub."
@@ -98,7 +98,7 @@ public static class AuthEmailTemplate
             : local.ToString("HH:mm 'ngày' dd/MM/yyyy", CultureInfo.InvariantCulture);
         // Only verification emails carry a 6-digit code; it expires sooner than the link
         var code =
-            m.Code is { Length: > 0 } c && m.CodeExpiresAt is { } at
+            m.Purpose == "VERIFY_EMAIL" && m.Code is { Length: > 0 } c && m.CodeExpiresAt is { } at
                 ? new OneTimeCode(
                     c,
                     at.ToOffset(VietnamOffset).ToString("HH:mm", CultureInfo.InvariantCulture)
@@ -128,11 +128,10 @@ public static class AuthEmailTemplate
 
             {(
                 code == null
-                    ? ""
-                    : $"Mã xác nhận: {code.Value} (hiệu lực đến {code.ValidUntil})\n\n"
-            )}{c.Button}: {link}
+                    ? $"{c.Button}: {link}\n\n"
+                    : $"Mã xác nhận: {code.Value} (hiệu lực đến {code.ValidUntil}, giờ Việt Nam)\n\n"
+            )}{(
 
-            {(
                 code == null && expires != null
                     ? $"Liên kết dùng được một lần, hết hạn lúc {expires} (giờ Việt Nam).\n\n"
                     : ""
@@ -156,10 +155,7 @@ public static class AuthEmailTemplate
         var e = HtmlEncoder.Default;
         var href = e.Encode(link);
         var subject = e.Encode(c.Subject);
-        // Inboxes show a preview line next to the subject: with a code, the user sees it right away
-        var preheader = e.Encode(
-            code == null ? c.Preheader : $"Mã xác nhận của bạn là {code.Value}."
-        );
+        var preheader = e.Encode(c.Preheader);
         var codeBlock =
             code == null
                 ? ""
@@ -182,7 +178,15 @@ public static class AuthEmailTemplate
         var ignoreTitle = e.Encode(c.IgnoreTitle);
         var ignore = e.Encode(c.Ignore);
         var to = e.Encode(email);
-        // With a code the email already shows the code's expiry; a second date reads as a duplicate
+        var action = code is null
+            ? $"""
+                <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;"><tr>
+                  <td bgcolor="{Accent}" style="border-radius:8px;background:{Accent};">
+                    <a href="{href}" target="_blank" style="display:inline-block;padding:14px 28px;font-family:{Font};font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px;">{button}</a>
+                  </td>
+                </tr></table>
+                """
+            : "";
         var linkExpiry =
             code == null && expires != null
                 ? $"""<p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:{Muted};">Liên kết dùng được một lần, hết hạn lúc {e.Encode(
@@ -209,14 +213,9 @@ public static class AuthEmailTemplate
                     <h1 style="margin:32px 0 12px;font-size:22px;line-height:1.3;font-weight:700;color:{Ink};">{heading}</h1>
                     <p style="margin:0 0 28px;font-size:15px;line-height:1.7;color:{Body};">{intro}</p>
                     {codeBlock}
-                    <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;"><tr>
-                      <td bgcolor="{Accent}" style="border-radius:8px;background:{Accent};">
-                        <a href="{href}" target="_blank" style="display:inline-block;padding:14px 28px;font-family:{Font};font-size:15px;font-weight:600;line-height:1;color:#ffffff;text-decoration:none;border-radius:8px;">{button}</a>
-                      </td>
-                    </tr></table>
+                    {action}
                     {linkExpiry}
                     <p style="margin:28px 0 0;padding-top:20px;border-top:1px solid {Line};font-size:13px;line-height:1.6;color:{Muted};"><strong style="color:{Body};">{ignoreTitle}</strong> {ignore}</p>
-                    <p style="margin:12px 0 0;font-size:12px;line-height:1.6;color:{Muted};">Nút không bấm được? Mở <a href="{href}" target="_blank" style="color:{Accent};text-decoration:underline;">liên kết này</a>.</p>
                   </td></tr>
                   <tr><td align="center" style="padding:20px 24px 0;font-family:{Font};font-size:12px;line-height:1.7;color:{Muted};">
                     Email tự động gửi tới {to}, vui lòng không trả lời. © {year} {Brand}

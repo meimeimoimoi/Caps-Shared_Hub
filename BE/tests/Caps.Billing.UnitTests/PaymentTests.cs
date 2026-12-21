@@ -11,6 +11,60 @@ public sealed class PaymentTests
         PaymentTransaction.StartTopup(Buyer, amount, 1792261576000123, Now);
 
     [Fact]
+    public void Late_confirmation_overrides_link_expiry_but_never_double_credits()
+    {
+        var payment = Topup();
+        payment.SetCheckout("https://example.invalid/synthetic", Now.AddMinutes(15));
+        Assert.Null(payment.ActiveCheckout(Now.AddMinutes(16)));
+        var before = FinancialRetention.Evaluate(
+            payment,
+            FinancialRetention.Purpose.NoMovement,
+            Now.AddDays(110),
+            reconciled: Now.AddDays(1)
+        );
+        Assert.Equal(FinancialRetention.State.ReviewAncillary, before.State);
+        payment.MarkSucceeded(50000, Now.AddMinutes(16));
+        Assert.Null(payment.CheckoutUrl);
+        Assert.Equal(
+            "PAYMENT_ALREADY_SUCCEEDED",
+            Errors.CodeOf(() => payment.MarkSucceeded(50000, Now.AddMinutes(17)))
+        );
+        Assert.Equal(
+            FinancialRetention.State.NeedsClassification,
+            FinancialRetention
+                .Evaluate(
+                    payment,
+                    FinancialRetention.Purpose.NoMovement,
+                    Now.AddDays(110),
+                    reconciled: Now.AddDays(1)
+                )
+                .State
+        );
+    }
+
+    [Theory]
+    [InlineData(FinancialRetention.Purpose.Management, 2032)]
+    [InlineData(FinancialRetention.Purpose.Accounting, 2037)]
+    public void Classify_using_fiscal_year_and_never_release_an_open_obligation(
+        FinancialRetention.Purpose purpose,
+        int year
+    )
+    {
+        var payment = Topup();
+        var fiscal = new DateTimeOffset(2026, 12, 31, 0, 0, 0, TimeSpan.FromHours(7));
+        var due = new DateTimeOffset(year, 1, 1, 0, 0, 0, TimeSpan.FromHours(7));
+        Assert.Equal(due, FinancialRetention.Evaluate(payment, purpose, Now, fiscal).ReviewAt);
+        Assert.Equal(
+            FinancialRetention.State.Held,
+            FinancialRetention.Evaluate(payment, purpose, due, fiscal, open: true).State
+        );
+        Assert.Equal(
+            FinancialRetention.State.NeedsClassification,
+            FinancialRetention.Evaluate(payment, purpose, due).State
+        );
+    }
+
+    [Fact]
     public void A_topup_starts_pending_with_the_order_code_as_text()
     {
         var payment = Topup();

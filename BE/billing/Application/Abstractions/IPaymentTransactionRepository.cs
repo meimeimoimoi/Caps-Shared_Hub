@@ -17,5 +17,7 @@ public interface IPaymentTransactionRepository
         CancellationToken ct
     );
 
+    Task ClearCheckoutAsync(Guid id, CancellationToken ct);
+
     void Add(PaymentTransaction payment);
 }

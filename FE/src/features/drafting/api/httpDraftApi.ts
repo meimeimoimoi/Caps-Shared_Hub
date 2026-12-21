@@ -213,11 +213,13 @@ export const httpDraftApi: DraftApi = {
   template: async (id, ctx) => {
     const { template, schema } = await get<{
       template: TemplateDto
-      schema: { fieldSchema: SchemaField[]; hasFile?: boolean }
+      schema: { fieldSchema: SchemaField[]; hasFile?: boolean; guidanceUrl?: string | null }
     }>(`${templates}/versions/${encodeURIComponent(id)}`, ctx)
     return {
       ...mapTemplate(template, schema.fieldSchema),
       hasFile: schema.hasFile === true,
+      guidanceUrl: schema.guidanceUrl ?? undefined,
+      draftFields: schema.fieldSchema,
     }
   },
   list: async (ctx) => {

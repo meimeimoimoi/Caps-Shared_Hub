@@ -119,6 +119,9 @@ export const authApi = {
     return toUser(res.data)
   },
   logout: async () => {
+    if (import.meta.env.DEV && import.meta.env.VITE_D03_ERASURE === 'true') {
+      await api.del('/api/v1/chat/context', { timeout: 1500 }).catch(() => undefined)
+    }
     await api.post('/api/v1/auth/logout', {}, withCookie)
   },
   me: () => {

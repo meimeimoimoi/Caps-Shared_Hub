@@ -13,7 +13,7 @@ from app.core.debug_trace import (
 from app.core.legal_refs import extract_document_numbers
 from app.core.models import invoke_chat_ollama, llm_model
 from app.modules.rag.calculation import formula_calculator
-from app.modules.rag.query.attachment_processor import sanitize_attachment_text
+from app.modules.rag.query.chat_privacy import sanitize_attachment_text
 from app.modules.rag.calculation.cap_calculator import compute_cap_excess_hint
 from app.modules.rag.calculation.cit_calculator import (
     GENERAL_RATE_MARKERS,

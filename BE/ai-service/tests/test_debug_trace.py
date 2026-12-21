@@ -1,5 +1,6 @@
-"""Opt-in debug trace: only X-Debug-Trace: 1 plus a valid internal key adds a debug object to the response."""
+"""Content-bearing traces require a development environment and authenticated opt-in."""
 
+import json
 import logging
 from pathlib import Path
 import sys
@@ -72,6 +73,7 @@ class DebugTraceTests(unittest.TestCase):
         settings.INTERNAL_API_KEY = KEY
         settings.REQUIRE_INTERNAL_API_KEY = False
         self._patches = [
+            patch.object(settings, "APP_ENV", "dev"),
             patch("app.main.init_qdrant"),
             patch(
                 "app.api.routes.ScopeRouter.analyze",
@@ -106,6 +108,30 @@ class DebugTraceTests(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(set(resp.json()), set(ChatQueryResponse.model_fields))
         self.assertNotIn("debug", resp.json())
+
+    def test_production_never_returns_content_bearing_debug_trace(self):
+        with patch.object(settings, "APP_ENV", "production"):
+            resp = self.client.post(
+                "/api/v1/chat/query",
+                json=CHAT_BODY,
+                headers={"X-Debug-Trace": "1", "X-Internal-Key": KEY},
+            )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(set(resp.json()), set(ChatQueryResponse.model_fields))
+
+    def test_production_stream_returns_result_without_debug_trace(self):
+        with patch.object(settings, "APP_ENV", "production"):
+            resp = self.client.post(
+                "/api/v1/chat/query/stream",
+                json=CHAT_BODY,
+                headers={"X-Debug-Trace": "1", "X-Internal-Key": KEY},
+            )
+
+        self.assertEqual(resp.status_code, 200)
+        result_frames = [frame for frame in resp.text.split("\n\n") if frame.startswith("event: result\ndata: ")]
+        self.assertEqual(len(result_frames), 1)
+        result = json.loads(result_frames[0].removeprefix("event: result\ndata: "))
+        self.assertEqual(set(result), set(ChatQueryResponse.model_fields))
 
     def test_debug_header_without_a_valid_key_returns_no_debug(self):
         # The internal key gate still rejects a missing or wrong key before any trace is built.
@@ -266,7 +292,13 @@ class DebugTraceTests(unittest.TestCase):
             traced = self.client.post(
                 "/api/v1/drafting/generate", json=body, headers={"X-Internal-Key": KEY, "X-Debug-Trace": "1"}
             )
+            with patch.object(settings, "APP_ENV", "production"):
+                production = self.client.post(
+                    "/api/v1/drafting/generate", json=body, headers={"X-Internal-Key": KEY, "X-Debug-Trace": "1"}
+                )
 
+        self.assertEqual(production.status_code, 200)
+        self.assertEqual(production.json(), plain.json())
         self.assertNotIn("debug", plain.json())
         self.assertEqual(set(traced.json()["debug"]), DEBUG_KEYS)
         self.assertEqual(traced.json()["debug"]["endpoint"], "drafting/generate")

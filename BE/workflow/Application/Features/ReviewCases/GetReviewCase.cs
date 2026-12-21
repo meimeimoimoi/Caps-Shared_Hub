@@ -18,7 +18,9 @@ public sealed class GetReviewCaseHandler(
     IReviewAttachmentRepository attachments,
     IDocumentRepository? documents = null,
     ITemplateRepository? templates = null,
-    TimeProvider? clock = null
+    TimeProvider? clock = null,
+    ILocalPrivacyJournal? policy = null,
+    ILocalRetention? retention = null
 ) : IQueryHandler<GetReviewCaseQuery, ReviewCaseResponse>
 {
     public async Task<ReviewCaseResponse> HandleAsync(
@@ -37,7 +39,9 @@ public sealed class GetReviewCaseHandler(
             query.UserId,
             cases,
             clock ?? TimeProvider.System,
-            ct
+            ct,
+            policy,
+            retention
         );
         var source = canOpenFiles
             ? await attachments.FindSourceAsync(reviewCase.SourceVersionId, ct)

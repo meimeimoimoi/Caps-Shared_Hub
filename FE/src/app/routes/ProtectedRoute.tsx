@@ -14,13 +14,15 @@ export function ProtectedRoute({
   children: React.ReactNode
 }) {
   const gate = useAuthGate()
-  return gate ?? <>{children}</>
+  const scope = useAuthStore(s => s.sessionScope)
+  return gate ?? <React.Fragment key={scope}>{children}</React.Fragment>
 }
 
 /** Customer-only areas (AI assistant, drafts, welcome): staff and expert accounts go back to their workspace. */
 export function CustomerRoute() {
   const gate = useAuthGate({ customerArea: true })
-  return gate ?? <Outlet />
+  const scope = useAuthStore(s => s.sessionScope)
+  return gate ?? <Outlet key={scope} />
 }
 
 /** Staff areas (Admin, Knowledge, Reviewer), in every environment: signed out goes to /login,
@@ -32,7 +34,8 @@ export function PermissionRoute({
 }) {
   const gate = useAuthGate()
   const user = useAuthStore((s) => s.user)
+  const scope = useAuthStore(s => s.sessionScope)
   if (gate) return gate
   if (!hasAnyPermission(user, anyOf)) return <ForbiddenPage />
-  return <Outlet />
+  return <Outlet key={scope} />
 }

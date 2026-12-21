@@ -235,6 +235,24 @@ test('a letter-coded indicator takes its code as the field id, so formulas read 
   assert.equal(toFieldId('Mã số thuế'), 'ma_so_thue')
 })
 
+test('a printed Word formula has known fields and a sample result before it is adopted', async () => {
+  const { docxSuggestions, templateFieldId } = await import('../src/features/knowledgeAdmin-templates/utils/docxSuggestions.ts')
+  const labels = ['[04] Doanh thu', '[05] Chi phí', '[12] Thu nhập', 'Tổng cộng', 'Nội dung giải trình']
+  const fields = labels.map((label, block) => ({ label, anchor: { block } }))
+  const suggestions = docxSuggestions(['[12] = [04] - [05]'], fields)
+  assert.deepEqual(suggestions.get(labels[2]), {
+    kind: 'formula',
+    formula: `${templateFieldId(labels[0])} - ${templateFieldId(labels[1])}`,
+    printed: '[04] - [05]',
+    sample: 0,
+    sourceLabels: labels.slice(0, 2),
+  })
+  assert.equal(suggestions.get(labels[3]).kind, 'review')
+  assert.equal(suggestions.get(labels[4]).kind, 'narrative')
+  assert.equal(fields[4].fillMode, undefined)
+  assert.equal(docxSuggestions(['[12] = [04] - [05] + [06]'], fields).has(labels[2]), false)
+})
+
 test('an expert-review trigger without "condition | message" blocks saving', async () => {
   const { templateIssues } = await import('../src/features/knowledgeAdmin-templates/utils/validation.ts')
   const base = {

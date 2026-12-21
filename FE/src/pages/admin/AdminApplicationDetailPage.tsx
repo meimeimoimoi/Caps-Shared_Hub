@@ -1,3 +1,4 @@
+import { IdentityPreview } from '@/features/privacy/components/IdentityPreview'
 import { useReviewAccess } from '@/features/expert-vetting/hooks/useReviewAccess'
 import { ReviewPreviewPanel } from '@/features/expert-vetting/components/ReviewPreviewPanel'
 import { ReviewerAssessmentHeader } from '@/features/reviewer/ReviewerAssessmentHeader'
@@ -307,6 +308,9 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
           onRelease={releaseClaim}
         />
       </div>
+
+      {import.meta.env.DEV && import.meta.env.VITE_FIX06_IDENTITY === 'true' && claim.heldByMe && detail.canDecide &&
+        <IdentityPreview key={detail.id} application={detail.id} review />}
 
       {/* While assessing, the reference panel widens when a document is open so files are readable beside the
           editor. Once decided, the columns stay fixed: the record is read on the left and the short result card
