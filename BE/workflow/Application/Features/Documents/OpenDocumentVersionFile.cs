@@ -56,12 +56,18 @@ public static class OpenDocumentVersionFile
 
             string? fieldSchema = null;
             byte[]? templateDocxBytes = null;
+            if (version.TemplateVersionId.HasValue && templateRepository is null)
+            {
+                throw Domain.Exceptions.WorkflowErrors.DocumentExportUnavailable();
+            }
             if (templateRepository is not null)
             {
                 TemplateVersion? templateVersion = null;
                 if (version.TemplateVersionId is { } tvId)
                 {
-                    templateVersion = await templateRepository.FindReleasedVersionAsync(tvId, ct);
+                    templateVersion =
+                        await templateRepository.FindReleasedVersionAsync(tvId, ct)
+                        ?? throw Domain.Exceptions.WorkflowErrors.DocumentExportUnavailable();
                 }
                 else if (document.TemplateId is { } templateId)
                 {
@@ -69,9 +75,13 @@ public static class OpenDocumentVersionFile
                 }
 
                 fieldSchema = templateVersion?.FieldSchema;
-                if (!string.IsNullOrWhiteSpace(templateVersion?.FileKey))
+                if (templateVersion?.FileKey is { } fileKey)
                 {
-                    templateDocxBytes = await TryLoadTemplateDocxAsync(templateVersion.FileKey, ct);
+                    templateDocxBytes = await Common.TemplateFileReader.ReadAsync(
+                        objectStorage,
+                        fileKey,
+                        ct
+                    );
                 }
             }
 
@@ -89,7 +99,8 @@ public static class OpenDocumentVersionFile
                 format,
                 fieldSchema,
                 templateDocxBytes,
-                snapshotInputJson
+                snapshotInputJson,
+                ct
             );
             var fileName = DocumentExportHelper.BuildExportFileName(
                 document.Title,
@@ -99,22 +110,6 @@ public static class OpenDocumentVersionFile
             var contentType = DocumentExportHelper.ContentTypeForFormat(format);
 
             return new AttachmentFile(new MemoryStream(bytes), contentType, fileName);
-        }
-
-        private async Task<byte[]?> TryLoadTemplateDocxAsync(string fileKey, CancellationToken ct)
-        {
-            try
-            {
-                await using var stream = await objectStorage.OpenAsync(fileKey, ct);
-                await using var buffer = new MemoryStream();
-                await stream.CopyToAsync(buffer, ct);
-                return buffer.ToArray();
-            }
-            catch
-            {
-                // Fall back to structured export when the sample DOCX is unavailable in storage
-                return null;
-            }
         }
     }
 }

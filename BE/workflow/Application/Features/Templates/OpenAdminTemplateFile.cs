@@ -1,5 +1,7 @@
 using Caps.Common.Application;
 using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Application.Abstractions.Documents;
+using Caps.Workflow.Application.Common;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Domain;
 using Caps.Workflow.Domain.Review;
@@ -12,7 +14,8 @@ public sealed record OpenAdminTemplateFileQuery(Guid TemplateId, Guid VersionId)
 /// <summary>Streams the file; a version of another template is not found.</summary>
 public sealed class OpenAdminTemplateFileHandler(
     ITemplateRepository templates,
-    IObjectStorage storage
+    IObjectStorage storage,
+    ITemplateFileInspector inspector
 ) : IQueryHandler<OpenAdminTemplateFileQuery, AttachmentFile>
 {
     public async Task<AttachmentFile> HandleAsync(
@@ -30,7 +33,14 @@ public sealed class OpenAdminTemplateFileHandler(
         {
             throw WorkflowErrors.TemplateFileNotFound();
         }
-        var content = await storage.OpenAsync(version.FileKey, ct);
-        return new(content, ReviewAttachment.Docx, $"template-v{version.VersionNo}.docx");
+        var content = await inspector.InspectAsync(
+            token => TemplateFileReader.ReadAsync(storage, version.FileKey, token),
+            ct
+        );
+        return new(
+            new MemoryStream(content, writable: false),
+            ReviewAttachment.Docx,
+            $"template-v{version.VersionNo}.docx"
+        );
     }
 }

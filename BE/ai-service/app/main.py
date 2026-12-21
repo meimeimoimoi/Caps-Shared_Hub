@@ -10,6 +10,8 @@ import httpx
 
 from app.api.dependencies import is_internal_key_required
 from app.api.exception_handlers import register_exception_handlers
+from app.api.body_limit import RequestBodyLimitMiddleware
+from app.api.file_job_cancellation import FileJobCancellationMiddleware
 from app.api.routes import router
 from app.config import settings
 from app.core.debug_trace import RunIdLogFilter, TraceLogCaptureHandler
@@ -207,6 +209,8 @@ app = FastAPI(
 )
 
 register_exception_handlers(app)
+app.add_middleware(FileJobCancellationMiddleware)
+app.add_middleware(RequestBodyLimitMiddleware)
 app.include_router(router)
 
 

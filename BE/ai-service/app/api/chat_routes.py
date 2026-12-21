@@ -13,6 +13,7 @@ import requests
 
 from app.api.dependencies import is_debug_trace_requested
 from app.core.concurrency import run_with_total_timeout
+from app.core.isolated_document_extractor import FileScanError
 from app.core.debug_trace import record_chunks, record_refusal, record_rewritten_question, request_trace, stage
 from app.modules.rag.query.attachment_processor import ProcessedAttachments
 from app.schemas.answers import INSUFFICIENT_KNOWLEDGE_ANSWER, OUT_OF_SCOPE_ANSWER, TAX_PERIOD_CLARIFICATION_ANSWER
@@ -37,6 +38,11 @@ def _prepare_chat_attachments(
     r = _routes()
     try:
         return r.process_chat_attachments(req.attachments, deadline=deadline)
+    except FileScanError as error:
+        raise HTTPException(
+            status_code=400 if str(error) == "FILE_SCAN_REJECTED" else 503,
+            detail=str(error),
+        ) from None
     except HTTPException:
         raise
     except (httpx.TimeoutException, requests.exceptions.Timeout, TimeoutError) as e:

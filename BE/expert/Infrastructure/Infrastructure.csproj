@@ -13,6 +13,7 @@
     <ProjectReference Include="..\Application\Application.csproj" />
     <ProjectReference Include="..\..\common\Persistence\Persistence.csproj" />
     <ProjectReference Include="..\..\common\Messaging\Messaging.csproj" />
+    <ProjectReference Include="..\..\common\Security\Security.csproj" />
   </ItemGroup>
 
 </Project>

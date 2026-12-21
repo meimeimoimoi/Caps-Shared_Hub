@@ -78,15 +78,22 @@ public sealed class AiDraftingClient(HttpClient httpClient, ILogger<AiDraftingCl
                 : null,
         };
 
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "/api/v1/drafting/generate")
+        {
+            Content = JsonContent.Create(payload, options: JsonOptions),
+        };
         HttpResponseMessage response;
         try
         {
-            response = await httpClient.PostAsJsonAsync(
-                "/api/v1/drafting/generate",
-                payload,
-                JsonOptions,
+            response = await httpClient.SendAsync(
+                httpRequest,
+                HttpCompletionOption.ResponseHeadersRead,
                 ct
             );
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
             when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
