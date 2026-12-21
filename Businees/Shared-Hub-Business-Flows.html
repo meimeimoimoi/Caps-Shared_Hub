@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nghiệp vụ Shared Hub</title>
+<style>
+:root{
+  --bg:#f6f5f2; --surface:#ffffff; --surface-2:#f0eee9; --line:#e2dfd8;
+  --ink:#1d1c1a; --ink-2:#55524c; --ink-3:#8a867e;
+  --accent:#1f5f8b; --accent-soft:#e3eef6;
+  --ok:#2f7d4f; --ok-soft:#e2f2e8; --warn:#9a6a00; --warn-soft:#fbf0d4;
+  --bad:#a63a2e; --bad-soft:#f8e3e0; --muted-soft:#ecebe7;
+  --radius:10px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#151514; --surface:#1e1e1c; --surface-2:#262624; --line:#353431;
+    --ink:#ecebe7; --ink-2:#b9b6af; --ink-3:#85827b;
+    --accent:#7db4dc; --accent-soft:#1c2c38;
+    --ok:#7cc79a; --ok-soft:#1b2c22; --warn:#e2b54f; --warn-soft:#2f2715;
+    --bad:#ec8f83; --bad-soft:#341e1b; --muted-soft:#2a2a28;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#151514; --surface:#1e1e1c; --surface-2:#262624; --line:#353431;
+  --ink:#ecebe7; --ink-2:#b9b6af; --ink-3:#85827b;
+  --accent:#7db4dc; --accent-soft:#1c2c38;
+  --ok:#7cc79a; --ok-soft:#1b2c22; --warn:#e2b54f; --warn-soft:#2f2715;
+  --bad:#ec8f83; --bad-soft:#341e1b; --muted-soft:#2a2a28;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+code{font:12.5px/1.4 ui-monospace,"Cascadia Code",Consolas,monospace;background:var(--surface-2);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.layout{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
+nav{position:sticky;top:0;height:100vh;overflow:auto;border-right:1px solid var(--line);background:var(--surface);padding:22px 14px}
+.brand{font-weight:700;font-size:16px;padding:0 10px 4px}
+.brand-sub{color:var(--ink-3);font-size:12.5px;padding:0 10px 18px}
+nav a{display:flex;gap:10px;align-items:baseline;padding:8px 10px;border-radius:8px;color:var(--ink-2);text-decoration:none;font-size:14px}
+nav a .n{font-variant-numeric:tabular-nums;color:var(--ink-3);font-size:12px;min-width:22px}
+nav a:hover{background:var(--surface-2);color:var(--ink)}
+nav a.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+nav a.on .n{color:var(--accent)}
+.nav-sep{height:1px;background:var(--line);margin:10px 6px}
+.theme{margin:18px 10px 0;font-size:12.5px;color:var(--ink-3)}
+.theme button{font:inherit;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:3px 8px;cursor:pointer}
+main{padding:36px 44px 80px;max-width:1080px}
+section.page{display:none}
+section.page.on{display:block}
+.eyebrow{color:var(--accent);font-size:12.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+h1{font-size:28px;line-height:1.25;margin:4px 0 10px}
+h2{font-size:18px;margin:34px 0 12px}
+h3{font-size:15px;margin:0 0 4px}
+p{margin:0 0 10px}
+.lead{color:var(--ink-2);font-size:16px;max-width:760px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+.chip{font-size:12.5px;padding:3px 9px;border-radius:999px;background:var(--surface-2);color:var(--ink-2);border:1px solid var(--line)}
+.chip.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.chip.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.chip.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.chip.acc{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+.steps>li{position:relative;padding:0 0 18px 46px;counter-increment:s}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:13px;display:grid;place-items:center}
+.steps>li::after{content:"";position:absolute;left:14.5px;top:32px;bottom:2px;width:1px;background:var(--line)}
+.steps>li:last-child::after{display:none}
+.steps p{color:var(--ink-2);margin:0 0 4px}
+.steps ul{margin:4px 0 0;padding-left:18px;color:var(--ink-2)}
+.steps ul li{margin:2px 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.card h3{margin-bottom:6px}
+.card p,.card li{color:var(--ink-2);font-size:14px}
+.card ul{margin:0;padding-left:18px}
+.flowmap{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.flowmap a{display:block;text-decoration:none;color:inherit}
+.flowmap .card{height:100%;transition:border-color .15s}
+.flowmap a:hover .card{border-color:var(--accent)}
+.flowmap .k{font-size:12px;color:var(--accent);font-weight:600}
+.states{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 10px}
+.st{font:12px/1.3 ui-monospace,Consolas,monospace;padding:4px 8px;border-radius:6px;background:var(--surface);border:1px solid var(--line)}
+.st.end{background:var(--muted-soft)}
+.st.good{background:var(--ok-soft);border-color:transparent;color:var(--ok)}
+.st.stop{background:var(--bad-soft);border-color:transparent;color:var(--bad)}
+.arrow{color:var(--ink-3);font-size:13px}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12.5px;color:var(--ink-3);font-weight:600;background:var(--surface-2)}
+tr:last-child td{border-bottom:0}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{border-left:3px solid var(--warn);background:var(--warn-soft);padding:10px 14px;border-radius:0 8px 8px 0;color:var(--ink);font-size:14px;margin:12px 0}
+.note.info{border-color:var(--accent);background:var(--accent-soft)}
+.note.ok{border-color:var(--ok);background:var(--ok-soft)}
+.src{color:var(--ink-3);font-size:12.5px;margin-top:6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.menu-btn{display:none}
+@media (max-width:860px){
+  .layout{grid-template-columns:1fr}
+  nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:14px 16px}
+  nav .links{display:none}
+  nav.open .links{display:block}
+  .menu-btn{display:inline-block;font:inherit;font-size:13px;margin:0 10px 6px;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
+  .brand-sub{padding-bottom:8px}
+  main{padding:22px 16px 60px}
+  h1{font-size:23px}
+  .two{grid-template-columns:1fr}
+}
+a:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+@media print{@page{size:A4;margin:15mm}:root{--bg:#fff;--surface:#fff;--surface-2:#f3f3f3;--line:#ccc;--ink:#111;--ink-2:#333;--ink-3:#555;--accent:#174a6b;--accent-soft:#edf3f6;--ok:#235b37;--ok-soft:#eef5ef;--warn:#705000;--warn-soft:#fbf7ec;--bad:#862b22;--bad-soft:#fbefed}.layout{display:block;min-height:0}nav{display:none}main{max-width:none;padding:0}section.page,section.page.on{display:block;break-before:page}section.page:first-child{break-before:auto}h1,h2,h3{break-after:avoid}tr,.steps>li{break-inside:avoid}.table-wrap{overflow:visible}body{font-size:10pt}.two{grid-template-columns:1fr}.card{break-inside:avoid}a{color:var(--accent)}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav id="nav">
+  <div class="brand">Shared Hub · Nghiệp vụ</div>
+  <div class="brand-sub">Thuế TNDN · đối chiếu prod 827d0b31 · 06/12/2026</div>
+  <button class="menu-btn" type="button" onclick="document.getElementById('nav').classList.toggle('open')">Mục lục</button>
+  <div class="links">
+    <a href="#overview"><span class="n">00</span>Tổng quan</a>
+    <div class="nav-sep"></div>
+    <a href="#flow1"><span class="n">F1</span>Onboarding Chuyên gia</a>
+    <a href="#flow2"><span class="n">F2</span>Quản trị tri thức &amp; RAG</a>
+    <a href="#flow3"><span class="n">F3</span>AI Chatbot thuế</a>
+    <a href="#flow4"><span class="n">F4</span>Soạn bản nháp</a>
+    <a href="#flow5"><span class="n">F5</span>Marketplace &amp; Review Case</a>
+    <div class="nav-sep"></div>
+    <a href="#wallet"><span class="n">$</span>Ví Credit &amp; quyết toán</a>
+    <a href="#config"><span class="n">⚙</span>Tham số chính</a>
+    <a href="#open"><span class="n">!</span>Việc còn mở</a>
+    <div class="theme"><button type="button" onclick="window.print()">In toàn bộ / Lưu PDF</button></div>
+    <div class="theme">Giao diện: <button type="button" id="themeBtn">Tự động</button></div>
+  </div>
+</nav>
+
+<main>
+
+<!-- ===================== OVERVIEW ===================== -->
+<section class="page" id="overview">
+  <div class="eyebrow">Tổng quan</div>
+  <h1>Shared Hub làm gì</h1>
+  <div class="note">Căn cứ: origin/prod 827d0b31, 06/12/2026 (kế tiếp baseline 85d94511). Chỉ đối chiếu mã nguồn; chưa xác nhận cấu hình hoặc dữ liệu trên server. Sáu file Markdown chuẩn là nguồn chi tiết; bản -Tri và lịch sử ngày cũ chỉ để truy vết.</div>
+  <p class="lead">Nền tảng hỗ trợ quyết toán Thuế TNDN kỳ tính thuế 2026 (mẫu theo Thông tư 89/2026/TT-BTC). User mặc định dùng AI miễn phí để hỏi đáp và soạn tờ khai; khi cần thì thuê Chuyên gia rà soát và trả phí bằng chuyển khoản payOS riêng cho từng Case. Nếu System Admin bật cờ tính phí AI, chat và tạo bản nháp cũng tính phí theo cấu hình; xuất bản nháp vẫn miễn phí.</p>
+
+  <div class="note info"><b>Căn cứ cập nhật:</b> đối chiếu 6 file Markdown trong <a href="https://drive.google.com/drive/folders/1ORAdjc1vXkX3af9__xsOoTIeMCT_JdTD" target="_blank" rel="noopener noreferrer">thư mục 01-business</a> ngày 27/11/2026. Mô tả hiện trạng triển khai là thông tin từ đặc tả, không phải kết quả chạy lại kiểm thử. Các giá trị mặc định có thể cấu hình; Case giữ giá và quy tắc đã chốt lúc tạo.</div>
+  <h2>Năm luồng nghiệp vụ</h2>
+  <div class="flowmap">
+    <a href="#flow1"><div class="card"><div class="k">Flow 1</div><h3>Onboarding Chuyên gia</h3><p>Gate 1 điều kiện, Gate 2 năng lực, duyệt cuối, đặt giá, lên Marketplace.</p></div></a>
+    <a href="#flow2"><div class="card"><div class="k">Flow 2</div><h3>Quản trị tri thức</h3><p>Cào văn bản luật, bóc tách, duyệt, phân đoạn, lập chỉ mục cho RAG.</p></div></a>
+    <a href="#flow3"><div class="card"><div class="k">Flow 3</div><h3>AI Chatbot</h3><p>Hỏi đáp Thuế TNDN có trích dẫn từ tri thức đã duyệt.</p></div></a>
+    <a href="#flow4"><div class="card"><div class="k">Flow 4</div><h3>Soạn bản nháp</h3><p>Chọn mẫu, nhập liệu, AI sinh nháp, đánh giá mức độ sẵn sàng.</p></div></a>
+    <a href="#flow5"><div class="card"><div class="k">Flow 5</div><h3>Marketplace &amp; Case</h3><p>Thuê Chuyên gia, thanh toán QR payOS, rà soát, nghiệm thu, quyết toán.</p></div></a>
+  </div>
+
+  <h2>Chuỗi đầu – cuối</h2>
+  <ol class="steps">
+    <li><h3>Chọn mẫu và nhập dữ liệu</h3><p>Chat AI là luồng riêng, không phải nguồn dữ liệu chính thức.</p></li>
+    <li><h3>Xác nhận dữ liệu</h3><p>Tạo Confirmed Input Snapshot (bất biến).</p></li>
+    <li><h3>AI sinh bản nháp</h3><p>Từ Snapshot + Template Version + tri thức đã INDEXED.</p></li>
+    <li><h3>Đánh giá sẵn sàng</h3><p><code>READY</code> / <code>READY_WITH_WARNINGS</code> / <code>NOT_READY</code>.</p></li>
+    <li><h3>Thuê Chuyên gia (nếu cần)</h3><p>Gửi Review Request → Case <code>AWAITING_PAYMENT</code>, chốt giá, P%, quy tắc trễ và không phản hồi.</p></li>
+    <li><h3>Trả 100% qua QR payOS trong hạn Case 15 phút</h3><p>Expert phản hồi trong 1 ngày làm việc; ACCEPT là bắt đầu rà soát.</p></li>
+    <li><h3>Expert làm T1–T6, bàn giao</h3><p><code>VERIFIED</code> hoặc <code>CANNOT_VERIFY</code>. Trễ trong ngưỡng khấu trừ hoàn L% (mặc định 20%); sau ngưỡng này và trước giờ hủy hoàn 100%; Expert bị tính điểm vi phạm.</p></li>
+    <li><h3>Nghiệm thu hoặc khiếu nại</h3><p>1 ngày làm việc; quá hạn tự xác nhận.</p></li>
+    <li><h3>Quyết toán và đánh giá</h3><p>Chia phí cho nền tảng (P%) và Expert; User chấm 1–5 sao.</p></li>
+  </ol>
+
+  <h2>Vai trò</h2>
+  <div class="grid">
+    <div class="card"><h3>User</h3><p>Dùng AI, soạn nháp, thuê Chuyên gia, nạp ví.</p></div>
+    <div class="card"><h3>Expert</h3><p>User đã được duyệt <code>APPROVED_FOR_SERVICE</code>; đặt giá, nhận và rà soát Case.</p></div>
+    <div class="card"><h3>Authorized Reviewer</h3><p>Chấm Gate 1 và Gate 2 (nhận hồ sơ trước khi chấm).</p></div>
+    <div class="card"><h3>System Admin</h3><p>Duyệt cuối, đặt P% và khung giá, giải quyết tranh chấp, bật cờ tính phí AI.</p></div>
+    <div class="card"><h3>Knowledge Admin</h3><p>Crawl, upload, duyệt văn bản luật cho RAG.</p></div>
+  </div>
+  <p class="src">Nguồn: 00 mục 2–3, 11; 01 mục 7.</p>
+</section>
+
+<!-- ===================== FLOW 1 ===================== -->
+<section class="page" id="flow1">
+  <div class="eyebrow">Flow 1</div>
+  <h1>Xác thực &amp; Onboarding Chuyên gia</h1>
+  <p class="lead">Kiểm soát điều kiện pháp lý và năng lực chuyên môn trước khi Chuyên gia được bán dịch vụ trên Marketplace. AI chỉ hỗ trợ đọc hồ sơ, không bao giờ tự duyệt.</p>
+  <div class="chips"><span class="chip">Expert</span><span class="chip">Authorized Reviewer</span><span class="chip">System Admin</span><span class="chip ok">Đã làm trên prod</span><span class="chip">AI hỗ trợ, Reviewer quyết định</span></div>
+
+  <h2>Các bước</h2>
+  <ol class="steps">
+    <li><h3>Đăng ký tài khoản</h3><p>Chọn "Sử dụng dịch vụ" hoặc "Trở thành chuyên gia", rồi Email + mật khẩu hoặc Google. Phải xác thực email. Lựa chọn vai chỉ quyết định trang đích, không cấp quyền. Một tài khoản vừa là khách vừa là chuyên gia được, nhưng không tự đặt dịch vụ của mình.</p></li>
+    <li><h3>Khai hồ sơ và nộp (Gate 1 Application)</h3><p>Hồ sơ <code>DRAFT</code> tự lưu. Khi nộp bắt buộc có CV, EV-01 (năng lực pháp lý), EV-02 (chứng chỉ thuế) và hai cam kết <code>ACCURACY</code>, <code>PROFESSIONAL_CONDUCT</code>. Mỗi lần nộp lưu bản chụp; người chấm chỉ xem bản chụp.</p></li>
+    <li><h3>Sàng lọc có hỗ trợ AI</h3><p>Không chặn hồ sơ: nộp xong vào hàng chờ ngay. Mỗi lần nộp có một lượt sàng lọc (<code>RUNNING</code> / <code>COMPLETED</code> / <code>FAILED</code> / <code>SKIPPED</code>) tạo <b>Điểm cần kiểm tra</b>:</p>
+      <ul>
+        <li>Hệ thống: file không đọc được hoặc là bản scan, link ngoài, số năm sát mức tối thiểu, file bổ sung chưa xếp nhóm.</li>
+        <li>AI chạy nội bộ: tên khác tên khai, số năm khác, file sai nhóm, chứng chỉ hết hạn, lĩnh vực không có trong CV.</li>
+        <li>AI không đọc giấy tờ tùy thân, không lưu file, không gợi ý PASS/FAIL. Quá 10 phút → <code>FAILED</code>, chạy lại được.</li>
+        <li>Reviewer phải xử lý hết điểm (Đã kiểm tra + lý do, hoặc Dùng làm yêu cầu bổ sung) mới kết luận được.</li>
+      </ul></li>
+    <li><h3>Gate 1 – Điều kiện tham gia</h3><p>Reviewer nhận hồ sơ (giữ tối đa 72 giờ) và chấm EV-01 → EV-06. EV-03 chỉ được chấm Không áp dụng khi khung quy định cho phép, bắt buộc lý do; EV-04, EV-05 mặc định Đạt theo cam kết; EV-06 tối thiểu 5 năm kinh nghiệm mặc định; thiếu ngưỡng bị chặn lúc nộp. Chính sách được đọc theo cấu hình hiện hành khi xử lý hồ sơ đang xét; quyết định đã lưu không tự tính lại.</p>
+      <ul><li><code>ELIGIBLE</code> → sang Gate 2 (tự mở hồ sơ năng lực nếu chỉ có một dịch vụ).</li><li><code>NEED_MORE_INFORMATION</code> → bổ sung trong cùng hồ sơ, tối đa 2 vòng.</li><li><code>NOT_ELIGIBLE</code> → nộp lại sau tối thiểu 30 ngày, phải có thay đổi cho từng tiêu chí đã trượt.</li></ul></li>
+    <li><h3>Gate 2 – Đánh giá năng lực C1–C5</h3><p>Theo từng cặp Chuyên gia–Dịch vụ. Expert gắn minh chứng theo năng lực (<code>PREPARING</code>), nộp vào <code>COMPETENCY_REVIEW</code>. PASS → chờ duyệt cuối; FAIL → đăng ký lại sau 90 ngày với minh chứng mới cho mỗi năng lực đã trượt.</p></li>
+    <li><h3>Duyệt cuối (System Admin)</h3><p>Chỉ <b>Duyệt</b> hoặc <b>Trả về</b> (bắt buộc lý do, về đúng người chấm Gate 2, +1 vòng bổ sung). Không chấm lại, không có nút Từ chối, không hủy duyệt. Người chấm Gate 2 không được là người duyệt cuối. Hạn 3 ngày, chỉ cảnh báo.</p></li>
+    <li><h3>Đặt giá dịch vụ</h3><p>Expert tự đặt giá, không cần duyệt: 500.000 – 30.000.000 VND, bước 10.000. Thời gian trả kết quả cố định 1 ngày làm việc cho mọi Case, Expert không chọn. Admin đổi khung giá thì có hiệu lực ngay; giá ngoài khung bị ẩn ngay cho tới khi sửa; Expert bị đẩy ra ngoài khung nhận thông báo trong ứng dụng và email (giá hiện tại, khung mới, lý do). Khung chỉ nới rộng hoặc giá vốn đã ngoài khung cũ thì không gửi thông báo này. Màn đặt giá hiện "Khách trả … → Bạn nhận …" với P mặc định 40%. Đổi giá áp dụng ngay cho yêu cầu mới, không hồi tố. Đổi P% và quy tắc theo dịch vụ phải báo trước ít nhất số ngày cấu hình (mặc định 7 ngày); mỗi lúc chỉ một thay đổi đang chờ. Expert nhận thông báo và email khi phí sắp đổi hoặc thay đổi đang chờ bị hủy.</p></li>
+    <li><h3>Kích hoạt trên Marketplace</h3><p>Hiển thị khi đủ 7 điều kiện: tài khoản hoạt động, <code>APPROVED_FOR_SERVICE</code> không bị tạm ngưng, dịch vụ đang mở, giá hợp lệ, đã đặt Sức chứa (1–20 Case), đang bật Nhận yêu cầu, dưới 6 điểm vi phạm trong 90 ngày. Hết chỗ vẫn hiển thị là "Đã đủ case".</p></li>
+  </ol>
+
+  <h2>Điểm vi phạm</h2>
+  <p>Mỗi Case Expert vi phạm ghi điểm một lần, cộng trong 90 ngày gần nhất. Vi phạm không đổi cách chia tiền của Case.</p>
+  <div class="two">
+    <div class="table-wrap"><table>
+      <tr><th>Vi phạm</th><th>Điểm</th></tr>
+      <tr><td>Bàn giao sau hạn (<code>LATE</code>)</td><td class="num">1</td></tr>
+      <tr><td>Dừng rà soát Case đã nhận (<code>WITHDREW</code>)</td><td class="num">2</td></tr>
+      <tr><td>Quá hạn không bàn giao (<code>NO_DELIVERY</code>)</td><td class="num">3</td></tr>
+    </table></div>
+    <div class="table-wrap"><table>
+      <tr><th>Điểm / 90 ngày</th><th>Hệ quả</th></tr>
+      <tr><td class="num">0–5</td><td>Không</td></tr>
+      <tr><td class="num">6–8</td><td>Ẩn khỏi Marketplace, không nhận yêu cầu mới; tự hiện lại khi dưới 6</td></tr>
+      <tr><td class="num">Lần đầu từ 9</td><td>Tạm ngưng mọi dịch vụ đã duyệt, yêu cầu chờ nhận hoàn 100%, email cho Expert; chỉ System Admin mở lại</td></tr>
+    </table></div>
+  </div>
+  <div class="note info"><b>Miễn vi phạm (bất khả kháng):</b> Expert xin một lần cho mỗi vi phạm, trong 2 ngày, có lý do và tối đa 5 tệp PDF/JPEG/PNG, mỗi tệp tối đa 10 MB, lưu riêng tư. System Admin miễn (có lý do) hoặc từ chối; tối đa 2 vi phạm được miễn trong 90 ngày, hết lượt thì đơn bị từ chối ngay khi gửi. Expert được báo trong ứng dụng khi bị ghi vi phạm. Vi phạm được miễn không tính điểm, tiền đã quyết toán không đổi.</div>
+
+  <h2>Năng lực C1–C5</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Mã</th><th>Năng lực</th><th>Gắn với nhiệm vụ</th></tr>
+    <tr><td>C1</td><td>Kiến thức Thuế TNDN phù hợp phạm vi dịch vụ</td><td>T2, T3</td></tr>
+    <tr><td>C2</td><td>Rà soát và hiệu chỉnh AI Draft</td><td>T2, T5</td></tr>
+    <tr><td>C3</td><td>Rà soát thông tin và bằng chứng</td><td>T1, hỗ trợ T4</td></tr>
+    <tr><td>C4</td><td>Phân tích và áp dụng quy định Thuế TNDN</td><td>T3, T5</td></tr>
+    <tr><td>C5</td><td>Xét đoán nghề nghiệp và kết luận xác minh</td><td>T5, trọng tâm T6</td></tr>
+  </table></div>
+
+  <h2>Trạng thái</h2>
+  <div class="two">
+    <div class="card"><h3>Gate 1 Application</h3>
+      <div class="states"><span class="st">DRAFT</span><span class="arrow">→</span><span class="st">SUBMITTED</span><span class="arrow">⇄</span><span class="st">NEED_MORE_INFORMATION</span></div>
+      <div class="states"><span class="arrow">→</span><span class="st good">ELIGIBLE</span><span class="arrow">/</span><span class="st stop">NOT_ELIGIBLE</span></div>
+    </div>
+    <div class="card"><h3>Expert-Service Qualification</h3>
+      <div class="states"><span class="st">PREPARING</span><span class="arrow">→</span><span class="st">COMPETENCY_REVIEW</span><span class="arrow">⇄</span><span class="st">NEED_MORE_INFORMATION</span></div>
+      <div class="states"><span class="arrow">→</span><span class="st">PENDING_FINAL_APPROVAL</span><span class="arrow">→</span><span class="st good">APPROVED_FOR_SERVICE</span><span class="arrow">⇄</span><span class="st end">SUSPENDED</span></div>
+      <div class="states"><span class="arrow">hoặc</span><span class="st stop">FAIL</span></div>
+    </div>
+  </div>
+  <p class="src">Nguồn: 01 Flow 1; 03 mục 3, 8.1, 8.2, 8.6; 04 mục 4.</p>
+</section>
+
+<!-- ===================== FLOW 2 ===================== -->
+<section class="page" id="flow2">
+  <div class="eyebrow">Flow 2</div>
+  <h1>Quản trị tri thức &amp; RAG</h1>
+  <p class="lead">Giữ kho văn bản Thuế TNDN chuẩn hóa, có phiên bản, đã được người duyệt, để AI chỉ trả lời dựa trên nguồn tin cậy.</p>
+  <div class="chips"><span class="chip">Knowledge Admin</span><span class="chip">Hệ thống</span></div>
+
+  <h2>Các bước</h2>
+  <ol class="steps">
+    <li><h3>Thu thập nguồn</h3><p>Cào vbpl.vn định kỳ 1 tháng/lần, hoặc Crawl Now. Văn bản không cào được thì upload PDF/DOCX (tối đa 20 MB) kèm metadata; đi chung quy trình duyệt.</p></li>
+    <li><h3>Kiểm tra phiên bản</h3><p>Trùng hoàn toàn → bỏ qua. Cùng văn bản nhưng nội dung đổi → tạo Source Version mới, giữ lịch sử.</p></li>
+    <li><h3>Bóc tách &amp; chuẩn hóa</h3><p>Tách Chương / Điều / Khoản / Điểm và metadata (số hiệu, ngày ban hành, ngày hiệu lực). Lỗi → <code>PARSE_FAILED</code>.</p></li>
+    <li><h3>Chờ rà soát</h3><p>Chưa có nội dung bóc tách thì không duyệt được (DOCUMENT_NOT_PARSED); có dấu PARSE_FAILED cũng bị chặn duyệt. <code>PENDING</code>: chưa được dùng cho RAG.</p></li>
+    <li><h3>Rà soát</h3><p>Đối chiếu với tài liệu gốc: cấu trúc, số liệu, metadata, ngày hiệu lực, quan hệ sửa đổi; xử lý hết cảnh báo chặn.</p></li>
+    <li><h3>Quyết định</h3><p>Hiện trạng chỉ <code>APPROVE</code> hoặc <code>REJECT</code>; từ chối bắt buộc lý do. Sửa được nội dung bóc tách trước khi duyệt. Không có trạng thái REPROCESS_REQUIRED; thao tác Xử lý lại chỉ cho tệp tải lên đang <code>PENDING</code>, có lý do, rồi quay lại hàng rà soát; không áp dụng cho văn bản crawler.</p></li>
+    <li><h3>Phân đoạn</h3><p>Chỉ bản APPROVED, cắt theo Điều / Khoản / Điểm, mỗi đoạn truy được về phiên bản nguồn.</p></li>
+    <li><h3>Vector hóa &amp; lập chỉ mục</h3><p>Thành công → <code>INDEXED</code>, RAG mới được dùng. Lỗi → <code>INDEX_FAILED</code>; hệ thống không tự thử lại. Knowledge Admin thử lại thủ công, tối đa 3 lần (<code>KB_INDEX_MAX_RETRY</code>); vượt giới hạn trả <code>INDEX_RETRY_EXCEEDED</code> và giữ trạng thái lỗi. Giao diện đã có nút thử lại cho INDEX_FAILED.</p></li>
+  </ol>
+  <div class="note"><b>Vòng đời tri thức:</b> đổi trạng thái cần lý do; ARCHIVED mở lại INDEXED được. Xóa cần lý do, đặt DELETED, giữ bản ghi/file, gỡ vector; hash vẫn kiểm tra trùng. PARSE_FAILED chỉ là dấu trong nội dung, văn bản vẫn PENDING.</div>
+  <div class="note info"><b>Ranh giới:</b> APPROVED chưa phải dùng được. Chỉ bản <code>INDEXED</code> mới được RAG truy xuất.</div>
+
+  <h2>Trạng thái Knowledge Version</h2>
+  <div class="states"><span class="st">PENDING</span><span class="arrow">→</span><span class="st">APPROVED</span><span class="arrow">→</span><span class="st good">INDEXED</span><span class="arrow">→</span><span class="st end">ARCHIVED (mở lại được)</span></div>
+  <div class="states"><span class="st">EXPIRED</span><span class="st">REVOKED</span><span class="st end">DELETED (xóa mềm)</span><span class="st">INDEX_FAILED</span><span class="st stop">REJECTED</span></div>
+  <p class="src">Nguồn: 01 Flow 2; 03 mục 4; 04 mục 6.</p>
+<div class="note"><b>Collection AI (06/12/2026):</b> Knowledge Admin (KnowledgeManage) xem Collection AI tại /knowledge/collection, qua GET /api/v1/knowledge/documents/collection. Danh sách đọc vector thực tế từ Qdrant qua ai-service, gom theo knowledge_document_id, hiện số hiệu, tên văn bản, số chunk và trạng thái bản ghi tương ứng trong kho. Vector không khớp bản ghi hiện hành có status = null, nhãn Không có metadata và được xếp trước; không có liên kết mở chi tiết kho. Đây là màn đối soát chỉ đọc, không tự nhập/duyệt/xóa hoặc hợp thức hóa nguồn. Có vector không đồng nghĩa đủ điều kiện dùng làm căn cứ RAG; vẫn áp dụng BR-K05/K11 và quy tắc trạng thái/hiệu lực. AI/Qdrant không đáp ứng: AI_SERVICE_UNAVAILABLE, giới hạn chờ listing phía ingestion 30 giây; lỗi hiển thị tại màn collection (ListCollectionDocuments.cs; CollectionPanel.tsx).</div>
+</section>
+
+<!-- ===================== FLOW 3 ===================== -->
+<section class="page" id="flow3">
+  <div class="eyebrow">Flow 3</div>
+  <h1>AI Chatbot tư vấn Thuế TNDN</h1>
+  <p class="lead">Trả lời câu hỏi Thuế TNDN chỉ dựa trên tri thức đã duyệt và có trích dẫn. Không đủ căn cứ thì không kết luận chắc chắn.</p>
+  <div class="chips"><span class="chip">User</span><span class="chip ok">Miễn phí mặc định</span><span class="chip warn">System Admin chỉnh cờ và giá AI trên hệ thống</span></div>
+
+  <h2>Các bước</h2>
+  <ol class="steps">
+    <li><h3>Tiếp nhận câu hỏi</h3><p>Mỗi câu hỏi là một Chat Request riêng để theo dõi.</p></li>
+    <li><h3>Kiểm tra phí (chỉ khi bật cờ)</h3><p>Cờ tắt: bỏ qua. Cờ bật: giữ Credit hoặc lượt miễn phí nếu cấu hình bật; chỉ trừ khi ANSWERED, kết quả khác hoặc lỗi trả lại. Giá chat mặc định 1.000 Credit. Xem <a href="#wallet">Ví Credit</a>.</p></li>
+    <li><h3>Kiểm tra phạm vi</h3><p><code>IN_SCOPE_READY</code> → truy xuất; <code>NEED_CLARIFICATION</code> → hỏi lại; <code>OUT_OF_SCOPE</code> → đóng. Không được coi là ngoài phạm vi chỉ vì thiếu dữ kiện.</p></li>
+    <li><h3>Truy xuất RAG</h3><p>Chỉ từ nguồn INDEXED; xét cả mức liên quan và khả năng áp dụng theo kỳ thuế, thời điểm hiệu lực.</p></li>
+    <li><h3>Làm rõ</h3><p>Chỉ hỏi dữ kiện còn thiếu; mỗi lần chờ 24 giờ, tối đa 2 vòng. Hết hạn hoặc hết vòng → đóng <code>INSUFFICIENT_INFORMATION</code> (<code>USER_DID_NOT_CLARIFY</code> / <code>CLARIFICATION_LIMIT_REACHED</code>) kèm tóm tắt thông tin còn thiếu, không kết luận thuế; các lượt không có câu trả lời được trả lại Credit/lượt miễn phí đã giữ; mặc định AI miễn phí nên không phát sinh giao dịch ví.</p></li>
+    <li><h3>Trả lời có căn cứ</h3><p>Mỗi căn cứ có trích dẫn tới văn bản, phiên bản, Điều/Khoản/Điểm. Yêu cầu nghiệp vụ là phân biệt dữ kiện User, căn cứ pháp lý, phân tích/kết luận; hiện trạng chưa tách thành ba phần.</p></li>
+  </ol>
+  <div class="note"><b>Hiện trạng (prod 0b66dddf):</b> giới hạn 2 vòng / 24 giờ đã có (PR #109); giao diện chưa hiện hạn trả lời. Câu trả lời có trích dẫn nhưng chưa tách dữ kiện / căn cứ / kết luận.</div>
+
+  <h2>Quy tắc chính</h2>
+  <div class="grid">
+    <div class="card"><h3>Grounding</h3><p>AI không tự bổ sung căn cứ ngoài tri thức đã truy xuất. Tài liệu User đưa lên là ngữ cảnh Case, không thành tri thức chung.</p></div>
+    <div class="card"><h3>Ngoài phạm vi</h3><p>OUT_OF_SCOPE chỉ kết luận trước RAG khi đủ căn cứ ngoài phạm vi. Sau khi RAG đã nhận xử lý, thiếu căn cứ phải dùng NO_SUFFICIENT_GROUNDED_CONTEXT hoặc INSUFFICIENT_BASIS, không đổi thành OUT_OF_SCOPE.</p></div>
+    <div class="card"><h3>Kết quả</h3><p><code>ANSWER_READY</code>, <code>INSUFFICIENT_BASIS</code>, <code>NO_SUFFICIENT_GROUNDED_CONTEXT</code>, <code>OUT_OF_SCOPE</code>, <code>INSUFFICIENT_INFORMATION</code>.</p></div>
+  </div>
+  <p class="src">Nguồn: 01 Flow 3; 03 mục 5, 6.0; 04 mục 7.</p>
+<div class="note"><b>Kết nối hệ thống:</b> Trang chủ gọi /healthz qua Gateway; khi lỗi kết nối không có HTTP status, hiển thị thông báo Không kết nối được máy chủ. Vui lòng thử lại sau. Không dùng thông báo này thay lỗi nghiệp vụ có HTTP status và không coi kiểm tra liveness là bằng chứng mọi dịch vụ sẵn sàng (HomeLanding.tsx).</div>
+</section>
+
+<!-- ===================== FLOW 4 ===================== -->
+<section class="page" id="flow4">
+  <div class="eyebrow">Flow 4</div>
+  <h1>AI Workspace &amp; soạn bản nháp</h1>
+  <p class="lead">Sinh bản nháp tờ khai Thuế TNDN theo mẫu, chỉ từ dữ liệu User đã xác nhận, rồi tự đánh giá mức độ sẵn sàng.</p>
+  <div class="chips"><span class="chip">User</span><span class="chip ok">Miễn phí mặc định</span><span class="chip">Mẫu 03/TNDN + phụ lục 03-2, 03-5, 03-8</span></div>
+
+  <h2>Các bước</h2>
+  <ol class="steps">
+    <li><h3>Chọn mẫu</h3><p>Chỉ Template Version <code>PUBLISHED</code> mới tạo được Workspace. Mẫu có năm tính thuế; kỳ của tài liệu là 01/01 → 31/12 năm đó.</p></li>
+    <li><h3>Nhập liệu</h3><p>Biểu mẫu theo cấu hình Template; đây là dữ liệu đang sửa, chưa chính thức.</p></li>
+    <li><h3>Kiểm tra &amp; xác nhận</h3><p>Lỗi → quay lại sửa. Hợp lệ → tạo <b>Confirmed Input Snapshot</b> bất biến; sửa sau đó phải tạo Snapshot mới.</p></li>
+    <li><h3>Sinh bản nháp có căn cứ</h3><p>Từ Snapshot + Template Version + tri thức đúng kỳ thuế. AI không tự điền số liệu ngoài Snapshot; thiếu căn cứ thì tạo Grounding Issue (<code>MISSING_LEGAL_BASIS</code>, <code>FABRICATED_LEGAL_BASIS</code>, <code>UNGROUNDED_LEGAL_SECTION</code>).</p></li>
+    <li><h3>Đánh giá sẵn sàng</h3><p>Kiểm tra đầy đủ, nhất quán, độ phủ trích dẫn, vấn đề còn mở → <code>READY</code> / <code>READY_WITH_WARNINGS</code> / <code>NOT_READY</code>. Có vấn đề chặn → NOT_READY; chỉ có cảnh báo → READY_WITH_WARNINGS. Không phải phê duyệt chuyên môn.</p></li>
+    <li><h3>Xem trước &amp; chọn hướng</h3><p>Xuất bản nháp (miễn phí), Yêu cầu Chuyên gia thẩm định (sang Flow 5, khóa đúng phiên bản), hoặc Sửa dữ liệu (tạo Snapshot và Draft mới, không ghi đè).</p></li>
+  </ol>
+  <div class="note info"><b>Chuyển chuyên gia:</b> <code>NOT_READY</code> không mặc nhiên cấm gửi Review Case: chỉ được gửi nếu vấn đề chặn thuộc phạm vi chuyên gia xử lý và đáp ứng điều kiện khởi tạo dịch vụ (BR-D23). Số liệu không truy về Snapshot tạo vấn đề chặn <code>UNAUTHORIZED_NUMBERS</code>.</div>
+  <div class="note info"><b>Ranh giới dữ liệu:</b> chỉ dữ liệu trong Snapshot là dữ liệu chính thức. Lịch sử chat không tự động được dùng để sinh bản nháp.</div>
+  <div class="note ok"><b>Hiện trạng (prod 073e6afa):</b> BE đánh giá sẵn sàng và trả danh sách vấn đề (PR #109); màn xem trước hiện kết quả và cảnh báo (PR #118). Knowledge Admin tải được file .docx mẫu, User xem trước giá trị điền vào mẫu (PR #111).</div>
+  <p class="src">Nguồn: 01 Flow 4; 03 mục 7; 00 mục 3a.</p>
+<div class="note"><b>Bật/tắt mẫu (06/12/2026):</b> Chỉ chọn mẫu để tạo tài liệu mới khi Template.IsActive = true và có Template Version PUBLISHED. Knowledge Admin (KnowledgeManage) tạm ngưng/kích hoạt bằng POST /api/v1/admin/templates/{id}/deactivate hoặc /activate. Tạm ngưng ẩn mẫu khỏi danh sách khách, không đổi trạng thái phiên bản và không ảnh hưởng tài liệu đã tạo; admin vẫn xem/sửa được. Kích hoạt lại giữ bản PUBLISHED nếu đã có; nếu chưa từng có bản PUBLISHED thì phát hành phiên bản mới nhất cùng lúc kích hoạt (SetTemplateActive.cs; TemplateRepository.Published).</div>
+</section>
+
+<!-- ===================== FLOW 5 ===================== -->
+<section class="page" id="flow5">
+  <div class="eyebrow">Flow 5</div>
+  <h1>Marketplace, Review Case &amp; quyết toán</h1>
+  <p class="lead">User thuê Chuyên gia xác minh bản nháp AI hoặc tệp tự tải lên. Tiền được giữ tại nền tảng tới khi Case kết thúc, rồi chia theo ma trận quyết toán.</p>
+  <div class="chips"><span class="chip">User</span><span class="chip">Expert</span><span class="chip">System Admin</span><span class="chip ok">Đã làm trên prod</span><span class="chip warn">Hoàn và chi trả bằng chuyển khoản tay</span></div>
+
+  <h2>Các bước</h2>
+  <ol class="steps">
+    <li><h3>Chọn Chuyên gia &amp; gửi yêu cầu</h3><p>Xem giá, rating, trạng thái Đang nhận / Đã đủ case (mọi Case cùng hạn 1 ngày làm việc nên không hiện thời gian trả kết quả). Gửi → Case <code>AWAITING_PAYMENT</code>; chốt giá, P%, quy tắc trễ, quy tắc không phản hồi; khóa phiên bản tài liệu (AI Draft hoặc tệp khách tải lên: PDF, ảnh, .docx, tối đa 50 MB). Không kiểm tra số dư ví Credit khi gửi Case. Không đặt dịch vụ của chính mình. Mỗi tài liệu chỉ một Case đang mở, không phân biệt phiên bản hay Expert. Chọn chính xác AI Draft Version; bản mới không tự thay gói đã khóa. Giá gửi kèm khác giá hiện hành thì không tạo Case, không thu tiền; User xác nhận giá mới hoặc chọn Expert khác.</p></li>
+    <li><h3>Thanh toán payOS (hạn Case 15 phút)</h3><p>Trả 100% bằng QR payOS riêng Case; Billing giữ escrow khi tiền về. Mã hết hạn tại thời điểm sớm hơn giữa hạn Case và 15 phút từ lúc tạo mã. CaseFeePaidEvent tự xác nhận; tiền về sau hạn tạo USER_REFUND, không mở lại Case. Không cần ví Credit; Case chưa trả tiền Expert không thấy.</p></li>
+    <li><h3>Expert phản hồi (1 ngày làm việc)</h3><p>Nhắc 3 giờ trước hạn. Yêu cầu chờ Expert chưa chiếm chỗ. ACCEPT → <code>IN_REVIEW</code> ngay, chiếm một chỗ; nếu dùng chỗ cuối thì các yêu cầu khác đang chờ Expert được đóng <code>EXPERT_DECLINED</code> (EXPERT_FULL), hoàn 100%. DECLINE / quá hạn / hết chỗ / dịch vụ bị tạm ngưng / User rút → hoàn 100%. Sau ACCEPT User không rút được.</p></li>
+    <li><h3>Rà soát T1–T6 (1 ngày làm việc)</h3><p>Hạn bàn giao = lúc ACCEPT + 1 ngày làm việc. Chat và đính kèm (PDF, ảnh, .docx; 50 MB/tệp, tối đa 10 tệp mỗi bên trong một Case; chọn nhiều tệp, kéo thả; tệp trùng tên và dung lượng bị từ chối; tải nhầm thì thu hồi được: Expert trước khi bàn giao, bên khác trong 15 phút; không thu hồi khi tranh chấp hoặc Case đã đóng). Expert được <b>xin gia hạn</b> một lần, 1–2 ngày làm việc, có lý do, trước hạn; chỉ khi User đồng ý trước Delivery Deadline thì hạn mới dời; không trả lời hoặc từ chối thì giữ hạn cũ. Expert được dừng rà soát có lý do → hoàn 100% (2 điểm vi phạm).</p></li>
+    <li><h3>Hỏi thêm User (Formal IR)</h3><p>Tối đa 2 lần, mỗi lần User có 1–3 ngày làm việc theo quy tắc chốt vào Case (mặc định 3); chỉ Formal IR mới tạm dừng đồng hồ, Chat thường không dừng. User trả lời được kèm chứng từ; phản hồi hợp lệ cộng đúng thời gian đã dừng vào hạn bàn giao. User không trả lời → <code>TERMINATED</code> (<code>USER_NON_RESPONSE</code>), quyết toán ngay, không khiếu nại được.</p></li>
+    <li><h3>Bàn giao</h3><p><code>VERIFIED</code> hoặc <code>CANNOT_VERIFY</code> (bắt buộc lý do). Cả hai có thể là hoàn tất hợp lệ nếu chuyên gia đã thực hiện đầy đủ nghĩa vụ. Expert lưu nháp bản chỉnh sửa khi đang rà soát; User chỉ thấy sau bàn giao, không ghi đè AI Draft gốc. Expert tick cam kết T1–T3 (Case dùng tệp khách tải lên không có T2). Case dùng AI Draft thì hai bên xem được so sánh theo dòng giữa AI Draft và bản Expert sửa. Khung giờ trễ chỉ đếm giờ thuộc ngày làm việc (mỗi ngày tính 24 giờ, bỏ trọn cuối tuần/ngày lễ). Nếu giờ khấu trừ nhỏ hơn giờ hủy: bàn giao giữa hai ngưỡng hoàn 100%, Case vẫn chờ nghiệm thu. Với mức cài sẵn 24/24 giờ: trễ trong 24 giờ: hoàn User 20% lấy từ phần của nền tảng, 1 điểm vi phạm. Quá 24 giờ chưa bàn giao: Case <code>DELIVERY_OVERDUE</code>, hoàn 100%, 3 điểm vi phạm.</p></li>
+    <li><h3>Nghiệm thu (1 ngày làm việc)</h3><p>Nhắc vài giờ trước hạn. ACCEPT → <code>COMPLETED</code>; quá hạn → <code>AUTO_CONFIRMED</code>; REPORT_ISSUE → <code>DISPUTED</code> (1 lần, 3 mã lý do, mô tả bắt buộc).</p></li>
+    <li><h3>Tranh chấp</h3><p>Expert gửi một bản giải trình trong 1 ngày làm việc (nhắc 3 giờ trước hạn; hết hạn thì không gửi được). Hai bên nộp thêm tệp bằng chứng tới hạn giải trình (gia hạn thì tới hạn quyết định mới); bằng chứng hiện trong khung khiếu nại, tách theo bên gửi. Khi đã có giải trình hoặc hết hạn giải trình, System Admin <b>chấp thuận</b> (quyết định 50%, hoàn thực tế max(50%, hoàn trễ)) hoặc <b>bác bỏ</b> (như ACCEPT) trong 2 ngày làm việc, gia hạn một lần thêm 2 ngày làm việc tính từ hạn cũ (bắt buộc lý do tối thiểu 10 ký tự, báo hai bên hạn mới; hạn giải trình không mở lại). Quá hạn quyết định: cảnh báo, email vận hành mỗi 24 giờ, báo hai bên ở lần nhắc đầu mỗi hạn; tiền vẫn được giữ, không tự quyết. User rút khiếu nại → <code>COMPLETED</code>. System Admin xem lại được khiếu nại đã đóng (bộ lọc Đã xử lý).</p></li>
+    <li><h3>Đánh giá</h3><p>Sau COMPLETED / AUTO_CONFIRMED / RESOLVED, User chấm 1–5 sao một lần, không sửa được.</p></li>
+  </ol>
+
+  <h2>Nhiệm vụ của Expert T1–T6</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Mã</th><th>Nhiệm vụ</th><th>Ghi chú</th></tr>
+    <tr><td>T1</td><td>Rà soát thông tin và bằng chứng</td><td>Không tự sửa dữ liệu User đã xác nhận</td></tr>
+    <tr><td>T2</td><td>Rà soát tài liệu do AI tạo</td><td>Rà soát output cụ thể, không kiểm toán hệ thống AI; không áp dụng khi Case dùng tệp khách tải lên</td></tr>
+    <tr><td>T3</td><td>Kiểm tra căn cứ và quy định áp dụng</td><td>Expert đưa nhận định cuối</td></tr>
+    <tr><td>T4</td><td>Yêu cầu bổ sung thông tin</td><td>Khi cần; Case → <code>AWAITING_USER_INFORMATION</code></td></tr>
+    <tr><td>T5</td><td>Hiệu chỉnh tài liệu</td><td>Khi cần; không ghi đè bản AI gốc</td></tr>
+    <tr><td>T6</td><td>Xác nhận kết quả</td><td><code>VERIFIED</code> / <code>CANNOT_VERIFY</code></td></tr>
+  </table></div>
+
+  <h2>Trạng thái Review Case</h2>
+  <div class="states"><span class="st">AWAITING_PAYMENT</span><span class="arrow">→</span><span class="st">PENDING_EXPERT_RESPONSE</span><span class="arrow">→</span><span class="st">IN_REVIEW</span><span class="arrow">⇄</span><span class="st">AWAITING_USER_INFORMATION</span></div>
+  <div class="states"><span class="arrow">→</span><span class="st">AWAITING_ACCEPTANCE</span><span class="arrow">→</span><span class="st good">COMPLETED</span><span class="st good">AUTO_CONFIRMED</span><span class="arrow">hoặc</span><span class="st">DISPUTED</span><span class="arrow">→</span><span class="st good">RESOLVED</span></div>
+  <div class="states"><span class="arrow">dừng sớm:</span><span class="st stop">CANCELLED_UNPAID</span><span class="st stop">WITHDRAWN</span><span class="st stop">EXPERT_DECLINED</span><span class="st stop">EXPERT_TIMEOUT</span><span class="st stop">TERMINATED</span><span class="st stop">DELIVERY_OVERDUE</span></div>
+
+  <h2>Thông báo &amp; bảo mật liên hệ</h2>
+  <p>Mỗi lần đổi trạng thái đều có thông báo trong ứng dụng. User nhận thêm email khi được hoàn tiền, khi Expert bàn giao, khi Case kết thúc, khi Expert đặt câu hỏi và khi Expert xin gia hạn bàn giao. Expert nhận thông báo trong ứng dụng; riêng yêu cầu mới và lời nhắc trước hạn phản hồi được gửi thêm qua email liên hệ trên hồ sơ Expert (nếu có). Expert còn nhận thông báo trong ứng dụng và email khi phí nền tảng sắp đổi, thay đổi đang chờ bị hủy hoặc khung giá mới làm giá hiện tại không hợp lệ. Trên Case và biên nhận, User chỉ thấy tiền đã trả/được hoàn, Expert chỉ thấy thực nhận; không thấy tỷ lệ, phí nền tảng hay phần của bên kia. Hai bên không thấy email hay số điện thoại của nhau; mọi trao đổi qua Chat của Case.</p>
+  <p class="src">Nguồn: 01 Flow 5; 03 mục 8.3, 8.6, 9, 10, 14; 04 mục 2–3. Ma trận tiền: xem <a href="#wallet">Ví Credit &amp; quyết toán</a>.</p>
+<div class="note"><b>Quyền tải tệp (06/12/2026):</b> Ngoài tranh chấp, User chỉ tải thêm tệp khi Case AWAITING_USER_INFORMATION (Expert đang yêu cầu bổ sung); User không tải thêm ở IN_REVIEW hoặc AWAITING_ACCEPTANCE. Expert tải được ở IN_REVIEW, AWAITING_USER_INFORMATION và AWAITING_ACCEPTANCE. Khi DISPUTED, cả hai bên chỉ tải được trong hạn nộp bằng chứng; quá hạn trả DISPUTE_EVIDENCE_CLOSED. Trạng thái không cho tải trả ATTACHMENTS_CLOSED (ReviewCase.Attachments.cs). Quy tắc này không thay điều kiện chọn tài liệu đầu vào lúc tạo Case.</div>
+</section>
+
+<!-- ===================== WALLET ===================== -->
+<section class="page" id="wallet">
+  <div class="eyebrow">Ví Credit &amp; quyết toán</div>
+  <h1>Tiền đi đâu</h1>
+  <p class="lead">Ví Credit chỉ dành cho AI khi bật cờ. payOS dùng nạp ví AI hoặc trả phí riêng từng Case. Hoàn phí Case và chi trả Expert bằng chuyển khoản tay, không cộng lại ví.</p>
+
+  <h2>Ví Credit</h2>
+  <div class="grid">
+    <div class="card"><h3>Nạp ví</h3><p>Qua payOS, tự chọn 10.000 – 50.000.000 VND, <b>1 VND = 1 Credit</b>. Không có gói, không tặng thêm. Link sống 15 phút.</p></div>
+    <div class="card"><h3>Thuê Chuyên gia</h3><p>Thanh toán payOS đúng giá Case, giữ escrow tới quyết toán. Hoàn tạo USER_REFUND để nhân viên chuyển tới tài khoản đã duyệt.</p></div>
+    <div class="card"><h3>AI – cờ tắt (mặc định)</h3><p>Chat, soạn, tạo lại, xuất bản nháp miễn phí, không giới hạn.</p></div>
+    <div class="card"><h3>AI – cờ bật</h3><p>Mặc định 1.000 Credit cho chat ANSWERED; 2.000 Credit khi tạo được bản nháp, kể cả NOT_READY. Lỗi trả lại; lượt miễn phí chat mặc định tắt, admin bật được.</p></div>
+    <div class="card"><h3>Lượt miễn phí – tùy chọn, mặc định tắt</h3><p>Code còn cấu hình <code>AiBilling:FreeQuotaEnabled</code> (tắt) và <code>InitialFreeQuota</code> (10). Nếu bật: chỉ cho câu hỏi chat (không cho tạo bản nháp), tính trên cả đời tài khoản, không reset; số lượt ghi ở lần chat đầu. Chỉ đổi qua cấu hình triển khai. Đúng chính sách: <code>Enabled=true</code>, <code>FreeQuotaEnabled=false</code>.</p></div>
+  </div>
+  <div class="note"><b>Hiện trạng prod 827d0b31:</b> System Admin chỉnh cờ, giá và lượt miễn phí qua GET/PUT /api/v1/admin/ai-billing, có hiệu lực ngay; appsettings chỉ là mặc định khi chưa có giá trị lưu. Case thanh toán riêng bằng payOS.</div>
+
+  <h2>Ma trận quyết toán</h2>
+  <p>Ví dụ giá Case 2.000.000 VND, P = 40%, mức cài sẵn từ 21/11/2026 (đề xuất của thầy Thức 20/11/2026). Bàn giao trễ hoàn User 20% lấy từ phần của nền tảng, Expert vẫn nhận phần của mình; quá hạn không bàn giao hoàn 100%; khiếu nại được chấp thuận hoàn 50%, nền tảng giữ 50%, Expert 0. Case đặt trước 21/11 giữ mức đã chốt lúc đặt.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Tình huống</th><th>Trạng thái cuối</th><th>Hoàn User</th><th>Expert</th><th>Nền tảng</th></tr>
+    <tr><td>ACCEPT hoặc tự xác nhận, đúng hạn</td><td><code>COMPLETED</code> / <code>AUTO_CONFIRMED</code></td><td class="num">0</td><td class="num">1.200.000</td><td class="num">800.000</td></tr>
+    <tr><td>Bàn giao trễ ≤ 24 giờ thuộc ngày làm việc</td><td><code>COMPLETED</code> / <code>AUTO_CONFIRMED</code></td><td class="num">400.000</td><td class="num">1.200.000</td><td class="num">400.000</td></tr>
+    <tr><td>Quá hạn + 24 giờ thuộc ngày làm việc chưa bàn giao</td><td><code>DELIVERY_OVERDUE</code></td><td class="num">2.000.000</td><td class="num">0</td><td class="num">0</td></tr>
+    <tr><td>User không trả lời câu hỏi (3 ngày làm việc)</td><td><code>TERMINATED</code></td><td class="num">0</td><td class="num">1.200.000</td><td class="num">800.000</td></tr>
+    <tr><td>Khiếu nại được chấp thuận</td><td><code>RESOLVED</code></td><td class="num">1.000.000</td><td class="num">0</td><td class="num">1.000.000</td></tr>
+    <tr><td>Khiếu nại bị bác bỏ / User rút khiếu nại</td><td><code>RESOLVED</code> / <code>COMPLETED</code></td><td colspan="3">Như ACCEPT (giữ hoàn trễ nếu có)</td></tr>
+    <tr><td>Expert từ chối, quá hạn không nhận, hết chỗ, dịch vụ bị tạm ngưng</td><td><code>EXPERT_DECLINED</code> / <code>EXPERT_TIMEOUT</code></td><td class="num">2.000.000</td><td class="num">0</td><td class="num">0</td></tr>
+    <tr><td>Expert dừng rà soát sau khi nhận</td><td><code>EXPERT_DECLINED</code></td><td class="num">2.000.000</td><td class="num">0</td><td class="num">0</td></tr>
+    <tr><td>User rút trước khi Expert nhận (đã trả)</td><td><code>WITHDRAWN</code></td><td class="num">2.000.000</td><td class="num">0</td><td class="num">0</td></tr>
+    <tr><td>Chưa thanh toán</td><td><code>CANCELLED_UNPAID</code></td><td colspan="3">Không quyết toán</td></tr>
+  </table></div>
+  <ul>
+    <li>Hoàn trễ và hoàn khiếu nại không cộng dồn, lấy mức cao hơn: Case trễ bị khiếu nại được chấp thuận vẫn là 1.000.000 / 0 / 1.000.000; bị bác bỏ thì 400.000 / 1.200.000 / 400.000.</li>
+    <li>Nếu System Admin đặt mức hoàn trễ L lớn hơn P, phần nền tảng về 0 và Expert gánh phần vượt (không có ràng buộc P + L ≤ 100).</li>
+    <li>Nếu số giờ phạt nhỏ hơn số giờ hủy, trễ giữa hai mốc đó hoàn User 100%; mức cài sẵn đặt cả hai là 24 giờ nên không xảy ra.</li>
+    <li>Điểm vi phạm không đổi tỷ lệ quyết toán. Gia hạn không tự đổi tỷ lệ, nhưng User chấp thuận đúng hạn sẽ dời Delivery Deadline; đánh giá bàn giao trễ và mốc hủy dùng hạn mới.</li>
+    <li>Không tự hoàn vì <code>CANNOT_VERIFY</code>: đó vẫn là hoàn tất hợp lệ.</li>
+    <li>Hoàn + Expert + nền tảng luôn bằng 100%; quyết toán lại không tạo giao dịch trùng.</li>
+    <li>Đã có hàng chờ chuyển khoản tay: USER_REFUND không chờ 7 ngày; EXPERT_PAYOUT giữ 7 ngày lịch. Sau khi đủ điều kiện tài khoản và bỏ giữ, nhân viên có 2 ngày làm việc để chuyển và ghi kết quả; PENDING không có nghĩa đã chuyển tiền. Mỗi lệnh tối đa 4 lần thử.</li>
+  </ul>
+
+  <h2>Ngoại lệ thanh toán</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Trường hợp</th><th>Xử lý</th></tr>
+    <tr><td>Tiền đến sau khi link hết hạn</td><td>Tiền phí Case: tạo USER_REFUND, Case không mở lại. Nạp ví AI: ghi có một lần theo giao dịch.</td></tr>
+    <tr><td>payOS báo trùng</td><td>Ghi nhận một lần; không nhân đôi khoản giữ, ghi có hoặc hoàn.</td></tr>
+    <tr><td>Sai số tiền hoặc sai tham chiếu</td><td>Không tự cộng; đối soát rồi cộng hoặc hoàn.</td></tr>
+  </table></div>
+  <p class="src">Nguồn: 03 mục 6.0, 9, 15; 00 mục 3a, 3b.</p>
+<div class="note"><b>Hàng chờ hoàn/chi trả:</b> Hàng chờ phân biệt USER_REFUND (hoàn khách) và EXPERT_PAYOUT (chi chuyên gia). Khi đang chờ tài khoản nhận được duyệt, giao diện ẩn thao tác chuyển tiền và chỉ cho thao tác giữ theo các điều kiện sẵn có; thông báo thiếu/chưa duyệt tài khoản hoàn tiền gọi đúng tài khoản khách, không gọi tài khoản chuyên gia. Không đổi tỷ lệ, thời hạn giữ hoặc cơ chế chuyển khoản tay (PayoutsTable.tsx; payoutsApi.ts).</div>
+</section>
+
+<!-- ===================== CONFIG ===================== -->
+<section class="page" id="config">
+  <div class="eyebrow">Tham số chính</div>
+  <h1>Giá trị cấu hình đang áp dụng</h1>
+  <p class="lead">Nguồn duy nhất là 03 mục 12. Thời hạn tính theo ngày làm việc: bỏ thứ Bảy, Chủ nhật và ngày lễ; hạn rơi vào ngày nghỉ thì dời sang ngày làm việc kế tiếp.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Nhóm</th><th>Tham số</th><th>Giá trị</th></tr>
+    <tr><td>Phí</td><td>Phí nền tảng P</td><td>40% (khung 0–50%, đổi phải báo trước 7 ngày)</td></tr>
+    <tr><td>Giá</td><td>Khung giá Expert</td><td>500.000 – 30.000.000 VND, bước 10.000; đổi khung có hiệu lực ngay, không báo trước</td></tr>
+    <tr><td>Thời hạn</td><td>Thanh toán Case</td><td>15 phút</td></tr>
+    <tr><td>Thời hạn</td><td>Expert phản hồi</td><td>1 ngày làm việc (nhắc 3 giờ trước)</td></tr>
+    <tr><td>Thời hạn</td><td>Expert bàn giao</td><td>1 ngày làm việc; trễ tối đa 24 giờ; xin gia hạn 1 lần, 1–2 ngày làm việc, cần User đồng ý</td></tr>
+    <tr><td>Hoàn tiền</td><td>Bàn giao trễ / quá hạn không bàn giao / khiếu nại được chấp thuận</td><td>20% (lấy từ phần nền tảng) / 100% / 50%</td></tr>
+    <tr><td>Thời hạn</td><td>User trả lời câu hỏi</td><td>3 ngày làm việc mỗi lần (System Admin đặt 1–3), tối đa 2 lần</td></tr>
+    <tr><td>Thời hạn</td><td>Nghiệm thu</td><td>1 ngày làm việc, nhắc vài giờ trước hạn</td></tr>
+    <tr><td>Thời hạn</td><td>Quyết định tranh chấp</td><td>2 ngày làm việc, gia hạn một lần thêm 2 ngày làm việc tính từ hạn cũ, bắt buộc lý do</td></tr>
+    <tr><td>Thời hạn</td><td>Expert giải trình khi tranh chấp</td><td>1 ngày làm việc kể từ lúc mở khiếu nại; nhắc 3 giờ trước hạn</td></tr>
+    <tr><td>Marketplace</td><td>Sức chứa Expert</td><td>1–20 Case đồng thời</td></tr>
+    <tr><td>Expert</td><td>Kinh nghiệm tối thiểu</td><td>5 năm</td></tr>
+    <tr><td>Expert</td><td>Chờ nộp lại</td><td>30 ngày (Gate 1), 90 ngày (Gate 2)</td></tr>
+    <tr><td>Expert</td><td>Vòng bổ sung / giữ hồ sơ / duyệt cuối</td><td>2 vòng / 72 giờ / 3 ngày</td></tr>
+    <tr><td>Expert</td><td>Điểm vi phạm (trễ / dừng / không bàn giao)</td><td>1 / 2 / 3 điểm, tính trong 90 ngày; ẩn từ 6, tạm ngưng từ 9</td></tr>
+    <tr><td>Expert</td><td>Miễn vi phạm</td><td>Xin trong 2 ngày, tối đa 5 tệp; tối đa 2 lần miễn / 90 ngày</td></tr>
+    <tr><td>AI</td><td>Cờ tính phí AI</td><td>Tắt; giá chat/draft mặc định 1.000 / 2.000 Credit; lượt miễn phí chat tùy chọn, mặc định tắt</td></tr>
+    <tr><td>AI</td><td>Lượt miễn phí (<code>FreeQuotaEnabled</code> / <code>InitialFreeQuota</code>)</td><td>Tắt / 10; chỉ cho chat, giữ lại để bật khi cần</td></tr>
+    <tr><td>AI</td><td>Làm rõ câu hỏi</td><td>24 giờ mỗi lần, tối đa 2 vòng</td></tr>
+    <tr><td>Tri thức</td><td>Cào định kỳ / thử lại lập chỉ mục</td><td>1 tháng / thử lại thủ công tối đa 3 lần, không tự retry</td></tr>
+    <tr><td>Ví</td><td>Nạp ví</td><td>10.000 – 50.000.000 VND, 1 VND = 1 Credit</td></tr>
+    <tr><td>Lưu trữ</td><td>Audit trail</td><td>10 năm</td></tr>
+  </table></div>
+</section>
+
+<!-- ===================== OPEN ===================== -->
+<section class="page" id="open">
+  <div class="eyebrow">Việc còn mở</div>
+  <h1>Chưa chốt hoặc chưa làm</h1>
+
+  <h2>Chờ thầy xác nhận</h2>
+  <div class="grid">
+    <div class="card"><h3>Thời hạn User bổ sung</h3><p>Theo code: 1–3 ngày làm việc mỗi IR, mặc định 3; tối đa 2 IR. Không dùng 72 giờ lịch.</p></div>
+  </div>
+  <div class="note ok"><b>Đã chốt:</b> hoàn 100% khi Expert từ chối, quá hạn không nhận, dừng rà soát, hoặc User rút trước khi Expert nhận; khiếu nại được chấp thuận có tỷ lệ quyết định 50%, khoản hoàn thực tế lấy max(50%, hoàn trễ).</div>
+
+  <h2>Trạng thái triển khai</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Hạng mục</th><th>Tình trạng</th></tr>
+    <tr><td>Nhập/duyệt tài khoản và chuyển khoản cho Expert</td><td><span class="chip warn">Chỉ tạo lệnh chi PENDING</span></td></tr>
+    <tr><td>Ngày lễ âm lịch (Tết, Giỗ Tổ)</td><td><span class="chip warn">Hiện có ngày lễ dương lịch cố định; Tết, Giỗ Tổ và nghỉ bù ngoài phạm vi MVP</span></td></tr>
+    <tr><td>Cấu hình cờ/giá/lượt AI</td><td><span class="chip ok">Đã có trên prod; cập nhật có hiệu lực ngay</span></td></tr>
+    <tr><td>Giao diện hiện hạn trả lời khi AI hỏi lại</td><td><span class="chip warn">BE đã có, FE chưa hiện</span></td></tr>
+    <tr><td>System Admin chỉnh ngưỡng điểm vi phạm, số ngày gia hạn</td><td><span class="chip">Đang là hằng số trong code</span></td></tr>
+    <tr><td>Dừng Case do lỗi hệ thống (<code>SYSTEM_ERROR</code>)</td><td><span class="chip">Nhóm chưa quyết định</span></td></tr>
+    <tr><td>Verified Version bất biến</td><td><span class="chip">Chưa làm</span></td></tr>
+    <tr><td>Chuyển tranh chấp chuyên môn cho Chuyên gia độc lập</td><td><span class="chip">Chưa làm</span></td></tr>
+  </table></div>
+
+  <div class="note"><b>Ghi chú lịch sử (ngoài baseline prod):</b> nhánh gói Credit (<code>feature/credit-packages</code>) cho admin đặt số Credit khác giá VND. Nếu gộp vào <code>prod</code> sẽ lệch quy tắc 1 VND = 1 Credit ở 03 mục 6.0.</div>
+  <p class="src">Nguồn: 00 mục 3a, 3b; 01 Flow 5; 05.</p>
+</section>
+
+</main>
+</div>
+<script>
+(function(){
+  var pages=[].slice.call(document.querySelectorAll('section.page'));
+  var links=[].slice.call(document.querySelectorAll('nav .links a'));
+  function show(){
+    var id=(location.hash||'#overview').slice(1);
+    if(!document.getElementById(id)) id='overview';
+    pages.forEach(function(p){p.classList.toggle('on',p.id===id)});
+    links.forEach(function(a){var active=a.getAttribute('href')==='#'+id;a.classList.toggle('on',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+    document.getElementById('nav').classList.remove('open');
+    window.scrollTo(0,0);
+  }
+  window.addEventListener('hashchange',show);
+  show();
+  var modes=['auto','light','dark'],labels={auto:'Tự động',light:'Sáng',dark:'Tối'};
+  var btn=document.getElementById('themeBtn'),mode='auto';
+  try{mode=localStorage.getItem('sh-theme')||'auto'}catch(e){}
+  if(modes.indexOf(mode)===-1)mode='auto';
+  function apply(){
+    if(mode==='auto') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme',mode);
+    btn.textContent=labels[mode];
+  }
+  btn.addEventListener('click',function(){
+    mode=modes[(modes.indexOf(mode)+1)%modes.length];
+    try{localStorage.setItem('sh-theme',mode)}catch(e){}
+    apply();
+  });
+  apply();
+})();
+</script>
+</body>
+</html>
+
