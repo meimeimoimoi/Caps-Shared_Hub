@@ -408,7 +408,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
           {c.status === 'AWAITING_ACCEPTANCE' && (
             <CasePanel c={c} actions={actions} />
           )}
-          {dto.extension && dto.status === 'IN_REVIEW' && (
+          {dto.extension && ['IN_REVIEW', 'AWAITING_USER_INFORMATION'].includes(dto.status) && (
             <ExtensionStatus
               deliveryDeadline={dto.deliveryDeadline}
               extension={dto.extension}

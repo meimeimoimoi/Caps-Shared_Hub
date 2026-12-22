@@ -853,20 +853,37 @@ public sealed class ReviewCaseTests
         );
 
     [Fact]
-    public void An_extension_cannot_be_asked_or_accepted_after_the_deadline()
+    public void An_extension_is_asked_before_the_deadline_and_answered_until_the_case_would_be_cancelled()
     {
         Assert.Equal(
             "CASE_DEADLINE_PASSED",
             Errors.CodeOf(() => InReview().RequestExtension(Expert, 1, "Late", Now.AddHours(24)))
         );
+        // Asked a minute before the deadline: the client still answers after it
+        var late = InReview();
+        late.RequestExtension(Expert, 1, "Need one more day", Now.AddHours(24).AddMinutes(-1));
+        late.DecideExtension(Client, true, Now.AddHours(25));
+        Assert.Equal(Now.AddHours(48), late.DeliveryDeadline);
+
         var reviewCase = InReview();
         reviewCase.RequestExtension(Expert, 1, "Need one more day", Now.AddHours(2));
-
         Assert.Equal(
             "CASE_DEADLINE_PASSED",
-            Errors.CodeOf(() => reviewCase.DecideExtension(Client, true, Now.AddHours(24)))
+            Errors.CodeOf(() => reviewCase.DecideExtension(Client, true, Now.AddDays(30)))
         );
         Assert.Equal(Now.AddHours(24), reviewCase.DeliveryDeadline);
+    }
+
+    [Fact]
+    public void The_client_answers_an_extension_while_answering_a_question()
+    {
+        var reviewCase = InReview();
+        reviewCase.RequestExtension(Expert, 1, "Need one more day", Now.AddHours(1));
+        reviewCase.RequestInformation(Expert, ExpertUser, "Send the ledger", Now.AddHours(2));
+
+        reviewCase.DecideExtension(Client, true, Now.AddHours(3));
+
+        Assert.Equal(Now.AddHours(48), reviewCase.DeliveryDeadline);
     }
 
     [Fact]
