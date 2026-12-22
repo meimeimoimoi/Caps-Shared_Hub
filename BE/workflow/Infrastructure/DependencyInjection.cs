@@ -63,6 +63,7 @@ public static class DependencyInjection
         services.AddScoped<IInputSnapshotRepository, InputSnapshotRepository>();
         services.AddScoped<IInfoRequestRepository, InfoRequestRepository>();
         services.AddScoped<IReviewDisputeRepository, ReviewDisputeRepository>();
+        services.AddScoped<IAssignedDisputeLookup, ReviewDisputeRepository>();
         services.AddScoped<IDisputeFileRepository, DisputeFileRepository>();
         services.AddScoped<Caps.Workflow.Application.Features.Disputes.DisputeFiles>();
         services.AddScoped<IDisputeOriginalAccess, RedisDisputeOriginalAccess>();

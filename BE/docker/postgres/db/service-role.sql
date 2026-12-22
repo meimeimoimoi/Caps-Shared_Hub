@@ -8,11 +8,17 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'role') \gexec
 ALTER ROLE :"role" WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD :'password';
 GRANT CONNECT, TEMPORARY ON DATABASE :"dbname" TO :"role";
 
--- The role owns its schema, so its migrations can change it; it has no rights on other schemas
+-- The role owns its ordinary schemas. An opted-in audit schema keeps its independent owner.
 CREATE SCHEMA IF NOT EXISTS :"schema" AUTHORIZATION :"role";
-ALTER SCHEMA :"schema" OWNER TO :"role";
+SELECT format('ALTER SCHEMA %I OWNER TO %I', n.nspname, :'role')
+FROM pg_namespace n
+WHERE n.nspname = :'schema'
+  AND NOT (n.nspname IN ('review', 'notification') AND pg_get_userbyid(n.nspowner) = 'caps_audit_owner') \gexec
 
 -- Tables created earlier by an admin connection move to the service role (their sequences follow)
 SELECT format('ALTER TABLE %I.%I OWNER TO %I', schemaname, tablename, :'role')
 FROM pg_tables
-WHERE schemaname = :'schema' AND tableowner <> :'role' \gexec
+WHERE schemaname = :'schema' AND tableowner <> :'role'
+  AND NOT (tableowner = 'caps_audit_owner' AND (schemaname, tablename) IN (
+    ('review', 'dispute_file_event'), ('notification', 'audit_log')
+  )) \gexec

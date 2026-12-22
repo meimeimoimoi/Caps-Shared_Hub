@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 export interface ShellNotification {
   id: string
   text: string
-  to: string
+  to?: string
   tone?: 'warning'
   /** Read state from the server; ignored unless the bell gets onMarkRead */
   read?: boolean
@@ -95,7 +95,7 @@ export function NotificationBell({
               const isRead = isReadItem(n)
               return (
                 <li key={n.id} className="flex items-stretch">
-                  <Link
+                  {n.to ? <Link
                     to={n.to}
                     onClick={() => {
                       markRead([n])
@@ -119,7 +119,15 @@ export function NotificationBell({
                     />
                     {n.text}
                     {!isRead && <span className="sr-only">, chưa đọc</span>}
-                  </Link>
+                  </Link> : (
+                    <div className={cn(
+                      'flex min-w-0 flex-1 px-4 py-3 text-sm [overflow-wrap:anywhere]',
+                      isRead ? 'text-fg-muted' : 'text-fg-strong',
+                    )}>
+                      {n.text}
+                      {!isRead && <span className="sr-only">, chưa đọc</span>}
+                    </div>
+                  )}
                   {/* Mark an item read without navigating to its destination. */}
                   {!isRead && (
                     <button
