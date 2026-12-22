@@ -59,7 +59,7 @@ public sealed class CaseOutcomeReviewTests
         var again = Settle(200_000, 200_000, 600_000);
         again.PayoutTransactions.Add(refund);
         Assert.Equal(
-            "PAYOUT_NOT_TRANSFERABLE",
+            "PAYOUT_ALREADY_SENT",
             Errors.CodeOf(() => again.EndReview(0, 400_000, 600_000, Now))
         );
     }

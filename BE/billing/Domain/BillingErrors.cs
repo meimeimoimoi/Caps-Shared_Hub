@@ -136,6 +136,14 @@ public static class BillingErrors
             "The payout is already being transferred or has been paid."
         );
 
+    /// <summary>The new split gives someone less than was already sent to them; money sent is never taken back.</summary>
+    public static AppException PayoutAlreadySent() =>
+        new(
+            ErrorType.Conflict,
+            "PAYOUT_ALREADY_SENT",
+            "More than this share was already sent and money sent is never taken back; choose a split that gives at least that much."
+        );
+
     public static AppException PayoutNoBankAccount() =>
         new(
             ErrorType.Conflict,

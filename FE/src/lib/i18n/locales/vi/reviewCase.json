@@ -1111,7 +1111,8 @@
     "OUTCOME_REVIEW_CLOSED": "Yêu cầu này đã được quyết định. Tải lại trang.",
     "OUTCOME_REVIEW_NOT_FOUND": "Hồ sơ này chưa có yêu cầu xem lại.",
     "OUTCOME_SPLIT_INVALID": "Cách chia này không khác kết quả hiện tại. Hãy chọn Giữ nguyên.",
-    "PAYOUT_NOT_TRANSFERABLE": "Có một khoản của hồ sơ này đang được chuyển. Chờ chuyển xong rồi quyết định lại."
+    "PAYOUT_NOT_TRANSFERABLE": "Có một khoản của hồ sơ này đang được chuyển. Chờ chuyển xong rồi quyết định lại.",
+    "PAYOUT_ALREADY_SENT": "Cách chia này cho một bên ít hơn số tiền đã chuyển cho họ. Tiền đã chuyển không đòi lại, hãy chọn cách chia khác hoặc Giữ nguyên."
   },
   "live": {
     "reportTitle": "Nghi chuyên gia gian lận hoặc lạm dụng?",

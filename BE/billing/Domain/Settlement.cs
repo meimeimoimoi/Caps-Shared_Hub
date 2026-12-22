@@ -125,7 +125,7 @@ public sealed class Settlement
                 throw BillingErrors.PayoutNotTransferable();
             var rest = share - orders.Where(x => !x.CanTransfer).Sum(x => x.Amount);
             if (rest < 0)
-                throw BillingErrors.PayoutNotTransferable();
+                throw BillingErrors.PayoutAlreadySent();
             if (orders.SingleOrDefault(x => x.CanTransfer) is not { } unsent)
                 return rest;
             if (unsent.Amount != rest)

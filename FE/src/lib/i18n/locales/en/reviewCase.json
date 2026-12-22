@@ -1112,7 +1112,8 @@
     "OUTCOME_REVIEW_CLOSED": "This request has already been decided. Reload the page.",
     "OUTCOME_REVIEW_NOT_FOUND": "This case has no review request.",
     "OUTCOME_SPLIT_INVALID": "This split is the same as the current outcome. Choose Keep the outcome.",
-    "PAYOUT_NOT_TRANSFERABLE": "A transfer of this case is under way. Decide again once it is done."
+    "PAYOUT_NOT_TRANSFERABLE": "A transfer of this case is under way. Decide again once it is done.",
+    "PAYOUT_ALREADY_SENT": "This split gives someone less than was already sent to them. Money sent is never taken back: choose another split or keep the current one."
   },
   "live": {
     "reportTitle": "Suspect the expert of fraud or abuse?",
