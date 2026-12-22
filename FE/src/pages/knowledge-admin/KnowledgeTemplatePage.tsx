@@ -8,7 +8,7 @@ import {
   type CSSProperties,
 } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ChevronDown, Eye, FileText, Upload } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Eye, FilePlus2, FileText, Upload } from 'lucide-react'
 import { cn, formatDate } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
@@ -434,6 +434,16 @@ export default function KnowledgeTemplatePage() {
               >
                 {active ? 'Tạm ngưng mẫu' : `${activateLabel} mẫu`}
               </button>
+            )}
+            {/* Changing the file or field structure of a released version means starting the next one in the editor */}
+            {current.status === 'PUBLISHED' && !template.draftPending && !editing && (
+              <Link
+                to={`/knowledge/templates/new?code=${encodeURIComponent(template.code ?? '')}`}
+                className="btn btn-press btn-secondary bg-accent-soft text-accent-text mt-2 w-full border-transparent"
+              >
+                <FilePlus2 size={16} aria-hidden="true" />
+                Tạo phiên bản {current.version + 1}
+              </Link>
             )}
             {draft && selected === current && !editing && !submitting && (
               <label

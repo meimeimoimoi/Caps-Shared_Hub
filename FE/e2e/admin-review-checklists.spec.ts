@@ -125,8 +125,6 @@ for (const reject of [true, false]) {
       await expect(
         page.getByRole('button', { name: 'Thêm tài liệu' })
       ).toHaveCount(0)
-      await page.getByText('Căn cứ pháp lý (JSON)').click()
-      await expect(page.getByText(/Kiểm tra hồ sơ/)).toBeVisible()
       const rejectButton = page.getByRole('button', {
         name: 'Từ chối',
         exact: true,

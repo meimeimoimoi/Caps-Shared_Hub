@@ -12,7 +12,6 @@ import type { saveConfiguration } from '../api/templatesApi'
 
 const control =
   'border-border-control rounded-control bg-paper block w-full border px-3 py-2 text-sm font-normal mt-1'
-const json = (value: unknown) => JSON.stringify(value, null, 2)
 
 export function TemplateReview({
   template,
@@ -40,8 +39,6 @@ export function TemplateReview({
     p ? (p.description ?? '') : template.description
   )
   const [year, setYear] = useState(String(version.taxYear ?? ''))
-  const [schema, setSchema] = useState(json(version.fieldSchema))
-  const [legal, setLegal] = useState(json(version.legalMetadata ?? {}))
   const update = async () => {
     if (!save || !version.revision || !template.code) return
     setBusy(true)
@@ -52,8 +49,9 @@ export function TemplateReview({
         name,
         description,
         taxYear: Number(year),
-        fieldSchema: JSON.parse(schema),
-        legalMetadata: JSON.parse(legal),
+        // Field structure changes go through the template editor's next version, not this form
+        fieldSchema: version.fieldSchema,
+        legalMetadata: version.legalMetadata ?? {},
         expertFields: fields,
         requiresChecklist: required,
         items: required ? items : null,
@@ -61,11 +59,7 @@ export function TemplateReview({
       onSaved?.()
       onEditing?.(false)
     } catch (e) {
-      onError?.(
-        e instanceof SyntaxError
-          ? t('templateApproval.invalid')
-          : (e as Error).message
-      )
+      onError?.((e as Error).message)
     } finally {
       setBusy(false)
     }
@@ -135,24 +129,6 @@ export function TemplateReview({
               onChange={(e) => setDescription(e.target.value)}
             />
           </label>
-          <label>
-            {t('templateApproval.schema')}
-            <textarea
-              className={control + ' font-mono'}
-              rows={9}
-              value={schema}
-              onChange={(e) => setSchema(e.target.value)}
-            />
-          </label>
-          <label>
-            {t('templateApproval.legal')}
-            <textarea
-              className={control + ' font-mono'}
-              rows={9}
-              value={legal}
-              onChange={(e) => setLegal(e.target.value)}
-            />
-          </label>
         </div>
       ) : (
         <>
@@ -163,18 +139,6 @@ export function TemplateReview({
           {description && (
             <p className="break-words whitespace-pre-wrap">{description}</p>
           )}
-          <div className="grid min-w-0 gap-4 md:grid-cols-2">
-            {(['schema', 'legal'] as const).map((key) => (
-              <details key={key} className="bg-sunken min-w-0 rounded-lg p-3">
-                <summary className="cursor-pointer text-sm font-semibold">
-                  {t(`templateApproval.${key}`)}
-                </summary>
-                <pre className="mt-2 max-h-80 overflow-auto text-sm">
-                  {key === 'schema' ? schema : legal}
-                </pre>
-              </details>
-            ))}
-          </div>
         </>
       )}
       <ReviewRequirements editing={editing} value={requirements} />
