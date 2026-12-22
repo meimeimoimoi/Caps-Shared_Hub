@@ -433,6 +433,7 @@ class BusinessContextEndpointTests(unittest.TestCase):
         }
 
         with (
+            patch.object(GroundedGenerator, "generate_answer", wraps=GroundedGenerator.generate_answer) as generate,
             patch("app.modules.rag.query.router.llm_model") as mock_router_llm,
             patch("app.modules.rag.generation.generator.llm_model") as mock_gen_llm,
             patch(
@@ -458,6 +459,14 @@ class BusinessContextEndpointTests(unittest.TestCase):
             self.assertIn("event: result", stream_resp.text)
             self.assertIn("2026-01-01", stream_resp.text)
             self.assertIn("Giả định áp dụng từ hồ sơ doanh nghiệp:", stream_resp.text)
+
+            self.assertEqual(generate.call_count, 2)
+            for call in generate.call_args_list:
+                context = call.kwargs["business_context"]
+                self.assertIsNone(context.business_sector)
+                self.assertEqual(context.revenue_tier, "UNDER_3B")
+                self.assertEqual(context.default_period_start, "2026-01-01")
+                self.assertEqual(context.default_period_end, "2026-12-31")
 
 
 if __name__ == "__main__":
