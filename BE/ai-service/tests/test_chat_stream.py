@@ -142,6 +142,59 @@ class ChatStreamTests(unittest.TestCase):
         self.assertEqual(result["scope_result"], ScopeResult.OUT_OF_SCOPE.value)
         self.assertEqual(result["answer_status"], AnswerStatus.REJECTED.value)
 
+    def test_ambiguous_intent_filters_identifiers_before_rewrite_and_scope(self):
+        prompt = "Bạn muốn hỏi về thủ tục hay số tiền phải nộp?"
+        history = [{"role": "user", "content": "Quyết toán thuế. prior@example.com"}]
+        client = TestClient(app)
+        for path in ("query", "query/stream", "scope"):
+            for turns in ([], history):
+                with (
+                    self.subTest(path=path, has_history=bool(turns)),
+                    patch("app.api.routes.QueryRewriter.rewrite", return_value=SimpleNamespace(
+                        effective_question="Thuế TNDN. rewritten@example.com",
+                        effective_tax_period=None,
+                        was_rewritten=True,
+                    )) as rewrite,
+                    patch("app.api.routes.ScopeRouter.analyze", return_value=SimpleNamespace(
+                        is_cit=True, period_start=None, period_end=None,
+                        needs_clarification=False, intent_question=prompt,
+                    )) as scope,
+                    patch("app.api.routes.TemporalRetriever.retrieve_for_chat") as retrieve,
+                    patch("app.api.routes.GroundedGenerator.generate_answer") as generate,
+                ):
+                    response = client.post(
+                        f"/api/v1/chat/{path}",
+                        json={"question": "Doanh nghiệp quyết toán. fake@example.com", "history": turns},
+                        headers={"X-Internal-Key": "test-key"},
+                    )
+                    self.assertEqual(response.status_code, 200)
+                    if turns:
+                        rewrite.assert_called_once()
+                        question, previous = rewrite.call_args.args[:2]
+                        self.assertIn("quyết toán", question)
+                        self.assertNotIn("fake@example.com", question)
+                        self.assertIn("Quyết toán", previous[0].content)
+                        self.assertNotIn("prior@example.com", previous[0].content)
+                    else:
+                        rewrite.assert_not_called()
+                    scope.assert_called_once()
+                    routed = scope.call_args.args[0]
+                    self.assertIn("TNDN" if turns else "quyết toán", routed)
+                    self.assertNotIn("@example.com", routed)
+                    retrieve.assert_not_called()
+                    generate.assert_not_called()
+                    if path == "query/stream":
+                        events = _parse_sse(response.text)
+                        self.assertNotIn("error", [name for name, _ in events])
+                        result, = [data for name, data in events if name == "result"]
+                    elif path == "scope":
+                        self.assertIsNone(response.json()["reader_question"])
+                        result = response.json()["answer"]
+                    else:
+                        result = response.json()
+                    self.assertEqual(result["answer_status"], AnswerStatus.NEED_CLARIFICATION.value)
+                    self.assertEqual(result["answer"], prompt)
+
     def test_stream_emits_error_event_on_timeout(self):
         with (
             patch("app.main.init_qdrant"),

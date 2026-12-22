@@ -47,20 +47,20 @@ class ChatDtoHistoryTests(unittest.TestCase):
         )
         self.assertEqual(req_null.history, [])
 
-        ten_turns = [
+        max_history = [
             {"role": "user" if i % 2 == 0 else "assistant", "content": f"Turn {i}"}
-            for i in range(10)
+            for i in range(24)
         ]
-        req_ten = ChatQueryRequest.model_validate(
-            {"question": "Thuế suất TNDN năm 2026 là bao nhiêu?", "history": ten_turns}
+        req_full = ChatQueryRequest.model_validate(
+            {"question": "Thuế suất TNDN năm 2026 là bao nhiêu?", "history": max_history}
         )
-        self.assertEqual(len(req_ten.history), 10)
+        self.assertEqual(len(req_full.history), 24)
 
         with self.assertRaises(ValidationError):
             ChatQueryRequest.model_validate(
                 {
                     "question": "Thuế suất TNDN năm 2026 là bao nhiêu?",
-                    "history": ten_turns * 2 + ten_turns[:5],
+                    "history": max_history + [{"role": "user", "content": "Turn 24"}],
                 }
             )
 
@@ -295,35 +295,36 @@ class QueryRewriterTests(unittest.TestCase):
             self.assertFalse(res_deadline.was_rewritten)
 
     def test_routes_post_rewrite_deadline_check_returns_504(self):
-        orig_key = settings.INTERNAL_API_KEY
-        orig_timeout = settings.REQUEST_TIMEOUT_SECONDS
-        settings.INTERNAL_API_KEY = ""
-        settings.REQUEST_TIMEOUT_SECONDS = 0.05
-        try:
-            def _slow_rewrite(*args, **kwargs):
-                time.sleep(0.1)
+        with (
+            patch.object(settings, "INTERNAL_API_KEY", "test-key"),
+            patch("app.api.chat_routes.time") as clock,
+            patch("app.api.routes.QueryRewriter.rewrite") as rewrite,
+            patch("app.api.routes.ScopeRouter.analyze") as scope,
+            patch("app.api.routes.TemporalRetriever.retrieve_for_chat") as retrieve,
+        ):
+            clock.monotonic.return_value = 0.0
+
+            def expire_during_rewrite(*args, deadline, **kwargs):
+                clock.monotonic.return_value = deadline
                 return SimpleNamespace(
                     effective_question="Chi phí tiếp khách năm 2025",
                     effective_tax_period="2025",
                     was_rewritten=True,
                 )
 
-            with (
-                patch("app.main.init_qdrant"),
-                patch("app.api.routes.QueryRewriter.rewrite", side_effect=_slow_rewrite),
-            ):
-                client = TestClient(app)
-                resp = client.post(
-                    "/api/v1/chat/query",
-                    json={
-                        "question": "Chi phí này tính thế nào?",
-                        "history": [{"role": "user", "content": "Chi phí tiếp khách năm 2025"}],
-                    },
-                )
-        finally:
-            settings.INTERNAL_API_KEY = orig_key
-            settings.REQUEST_TIMEOUT_SECONDS = orig_timeout
+            rewrite.side_effect = expire_during_rewrite
+            resp = TestClient(app).post(
+                "/api/v1/chat/query",
+                headers={"X-Internal-Key": "test-key"},
+                json={
+                    "question": "Chi phí tiếp khách này tính thế nào?",
+                    "history": [{"role": "user", "content": "Chi phí tiếp khách năm 2025"}],
+                },
+            )
 
+        rewrite.assert_called_once()
+        scope.assert_not_called()
+        retrieve.assert_not_called()
         self.assertEqual(resp.status_code, 504)
 
 
