@@ -37,12 +37,6 @@ public sealed class ExpertPolicyOptions
     /// <summary>pricing.max_fee: highest price an expert may set, in VND (POL-MKT-02).</summary>
     public int PricingMaxFee { get; set; } = 30_000_000;
 
-    /// <summary>pricing.turnaround_min_days: shortest turnaround an expert may promise.</summary>
-    public int TurnaroundMinDays { get; set; } = 1;
-
-    /// <summary>pricing.turnaround_max_days: longest turnaround an expert may promise.</summary>
-    public int TurnaroundMaxDays { get; set; } = 7;
-
     /// <summary>pricing.platform_fee_notice_days: days ahead a platform fee change must be announced.</summary>
     public int PlatformFeeNoticeDays { get; set; } = 7;
 
@@ -144,8 +138,6 @@ public sealed class ExpertPolicyOptions
             [PolicySettingKeys.FinalApprovalDays] = FinalApprovalDays,
             [PolicySettingKeys.PricingMinFee] = PricingMinFee,
             [PolicySettingKeys.PricingMaxFee] = PricingMaxFee,
-            [PolicySettingKeys.TurnaroundMinDays] = TurnaroundMinDays,
-            [PolicySettingKeys.TurnaroundMaxDays] = TurnaroundMaxDays,
             [PolicySettingKeys.PlatformFeeNoticeDays] = PlatformFeeNoticeDays,
             [PolicySettingKeys.PriceChangeWarningPercent] = PriceChangeWarningPercent,
             [PolicySettingKeys.NearThresholdExtraYears] = NearThresholdExtraYears,

@@ -1944,16 +1944,6 @@
         "help": "Giá cao nhất chuyên gia được đặt cho mỗi yêu cầu, không được thấp hơn Giá tối thiểu. Thay đổi áp dụng cho lần lưu giá tiếp theo. Mặc định {{defaultValue}} đ; cho phép {{min}}–{{max}}.",
         "unit": "đ"
       },
-      "TurnaroundMinDays": {
-        "label": "Thời gian trả kết quả ngắn nhất",
-        "help": "Số ngày ít nhất chuyên gia được hứa trả kết quả. Mặc định {{defaultValue}} ngày; cho phép {{min}}–{{max}}.",
-        "unit": "ngày"
-      },
-      "TurnaroundMaxDays": {
-        "label": "Thời gian trả kết quả dài nhất",
-        "help": "Số ngày nhiều nhất chuyên gia được hứa trả kết quả, không được ngắn hơn mức ngắn nhất. Mặc định {{defaultValue}} ngày; cho phép {{min}}–{{max}}.",
-        "unit": "ngày"
-      },
       "PlatformFeeNoticeDays": {
         "label": "Báo trước khi đổi phí nền tảng",
         "help": "Số ngày tối thiểu từ lúc đặt lịch đến khi Phí nền tảng mới có hiệu lực, áp dụng cả khi tăng và khi giảm. Mặc định {{defaultValue}} ngày; cho phép {{min}}–{{max}}.",

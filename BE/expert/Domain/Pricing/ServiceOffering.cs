@@ -10,12 +10,12 @@ namespace Caps.Expert.Domain.Pricing;
 /// </summary>
 public sealed class ServiceOffering
 {
-    // Outer bounds the admin's price and turnaround ranges must stay within (also the database check)
+    // Outer bounds the admin's price range must stay within (also the database check)
     public const int TechnicalMinFee = 10_000;
     public const int TechnicalMaxFee = 1_000_000_000;
-    public const int TechnicalMaxTurnaroundDays = 30;
-    public const int TechnicalMaxTurnaroundHours =
-        TechnicalMaxTurnaroundDays * PricingPolicy.HoursPerDay;
+
+    /// <summary>Every case is due one working day after acceptance, so the promised time is always 24 hours.</summary>
+    public const int FixedTurnaroundHours = 24;
 
     private ServiceOffering() { }
 
@@ -24,7 +24,7 @@ public sealed class ServiceOffering
     public string ServiceCode { get; private set; } = default!;
     public long Fee { get; private set; }
 
-    /// <summary>Hours from accepting the case to delivering it, in whole days; sets the case deadline.</summary>
+    /// <summary>Hours from accepting the case to delivering it; always <see cref="FixedTurnaroundHours"/>.</summary>
     public int TurnaroundHours { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
@@ -35,20 +35,19 @@ public sealed class ServiceOffering
         ExpertServiceQualification? qualification,
         PlatformFee rate,
         long fee,
-        int turnaroundHours,
         PricingPolicy policy,
         Guid actorUserId,
         DateTimeOffset now
     )
     {
         EnsureQualified(qualification);
-        Validate(fee, turnaroundHours, policy);
+        Validate(fee, policy);
         var offering = new ServiceOffering
         {
             ExpertProfileId = qualification!.ExpertProfileId,
             ServiceCode = rate.ServiceCode,
             Fee = fee,
-            TurnaroundHours = turnaroundHours,
+            TurnaroundHours = FixedTurnaroundHours,
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -56,25 +55,24 @@ public sealed class ServiceOffering
     }
 
     /// <summary>
-    /// New price and delivery time; only while the expert is still approved for the service. Returns the change
-    /// to keep, or null when nothing changed.
+    /// New price, only while the expert is still approved for the service; an older delivery time is reset to the
+    /// fixed one. Returns the change to keep, or null when nothing changed.
     /// </summary>
     public ServiceOfferingChange? Reprice(
         ExpertServiceQualification? qualification,
         long fee,
-        int turnaroundHours,
         PricingPolicy policy,
         Guid actorUserId,
         DateTimeOffset now
     )
     {
         EnsureQualified(qualification);
-        Validate(fee, turnaroundHours, policy);
-        if (fee == Fee && turnaroundHours == TurnaroundHours)
+        Validate(fee, policy);
+        if (fee == Fee && TurnaroundHours == FixedTurnaroundHours)
             return null;
         var (oldFee, oldHours) = (Fee, TurnaroundHours);
         Fee = fee;
-        TurnaroundHours = turnaroundHours;
+        TurnaroundHours = FixedTurnaroundHours;
         UpdatedAt = now;
         return ServiceOfferingChange.Record(this, oldFee, oldHours, actorUserId, now);
     }
@@ -86,21 +84,9 @@ public sealed class ServiceOffering
             throw ExpertErrors.PricingNotAllowed(qualification?.Status ?? "NOT_REGISTERED");
     }
 
-    private static void Validate(long fee, int turnaroundHours, PricingPolicy policy)
+    private static void Validate(long fee, PricingPolicy policy)
     {
         if (!policy.Allows(fee))
             throw ExpertErrors.FeeInvalid(policy.MinFee, policy.MaxFee, PricingPolicy.FeeStep);
-        var days = turnaroundHours / PricingPolicy.HoursPerDay;
-        if (
-            turnaroundHours % PricingPolicy.HoursPerDay != 0
-            || days < policy.MinTurnaroundDays
-            || days > policy.MaxTurnaroundDays
-        )
-        {
-            throw ExpertErrors.TurnaroundInvalid(
-                policy.MinTurnaroundDays,
-                policy.MaxTurnaroundDays
-            );
-        }
     }
 }

@@ -28,8 +28,8 @@ public sealed class PricingTests
         Now
     );
 
-    // Default admin policy: 500,000 to 30,000,000 VND, 1 to 7 days, 7 days notice, warning above 50%
-    private static readonly PricingPolicy Policy = new(500_000, 30_000_000, 1, 7, 7, 50);
+    // Default admin policy: 500,000 to 30,000,000 VND, 7 days notice, warning above 50%
+    private static readonly PricingPolicy Policy = new(500_000, 30_000_000, 7, 50);
 
     // BR-E18: a price outside the current range is hidden from the marketplace until the expert fixes it
     [Fact]
@@ -82,8 +82,8 @@ public sealed class PricingTests
             Now
         );
 
-    private static ServiceOffering Offer(ExpertServiceQualification? q, long fee, int hours) =>
-        ServiceOffering.Create(q, Rate(), fee, hours, Policy, Expert, Now).Offering;
+    private static ServiceOffering Offer(ExpertServiceQualification? q, long fee) =>
+        ServiceOffering.Create(q, Rate(), fee, Policy, Expert, Now).Offering;
 
     // Gate 1 passed and Gate 2 registered for the service, competency not decided yet
     private static ExpertServiceQualification Registered()
@@ -355,23 +355,20 @@ public sealed class PricingTests
     {
         var q = Approved();
 
-        var offering = Offer(q, 1_500_000, 48);
+        var offering = Offer(q, 1_500_000);
 
         Assert.Equal(q.ExpertProfileId, offering.ExpertProfileId);
         Assert.Equal("HUMAN_VERIFICATION", offering.ServiceCode);
-        Assert.Equal((1_500_000L, 48), (offering.Fee, offering.TurnaroundHours));
+        Assert.Equal((1_500_000L, 24), (offering.Fee, offering.TurnaroundHours));
     }
 
     [Fact]
     public void Expert_not_approved_for_the_service_cannot_price_it() =>
-        Assert.Equal(
-            "PRICING_NOT_ALLOWED",
-            Errors.CodeOf(() => Offer(Registered(), 1_000_000, 48))
-        );
+        Assert.Equal("PRICING_NOT_ALLOWED", Errors.CodeOf(() => Offer(Registered(), 1_000_000)));
 
     [Fact]
     public void Expert_never_registered_for_the_service_cannot_price_it() =>
-        Assert.Equal("PRICING_NOT_ALLOWED", Errors.CodeOf(() => Offer(null, 1_000_000, 48)));
+        Assert.Equal("PRICING_NOT_ALLOWED", Errors.CodeOf(() => Offer(null, 1_000_000)));
 
     [Theory]
     [InlineData(490_000)]
@@ -379,31 +376,20 @@ public sealed class PricingTests
     [InlineData(30_010_000)]
     [InlineData(0)]
     public void Fee_outside_the_range_or_step_is_rejected(long fee) =>
-        Assert.Equal("FEE_INVALID", Errors.CodeOf(() => Offer(Approved(), fee, 48)));
+        Assert.Equal("FEE_INVALID", Errors.CodeOf(() => Offer(Approved(), fee)));
 
     [Theory]
     [InlineData(500_000)]
     [InlineData(30_000_000)]
-    public void Fee_limits_are_allowed(long fee) =>
-        Assert.Equal(fee, Offer(Approved(), fee, 48).Fee);
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(12)]
-    [InlineData(192)]
-    public void Turnaround_outside_whole_days_1_to_7_is_rejected(int hours) =>
-        Assert.Equal(
-            "TURNAROUND_INVALID",
-            Errors.CodeOf(() => Offer(Approved(), 1_000_000, hours))
-        );
+    public void Fee_limits_are_allowed(long fee) => Assert.Equal(fee, Offer(Approved(), fee).Fee);
 
     [Fact]
-    public void Repricing_changes_price_and_time()
+    public void Repricing_changes_the_price_and_keeps_the_fixed_time()
     {
         var q = Approved();
-        var offering = Offer(q, 1_000_000, 48);
+        var offering = Offer(q, 1_000_000);
 
-        offering.Reprice(q, 2_000_000, 24, Policy, Expert, Now.AddDays(1));
+        offering.Reprice(q, 2_000_000, Policy, Expert, Now.AddDays(1));
 
         Assert.Equal((2_000_000L, 24), (offering.Fee, offering.TurnaroundHours));
         Assert.Equal(Now.AddDays(1), offering.UpdatedAt);
@@ -413,12 +399,12 @@ public sealed class PricingTests
     public void Suspended_service_cannot_be_repriced()
     {
         var q = Approved();
-        var offering = Offer(q, 1_000_000, 48);
+        var offering = Offer(q, 1_000_000);
         q.ChangeServiceAccess(Admin, ServiceAccessAction.Suspend, "Complaints under review", Now);
 
         Assert.Equal(
             "PRICING_NOT_ALLOWED",
-            Errors.CodeOf(() => offering.Reprice(q, 2_000_000, 24, Policy, Expert, Now))
+            Errors.CodeOf(() => offering.Reprice(q, 2_000_000, Policy, Expert, Now))
         );
     }
 
@@ -426,7 +412,7 @@ public sealed class PricingTests
     [Fact]
     public async Task A_fee_change_tells_each_pricing_expert_what_they_keep_now_and_after()
     {
-        var offering = Offer(Approved(), 1_000_000, 48);
+        var offering = Offer(Approved(), 1_000_000);
         var expert = ExpertProfile.Create(Guid.NewGuid(), "Mai", Now);
         expert.RecordContactEmail("mai@example.test");
         var current = Rate(20);
@@ -474,9 +460,9 @@ public sealed class PricingTests
     {
         var expert = ExpertProfile.Create(Guid.NewGuid(), "Mai", Now);
         expert.RecordContactEmail("mai@example.test");
-        var pushedOut = Offer(Approved(), 800_000, 48);
-        var alreadyOut = Offer(Approved(), 600_000, 48);
-        var inside = Offer(Approved(), 2_000_000, 48);
+        var pushedOut = Offer(Approved(), 800_000);
+        var alreadyOut = Offer(Approved(), 600_000);
+        var inside = Offer(Approved(), 2_000_000);
         var repo = new FakeOfferings([(pushedOut, expert), (alreadyOut, expert), (inside, expert)]);
         var before = Range(700_000, 30_000_000);
         var outbox = new FakeOutbox();

@@ -1953,16 +1953,6 @@
         "help": "The highest price an expert may set per request; not below the minimum price. Applies from the next price save. Default {{defaultValue}} VND; allowed {{min}}–{{max}}.",
         "unit": "VND"
       },
-      "TurnaroundMinDays": {
-        "label": "Shortest delivery time",
-        "help": "The fewest days an expert may promise to deliver in. Default {{defaultValue}} days; allowed {{min}}–{{max}}.",
-        "unit": "days"
-      },
-      "TurnaroundMaxDays": {
-        "label": "Longest delivery time",
-        "help": "The most days an expert may promise to deliver in; not shorter than the shortest. Default {{defaultValue}} days; allowed {{min}}–{{max}}.",
-        "unit": "days"
-      },
       "PlatformFeeNoticeDays": {
         "label": "Platform fee change notice",
         "help": "Minimum days between scheduling a platform fee change and it taking effect, for raises and cuts alike. Default {{defaultValue}} days; allowed {{min}}–{{max}}.",

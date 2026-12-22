@@ -345,13 +345,6 @@ public static class ExpertErrors
             $"Fee must be between {min} and {max} VND, in steps of {step}."
         );
 
-    public static AppException TurnaroundInvalid(int minDays, int maxDays) =>
-        new(
-            ErrorType.Validation,
-            "TURNAROUND_INVALID",
-            $"Turnaround must be whole days between {minDays} and {maxDays}."
-        );
-
     public static AppException PlatformFeeTooSoon(int noticeDays, DateOnly earliest) =>
         new(
             ErrorType.Validation,

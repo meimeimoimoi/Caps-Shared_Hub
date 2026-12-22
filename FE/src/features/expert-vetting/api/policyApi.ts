@@ -16,8 +16,6 @@ export type PolicySettingKey =
   | 'FinalApprovalDays'
   | 'PricingMinFee'
   | 'PricingMaxFee'
-  | 'TurnaroundMinDays'
-  | 'TurnaroundMaxDays'
   | 'PlatformFeeNoticeDays'
   | 'PriceChangeWarningPercent'
   | 'NearThresholdExtraYears'

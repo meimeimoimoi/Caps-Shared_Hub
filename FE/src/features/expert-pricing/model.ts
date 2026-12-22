@@ -1,11 +1,9 @@
 import type { TypeOffer } from '@/features/marketplace/types'
-/** Price and delivery limits set by the System Admin (expert policy); the server checks the same rules */
+/** Price limits set by the System Admin (expert policy); the server checks the same rules */
 export interface PricingLimits {
   minFee: number
   maxFee: number
   feeStep: number
-  minTurnaroundDays: number
-  maxTurnaroundDays: number
   /** A price change above this percent of the old price shows a red warning before saving */
   changeWarningPercent: number
 }

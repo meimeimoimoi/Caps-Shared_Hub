@@ -767,14 +767,12 @@
     "view": "View pricing",
     "errors": {
       "feeInvalid": "The price must be {{min}} to {{max}}, in steps of {{step}}.",
-      "turnaroundInvalid": "Delivery time must be {{min}} to {{max}} days.",
       "PRICING_NOT_ALLOWED": "You are not approved for this service, or it is suspended.",
       "PLATFORM_FEE_NOT_SET": "This service is not open for pricing yet.",
       "DOCUMENT_TYPE_NOT_OPEN": "This document type is not open for review yet.",
       "EXPERT_FIELD_MISSING": "You do not cover the fields this document type needs.",
       "DOCUMENT_TYPES_UNAVAILABLE": "Document types cannot be checked right now, try again in a few minutes.",
       "FEE_INVALID": "The price is outside the range set by the administrator. Reload to see the new range.",
-      "TURNAROUND_INVALID": "The delivery time is outside the range set by the administrator. Reload to see the new range.",
       "OFFERING_CONFLICT": "The price was just changed elsewhere. Reload the page and try again."
     },
     "turnaround": "Delivery time",

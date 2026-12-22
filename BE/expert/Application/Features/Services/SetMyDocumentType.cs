@@ -87,14 +87,7 @@ public sealed class SetMyDocumentTypeHandler(
             var offeringChange =
                 offering == null
                     ? AddOffering(qualification, rate, lowest, policy, command.UserId, now)
-                    : offering.Reprice(
-                        qualification,
-                        lowest,
-                        offering.TurnaroundHours,
-                        policy,
-                        command.UserId,
-                        now
-                    );
+                    : offering.Reprice(qualification, lowest, policy, command.UserId, now);
             if (offeringChange != null)
                 offerings.AddChange(offeringChange);
         }
@@ -125,7 +118,6 @@ public sealed class SetMyDocumentTypeHandler(
             qualification,
             rate,
             fee,
-            policy.MinTurnaroundDays * PricingPolicy.HoursPerDay,
             policy,
             actor,
             now
