@@ -768,6 +768,9 @@
       "turnaroundInvalid": "Thời gian trả kết quả phải từ {{min}} đến {{max}} ngày.",
       "PRICING_NOT_ALLOWED": "Bạn chưa được duyệt cho dịch vụ này hoặc dịch vụ đang bị tạm ngưng.",
       "PLATFORM_FEE_NOT_SET": "Dịch vụ chưa được mở đặt giá.",
+      "DOCUMENT_TYPE_NOT_OPEN": "Loại hồ sơ này chưa mở để thẩm định.",
+      "EXPERT_FIELD_MISSING": "Bạn chưa có lĩnh vực mà loại hồ sơ này cần.",
+      "DOCUMENT_TYPES_UNAVAILABLE": "Chưa kiểm tra được loại hồ sơ, bạn thử lại sau ít phút.",
       "FEE_INVALID": "Giá nằm ngoài khung quản trị viên quy định. Tải lại trang để xem khung mới.",
       "TURNAROUND_INVALID": "Thời gian trả kết quả nằm ngoài khung quản trị viên quy định. Tải lại trang để xem khung mới.",
       "OFFERING_CONFLICT": "Giá vừa được thay đổi ở nơi khác. Tải lại trang rồi thử lại."

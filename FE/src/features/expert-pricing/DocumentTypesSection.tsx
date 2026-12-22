@@ -153,7 +153,10 @@ function TypeRow({
   const error =
     code === 'FEE_INVALID' ||
     code === 'PRICING_NOT_ALLOWED' ||
-    code === 'PLATFORM_FEE_NOT_SET'
+    code === 'PLATFORM_FEE_NOT_SET' ||
+    code === 'DOCUMENT_TYPE_NOT_OPEN' ||
+    code === 'EXPERT_FIELD_MISSING' ||
+    code === 'DOCUMENT_TYPES_UNAVAILABLE'
       ? t(`pricing.errors.${code}`)
       : save.isError
         ? t('pricing.saveFailed')

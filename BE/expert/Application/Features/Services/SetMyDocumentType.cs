@@ -26,6 +26,7 @@ public sealed class SetMyDocumentTypeHandler(
     IServiceOfferingRepository offerings,
     IPlatformFeeRepository fees,
     IExpertPolicyProvider policies,
+    IDocumentTypeCatalog catalog,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     IRealtimeNotifier realtime
@@ -46,6 +47,12 @@ public sealed class SetMyDocumentTypeHandler(
             await fees.FindCurrentAsync(code, now, ct) ?? throw ExpertErrors.PlatformFeeNotSet();
         var policy = await policies.GetPricingAsync(ct);
         var documentType = DocumentTypeOffer.Normalize(command.DocumentType);
+        // Stopping a type needs no check, so a price left from a lost field can always be turned off
+        if (command.Accepting)
+        {
+            var needed = await catalog.FieldsOfAsync(documentType, ct);
+            DocumentTypeOffer.EnsureCanTake(needed, profile.Fields);
+        }
         var saved = await offerings.FindTypeAsync(profile.Id, code, documentType, ct);
         var type = saved ?? DocumentTypeOffer.Create(profile.Id, code, documentType);
         var change = type.Set(

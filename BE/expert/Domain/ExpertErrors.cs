@@ -282,6 +282,27 @@ public static class ExpertErrors
             "Document type code is required, at most 64 characters."
         );
 
+    public static AppException DocumentTypeNotOpen() =>
+        new(
+            ErrorType.Conflict,
+            "DOCUMENT_TYPE_NOT_OPEN",
+            "This document type does not exist or is not open for review yet."
+        );
+
+    public static AppException ExpertFieldMissing() =>
+        new(
+            ErrorType.Conflict,
+            "EXPERT_FIELD_MISSING",
+            "You do not cover the fields this document type needs."
+        );
+
+    public static AppException DocumentTypesUnavailable() =>
+        new(
+            ErrorType.Unavailable,
+            "DOCUMENT_TYPES_UNAVAILABLE",
+            "The document types cannot be read right now; try again later."
+        );
+
     public static AppException PlatformFeeInvalid(int max) =>
         new(
             ErrorType.Validation,

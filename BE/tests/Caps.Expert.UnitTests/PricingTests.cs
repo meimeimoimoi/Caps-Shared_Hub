@@ -41,6 +41,23 @@ public sealed class PricingTests
         Assert.False(Policy.Allows(1_005_000));
     }
 
+    // A type is taken only when it is open for review and the expert holds one of its fields
+    [Fact]
+    public void A_type_is_taken_only_when_open_and_one_of_its_fields_is_held()
+    {
+        DocumentTypeOffer.EnsureCanTake(["CIT", "VAT"], ["VAT"]);
+        Assert.Equal(
+            "DOCUMENT_TYPE_NOT_OPEN",
+            Assert.Throws<AppException>(() => DocumentTypeOffer.EnsureCanTake(null, ["CIT"])).Code
+        );
+        Assert.Equal(
+            "EXPERT_FIELD_MISSING",
+            Assert
+                .Throws<AppException>(() => DocumentTypeOffer.EnsureCanTake(["PIT"], ["CIT"]))
+                .Code
+        );
+    }
+
     // First rate of the service: takes effect at once
     private static PlatformFee Rate(
         int percent = 20,
