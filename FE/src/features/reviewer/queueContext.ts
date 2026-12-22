@@ -1,5 +1,6 @@
 import type { ClaimFilter } from '@/features/expert-vetting/api/reviewQueueApi'
 import type { ReviewerStatusFilter } from './useReviewerQueue'
+import { useAuthStore } from '@/features/auth/store/authStore'
 
 /** The queue view a reviewer opened a review from, so "next review" follows the same filters and order */
 export interface QueueContext {
@@ -12,29 +13,30 @@ export interface QueueContext {
   status?: ReviewerStatusFilter
 }
 
-const KEY = 'reviewer.queueContext'
+let currentContext: QueueContext | null = null
+
+useAuthStore.subscribe((current, previous) => {
+  if (current.sessionScope !== previous.sessionScope) currentContext = null
+})
 
 export function saveQueueContext(context: QueueContext) {
-  try {
-    sessionStorage.setItem(KEY, JSON.stringify(context))
-  } catch {
-    // Storage can be blocked; "next review" then falls back to the default queue order
-  }
+  currentContext = context
 }
 
 export function readQueueContext(): QueueContext | null {
-  try {
-    const raw = sessionStorage.getItem(KEY)
-    return raw ? (JSON.parse(raw) as QueueContext) : null
-  } catch {
-    return null
-  }
+  return currentContext
 }
 
-/** Preserve only internal queue destinations from session storage. */
+/** Preserve only internal queue destinations and general filters. */
 export function queueBackLink(context: QueueContext | null, gate: string, returnTo?: string | null) {
   const href = returnTo ?? context?.queueHref
-  if (href && /^\/reviewer(?:\/gate-[12]|\/history)?(?:\?.*)?$/.test(href)) return href
+  if (href && /^\/reviewer(?:\/gate-[12]|\/history)?(?:\?.*)?$/.test(href)) {
+    const [path, query] = href.split('?', 2)
+    const params = new URLSearchParams(query)
+    params.delete('q')
+    const filters = params.toString()
+    return filters ? `${path}?${filters}` : path
+  }
   return queuePath(context?.gate ?? gate)
 }
 
@@ -52,7 +54,6 @@ export function readQueueView(params: URLSearchParams) {
     return Number.isSafeInteger(value) && value > 0 ? value : fallback
   }
   return {
-    query: params.get('q') ?? '',
     claim: claims.includes(claim) ? claim : 'MINE_OR_UNCLAIMED' as ClaimFilter,
     sort: /^(queue|submittedAt|name):(asc|desc)$/.test(sort) ? sort : 'queue:asc',
     page: positive('page', 1),
