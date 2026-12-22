@@ -1,11 +1,13 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
+using System.Net.Http.Json;
 using System.Reflection;
 using System.Security.Claims;
 using System.Text;
 using Caps.Common.Api;
 using Caps.Common.Application;
 using Caps.Common.Security;
+using Caps.Expert.Api.Controllers;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
@@ -23,28 +25,79 @@ public sealed class SensitiveReadSessionTests
         Encoding.UTF8.GetBytes("dummy-test-signing-key-not-a-real-secret-12345678")
     );
 
+    [Fact]
+    public void Qualification_final_decision_requires_session_check_and_mandatory_staff_verification()
+    {
+        var method = typeof(QualificationApprovalsController).GetMethod(
+            nameof(QualificationApprovalsController.Decide)
+        );
+        Assert.NotNull(method);
+        Assert.NotNull(method.GetCustomAttribute<RequireSessionCheckAttribute>());
+        Assert.True(method.GetCustomAttribute<RequireStaffActionAttribute>()?.RequireEnabledPolicy);
+    }
+
     [Theory]
-    [InlineData("valid", 200)]
-    [InlineData("revoked", 401)]
-    [InlineData("unavailable", 503)]
-    [InlineData("missing-store", 503)]
-    [InlineData("anonymous", 401)]
-    [InlineData("expired", 401)]
-    [InlineData("invalid-signature", 401)]
-    [InlineData("wrong-owner", 404)]
-    [InlineData("wrong-permission", 403)]
-    public async Task Sensitive_reads_require_a_checkable_authorized_session(
-        string scenario,
-        int expected
+    [InlineData("APPROVE")]
+    [InlineData("RETURN_FOR_REVIEW")]
+    public async Task Final_decision_is_unavailable_when_staff_verification_is_disabled(
+        string decision
     )
+    {
+        await using var app = CreateApp("valid", includeApprovals: true);
+        await app.StartAsync();
+        try
+        {
+            using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+            var token = new JwtSecurityToken(
+                claims:
+                [
+                    new("sub", Owner.ToString()),
+                    new("token_version", "0"),
+                    new("jti", "test-final-decision"),
+                    new("permission", "fixture-read"),
+                    new("permission", Permission.ExpertApprove.ToString()),
+                ],
+                expires: DateTime.UtcNow.AddMinutes(5),
+                signingCredentials: new SigningCredentials(Key, SecurityAlgorithms.HmacSha256)
+            );
+            client.DefaultRequestHeaders.Authorization = new(
+                "Bearer",
+                new JwtSecurityTokenHandler().WriteToken(token)
+            );
+
+            // The same token must pass authentication and the session check before testing the staff policy.
+            using var control = await client.GetAsync("/fixture/sensitive-read");
+            Assert.Equal(HttpStatusCode.OK, control.StatusCode);
+            using var response = await client.PostAsJsonAsync(
+                $"/api/v1/admin/experts/approvals/{Guid.NewGuid()}/final-decision",
+                new { decision, note = "Synthetic final review" }
+            );
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+            Assert.Contains(
+                "SESSION_CHECK_UNAVAILABLE",
+                await response.Content.ReadAsStringAsync()
+            );
+        }
+        finally
+        {
+            await app.StopAsync();
+        }
+    }
+
+    private static WebApplication CreateApp(string scenario, bool includeApprovals = false)
     {
         var builder = WebApplication.CreateBuilder(
             new WebApplicationOptions { EnvironmentName = "Production" }
         );
         builder.Logging.ClearProviders();
-        builder
+        var mvc = builder
             .Services.AddControllers()
             .AddApplicationPart(typeof(SensitiveReadFixtureController).Assembly);
+        if (includeApprovals)
+        {
+            builder.Configuration["StaffVerification:Enabled"] = "false";
+            mvc.AddApplicationPart(typeof(QualificationApprovalsController).Assembly);
+        }
         builder.Services.AddProblemDetails();
         builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
         if (scenario != "missing-store")
@@ -74,12 +127,31 @@ public sealed class SensitiveReadSessionTests
                 p => p.RequireAuthenticatedUser().RequireClaim("permission", "fixture-read")
             )
         );
-        await using var app = builder.Build();
+        var app = builder.Build();
         app.Urls.Add("http://127.0.0.1:0");
         app.UseExceptionHandler();
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapControllers();
+        return app;
+    }
+
+    [Theory]
+    [InlineData("valid", 200)]
+    [InlineData("revoked", 401)]
+    [InlineData("unavailable", 503)]
+    [InlineData("missing-store", 503)]
+    [InlineData("anonymous", 401)]
+    [InlineData("expired", 401)]
+    [InlineData("invalid-signature", 401)]
+    [InlineData("wrong-owner", 404)]
+    [InlineData("wrong-permission", 403)]
+    public async Task Sensitive_reads_require_a_checkable_authorized_session(
+        string scenario,
+        int expected
+    )
+    {
+        await using var app = CreateApp(scenario);
         await app.StartAsync();
         try
         {
