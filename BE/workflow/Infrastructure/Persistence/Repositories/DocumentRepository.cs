@@ -49,7 +49,13 @@ public sealed class DocumentRepository(WorkflowDbContext dbContext) : IDocumentR
     {
         return await dbContext
             .TemplateVersions.AsNoTracking()
-            .Where(tv => tv.Id == templateVersionId)
+            .Where(tv =>
+                tv.Id == templateVersionId
+                && (
+                    tv.Status == TemplateVersionStatus.Published
+                    || tv.Status == TemplateVersionStatus.Deprecated
+                )
+            )
             .Select(tv => tv.FieldSchema)
             .FirstOrDefaultAsync(ct);
     }

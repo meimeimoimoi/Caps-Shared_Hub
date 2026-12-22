@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Caps.Workflow.Application.Features.Templates;
+using Caps.Workflow.Domain.Review;
 
 namespace Caps.Workflow.Api.DTOs.Requests;
 
@@ -16,7 +17,12 @@ public sealed record SaveTemplateDraftRequest(
     string? Description,
     JsonElement? FieldSchema,
     int? TaxYear,
-    JsonElement? LegalMetadata = null
+    JsonElement? LegalMetadata = null,
+    Guid? ExpectedRevision = null,
+    string[]? ExpertFields = null,
+    bool? RequiresChecklist = null,
+    ChecklistItem[]? Items = null,
+    bool KeepFile = false
 )
 {
     public SaveTemplateDraftCommand ToCommand(Guid userId) =>
@@ -27,6 +33,19 @@ public sealed record SaveTemplateDraftRequest(
             Description,
             FieldSchema?.GetRawText(),
             TaxYear,
-            LegalMetadata?.GetRawText()
+            LegalMetadata?.GetRawText(),
+            ExpectedRevision,
+            ExpertFields,
+            RequiresChecklist,
+            Items,
+            KeepFile
         );
 }
+
+public sealed record SubmitTemplateRequest(Guid ExpectedRevision);
+
+public sealed record TemplateDecisionRequest(
+    Guid ExpectedRevision,
+    string Decision,
+    string? Reason
+);

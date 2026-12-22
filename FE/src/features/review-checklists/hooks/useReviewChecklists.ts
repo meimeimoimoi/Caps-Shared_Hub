@@ -1,34 +1,58 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api } from '@/lib/api-client'
 import {
-  getDocumentTypes,
-  getReviewChecklists,
-  publishChecklist,
-  saveChecklistDraft,
-  setExpertFields,
-} from '../api/reviewChecklistApi'
+  fromAdminTemplate,
+  type AdminTemplateDto,
+  type AdminTemplateSummaryDto,
+} from '@/features/knowledgeAdmin-templates/api/mappers'
 
-const KEY = ['private', 'admin', 'review-checklists'] as const
-const TEMPLATES = ['private', 'admin', 'checklist-templates'] as const
+const KEY = ['private', 'admin', 'template-approvals'] as const
+const BASE = '/api/v1/admin/templates/approvals'
 
-export function useReviewChecklists() {
+export function usePendingTemplates(enabled: boolean) {
+  return useQuery({
+    queryKey: KEY,
+    queryFn: async ({ signal }) =>
+      (await api.get<{ data: AdminTemplateSummaryDto[] }>(BASE, { signal }))
+        .data,
+    enabled,
+  })
+}
+
+export function useTemplateApprovals(id: string) {
   const qc = useQueryClient()
-  // Also after a failure: the usual cause is another admin changing the same checklist.
-  // Returning the promise keeps the mutation pending until the new rows are on screen.
-  const onSettled = () => qc.invalidateQueries({ queryKey: KEY })
-  return {
-    query: useQuery({
-      queryKey: KEY,
-      queryFn: ({ signal }) => getReviewChecklists(signal),
-    }),
-    templates: useQuery({
-      queryKey: TEMPLATES,
-      queryFn: ({ signal }) => getDocumentTypes(signal),
-    }),
-    save: useMutation({ mutationFn: saveChecklistDraft, onSettled }),
-    publish: useMutation({ mutationFn: publishChecklist, onSettled }),
-    expertFields: useMutation({
-      mutationFn: setExpertFields,
-      onSettled: () => qc.invalidateQueries({ queryKey: TEMPLATES }),
-    }),
-  }
+  const queue = usePendingTemplates(!id)
+  const detail = useQuery({
+    queryKey: [...KEY, id],
+    enabled: !!id,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const { data } = await api.get<{ data: AdminTemplateDto }>(
+        `${BASE}/${encodeURIComponent(id)}`,
+        { signal }
+      )
+      const template = fromAdminTemplate(data)
+      template.versions[0].checking = true
+      return template
+    },
+  })
+  const decision = useMutation({
+    mutationFn: ({
+      expectedRevision,
+      decision,
+      reason,
+    }: {
+      expectedRevision: string
+      decision: 'APPROVE' | 'REJECT'
+      reason?: string
+    }) =>
+      api.post(`${BASE}/${encodeURIComponent(id)}/decision`, {
+        expectedRevision,
+        decision,
+        reason,
+      }),
+    onSettled: () =>
+      qc.invalidateQueries({ queryKey: KEY, refetchType: 'none' }),
+  })
+  return { queue, detail, decision }
 }

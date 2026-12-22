@@ -1,3 +1,4 @@
+import { ReviewRequirements, useReviewRequirements } from '@/features/knowledgeAdmin-templates/components/TemplateReview'
 import { useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -214,7 +215,7 @@ const START_OPTIONS: { value: Start; label: string; icon: typeof FileText }[] =
 
 /* Create a template, or the next version of one when its code already exists: optional sample file (.docx),
  * general info, the blanks users must fill grouped as they appear on their form. Nothing reaches users until
- * the admin publishes it from the template page. */
+ * the maker submits it for review from the template page. */
 export default function KnowledgeTemplateNewPage() {
   const nav = useKnowledgeNav()
   const navigate = useNavigate()
@@ -225,6 +226,7 @@ export default function KnowledgeTemplateNewPage() {
   const crawledSource = state?.crawledSource
   const [loadingCrawledFile, setLoadingCrawledFile] = useState(false)
   const [crawledFileError, setCrawledFileError] = useState<{ name: string; url: string } | null>(null)
+  const requirements = useReviewRequirements()
   const [start, setStart] = useState<Start>('blank')
   const [file, setFile] = useState<File | null>(null)
   // A .json upload is saved as written by its own panel; a .docx upload feeds the editor below
@@ -242,7 +244,7 @@ export default function KnowledgeTemplateNewPage() {
   const latest = existing?.versions[0]
   // Saving over an unpublished draft replaces it; after a published version it starts the next one
   const nextVersion = latest
-    ? latest.version + (latest.status === 'DRAFT' ? 0 : 1)
+    ? latest.version + (latest.status === 'DRAFT' || latest.status === 'REJECTED' ? 0 : 1)
     : 1
   // Year of the form this version follows; a new year's form is saved as the next version
   const [taxYear, setTaxYear] = useState(String(new Date().getFullYear()))
@@ -637,8 +639,7 @@ export default function KnowledgeTemplateNewPage() {
         </h1>
         <HelpTip label="Về trang tạo mẫu">
           Khai báo các chỗ trống người dùng cần điền; file mẫu (.docx) là tùy
-          chọn. Mẫu mới chỉ hiện với người dùng sau khi bạn kích hoạt ở trang
-          chi tiết. Nhập mã của một mẫu đã có để lưu phiên bản mới cho mẫu đó.
+          chọn. Mẫu mới chỉ hiện với người dùng sau khi quản trị viên hệ thống duyệt. Bạn có thể lưu nháp rồi hoàn thiện ở trang chi tiết. Nhập mã của một mẫu đã có để lưu phiên bản mới cho mẫu đó.
         </HelpTip>
       </div>
 
@@ -651,6 +652,7 @@ export default function KnowledgeTemplateNewPage() {
             : 'max-w-7xl lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start'
         )}
       >
+        <div className="min-w-0 space-y-6">
         <form
           id="tpl-new"
           noValidate
@@ -662,7 +664,7 @@ export default function KnowledgeTemplateNewPage() {
           }}
           onSubmit={(e) => {
             e.preventDefault()
-            if (!showEditor) return
+            if (!showEditor || latest?.status === 'PENDING_APPROVAL') return
             if (issues.length) {
               setTried(true)
               focusIssue(issues[0])
@@ -670,7 +672,15 @@ export default function KnowledgeTemplateNewPage() {
             }
             setBusy(true)
             setError(null)
-            create(file, input)
+            create(file, {
+              ...input,
+              expectedRevision: latest?.revision,
+              ...(!existing && {
+                expertFields: requirements.fields,
+                requiresChecklist: requirements.required,
+                items: requirements.required ? requirements.items : null,
+              }),
+            })
               .then((id) => {
                 guard.allowNavigation.current = true
                 navigate(`/knowledge/templates/${id}`)
@@ -998,7 +1008,7 @@ export default function KnowledgeTemplateNewPage() {
                       : `tạo bản nháp phiên bản ${nextVersion}`}{' '}
                     cho mẫu đó, không tạo mẫu mới.
                     {existing.status === 'ACTIVE' &&
-                      ` Người dùng vẫn dùng bản đang phát hành cho tới khi bạn phát hành phiên bản ${nextVersion}.`}{' '}
+                      ` Người dùng vẫn dùng bản đang phát hành cho tới khi quản trị viên duyệt phiên bản ${nextVersion}.`}{' '}
                     <Link
                       to={`/knowledge/templates/${existing.id}`}
                       className="font-semibold underline"
@@ -1767,6 +1777,12 @@ export default function KnowledgeTemplateNewPage() {
             </>
           )}
         </form>
+        {showEditor && !existing && !isKnowledgeDemo && (
+          <section className="paper space-y-5 p-5 md:p-6">
+            <ReviewRequirements editing value={requirements} />
+          </section>
+        )}
+        </div>
         {showEditor && (
           // Pins below the sticky app header (96px, as on the template page) so saving is always in reach
           <aside className="lg:sticky lg:top-24 lg:max-h-[calc(100svh-7rem)] lg:overflow-y-auto">
@@ -1794,7 +1810,7 @@ export default function KnowledgeTemplateNewPage() {
               <button
                 type="submit"
                 form="tpl-new"
-                disabled={busy}
+                disabled={busy || latest?.status === 'PENDING_APPROVAL'}
                 className="btn btn-press btn-primary h-9 w-full px-4 text-sm"
               >
                 {busy

@@ -409,7 +409,8 @@ const router = createBrowserRouter(
           path="/admin/experts/pricing"
           element={<Navigate to="/admin/platform-fees" replace />}
         />
-        {/* Documents a client is asked for when booking a review */}
+      </Route>
+      <Route element={<PermissionRoute anyOf={[Permission.TemplateApprove]} />}>
         <Route
           path="/admin/review-checklists"
           element={<AdminReviewChecklistsPage />}

@@ -5,6 +5,20 @@ namespace Caps.Workflow.Domain;
 /// <summary>Business error codes of the workflow service; the FE relies on these codes.</summary>
 public static class WorkflowErrors
 {
+    public static AppException TemplateChanged() =>
+        new(
+            ErrorType.Conflict,
+            "TEMPLATE_CHANGED",
+            "Reload the latest template version before continuing."
+        );
+
+    public static AppException TemplateSelfApproval() =>
+        new(
+            ErrorType.Forbidden,
+            "TEMPLATE_SELF_APPROVAL",
+            "A maker cannot decide their own submission."
+        );
+
     public static AppException DossierInvalid(string reason) =>
         new(
             ErrorType.Validation,

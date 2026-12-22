@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test'
 test('a client sends the documents the published checklist asks for', async ({
   page,
 }) => {
+  test.setTimeout(60000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const user = {
     id: 'booking-ui-test',
@@ -111,9 +112,9 @@ test('a client sends the documents the published checklist asks for', async ({
     ]),
   ])
   await answer('**/api/v1/templates?includeSuspended=true', [
-    { id: 't1', code: '03/TNDN', name: 'Tờ khai 03/TNDN', expertFields: ['CIT'] },
-    { id: 't2', code: 'GIAI_TRINH', name: 'Công văn giải trình', expertFields: ['CIT'] },
-    { id: 't3', code: 'KHAC', name: 'Mẫu chưa có danh mục', expertFields: ['CIT'] },
+    { id: 't1', taxYear: 2026, requiresChecklist: true, checklistId: 'c1', code: '03/TNDN', name: 'Tờ khai 03/TNDN', expertFields: ['CIT'] },
+    { id: 't2', taxYear: 2026, requiresChecklist: true, checklistId: 'c2', code: 'GIAI_TRINH', name: 'Công văn giải trình', expertFields: ['CIT'] },
+    { id: 't3', taxYear: 2026, requiresChecklist: false, checklistId: null, code: 'KHAC', name: 'Mẫu chưa có danh mục', expertFields: ['CIT'] },
   ])
   await answer('**/api/v1/templates', [
     { id: 't1', code: '03/TNDN', name: 'Tờ khai 03/TNDN', versionId: 'tv1' },
@@ -191,17 +192,17 @@ test('a client sends the documents the published checklist asks for', async ({
   await page.goBack()
   await expect(type).toContainText('Tờ khai 03/TNDN')
 
-  // A tax year without a published list asks for the document only
+  // A different year cannot bypass the approved configuration.
   await setDate(/^Kỳ tính thuế từ ngày/, '2025', 'first')
   await setDate(/^Đến ngày/, '2025', 'last')
   await next.click()
-  await choose('Tờ khai cũ')
+  await expect(type).toBeVisible()
   await expect(section).toHaveCount(0)
-  await back.click()
+  await expect(plain).toHaveCount(0)
   await setDate(/^Đến ngày/, '2026', 'last')
   await setDate(/^Kỳ tính thuế từ ngày/, '2026', 'first')
 
-  // So does a template without a published list
+  // Only an explicit opt-out allows the main document alone.
   await pickType('Mẫu chưa có danh mục')
   await next.click()
   await expect(plain.getByText('Chọn tệp', { exact: true })).toBeVisible()
@@ -272,7 +273,10 @@ test('a client sends the documents the published checklist asks for', async ({
   await next.click()
   await expect(section.getByText('so-2.xlsx')).toBeVisible()
 
-  // The admin publishes a new version while the client is filling in the old one
+  // Both endpoints now report the new revision.
+  await answer('**/api/v1/templates?includeSuspended=true', [
+    { id: 't1', taxYear: 2026, requiresChecklist: true, checklistId: 'c1-v2', code: '03/TNDN', name: 'Tờ khai 03/TNDN', expertFields: ['CIT'] },
+  ])
   await answer('**/api/v1/review-cases/checklists', [
     checklist('c1-v2', '03/TNDN', 'Tờ khai 03/TNDN', [
       row('LEDGER', 'Sổ doanh thu, chi phí', 'REQUIRED'),
@@ -337,4 +341,16 @@ test('a client sends the documents the published checklist asks for', async ({
     )
     .toBe(true)
   await section.screenshot({ path: 'test-results/booking-dossier-mobile.png' })
+
+  // Even a direct link to step two must not hide a missing approved checklist.
+  await answer('**/api/v1/review-cases/checklists', [])
+  await page.goto('/cases/new?expert=e1&service=HUMAN_VERIFICATION&type=03%2FTNDN&step=papers')
+  await expect(next).toBeDisabled()
+  await expect(page.getByRole('alert').first()).toBeVisible()
+  await expect(plain).toHaveCount(0)
+  await page.route('**/api/v1/review-cases/checklists', route=>route.fulfill({status:503,json:{message:'Unavailable'}}))
+  await page.reload()
+  await expect(page.getByRole('alert').first()).toBeVisible()
+  await expect(next).toBeDisabled()
+  await expect(plain).toHaveCount(0)
 })

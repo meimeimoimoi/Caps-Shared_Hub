@@ -26,7 +26,10 @@ const MESSAGES: Record<string, string> = {
     'Dịch vụ AI hiện chưa sẵn sàng. Vui lòng thử lại sau.',
   TEMPLATE_FILE_INVALID: 'File mẫu phải là file Word (.docx).',
   TEMPLATE_FILE_NOT_FOUND: 'Phiên bản này chưa có file mẫu.',
-  TEMPLATE_NO_DRAFT: 'Mẫu không có bản nháp nào để phát hành.',
+  TEMPLATE_NO_DRAFT: 'Mẫu không có bản nháp có thể chỉnh sửa hoặc gửi duyệt.',
+  TEMPLATE_CHANGED: 'Phiên bản đã thay đổi. Tải lại mẫu để xem nội dung mới nhất.',
+  TEMPLATE_INVALID: 'Kiểm tra thông tin mẫu, lĩnh vực và lựa chọn hồ sơ đi kèm.',
+  CHECKLIST_INVALID: 'Kiểm tra lại danh mục hồ sơ và mức yêu cầu của từng tài liệu.',
   TEMPLATE_TAX_YEAR_INVALID: 'Nhập năm tính thuế từ 2000 đến 2100.',
 }
 

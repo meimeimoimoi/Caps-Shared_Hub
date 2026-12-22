@@ -1,8 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-test('system admin drafts, publishes and revises a document checklist', async ({
-  page,
-}) => {
+async function signIn(page: import('@playwright/test').Page, maker = false) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const user = {
     id: 'checklist-ui-test',
@@ -10,8 +8,10 @@ test('system admin drafts, publishes and revises a document checklist', async ({
     email: 'admin@example.test',
     status: 'ACTIVE',
     emailVerified: true,
-    roles: ['SYSTEM_ADMIN'],
-    permissions: ['UserManage', 'PricingManage'],
+    roles: [maker ? 'KNOWLEDGE_ADMIN' : 'SYSTEM_ADMIN'],
+    permissions: maker
+      ? ['KnowledgeManage']
+      : ['UserManage', 'PricingManage', 'TemplateApprove'],
   }
   const backend = { ...user, userId: user.id, displayName: user.name }
   await page.addInitScript(
@@ -39,157 +39,210 @@ test('system admin drafts, publishes and revises a document checklist', async ({
   await page.route('**/api/v1/users/me', (route) =>
     route.fulfill({ json: { success: true, data: backend } })
   )
+}
+const template = {
+  id: 't1',
+  code: 'T-1',
+  name: 'Mẫu đề xuất',
+  description: 'Hồ sơ năm 2026',
+  isActive: true,
+  createdAt: '2026-12-01T00:00:00Z',
+}
+const version = {
+  id: 'v1',
+  versionNo: 1,
+  status: 'PENDING_APPROVAL',
+  revision: 'rev1',
+  taxYear: 2026,
+  fieldSchema: [{ id: 'year', type: 'year', label: 'Year' }],
+  legalMetadata: { purpose: 'Kiểm tra hồ sơ' },
+  createdAt: template.createdAt,
+  proposal: {
+    name: template.name,
+    description: template.description,
+    expertFields: ['AUDIT'],
+    requiresChecklist: false,
+    items: null,
+  },
+}
+const base = '**/api/v1/admin/templates'
 
-  // The document types are the published templates, not a fixed list
-  await page.route('**/api/v1/templates?includeSuspended=true', (route) =>
+for (const reject of [true, false]) {
+  test(
+    'checker reviews a read-only template and ' +
+      (reject ? 'rejects with reason' : 'explicitly approves'),
+    async ({ page }) => {
+      await signIn(page)
+      let decision: unknown
+      await page.route(base + '/approvals', (route) =>
+        route.fulfill({
+          json: {
+            data: decision
+              ? []
+              : [
+                  {
+                    ...template,
+                    latestVersionNo: 1,
+                    revision: version.revision,
+                  },
+                ],
+          },
+        })
+      )
+      const proposal = reject
+        ? version.proposal
+        : {
+            ...version.proposal,
+            requiresChecklist: true,
+            items: [
+              {
+                code: 'BOOK',
+                name: 'Sổ kế toán',
+                level: 'REQUIRED',
+                purpose: 'Đối chiếu',
+                basis: 'Quy định',
+                source: 'Khách hàng',
+              },
+            ],
+          }
+      await page.route(base + '/approvals/t1', (route) =>
+        route.fulfill({
+          json: { data: { ...template, versions: [{ ...version, proposal }] } },
+        })
+      )
+      await page.route(base + '/approvals/t1/decision', (route) => {
+        decision = route.request().postDataJSON()
+        return route.fulfill({ json: { success: true } })
+      })
+      await page.goto('/admin/review-checklists')
+      await page.getByRole('button', { name: /T-1 · Mẫu đề xuất/ }).click()
+      await expect(
+        page.getByText(
+          reject ? 'Không yêu cầu tài liệu đi kèm' : 'Sổ kế toán · Bắt buộc',
+          { exact: true }
+        )
+      ).toBeVisible()
+      await expect(
+        page.getByRole('button', { name: 'Thêm tài liệu' })
+      ).toHaveCount(0)
+      await page.getByText('Căn cứ pháp lý (JSON)').click()
+      await expect(page.getByText(/Kiểm tra hồ sơ/)).toBeVisible()
+      const rejectButton = page.getByRole('button', {
+        name: 'Từ chối',
+        exact: true,
+      })
+      await page.getByLabel('Lý do từ chối').fill('   ')
+      await expect(rejectButton).toBeDisabled()
+      if (reject) {
+        await page.getByLabel('Lý do từ chối').fill('  Kiểm tra năm  ')
+        await rejectButton.click()
+      } else
+        await page.getByRole('button', { name: 'Phê duyệt và công bố' }).click()
+      await expect(
+        page.getByText('Không có mẫu nào chờ xét duyệt.')
+      ).toBeVisible()
+      expect(decision).toEqual({
+        expectedRevision: 'rev1',
+        decision: reject ? 'REJECT' : 'APPROVE',
+        ...(reject ? { reason: 'Kiểm tra năm' } : {}),
+      })
+    }
+  )
+}
+
+test('maker sets fields and optional papers while creating a template', async ({
+  page,
+}) => {
+  await signIn(page, true)
+  await page.route(base, (route) =>
+    route.fulfill({ json: { success: true, data: [] } })
+  )
+  await page.goto('/knowledge/templates/new')
+  await page.getByRole('combobox', { name: 'Lĩnh vực chuyên gia' }).click()
+  await page.getByRole('option').first().click()
+  await page.keyboard.press('Escape')
+  await page
+    .getByRole('radio', { name: 'Yêu cầu tài liệu đi kèm', exact: true })
+    .check()
+  await page.getByRole('button', { name: 'Thêm tài liệu', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('textbox', { name: /Tên tài liệu/ }).fill('Sổ kế toán')
+  await dialog
+    .getByRole('textbox', { name: /Chuyên gia dùng/ })
+    .fill('Đối chiếu')
+  await dialog.getByRole('textbox', { name: /Căn cứ/ }).fill('Quy định')
+  await dialog.getByRole('textbox', { name: /Khách lấy/ }).fill('Phòng kế toán')
+  await dialog.getByRole('button', { name: 'Thêm tài liệu' }).click()
+  await expect(page.getByText('Sổ kế toán · Bắt buộc')).toBeVisible()
+  await page
+    .getByRole('radio', { name: 'Không yêu cầu tài liệu đi kèm' })
+    .check()
+  await expect(page.getByText('Sổ kế toán · Bắt buộc')).toHaveCount(0)
+})
+
+test('maker revises a rejected proposal and resubmits the saved revision', async ({
+  page,
+}) => {
+  await signIn(page, true)
+  let status = 'REJECTED'
+  let revision = 'rev1'
+  await page.route(base + '/t1', (route) =>
     route.fulfill({
       json: {
-        data: [
-          { code: '03/TNDN', name: 'Mẫu 03 TNDN' },
-          { code: 'GIAI_TRINH', name: 'Giải trình chi phí' },
-        ],
+        success: true,
+        data: {
+          ...template,
+          versions: [
+            {
+              ...version,
+              status,
+              revision,
+              proposal: {
+                ...version.proposal,
+                rejectionReason: status === 'REJECTED' ? 'Sai mô tả' : null,
+              },
+            },
+          ],
+        },
       },
     })
   )
-
-  // The same rules as ReviewChecklist.cs: a draft is rewritten, a published version starts the next one
-  type Version = Record<string, unknown> & { id: string; status: string }
-  let versions: Version[] = []
-  let failNextSave = false
-  const now = '2026-12-14T03:00:00Z'
-  await page.route('**/api/v1/admin/review-cases/checklists', (route) => {
-    if (route.request().method() === 'GET')
-      return route.fulfill({ json: { data: versions } })
-    if (failNextSave) {
-      failNextSave = false
-      return route.fulfill({ status: 400, json: { code: 'CHECKLIST_INVALID' } })
-    }
-    const no = versions.length + (versions[0]?.status === 'DRAFT' ? 0 : 1)
-    const draft = {
-      ...route.request().postDataJSON(),
-      documentName: 'Mẫu 03 TNDN',
-      id: `v${no}`,
-      versionNo: no,
-      status: 'DRAFT',
-      updatedAt: now,
-      publishedAt: null,
-    }
-    versions = [draft, ...versions.filter((x) => x.id !== draft.id)]
-    return route.fulfill({ json: { data: draft } })
+  await page.route(base, (route) => {
+    const payload = route.request().postDataJSON()
+    expect(payload).toMatchObject({
+      name: template.name,
+      description: 'Mô tả mới',
+      expertFields: ['AUDIT'],
+      requiresChecklist: false,
+      expectedRevision: 'rev1',
+    })
+    status = 'DRAFT'
+    revision = 'rev2'
+    return route.fulfill({
+      json: { success: true, data: { templateId: 't1', revision } },
+    })
   })
-  await page.route(
-    '**/api/v1/admin/review-cases/checklists/*/publish',
-    (route) => {
-      const id = route.request().url().split('/').at(-2)
-      versions = versions.map((x) =>
-        x.id === id
-          ? { ...x, status: 'PUBLISHED', publishedAt: now }
-          : { ...x, status: 'DEPRECATED' }
-      )
-      return route.fulfill({ json: { data: versions[0] } })
-    }
-  )
-
-  await page.goto('/admin/review-checklists')
+  await page.route(base + '/t1/submit', (route) => {
+    expect(route.request().postDataJSON()).toEqual({ expectedRevision: 'rev2' })
+    status = 'PENDING_APPROVAL'
+    revision = 'rev3'
+    return route.fulfill({ json: { success: true } })
+  })
+  await page.goto('/knowledge/templates/t1')
+  await expect(page.getByText(/Sai mô tả/)).toBeVisible()
   await expect(
-    page.getByRole('heading', { name: 'Danh mục hồ sơ', level: 1 })
-  ).toBeVisible()
-  await expect(
-    page.getByRole('link', { name: 'Danh mục hồ sơ' })
-  ).toBeVisible()
-
-  // The list finds a template without typing its accents; a row opens its checklist
-  const search = page.getByRole('searchbox', { name: 'Tìm theo tên mẫu văn bản' })
-  await expect(page.getByText('Chưa có danh mục', { exact: true })).toHaveCount(2)
-  await search.fill('giai trinh')
-  await expect(page.getByRole('row')).toHaveCount(2)
-  await search.fill('khong co mau nay')
-  await expect(page.getByText('Không có mẫu văn bản nào khớp')).toBeVisible()
-  await search.fill('')
-  await page.getByRole('link', { name: 'Mẫu 03 TNDN' }).click()
-  await expect(
-    page.getByRole('heading', { name: 'Mẫu 03 TNDN', level: 1 })
-  ).toBeVisible()
-
-  // Empty fields are refused in the dialog, before any request
-  await page.getByRole('button', { name: 'Thêm tài liệu' }).click()
-  const dialog = page.getByRole('dialog')
-  const submit = dialog.locator('button[type=submit]')
-  await submit.click()
-  await expect(dialog.getByRole('alert')).toHaveCount(4)
-  await expect(dialog.getByLabel('Tên tài liệu')).toBeFocused()
-  await dialog.getByLabel('Tên tài liệu').fill('Sổ doanh thu, chi phí')
-  await dialog.getByLabel('Chuyên gia dùng để kiểm tra gì').fill('Khớp sổ')
-  await dialog.getByLabel('Căn cứ').fill('Đề xuất của nhóm')
-  await dialog.getByLabel('Khách lấy ở đâu').fill('Kế toán công ty')
-  await page.screenshot({ path: 'test-results/review-checklist-dialog.png' })
-
-  // A refused save keeps the dialog and what was typed
-  failNextSave = true
-  await submit.click()
-  await expect(page.getByText('Danh mục chưa hợp lệ')).toBeVisible()
-  await expect(dialog.getByLabel('Căn cứ')).toHaveValue('Đề xuất của nhóm')
-  await submit.click()
-  await expect(dialog).toBeHidden()
-  await expect(page.getByRole('row')).toHaveCount(2)
-  // The row's code is made from its name and never shown
-  expect(versions[0].items).toMatchObject([{ code: 'DOC_SO_DOANH_THU_CHI_PHI' }])
-  await expect(page.getByText('DOC_SO')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Bỏ Sổ' })).toBeDisabled()
-
-  await expect(page.getByText('Khách chưa thấy danh mục này')).toBeVisible()
-  await page.getByRole('button', { name: 'Công bố' }).click()
-  await dialog.getByRole('button', { name: 'Công bố' }).click()
-  await expect(dialog).toBeHidden()
-  await expect(
-    page.getByRole('button', { name: 'Công bố', exact: true })
+    page.getByRole('button', { name: /Kích hoạt|Phê duyệt/ })
   ).toHaveCount(0)
-
-  // Editing a published version starts version 2 and leaves version 1 readable but fixed
-  await page.getByRole('button', { name: 'Sửa Sổ' }).click()
-  await dialog.getByLabel('Tên tài liệu').fill('Sổ cái')
-  await submit.click()
+  await page.getByRole('button', { name: 'Chỉnh sửa và lưu nháp' }).click()
+  await page
+    .getByRole('textbox', { name: 'Mô tả', exact: true })
+    .fill('Mô tả mới')
+  await page.getByRole('button', { name: 'Lưu nháp', exact: true }).click()
+  await page.getByRole('button', { name: 'Gửi xét duyệt', exact: true }).click()
   await expect(
-    page.getByRole('combobox', { name: 'Phiên bản' }).getByText('Phiên bản 2 · Bản nháp')
+    page.getByRole('heading', { name: /Chờ xét duyệt/ })
   ).toBeVisible()
-  await expect(page.getByText('Khách vẫn đang dùng phiên bản 1')).toBeVisible()
-  await expect(page.getByText('Sổ cái')).toBeVisible()
-  await page.screenshot({
-    path: 'test-results/review-checklists-desktop.png',
-    fullPage: true,
-  })
-  await page.getByText('Phiên bản 2 · Bản nháp').first().click()
-  await page.getByRole('option', { name: /Phiên bản 1/ }).click()
-  await expect(page.getByText('Sổ doanh thu, chi phí')).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Sửa/ })).toHaveCount(0)
-
-  // Back to the list, which now shows both states
-  await page.getByRole('link', { name: 'Danh mục hồ sơ' }).last().click()
-  const listed = page.getByRole('row', { name: /Mẫu 03 TNDN/ })
-  await expect(listed).toContainText('Đang công bố')
-  await expect(listed).toContainText('Bản nháp')
-  await page.screenshot({ path: 'test-results/review-checklists-list.png' })
-  await listed.getByText('Đang công bố').click()
   await expect(
-    page.getByRole('combobox', { name: 'Phiên bản' }).getByText('Phiên bản 2 · Bản nháp')
-  ).toBeVisible()
-
-  await page.setViewportSize({ width: 390, height: 844 })
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth
-      )
-    )
-    .toBe(true)
-  await page.screenshot({
-    path: 'test-results/review-checklists-mobile.png',
-    fullPage: true,
-  })
-
-  // Publishing retires version 1, which leaves nothing to switch between
-  await page.getByRole('button', { name: 'Công bố' }).click()
-  await dialog.getByRole('button', { name: 'Công bố' }).click()
-  await expect(page.getByText('Sổ cái')).toBeVisible()
-  await expect(page.getByRole('combobox', { name: 'Phiên bản' })).toHaveCount(0)
+    page.getByRole('button', { name: /Chỉnh sửa|Gửi xét duyệt|Kích hoạt/ })
+  ).toHaveCount(0)
 })

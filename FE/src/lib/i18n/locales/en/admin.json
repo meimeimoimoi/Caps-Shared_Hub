@@ -92,7 +92,7 @@
     "bankAccounts": "Payout accounts",
     "refundAccounts": "Refund accounts",
     "pricing": "Pricing Framework",
-    "reviewChecklists": "Document checklists",
+    "reviewChecklists": "Template approvals",
     "system": "System",
     "accounts": "Accounts",
     "settings": "Settings",
@@ -1633,6 +1633,43 @@
       "search": "Search applicant name or email"
     }
   },
+  "templateApproval": {
+    "title": "Template approvals",
+    "empty": "No templates awaiting approval.",
+    "choice": "Supporting documents",
+    "yes": "Require supporting documents",
+    "no": "No supporting documents required",
+    "unknown": "Supporting document requirements unconfirmed",
+    "edit": "Edit draft",
+    "revise": "Revise draft",
+    "next": "Create new version",
+    "save": "Save draft",
+    "cancel": "Cancel",
+    "submit": "Submit for approval",
+    "submitted": "Submitted for approval",
+    "reason": "Reason for rejection",
+    "approve": "Approve and publish",
+    "reject": "Reject",
+    "approved": "Approved and published",
+    "rejected": "Template rejected",
+    "schema": "Field schema (JSON)",
+    "legal": "Legal metadata (JSON)",
+    "name": "Template name",
+    "description": "Description",
+    "preview": "Preview",
+    "noFile": "No sample file",
+    "back": "Back to queue",
+    "invalid": "Check the JSON field schema and legal metadata.",
+    "loadError": "Could not load the submission. Reopen the queue.",
+    "submittedBy": "Submitted by",
+    "status": {
+      "DRAFT": "Draft",
+      "PENDING_APPROVAL": "Pending approval",
+      "REJECTED": "Rejected",
+      "PUBLISHED": "Published",
+      "DEPRECATED": "Deprecated"
+    }
+  },
   "reviewChecklists": {
     "title": "Document checklists",
     "help": "The documents a client submits when booking an expert review, per document type and tax year. Every change is saved as a draft; clients only see the published version. A published version cannot change: editing again starts a new version.",
@@ -1694,7 +1731,7 @@
     },
     "expertFields": {
       "title": "Expert fields",
-      "help": "Experts who hold at least one of the selected fields can review this document type. With none selected, clients cannot book it. Applies to requests sent after saving; running requests are not changed.",
+      "help": "Experts need at least one of the selected fields. Changes apply to new requests after approval.",
       "any": "Not open to clients, pick at least one field",
       "save": "Save fields",
       "saved": "Expert fields saved."

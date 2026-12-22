@@ -7,6 +7,7 @@ using Caps.Notification.Features.Accounts;
 using Caps.Notification.Features.AuditLogs;
 using Caps.Notification.Features.AuthEmails;
 using Caps.Notification.Features.ExpertDecisions;
+using Caps.Notification.Features.Notifications;
 using Caps.Notification.Features.Payouts;
 using Caps.Notification.Features.Realtime;
 using Caps.Notification.Features.ReviewCases;
@@ -53,6 +54,8 @@ builder.Services.AddCapsMessaging(
         x.AddConsumer<SuspensionAlertConsumer>();
         x.AddConsumer<AuditRecordedConsumer>();
         x.AddConsumer<StaffPasskeyRecoveryNoticeConsumer, StaffPasskeyRecoveryNoticeDefinition>();
+        x.AddConsumer<TemplateDecidedConsumer>();
+        x.AddConsumer<TemplateSubmittedConsumer>();
     }
 );
 builder.AddFixtureClosure<NotificationDbContext, NotificationClosureStep>();

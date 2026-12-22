@@ -92,7 +92,7 @@
     "bankAccounts": "Xác minh tài khoản",
     "refundAccounts": "Tài khoản hoàn tiền",
     "pricing": "Khung giá dịch vụ",
-    "reviewChecklists": "Danh mục hồ sơ",
+    "reviewChecklists": "Duyệt mẫu văn bản",
     "system": "Hệ thống",
     "accounts": "Tài khoản",
     "settings": "Cấu hình",
@@ -1624,6 +1624,43 @@
       "search": "Tìm theo tên hoặc email người đăng ký"
     }
   },
+  "templateApproval": {
+    "title": "Duyệt mẫu văn bản",
+    "empty": "Không có mẫu nào chờ xét duyệt.",
+    "choice": "Hồ sơ đi kèm",
+    "yes": "Yêu cầu tài liệu đi kèm",
+    "no": "Không yêu cầu tài liệu đi kèm",
+    "unknown": "Chưa xác nhận yêu cầu tài liệu",
+    "edit": "Chỉnh sửa bản nháp",
+    "revise": "Chỉnh sửa và lưu nháp",
+    "next": "Tạo phiên bản mới",
+    "save": "Lưu nháp",
+    "cancel": "Hủy",
+    "submit": "Gửi xét duyệt",
+    "submitted": "Đã gửi xét duyệt",
+    "reason": "Lý do từ chối",
+    "approve": "Phê duyệt và công bố",
+    "reject": "Từ chối",
+    "approved": "Đã duyệt và công bố",
+    "rejected": "Đã từ chối mẫu",
+    "schema": "Cấu trúc trường (JSON)",
+    "legal": "Căn cứ pháp lý (JSON)",
+    "name": "Tên mẫu",
+    "description": "Mô tả",
+    "preview": "Xem trước",
+    "noFile": "Không có tệp mẫu",
+    "back": "Danh sách chờ duyệt",
+    "invalid": "Kiểm tra định dạng JSON của cấu trúc trường và căn cứ pháp lý.",
+    "loadError": "Không tải được đề xuất. Hãy mở lại danh sách chờ duyệt.",
+    "submittedBy": "Người gửi",
+    "status": {
+      "DRAFT": "Bản nháp",
+      "PENDING_APPROVAL": "Chờ xét duyệt",
+      "REJECTED": "Đã từ chối",
+      "PUBLISHED": "Đã công bố",
+      "DEPRECATED": "Đã thay thế"
+    }
+  },
   "reviewChecklists": {
     "title": "Danh mục hồ sơ",
     "help": "Các tài liệu khách cần nộp khi đặt chuyên gia kiểm tra, theo loại tài liệu và năm thuế. Mỗi lần sửa được lưu thành bản nháp; khách chỉ thấy bản đã công bố. Bản đã công bố không sửa được: sửa tiếp sẽ tạo phiên bản mới.",
@@ -1685,7 +1722,7 @@
     },
     "expertFields": {
       "title": "Lĩnh vực chuyên gia",
-      "help": "Chuyên gia có ít nhất một trong các lĩnh vực đã chọn thì nhận rà soát được loại văn bản này. Chưa chọn lĩnh vực nào thì khách chưa đặt được loại này. Áp dụng cho yêu cầu gửi từ lúc lưu, không đổi các yêu cầu đang chạy.",
+      "help": "Chuyên gia cần trùng ít nhất một lĩnh vực. Thay đổi áp dụng cho yêu cầu mới sau khi được duyệt.",
       "any": "Chưa mở cho khách, chọn ít nhất một lĩnh vực",
       "save": "Lưu lĩnh vực",
       "saved": "Đã lưu lĩnh vực chuyên gia."

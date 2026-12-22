@@ -294,6 +294,12 @@ public sealed class ReviewAttachmentRepository(WorkflowDbContext db) : IReviewAt
 /// <summary>EF Core store for document templates and their versions.</summary>
 public sealed class TemplateRepository(WorkflowDbContext db) : ITemplateRepository
 {
+    public Task LockAsync(Guid id, CancellationToken ct) =>
+        db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM workspace.template WHERE id = {id} FOR UPDATE",
+            ct
+        );
+
     public async Task<IReadOnlyList<TemplateVersion>> ListPublishedAsync(CancellationToken ct) =>
         await Published().OrderBy(x => x.Template.Name).ToListAsync(ct);
 
@@ -317,10 +323,12 @@ public sealed class TemplateRepository(WorkflowDbContext db) : ITemplateReposito
         Guid templateId,
         CancellationToken ct
     ) =>
-        db.TemplateVersions.SingleOrDefaultAsync(
-            x => x.TemplateId == templateId && x.Status == TemplateVersionStatus.Published,
-            ct
-        );
+        db
+            .TemplateVersions.Include(x => x.Template)
+            .SingleOrDefaultAsync(
+                x => x.TemplateId == templateId && x.Status == TemplateVersionStatus.Published,
+                ct
+            );
 
     public Task<TemplateVersion?> FindReleasedVersionAsync(Guid versionId, CancellationToken ct) =>
         db

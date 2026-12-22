@@ -1,5 +1,4 @@
-import { useId, useState } from 'react'
-import { LoaderCircle } from 'lucide-react'
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { CustomMultiSelect } from '@/components/ui/forms/custom-multi-select'
@@ -8,26 +7,16 @@ import {
   useFieldLabel,
 } from '@/features/expert-vetting/hooks/useLabels'
 
-/**
- * The expert fields a reviewer of one document type must hold. Mount it with key={documentType} so the
- * selection starts again from the saved fields when another type opens.
- */
 export function ExpertFieldsPanel({
-  saved,
-  pending,
-  onSave,
+  fields,
+  setFields,
 }: {
-  saved: readonly string[]
-  pending: boolean
-  onSave: (fields: string[]) => void
+  fields: string[]
+  setFields: (fields: string[]) => void
 }) {
   const { t } = useTranslation('admin')
   const fieldLabel = useFieldLabel()
   const id = useId()
-  const [fields, setFields] = useState<string[]>(() => [...saved])
-  const changed =
-    fields.length !== saved.length || fields.some((x) => !saved.includes(x))
-
   return (
     <section className="paper mt-6 p-5" aria-labelledby={id}>
       <div className="flex items-center gap-2">
@@ -50,22 +39,6 @@ export function ExpertFieldsPanel({
             label: fieldLabel(code),
           }))}
         />
-        <button
-          type="button"
-          disabled={!changed || pending}
-          aria-busy={pending}
-          onClick={() => onSave(fields)}
-          className="btn btn-press btn-primary max-sm:w-full"
-        >
-          {pending && (
-            <LoaderCircle
-              size={16}
-              className="animate-spin"
-              aria-hidden="true"
-            />
-          )}
-          {t('reviewChecklists.expertFields.save')}
-        </button>
       </div>
     </section>
   )

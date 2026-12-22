@@ -77,6 +77,7 @@ export function useNotifications({
   includeSensitiveAuditAlerts?: boolean
 } = {}) {
   const { t } = useTranslation('common')
+  const {t:admin}=useTranslation('admin')
   const client = useQueryClient()
   const userId = useAuthStore((s) => s.user?.id)
   const token = useAuthStore((s) => s.token)
@@ -246,6 +247,11 @@ export function useNotifications({
         }
       default:
         if (staffRecoveryOnly) return null
+    }
+    if(n.type==='TEMPLATE_DECIDED' && typeof n.data.templateId==='string'){
+      const rejected=n.data.status==='REJECTED'
+      return {id:n.id, text:`${n.data.code} · ${admin(rejected?'templateApproval.rejected':'templateApproval.approved')}`,
+        to:`/knowledge/templates/${n.data.templateId}`, tone:rejected?'warning':undefined,read:n.readAt!=null}
     }
     // The admin took the one extension: the decision is now due later
     if (n.type === 'REVIEW_CASE_DISPUTE_EXTENDED')

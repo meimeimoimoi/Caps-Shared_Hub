@@ -8,7 +8,12 @@ using Caps.Workflow.Domain.Review;
 namespace Caps.Workflow.Application.Features.Templates;
 
 /// <summary>An admin uploads the sample Word file of a template's draft version.</summary>
-public sealed record UploadTemplateFileCommand(Guid TemplateId, byte[] Content);
+public sealed record UploadTemplateFileCommand(
+    Guid TemplateId,
+    byte[] Content,
+    Guid UserId,
+    Guid ExpectedRevision
+);
 
 /// <summary>Stores the file, then points the draft at it; a failed save removes the new bytes, a good one the old.</summary>
 public sealed class UploadTemplateFileHandler(
@@ -23,16 +28,17 @@ public sealed class UploadTemplateFileHandler(
         CancellationToken ct
     )
     {
-        // Every template is saved with a version, so no version means no template
+        await using var tx = await unitOfWork.BeginTransactionAsync(ct);
+        await templates.LockAsync(command.TemplateId, ct);
         var draft =
             await templates.FindLatestVersionAsync(command.TemplateId, ct)
             ?? throw WorkflowErrors.TemplateNotFound();
-        if (draft.Status != Domain.Workspace.TemplateVersionStatus.Draft)
-        {
-            throw WorkflowErrors.TemplateNoDraft();
-        }
+        draft.CheckRevision(command.ExpectedRevision);
+        if (draft.Proposal == null)
+            throw WorkflowErrors.TemplateChanged();
+        // Prod 22/12: the file is inspected before it is stored
         var content = await inspector.InspectAsync(_ => Task.FromResult(command.Content), ct);
-        var previous = draft.AttachFile(content);
+        var previous = draft.AttachFile(content, command.UserId);
 
         await storage.PutAsync(draft.FileKey!, content, ReviewAttachment.Docx, ct);
         try
@@ -45,6 +51,7 @@ public sealed class UploadTemplateFileHandler(
             await storage.DeleteQuietlyAsync(draft.FileKey!);
             throw;
         }
+        await tx.CommitAsync(ct);
         if (previous != null)
         {
             await storage.DeleteQuietlyAsync(previous);

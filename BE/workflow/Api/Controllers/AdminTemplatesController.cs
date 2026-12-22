@@ -37,7 +37,7 @@ public sealed class AdminTemplatesController(ICurrentUser currentUser) : Control
     }
 
     /// <summary>Returns a template with every version, newest first.</summary>
-    /// <remarks>Each version carries its status (DRAFT, PUBLISHED or DEPRECATED) and its fieldSchema.</remarks>
+    /// <remarks>Each version carries its status (including pending or rejected) and its fieldSchema.</remarks>
     /// <response code="200">The template.</response>
     /// <response code="403">Missing the KnowledgeManage permission.</response>
     /// <response code="404">TEMPLATE_NOT_FOUND.</response>
@@ -76,20 +76,20 @@ public sealed class AdminTemplatesController(ICurrentUser currentUser) : Control
         return Ok(ApiResponse<TemplateVersionResponse>.Ok(version));
     }
 
-    /// <summary>Publishes the template's draft version so users can draft from it.</summary>
-    /// <remarks>The previously published version becomes DEPRECATED; documents made from it keep their fields.</remarks>
-    /// <response code="200">The published version.</response>
-    /// <response code="403">Missing the KnowledgeManage permission.</response>
-    /// <response code="404">TEMPLATE_NOT_FOUND.</response>
-    /// <response code="409">TEMPLATE_NO_DRAFT: the latest version is already published.</response>
-    [HttpPost("{id:guid}/publish")]
-    public async Task<IActionResult> Publish(
+    /// <summary>Submit the saved form, expert fields and checklist choice for approval.</summary>
+    /// <remarks>Locks the submitted revision until the checker decides.</remarks>
+    /// <response code="200">Submitted version.</response>
+    /// <response code="400">Incomplete configuration.</response>
+    /// <response code="409">Stale revision or no editable draft.</response>
+    [HttpPost("{id:guid}/submit"), RequireSessionCheck]
+    public async Task<IActionResult> Submit(
         Guid id,
-        [FromServices] ICommandHandler<PublishTemplateCommand, TemplateVersionResponse> handler,
+        SubmitTemplateRequest request,
+        [FromServices] ICommandHandler<SubmitTemplateCommand, TemplateVersionResponse> handler,
         CancellationToken ct
     )
     {
-        var version = await handler.HandleAsync(new(id), ct);
+        var version = await handler.HandleAsync(new(UserId, id, request.ExpectedRevision), ct);
         return Ok(ApiResponse<TemplateVersionResponse>.Ok(version));
     }
 
@@ -98,7 +98,7 @@ public sealed class AdminTemplatesController(ICurrentUser currentUser) : Control
     /// <response code="204">The template is hidden.</response>
     /// <response code="403">Missing the KnowledgeManage permission.</response>
     /// <response code="404">TEMPLATE_NOT_FOUND.</response>
-    [HttpPost("{id:guid}/deactivate")]
+    [HttpPost("{id:guid}/deactivate"), RequireSessionCheck]
     public async Task<IActionResult> Deactivate(
         Guid id,
         [FromServices] ICommandHandler<SetTemplateActiveCommand> handler,
@@ -110,11 +110,11 @@ public sealed class AdminTemplatesController(ICurrentUser currentUser) : Control
     }
 
     /// <summary>Shows the template to users again.</summary>
-    /// <remarks>A template that was never published also publishes its draft.</remarks>
+    /// <remarks>Requires an existing published version. Drafts are never released here.</remarks>
     /// <response code="204">The template is visible.</response>
     /// <response code="403">Missing the KnowledgeManage permission.</response>
     /// <response code="404">TEMPLATE_NOT_FOUND.</response>
-    [HttpPost("{id:guid}/activate")]
+    [HttpPost("{id:guid}/activate"), RequireSessionCheck]
     public async Task<IActionResult> Activate(
         Guid id,
         [FromServices] ICommandHandler<SetTemplateActiveCommand> handler,
@@ -141,6 +141,7 @@ public sealed class AdminTemplatesController(ICurrentUser currentUser) : Control
     public async Task<IActionResult> UploadFile(
         Guid id,
         IFormFile? file,
+        [FromForm] Guid expectedRevision,
         [FromServices] ICommandHandler<UploadTemplateFileCommand, TemplateVersionResponse> handler,
         CancellationToken ct
     )
@@ -151,7 +152,10 @@ public sealed class AdminTemplatesController(ICurrentUser currentUser) : Control
         {
             await file.CopyToAsync(buffer, ct);
         }
-        var version = await handler.HandleAsync(new(id, buffer.ToArray()), ct);
+        var version = await handler.HandleAsync(
+            new(id, buffer.ToArray(), UserId, expectedRevision),
+            ct
+        );
         return Ok(ApiResponse<TemplateVersionResponse>.Ok(version));
     }
 

@@ -28,7 +28,7 @@ public sealed class Template
     /// <summary>Expert field codes a reviewer of this template must hold; empty means not open to clients yet.</summary>
     public string[] ExpertFields { get; private set; } = [];
 
-    /// <summary>A document type opens to clients once a system administrator names the fields its reviewer needs.</summary>
+    /// <summary>A document type opens to clients once its approved fields are applied.</summary>
     public bool IsOpenForReview => ExpertFields.Length > 0;
 
     public ICollection<TemplateVersion> Versions { get; } = [];
@@ -57,13 +57,16 @@ public sealed class Template
     public void SetActive(bool active) => IsActive = active;
 
     /// <summary>Sets the fields a reviewer must hold; codes are trimmed, upper-cased and deduplicated.</summary>
-    public void SetExpertFields(IEnumerable<string>? fields)
+    public void SetExpertFields(IEnumerable<string>? fields) =>
+        ExpertFields = NormalizeFields(fields);
+
+    internal static string[] NormalizeFields(IEnumerable<string>? fields)
     {
         var codes = (fields ?? [])
             .Select(x => (x ?? "").Trim().ToUpperInvariant())
             .Distinct()
             .ToArray();
-        ExpertFields = codes.All(KnownExpertFields.Contains)
+        return codes.All(KnownExpertFields.Contains)
             ? codes
             : throw WorkflowErrors.TemplateInvalid("ExpertFields");
     }

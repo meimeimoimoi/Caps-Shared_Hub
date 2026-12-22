@@ -71,7 +71,7 @@ export function TemplateJsonImport({
     : undefined
   const latest = existing?.versions[0]
   const nextVersion = latest
-    ? latest.version + (latest.status === 'DRAFT' ? 0 : 1)
+    ? latest.version + (latest.status === 'DRAFT' || latest.status === 'REJECTED' ? 0 : 1)
     : 1
   const computed = input?.fields.filter((f) => f.fillMode === 'computed')
   const triggers = input?.legalMetadata?.expertReviewTriggers?.length ?? 0
@@ -80,7 +80,7 @@ export function TemplateJsonImport({
     if (!input) return
     setBusy(true)
     setError(null)
-    create(null, input)
+    create(null, {...input, expectedRevision: latest?.revision})
       .then((id) => {
         allowNavigation.current = true
         navigate(`/knowledge/templates/${id}`)
@@ -132,7 +132,7 @@ export function TemplateJsonImport({
           <button
             type="button"
             onClick={save}
-            disabled={busy}
+            disabled={busy || latest?.status === 'PENDING_APPROVAL'}
             className="btn btn-press btn-primary"
           >
             {busy

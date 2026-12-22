@@ -289,6 +289,21 @@ public static class ExpertDecisionEmailTemplate
         return Render(copy, "Quản trị viên", email, m.OccurredAt, link, []);
     }
 
+    public static Content BuildTemplateSubmitted(
+        TemplateSubmittedEvent m,
+        string email,
+        string link
+    )
+    {
+        var copy = new Copy(
+            $"Mẫu văn bản chờ duyệt – {Brand}",
+            "Có mẫu văn bản chờ duyệt",
+            $"Mẫu {m.Code} (năm thuế {m.TaxYear}) vừa được gửi duyệt. Mẫu chỉ mở cho khách sau khi System Admin duyệt.",
+            "Mở danh sách chờ duyệt"
+        );
+        return Render(copy, "Quản trị viên", email, m.OccurredAt, link, []);
+    }
+
     public static Content BuildPayoutDigest(PayoutDigestEvent m, string email, string link)
     {
         var lines = new List<Issue>();

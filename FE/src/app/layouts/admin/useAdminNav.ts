@@ -1,3 +1,4 @@
+import {usePendingTemplates} from '@/features/review-checklists/hooks/useReviewChecklists'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -30,6 +31,7 @@ export function useAdminNav(enabled = true) {
   const { t } = useTranslation('admin')
   const [now] = useState(() => Date.now())
   const user = useAuthStore((s) => s.user)
+  const pendingTemplates=usePendingTemplates(enabled && hasAnyPermission(user,[Permission.TemplateApprove])).data?.length ?? 0
   const canReview = enabled && hasAnyPermission(user, [Permission.ExpertReview])
   const canApprove = enabled && hasAnyPermission(user, [Permission.ExpertApprove])
   // Disputes come from the workflow service, which checks DisputeResolve; the demo keeps its fixtures
@@ -170,6 +172,11 @@ export function useAdminNav(enabled = true) {
       text: waiting.length + ' giấy tờ định danh cần rà soát',
       to: requests,
       tone: 'warning' as const,
+    },
+    pendingTemplates > 0 && {
+      id:'template-approvals',
+      text:`${t('templateApproval.title')} · ${pendingTemplates}`,
+      to:'/admin/review-checklists',
     },
     overdueDisputes > 0 && {
       id: 'disputes-overdue',

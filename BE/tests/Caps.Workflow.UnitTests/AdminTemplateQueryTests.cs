@@ -82,6 +82,8 @@ public sealed class AdminTemplateQueryTests
         public Task<IReadOnlyList<Template>> ListWithVersionsAsync(CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<Template>>(all);
 
+        public Task LockAsync(Guid id, CancellationToken ct) => Task.CompletedTask;
+
         public Task<Template?> FindWithVersionsAsync(Guid templateId, CancellationToken ct) =>
             Task.FromResult(all.FirstOrDefault(x => x.Id == templateId));
 

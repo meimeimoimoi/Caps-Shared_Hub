@@ -73,7 +73,8 @@ public sealed partial class ReviewChecklist
         int taxYear,
         IReadOnlyList<ChecklistItem>? items,
         Guid savedBy,
-        DateTimeOffset now
+        DateTimeOffset now,
+        bool newVersion = false
     )
     {
         if (string.IsNullOrWhiteSpace(documentType) || documentType.Length > MaxDocumentTypeLength)
@@ -86,14 +87,15 @@ public sealed partial class ReviewChecklist
             throw WorkflowErrors.ChecklistInvalid($"tax year must be {MinTaxYear}-{MaxTaxYear}");
         var rows = ValidItems(items);
 
-        var draft = latest is { Status: TemplateVersionStatus.Draft }
-            ? latest
-            : new ReviewChecklist
-            {
-                DocumentType = documentType,
-                TaxYear = taxYear,
-                VersionNo = (latest?.VersionNo ?? 0) + 1,
-            };
+        var draft =
+            !newVersion && latest is { Status: TemplateVersionStatus.Draft }
+                ? latest
+                : new ReviewChecklist
+                {
+                    DocumentType = documentType,
+                    TaxYear = taxYear,
+                    VersionNo = (latest?.VersionNo ?? 0) + 1,
+                };
         draft.Items = rows;
         draft.UpdatedBy = savedBy;
         draft.UpdatedAt = now;
@@ -110,12 +112,13 @@ public sealed partial class ReviewChecklist
             throw WorkflowErrors.ChecklistNoDraft();
         if (Items.All(x => x.Level != ChecklistLevel.Required))
             throw WorkflowErrors.ChecklistInvalid("at least one row must be REQUIRED");
-        if (current != null)
-            current.Status = TemplateVersionStatus.Deprecated;
+        current?.Retire();
         Status = TemplateVersionStatus.Published;
         PublishedBy = publishedBy;
         PublishedAt = now;
     }
+
+    public void Retire() => Status = TemplateVersionStatus.Deprecated;
 
     private static ChecklistItem[] ValidItems(IReadOnlyList<ChecklistItem>? items)
     {

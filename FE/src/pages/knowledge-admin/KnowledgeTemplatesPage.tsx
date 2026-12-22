@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useTableSort } from '@/hooks/useTableSort'
@@ -24,6 +25,7 @@ const headCls = 'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-sem
 
 /* Danh sách mẫu soạn nháp: mỗi dòng là một mẫu với phiên bản đang phát hành */
 export default function KnowledgeTemplatesPage() {
+  const { t } = useTranslation('admin')
   const nav = useKnowledgeNav()
   const { data = [], isLoading, error } = useTemplates()
   const [query, setQuery] = useState('')
@@ -139,7 +141,7 @@ export default function KnowledgeTemplatesPage() {
                   </td>
                   <td className="num">{cur.version}</td>
                   <td>
-                    <StatusBadge status={TEMPLATE_STATUS[tpl.status]} />
+                    {cur.status && cur.status !== 'PUBLISHED' ? <StatusBadge status={{label:t(`templateApproval.status.${cur.status}`),tone:'warning'}}/> : <StatusBadge status={TEMPLATE_STATUS[tpl.status]} />}
                   </td>
                   <td className="num text-right">
                     {tpl.versions.reduce((s, v) => s + v.workspaces, 0)}

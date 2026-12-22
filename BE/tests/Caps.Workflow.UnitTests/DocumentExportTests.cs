@@ -709,6 +709,8 @@ public sealed class DocumentExportTests
         public Task<Stream> OpenAsync(string key, CancellationToken ct) =>
             Task.FromResult(OpenStream?.Invoke(key) ?? new MemoryStream(Files[key]));
 
+        public Task LockAsync(Guid id, CancellationToken ct) => Task.CompletedTask;
+
         public Task<TemplateVersion?> FindReleasedVersionAsync(
             Guid versionId,
             CancellationToken ct

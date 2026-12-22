@@ -319,7 +319,7 @@ export function AdminLayout({
       ],
     },
   ]
-  const pricingRoutes = ['/admin/platform-fees', '/admin/review-checklists']
+  const pricingRoutes = ['/admin/platform-fees']
   const reviewerRoutes = ['/reviewer/gate-1', '/reviewer/gate-2']
   const approvalRoutes = [
     '/admin/experts/approvals',
@@ -348,6 +348,7 @@ export function AdminLayout({
         if (!i.to) return false
         if (reviewerRoutes.includes(i.to)) return canReview
         if (approvalRoutes.includes(i.to)) return canApprove
+        if (i.to === '/admin/review-checklists') return hasAnyPermission(user, [Permission.TemplateApprove])
         if (pricingRoutes.includes(i.to)) return canManagePricing
         if (i.to === '/admin/account') return isSystemAdmin || canReview
         if (i.to === '/admin/sensitive-audit') return hasAnyPermission(user, [Permission.SensitiveAuditRead])

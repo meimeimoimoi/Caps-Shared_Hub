@@ -1,9 +1,12 @@
+using Caps.Common.Domain;
 using Caps.Common.Persistence;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.Features.Checklists;
+using Caps.Workflow.Application.Features.Templates;
 using Caps.Workflow.Domain.Review;
 using Caps.Workflow.Domain.Workspace;
 using Caps.Workflow.Infrastructure.Jobs;
+using Caps.Workflow.Infrastructure.Messaging;
 using Caps.Workflow.Infrastructure.Persistence;
 using Caps.Workflow.Infrastructure.Persistence.Repositories;
 using Caps.Workflow.Infrastructure.Security;
@@ -90,6 +93,48 @@ var job = ActivatorUtilities.CreateInstance<ReviewCaseExpiryJob>(services);
 await using (var scope = services.CreateAsyncScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<WorkflowDbContext>();
+    // Only seed a pristine test database. Never downgrade an existing installation.
+    if (!(await db.Database.GetAppliedMigrationsAsync()).Any())
+    {
+        await db.Database.MigrateAsync("20261217054554_TemplateExpertFields");
+        var maker = Guid.NewGuid();
+        var legacy = Template.Create(
+            $"L{Guid.NewGuid():N}"[..16],
+            "Legacy",
+            null,
+            DateTimeOffset.UtcNow
+        );
+        legacy.SetExpertFields(["AUDIT"]);
+        var papers = ReviewChecklist.SaveDraft(
+            null,
+            legacy.Code,
+            2026,
+            [new("BOOK", "Book", ChecklistLevel.Required, "purpose", "basis")],
+            maker,
+            DateTimeOffset.UtcNow
+        );
+        papers.Publish(null, maker, DateTimeOffset.UtcNow);
+        db.Add(legacy);
+        db.Add(papers);
+        await db.SaveChangesAsync();
+        var version = Guid.NewGuid();
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO workspace.template_version (id,template_id,version_no,field_schema,status,tax_year,created_by)
+            VALUES ({version},{legacy.Id},1,'[]','PUBLISHED',2026,{maker})
+            """
+        );
+        await db.Database.MigrateAsync();
+        db.ChangeTracker.Clear();
+        var migrated = await db.TemplateVersions.AsNoTracking().SingleAsync(v => v.Id == version);
+        Check(
+            migrated.Proposal?.ChecklistId == papers.Id
+                && migrated.Proposal.Items!.SequenceEqual(papers.Items)
+                && migrated.Proposal.DecidedBy == null
+                && migrated.Proposal.DecidedAt == null,
+            "legacy approved papers are linked without fabricating an approval"
+        );
+    }
     await db.Database.MigrateAsync();
 }
 
@@ -250,6 +295,143 @@ await using (var scope = services.CreateAsyncScope())
             && published.Items.Single().Name == "Sổ cái"
             && nextDraft is { VersionNo: 5, Status: "DRAFT" },
         "a save during a publish waits and starts the next version"
+    );
+}
+
+// Exercise real row locks and the publication transaction, including duplicate decisions in separate sessions.
+await using (var scope = services.CreateAsyncScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<WorkflowDbContext>();
+    var repo = new TemplateRepository(db);
+    var originalCases = await db
+        .ReviewCases.AsNoTracking()
+        .OrderBy(c => c.Id)
+        .Select(c => new
+        {
+            c.Id,
+            c.Fee,
+            c.Status,
+            c.Dossier,
+        })
+        .ToListAsync();
+    var unit = new EfUnitOfWork<WorkflowDbContext>(db);
+    var save = new SaveTemplateDraftHandler(repo, unit, TimeProvider.System);
+    var submit = new SubmitTemplateHandler(
+        repo,
+        unit,
+        new TemplateApprovalEvents(db),
+        TimeProvider.System
+    );
+    var checker = Guid.NewGuid();
+    var code = $"T-{Guid.NewGuid():N}"[..16];
+    const string schema = """[{"id":"taxYear","type":"year","label":"Year"}]""";
+    var create = new SaveTemplateDraftCommand(
+        client,
+        code,
+        "Original",
+        null,
+        schema,
+        2026,
+        ExpertFields: ["AUDIT"],
+        RequiresChecklist: true,
+        Items: [new("LEDGER", "Ledger", ChecklistLevel.Required, "purpose", "basis")]
+    );
+    var draft = await save.HandleAsync(create, default);
+    var id = Guid.Parse(draft.TemplateId);
+    db.ChangeTracker.Clear();
+    try
+    {
+        await new SetTemplateActiveHandler(repo, unit).HandleAsync(new(id, true), default);
+        throw new Exception("Activation bypassed review");
+    }
+    catch (AppException ex) when (ex.Code == "TEMPLATE_CHANGED")
+    {
+        Check(true, "activation cannot release a draft");
+    }
+    var pending = await submit.HandleAsync(new(client, id, draft.Revision), default);
+    db.ChangeTracker.Clear();
+    async Task<bool> Approve(Guid revision)
+    {
+        await using var session = services.CreateAsyncScope();
+        var context = session.ServiceProvider.GetRequiredService<WorkflowDbContext>();
+        var handler = new DecideTemplateHandler(
+            new TemplateRepository(context),
+            new ReviewChecklistRepository(context),
+            new EfUnitOfWork<WorkflowDbContext>(context),
+            new TemplateApprovalEvents(context),
+            TimeProvider.System
+        );
+        try
+        {
+            await handler.HandleAsync(new(checker, id, revision, "APPROVE", null), default);
+            return true;
+        }
+        catch (AppException ex) when (ex.Code == "TEMPLATE_CHANGED")
+        {
+            return false;
+        }
+    }
+    var count = await db.EventOutbox.CountAsync();
+    var results = await Task.WhenAll(Approve(pending.Revision), Approve(pending.Revision));
+    Check(
+        results.Count(x => x) == 1 && await db.EventOutbox.CountAsync() == count + 3,
+        "only one approval, audit, refresh and decision notification across two sessions"
+    );
+    var released = (await repo.FindPublishedAsync(id, default))!;
+    var list = await db.ReviewChecklists.SingleAsync(x => x.DocumentType == code);
+    Check(
+        list.Status == "PUBLISHED" && released.Proposal!.ChecklistId == list.Id,
+        "published checklist belongs to the approved version"
+    );
+    db.ChangeTracker.Clear();
+    var update = await save.HandleAsync(
+        create with
+        {
+            ExpectedRevision = released.Revision,
+            Name = "Updated",
+            RequiresChecklist = false,
+            Items = null,
+        },
+        default
+    );
+    var second = await submit.HandleAsync(new(client, id, update.Revision), default);
+    db.ChangeTracker.Clear();
+    Check(
+        (await repo.FindPublishedAsync(id, default))!.Template.Name == "Original",
+        "pending edits leave published template untouched"
+    );
+    Check(
+        await Approve(second.Revision)
+            && !await db.ReviewChecklists.AnyAsync(x =>
+                x.DocumentType == code && x.Status == "PUBLISHED"
+            )
+            && (await repo.FindPublishedAsync(id, default))!.Proposal!.RequiresChecklist == false,
+        "explicit checklist removal retires old papers on approval"
+    );
+    await new SetTemplateActiveHandler(repo, unit).HandleAsync(new(id, false), default);
+    var afterApproval = await db
+        .ReviewCases.AsNoTracking()
+        .OrderBy(c => c.Id)
+        .Select(c => new
+        {
+            c.Id,
+            c.Fee,
+            c.Status,
+            c.Dossier,
+        })
+        .ToListAsync();
+    Check(
+        originalCases.Count > 0
+            && System.Text.Json.JsonSerializer.Serialize(originalCases)
+                == System.Text.Json.JsonSerializer.Serialize(afterApproval),
+        "existing review cases retain their price, status and dossier"
+    );
+    Check(
+        await repo.FindPublishedAsync(id, default) == null
+            && (await repo.FindWithVersionsAsync(id, default))!.Versions.Any(v =>
+                v.Status == "PUBLISHED"
+            ),
+        "suspension prevents new drafts while preserving the review version"
     );
 }
 

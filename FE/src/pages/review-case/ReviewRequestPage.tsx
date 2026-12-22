@@ -316,6 +316,7 @@ export default function ReviewRequestPage() {
   // Only open types this expert covers; the backend refuses the others (DOCUMENT_TYPE_NOT_OPEN, EXPERT_FIELD_MISSING)
   const documentTypes = allTypes.filter(
     (x) =>
+      x.taxYear === taxYear &&
       x.expertFields?.length &&
       x.expertFields.some((f) => bio?.expertise.includes(f)) &&
       priceForType(service?.types, x.code) != null
@@ -359,11 +360,16 @@ export default function ReviewRequestPage() {
     enabled: !isExpertDemo && Boolean(expertId && service),
   }).data
   // A type without a published list for the year asks for the document only
+  const selectedType = documentTypes.find((x) => x.code === documentType)
   const checklist = checklists.data?.lists.find(
-    (c) => c.documentType === documentType && c.taxYear === taxYear
+    (c) => c.documentType === documentType && c.taxYear === taxYear && c.status === 'PUBLISHED'
   )
-  // As on the public service portal: pick the type and the tax period first, then submit the papers
-  const needsType = allTypes.length > 0 && !typeName
+  const inconsistent = selectedType && (
+    selectedType.requiresChecklist === true
+      ? !checklist || checklist.id !== selectedType.checklistId || !checklist.items?.some(row => row.level === 'REQUIRED')
+      : selectedType.requiresChecklist !== false || !!selectedType.checklistId || !!checklist
+  )
+  const needsType = !typeName || inconsistent
   const onPapers =
     isExpertDemo ||
     (params.get('step') === 'papers' && checklists.isSuccess && !needsType)
@@ -378,7 +384,7 @@ export default function ReviewRequestPage() {
   const toPapers = (e: FormEvent) => {
     e.preventDefault()
     setTypeAsked(true)
-    if (needsType) return document.getElementById(`${id}-type`)?.focus()
+    if (!checklists.isSuccess || needsType) return document.getElementById(`${id}-type`)?.focus()
     goTo('papers')
   }
   // Kept per type and year, so switching back and forth loses nothing and never mixes two years
@@ -582,7 +588,7 @@ export default function ReviewRequestPage() {
       return target?.focus({ preventScroll: true })
     }
     if (isExpertDemo) return navigate(`/cases/${DEMO_CASES[0].id}`)
-    if (sending || !chosenDocumentId || !expertId || !service) return
+    if (needsType || !checklists.isSuccess || sending || !chosenDocumentId || !expertId || !service) return
     // A listed document still loading its versions waits; one with none cannot be booked
     if (chosenListed && !versions) return
     const sourceVersionId = chosenListed ? chosenVersion : draftId
@@ -1077,7 +1083,7 @@ export default function ReviewRequestPage() {
                       />
                     </div>
                   </div>
-                  {checklists.isError && (
+                  {(checklists.isError || inconsistent) && (
                     <div role="alert" className="text-danger flex flex-wrap items-center gap-3 text-sm">
                       {t('request.dossier.loadError')}
                       <button type="button" className="btn btn-secondary" onClick={() => void checklists.refetch()}>
@@ -1088,7 +1094,7 @@ export default function ReviewRequestPage() {
                   <div className="flex justify-end">
                     <button
                       type="submit"
-                      disabled={!checklists.isSuccess || !shownStart || !shownEnd}
+                      disabled={!checklists.isSuccess || !!inconsistent || !shownStart || !shownEnd}
                       className="btn btn-press btn-primary min-h-11 disabled:opacity-60 max-sm:w-full"
                     >
                       {t('request.next')}

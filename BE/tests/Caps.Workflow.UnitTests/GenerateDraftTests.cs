@@ -44,6 +44,8 @@ public sealed class GenerateDraftTests
                 })
         );
         var version = TemplateVersion.SaveDraft(template, null, schema, Owner, Now, 2026);
+        // Anchored fields need a sample file before the version can be submitted
+        version.AttachFile(DocumentExportTests.CreateSampleTemplateDocx());
         version.Publish(null);
         var store = new Store(version) { FailDraft = true };
         var doc = store.AddDocument(Owner, template.Id);
@@ -311,6 +313,30 @@ public sealed class GenerateDraftTests
         Assert.Empty(store.HoldCalls);
         Assert.Empty(store.Usages);
         Assert.Equal(5000, store.WalletBalance);
+    }
+
+    [Fact]
+    public async Task Suspended_template_cannot_generate_a_new_draft_even_with_an_explicit_version()
+    {
+        var template = Template.Create("PROFIT", "Profit", null, Now);
+        var version = TemplateVersion.SaveDraft(
+            template,
+            null,
+            """[{"name":"profit","type":"number"}]""",
+            Owner,
+            Now,
+            2026
+        );
+        version.Publish(null);
+        template.SetActive(false);
+        var store = new Store(version);
+        var doc = store.AddDocument(Owner, template.Id);
+        store.AddSnapshot(doc, "{}");
+        var error = await Assert.ThrowsAsync<AppException>(() =>
+            CreateHandler(store).HandleAsync(new(doc.Id, Owner, null, version.Id, null), default)
+        );
+        Assert.Equal("TEMPLATE_NOT_FOUND", error.Code);
+        Assert.Null(store.LastRequest);
     }
 
     [Fact]
@@ -1030,6 +1056,8 @@ public sealed class GenerateDraftTests
 
         public Task<IReadOnlyList<Template>> ListWithVersionsAsync(CancellationToken ct) =>
             throw new NotSupportedException();
+
+        public Task LockAsync(Guid id, CancellationToken ct) => Task.CompletedTask;
 
         public Task<Template?> FindWithVersionsAsync(Guid templateId, CancellationToken ct) =>
             throw new NotSupportedException();

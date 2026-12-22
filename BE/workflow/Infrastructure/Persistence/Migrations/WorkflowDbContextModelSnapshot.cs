@@ -1471,6 +1471,10 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                         .HasColumnName("legal_metadata")
                         .HasDefaultValueSql("'{}'::jsonb");
 
+                    b.Property<string>("Proposal")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("proposal");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()

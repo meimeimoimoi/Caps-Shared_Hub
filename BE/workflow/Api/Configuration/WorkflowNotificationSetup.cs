@@ -14,6 +14,7 @@ public static class WorkflowNotificationSetup
         IHostEnvironment env
     )
     {
+        services.AddScoped<ITemplateApprovalEvents, TemplateApprovalEvents>();
         if (config.GetValue("Workflow:NotificationPublisherEnabled", true))
         {
             services.AddCapsMessaging(

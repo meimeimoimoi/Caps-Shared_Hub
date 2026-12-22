@@ -3,11 +3,16 @@ import type { TEMPLATE_STATUS } from '../constants'
 
 /** Một phiên bản đã phát hành; không sửa được, muốn đổi phải tạo phiên bản mới (BR-D22) */
 export interface ManagedTemplateVersion {
+  revision?: string
+  checking?: boolean
+  fieldSchema?: unknown
+  legalMetadata?: TemplateLegalMetadata
+  proposal?: TemplateProposal | null
   /** Trùng id TemplateVersion phía soạn nháp, khớp khu soạn nháp */
   id: string
   version: number
   /** Only set by the API, which also returns drafts and replaced versions */
-  status?: 'DRAFT' | 'PUBLISHED' | 'DEPRECATED'
+  status?: 'PENDING_APPROVAL' | 'REJECTED' | 'DRAFT' | 'PUBLISHED' | 'DEPRECATED'
   publishedAt: string
   publishedBy: string
   changelog: string
@@ -39,8 +44,23 @@ export interface ManagedTemplate {
   history: { at: string; actor: string; text: string }[]
 }
 
-/** Dữ liệu form tải lên template; phát hành thành v1 */
+/** Professional configuration kept with one version until approval. */
+export interface TemplateProposal {
+  name: string
+  description: string | null
+  expertFields: string[]
+  requiresChecklist: boolean | null
+  items: import('@/features/review-checklists/api/reviewChecklistApi').ChecklistItem[] | null
+  rejectionReason?: string | null
+  submittedAt?: string
+  submittedBy?: string
+}
+
 export interface NewTemplateInput {
+  expectedRevision?: string
+  expertFields?: string[]
+  requiresChecklist?: boolean | null
+  items?: TemplateProposal['items']
   /** Tên file mẫu; file gửi riêng qua multipart */
   fileName: string
   /** Saving again with the same code adds a version to that template */

@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+import { TemplateReview } from '@/features/knowledgeAdmin-templates/components/TemplateReview'
 import { ListSearchInput } from '@/components/ui/forms/list-toolbar'
 import {
   useCallback,
@@ -6,15 +8,7 @@ import {
   type CSSProperties,
 } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import {
-  ArrowLeft,
-  ChevronDown,
-  Eye,
-  FilePlus2,
-  FileText,
-
-  Upload,
-} from 'lucide-react'
+import { ArrowLeft, ChevronDown, Eye, FileText, Upload } from 'lucide-react'
 import { cn, formatDate } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
@@ -38,9 +32,13 @@ import { TemplatePreview } from '../../features/knowledgeAdmin-templates/compone
 
 /* Template details with versioned fields and publishing controls. */
 export default function KnowledgeTemplatePage() {
+  const { t } = useTranslation('admin')
+  const [editingRevision, setEditingRevision] = useState<string>()
+  const [reset, setReset] = useState(0)
+  const [submitting, setSubmitting] = useState(false)
   const id = useParams().id!
   const nav = useKnowledgeNav()
-  const { template, isLoading, error, setStatus, publish, uploadFile } =
+  const { template, isLoading, error, setStatus, save, submit, uploadFile } =
     useManagedTemplate(id)
   const [uploading, setUploading] = useState(false)
   const [params, setParams] = useSearchParams()
@@ -49,7 +47,6 @@ export default function KnowledgeTemplatePage() {
   const [query, setQuery] = useState('')
   const [previewing, setPreviewing] = useState(false)
   const [setPinGrid, setPinSide, pinTop] = useStartPin()
-  const [publishing, setPublishing] = useState<'confirm' | 'busy' | null>(null)
   const [toast, setToast] = useState<ToastContent | null>(null)
   const clearToast = useCallback(() => setToast(null), [])
   const listLink = (
@@ -102,6 +99,7 @@ export default function KnowledgeTemplatePage() {
   const selected =
     template.versions.find((v) => String(v.version) === params.get('v')) ??
     current
+  const editing = !!editingRevision && editingRevision === selected.revision
   // Preserve field group order without requiring ES2024.
   const needle = query.trim().toLowerCase()
   const groups = new Map<string, typeof selected.fields>()
@@ -119,9 +117,8 @@ export default function KnowledgeTemplatePage() {
     0
   )
   const active = template.status === 'ACTIVE'
-  // A template that never had a released version is activated for the first time, not "again"
-  const everReleased = template.versions.some((v) => v.status !== 'DRAFT')
-  const activateLabel = everReleased ? 'Kích hoạt lại' : 'Kích hoạt'
+  const published = template.versions.find((v) => v.status === 'PUBLISHED')
+  const activateLabel = 'Kích hoạt lại'
   // The server attaches files to a draft only; demo data has no status and no upload
   const draft = current.status === 'DRAFT'
   const anchored = (v: typeof current) =>
@@ -137,7 +134,7 @@ export default function KnowledgeTemplatePage() {
       return
     }
     setUploading(true)
-    uploadFile(file)
+    uploadFile(file, current.revision!)
       .then(() => setToast(`Đã tải file mẫu lên phiên bản ${current.version}`))
       .catch((e: Error) =>
         setToast(errorToast(`Chưa tải được file mẫu. ${e.message}`))
@@ -191,6 +188,7 @@ export default function KnowledgeTemplatePage() {
         {/* Preview the selected version. */}
         <button
           type="button"
+          disabled={editing}
           onClick={() => setPreviewing(true)}
           className="btn btn-press btn-primary"
         >
@@ -198,6 +196,54 @@ export default function KnowledgeTemplatePage() {
           Xem trước
         </button>
       </div>
+
+      {selected.revision && (
+        <TemplateReview
+          key={selected.revision + '-' + reset}
+          template={template}
+          version={selected}
+          save={
+            selected === current &&
+            current.status !== 'PENDING_APPROVAL' &&
+            !uploading &&
+            !submitting
+              ? save
+              : undefined
+          }
+          onEditing={(value) => {
+            setEditingRevision(value ? selected.revision : undefined)
+            if (!value) setReset((x) => x + 1)
+          }}
+          onError={(message) => setToast(errorToast(message))}
+          onSaved={() => setToast(t('reviewChecklists.saved'))}
+        />
+      )}
+      {draft && selected === current && !editing && (
+        <div className="mt-4 flex justify-end">
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={
+              uploading ||
+              submitting ||
+              missingFile ||
+              !current.proposal?.expertFields.length ||
+              current.proposal.requiresChecklist == null ||
+              (current.proposal.requiresChecklist &&
+                !current.proposal.items?.some((x) => x.level === 'REQUIRED'))
+            }
+            onClick={() => {
+              setSubmitting(true)
+              submit(current.revision!)
+                .then(() => setToast(t('templateApproval.submitted')))
+                .catch((e: Error) => setToast(errorToast(e.message)))
+                .finally(() => setSubmitting(false))
+            }}
+          >
+            {t('templateApproval.submit')}
+          </button>
+        </div>
+      )}
 
       {/* The side column pins at the spot where it starts, so it stays put while the field list scrolls */}
       <div
@@ -226,6 +272,7 @@ export default function KnowledgeTemplatePage() {
               label="Chọn phiên bản"
               value={String(selected.version)}
               onChange={(value) => {
+                setEditingRevision(undefined)
                 setParams(
                   value === String(current.version) ? {} : { v: value },
                   { replace: true }
@@ -234,7 +281,7 @@ export default function KnowledgeTemplatePage() {
               }}
               options={template.versions.map((v) => ({
                 value: String(v.version),
-                label: `Phiên bản ${v.version}${v.taxYear ? ` · ${v.taxYear}` : ''}${v.status === 'DRAFT' ? ' · Bản nháp' : ''}`,
+                label: `Phiên bản ${v.version}${v.taxYear ? ` · ${v.taxYear}` : ''}${v.status ? ` · ${t(`templateApproval.status.${v.status}`)}` : ''}`,
               }))}
               className="w-full sm:w-56 [&>span:first-child]:sr-only"
               floating
@@ -251,12 +298,17 @@ export default function KnowledgeTemplatePage() {
           )}
           {selected !== current && (
             <p className="bg-sunken rounded-surface text-fg-muted mt-3 px-3 py-2 text-sm">
-              Đang xem phiên bản cũ. Bản nháp mới dùng phiên bản{' '}
-              {current.version}.
+              Đang xem phiên bản {selected.version}.
             </p>
           )}
           {selected.fields.length > 10 && (
-            <ListSearchInput label="Tìm trường" className="mt-4" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm theo tên hoặc mã trường" />
+            <ListSearchInput
+              label="Tìm trường"
+              className="mt-4"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Tìm theo tên hoặc mã trường"
+            />
           )}
           {selected.fields.length === 0 ? (
             <p className="text-fg-muted mt-4 text-sm">
@@ -368,42 +420,22 @@ export default function KnowledgeTemplatePage() {
                 phiên bản {current.version + 1} kèm file.
               </p>
             )}
-            <button
-              type="button"
-              onClick={() => setConfirming(true)}
-              disabled={!active && missingFile}
-              className={cn(
-                'btn btn-press mt-4 w-full',
-                active
-                  ? 'btn-secondary bg-sunken border-transparent'
-                  : 'btn-primary'
-              )}
-            >
-              {active ? 'Tạm ngưng mẫu' : `${activateLabel} mẫu`}
-            </button>
-            {/* A published version is locked; changing its file or fields means starting the next version */}
-            {!draft && !template.draftPending && (
-              <Link
-                to={`/knowledge/templates/new?code=${encodeURIComponent(template.code ?? '')}`}
-                className="btn btn-press btn-secondary bg-accent-soft text-accent-text mt-2 w-full border-transparent"
-              >
-                <FilePlus2 size={16} aria-hidden="true" />
-                Tạo phiên bản {current.version + 1}
-              </Link>
-            )}
-            {template.draftPending && (
+            {(published || !current.status) && (
               <button
                 type="button"
-                onClick={() => setPublishing('confirm')}
-                disabled={missingFile || publishing === 'busy'}
-                className="btn btn-press btn-primary mt-2 w-full"
+                onClick={() => setConfirming(true)}
+                disabled={editing}
+                className={cn(
+                  'btn btn-press mt-4 w-full',
+                  active
+                    ? 'btn-secondary bg-sunken border-transparent'
+                    : 'btn-primary'
+                )}
               >
-                {publishing === 'busy'
-                  ? 'Đang phát hành…'
-                  : `Phát hành phiên bản ${current.version}`}
+                {active ? 'Tạm ngưng mẫu' : `${activateLabel} mẫu`}
               </button>
             )}
-            {draft && (
+            {draft && selected === current && !editing && !submitting && (
               <label
                 className={cn(
                   'btn btn-press btn-secondary bg-accent-soft text-accent-text mt-2 w-full cursor-pointer border-transparent has-focus-visible:outline-2 has-focus-visible:outline-offset-2',
@@ -440,6 +472,7 @@ export default function KnowledgeTemplatePage() {
                   <button
                     type="button"
                     aria-current={v === selected ? 'true' : undefined}
+                    disabled={editing}
                     onClick={() =>
                       setParams(v === current ? {} : { v: String(v.version) }, {
                         replace: true,
@@ -463,12 +496,17 @@ export default function KnowledgeTemplatePage() {
                       </span>
                       <StatusBadge
                         status={
-                          v.status === 'DRAFT'
-                            ? { label: 'Bản nháp', tone: 'warning' }
-                            : v.status === 'DEPRECATED' ||
-                                (!v.status && v !== current)
-                              ? { label: 'Đã thay thế', tone: 'neutral' }
-                              : { label: 'Đã phát hành', tone: 'success' }
+                          v.status
+                            ? {
+                                label: t(`templateApproval.status.${v.status}`),
+                                tone:
+                                  v.status === 'PUBLISHED'
+                                    ? 'success'
+                                    : v.status === 'DEPRECATED'
+                                      ? 'neutral'
+                                      : 'warning',
+                              }
+                            : TEMPLATE_STATUS[template.status]
                         }
                       />
                     </span>
@@ -516,7 +554,7 @@ export default function KnowledgeTemplatePage() {
           description={
             active
               ? `Người dùng sẽ không tạo được bản nháp mới từ "${template.title}". ${totalWorkspaces} bản nháp đang dùng vẫn tiếp tục bình thường.`
-              : `Người dùng chọn được lại "${template.title}" khi soạn nháp, với phiên bản ${current.version}.`
+              : `Người dùng chọn được lại "${template.title}" khi soạn nháp, với phiên bản ${published?.version ?? current.version}.`
           }
           onClose={() => setConfirming(false)}
           footer={
@@ -545,39 +583,6 @@ export default function KnowledgeTemplatePage() {
                 className="btn btn-press btn-primary"
               >
                 {active ? 'Tạm ngưng' : activateLabel}
-              </button>
-            </>
-          }
-        />
-      )}
-      {publishing === 'confirm' && (
-        <Modal
-          title={`Phát hành phiên bản ${current.version}?`}
-          description={`Phiên bản ${current.version} trở thành phiên bản hiện hành của "${template.title}". ${totalWorkspaces} bản nháp đang có vẫn giữ phiên bản lúc tạo.`}
-          onClose={() => setPublishing(null)}
-          footer={
-            <>
-              <button
-                type="button"
-                onClick={() => setPublishing(null)}
-                className="btn btn-press btn-secondary"
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPublishing('busy')
-                  publish()
-                    .then(() =>
-                      setToast(`Đã phát hành phiên bản ${current.version}`)
-                    )
-                    .catch((e: Error) => setToast(errorToast(e.message)))
-                    .finally(() => setPublishing(null))
-                }}
-                className="btn btn-press btn-primary"
-              >
-                Phát hành
               </button>
             </>
           }

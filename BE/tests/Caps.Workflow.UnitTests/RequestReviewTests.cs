@@ -100,7 +100,7 @@ public sealed class RequestReviewTests
                     cases,
                     new FakeUnitOfWork(),
                     source: source,
-                    templateId: hasTemplate ? Guid.NewGuid() : null
+                    templateId: hasTemplate ? Listed.Id : null
                 )
                 .HandleAsync(command, default)
         );
@@ -109,12 +109,21 @@ public sealed class RequestReviewTests
         Assert.Equal(refused ? 0 : 1, cases.Added.Count);
     }
 
-    [Fact]
-    public async Task The_booking_keeps_the_supporting_files_and_locks_them()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_booking_keeps_the_supporting_files_and_locks_them(bool fromDraft)
     {
+        Listed.SetActive(false);
         var (cases, checklist, file) = (new FakeCases(), Checklist(), SupportingFile(Client));
 
-        await Handler(cases, new FakeUnitOfWork(), checklist: checklist, file: file)
+        await Handler(
+                cases,
+                new FakeUnitOfWork(),
+                templateId: fromDraft ? Listed.Id : null,
+                checklist: checklist,
+                file: file
+            )
             .HandleAsync(WithFile(checklist, file), default);
 
         var kept = Assert.Single(Assert.Single(cases.Added).Dossier!.Rows);
@@ -166,6 +175,7 @@ public sealed class RequestReviewTests
     )
     {
         var cases = new FakeCases();
+        Unlisted.SetActive(false);
         Guid? madeFrom = source switch
         {
             "upload" => null,
@@ -291,7 +301,7 @@ public sealed class RequestReviewTests
         Assert.DoesNotContain(ReviewCaseStatus.Completed, ReviewCase.OpenStatuses);
     }
 
-    private static RequestReviewCommand Command() =>
+    private RequestReviewCommand Command() =>
         new(
             Client,
             "client@caps.test",
@@ -305,7 +315,7 @@ public sealed class RequestReviewTests
             DocumentType: Listed.Code
         );
 
-    private static RequestReviewCommand WithFile(ReviewChecklist checklist, Document file) =>
+    private RequestReviewCommand WithFile(ReviewChecklist checklist, Document file) =>
         Command() with
         {
             DocumentType = checklist.DocumentType,
@@ -313,10 +323,10 @@ public sealed class RequestReviewTests
             Answers = [new("LEDGER", DossierStatus.Attached, [file.Versions.Single().Id])],
         };
 
-    private static readonly Template Listed = Open(
+    private readonly Template Listed = Open(
         Template.Create("03/TNDN", "CIT return", null, DateTimeOffset.UnixEpoch)
     );
-    private static readonly Template Unlisted = Open(
+    private readonly Template Unlisted = Open(
         Template.Create("LETTER", "Letter", null, DateTimeOffset.UnixEpoch)
     );
 
@@ -352,7 +362,7 @@ public sealed class RequestReviewTests
             supporting: true
         );
 
-    private static RequestReviewHandler Handler(
+    private RequestReviewHandler Handler(
         FakeCases cases,
         FakeUnitOfWork unitOfWork,
         bool documentHasOpenCase = false,
@@ -362,21 +372,63 @@ public sealed class RequestReviewTests
         Document? file = null,
         Template? extraTemplate = null,
         string[]? expertFields = null,
-        DocumentTypePrice[]? types = null
-    ) =>
-        new(
+        DocumentTypePrice[]? types = null,
+        bool missingChecklist = false,
+        bool unreleased = false
+    )
+    {
+        Template[] templates = extraTemplate is null
+            ? [Listed, Unlisted]
+            : [Listed, Unlisted, extraTemplate];
+        foreach (var template in templates.Where(t => t.IsOpenForReview && t.Versions.Count == 0))
+        {
+            var version = TemplateVersion.SaveDraft(
+                template,
+                null,
+                """[{"id":"taxYear","label":"Tax year","type":"year"}]""",
+                Expert,
+                DateTimeOffset.UnixEpoch,
+                2026
+            );
+            if (!unreleased)
+                version.Publish(null, template == Listed ? checklist : null);
+            template.Versions.Add(version);
+        }
+        return new(
             new FakeDocuments(templateId, file),
             new CaseDetailsTests.FakeSources(source ?? file?.Versions.Single()),
             new FakeOfferings(expertFields, types),
             cases,
             new FakeOpenCases(documentHasOpenCase),
-            new FakeChecklists(checklist),
-            new AdminTemplateQueryTests.FakeTemplates(
-                extraTemplate is null ? [Listed, Unlisted] : [Listed, Unlisted, extraTemplate]
-            ),
+            new FakeChecklists(missingChecklist ? null : checklist),
+            new AdminTemplateQueryTests.FakeTemplates(templates),
             unitOfWork,
             TimeProvider.System
         );
+    }
+
+    [Theory]
+    [InlineData(true, "DOCUMENT_TYPE_NOT_OPEN")]
+    [InlineData(false, "CHECKLIST_CHANGED")]
+    public async Task Unpublished_or_broken_configuration_never_skips_the_checklist(
+        bool unreleased,
+        string expected
+    )
+    {
+        var cases = new FakeCases();
+        var handler = Handler(
+            cases,
+            new FakeUnitOfWork(),
+            checklist: Checklist(),
+            missingChecklist: true,
+            unreleased: unreleased
+        );
+        var error = await Assert.ThrowsAsync<AppException>(() =>
+            handler.HandleAsync(Command(), default)
+        );
+        Assert.Equal(expected, error.Code);
+        Assert.Empty(cases.Added);
+    }
 
     // Only the booking check is used here
     private sealed class FakeOpenCases(bool open) : IReviewCaseLookup
@@ -415,7 +467,12 @@ public sealed class RequestReviewTests
             string documentType,
             int taxYear,
             CancellationToken ct
-        ) => throw new NotSupportedException();
+        ) =>
+            Task.FromResult(
+                published?.DocumentType == documentType && published.TaxYear == taxYear
+                    ? published
+                    : null
+            );
 
         public void Add(ReviewChecklist checklist) => throw new NotSupportedException();
     }

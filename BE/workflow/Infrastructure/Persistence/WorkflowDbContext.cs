@@ -103,6 +103,13 @@ public sealed class WorkflowDbContext(
                 .HasColumnName("created_at")
                 .HasDefaultValueSql("now()")
                 .IsRequired();
+            e.Property(x => x.Proposal)
+                .HasColumnName("proposal")
+                .HasColumnType("jsonb")
+                .HasConversion(
+                    x => JsonSerializer.Serialize(x, JsonSerializerOptions.Web),
+                    x => JsonSerializer.Deserialize<TemplateProposal>(x, JsonSerializerOptions.Web)
+                );
             e.Property(x => x.FileKey).HasColumnName("file_key");
             e.Property(x => x.LegalMetadata)
                 .HasColumnName("legal_metadata")
