@@ -130,6 +130,8 @@
   },
   "notifications": {
     "sensitiveDownloadAlert": "An account downloaded originals from at least five distinct records within ten minutes.",
+    "sensitiveDownloadAlertSummary": "Account {{account}} downloaded originals from {{count}} records within ten minutes, as of {{at}}.",
+    "sensitiveDownloadAlertUnknownAccount": "with an unavailable name",
     "staffRecovery": {
       "requested": "A passkey recovery request was opened for your staff account.",
       "approved": "Passkey recovery was approved. Your previous passkeys and sessions were revoked."

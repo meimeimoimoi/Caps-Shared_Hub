@@ -2,6 +2,8 @@ using System.Text.Json;
 using Caps.Common.Api;
 using Caps.Common.Application;
 using Caps.Notification.Data;
+using Caps.Notification.Entities;
+using Caps.Notification.Features.AuditLogs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -13,7 +15,8 @@ namespace Caps.Notification.Features.Notifications;
 public sealed class NotificationsController(
     ICurrentUser currentUser,
     NotificationDbContext db,
-    TimeProvider clock
+    TimeProvider clock,
+    AuditAccountNameClient accountNames
 ) : ControllerBase
 {
     private const int PageSize = 20;
@@ -26,7 +29,7 @@ public sealed class NotificationsController(
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)
     {
-        var mine = db.Notifications.AsNoTracking().Where(x => x.UserId == UserId);
+        var mine = (await VisibleNotificationsAsync(ct)).AsNoTracking();
         var rows = await mine.OrderByDescending(x => x.CreatedAt).Take(PageSize).ToListAsync(ct);
         var unread = await mine.CountAsync(x => x.ReadAt == null, ct);
         var items = rows.ConvertAll(x => new NotificationResponse(
@@ -46,8 +49,9 @@ public sealed class NotificationsController(
     [HttpPost("{id:guid}/read")]
     public async Task<IActionResult> MarkRead(Guid id, CancellationToken ct)
     {
+        var mine = await VisibleNotificationsAsync(ct);
         var notification =
-            await db.Notifications.FirstOrDefaultAsync(x => x.Id == id && x.UserId == UserId, ct)
+            await mine.FirstOrDefaultAsync(x => x.Id == id, ct)
             ?? throw CommonErrors.NotFound("Notification not found.");
         notification.MarkRead(clock.GetUtcNow());
         await db.SaveChangesAsync(ct);
@@ -60,9 +64,18 @@ public sealed class NotificationsController(
     public async Task<IActionResult> MarkAllRead(CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        await db
-            .Notifications.Where(x => x.UserId == UserId && x.ReadAt == null)
+        var mine = await VisibleNotificationsAsync(ct);
+        await mine.Where(x => x.ReadAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.ReadAt, now), ct);
         return Ok(ApiResponse.Message("All marked as read."));
+    }
+
+    private async Task<IQueryable<UserNotification>> VisibleNotificationsAsync(CancellationToken ct)
+    {
+        var userId = UserId;
+        var mine = db.Notifications.Where(notification => notification.UserId == userId);
+        return await accountNames.CanReceiveAlertsAsync(userId, ct)
+            ? mine
+            : mine.Where(notification => notification.Type != SensitiveAuditPolicy.DownloadAlert);
     }
 }

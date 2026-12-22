@@ -153,3 +153,38 @@ Use Python 3.12, age and OpenSSH `ssh-keygen`. Provision the restore runner and 
 5. Use the staged files only when `restore-ready.json` is present, the approval remains valid and the target matches. Review the globals and the SeaweedFS snapshot before applying them with the infrastructure restore procedure. Stage and verify on a separate target before opening writes. The tool prepares files for restoration and does not run `pg_restore`, write to a live volume or provision access. The older FIX-05C ZIP uses its existing restore procedure.
 
 [age options](https://manpages.debian.org/unstable/age/age.1.en.html) · [OpenSSH signature verification](https://man.openbsd.org/ssh-keygen)
+
+### Dispute audit archive (FIX-07)
+
+- Use a separate archive host with a persistent SeaweedFS data volume. Keep Filer and the other SeaweedFS administrative endpoints private to that host. The Notification service receives only the append endpoint and its write key.
+- On the archive host, inject `DISPUTE_AUDIT_ARCHIVE_WRITE_KEY` through the secret store and run `python scripts/dispute-audit-archive.py serve --index /var/lib/caps-audit/events.sqlite3`. Run a single writer and persist the index alongside the archive service state. The index stores identifiers and digests. The records themselves are in SeaweedFS. Expose the loopback writer through a TLS reverse proxy limited to Notification, with no route to Filer.
+- Set `SensitiveAudit__ArchiveUrl` to the TLS origin and `SensitiveAudit__ArchiveWriteKey` to the matching key in Notification. Leave the URL unset where the archive is inactive. The consumer submits the minimized copy of new Workflow dispute-file access events before recording them in Notification. Temporary archive failures retry. Monitor the audit consumer's error queue and redeliver failed messages after the archive recovers. Existing rows and other classes of audit events are outside this copy path.
+- For recovery on the archive host, run `python scripts/dispute-audit-archive.py read <case-id>` to look up that case without PostgreSQL, or add `<event-id>` to read one entry. This is an infrastructure operation. The Shared Hub dispute workflow continues to use Minh's existing System Admin account.
+
+### Original dispute audit tables (FIX-07)
+
+After both services have migrated their tables and `SensitiveAudit:RetentionEnabled` is off in Workflow and Notification, a database administrator can apply `postgres/db/dispute-audit-acl.sql` to the intended database. This is an explicit, repeatable operation. The script assigns ownership of the two audit tables and their enclosing schemas to `caps_audit_owner`, a role with no login. This prevents the service roles from removing their audit tables by dropping the enclosing schema. Each service retains `SELECT` and `INSERT` on its own audit table and `USAGE` and `CREATE` in its schema for ordinary service objects. The usual role sync preserves those audit owners.
+
+Coordinate future migrations that change either protected table with the database administrator. The ordinary migration credentials cannot change those tables. Leave automatic audit cleanup off until the separate retention policy and its database permissions are approved.
+
+### Dispute audit hold checks (FIX-07)
+
+Workflow reports a hold for an open dispute, a case on its `SensitiveAudit:HeldRecordIds` list, or an unknown case. Notification reads that decision using `SensitiveAudit:WorkflowUrl` and `SensitiveAudit:WorkflowHoldKey` (the Workflow `InternalApi:Key`), and counts only its Workflow access records for that case. If Workflow cannot confirm the decision, Notification reports that the records must be retained. These read-only checks require the receiving service's internal key and stay off Gateway.
+
+Leave `SensitiveAudit:RetentionEnabled` off in both services. Closing the dispute changes the active hold decision and does not delete a record. Notification's age-based job and intake filter exclude Workflow dispute-access events. Coordinated deletion and the final FIX-06 hold lifecycle need to be in place before applying any retention schedule to these events.
+
+### Read-only dispute audit retention preview (FIX-07)
+
+Export the approved case IDs from an authorized PostgreSQL session with `psql -X -qAt -v case_ids="<case-id>,<case-id>" -f postgres/db/dispute-audit-inventory.sql`. The export uses a read-only transaction and contains event IDs, case IDs, timestamps and pending-outbox state. Save it as UTF-8 JSON.
+
+Provide an approved classification JSON with a top-level `cases` map. Each case ID maps to `records` (event IDs mapped to arrays of `security`, `evidence` and/or `pol-aud`) and an optional `settledAt` ISO 8601 timestamp with a time zone. The evidence group requires a verified settlement timestamp. The preview does not infer accounting classifications. Retain records subject to separate statutory retention outside the supported groups until reviewed.
+
+On a host authorized to read the Filer, supply Workflow's internal key through `DISPUTE_AUDIT_HOLD_KEY`. Run `python scripts/dispute-audit-preview.py --db-inventory <inventory.json> --classification <classification.json> --workflow-url <origin> --filer-url <origin> --as-of <timestamp>`. This command reads current holds and compares the same event in Workflow, Notification and SeaweedFS. Missing copies, pending outbox, unconfirmed holds, unclassified events and unverified dates are excluded. The latest applicable deadline wins. Calendar years are counted in Vietnam time.
+
+The report contains only IDs, source names, reasons and deadlines. It does not delete anything or authorize deletion. Leave automatic retention off. Any later deletion flow must recheck the current D03 hold before deleting and coordinate all copies.
+
+### Sensitive download alert recipients (FIX-07)
+
+Configure `SensitiveAudit:AlertRecipients` in Notification as a list of designated account IDs, for example via `SensitiveAudit__AlertRecipients__0`. Auth checks that each recipient is active and has the `AUTHOR_REVIEWER` role. The account that generated the alert is excluded, and each eligible account receives one notice. The inbox also checks eligibility when serving saved notices. Access to original files and audit logs uses its existing authorization.
+
+When alerts are enabled with `SensitiveAudit:DownloadAlertsEnabled`, Notification saves the audit alert even if no recipient is eligible. Configure `SensitiveAudit:AuthUrl` and set `SensitiveAudit:AuthLookupKey` to Auth's `InternalApi:Key`. If Auth cannot verify recipients, Notification keeps the audit record and skips those deliveries. An in-app notice contains only the triggering account's display name, observed time and distinct record count. If the name lookup alone fails, an eligible recipient sees an unnamed account.

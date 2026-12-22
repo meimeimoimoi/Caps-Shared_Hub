@@ -158,7 +158,7 @@ export function useAdminNav(enabled = true) {
   const requests = '/admin/data-policy?view=requests'
 
   // Derive notifications from accessible queues, ordered by urgency.
-  const notifications: ShellNotification[] = [
+  const notifications = [
     left <= 2 * 86400000 && {
       id: 'closure-due-' + progress?.completeBy,
       text: left <= 0 ? 'Đã quá hạn xử lý yêu cầu đóng tài khoản' : 'Sắp đến hạn xử lý yêu cầu đóng tài khoản',
@@ -249,7 +249,7 @@ export function useAdminNav(enabled = true) {
       text: t('dashboard.attention.outsideRange', { count: outsideRange }),
       to: '/admin/pricing',
     },
-  ].filter((n): n is ShellNotification => !!n)
+  ].filter((n): n is ShellNotification & { to: string } => !!n)
 
   return {
     pendingCount: pending.length,
