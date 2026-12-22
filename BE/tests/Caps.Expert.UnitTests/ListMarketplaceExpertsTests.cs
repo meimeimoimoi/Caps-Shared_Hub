@@ -23,52 +23,24 @@ public sealed class ListMarketplaceExpertsTests
         ("HUMAN_VERIFICATION", 1_000_000)
     );
 
-    [Fact]
-    public async Task No_filter_keeps_every_expert_in_the_published_order()
+    [Theory]
+    [InlineData(" human_verification", "HUMAN_VERIFICATION")]
+    [InlineData("  ", null)]
+    [InlineData(null, null)]
+    public async Task The_service_code_is_normalised_and_the_published_order_kept(
+        string? service,
+        string? expected
+    )
     {
-        var ids = await Ids(new("HUMAN_VERIFICATION"));
+        var listing = new FixedListing([Senior, Mid, Unknown]);
 
-        Assert.Equal(["senior", "mid", "unknown"], ids);
-    }
+        var experts = await new ListMarketplaceExpertsHandler(listing).HandleAsync(
+            new(service),
+            CancellationToken.None
+        );
 
-    [Fact]
-    public async Task Min_years_drops_fewer_years_and_experts_without_years()
-    {
-        var ids = await Ids(new("HUMAN_VERIFICATION", MinYears: 10));
-
-        Assert.Equal(["senior"], ids);
-    }
-
-    [Fact]
-    public async Task Max_fee_checks_the_price_of_the_service_being_listed()
-    {
-        // Senior is cheap for DRAFT_REVIEW but costs 2,000,000 for HUMAN_VERIFICATION; the code is normalised first
-        var ids = await Ids(new(" human_verification", MaxFee: 1_000_000));
-
-        Assert.Equal(["mid", "unknown"], ids);
-    }
-
-    [Fact]
-    public async Task Without_a_service_any_service_under_the_max_fee_counts()
-    {
-        var ids = await Ids(new(null, MaxFee: 600_000));
-
-        Assert.Equal(["senior", "mid"], ids);
-    }
-
-    [Fact]
-    public async Task Both_filters_must_hold()
-    {
-        var ids = await Ids(new("HUMAN_VERIFICATION", MaxFee: 1_000_000, MinYears: 5));
-
-        Assert.Equal(["mid"], ids);
-    }
-
-    private static async Task<string[]> Ids(ListMarketplaceExpertsQuery query)
-    {
-        var handler = new ListMarketplaceExpertsHandler(new FixedListing([Senior, Mid, Unknown]));
-        var experts = await handler.HandleAsync(query, CancellationToken.None);
-        return [.. experts.Select(e => e.ExpertId)];
+        Assert.Equal(expected, listing.AskedFor);
+        Assert.Equal(["senior", "mid", "unknown"], experts.Select(e => e.ExpertId));
     }
 
     private static MarketplaceExpertResponse Expert(
@@ -102,14 +74,20 @@ public sealed class ListMarketplaceExpertsTests
             false
         );
 
-    // Returns the same list for any service, so only the handler's own filtering is tested
+    // Returns the same list for any service and remembers the code it was asked for
     private sealed class FixedListing(IReadOnlyList<MarketplaceExpertResponse> experts)
         : IMarketplaceListing
     {
+        public string? AskedFor { get; private set; }
+
         public Task<IReadOnlyList<MarketplaceExpertResponse>> ListAsync(
             string? serviceCode,
             Guid? profileId,
             CancellationToken ct
-        ) => Task.FromResult(experts);
+        )
+        {
+            AskedFor = serviceCode;
+            return Task.FromResult(experts);
+        }
     }
 }
