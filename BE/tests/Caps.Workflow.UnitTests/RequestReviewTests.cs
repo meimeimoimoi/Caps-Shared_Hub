@@ -80,6 +80,24 @@ public sealed class RequestReviewTests
         Assert.Empty(cases.Added);
     }
 
+    [Fact]
+    public async Task A_draft_made_with_a_template_is_booked_only_as_that_template_even_without_one_on_its_document()
+    {
+        var cases = new FakeCases();
+        var command = Command();
+        var draft = new DocumentVersion { Id = command.SourceVersionId, Content = """{"a":1}""" };
+        var handler = Handler(cases, new FakeUnitOfWork(), source: draft, checklist: Checklist());
+        // An old AI draft of the CIT return, on a document that names no template
+        draft.TemplateVersionId = Listed.Versions.Single().Id;
+
+        var e = await Assert.ThrowsAsync<AppException>(() =>
+            handler.HandleAsync(command with { DocumentType = "LETTER" }, default)
+        );
+
+        Assert.Equal("DOSSIER_INVALID", e.Code);
+        Assert.Empty(cases.Added);
+    }
+
     [Theory]
     [InlineData("""{"title":"03.","sections":[]}""", false, true)]
     [InlineData("""{"companyName":"","expenses":{}}""", false, true)]

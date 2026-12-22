@@ -71,10 +71,8 @@ public sealed class RequestReviewHandler(
             throw WorkflowErrors.DocumentNotFound();
         }
         // An empty draft without a template leaves an expert nothing to check; with one, the expert fills its form
-        if (
-            (await sources.FindSourceAsync(command.SourceVersionId, ct))?.IsEmptyDraft() == true
-            && document.TemplateId is null
-        )
+        var source = await sources.FindSourceAsync(command.SourceVersionId, ct);
+        if (source?.IsEmptyDraft() == true && document.TemplateId is null)
         {
             throw WorkflowErrors.DraftEmpty();
         }
@@ -115,6 +113,14 @@ public sealed class RequestReviewHandler(
         var template =
             await templates.FindWithVersionsAsync(id, ct)
             ?? throw WorkflowErrors.DocumentTypeNotOpen();
+        // Drafts made before 21/12 could carry a template their document does not: the draft's own one counts
+        if (
+            source?.TemplateVersionId is { } madeWith
+            && template.Versions.All(x => x.Id != madeWith)
+        )
+        {
+            throw WorkflowErrors.DossierInvalid("the document was made from another template");
+        }
         var published = await checklists.ListAsync(publishedOnly: true, ct);
         var openYears = template.OpenTaxYears(published);
         if (!template.IsOpenForReview || openYears.Length == 0)

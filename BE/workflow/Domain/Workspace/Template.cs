@@ -101,7 +101,9 @@ public sealed class Template
             .Distinct()
             .Where(year =>
                 ReleasedFor(year)?.Proposal is { } p
-                && (p.RequiresChecklist == false || p.ChecklistId is { } id && listed.Contains(id))
+                && (
+                    p.RequiresChecklist == false || (p.ChecklistId is { } id && listed.Contains(id))
+                )
             )
             .OrderDescending()
             .ToArray();
