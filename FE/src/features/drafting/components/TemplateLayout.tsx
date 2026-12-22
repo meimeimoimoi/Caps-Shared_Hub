@@ -22,6 +22,9 @@ export function TemplateLayout({
   setValue,
   disabled = false,
   embedded = false,
+  focusId,
+  changedIds,
+  fileOverride,
 }: {
   template: TemplateVersion
   input: InputValues
@@ -30,10 +33,14 @@ export function TemplateLayout({
   setValue?: (id: string, value: string) => void
   disabled?: boolean
   embedded?: boolean
+  focusId?: string
+  changedIds?: ReadonlySet<string>
+  fileOverride?: File
 }) {
   const { t } = useTranslation('drafting')
   const display = useDraftPresentation()
-  const file = useTemplateFile(template)
+  const templateFile = useTemplateFile(template)
+  const file = fileOverride ? { ...templateFile, data: fileOverride } : templateFile
   const [zoomIndex, setZoomIndex] = useState(ZOOM_STEPS.indexOf(1))
   const zoom = ZOOM_STEPS[zoomIndex]
   // Full screen shows the whole panel (toolbar and live blanks) on the screen, not a copy of it
@@ -166,11 +173,14 @@ export function TemplateLayout({
             >
               <DocxPreview
                 file={file.data}
+                focusId={focusId}
                 fills={docxValues(
                   template.fields,
                   input,
                   (n) => display.number(n),
                   Boolean(setValue)
+                ).map((f) =>
+                  changedIds?.has(f.id) ? { ...f, changed: true } : f
                 )}
                 onEdit={
                   setValue &&

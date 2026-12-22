@@ -1,34 +1,40 @@
+import type { DocxBlock } from '../../../lib/docxBlocks.ts'
 import type { SchemaField } from '../../drafting/types/index.ts'
 import type { QuickField } from './quickFields.ts'
 
 /** A .docx body in reading order: a paragraph's text, or a table as rows of cells of paragraph texts */
-export type DocxBlock = string | string[][][]
+export type { DocxBlock }
 
 export type Anchor = NonNullable<SchemaField['anchor']>
 
 export type FoundField = QuickField & { anchor: Anchor }
 
-const DOTS = /\.{3,}|…/
+export const DOTS = /\.{3,}|…/
 // A coded item opens a line or stands apart; "chỉ tiêu [04] được..." inside a sentence is a note, not a blank
-const CODE =
+export const CODE =
   /(?:^|\s{2,})\[(\d+[a-z]?)\]\s*([^:[\]…]*?)\s*(?=:|\.{2,}|…|\s{2,}\[|$)/gi
 const PLACEHOLDER = /\{\{\s*([^{}]+?)\s*\}\}/g
-const LABEL_DOTS = /(?:^|[,;]\s*)([^:[\]…,;.]{2,60}?)\s*:\s*(?:\.{3,}|…)/g
+export const LABEL_DOTS = /(?:^|[,;]\s*)([^:[\]…,;.]{2,60}?)\s*:\s*(?:\.{3,}|…)/g
 const DATE_LINE = /ngày\s*(?:\.{2,}|…)+\s*tháng/i
 // "..., ngày ... tháng": the dots before the date are the place the form is signed
 const PLACE = /^\s*(?:\.{2,}|…)+\s*,\s*ngày/i
 // "Từ ..../..../.... đến ..../..../....": a period, each end a date filling its own day/month/year dots
 const PERIOD = /từ\s*(?:\.{2,}|…)+\s*\/.*?đến\s*(?:\.{2,}|…)/i
+// A Word tab leader after "ngày" renders as whitespace, so the date may have no literal dots.
+const CONTRACT_BLANKS = /^:\s*số\s*(?:\.{2,}|…)+\s*ngày\s*(?:(?:\.{2,}|…)+(?:\s*\/\s*(?:\.{2,}|…)+){0,2})?\s*$/i
+const CONTRACT_DATE = /ngày\s*(?:\.{2,}|…)+(?!\s*tháng)/i
 const ROMAN = /^[IVX]+\.?$/
 const CELL_CODE = /^\[\d+[a-z]?\]$/i
 const NUMBERING = /^\(\d+\)$/
+const TAX_TOTAL_COLUMN = /^(chi phí|số (?:thuế|tiền)|chênh lệch)(?:\s|$)/i
+const TOTAL_CODE = /^(\[\d+[a-z]?\])\s*(?:\.{2,}|…)*$/i
 // An unticked box as Word stores it: the Unicode one, or a Wingdings symbol in the private-use area
-const BOXES = /[☐□❏❐❑❒\uF06F-\uF072\uF0A8]/g
+export const BOXES = /[☐□❏❐❑❒\uF06F-\uF072\uF0A8]/g
 const BOX = new RegExp(BOXES.source)
 export const UNCHECKED = '☐'
 export const CHECKED = '☒'
 // A coded item in a line; its blanks end where the next one starts
-const NEXT_CODE = /\[\d+[a-z]?\]/i
+export const NEXT_CODE = /\[\d+[a-z]?\]/i
 
 /** Guesses the input type from a Vietnamese tax-form label */
 export const typeOf = (label: string): SchemaField['type'] =>
@@ -71,14 +77,20 @@ export function fieldsFromDocx(blocks: DocxBlock[]): FoundField[] {
   const fromText = (group: string, text: string, at: Anchor) => {
     for (const [find, label] of text.matchAll(PLACEHOLDER))
       add(group, label, { ...at, find })
-    for (const [, code, label] of text.matchAll(CODE))
-      // "[02] Lần đầu ☐" is a tick box, not a blank to type into
+    for (const match of text.matchAll(CODE)) {
+      const [item, code, label] = match
+      const afterLabel = text.slice(match.index + item.length).split(NEXT_CODE, 1)[0]
+      const contract = /^hợp đồng\b/i.test(label) && CONTRACT_BLANKS.test(afterLabel)
+      // "[02] Lần đầu ☒" is a tick box, not a blank to type into
       add(
         group,
         `[${code}] ${label.replace(BOXES, '')}`.trim(),
         { ...at, find: `[${code}]` },
-        BOX.test(label) ? 'checkbox' : undefined
+        contract ? 'text' : BOX.test(label) ? 'checkbox' : undefined
       )
+      if (contract)
+        add(group, `[${code}] Ngày hợp đồng`, { ...at, find: 'ngày' }, 'date')
+    }
     for (const [, label] of text.replace(CODE, '').matchAll(LABEL_DOTS))
       add(group, label.trim(), { ...at, find: label.trim() })
     // No find: the value takes the first dot run, which is the place
@@ -87,6 +99,9 @@ export function fieldsFromDocx(blocks: DocxBlock[]): FoundField[] {
     if (PERIOD.test(text)) {
       add(group, 'Từ ngày', { ...at, find: 'Từ' }, 'date')
       add(group, 'Đến ngày', { ...at, find: 'đến' }, 'date')
+    }
+    if (!NEXT_CODE.test(text) && CONTRACT_DATE.test(text) && !DATE_LINE.test(text)) {
+      add(group, 'Ngày hợp đồng', { ...at, find: 'ngày' }, 'date')
     }
   }
   const base = 'Thông tin chung'
@@ -148,6 +163,18 @@ export function fieldsFromDocx(blocks: DocxBlock[]): FoundField[] {
         section = r[0].replace('.', '')
         group = `${section}. ${r[1]}`
         n = 0
+        return
+      }
+      if (/^tổng cộng$/i.test(r[1] ?? '') && cols.some((col) => /^số thuế/i.test(col))) {
+        r.forEach((cell, ci) => {
+          const column = cols[ci] ?? ''
+          const code = TOTAL_CODE.exec(cell)?.[1]
+          if (code) {
+            add(group, `${code} Tổng cộng`, { block: b, cell: [ri, ci], find: code }, 'money')
+          } else if (TAX_TOTAL_COLUMN.test(column) && (!cell || DOTS.test(cell))) {
+            add(group, `Tổng cộng - ${column}`, { block: b, cell: [ri, ci] }, 'money')
+          }
+        })
         return
       }
       // A total row may carry several codes ("Tổng cộng | … | [06] | [07]")
@@ -233,7 +260,8 @@ export function fillRanges(
       from + m.index,
       from + m.index + m[0].length,
     ])
-  return runs.length ? runs : [[to, to]]
+  const end = from + text.slice(from, to).trimEnd().length
+  return runs.length ? runs : [[end, end]]
 }
 
 // Where a coded item's own text ends: before the next coded item on the line ("[02] Lần đầu ☐   [03] Bổ sung

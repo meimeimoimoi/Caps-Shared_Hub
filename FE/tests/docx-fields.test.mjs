@@ -120,6 +120,27 @@ test('a two-row header names columns from its sub-header; a tax-code column is i
   })
 })
 
+test('the tax allocation total row detects its monetary cells by their columns', () => {
+  const table = [
+    ['STT', 'Chỉ tiêu', 'Mã số thuế', 'Địa bàn hoạt động', 'Cơ quan thuế', 'Xác định tỷ lệ phân bổ',
+      'Số thuế TNDN phải nộp', 'Số thuế TNDN nộp thừa kỳ trước', 'Số thuế TNDN đã tạm nộp',
+      'Chênh lệch giữa số thuế phải nộp và số thuế đã tạm nộp', 'Số thuế TNDN còn phải nộp'],
+    ['', '', '', 'Xã/phường', 'Tỉnh', '', 'Chi phí của cơ sở sản xuất', 'Tỷ lệ phân bổ (%)', '', '', '', '', ''],
+    Array.from({ length: 13 }, (_, i) => `(${i + 1})`),
+    ['', 'Tổng cộng', '', '', '', '', '...', '', '', '[06]', '[07] ...', '', ''],
+  ].map((row) => row.map((cell) => [cell]))
+  const totals = fieldsFromDocx([table])
+  assert.ok(totals.every((field) => field.type === 'money'))
+  assert.deepEqual(totals.map(({ label, anchor }) => [label, anchor]), [
+    ['Tổng cộng - Chi phí của cơ sở sản xuất', { block: 0, cell: [3, 6] }],
+    ['Tổng cộng - Số thuế TNDN phải nộp', { block: 0, cell: [3, 8] }],
+    ['[06] Tổng cộng', { block: 0, cell: [3, 9], find: '[06]' }],
+    ['[07] Tổng cộng', { block: 0, cell: [3, 10], find: '[07]' }],
+    ['Tổng cộng - Chênh lệch giữa số thuế phải nộp và số thuế đã tạm nộp', { block: 0, cell: [3, 11] }],
+    ['Tổng cộng - Số thuế TNDN còn phải nộp', { block: 0, cell: [3, 12] }],
+  ])
+})
+
 test('found fields survive the round trip through the quick-entry text', () => {
   const fields = fieldsFromDocx(form).map(({ anchor: _anchor, ...f }) => f)
   assert.deepEqual(parseQuickFields(toQuickText(fields)), fields)
@@ -203,6 +224,29 @@ test('a "Từ … đến …" period becomes two dates, each filling its own day
   assert.equal(fillRanges(line, 'Từ', 3)[0][0], line.indexOf('Từ') + 3)
   assert.equal(fillRanges(line, 'đến', 3)[0][0], line.indexOf('đến') + 4)
   assert.equal(fillRanges(line, 'đến', 3).length, 3)
+})
+
+test('a coded contract detects the number and date as two separate Word blanks', () => {
+  const line = '[10] Hợp đồng dịch vụ làm thủ tục về thuế: Số..........ngày ...............'
+  const fields = fieldsFromDocx([line])
+  assert.deepEqual(fields.map((f) => [f.label, f.type, f.anchor.find]), [
+    ['[10] Hợp đồng dịch vụ làm thủ tục về thuế', 'text', '[10]'],
+    ['[10] Ngày hợp đồng', 'date', 'ngày'],
+  ])
+  const [number, date] = fields.map((field) => fillRanges(line, field.anchor.find)[0])
+  assert.equal(line.slice(...number), '..........')
+  assert.equal(line.slice(...date), '...............')
+  assert.equal(line.slice(number[1], date[0]).trim(), 'ngày')
+})
+
+test('the 03/TNDN contract date can use a Word tab leader instead of dots', () => {
+  const line = '[10] Hợp đồng dịch vụ làm thủ tục về thuế: Số............................ngày'
+  const fields = fieldsFromDocx([line])
+  assert.deepEqual(fields.map((f) => [f.type, f.anchor.find]), [
+    ['text', '[10]'],
+    ['date', 'ngày'],
+  ])
+  assert.deepEqual(fillRanges(line + ' \u2003', fields[1].anchor.find, 3), [[line.length, line.length]])
 })
 
 test('the title and scope line are read from the top of the file, not the circular or the motto', () => {

@@ -1,12 +1,7 @@
-import { boxRange, fillRanges, type Anchor, type DocxBlock } from './docxFields'
+import { docxBlocks, renderDocx } from '../../../lib/docxBlocks'
+import { boxRange, fillRanges, type Anchor } from './docxFields'
 
-/** Lays a .docx out as HTML pages in a detached element; the renderer is loaded on first use */
-export async function renderDocx(file: File) {
-  const { renderAsync } = await import('docx-preview')
-  const target = document.createElement('div')
-  await renderAsync(file, target, undefined, { inWrapper: false })
-  return target
-}
+export { docxBlocks, renderDocx }
 
 const blockEls = (root: Element) => [
   ...root.querySelectorAll('article > p, article > table'),
@@ -15,19 +10,6 @@ const rowsOf = (table: Element) => [
   ...table.querySelectorAll(':scope > tbody > tr, :scope > tr'),
 ]
 const cellsOf = (row: Element) => [...row.querySelectorAll(':scope > td')]
-
-const texts = (cell: Element) => {
-  const ps = [...cell.querySelectorAll('p')]
-  return (ps.length ? ps : [cell]).map((p) => (p.textContent ?? '').trim())
-}
-
-/** The rendered body in reading order: top-level paragraphs and tables (cells as their paragraph texts) */
-export const docxBlocks = (root: HTMLElement): DocxBlock[] =>
-  blockEls(root).map((el) =>
-    el.tagName === 'TABLE'
-      ? rowsOf(el).map((tr) => cellsOf(tr).map(texts))
-      : (el.textContent ?? '').trim()
-  )
 
 /** A value to show at a field's place in the file; several parts fill successive blanks (day, month, year) */
 export type Fill = {
@@ -38,6 +20,8 @@ export type Fill = {
   id?: string
   /** A tick box: `text` (☐ or ☒) takes the place of the file's box, and is never an input */
   box?: boolean
+  /** Highlights fields modified by the expert */
+  changed?: boolean
 }
 
 /** The text of each blank a fill found: one part per blank, or all parts in one when the file has fewer blanks */
@@ -64,6 +48,8 @@ function put(el: Element, [start, end]: [number, number], node: Element) {
     start > 0 && !/\s/.test(full[start - 1])
       ? [document.createTextNode(' '), node]
       : [node]
+  if (end > start && /[.…]$/.test(full.slice(start, end)) && /^\p{L}/u.test(full.slice(end)))
+    nodes.push(document.createTextNode(' '))
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
   const list: Text[] = []
   for (let t = walker.nextNode(); t; t = walker.nextNode()) list.push(t as Text)
@@ -114,12 +100,20 @@ const fillFont = (el: HTMLElement) => {
   el.style.fontWeight = '400'
 }
 
-const mark = (text: string, label: string, fill: number, box = false) => {
+const mark = (
+  text: string,
+  label: string,
+  fill: number,
+  box = false,
+  changed = false
+) => {
   const m = document.createElement('mark')
   m.dataset.fill = String(fill)
   m.textContent = text
   m.title = label
-  m.className = 'bg-accent-soft text-fg-strong rounded-sm px-0.5'
+  m.className = changed
+    ? 'bg-amber-100 text-fg-strong ring-amber-500/70 rounded-sm px-0.5 ring-2'
+    : 'bg-accent-soft text-fg-strong rounded-sm px-0.5'
   fillFont(m)
   // The file's box may be a Wingdings symbol; the ticked one needs a font that has ☐ and ☒
   if (box) m.style.fontFamily = '"Segoe UI Symbol", "DejaVu Sans", sans-serif'
@@ -162,7 +156,7 @@ export function fillDocx(root: HTMLElement, fills: Fill[], editable = false) {
       put(
         el,
         boxRange(el.textContent ?? '', f.anchor.find),
-        mark(text, f.label, i, true)
+        mark(text, f.label, i, true, f.changed)
       )
       return
     }
@@ -173,6 +167,6 @@ export function fillDocx(root: HTMLElement, fills: Fill[], editable = false) {
     // Last blank first, so the earlier offsets stay valid
     for (let j = ranges.length - 1; j >= 0; j--)
       if (editable) putInput(el, ranges[j], i, f.label)
-      else put(el, ranges[j], mark(values[j], f.label, i))
+      else put(el, ranges[j], mark(values[j], f.label, i, false, f.changed))
   })
 }

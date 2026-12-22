@@ -2,7 +2,7 @@
 .SYNOPSIS
     Builds and starts the ten backend services in the background.
 .DESCRIPTION
-    Builds Caps.sln, then starts database services and the remaining hosts:
+    Stops backend services in this checkout before building Caps.sln, then starts the hosts:
     1. auth        (identity schema, http://localhost:5194)
     2. expert (http://localhost:5198), billing     (billing schema, http://localhost:5220)
     3. workflow    (workspace & review schemas, http://localhost:5030)
@@ -27,9 +27,10 @@ Write-Host "==========================================================" -Foregro
 Write-Host "       CAPS SHARED HUB - MULTI-SERVICE LAUNCHER           " -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
-# Build the solution.
+# Running service hosts can lock the assemblies that the solution build replaces.
 if (-not $NoBuild) {
-    Write-Host "`n[1/3] Building Caps.sln..." -ForegroundColor Yellow
+    Write-Host "`n[1/3] Stopping running backend services and building Caps.sln..." -ForegroundColor Yellow
+    & (Join-Path $PSScriptRoot "stop-all-services.ps1") -BackendOnly
     dotnet build $slnPath --nologo -v m
     if ($LASTEXITCODE -ne 0) {
         Write-Error "Build failed. Check the errors above."

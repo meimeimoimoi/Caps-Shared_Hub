@@ -214,6 +214,14 @@ public static class WorkflowErrors
             "A draft was recently generated for this document. Please wait before generating another."
         );
 
+    // template
+    public static AppException TemplateNotFound() =>
+        new(
+            ErrorType.NotFound,
+            "WORKFLOW_TEMPLATE_NOT_FOUND",
+            "Template not found or not published."
+        );
+
     // chat answer reports
     public static AppException ChatReportNotAiAnswer() =>
         new(
