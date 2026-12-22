@@ -70,6 +70,9 @@ export function TemplateJsonImport({
       )
     : undefined
   const latest = existing?.versions[0]
+  // Revision this edit started from: a refetch (SignalR, focus) must not move it past someone else's save
+  const [base, setBase] = useState(() => ({ id: existing?.id, revision: latest?.revision }))
+  if (base.id !== existing?.id) setBase({ id: existing?.id, revision: latest?.revision })
   const nextVersion = latest
     ? latest.version + (latest.status === 'DRAFT' || latest.status === 'REJECTED' ? 0 : 1)
     : 1
@@ -80,7 +83,7 @@ export function TemplateJsonImport({
     if (!input) return
     setBusy(true)
     setError(null)
-    create(null, {...input, expectedRevision: latest?.revision})
+    create(null, {...input, expectedRevision: base.revision})
       .then((id) => {
         allowNavigation.current = true
         navigate(`/knowledge/templates/${id}`)

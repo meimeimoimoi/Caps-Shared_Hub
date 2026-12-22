@@ -242,6 +242,9 @@ export default function KnowledgeTemplateNewPage() {
     (t) => code.trim() && t.code?.toLowerCase() === code.trim().toLowerCase()
   )
   const latest = existing?.versions[0]
+  // Revision this edit started from: a refetch (SignalR, focus) must not move it past someone else's save
+  const [base, setBase] = useState(() => ({ id: existing?.id, revision: latest?.revision }))
+  if (base.id !== existing?.id) setBase({ id: existing?.id, revision: latest?.revision })
   // Saving over an unpublished draft replaces it; after a published version it starts the next one
   const nextVersion = latest
     ? latest.version + (latest.status === 'DRAFT' || latest.status === 'REJECTED' ? 0 : 1)
@@ -674,7 +677,7 @@ export default function KnowledgeTemplateNewPage() {
             setError(null)
             create(file, {
               ...input,
-              expectedRevision: latest?.revision,
+              expectedRevision: base.revision,
               ...(!existing && {
                 expertFields: requirements.fields,
                 requiresChecklist: requirements.required,
