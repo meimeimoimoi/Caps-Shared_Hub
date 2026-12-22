@@ -48,6 +48,13 @@ public sealed class ExpertNotificationPublisher(
                         )!;
                         await bus.Publish(message, ctx => ctx.MessageId = row.Id, stoppingToken);
                     }
+                    else if (row.MessageType == nameof(ExpertFieldChangeDecidedEvent))
+                    {
+                        var message = JsonSerializer.Deserialize<ExpertFieldChangeDecidedEvent>(
+                            row.Payload
+                        )!;
+                        await bus.Publish(message, ctx => ctx.MessageId = row.Id, stoppingToken);
+                    }
                     else if (row.MessageType == nameof(ExpertServiceAccessChangedEvent))
                     {
                         var message = JsonSerializer.Deserialize<ExpertServiceAccessChangedEvent>(

@@ -13,10 +13,7 @@ import {
   DashboardSectionState,
   DashboardSkeleton,
 } from '@/features/expert-dashboard/components/DashboardSectionState'
-import {
-  FIELD_CODES,
-  useFieldLabel,
-} from '@/features/expert-vetting/hooks/useLabels'
+import { MyFieldsSection } from '@/features/expert-fields/components/MyFieldsSection'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import '@/features/expert-pricing/pricing.css'
@@ -43,7 +40,6 @@ export default function ExpertBioPage() {
 function BioEditor({ saved }: { saved: ExpertBio }) {
   const { t } = useTranslation('expert')
   const mutation = useSaveExpertBio(saved.expertId)
-  const fieldLabel = useFieldLabel()
   const [form, setForm] = useState({
     headline: saved.headline,
     location: saved.location,
@@ -52,18 +48,8 @@ function BioEditor({ saved }: { saved: ExpertBio }) {
     highlights: saved.highlights.join('\n'),
   })
   const [submitted, setSubmitted] = useState(false)
-  // Only known field codes are editable; old free-text entries are dropped on the next save
-  const [expertise, setExpertise] = useState(() =>
-    saved.expertise.filter((code) => FIELD_CODES.some((c) => c === code))
-  )
   const update = (key: keyof typeof form, value: string) => {
     setForm((f) => ({ ...f, [key]: value }))
-    if (mutation.isSuccess || mutation.isError) mutation.reset()
-  }
-  const toggleField = (code: string) => {
-    setExpertise((list) =>
-      list.includes(code) ? list.filter((c) => c !== code) : [...list, code]
-    )
     if (mutation.isSuccess || mutation.isError) mutation.reset()
   }
 
@@ -72,12 +58,11 @@ function BioEditor({ saved }: { saved: ExpertBio }) {
     location: form.location.trim(),
     yearsOfExperience: Number(form.years) || 0,
     bio: form.bio.trim(),
-    expertise,
     highlights: form.highlights
       .split('\n')
       .map((s) => s.trim())
       .filter(Boolean),
-  }), [form, expertise])
+  }), [form])
   // Keep text inputs urgent; the larger read-only preview can catch up without blocking keystrokes.
   const previewInput = useDeferredValue(input)
   const errors = {
@@ -144,6 +129,7 @@ function BioEditor({ saved }: { saved: ExpertBio }) {
         }
       />
       <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="grid min-w-0 gap-6">
         <form
           noValidate
           className="min-w-0 rounded-xl border border-border-subtle bg-paper p-5 sm:p-6"
@@ -190,28 +176,6 @@ function BioEditor({ saved }: { saved: ExpertBio }) {
                 </p>
               )}
             </div>
-            {/* Not .epr-field: its text-input and label rules stretched these checkboxes */}
-            <fieldset className="m-0 min-w-0 border-0 p-0">
-              <legend className="font-semibold">
-                {t('bio.fields.expertise')}
-              </legend>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                {FIELD_CODES.map((code) => (
-                  <label
-                    key={code}
-                    className={`flex min-h-11 cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-3 text-sm leading-relaxed transition-colors ${expertise.includes(code) ? 'border-accent/25 bg-accent-soft text-accent-text' : 'border-border-subtle text-fg-strong hover:bg-sunken'}`}
-                  >
-                    <input
-                      className="mt-0.5 size-4 shrink-0 accent-accent"
-                      type="checkbox"
-                      checked={expertise.includes(code)}
-                      onChange={() => toggleField(code)}
-                    />
-                    {fieldLabel(code)}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
             <div className="epr-field">
               <label htmlFor="bio-highlights">
                 {t('bio.fields.highlights')}
@@ -240,6 +204,8 @@ function BioEditor({ saved }: { saved: ExpertBio }) {
             {mutation.isError && <p role="alert" className="m-0! text-sm text-danger!">{t('bio.saveFailed')}</p>}
           </div>
         </form>
+        <MyFieldsSection expertId={saved.expertId} />
+        </div>
         <section aria-label={t('bio.preview')} className="eb-preview min-w-0 xl:sticky xl:top-6">
           <div className="mb-4 flex items-center gap-2"><Eye size={17} aria-hidden="true" className="text-accent-text" /><h2 className="text-[17px] font-semibold">{t('bio.preview')}</h2><HelpTip label={t('bio.preview')}>{t('bioUi.previewHelp')}</HelpTip></div>
           <ExpertBioView bio={{ ...saved, ...previewInput }} preview />

@@ -45,6 +45,7 @@ const LIST_TONE: Record<CaseStatus, Exclude<Tone, 'plain'>> = {
   PENDING_EXPERT_RESPONSE: 'accent',
   PAYMENT_CONFIRMED: 'info',
   IN_REVIEW: 'info',
+  AWAITING_FIX: 'info',
   COMPLETED: 'success',
   RESOLVED: 'success',
   CANCELLED_UNPAID: 'neutral',

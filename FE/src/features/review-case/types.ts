@@ -82,8 +82,12 @@ export interface ReviewCase {
   problemDescription?: string
   expectedOutcome?: string | null
   declineReason?: string
+  /** An admin closed the case of a locked expert */
+  expertLocked?: boolean
   /** The expert gave up the case after accepting it */
   expertWithdrew?: boolean
+  /** The expert handed the case back without fault: the listed reason and their details */
+  expertReturned?: { code: string; detail: string }
   /** What a new request needs to book the same expert again with the same document (live cases) */
   rebook?: {
     expertId: string
@@ -108,6 +112,8 @@ export interface ReviewCase {
     grace?: string
     info?: string
     acceptance?: string
+    /** When the expert must have answered the fix request */
+    fix?: string
     /** Window to challenge a USER_NON_RESPONSE termination */
     challenge?: string
   }
@@ -123,6 +129,9 @@ export interface ReviewCase {
     response?: string
   }
   result?: ReviewResult
+  /** The client may still send the result back once */
+  fixAvailable?: boolean
+  fixRequest?: FixRequestDto
   dispute?: {
     kind: DisputeKind
     issue?: IssueCode
@@ -137,6 +146,7 @@ export interface ReviewCase {
     expertStatement?: string | null
     expertStatementAt?: string | null
     extended?: boolean
+    extensionReason?: string | null
     decision?: {
       outcome: Extract<SettlementRule, `RESOLVE_${string}`>
       reason: string
@@ -183,6 +193,131 @@ export interface InfoRequestDto {
   createdAt: string
 }
 
+/** One error the client listed when sending the result back; fixed is null until the expert answers. */
+export interface FixItemDto {
+  error: string
+  fixed: boolean | null
+  reply: string | null
+}
+
+/** The client's one fix request. */
+export interface FixRequestDto {
+  items: FixItemDto[]
+  requestedAt: string
+  dueAt: string
+  answeredAt: string | null
+}
+
+/** One locked version of the case's document, as it was sent. */
+export interface CaseVersionDto {
+  /** The client's original, the expert's first result, or the result after the fix request */
+  kind: 'ORIGINAL' | 'DELIVERY' | 'FIXED'
+  createdAt: string
+  fileName: string | null
+  content: Record<string, unknown> | null
+  result: 'VERIFIED' | 'CANNOT_VERIFY' | null
+  summary: string | null
+  cannotVerifyReason: string | null
+  citations: string[]
+  contentHash: string
+  /** Null when this version cannot be checked again */
+  hashMatches: boolean | null
+}
+
+export interface CaseEvidenceDto {
+  versions: CaseVersionDto[]
+  fix: FixRequestDto | null
+  steps: {
+    fromStatus: string | null
+    toStatus: string
+    actor: 'CLIENT' | 'EXPERT' | 'ADMIN' | 'SYSTEM'
+    note: string | null
+    at: string
+  }[]
+  fileOpens: { role: 'CLIENT' | 'EXPERT'; fileName: string; openedAt: string }[]
+}
+
+export type ClaimStatus =
+  | 'SUBMITTED'
+  | 'REJECTED'
+  | 'AWAITING_EXPERT'
+  | 'NEGOTIATING'
+  | 'CLOSED'
+
+/** A compensation claim of a case that ended; amounts in VND. */
+export interface ClaimDto {
+  id: string
+  status: ClaimStatus
+  description: string
+  fineAmount: number
+  lateInterestAmount: number
+  fixingCostAmount: number
+  documentId: string
+  documentName: string
+  submittedAt: string
+  checkNote: string | null
+  replyDueBy: string | null
+  expertReply: string | null
+  secondOpinion: string | null
+  negotiateBy: string | null
+  /** Once closed: false means mediation or court, outside the platform */
+  agreed: boolean | null
+  outcomeNote: string | null
+  /** From AdminClaimDto: the same client's claims on other cases, so one damage is not paid twice */
+  others?: AdminClaimDto[] | null
+}
+
+export interface AdminClaimDto {
+  reviewCaseId: string
+  requesterEmail: string | null
+  requesterUserId: string
+  expertUserId: string
+  fee: number
+  claim: ClaimDto
+  /** The same client's claims on other cases; only the admin's detail has them */
+  others?: AdminClaimDto[] | null
+}
+
+export type OutcomeReviewStatus = 'OPEN' | 'KEPT' | 'CHANGED'
+
+/** A request to look again at how the system ended a case. */
+export interface OutcomeReviewDto {
+  id: string
+  status: OutcomeReviewStatus
+  /** False: the expert asked */
+  byClient: boolean
+  reason: string
+  requestedAt: string
+  decideBy: string
+  decisionNote: string | null
+  decidedAt: string | null
+}
+
+export interface MyOutcomeReviewDto {
+  /** The viewer may ask until then; null when they may not */
+  askUntil: string | null
+  review: OutcomeReviewDto | null
+}
+
+/** One way to split the fee, in VND; CURRENT is the split that stands now. */
+export interface OutcomeSplitDto {
+  row: 'CURRENT' | 'ON_TIME' | 'LATE' | 'UPHELD' | 'NO_DELIVERY'
+  clientRefund: number
+  platformFee: number
+  expertAmount: number
+}
+
+export interface AdminOutcomeReviewDto {
+  reviewCaseId: string
+  caseStatus: string
+  requesterEmail: string | null
+  expertUserId: string
+  fee: number
+  /** CURRENT first, then the rows with other amounts */
+  splits: OutcomeSplitDto[]
+  review: OutcomeReviewDto
+}
+
 /** A complaint about a delivery (GET /review-cases/{id}/dispute). */
 export interface DisputeDto {
   id: string
@@ -193,6 +328,8 @@ export interface DisputeDto {
   decideBy: string
   /** The admin used the one extension; decideBy is the extended deadline */
   extended: boolean
+  /** Why the admin needs more time; both parties read it */
+  extensionReason?: string | null
   expertStatement: string | null
   expertStatementAt: string | null
   /** The expert explains before then; the admin waits for it unless the statement came earlier */
@@ -283,6 +420,21 @@ export interface ReviewCaseDto {
   agreedContractVersion?: string | null
   /** The supporting documents sent with the booking; null when none were asked for */
   dossier?: CaseDossier | null
+  /** Contract version the expert signed when accepting; null before */
+  expertContractVersion?: string | null
+  /** Document type the client booked (template code); null for older cases */
+  documentType?: string | null
+  /** Tax period of the document under review (yyyy-MM-dd); only the case detail has it */
+  periodStart?: string | null
+  periodEnd?: string | null
+  /**
+   * Reporting that the case cannot be completed after this counts as not delivered; only the case detail has it,
+   * null under contracts older than 1.3
+   */
+  noticeDeadline?: string | null
+  /** The signed contract includes the fix round and the client has not used it */
+  fixAvailable?: boolean
+  fixRequest?: FixRequestDto | null
 }
 
 export type TimelineEvent =
@@ -300,6 +452,9 @@ export type TimelineEvent =
   | 'infoAnswered'
   | 'overdue'
   | 'delivered'
+  | 'fixRequested'
+  | 'fixed'
+  | 'fixExpired'
   | 'userAccepted'
   | 'autoConfirmed'
   | 'disputed'
@@ -314,6 +469,10 @@ export type IssueCode =
   | 'SLA_BREACH'
   | 'OBLIGATION_NOT_MET'
   | 'PROFESSIONAL_JUDGMENT'
+  // Fraud or a confidentiality breach: the only reason that skips the fix round
+  | 'SERIOUS_BREACH'
+  // Set by the system when the expert leaves the fix request unanswered
+  | 'FIX_NOT_DELIVERED'
 
 /** One message of the case chat between the client and the expert. */
 export interface CaseChatMessage {

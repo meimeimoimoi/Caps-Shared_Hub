@@ -1,13 +1,16 @@
 using Caps.Common.Application;
 using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Application.Common;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Domain;
+using Caps.Workflow.Domain.Review;
 
 namespace Caps.Workflow.Application.Features.ReviewCases;
 
 /// <summary>The expert delivers the review result.</summary>
 /// <param name="Result">VERIFIED or CANNOT_VERIFY.</param>
+/// <param name="FixReplies">One answer per error the client listed; only while the case is AWAITING_FIX.</param>
 public sealed record DeliverReviewCommand(
     Guid UserId,
     Guid ReviewCaseId,
@@ -16,12 +19,15 @@ public sealed record DeliverReviewCommand(
     string? CannotVerifyReason,
     string[]? Citations,
     bool Attested,
-    string? RevisedContent
+    string? RevisedContent,
+    FixReply[]? FixReplies = null
 );
 
 /// <summary>Hands the result to the client, who then has the acceptance window to confirm.</summary>
 public sealed class DeliverReviewHandler(
     IReviewCaseRepository cases,
+    IReviewAttachmentRepository attachments,
+    IEscrows escrows,
     IReviewCaseEvents events,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
@@ -42,6 +48,12 @@ public sealed class DeliverReviewHandler(
             throw WorkflowErrors.ReviewCaseNotFound();
         }
 
+        // A corrected file sent during the fix is a change too
+        var newFile =
+            reviewCase.Status == ReviewCaseStatus.AwaitingFix
+            && (await attachments.ListAsync(reviewCase.Id, ct)).Any(x =>
+                x.UploadedBy == command.UserId && x.UploadedAt >= reviewCase.FixRequestedAt
+            );
         var delivered = reviewCase.Deliver(
             reviewCase.ExpertProfileId,
             command.UserId,
@@ -52,8 +64,11 @@ public sealed class DeliverReviewHandler(
             command.Attested,
             clock.GetUtcNow(),
             command.RevisedContent,
-            calendar
+            calendar,
+            command.FixReplies,
+            newFile
         );
+        await escrows.EnsureFeeHeldAsync(reviewCase, ct);
         cases.AddHistory(delivered);
         await events.StatusChangedAsync(reviewCase, delivered, ct);
         await unitOfWork.SaveChangesAsync(ct);

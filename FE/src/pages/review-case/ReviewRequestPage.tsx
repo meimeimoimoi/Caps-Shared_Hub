@@ -47,6 +47,7 @@ import { DocumentErasureDialog } from '@/features/review-case/components/Documen
 import { useFileDrop } from '@/features/review-case/hooks/useFileDrop'
 import { isTaxAllocation } from '@/features/review-case/utils/taxAllocationTable'
 import { checkDocumentTemplate, checkDocumentTemplateTitle } from '@/features/review-case/utils/documentTemplateCode'
+import { taxPeriod } from '@/features/review-case/mapper'
 import { fieldClass, useCaseFormat } from '@/features/review-case/ui'
 import { DEMO_CASES, REVIEWABLE_DRAFTS } from '@/features/review-case/fixtures'
 import {
@@ -95,6 +96,7 @@ const OPEN_CASE_STATUSES = new Set([
   'IN_REVIEW',
   'AWAITING_USER_INFORMATION',
   'AWAITING_ACCEPTANCE',
+  'AWAITING_FIX',
   'DISPUTED',
 ])
 
@@ -107,9 +109,15 @@ const initialsOf = (name: string) =>
     .join('')
     .toUpperCase()
 
-// The current tax year (00 section 3a); the client can pick another period before uploading
-const TAX_YEAR = new Date().getFullYear()
+// Only until the open years are loaded, and for the demo
+const CURRENT_YEAR = new Date().getFullYear()
 
+// At most 15 months, the same rule as Document.MaxPeriodMonths
+const overMaxPeriod = (start: string, end: string) => {
+  const limit = new Date(`${start}T00:00:00Z`)
+  limit.setUTCMonth(limit.getUTCMonth() + 15)
+  return end >= limit.toISOString().slice(0, 10)
+}
 const documentExtensions = new Map([
   ['application/pdf', '.pdf'],
   ['image/jpeg', '.jpg'],
@@ -117,15 +125,6 @@ const documentExtensions = new Map([
   ['image/webp', '.webp'],
   ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.docx'],
 ])
-// "2026-01-01" -> "01/01/2026"; a tax period is a calendar day, so no time zone is involved
-const dayOf = (date: string) => date.split('-').reverse().join('/')
-// A period from 1 Jan to 31 Dec of one year reads as that year
-const fullYear = (from: string, to: string) =>
-  from.slice(0, 4) === to.slice(0, 4) &&
-    from.slice(5) === '01-01' &&
-    to.slice(5) === '12-31'
-    ? from.slice(0, 4)
-    : null
 
 // Moves keyboard and screen-reader users to the second step once it opens
 const focusOnMount = (el: HTMLElement | null) => el?.focus()
@@ -291,42 +290,78 @@ export default function ReviewRequestPage() {
   // The period shown is the chosen document's own; typing another one drops that document
   const period = periodOf(chosenDocumentId)
   const handedPeriod = periodOf(documentId)
-  const shownStart =
-    period?.periodStart ?? periodStart ?? handedPeriod?.periodStart ?? `${TAX_YEAR}-01-01`
-  const shownEnd =
-    period?.periodEnd ?? periodEnd ?? handedPeriod?.periodEnd ?? `${TAX_YEAR}-12-31`
-  const uploadDisabled = !chosenTemplate || parsing || uploading || !shownStart || !shownEnd
-  const changePeriod = (start: string, end: string) => {
-    setPeriodStart(start)
-    setPeriodEnd(end)
-    setDraftId('')
-  }
-  const taxYear = Number(shownEnd.slice(0, 4))
-  // Only documents of the tax year picked in the first step
-  const inTaxYear = (docId: string) => {
-    const end = periodOf(docId)?.periodEnd
-    return !end || Number(end.slice(0, 4)) === taxYear
-  }
-  const shownDocuments = drafts.filter(
-    (d) =>
-      (!('documentId' in d) || inTaxYear(d.documentId)) &&
-      d.name.toLowerCase().includes(docQuery.trim().toLowerCase())
-  )
   const allTypes = checklists.data?.types ?? []
+  const templateOf = (docId: string | null) =>
+    myDocuments?.find((d) => d.id === docId)?.templateId
   // Only open types this expert covers; the backend refuses the others (DOCUMENT_TYPE_NOT_OPEN, EXPERT_FIELD_MISSING)
   const documentTypes = allTypes.filter(
     (x) =>
-      x.taxYear === taxYear &&
       x.expertFields?.length &&
+      x.openTaxYears?.length &&
       x.expertFields.some((f) => bio?.expertise.includes(f)) &&
       priceForType(service?.types, x.code) != null
   )
   const retryDossier = retryRequest.data?.dossier
   const [editedType, setDocumentType] = useState<string | null>(null)
   // A type picked on the marketplace comes along in ?type=
+  // A handed-over draft brings the type it was made from
+  const handedTemplate = templateOf(documentId)
   const documentType =
-    editedType ?? retryDossier?.documentType ?? params.get('type') ?? ''
-  const typeName = documentTypes.find((x) => x.code === documentType)?.name
+    editedType ??
+    retryDossier?.documentType ??
+    params.get('type') ??
+    (handedTemplate && allTypes.find((x) => x.id === handedTemplate)?.code) ??
+    ''
+  const chosenType = documentTypes.find((x) => x.code === documentType)
+  const typeName = chosenType?.name
+  // Admins open a year by publishing its form and paper list; the newest one is filled in
+  const openYears = chosenType?.openTaxYears ?? []
+  const defaultYear =
+    openYears[0] ??
+    (Math.max(0, ...documentTypes.flatMap((x) => x.openTaxYears)) ||
+      CURRENT_YEAR)
+  const shownStart =
+    period?.periodStart ??
+    periodStart ??
+    handedPeriod?.periodStart ??
+    `${defaultYear}-01-01`
+  const shownEnd =
+    period?.periodEnd ??
+    periodEnd ??
+    handedPeriod?.periodEnd ??
+    `${defaultYear}-12-31`
+  const uploadDisabled = !chosenTemplate || parsing || uploading || !shownStart || !shownEnd
+  const changePeriod = (start: string, end: string) => {
+    setPeriodStart(start)
+    setPeriodEnd(end)
+    setDraftId('')
+  }
+  // The year a period starts in, as the backend counts it
+  const taxYear = Number(shownStart.slice(0, 4))
+  const periodError =
+    isExpertDemo || !shownStart || !shownEnd
+      ? null
+      : overMaxPeriod(shownStart, shownEnd)
+        ? t('request.upload.periodTooLong')
+        : chosenType && !openYears.includes(taxYear)
+          ? t('request.upload.yearClosed', { years: openYears.join(', ') })
+          : null
+  // Only documents of the tax year picked in the first step
+  const inTaxYear = (docId: string) => {
+    const start = periodOf(docId)?.periodStart
+    return !start || Number(start.slice(0, 4)) === taxYear
+  }
+  // A draft can only be booked as the type it was made from (DOSSIER_INVALID); an uploaded file has none
+  const fitsType = (docId: string) => {
+    const madeFrom = templateOf(docId)
+    return !madeFrom || !chosenType || madeFrom === chosenType.id
+  }
+  const shownDocuments = drafts.filter(
+    (d) =>
+      (!('documentId' in d) ||
+        (inTaxYear(d.documentId) && fitsType(d.documentId))) &&
+      d.name.toLowerCase().includes(docQuery.trim().toLowerCase())
+  )
   // Prices are per document type (a type the expert has not priced is not listed above); demo
   // listings carry a single price
   const fee =
@@ -360,19 +395,17 @@ export default function ReviewRequestPage() {
     enabled: !isExpertDemo && Boolean(expertId && service),
   }).data
   // A type without a published list for the year asks for the document only
-  const selectedType = documentTypes.find((x) => x.code === documentType)
   const checklist = checklists.data?.lists.find(
     (c) => c.documentType === documentType && c.taxYear === taxYear && c.status === 'PUBLISHED'
   )
-  const inconsistent = selectedType && (
-    selectedType.requiresChecklist === true
-      ? !checklist || checklist.id !== selectedType.checklistId || !checklist.items?.some(row => row.level === 'REQUIRED')
-      : selectedType.requiresChecklist !== false || !!selectedType.checklistId || !!checklist
-  )
-  const needsType = !typeName || inconsistent
+  // A year whose approved list is gone is not among openTaxYears, so the period check stops it
+  const needsType = !typeName
   const onPapers =
     isExpertDemo ||
-    (params.get('step') === 'papers' && checklists.isSuccess && !needsType)
+    (params.get('step') === 'papers' &&
+      checklists.isSuccess &&
+      !needsType &&
+      !periodError)
   const goTo = (step: 'papers' | null) =>
     setParams((old) => {
       const next = new URLSearchParams(old)
@@ -384,7 +417,10 @@ export default function ReviewRequestPage() {
   const toPapers = (e: FormEvent) => {
     e.preventDefault()
     setTypeAsked(true)
-    if (!checklists.isSuccess || needsType) return document.getElementById(`${id}-type`)?.focus()
+    if (!checklists.isSuccess || needsType)
+      return document.getElementById(`${id}-type`)?.focus()
+    if (periodError)
+      return document.getElementById(`${id}-period-start`)?.focus()
     goTo('papers')
   }
   // Kept per type and year, so switching back and forth loses nothing and never mixes two years
@@ -716,7 +752,7 @@ export default function ReviewRequestPage() {
                             {doc && <span className="text-fg-muted mt-1 block text-xs">
                               {t(doc.source === 'TEMPLATE' ? 'request.myDocs.ai' : 'request.myDocs.upload')}
                               {doc.createdAt && ` · ${f.at(doc.createdAt)}`}
-                              {doc.periodStart && doc.periodEnd && ` · ${fullYear(doc.periodStart, doc.periodEnd) ? t('request.myDocs.year', { year: fullYear(doc.periodStart, doc.periodEnd) }) : t('request.myDocs.period', { from: dayOf(doc.periodStart), to: dayOf(doc.periodEnd) })}`}
+                              {doc.periodStart && doc.periodEnd && ` · ${t('request.myDocs.period', { period: taxPeriod(doc.periodStart, doc.periodEnd) })}`}
                             </span>}
                           </span>
                           {draftId === d.id && <CircleCheck size={18} className="text-accent-text shrink-0" aria-hidden="true" />}
@@ -1044,7 +1080,13 @@ export default function ReviewRequestPage() {
                           label: x.name,
                         }))}
                         error={typeAsked && needsType ? t('request.dossier.typeRequired') : undefined}
-                        onChange={setDocumentType}
+                        onChange={(code) => {
+                          setDocumentType(code)
+                          // A draft made from another template cannot go with the new type
+                          const madeFrom = templateOf(chosenDocumentId)
+                          if (madeFrom && madeFrom !== allTypes.find((x) => x.code === code)?.id)
+                            setDraftId('')
+                        }}
                       />
                       <HelpTip label={t('request.dossier.type')}>
                         {t('request.dossier.typeHelp')}
@@ -1083,7 +1125,12 @@ export default function ReviewRequestPage() {
                       />
                     </div>
                   </div>
-                  {(checklists.isError || inconsistent) && (
+                  {periodError && (
+                    <p role="alert" className="text-danger text-sm">
+                      {periodError}
+                    </p>
+                  )}
+                  {checklists.isError && (
                     <div role="alert" className="text-danger flex flex-wrap items-center gap-3 text-sm">
                       {t('request.dossier.loadError')}
                       <button type="button" className="btn btn-secondary" onClick={() => void checklists.refetch()}>
@@ -1094,7 +1141,7 @@ export default function ReviewRequestPage() {
                   <div className="flex justify-end">
                     <button
                       type="submit"
-                      disabled={!checklists.isSuccess || !!inconsistent || !shownStart || !shownEnd}
+                      disabled={!checklists.isSuccess || !shownStart || !shownEnd}
                       className="btn btn-press btn-primary min-h-11 disabled:opacity-60 max-sm:w-full"
                     >
                       {t('request.next')}
@@ -1108,9 +1155,7 @@ export default function ReviewRequestPage() {
                 <div className="border-border-subtle mb-6 flex flex-wrap items-center justify-between gap-3 border-b pb-4 text-sm">
                   <p className="text-fg-strong font-medium">
                     {typeName && `${typeName} · `}
-                    {fullYear(shownStart, shownEnd)
-                      ? t('request.myDocs.year', { year: fullYear(shownStart, shownEnd) })
-                      : t('request.myDocs.period', { from: dayOf(shownStart), to: dayOf(shownEnd) })}
+                    {t('request.myDocs.period', { period: taxPeriod(shownStart, shownEnd) })}
                   </p>
                   <button type="button" className="btn btn-secondary" onClick={() => goTo(null)}>
                     {t('request.change')}

@@ -171,7 +171,8 @@
       "holding": "Tạm giữ đến {{date}}",
       "due": "Dự kiến nhận trước {{date}}",
       "waiting": "Đang chờ chuyển khoản",
-      "needsVerifiedAccount": "Chờ xác minh tài khoản"
+      "needsVerifiedAccount": "Chờ xác minh tài khoản",
+      "cancelled": "Đã hủy theo quyết định xem lại"
     }
   },
   "incomeDemoNotice": "Số liệu minh họa dành cho chế độ demo.",
@@ -355,6 +356,7 @@
   "readyToStart": "Sẵn sàng bắt đầu",
   "waitingForInfo": "Chờ bổ sung thông tin",
   "awaitingAcceptance": "Chờ nghiệm thu",
+  "awaitingFix": "Khách yêu cầu sửa",
   "disputed": "Có tranh chấp",
   "workQueueAlternative": "Hàng đợi công việc",
   "activeCasesAlternative": "Hồ sơ đang xử lý",
@@ -506,7 +508,6 @@
       "location": "Nơi làm việc",
       "years": "Số năm kinh nghiệm",
       "bio": "Giới thiệu bản thân",
-      "expertise": "Lĩnh vực chuyên môn",
       "highlights": "Thành tích nổi bật"
     },
     "help": {
@@ -712,6 +713,7 @@
   "adminDecisionDue": "Chờ admin quyết định tranh chấp",
   "deliveryDue": "Hạn bàn giao",
   "expertResponseDue": "Hạn chuyên gia phản hồi",
+  "fixDue": "Hạn sửa kết quả",
   "reviewStartDue": "Hạn bắt đầu rà soát",
   "userInformationDue": "Hạn người dùng bổ sung thông tin",
   "userAcceptanceDue": "Hạn người dùng nghiệm thu",
@@ -953,7 +955,7 @@
     "REQUESTS_TURNED_OFF": "Bạn đang tắt nhận yêu cầu cho dịch vụ này.",
     "CAPACITY_NOT_SET": "Chưa đặt số hồ sơ làm cùng lúc.",
     "ACCOUNT_INACTIVE": "Tài khoản chưa hoạt động.",
-    "VIOLATION_POINTS": "Tạm ẩn khỏi Sàn: có từ 6 điểm vi phạm trong 90 ngày (giao trễ, tự hủy hoặc không bàn giao). Bạn tự hiện lại khi điểm cũ hết hạn.",
+    "VIOLATION_POINTS": "Tạm ẩn khỏi Sàn: có từ 6 điểm vi phạm trong 90 ngày (không trả lời yêu cầu hoặc yêu cầu sửa, giao trễ, báo không thể hoàn thành, thua khiếu nại hoặc không bàn giao). Bạn tự hiện lại khi điểm cũ hết hạn.",
     "COMPETENCY_EVIDENCE_PENDING": "Nộp minh chứng năng lực để được đánh giá."
   },
   "availabilityPage": {
@@ -982,13 +984,15 @@
     },
     "violations": {
       "title": "Vi phạm",
-      "help": "Giao trễ +1, nhận rồi tự hủy +2, không bàn giao +3. Điểm tính trong {{days}} ngày gần nhất: đủ 6 điểm bạn bị ẩn khỏi Sàn, đủ 9 điểm mọi dịch vụ tự tạm ngưng. Bất khả kháng (ốm đau, tang, thiên tai, sự cố hệ thống) thì xin miễn trong 2 ngày, kèm tệp bằng chứng ngay trong đơn.",
+      "help": "Để yêu cầu quá hạn mà không nhận hay từ chối +1, giao trễ +1, không trả lời yêu cầu sửa +1, báo không thể hoàn thành +2 (báo khi còn dưới 12 giờ làm việc trước hạn giao +3), khiếu nại được chấp nhận +2, không bàn giao +3. Một hồ sơ cộng lỗi bàn giao với lỗi khiếu nại, mỗi loại lấy lỗi nặng nhất. Điểm tính trong {{days}} ngày gần nhất: đủ 6 điểm bạn bị ẩn khỏi Sàn, đủ 9 điểm mọi dịch vụ tự tạm ngưng. Bạn được báo ngay khi đủ điểm, 5 ngày sau mới áp dụng. Bất khả kháng (ốm đau, tang, thiên tai, sự cố hệ thống), khách gian dối hoặc yêu cầu trái luật thì xin miễn trong 2 ngày, kèm tệp bằng chứng ngay trong đơn; khiếu nại được chấp nhận thì không được xin miễn.",
       "points_one": "{{count}} điểm / {{days}} ngày",
       "points_other": "{{count}} điểm / {{days}} ngày",
       "none": "Bạn chưa có vi phạm.",
       "kind": {
+        "NO_RESPONSE": "Không trả lời yêu cầu",
         "LATE": "Giao trễ",
-        "WITHDREW": "Nhận rồi tự hủy",
+        "FIX_IGNORED": "Không trả lời yêu cầu sửa",
+        "WITHDREW": "Báo không thể hoàn thành",
         "DISPUTE_UPHELD": "Khiếu nại được chấp nhận",
         "NO_DELIVERY": "Không bàn giao"
       },
@@ -997,7 +1001,7 @@
       "case": "Hồ sơ {{id}}",
       "excused": "Lý do được miễn: {{reason}}",
       "yourRequest": "Bạn đã xin miễn: {{text}}",
-      "ask": "Xin miễn do bất khả kháng",
+      "ask": "Xin miễn điểm vi phạm",
       "reason": "Lý do (bắt buộc)",
       "evidence": "Đính kèm giấy nhập viện, thông báo mất điện… nếu có. Mỗi vi phạm chỉ gửi đơn được một lần; đơn thiếu căn cứ có thể bị từ chối.",
       "send": "Gửi yêu cầu",
@@ -1005,6 +1009,7 @@
       "errors": {
         "VIOLATION_EXCUSE_ALREADY_REQUESTED": "Bạn đã xin miễn vi phạm này rồi.",
         "VIOLATION_EXCUSE_REQUEST_CLOSED": "Đã quá 2 ngày kể từ khi vi phạm được ghi.",
+        "VIOLATION_NOT_EXCUSABLE": "Khiếu nại đã được chấp nhận thì không được xin miễn.",
         "VIOLATION_ALREADY_EXCUSED": "Vi phạm này đã được miễn.",
         "VIOLATION_EXCUSE_REASON_REQUIRED": "Nhập lý do xin miễn.",
         "VIOLATION_EXCUSE_FILE_LIMIT": "Chỉ đính kèm tối đa 5 tệp.",

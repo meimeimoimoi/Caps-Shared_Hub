@@ -68,16 +68,17 @@ test('a client sends the documents the published checklist asks for', async ({
     freeSlots: 2,
     isNew: true,
   })
-  const year = (title: string, id: string, y: number) => ({
+  const year = (title: string, id: string, y: number, templateId?: string) => ({
     id,
     title,
     source: 'TEMPLATE',
+    templateId,
     status: 'DRAFT',
     periodStart: `${y}-01-01`,
     periodEnd: `${y}-12-31`,
   })
   await answer('**/api/v1/documents?*', {
-    items: [year('Tờ khai năm nay', 'd26', 2026), year('Tờ khai cũ', 'd25', 2025)],
+    items: [year('Tờ khai năm nay', 'd26', 2026), year('Tờ khai cũ', 'd25', 2025), year('Công văn nháp', 'd27', 2026, 't2')],
   })
   await answer('**/api/v1/documents/*/versions', [
     { id: 'v1', versionNo: 1, versionType: 'AI_DRAFT', createdAt: '2026-12-01T00:00:00Z' },
@@ -112,9 +113,9 @@ test('a client sends the documents the published checklist asks for', async ({
     ]),
   ])
   await answer('**/api/v1/templates?includeSuspended=true', [
-    { id: 't1', taxYear: 2026, requiresChecklist: true, checklistId: 'c1', code: '03/TNDN', name: 'Tờ khai 03/TNDN', expertFields: ['CIT'] },
-    { id: 't2', taxYear: 2026, requiresChecklist: true, checklistId: 'c2', code: 'GIAI_TRINH', name: 'Công văn giải trình', expertFields: ['CIT'] },
-    { id: 't3', taxYear: 2026, requiresChecklist: false, checklistId: null, code: 'KHAC', name: 'Mẫu chưa có danh mục', expertFields: ['CIT'] },
+    { id: 't1', taxYear: 2026, requiresChecklist: true, checklistId: 'c1', code: '03/TNDN', name: 'Tờ khai 03/TNDN', expertFields: ['CIT'], openTaxYears: [2026] },
+    { id: 't2', taxYear: 2026, requiresChecklist: true, checklistId: 'c2', code: 'GIAI_TRINH', name: 'Công văn giải trình', expertFields: ['CIT'], openTaxYears: [2026] },
+    { id: 't3', taxYear: 2026, requiresChecklist: false, checklistId: null, code: 'KHAC', name: 'Mẫu chưa có danh mục', expertFields: ['CIT'], openTaxYears: [2026, 2025] },
   ])
   await answer('**/api/v1/templates', [
     { id: 't1', code: '03/TNDN', name: 'Tờ khai 03/TNDN', versionId: 'tv1' },
@@ -188,22 +189,33 @@ test('a client sends the documents the published checklist asks for', async ({
   await page.screenshot({ path: 'test-results/booking-papers-empty.png' })
   await page.locator('[aria-controls$="document-options"]').click()
   await expect(page.getByRole('button', { name: /^Tờ khai cũ/ })).toHaveCount(0)
+  // A draft made from another template is refused by the backend, so it is not offered
+  await expect(page.getByRole('button', { name: /^Công văn nháp/ })).toHaveCount(0)
   await page.keyboard.press('Escape')
   await page.goBack()
   await expect(type).toContainText('Tờ khai 03/TNDN')
 
-  // A different year cannot bypass the approved configuration.
+  // Two years in one request, then a year the admins have not opened: both stop here, before any file
   await setDate(/^Kỳ tính thuế từ ngày/, '2025', 'first')
+  await expect(page.getByText('Kỳ tính thuế dài nhất 15 tháng')).toBeVisible()
   await setDate(/^Đến ngày/, '2025', 'last')
+  await expect(page.getByText('chỉ nhận hồ sơ năm 2026')).toBeVisible()
+  await page.screenshot({ path: 'test-results/booking-year-closed.png' })
   await next.click()
   await expect(type).toBeVisible()
-  await expect(section).toHaveCount(0)
   await expect(plain).toHaveCount(0)
+
+  // Another template has that year open
+  await pickType('Mẫu chưa có danh mục')
+  await expect(page.getByText('chỉ nhận hồ sơ năm')).toHaveCount(0)
+  await next.click()
+  await choose('Tờ khai cũ')
+  await expect(section).toHaveCount(0)
+  await back.click()
   await setDate(/^Đến ngày/, '2026', 'last')
   await setDate(/^Kỳ tính thuế từ ngày/, '2026', 'first')
 
-  // Only an explicit opt-out allows the main document alone.
-  await pickType('Mẫu chưa có danh mục')
+  // A template without a published list asks for the document only
   await next.click()
   await expect(plain.getByText('Chọn tệp', { exact: true })).toBeVisible()
   await page.setViewportSize({ width: 1440, height: 1100 })
@@ -275,7 +287,7 @@ test('a client sends the documents the published checklist asks for', async ({
 
   // Both endpoints now report the new revision.
   await answer('**/api/v1/templates?includeSuspended=true', [
-    { id: 't1', taxYear: 2026, requiresChecklist: true, checklistId: 'c1-v2', code: '03/TNDN', name: 'Tờ khai 03/TNDN', expertFields: ['CIT'] },
+    { id: 't1', taxYear: 2026, requiresChecklist: true, checklistId: 'c1-v2', code: '03/TNDN', name: 'Tờ khai 03/TNDN', expertFields: ['CIT'], openTaxYears: [2026] },
   ])
   await answer('**/api/v1/review-cases/checklists', [
     checklist('c1-v2', '03/TNDN', 'Tờ khai 03/TNDN', [
@@ -342,15 +354,68 @@ test('a client sends the documents the published checklist asks for', async ({
     .toBe(true)
   await section.screenshot({ path: 'test-results/booking-dossier-mobile.png' })
 
-  // Even a direct link to step two must not hide a missing approved checklist.
+  // A year whose approved list is gone is closed by the backend: even a direct link to step two stays on step one
   await answer('**/api/v1/review-cases/checklists', [])
+  await answer('**/api/v1/templates?includeSuspended=true', [
+    { id: 't1', taxYear: 2026, requiresChecklist: true, checklistId: 'c1-v2', code: '03/TNDN', name: 'Tờ khai 03/TNDN', expertFields: ['CIT'], openTaxYears: [] },
+  ])
   await page.goto('/cases/new?expert=e1&service=HUMAN_VERIFICATION&type=03%2FTNDN&step=papers')
-  await expect(next).toBeDisabled()
-  await expect(page.getByRole('alert').first()).toBeVisible()
+  await expect(next).toBeVisible()
+  await expect(section).toHaveCount(0)
   await expect(plain).toHaveCount(0)
   await page.route('**/api/v1/review-cases/checklists', route=>route.fulfill({status:503,json:{message:'Unavailable'}}))
   await page.reload()
   await expect(page.getByRole('alert').first()).toBeVisible()
   await expect(next).toBeDisabled()
   await expect(plain).toHaveCount(0)
+})
+
+test('a guest never sees the price of a type whose field the expert has lost', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.route(/\/api\/v1\//, (route) =>
+    route.fulfill({ status: 503, json: { message: 'Unavailable' } })
+  )
+  const answer = (url: string, data: unknown) =>
+    page.route(url, (route) => route.fulfill({ json: { success: true, data } }))
+  const expert = {
+    expertId: 'e1',
+    displayName: 'Nguyễn Văn An',
+    title: null,
+    company: null,
+    location: null,
+    yearsExperience: 5,
+    fields: ['CORPORATE_INCOME_TAX'],
+    bio: null,
+    highlights: null,
+    ratingAvg: 0,
+    ratingCount: 0,
+    services: [
+      {
+        serviceCode: 'HUMAN_VERIFICATION',
+        serviceName: 'Thẩm định',
+        price: 1000000,
+        approvedAt: null,
+        rank: 1,
+        types: [
+          { documentType: 'CIT', fee: 2000000, accepting: true },
+          { documentType: 'AUDIT', fee: 1000000, accepting: true },
+        ],
+      },
+    ],
+    freeSlots: 2,
+    isNew: true,
+  }
+  await answer('**/api/v1/marketplace/experts', [expert])
+  await answer('**/api/v1/marketplace/experts/e1', expert)
+  await answer('**/api/v1/templates?*', [
+    { id: 't1', code: 'CIT', name: 'Tờ khai', expertFields: ['CORPORATE_INCOME_TAX'], openTaxYears: [2026] },
+    { id: 't2', code: 'AUDIT', name: 'Kiểm toán', expertFields: ['AUDIT'], openTaxYears: [2026] },
+  ])
+  for (const path of ['/', '/marketplace', '/experts/e1', '/experts/unknown']) {
+    await page.goto(path)
+    await expect(page.getByText(/2\.000\.000/).first()).toBeAttached()
+    await expect(page.getByText(/1\.000\.000/)).toHaveCount(0)
+  }
 })

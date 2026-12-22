@@ -506,7 +506,7 @@ public sealed class PayoutTransferTests
         var lines = csv.Split(Crlf);
         var row = lines[1].Split(',');
         Assert.Equal(store.Payout.Id.ToString(), row[0]);
-        Assert.Equal(store.Payout.Settlement.ReviewCaseId.ToString(), row[1]);
+        Assert.Equal(store.Payout.ReviewCaseId.ToString(), row[1]);
         Assert.Equal(
             ("450000", "3300", "FT2611ABC", "2026-11-26 09:30:00", Staff.ToString()),
             (row[6], row[7], row[8], row[9], row[10])
@@ -664,6 +664,8 @@ public sealed class PayoutTransferTests
             IUnitOfWork,
             ITransaction
     {
+        void IPayoutRepository.Add(PayoutTransaction payout) => throw new NotSupportedException();
+
         private readonly List<BankAccount> accounts;
         private int commits;
 

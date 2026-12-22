@@ -3,9 +3,14 @@ import type { Topup } from '@/features/credits/types'
 import type { BookingAnswer } from '@/features/review-checklists/dossier'
 import type {
   AttachmentDto,
+  CaseEvidenceDto,
   ClientTerms,
   DisputeDto,
   ReviewCaseDto,
+  AdminClaimDto,
+  AdminOutcomeReviewDto,
+  ClaimDto,
+  MyOutcomeReviewDto,
 } from '../types'
 
 const base = '/api/v1/review-cases'
@@ -22,7 +27,7 @@ const act = (id: string, path: string, body?: unknown) =>
  * Version of the service contract shown at /contract. Bump it with ReviewCase.ContractVersion in the backend
  * whenever the contract text changes; a booking with any other version is refused with CONTRACT_NOT_AGREED.
  */
-export const SERVICE_CONTRACT_VERSION = '1.0'
+export const SERVICE_CONTRACT_VERSION = '1.3'
 
 export interface NewReviewCase {
   documentId: string
@@ -72,12 +77,17 @@ export const reviewCaseActions = {
   pay: (id: string) => act(id, 'pay'),
   withdraw: (id: string) => act(id, 'withdraw'),
   confirm: (id: string) => act(id, 'confirm'),
-  accept: (id: string) => act(id, 'accept'),
+  /** The expert signs the contract version the client agreed to, then takes the case */
+  accept: (id: string, contractVersion: string) =>
+    act(id, 'accept', { contractVersion }),
   decline: (id: string, reason: string) => act(id, 'decline', { reason }),
   expertWithdraw: (id: string, reason: string) =>
     act(id, 'expert-withdraw', { reason }),
-  requestInformation: (id: string, message: string) =>
-    act(id, 'request-information', { message }),
+  /** Hands an accepted case back without fault, within 2 hours of accepting */
+  returnCase: (id: string, reasonCode: string, detail: string) =>
+    act(id, 'return', { reasonCode, detail }),
+  requestInformation: (id: string, message: string, reason: string) =>
+    act(id, 'request-information', { message, reason }),
   provideInformation: (id: string, message: string) =>
     act(id, 'provide-information', { message }),
   requestExtension: (id: string, days: number, reason: string) =>
@@ -93,10 +103,15 @@ export const reviewCaseActions = {
       citations: string[]
       attested: boolean
       revisedContent: Record<string, unknown> | null
+      /** One answer per error the client listed, in their order; only for the fix round */
+      fixReplies: { fixed: boolean; reply: string }[] | null
     }
   ) => act(id, 'deliver', body),
   rate: (id: string, stars: number, comment: string) =>
     act(id, 'rating', { stars, comment: comment || null }),
+  /** Sends the result back to the expert, once per case, listing every error */
+  requestFix: (id: string, errors: string[]) =>
+    act(id, 'request-fix', { errors }),
   withdrawDispute: (id: string) => act(id, 'dispute/withdraw'),
   /** Saves the expert's revised draft; the client sees it only after delivery */
   saveRevision: (id: string, revisedContent: Record<string, unknown> | null) =>
@@ -301,6 +316,94 @@ export const retryDocumentErasure = (documentId: string) =>
 export type AttachmentScope = 'party' | 'admin'
 const attachmentsUrl = (id: string, scope: AttachmentScope) =>
   `${scope === 'admin' ? adminBase : base}/${id}/attachments`
+
+/** The locked versions a dispute is decided on; an admin also gets the steps and the file openings. */
+export const getCaseEvidence = (
+  id: string,
+  scope: AttachmentScope,
+  signal?: AbortSignal
+) =>
+  unwrap(
+    api.get<Envelope<CaseEvidenceDto>>(
+      `${scope === 'admin' ? adminBase : base}/${id}/evidence`,
+      { signal }
+    )
+  )
+
+/** The case's compensation claim after acceptance, or null; an admin also gets the client's other claims. */
+export const getCaseClaim = (
+  id: string,
+  scope: AttachmentScope,
+  signal?: AbortSignal
+): Promise<ClaimDto | null> =>
+  scope === 'admin'
+    ? unwrap(
+        api.get<Envelope<AdminClaimDto | null>>(`${adminBase}/${id}/claim`, {
+          signal,
+        })
+      ).then((x) => x && { ...x.claim, others: x.others })
+    : unwrap(
+        api.get<Envelope<ClaimDto | null>>(`${base}/${id}/claim`, { signal })
+      )
+
+/** The admin queue: running claims, or the refused and ended ones. */
+export const listClaims = (closed: boolean, signal?: AbortSignal) =>
+  unwrap(
+    api.get<Envelope<AdminClaimDto[]>>(`${adminBase}/claims`, {
+      params: { closed },
+      signal,
+    })
+  )
+
+export const claimActions = {
+  /** Multipart: the amounts, the description and the tax authority's document */
+  submit: (id: string, form: FormData) =>
+    api.post(`${base}/${id}/claim`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: FILE_TIMEOUT,
+    }),
+  reply: (id: string, reply: string) =>
+    api.post(`${base}/${id}/claim/reply`, { reply }),
+  check: (id: string, accepted: boolean, note: string) =>
+    api.post(`${adminBase}/${id}/claim/check`, { accepted, note }),
+  close: (id: string, agreed: boolean, note: string) =>
+    api.post(`${adminBase}/${id}/claim/close`, { agreed, note }),
+}
+
+/** Whether the viewer may contest how the system ended the case, and the request once there is one. */
+export const getMyOutcomeReview = (id: string, signal?: AbortSignal) =>
+  unwrap(
+    api.get<Envelope<MyOutcomeReviewDto>>(`${base}/${id}/outcome-review`, {
+      signal,
+    })
+  )
+
+export const askOutcomeReview = (id: string, reason: string) =>
+  api.post(`${base}/${id}/outcome-review`, { reason })
+
+/** The admin queue: requests waiting for a decision, or the decided ones. */
+export const listOutcomeReviews = (closed: boolean, signal?: AbortSignal) =>
+  unwrap(
+    api.get<Envelope<AdminOutcomeReviewDto[]>>(`${adminBase}/outcome-reviews`, {
+      params: { closed },
+      signal,
+    })
+  )
+
+export const getOutcomeReview = (id: string, signal?: AbortSignal) =>
+  unwrap(
+    api.get<Envelope<AdminOutcomeReviewDto>>(
+      `${adminBase}/${id}/outcome-review`,
+      { signal }
+    )
+  )
+
+/** Final: another row of the split table, or null to keep the outcome. */
+export const decideOutcomeReview = (
+  id: string,
+  split: string | null,
+  note: string
+) => api.post(`${adminBase}/${id}/outcome-review/decision`, { split, note })
 
 export const listCaseAttachments = (
   id: string,

@@ -27,6 +27,7 @@ builder.Services.AddCapsMessaging(
         x.AddConsumer<AuthEmailConsumer>();
         x.AddConsumer<ExpertEligibilityDecidedConsumer>();
         x.AddConsumer<ExpertCompetencyDecidedConsumer>();
+        x.AddConsumer<ExpertFieldChangeDecidedConsumer>();
         x.AddConsumer<ExpertServiceAccessChangedConsumer>();
         x.AddConsumer<PlatformFeeChangeAnnouncedConsumer>();
         x.AddConsumer<ExpertPriceOutOfRangeConsumer>();
@@ -38,6 +39,7 @@ builder.Services.AddCapsMessaging(
         x.AddConsumer<ReviewCaseRequestedConsumer>();
         x.AddConsumer<ReviewCaseInfoRequestedConsumer>();
         x.AddConsumer<ReviewCaseAcceptanceDueConsumer>();
+        x.AddConsumer<ReviewCaseWorkDueConsumer>();
         x.AddConsumer<ReviewCaseStatusChangedConsumer>();
         x.AddConsumer<ReviewCaseResponseDueConsumer>();
         x.AddConsumer<ReviewCaseStatementDueConsumer>();

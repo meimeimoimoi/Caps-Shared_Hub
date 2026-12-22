@@ -13,6 +13,7 @@ namespace Caps.Workflow.Infrastructure.Integrations;
 /// </summary>
 public sealed class BillingServiceClient(HttpClient http, ILogger<BillingServiceClient> logger)
     : IEscrows,
+        IReviewedEscrows,
         ICaseFeePayments,
         IAiCredits
 {
@@ -31,6 +32,7 @@ public sealed class BillingServiceClient(HttpClient http, ILogger<BillingService
         Guid reviewCaseId,
         long amount,
         DateTimeOffset? payBy,
+        string? payerEmail,
         CancellationToken ct
     )
     {
@@ -44,6 +46,7 @@ public sealed class BillingServiceClient(HttpClient http, ILogger<BillingService
                         userId,
                         amount,
                         payBy,
+                        payerEmail,
                     }
                 ),
             },
@@ -78,10 +81,34 @@ public sealed class BillingServiceClient(HttpClient http, ILogger<BillingService
                     userRefund = settlement.ClientRefund,
                     platformFee = settlement.PlatformFee,
                     expertPayout = settlement.ExpertAmount,
+                    refundFrom = settlement.RefundFrom,
                 }
             ),
             ct
         );
+
+    public Task StartReviewAsync(Guid reviewCaseId, CancellationToken ct) =>
+        SendAsync(HttpMethod.Put, $"internal/escrows/{reviewCaseId}/review", null, ct);
+
+    public Task EndReviewAsync(ReviewCase reviewCase, CancellationToken ct)
+    {
+        var settlement = reviewCase.Settle();
+        return SendAsync(
+            HttpMethod.Post,
+            $"internal/escrows/{reviewCase.Id}/review/decision",
+            JsonContent.Create(
+                new
+                {
+                    expertUserId = reviewCase.ExpertUserId,
+                    expertEmail = reviewCase.ExpertEmail,
+                    userRefund = settlement.ClientRefund,
+                    platformFee = settlement.PlatformFee,
+                    expertPayout = settlement.ExpertAmount,
+                }
+            ),
+            ct
+        );
+    }
 
     Task IAiCredits.HoldAsync(
         Guid userId,

@@ -373,6 +373,11 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("paid_at");
 
+                    b.Property<string>("PayerEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("payer_email");
+
                     b.Property<string>("Provider")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -494,6 +499,12 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("held_by");
 
+                    b.Property<int>("HeldDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("held_days");
+
                     b.Property<string>("HoldReason")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
@@ -506,6 +517,10 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
                     b.Property<string>("LastError")
                         .HasColumnType("text")
                         .HasColumnName("last_error");
+
+                    b.Property<Guid?>("PaymentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payment_id");
 
                     b.Property<string>("PayoutType")
                         .IsRequired()
@@ -535,7 +550,11 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("released_at");
 
-                    b.Property<Guid>("SettlementId")
+                    b.Property<DateTimeOffset?>("SendFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("send_from");
+
+                    b.Property<Guid?>("SettlementId")
                         .HasColumnType("uuid")
                         .HasColumnName("settlement_id");
 
@@ -566,6 +585,12 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("transfer_fee");
 
+                    b.Property<bool>("UnderReview")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("under_review");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -576,13 +601,16 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("BankAccountId");
 
+                    b.HasIndex("PaymentId");
+
                     b.HasIndex("ProviderRef")
                         .IsUnique();
 
                     b.HasIndex("RecipientUserId");
 
                     b.HasIndex("SettlementId", "PayoutType")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("status IN ('PENDING', 'PROCESSING', 'FAILED')");
 
                     b.HasIndex("Status", "CreatedAt")
                         .HasDatabaseName("ix_payout_transaction_4");
@@ -636,6 +664,33 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("settlement", "billing");
+                });
+
+            modelBuilder.Entity("Caps.Billing.Domain.SuspendedAccount", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset?>("LiftedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lifted_at");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset>("SuspendedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("suspended_at");
+
+                    b.Property<Guid>("SuspendedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("suspended_by");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("suspended_account", "billing");
                 });
 
             modelBuilder.Entity("Caps.Billing.Infrastructure.Messaging.NotificationOutboxEntry", b =>
@@ -699,14 +754,21 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
                         .HasForeignKey("BankAccountId")
                         .HasConstraintName("fk_payout_transaction_61");
 
+                    b.HasOne("Caps.Billing.Domain.PaymentTransaction", "Payment")
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_payout_transaction_payment");
+
                     b.HasOne("Caps.Billing.Domain.Settlement", "Settlement")
                         .WithMany("PayoutTransactions")
                         .HasForeignKey("SettlementId")
                         .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
                         .HasConstraintName("fk_payout_transaction_60");
 
                     b.Navigation("BankAccount");
+
+                    b.Navigation("Payment");
 
                     b.Navigation("Settlement");
                 });

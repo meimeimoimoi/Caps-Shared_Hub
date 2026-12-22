@@ -442,6 +442,28 @@ public sealed class ReviewCaseTests
         Assert.Equal(new ReviewSettlement(500_000, 500_000, 0), reviewCase.Outcome());
     }
 
+    [Theory]
+    [InlineData(null, "The books differ")]
+    [InlineData("  ", "The books differ")]
+    [InlineData("The Q3 invoices", null)]
+    [InlineData("The Q3 invoices", " ")]
+    public void A_question_needs_what_is_missing_and_why(string? needed, string? reason) =>
+        Assert.Equal("TEXT_REQUIRED", Errors.CodeOf(() => InfoRequest.Question(needed, reason)));
+
+    [Fact]
+    public void The_client_reads_both_parts_of_the_question()
+    {
+        var (request, _) = InReview()
+            .RequestInformation(
+                Expert,
+                ExpertUser,
+                InfoRequest.Question(" The Q3 invoices ", "The books differ"),
+                Now
+            );
+
+        Assert.Equal("The Q3 invoices\n\nVì sao cần: The books differ", request.Message);
+    }
+
     [Fact]
     public void Answer_in_time_resumes_review_and_pushes_the_delivery_deadline()
     {
@@ -683,6 +705,58 @@ public sealed class ReviewCaseTests
         Assert.Equal(ReviewCase.WithdrewViolation, reviewCase.ViolationOf(withdrawn));
     }
 
+    // Rule of 2026-12-20: accepted Tuesday 15:00, due Wednesday 15:00, so the notice ends Wednesday 03:00
+    [Theory]
+    [InlineData(12, ReviewCase.WithdrewViolation)] // exactly 12 working hours before the deadline
+    [InlineData(13, ReviewCase.NoDeliveryViolation)]
+    [InlineData(40, ReviewCase.NoDeliveryViolation)] // already overdue
+    public void Reporting_too_late_counts_as_not_delivering(int reportedAfterHours, string kind)
+    {
+        var reviewCase = InReview();
+        var reported = reviewCase.WithdrawAccepted(
+            Expert,
+            ExpertUser,
+            "Taken ill",
+            Now.AddHours(reportedAfterHours)
+        );
+
+        Assert.Equal(kind, reviewCase.ViolationOf(reported));
+        // The client is refunded in full either way
+        Assert.Equal(new ReviewSettlement(1_000_000, 0, 0), reviewCase.Outcome());
+    }
+
+    [Theory]
+    [InlineData(11, ReviewCase.WithdrewViolation)]
+    [InlineData(23, ReviewCase.NoDeliveryViolation)] // a last-minute question does not reopen the notice
+    public void Waiting_for_the_client_stops_the_notice_clock(int askedAfterHours, string kind)
+    {
+        var reviewCase = InReview();
+        var asked = Now.AddHours(askedAfterHours);
+        reviewCase.RequestInformation(Expert, ExpertUser, "Which year?", asked);
+        var reported = reviewCase.WithdrawAccepted(
+            Expert,
+            ExpertUser,
+            "Taken ill",
+            Now.AddHours(30),
+            pausedAt: asked
+        );
+
+        Assert.Equal(kind, reviewCase.ViolationOf(reported));
+    }
+
+    [Fact]
+    public void A_case_signed_under_contract_1_2_has_no_notice_deadline()
+    {
+        var reviewCase = InReview();
+        typeof(ReviewCase)
+            .GetProperty(nameof(ReviewCase.AgreedContractVersion))!
+            .SetValue(reviewCase, "1.2");
+
+        Assert.Null(reviewCase.NoticeDeadline());
+        var reported = reviewCase.WithdrawAccepted(Expert, ExpertUser, "Ill", Now.AddHours(40));
+        Assert.Equal(ReviewCase.WithdrewViolation, reviewCase.ViolationOf(reported));
+    }
+
     [Fact]
     public void Never_delivering_counts_as_a_violation()
     {
@@ -692,6 +766,19 @@ public sealed class ReviewCaseTests
 
         Assert.Equal(ReviewCaseStatus.DeliveryOverdue, overdue.ToStatus);
         Assert.Equal(ReviewCase.NoDeliveryViolation, reviewCase.ViolationOf(overdue));
+    }
+
+    [Fact]
+    public void Letting_a_request_expire_is_a_violation_but_declining_is_not()
+    {
+        var silent = Paid();
+        var expired = silent.ExpireIfOverdue(silent.ResponseDeadline)!;
+        Assert.Equal(ReviewCaseStatus.ExpertTimeout, expired.ToStatus);
+        Assert.Equal(ReviewCase.NoResponseViolation, silent.ViolationOf(expired));
+
+        var answered = Paid();
+        var declined = answered.Decline(Expert, ExpertUser, "Out of my field", Now);
+        Assert.Null(answered.ViolationOf(declined));
     }
 
     [Fact]

@@ -11,6 +11,7 @@ public static class DependencyInjection
     public static IServiceCollection AddBillingApplication(this IServiceCollection services)
     {
         services.AddScoped<ITopupCrediting, TopupCrediting>();
+        services.AddScoped<SuspendedPayouts>();
         return services.AddHandlersFromAssembly(BillingApplication.Assembly);
     }
 }

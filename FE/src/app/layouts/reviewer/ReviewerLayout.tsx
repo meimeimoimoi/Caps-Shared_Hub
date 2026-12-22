@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { useQuery } from '@tanstack/react-query'
 import {
   History,
   Inbox,
+  Layers,
   UserRound,
 } from 'lucide-react'
 import { AppHeader } from '@/components/ui/layout/app-header'
@@ -14,13 +16,18 @@ import {
 import { useDialogMotion } from '@/components/ui/motion'
 import { queuePath } from '@/features/reviewer/queueContext'
 import { useReviewerCounts } from '@/features/reviewer/useReviewerQueue'
+import { fieldKeys, getPendingFieldChanges } from '@/features/expert-fields/api/fieldsApi'
 import { useAccount } from '@/features/auth'
 import { StaffPasskeyPanel } from '@/features/auth/components/StaffPasskeyPanel'
 import { useNotifications } from '@/features/notifications'
 
 function ReviewerShell() {
-  const { t } = useTranslation(['reviewer', 'common'])
+  const { t } = useTranslation(['reviewer', 'common', 'expertFields'])
   const openCounts = useReviewerCounts()
+  const fieldChanges = useQuery({
+    queryKey: fieldKeys.pending,
+    queryFn: ({ signal }) => getPendingFieldChanges(signal),
+  })
   const bell = useNotifications({ staffAccountPath: '/reviewer/account' })
   const location = useLocation()
   const account = useAccount('reviewer')
@@ -35,8 +42,11 @@ function ReviewerShell() {
       : null
   const isHistory = location.pathname.endsWith('/history')
   const isAccount = location.pathname.endsWith('/account')
+  const isFieldChanges = location.pathname.endsWith('/field-changes')
   const title = isAccount
     ? t('account')
+    : isFieldChanges
+      ? t('expertFields:review.title')
     : isHistory
       ? t('history')
       : gate === 'GATE_1'
@@ -72,6 +82,14 @@ function ReviewerShell() {
             { id: 'gate1', to: queueLink('GATE_1'), label: t('gate1'), active: gate === 'GATE_1', badge: openCounts.GATE_1 },
             { id: 'gate2', to: queueLink('GATE_2'), label: t('gate2'), active: gate === 'GATE_2', badge: openCounts.GATE_2 },
           ],
+        },
+        {
+          id: 'field-changes',
+          to: '/reviewer/field-changes',
+          label: t('expertFields:review.title'),
+          icon: <Layers size={18} />,
+          active: isFieldChanges,
+          badge: fieldChanges.data?.length,
         },
         {
           id: 'history',

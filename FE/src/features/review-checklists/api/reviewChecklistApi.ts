@@ -51,6 +51,8 @@ export interface DocumentType {
   requiresChecklist: boolean | null
   checklistId: string | null
   expertFields: string[]
+  /** Tax years a review can be booked for, newest first; empty while nothing is published */
+  openTaxYears: number[]
 }
 
 /** The document types of a booking and of its checklist. A suspended template only stops new drafts, so it stays here */

@@ -147,6 +147,8 @@
     "serviceAccess": {
       "APPROVED": "Bạn được phê duyệt cung cấp dịch vụ {{service}}",
       "RETURNED_FOR_REVIEW": "Hồ sơ năng lực dịch vụ {{service}} được chuyển đánh giá lại",
+      "HIDE_NOTICE": "Dịch vụ {{service}}: {{note}}",
+      "SUSPEND_NOTICE": "Dịch vụ {{service}}: {{note}}",
       "SUSPENDED": "Dịch vụ {{service}} đang tạm ngưng",
       "REINSTATED": "Dịch vụ {{service}} đã được mở lại"
     },
@@ -165,47 +167,78 @@
       "announced": "Phí nền tảng dịch vụ {{service}} đổi từ {{from}}% thành {{to}}% từ ngày {{date}}. Xem số tiền bạn nhận và điều chỉnh giá nếu cần.",
       "cancelled": "Thay đổi phí nền tảng dịch vụ {{service}} đã được hủy; phí giữ nguyên {{from}}%."
     },
+    "fieldChange": {
+      "APPROVED": "Lĩnh vực {{field}} đã được duyệt và hiện trên hồ sơ công khai",
+      "NEED_MORE_INFORMATION": "Lĩnh vực {{field}} cần bổ sung minh chứng",
+      "REJECTED": "Lĩnh vực {{field}} chưa được duyệt"
+    },
+    "fieldNames": {
+      "CORPORATE_INCOME_TAX": "Thuế thu nhập doanh nghiệp",
+      "TAX_FINALIZATION": "Quyết toán thuế TNDN",
+      "CORPORATE_ACCOUNTING": "Kế toán doanh nghiệp",
+      "FINANCIAL_REPORTING": "Báo cáo tài chính",
+      "AUDIT": "Kiểm toán",
+      "TAX_ADVISORY": "Tư vấn thuế"
+    },
     "applicationSupplemented": "{{name}} đã bổ sung hồ sơ theo yêu cầu của bạn",
     "violation": {
-      "LATE": "Bạn bị cộng 1 điểm vi phạm vì giao trễ. Nếu do bất khả kháng, hãy xin miễn trong 2 ngày.",
-      "WITHDREW": "Bạn bị cộng 2 điểm vi phạm vì rút khỏi hồ sơ đã nhận. Nếu do bất khả kháng, hãy xin miễn trong 2 ngày.",
-      "DISPUTE_UPHELD": "Bạn bị cộng 2 điểm vi phạm vì khiếu nại của khách được chấp nhận. Nếu do bất khả kháng, hãy xin miễn trong 2 ngày.",
-      "NO_DELIVERY": "Bạn bị cộng 3 điểm vi phạm vì không bàn giao. Nếu do bất khả kháng, hãy xin miễn trong 2 ngày."
+      "NO_RESPONSE": "Bạn bị cộng 1 điểm vi phạm vì để yêu cầu quá hạn mà không nhận hay từ chối. Nếu do bất khả kháng, hãy xin miễn trong 2 ngày.",
+      "LATE": "Bạn bị cộng 1 điểm vi phạm vì giao trễ. Nếu do bất khả kháng, khách gian dối hoặc yêu cầu trái luật, hãy xin miễn trong 2 ngày.",
+      "FIX_IGNORED": "Bạn bị cộng 1 điểm vi phạm vì không trả lời yêu cầu sửa của khách trong hạn. Nếu do bất khả kháng, hãy xin miễn trong 2 ngày.",
+      "WITHDREW": "Bạn bị cộng 2 điểm vi phạm vì báo không thể hoàn thành hồ sơ đã nhận. Nếu do bất khả kháng, khách gian dối hoặc yêu cầu trái luật, hãy xin miễn trong 2 ngày.",
+      "DISPUTE_UPHELD": "Bạn bị cộng 2 điểm vi phạm vì khiếu nại của khách được chấp nhận.",
+      "NO_DELIVERY": "Bạn bị cộng 3 điểm vi phạm vì không bàn giao. Nếu do bất khả kháng, khách gian dối hoặc yêu cầu trái luật, hãy xin miễn trong 2 ngày."
     },
     "reviewCase": {
       "requested": "Bạn có yêu cầu review mới. Hãy nhận hoặc từ chối trước hạn phản hồi.",
       "infoRequested": "Chuyên gia cần bạn bổ sung thông tin. Hãy trả lời trước hạn để hồ sơ không bị kết thúc.",
-      "responseDue": "Một yêu cầu review sắp hết hạn phản hồi. Hãy nhận hoặc từ chối trước khi khách hàng được hoàn tiền.",
+      "responseDue": "Một yêu cầu review sắp hết hạn phản hồi. Hãy nhận hoặc từ chối; để quá hạn bị cộng 1 điểm vi phạm.",
       "status": {
         "accepted": "Chuyên gia đã nhận hồ sơ và bắt đầu rà soát.",
         "answered": "Khách hàng đã trả lời câu hỏi của bạn; hồ sơ tiếp tục.",
         "EXPERT_DECLINED": "Chuyên gia chưa nhận hồ sơ. Phí sẽ được chuyển khoản hoàn lại.",
         "expertWithdrew": "Chuyên gia đã dừng rà soát hồ sơ trước khi giao kết quả. Phí sẽ được chuyển khoản hoàn lại.",
         "EXPERT_TIMEOUT": "Chuyên gia không phản hồi kịp. Phí sẽ được chuyển khoản hoàn lại.",
-        "AWAITING_ACCEPTANCE": "Chuyên gia đã gửi kết quả. Hãy xác nhận hoặc khiếu nại trước hạn.",
+        "AWAITING_ACCEPTANCE": "Chuyên gia đã gửi kết quả. Hãy xác nhận hoặc phản hồi trước hạn.",
+        "AWAITING_FIX": "Khách hàng yêu cầu sửa kết quả. Hãy sửa hoặc giải thích từng lỗi trước hạn.",
+        "fixNotDelivered": "Yêu cầu sửa không được trả lời đúng hạn; hồ sơ đã chuyển cho quản trị viên. Khoản tiền vẫn được giữ.",
         "COMPLETED": "Khách hàng đã xác nhận kết quả rà soát.",
         "AUTO_CONFIRMED": "Kết quả rà soát đã được tự động xác nhận.",
-        "DELIVERY_OVERDUE": "Hồ sơ quá hạn giao kết quả; phí đã được hoàn cho khách hàng.",
+        "DELIVERY_OVERDUE": "Hồ sơ quá hạn giao kết quả; phí được hoàn cho khách hàng. Chuyên gia có 1 ngày làm việc để yêu cầu xem lại.",
         "DISPUTED": "Khách hàng đã khiếu nại kết quả. Bạn có thể gửi giải trình.",
         "RESOLVED": "Khiếu nại đã có quyết định của quản trị viên.",
         "TERMINATED": "Hồ sơ đã kết thúc vì thông tin bổ sung không được gửi đúng hạn.",
         "WITHDRAWN": "Khách hàng đã rút yêu cầu review; phí đã được hoàn cho khách hàng.",
-        "withdrawnClient": "Bạn đã rút yêu cầu rà soát. Toàn bộ phí sẽ được chuyển khoản hoàn lại."
+        "withdrawnClient": "Bạn đã rút yêu cầu rà soát. Toàn bộ phí sẽ được chuyển khoản hoàn lại.",
+        "expertReturned": "Chuyên gia đã trả lại hồ sơ vì tài liệu không khớp yêu cầu bạn đặt. Phí sẽ được chuyển khoản hoàn lại.",
+        "CLAIM_REJECTED": "Yêu cầu bồi thường của bạn cần bổ sung giấy tờ.",
+        "CLAIM_ACCEPTED": "Giấy tờ bồi thường đã đủ. Chuyên gia có 5 ngày làm việc để trả lời.",
+        "claimAgainstExpert": "Khách hàng yêu cầu bồi thường thiệt hại. Vui lòng trả lời trong 5 ngày làm việc.",
+        "CLAIM_REPLIED": "Chuyên gia đã trả lời yêu cầu bồi thường.",
+        "CLAIM_NEGOTIATING": "Bắt đầu thương lượng bồi thường. Hai bên có 30 ngày.",
+        "CLAIM_CLOSED": "Yêu cầu bồi thường đã kết thúc.",
+        "expertLocked": "Quản trị viên đã đóng hồ sơ vì chuyên gia không thể tiếp tục. Toàn bộ phí sẽ được chuyển khoản hoàn lại.",
+        "OUTCOME_REVIEW_REQUESTED": "Bên kia đã yêu cầu quản trị viên xem lại kết quả hồ sơ. Tiền được giữ lại cho đến khi có quyết định.",
+        "OUTCOME_REVIEW_DECIDED": "Quản trị viên đã quyết định yêu cầu xem lại. Xem lý do trong hồ sơ."
       },
       "acceptanceDue": "Kết quả thẩm định sắp tự xác nhận. Hãy nghiệm thu hoặc báo cáo vấn đề trước hạn.",
+      "answerDue": "Sắp hết hạn trả lời chuyên gia. Quá hạn, hồ sơ kết thúc và bạn có thể mất toàn bộ phí.",
+      "deliveryDue": "Một hồ sơ sắp đến hạn giao kết quả. Không thể hoàn thành thì báo ngay, trước hạn giao ít nhất 12 giờ làm việc; báo muộn hơn tính là không giao, 3 điểm.",
+      "fixDue": "Sắp hết hạn gửi bản sửa. Quá hạn, hồ sơ chuyển thành khiếu nại và bạn bị cộng 1 điểm vi phạm.",
       "extensionRequested": "Chuyên gia xin thêm {{days}} ngày làm việc để giao kết quả. Hãy đồng ý hoặc từ chối trước hạn; không trả lời thì hạn giữ nguyên.",
       "extensionAccepted": "Khách hàng đã đồng ý gia hạn {{days}} ngày làm việc; hạn giao kết quả đã dời.",
       "extensionDeclined": "Khách hàng không đồng ý gia hạn; hạn giao kết quả giữ nguyên.",
-      "statementDue": "Một khiếu nại sắp hết hạn giải trình. Hãy gửi giải trình và bằng chứng trước khi quản trị viên quyết định.",
+      "statementDue": "Một khiếu nại sắp hết hạn giải trình. Hãy gửi giải trình trước khi quản trị viên quyết định.",
       "disputeExtended": "Hạn quyết định khiếu nại được lùi tới {{at}}. Khoản tiền vẫn được giữ tới khi có quyết định.",
       "disputeOverdue": "Quyết định khiếu nại đang chậm hơn dự kiến. Khoản tiền vẫn được giữ an toàn cho tới khi có quyết định."
     },
     "refund": {
-      "RECORDED": "Phí hồ sơ {{amount}} đ sẽ được chuyển khoản hoàn lại. Thêm tài khoản nhận tiền ở trang Ví nếu bạn chưa có.",
+      "EXTRA_RECORDED": "Bạn đã chuyển dư hoặc sai số tiền. Shared Hub sẽ chuyển khoản hoàn lại {{amount}} đ; hãy thêm tài khoản nhận tiền ở trang Thanh toán và hoàn tiền nếu bạn chưa có.",
+      "RECORDED": "Phí hồ sơ {{amount}} đ sẽ được chuyển khoản hoàn lại. Thêm tài khoản nhận tiền ở trang Thanh toán và hoàn tiền nếu bạn chưa có.",
       "SUCCEEDED": "Shared Hub đã chuyển khoản hoàn {{amount}} đ vào tài khoản ngân hàng của bạn.",
-      "FAILED": "Chuyển khoản hoàn {{amount}} đ chưa thành công. Vui lòng kiểm tra và cung cấp lại số tài khoản ngân hàng ở trang Ví.",
-      "ACCOUNT_MISSING": "Khoản hoàn {{amount}} đ vẫn đang chờ bạn thêm tài khoản ngân hàng ở trang Ví để Shared Hub chuyển khoản.",
-      "ACCOUNT_REJECTED": "Tài khoản {{account}} chưa được xác minh: {{reason}}. Vui lòng cung cấp lại tài khoản ngân hàng đứng tên bạn ở trang Ví để nhận hoàn tiền."
+      "FAILED": "Chuyển khoản hoàn {{amount}} đ chưa thành công. Vui lòng kiểm tra và cung cấp lại số tài khoản ngân hàng ở trang Thanh toán và hoàn tiền.",
+      "ACCOUNT_MISSING": "Khoản hoàn {{amount}} đ vẫn đang chờ bạn thêm tài khoản ngân hàng ở trang Thanh toán và hoàn tiền để Shared Hub chuyển khoản.",
+      "ACCOUNT_REJECTED": "Tài khoản {{account}} chưa được xác minh: {{reason}}. Vui lòng cung cấp lại tài khoản ngân hàng đứng tên bạn ở trang Thanh toán và hoàn tiền để nhận hoàn tiền."
     }
   },
   "states": {

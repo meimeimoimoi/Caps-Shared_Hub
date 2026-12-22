@@ -42,10 +42,13 @@ public sealed class PayoutRepository(BillingDbContext db) : IPayoutRepository
             .Include(x => x.History)
             .Include(x => x.BankAccount)
             .Include(x => x.Settlement)
+            .Include(x => x.Payment)
             .Skip(skip)
             .Take(take)
             .ToListAsync(ct);
     }
+
+    public void Add(PayoutTransaction payout) => db.PayoutTransactions.Add(payout);
 
     public Task<int> CountAsync(PayoutFilter filter, CancellationToken ct) =>
         Filter(filter).CountAsync(ct);
@@ -82,6 +85,7 @@ public sealed class PayoutRepository(BillingDbContext db) : IPayoutRepository
         await db
             .PayoutTransactions.AsNoTracking()
             .Include(x => x.Settlement)
+            .Include(x => x.Payment)
             .Include(x => x.History)
             .Where(x =>
                 x.Status == PayoutStatus.Succeeded
@@ -97,6 +101,7 @@ public sealed class PayoutRepository(BillingDbContext db) : IPayoutRepository
             .PayoutTransactions.AsNoTracking()
             .Include(x => x.BankAccount)
             .Include(x => x.Settlement)
+            .Include(x => x.Payment)
             .Where(x => x.Status == PayoutStatus.Pending || x.Status == PayoutStatus.Failed)
             .ToListAsync(ct);
 

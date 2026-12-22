@@ -137,7 +137,7 @@ public sealed class AttachmentTests
             true,
             Now
         );
-        reviewCase.OpenDispute(Client, "DELIVERABLE_INCOMPLETE", "VAT missing", Now);
+        reviewCase.OpenDispute(Client, ReviewDispute.SeriousBreach, "VAT missing", Now);
 
         var attachment = reviewCase.AddAttachment(Client, "vat.pdf", Pdf, [], Now);
 
@@ -150,7 +150,7 @@ public sealed class AttachmentTests
         var reviewCase = AwaitingInfo();
         var clientFiles = Enumerable
             .Range(0, ReviewAttachment.MaxPerParty)
-            .Select(i => reviewCase.AddAttachment(Client, $"f{i}.pdf", Pdf, [], Now))
+            .Select(i => reviewCase.AddAttachment(Client, $"f{i}.pdf", [.. Pdf, (byte)i], [], Now))
             .ToList();
 
         Assert.Equal(
@@ -231,7 +231,7 @@ public sealed class AttachmentTests
             true,
             Now
         );
-        reviewCase.OpenDispute(Client, "DELIVERABLE_INCOMPLETE", "VAT missing", Now);
+        reviewCase.OpenDispute(Client, ReviewDispute.SeriousBreach, "VAT missing", Now);
         var attachment = reviewCase.AddAttachment(Client, "vat.pdf", Pdf, [], Now);
 
         Assert.Equal(

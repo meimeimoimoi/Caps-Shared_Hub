@@ -54,11 +54,18 @@ public sealed class ExpertPayoutNoticeConsumer(
             await db.SaveChangesAsync(ct);
             await push.CreatedAsync(notification, ct);
         }
-        // The expert texts do not fit a client; a refund's email went out with the case ending
-        if (notification.EmailSentAt != null || m.Email == null || m.PayoutType == "USER_REFUND")
+        // The expert texts do not fit a client; a refund's email went out with the case ending, except for money
+        // paid by mistake, which no case step tells about
+        if (
+            notification.EmailSentAt != null
+            || m.Email == null
+            || (m.PayoutType == "USER_REFUND" && m.Change != "EXTRA_RECORDED")
+        )
+        {
             return;
+        }
 
-        var content = ExpertDecisionEmailTemplate.Build(m, links.Value.Link(IncomePath));
+        var content = ExpertDecisionEmailTemplate.Build(m, links.Value.Link(path));
         await sender.SendAsync(
             new EmailMessage(
                 m.Email,

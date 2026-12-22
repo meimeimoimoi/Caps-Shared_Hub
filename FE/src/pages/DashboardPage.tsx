@@ -15,9 +15,7 @@ import { PageHeader } from '@/components/ui/layout/page-header'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { Countdown } from '@/features/review-case/components/CaseUi'
 import { useClientCases } from '@/features/review-case/hooks/useReviewCases'
-import { ACTION_STATUSES, useCaseFormat } from '@/features/review-case/ui'
-import { useCreditOverview } from '@/features/credits/hooks/useCreditOverview'
-import { CreditFlowChart } from '@/features/credits/components/CreditFlowChart'
+import { ACTION_STATUSES, fundsOf, useCaseFormat } from '@/features/review-case/ui'
 import { CaseStatusSummary } from '@/features/review-case/components/CaseStatusSummary'
 import { useFormatters } from '@/hooks/useFormatters'
 import { CASE_STATUS } from '@/lib/constants'
@@ -30,10 +28,10 @@ export default function DashboardPage() {
   const { cases } = caseQuery
   const [refreshing, setRefreshing] = useState(false)
   const { number } = useFormatters()
-  const creditQuery = useCreditOverview()
-  const credit = creditQuery.data
-  const wallet = credit?.wallet
   const todo = cases.filter((c) => ACTION_STATUSES.includes(c.status))
+  const heldFees = cases
+    .filter((c) => ['held', 'locked'].includes(fundsOf(c)))
+    .reduce((sum, c) => sum + c.amount, 0)
 
   const recent = [...cases]
     .sort((a, b) =>
@@ -45,7 +43,7 @@ export default function DashboardPage() {
   const refresh = async () => {
     setRefreshing(true)
     try {
-      await Promise.allSettled([caseQuery.refetch(), creditQuery.refetch()])
+      await caseQuery.refetch()
     } finally {
       setRefreshing(false)
     }
@@ -91,7 +89,7 @@ export default function DashboardPage() {
           </>
         }
       />
-      {(caseQuery.isError || creditQuery.isError) && (
+      {caseQuery.isError && (
         <div
           role="alert"
           className="border-danger/30 bg-danger-soft text-danger mt-5 rounded-lg border p-4 text-sm"
@@ -197,7 +195,7 @@ export default function DashboardPage() {
           )}
         </section>
 
-        <section className="paper p-5" aria-labelledby="d-credits">
+        <section className="paper p-5" aria-labelledby="d-fees">
           <div className="border-border-subtle mb-5 grid grid-cols-2 gap-4 border-b pb-5">
             <Link to="/cases" className="hover:text-accent-text">
               <span className="text-fg-muted block text-sm">
@@ -216,18 +214,14 @@ export default function DashboardPage() {
               </span>
             </Link>
           </div>
-          <h2 id="d-credits" className="text-h3">
-            {t('dashboard.credits')}
+          <h2 id="d-fees" className="text-h3">
+            {t('dashboard.heldFees')}
           </h2>
           <p className="num text-fg-strong mt-2 text-[2.25rem] leading-none font-semibold">
-            {wallet ? number(wallet.balance) : '—'}
-          </p>
-          <p className="text-fg-muted mt-1 text-sm">
-            {t('wallet.held')}:{' '}
-            {wallet ? t('wallet.unit', { count: wallet.held }) : '—'}
+            {caseUnavailable ? '—' : f.money(heldFees)}
           </p>
           <Link to="/wallet" className="btn btn-secondary mt-4 w-full">
-            {t('dashboard.topUp')}
+            {t('dashboard.openPayments')}
           </Link>
         </section>
         <div className="min-w-0 space-y-5 self-start">
@@ -294,18 +288,6 @@ export default function DashboardPage() {
               />
             )}
           </section>
-          {credit ? (
-            <CreditFlowChart ledger={credit.ledger} />
-          ) : (
-            <section className="paper p-5" aria-busy={creditQuery.isPending}>
-              <h2 className="text-h2">{t('dashboard.charts.creditTitle')}</h2>
-              <p role="status" className="text-fg-muted py-8 text-sm">
-                {t(
-                  creditQuery.isError ? 'errors.failed' : 'dashboard.ui.loading'
-                )}
-              </p>
-            </section>
-          )}
         </div>
         <aside className="min-w-0 space-y-5 self-start">
           <section aria-labelledby="d-quick" className="paper p-5">

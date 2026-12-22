@@ -37,10 +37,18 @@ public sealed record EscrowResponse(
             x.Status,
             x.UpdatedAt,
             x.CreatedAt,
-            transfers.FirstOrDefault(t => t.PayoutType == PayoutType.UserRefund)?.Status,
-            transfers.FirstOrDefault(t => t.PayoutType == PayoutType.ExpertPayout)?.Status,
+            StatusOf(PayoutType.UserRefund),
+            StatusOf(PayoutType.ExpertPayout),
             done ? transfers.Max(t => t.CompletedAt) : null
         );
+
+        // A reviewed case may have a part sent before and a part still to send: the unsent one counts
+        string? StatusOf(string type) =>
+            transfers
+                .Where(t => t.PayoutType == type)
+                .OrderBy(t => t.Status == Domain.PayoutStatus.Succeeded)
+                .FirstOrDefault()
+                ?.Status;
     }
 }
 

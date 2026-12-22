@@ -32,7 +32,6 @@ export interface ExpertProfileStepProps {
   avatar: File | null
   avatarPreview: string
   onUpdate: (key: keyof Profile, value: string) => void
-  onToggleField: (field: string) => void
   onCvFilesSelected: (files: FileList | null) => void
   onRemoveCvFile: (index: number) => void
   onAvatarChange: (file: File | null, preview: string) => void
@@ -54,7 +53,6 @@ export function ExpertProfileStep({
   avatar,
   avatarPreview,
   onUpdate,
-  onToggleField,
   onCvFilesSelected,
   onRemoveCvFile,
   onAvatarChange,
@@ -220,7 +218,6 @@ export function ExpertProfileStep({
             <ExpertiseSelect
               id="validation-expertise"
               value={fields}
-              onToggle={onToggleField}
               invalid={!!formErrors.expertise}
               describedBy={formErrors.expertise ? 'error-expertise' : undefined}
             />

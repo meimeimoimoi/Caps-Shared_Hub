@@ -24,6 +24,14 @@ public sealed class ExpertNotificationOutbox(ExpertDbContext db) : IExpertNotifi
             now
         );
 
+    public void Enqueue(ExpertFieldChangeDecidedEvent message, DateTimeOffset now) =>
+        Add(
+            message.Id,
+            nameof(ExpertFieldChangeDecidedEvent),
+            JsonSerializer.Serialize(message),
+            now
+        );
+
     public void Enqueue(ExpertServiceAccessChangedEvent message, DateTimeOffset now) =>
         Add(
             message.Id,

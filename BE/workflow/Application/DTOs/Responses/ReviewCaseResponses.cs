@@ -21,6 +21,21 @@ namespace Caps.Workflow.Application.DTOs.Responses;
 /// <param name="AgreedContractVersion">
 /// Service contract version the client agreed to when booking; null for cases booked before it was recorded.
 /// </param>
+/// <param name="DocumentType">The document type the client booked (template code), so the expert can check the files against it.</param>
+/// <param name="PeriodStart">
+/// First day of the tax period of the document under review, so the expert can work out its statutory deadline
+/// before accepting. Only the case detail fills it.
+/// </param>
+/// <param name="PeriodEnd">Last day of that tax period.</param>
+/// <param name="NoticeDeadline">
+/// Reporting that the case cannot be completed after this counts as not delivering; null for contracts older than
+/// 1.3. Only the case detail fills it.
+/// </param>
+/// <param name="FixAvailable">
+/// The client may still send the result back once; a dispute other than SERIOUS_BREACH waits until they did.
+/// </param>
+/// <param name="FixRequest">The errors the client listed and the expert's answers; null when never requested.</param>
+/// <param name="ExpertContractVersion">The version the expert signed when accepting (at AcceptedAt); null before.</param>
 public sealed record ReviewCaseResponse(
     string Id,
     string Status,
@@ -62,6 +77,13 @@ public sealed record ReviewCaseResponse(
     string? SourceTemplateVersionId = null,
     string? AgreedContractVersion = null,
     ReviewDossier? Dossier = null,
+    string? ExpertContractVersion = null,
+    string? DocumentType = null,
+    bool FixAvailable = false,
+    FixRequestResponse? FixRequest = null,
+    DateOnly? PeriodStart = null,
+    DateOnly? PeriodEnd = null,
+    DateTimeOffset? NoticeDeadline = null,
     bool? CanOpenFiles = null
 )
 {
@@ -93,7 +115,12 @@ public sealed record ReviewCaseResponse(
             c.DeliveredAt
                 is not null
             || forExpert
-                ? Json(c.RevisedContent)
+                ? Json(
+                    // During a fix the expert goes on from their own draft; the client keeps the first delivery
+                    forExpert && c.Status == ReviewCaseStatus.AwaitingFix
+                        ? c.FixDraft ?? c.RevisedContent
+                        : c.RevisedContent
+                )
                 : null,
             c.DeclineReason,
             c.DocumentId.ToString(),
@@ -164,7 +191,11 @@ public sealed record ReviewCaseResponse(
             Json(sourceFields),
             sourceTemplateVersionId?.ToString(),
             c.AgreedContractVersion,
-            c.Dossier
+            c.Dossier,
+            c.ExpertContractVersion,
+            c.DocumentType ?? c.Dossier?.DocumentType,
+            c.FixAvailable,
+            FixRequestResponse.From(c)
         );
     }
 
@@ -249,12 +280,14 @@ public sealed record ReviewCaseResponse(
 /// <param name="RequesterEmail">The client's email kept at booking; null for cases booked before it was kept.</param>
 /// <param name="Status">The case status, so a staff list can name what the next deadline is for.</param>
 /// <param name="NextDeadline">When the current step runs out; null when nothing runs out.</param>
+/// <param name="DocumentType">The document type the client booked, so staff can compare it with the file sent.</param>
 public sealed record CasePartiesResponse(
     string ReviewCaseId,
     string? RequesterEmail,
     string ExpertProfileId,
     string Status,
-    DateTimeOffset? NextDeadline
+    DateTimeOffset? NextDeadline,
+    string? DocumentType = null
 );
 
 /// <summary>Open cases of one user, so the staff see what locking the account would leave hanging.</summary>

@@ -16,7 +16,10 @@ public static class BillingNotificationSetup
         if (config.GetValue("Billing:NotificationPublisherEnabled", true))
         {
             // Also consumes account suspensions from auth to hold the expert's unsent payouts
-            services.AddCapsMessaging(config, x => x.AddConsumer<AccountStatusChangedConsumer>());
+            services.AddCapsMessaging(
+                config,
+                x => x.AddConsumer<HoldPayoutsOnAccountSuspendedConsumer>()
+            );
             services.AddHostedService<BillingNotificationPublisher>();
         }
         else if (!env.IsDevelopment())

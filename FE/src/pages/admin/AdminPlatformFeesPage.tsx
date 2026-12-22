@@ -79,7 +79,7 @@ const NO_RESPONSE_FIELDS = ['days', 'refundPercent', 'expertPercent'] as const
 type NoResponseDraft = Record<(typeof NO_RESPONSE_FIELDS)[number], string>
 // Client did not supply the requested info: no refund, the fee splits 60/40 (agreed 2026-11-11)
 const DEFAULT_NO_RESPONSE: NoResponseRule = {
-  days: 3,
+  days: 1,
   refundPercent: 0,
   expertPercent: 60,
 }

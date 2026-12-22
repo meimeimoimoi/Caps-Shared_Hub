@@ -16,6 +16,8 @@ import viDrafting from './locales/vi/drafting.json'
 import enDrafting from './locales/en/drafting.json'
 import viAdmin from './locales/vi/admin.json'
 import enAdmin from './locales/en/admin.json'
+import viFields from './locales/vi/expertFields.json'
+import enFields from './locales/en/expertFields.json'
 import viReviewer from './locales/vi/reviewer.json'
 import enReviewer from './locales/en/reviewer.json'
 import viAiAssistant from './locales/vi/aiAssistant.json'
@@ -42,6 +44,7 @@ export const resources = {
     navigation: viNavigation,
     auth: viAuth,
     expertRegistration: viRegistration,
+    expertFields: viFields,
     expert: viExpert,
     drafting: viDrafting,
     admin: viAdmin,
@@ -60,6 +63,7 @@ export const resources = {
     navigation: enNavigation,
     auth: enAuth,
     expertRegistration: enRegistration,
+    expertFields: enFields,
     expert: enExpert,
     drafting: enDrafting,
     admin: enAdmin,

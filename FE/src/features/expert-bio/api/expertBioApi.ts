@@ -21,7 +21,7 @@ export async function getExpertBio(expertId: string): Promise<ExpertBio> {
   return myBio(res.data)
 }
 
-/** Saves the public profile; years of experience stay as reviewed at Gate 1. */
+/** Saves the public profile; years of experience and fields stay as reviewed. */
 export async function saveExpertBio(
   expertId: string,
   input: ExpertBioInput
@@ -31,7 +31,6 @@ export async function saveExpertBio(
     title: input.headline,
     location: input.location,
     bio: input.bio,
-    fields: input.expertise,
     highlights: input.highlights.join('\n'),
   })
   return myBio(res.data)

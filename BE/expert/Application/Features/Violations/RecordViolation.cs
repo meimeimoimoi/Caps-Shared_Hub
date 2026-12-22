@@ -16,9 +16,9 @@ public sealed record RecordViolationCommand(
 );
 
 /// <summary>
-/// Stores the violation once per case. At 9 points or more in 90 days, each new violation suspends every
-/// approved service (also one an admin reinstated), which refunds waiting requests (workflow) and emails the
-/// expert (notification); only an admin reinstates.
+/// Stores the violation once per case and count (delivery, complaint). When the points reach a limit (6 hides, 9 suspends), tells the expert at
+/// once from when it applies, ViolationRules.NoticeDays later; a violation during the wait is told again, also to
+/// the operations inbox. SuspendForViolations does the suspending.
 /// </summary>
 public sealed class RecordViolationHandler(
     IExpertProfileRepository profiles,
@@ -51,56 +51,88 @@ public sealed class RecordViolationHandler(
         {
             return;
         }
-        var now = clock.GetUtcNow();
-        var all = await violations.PointsAsync(
-            [profile.Id],
-            now.AddDays(-ViolationRules.WindowDays),
-            ct
-        );
-        var points = all.GetValueOrDefault(profile.Id);
-        // At 9 points or more every new violation suspends what is still approved, so an expert an admin
-        // reinstated is suspended again on the next one; services already suspended are skipped
-        if (points >= ViolationRules.SuspendAt)
-        {
-            await SuspendAllAsync(profile.Id, points, now, ct);
-        }
+        await NoticeAsync(profile.Id, command.Kind, clock.GetUtcNow(), ct);
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }
 
-    private async Task SuspendAllAsync(
+    private async Task NoticeAsync(
         Guid profileId,
-        int points,
+        string kind,
         DateTimeOffset now,
         CancellationToken ct
     )
     {
-        var note =
-            $"Tạm ngưng hoạt động: {points} điểm vi phạm trong {ViolationRules.WindowDays} ngày.";
+        var all = await violations.ListAsync(profileId, ct);
+        var hideFrom = ViolationRules.RestrictedFrom(all, ViolationRules.HideAt, now);
+        if (hideFrom == null)
+        {
+            return;
+        }
+        var points = all.Where(v => v.CountsAt(now)).Sum(v => v.Points);
         foreach (var latest in await qualifications.ListLatestByProfileAsync(profileId, ct))
         {
             if (latest.Status != QualificationStatus.ApprovedForService)
             {
                 continue;
             }
-            // The list is read-only; load the tracked row with its profile for the notifier
+            var suspendFrom = ViolationRules.RestrictedFrom(
+                all,
+                ViolationRules.SuspendAt,
+                now,
+                await qualifications.ApprovedAtAsync(latest.Id, ct)
+            );
+            // Already in force: nothing left to announce
+            if ((suspendFrom ?? hideFrom) is not { } from || from <= now)
+            {
+                continue;
+            }
+            var (change, effect) =
+                suspendFrom != null
+                    ? ("SUSPEND_NOTICE", "Sẽ tạm ngưng")
+                    : ("HIDE_NOTICE", "Sẽ bị ẩn khỏi Marketplace");
+            var note =
+                $"{effect} từ {from.ToOffset(StatMonths.VietnamOffset):HH:mm 'ngày' dd/MM/yyyy}: {points} điểm vi phạm "
+                + $"trong {ViolationRules.WindowDays} ngày, vi phạm mới nhất là {Describe(kind)}. Hồ sơ đang làm vẫn "
+                + "phải giao và vẫn được trả phí; rút hoặc không giao sẽ bị cộng thêm điểm.";
+            // The list is read-only; load the row with its profile for the notifier. The event is not stored:
+            // the status has not changed yet
             var qualification = (await qualifications.FindWithProfileAsync(latest.Id, ct))!;
-            var changed = qualification.ChangeServiceAccess(
+            var told = QualificationEvent.Record(
+                latest.Id,
                 SystemActor.UserId,
-                ServiceAccessAction.Suspend,
+                latest.Status,
+                latest.Status,
                 note,
                 now
             );
-            qualifications.AddEvent(changed);
-            await notifier.EnqueueAsync(qualification, changed, "SUSPENDED", ct);
+            await notifier.EnqueueAsync(qualification, told, change, ct);
+            // Proof of the notice and its date
             audit.Record(
                 AuditActions.Qualification,
-                qualification.Id,
-                AuditActions.ServiceSuspended,
+                latest.Id,
+                AuditActions.RestrictionNoticed,
                 SystemActor.UserId,
                 now,
-                new { serviceCode = qualification.ServiceCode, note }
+                new
+                {
+                    serviceCode = latest.ServiceCode,
+                    change,
+                    from,
+                    points,
+                }
             );
         }
     }
+
+    private static string Describe(string kind) =>
+        kind switch
+        {
+            "NO_RESPONSE" => "không trả lời yêu cầu trong hạn",
+            "LATE" => "giao trễ",
+            "FIX_IGNORED" => "không trả lời yêu cầu sửa trong hạn",
+            "WITHDREW" => "báo không thể hoàn thành hồ sơ đã nhận",
+            "DISPUTE_UPHELD" => "khiếu nại của khách được chấp nhận",
+            _ => "không giao hồ sơ",
+        };
 }

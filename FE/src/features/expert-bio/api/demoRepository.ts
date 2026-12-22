@@ -4,7 +4,7 @@ import { useDemoAccountStore } from '@/features/auth/store/demoAccountStore'
 import type { ExpertBio, ExpertBioInput } from '../types'
 
 // ponytail: in-memory demo store, resets on reload like pricing; real persistence needs the BE endpoint.
-let demoInput: ExpertBioInput = {
+let demoInput: ExpertBioInput & Pick<ExpertBio, 'expertise'> = {
   headline: 'Corporate income tax reviewer · Former Big Four tax senior',
   location: 'Ho Chi Minh City',
   yearsOfExperience: 9,
@@ -87,6 +87,6 @@ export async function demoBio(expertId: string): Promise<ExpertBio> {
 }
 
 export async function saveDemoBio(expertId: string, input: ExpertBioInput) {
-  demoInput = structuredClone(input)
+  demoInput = { ...demoInput, ...structuredClone(input) }
   return demoBio(expertId)
 }

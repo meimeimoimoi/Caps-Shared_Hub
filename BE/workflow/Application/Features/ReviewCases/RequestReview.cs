@@ -92,30 +92,40 @@ public sealed class RequestReviewHandler(
             ?? throw WorkflowErrors.ExpertServiceUnavailable();
 
         // The template names the fields its reviewer needs and the expert's price for it
-        var templateId = string.IsNullOrWhiteSpace(command.DocumentType)
+        var bookedId = string.IsNullOrWhiteSpace(command.DocumentType)
             ? document.TemplateId
             : (
                 await templates.FindByCodeAsync(command.DocumentType, ct)
                 ?? throw WorkflowErrors.DossierInvalid("unknown document type")
             ).Id;
-        if (templateId is not { } id || (document.TemplateId != null && document.TemplateId != id))
-            throw WorkflowErrors.DossierInvalid("choose the document's own type");
+        // Prices are per document type, so a booking without one has no price
+        if (bookedId is not { } id)
+        {
+            throw WorkflowErrors.DossierInvalid("choose a document type");
+        }
+        // A draft knows its template: booked as another type it would skip the papers or pay the price of that type.
+        // An uploaded file does not: there the expert sees what it is and may return it
+        if (document.TemplateId is { } madeFrom && madeFrom != id)
+        {
+            throw WorkflowErrors.DossierInvalid("the document was made from another template");
+        }
 
-        // The same lock serializes decisions. Suspension only disables new drafting.
+        // The same lock serializes approval decisions. Suspension only disables new drafting.
         await templates.LockAsync(id, ct);
         var template =
             await templates.FindWithVersionsAsync(id, ct)
             ?? throw WorkflowErrors.DocumentTypeNotOpen();
-        var released = template.Versions.SingleOrDefault(v =>
-            v.Status == TemplateVersionStatus.Published
-        );
-        if (
-            !template.IsOpenForReview
-            || released?.Proposal?.RequiresChecklist == null
-            || released.TaxYear != document.PeriodEnd.Year
-        )
+        var published = await checklists.ListAsync(publishedOnly: true, ct);
+        var openYears = template.OpenTaxYears(published);
+        if (!template.IsOpenForReview || openYears.Length == 0)
         {
             throw WorkflowErrors.DocumentTypeNotOpen();
+        }
+        // Again here: older uploads and documents created without a template were never checked
+        Document.EnsurePeriod(document.PeriodStart, document.PeriodEnd);
+        if (!openYears.Contains(document.TaxYear))
+        {
+            throw WorkflowErrors.TaxYearNotOpen(openYears);
         }
         if (!template.CanBeReviewedBy(offer.ExpertFields ?? []))
             throw WorkflowErrors.ExpertFieldMissing();
@@ -127,6 +137,8 @@ public sealed class RequestReviewHandler(
             throw WorkflowErrors.PriceChanged(seen, offer.Fee);
         }
         var now = clock.GetUtcNow();
+        // The newest approved version of the document's tax year sets the papers it owes
+        var released = template.ReleasedFor(document.TaxYear)!;
         var dossier = await BuildDossierAsync(command, template.Code, released, now, ct);
         var (reviewCase, opened) = ReviewCase.Request(
             command.UserId,

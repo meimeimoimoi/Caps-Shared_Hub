@@ -1,5 +1,5 @@
+using System.Globalization;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Caps.Common.Domain;
 using Caps.Workflow.Domain.Review;
@@ -89,6 +89,67 @@ public sealed class DocumentVersion
             _ => false,
         };
 
+    /// <summary>Marks a hash taken over the canonical JSON, which can be checked again after jsonb reformats the text.</summary>
+    private const string CanonicalPrefix = "c14n:";
+
+    /// <summary>
+    /// Whether an expert's result still matches the hash taken when it was delivered; null for versions hashed
+    /// another way (older results, drafts, uploaded files).
+    /// </summary>
+    public bool? HashMatches() =>
+        ContentHash.StartsWith(CanonicalPrefix, StringComparison.Ordinal)
+            ? ContentHash == CanonicalHash(Content)
+            : null;
+
+    // Sorted keys and no spaces: the same value whatever order and spacing the jsonb column returns
+    private static string CanonicalHash(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        using var buffer = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            WriteCanonical(writer, document.RootElement);
+        }
+        return CanonicalPrefix + Convert.ToHexStringLower(SHA256.HashData(buffer.ToArray()));
+    }
+
+    private static void WriteCanonical(Utf8JsonWriter writer, JsonElement value)
+    {
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.Object:
+                writer.WriteStartObject();
+                // jsonb keeps the last of two equal keys
+                foreach (
+                    var group in value
+                        .EnumerateObject()
+                        .GroupBy(p => p.Name)
+                        .OrderBy(g => g.Key, StringComparer.Ordinal)
+                )
+                {
+                    writer.WritePropertyName(group.Key);
+                    WriteCanonical(writer, group.Last().Value);
+                }
+                writer.WriteEndObject();
+                break;
+            case JsonValueKind.Array:
+                writer.WriteStartArray();
+                foreach (var item in value.EnumerateArray())
+                {
+                    WriteCanonical(writer, item);
+                }
+                writer.WriteEndArray();
+                break;
+            // jsonb writes 1E2 as 100; a number too big for decimal keeps its text
+            case JsonValueKind.Number when value.TryGetDecimal(out var number):
+                writer.WriteRawValue(number.ToString(CultureInfo.InvariantCulture));
+                break;
+            default:
+                value.WriteTo(writer);
+                break;
+        }
+    }
+
     /// <summary>Locks the version sent for review; the first case that took it keeps its id.</summary>
     public void LockForReview(Guid reviewCaseId)
     {
@@ -109,6 +170,7 @@ public sealed class DocumentVersion
                 result = reviewCase.Result,
                 summary = reviewCase.ReviewSummary,
                 cannotVerifyReason = reviewCase.CannotVerifyReason,
+                citations = reviewCase.Citations,
                 sourceVersionId = reviewCase.SourceVersionId,
                 document = reviewCase.RevisedContent is { } json
                     ? JsonSerializer.Deserialize<JsonElement>(json)
@@ -122,8 +184,7 @@ public sealed class DocumentVersion
             VersionType = ExpertReviewed,
             ReviewCaseId = reviewCase.Id,
             Content = content,
-            // ponytail: hash of the text as written, jsonb reformats it, canonicalize if the hash must be re-checked
-            ContentHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(content))),
+            ContentHash = CanonicalHash(content),
             IsImmutable = true,
             CreatedBy = reviewCase.ExpertUserId,
             CreatedAt = now,

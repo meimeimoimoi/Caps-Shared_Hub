@@ -147,6 +147,8 @@
     "serviceAccess": {
       "APPROVED": "You are approved to offer {{service}}",
       "RETURNED_FOR_REVIEW": "Your {{service}} qualification went back to competency review",
+      "HIDE_NOTICE": "{{service}}: {{note}}",
+      "SUSPEND_NOTICE": "{{service}}: {{note}}",
       "SUSPENDED": "{{service}} is suspended",
       "REINSTATED": "{{service}} has been reinstated"
     },
@@ -165,47 +167,78 @@
       "announced": "The platform fee for {{service}} changes from {{from}}% to {{to}}% on {{date}}. Check what you keep and adjust your price if needed.",
       "cancelled": "The platform fee change for {{service}} was cancelled; the fee stays at {{from}}%."
     },
+    "fieldChange": {
+      "APPROVED": "{{field}} was approved and now shows on your public profile",
+      "NEED_MORE_INFORMATION": "{{field}} needs more evidence",
+      "REJECTED": "{{field}} was not approved"
+    },
+    "fieldNames": {
+      "CORPORATE_INCOME_TAX": "Corporate income tax",
+      "TAX_FINALIZATION": "CIT finalization",
+      "CORPORATE_ACCOUNTING": "Corporate accounting",
+      "FINANCIAL_REPORTING": "Financial reporting",
+      "AUDIT": "Audit",
+      "TAX_ADVISORY": "Tax advisory"
+    },
     "applicationSupplemented": "{{name}} supplied the information you asked for",
     "violation": {
-      "LATE": "You got 1 violation point for a late delivery. If it was force majeure, ask for an excuse within 2 days.",
-      "WITHDREW": "You got 2 violation points for withdrawing from an accepted case. If it was force majeure, ask for an excuse within 2 days.",
-      "DISPUTE_UPHELD": "You got 2 violation points because the client's dispute was upheld. If it was force majeure, ask for an excuse within 2 days.",
-      "NO_DELIVERY": "You got 3 violation points for not delivering. If it was force majeure, ask for an excuse within 2 days."
+      "NO_RESPONSE": "You got 1 violation point for letting a request expire without accepting or declining it. If it was force majeure, ask for an excuse within 2 days.",
+      "LATE": "You got 1 violation point for a late delivery. If it was force majeure, or the client was dishonest or asked for something illegal, ask for an excuse within 2 days.",
+      "FIX_IGNORED": "You got 1 violation point for not answering the client's fix request in time. If it was force majeure, ask for an excuse within 2 days.",
+      "WITHDREW": "You got 2 violation points for reporting that you could not complete an accepted case. If it was force majeure, or the client was dishonest or asked for something illegal, ask for an excuse within 2 days.",
+      "DISPUTE_UPHELD": "You got 2 violation points because the client's dispute was upheld.",
+      "NO_DELIVERY": "You got 3 violation points for not delivering. If it was force majeure, or the client was dishonest or asked for something illegal, ask for an excuse within 2 days."
     },
     "reviewCase": {
       "requested": "You have a new review request. Accept or decline it before the response deadline.",
       "infoRequested": "The expert needs more information from you. Answer before the deadline so your case is not closed.",
-      "responseDue": "A review request is close to its response deadline. Accept or decline it before the client is refunded.",
+      "responseDue": "A review request is close to its response deadline. Accept or decline it; letting it expire adds 1 violation point.",
       "status": {
         "accepted": "The expert accepted your case and started the review.",
         "answered": "The client answered your question; the case goes on.",
         "EXPERT_DECLINED": "The expert did not take your case. The fee will be refunded by bank transfer.",
         "expertWithdrew": "The expert stopped reviewing your case before delivering. The fee will be refunded by bank transfer.",
         "EXPERT_TIMEOUT": "The expert did not answer in time. The fee will be refunded by bank transfer.",
-        "AWAITING_ACCEPTANCE": "The expert delivered the result. Accept it or raise a dispute before the deadline.",
+        "AWAITING_ACCEPTANCE": "The expert delivered the result. Accept it or respond before the deadline.",
+        "AWAITING_FIX": "The client asked you to fix the result. Fix or explain each error before the deadline.",
+        "fixNotDelivered": "The fix request was not answered in time; the case went to an administrator. The fee stays on hold.",
         "COMPLETED": "The client accepted the review result.",
         "AUTO_CONFIRMED": "The review result was accepted automatically.",
-        "DELIVERY_OVERDUE": "The case missed its delivery deadline; the client was refunded.",
+        "DELIVERY_OVERDUE": "The case missed its delivery deadline; the client is refunded. The expert has 1 working day to ask for a review.",
         "DISPUTED": "The client disputed the result. You can send an explanation.",
         "RESOLVED": "An admin decided the dispute.",
         "TERMINATED": "The case ended because the requested information did not arrive in time.",
         "WITHDRAWN": "The client withdrew the review request; the fee was refunded to the client.",
-        "withdrawnClient": "You withdrew your review request. The full fee will be refunded by bank transfer."
+        "withdrawnClient": "You withdrew your review request. The full fee will be refunded by bank transfer.",
+        "expertReturned": "The expert handed your case back because the documents do not match what you booked. The fee will be refunded by bank transfer.",
+        "CLAIM_REJECTED": "Your compensation claim needs more papers.",
+        "CLAIM_ACCEPTED": "Your claim's papers are enough. The expert has 5 working days to answer.",
+        "claimAgainstExpert": "A client claims compensation. Please answer within 5 working days.",
+        "CLAIM_REPLIED": "The expert answered your compensation claim.",
+        "CLAIM_NEGOTIATING": "The compensation negotiation has started. Both parties have 30 days.",
+        "CLAIM_CLOSED": "The compensation claim is closed.",
+        "expertLocked": "An administrator closed the case because the expert cannot go on. The whole fee will be refunded by bank transfer.",
+        "OUTCOME_REVIEW_REQUESTED": "The other party asked an administrator to review how the case ended. The money waits until the decision.",
+        "OUTCOME_REVIEW_DECIDED": "An administrator decided the outcome review. The reason is in the case."
       },
       "acceptanceDue": "Your review result confirms itself soon. Accept it or report a problem before the deadline.",
+      "answerDue": "Your answer to the expert is due soon. After the deadline the case ends and you may lose the whole fee.",
+      "deliveryDue": "A case is due for delivery soon. If you cannot complete it, report now, at least 12 working hours before the deadline; later counts as not delivered, 3 points.",
+      "fixDue": "Your fix is due soon. After the deadline the case becomes a dispute and you get 1 violation point.",
       "extensionRequested": "The expert asks for {{days}} more working days to deliver. Accept or decline before the deadline; if you do not answer, the deadline stays.",
       "extensionAccepted": "The client accepted {{days}} more working days; the delivery deadline moved.",
       "extensionDeclined": "The client declined the extension; the delivery deadline stays.",
-      "statementDue": "A dispute's statement window ends soon. Send your statement and evidence before the administrator decides.",
+      "statementDue": "A dispute's statement window ends soon. Send your statement before the administrator decides.",
       "disputeExtended": "The dispute decision is now due by {{at}}. The fee stays on hold until it is decided.",
       "disputeOverdue": "The dispute decision is taking longer than expected. The fee stays safely on hold until it is decided."
     },
     "refund": {
-      "RECORDED": "The case fee of {{amount}} VND will be refunded by bank transfer. Add a payout account on the Wallet page if you have none.",
+      "EXTRA_RECORDED": "You paid twice or the wrong amount. Shared Hub will send {{amount}} VND back by bank; add a bank account on the Payments and refunds page if you have none.",
+      "RECORDED": "The case fee of {{amount}} VND will be refunded by bank transfer. Add a payout account on the Payments and refunds page if you have none.",
       "SUCCEEDED": "Shared Hub has transferred your refund of {{amount}} VND to your bank account.",
-      "FAILED": "The refund transfer of {{amount}} VND did not go through. Please check and give your bank account again on the Wallet page.",
-      "ACCOUNT_MISSING": "Your refund of {{amount}} VND is still waiting for you to add a bank account on the Wallet page.",
-      "ACCOUNT_REJECTED": "Account {{account}} was not verified: {{reason}}. Please give another bank account in your name on the Wallet page to receive the refund."
+      "FAILED": "The refund transfer of {{amount}} VND did not go through. Please check and give your bank account again on the Payments and refunds page.",
+      "ACCOUNT_MISSING": "Your refund of {{amount}} VND is still waiting for you to add a bank account on the Payments and refunds page.",
+      "ACCOUNT_REJECTED": "Account {{account}} was not verified: {{reason}}. Please give another bank account in your name on the Payments and refunds page to receive the refund."
     }
   },
   "states": {

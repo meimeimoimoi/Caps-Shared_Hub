@@ -10,6 +10,8 @@ import {
   Lock,
   LayoutDashboard,
   Flag,
+  Gavel,
+  Scale,
   ShieldAlert,
   MessageSquareWarning,
   ShieldQuestion,
@@ -82,6 +84,8 @@ interface AdminLayoutProps extends ShellPageProps {
     | 'experts'
     | 'excuseRequests'
     | 'disputes'
+    | 'claims'
+    | 'outcomeReviews'
     | 'expertReports'
     | 'chatReports'
     | 'escrow'
@@ -105,6 +109,10 @@ interface AdminLayoutProps extends ShellPageProps {
   appealCount?: number
   /** Clients' reports about experts waiting for staff */
   reportCount?: number
+  /** Compensation claims waiting for the admin's next step */
+  claimCount?: number
+  /** Contested outcomes waiting for the admin's decision */
+  outcomeReviewCount?: number
   /** The users endpoint is not on the server yet */
   usersUnavailable?: boolean
   /** Payouts and refunds that failed and need a retry */
@@ -124,6 +132,8 @@ export function AdminLayout({
   excuseRequestCount,
   appealCount,
   reportCount,
+  claimCount,
+  outcomeReviewCount,
   usersUnavailable,
   payoutFailedCount,
   bankAccountCount,
@@ -206,6 +216,26 @@ export function AdminLayout({
             : undefined,
           active: section === 'disputes',
           badge: disputeCount,
+        },
+        {
+          label: t('navigation.outcomeReviews'),
+          icon: Gavel,
+          to: '/admin/outcome-reviews',
+          lockedHint: disputesUnavailable
+            ? t('navigation.notConnected')
+            : undefined,
+          active: section === 'outcomeReviews',
+          badge: outcomeReviewCount,
+        },
+        {
+          label: t('navigation.claims'),
+          icon: Scale,
+          to: '/admin/claims',
+          lockedHint: disputesUnavailable
+            ? t('navigation.notConnected')
+            : undefined,
+          active: section === 'claims',
+          badge: claimCount,
         },
         {
           label: t('navigation.expertReports'),
@@ -332,6 +362,8 @@ export function AdminLayout({
     '/admin',
     '/admin/experts',
     '/admin/disputes',
+    '/admin/claims',
+    '/admin/outcome-reviews',
     '/admin/expert-reports',
     '/admin/chat-reports',
     '/admin/escrow',

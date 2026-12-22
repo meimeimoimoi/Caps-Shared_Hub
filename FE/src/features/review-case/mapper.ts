@@ -35,6 +35,21 @@ const LAST_EVENT: Record<string, [Actor, TimelineEvent]> = {
   DELIVERY_OVERDUE: ['SYSTEM', 'terminated'],
 }
 
+/**
+ * Mirrors ReviewCase.Claimable: the case ended with a result, or without one by the expert's fault (never
+ * delivered, or withdrew after accepting), which can make the client miss a tax deadline.
+ */
+export const claimable = (d: ReviewCaseDto) =>
+  ['COMPLETED', 'AUTO_CONFIRMED', 'RESOLVED', 'DELIVERY_OVERDUE'].includes(
+    d.status
+  ) ||
+  (d.status === 'EXPERT_DECLINED' &&
+    Boolean(d.acceptedAt) &&
+    !returnOf(d.declineReason))
+
+/** Endings a deadline decided: a party may ask an admin to look again (the server says who and until when). */
+export const CONTESTABLE = ['AUTO_CONFIRMED', 'TERMINATED', 'DELIVERY_OVERDUE']
+
 export const caseCode = (id: string) => `RC-${id.slice(-8).toUpperCase()}`
 
 /** The client's description is the only title a case has until the documents API exists. */
@@ -68,6 +83,21 @@ function ruleOf(d: ReviewCaseDto, dispute?: DisputeDto | null): SettlementRule {
   }
 }
 
+/** Reasons an expert may hand a case back within 2 hours of accepting (ReviewCase.ReturnReasons) */
+export const RETURN_REASONS = [
+  'WRONG_DOCUMENT_TYPE',
+  'FILES_UNREADABLE',
+  'CONFLICT_OF_INTEREST',
+] as const
+
+/** The listed reason and details of a case handed back; the backend stores them as "CODE: details" */
+export function returnOf(declineReason: string | null | undefined) {
+  const m = declineReason?.match(/^([A-Z_]+): ([\s\S]*)$/)
+  return m && (RETURN_REASONS as readonly string[]).includes(m[1])
+    ? { code: m[1], detail: m[2] }
+    : null
+}
+
 function timelineOf(d: ReviewCaseDto): ReviewCase['timeline'] {
   const asked = d.infoRequests ?? []
   const entries: ReviewCase['timeline'] = [
@@ -82,7 +112,14 @@ function timelineOf(d: ReviewCaseDto): ReviewCase['timeline'] {
   ]
   if (d.paidAt) entries.push({ at: d.paidAt, actor: 'USER', event: 'paid' })
   if (d.acceptedAt)
-    entries.push({ at: d.acceptedAt, actor: 'EXPERT', event: 'accepted' })
+    entries.push({
+      at: d.acceptedAt,
+      actor: 'EXPERT',
+      event: 'accepted',
+      ...(d.expertContractVersion
+        ? { contractVersion: d.expertContractVersion }
+        : {}),
+    })
   for (const q of asked) {
     entries.push({ at: q.createdAt, actor: 'EXPERT', event: 'infoRequested' })
     if (q.respondedAt)
@@ -90,9 +127,23 @@ function timelineOf(d: ReviewCaseDto): ReviewCase['timeline'] {
   }
   if (d.deliveredAt)
     entries.push({ at: d.deliveredAt, actor: 'EXPERT', event: 'delivered' })
+  const fix = d.fixRequest
+  const fixExpired = !!fix && !fix.answeredAt && d.status !== 'AWAITING_FIX'
+  if (fix) {
+    entries.push({ at: fix.requestedAt, actor: 'USER', event: 'fixRequested' })
+    if (fix.answeredAt)
+      entries.push({ at: fix.answeredAt, actor: 'EXPERT', event: 'fixed' })
+    if (fixExpired)
+      entries.push({ at: fix.dueAt, actor: 'SYSTEM', event: 'fixExpired' })
+  }
   // The step that ended the case has no time of its own: the last update is it
   const last = LAST_EVENT[d.status]
-  if (last && !entries.some((e) => e.event === last[1]))
+  // An unanswered fix request opened the dispute, not the client
+  if (
+    last &&
+    !(fixExpired && d.status === 'DISPUTED') &&
+    !entries.some((e) => e.event === last[1])
+  )
     entries.push({ at: d.updatedAt, actor: last[0], event: last[1] })
   return entries.sort((a, b) => b.at.localeCompare(a.at))
 }
@@ -132,6 +183,7 @@ function disputeOf(dispute?: DisputeDto | null): ReviewCase['dispute'] {
     expertStatement: dispute.expertStatement,
     expertStatementAt: dispute.expertStatementAt,
     extended: dispute.extended,
+    extensionReason: dispute.extensionReason,
     decision:
       dispute.status === 'RESOLVED' &&
       dispute.closedAt &&
@@ -180,11 +232,21 @@ export function toReviewCase(
     expectedOutcome: d.expectedOutcome,
     // Set only by an expert's own words: EXPERT_FULL and SERVICE_SUSPENDED are system codes
     declineReason:
-      d.declineReason && !/^[A-Z_]+$/.test(d.declineReason)
+      d.declineReason &&
+      !/^[A-Z_]+$/.test(d.declineReason) &&
+      !returnOf(d.declineReason)
         ? d.declineReason
         : undefined,
-    // A decline before accepting has no delivery deadline; one after it is the expert withdrawing
-    expertWithdrew: d.status === 'EXPERT_DECLINED' && !!d.deliveryDeadline,
+    // A decline before accepting has no delivery deadline; one after it is the expert withdrawing or
+    // handing the case back
+    expertWithdrew:
+      d.status === 'EXPERT_DECLINED' &&
+      !!d.deliveryDeadline &&
+      !returnOf(d.declineReason),
+    expertLocked: d.declineReason === 'EXPERT_LOCKED',
+    expertReturned:
+      (d.status === 'EXPERT_DECLINED' && returnOf(d.declineReason)) ||
+      undefined,
     rebook: {
       expertId: d.expertProfileId,
       service: d.serviceCode ?? undefined,
@@ -209,6 +271,7 @@ export function toReviewCase(
         d.status === 'AWAITING_ACCEPTANCE'
           ? (d.acceptanceDeadline ?? undefined)
           : undefined,
+      fix: d.status === 'AWAITING_FIX' ? d.fixRequest?.dueAt : undefined,
     },
     termination:
       d.status === 'DELIVERY_OVERDUE'
@@ -226,6 +289,8 @@ export function toReviewCase(
           }
         : undefined,
     result: resultOf(d),
+    fixAvailable: d.fixAvailable,
+    fixRequest: d.fixRequest ?? undefined,
     dispute: disputeOf(extras.dispute),
     settlement: d.settlement
       ? {
@@ -248,3 +313,14 @@ export function toReviewCase(
     updatedAt: d.updatedAt,
   }
 }
+
+// "2026-01-01" -> "01/01/2026"; a tax period is a calendar day, so no time zone is involved
+const dayOf = (date: string) => date.split('-').reverse().join('/')
+
+/** A tax period as "2026" when it is one full calendar year, else "01/01/2026 – 31/03/2026". */
+export const taxPeriod = (from: string, to: string) =>
+  from.slice(0, 4) === to.slice(0, 4) &&
+  from.slice(5) === '01-01' &&
+  to.slice(5) === '12-31'
+    ? from.slice(0, 4)
+    : `${dayOf(from)} – ${dayOf(to)}`

@@ -66,6 +66,9 @@ public static class DependencyInjection
         services.AddScoped<IDisputeFileRepository, DisputeFileRepository>();
         services.AddScoped<Caps.Workflow.Application.Features.Disputes.DisputeFiles>();
         services.AddScoped<IDisputeOriginalAccess, RedisDisputeOriginalAccess>();
+        services.AddScoped<IOutcomeReviewRepository, OutcomeReviewRepository>();
+        services.AddScoped<ICompensationClaimRepository, CompensationClaimRepository>();
+        services.AddScoped<ICaseEvidenceRepository, CaseEvidenceRepository>();
         services.AddScoped<IExpertReportRepository, ExpertReportRepository>();
         services.AddScoped<IReviewAttachmentRepository, ReviewAttachmentRepository>();
         services.AddSingleton(sp => new ManagedFileScan(
@@ -137,6 +140,7 @@ public static class DependencyInjection
         services.AddScoped<IExpertContacts>(sp => sp.GetRequiredService<ExpertServiceClient>());
         services.AddHttpClient<BillingServiceClient>(http => Link(http, config, "Billing"));
         services.AddScoped<IEscrows>(sp => sp.GetRequiredService<BillingServiceClient>());
+        services.AddScoped<IReviewedEscrows>(sp => sp.GetRequiredService<BillingServiceClient>());
         services.AddScoped<ICaseFeePayments>(sp => sp.GetRequiredService<BillingServiceClient>());
         services.AddScoped<IAiCredits>(sp => sp.GetRequiredService<BillingServiceClient>());
         // The expiry jobs refund and settle through these links

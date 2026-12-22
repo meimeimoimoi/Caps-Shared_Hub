@@ -9,7 +9,9 @@ public sealed class DisputeTests
     private static readonly Guid ExpertUser = Guid.NewGuid();
     private static readonly Guid Client = Guid.NewGuid();
     private static readonly Guid Admin = Guid.NewGuid();
-    private const string Reason = "DELIVERABLE_INCOMPLETE";
+
+    // The one reason that needs no fix round first; FixRoundTests covers the others
+    private const string Reason = ReviewDispute.SeriousBreach;
 
     // Fee 1,000,000 with a 20% platform fee, delivered on time at Now: the client has 72h to accept
     private static ReviewCase Delivered()
@@ -154,20 +156,30 @@ public sealed class DisputeTests
     private const string ExtendReason = "Waiting for the client's VAT invoices";
     private static readonly byte[] Pdf = [.. "%PDF-1.7 test"u8];
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Both_parties_add_evidence_only_until_the_statement_deadline(bool expert)
+    [Fact]
+    public void The_client_adds_evidence_only_until_the_statement_deadline()
     {
         var (reviewCase, dispute) = Disputed();
-        var party = expert ? ExpertUser : Client;
         var due = dispute.StatementDueBy;
 
-        reviewCase.AddAttachment(party, "before.pdf", Pdf, [], due.AddMinutes(-1), dispute);
+        reviewCase.AddAttachment(Client, "before.pdf", Pdf, [], due.AddMinutes(-1), dispute);
 
         Assert.Equal(
             "DISPUTE_EVIDENCE_CLOSED",
-            Errors.CodeOf(() => reviewCase.AddAttachment(party, "after.pdf", Pdf, [], due, dispute))
+            Errors.CodeOf(() => reviewCase.AddAttachment(Client, "x.pdf", Pdf, [], due, dispute))
+        );
+    }
+
+    [Fact]
+    public void The_expert_answers_a_dispute_in_writing_not_with_files()
+    {
+        var (reviewCase, dispute) = Disputed();
+
+        Assert.Equal(
+            "ATTACHMENTS_CLOSED",
+            Errors.CodeOf(() =>
+                reviewCase.AddAttachment(ExpertUser, "x.pdf", Pdf, [], dispute.OpenedAt, dispute)
+            )
         );
     }
 

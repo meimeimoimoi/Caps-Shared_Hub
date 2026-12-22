@@ -1,0 +1,114 @@
+{
+  "title": "Lĩnh vực chuyên môn",
+  "help": "Tối đa {{max}} lĩnh vực, tính cả lĩnh vực đang chờ thêm. Gỡ thì có hiệu lực ngay. Thêm hoặc thay thì gửi minh chứng để người đánh giá duyệt; trong lúc chờ, bạn vẫn nhận hồ sơ với các lĩnh vực hiện có.",
+  "count": "{{count}}/{{max}} lĩnh vực",
+  "none": "Hồ sơ chưa có lĩnh vực nào.",
+  "notYet": "Bạn đổi được lĩnh vực sau khi dịch vụ đầu tiên được duyệt.",
+  "lock": {
+    "inUse": "Dịch vụ đang nhận cần lĩnh vực này",
+    "last": "Phải giữ ít nhất một lĩnh vực",
+    "replacing": "Đang chờ thay thế"
+  },
+  "cancel": {
+    "title": "Hủy yêu cầu này?",
+    "body": "Muốn xin lại lĩnh vực, bạn phải gửi lại minh chứng. Số lượt bổ sung đã dùng vẫn được tính tiếp."
+  },
+  "remove": {
+    "action": "Gỡ",
+    "label": "Gỡ {{field}}",
+    "title": "Gỡ lĩnh vực {{field}}?",
+    "body": "Khách hàng sẽ không còn thấy lĩnh vực này và bạn không nhận được loại văn bản cần lĩnh vực này, trừ loại chấp nhận lĩnh vực khác bạn đang có. Yêu cầu khách đã gửi trước đó vẫn còn hiệu lực, hãy nhận hoặc từ chối trước hạn. Muốn có lại, bạn phải gửi yêu cầu và được duyệt.",
+    "confirm": "Gỡ lĩnh vực"
+  },
+  "form": {
+    "open": "Thêm hoặc thay lĩnh vực",
+    "field": "Lĩnh vực muốn có",
+    "choose": "Chọn lĩnh vực",
+    "replaces": "Hình thức",
+    "add": "Thêm mới",
+    "replace": "Thay cho {{field}}",
+    "explanation": "Kinh nghiệm của bạn trong lĩnh vực này",
+    "explanationPlaceholder": "Công việc đã làm, số năm, quy định bạn thường áp dụng.",
+    "files": "Minh chứng (1 đến 5 tệp PDF, JPG hoặc PNG, mỗi tệp tối đa 10 MB)",
+    "send": "Gửi yêu cầu duyệt",
+    "full": "Hồ sơ đã đủ {{max}} lĩnh vực và không có lĩnh vực nào thay được lúc này."
+  },
+  "supplement": {
+    "note": "Nội dung bổ sung",
+    "files": "Tệp bổ sung (tối đa 5 tệp PDF, JPG hoặc PNG, mỗi tệp tối đa 10 MB)",
+    "send": "Gửi bổ sung"
+  },
+  "requests": {
+    "title": "Yêu cầu đã gửi",
+    "add": "Thêm {{field}}",
+    "swap": "Thay {{from}} bằng {{field}}",
+    "sentAt": "Gửi lúc {{at}}",
+    "reapply": "Gửi lại được từ {{at}}, kèm minh chứng mới.",
+    "cancel": "Hủy yêu cầu"
+  },
+  "status": {
+    "PENDING_REVIEW": "Chờ duyệt",
+    "NEED_MORE_INFORMATION": "Cần bổ sung",
+    "APPROVED": "Đạt",
+    "REJECTED": "Không đạt",
+    "CANCELLED": "Đã hủy"
+  },
+  "criteria": {
+    "C1": "Kiến thức về {{field}}",
+    "C4": "Phân tích và áp dụng quy định về {{field}}"
+  },
+  "results": {
+    "PASS": "Đạt",
+    "NEED_MORE_INFORMATION": "Cần bổ sung",
+    "FAIL": "Không đạt"
+  },
+  "review": {
+    "title": "Đổi lĩnh vực",
+    "help": "Chuyên gia đã được duyệt dịch vụ xin thêm hoặc thay lĩnh vực. Chỉ đánh giá hai tiêu chí phụ thuộc lĩnh vực. Kết luận Đạt có hiệu lực ngay, không qua bước phê duyệt cuối.",
+    "count": "{{count}} yêu cầu",
+    "empty": "Không có yêu cầu nào đang chờ.",
+    "expert": "Chuyên gia",
+    "request": "Yêu cầu",
+    "evidence": "Kinh nghiệm và minh chứng",
+    "actions": "Thao tác",
+    "years": "{{count}} năm kinh nghiệm",
+    "current": "Đang có: {{fields}}",
+    "none": "chưa có lĩnh vực",
+    "lastRound": "Đã hết lượt yêu cầu bổ sung",
+    "previous": "Lần trước không đạt ({{at}})",
+    "assess": "Đánh giá",
+    "note": "Căn cứ",
+    "outcome": {
+      "PASS": "Kết luận: Đạt. Lĩnh vực hiện trên hồ sơ công khai ngay.",
+      "NEED_MORE_INFORMATION": "Kết luận: Cần bổ sung. Yêu cầu quay lại chuyên gia.",
+      "FAIL": "Kết luận: Không đạt. Chuyên gia giữ lĩnh vực cũ và phải chờ mới được gửi lại."
+    },
+    "submit": "Ghi quyết định",
+    "incomplete": "Chọn kết quả và nhập căn cứ cho cả hai tiêu chí."
+  },
+  "errors": {
+    "failed": "Chưa thực hiện được. Vui lòng thử lại.",
+    "EMAIL_NOT_VERIFIED": "Hãy xác minh email trước.",
+    "INVALID_FIELD": "Lĩnh vực không hợp lệ.",
+    "FIELD_CHANGE_NOT_ALLOWED": "Bạn cần có dịch vụ đã được duyệt để đổi lĩnh vực.",
+    "FIELD_ALREADY_HELD": "Hồ sơ đã có lĩnh vực này.",
+    "FIELD_LAST": "Phải giữ ít nhất một lĩnh vực.",
+    "FIELD_IN_USE": "Dịch vụ đang nhận cần lĩnh vực này.",
+    "FIELD_CHANGE_PENDING": "Lĩnh vực này đang nằm trong một yêu cầu chờ duyệt.",
+    "FIELD_LIMIT": "Đã đủ số lĩnh vực, tính cả yêu cầu đang chờ. Hãy chọn một lĩnh vực để thay.",
+    "FIELD_CHANGE_EXPLANATION_REQUIRED": "Nhập kinh nghiệm của bạn trong lĩnh vực này.",
+    "EVIDENCE_REQUIRED": "Đính kèm ít nhất một tệp minh chứng.",
+    "FIELD_CHANGE_FILE_LIMIT": "Chỉ đính kèm tối đa 5 tệp mỗi lần.",
+    "EVIDENCE_TOO_LARGE": "Mỗi tệp tối đa 10 MB.",
+    "EVIDENCE_INVALID_TYPE": "Chỉ nhận tệp PDF, JPG hoặc PNG.",
+    "REAPPLY_TOO_EARLY": "Chưa đến ngày được gửi lại lĩnh vực này.",
+    "NEW_EVIDENCE_REQUIRED": "Cần ít nhất một tệp minh chứng mới so với lần trước.",
+    "SUPPLEMENT_EMPTY": "Nhập nội dung hoặc đính kèm tệp.",
+    "FIELD_CHANGE_LOCKED": "Yêu cầu này đã được xử lý. Tải lại trang để xem kết quả.",
+    "FIELD_CHANGE_NOT_FOUND": "Không tìm thấy yêu cầu.",
+    "FIELD_CHANGE_UPDATED": "Chuyên gia vừa gửi bổ sung. Hãy đóng cửa sổ này và đọc lại yêu cầu trước khi kết luận.",
+    "FIELD_CHANGE_ON_HOLD": "Chuyên gia đang bị tạm ngưng. Yêu cầu sẽ trở lại danh sách khi họ hoạt động lại.",
+    "SELF_REVIEW_NOT_ALLOWED": "Bạn không được duyệt yêu cầu của chính mình.",
+    "INFORMATION_REQUEST_LIMIT": "Đã hết lượt yêu cầu bổ sung. Hãy kết luận Đạt hoặc Không đạt."
+  }
+}

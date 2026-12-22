@@ -8,6 +8,7 @@ import { caseCode } from '@/features/review-case/mapper'
 import { useBankAccounts } from '@/features/bank-accounts/hooks/useBankAccounts'
 import { BankAccountsSection } from '@/features/bank-accounts/components/BankAccountsSection'
 import '@/app/layouts/expert/expert-theme.css'
+import { caseRefundOf } from '../hooks/useCaseRefundLine'
 import { useMyPayouts } from '../hooks/useMyPayouts'
 import type { MyPayout } from '../types'
 
@@ -37,16 +38,25 @@ function useRefundStage() {
               : '',
           }),
         }
-      : p.status === 'FAILED'
-        ? { tone: 'text-danger', text: t('wallet.refunds.failed') }
-        : !p.bankName && !hasAccount
-          ? { tone: 'text-warning', text: t('wallet.refunds.needAccount') }
-          : p.dueAt
-            ? {
-                tone: 'text-fg-muted',
-                text: t('wallet.refunds.processingBy', { date: day(p.dueAt) }),
-              }
-            : { tone: 'text-fg-muted', text: t('wallet.refunds.processing') }
+      : p.status === 'CANCELLED'
+        ? { tone: 'text-fg-muted', text: t('wallet.refunds.cancelled') }
+        : p.isHeld
+          ? { tone: 'text-warning', text: t('wallet.refunds.paused') }
+          : p.status === 'FAILED'
+            ? { tone: 'text-danger', text: t('wallet.refunds.failed') }
+            : !p.bankName && !hasAccount
+              ? { tone: 'text-warning', text: t('wallet.refunds.needAccount') }
+              : p.dueAt
+                ? {
+                    tone: 'text-fg-muted',
+                    text: t('wallet.refunds.processingBy', {
+                      date: day(p.dueAt),
+                    }),
+                  }
+                : {
+                    tone: 'text-fg-muted',
+                    text: t('wallet.refunds.processing'),
+                  }
 }
 
 /** On a closed case: how much comes back for it and where that transfer stands, with the way to the Wallet */
@@ -55,7 +65,7 @@ export function CaseRefundStatus({ caseId }: { caseId: string }) {
   const format = useFormatters()
   const stage = useRefundStage()
   const { data } = useMyPayouts()
-  const refund = data?.items.find((p) => p.reviewCaseId === caseId)
+  const refund = caseRefundOf(data?.items, caseId)
   if (!refund) return null
   const s = stage(refund)
   return (
@@ -110,6 +120,7 @@ export function MyRefundsSection() {
                   {p.reviewCaseId
                     ? caseCode(p.reviewCaseId)
                     : t('wallet.refunds.case')}
+                  {p.isExtra && ` · ${t('wallet.refunds.extra')}`}
                 </p>
                 <p className={`mt-0.5 text-sm ${s.tone}`}>{s.text}</p>
                 {p.bankRef && (

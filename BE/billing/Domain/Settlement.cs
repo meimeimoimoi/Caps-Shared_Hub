@@ -76,6 +76,63 @@ public sealed class Settlement
             SettledAt = now,
         };
     }
+
+    /// <summary>An admin is looking again at how the case ended: none of its unsent money leaves meanwhile.</summary>
+    public void StartReview(DateTimeOffset now)
+    {
+        foreach (var payout in PayoutTransactions)
+            payout.StartReview(now);
+    }
+
+    /// <summary>
+    /// The admin's final split, the same one or another (2026-12-21). Unsent payouts get their new amount; money
+    /// already sent counts, and a recipient never owes any back. Returns what still needs a new payout: the client's
+    /// and the expert's part.
+    /// </summary>
+    public (long Client, long Expert) EndReview(
+        long userRefund,
+        long platformFee,
+        long expertPayout,
+        DateTimeOffset now
+    )
+    {
+        if (
+            userRefund < 0
+            || platformFee < 0
+            || expertPayout < 0
+            || checked(userRefund + platformFee + expertPayout)
+                != UserRefundAmount + PlatformFeeAmount + ExpertPayoutAmount
+        )
+        {
+            throw BillingErrors.SettlementMismatch();
+        }
+        foreach (var payout in PayoutTransactions)
+            payout.EndReview(now);
+        if (userRefund == UserRefundAmount && expertPayout == ExpertPayoutAmount)
+            return (0, 0);
+        UserRefundAmount = userRefund;
+        PlatformFeeAmount = platformFee;
+        ExpertPayoutAmount = expertPayout;
+        return (Owe(PayoutType.UserRefund, userRefund), Owe(PayoutType.ExpertPayout, expertPayout));
+
+        long Owe(string type, long share)
+        {
+            var orders = PayoutTransactions
+                .Where(x => x.PayoutType == type && x.Status != PayoutStatus.Cancelled)
+                .ToList();
+            // Its outcome is unknown yet: the admin decides again once PayOS answered
+            if (orders.Any(x => x.Status == PayoutStatus.Processing))
+                throw BillingErrors.PayoutNotTransferable();
+            var rest = share - orders.Where(x => !x.CanTransfer).Sum(x => x.Amount);
+            if (rest < 0)
+                throw BillingErrors.PayoutNotTransferable();
+            if (orders.SingleOrDefault(x => x.CanTransfer) is not { } unsent)
+                return rest;
+            if (unsent.Amount != rest)
+                unsent.ChangeAmount(rest, now);
+            return 0;
+        }
+    }
 }
 
 /// <summary>Why an escrow was settled.</summary>

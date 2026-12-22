@@ -285,6 +285,14 @@ public sealed class QualificationRepository(ExpertDbContext db) : IQualification
             .OrderBy(x => x.SubmittedAt)
             .ToListAsync(ct);
 
+    public Task<DateTimeOffset?> ApprovedAtAsync(Guid qualificationId, CancellationToken ct) =>
+        db
+            .QualificationEvents.Where(x =>
+                x.QualificationId == qualificationId
+                && x.ToStatus == QualificationStatus.ApprovedForService
+            )
+            .MaxAsync(x => (DateTimeOffset?)x.CreatedAt, ct);
+
     public async Task<IReadOnlyList<QualificationEvent>> ListEventsAsync(
         Guid qualificationId,
         CancellationToken ct

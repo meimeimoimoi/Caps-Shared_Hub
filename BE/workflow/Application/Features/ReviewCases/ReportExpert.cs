@@ -24,7 +24,7 @@ public sealed class ReportExpertHandler(
             ?? throw WorkflowErrors.ReviewCaseNotFound();
         var report = reviewCase.ReportExpert(command.UserId, command.Reason, clock.GetUtcNow());
         // The unique index is the last guard; this gives the client a readable error first
-        if (await reports.FindByCaseAsync(reviewCase.Id, ct) != null)
+        if (await reports.ExistsAsync(reviewCase.Id, command.UserId, ct))
         {
             throw WorkflowErrors.ExpertAlreadyReported();
         }

@@ -14,6 +14,31 @@ test.beforeEach(async ({ page }) => {
   await expect(page).toHaveURL(/\/ai-assistant$/)
 })
 
+test('Trang Trợ lý AI cũng có thông báo hồ sơ', async ({ page }) => {
+  await page.route('**/api/v1/notifications/me', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          unreadCount: 1,
+          items: [
+            {
+              id: 'n1',
+              type: 'REVIEW_CASE_STATUS_CHANGED',
+              data: { toStatus: 'AWAITING_ACCEPTANCE', link: '/cases/c1' },
+              readAt: null,
+              createdAt: '2026-12-20T08:00:00Z',
+            },
+          ],
+        },
+      },
+    })
+  )
+  await page.reload()
+  await expect(page).toHaveURL(/\/ai-assistant$/)
+  await page.getByRole('button', { name: 'Thông báo, 1 chưa đọc' }).click()
+  await expect(page.locator('a[href="/cases/c1"]')).toBeVisible()
+})
+
 test('Bước 1 · gửi yêu cầu từ Sàn tới hồ sơ chờ chuyên gia nhận', async ({
   page,
 }) => {
@@ -161,7 +186,7 @@ test('Bước 6-7 · báo cáo vấn đề giữ nguyên khoản thanh toán', a
   ).toHaveCount(0)
 })
 
-test('Workspace · tổng quan → hồ sơ → lọc → ví → logo về trang chủ', async ({
+test('Workspace · tổng quan → hồ sơ → lọc → thanh toán → logo về trang chủ', async ({
   page,
 }) => {
   await page.goto('/dashboard')
@@ -181,9 +206,12 @@ test('Workspace · tổng quan → hồ sơ → lọc → ví → logo về tran
   await expect(page).toHaveURL(/filter=COMPLETED/)
   await expect(page.getByRole('row')).toHaveCount(2) // Header and the completed case.
 
-  await page.getByRole('link', { name: 'Ví & điểm' }).click()
-  await expect(heading(page, 'Ví & điểm')).toBeVisible()
-  await expect(page.getByText('Điểm khả dụng')).toBeVisible()
+  await page.getByRole('link', { name: 'Thanh toán', exact: true }).click()
+  await expect(heading(page, 'Thanh toán và hoàn tiền')).toBeVisible()
+  await expect(heading(page, 'Phí hồ sơ đã thanh toán')).toBeVisible()
+  await expect(page.getByText('Đã quyết toán').first()).toBeVisible()
+  // The wallet is gone: no balance, packages or top-up
+  await expect(page.getByText(/Nạp điểm|Điểm khả dụng|Gói nạp/)).toHaveCount(0)
 
   await page.getByRole('link', { name: 'Về trang chủ Shared Hub' }).click()
   await expect(page).toHaveURL(/\/$/)

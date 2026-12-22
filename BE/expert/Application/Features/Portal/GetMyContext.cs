@@ -51,6 +51,7 @@ public sealed class GetMyContextHandler(
         var services = await catalog.ListActiveAsync(ct);
         var policy = await policies.GetPricingAsync(ct);
         var now = clock.GetUtcNow();
+        // Same count as the marketplace: points hide the expert once their notice has passed
         var points =
             profile == null
                 ? 0
@@ -58,7 +59,8 @@ public sealed class GetMyContextHandler(
                     await violations.PointsAsync(
                         [profile.Id],
                         now.AddDays(-ViolationRules.WindowDays),
-                        ct
+                        ct,
+                        now.AddDays(-ViolationRules.NoticeDays)
                     )
                 ).GetValueOrDefault(profile.Id);
         // The expert's own token is the freshest account status

@@ -1,5 +1,7 @@
 using Caps.Common.Application;
+using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Application.Features.Claims;
 using Caps.Workflow.Application.Features.ReviewCases;
 using Caps.Workflow.Domain.Review;
 using Caps.Workflow.Infrastructure.Persistence;
@@ -35,6 +37,7 @@ public sealed class ReviewCaseExpiryJob(
         // Each run tries every overdue case once, so a case billing keeps refusing cannot starve the others
         await RemindAsync(ct);
         await AlertOverdueDisputesAsync(ct);
+        await StartNegotiationsAsync(ct);
         var tried = new List<Guid>();
         while (await FindOverdueAsync(tried, ct) is { Count: > 0 } batch)
         {
@@ -43,6 +46,36 @@ public sealed class ReviewCaseExpiryJob(
                 await ExpireAsync(id, ct);
                 tried.Add(id);
             }
+        }
+    }
+
+    // Claims the expert left unanswered: the parties negotiate without the answer (2026-12-21)
+    private async Task StartNegotiationsAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var scope = scopes.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<WorkflowDbContext>();
+            var now = clock.GetUtcNow();
+            var unanswered = await db
+                .CompensationClaims.Where(x =>
+                    x.Status == CompensationClaim.AwaitingExpert && x.ReplyDueBy <= now
+                )
+                .Select(x => x.ReviewCaseId)
+                .ToListAsync(ct);
+            foreach (var id in unanswered)
+            {
+                using var each = scopes.CreateScope();
+                await each
+                    .ServiceProvider.GetRequiredService<
+                        ICommandHandler<StartClaimNegotiationCommand>
+                    >()
+                    .HandleAsync(new(id), ct);
+            }
+        }
+        catch (Exception e) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning(e, "Unanswered claims could not be moved on; retrying next minute.");
         }
     }
 
@@ -61,6 +94,7 @@ public sealed class ReviewCaseExpiryJob(
                     WHERE ((c.status = {ReviewCaseStatus.AwaitingPayment} AND c.payment_deadline <= {now})
                         OR (c.status = {ReviewCaseStatus.PendingExpertResponse} AND c.response_deadline <= {now})
                         OR (c.status = {ReviewCaseStatus.AwaitingAcceptance} AND c.acceptance_deadline <= {now})
+                        OR (c.status = {ReviewCaseStatus.AwaitingFix} AND c.fix_deadline <= {now})
                         -- ponytail: continuous hours end no later than working hours, so this finds a superset;
                         -- ExpireIfOverdue decides with the calendar. Store cancel_at if the re-checks ever cost
                         OR (c.status = {ReviewCaseStatus.InReview}
@@ -141,7 +175,7 @@ public sealed class ReviewCaseExpiryJob(
                     $"""
                     UPDATE review.review_case SET reminder_sent_at = {now}
                     WHERE status = {ReviewCaseStatus.AwaitingAcceptance}
-                        AND (reminder_sent_at IS NULL OR reminder_sent_at < delivered_at)
+                        AND (reminder_sent_at IS NULL OR reminder_sent_at < COALESCE(fixed_at, delivered_at))
                         AND acceptance_deadline > {now}
                         AND acceptance_deadline - make_interval(hours => {ReviewCase.ReminderHours}) <= {now}
                     RETURNING id AS "Id", requester_user_id AS "RequesterUserId",
@@ -156,6 +190,72 @@ public sealed class ReviewCaseExpiryJob(
                     a.RequesterUserId,
                     a.RequesterEmail,
                     a.AcceptanceDeadline,
+                    ct
+                );
+            }
+
+            // The client's answer, the expert's delivery or fix. The delivery window counts working hours, so the
+            // reminder always comes before the last moment to report that the case cannot be completed
+            var calendar = scope.ServiceProvider.GetRequiredService<WorkCalendar>();
+            var deliveryDue = calendar.AddWorkingHours(now, ReviewCase.DeliveryReminderHours);
+            var otherDue = now.AddHours(ReviewCase.WorkReminderHours);
+            var candidates = await db
+                .Database.SqlQuery<DueWork>(
+                    $"""
+                    WITH due AS (
+                        SELECT c.id, CASE c.status
+                            WHEN {ReviewCaseStatus.InReview} THEN c.delivery_deadline
+                            WHEN {ReviewCaseStatus.AwaitingFix} THEN c.fix_deadline
+                            ELSE (SELECT r.due_at FROM review.info_request r
+                                WHERE r.review_case_id = c.id AND r.status = {InfoRequest.Open}
+                                LIMIT 1) END AS due_at
+                        FROM review.review_case c
+                        WHERE c.status IN ({ReviewCaseStatus.InReview}, {ReviewCaseStatus.AwaitingFix},
+                            {ReviewCaseStatus.AwaitingUserInformation})
+                    )
+                    SELECT c.id AS "Id", c.status AS "Status", due.due_at AS "DueAt",
+                        c.reminder_sent_at AS "ReminderSentAt", c.accepted_at AS "AcceptedAt",
+                        c.requester_user_id AS "RequesterUserId", c.requester_email AS "RequesterEmail",
+                        c.expert_user_id AS "ExpertUserId", c.expert_email AS "ExpertEmail"
+                    FROM review.review_case c JOIN due ON c.id = due.id
+                    WHERE due.due_at > {now}
+                        AND due.due_at <= CASE WHEN c.status = {ReviewCaseStatus.InReview}
+                            THEN {deliveryDue} ELSE {otherDue} END
+                    FOR UPDATE OF c
+                    """
+                )
+                .ToListAsync(ct);
+            // A mark inside the deadline's own reminder window means it was sent, so a deadline moved later
+            // (extension, time spent waiting) is reminded again
+            var working = candidates
+                .Where(w =>
+                {
+                    var opens =
+                        w.Status == ReviewCaseStatus.InReview
+                            ? ReviewCase.WorkingHoursBefore(
+                                w.DueAt,
+                                ReviewCase.DeliveryReminderHours,
+                                calendar,
+                                w.AcceptedAt
+                            )
+                            : w.DueAt.AddHours(-ReviewCase.WorkReminderHours);
+                    return opens <= now && (w.ReminderSentAt is not { } sent || sent < opens);
+                })
+                .ToList();
+            var reminded = working.ConvertAll(w => w.Id);
+            await db.Database.ExecuteSqlAsync(
+                $"UPDATE review.review_case SET reminder_sent_at = {now} WHERE id = ANY({reminded})",
+                ct
+            );
+            foreach (var w in working)
+            {
+                var client = w.Status == ReviewCaseStatus.AwaitingUserInformation;
+                await events.WorkDueAsync(
+                    w.Id,
+                    w.Status,
+                    client ? w.RequesterUserId : w.ExpertUserId,
+                    client ? w.RequesterEmail : w.ExpertEmail,
+                    w.DueAt,
                     ct
                 );
             }
@@ -261,6 +361,19 @@ public sealed class ReviewCaseExpiryJob(
         public Guid RequesterUserId { get; init; }
         public string? RequesterEmail { get; init; }
         public DateTimeOffset AcceptanceDeadline { get; init; }
+    }
+
+    private sealed class DueWork
+    {
+        public Guid Id { get; init; }
+        public string Status { get; init; } = default!;
+        public DateTimeOffset DueAt { get; init; }
+        public DateTimeOffset? AcceptedAt { get; init; }
+        public DateTimeOffset? ReminderSentAt { get; init; }
+        public Guid RequesterUserId { get; init; }
+        public string? RequesterEmail { get; init; }
+        public Guid ExpertUserId { get; init; }
+        public string? ExpertEmail { get; init; }
     }
 
     private sealed class OverdueDispute

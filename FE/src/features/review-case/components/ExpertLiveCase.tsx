@@ -1,5 +1,5 @@
 import { CaseDisclosure } from './CaseDisclosure'
-import type { DraftField } from '../types'
+import type { DraftField, FixItemDto } from '../types'
 import { TemplateLayout } from '@/features/drafting/components/TemplateLayout'
 import {
   useCallback,
@@ -24,11 +24,26 @@ import {
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Toast } from '@/components/ui/feedback/toast'
 import { Modal } from '@/components/ui/feedback/modal'
-import { addDisputeStatement, reviewCaseActions } from '../api/reviewCaseApi'
+import {
+  addDisputeStatement,
+  reviewCaseActions,
+  SERVICE_CONTRACT_VERSION,
+} from '../api/reviewCaseApi'
+import { useDocumentTypes } from '@/features/marketplace/hooks/useDocumentTypes'
 import { useCaseError, useCaseRun, useLiveCase } from '../hooks/useReviewCases'
-import { caseCode } from '../mapper'
+import {
+  caseCode,
+  claimable,
+  CONTESTABLE,
+  RETURN_REASONS,
+  returnOf,
+  taxPeriod,
+} from '../mapper'
 import { caseText, evidenceOpen, fieldClass, useCaseFormat } from '../ui'
 import { CaseAttachments } from './CaseAttachments'
+import { CaseEvidence } from './CaseEvidence'
+import { CompensationClaim } from './CompensationClaim'
+import { OutcomeReview } from './OutcomeReview'
 import { FloatingCaseChat } from './CaseChat'
 import { Deadline } from './CaseUi'
 import {
@@ -38,6 +53,7 @@ import {
   CaseStatusNotice,
   CaseReviewLinks,
 } from './CaseStatusCard'
+import { FixRequestList } from './FixRequestList'
 import { RevisedContentView } from './RevisedContentView'
 import { SettlementStatement } from './SettlementStatement'
 import { useSettlementReason } from '../hooks/useSettlementReason'
@@ -61,8 +77,8 @@ const CHAT_STATUSES = [
   'IN_REVIEW',
   'AWAITING_USER_INFORMATION',
   'AWAITING_ACCEPTANCE',
+  'AWAITING_FIX',
 ]
-const UPLOAD_STATUSES = [...CHAT_STATUSES, 'DISPUTED']
 
 /** A required text and one button; used for every action that needs the expert's words. */
 // Expert-side deadlines turn amber within the last 24 hours
@@ -74,6 +90,7 @@ function TextAction({
   danger,
   primary = false,
   placeholder,
+  second,
   onSubmit,
 }: {
   label: string
@@ -82,41 +99,55 @@ function TextAction({
   danger?: boolean
   primary?: boolean
   placeholder?: string
-  onSubmit: (text: string) => void
+  /** A second required field; the server counts both against one limit */
+  second?: { label: string; placeholder: string }
+  onSubmit: (text: string, second: string) => void
 }) {
   const id = useId()
   const [text, setText] = useState('')
+  const [more, setMore] = useState('')
+  const ready = !!text.trim() && (!second || !!more.trim())
+  const fields = [
+    { id, label, placeholder, value: text, set: setText },
+    ...(second
+      ? [{ id: `${id}-2`, ...second, value: more, set: setMore }]
+      : []),
+  ]
   return (
     <form
       className="space-y-3"
       onSubmit={(e: FormEvent) => {
         e.preventDefault()
-        if (text.trim()) onSubmit(text.trim())
+        if (ready) onSubmit(text.trim(), more.trim())
       }}
     >
-      <label
-        htmlFor={id}
-        className="text-fg-strong block text-sm font-semibold"
-      >
-        {label}{' '}
-        <span className="text-danger" aria-hidden="true">
-          *
-        </span>
-      </label>
-      <textarea
-        id={id}
-        placeholder={placeholder}
-        required
-        rows={3}
-        maxLength={MAX_TEXT}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        className={cn(expertFieldClass, 'resize-y')}
-      />
+      {fields.map((field) => (
+        <div key={field.id} className="space-y-3">
+          <label
+            htmlFor={field.id}
+            className="text-fg-strong block text-sm font-semibold"
+          >
+            {field.label}{' '}
+            <span className="text-danger" aria-hidden="true">
+              *
+            </span>
+          </label>
+          <textarea
+            id={field.id}
+            placeholder={field.placeholder}
+            required
+            rows={3}
+            maxLength={second ? MAX_TEXT / 2 - 50 : MAX_TEXT}
+            value={field.value}
+            onChange={(e) => field.set(e.target.value)}
+            className={cn(expertFieldClass, 'resize-y')}
+          />
+        </div>
+      ))}
       <CaseStatusActions>
         <button
           type="submit"
-          disabled={busy || !text.trim()}
+          disabled={busy || !ready}
           className={cn(
             'btn btn-press disabled:opacity-60',
             danger
@@ -140,6 +171,8 @@ function DeliverForm({
   canDeliver,
   schema,
   templateVersionId,
+  fixItems = null,
+  delivered,
   onSaveDraft,
   onSubmit,
 }: {
@@ -150,6 +183,15 @@ function DeliverForm({
   templateVersionId: string | null
   /** False while waiting for the client's information: the draft can be saved but not delivered */
   canDeliver: boolean
+  /** The errors the client listed: each one needs an answer before the result goes back */
+  fixItems?: FixItemDto[] | null
+  /** The first result, to start the fixed one from */
+  delivered?: {
+    result: 'VERIFIED' | 'CANNOT_VERIFY'
+    summary: string
+    reason: string
+    citations: string[]
+  }
   /** The AI draft under review; its fields can be edited or removed. */
   source: Record<string, unknown> | null
   /** The revision the expert saved earlier, so edits survive leaving the page */
@@ -161,15 +203,27 @@ function DeliverForm({
     summary: string,
     reason: string | null,
     citations: string[],
-    revised: Record<string, unknown> | null
+    revised: Record<string, unknown> | null,
+    fixReplies: { fixed: boolean; reply: string }[] | null
   ) => void
 }) {
   const { t } = useTranslation('reviewCase')
   const id = useId()
-  const [result, setResult] = useState<'VERIFIED' | 'CANNOT_VERIFY'>('VERIFIED')
-  const [summary, setSummary] = useState('')
-  const [reason, setReason] = useState('')
-  const [citeText, setCiteText] = useState('')
+  const [result, setResult] = useState<'VERIFIED' | 'CANNOT_VERIFY'>(
+    delivered?.result ?? 'VERIFIED'
+  )
+  const [summary, setSummary] = useState(delivered?.summary ?? '')
+  const [reason, setReason] = useState(delivered?.reason ?? '')
+  const [citeText, setCiteText] = useState(
+    delivered?.citations.join('\n') ?? ''
+  )
+  const [replies, setReplies] = useState<
+    { fixed: boolean | null; reply: string }[]
+  >(() => (fixItems ?? []).map(() => ({ fixed: null, reply: '' })))
+  const setReplyAt = (i: number, change: Partial<(typeof replies)[number]>) =>
+    setReplies((all) =>
+      all.map((r, at) => (at === i ? { ...r, ...change } : r))
+    )
   // T1-T3 must be confirmed before delivery (attestation)
   const [checked, setChecked] = useState<string[]>([])
   const citations = citeText
@@ -196,6 +250,8 @@ function DeliverForm({
   const tasks = ATTESTED_TASKS.filter((k) => k !== 'T2' || source)
   // What still blocks delivery, named by the field labels the expert sees
   const missing = [
+    replies.some((r) => r.fixed === null || !r.reply.trim()) &&
+      t('fix.missingReplies'),
     !summary.trim() && t('live.expert.summary'),
     cannot && !reason.trim() && t('live.expert.cannotVerifyReason'),
     !cannot && citations.length === 0 && t('live.expert.citations'),
@@ -306,6 +362,55 @@ function DeliverForm({
         if (ready && canDeliver) setConfirming(true)
       }}
     >
+      {fixItems && (
+        <ol className="space-y-4">
+          {fixItems.map((item, i) => (
+            <li
+              key={i}
+              className="border-border-subtle space-y-3 rounded-lg border p-4"
+            >
+              <fieldset className="space-y-3">
+                <legend className="text-fg-strong text-sm font-semibold">
+                  {t('fix.error', { n: i + 1 })}
+                </legend>
+                <p className="text-fg-strong break-words whitespace-pre-wrap">
+                  {item.error}
+                </p>
+                <div className="flex flex-wrap gap-4 text-sm">
+                  {[true, false].map((fixed) => (
+                    <label
+                      key={String(fixed)}
+                      className="flex items-center gap-2"
+                    >
+                      <input
+                        type="radio"
+                        name={`${id}-fix-${i}`}
+                        checked={replies[i].fixed === fixed}
+                        onChange={() => setReplyAt(i, { fixed })}
+                        className="accent-ink size-4"
+                      />
+                      {t(fixed ? 'fix.fixed' : 'fix.kept')}
+                    </label>
+                  ))}
+                </div>
+                <textarea
+                  aria-label={t('fix.replyLabel', { n: i + 1 })}
+                  rows={2}
+                  maxLength={MAX_TEXT}
+                  placeholder={t(
+                    replies[i].fixed === false
+                      ? 'fix.keptPlaceholder'
+                      : 'fix.fixedPlaceholder'
+                  )}
+                  value={replies[i].reply}
+                  onChange={(e) => setReplyAt(i, { reply: e.target.value })}
+                  className={cn(expertFieldClass, 'resize-y')}
+                />
+              </fieldset>
+            </li>
+          ))}
+        </ol>
+      )}
       <fieldset>
         <legend className="text-fg-strong text-sm font-semibold">
           {t('live.expert.result')}
@@ -546,7 +651,7 @@ function DeliverForm({
             disabled={busy}
             className="btn btn-press btn-primary disabled:opacity-60"
           >
-            {t('live.expert.deliver')}
+            {t(fixItems ? 'fix.deliver' : 'live.expert.deliver')}
           </button>
         )}
       </CaseStatusActions>
@@ -585,7 +690,12 @@ function DeliverForm({
                     summary.trim(),
                     cannot ? reason.trim() : null,
                     citations,
-                    revised()
+                    revised(),
+                    fixItems &&
+                      replies.map((r) => ({
+                        fixed: r.fixed === true,
+                        reply: r.reply.trim(),
+                      }))
                   )
                 }}
               >
@@ -754,11 +864,20 @@ export function ExpertLiveCase({
   const { run, busy } = useCaseRun()
   const toMessage = useCaseError()
   const [toast, setToast] = useState<string | null>(null)
-  const [exitMode, setExitMode] = useState<'decline' | 'withdraw' | null>(null)
+  const [exitMode, setExitMode] = useState<
+    'decline' | 'withdraw' | 'return' | null
+  >(null)
   const exitCopy =
     exitMode === 'withdraw'
       ? 'expertDetail.withdrawConfirm'
-      : 'expertDetail.declineConfirm'
+      : exitMode === 'return'
+        ? 'expertDetail.returnConfirm'
+        : 'expertDetail.declineConfirm'
+  const [returnCode, setReturnCode] = useState('')
+  // Accepting signs the service contract the client agreed to, so it goes through its own dialog
+  const [signing, setSigning] = useState(false)
+  const [signed, setSigned] = useState(false)
+  const documentTypes = useDocumentTypes()
   const [exitError, setExitError] = useState<string | null>(null)
   const [exitReason, setExitReason] = useState('')
   const exitReasonId = useId()
@@ -832,6 +951,35 @@ export function ExpertLiveCase({
       : 0
   const canWithdraw =
     dto.status === 'IN_REVIEW' || dto.status === 'AWAITING_USER_INFORMATION'
+  // Handing back without fault closes 2 hours after accepting (ReviewCase.ReturnWindow)
+  const returnUntil = dto.acceptedAt
+    ? new Date(new Date(dto.acceptedAt).getTime() + 2 * 3_600_000)
+    : null
+  const canReturn =
+    canWithdraw && !!returnUntil && returnUntil.getTime() > Date.now()
+  // Reporting after the notice deadline counts as not delivered; an open question has stopped the clock when asked
+  const reportedLate =
+    !!dto.noticeDeadline &&
+    new Date(
+      open?.createdAt ??
+        (canWithdraw
+          ? Date.now()
+          : (dto.settlement?.settledAt ?? dto.updatedAt))
+    ).getTime() > new Date(dto.noticeDeadline).getTime()
+  const returned = returnOf(dto.declineReason)
+  const contractVersion = dto.agreedContractVersion ?? SERVICE_CONTRACT_VERSION
+  const bookedType = dto.documentType
+    ? (documentTypes?.find((x) => x.code === dto.documentType)?.name ??
+      dto.documentType)
+    : null
+  const period = dto.periodStart &&
+    dto.periodEnd && (
+      <p className="text-fg-strong text-sm">
+        {t('live.expert.taxPeriod', {
+          period: taxPeriod(dto.periodStart, dto.periodEnd),
+        })}
+      </p>
+    )
 
   const lateRule =
     dto.expertTerms &&
@@ -850,7 +998,9 @@ export function ExpertLiveCase({
       ? { at: view.due.delivery, label: t('panel.IN_REVIEW.due') }
       : view.due?.acceptance
         ? { at: view.due.acceptance, label: t('panel.AWAITING_ACCEPTANCE.due') }
-        : null
+        : view.due?.fix
+          ? { at: view.due.fix, label: t('fix.due') }
+          : null
   const statementOpen =
     dto.status === 'DISPUTED' &&
     dispute &&
@@ -871,13 +1021,17 @@ export function ExpertLiveCase({
   ].includes(dto.status)
   const closedReason =
     dto.status === 'EXPERT_DECLINED'
-      ? dto.acceptedAt
-        ? 'withdrawnExpert'
-        : dto.declineReason === 'EXPERT_FULL'
-          ? 'full'
-          : dto.declineReason === 'SERVICE_SUSPENDED'
-            ? 'suspended'
-            : 'declined'
+      ? returned
+        ? 'returned'
+        : dto.declineReason === 'EXPERT_LOCKED'
+          ? 'locked'
+        : dto.acceptedAt
+          ? 'withdrawnExpert'
+          : dto.declineReason === 'EXPERT_FULL'
+            ? 'full'
+            : dto.declineReason === 'SERVICE_SUSPENDED'
+              ? 'suspended'
+              : 'declined'
       : dto.status === 'EXPERT_TIMEOUT'
         ? 'timeout'
         : dto.status === 'WITHDRAWN'
@@ -890,8 +1044,10 @@ export function ExpertLiveCase({
   const closedPoints =
     dto.status === 'DELIVERY_OVERDUE'
       ? 3
-      : dto.status === 'EXPERT_DECLINED' && dto.acceptedAt
-        ? 2
+      : closedReason === 'withdrawnExpert'
+        ? reportedLate
+          ? 3
+          : 2
         : 0
   const archived = completed || closed
   const HistoryContainer = archived ? CaseDisclosure : 'div'
@@ -946,11 +1102,15 @@ export function ExpertLiveCase({
                 },
               ]
             : []),
-          ...(dto.status === 'IN_REVIEW'
+          ...(dto.status === 'IN_REVIEW' || dto.status === 'AWAITING_FIX'
             ? [
                 {
                   target: '#expert-delivery',
-                  label: t('live.expert.deliverTitle'),
+                  label: t(
+                    dto.status === 'AWAITING_FIX'
+                      ? 'fix.expertTitle'
+                      : 'live.expert.deliverTitle'
+                  ),
                 },
               ]
             : []),
@@ -1019,7 +1179,8 @@ export function ExpertLiveCase({
             <span
               className={cn(
                 'ep-status max-w-full shrink-0 tracking-normal! break-words whitespace-normal! normal-case! before:hidden!',
-                dto.status === 'PENDING_EXPERT_RESPONSE'
+                dto.status === 'PENDING_EXPERT_RESPONSE' ||
+                  dto.status === 'AWAITING_FIX'
                   ? 'ep-status-accent'
                   : dto.status === 'IN_REVIEW'
                     ? 'ep-status-info'
@@ -1059,6 +1220,16 @@ export function ExpertLiveCase({
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-6">
+          {CONTESTABLE.includes(dto.status) && (
+            <OutcomeReview caseId={caseId} />
+          )}
+          {claimable(dto) && (
+            <CompensationClaim
+              caseId={caseId}
+              role="expert"
+              withEvidence={dto.status !== 'RESOLVED'}
+            />
+          )}
           {dto.status === 'PENDING_EXPERT_RESPONSE' && (
             <Card title={t('live.expert.decisionTitle')}>
               <CaseStatusLayout
@@ -1074,6 +1245,15 @@ export function ExpertLiveCase({
               >
                 <CaseReviewLinks links={reviewLinks} />
               </CaseStatusLayout>
+              {bookedType && (
+                <p className="text-fg-strong text-sm">
+                  {t('live.expert.bookedType', { type: bookedType })}
+                </p>
+              )}
+              {period}
+              <CaseStatusNotice>
+                {t('live.expert.filesAfterSigning')}
+              </CaseStatusNotice>
               {dto.expertTerms && (
                 <dl>
                   <dt className="text-fg-muted text-xs font-medium">
@@ -1101,12 +1281,10 @@ export function ExpertLiveCase({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() =>
-                    perform(
-                      () => a.accept(caseId),
-                      t('live.expert.acceptedFeedback')
-                    )
-                  }
+                  onClick={() => {
+                    setSigned(false)
+                    setSigning(true)
+                  }}
                   className="btn btn-press btn-primary min-h-11 shadow-none! disabled:opacity-60"
                 >
                   {t('live.expert.accept')}
@@ -1145,6 +1323,11 @@ export function ExpertLiveCase({
                 {open && dto.status === 'AWAITING_USER_INFORMATION' && (
                   <CaseStatusNotice>
                     {t('live.expert.deliveryPaused')}
+                  </CaseStatusNotice>
+                )}
+                {dto.status === 'AWAITING_FIX' && (
+                  <CaseStatusNotice tone="warning">
+                    {t('fix.expertNotice')}
                   </CaseStatusNotice>
                 )}
                 {lateRule && deliveryUrgent && dto.status === 'IN_REVIEW' && (
@@ -1199,11 +1382,30 @@ export function ExpertLiveCase({
                     : t('expertDetail.closed.noViolation')}
                 </span>
               </div>
+              {/* Shown open: why it went back is the point of this card, next to what was booked */}
+              {returned && (
+                <div className="space-y-1 text-sm">
+                  <p className="text-fg-strong font-semibold">
+                    {t('expertDetail.returnConfirm.reasonCode')}:{' '}
+                    {tr(`live.returnReasons.${returned.code}`)}
+                  </p>
+                  {bookedType && (
+                    <p className="text-fg">
+                      {t('live.expert.bookedType', { type: bookedType })}
+                    </p>
+                  )}
+                  <p className="text-fg break-words whitespace-pre-wrap">
+                    {returned.detail}
+                  </p>
+                </div>
+              )}
               {dto.declineReason &&
+                !returned &&
                 ![
                   'EXPERT_FULL',
                   'SERVICE_SUSPENDED',
                   'EXPERT_WITHDREW',
+                  'EXPERT_LOCKED',
                   'CLIENT_WITHDREW',
                 ].includes(dto.declineReason) && (
                   <details>
@@ -1585,11 +1787,6 @@ export function ExpertLiveCase({
                     caseId={caseId}
                     since={dispute.openedAt}
                     requesterUserId={dto.requesterUserId}
-                    canUpload={
-                      dto.status === 'DISPUTED' && evidenceOpen(dispute)
-                    }
-                    uploadLabel={t('live.files.evidence.add')}
-                    uploadPresentation="panel"
                     emptyMessage={t('expertDetail.dispute.noEvidence')}
                   />
                   {dto.status === 'DISPUTED' && !evidenceOpen(dispute) && (
@@ -1605,9 +1802,19 @@ export function ExpertLiveCase({
                       : t('expertDetail.dispute.waitDecision', {
                           at: f.at(dispute.decideBy),
                         })}
+                    {dispute.extensionReason &&
+                      ` ${t('panel.DISPUTED.extensionReason', { reason: dispute.extensionReason })}`}
                   </CaseStatusNotice>
                 )}
               </DisputeContainer>
+            </Card>
+          )}
+          {['DISPUTED', 'RESOLVED'].includes(dto.status) && (
+            <CaseEvidence caseId={caseId} />
+          )}
+          {dto.fixRequest?.answeredAt && !archived && (
+            <Card title={t('fix.listTitle')} collapsed>
+              <FixRequestList fix={dto.fixRequest} />
             </Card>
           )}
           {dto.settlement && dto.status !== 'RESOLVED' && !archived && (
@@ -1661,19 +1868,45 @@ export function ExpertLiveCase({
           )}{' '}
           {/* While waiting for the client, only the AI draft fields can be edited and saved */}
           {(dto.status === 'IN_REVIEW' ||
+            dto.status === 'AWAITING_FIX' ||
             (dto.status === 'AWAITING_USER_INFORMATION' &&
               dto.sourceContent)) && (
             <Card
               anchor="expert-delivery"
-              title={t('live.expert.deliverTitle')}
+              title={t(
+                dto.status === 'AWAITING_FIX'
+                  ? 'fix.expertTitle'
+                  : 'live.expert.deliverTitle'
+              )}
               // Far from the deadline the late rule is reference only; close to it, it becomes the warning below
-              help={lateRule && !deliveryUrgent ? lateRule : undefined}
+              help={
+                dto.status === 'AWAITING_FIX'
+                  ? t('fix.expertHelp')
+                  : lateRule && !deliveryUrgent
+                    ? lateRule
+                    : undefined
+              }
             >
               <DeliverForm
+                // The fix starts from the delivered result, so its form is a new one
+                key={dto.status === 'AWAITING_FIX' ? 'fix' : 'review'}
                 busy={busy}
+                fixItems={
+                  dto.status === 'AWAITING_FIX' ? dto.fixRequest?.items : null
+                }
+                delivered={
+                  dto.status === 'AWAITING_FIX'
+                    ? {
+                        result: dto.result ?? 'VERIFIED',
+                        summary: dto.reviewSummary ?? '',
+                        reason: dto.cannotVerifyReason ?? '',
+                        citations: dto.citations ?? [],
+                      }
+                    : undefined
+                }
                 source={dto.sourceContent}
                 draft={dto.revisedContent}
-                canDeliver={dto.status === 'IN_REVIEW'}
+                canDeliver={dto.status !== 'AWAITING_USER_INFORMATION'}
                 schema={dto.sourceFields ?? null}
                 templateVersionId={dto.sourceTemplateVersionId ?? null}
                 onSaveDraft={(revisedContent) =>
@@ -1684,7 +1917,8 @@ export function ExpertLiveCase({
                   summary,
                   cannotVerifyReason,
                   citations,
-                  revisedContent
+                  revisedContent,
+                  fixReplies
                 ) =>
                   perform(
                     () =>
@@ -1696,6 +1930,7 @@ export function ExpertLiveCase({
                         // The form only submits once T1-T3 are all ticked
                         attested: true,
                         revisedContent,
+                        fixReplies,
                       }),
                     t('live.expert.deliveredFeedback')
                   )
@@ -1771,11 +2006,15 @@ export function ExpertLiveCase({
                     label={t('live.expert.askLabel')}
                     primary
                     placeholder={t('expertDetail.information.placeholder')}
+                    second={{
+                      label: t('live.expert.askWhyLabel'),
+                      placeholder: t('expertDetail.information.whyPlaceholder'),
+                    }}
                     submit={t('live.expert.ask')}
                     busy={busy}
-                    onSubmit={(m) =>
+                    onSubmit={(m, why) =>
                       perform(
-                        () => a.requestInformation(caseId, m),
+                        () => a.requestInformation(caseId, m, why),
                         t('expertDetail.information.sent')
                       )
                     }
@@ -1866,8 +2105,32 @@ export function ExpertLiveCase({
           )}
           {canWithdraw && (
             <div className="paper border-border-subtle flex flex-wrap items-center justify-end gap-2 rounded-xl border p-5">
+              {canReturn && (
+                <>
+                  <HelpTip label={t('live.expert.return')}>
+                    {t('expertDetail.returnConfirm.help', {
+                      until: f.at(returnUntil!.toISOString()),
+                    })}
+                  </HelpTip>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className="btn btn-secondary max-sm:w-full"
+                    onClick={() => {
+                      setExitError(null)
+                      setExitReason('')
+                      setReturnCode('')
+                      setExitMode('return')
+                    }}
+                  >
+                    {t('live.expert.return')}
+                  </button>
+                </>
+              )}
               <HelpTip label={t('live.expert.withdraw')}>
                 {t('expertDetail.withdrawConfirm.help')}
+                {dto.noticeDeadline &&
+                  ` ${t('expertDetail.withdrawConfirm.notice', { until: f.at(dto.noticeDeadline) })}`}
               </HelpTip>
               <button
                 type="button"
@@ -1893,6 +2156,8 @@ export function ExpertLiveCase({
               <p className="text-fg-strong max-w-[65ch] break-words whitespace-pre-wrap">
                 {requestBody}
               </p>
+              {/* Kept in reach after accepting: the filing deadline follows from it */}
+              {dto.status !== 'PENDING_EXPERT_RESPONSE' && period}
               {dto.expectedOutcome && (
                 <div>
                   <h3 className="text-fg-strong text-sm font-semibold">
@@ -1909,34 +2174,30 @@ export function ExpertLiveCase({
             id="expert-case-files"
             className="scroll-mt-24 [&_h2]:text-[17px] [&_h2]:font-semibold"
           >
-            <CaseAttachments
-              presentation="review"
-              viewOnly
-              caseId={caseId}
-              until={dispute?.openedAt}
-              canUpload={
-                UPLOAD_STATUSES.includes(dto.status) &&
-                dto.status !== 'DISPUTED'
-              }
-              canRemove={
-                UPLOAD_STATUSES.includes(dto.status) &&
-                dto.status !== 'DISPUTED'
-              }
-              removeUntilDelivery={
-                dto.status === 'IN_REVIEW' ||
-                dto.status === 'AWAITING_USER_INFORMATION'
-              }
-              requesterUserId={dto.requesterUserId}
-              // A draft written in the app comes back filled into its Word template; an unnamed upload keeps the generic button
-              sourceFileName={
-                dto.canOpenFiles === false
-                  ? null
-                  : (dto.sourceFileName ??
-                    (dto.sourceContent
-                      ? `${t('live.files.sourceName')}.docx`
-                      : undefined))
-              }
-            />
+            {dto.status === 'PENDING_EXPERT_RESPONSE' ? null : (
+              <CaseAttachments
+                presentation="review"
+                viewOnly
+                caseId={caseId}
+                until={dispute?.openedAt}
+                canUpload={CHAT_STATUSES.includes(dto.status)}
+                canRemove={CHAT_STATUSES.includes(dto.status)}
+                removeUntilDelivery={
+                  dto.status === 'IN_REVIEW' ||
+                  dto.status === 'AWAITING_USER_INFORMATION'
+                }
+                requesterUserId={dto.requesterUserId}
+                // A draft written in the app comes back filled into its Word template; an unnamed upload keeps the generic button
+                sourceFileName={
+                  dto.canOpenFiles === false
+                    ? null
+                    : (dto.sourceFileName ??
+                      (dto.sourceContent
+                        ? `${t('live.files.sourceName')}.docx`
+                        : undefined))
+                }
+              />
+            )}
           </div>
 
           {CHAT_STATUSES.includes(dto.status) && (
@@ -1959,12 +2220,15 @@ export function ExpertLiveCase({
           bodyClassName="space-y-5 [&_h2]:font-sans [&_h2]:text-xl"
           onSubmit={() => {
             if (!exitReason.trim() || busy) return
+            if (exitMode === 'return' && !returnCode) return
             setExitError(null)
             run(
               () =>
                 exitMode === 'withdraw'
                   ? a.expertWithdraw(caseId, exitReason.trim())
-                  : a.decline(caseId, exitReason.trim()),
+                  : exitMode === 'return'
+                    ? a.returnCase(caseId, returnCode, exitReason.trim())
+                    : a.decline(caseId, exitReason.trim()),
               {
                 onSuccess: () => {
                   setExitMode(null)
@@ -1973,7 +2237,9 @@ export function ExpertLiveCase({
                     t(
                       exitMode === 'withdraw'
                         ? 'expertDetail.withdrawConfirm.success'
-                        : 'live.expert.declinedFeedback'
+                        : exitMode === 'return'
+                          ? 'expertDetail.returnConfirm.success'
+                          : 'live.expert.declinedFeedback'
                     )
                   )
                 },
@@ -1993,7 +2259,11 @@ export function ExpertLiveCase({
               </button>
               <button
                 type="submit"
-                disabled={busy || !exitReason.trim()}
+                disabled={
+                  busy ||
+                  !exitReason.trim() ||
+                  (exitMode === 'return' && !returnCode)
+                }
                 aria-busy={busy}
                 className="btn bg-danger min-w-44 text-white hover:enabled:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 max-sm:w-full"
               >
@@ -2043,8 +2313,57 @@ export function ExpertLiveCase({
             </div>
           </div>
           <CaseStatusNotice tone={exitMode === 'withdraw' ? 'warning' : 'info'}>
-            {t(`${exitCopy}.expertEffect`)}
+            {exitMode === 'withdraw' && reportedLate
+              ? t('expertDetail.withdrawConfirm.expertEffectLate', {
+                  until: f.at(dto.noticeDeadline!),
+                })
+              : t(`${exitCopy}.expertEffect`)}
           </CaseStatusNotice>
+          {/* A no-fault reason reported as impossible to complete would cost points: offer the hand-back while it is open */}
+          {exitMode === 'withdraw' && canReturn && (
+            <CaseStatusNotice tone="info">
+              {t('expertDetail.withdrawConfirm.tryReturn')}{' '}
+              <button
+                type="button"
+                disabled={busy}
+                className="text-accent-text font-semibold underline underline-offset-4 hover:no-underline"
+                onClick={() => {
+                  setExitError(null)
+                  setReturnCode('')
+                  setExitMode('return')
+                }}
+              >
+                {t('live.expert.return')}
+              </button>
+            </CaseStatusNotice>
+          )}
+          {exitMode === 'return' && (
+            <fieldset className="space-y-2">
+              <legend className="text-fg-strong text-sm font-semibold">
+                {t('expertDetail.returnConfirm.reasonCode')}{' '}
+                <span aria-hidden="true" className="text-danger">
+                  *
+                </span>
+              </legend>
+              {RETURN_REASONS.map((code) => (
+                <label
+                  key={code}
+                  className="text-fg-strong flex min-h-11 items-center gap-3 text-sm"
+                >
+                  <input
+                    type="radio"
+                    name="return-reason"
+                    value={code}
+                    required
+                    checked={returnCode === code}
+                    disabled={busy}
+                    onChange={() => setReturnCode(code)}
+                  />
+                  {tr(`live.returnReasons.${code}`)}
+                </label>
+              ))}
+            </fieldset>
+          )}
           <div className="space-y-2">
             <label
               htmlFor={exitReasonId}
@@ -2053,7 +2372,9 @@ export function ExpertLiveCase({
               {t(
                 exitMode === 'withdraw'
                   ? 'live.expert.withdrawReason'
-                  : 'live.expert.declineReason'
+                  : exitMode === 'return'
+                    ? 'expertDetail.returnConfirm.detail'
+                    : 'live.expert.declineReason'
               )}{' '}
               <span aria-hidden="true" className="text-danger">
                 *
@@ -2077,6 +2398,92 @@ export function ExpertLiveCase({
               {exitReason.length}/{MAX_TEXT}
             </div>
           </div>
+        </Modal>
+      )}
+      {signing && (
+        <Modal
+          title={t('expertDetail.signContract.title')}
+          titleAddon={
+            <HelpTip label={t('expertDetail.signContract.title')}>
+              {t('expertDetail.signContract.help')}
+            </HelpTip>
+          }
+          onClose={() => setSigning(false)}
+          preventClose={busy}
+          bodyClassName="space-y-5 [&_h2]:font-sans [&_h2]:text-xl"
+          onSubmit={() => {
+            if (!signed || busy) return
+            run(() => a.accept(caseId, contractVersion), {
+              onSuccess: () => {
+                setSigning(false)
+                setActionError(null)
+                setToast(t('live.expert.acceptedFeedback'))
+              },
+              onError: (error) => {
+                setSigning(false)
+                setActionError(toMessage(error))
+              },
+            })
+          }}
+          footer={
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setSigning(false)}
+                className="btn btn-secondary max-sm:w-full"
+              >
+                {t('expertDetail.signContract.back')}
+              </button>
+              <button
+                type="submit"
+                disabled={busy || !signed}
+                aria-busy={busy}
+                className="btn btn-press btn-primary min-w-44 disabled:cursor-not-allowed disabled:opacity-50 max-sm:w-full"
+              >
+                {busy && (
+                  <LoaderCircle
+                    size={17}
+                    aria-hidden="true"
+                    className="animate-spin motion-reduce:animate-none"
+                  />
+                )}
+                {t('expertDetail.signContract.confirm')}
+              </button>
+            </>
+          }
+        >
+          <ul className="text-fg-strong list-disc space-y-2 pl-5 text-sm">
+            {(
+              t('expertDetail.signContract.points', {
+                returnObjects: true,
+              }) as string[]
+            ).map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
+          <label className="text-fg-strong flex items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={signed}
+              disabled={busy}
+              onChange={(event) => setSigned(event.target.checked)}
+            />
+            <span>
+              {t('expertDetail.signContract.agree', {
+                version: contractVersion,
+              })}{' '}
+              <Link
+                to="/contract"
+                target="_blank"
+                rel="noreferrer"
+                className="text-accent-text underline underline-offset-2"
+              >
+                {t('expertDetail.signContract.read')}
+              </Link>
+            </span>
+          </label>
         </Modal>
       )}
       {toast && <Toast message={toast} onDone={() => setToast(null)} />}

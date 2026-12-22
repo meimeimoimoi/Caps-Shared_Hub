@@ -1,4 +1,5 @@
 using Caps.Common.Application;
+using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Domain;
@@ -14,7 +15,8 @@ public sealed class ProvideInformationHandler(
     IInfoRequestRepository infoRequests,
     IReviewCaseEvents events,
     IUnitOfWork unitOfWork,
-    TimeProvider clock
+    TimeProvider clock,
+    WorkCalendar? calendar = null
 ) : ICommandHandler<ProvideInformationCommand, ReviewCaseResponse>
 {
     public async Task<ReviewCaseResponse> HandleAsync(
@@ -35,7 +37,8 @@ public sealed class ProvideInformationHandler(
             request,
             command.UserId,
             command.Message,
-            clock.GetUtcNow()
+            clock.GetUtcNow(),
+            calendar
         );
         cases.AddHistory(resumed);
         await events.StatusChangedAsync(reviewCase, resumed, ct);

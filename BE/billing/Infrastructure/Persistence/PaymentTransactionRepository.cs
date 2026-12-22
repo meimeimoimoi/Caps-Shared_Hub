@@ -53,13 +53,26 @@ public sealed class PaymentTransactionRepository(BillingDbContext db)
     public Task<PaymentTransaction?> FindAsync(Guid id, CancellationToken ct) =>
         db.PaymentTransactions.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
 
-    public async Task<IReadOnlyList<PaymentTransaction>> ListPendingSinceAsync(
+    public async Task<IReadOnlyList<PaymentTransaction>> ListSinceAsync(
         DateTimeOffset since,
+        bool closed,
         CancellationToken ct
     ) =>
         await db
             .PaymentTransactions.AsNoTracking()
-            .Where(x => x.Status == PaymentStatus.Pending && x.CreatedAt >= since)
+            .Where(x => (x.Status != PaymentStatus.Pending) == closed && x.CreatedAt >= since)
+            .ToListAsync(ct);
+
+    public Task<long> SentBackAsync(Guid paymentId, CancellationToken ct) =>
+        db.PayoutTransactions.Where(x => x.PaymentId == paymentId).SumAsync(x => x.Amount, ct);
+
+    public async Task<IReadOnlyList<PaymentTransaction>> ListPendingForCaseAsync(
+        Guid reviewCaseId,
+        CancellationToken ct
+    ) =>
+        await db
+            .PaymentTransactions.AsNoTracking()
+            .Where(x => x.Status == PaymentStatus.Pending && x.ReviewCaseId == reviewCaseId)
             .ToListAsync(ct);
 
     public void Add(PaymentTransaction payment) => db.PaymentTransactions.Add(payment);

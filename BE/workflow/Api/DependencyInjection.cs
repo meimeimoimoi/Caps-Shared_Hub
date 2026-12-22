@@ -12,5 +12,6 @@ public static class DependencyInjection
         services
             .AddHandlersFromAssembly(WorkflowApplication.Assembly)
             .AddScoped<AiCreditChargeService>()
-            .AddScoped<WaitingRequestRefunds>();
+            .AddScoped<WaitingRequestRefunds>()
+            .AddScoped<EasyPayReports>();
 }

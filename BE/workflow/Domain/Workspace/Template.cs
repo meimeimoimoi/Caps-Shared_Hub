@@ -1,4 +1,5 @@
 using Caps.Common.Domain;
+using Caps.Workflow.Domain.Review;
 
 namespace Caps.Workflow.Domain.Workspace;
 
@@ -74,6 +75,37 @@ public sealed class Template
     /// <summary>True when the expert holds at least one field this template belongs to.</summary>
     public bool CanBeReviewedBy(IReadOnlyCollection<string> expertFields) =>
         ExpertFields.Any(expertFields.Contains);
+
+    /// <summary>
+    /// The newest version a system admin approved for the tax year: a booking of that year follows its paper choice.
+    /// A deprecated one counts, so approving next year's form never closes this year. Needs <see cref="Versions"/>.
+    /// </summary>
+    public TemplateVersion? ReleasedFor(int taxYear) =>
+        Versions
+            .Where(x =>
+                x.TaxYear == taxYear
+                && x.Status is TemplateVersionStatus.Published or TemplateVersionStatus.Deprecated
+                && x.Proposal?.RequiresChecklist != null
+            )
+            .MaxBy(x => x.VersionNo);
+
+    /// <summary>
+    /// Tax years a review can be booked for, newest first: an approved version exists for the year, and the list of
+    /// papers it asks for is still published. One approved without papers asks for the document only.
+    /// </summary>
+    public int[] OpenTaxYears(IEnumerable<ReviewChecklist> published)
+    {
+        var listed = published.Where(x => x.DocumentType == Code).Select(x => x.Id).ToHashSet();
+        return Versions
+            .Select(x => x.TaxYear)
+            .Distinct()
+            .Where(year =>
+                ReleasedFor(year)?.Proposal is { } p
+                && (p.RequiresChecklist == false || p.ChecklistId is { } id && listed.Contains(id))
+            )
+            .OrderDescending()
+            .ToArray();
+    }
 
     private static string Required(string? value, string field) =>
         string.IsNullOrWhiteSpace(value)

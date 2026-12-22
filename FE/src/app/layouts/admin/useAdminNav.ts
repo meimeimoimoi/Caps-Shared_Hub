@@ -14,6 +14,11 @@ import {
   getEscrows,
   getExpertReports,
 } from '@/features/disputes-escrow/api/disputesApi'
+import {
+  listClaims,
+  listOutcomeReviews,
+} from '@/features/review-case/api/reviewCaseApi'
+import { reviewCaseKeys } from '@/features/review-case/hooks/useReviewCases'
 import { disputesKeys } from '@/features/disputes-escrow/api/queryKeys'
 import { disputeHoursLeft } from '@/features/disputes-escrow/utils/disputes'
 import { usePricingOverview } from '@/features/service-pricing/hooks/usePricingOverview'
@@ -85,6 +90,28 @@ export function useAdminNav(enabled = true) {
     refetchInterval: 60_000,
   })
   const openReports = canSeeDisputes ? reports.data?.length ?? 0 : 0
+  // Compensation claims after acceptance; only those waiting for the admin's next step count
+  const claims = useQuery({
+    queryKey: reviewCaseKeys.claims(false),
+    queryFn: ({ signal }) => listClaims(false, signal),
+    enabled: canSeeDisputes && !isExpertDemo,
+    refetchInterval: 60_000,
+  })
+  const openClaims = (canSeeDisputes ? claims.data ?? [] : []).filter(
+    ({ claim }) =>
+      claim.status === 'SUBMITTED' ||
+      (claim.status === 'NEGOTIATING' && Date.parse(claim.negotiateBy!) <= now)
+  ).length
+  // Cases a deadline ended and a party contests; their money waits for this decision
+  const outcomeReviews = useQuery({
+    queryKey: reviewCaseKeys.outcomes(false),
+    queryFn: ({ signal }) => listOutcomeReviews(false, signal),
+    enabled: canSeeDisputes && !isExpertDemo,
+    refetchInterval: 60_000,
+  })
+  const openOutcomeReviews = canSeeDisputes
+    ? (outcomeReviews.data?.length ?? 0)
+    : 0
   const escrows = useQuery({
     queryKey: disputesKeys.escrows(),
     queryFn: ({ signal }) => getEscrows(signal),
@@ -205,6 +232,18 @@ export function useAdminNav(enabled = true) {
       to: '/admin/expert-reports',
       tone: 'warning' as const,
     },
+    openOutcomeReviews > 0 && {
+      id: 'outcome-reviews',
+      text: t('notifications.outcomeReviews', { count: openOutcomeReviews }),
+      to: '/admin/outcome-reviews',
+      tone: 'warning' as const,
+    },
+    openClaims > 0 && {
+      id: 'claims',
+      text: t('notifications.claims', { count: openClaims }),
+      to: '/admin/claims',
+      tone: 'warning' as const,
+    },
     excuseRequestCount > 0 && {
       id: 'excuse-requests',
       text: t('notifications.excuseRequests', { count: excuseRequestCount }),
@@ -269,6 +308,10 @@ export function useAdminNav(enabled = true) {
     appealCount: appeals,
     /** Clients' reports about experts that are not closed yet */
     reportCount: openReports,
+    /** Compensation claims waiting for the admin's next step */
+    claimCount: openClaims,
+    /** Contested outcomes waiting for the admin's decision */
+    outcomeReviewCount: openOutcomeReviews,
     // A failed badge query must not read as an empty queue
     queuesFailed:
       (canReview && applications.isError) ||
@@ -276,6 +319,8 @@ export function useAdminNav(enabled = true) {
       (canApprove && excuseRequests.isError) ||
       (canSeeDisputes && disputes.isError) ||
       (canSeeDisputes && reports.isError) ||
+      (canSeeDisputes && claims.isError) ||
+      (canSeeDisputes && outcomeReviews.isError) ||
       (canSeeEscrows && escrows.isError),
     payoutFailedCount: payoutFailed + refundFailed,
     bankAccountCount: canSeeEscrows ? bankAccounts.data?.total : undefined,

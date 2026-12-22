@@ -41,7 +41,12 @@ export function MyViolationsSection() {
       ) : (
         <ul className="mt-3 divide-y divide-[var(--ep-line)]">
           {data.items.map((v) => (
-            <Row key={v.reviewCaseId} violation={v} windowDays={data.windowDays} excusesLeft={data.excusesLeft} />
+            <Row
+              key={`${v.reviewCaseId}-${v.kind}`}
+              violation={v}
+              windowDays={data.windowDays}
+              excusesLeft={data.excusesLeft}
+            />
           ))}
         </ul>
       )}
@@ -83,7 +88,12 @@ function Row({
   const [open, setOpen] = useState(false)
   const occurred = new Date(v.occurredAt).getTime()
   const askBy = occurred + REQUEST_DAYS * DAY
-  const inRequestWindow = v.counted && !v.excuseRequestedAt && Date.now() <= askBy
+  // An upheld complaint is wrong work, not force majeure: the server refuses to excuse it
+  const inRequestWindow =
+    v.kind !== 'DISPUTE_UPHELD' &&
+    v.counted &&
+    !v.excuseRequestedAt &&
+    Date.now() <= askBy
   // Same rule as the server: no request once the expert has used every excuse in the window
   const canAsk = inRequestWindow && excusesLeft > 0
   // Where the excuse request stands, or that the expert can still send one
@@ -195,7 +205,9 @@ function Row({
           </Link>
         </div>
       )}
-      {canAsk && <ExcuseRequestForm reviewCaseId={v.reviewCaseId} />}
+      {canAsk && (
+        <ExcuseRequestForm reviewCaseId={v.reviewCaseId} kind={v.kind} />
+      )}
       {inRequestWindow && !canAsk && (
         <p className="mt-2 text-xs text-[var(--ep-muted)]">
           {t('availabilityPage.violations.noExcusesLeft', { days: windowDays })}
@@ -248,7 +260,13 @@ function MyExcuseFiles({ reviewCaseId, files }: { reviewCaseId: string; files: E
   )
 }
 
-function ExcuseRequestForm({ reviewCaseId }: { reviewCaseId: string }) {
+function ExcuseRequestForm({
+  reviewCaseId,
+  kind,
+}: {
+  reviewCaseId: string
+  kind: string
+}) {
   const { t } = useTranslation('expert')
   const qc = useQueryClient()
   const id = useId()
@@ -263,7 +281,10 @@ function ExcuseRequestForm({ reviewCaseId }: { reviewCaseId: string }) {
     setBusy(true)
     setError(null)
     try {
-      qc.setQueryData(violationKeys.all, await requestExcuse(reviewCaseId, reason.trim(), files))
+      qc.setQueryData(
+        violationKeys.all,
+        await requestExcuse(reviewCaseId, kind, reason.trim(), files)
+      )
     } catch (err) {
       // The app's missing-key handler ignores defaultValue, so check the key first
       const key = `availabilityPage.violations.errors.${err instanceof ApiError ? err.code : ''}`

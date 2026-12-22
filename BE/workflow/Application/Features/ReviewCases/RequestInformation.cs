@@ -3,11 +3,17 @@ using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Domain;
+using Caps.Workflow.Domain.Review;
 
 namespace Caps.Workflow.Application.Features.ReviewCases;
 
 /// <summary>The expert asks the client for missing information during the review.</summary>
-public sealed record RequestInformationCommand(Guid UserId, Guid ReviewCaseId, string? Message);
+public sealed record RequestInformationCommand(
+    Guid UserId,
+    Guid ReviewCaseId,
+    string? Message,
+    string? Reason
+);
 
 /// <summary>Pauses the review until the client answers or the information window ends.</summary>
 public sealed class RequestInformationHandler(
@@ -36,7 +42,7 @@ public sealed class RequestInformationHandler(
         var (request, paused) = reviewCase.RequestInformation(
             reviewCase.ExpertProfileId,
             command.UserId,
-            command.Message,
+            InfoRequest.Question(command.Message, command.Reason),
             clock.GetUtcNow(),
             calendar
         );

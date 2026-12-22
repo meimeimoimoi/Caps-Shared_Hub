@@ -17,7 +17,7 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                 type: "jsonb",
                 nullable: true);
 
-            // Only an existing published checklist proves the original requirement.
+            // Released versions, also older years' deprecated ones: only a published checklist proves the requirement.
             migrationBuilder.Sql(
                 """
                 UPDATE workspace.template_version AS v
@@ -29,7 +29,7 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                 JOIN review.review_checklist AS c
                   ON c.document_type = t.code AND c.status = 'PUBLISHED'
                 WHERE v.template_id = t.id AND v.tax_year = c.tax_year
-                  AND v.status = 'PUBLISHED';
+                  AND v.status IN ('PUBLISHED', 'DEPRECATED');
                 """
             );
             // Released templates with expert fields but no paper list stay bookable for the
@@ -42,7 +42,7 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                     'expertFields', t.expert_fields, 'revision', v.id,
                     'requiresChecklist', false)
                 FROM workspace.template AS t
-                WHERE v.template_id = t.id AND v.status = 'PUBLISHED'
+                WHERE v.template_id = t.id AND v.status IN ('PUBLISHED', 'DEPRECATED')
                   AND v.proposal IS NULL AND cardinality(t.expert_fields) > 0;
                 """
             );

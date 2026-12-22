@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Caps.Expert.Application.Common;
 using Caps.Expert.Application.Features.Approvals;
+using Caps.Expert.Application.Features.Fields;
 using Caps.Expert.Application.Features.Qualifications;
 using Caps.Expert.Application.Features.Reviews;
 using Caps.Expert.Application.Features.Violations;
@@ -41,13 +42,22 @@ public sealed record CompetencyDecisionRequest(
 )
 {
     public DecideCompetencyCommand ToCommand(Guid reviewerUserId, Guid qualificationId) =>
+        new(reviewerUserId, qualificationId, CompetencyResultRequest.ToResults(Competencies), Note);
+}
+
+/// <summary>Decision on a field request: one result for each of C1 and C4.</summary>
+/// <param name="SubmittedAt">submittedAt of the request as the reviewer read it, so a newer supplement is never missed.</param>
+public sealed record FieldChangeDecisionRequest(
+    [Required, MaxLength(5)] CompetencyResultRequest[] Competencies,
+    DateTimeOffset SubmittedAt
+)
+{
+    public DecideFieldChangeCommand ToCommand(Guid reviewerUserId, Guid requestId) =>
         new(
             reviewerUserId,
-            qualificationId,
-            Competencies
-                .Select(x => new CompetencyResult(x.Code, x.Result, x.Note, x.EvidenceIds ?? []))
-                .ToArray(),
-            Note
+            requestId,
+            CompetencyResultRequest.ToResults(Competencies),
+            SubmittedAt
         );
 }
 
@@ -59,7 +69,15 @@ public sealed record CompetencyResultRequest(
     [Required, MaxLength(32)] string Result,
     [MaxLength(2000)] string? Note,
     [MaxLength(50)] Guid[]? EvidenceIds
-);
+)
+{
+    /// <summary>A null entry is dropped, so the missing criterion is reported instead of crashing.</summary>
+    public static CompetencyResult[] ToResults(IEnumerable<CompetencyResultRequest?> items) =>
+        items
+            .OfType<CompetencyResultRequest>()
+            .Select(x => new CompetencyResult(x.Code, x.Result, x.Note, x.EvidenceIds ?? []))
+            .ToArray();
+}
 
 /// <summary>Final approval: APPROVE or RETURN_FOR_REVIEW; the note is required to return for review.</summary>
 public sealed record FinalApprovalRequest(
@@ -84,6 +102,10 @@ public sealed record ServiceAccessRequest(
 /// <summary>Why the violation is excused (force majeure).</summary>
 public sealed record ExcuseViolationRequest([Required, MaxLength(1000)] string Reason)
 {
-    public ExcuseViolationCommand ToCommand(Guid adminUserId, Guid profileId, Guid reviewCaseId) =>
-        new(adminUserId, profileId, reviewCaseId, Reason);
+    public ExcuseViolationCommand ToCommand(
+        Guid adminUserId,
+        Guid profileId,
+        Guid reviewCaseId,
+        string kind
+    ) => new(adminUserId, profileId, reviewCaseId, kind, Reason);
 }

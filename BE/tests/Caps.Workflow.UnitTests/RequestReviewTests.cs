@@ -141,6 +141,7 @@ public sealed class RequestReviewTests
     [InlineData("no answers", "DOSSIER_INVALID")]
     [InlineData("other owner", "DOCUMENT_NOT_FOUND")]
     [InlineData("other type", "DOSSIER_INVALID")]
+    [InlineData("draft without its type", "CHECKLIST_CHANGED")]
     public async Task A_wrong_set_of_supporting_files_is_not_booked(string problem, string code)
     {
         var cases = new FakeCases();
@@ -150,6 +151,7 @@ public sealed class RequestReviewTests
         command = problem switch
         {
             "no type" => command with { DocumentType = null },
+            "draft without its type" => command with { DocumentType = null, ChecklistId = null },
             "old checklist" => command with { ChecklistId = Guid.NewGuid() },
             "no answers" => command with { Answers = null },
             "other type" => command with { DocumentType = "OTHER" },
@@ -157,7 +159,13 @@ public sealed class RequestReviewTests
         };
 
         var e = await Assert.ThrowsAsync<AppException>(() =>
-            Handler(cases, new FakeUnitOfWork(), checklist: checklist, file: file)
+            Handler(
+                    cases,
+                    new FakeUnitOfWork(),
+                    templateId: problem == "draft without its type" ? Listed.Id : null,
+                    checklist: checklist,
+                    file: file
+                )
                 .HandleAsync(command, default)
         );
 
@@ -195,6 +203,77 @@ public sealed class RequestReviewTests
         }
     }
 
+    // A year opens with both a form and a paper list, and it is the year the period starts in
+    [Theory]
+    [InlineData("LETTER", new[] { 2026 }, 2026, null)]
+    [InlineData("LETTER", new[] { 2026 }, 2025, "TAX_YEAR_NOT_OPEN")]
+    [InlineData("LETTER", new[] { 2026 }, 2027, "TAX_YEAR_NOT_OPEN")]
+    [InlineData("LETTER", new[] { 2026, 2025 }, 2025, null)]
+    [InlineData("LETTER", new[] { 2026, 2025 }, 2026, null)]
+    [InlineData("LETTER", new int[0], 2026, "DOCUMENT_TYPE_NOT_OPEN")]
+    // The form of 2025 is there, its papers are not
+    [InlineData("03/TNDN", new[] { 2026, 2025 }, 2025, "TAX_YEAR_NOT_OPEN")]
+    public async Task Only_a_tax_year_with_a_form_and_its_papers_is_booked(
+        string type,
+        int[] publishedYears,
+        int startYear,
+        string? code
+    )
+    {
+        var cases = new FakeCases();
+        var list = Checklist();
+        var template = Open(
+            Template.Create(type, "Form", null, DateTimeOffset.UnixEpoch),
+            publishedYears,
+            type == "03/TNDN" ? list : null
+        );
+
+        var e = await Record.ExceptionAsync(() =>
+            Handler(
+                    cases,
+                    new FakeUnitOfWork(),
+                    checklist: list,
+                    onlyTemplate: template,
+                    // A fiscal year from April: it ends in the following year
+                    periodStart: new(startYear, 4, 1)
+                )
+                .HandleAsync(Command() with { DocumentType = type }, default)
+        );
+
+        Assert.Equal(code, (e as AppException)?.Code);
+        Assert.Equal(code is null ? 1 : 0, cases.Added.Count);
+    }
+
+    [Theory]
+    [InlineData(15, null)]
+    [InlineData(24, "WORKFLOW_DOCUMENT_INVALID_PERIOD")]
+    public async Task Two_years_are_never_booked_as_one_document(int months, string? code)
+    {
+        var cases = new FakeCases();
+
+        var e = await Record.ExceptionAsync(() =>
+            Handler(cases, new FakeUnitOfWork(), periodMonths: months)
+                .HandleAsync(Command(), default)
+        );
+
+        Assert.Equal(code, (e as AppException)?.Code);
+        Assert.Equal(code is null ? 1 : 0, cases.Added.Count);
+    }
+
+    [Fact]
+    public async Task A_draft_is_never_booked_as_another_cheaper_type()
+    {
+        var cases = new FakeCases();
+
+        var e = await Assert.ThrowsAsync<AppException>(() =>
+            Handler(cases, new FakeUnitOfWork(), templateId: Unlisted.Id)
+                .HandleAsync(Command() with { DocumentType = Listed.Code }, default)
+        );
+
+        Assert.Equal("DOSSIER_INVALID", e.Code);
+        Assert.Empty(cases.Added);
+    }
+
     [Theory]
     [InlineData(new[] { "AUDIT" }, "EXPERT_FIELD_MISSING")]
     [InlineData(new[] { "TAX_FINALIZATION" }, null)]
@@ -210,6 +289,7 @@ public sealed class RequestReviewTests
             null,
             DateTimeOffset.UnixEpoch
         );
+        Open(template);
         template.SetExpertFields(["CORPORATE_INCOME_TAX", "TAX_FINALIZATION"]);
 
         var e = await Record.ExceptionAsync(() =>
@@ -330,18 +410,43 @@ public sealed class RequestReviewTests
         Template.Create("LETTER", "Letter", null, DateTimeOffset.UnixEpoch)
     );
 
-    private static Template Open(Template template)
+    // Versions approved per year; with a list, its own year binds it and other years bind a list retired since
+    private static Template Open(
+        Template template,
+        int[]? publishedYears = null,
+        ReviewChecklist? list = null
+    )
     {
         template.SetExpertFields(["CORPORATE_INCOME_TAX"]);
+        TemplateVersion? current = null;
+        foreach (var year in publishedYears ?? [])
+        {
+            var next = TemplateVersion.SaveDraft(
+                template,
+                current,
+                """[{"id":"taxYear","label":"Tax year","type":"year"}]""",
+                Expert,
+                DateTimeOffset.UnixEpoch,
+                year
+            );
+            next.Publish(
+                current,
+                list is null ? null
+                    : year == list.TaxYear ? list
+                    : Checklist(year)
+            );
+            template.Versions.Add(next);
+            current = next;
+        }
         return template;
     }
 
-    private static ReviewChecklist Checklist()
+    private static ReviewChecklist Checklist(int taxYear = 2026)
     {
         var checklist = ReviewChecklist.SaveDraft(
             null,
             "03/TNDN",
-            2026,
+            taxYear,
             [new("LEDGER", "Ledger", ChecklistLevel.Required, "purpose", "basis")],
             Expert,
             DateTimeOffset.UnixEpoch
@@ -374,13 +479,22 @@ public sealed class RequestReviewTests
         string[]? expertFields = null,
         DocumentTypePrice[]? types = null,
         bool missingChecklist = false,
-        bool unreleased = false
+        bool unreleased = false,
+        Template? onlyTemplate = null,
+        DateOnly? periodStart = null,
+        int periodMonths = 12
     )
     {
-        Template[] templates = extraTemplate is null
-            ? [Listed, Unlisted]
+        Template[] templates =
+            onlyTemplate is not null ? [onlyTemplate]
+            : extraTemplate is null ? [Listed, Unlisted]
             : [Listed, Unlisted, extraTemplate];
-        foreach (var template in templates.Where(t => t.IsOpenForReview && t.Versions.Count == 0))
+        // A template passed alone brings its own versions
+        foreach (
+            var template in templates.Where(t =>
+                onlyTemplate is null && t.IsOpenForReview && t.Versions.Count == 0
+            )
+        )
         {
             var version = TemplateVersion.SaveDraft(
                 template,
@@ -395,7 +509,7 @@ public sealed class RequestReviewTests
             template.Versions.Add(version);
         }
         return new(
-            new FakeDocuments(templateId, file),
+            new FakeDocuments(templateId, file, periodStart ?? new(2026, 1, 1), periodMonths),
             new CaseDetailsTests.FakeSources(source ?? file?.Versions.Single()),
             new FakeOfferings(expertFields, types),
             cases,
@@ -409,7 +523,7 @@ public sealed class RequestReviewTests
 
     [Theory]
     [InlineData(true, "DOCUMENT_TYPE_NOT_OPEN")]
-    [InlineData(false, "CHECKLIST_CHANGED")]
+    [InlineData(false, "DOCUMENT_TYPE_NOT_OPEN")]
     public async Task Unpublished_or_broken_configuration_never_skips_the_checklist(
         bool unreleased,
         string expected
@@ -477,7 +591,12 @@ public sealed class RequestReviewTests
         public void Add(ReviewChecklist checklist) => throw new NotSupportedException();
     }
 
-    private sealed class FakeDocuments(Guid? templateId, Document? file) : IDocumentRepository
+    private sealed class FakeDocuments(
+        Guid? templateId,
+        Document? file,
+        DateOnly periodStart,
+        int periodMonths
+    ) : IDocumentRepository
     {
         public Task<bool> OwnsVersionAsync(
             Guid userId,
@@ -494,7 +613,8 @@ public sealed class RequestReviewTests
                     {
                         Id = id,
                         TemplateId = templateId,
-                        PeriodEnd = new(2026, 12, 31),
+                        PeriodStart = periodStart,
+                        PeriodEnd = periodStart.AddMonths(periodMonths).AddDays(-1),
                     }
             );
 

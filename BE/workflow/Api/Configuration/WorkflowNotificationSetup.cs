@@ -1,6 +1,7 @@
 using Caps.Common.Messaging;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Infrastructure.Messaging;
+using MassTransit;
 
 namespace Caps.Workflow.Api.Configuration;
 
@@ -22,6 +23,7 @@ public static class WorkflowNotificationSetup
                 x =>
                 {
                     x.AddConsumer<RefundOnServiceSuspendedConsumer>();
+                    x.AddConsumer<ReportCasesOnAccountSuspendedConsumer>();
                     x.AddConsumer<ConfirmPaymentOnCaseFeePaidConsumer>();
                 }
             );

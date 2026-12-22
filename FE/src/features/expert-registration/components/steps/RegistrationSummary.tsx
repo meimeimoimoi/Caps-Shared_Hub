@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
-import { ExpertiseSelect } from '../ExpertiseSelect'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { applicationApi, evidenceCode } from '../../api/applicationApi'
 import { formatVietnamPhone } from '@/lib/validation/vietnamPhone'
@@ -34,9 +33,8 @@ export interface RegistrationSummaryProps {
   conductAgreed?: boolean
   /** Opens the wizard step that holds a section (profile or documents); omitted when read-only */
   onEditStep?: (step: number) => void
-  /** Given with onToggleField: the personal and experience sections are edited in place (auto-saved) */
+  /** Given: the personal and experience sections are edited in place (auto-saved) */
   onUpdate?: (key: keyof Profile, value: string) => void
-  onToggleField?: (field: string) => void
 }
 
 type InlineSection = 'personal' | 'experience'
@@ -50,13 +48,12 @@ export function RegistrationSummary({
   conductAgreed,
   onEditStep,
   onUpdate,
-  onToggleField,
 }: RegistrationSummaryProps) {
   const { t } = useTranslation('expertRegistration')
   const format = useFormatters()
   const [openingId, setOpeningId] = useState<string | null>(null)
   const [editing, setEditing] = useState<InlineSection | null>(null)
-  const inline = !!onUpdate && !!onToggleField
+  const inline = !!onUpdate
   const [fileError, setFileError] = useState<{
     id: string
     message: string
@@ -271,9 +268,7 @@ export function RegistrationSummary({
                 {t('experience.expertise')}
               </dt>
               <dd className="text-ex-ink m-0 text-[14.5px] font-medium">
-                {editing === 'experience' ? (
-                  <ExpertiseSelect id="review-expertise" value={fields} onToggle={onToggleField!} />
-                ) : fields.length > 0 ? (
+                {fields.length > 0 ? (
                   <span className="expert-review-tags">
                     {fields.map((field) => (
                       <span key={field}>

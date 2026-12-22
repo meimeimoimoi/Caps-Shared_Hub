@@ -48,9 +48,12 @@ export function ExpertSidebar({
   const waiting = work.filter(
     (i) => i.status === 'PENDING_EXPERT_RESPONSE'
   ).length
-  // Cases the expert has to move: write the review, or answer a dispute
+  // Cases the expert has to move: write the review, fix it, or answer a dispute
   const toDo = work.filter(
-    (i) => i.status === 'IN_REVIEW' || i.status === 'DISPUTED'
+    (i) =>
+      i.status === 'IN_REVIEW' ||
+      i.status === 'AWAITING_FIX' ||
+      i.status === 'DISPUTED'
   ).length
   // Items whose capability the server has not granted yet stay visible but locked.
   // An item stays active on every page of its section (see ExpertSectionTabs) and on their detail pages.

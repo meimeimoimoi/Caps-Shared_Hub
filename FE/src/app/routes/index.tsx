@@ -29,6 +29,9 @@ const ReviewerQueuePage = lazy(
 const ReviewerAssessmentPage = lazy(
   () => import('@/pages/reviewer/ReviewerAssessmentPage')
 )
+const ReviewerFieldChangesPage = lazy(
+  () => import('@/pages/reviewer/ReviewerFieldChangesPage')
+)
 const ReviewerHistoryPage = lazy(
   () => import('@/pages/reviewer/ReviewerHistoryPage')
 )
@@ -140,6 +143,10 @@ const AdminChatReportsPage = lazy(
 const AdminAccountPage = lazy(() => import('@/pages/admin/AdminAccountPage'))
 const SensitiveAuditPage = lazy(() => import('@/pages/admin/SensitiveAuditPage'))
 const AdminUsersPage = lazy(() => import('@/pages/admin/AdminUsersPage'))
+const AdminOutcomeReviewsPage = lazy(
+  () => import('@/pages/admin/AdminOutcomeReviewsPage')
+)
+const AdminClaimsPage = lazy(() => import('@/pages/admin/AdminClaimsPage'))
 const AdminExpertReportsPage = lazy(
   () => import('@/pages/admin/AdminExpertReportsPage')
 )
@@ -341,6 +348,7 @@ const router = createBrowserRouter(
             path="gate-2/:id"
             element={<ReviewerAssessmentPage gate="GATE_2" />}
           />
+          <Route path="field-changes" element={<ReviewerFieldChangesPage />} />
           <Route path="history" element={<ReviewerHistoryPage />} />
           <Route path="account" element={<AccountSettings role="reviewer" />} />
         </Route>
@@ -423,6 +431,16 @@ const router = createBrowserRouter(
         <Route
           path="/admin/disputes/:id"
           element={<AdminDisputeDetailPage />}
+        />
+        <Route path="/admin/claims" element={<AdminClaimsPage />} />
+        <Route path="/admin/claims/:id" element={<AdminClaimsPage />} />
+        <Route
+          path="/admin/outcome-reviews"
+          element={<AdminOutcomeReviewsPage />}
+        />
+        <Route
+          path="/admin/outcome-reviews/:id"
+          element={<AdminOutcomeReviewsPage />}
         />
         <Route path="/admin/escrow" element={<AdminEscrowPage />} />
         <Route

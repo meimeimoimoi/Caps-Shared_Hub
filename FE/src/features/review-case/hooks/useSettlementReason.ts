@@ -8,11 +8,14 @@ const REASONS = [
   'EXPERT_FULL',
   'SERVICE_SUSPENDED',
   'EXPERT_WITHDREW',
+  'EXPERT_RETURNED',
   'LATE_DELIVERY',
   'LATE_FULL_REFUND',
   'NO_DELIVERY',
   'DISPUTE_UPHELD',
   'CLIENT_NO_RESPONSE',
+  'OUTCOME_REVIEWED',
+  'EXPERT_LOCKED',
 ] as const
 
 /** The settlement's rule in words; a normal completion when the backend names none */

@@ -5,7 +5,7 @@ import { Modal } from '@/components/ui/feedback/modal'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { ApiError } from '@/lib/api-client'
 import { i18n } from '@/lib/i18n'
-import { declineExcuse, excuseViolation, getExpertViolations } from '../api/adminApi'
+import { declineExcuse, excuseViolation, getExcuseFile, getExpertViolations } from '../api/adminApi'
 import { adminKeys } from '../api/queryKeys'
 import type { ExpertViolation } from '../types'
 import { formatDateTime } from '../utils/applications'
@@ -55,7 +55,7 @@ export function ExpertViolationsSection({
         <ol className="divide-border-subtle mt-3 divide-y text-sm">
           {data.items.map((v) => (
             <li
-              key={v.reviewCaseId}
+              key={`${v.reviewCaseId}-${v.kind}`}
               className="grid gap-2 py-3 sm:grid-cols-[140px_minmax(0,1fr)_auto] sm:items-center sm:gap-5"
             >
               <time dateTime={v.occurredAt} className="text-fg-muted num text-xs">
@@ -84,20 +84,22 @@ export function ExpertViolationsSection({
                     <p className="text-fg mt-1 break-words whitespace-pre-wrap">
                       {t('experts.violations.request', { text: v.excuseRequest })}
                     </p>
-                    <ExcuseFiles expertId={expertId} reviewCaseId={v.reviewCaseId} files={v.excuseFiles} />
+                    <ExcuseFiles files={v.excuseFiles} load={(id) => getExcuseFile(expertId, v.reviewCaseId, id)} />
                   </>
                 )}
               </div>
               <div className="flex flex-wrap gap-2 justify-self-start">
-                {v.counted && data.excusesLeft > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setExcusing(v)}
-                    className="btn btn-press btn-secondary"
-                  >
-                    {t('experts.violations.excuse')}
-                  </button>
-                )}
+                {v.counted &&
+                  v.kind !== 'DISPUTE_UPHELD' &&
+                  data.excusesLeft > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setExcusing(v)}
+                      className="btn btn-press btn-secondary"
+                    >
+                      {t('experts.violations.excuse')}
+                    </button>
+                  )}
                 {v.excuseRequestedAt && !v.excuseDeclinedAt && !v.excusedAt && (
                   <button
                     type="button"
@@ -116,7 +118,12 @@ export function ExpertViolationsSection({
         <ExcuseDialog
           violation={excusing}
           onConfirm={async (reason) => {
-            const next = await excuseViolation(expertId, excusing.reviewCaseId, reason)
+            const next = await excuseViolation(
+              expertId,
+              excusing.reviewCaseId,
+              excusing.kind,
+              reason
+            )
             qc.setQueryData(adminKeys.violations(expertId), next)
             void qc.invalidateQueries({ queryKey: adminKeys.excuseRequests() })
           }}
@@ -127,7 +134,11 @@ export function ExpertViolationsSection({
         <DeclineExcuseDialog
           expertName={expertName}
           onConfirm={async () => {
-            const next = await declineExcuse(expertId, declining.reviewCaseId)
+            const next = await declineExcuse(
+              expertId,
+              declining.reviewCaseId,
+              declining.kind
+            )
             qc.setQueryData(adminKeys.violations(expertId), next)
             void qc.invalidateQueries({ queryKey: adminKeys.excuseRequests() })
           }}

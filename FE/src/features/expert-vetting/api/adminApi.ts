@@ -372,7 +372,7 @@ export async function setExpertServiceStatus(
 
 const VIOLATIONS = (expertId: string) => `/api/v1/admin/experts/${expertId}/violations`
 
-/** Violation points of one expert (late +1, withdrew +2, never delivered +3, counted 90 days) */
+/** Violation points of one expert (unanswered request or fix +1, late +1, withdrew +2, never delivered +3, counted 90 days) */
 export async function getExpertViolations(expertId: string, signal?: AbortSignal) {
   if (isExpertDemo) {
     return { points: 0, excusesLeft: 2, windowDays: 90, items: [] } satisfies ExpertViolations
@@ -382,18 +382,30 @@ export async function getExpertViolations(expertId: string, signal?: AbortSignal
 }
 
 /** Force majeure: the violation stops counting; the money split of the case does not change */
-export async function excuseViolation(expertId: string, reviewCaseId: string, reason: string) {
+export async function excuseViolation(
+  expertId: string,
+  reviewCaseId: string,
+  kind: string,
+  reason: string
+) {
   const res = await api.post<Envelope<ExpertViolations>>(
     `${VIOLATIONS(expertId)}/${reviewCaseId}/excuse`,
-    { reason }
+    { reason },
+    { params: { kind } }
   )
   return res.data
 }
 
 /** Turns down the expert's excuse request; the violation keeps counting */
-export async function declineExcuse(expertId: string, reviewCaseId: string) {
+export async function declineExcuse(
+  expertId: string,
+  reviewCaseId: string,
+  kind: string
+) {
   const res = await api.post<Envelope<ExpertViolations>>(
-    `${VIOLATIONS(expertId)}/${reviewCaseId}/decline-excuse`
+    `${VIOLATIONS(expertId)}/${reviewCaseId}/decline-excuse`,
+    undefined,
+    { params: { kind } }
   )
   return res.data
 }

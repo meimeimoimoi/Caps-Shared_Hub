@@ -44,6 +44,38 @@ public sealed class ExpireReviewCaseTests
     }
 
     [Fact]
+    public async Task An_unanswered_fix_request_becomes_a_dispute_and_moves_no_money()
+    {
+        var reviewCase = Accepted();
+        reviewCase.Deliver(
+            ExpertProfile,
+            Expert,
+            ReviewCase.Verified,
+            "Done",
+            null,
+            ["Article 9, CIT Law"],
+            true,
+            T0.AddHours(1)
+        );
+        reviewCase.RequestFix(Client, ["Wrong VAT rate", "Page 2 missing"], T0.AddHours(2));
+
+        var early = new Run(reviewCase, reviewCase.FixDeadline!.Value.AddMinutes(-1));
+        await early.ExpireAsync();
+        Assert.Equal(ReviewCaseStatus.AwaitingFix, reviewCase.Status);
+
+        var run = new Run(reviewCase, reviewCase.FixDeadline!.Value);
+        await run.ExpireAsync();
+
+        Assert.Equal(ReviewCaseStatus.Disputed, reviewCase.Status);
+        var dispute = Assert.Single(run.Disputes.Added);
+        Assert.Equal(ReviewDispute.FixNotDelivered, dispute.Reason);
+        Assert.Equal("1. Wrong VAT rate\n2. Page 2 missing", dispute.Description);
+        Assert.Equal([ReviewCaseStatus.Disputed], run.Events.StatusChanges);
+        Assert.Empty(run.Escrows.Calls);
+        Assert.Empty(run.Slots.Released);
+    }
+
+    [Fact]
     public async Task An_expert_who_never_answers_refunds_the_client()
     {
         var reviewCase = Paid();
@@ -71,7 +103,11 @@ public sealed class ExpireReviewCaseTests
 
         Assert.Equal(ReviewCaseStatus.DeliveryOverdue, reviewCase.Status);
         Assert.Equal(["settle"], run.Escrows.Calls);
-        Assert.Equal(new ReviewSettlement(500_000, 500_000, 0), run.Escrows.Settlement);
+        // The refund waits the working day the expert has to contest it
+        Assert.Equal(
+            new ReviewSettlement(500_000, 500_000, 0) { RefundFrom = reviewCase.RefundFrom() },
+            run.Escrows.Settlement
+        );
         Assert.Equal([(ExpertProfile, reviewCase.Id)], run.Slots.Released);
         Assert.True(run.UnitOfWork.Committed);
     }
@@ -240,6 +276,8 @@ public sealed class ExpireReviewCaseTests
     {
         public FakeUnitOfWork UnitOfWork { get; } = new();
         public FakeSlots Slots { get; } = new();
+        public AddedDisputes Disputes { get; } = new();
+        public EasyPaid Reports { get; init; } = new(0);
         public RecordedEvents Events { get; } = new();
         public FakeEscrows Escrows { get; private set; } = default!;
 
@@ -249,13 +287,30 @@ public sealed class ExpireReviewCaseTests
             return new ExpireReviewCaseHandler(
                 new FakeCases(reviewCase),
                 new FakeInfoRequests(openRequest),
+                Disputes,
                 Escrows,
                 Slots,
+                new(Reports, Reports, Events, new Clock(now)),
                 Events,
                 UnitOfWork,
                 new Clock(now)
             ).HandleAsync(new(reviewCase.Id), default);
         }
+    }
+
+    private sealed class AddedDisputes : IReviewDisputeRepository
+    {
+        public List<ReviewDispute> Added { get; } = [];
+
+        public Task<ReviewDispute?> FindByCaseAsync(Guid reviewCaseId, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public void Add(ReviewDispute dispute) => Added.Add(dispute);
+
+        public Task<IReadOnlyList<(ReviewDispute Dispute, ReviewCase Case)>> ListAsync(
+            bool open,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
     }
 
     private sealed class Clock(DateTimeOffset now) : TimeProvider

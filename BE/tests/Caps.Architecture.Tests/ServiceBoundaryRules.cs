@@ -3,6 +3,17 @@ namespace Caps.Architecture.Tests;
 /// <summary>Microservices: a service shares only common building blocks and contracts, never another service's code.</summary>
 public sealed class ServiceBoundaryRules
 {
+    /// <summary>
+    /// The client may contest a case for as long as the expert's payout is held; a day longer and the money could
+    /// already be gone (2026-12-21). The two services keep their own constant, so they are compared here.
+    /// </summary>
+    [Fact]
+    public void The_client_can_ask_for_a_review_only_while_the_payout_is_held() =>
+        Assert.True(
+            Caps.Workflow.Domain.Review.ReviewCase.ClientReviewDays
+                <= Caps.Billing.Domain.PayoutTransaction.HoldDays
+        );
+
     private static readonly string[] AllServices =
     [
         .. Assemblies.LayeredServices,

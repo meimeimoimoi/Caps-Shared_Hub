@@ -11,6 +11,9 @@ public static class ReviewCaseStatus
     public const string InReview = "IN_REVIEW";
     public const string AwaitingUserInformation = "AWAITING_USER_INFORMATION";
     public const string AwaitingAcceptance = "AWAITING_ACCEPTANCE";
+
+    /// <summary>The client sent the result back once, with a list of errors; the expert answers each one.</summary>
+    public const string AwaitingFix = "AWAITING_FIX";
     public const string Completed = "COMPLETED";
     public const string AutoConfirmed = "AUTO_CONFIRMED";
     public const string Terminated = "TERMINATED";

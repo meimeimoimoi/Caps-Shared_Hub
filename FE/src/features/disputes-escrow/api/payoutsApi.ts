@@ -12,15 +12,26 @@ interface Envelope<T> {
   message?: string
 }
 
-export type PayoutStatus = 'PENDING' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED'
+export type PayoutStatus =
+  | 'PENDING'
+  | 'PROCESSING'
+  | 'SUCCEEDED'
+  | 'FAILED'
+  /** Never sent: an outcome review gave this recipient nothing */
+  | 'CANCELLED'
+/** What allows holding for longer than 30 days in all */
+export const HOLD_GROUNDS = ['AUTHORITY_REQUEST', 'BOTH_AGREED'] as const
 
 /** One transfer to an expert (billing PayoutResponse); bank details are copied when it is created */
 export interface Payout {
   id: string
-  settlementId: string
+  /** Null for money paid by mistake */
+  settlementId: string | null
   /** The review case the payout settles; null in a transfer's own response */
   reviewCaseId: string | null
   payoutType: string
+  /** A client paid twice or the wrong amount: this sends that money back, not the case fee */
+  isExtra?: boolean
   recipientUserId: string
   amount: number
   bankName: string | null
@@ -46,6 +57,10 @@ export interface Payout {
   holdReason: string | null
   /** Staff must review the hold by then */
   holdReviewBy: string | null
+  /** A party contests how the case ended: nothing is sent until the admin's decision */
+  underReview?: boolean
+  /** Days staff may still hold it without a special ground; all holds together last 30 */
+  holdDaysLeft?: number
   /** What the transfer cost the platform once paid; the expert receives the full amount */
   transferFee: number | null
   /** Status changes, oldest first; never edited */
@@ -54,8 +69,8 @@ export interface Payout {
 
 /** One payout status change; actorUserId is null when the system or PayOS made it */
 export interface PayoutHistoryEntry {
-  /** A status, or ON_HOLD / RELEASED when staff held or released it */
-  status: PayoutStatus | 'ON_HOLD' | 'RELEASED'
+  /** A status, ON_HOLD / RELEASED when staff held or released it, ADJUSTED when a review changed the amount */
+  status: PayoutStatus | 'ON_HOLD' | 'RELEASED' | 'ADJUSTED'
   attemptNo: number
   accountLast4: string | null
   actorUserId: string | null
@@ -184,6 +199,7 @@ type PayoutErrorKey =
   | 'payouts.errors.attemptsExhausted'
   | 'payouts.errors.insufficientBalance'
   | 'payouts.errors.held'
+  | 'payouts.errors.underReview'
   | 'payouts.errors.holdInvalid'
   | 'payouts.errors.notHeld'
   | 'payouts.errors.unavailable'
@@ -203,6 +219,7 @@ const ERRORS: Record<string, PayoutErrorKey> = {
   PAYOUT_ATTEMPTS_EXHAUSTED: 'payouts.errors.attemptsExhausted',
   PAYOUT_INSUFFICIENT_BALANCE: 'payouts.errors.insufficientBalance',
   PAYOUT_HELD: 'payouts.errors.held',
+  PAYOUT_UNDER_REVIEW: 'payouts.errors.underReview',
   PAYOUT_HOLD_INVALID: 'payouts.errors.holdInvalid',
   PAYOUT_NOT_HELD: 'payouts.errors.notHeld',
   PAYMENT_UNAVAILABLE: 'payouts.errors.unavailable',
@@ -248,9 +265,13 @@ async function action(
   }
 }
 
-/** Holds an unsent payout for review: a reason (10+ characters) and a review within 1-30 days */
-export const holdPayout = (id: string, reason: string, reviewDays: number) =>
-  action(id, 'hold', { reason, reviewDays })
+/** Holds an unsent payout for review: a reason (10+ characters), a review date, and past 30 days in all a ground */
+export const holdPayout = (
+  id: string,
+  reason: string,
+  reviewDays: number,
+  ground?: string
+) => action(id, 'hold', { reason, reviewDays, ground })
 
 /** Lifts a hold after review; the deadline restarts */
 export const releasePayout = (id: string, note: string) =>
