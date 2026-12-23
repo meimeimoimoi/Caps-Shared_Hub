@@ -21,7 +21,8 @@
         "undelivered": "Case terminated because the Expert did not deliver within the permitted window",
         "noResponse": "Case terminated because the client did not provide information on time",
         "returned": "You handed the case back within the first 2 hours, no violation",
-        "locked": "An administrator closed the case because your account was locked"
+        "locked": "An administrator closed the case because your account was locked",
+        "fieldRevoked": "The client stopped the case because you no longer hold the field it needs, no violation"
       }
     },
     "completed": {
@@ -531,6 +532,14 @@
       "settled": "Challenge window ended · settled"
     }
   },
+  "fieldRevoked": {
+    "title": "The expert no longer holds the field this case needs",
+    "body": "An administrator took the field back from the expert. You can stop the case for a full refund, or let the expert carry on. If you do nothing, the case goes on.",
+    "stop": "Stop and refund",
+    "keep": "Let the expert carry on",
+    "confirmTitle": "Stop the case for a full refund?",
+    "confirmBody": "The case ends now and the expert delivers nothing. The whole fee will be refunded by bank transfer to the account you added on the Payments and refunds page. This cannot be undone."
+  },
   "dialogs": {
     "withdrawDispute": {
       "fixIgnored": "The expert has not answered your fix request. Withdrawing accepts the first delivery and the expert is still paid.",
@@ -651,6 +660,7 @@
     "expired": "Payment deadline passed. The request was cancelled.",
     "rated": "Rating submitted. Thank you.",
     "disputeWithdrawn": "Dispute withdrawn. The case is accepted and settled.",
+    "stoppedFieldRevoked": "Case stopped. The whole fee will be refunded.",
     "extensionAccepted": "Extension accepted. The delivery deadline moved.",
     "extensionDeclined": "Extension declined."
   },
@@ -1108,9 +1118,6 @@
     "CLAIM_EXISTS": "This case already has a compensation claim.",
     "CLAIM_AMOUNT_INVALID": "Enter at least one amount above 0, each up to 1,000 billion VND.",
     "CLAIM_STATUS_INVALID": "The claim has moved on. Reload the page.",
-    "OUTCOME_REVIEW_EXISTS": "This case already has a review request.",
-    "OUTCOME_REVIEW_CLOSED": "This request has already been decided. Reload the page.",
-    "OUTCOME_REVIEW_NOT_FOUND": "This case has no review request.",
     "OUTCOME_SPLIT_INVALID": "This split is the same as the current outcome. Choose Keep the outcome.",
     "PAYOUT_NOT_TRANSFERABLE": "A transfer of this case is under way. Decide again once it is done.",
     "PAYOUT_ALREADY_SENT": "This split gives someone less than was already sent to them. Money sent is never taken back: choose another split or keep the current one."
@@ -1179,6 +1186,10 @@
       "EXPERT_LOCKED": {
         "title": "An administrator closed this case",
         "body": "The expert can no longer work on the platform. The whole fee will be refunded by bank transfer to the account you added on the Payments and refunds page."
+      },
+      "EXPERT_FIELD_REVOKED": {
+        "title": "You stopped this case",
+        "body": "The expert no longer holds the field this case needs, so you stopped it. The whole fee will be refunded by bank transfer to the account you added on the Payments and refunds page."
       }
     },
     "chat": {
@@ -1449,8 +1460,8 @@
       "DISPUTE_UPHELD": "Complaint upheld: refund as decided by the administrator",
       "CLIENT_NO_RESPONSE": "The client did not answer the expert's question in time: split at the rates fixed at booking",
       "EXPERT_RETURNED": "The expert handed the case back within the first 2 hours because the documents did not match the booking: full refund",
-      "OUTCOME_REVIEWED": "An administrator reviewed the case and decided the split",
-      "EXPERT_LOCKED": "The expert's account was locked and an administrator closed the case: full refund"
+      "EXPERT_LOCKED": "The expert's account was locked and an administrator closed the case: full refund",
+      "EXPERT_FIELD_REVOKED": "The expert lost the field the case needs and the client stopped it: full refund"
     }
   },
   "fix": {
@@ -1530,9 +1541,7 @@
       "CLAIM_ACCEPTED": "Claim papers accepted",
       "CLAIM_REPLIED": "Expert answered the claim",
       "CLAIM_NEGOTIATING": "Negotiation started",
-      "CLAIM_CLOSED": "Claim closed",
-      "OUTCOME_REVIEW_REQUESTED": "Outcome review requested",
-      "OUTCOME_REVIEW_DECIDED": "Administrator reviewed the outcome"
+      "CLAIM_CLOSED": "Claim closed"
     }
   },
   "claim": {
@@ -1596,58 +1605,6 @@
       "notAgreed": "No agreement",
       "others": "This client's other claims",
       "checkLabelOthers": "Note on the papers (required; when accepting, say why the damage does not overlap with the other claims)"
-    }
-  },
-  "outcome": {
-    "title": "Outcome review",
-    "help": "The system ended this case when a deadline passed. If you disagree, an administrator looks again and has the final say on the platform. Each case can be reviewed once. Money of this case that has not been sent waits until then.",
-    "askUntil": "You can ask until {{at}}.",
-    "start": "Ask for a review",
-    "reasonLabel": "Why is this outcome wrong?",
-    "submit": "Send request",
-    "loadFailed": "The review request could not be loaded.",
-    "status": {
-      "OPEN": "Waiting for an administrator",
-      "KEPT": "Outcome kept",
-      "CHANGED": "Outcome changed"
-    },
-    "by": "Asked by",
-    "client": "Client",
-    "expert": "Expert",
-    "requestedAt": "Sent at",
-    "reason": "Reason",
-    "decideBy": "Decision expected by",
-    "decidedAt": "Decided at",
-    "decisionNote": "Reason for the decision",
-    "moneyHeld": "Money of this case that has not been sent waits until the decision.",
-    "admin": {
-      "title": "Outcome reviews",
-      "help": "A client or an expert disagrees with how the system ended a case. You have the final say: keep the outcome or choose another split, always with a reason. The system never decides when this is overdue.",
-      "back": "All outcome reviews",
-      "open": "Waiting for a decision",
-      "closed": "Decided",
-      "none": "No requests.",
-      "col": {
-        "case": "Case",
-        "by": "Asked by",
-        "ended": "How it ended",
-        "fee": "Fee",
-        "decideBy": "Decide by",
-        "status": "Status"
-      },
-      "splitLabel": "Decision",
-      "finalSplit": "Final split",
-      "split": {
-        "CURRENT": "Keep the outcome",
-        "ON_TIME": "Split as delivered on time",
-        "LATE": "Split as delivered late",
-        "UPHELD": "Split as an upheld complaint",
-        "NO_DELIVERY": "Split as not delivered"
-      },
-      "amounts": "Client {{client}} · Expert {{expert}} · Platform {{platform}}",
-      "noteLabel": "Reason for the decision (both parties read it)",
-      "submit": "Confirm decision",
-      "splitRequired": "Choose a decision."
     }
   }
 }

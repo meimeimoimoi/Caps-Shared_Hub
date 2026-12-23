@@ -495,18 +495,6 @@ export function PayoutsTable({
           </Button>
         </div>
       )
-    if (p.underReview)
-      return (
-        <div className="space-y-2 text-sm">
-          <p className="text-warning">{t('payouts.hold.underReview')}</p>
-          <Link
-            to={`/admin/outcome-reviews/${p.reviewCaseId}`}
-            className="text-accent-text font-semibold"
-          >
-            {t('payouts.hold.openReview')}
-          </Link>
-        </div>
-      )
     if (p.status === 'PROCESSING' && !manualChannel)
       return (
         <Button

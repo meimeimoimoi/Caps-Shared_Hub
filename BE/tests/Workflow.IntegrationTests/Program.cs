@@ -805,7 +805,7 @@ await using (var scope = services.CreateAsyncScope())
     );
 }
 
-// How a case ended, contested by the expert, and the cases a locked expert leaves behind
+// The cases a locked expert leaves behind
 await using (var scope = services.CreateAsyncScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<WorkflowDbContext>();
@@ -825,45 +825,6 @@ await using (var scope = services.CreateAsyncScope())
     ended.ExpireIfOverdue(now.AddDays(30));
     var stuck = Running();
     await db.SaveChangesAsync();
-
-    var (review, asked) = ended.RequestOutcomeReview(
-        expertUser,
-        "The platform was down",
-        null,
-        now.AddDays(30).AddMinutes(1)
-    );
-    var reviews = new OutcomeReviewRepository(db);
-    reviews.Add(review);
-    db.ReviewStatusHistories.Add(asked);
-    await db.SaveChangesAsync();
-    var queued = await reviews.ListAsync(true, CancellationToken.None);
-    db.ReviewStatusHistories.Add(
-        ended.DecideOutcomeReview(
-            review,
-            admin,
-            ReviewCase.OnTimeSplit,
-            "Outage confirmed",
-            now.AddDays(31)
-        )
-    );
-    await db.SaveChangesAsync();
-    db.ChangeTracker.Clear();
-    var reloaded = await db.ReviewCases.SingleAsync(x => x.Id == ended.Id);
-    var decided = await reviews.ListAsync(false, CancellationToken.None);
-    Check(
-        queued.Any(x => x.Review.Id == review.Id && x.Case.Id == ended.Id)
-            && decided.Any(x =>
-                x.Review.Id == review.Id && x.Review.Status == OutcomeReview.Changed
-            )
-            && reloaded.Settle() == reloaded.SplitOf(ReviewCase.OnTimeSplit)
-            && reloaded.Status == ReviewCaseStatus.DeliveryOverdue,
-        "a decided review leaves the queue and its split stays with the case"
-    );
-    Check(
-        await new ReviewCaseRepository(db).FindLastStatusAtAsync(ended.Id, CancellationToken.None)
-            is null,
-        "a review does not count as a status change of the case"
-    );
 
     var reports = new ExpertReportRepository(db);
     var left = await reports.ListStuckAsync(expertUser, CancellationToken.None);

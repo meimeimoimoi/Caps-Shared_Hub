@@ -8,9 +8,7 @@ import type {
   DisputeDto,
   ReviewCaseDto,
   AdminClaimDto,
-  AdminOutcomeReviewDto,
   ClaimDto,
-  MyOutcomeReviewDto,
 } from '../types'
 
 const base = '/api/v1/review-cases'
@@ -113,6 +111,8 @@ export const reviewCaseActions = {
   requestFix: (id: string, errors: string[]) =>
     act(id, 'request-fix', { errors }),
   withdrawDispute: (id: string) => act(id, 'dispute/withdraw'),
+  // Client stops a running case after the expert lost a field it needs: full refund
+  stopForRevokedField: (id: string) => act(id, 'stop-field-revoked'),
   /** Saves the expert's revised draft; the client sees it only after delivery */
   saveRevision: (id: string, revisedContent: Record<string, unknown> | null) =>
     act(id, 'revisions', { revisedContent }),
@@ -369,41 +369,6 @@ export const claimActions = {
   close: (id: string, agreed: boolean, note: string) =>
     api.post(`${adminBase}/${id}/claim/close`, { agreed, note }),
 }
-
-/** Whether the viewer may contest how the system ended the case, and the request once there is one. */
-export const getMyOutcomeReview = (id: string, signal?: AbortSignal) =>
-  unwrap(
-    api.get<Envelope<MyOutcomeReviewDto>>(`${base}/${id}/outcome-review`, {
-      signal,
-    })
-  )
-
-export const askOutcomeReview = (id: string, reason: string) =>
-  api.post(`${base}/${id}/outcome-review`, { reason })
-
-/** The admin queue: requests waiting for a decision, or the decided ones. */
-export const listOutcomeReviews = (closed: boolean, signal?: AbortSignal) =>
-  unwrap(
-    api.get<Envelope<AdminOutcomeReviewDto[]>>(`${adminBase}/outcome-reviews`, {
-      params: { closed },
-      signal,
-    })
-  )
-
-export const getOutcomeReview = (id: string, signal?: AbortSignal) =>
-  unwrap(
-    api.get<Envelope<AdminOutcomeReviewDto>>(
-      `${adminBase}/${id}/outcome-review`,
-      { signal }
-    )
-  )
-
-/** Final: another row of the split table, or null to keep the outcome. */
-export const decideOutcomeReview = (
-  id: string,
-  split: string | null,
-  note: string
-) => api.post(`${adminBase}/${id}/outcome-review/decision`, { split, note })
 
 export const listCaseAttachments = (
   id: string,

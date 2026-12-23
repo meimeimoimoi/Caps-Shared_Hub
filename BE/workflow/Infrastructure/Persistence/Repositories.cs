@@ -15,11 +15,11 @@ public sealed class ReviewCaseRepository(WorkflowDbContext db)
 
     public Task<DateTimeOffset?> FindLastStatusAtAsync(Guid reviewCaseId, CancellationToken ct) =>
         db
-            // The steps of a later claim or outcome review do not move the date the case was settled
+            // The steps of a later claim do not move the date the case was settled
             .ReviewStatusHistories.Where(x =>
                 x.ReviewCaseId == reviewCaseId
                 && !x.ToStatus.StartsWith(ReviewCase.ClaimStepPrefix)
-                && !x.ToStatus.StartsWith(ReviewCase.OutcomeStepPrefix)
+                && x.ToStatus != ReviewCase.FieldRevoked
             )
             .MaxAsync(x => (DateTimeOffset?)x.CreatedAt, ct);
 
@@ -119,34 +119,6 @@ public sealed class ReviewDisputeRepository(WorkflowDbContext db) : IReviewDispu
             .Take(200)
             .ToListAsync(ct);
         return rows.ConvertAll(x => (x.d, x.c));
-    }
-}
-
-/// <summary>EF Core store for the reviews of how a case ended.</summary>
-public sealed class OutcomeReviewRepository(WorkflowDbContext db) : IOutcomeReviewRepository
-{
-    public Task<OutcomeReview?> FindByCaseAsync(Guid reviewCaseId, CancellationToken ct) =>
-        db.OutcomeReviews.SingleOrDefaultAsync(x => x.ReviewCaseId == reviewCaseId, ct);
-
-    public void Add(OutcomeReview review) => db.OutcomeReviews.Add(review);
-
-    // ponytail: 200 rows, no paging, like the claims
-    public async Task<IReadOnlyList<(OutcomeReview Review, ReviewCase Case)>> ListAsync(
-        bool open,
-        CancellationToken ct
-    )
-    {
-        var joined =
-            from r in db.OutcomeReviews.AsNoTracking()
-            join c in db.ReviewCases.AsNoTracking() on r.ReviewCaseId equals c.Id
-            where (r.Status == OutcomeReview.Open) == open
-            select new { r, c };
-        var rows = await (
-            open ? joined.OrderBy(x => x.r.DecideBy) : joined.OrderByDescending(x => x.r.DecidedAt)
-        )
-            .Take(200)
-            .ToListAsync(ct);
-        return rows.ConvertAll(x => (x.r, x.c));
     }
 }
 

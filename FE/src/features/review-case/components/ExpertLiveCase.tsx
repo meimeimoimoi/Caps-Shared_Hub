@@ -34,7 +34,6 @@ import { useCaseError, useCaseRun, useLiveCase } from '../hooks/useReviewCases'
 import {
   caseCode,
   claimable,
-  CONTESTABLE,
   RETURN_REASONS,
   returnOf,
   taxPeriod,
@@ -43,7 +42,6 @@ import { caseText, evidenceOpen, fieldClass, useCaseFormat } from '../ui'
 import { CaseAttachments } from './CaseAttachments'
 import { CaseEvidence } from './CaseEvidence'
 import { CompensationClaim } from './CompensationClaim'
-import { OutcomeReview } from './OutcomeReview'
 import { FloatingCaseChat } from './CaseChat'
 import { Deadline } from './CaseUi'
 import {
@@ -1025,6 +1023,8 @@ export function ExpertLiveCase({
         ? 'returned'
         : dto.declineReason === 'EXPERT_LOCKED'
           ? 'locked'
+        : dto.declineReason === 'EXPERT_FIELD_REVOKED'
+          ? 'fieldRevoked'
         : dto.acceptedAt
           ? 'withdrawnExpert'
           : dto.declineReason === 'EXPERT_FULL'
@@ -1220,9 +1220,6 @@ export function ExpertLiveCase({
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-6">
-          {CONTESTABLE.includes(dto.status) && (
-            <OutcomeReview caseId={caseId} />
-          )}
           {claimable(dto) && (
             <CompensationClaim
               caseId={caseId}
@@ -1406,6 +1403,7 @@ export function ExpertLiveCase({
                   'SERVICE_SUSPENDED',
                   'EXPERT_WITHDREW',
                   'EXPERT_LOCKED',
+                  'EXPERT_FIELD_REVOKED',
                   'CLIENT_WITHDREW',
                 ].includes(dto.declineReason) && (
                   <details>

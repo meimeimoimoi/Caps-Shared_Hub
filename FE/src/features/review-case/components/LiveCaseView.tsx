@@ -11,6 +11,7 @@ import {
   SearchX,
 } from 'lucide-react'
 import { Toast } from '@/components/ui/feedback/toast'
+import { Modal } from '@/components/ui/feedback/modal'
 import { StatusRail } from '@/components/ui/navigation/status-rail'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { StatusBadge } from '@/components/ui/display/status-badge'
@@ -27,14 +28,13 @@ import {
 import { TopupDialog } from '@/features/credits/components/TopupDialog'
 import { useCaseError, useCaseRun, useLiveCase } from '../hooks/useReviewCases'
 import { ExtensionStatus } from './CaseExtension'
-import { claimable, CONTESTABLE } from '../mapper'
+import { claimable } from '../mapper'
 import type { CaseStatus } from '../types'
 import { CLOSED_STATUSES, fundsOf, useCaseFormat } from '../ui'
 import { CaseAside } from './CaseAside'
 import { CaseAttachments } from './CaseAttachments'
 import { CaseEvidence } from './CaseEvidence'
 import { CompensationClaim } from './CompensationClaim'
-import { OutcomeReview } from './OutcomeReview'
 import { RevisedContentView } from './RevisedContentView'
 import { fieldText } from './fieldText'
 import { TemplateLayout } from '@/features/drafting/components/TemplateLayout'
@@ -118,6 +118,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
     | 'reportExpert'
     | 'pay'
     | 'withdrawDispute'
+    | 'stopFieldRevoked'
     | null
   >(openPay ? 'pay' : null)
   const [toast, setToast] = useState<string | null>(null)
@@ -210,6 +211,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
       | 'extensionAccepted'
       | 'extensionDeclined'
       | 'expertReported'
+      | 'stoppedFieldRevoked'
   ) =>
     run(action, {
       onSuccess: () => {
@@ -408,6 +410,24 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
           {c.status === 'AWAITING_ACCEPTANCE' && (
             <CasePanel c={c} actions={actions} />
           )}
+          {dto.expertFieldRevoked && (
+            <section role="status" className="paper bg-warning-soft p-5 md:p-6">
+              <h2 className="text-fg-strong text-base font-semibold">
+                {t('fieldRevoked.title')}
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed">
+                {t('fieldRevoked.body')}
+              </p>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setDialog('stopFieldRevoked')}
+                className="btn btn-press btn-danger mt-4 disabled:opacity-60"
+              >
+                {t('fieldRevoked.stop')}
+              </button>
+            </section>
+          )}
           {dto.extension && ['IN_REVIEW', 'AWAITING_USER_INFORMATION'].includes(dto.status) && (
             <ExtensionStatus
               deliveryDeadline={dto.deliveryDeadline}
@@ -534,9 +554,6 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
           )}
           {['DISPUTED', 'RESOLVED'].includes(c.status) && (
             <CaseEvidence caseId={caseId} />
-          )}
-          {CONTESTABLE.includes(dto.status) && (
-            <OutcomeReview caseId={caseId} />
           )}
           {/* Once the case ended, damage the tax authority finds is claimed here, apart from a dispute */}
           {claimable(dto) && (
@@ -674,6 +691,40 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
             // The fee is already held in escrow; pay only moves the case to the expert
             onPaid: () => perform(() => reviewCaseActions.pay(caseId), 'paid'),
           }}
+        />
+      )}
+      {dialog === 'stopFieldRevoked' && dto.expertFieldRevoked && (
+        <Modal
+          title={t('fieldRevoked.confirmTitle')}
+          description={t('fieldRevoked.confirmBody')}
+          preventClose={busy}
+          onClose={() => setDialog(null)}
+          footer={
+            <>
+              <button
+                type="button"
+                autoFocus
+                disabled={busy}
+                onClick={() => setDialog(null)}
+                className="btn btn-press btn-secondary"
+              >
+                {t('fieldRevoked.keep')}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  perform(
+                    () => reviewCaseActions.stopForRevokedField(caseId),
+                    'stoppedFieldRevoked'
+                  )
+                }
+                className="btn btn-press btn-danger disabled:opacity-60"
+              >
+                {t('fieldRevoked.stop')}
+              </button>
+            </>
+          }
         />
       )}
       {dialog === 'withdrawDispute' && c.status === 'DISPUTED' && (

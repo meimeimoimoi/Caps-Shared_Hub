@@ -631,6 +631,11 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(0L)
                         .HasColumnName("expert_payout_amount");
 
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("outcome");
+
                     b.Property<long>("PlatformFeeAmount")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")
@@ -645,6 +650,11 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ReviewCaseId")
                         .HasColumnType("uuid")
                         .HasColumnName("review_case_id");
+
+                    b.Property<string>("ServiceCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("service_code");
 
                     b.Property<DateTimeOffset>("SettledAt")
                         .ValueGeneratedOnAdd()
@@ -662,6 +672,8 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ReviewCaseId")
                         .IsUnique();
+
+                    b.HasIndex("SettledAt", "Id");
 
                     b.ToTable("settlement", "billing");
                 });

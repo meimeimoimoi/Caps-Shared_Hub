@@ -99,6 +99,13 @@ public sealed record ServiceAccessRequest(
         new(adminUserId, qualificationId, Action, Note);
 }
 
+/// <summary>Why the admin takes the field back; the expert reads it, the client does not.</summary>
+public sealed record RevokeFieldRequest([Required, MaxLength(1000)] string Reason)
+{
+    public RevokeFieldCommand ToCommand(Guid adminUserId, Guid profileId, string field) =>
+        new(adminUserId, profileId, field, Reason);
+}
+
 /// <summary>Why the violation is excused (force majeure).</summary>
 public sealed record ExcuseViolationRequest([Required, MaxLength(1000)] string Reason)
 {

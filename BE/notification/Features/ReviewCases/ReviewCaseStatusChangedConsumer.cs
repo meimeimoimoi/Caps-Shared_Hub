@@ -44,12 +44,9 @@ public sealed class ReviewCaseStatusChangedConsumer(
             "CLAIM_REJECTED" => (true, true, false),
             "CLAIM_ACCEPTED" => (true, false, true),
             "CLAIM_REPLIED" => (true, false, false),
-            // One party contests how the system ended the case: the other hears it, then both the decision
-            "OUTCOME_REVIEW_REQUESTED" => from == "DELIVERY_OVERDUE"
-                ? (true, true, false)
-                : (false, false, true),
-            "OUTCOME_REVIEW_DECIDED" => (true, true, true),
             "CLAIM_NEGOTIATING" or "CLAIM_CLOSED" => (true, true, true),
+            // An admin took back the field the case needs: the client may stop it with a full refund
+            "EXPERT_FIELD_REVOKED" => (true, true, false),
             _ => (false, false, false),
         };
 
@@ -62,14 +59,8 @@ public sealed class ReviewCaseStatusChangedConsumer(
         {
             var path = $"/expert/cases/{m.ReviewCaseId}";
             var notification = await NotifyAsync(m, m.ExpertUserId, path, ct);
-            // The steps the expert must answer or may contest within one working day, and what a review decided
-            if (
-                m.ToStatus
-                is "AWAITING_FIX"
-                    or "DISPUTED"
-                    or "DELIVERY_OVERDUE"
-                    or "OUTCOME_REVIEW_DECIDED"
-            )
+            // The steps the expert must answer within one working day, and a case lost for no delivery
+            if (m.ToStatus is "AWAITING_FIX" or "DISPUTED" or "DELIVERY_OVERDUE")
             {
                 await EmailOnceAsync(
                     notification,
@@ -123,18 +114,6 @@ public sealed class ReviewCaseStatusChangedConsumer(
                 links.Value.Link($"/admin/claims/{m.ReviewCaseId}")
             );
             await SendAsync(claimInbox, content, ct);
-        }
-        if (
-            m.ToStatus == "OUTCOME_REVIEW_REQUESTED"
-            && config["Notifications:DisputeEmail"] is { Length: > 0 } reviewInbox
-        )
-        {
-            var content = ExpertDecisionEmailTemplate.BuildOutcomeReviewAlert(
-                m,
-                reviewInbox,
-                links.Value.Link($"/admin/outcome-reviews/{m.ReviewCaseId}")
-            );
-            await SendAsync(reviewInbox, content, ct);
         }
     }
 

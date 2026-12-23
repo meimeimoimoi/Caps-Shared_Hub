@@ -38,7 +38,8 @@ async function settle(call: Promise<unknown>) {
   try {
     await call
   } catch (e) {
-    const key = e instanceof ApiError && e.code ? SETTLE_ERRORS[e.code] : undefined
+    const key =
+      e instanceof ApiError && e.code ? SETTLE_ERRORS[e.code] : undefined
     if (!key || !(e instanceof ApiError)) throw e
     throw new ApiError(String(i18n.t(key, { ns: 'admin' })), e.status, e.code)
   }
@@ -281,10 +282,13 @@ export async function getEscrows(signal?: AbortSignal): Promise<Escrow[]> {
   let page = 1
   let total = 0
   do {
-    const res = await api.get<Envelope<{ items: EscrowDto[]; total: number }>>(ESCROWS, {
-      params: { page, pageSize: 100 },
-      signal,
-    })
+    const res = await api.get<Envelope<{ items: EscrowDto[]; total: number }>>(
+      ESCROWS,
+      {
+        params: { page, pageSize: 100 },
+        signal,
+      }
+    )
     for (const row of res.data.items) rows.set(row.id, row)
     // At most 100 escrows a page, the parties endpoint's limit: no chunking needed
     const parties = await caseParties(

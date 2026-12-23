@@ -30,6 +30,8 @@ const fieldOutcomes = {
   APPROVED: 'notifications.fieldChange.APPROVED',
   NEED_MORE_INFORMATION: 'notifications.fieldChange.NEED_MORE_INFORMATION',
   REJECTED: 'notifications.fieldChange.REJECTED',
+  // An admin took the field back
+  REVOKED: 'notifications.fieldChange.REVOKED',
 } as const
 
 // Kept in the common namespace: the bell is on every page, the registration wording is not
@@ -72,10 +74,8 @@ const caseSteps = {
   WITHDRAWN: 'notifications.reviewCase.status.WITHDRAWN',
   withdrawnClient: 'notifications.reviewCase.status.withdrawnClient',
   expertLocked: 'notifications.reviewCase.status.expertLocked',
-  OUTCOME_REVIEW_REQUESTED:
-    'notifications.reviewCase.status.OUTCOME_REVIEW_REQUESTED',
-  OUTCOME_REVIEW_DECIDED:
-    'notifications.reviewCase.status.OUTCOME_REVIEW_DECIDED',
+  fieldRevoked: 'notifications.reviewCase.status.fieldRevoked',
+  fieldRevokedStopped: 'notifications.reviewCase.status.fieldRevokedStopped',
   CLAIM_REJECTED: 'notifications.reviewCase.status.CLAIM_REJECTED',
   CLAIM_ACCEPTED: 'notifications.reviewCase.status.CLAIM_ACCEPTED',
   claimAgainstExpert: 'notifications.reviewCase.status.claimAgainstExpert',
@@ -93,7 +93,7 @@ const warningSteps = new Set([
   'expertWithdrew',
   'expertReturned',
   'expertLocked',
-  'OUTCOME_REVIEW_REQUESTED',
+  'fieldRevoked',
   'EXPERT_TIMEOUT',
   'DELIVERY_OVERDUE',
   'DISPUTED',
@@ -264,7 +264,11 @@ export function useNotifications({
               typeof n.data.link === 'string' &&
               n.data.link.startsWith('/expert/')
             ? 'claimAgainstExpert'
-            : n.data.note === 'EXPERT_LOCKED'
+            : n.data.toStatus === 'EXPERT_FIELD_REVOKED'
+              ? 'fieldRevoked'
+              : n.data.note === 'EXPERT_FIELD_REVOKED'
+                ? 'fieldRevokedStopped'
+                : n.data.note === 'EXPERT_LOCKED'
               ? 'expertLocked'
               : n.data.note === 'EXPERT_WITHDREW'
                 ? 'expertWithdrew'

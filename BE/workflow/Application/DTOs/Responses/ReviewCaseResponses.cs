@@ -31,6 +31,10 @@ namespace Caps.Workflow.Application.DTOs.Responses;
 /// Reporting that the case cannot be completed after this counts as not delivering; null for contracts older than
 /// 1.3. Only the case detail fills it.
 /// </param>
+/// <param name="ExpertFieldRevoked">
+/// The expert lost the field this running case needs: its client may stop it with a full refund. Only the case detail
+/// fills it, for the client.
+/// </param>
 /// <param name="FixAvailable">
 /// The client may still send the result back once; a dispute other than SERIOUS_BREACH waits until they did.
 /// </param>
@@ -84,7 +88,8 @@ public sealed record ReviewCaseResponse(
     DateOnly? PeriodStart = null,
     DateOnly? PeriodEnd = null,
     DateTimeOffset? NoticeDeadline = null,
-    bool? CanOpenFiles = null
+    bool? CanOpenFiles = null,
+    bool? ExpertFieldRevoked = null
 )
 {
     /// <summary>

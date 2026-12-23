@@ -48,7 +48,8 @@ public sealed class ExpertFieldChangeDecidedConsumer(
             await db.SaveChangesAsync(ct);
             await push.CreatedAsync(notification, ct);
         }
-        if (notification.EmailSentAt != null)
+        // A revoked field is sent even for a profile without an email: workflow needs it
+        if (notification.EmailSentAt != null || m.Email.Length == 0)
             return;
 
         var content = ExpertDecisionEmailTemplate.Build(m, links.Value.Link(FieldsPath));

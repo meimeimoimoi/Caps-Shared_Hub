@@ -79,11 +79,7 @@ public sealed class ExpireReviewCaseHandler(
                     reviewCase.Id,
                     reviewCase.ExpertUserId,
                     reviewCase.ExpertEmail,
-                    // The refund for a missing delivery waits while the expert may contest it
-                    reviewCase.Settle() with
-                    {
-                        RefundFrom = reviewCase.RefundFrom(calendar),
-                    },
+                    reviewCase.Settle(),
                     ct
                 );
                 break;

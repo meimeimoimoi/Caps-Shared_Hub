@@ -5,28 +5,6 @@ using Caps.Common.Application;
 
 namespace Caps.Billing.Application.Features.Escrows;
 
-/// <summary>A party asked an admin to look again at how a settled case ended.</summary>
-public sealed record StartCaseReviewCommand(Guid ReviewCaseId);
-
-/// <summary>Stops the case's unsent payouts; one already sent is left alone.</summary>
-public sealed class StartCaseReviewHandler(
-    ISettlementRepository settlements,
-    IUnitOfWork unitOfWork,
-    TimeProvider clock
-) : ICommandHandler<StartCaseReviewCommand>
-{
-    public async Task HandleAsync(StartCaseReviewCommand command, CancellationToken ct)
-    {
-        await using var tx = await unitOfWork.BeginTransactionAsync(ct);
-        var settlement =
-            await settlements.LockWithPayoutsAsync(command.ReviewCaseId, ct)
-            ?? throw BillingErrors.EscrowNotFound();
-        settlement.StartReview(clock.GetUtcNow());
-        await unitOfWork.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-    }
-}
-
 /// <summary>The admin's final split of a reviewed case, the same as before or another.</summary>
 public sealed record EndCaseReviewCommand(
     Guid ReviewCaseId,

@@ -409,6 +409,8 @@ export interface Expert {
   name: string
   email: string
   fields: string[]
+  /** Field codes in the same order as fields (labels); absent in demo fixtures */
+  fieldCodes?: string[]
   serviceStatus: keyof typeof SERVICE_STATUS
   /** Phí rà soát (VND); null = chưa thiết lập dịch vụ */
   fee: number | null

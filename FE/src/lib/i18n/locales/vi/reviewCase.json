@@ -21,7 +21,8 @@
         "undelivered": "Hồ sơ chấm dứt do chuyên gia không bàn giao đúng thời hạn cho phép",
         "noResponse": "Hồ sơ chấm dứt do khách không bổ sung thông tin đúng hạn",
         "returned": "Bạn đã trả lại hồ sơ trong 2 giờ đầu, không tính vi phạm",
-        "locked": "Quản trị viên đã đóng hồ sơ vì tài khoản của bạn bị khóa"
+        "locked": "Quản trị viên đã đóng hồ sơ vì tài khoản của bạn bị khóa",
+        "fieldRevoked": "Khách hàng đã dừng hồ sơ vì bạn không còn lĩnh vực hồ sơ cần, không tính vi phạm"
       }
     },
     "completed": {
@@ -531,6 +532,14 @@
       "settled": "Hết hạn khiếu nại · quyết toán"
     }
   },
+  "fieldRevoked": {
+    "title": "Chuyên gia không còn lĩnh vực hồ sơ này cần",
+    "body": "Quản trị viên đã rút lĩnh vực của chuyên gia. Bạn có thể dừng hồ sơ và được hoàn toàn bộ phí, hoặc để chuyên gia làm tiếp. Nếu bạn không chọn, hồ sơ vẫn tiếp tục.",
+    "stop": "Dừng và hoàn tiền",
+    "keep": "Để chuyên gia làm tiếp",
+    "confirmTitle": "Dừng hồ sơ và hoàn toàn bộ phí?",
+    "confirmBody": "Hồ sơ kết thúc ngay, chuyên gia không giao kết quả. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Thanh toán và hoàn tiền. Không thể hoàn tác."
+  },
   "dialogs": {
     "withdrawDispute": {
       "fixIgnored": "Chuyên gia chưa trả lời yêu cầu sửa. Rút khiếu nại là chấp nhận bản đã giao và chuyên gia vẫn được trả phí.",
@@ -651,6 +660,7 @@
     "expired": "Hết hạn thanh toán. Yêu cầu đã tự hủy.",
     "rated": "Đã gửi đánh giá. Cảm ơn bạn.",
     "disputeWithdrawn": "Đã rút khiếu nại. Hồ sơ được nghiệm thu và quyết toán.",
+    "stoppedFieldRevoked": "Đã dừng hồ sơ. Toàn bộ phí sẽ được hoàn lại.",
     "extensionAccepted": "Đã đồng ý gia hạn. Hạn bàn giao đã được dời.",
     "extensionDeclined": "Đã từ chối gia hạn."
   },
@@ -1107,9 +1117,6 @@
     "CLAIM_EXISTS": "Hồ sơ này đã có yêu cầu bồi thường.",
     "CLAIM_AMOUNT_INVALID": "Nhập ít nhất một khoản lớn hơn 0, mỗi khoản tối đa 1.000 tỷ đồng.",
     "CLAIM_STATUS_INVALID": "Yêu cầu bồi thường đã chuyển sang bước khác. Tải lại trang.",
-    "OUTCOME_REVIEW_EXISTS": "Hồ sơ này đã có yêu cầu xem lại.",
-    "OUTCOME_REVIEW_CLOSED": "Yêu cầu này đã được quyết định. Tải lại trang.",
-    "OUTCOME_REVIEW_NOT_FOUND": "Hồ sơ này chưa có yêu cầu xem lại.",
     "OUTCOME_SPLIT_INVALID": "Cách chia này không khác kết quả hiện tại. Hãy chọn Giữ nguyên.",
     "PAYOUT_NOT_TRANSFERABLE": "Có một khoản của hồ sơ này đang được chuyển. Chờ chuyển xong rồi quyết định lại.",
     "PAYOUT_ALREADY_SENT": "Cách chia này cho một bên ít hơn số tiền đã chuyển cho họ. Tiền đã chuyển không đòi lại, hãy chọn cách chia khác hoặc Giữ nguyên."
@@ -1178,6 +1185,10 @@
       "EXPERT_LOCKED": {
         "title": "Quản trị viên đã đóng hồ sơ",
         "body": "Chuyên gia không thể tiếp tục làm việc trên hệ thống. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Thanh toán và hoàn tiền."
+      },
+      "EXPERT_FIELD_REVOKED": {
+        "title": "Bạn đã dừng hồ sơ",
+        "body": "Chuyên gia không còn lĩnh vực hồ sơ này cần nên bạn đã dừng hồ sơ. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Thanh toán và hoàn tiền."
       }
     },
     "chat": {
@@ -1448,8 +1459,8 @@
       "DISPUTE_UPHELD": "Khiếu nại được chấp thuận: hoàn theo quyết định của quản trị viên",
       "CLIENT_NO_RESPONSE": "Khách không trả lời câu hỏi của chuyên gia đúng hạn: chia theo tỷ lệ đã chốt khi đặt",
       "EXPERT_RETURNED": "Chuyên gia trả lại hồ sơ trong 2 giờ đầu vì tài liệu không khớp yêu cầu: hoàn toàn bộ phí",
-      "OUTCOME_REVIEWED": "Quản trị viên đã xem lại và quyết định cách chia phí",
-      "EXPERT_LOCKED": "Tài khoản chuyên gia bị khóa, quản trị viên đóng hồ sơ: hoàn toàn bộ phí"
+      "EXPERT_LOCKED": "Tài khoản chuyên gia bị khóa, quản trị viên đóng hồ sơ: hoàn toàn bộ phí",
+      "EXPERT_FIELD_REVOKED": "Chuyên gia bị rút lĩnh vực hồ sơ cần, khách chọn dừng: hoàn toàn bộ phí"
     }
   },
   "fix": {
@@ -1529,9 +1540,7 @@
       "CLAIM_ACCEPTED": "Giấy tờ bồi thường đã đủ",
       "CLAIM_REPLIED": "Chuyên gia trả lời yêu cầu bồi thường",
       "CLAIM_NEGOTIATING": "Bắt đầu thương lượng",
-      "CLAIM_CLOSED": "Kết thúc yêu cầu bồi thường",
-      "OUTCOME_REVIEW_REQUESTED": "Yêu cầu xem lại kết quả",
-      "OUTCOME_REVIEW_DECIDED": "Quản trị viên đã xem lại kết quả"
+      "CLAIM_CLOSED": "Kết thúc yêu cầu bồi thường"
     }
   },
   "claim": {
@@ -1595,58 +1604,6 @@
       "notAgreed": "Không thỏa thuận được",
       "others": "Yêu cầu khác của khách này",
       "checkLabelOthers": "Ghi chú kiểm tra giấy tờ (bắt buộc; nếu chấp nhận, ghi rõ vì sao không trùng thiệt hại với yêu cầu khác)"
-    }
-  },
-  "outcome": {
-    "title": "Yêu cầu xem lại kết quả",
-    "help": "Hệ thống tự kết thúc hồ sơ này khi hết hạn. Nếu bạn không đồng ý, quản trị viên sẽ xem lại và quyết định cuối cùng trên hệ thống. Mỗi hồ sơ chỉ được yêu cầu một lần. Trong lúc chờ, khoản tiền chưa chuyển của hồ sơ được giữ lại.",
-    "askUntil": "Bạn có thể gửi yêu cầu đến {{at}}.",
-    "start": "Yêu cầu xem lại",
-    "reasonLabel": "Vì sao kết quả này chưa đúng?",
-    "submit": "Gửi yêu cầu",
-    "loadFailed": "Chưa tải được yêu cầu xem lại.",
-    "status": {
-      "OPEN": "Chờ quản trị viên",
-      "KEPT": "Giữ nguyên kết quả",
-      "CHANGED": "Đã thay đổi kết quả"
-    },
-    "by": "Người yêu cầu",
-    "client": "Khách hàng",
-    "expert": "Chuyên gia",
-    "requestedAt": "Gửi lúc",
-    "reason": "Lý do",
-    "decideBy": "Dự kiến quyết định trước",
-    "decidedAt": "Quyết định lúc",
-    "decisionNote": "Lý do quyết định",
-    "moneyHeld": "Khoản tiền chưa chuyển của hồ sơ được giữ lại cho đến khi có quyết định.",
-    "admin": {
-      "title": "Yêu cầu xem lại",
-      "help": "Khách hàng hoặc chuyên gia không đồng ý với cách hệ thống tự kết thúc hồ sơ. Bạn quyết định cuối cùng: giữ nguyên hoặc chọn cách chia khác, luôn ghi lý do. Hệ thống không tự quyết định khi quá hạn.",
-      "back": "Danh sách yêu cầu xem lại",
-      "open": "Chờ quyết định",
-      "closed": "Đã quyết định",
-      "none": "Không có yêu cầu nào.",
-      "col": {
-        "case": "Hồ sơ",
-        "by": "Người yêu cầu",
-        "ended": "Cách kết thúc",
-        "fee": "Phí",
-        "decideBy": "Hạn quyết định",
-        "status": "Trạng thái"
-      },
-      "splitLabel": "Quyết định",
-      "finalSplit": "Cách chia cuối cùng",
-      "split": {
-        "CURRENT": "Giữ nguyên kết quả",
-        "ON_TIME": "Chia như giao đúng hạn",
-        "LATE": "Chia như giao trễ",
-        "UPHELD": "Chia như khiếu nại đúng",
-        "NO_DELIVERY": "Chia như không giao kết quả"
-      },
-      "amounts": "Khách hàng {{client}} · Chuyên gia {{expert}} · Nền tảng {{platform}}",
-      "noteLabel": "Lý do quyết định (hai bên đều đọc được)",
-      "submit": "Xác nhận quyết định",
-      "splitRequired": "Chọn một quyết định."
     }
   }
 }

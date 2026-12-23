@@ -12,6 +12,13 @@ public static class BillingErrors
             $"page must be at least 1 and pageSize between 1 and {maxPageSize}."
         );
 
+    public static AppException InvalidDateRange(int maxDays) =>
+        new(
+            ErrorType.Validation,
+            "INVALID_DATE_RANGE",
+            $"to must not be before from, and the range is at most {maxDays} days."
+        );
+
     public static AppException InvalidBankAccount(string field) =>
         new(ErrorType.Validation, "INVALID_BANK_ACCOUNT", $"Invalid bank account field: {field}.");
 

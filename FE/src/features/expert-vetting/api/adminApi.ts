@@ -370,6 +370,11 @@ export async function setExpertServiceStatus(
   })
 }
 
+/** Takes one field off the expert's profile (reason required); the server refuses one an approved service needs */
+export async function revokeExpertField(profileId: string, field: string, reason: string) {
+  await api.post(`${MANAGED}/${profileId}/fields/${field}/revoke`, { reason })
+}
+
 const VIOLATIONS = (expertId: string) => `/api/v1/admin/experts/${expertId}/violations`
 
 /** Violation points of one expert (unanswered request or fix +1, late +1, withdrew +2, never delivered +3, counted 90 days) */

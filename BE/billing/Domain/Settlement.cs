@@ -15,6 +15,12 @@ public sealed class Settlement
     public long PlatformFeeAmount { get; private set; }
     public DateTimeOffset SettledAt { get; private set; }
 
+    /// <summary>The service booked, as the workflow reports it after the case closes; null until then. Written only by the report (ExecuteUpdate).</summary>
+    public string? ServiceCode { get; }
+
+    /// <summary>The workflow's rule behind the split (COMPLETED for a normal completion); null until reported.</summary>
+    public string? Outcome { get; }
+
     public ICollection<PayoutTransaction> PayoutTransactions { get; } = [];
 
     /// <summary>
@@ -75,13 +81,6 @@ public sealed class Settlement
             PlatformFeeAmount = platformFee,
             SettledAt = now,
         };
-    }
-
-    /// <summary>An admin is looking again at how the case ended: none of its unsent money leaves meanwhile.</summary>
-    public void StartReview(DateTimeOffset now)
-    {
-        foreach (var payout in PayoutTransactions)
-            payout.StartReview(now);
     }
 
     /// <summary>

@@ -675,6 +675,13 @@ public static class ExpertErrors
     public static AppException FieldAlreadyHeld(string field) =>
         new(ErrorType.Conflict, "FIELD_ALREADY_HELD", $"{field} is already on the profile.");
 
+    public static AppException FieldRevokeReasonRequired() =>
+        new(
+            ErrorType.Validation,
+            "FIELD_REVOKE_REASON_REQUIRED",
+            "Say why the field is taken back."
+        );
+
     public static AppException LastField() =>
         new(ErrorType.Conflict, "FIELD_LAST", "The profile keeps at least one field.");
 

@@ -62,7 +62,9 @@ public sealed class OutboxReviewCaseEvents(WorkflowDbContext db, TimeProvider cl
                 reviewCase.RequesterEmail,
                 reviewCase.ExpertUserId,
                 clock.GetUtcNow(),
-                reviewCase.ExpertEmail
+                reviewCase.ExpertEmail,
+                reviewCase.ServiceCode,
+                reviewCase.RefundReason()
             ),
             reviewCase.Id,
             ct

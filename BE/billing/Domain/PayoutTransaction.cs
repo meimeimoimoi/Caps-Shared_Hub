@@ -450,15 +450,6 @@ public sealed class PayoutTransaction
             HeldDays += (int)Math.Ceiling((now - since).TotalDays);
     }
 
-    /// <summary>Stops an unsent payout until the admin decided how the case ends; one already sent is left alone.</summary>
-    internal void StartReview(DateTimeOffset now)
-    {
-        if (!CanTransfer || UnderReview)
-            return;
-        UnderReview = true;
-        UpdatedAt = now;
-    }
-
     internal void EndReview(DateTimeOffset now)
     {
         if (!UnderReview)

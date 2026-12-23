@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { paginate } from '@/lib/utils'
-import { getExperts, setExpertServiceStatus } from '../api/adminApi'
+import { getExperts, revokeExpertField, setExpertServiceStatus } from '../api/adminApi'
 import { adminKeys } from '../api/queryKeys'
 import type { Expert } from '../types'
 import { foldVietnamese } from '../utils/applications'
@@ -36,7 +36,11 @@ export function useExperts() {
     queryFn: ({ signal }) => getExperts(signal),
   })
   // The API sends field codes; filters and the table work on the labels
-  const experts = data.map((e) => ({ ...e, fields: e.fields.map(fieldLabel) }))
+  const experts = data.map((e) => ({
+    ...e,
+    fields: e.fields.map(fieldLabel),
+    fieldCodes: e.fields,
+  }))
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
   const setServiceStatus = async (
@@ -45,6 +49,10 @@ export function useExperts() {
     note?: string
   ) => {
     await setExpertServiceStatus(id, status, note)
+    await qc.invalidateQueries({ queryKey: adminKeys.experts() })
+  }
+  const revokeField = async (profileId: string, field: string, reason: string) => {
+    await revokeExpertField(profileId, field, reason)
     await qc.invalidateQueries({ queryKey: adminKeys.experts() })
   }
   const fields = [...new Set(experts.flatMap((e) => e.fields))].sort((a, b) =>
@@ -94,6 +102,7 @@ export function useExperts() {
     selected: experts.find((e) => e.id === selectedId) ?? null,
     select: setSelectedId,
     setServiceStatus,
+    revokeField,
     status,
     setStatus: resetting(setStatusState),
     field,

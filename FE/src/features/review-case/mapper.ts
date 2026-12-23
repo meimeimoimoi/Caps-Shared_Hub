@@ -47,8 +47,6 @@ export const claimable = (d: ReviewCaseDto) =>
     Boolean(d.acceptedAt) &&
     !returnOf(d.declineReason))
 
-/** Endings a deadline decided: a party may ask an admin to look again (the server says who and until when). */
-export const CONTESTABLE = ['AUTO_CONFIRMED', 'TERMINATED', 'DELIVERY_OVERDUE']
 
 export const caseCode = (id: string) => `RC-${id.slice(-8).toUpperCase()}`
 
@@ -244,6 +242,7 @@ export function toReviewCase(
       !!d.deliveryDeadline &&
       !returnOf(d.declineReason),
     expertLocked: d.declineReason === 'EXPERT_LOCKED',
+    fieldRevoked: d.declineReason === 'EXPERT_FIELD_REVOKED',
     expertReturned:
       (d.status === 'EXPERT_DECLINED' && returnOf(d.declineReason)) ||
       undefined,

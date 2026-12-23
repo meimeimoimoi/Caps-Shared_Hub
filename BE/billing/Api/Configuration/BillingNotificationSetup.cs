@@ -15,10 +15,15 @@ public static class BillingNotificationSetup
     {
         if (config.GetValue("Billing:NotificationPublisherEnabled", true))
         {
-            // Also consumes account suspensions from auth to hold the expert's unsent payouts
+            // Also consumes account suspensions from auth to hold the expert's unsent payouts, and case steps from
+            // workflow to record where a settled case's money came from
             services.AddCapsMessaging(
                 config,
-                x => x.AddConsumer<HoldPayoutsOnAccountSuspendedConsumer>()
+                x =>
+                {
+                    x.AddConsumer<HoldPayoutsOnAccountSuspendedConsumer>();
+                    x.AddConsumer<LabelSettlementOnCaseStatusChangedConsumer>();
+                }
             );
             services.AddHostedService<BillingNotificationPublisher>();
         }

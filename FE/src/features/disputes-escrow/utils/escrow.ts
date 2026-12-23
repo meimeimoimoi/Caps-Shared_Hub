@@ -11,7 +11,9 @@ export function escrowSplit(
   // Billing's real split; null while held. Only demo data (no split field) is estimated below
   if (e.split !== undefined) return e.split
   const pct: readonly number[] =
-    e.status === 'REFUNDED' || e.status === 'REFUND_PENDING' || e.status === 'REFUND_FAILED'
+    e.status === 'REFUNDED' ||
+    e.status === 'REFUND_PENDING' ||
+    e.status === 'REFUND_FAILED'
       ? e.termination
         ? TERMINATION_MATRIX[e.termination].split
         : [100, 0, 0]

@@ -88,6 +88,7 @@
     "manageExperts": "Manage Experts",
     "operations": "Operations",
     "complaints": "Complaints",
+    "revenue": "Revenue",
     "payouts": "Payouts",
     "bankAccounts": "Payout accounts",
     "refundAccounts": "Refund accounts",
@@ -105,7 +106,6 @@
     "excuseRequests": "Excuse requests",
     "lockedAccounts": "Locked accounts",
     "claims": "Compensation claims",
-    "outcomeReviews": "Outcome reviews",
     "expertReports": "Expert reports"
 ,
     "chatReports": "AI answer reports"
@@ -133,7 +133,11 @@
     "keepLock": "Keep locked and answer",
     "kept": "Lock kept; the answer was sent to {{email}}.",
     "unlock": "Unlock",
-    "unlocked": "{{email}} unlocked."
+    "unlocked": "{{email}} unlocked.",
+    "decision": "Decision",
+    "chooseDecision": "Choose to keep the lock or unlock.",
+    "minChars": "At least {{count}} characters",
+    "confirm": "Confirm decision"
   },
   "dashboard": {
     "ui": {
@@ -247,8 +251,6 @@
     "appeals_other": "{{count}} suspension appeals waiting",
     "claims_one": "{{count}} compensation claim needs attention",
     "claims_other": "{{count}} compensation claims need attention",
-    "outcomeReviews_one": "{{count}} outcome review waits for a decision",
-    "outcomeReviews_other": "{{count}} outcome reviews wait for a decision",
     "expertReports_one": "{{count}} expert report waiting",
     "expertReports_other": "{{count}} expert reports waiting",
     "excuseRequests_one": "{{count}} violation excuse request waiting",
@@ -316,7 +318,22 @@
     },
     "toast": {
       "suspended": "Service suspended",
-      "reinstated": "Service reinstated"
+      "reinstated": "Service reinstated",
+      "fieldRevoked": "Field taken back"
+    },
+    "revoke": {
+      "open": "Take back {{field}}",
+      "title": "Take back {{field}}?",
+      "body": "{{name}} loses {{field}} from the profile. Waiting requests that need it are refunded in full; running cases go on and the client may stop them for a full refund; delivered cases stay as they are. The expert gets an email with the reason.",
+      "reason": "Reason (sent to the expert)",
+      "reasonMissing": "Enter why the field is taken back.",
+      "confirm": "Take back field",
+      "errors": {
+        "FIELD_IN_USE": "An approved service of the expert needs this field. Suspend that service instead.",
+        "FIELD_LAST": "This is the expert's last field and cannot be taken back.",
+        "FIELD_CHANGE_PENDING": "The expert has a field change waiting for review. Settle it first.",
+        "FIELD_CHANGE_NOT_ALLOWED": "This expert profile cannot change fields now."
+      }
     },
     "actor": {
       "system": "System",
@@ -2278,9 +2295,7 @@
         "BOTH_AGREED": "Both parties agreed"
       },
       "extended": "Hold extended.",
-      "historyAdjusted": "Amount changed by the outcome review",
-      "underReview": "Waiting for the outcome review",
-      "openReview": "Open the review"
+      "historyAdjusted": "Amount changed by the outcome review"
     },
     "filters": {
       "from": "From",
@@ -2474,6 +2489,58 @@
       "confirmVerify": "Confirm verification",
       "verifyNotice": "Confirm only when the actual bank account holder matches the registered user. Approved accounts can receive payments.",
       "noMatches": "No matching accounts on this page."
+    }
+  },
+  "revenue": {
+    "title": "Revenue",
+    "help": "The platform's revenue is only the platform fee. Expert payouts and client refunds pass through the platform but do not belong to it, so they are shown apart as pass-through money (VAS 14). Every figure below is the sum of the cases in the table; open a case to see its detail.",
+    "period": "Period",
+    "presets": {
+      "month": "This month",
+      "quarter": "This quarter",
+      "year": "This year"
+    },
+    "from": "From",
+    "to": "To",
+    "invalidRange": "The start date must not be after the end date, and the period is at most {{max}} days.",
+    "unknown": "Unknown",
+    "empty": "No case was settled in this period.",
+    "casesCount_one": "{{count}} case",
+    "casesCount_other": "{{count}} cases",
+    "platform": {
+      "title": "Platform revenue",
+      "fee": "Platform fee earned",
+      "cases": "Cases settled",
+      "versus": "vs {{from}} – {{to}}",
+      "firstPeriod": "First period with data",
+      "byService": "By service",
+      "byOutcome": "By case outcome"
+    },
+    "passThrough": {
+      "title": "Pass-through money (not revenue)",
+      "paid": "Paid by clients",
+      "refund": "Refunded to clients",
+      "expert": "Paid to experts",
+      "fee": "Left: platform revenue",
+      "held": "Held for unfinished cases (not revenue yet)"
+    },
+    "table": "Each settled case",
+    "col": {
+      "case": "Case code",
+      "settledAt": "Settled on",
+      "service": "Service",
+      "documentType": "Document type",
+      "outcome": "Case outcome",
+      "paid": "Client paid",
+      "refund": "Refunded",
+      "expert": "Expert",
+      "fee": "Platform"
+    },
+    "total_one": "Whole period · {{count}} case",
+    "total_other": "Whole period · {{count}} cases",
+    "detail": {
+      "open": "Detail",
+      "money": "Where this case's money went"
     }
   }
 }

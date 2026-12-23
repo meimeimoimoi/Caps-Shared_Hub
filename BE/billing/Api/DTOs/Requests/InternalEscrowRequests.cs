@@ -50,7 +50,4 @@ public sealed record SettleCaseEscrowRequest(
             ExpertEmail,
             RefundFrom
         );
-
-    public EndCaseReviewCommand ToReviewDecision(Guid reviewCaseId) =>
-        new(reviewCaseId, ExpertUserId!.Value, UserRefund, PlatformFee, ExpertPayout, ExpertEmail);
 }

@@ -84,6 +84,8 @@ export interface ReviewCase {
   declineReason?: string
   /** An admin closed the case of a locked expert */
   expertLocked?: boolean
+  /** The client stopped the case after the expert lost a field it needs */
+  fieldRevoked?: boolean
   /** The expert gave up the case after accepting it */
   expertWithdrew?: boolean
   /** The expert handed the case back without fault: the listed reason and their details */
@@ -278,46 +280,6 @@ export interface AdminClaimDto {
   others?: AdminClaimDto[] | null
 }
 
-export type OutcomeReviewStatus = 'OPEN' | 'KEPT' | 'CHANGED'
-
-/** A request to look again at how the system ended a case. */
-export interface OutcomeReviewDto {
-  id: string
-  status: OutcomeReviewStatus
-  /** False: the expert asked */
-  byClient: boolean
-  reason: string
-  requestedAt: string
-  decideBy: string
-  decisionNote: string | null
-  decidedAt: string | null
-}
-
-export interface MyOutcomeReviewDto {
-  /** The viewer may ask until then; null when they may not */
-  askUntil: string | null
-  review: OutcomeReviewDto | null
-}
-
-/** One way to split the fee, in VND; CURRENT is the split that stands now. */
-export interface OutcomeSplitDto {
-  row: 'CURRENT' | 'ON_TIME' | 'LATE' | 'UPHELD' | 'NO_DELIVERY'
-  clientRefund: number
-  platformFee: number
-  expertAmount: number
-}
-
-export interface AdminOutcomeReviewDto {
-  reviewCaseId: string
-  caseStatus: string
-  requesterEmail: string | null
-  expertUserId: string
-  fee: number
-  /** CURRENT first, then the rows with other amounts */
-  splits: OutcomeSplitDto[]
-  review: OutcomeReviewDto
-}
-
 /** A complaint about a delivery (GET /review-cases/{id}/dispute). */
 export interface DisputeDto {
   id: string
@@ -386,6 +348,8 @@ export interface ReviewCaseDto {
   /** The expert's edited copy of that draft, once delivered. */
   revisedContent: Record<string, unknown> | null
   declineReason: string | null
+  /** Only for the client: the expert lost a field this case needs, so they may stop it with a full refund */
+  expertFieldRevoked?: boolean | null
   documentId: string
   sourceVersionId: string
   expertProfileId: string

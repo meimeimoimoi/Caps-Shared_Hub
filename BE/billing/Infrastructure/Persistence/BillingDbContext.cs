@@ -146,6 +146,10 @@ public sealed class BillingDbContext(DbContextOptions<BillingDbContext> options)
                 .HasColumnName("settled_at")
                 .HasDefaultValueSql("now()")
                 .IsRequired();
+            e.Property(x => x.ServiceCode).HasColumnName("service_code").HasMaxLength(64);
+            e.Property(x => x.Outcome).HasColumnName("outcome").HasMaxLength(40);
+            // The revenue page reads a date range newest first, a page at a time (keyset on settled_at, id)
+            e.HasIndex(x => new { x.SettledAt, x.Id });
         });
 
         // BankAccount

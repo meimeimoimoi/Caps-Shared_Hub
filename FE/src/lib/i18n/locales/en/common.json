@@ -170,7 +170,8 @@
     "fieldChange": {
       "APPROVED": "{{field}} was approved and now shows on your public profile",
       "NEED_MORE_INFORMATION": "{{field}} needs more evidence",
-      "REJECTED": "{{field}} was not approved"
+      "REJECTED": "{{field}} was not approved",
+      "REVOKED": "An administrator took {{field}} off your profile. The reason is in the email."
     },
     "fieldNames": {
       "CORPORATE_INCOME_TAX": "Corporate income tax",
@@ -204,7 +205,7 @@
         "fixNotDelivered": "The fix request was not answered in time; the case went to an administrator. The fee stays on hold.",
         "COMPLETED": "The client accepted the review result.",
         "AUTO_CONFIRMED": "The review result was accepted automatically.",
-        "DELIVERY_OVERDUE": "The case missed its delivery deadline; the client is refunded. The expert has 1 working day to ask for a review.",
+        "DELIVERY_OVERDUE": "The case missed its delivery deadline; the client is refunded.",
         "DISPUTED": "The client disputed the result. You can send an explanation.",
         "RESOLVED": "An admin decided the dispute.",
         "TERMINATED": "The case ended because the requested information did not arrive in time.",
@@ -218,8 +219,8 @@
         "CLAIM_NEGOTIATING": "The compensation negotiation has started. Both parties have 30 days.",
         "CLAIM_CLOSED": "The compensation claim is closed.",
         "expertLocked": "An administrator closed the case because the expert cannot go on. The whole fee will be refunded by bank transfer.",
-        "OUTCOME_REVIEW_REQUESTED": "The other party asked an administrator to review how the case ended. The money waits until the decision.",
-        "OUTCOME_REVIEW_DECIDED": "An administrator decided the outcome review. The reason is in the case."
+        "fieldRevoked": "The expert no longer holds the field this case needs. You can stop it for a full refund.",
+        "fieldRevokedStopped": "You stopped the case. The whole fee will be refunded by bank transfer."
       },
       "acceptanceDue": "Your review result confirms itself soon. Accept it or report a problem before the deadline.",
       "answerDue": "Your answer to the expert is due soon. After the deadline the case ends and you may lose the whole fee.",

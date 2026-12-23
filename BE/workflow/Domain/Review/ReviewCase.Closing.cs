@@ -45,11 +45,6 @@ public sealed partial class ReviewCase
     /// </summary>
     public ReviewSettlement Settle()
     {
-        // An admin's decision replaces whatever the clock decided
-        if (ReviewedSplit is { } row)
-        {
-            return SplitOf(row);
-        }
         if (TerminationReason == UserNonResponse)
         {
             var back = Fee * NoResponseRefundPct / 100;
@@ -102,9 +97,9 @@ public sealed partial class ReviewCase
     public string? RefundReason() =>
         Status switch
         {
-            _ when ReviewedSplit is not null => "OUTCOME_REVIEWED",
             ReviewCaseStatus.Withdrawn => "CLIENT_WITHDREW",
             ReviewCaseStatus.ExpertDeclined when DeclineReason == ExpertLocked => ExpertLocked,
+            ReviewCaseStatus.ExpertDeclined when DeclineReason == FieldRevoked => FieldRevoked,
             ReviewCaseStatus.ExpertTimeout => "EXPERT_TIMEOUT",
             // Handed back within the return window: no violation
             ReviewCaseStatus.ExpertDeclined when WasReturned => ExpertReturned,

@@ -182,6 +182,8 @@ export function CasePanel({
         ? 'EXPERT_RETURNED'
         : c.expertLocked
           ? 'EXPERT_LOCKED'
+        : c.fieldRevoked
+          ? 'EXPERT_FIELD_REVOKED'
         : c.expertWithdrew
           ? 'EXPERT_WITHDREW'
           : k

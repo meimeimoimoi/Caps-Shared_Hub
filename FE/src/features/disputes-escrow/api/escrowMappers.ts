@@ -31,7 +31,11 @@ const STATUS: Record<string, Escrow['status']> = {
 
 // A closed escrow follows its transfers: the money leaves only when staff send them
 function statusOf(e: EscrowDto): Escrow['status'] {
-  if (e.status === 'REFUNDED' && e.refundStatus && e.refundStatus !== 'SUCCEEDED')
+  if (
+    e.status === 'REFUNDED' &&
+    e.refundStatus &&
+    e.refundStatus !== 'SUCCEEDED'
+  )
     return e.refundStatus === 'FAILED' ? 'REFUND_FAILED' : 'REFUND_PENDING'
   if (e.status === 'RELEASED') {
     if (e.payoutStatus === 'FAILED') return 'PAYOUT_FAILED'

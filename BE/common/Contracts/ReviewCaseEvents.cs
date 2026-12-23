@@ -42,6 +42,9 @@ public sealed record ReviewCaseInfoRequestedEvent(
 /// <param name="Note">The step's note when it has one: decline reason, dispute reason or the admin's decision.</param>
 /// <param name="RequesterEmail">Only to email the client themselves; null for older cases.</param>
 /// <param name="ExpertEmail">Only to email the expert themselves; null for older cases.</param>
+/// <param name="ServiceCode">The service booked, so billing can say where a settled case's money came from.</param>
+/// <param name="RefundReason">The rule behind the case's split as it stands (ReviewCase.RefundReason codes); null for
+/// a normal completion or a case not settled yet.</param>
 public sealed record ReviewCaseStatusChangedEvent(
     Guid Id,
     Guid ReviewCaseId,
@@ -52,7 +55,9 @@ public sealed record ReviewCaseStatusChangedEvent(
     string? RequesterEmail,
     Guid ExpertUserId,
     DateTimeOffset OccurredAt,
-    string? ExpertEmail = null
+    string? ExpertEmail = null,
+    string? ServiceCode = null,
+    string? RefundReason = null
 );
 
 /// <summary>

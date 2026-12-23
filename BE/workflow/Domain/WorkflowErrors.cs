@@ -505,30 +505,6 @@ public static class WorkflowErrors
             $"This action is not allowed while the claim is {status}."
         );
 
-    public static AppException OutcomeReviewNotFound() =>
-        new(
-            ErrorType.NotFound,
-            "OUTCOME_REVIEW_NOT_FOUND",
-            "Nobody asked for a review of this case's outcome."
-        );
-
-    public static AppException OutcomeReviewExists() =>
-        new(
-            ErrorType.Conflict,
-            "OUTCOME_REVIEW_EXISTS",
-            "A review of this case's outcome was already requested."
-        );
-
-    public static AppException OutcomeReviewClosed() =>
-        new(ErrorType.Conflict, "OUTCOME_REVIEW_CLOSED", "This review was already decided.");
-
-    public static AppException OutcomeSplitInvalid() =>
-        new(
-            ErrorType.Validation,
-            "OUTCOME_SPLIT_INVALID",
-            "Choose another row of the split table, or keep the outcome."
-        );
-
     public static AppException ExpertReportClosed() =>
         new(ErrorType.Conflict, "EXPERT_REPORT_CLOSED", "This report was already closed.");
 }

@@ -193,20 +193,6 @@ public sealed class SettleCaseEscrowHandlerTests
         Assert.Empty(run.Payouts.Added);
     }
 
-    // Once an admin reviews how the case ended, only the admin's decision changes the split
-    [Fact]
-    public async Task A_different_split_during_an_outcome_review_is_refused()
-    {
-        var run = new Run();
-        await run.SettleAsync(0, 400_000, 600_000);
-        Assert.Single(run.Settlements.Added).StartReview(Now);
-
-        var e = await Assert.ThrowsAsync<AppException>(() => run.SettleAsync(500_000, 500_000, 0));
-
-        Assert.Equal("ESCROW_NOT_HELD", e.Code);
-        Assert.Empty(run.Payouts.Added);
-    }
-
     [Fact]
     public async Task A_late_delivery_refunds_the_client_by_bank_not_as_credits()
     {

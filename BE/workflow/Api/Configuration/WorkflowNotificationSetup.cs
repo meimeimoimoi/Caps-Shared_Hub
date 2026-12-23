@@ -25,6 +25,7 @@ public static class WorkflowNotificationSetup
                     x.AddConsumer<RefundOnServiceSuspendedConsumer>();
                     x.AddConsumer<ReportCasesOnAccountSuspendedConsumer>();
                     x.AddConsumer<ConfirmPaymentOnCaseFeePaidConsumer>();
+                    x.AddConsumer<SettleCasesOnFieldRevokedConsumer>();
                 }
             );
             services.AddScoped<IReviewCaseEvents, OutboxReviewCaseEvents>();

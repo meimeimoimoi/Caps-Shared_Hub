@@ -172,7 +172,10 @@ export function EscrowDrawer({
               {e.split === undefined && (
                 <StatusBadge
                   showIndicator={false}
-                  status={{ label: t('escrow.drawer.expected'), tone: 'neutral' }}
+                  status={{
+                    label: t('escrow.drawer.expected'),
+                    tone: 'neutral',
+                  }}
                 />
               )}
               <HelpTip label={t('escrow.drawer.split')}>

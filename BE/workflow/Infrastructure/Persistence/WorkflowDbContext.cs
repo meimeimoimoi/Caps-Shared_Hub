@@ -35,7 +35,6 @@ public sealed class WorkflowDbContext(
     public DbSet<ReviewTask> ReviewTasks => Set<ReviewTask>();
     public DbSet<InfoRequest> InfoRequests => Set<InfoRequest>();
     public DbSet<ReviewDispute> ReviewDisputes => Set<ReviewDispute>();
-    public DbSet<OutcomeReview> OutcomeReviews => Set<OutcomeReview>();
     public DbSet<CompensationClaim> CompensationClaims => Set<CompensationClaim>();
     public DbSet<ExpertReport> ExpertReports => Set<ExpertReport>();
     public DbSet<ReviewAttachment> ReviewAttachments => Set<ReviewAttachment>();
@@ -554,7 +553,6 @@ public sealed class WorkflowDbContext(
             e.Property(x => x.NoDeliveryRefundPct).HasColumnName("no_delivery_refund_pct");
             e.Property(x => x.LateRefundPct).HasColumnName("late_refund_pct");
             e.Property(x => x.DisputeRefundPct).HasColumnName("dispute_refund_pct");
-            e.Property(x => x.ReviewedSplit).HasColumnName("reviewed_split").HasMaxLength(16);
             e.Property(x => x.Rating).HasColumnName("rating");
             e.Property(x => x.RatingComment).HasColumnName("rating_comment");
             e.Property(x => x.RatedAt).HasColumnName("rated_at");
@@ -775,30 +773,6 @@ public sealed class WorkflowDbContext(
                 .WithMany()
                 .HasForeignKey(x => x.ReviewCaseId)
                 .HasConstraintName("fk_review_dispute_case");
-        });
-
-        // OutcomeReview
-        modelBuilder.Entity<OutcomeReview>(e =>
-        {
-            e.ToTable("outcome_review", "review");
-            e.HasKey(x => x.Id);
-            e.Property(x => x.Id).HasColumnName("id");
-            e.Property(x => x.ReviewCaseId).HasColumnName("review_case_id");
-            e.Property(x => x.RequestedBy).HasColumnName("requested_by");
-            e.Property(x => x.Reason).HasColumnName("reason").IsRequired();
-            e.Property(x => x.Status).HasColumnName("status").HasMaxLength(16).IsRequired();
-            e.Property(x => x.RequestedAt).HasColumnName("requested_at");
-            e.Property(x => x.DecideBy).HasColumnName("decide_by");
-            e.Property(x => x.DecidedBy).HasColumnName("decided_by");
-            e.Property(x => x.DecidedAt).HasColumnName("decided_at");
-            e.Property(x => x.DecisionNote).HasColumnName("decision_note");
-
-            // One review per case: the decision is final
-            e.HasIndex(x => x.ReviewCaseId).IsUnique().HasDatabaseName("ux_outcome_review_case");
-            e.HasOne<ReviewCase>()
-                .WithMany()
-                .HasForeignKey(x => x.ReviewCaseId)
-                .HasConstraintName("fk_outcome_review_case");
         });
 
         // CompensationClaim

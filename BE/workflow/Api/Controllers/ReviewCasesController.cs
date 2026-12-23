@@ -208,6 +208,23 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
         return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
     }
 
+    /// <summary>The client stops a running case whose expert lost the field it needs; refunded in full.</summary>
+    /// <remarks>Only after an admin took the field back (expertFieldRevoked on the case), in IN_REVIEW or AWAITING_USER_INFORMATION. The case ends EXPERT_DECLINED with the note EXPERT_FIELD_REVOKED, no violation is recorded and the expert's slot is freed. Doing nothing lets the case go on.</remarks>
+    /// <response code="200">The case, EXPERT_DECLINED.</response>
+    /// <response code="404">REVIEW_CASE_NOT_FOUND (also for the expert).</response>
+    /// <response code="409">CASE_STATUS_INVALID: no field was taken back, or the case is delivered or over.</response>
+    /// <response code="503">SERVICE_LINK_UNAVAILABLE or SESSION_CHECK_UNAVAILABLE.</response>
+    [HttpPost("{caseId:guid}/stop-field-revoked"), RequireSessionCheck]
+    public async Task<IActionResult> StopForRevokedField(
+        Guid caseId,
+        [FromServices] ICommandHandler<StopForRevokedFieldCommand, ReviewCaseResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var reviewCase = await handler.HandleAsync(new(UserId, caseId), ct);
+        return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
+    }
+
     /// <summary>The client withdraws a request the expert has not answered yet.</summary>
     /// <remarks>Unpaid: the case is CANCELLED_UNPAID. Paid: it is WITHDRAWN and the fee is refunded in full.</remarks>
     /// <response code="200">The case, CANCELLED_UNPAID or WITHDRAWN.</response>

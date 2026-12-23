@@ -1,16 +1,22 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import {
   BadgeCheck,
   Banknote,
   ClipboardCheck,
   CreditCard,
+  ChartColumn,
   FileText,
   Landmark,
   ListChecks,
   Lock,
   LayoutDashboard,
   Flag,
-  Gavel,
   Scale,
   ShieldAlert,
   MessageSquareWarning,
@@ -85,10 +91,10 @@ interface AdminLayoutProps extends ShellPageProps {
     | 'excuseRequests'
     | 'disputes'
     | 'claims'
-    | 'outcomeReviews'
     | 'expertReports'
     | 'chatReports'
     | 'escrow'
+    | 'revenue'
     | 'bankAccounts'
     | 'refundAccounts'
     | 'pricing'
@@ -111,8 +117,6 @@ interface AdminLayoutProps extends ShellPageProps {
   reportCount?: number
   /** Compensation claims waiting for the admin's next step */
   claimCount?: number
-  /** Contested outcomes waiting for the admin's decision */
-  outcomeReviewCount?: number
   /** The users endpoint is not on the server yet */
   usersUnavailable?: boolean
   /** Payouts and refunds that failed and need a retry */
@@ -133,7 +137,6 @@ export function AdminLayout({
   appealCount,
   reportCount,
   claimCount,
-  outcomeReviewCount,
   usersUnavailable,
   payoutFailedCount,
   bankAccountCount,
@@ -218,16 +221,6 @@ export function AdminLayout({
           badge: disputeCount,
         },
         {
-          label: t('navigation.outcomeReviews'),
-          icon: Gavel,
-          to: '/admin/outcome-reviews',
-          lockedHint: disputesUnavailable
-            ? t('navigation.notConnected')
-            : undefined,
-          active: section === 'outcomeReviews',
-          badge: outcomeReviewCount,
-        },
-        {
           label: t('navigation.claims'),
           icon: Scale,
           to: '/admin/claims',
@@ -259,6 +252,12 @@ export function AdminLayout({
           to: '/admin/escrow',
           active: section === 'escrow',
           badge: payoutFailedCount,
+        },
+        {
+          label: t('navigation.revenue'),
+          icon: ChartColumn,
+          to: '/admin/revenue',
+          active: section === 'revenue',
         },
         {
           label: t('navigation.bankAccounts'),
@@ -303,12 +302,16 @@ export function AdminLayout({
           to: '/admin/experts/policy',
           active: section === 'expertPolicy',
         },
-        ...(import.meta.env.DEV ? [{
-          label: 'Chính sách bảo vệ dữ liệu',
-          icon: SlidersHorizontal,
-          to: '/admin/data-policy',
-          active: section === 'dataPolicy',
-        }] : []),
+        ...(import.meta.env.DEV
+          ? [
+              {
+                label: 'Chính sách bảo vệ dữ liệu',
+                icon: SlidersHorizontal,
+                to: '/admin/data-policy',
+                active: section === 'dataPolicy',
+              },
+            ]
+          : []),
       ],
     },
     {
@@ -363,10 +366,10 @@ export function AdminLayout({
     '/admin/experts',
     '/admin/disputes',
     '/admin/claims',
-    '/admin/outcome-reviews',
     '/admin/expert-reports',
     '/admin/chat-reports',
     '/admin/escrow',
+    '/admin/revenue',
     '/admin/bank-accounts',
     '/admin/refund-accounts',
     '/admin/pricing',
@@ -380,10 +383,12 @@ export function AdminLayout({
         if (!i.to) return false
         if (reviewerRoutes.includes(i.to)) return canReview
         if (approvalRoutes.includes(i.to)) return canApprove
-        if (i.to === '/admin/review-checklists') return hasAnyPermission(user, [Permission.TemplateApprove])
+        if (i.to === '/admin/review-checklists')
+          return hasAnyPermission(user, [Permission.TemplateApprove])
         if (pricingRoutes.includes(i.to)) return canManagePricing
         if (i.to === '/admin/account') return isSystemAdmin || canReview
-        if (i.to === '/admin/sensitive-audit') return hasAnyPermission(user, [Permission.SensitiveAuditRead])
+        if (i.to === '/admin/sensitive-audit')
+          return hasAnyPermission(user, [Permission.SensitiveAuditRead])
         if (adminRoutes.includes(i.to)) return isSystemAdmin
         return false
       }),
@@ -491,7 +496,8 @@ export function RoleShell({
           homeHref="/admin"
           navigationRef={desktopNavigation}
           onNavigationScroll={({ currentTarget }) => {
-            if (currentTarget.clientHeight) sidebarScroll.desktop = currentTarget.scrollTop
+            if (currentTarget.clientHeight)
+              sidebarScroll.desktop = currentTarget.scrollTop
           }}
           collapsed={collapsed}
           onToggleCollapse={() => setCollapsed((value) => !value)}
@@ -509,7 +515,8 @@ export function RoleShell({
           homeHref="/admin"
           navigationRef={drawerNavigation}
           onNavigationScroll={({ currentTarget }) => {
-            if (currentTarget.clientHeight) sidebarScroll.drawer = currentTarget.scrollTop
+            if (currentTarget.clientHeight)
+              sidebarScroll.drawer = currentTarget.scrollTop
           }}
           onNavigate={closeDrawer}
           onClose={closeDrawer}
@@ -519,7 +526,13 @@ export function RoleShell({
         <AppHeader
           navigationButtonRef={drawerTrigger}
           onOpenNavigation={openDrawer}
-          context={breadcrumb ? <nav aria-label={t('common:navigation.breadcrumb')}>{breadcrumb}</nav> : null}
+          context={
+            breadcrumb ? (
+              <nav aria-label={t('common:navigation.breadcrumb')}>
+                {breadcrumb}
+              </nav>
+            ) : null
+          }
           search={
             onSearchChange
               ? {
@@ -559,7 +572,9 @@ export function RoleShell({
           className="animate-enter min-w-0 px-4 pt-6 pb-12 outline-none md:px-6 md:pt-8 lg:px-8"
         >
           {import.meta.env.VITE_STAFF_VERIFICATION === 'true' && (
-            <StaffPasskeyPanel systemAdmin={hasAnyPermission(user, [Permission.UserManage])} />
+            <StaffPasskeyPanel
+              systemAdmin={hasAnyPermission(user, [Permission.UserManage])}
+            />
           )}
           {children}
         </main>

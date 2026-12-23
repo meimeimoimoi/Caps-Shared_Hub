@@ -1,8 +1,11 @@
-import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
-import { FilterX, RefreshCw, LoaderCircle } from 'lucide-react'
+import {
+  ListSearchInput,
+  ListToolbar,
+} from '@/components/ui/forms/list-toolbar'
+import { ChevronDown, FilterX, RefreshCw, LoaderCircle } from 'lucide-react'
 import { foldVietnamese, formatDateTime } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/display/status-badge'
-import { useId, useState } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AdminLayout } from '@/app/layouts/admin/AdminLayout'
@@ -11,6 +14,7 @@ import { PageHeader } from '@/components/ui/layout/page-header'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { LoadError } from '@/components/ui/feedback/load-error'
 import { Toast } from '@/components/ui/feedback/toast'
+import { useFormatters } from '@/hooks/useFormatters'
 import { useAccount } from '@/features/auth'
 import {
   getUsers,
@@ -21,13 +25,20 @@ import { usersKeys } from '@/features/user-management/api/queryKeys'
 import type { ManagedUser } from '@/features/user-management/types'
 
 const MIN_MESSAGE = 10
-type Filter = 'all' | 'waiting' | 'answered' | 'silent'
+const MAX_MESSAGE = 500
+const FILTERS = ['all', 'waiting', 'silent', 'answered'] as const
+type Filter = (typeof FILTERS)[number]
 type Stage = Exclude<Filter, 'all'>
 
 // An explanation waits until an admin unlocks or keeps the lock with an answer
 const stageOf = (u: ManagedUser): Stage =>
   !u.appeal ? 'silent' : u.appealAnsweredAt ? 'answered' : 'waiting'
 const ORDER: Record<Stage, number> = { waiting: 0, silent: 1, answered: 2 }
+const TONE = {
+  waiting: 'warning',
+  silent: 'info',
+  answered: 'neutral',
+} as const
 
 /**
  * Locked accounts with why they were locked and the owner's explanation. A System Admin decides here: unlock, or
@@ -49,8 +60,12 @@ export default function AdminLockedAccountsPage() {
     queryKey: usersKeys.all,
     queryFn: ({ signal }) => getUsers(signal),
   })
-  const locked = (users.data ?? [])
-    .filter((u) => u.status === 'LOCKED')
+  const all = (users.data ?? []).filter((u) => u.status === 'LOCKED')
+  const count = (value: Filter) =>
+    value === 'all'
+      ? all.length
+      : all.filter((u) => stageOf(u) === value).length
+  const locked = all
     .filter((u) => filter === 'all' || stageOf(u) === filter)
     .filter(
       (u) => !needle || foldVietnamese(`${u.name} ${u.email}`).includes(needle)
@@ -89,19 +104,33 @@ export default function AdminLockedAccountsPage() {
         }
       />
       <ListToolbar className="mt-6">
-        <ListSearchInput label={t('listUi.searchUser')} className="min-w-56 flex-1"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={t('listUi.searchUser')}
-           />
-        <ListFilter
-          label={t('locked.filter')}
-          value={filter}
-          onChange={setFilter}
-          options={(['all', 'waiting', 'answered', 'silent'] as const).map(
-            (value) => ({ value, label: t(`locked.filters.${value}`) })
-          )}
-          className="w-full sm:w-64 [&>span]:sr-only"
+        <div
+          role="group"
+          aria-label={t('locked.filter')}
+          className="flex flex-wrap gap-2"
+        >
+          {FILTERS.map((value) => {
+            const active = filter === value
+            return (
+              <button
+                type="button"
+                key={value}
+                aria-pressed={active}
+                onClick={() => setFilter(value)}
+                className={`rounded-control focus-visible:outline-accent inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold transition-colors ${active ? 'bg-accent text-on-accent' : 'text-fg hover:bg-sunken'}`}
+              >
+                {t(`locked.filters.${value}`)}
+                <span className="num opacity-80">{count(value)}</span>
+              </button>
+            )
+          })}
+        </div>
+        <ListSearchInput
+          label={t('listUi.searchUser')}
+          className="min-w-56 flex-1"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder={t('listUi.searchUser')}
         />
         {filtered && (
           <button
@@ -151,9 +180,18 @@ export default function AdminLockedAccountsPage() {
           />
         </section>
       ) : (
-        <ul className="mt-6 space-y-4" aria-label={t('locked.title')}>
-          {locked.map((u) => (
-            <LockedItem key={u.id} user={u} onDone={setToast} />
+        <ul
+          className="paper divide-border-subtle mt-6 divide-y overflow-hidden"
+          aria-label={t('locked.title')}
+        >
+          {locked.map((u, i) => (
+            // A new stage (the user explained while the page was open) starts the decision again
+            <LockedItem
+              key={`${u.id}-${stageOf(u)}`}
+              user={u}
+              defaultOpen={i === 0 && stageOf(u) === 'waiting'}
+              onDone={setToast}
+            />
           ))}
         </ul>
       )}
@@ -162,18 +200,28 @@ export default function AdminLockedAccountsPage() {
   )
 }
 
+/** One locked account: a short row that opens to both sides of the story and the decision. */
 function LockedItem({
   user: u,
+  defaultOpen,
   onDone,
 }: {
   user: ManagedUser
+  defaultOpen: boolean
   onDone: (message: string) => void
 }) {
   const { t } = useTranslation('admin')
+  const f = useFormatters()
   const me = useAccount('admin')
   const client = useQueryClient()
   const id = useId()
   const stage = stageOf(u)
+  const [open, setOpen] = useState(defaultOpen)
+  // Only a waiting explanation can be answered with a kept lock; otherwise the one decision is to unlock.
+  // Nothing is preselected, so unlocking is never the default.
+  const [choice, setChoice] = useState<'keep' | 'unlock' | null>(
+    stage === 'waiting' ? null : 'unlock'
+  )
   const [message, setMessage] = useState('')
   const [tried, setTried] = useState(false)
   const decide = useMutation({
@@ -186,13 +234,37 @@ function LockedItem({
       onDone(t(keep ? 'locked.kept' : 'locked.unlocked', { email: u.email }))
     },
   })
-  const tooShort = tried && message.trim().length < MIN_MESSAGE
-  const submit = (keep: boolean) => {
+  const tooShort = message.trim().length < MIN_MESSAGE
+  const problem = !tried
+    ? null
+    : !choice
+      ? t('locked.chooseDecision')
+      : tooShort
+        ? t('users.action.lockReasonMin', { count: MIN_MESSAGE })
+        : null
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
     setTried(true)
-    if (message.trim().length >= MIN_MESSAGE && !decide.isPending)
-      decide.mutate(keep)
+    if (choice && !tooShort && !decide.isPending)
+      decide.mutate(choice === 'keep')
   }
-  const at = (iso?: string) => (iso ? formatDateTime(iso) : '—')
+  // How long the account has sat in its current stage
+  const since =
+    stage === 'waiting'
+      ? u.appealedAt
+      : stage === 'silent'
+        ? u.lockedAt
+        : u.appealAnsweredAt
+  // Read the clock once when the row mounts: an age a few minutes old is fine for a waiting time
+  const [now] = useState(Date.now)
+  const ago = (iso: string) => {
+    const minutes = (now - Date.parse(iso)) / 60_000
+    return minutes < 60
+      ? f.relativeTime(-Math.round(minutes), 'minute')
+      : minutes < 1440
+        ? f.relativeTime(-Math.round(minutes / 60), 'hour')
+        : f.relativeTime(-Math.floor(minutes / 1440), 'day')
+  }
   const label = {
     waiting: t('locked.appealed'),
     answered: t('locked.answered'),
@@ -200,114 +272,173 @@ function LockedItem({
   }[stage]
 
   return (
-    <li className="paper min-w-0 space-y-4 p-5 [overflow-wrap:anywhere] md:p-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-fg-strong text-base font-semibold">
-          {u.name}{' '}
-          <span className="text-fg-muted font-normal">· {u.email}</span>
-        </h2>
-        <StatusBadge
-          showIndicator={false}
-          status={{
-            label,
-            tone:
-              stage === 'waiting'
-                ? 'warning'
-                : stage === 'answered'
-                  ? 'neutral'
-                  : 'info',
-          }}
-        />
-      </div>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
-        <dt className="text-fg-muted">{t('users.role.label')}</dt>
-        <dd>
-          {(u.roles ?? [u.role]).map((r) => t(`users.role.${r}`)).join(', ')}
-        </dd>
-        <dt className="text-fg-muted">{t('users.drawer.lockReason')}</dt>
-        <dd className="text-fg-strong">{u.lockReason ?? '—'}</dd>
-        <dt className="text-fg-muted">{t('locked.lockedAt')}</dt>
-        <dd className="num">{at(u.lockedAt)}</dd>
-        {u.appeal && (
-          <>
-            <dt className="text-fg-muted">{t('users.drawer.appeal')}</dt>
-            <dd className="text-fg-strong whitespace-pre-wrap">{u.appeal}</dd>
-            <dt className="text-fg-muted">{t('locked.appealedAt')}</dt>
-            <dd className="num">{at(u.appealedAt)}</dd>
-          </>
-        )}
-        {u.appealAnsweredAt && (
-          <>
-            <dt className="text-fg-muted">{t('locked.answer')}</dt>
-            <dd className="text-fg-strong whitespace-pre-wrap">
-              {u.appealReply}
-            </dd>
-            <dt className="text-fg-muted">{t('locked.answeredAt')}</dt>
-            <dd className="num">{at(u.appealAnsweredAt)}</dd>
-          </>
-        )}
-      </dl>
-      <form
-        noValidate
-        className="border-border space-y-3 border-t pt-4"
-        onSubmit={(e) => {
-          e.preventDefault()
-          submit(false)
-        }}
-      >
-        <label
-          htmlFor={`${id}-message`}
-          className="text-fg-strong block font-semibold"
+    <li className="min-w-0 [overflow-wrap:anywhere]">
+      <h2 className="font-sans">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={`${id}-panel`}
+          onClick={() => setOpen(!open)}
+          className="hover:bg-sunken focus-visible:outline-accent grid w-full cursor-pointer gap-x-6 gap-y-2 px-5 py-4 text-left text-sm transition-colors md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_auto_auto] md:items-center md:px-6"
         >
-          {t('locked.message')}
-        </label>
-        <textarea
-          id={`${id}-message`}
-          rows={2}
-          maxLength={500}
-          value={message}
-          aria-invalid={tooShort}
-          aria-describedby={
-            tooShort || decide.error ? `${id}-error` : undefined
-          }
-          onChange={(e) => setMessage(e.target.value)}
-          disabled={decide.isPending}
-          className="border-border-control focus:border-fg-muted bg-paper min-h-24 w-full resize-none rounded-lg border px-3 py-3 text-sm outline-none"
-        />
-        {(tooShort || decide.error) && (
-          <p id={`${id}-error`} role="alert" className="text-danger text-sm">
-            {tooShort
-              ? t('users.action.lockReasonMin', { count: MIN_MESSAGE })
-              : t('listUi.actionFailed')}
+          <span className="min-w-0">
+            <span className="text-fg-strong block truncate text-base font-semibold">
+              {u.name}
+            </span>
+            <span className="text-fg-muted block truncate">{u.email}</span>
+          </span>
+          <span className="text-fg truncate">{u.lockReason ?? '—'}</span>
+          <span className="flex flex-wrap items-center gap-2 whitespace-nowrap">
+            <StatusBadge
+              showIndicator={false}
+              status={{ label, tone: TONE[stage] }}
+            />
+            {since && <span className="text-fg-muted">{ago(since)}</span>}
+          </span>
+          <ChevronDown
+            size={18}
+            aria-hidden="true"
+            className={`text-fg-muted hidden transition-transform md:block ${open ? 'rotate-180' : ''}`}
+          />
+        </button>
+      </h2>
+      {open && (
+        <div id={`${id}-panel`} className="space-y-4 px-5 pb-6 md:px-6">
+          <p className="text-sm">
+            <span className="text-fg-muted">{t('users.role.label')}: </span>
+            {(u.roles ?? [u.role]).map((r) => t(`users.role.${r}`)).join(', ')}
           </p>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="submit"
-            disabled={decide.isPending}
-            className="btn btn-press btn-primary"
-          >
-            {decide.isPending && (
-              <LoaderCircle
-                size={16}
-                className="animate-spin"
-                aria-hidden="true"
-              />
-            )}
-            {t('locked.unlock')}
-          </button>
-          {stage === 'waiting' && (
-            <button
-              type="button"
-              disabled={decide.isPending}
-              onClick={() => submit(true)}
-              className="btn btn-secondary"
-            >
-              {t('locked.keepLock')}
-            </button>
+          {/* The charge and the answer side by side, so they can be weighed against each other */}
+          <div className="grid gap-3 md:grid-cols-2">
+            <Statement
+              title={t('users.drawer.lockReason')}
+              text={u.lockReason}
+              at={u.lockedAt}
+            />
+            <Statement
+              title={t('users.drawer.appeal')}
+              text={u.appeal}
+              at={u.appealedAt}
+              empty={t('locked.noAppeal')}
+            />
+          </div>
+          {u.appealAnsweredAt && (
+            <Statement
+              title={t('locked.answer')}
+              text={u.appealReply}
+              at={u.appealAnsweredAt}
+            />
           )}
+          <form
+            noValidate
+            onSubmit={submit}
+            className="border-border space-y-3 border-t pt-4"
+          >
+            {stage === 'waiting' && (
+              <fieldset>
+                <legend className="text-fg-strong font-semibold">
+                  {t('locked.decision')}
+                </legend>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {(['keep', 'unlock'] as const).map((c) => (
+                    <label
+                      key={c}
+                      className={`rounded-control inline-flex cursor-pointer items-center gap-2 border px-4 py-2.5 text-sm font-semibold transition-colors ${choice === c ? 'border-accent bg-accent-soft text-accent-text' : 'border-border-control hover:bg-sunken'}`}
+                    >
+                      <input
+                        type="radio"
+                        name={`${id}-decision`}
+                        checked={choice === c}
+                        onChange={() => setChoice(c)}
+                        disabled={decide.isPending}
+                        className="accent-accent"
+                      />
+                      {t(c === 'keep' ? 'locked.keepLock' : 'locked.unlock')}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            <div className="flex items-baseline justify-between gap-4">
+              <label
+                htmlFor={`${id}-message`}
+                className="text-fg-strong font-semibold"
+              >
+                {t('locked.message')}
+              </label>
+              <span className="num text-fg-muted text-sm" aria-hidden="true">
+                {message.length}/{MAX_MESSAGE}
+              </span>
+            </div>
+            <textarea
+              id={`${id}-message`}
+              rows={3}
+              maxLength={MAX_MESSAGE}
+              value={message}
+              placeholder={t('locked.minChars', { count: MIN_MESSAGE })}
+              aria-invalid={tried && tooShort}
+              aria-describedby={
+                problem || decide.error ? `${id}-error` : undefined
+              }
+              onChange={(e) => setMessage(e.target.value)}
+              disabled={decide.isPending}
+              className="border-border-control focus:border-fg-muted bg-paper min-h-24 w-full resize-none rounded-lg border px-3 py-3 text-sm outline-none"
+            />
+            {(problem || decide.error) && (
+              <p
+                id={`${id}-error`}
+                role="alert"
+                className="text-danger text-sm"
+              >
+                {problem ?? t('listUi.actionFailed')}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={decide.isPending}
+              className="btn btn-press btn-primary"
+            >
+              {decide.isPending && (
+                <LoaderCircle
+                  size={16}
+                  className="animate-spin"
+                  aria-hidden="true"
+                />
+              )}
+              {choice === 'keep'
+                ? t('locked.keepLock')
+                : choice === 'unlock'
+                  ? t('locked.unlock')
+                  : t('locked.confirm')}
+            </button>
+          </form>
         </div>
-      </form>
+      )}
     </li>
+  )
+}
+
+/** One side of the story: what was said, and when. */
+function Statement({
+  title,
+  text,
+  at,
+  empty = '—',
+}: {
+  title: string
+  text?: string
+  at?: string
+  empty?: string
+}) {
+  return (
+    <section className="bg-sunken rounded-lg p-4 text-sm">
+      <h3 className="text-fg-muted font-semibold">{title}</h3>
+      <p
+        className={`mt-2 whitespace-pre-wrap ${text ? 'text-fg-strong' : 'text-fg-muted'}`}
+      >
+        {text ?? empty}
+      </p>
+      {at && <p className="num text-fg-muted mt-2">{formatDateTime(at)}</p>}
+    </section>
   )
 }

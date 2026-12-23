@@ -6,6 +6,7 @@ using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Application.Features.Attachments;
 using Caps.Workflow.Application.Features.Documents;
 using Caps.Workflow.Domain;
+using Caps.Workflow.Domain.Review;
 
 namespace Caps.Workflow.Application.Features.ReviewCases;
 
@@ -22,7 +23,8 @@ public sealed class GetReviewCaseHandler(
     ITemplateRepository? templates = null,
     WorkCalendar? calendar = null,
     ILocalPrivacyJournal? policy = null,
-    ILocalRetention? retention = null
+    ILocalRetention? retention = null,
+    ICaseEvidenceRepository? evidence = null
 ) : IQueryHandler<GetReviewCaseQuery, ReviewCaseResponse>
 {
     public async Task<ReviewCaseResponse> HandleAsync(
@@ -90,6 +92,11 @@ public sealed class GetReviewCaseHandler(
             PeriodStart = document?.PeriodStart,
             PeriodEnd = document?.PeriodEnd,
             NoticeDeadline = reviewCase.NoticeDeadline(calendar),
+            ExpertFieldRevoked =
+                query.UserId == reviewCase.RequesterUserId
+                && evidence is not null
+                && ReviewCase.StoppableWhenFieldRevoked.Contains(reviewCase.Status)
+                && await StopForRevokedFieldHandler.WasRecordedAsync(evidence, reviewCase.Id, ct),
         };
         // The revision holds the client's figures too
         return mayOpen ? response : response with { RevisedContent = null };

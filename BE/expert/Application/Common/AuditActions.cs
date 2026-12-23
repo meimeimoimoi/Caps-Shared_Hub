@@ -32,4 +32,7 @@ public static class AuditActions
     /// <summary>The expert took a field off their profile; the entity id is the profile id.</summary>
     public const string Profile = "EXPERT_PROFILE";
     public const string FieldRemoved = "FIELD_REMOVED";
+
+    /// <summary>A System Admin took the field back; the entity id is the profile id.</summary>
+    public const string FieldRevoked = "FIELD_REVOKED";
 }

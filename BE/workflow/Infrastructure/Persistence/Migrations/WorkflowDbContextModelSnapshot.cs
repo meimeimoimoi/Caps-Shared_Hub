@@ -121,85 +121,6 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                     b.ToTable("case_read_marker", "review");
                 });
 
-            modelBuilder.Entity("Caps.Workflow.Domain.Review.DisputeFileAccess", b =>
-                {
-                    b.Property<Guid>("DisputeId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("FileId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid?>("ApproverId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid?>("AssignmentRevision")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset?>("ExpiresAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<long?>("PreviewAmount")
-                        .HasColumnType("bigint");
-
-                    b.Property<string>("PreviewKind")
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)");
-
-                    b.Property<int?>("PreviewPage")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("ReasonCode")
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
-
-                    b.Property<Guid?>("RequestId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid?>("RequesterId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("DisputeId", "FileId");
-
-                    b.ToTable("dispute_file_access", "review");
-                });
-
-            modelBuilder.Entity("Caps.Workflow.Domain.Review.DisputeFileEvent", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Action")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
-
-                    b.Property<Guid>("ActorId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("At")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid>("DisputeId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid?>("FileId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("ReasonCode")
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
-
-                    b.Property<Guid?>("RequestId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("DisputeId", "At");
-
-                    b.ToTable("dispute_file_event", "review");
-                });
-
             modelBuilder.Entity("Caps.Workflow.Domain.Review.CompensationClaim", b =>
                 {
                     b.Property<Guid>("Id")
@@ -315,6 +236,85 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Caps.Workflow.Domain.Review.DisputeFileAccess", b =>
+                {
+                    b.Property<Guid>("DisputeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ApproverId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AssignmentRevision")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("PreviewAmount")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("PreviewKind")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int?>("PreviewPage")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ReasonCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid?>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RequesterId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("DisputeId", "FileId");
+
+                    b.ToTable("dispute_file_access", "review");
+                });
+
+            modelBuilder.Entity("Caps.Workflow.Domain.Review.DisputeFileEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DisputeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("FileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReasonCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid?>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DisputeId", "At");
+
+                    b.ToTable("dispute_file_event", "review");
+                });
+
             modelBuilder.Entity("Caps.Workflow.Domain.Review.ExpertReport", b =>
                 {
                     b.Property<Guid>("Id")
@@ -417,61 +417,6 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_info_request_2");
 
                     b.ToTable("info_request", "review");
-                });
-
-            modelBuilder.Entity("Caps.Workflow.Domain.Review.OutcomeReview", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<DateTimeOffset>("DecideBy")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("decide_by");
-
-                    b.Property<DateTimeOffset?>("DecidedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("decided_at");
-
-                    b.Property<Guid?>("DecidedBy")
-                        .HasColumnType("uuid")
-                        .HasColumnName("decided_by");
-
-                    b.Property<string>("DecisionNote")
-                        .HasColumnType("text")
-                        .HasColumnName("decision_note");
-
-                    b.Property<string>("Reason")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("reason");
-
-                    b.Property<DateTimeOffset>("RequestedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("requested_at");
-
-                    b.Property<Guid>("RequestedBy")
-                        .HasColumnType("uuid")
-                        .HasColumnName("requested_by");
-
-                    b.Property<Guid>("ReviewCaseId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("review_case_id");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
-                        .HasColumnName("status");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ReviewCaseId")
-                        .IsUnique()
-                        .HasDatabaseName("ux_outcome_review_case");
-
-                    b.ToTable("outcome_review", "review");
                 });
 
             modelBuilder.Entity("Caps.Workflow.Domain.Review.ReviewAttachment", b =>
@@ -762,11 +707,6 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                     b.Property<string>("ReviewSummary")
                         .HasColumnType("text")
                         .HasColumnName("review_summary");
-
-                    b.Property<string>("ReviewedSplit")
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
-                        .HasColumnName("reviewed_split");
 
                     b.Property<string>("RevisedContent")
                         .HasColumnType("jsonb")
@@ -1750,6 +1690,41 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                     b.ToTable("template_version", "workspace");
                 });
 
+            modelBuilder.Entity("Caps.Workflow.Infrastructure.Messaging.EventOutboxEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("MessageType")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("message_type");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("payload");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_event_outbox_unsent")
+                        .HasFilter("sent_at IS NULL");
+
+                    b.ToTable("event_outbox", "review");
+                });
+
             modelBuilder.Entity("Caps.Workflow.Infrastructure.Persistence.UserTaxProfileRow", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -1802,41 +1777,6 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Caps.Workflow.Infrastructure.Messaging.EventOutboxEntry", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("MessageType")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("message_type");
-
-                    b.Property<string>("Payload")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("payload");
-
-                    b.Property<DateTimeOffset?>("SentAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("sent_at");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CreatedAt")
-                        .HasDatabaseName("ix_event_outbox_unsent")
-                        .HasFilter("sent_at IS NULL");
-
-                    b.ToTable("event_outbox", "review");
-                });
-
             modelBuilder.Entity("Caps.Workflow.Domain.Review.CaseFileOpen", b =>
                 {
                     b.HasOne("Caps.Workflow.Domain.Review.ReviewCase", null)
@@ -1867,15 +1807,6 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_case_read_marker_56");
                 });
 
-            modelBuilder.Entity("Caps.Workflow.Domain.Review.DisputeFileAccess", b =>
-                {
-                    b.HasOne("Caps.Workflow.Domain.Review.ReviewDispute", null)
-                        .WithMany()
-                        .HasForeignKey("DisputeId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("Caps.Workflow.Domain.Review.CompensationClaim", b =>
                 {
                     b.HasOne("Caps.Workflow.Domain.Review.ReviewAttachment", null)
@@ -1891,6 +1822,15 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_compensation_claim_case");
+                });
+
+            modelBuilder.Entity("Caps.Workflow.Domain.Review.DisputeFileAccess", b =>
+                {
+                    b.HasOne("Caps.Workflow.Domain.Review.ReviewDispute", null)
+                        .WithMany()
+                        .HasForeignKey("DisputeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Caps.Workflow.Domain.Review.ExpertReport", b =>
@@ -1913,16 +1853,6 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_info_request_49");
 
                     b.Navigation("ReviewCase");
-                });
-
-            modelBuilder.Entity("Caps.Workflow.Domain.Review.OutcomeReview", b =>
-                {
-                    b.HasOne("Caps.Workflow.Domain.Review.ReviewCase", null)
-                        .WithMany()
-                        .HasForeignKey("ReviewCaseId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_outcome_review_case");
                 });
 
             modelBuilder.Entity("Caps.Workflow.Domain.Review.ReviewAttachment", b =>

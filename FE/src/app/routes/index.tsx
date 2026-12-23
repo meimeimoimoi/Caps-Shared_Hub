@@ -130,6 +130,7 @@ const AdminDisputeDetailPage = lazy(
   () => import('@/pages/admin/AdminDisputeDetailPage')
 )
 const AdminEscrowPage = lazy(() => import('@/pages/admin/AdminEscrowPage'))
+const AdminRevenuePage = lazy(() => import('@/pages/admin/AdminRevenuePage'))
 const AdminBankAccountsPage = lazy(
   () => import('@/pages/admin/AdminBankAccountsPage')
 )
@@ -141,11 +142,10 @@ const AdminChatReportsPage = lazy(
   () => import('@/pages/admin/AdminChatReportsPage')
 )
 const AdminAccountPage = lazy(() => import('@/pages/admin/AdminAccountPage'))
-const SensitiveAuditPage = lazy(() => import('@/pages/admin/SensitiveAuditPage'))
-const AdminUsersPage = lazy(() => import('@/pages/admin/AdminUsersPage'))
-const AdminOutcomeReviewsPage = lazy(
-  () => import('@/pages/admin/AdminOutcomeReviewsPage')
+const SensitiveAuditPage = lazy(
+  () => import('@/pages/admin/SensitiveAuditPage')
 )
+const AdminUsersPage = lazy(() => import('@/pages/admin/AdminUsersPage'))
 const AdminClaimsPage = lazy(() => import('@/pages/admin/AdminClaimsPage'))
 const AdminExpertReportsPage = lazy(
   () => import('@/pages/admin/AdminExpertReportsPage')
@@ -375,7 +375,9 @@ const router = createBrowserRouter(
       <Route element={<PermissionRoute anyOf={STAFF_ACCOUNT} />}>
         <Route path="/admin/account" element={<AdminAccountPage />} />
       </Route>
-      <Route element={<PermissionRoute anyOf={[Permission.SensitiveAuditRead]} />}>
+      <Route
+        element={<PermissionRoute anyOf={[Permission.SensitiveAuditRead]} />}
+      >
         <Route path="/admin/sensitive-audit" element={<SensitiveAuditPage />} />
       </Route>
       {/* Final approval of Gate 2 results and service suspension (System Admin, BR-E10) */}
@@ -434,15 +436,8 @@ const router = createBrowserRouter(
         />
         <Route path="/admin/claims" element={<AdminClaimsPage />} />
         <Route path="/admin/claims/:id" element={<AdminClaimsPage />} />
-        <Route
-          path="/admin/outcome-reviews"
-          element={<AdminOutcomeReviewsPage />}
-        />
-        <Route
-          path="/admin/outcome-reviews/:id"
-          element={<AdminOutcomeReviewsPage />}
-        />
         <Route path="/admin/escrow" element={<AdminEscrowPage />} />
+        <Route path="/admin/revenue" element={<AdminRevenuePage />} />
         <Route
           path="/admin/bank-accounts"
           element={<AdminBankAccountsPage />}

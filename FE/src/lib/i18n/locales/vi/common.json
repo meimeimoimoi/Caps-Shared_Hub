@@ -170,7 +170,8 @@
     "fieldChange": {
       "APPROVED": "Lĩnh vực {{field}} đã được duyệt và hiện trên hồ sơ công khai",
       "NEED_MORE_INFORMATION": "Lĩnh vực {{field}} cần bổ sung minh chứng",
-      "REJECTED": "Lĩnh vực {{field}} chưa được duyệt"
+      "REJECTED": "Lĩnh vực {{field}} chưa được duyệt",
+      "REVOKED": "Quản trị viên đã rút lĩnh vực {{field}} khỏi hồ sơ của bạn. Lý do có trong email."
     },
     "fieldNames": {
       "CORPORATE_INCOME_TAX": "Thuế thu nhập doanh nghiệp",
@@ -204,7 +205,7 @@
         "fixNotDelivered": "Yêu cầu sửa không được trả lời đúng hạn; hồ sơ đã chuyển cho quản trị viên. Khoản tiền vẫn được giữ.",
         "COMPLETED": "Khách hàng đã xác nhận kết quả rà soát.",
         "AUTO_CONFIRMED": "Kết quả rà soát đã được tự động xác nhận.",
-        "DELIVERY_OVERDUE": "Hồ sơ quá hạn giao kết quả; phí được hoàn cho khách hàng. Chuyên gia có 1 ngày làm việc để yêu cầu xem lại.",
+        "DELIVERY_OVERDUE": "Hồ sơ quá hạn giao kết quả; phí được hoàn cho khách hàng.",
         "DISPUTED": "Khách hàng đã khiếu nại kết quả. Bạn có thể gửi giải trình.",
         "RESOLVED": "Khiếu nại đã có quyết định của quản trị viên.",
         "TERMINATED": "Hồ sơ đã kết thúc vì thông tin bổ sung không được gửi đúng hạn.",
@@ -218,8 +219,8 @@
         "CLAIM_NEGOTIATING": "Bắt đầu thương lượng bồi thường. Hai bên có 30 ngày.",
         "CLAIM_CLOSED": "Yêu cầu bồi thường đã kết thúc.",
         "expertLocked": "Quản trị viên đã đóng hồ sơ vì chuyên gia không thể tiếp tục. Toàn bộ phí sẽ được chuyển khoản hoàn lại.",
-        "OUTCOME_REVIEW_REQUESTED": "Bên kia đã yêu cầu quản trị viên xem lại kết quả hồ sơ. Tiền được giữ lại cho đến khi có quyết định.",
-        "OUTCOME_REVIEW_DECIDED": "Quản trị viên đã quyết định yêu cầu xem lại. Xem lý do trong hồ sơ."
+        "fieldRevoked": "Chuyên gia của hồ sơ không còn lĩnh vực hồ sơ cần. Bạn có thể dừng và được hoàn toàn bộ phí.",
+        "fieldRevokedStopped": "Bạn đã dừng hồ sơ. Toàn bộ phí sẽ được chuyển khoản hoàn lại."
       },
       "acceptanceDue": "Kết quả thẩm định sắp tự xác nhận. Hãy nghiệm thu hoặc báo cáo vấn đề trước hạn.",
       "answerDue": "Sắp hết hạn trả lời chuyên gia. Quá hạn, hồ sơ kết thúc và bạn có thể mất toàn bộ phí.",

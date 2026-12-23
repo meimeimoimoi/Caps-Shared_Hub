@@ -6,7 +6,7 @@ const port = process.env.E2E_PORT ?? '4179'
 const apiPort = String(Number(port) + 1)
 // These tests intercept the real API; demo fixtures would bypass their routes.
 const apiSpecs =
-  /(admin-(approvals|bank-review|dispute-detail|expert-lists|expert-reports|overview|payouts|platform-fees|policy-pricing|pricing|review-checklists|users)|booking-dossier|expert-case-chat|expert-fields|expert-return|expert-violations|compensation-claim|fix-round|outcome-review|fix06-local)\.spec\.ts/
+  /(admin-(approvals|bank-review|dispute-detail|expert-lists|expert-reports|overview|payouts|platform-fees|policy-pricing|pricing|review-checklists|users)|booking-dossier|expert-case-chat|expert-fields|expert-return|expert-violations|compensation-claim|fix-round|fix06-local)\.spec\.ts/
 const server = (serverPort: string, source: 'mock' | 'api') => ({
   command: `npm run dev -- --port ${serverPort} --strictPort`,
   url: `http://localhost:${serverPort}`,

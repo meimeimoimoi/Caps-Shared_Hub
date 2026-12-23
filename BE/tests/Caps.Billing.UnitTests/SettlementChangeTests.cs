@@ -2,37 +2,17 @@ using Caps.Billing.Domain;
 
 namespace Caps.Billing.UnitTests;
 
-/// <summary>Money of a case whose outcome an admin looks at again (2026-12-21), and the 30-day limit of a hold.</summary>
-public sealed class CaseOutcomeReviewTests
+/// <summary>Another split of a settled case (AUD-006), a refund that waits, and the 30-day limit of a hold.</summary>
+public sealed class SettlementChangeTests
 {
     private const long Fee = 1_000_000;
     private static readonly DateTimeOffset Now = new(2026, 12, 21, 3, 0, 0, TimeSpan.Zero);
     private static readonly Guid Staff = Guid.NewGuid();
 
-    // The client was silent, so the expert was to get 60%: nothing leaves while the client's request is open
-    [Fact]
-    public void Nothing_is_sent_while_the_outcome_is_reviewed()
-    {
-        var (settlement, payout) = PaidExpert();
-        var ready = payout.TransferableFrom.AddDays(1);
-
-        settlement.StartReview(Now);
-
-        Assert.True(payout.IsHeld);
-        Assert.Equal("PAYOUT_UNDER_REVIEW", Errors.CodeOf(() => payout.StartAttempt(Staff, ready)));
-        // Staff cannot lift it as if it were their own hold
-        Assert.Equal("PAYOUT_NOT_HELD", Errors.CodeOf(() => payout.Release(Staff, null, Now)));
-
-        Assert.Equal((0, 0), settlement.EndReview(0, 400_000, 600_000, Now));
-        payout.StartAttempt(Staff, ready);
-        Assert.Equal(600_000, payout.Amount);
-    }
-
     [Fact]
     public void Another_split_cancels_the_expert_payout_and_owes_the_client()
     {
         var (settlement, payout) = PaidExpert();
-        settlement.StartReview(Now);
 
         var owed = settlement.EndReview(Fee, 0, 0, Now);
 
@@ -51,7 +31,6 @@ public sealed class CaseOutcomeReviewTests
         var refund = PayoutTransaction.ToClient(settlement, Guid.NewGuid(), Account(), Now);
         settlement.PayoutTransactions.Add(refund);
         refund.ConfirmManual(Staff, "FT1", 200_000, Now, 0, Now);
-        settlement.StartReview(Now);
 
         Assert.Equal((300_000, 0), settlement.EndReview(500_000, 500_000, 0, Now));
         Assert.Equal(200_000, refund.Amount);
@@ -125,19 +104,6 @@ public sealed class CaseOutcomeReviewTests
         Assert.Equal(end.AddDays(30), payout.HoldReviewBy);
         Assert.StartsWith("Tòa án hoặc cơ quan có thẩm quyền yêu cầu: ", payout.HoldReason);
         Assert.Equal(0, payout.HoldDaysLeft);
-    }
-
-    // Locked while under review: ending the review must not free the money of a locked account
-    [Fact]
-    public void A_lock_during_the_review_still_holds_afterwards()
-    {
-        var (settlement, payout) = PaidExpert();
-        settlement.StartReview(Now);
-
-        Assert.True(payout.HoldForLockedAccount(Staff, "Tài khoản bị khóa", Now));
-        settlement.EndReview(0, 400_000, 600_000, Now);
-
-        Assert.Equal((true, false), (payout.IsHeld, payout.UnderReview));
     }
 
     private static (long, long, long) Split(Settlement s) =>

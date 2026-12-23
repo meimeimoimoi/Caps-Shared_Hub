@@ -88,6 +88,7 @@
     "manageExperts": "Quản lý chuyên gia",
     "operations": "Vận hành",
     "complaints": "Khiếu nại",
+    "revenue": "Doanh thu",
     "payouts": "Hoàn tiền và chi trả",
     "bankAccounts": "Xác minh tài khoản",
     "refundAccounts": "Tài khoản hoàn tiền",
@@ -105,7 +106,6 @@
     "excuseRequests": "Đơn miễn vi phạm",
     "lockedAccounts": "Tài khoản bị khóa",
     "claims": "Yêu cầu bồi thường",
-    "outcomeReviews": "Yêu cầu xem lại",
     "expertReports": "Báo cáo chuyên gia"
 ,
     "chatReports": "Báo cáo câu trả lời AI"
@@ -133,7 +133,11 @@
     "keepLock": "Giữ khóa và trả lời",
     "kept": "Đã giữ khóa và gửi trả lời cho {{email}}.",
     "unlock": "Mở khóa",
-    "unlocked": "Đã mở khóa {{email}}."
+    "unlocked": "Đã mở khóa {{email}}.",
+    "decision": "Quyết định",
+    "chooseDecision": "Chọn giữ khóa hoặc mở khóa.",
+    "minChars": "Ít nhất {{count}} ký tự",
+    "confirm": "Xác nhận quyết định"
   },
   "dashboard": {
     "ui": {
@@ -242,8 +246,6 @@
     "appeals_other": "{{count}} giải trình khóa tài khoản đang chờ xem",
     "claims_one": "{{count}} yêu cầu bồi thường cần xử lý",
     "claims_other": "{{count}} yêu cầu bồi thường cần xử lý",
-    "outcomeReviews_one": "{{count}} yêu cầu xem lại chờ quyết định",
-    "outcomeReviews_other": "{{count}} yêu cầu xem lại chờ quyết định",
     "expertReports_one": "{{count}} báo cáo chuyên gia đang chờ xử lý",
     "expertReports_other": "{{count}} báo cáo chuyên gia đang chờ xử lý",
     "excuseRequests_one": "{{count}} đơn xin miễn vi phạm đang chờ xét",
@@ -311,7 +313,22 @@
     },
     "toast": {
       "suspended": "Đã tạm ngưng dịch vụ",
-      "reinstated": "Đã mở lại dịch vụ"
+      "reinstated": "Đã mở lại dịch vụ",
+      "fieldRevoked": "Đã rút lĩnh vực"
+    },
+    "revoke": {
+      "open": "Rút lĩnh vực {{field}}",
+      "title": "Rút lĩnh vực {{field}}?",
+      "body": "{{name}} sẽ mất lĩnh vực {{field}} trên hồ sơ. Yêu cầu đang chờ cần lĩnh vực này được hoàn 100% cho khách; hồ sơ đang làm vẫn tiếp tục, khách được chọn dừng và hoàn 100%; hồ sơ đã giao giữ nguyên. Chuyên gia nhận email kèm lý do.",
+      "reason": "Lý do (gửi cho chuyên gia)",
+      "reasonMissing": "Nhập lý do rút lĩnh vực.",
+      "confirm": "Rút lĩnh vực",
+      "errors": {
+        "FIELD_IN_USE": "Dịch vụ đã duyệt của chuyên gia cần lĩnh vực này. Hãy tạm ngưng dịch vụ đó thay vì rút lĩnh vực.",
+        "FIELD_LAST": "Đây là lĩnh vực cuối cùng của chuyên gia, không thể rút.",
+        "FIELD_CHANGE_PENDING": "Chuyên gia đang có yêu cầu đổi lĩnh vực chờ duyệt. Hãy xử lý yêu cầu đó trước.",
+        "FIELD_CHANGE_NOT_ALLOWED": "Hồ sơ chuyên gia hiện không cho đổi lĩnh vực."
+      }
     },
     "actor": {
       "system": "Hệ thống",
@@ -2268,9 +2285,7 @@
         "BOTH_AGREED": "Hai bên cùng đồng ý"
       },
       "extended": "Đã gia hạn tạm giữ.",
-      "historyAdjusted": "Đổi số tiền theo quyết định xem lại",
-      "underReview": "Đang chờ quyết định yêu cầu xem lại",
-      "openReview": "Mở yêu cầu xem lại"
+      "historyAdjusted": "Đổi số tiền theo quyết định xem lại"
     },
     "filters": {
       "from": "Từ ngày",
@@ -2464,6 +2479,56 @@
       "confirmVerify": "Xác nhận xác minh",
       "verifyNotice": "Chỉ xác nhận khi tên chủ tài khoản thực tế tại ngân hàng khớp với người đăng ký. Tài khoản được duyệt sẽ có thể nhận tiền.",
       "noMatches": "Không có tài khoản phù hợp trong trang này."
+    }
+  },
+  "revenue": {
+    "title": "Doanh thu",
+    "help": "Doanh thu của nền tảng chỉ là phí nền tảng. Tiền trả chuyên gia và tiền hoàn cho khách đi qua nền tảng nhưng không thuộc về nền tảng, nên được tách riêng thành tiền thu hộ (VAS 14). Mọi số bên dưới là tổng của các ca trong bảng; bấm một ca để xem chi tiết.",
+    "period": "Kỳ xem",
+    "presets": {
+      "month": "Tháng này",
+      "quarter": "Quý này",
+      "year": "Năm nay"
+    },
+    "from": "Từ ngày",
+    "to": "Đến ngày",
+    "invalidRange": "Ngày bắt đầu phải trước ngày kết thúc, và kỳ xem dài tối đa {{max}} ngày.",
+    "unknown": "Chưa rõ",
+    "empty": "Chưa có ca nào kết toán trong kỳ này.",
+    "casesCount_other": "{{count}} ca",
+    "platform": {
+      "title": "Doanh thu nền tảng",
+      "fee": "Phí nền tảng thu được",
+      "cases": "Số ca đã kết toán",
+      "versus": "so với {{from}} – {{to}}",
+      "firstPeriod": "Kỳ đầu có dữ liệu",
+      "byService": "Theo dịch vụ",
+      "byOutcome": "Theo kết quả ca"
+    },
+    "passThrough": {
+      "title": "Tiền thu hộ (không phải doanh thu)",
+      "paid": "Khách đã thanh toán",
+      "refund": "Hoàn lại cho khách",
+      "expert": "Trả cho chuyên gia",
+      "fee": "Còn lại: doanh thu nền tảng",
+      "held": "Đang giữ cho ca chưa xong (chưa phải doanh thu)"
+    },
+    "table": "Từng ca đã kết toán",
+    "col": {
+      "case": "Mã hồ sơ",
+      "settledAt": "Ngày kết toán",
+      "service": "Dịch vụ",
+      "documentType": "Loại hồ sơ",
+      "outcome": "Kết quả ca",
+      "paid": "Khách trả",
+      "refund": "Hoàn khách",
+      "expert": "Chuyên gia",
+      "fee": "Nền tảng"
+    },
+    "total_other": "Tổng cả kỳ · {{count}} ca",
+    "detail": {
+      "open": "Chi tiết",
+      "money": "Tiền của ca này đi đâu"
     }
   }
 }
