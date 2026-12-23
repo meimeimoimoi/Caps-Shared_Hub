@@ -170,7 +170,7 @@ public sealed class AdminPayoutsController(ICurrentUser currentUser) : Controlle
     /// <response code="200">Held; it cannot be sent and its deadline waits.</response>
     /// <response code="409">PAYOUT_NOT_TRANSFERABLE (being sent or paid).</response>
     /// <response code="422">PAYOUT_HOLD_INVALID.</response>
-    [HttpPost("{payoutId:guid}/hold")]
+    [HttpPost("{payoutId:guid}/hold"), RequireStaffAction]
     public async Task<IActionResult> Hold(
         Guid payoutId,
         HoldPayoutRequest r,
@@ -248,7 +248,7 @@ public sealed class AdminPayoutsController(ICurrentUser currentUser) : Controlle
     /// <response code="200">The FAILED payout; the expert is told.</response>
     /// <response code="404">PAYOUT_NOT_FOUND.</response>
     /// <response code="409">PAYOUT_CHANNEL_AVAILABLE, PAYOUT_NOT_TRANSFERABLE, PAYOUT_ON_HOLD, PAYOUT_HELD, PAYOUT_ATTEMPTS_EXHAUSTED or an account error.</response>
-    [HttpPost("{payoutId:guid}/manual/fail")]
+    [HttpPost("{payoutId:guid}/manual/fail"), RequireStaffAction]
     public async Task<IActionResult> FailManual(
         Guid payoutId,
         FailManualPayoutRequest r,
