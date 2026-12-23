@@ -1,4 +1,5 @@
 using Caps.Billing.Application.Abstractions;
+using Caps.Billing.Application.DTOs.Responses;
 using Caps.Billing.Application.Features.Escrows;
 using Caps.Billing.Domain;
 using Caps.Common.Application;
@@ -120,18 +121,42 @@ public sealed class SettleCaseEscrowHandlerTests
         Assert.Equal(1, run.UnitOfWork.Commits);
     }
 
-    // The accept reached billing but its answer was lost; the client then disputes and wins 50%
+    // The accept reached billing but the workflow failed to save it; the client then disputes and wins 50%:
+    // the dispute's split replaces the unsent one instead of leaving the case stuck (AUD-006)
     [Fact]
-    public async Task A_different_split_after_the_money_moved_is_refused_not_ignored()
+    public async Task A_different_split_before_any_money_left_replaces_the_old_one()
     {
         var run = new Run();
         await run.SettleAsync(0, 400_000, 600_000);
-
         await run.SettleAsync(0, 400_000, 600_000);
+
+        await run.SettleAsync(500_000, 500_000, 0);
+
+        var settlement = Assert.Single(run.Settlements.Added);
+        Assert.Equal(
+            (500_000L, 500_000L, 0L),
+            (
+                settlement.UserRefundAmount,
+                settlement.PlatformFeeAmount,
+                settlement.ExpertPayoutAmount
+            )
+        );
+        Assert.Equal(PayoutStatus.Cancelled, Assert.Single(settlement.PayoutTransactions).Status);
+        Assert.Equal(500_000, Assert.Single(run.Payouts.Added).Amount);
+    }
+
+    // Once an admin reviews how the case ended, only the admin's decision changes the split
+    [Fact]
+    public async Task A_different_split_during_an_outcome_review_is_refused()
+    {
+        var run = new Run();
+        await run.SettleAsync(0, 400_000, 600_000);
+        Assert.Single(run.Settlements.Added).StartReview(Now);
+
         var e = await Assert.ThrowsAsync<AppException>(() => run.SettleAsync(500_000, 500_000, 0));
 
         Assert.Equal("ESCROW_NOT_HELD", e.Code);
-        Assert.Single(run.Settlements.Added);
+        Assert.Empty(run.Payouts.Added);
     }
 
     [Fact]
@@ -246,19 +271,9 @@ public sealed class SettleCaseEscrowHandlerTests
         var run = new Run();
         await run.SettleAsync(0, 400_000, 600_000);
         var commits = run.UnitOfWork.Commits;
-        var end = new EndCaseReviewHandler(
-            new Escrows(run.Escrow),
-            run.Settlements,
-            null!,
-            run.BankAccounts,
-            run.Outbox,
-            run.Suspended.Payouts,
-            run.UnitOfWork,
-            new FixedClock()
-        );
 
         var error = await Assert.ThrowsAsync<AppException>(() =>
-            end.HandleAsync(new(run.CaseId, Guid.NewGuid(), 0, 300_000, 700_000), default)
+            run.EndReview.HandleAsync(new(run.CaseId, Guid.NewGuid(), 0, 300_000, 700_000), default)
         );
 
         Assert.Equal("SETTLEMENT_EXPERT_MISMATCH", error.Code);
@@ -288,6 +303,8 @@ public sealed class SettleCaseEscrowHandlerTests
         public UnitOfWork UnitOfWork { get; } = new();
         public FakeNotificationOutbox Outbox { get; } = new();
         public FakeSuspendedAccounts Suspended { get; } = new();
+        public Payouts Payouts { get; } = new();
+        public EndCaseReviewHandler EndReview { get; }
         public SettleCaseEscrowHandler Handler { get; }
 
         public Run()
@@ -297,6 +314,16 @@ public sealed class SettleCaseEscrowHandlerTests
             Wallet.Credit(Price, Now);
             Wallet.Hold(Price, Now);
             Escrow = Escrow.Hold(client, CaseId, Price, Now);
+            EndReview = new EndCaseReviewHandler(
+                new Escrows(Escrow),
+                Settlements,
+                Payouts,
+                BankAccounts,
+                Outbox,
+                Suspended.Payouts,
+                UnitOfWork,
+                new FixedClock()
+            );
             Handler = new SettleCaseEscrowHandler(
                 new Escrows(Escrow),
                 new Wallets(Wallet),
@@ -307,7 +334,8 @@ public sealed class SettleCaseEscrowHandlerTests
                 UnitOfWork,
                 new FixedClock(),
                 Outbox,
-                Suspended.Payouts
+                Suspended.Payouts,
+                EndReview
             );
         }
 
@@ -417,6 +445,63 @@ public sealed class SettleCaseEscrowHandlerTests
         public Task<int> CountByStatusAsync(
             string? status,
             string? ownerKind,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+    }
+
+    /// <summary>Only new orders are kept; nothing else is read in these tests.</summary>
+    private sealed class Payouts : IPayoutRepository
+    {
+        public List<PayoutTransaction> Added { get; } = [];
+
+        public void Add(PayoutTransaction payout) => Added.Add(payout);
+
+        public Task<IReadOnlyList<PayoutTransaction>> ListAsync(
+            PayoutFilter filter,
+            int skip,
+            int take,
+            CancellationToken ct,
+            string sortBy = "due",
+            bool descending = true
+        ) => throw new NotSupportedException();
+
+        public Task<int> CountAsync(PayoutFilter filter, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyDictionary<string, long>> SumByStatusForAsync(
+            Guid recipientUserId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
+        public Task<PayoutTransaction?> LockAsync(Guid id, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<PayoutTransaction?> GetAsync(Guid id, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<bool> ProviderRefExistsAsync(string providerRef, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<PayoutTransaction>> ListPaidAsync(
+            DateTimeOffset paidFrom,
+            DateTimeOffset paidTo,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<PayoutTransaction>> ListUnsentAsync(CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<PayoutTransaction>> ListUnsentForAsync(
+            Guid recipientUserId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<Guid>> ListUnsentIdsForAsync(
+            Guid recipientUserId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<PayoutRecipientResponse>> ListRecipientsAsync(
             CancellationToken ct
         ) => throw new NotSupportedException();
     }

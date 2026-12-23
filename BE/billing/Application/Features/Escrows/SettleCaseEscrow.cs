@@ -33,10 +33,32 @@ public sealed class SettleCaseEscrowHandler(
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     IBillingNotificationOutbox outbox,
-    SuspendedPayouts suspended
+    SuspendedPayouts suspended,
+    ICommandHandler<EndCaseReviewCommand> resplit
 ) : ICommandHandler<SettleCaseEscrowCommand>
 {
     public async Task HandleAsync(SettleCaseEscrowCommand command, CancellationToken ct)
+    {
+        if (await SettleAsync(command, ct))
+            return;
+        // Settled before, but the workflow failed to save that outcome, so the case went on and decided again
+        // (AUD-006). Its new split replaces the old one the way an admin's reviewed split does: unsent payouts
+        // change, money already sent counts and is never taken back, staff still send every payout.
+        await resplit.HandleAsync(
+            new(
+                command.ReviewCaseId,
+                command.ExpertUserId,
+                command.UserRefund,
+                command.PlatformFee,
+                command.ExpertPayout,
+                command.ExpertEmail
+            ),
+            ct
+        );
+    }
+
+    /// <summary>Settles a held escrow. False when it was settled before with another split.</summary>
+    private async Task<bool> SettleAsync(SettleCaseEscrowCommand command, CancellationToken ct)
     {
         await using var tx = await unitOfWork.BeginTransactionAsync(ct);
         // Same lock order as the payment webhook: the row first, then the user
@@ -45,17 +67,14 @@ public sealed class SettleCaseEscrowHandler(
             ?? throw BillingErrors.EscrowNotFound();
         if (escrow.Status != EscrowStatus.Held)
         {
-            // A retry of the same split is done; another split would be a decision nobody carries out
-            var done = await settlements.FindByReviewCaseAsync(command.ReviewCaseId, ct);
-            if (
-                done?.UserRefundAmount == command.UserRefund
+            var done = await settlements.LockWithPayoutsAsync(command.ReviewCaseId, ct);
+            // Refunded without a split, or an admin is reviewing the outcome: not the workflow's to change
+            if (done?.PayoutTransactions.Any(x => x.UnderReview) != false)
+                throw BillingErrors.EscrowNotHeld();
+            // A retry of the same split is done
+            return done.UserRefundAmount == command.UserRefund
                 && done.PlatformFeeAmount == command.PlatformFee
-                && done.ExpertPayoutAmount == command.ExpertPayout
-            )
-            {
-                return;
-            }
-            throw BillingErrors.EscrowNotHeld();
+                && done.ExpertPayoutAmount == command.ExpertPayout;
         }
         var now = clock.GetUtcNow();
         var settlement = Settlement.ForSplit(
@@ -106,5 +125,6 @@ public sealed class SettleCaseEscrowHandler(
         settlements.Add(settlement);
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        return true;
     }
 }
