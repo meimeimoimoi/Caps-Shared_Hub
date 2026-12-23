@@ -101,28 +101,12 @@ public sealed partial class ReviewCase
         {
             throw WorkflowErrors.DisputeEvidenceClosed();
         }
+        // The expert works on the platform and never sends a file: the review is the template and the revised
+        // document, and in a dispute they answer in writing (2026-12-23). Outside a dispute the client sends files
+        // only when the expert asks for more information.
         if (
-            Status
-            is not (
-                ReviewCaseStatus.InReview
-                or ReviewCaseStatus.AwaitingUserInformation
-                or ReviewCaseStatus.AwaitingAcceptance
-                or ReviewCaseStatus.AwaitingFix
-                or ReviewCaseStatus.Disputed
-            )
-        )
-        {
-            throw WorkflowErrors.AttachmentsClosed(Status);
-        }
-        // The expert works on the platform: in a dispute they answer in writing, pointing at the locked versions
-        if (role == CaseParticipant.Expert && Status == ReviewCaseStatus.Disputed)
-        {
-            throw WorkflowErrors.AttachmentsClosed(Status);
-        }
-        // Outside a dispute the client sends files only when the expert asks for more information
-        if (
-            role == CaseParticipant.Client
-            && Status is not (ReviewCaseStatus.AwaitingUserInformation or ReviewCaseStatus.Disputed)
+            role == CaseParticipant.Expert
+            || Status is not (ReviewCaseStatus.AwaitingUserInformation or ReviewCaseStatus.Disputed)
         )
         {
             throw WorkflowErrors.AttachmentsClosed(Status);
@@ -154,9 +138,8 @@ public sealed partial class ReviewCase
     public const int AttachmentRemoveMinutes = 15;
 
     /// <summary>
-    /// The uploader takes back a file sent by mistake: the client within AttachmentRemoveMinutes of uploading, the
-    /// expert any time until the delivery it belongs to; a delivered file is evidence and stays. Never another
-    /// party's file, during a dispute or once the case is closed.
+    /// The client takes back a file sent by mistake within AttachmentRemoveMinutes of uploading. Never another
+    /// party's file, an expert's older file (it is evidence), during a dispute or once the case is closed.
     /// </summary>
     public void EnsureAttachmentRemovable(
         Guid userId,
@@ -164,20 +147,13 @@ public sealed partial class ReviewCase
         DateTimeOffset now
     )
     {
-        var role = ParticipantRoleOf(userId);
-        var open =
-            Status
-            is ReviewCaseStatus.InReview
-                or ReviewCaseStatus.AwaitingUserInformation
-                or ReviewCaseStatus.AwaitingAcceptance;
         var removable =
-            role == CaseParticipant.Expert
-                ? Status is ReviewCaseStatus.InReview or ReviewCaseStatus.AwaitingUserInformation
-                    || (
-                        Status == ReviewCaseStatus.AwaitingFix
-                        && attachment.UploadedAt >= FixRequestedAt
-                    )
-                : open && now <= attachment.UploadedAt.AddMinutes(AttachmentRemoveMinutes);
+            ParticipantRoleOf(userId) == CaseParticipant.Client
+            && Status
+                is ReviewCaseStatus.InReview
+                    or ReviewCaseStatus.AwaitingUserInformation
+                    or ReviewCaseStatus.AwaitingAcceptance
+            && now <= attachment.UploadedAt.AddMinutes(AttachmentRemoveMinutes);
         if (attachment.UploadedBy != userId || !removable)
         {
             throw WorkflowErrors.AttachmentNotRemovable(AttachmentRemoveMinutes);

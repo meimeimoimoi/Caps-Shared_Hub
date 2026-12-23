@@ -189,7 +189,8 @@ export interface InfoRequestDto {
   id: string
   message: string
   dueAt: string
-  status: 'OPEN' | 'ANSWERED' | 'EXPIRED'
+  // CLOSED: the case ended while the question waited, no one at fault
+  status: 'OPEN' | 'ANSWERED' | 'EXPIRED' | 'CLOSED'
   response: string | null
   respondedAt: string | null
   createdAt: string
@@ -350,6 +351,8 @@ export interface ReviewCaseDto {
   declineReason: string | null
   /** Only for the client: the expert lost a field this case needs, so they may stop it with a full refund */
   expertFieldRevoked?: boolean | null
+  /** Each time the expert pressed "Lưu nháp" */
+  draftSavedAt?: string[] | null
   documentId: string
   sourceVersionId: string
   expertProfileId: string
@@ -414,6 +417,7 @@ export type TimelineEvent =
   | 'started'
   | 'infoRequested'
   | 'infoAnswered'
+  | 'draftSaved'
   | 'overdue'
   | 'delivered'
   | 'fixRequested'

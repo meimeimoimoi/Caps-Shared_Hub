@@ -13,6 +13,7 @@ public sealed record ProvideInformationCommand(Guid UserId, Guid ReviewCaseId, s
 public sealed class ProvideInformationHandler(
     IReviewCaseRepository cases,
     IInfoRequestRepository infoRequests,
+    IReviewAttachmentRepository attachments,
     IReviewCaseEvents events,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
@@ -32,13 +33,17 @@ public sealed class ProvideInformationHandler(
         var request =
             await infoRequests.FindOpenForUpdateAsync(reviewCase.Id, ct)
             ?? throw WorkflowErrors.InfoRequestClosed();
+        var sentFiles = (await attachments.ListAsync(reviewCase.Id, ct)).Any(x =>
+            x.UploadedBy == command.UserId && x.UploadedAt >= request.CreatedAt
+        );
 
         var resumed = reviewCase.ProvideInformation(
             request,
             command.UserId,
             command.Message,
             clock.GetUtcNow(),
-            calendar
+            calendar,
+            sentFiles
         );
         cases.AddHistory(resumed);
         await events.StatusChangedAsync(reviewCase, resumed, ct);

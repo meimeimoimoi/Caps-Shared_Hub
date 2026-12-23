@@ -28,12 +28,24 @@ public sealed class ReviewCaseRepository(WorkflowDbContext db)
     public void AddHistory(ReviewStatusHistory history) => db.ReviewStatusHistories.Add(history);
 
     //Row clock until the transaction ends, so a user action the expiry job never both move the case
-    public Task<ReviewCase?> FindForUpdateAsync(Guid reviewCaseId, CancellationToken ct) =>
-        db
+    public async Task<ReviewCase?> FindForUpdateAsync(Guid reviewCaseId, CancellationToken ct)
+    {
+        var reviewCase = await db
             .ReviewCases.FromSqlInterpolated(
                 $"SELECT * FROM review.review_case WHERE id = {reviewCaseId} FOR UPDATE"
             )
             .SingleOrDefaultAsync(x => x.Id == reviewCaseId, ct);
+        // Its open question comes along, so a case that ends without an answer closes it (ReviewCase.MoveTo)
+        if (reviewCase?.Status == ReviewCaseStatus.AwaitingUserInformation)
+        {
+            await db
+                .InfoRequests.Where(x =>
+                    x.ReviewCaseId == reviewCaseId && x.Status == InfoRequest.Open
+                )
+                .LoadAsync(ct);
+        }
+        return reviewCase;
+    }
 
     //newest 100, no paging; add a cursor like the chat when use have more cases
     public async Task<IReadOnlyList<ReviewCase>> ListForUserAsync(Guid userId, CancellationToken ct)
@@ -221,6 +233,18 @@ public sealed class CaseEvidenceRepository(WorkflowDbContext db) : ICaseEvidence
         db.CaseFileOpens.Add(opened);
         await db.SaveChangesAsync(ct);
     }
+
+    public async Task<IReadOnlyList<DateTimeOffset>> ListDraftSavesAsync(
+        Guid reviewCaseId,
+        CancellationToken ct
+    ) =>
+        await db
+            .DraftSaves.Where(x => x.ReviewCaseId == reviewCaseId)
+            .OrderBy(x => x.SavedAt)
+            .Select(x => x.SavedAt)
+            .ToListAsync(ct);
+
+    public void AddDraftSave(DraftSave save) => db.DraftSaves.Add(save);
 }
 
 /// <summary>EF Core store for reports about experts.</summary>

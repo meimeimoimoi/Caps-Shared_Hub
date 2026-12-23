@@ -2359,7 +2359,7 @@
       "onHold": "This payout is still in its 7-day hold after settlement and cannot be sent yet.",
       "held": "This payout is on hold; release it before sending.",
       "holdInvalid": "A hold needs a reason of at least 10 characters. All holds together last at most 30 days; longer needs an authority's request or both parties' agreement.",
-      "underReview": "This case is under review; send the money only after the decision.",
+      "selfTransfer": "You cannot send or record a payout to your own account.",
       "notHeld": "This payout is no longer on hold.",
       "insufficientBalance": "The PayOS payout balance is short for this payout. No attempt was used; top it up and send again.",
       "attemptsExhausted": "This payout has no retries left. The expert must add another account and have it verified.",
@@ -2388,6 +2388,7 @@
       "bankRef": "Bank transaction ID",
       "amountAgain": "Re-enter the amount sent ({{amount}})",
       "transferredAt": "Transferred at",
+      "recordedTo": "Recorded to {{bank}} account ending {{last4}}, the account shown on the transfer screen.",
       "reason": "Why the transfer failed",
       "reasonPlaceholder": "e.g. the bank reported a wrong account holder name"
     },

@@ -2349,7 +2349,7 @@
       "onHold": "Lệnh chi còn trong thời gian giữ 7 ngày sau quyết toán, chưa được chuyển.",
       "held": "Lệnh chi đang tạm giữ; bỏ tạm giữ trước khi chuyển.",
       "holdInvalid": "Cần lý do ít nhất 10 ký tự. Tổng thời gian giữ tối đa 30 ngày; giữ lâu hơn cần yêu cầu của cơ quan có thẩm quyền hoặc hai bên đồng ý.",
-      "underReview": "Đang có yêu cầu xem lại hồ sơ này; chỉ chuyển tiền sau khi có quyết định.",
+      "selfTransfer": "Bạn không thể chuyển hoặc ghi nhận khoản trả vào chính tài khoản của mình.",
       "notHeld": "Lệnh chi không còn bị tạm giữ.",
       "insufficientBalance": "Số dư chi hộ payOS không đủ cho lệnh này. Lệnh chưa bị tính là một lần chuyển; nạp thêm rồi chuyển lại.",
       "attemptsExhausted": "Lệnh chi đã hết lượt chuyển lại. Cần chuyên gia thêm tài khoản khác và được xác minh.",
@@ -2378,6 +2378,7 @@
       "bankRef": "Mã giao dịch ngân hàng",
       "amountAgain": "Nhập lại số tiền đã chuyển ({{amount}})",
       "transferredAt": "Thời điểm chuyển",
+      "recordedTo": "Ghi nhận vào tài khoản {{bank}} đuôi {{last4}}, đúng tài khoản đã hiện ở màn hình chuyển tiền.",
       "reason": "Lý do chuyển lỗi",
       "reasonPlaceholder": "Ví dụ: ngân hàng báo sai tên chủ tài khoản"
     },

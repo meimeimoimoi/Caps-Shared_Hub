@@ -585,12 +585,6 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("transfer_fee");
 
-                    b.Property<bool>("UnderReview")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("under_review");
-
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")

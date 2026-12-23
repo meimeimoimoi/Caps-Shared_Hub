@@ -54,8 +54,7 @@ public sealed class FixRoundTests
         DateTimeOffset at,
         string? content = null,
         FixReply[]? replies = null,
-        string? summary = null,
-        bool newFile = false
+        string? summary = null
     ) =>
         reviewCase.Deliver(
             Profile,
@@ -67,8 +66,7 @@ public sealed class FixRoundTests
             true,
             at,
             content,
-            fixReplies: replies,
-            newFile: newFile
+            fixReplies: replies
         );
 
     private static ReviewCase Fixing(int hoursLate = 0)
@@ -216,22 +214,16 @@ public sealed class FixRoundTests
         Refused(null);
         Refused(sameJson);
 
-        void Accepted(
-            string? content,
-            FixReply[] replies,
-            string summary = same,
-            bool newFile = false
-        )
+        void Accepted(string? content, FixReply[] replies, string summary = same)
         {
             var reviewCase = Fixing();
             var at = reviewCase.FixRequestedAt!.Value.AddHours(1);
-            Deliver(reviewCase, at, content, replies, summary, newFile);
+            Deliver(reviewCase, at, content, replies, summary);
             Assert.Equal(ReviewCaseStatus.AwaitingAcceptance, reviewCase.Status);
         }
         Accepted(sameJson, kept);
         Accepted("""{"vat":"8%"}""", Replies);
         Accepted(null, Replies, "Rate corrected");
-        Accepted(null, Replies, newFile: true);
     }
 
     [Fact]
@@ -280,38 +272,28 @@ public sealed class FixRoundTests
     }
 
     [Fact]
-    public void Delivered_files_are_locked_and_files_of_the_fix_are_not()
+    public void Only_the_save_draft_button_is_logged_and_an_empty_one_keeps_the_draft()
     {
         var reviewCase = ReviewCaseInReview();
-        var delivered = reviewCase.AddAttachment(Expert, "v2.pdf", Pdf, [], Now);
-        Deliver(reviewCase, Now.AddMinutes(1));
-        Assert.Equal(
-            "ATTACHMENT_NOT_REMOVABLE",
-            Errors.CodeOf(() =>
-                reviewCase.EnsureAttachmentRemovable(Expert, delivered, Now.AddMinutes(2))
-            )
-        );
 
+        Assert.Null(reviewCase.SaveRevision(Profile, """{"vat":"8"}""", Now));
+        var logged = reviewCase.SaveRevision(Profile, null, Now.AddMinutes(1), manual: true);
+
+        Assert.Equal((reviewCase.Id, Now.AddMinutes(1)), (logged!.ReviewCaseId, logged.SavedAt));
+        Assert.Equal("""{"vat":"8"}""", reviewCase.RevisedContent);
+    }
+
+    [Fact]
+    public void The_fix_goes_in_the_form_not_in_files()
+    {
+        var reviewCase = ReviewCaseInReview();
+        Deliver(reviewCase, Now.AddMinutes(1));
         reviewCase.RequestFix(Client, Errors2, Now.AddMinutes(3));
-        var added = reviewCase.AddAttachment(
-            Expert,
-            "v3.pdf",
-            [.. Pdf, 1],
-            [delivered],
-            Now.AddMinutes(4)
-        );
-        reviewCase.EnsureAttachmentRemovable(Expert, added, Now.AddHours(2));
+
         Assert.Equal(
-            "ATTACHMENT_NOT_REMOVABLE",
+            "ATTACHMENTS_CLOSED",
             Errors.CodeOf(() =>
-                reviewCase.EnsureAttachmentRemovable(Expert, delivered, Now.AddMinutes(5))
-            )
-        );
-        // The same bytes under another name are still the same file
-        Assert.Equal(
-            "ATTACHMENT_DUPLICATE",
-            Errors.CodeOf(() =>
-                reviewCase.AddAttachment(Expert, "renamed.pdf", Pdf, [delivered], Now.AddMinutes(5))
+                reviewCase.AddAttachment(Expert, "v3.pdf", Pdf, [], Now.AddMinutes(4))
             )
         );
     }

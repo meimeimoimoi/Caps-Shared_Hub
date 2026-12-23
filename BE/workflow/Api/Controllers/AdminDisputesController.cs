@@ -12,7 +12,7 @@ namespace Caps.Workflow.Api.Controllers;
 /// System admins decide clients' disputes about deliveries: the open queue, a decision with the client's refund
 /// share, and one extension of the decision window by 2 working days.
 /// </summary>
-[ApiController, RequirePermission(Permission.DisputeResolve)]
+[ApiController, RequirePermission(Permission.DisputeResolve), RequireSessionCheck]
 [Route("api/v1/admin/review-cases")]
 public sealed class AdminDisputesController(ICurrentUser currentUser, DisputeFiles disputeFiles)
     : ControllerBase

@@ -54,17 +54,30 @@ public sealed class GetCaseEvidenceHandler(
         }
         var steps = forAdmin ? await evidence.ListStepsAsync(reviewCase.Id, ct) : [];
         var opens = forAdmin ? await evidence.ListFileOpensAsync(reviewCase.Id, ct) : [];
+        var drafts = forAdmin ? await evidence.ListDraftSavesAsync(reviewCase.Id, ct) : [];
         return new(
             [.. versions],
             FixRequestResponse.From(reviewCase),
             [
-                .. steps.Select(x => new CaseStepResponse(
-                    x.FromStatus,
-                    x.ToStatus,
-                    ActorOf(reviewCase, x.ActorUserId),
-                    x.Note,
-                    x.CreatedAt
-                )),
+                .. steps
+                    .Select(x => new CaseStepResponse(
+                        x.FromStatus,
+                        x.ToStatus,
+                        ActorOf(reviewCase, x.ActorUserId),
+                        x.Note,
+                        x.CreatedAt
+                    ))
+                    // Each manual draft save sits in the timeline as its own step
+                    .Concat(
+                        drafts.Select(at => new CaseStepResponse(
+                            null,
+                            "EXPERT_DRAFT_SAVED",
+                            CaseParticipant.Expert,
+                            null,
+                            at
+                        ))
+                    )
+                    .OrderBy(x => x.At),
             ],
             [
                 .. opens.Select(x => new CaseFileOpenResponse(

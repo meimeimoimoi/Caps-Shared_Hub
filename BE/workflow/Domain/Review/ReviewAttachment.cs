@@ -54,7 +54,8 @@ public sealed class ReviewAttachment
             ReviewCaseId = reviewCaseId,
             UploadedBy = uploadedBy,
             ContentType = DetectType(content, allowExcel: true),
-            FileName = NameOf(fileName),
+            // A file name is shown to the other party too, so it is no way around the contact check (2026-12-23)
+            FileName = ContactText.Hide(NameOf(fileName)),
             SizeBytes = content.Length,
             ContentHash = Convert.ToHexStringLower(SHA256.HashData(content)),
             UploadedAt = now,

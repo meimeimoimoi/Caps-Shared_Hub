@@ -315,6 +315,29 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                     b.ToTable("dispute_file_event", "review");
                 });
 
+            modelBuilder.Entity("Caps.Workflow.Domain.Review.DraftSave", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ReviewCaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("review_case_id");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("saved_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReviewCaseId", "SavedAt")
+                        .HasDatabaseName("ix_draft_save_case");
+
+                    b.ToTable("draft_save", "review");
+                });
+
             modelBuilder.Entity("Caps.Workflow.Domain.Review.ExpertReport", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1831,6 +1854,16 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                         .HasForeignKey("DisputeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Caps.Workflow.Domain.Review.DraftSave", b =>
+                {
+                    b.HasOne("Caps.Workflow.Domain.Review.ReviewCase", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewCaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_draft_save_case");
                 });
 
             modelBuilder.Entity("Caps.Workflow.Domain.Review.ExpertReport", b =>

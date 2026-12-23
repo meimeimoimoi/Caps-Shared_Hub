@@ -426,6 +426,17 @@ public sealed partial class ReviewCase
     )
     {
         var history = ReviewStatusHistory.Record(Id, Status, status, actorUserId, note, now);
+        // A question cannot outlive its case: withdrawn, handed back or stopped closes it, with no one at fault
+        if (
+            Status == ReviewCaseStatus.AwaitingUserInformation
+            && status != ReviewCaseStatus.InReview
+        )
+        {
+            foreach (var request in InfoRequests)
+            {
+                request.Close();
+            }
+        }
         Status = status;
         UpdatedAt = now;
         return history;

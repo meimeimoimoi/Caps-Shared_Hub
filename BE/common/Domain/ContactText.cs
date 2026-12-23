@@ -12,9 +12,10 @@ public static class ContactText
     public const string Hidden = "[đã ẩn liên hệ]";
 
     // ponytail: spelled-out numbers and social links pass. Add checks if abuse shows up.
+    // A number followed by a currency word is an amount ("84.912.345.678 đồng"), not a phone (2026-12-23)
     private static readonly Regex Contact = new(
-        @"[\w.+-]+@[\w-]+(\.[\w-]+)+|(?<!\d)(\+?84|0)[\s.-]?[35789]([\s.-]?\d){8}(?!\d)",
-        RegexOptions.CultureInvariant,
+        @"[\w.+-]+@[\w-]+(\.[\w-]+)+|(?<!\d)(\+?84|0)[\s.-]?[35789]([\s.-]?\d){8}(?!\d)(?!\s?(đồng|đ\b|vn[dđ]\b))",
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase,
         TimeSpan.FromMilliseconds(100)
     );
 

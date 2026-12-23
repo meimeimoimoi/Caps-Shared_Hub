@@ -69,7 +69,7 @@ public sealed class AttachmentHandlerTests
         var run = new Run();
         await run.Upload(Client);
 
-        var e = await Assert.ThrowsAsync<AppException>(() => run.Upload(Expert));
+        var e = await Assert.ThrowsAsync<AppException>(() => run.Upload(Client));
 
         Assert.Equal("ATTACHMENT_DUPLICATE", e.Code);
         Assert.Single(run.Storage.Files);
@@ -79,10 +79,10 @@ public sealed class AttachmentHandlerTests
     public async Task Parties_list_the_files_and_nobody_else()
     {
         var run = new Run();
-        await run.Upload(Expert);
+        await run.Upload(Client);
         var handler = new ListAttachmentsHandler(run.Cases, run.Attachments);
 
-        var forClient = await handler.HandleAsync(new(Client, run.Case.Id), default);
+        var forClient = await handler.HandleAsync(new(Expert, run.Case.Id), default);
         var e = await Assert.ThrowsAsync<AppException>(() =>
             handler.HandleAsync(new(Guid.NewGuid(), run.Case.Id), default)
         );
@@ -143,7 +143,7 @@ public sealed class AttachmentHandlerTests
         );
         run.Attachments.Versions.Add(version);
         run.Storage.Files["documents/ledger"] = Pdf;
-        await run.Upload(Expert);
+        await run.Upload(Client);
         var open = new OpenAttachmentHandler(
             run.Cases,
             run.Attachments,

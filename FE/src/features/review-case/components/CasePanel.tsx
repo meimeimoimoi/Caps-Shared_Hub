@@ -1120,10 +1120,13 @@ function InfoResponseForm({
   const [text, setText] = useState('')
   const [files, setFiles] = useState(0)
   const [error, setError] = useState(false)
+  // A file sent for this question is an answer too; the text becomes optional (2026-12-23)
+  const [sent, setSent] = useState(false)
+  const textRequired = live && !sent
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (!text.trim() && (live || files === 0)) return setError(true)
+    if (!text.trim() && (live ? !sent : files === 0)) return setError(true)
     onSubmit(text.trim())
   }
 
@@ -1139,13 +1142,17 @@ function InfoResponseForm({
             caseId={caseId}
             presentation="panel"
             label={t('live.files.evidence.attachAnswer')}
+            onUploaded={() => {
+              setSent(true)
+              setError(false)
+            }}
           />
         </div>
       )}
       <FormField
         label={t('panel.AWAITING_USER_INFORMATION.response')}
         className={
-          live
+          textRequired
             ? "[&_label>span]:after:text-danger [&_label>span]:after:ml-1 [&_label>span]:after:content-['*']"
             : undefined
         }
@@ -1163,8 +1170,8 @@ function InfoResponseForm({
         <textarea
           id={`${id}-text`}
           rows={3}
-          required={live}
-          aria-required={live}
+          required={textRequired}
+          aria-required={textRequired}
           maxLength={2000}
           value={text}
           aria-invalid={error}

@@ -266,7 +266,6 @@ public sealed class BillingDbContext(DbContextOptions<BillingDbContext> options)
             e.Property(x => x.HoldReviewBy).HasColumnName("hold_review_by");
             e.Property(x => x.ReleasedAt).HasColumnName("released_at");
             e.Property(x => x.SendFrom).HasColumnName("send_from");
-            e.Property(x => x.UnderReview).HasColumnName("under_review").HasDefaultValue(false);
             e.Property(x => x.HeldDays).HasColumnName("held_days").HasDefaultValue(0);
             e.Property(x => x.TransferFee).HasColumnName("transfer_fee");
 

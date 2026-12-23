@@ -57,8 +57,6 @@ export interface Payout {
   holdReason: string | null
   /** Staff must review the hold by then */
   holdReviewBy: string | null
-  /** A party contests how the case ended: nothing is sent until the admin's decision */
-  underReview?: boolean
   /** Days staff may still hold it without a special ground; all holds together last 30 */
   holdDaysLeft?: number
   /** What the transfer cost the platform once paid; the expert receives the full amount */
@@ -199,7 +197,7 @@ type PayoutErrorKey =
   | 'payouts.errors.attemptsExhausted'
   | 'payouts.errors.insufficientBalance'
   | 'payouts.errors.held'
-  | 'payouts.errors.underReview'
+  | 'payouts.errors.selfTransfer'
   | 'payouts.errors.holdInvalid'
   | 'payouts.errors.notHeld'
   | 'payouts.errors.unavailable'
@@ -219,7 +217,7 @@ const ERRORS: Record<string, PayoutErrorKey> = {
   PAYOUT_ATTEMPTS_EXHAUSTED: 'payouts.errors.attemptsExhausted',
   PAYOUT_INSUFFICIENT_BALANCE: 'payouts.errors.insufficientBalance',
   PAYOUT_HELD: 'payouts.errors.held',
-  PAYOUT_UNDER_REVIEW: 'payouts.errors.underReview',
+  PAYOUT_SELF_TRANSFER: 'payouts.errors.selfTransfer',
   PAYOUT_HOLD_INVALID: 'payouts.errors.holdInvalid',
   PAYOUT_NOT_HELD: 'payouts.errors.notHeld',
   PAYMENT_UNAVAILABLE: 'payouts.errors.unavailable',
@@ -292,6 +290,8 @@ export interface PayoutTransferInfo {
   accountHolderName: string
   amount: number
   description: string
+  /** Sent back with the confirmation, so the payout records the account staff were shown */
+  bankAccountId: string
 }
 
 /** The full account and amount of a manual transfer; only staff with the payout permission can read it */
@@ -309,13 +309,20 @@ export async function getPayoutTransferInfo(
   }
 }
 
-/** Confirms a manual transfer: bank transaction id, the amount typed again and when it was sent */
+/** Confirms a manual transfer: bank transaction id, the amount typed again, when it was sent and the account shown */
 export const confirmManualPayout = (
   id: string,
   bankRef: string,
   amount: number,
-  transferredAt: string
-) => action(id, 'manual/confirm', { bankRef, amount, transferredAt })
+  transferredAt: string,
+  bankAccountId?: string
+) =>
+  action(id, 'manual/confirm', {
+    bankRef,
+    amount,
+    transferredAt,
+    bankAccountId,
+  })
 
 /** Reports a failed manual transfer; it uses up one attempt */
 export const failManualPayout = (id: string, reason: string) =>

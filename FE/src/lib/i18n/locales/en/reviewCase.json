@@ -518,6 +518,7 @@
       "started": "Started the review",
       "infoRequested": "Requested more information",
       "infoAnswered": "Answered the information request",
+      "draftSaved": "Saved a draft",
       "overdue": "Delivery overdue · grace period started",
       "delivered": "Delivered the result",
       "fixRequested": "Sent the result back to be fixed",
@@ -1201,6 +1202,7 @@
       "title": "Conversation with the expert",
       "label": "Message",
       "placeholder": "Type a message…",
+      "readOnly": "Delivered: you can read messages until the client accepts or asks for a fix.",
       "send": "Send",
       "empty": "No messages yet.",
       "CLIENT": "Client",
@@ -1253,8 +1255,7 @@
         "dropTitle": "Drag and drop supporting documents here"
       },
       "remove": "Remove {{name}}",
-      "removeHint": "You can remove it within {{minutes}} minutes of uploading, before any dispute.",
-      "removeUntilDelivery": "You can remove it until you deliver the result."
+      "removeHint": "You can remove it within {{minutes}} minutes of uploading, before any dispute."
     },
     "revised": {
       "title": "Expert's edited version",
@@ -1335,6 +1336,7 @@
       "ask": "Send the request",
       "waitingTitle": "Waiting for the client",
       "answers": "Client answers",
+      "answeredWithFiles": "The client answered with attached files.",
       "asked": "You asked",
       "statement": "Your statement",
       "sendStatement": "Send statement",
@@ -1362,7 +1364,7 @@
         "nextBody": "The client receives your conclusion, citations and deliverables for review.",
         "feeTitle": "Shared Hub continues to hold the fee",
         "feeBody": "The fee is not settled immediately. Client or automatic acceptance triggers allocation under the case terms.",
-        "finalWarning": "You cannot edit the submitted result after handover.",
+        "finalWarning": "After handover you cannot edit the submitted result, and you can only read messages until the client accepts or asks for a fix.",
         "title": "Deliver the result?",
         "body": "The result goes to the client for review. Check the summary and citations before you deliver.",
         "edited": "Fields changed",
@@ -1370,6 +1372,8 @@
       },
       "saving": "Saving your edits…",
       "autoSaved": "Saved automatically at {{time}}. The client sees your revision only after delivery.",
+      "saveDraft": "Save draft",
+      "draftSaved": "Draft saved. This save is recorded in the case log.",
       "decisionLate": "The decision is taking longer than planned. Your share is still held, and you will be told as soon as it is decided.",
       "decision": "Decision",
       "bookedType": "Document type the client booked: {{type}}",
@@ -1541,7 +1545,8 @@
       "CLAIM_ACCEPTED": "Claim papers accepted",
       "CLAIM_REPLIED": "Expert answered the claim",
       "CLAIM_NEGOTIATING": "Negotiation started",
-      "CLAIM_CLOSED": "Claim closed"
+      "CLAIM_CLOSED": "Claim closed",
+      "EXPERT_DRAFT_SAVED": "Saved a draft"
     }
   },
   "claim": {

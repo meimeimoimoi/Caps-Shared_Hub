@@ -67,6 +67,40 @@ const MAX_TEXT = 4000
 // Structural keys of a draft, not fields an expert reviews
 const HIDDEN_FIELDS = new Set(['title', 'sections'])
 const AUTOSAVE_MS = 1500
+// A failed autosave (network or server down) tries again this often
+const RETRY_MS = 30_000
+// The result form is also kept in this browser until the case leaves the expert's hands, so a closed tab or a
+// dropped connection loses nothing; the server keeps only the template fields (2026-12-23)
+type StoredDraft = {
+  result?: 'VERIFIED' | 'CANNOT_VERIFY'
+  summary?: string
+  reason?: string
+  citeText?: string
+  /** Only while the server has not got them */
+  fields?: Record<string, string>
+  removed?: string[]
+}
+const DRAFT_PREFIX = 'review-draft:'
+function readDraft(key: string): StoredDraft | null {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? 'null') as StoredDraft | null
+  } catch {
+    return null
+  }
+}
+function clearDrafts(caseId: string) {
+  try {
+    for (const round of ['review', 'fix'])
+      localStorage.removeItem(`${DRAFT_PREFIX}${caseId}:${round}`)
+  } catch {
+    // Storage may be unavailable
+  }
+}
+const EDITING_STATUSES = [
+  'IN_REVIEW',
+  'AWAITING_USER_INFORMATION',
+  'AWAITING_FIX',
+]
 // Mirrors ReviewCase.MaxCitations / MaxCitationLength on the server
 const MAX_CITATIONS = 20
 const MAX_CITATION_LENGTH = 500
@@ -163,6 +197,7 @@ function TextAction({
 }
 
 function DeliverForm({
+  caseId,
   busy,
   source,
   draft,
@@ -172,8 +207,10 @@ function DeliverForm({
   fixItems = null,
   delivered,
   onSaveDraft,
+  onSaveManual,
   onSubmit,
 }: {
+  caseId: string
   busy: boolean
   /** The template's fields, so each one shows its form label and group instead of its key */
   schema: DraftField[] | null
@@ -196,6 +233,8 @@ function DeliverForm({
   draft: Record<string, unknown> | null
   /** Saves the revision quietly; the form calls it shortly after each edit */
   onSaveDraft: (revised: Record<string, unknown> | null) => Promise<unknown>
+  /** "Lưu nháp": saves like the autosave and logs the time in the case log */
+  onSaveManual: (revised: Record<string, unknown> | null) => void
   onSubmit: (
     result: 'VERIFIED' | 'CANNOT_VERIFY',
     summary: string,
@@ -207,13 +246,19 @@ function DeliverForm({
 }) {
   const { t } = useTranslation('reviewCase')
   const id = useId()
+  const storeKey = `${DRAFT_PREFIX}${caseId}:${fixItems ? 'fix' : 'review'}`
+  const [stored] = useState(() => readDraft(storeKey))
   const [result, setResult] = useState<'VERIFIED' | 'CANNOT_VERIFY'>(
-    delivered?.result ?? 'VERIFIED'
+    stored?.result ?? delivered?.result ?? 'VERIFIED'
   )
-  const [summary, setSummary] = useState(delivered?.summary ?? '')
-  const [reason, setReason] = useState(delivered?.reason ?? '')
+  const [summary, setSummary] = useState(
+    stored?.summary ?? delivered?.summary ?? ''
+  )
+  const [reason, setReason] = useState(
+    stored?.reason ?? delivered?.reason ?? ''
+  )
   const [citeText, setCiteText] = useState(
-    delivered?.citations.join('\n') ?? ''
+    stored?.citeText ?? delivered?.citations.join('\n') ?? ''
   )
   const [replies, setReplies] = useState<
     { fixed: boolean | null; reply: string }[]
@@ -229,19 +274,23 @@ function DeliverForm({
     .map((c) => c.trim())
     .filter(Boolean)
   // A template field the draft lacks (an empty draft has them all) starts blank, for the expert to fill
-  const [fields, setFields] = useState<Record<string, string>>(() =>
-    Object.fromEntries(
-      [
-        ...Object.entries(source ?? {}),
-        ...(schema ?? [])
-          .filter((f) => !(f.id in (source ?? {})))
-          .map((f) => [f.id, ''] as const),
-      ].map(([k, v]) => [k, fieldText(draft && k in draft ? draft[k] : v)])
-    )
+  const [fields, setFields] = useState<Record<string, string>>(
+    () =>
+      stored?.fields ??
+      Object.fromEntries(
+        [
+          ...Object.entries(source ?? {}),
+          ...(schema ?? [])
+            .filter((f) => !(f.id in (source ?? {})))
+            .map((f) => [f.id, ''] as const),
+        ].map(([k, v]) => [k, fieldText(draft && k in draft ? draft[k] : v)])
+      )
   )
   // A field missing from the saved draft was removed by the expert
-  const [removed, setRemoved] = useState<string[]>(() =>
-    draft ? Object.keys(source ?? {}).filter((k) => !(k in draft)) : []
+  const [removed, setRemoved] = useState<string[]>(
+    () =>
+      stored?.removed ??
+      (draft ? Object.keys(source ?? {}).filter((k) => !(k in draft)) : [])
   )
   const cannot = result === 'CANNOT_VERIFY'
   // A file the client uploaded has no AI draft (the server sends no source content), so T2 does not apply
@@ -284,10 +333,45 @@ function DeliverForm({
     )
   // Autosave: a pause in editing saves the revision, so nothing is lost on leaving the page
   const payload = source ? JSON.stringify(revised()) : null
-  const savedPayload = useRef(payload)
+  // Fields restored from this browser are not on the server yet
+  const savedPayload = useRef(stored?.fields ? null : payload)
   const [saveState, setSaveState] = useState<
     { saving: true } | { savedAt: Date } | { error: string } | null
   >(null)
+  const [retry, setRetry] = useState(0)
+  useEffect(() => {
+    if (!(saveState && 'error' in saveState)) return
+    const timer = setTimeout(() => setRetry((n) => n + 1), RETRY_MS)
+    return () => clearTimeout(timer)
+  }, [saveState])
+  // saveState changes when the server got the fields, which drops them from the copy
+  useEffect(() => {
+    const unsynced = payload !== null && payload !== savedPayload.current
+    try {
+      localStorage.setItem(
+        storeKey,
+        JSON.stringify({
+          result,
+          summary,
+          reason,
+          citeText,
+          ...(unsynced && { fields, removed }),
+        } satisfies StoredDraft)
+      )
+    } catch {
+      // Storage full or off: the server autosave still runs
+    }
+  }, [
+    storeKey,
+    result,
+    summary,
+    reason,
+    citeText,
+    fields,
+    removed,
+    payload,
+    saveState,
+  ])
   const toMessage = useCaseError()
   // The page re-renders every second (deadline clocks): the latest callbacks live in a ref so they do not restart the timer
   const latest = useRef({ onSaveDraft, toMessage })
@@ -307,7 +391,7 @@ function DeliverForm({
       )
     }, AUTOSAVE_MS)
     return () => clearTimeout(timer)
-  }, [payload])
+  }, [payload, retry])
   // The appendix keys every draft carries have no template field, so their labels live in the copy
   const appendixLabels: Record<string, string> = t('live.expert.fieldLabels', {
     returnObjects: true,
@@ -642,6 +726,14 @@ function DeliverForm({
         </p>
       )}
       <CaseStatusActions>
+        <button
+          type="button"
+          disabled={busy}
+          className="btn btn-press btn-secondary disabled:opacity-60"
+          onClick={() => onSaveManual(revised())}
+        >
+          {t('live.expert.saveDraft')}
+        </button>
         {/* Always looks clickable: a greyed-out button read as "no button"; a click says what is missing */}
         {canDeliver && (
           <button
@@ -862,6 +954,11 @@ export function ExpertLiveCase({
   const { run, busy } = useCaseRun()
   const toMessage = useCaseError()
   const [toast, setToast] = useState<string | null>(null)
+  // The browser copy of the result form goes once the case is out of the expert's hands
+  const status = dto?.status
+  useEffect(() => {
+    if (status && !EDITING_STATUSES.includes(status)) clearDrafts(caseId)
+  }, [status, caseId])
   const [exitMode, setExitMode] = useState<
     'decline' | 'withdraw' | 'return' | null
   >(null)
@@ -1054,7 +1151,7 @@ export function ExpertLiveCase({
   const hasHistory = Boolean(
     (dto.sourceContent && dto.revisedContent) ||
     dto.extension ||
-    dto.infoRequests?.some((q) => q.response)
+    dto.infoRequests?.some((q) => q.status === 'ANSWERED')
   )
   const DisputeContainer = dto.status === 'DISPUTED' ? 'div' : 'details'
   const statusDeadline =
@@ -1888,6 +1985,7 @@ export function ExpertLiveCase({
               <DeliverForm
                 // The fix starts from the delivered result, so its form is a new one
                 key={dto.status === 'AWAITING_FIX' ? 'fix' : 'review'}
+                caseId={caseId}
                 busy={busy}
                 fixItems={
                   dto.status === 'AWAITING_FIX' ? dto.fixRequest?.items : null
@@ -1909,6 +2007,12 @@ export function ExpertLiveCase({
                 templateVersionId={dto.sourceTemplateVersionId ?? null}
                 onSaveDraft={(revisedContent) =>
                   a.saveRevision(caseId, revisedContent)
+                }
+                onSaveManual={(revisedContent) =>
+                  perform(
+                    () => a.saveRevision(caseId, revisedContent, true),
+                    t('live.expert.draftSaved')
+                  )
                 }
                 onSubmit={(
                   result,
@@ -2036,11 +2140,11 @@ export function ExpertLiveCase({
                   </div>
                 </Card>
               )}
-              {dto.infoRequests?.some((q) => q.response) && (
+              {dto.infoRequests?.some((q) => q.status === 'ANSWERED') && (
                 <Card title={t('live.expert.answers')}>
                   <ul className="space-y-4">
                     {dto.infoRequests
-                      .filter((q) => q.response)
+                      .filter((q) => q.status === 'ANSWERED')
                       .map((q) => (
                         <li key={q.id}>
                           <div className="mnote mnote-edit !text-base">
@@ -2052,7 +2156,7 @@ export function ExpertLiveCase({
                             </span>
                           </div>
                           <p className="text-fg-strong mt-3 break-words whitespace-pre-wrap">
-                            {q.response}
+                            {q.response ?? t('live.expert.answeredWithFiles')}
                           </p>
                         </li>
                       ))}
@@ -2178,12 +2282,6 @@ export function ExpertLiveCase({
                 viewOnly
                 caseId={caseId}
                 until={dispute?.openedAt}
-                canUpload={CHAT_STATUSES.includes(dto.status)}
-                canRemove={CHAT_STATUSES.includes(dto.status)}
-                removeUntilDelivery={
-                  dto.status === 'IN_REVIEW' ||
-                  dto.status === 'AWAITING_USER_INFORMATION'
-                }
                 requesterUserId={dto.requesterUserId}
                 // A draft written in the app comes back filled into its Word template; an unnamed upload keeps the generic button
                 sourceFileName={
@@ -2199,7 +2297,12 @@ export function ExpertLiveCase({
           </div>
 
           {CHAT_STATUSES.includes(dto.status) && (
-            <FloatingCaseChat key={caseId} caseId={caseId} role="EXPERT" />
+            <FloatingCaseChat
+              key={caseId}
+              caseId={caseId}
+              role="EXPERT"
+              readOnly={dto.status === 'AWAITING_ACCEPTANCE'}
+            />
           )}
         </aside>
       </div>

@@ -263,6 +263,7 @@ public sealed partial class ReviewCase
             now
         );
         InfoRequestCount++;
+        InfoRequests.Add(request);
         return (request, MoveTo(ReviewCaseStatus.AwaitingUserInformation, actorUserId, null, now));
     }
 
@@ -275,7 +276,8 @@ public sealed partial class ReviewCase
         Guid requesterUserId,
         string? message,
         DateTimeOffset now,
-        WorkCalendar? calendar = null
+        WorkCalendar? calendar = null,
+        bool sentFiles = false
     )
     {
         EnsureRequester(requesterUserId);
@@ -284,7 +286,11 @@ public sealed partial class ReviewCase
         {
             throw WorkflowErrors.ReviewCaseNotFound();
         }
-        request.Answer(RequiredText(message, "Answer"), now);
+        // Files sent after the question are an answer too; the client still presses send (2026-12-23)
+        request.Answer(
+            sentFiles ? OptionalText(message, "Answer") : RequiredText(message, "Answer"),
+            now
+        );
         // ponytail: rounded up to a whole hour, as WorkCalendar adds whole hours; give it a TimeSpan for exact minutes
         var days = calendar ?? WorkCalendar.WeekendsOnly;
         var waited = 0;
@@ -298,9 +304,15 @@ public sealed partial class ReviewCase
 
     /// <summary>
     /// Saves the expert's draft revision; it goes out with the delivery unless replaced. During a fix it is kept
-    /// apart from the delivered revision, which stays as the client received it.
+    /// apart from the delivered revision, which stays as the client received it. A press of "Lưu nháp" (manual)
+    /// also returns the log entry; a case without a template has no revision, so a manual save may send none.
     /// </summary>
-    public void SaveRevision(Guid expertProfileId, string? revisedContent, DateTimeOffset now)
+    public DraftSave? SaveRevision(
+        Guid expertProfileId,
+        string? revisedContent,
+        DateTimeOffset now,
+        bool manual = false
+    )
     {
         EnsureExpert(expertProfileId);
         if (
@@ -314,19 +326,25 @@ public sealed partial class ReviewCase
         {
             throw WorkflowErrors.CaseStatusInvalid(Status);
         }
-        if (revisedContent is null || !IsJsonObject(revisedContent))
+        if (revisedContent is not null || !manual)
         {
-            throw WorkflowErrors.RevisedContentInvalid();
+            if (revisedContent is null || !IsJsonObject(revisedContent))
+            {
+                throw WorkflowErrors.RevisedContentInvalid();
+            }
+            // The replacement has no quote or backslash, so the JSON stays valid
+            revisedContent = ContactText.Hide(revisedContent);
+            if (Status == ReviewCaseStatus.AwaitingFix)
+            {
+                FixDraft = revisedContent;
+            }
+            else
+            {
+                RevisedContent = revisedContent;
+            }
+            UpdatedAt = now;
         }
-        if (Status == ReviewCaseStatus.AwaitingFix)
-        {
-            FixDraft = revisedContent;
-        }
-        else
-        {
-            RevisedContent = revisedContent;
-        }
-        UpdatedAt = now;
+        return manual ? new DraftSave(Id, now) : null;
     }
 
     /// <summary>
@@ -344,8 +362,7 @@ public sealed partial class ReviewCase
         DateTimeOffset now,
         string? revisedContent = null,
         WorkCalendar? calendar = null,
-        FixReply[]? fixReplies = null,
-        bool newFile = false
+        FixReply[]? fixReplies = null
     )
     {
         EnsureExpert(expertProfileId);
@@ -372,7 +389,11 @@ public sealed partial class ReviewCase
             result == CannotVerify
                 ? RequiredText(cannotVerifyReason, "Cannot-verify reason")
                 : null;
-        var sources = (citations ?? []).Select(x => x.Trim()).Where(x => x.Length > 0).ToArray();
+        // Citations and the revised document reach the client too, so they get the same contact check (2026-12-23)
+        var sources = (citations ?? [])
+            .Select(x => ContactText.Hide(x.Trim()))
+            .Where(x => x.Length > 0)
+            .ToArray();
         if (
             (result == Verified && sources.Length == 0)
             || sources.Length > MaxCitations
@@ -385,6 +406,7 @@ public sealed partial class ReviewCase
         {
             throw WorkflowErrors.RevisedContentInvalid();
         }
+        revisedContent = ContactText.Hide(revisedContent);
         var content = revisedContent ?? FixDraft ?? RevisedContent;
         if (fixing)
         {
@@ -392,7 +414,6 @@ public sealed partial class ReviewCase
             // "Fixed" over the very same result misleads the client and spends their only fix round (2026-12-20)
             if (
                 answered.Any(x => x.Fixed == true)
-                && !newFile
                 && result == Result
                 && text == ReviewSummary
                 && reason == CannotVerifyReason

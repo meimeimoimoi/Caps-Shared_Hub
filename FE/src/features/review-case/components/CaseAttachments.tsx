@@ -57,7 +57,6 @@ export function CaseAttachments({
   scope = 'party',
   canUpload = false,
   canRemove = false,
-  removeUntilDelivery = false,
   requesterUserId,
   dispute,
   viewOnly = false,
@@ -91,8 +90,6 @@ export function CaseAttachments({
   canUpload?: boolean
   /** The caller may take back their own file uploaded in the last 15 minutes (not during a dispute) */
   canRemove?: boolean
-  /** The expert before delivery: their own files can go at any time, not only in the first 15 minutes */
-  removeUntilDelivery?: boolean
   /** A case has two parties, so a file the client did not add is the expert's. */
   requesterUserId?: string
   /** For the arbiter: files split by party, and those added once the dispute opened are marked */
@@ -115,8 +112,7 @@ export function CaseAttachments({
     // A paper sent with the booking stays with the case
     !a.paperName &&
     a.uploadedBy === me &&
-    (removeUntilDelivery ||
-      Date.now() - new Date(a.uploadedAt).getTime() < REMOVE_MINUTES * 60_000)
+    Date.now() - new Date(a.uploadedAt).getTime() < REMOVE_MINUTES * 60_000
   const remove = (a: AttachmentDto) => {
     setError(null)
     run(() =>
@@ -428,11 +424,9 @@ export function CaseAttachments({
                   disabled={busy}
                   onClick={() => remove(a)}
                   aria-label={t('live.files.remove', { name: a.fileName })}
-                  title={
-                    removeUntilDelivery
-                      ? t('live.files.removeUntilDelivery')
-                      : t('live.files.removeHint', { minutes: REMOVE_MINUTES })
-                  }
+                  title={t('live.files.removeHint', {
+                    minutes: REMOVE_MINUTES,
+                  })}
                   className="btn btn-ghost hover:text-danger !min-h-0 shrink-0 !p-1.5"
                 >
                   <Trash2 size={15} aria-hidden="true" />
@@ -467,10 +461,12 @@ export function EvidenceUpload({
   caseId,
   label,
   presentation = 'default',
+  onUploaded,
 }: {
   caseId: string
   label?: string
   presentation?: 'default' | 'panel'
+  onUploaded?: () => void
 }) {
   const { t } = useTranslation('reviewCase')
   const id = useId()
@@ -500,6 +496,7 @@ export function EvidenceUpload({
         }
       }
       if (failed.length) setError(failed.join(' '))
+      if (failed.length < files.length) onUploaded?.()
     })
   }
   const drop = useFileDrop(upload, busy)

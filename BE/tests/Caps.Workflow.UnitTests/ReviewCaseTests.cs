@@ -496,6 +496,33 @@ public sealed class ReviewCaseTests
     }
 
     [Fact]
+    public void Files_alone_answer_a_question_but_an_empty_answer_does_not()
+    {
+        var reviewCase = InReview();
+        var (request, _) = reviewCase.RequestInformation(Expert, ExpertUser, "The ledger", Now);
+
+        Assert.Equal(
+            "TEXT_REQUIRED",
+            Errors.CodeOf(() => reviewCase.ProvideInformation(request, Client, " ", Now))
+        );
+        reviewCase.ProvideInformation(request, Client, null, Now, sentFiles: true);
+
+        Assert.Equal(InfoRequest.Answered, request.Status);
+        Assert.Null(request.ResponseMessage);
+    }
+
+    [Fact]
+    public void An_open_question_closes_when_the_case_stops_waiting_for_the_client()
+    {
+        var reviewCase = InReview();
+        var (request, _) = reviewCase.RequestInformation(Expert, ExpertUser, "The ledger", Now);
+
+        reviewCase.WithdrawAccepted(Expert, ExpertUser, "Cannot finish", Now.AddHours(1));
+
+        Assert.Equal(InfoRequest.Closed, request.Status);
+    }
+
+    [Fact]
     public void Late_answer_is_rejected()
     {
         var reviewCase = InReview();

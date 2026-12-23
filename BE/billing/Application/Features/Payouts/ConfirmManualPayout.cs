@@ -7,13 +7,17 @@ using Caps.Common.Domain;
 
 namespace Caps.Billing.Application.Features.Payouts;
 
-/// <summary>Staff paid a payout by hand: the bank transaction id, the amount typed again and when it left.</summary>
+/// <summary>
+/// Staff paid a payout by hand: the bank transaction id, the amount typed again, when it left and the account they
+/// were shown (null: the account is picked again, as before).
+/// </summary>
 public sealed record ConfirmManualPayoutCommand(
     Guid PayoutId,
     Guid StaffId,
     string BankRef,
     long Amount,
-    DateTimeOffset TransferredAt
+    DateTimeOffset TransferredAt,
+    Guid? BankAccountId = null
 );
 
 /// <summary>
@@ -47,7 +51,13 @@ public sealed class ConfirmManualPayoutHandler(
         if (await payouts.ProviderRefExistsAsync(bankRef, ct))
             throw BillingErrors.PayoutBankRefUsed();
         var now = clock.GetUtcNow();
-        var account = await PayoutAccounts.PickAsync(bankAccounts, payout, ct);
+        // The money already left for the account staff were shown: record that one, never pick again (2026-12-23)
+        var account = command.BankAccountId is { } shown
+            ? await bankAccounts.FindAsync(shown, ct) is { } seen
+            && seen.UserId == payout.RecipientUserId
+                ? seen
+                : throw BillingErrors.PayoutNoBankAccount()
+            : await PayoutAccounts.PickAsync(bankAccounts, payout, ct);
         var newAccount = PayoutAccounts.Use(payout, account, now);
         payout.ConfirmManual(
             command.StaffId,

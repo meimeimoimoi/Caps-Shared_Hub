@@ -31,4 +31,13 @@ internal sealed class FakeEvidence : ICaseEvidenceRepository
         Opens.Add(opened);
         return Task.CompletedTask;
     }
+
+    public List<DraftSave> DraftSaves { get; } = [];
+
+    public Task<IReadOnlyList<DateTimeOffset>> ListDraftSavesAsync(
+        Guid reviewCaseId,
+        CancellationToken ct
+    ) => Task.FromResult<IReadOnlyList<DateTimeOffset>>([.. DraftSaves.Select(x => x.SavedAt)]);
+
+    public void AddDraftSave(DraftSave save) => DraftSaves.Add(save);
 }

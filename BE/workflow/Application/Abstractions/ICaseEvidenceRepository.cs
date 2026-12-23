@@ -23,4 +23,13 @@ public interface ICaseEvidenceRepository
 
     /// <summary>Records that a party opened a file; saved at once.</summary>
     Task LogFileOpenAsync(CaseFileOpen opened, CancellationToken ct);
+
+    /// <summary>When the expert pressed "Lưu nháp", oldest first.</summary>
+    Task<IReadOnlyList<DateTimeOffset>> ListDraftSavesAsync(
+        Guid reviewCaseId,
+        CancellationToken ct
+    );
+
+    /// <summary>Tracks a "Lưu nháp" press; saved with the unit of work.</summary>
+    void AddDraftSave(DraftSave save);
 }

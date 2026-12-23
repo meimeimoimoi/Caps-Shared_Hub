@@ -151,6 +151,16 @@ public sealed class RequestReviewTests
             Assert.Single(kept.Files)
         );
         Assert.Equal(Document.InReview, file.Status);
+        // Before signing the expert sees which papers came, not the names the client gave the files
+        var booked = Assert.Single(cases.Added);
+        static string NameFor(ReviewCase c, Guid viewer) =>
+            Caps
+                .Workflow.Application.DTOs.Responses.ReviewCaseResponse.From(c, viewer)
+                .Dossier!.Rows[0]
+                .Files[0]
+                .FileName;
+        Assert.Equal("", NameFor(booked, booked.ExpertUserId));
+        Assert.Equal("ledger.pdf", NameFor(booked, Client));
     }
 
     [Theory]

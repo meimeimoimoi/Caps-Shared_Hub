@@ -68,10 +68,9 @@ public sealed class SettleCaseEscrowHandler(
             ?? throw BillingErrors.EscrowNotFound();
         if (escrow.Status != EscrowStatus.Held)
         {
-            var done = await settlements.LockWithPayoutsAsync(command.ReviewCaseId, ct);
-            // An admin is reviewing the outcome: only the admin's decision changes it
-            if (done?.PayoutTransactions.Any(x => x.UnderReview) != false)
-                throw BillingErrors.EscrowNotHeld();
+            var done =
+                await settlements.LockWithPayoutsAsync(command.ReviewCaseId, ct)
+                ?? throw BillingErrors.EscrowNotHeld();
             // A retry of the same split is done
             var same =
                 done.UserRefundAmount == command.UserRefund

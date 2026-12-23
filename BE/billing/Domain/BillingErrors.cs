@@ -200,11 +200,11 @@ public static class BillingErrors
             $"The payout is on hold for review until {reviewBy:O}."
         );
 
-    public static AppException PayoutUnderReview() =>
+    public static AppException PayoutSelfTransfer() =>
         new(
-            ErrorType.Conflict,
-            "PAYOUT_UNDER_REVIEW",
-            "An admin is reviewing how the case ended; nothing is sent until the decision."
+            ErrorType.Forbidden,
+            "PAYOUT_SELF_TRANSFER",
+            "An admin cannot send or record a payout to their own account."
         );
 
     public static AppException PayoutAmountMismatch(long expected) =>

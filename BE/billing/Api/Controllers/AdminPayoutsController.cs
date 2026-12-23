@@ -238,7 +238,7 @@ public sealed class AdminPayoutsController(ICurrentUser currentUser) : Controlle
     )
     {
         var payout = await handler.HandleAsync(
-            new(payoutId, UserId, r.BankRef, r.Amount, r.TransferredAt),
+            new(payoutId, UserId, r.BankRef, r.Amount, r.TransferredAt, r.BankAccountId),
             ct
         );
         return Ok(ApiResponse<PayoutResponse>.Ok(payout));

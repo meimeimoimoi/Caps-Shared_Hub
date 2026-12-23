@@ -184,24 +184,22 @@ public sealed class DisputeTests
     }
 
     [Fact]
-    public void An_extension_reopens_evidence_until_the_new_decision_deadline()
+    public void An_extension_does_not_reopen_evidence_the_expert_could_no_longer_answer()
     {
         var (reviewCase, dispute) = Disputed();
         dispute.Extend(Admin, ExtendReason, dispute.StatementDueBy);
 
-        reviewCase.AddAttachment(
-            Client,
-            "late.pdf",
-            Pdf,
-            [],
-            dispute.DecideBy.AddMinutes(-1),
-            dispute
-        );
-
         Assert.Equal(
             "DISPUTE_EVIDENCE_CLOSED",
             Errors.CodeOf(() =>
-                reviewCase.AddAttachment(ExpertUser, "x.pdf", Pdf, [], dispute.DecideBy, dispute)
+                reviewCase.AddAttachment(
+                    Client,
+                    "late.pdf",
+                    Pdf,
+                    [],
+                    dispute.StatementDueBy,
+                    dispute
+                )
             )
         );
     }

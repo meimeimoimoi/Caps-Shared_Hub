@@ -105,8 +105,6 @@ public sealed class Settlement
         {
             throw BillingErrors.SettlementMismatch();
         }
-        foreach (var payout in PayoutTransactions)
-            payout.EndReview(now);
         if (userRefund == UserRefundAmount && expertPayout == ExpertPayoutAmount)
             return (0, 0);
         UserRefundAmount = userRefund;

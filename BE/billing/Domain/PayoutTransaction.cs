@@ -83,12 +83,6 @@ public sealed class PayoutTransaction
             ? SendFrom ?? CreatedAt
             : CreatedAt.AddDays(HoldDays);
 
-    /// <summary>
-    /// A party asked an admin to look again at how the case ended (2026-12-21): nothing is sent until the decision.
-    /// Apart from a staff hold, so neither one lifts the other.
-    /// </summary>
-    public bool UnderReview { get; private set; }
-
     /// <summary>Days staff already held it before the current hold; all holds together last MaxHoldReviewDays.</summary>
     public int HeldDays { get; private set; }
 
@@ -115,10 +109,10 @@ public sealed class PayoutTransaction
     public const int MaxHoldReviewDays = 30;
     public const int MinHoldReasonLength = 10;
 
-    /// <summary>It cannot be sent now: staff hold it, or the case's outcome is being reviewed.</summary>
-    public bool IsHeld => OnStaffHold || UnderReview;
-
     public bool OnStaffHold => HoldReason != null;
+
+    /// <summary>It cannot be sent now: staff hold it.</summary>
+    public bool IsHeld => OnStaffHold;
 
     /// <summary>
     /// When the payout could first be sent: the hold end, or later when the expert's account was verified after
@@ -263,9 +257,10 @@ public sealed class PayoutTransaction
     {
         if (!CanTransfer)
             throw BillingErrors.PayoutNotTransferable();
-        if (UnderReview)
+        // Nobody sends money to themselves, like BANK_ACCOUNT_SELF_REVIEW for their own account (2026-12-23)
+        if (staffId == RecipientUserId)
         {
-            throw BillingErrors.PayoutUnderReview();
+            throw BillingErrors.PayoutSelfTransfer();
         }
         if (OnStaffHold)
         {
@@ -448,15 +443,6 @@ public sealed class PayoutTransaction
     {
         if (HeldAt is { } since)
             HeldDays += (int)Math.Ceiling((now - since).TotalDays);
-    }
-
-    internal void EndReview(DateTimeOffset now)
-    {
-        if (!UnderReview)
-            return;
-        UnderReview = false;
-        ReleasedAt = now;
-        UpdatedAt = now;
     }
 
     /// <summary>The reviewed outcome gives this recipient another amount; 0 cancels the payout.</summary>

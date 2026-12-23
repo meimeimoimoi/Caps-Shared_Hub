@@ -12,11 +12,15 @@ public sealed record HoldPayoutRequest(
 /// <summary>An optional note on lifting a hold, kept in the payout history.</summary>
 public sealed record ReleasePayoutRequest([MaxLength(1000)] string? Note);
 
-/// <summary>A manual transfer staff made: the bank transaction id, the amount typed again and when it left.</summary>
+/// <summary>
+/// A manual transfer staff made: the bank transaction id, the amount typed again, when it left and the bankAccountId
+/// the transfer info showed.
+/// </summary>
 public sealed record ConfirmManualPayoutRequest(
     [Required, MinLength(4), MaxLength(100)] string BankRef,
     [Range(1, long.MaxValue)] long Amount,
-    DateTimeOffset TransferredAt
+    DateTimeOffset TransferredAt,
+    Guid? BankAccountId = null
 );
 
 /// <summary>Why a manual transfer failed, as the bank reported it.</summary>

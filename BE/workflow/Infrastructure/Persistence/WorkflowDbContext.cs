@@ -40,6 +40,7 @@ public sealed class WorkflowDbContext(
     public DbSet<ReviewAttachment> ReviewAttachments => Set<ReviewAttachment>();
     public DbSet<ReviewStatusHistory> ReviewStatusHistories => Set<ReviewStatusHistory>();
     public DbSet<CaseFileOpen> CaseFileOpens => Set<CaseFileOpen>();
+    public DbSet<DraftSave> DraftSaves => Set<DraftSave>();
     public DbSet<CaseMessage> CaseMessages => Set<CaseMessage>();
     public DbSet<CaseReadMarker> CaseReadMarkers => Set<CaseReadMarker>();
     public DbSet<EventOutboxEntry> EventOutbox => Set<EventOutboxEntry>();
@@ -1025,6 +1026,22 @@ public sealed class WorkflowDbContext(
                 .WithMany()
                 .HasForeignKey(x => x.ReviewCaseId)
                 .HasConstraintName("fk_case_file_open_case");
+        });
+
+        // DraftSave: when the expert pressed "Lưu nháp", no content
+        modelBuilder.Entity<DraftSave>(e =>
+        {
+            e.ToTable("draft_save", "review");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.ReviewCaseId).HasColumnName("review_case_id");
+            e.Property(x => x.SavedAt).HasColumnName("saved_at");
+            e.HasIndex(x => new { x.ReviewCaseId, x.SavedAt })
+                .HasDatabaseName("ix_draft_save_case");
+            e.HasOne<ReviewCase>()
+                .WithMany()
+                .HasForeignKey(x => x.ReviewCaseId)
+                .HasConstraintName("fk_draft_save_case");
         });
 
         // CaseReadMarker

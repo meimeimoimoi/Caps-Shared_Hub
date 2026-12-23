@@ -69,8 +69,11 @@ public sealed record DeliverReviewRequest(
     FixReply[]? FixReplies = null
 );
 
-/// <summary>The expert's draft of the revised document, a JSON object.</summary>
-public sealed record SaveRevisionRequest(JsonElement? RevisedContent);
+/// <summary>
+/// The expert's draft of the revised document, a JSON object; with Manual (the "Lưu nháp" button) the time is logged
+/// for the client and the admin, and the draft may be left out when the case has no template.
+/// </summary>
+public sealed record SaveRevisionRequest(JsonElement? RevisedContent, bool Manual = false);
 
 /// <summary>1 to 5 stars for the expert, with an optional comment.</summary>
 public sealed record RateReviewRequest(int Stars, string? Comment);

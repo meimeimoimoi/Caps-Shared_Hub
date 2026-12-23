@@ -8,7 +8,10 @@ namespace Caps.Billing.Application.Features.Payouts;
 /// <summary>Staff ask what to type into the banking app to pay a payout by hand.</summary>
 public sealed record GetPayoutTransferInfoQuery(Guid PayoutId);
 
-/// <summary>The full account the money goes to, the amount and a suggested transfer description.</summary>
+/// <summary>
+/// The full account the money goes to, the amount and a suggested transfer description. BankAccountId goes back with
+/// the confirmation, so the payout records the account staff were shown even if the expert changes it meanwhile.
+/// </summary>
 public sealed record PayoutTransferInfoResponse(
     string PayoutId,
     string BankBin,
@@ -16,7 +19,8 @@ public sealed record PayoutTransferInfoResponse(
     string AccountNumber,
     string AccountHolderName,
     long Amount,
-    string Description
+    string Description,
+    string BankAccountId
 );
 
 /// <summary>
@@ -49,7 +53,8 @@ public sealed class GetPayoutTransferInfoHandler(
             accountNumber,
             account.AccountHolderName,
             payout.Amount,
-            DescriptionOf(payout)
+            DescriptionOf(payout),
+            account.Id.ToString()
         );
     }
 

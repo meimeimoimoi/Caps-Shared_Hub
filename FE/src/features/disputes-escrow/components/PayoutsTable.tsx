@@ -37,7 +37,11 @@ import {
   type PayoutStatus,
 } from '../api/payoutsApi'
 import { usePayouts } from '../hooks/usePayouts'
-import { ManualPayoutPanel, type ManualMode } from './ManualPayoutPanel'
+import {
+  ManualPayoutPanel,
+  type ManualMode,
+  type ShownAccount,
+} from './ManualPayoutPanel'
 import { caseCode } from '@/features/review-case/mapper'
 
 // Filter labels sit above their control, like the app's selects
@@ -72,7 +76,7 @@ const STAGE_TONES = {
 } as const
 const stageOf = (p: Payout, now: number): Stage | null => {
   if (p.status !== 'PENDING' && p.status !== 'FAILED') return null
-  if (p.holdReason || p.underReview) return null
+  if (p.holdReason) return null
   if (now < new Date(p.transferableFrom).getTime()) return 'holding'
   // No verified account yet: the deadline waits until staff verify one
   if (!p.dueAt || !p.remindAt) return 'waitingAccount'
@@ -106,6 +110,8 @@ export function PayoutsTable({
   // Opened for one expert from another page: scroll past the escrows to the payouts
   const [params] = useSearchParams()
   const sectionRef = useRef<HTMLElement>(null)
+  // The account each manual transfer screen showed, so its confirm records that account
+  const shownRef = useRef(new Map<string, ShownAccount>())
   useEffect(() => {
     if (params.get('recipient'))
       sectionRef.current?.scrollIntoView({ block: 'start' })
@@ -467,8 +473,18 @@ export function PayoutsTable({
             payout={p}
             mode={manual.mode}
             onConfirm={(ref, amount, at) =>
-              run(p, (id) => payouts.confirmManual(id, ref, amount, at))
+              run(p, (id) =>
+                payouts.confirmManual(
+                  id,
+                  ref,
+                  amount,
+                  at,
+                  shownRef.current.get(id)?.bankAccountId
+                )
+              )
             }
+            onShown={(a) => shownRef.current.set(p.id, a)}
+            shown={shownRef.current.get(p.id)}
             onFail={(reason) => run(p, (id) => payouts.failManual(id, reason))}
             onClose={() => setManual(null)}
           />
@@ -1023,8 +1039,7 @@ export function PayoutsTable({
                         showIndicator={false}
                         status={{
                           label:
-                            (p.holdReason || p.underReview) &&
-                            p.status === 'PENDING'
+                            p.holdReason && p.status === 'PENDING'
                               ? t('payouts.ui.held')
                               : statusLabel(p.status),
                           tone: TONES[p.status],

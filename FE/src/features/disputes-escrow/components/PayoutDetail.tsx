@@ -84,10 +84,9 @@ export function PayoutDetail({
             showIndicator={false}
             variant="solid"
             status={{
-              label:
-                p.holdReason || p.underReview
-                  ? t('payouts.ui.held')
-                  : t(`payouts.status.${p.status}`),
+              label: p.holdReason
+                ? t('payouts.ui.held')
+                : t(`payouts.status.${p.status}`),
               tone: TONES[p.status],
             }}
           />

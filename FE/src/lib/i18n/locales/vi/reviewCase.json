@@ -518,6 +518,7 @@
       "started": "Bắt đầu thẩm định",
       "infoRequested": "Gửi yêu cầu bổ sung",
       "infoAnswered": "Phản hồi yêu cầu bổ sung",
+      "draftSaved": "Lưu nháp",
       "overdue": "Quá hạn bàn giao · bắt đầu gia hạn",
       "delivered": "Bàn giao kết quả",
       "fixRequested": "Gửi lại kết quả để chuyên gia sửa",
@@ -1200,6 +1201,7 @@
       "title": "Trao đổi với chuyên gia",
       "label": "Nội dung tin nhắn",
       "placeholder": "Nhập tin nhắn…",
+      "readOnly": "Đã bàn giao: bạn chỉ xem tin nhắn cho tới khi khách nghiệm thu hoặc yêu cầu sửa.",
       "send": "Gửi",
       "empty": "Chưa có tin nhắn.",
       "CLIENT": "Khách hàng",
@@ -1252,8 +1254,7 @@
         "dropTitle": "Kéo thả chứng từ vào đây"
       },
       "remove": "Gỡ {{name}}",
-      "removeHint": "Gỡ được trong {{minutes}} phút sau khi tải lên, trước khi có khiếu nại.",
-      "removeUntilDelivery": "Gỡ được cho tới khi bạn bàn giao kết quả."
+      "removeHint": "Gỡ được trong {{minutes}} phút sau khi tải lên, trước khi có khiếu nại."
     },
     "revised": {
       "title": "Bản chuyên gia đã chỉnh sửa",
@@ -1334,6 +1335,7 @@
       "ask": "Gửi yêu cầu",
       "waitingTitle": "Đang chờ khách bổ sung",
       "answers": "Phản hồi của khách hàng",
+      "answeredWithFiles": "Khách hàng trả lời bằng file đính kèm.",
       "asked": "Bạn hỏi",
       "statement": "Giải trình của bạn",
       "sendStatement": "Gửi giải trình",
@@ -1361,7 +1363,7 @@
         "nextBody": "Khách hàng nhận kết luận, căn cứ và nội dung bàn giao để kiểm tra.",
         "feeTitle": "Shared Hub tiếp tục giữ phí",
         "feeBody": "Phí chưa được quyết toán ngay. Khi khách nghiệm thu hoặc hệ thống tự nghiệm thu, phí được phân bổ theo điều khoản hồ sơ.",
-        "finalWarning": "Sau khi bàn giao, bạn không thể chỉnh sửa kết quả đã gửi.",
+        "finalWarning": "Sau khi bàn giao, bạn không thể chỉnh sửa kết quả đã gửi và chỉ xem được tin nhắn cho tới khi khách nghiệm thu hoặc yêu cầu sửa.",
         "title": "Bàn giao kết quả?",
         "body": "Kết quả sẽ được gửi cho khách hàng xem xét. Hãy kiểm tra tóm tắt và trích dẫn trước khi bàn giao.",
         "edited": "Số trường đã sửa",
@@ -1369,6 +1371,8 @@
       },
       "saving": "Đang lưu bản chỉnh sửa…",
       "autoSaved": "Đã tự lưu lúc {{time}}. Khách chỉ thấy bản chỉnh sửa sau khi bạn bàn giao.",
+      "saveDraft": "Lưu nháp",
+      "draftSaved": "Đã lưu nháp. Lần lưu này được ghi vào nhật ký hồ sơ.",
       "decisionLate": "Quyết định đang chậm hơn dự kiến. Phần tiền của bạn vẫn được giữ, bạn sẽ được báo ngay khi có quyết định.",
       "decision": "Kết quả",
       "bookedType": "Loại tài liệu khách đã đặt: {{type}}",
@@ -1540,7 +1544,8 @@
       "CLAIM_ACCEPTED": "Giấy tờ bồi thường đã đủ",
       "CLAIM_REPLIED": "Chuyên gia trả lời yêu cầu bồi thường",
       "CLAIM_NEGOTIATING": "Bắt đầu thương lượng",
-      "CLAIM_CLOSED": "Kết thúc yêu cầu bồi thường"
+      "CLAIM_CLOSED": "Kết thúc yêu cầu bồi thường",
+      "EXPERT_DRAFT_SAVED": "Lưu nháp"
     }
   },
   "claim": {

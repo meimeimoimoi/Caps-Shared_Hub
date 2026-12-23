@@ -39,9 +39,8 @@ public sealed class AdminBillingStatsController : ControllerBase
     /// <remarks>
     /// from and to are days (yyyy-MM-dd) in Vietnam time, both included, at most 366 days apart. Each row is one
     /// case, newest first, 50 per page: paid = userRefund + expertPayout + platformFee. Only platformFee is the
-    /// platform's revenue; the refund and the expert's share are money passed through. underReview marks a split
-    /// an admin may still change. For the next page pass the previous answer's nextAt as beforeAt and nextId as
-    /// beforeId; both are null on the last page.
+    /// platform's revenue; the refund and the expert's share are money passed through. For the next page pass the
+    /// previous answer's nextAt as beforeAt and nextId as beforeId; both are null on the last page.
     /// </remarks>
     /// <response code="200">One page of settled cases.</response>
     /// <response code="400">INVALID_DATE_RANGE: to is before from, or the range is longer than 366 days.</response>

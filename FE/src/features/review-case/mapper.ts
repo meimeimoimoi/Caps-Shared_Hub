@@ -123,6 +123,8 @@ function timelineOf(d: ReviewCaseDto): ReviewCase['timeline'] {
     if (q.respondedAt)
       entries.push({ at: q.respondedAt, actor: 'USER', event: 'infoAnswered' })
   }
+  for (const at of d.draftSavedAt ?? [])
+    entries.push({ at, actor: 'EXPERT', event: 'draftSaved' })
   if (d.deliveredAt)
     entries.push({ at: d.deliveredAt, actor: 'EXPERT', event: 'delivered' })
   const fix = d.fixRequest

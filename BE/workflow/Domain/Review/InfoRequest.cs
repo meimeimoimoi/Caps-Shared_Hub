@@ -9,6 +9,9 @@ public sealed class InfoRequest
     public const string Answered = "ANSWERED";
     public const string Expired = "EXPIRED";
 
+    /// <summary>The case ended while the question waited (withdrawn, handed back, stopped): no one is at fault.</summary>
+    public const string Closed = "CLOSED";
+
     private InfoRequest() { }
 
     public Guid Id { get; } = UuidV7.NewGuid();
@@ -60,7 +63,7 @@ public sealed class InfoRequest
             CreatedAt = now,
         };
 
-    internal void Answer(string message, DateTimeOffset now)
+    internal void Answer(string? message, DateTimeOffset now)
     {
         if (Status != Open)
         {
@@ -84,5 +87,14 @@ public sealed class InfoRequest
         }
         Status = Expired;
         return true;
+    }
+
+    /// <summary>Closes a still-open question because its case ended; safe to call twice.</summary>
+    internal void Close()
+    {
+        if (Status == Open)
+        {
+            Status = Closed;
+        }
     }
 }

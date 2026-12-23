@@ -339,7 +339,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     )
     {
         var reviewCase = await handler.HandleAsync(
-            new(UserId, caseId, r.RevisedContent?.GetRawText()),
+            new(UserId, caseId, r.RevisedContent?.GetRawText(), r.Manual),
             ct
         );
         return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));

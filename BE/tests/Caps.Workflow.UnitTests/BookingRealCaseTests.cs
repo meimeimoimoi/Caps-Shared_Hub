@@ -298,14 +298,7 @@ public sealed class BookingRealCaseTests
                     clock
                 ).HandleAsync(new(Expert, waiting.Case.Id, ReviewCase.ContractVersion), default),
             () =>
-                new DeliverReviewHandler(
-                    running,
-                    new CaseDetailsTests.FakeSources(null),
-                    running,
-                    events,
-                    running,
-                    clock
-                ).HandleAsync(
+                new DeliverReviewHandler(running, running, events, running, clock).HandleAsync(
                     new(
                         Expert,
                         running.Case.Id,

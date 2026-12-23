@@ -142,10 +142,11 @@ public sealed class ReviewDispute
     }
 
     /// <summary>
-    /// Both parties add evidence while the statement window is open; an extension reopens it until the new
-    /// decision deadline, since the admin extends to wait for more evidence.
+    /// Both parties add evidence only while the statement window is open. An extension gives the admin more time
+    /// but does not reopen it: the expert's statement closes at StatementDueBy and could not answer late evidence
+    /// (2026-12-23).
     /// </summary>
-    public bool EvidenceOpen(DateTimeOffset now) => now < (Extended ? DecideBy : StatementDueBy);
+    public bool EvidenceOpen(DateTimeOffset now) => now < StatementDueBy;
 
     internal void AddStatement(string statement, DateTimeOffset now)
     {

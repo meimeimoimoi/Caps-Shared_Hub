@@ -40,6 +40,7 @@ namespace Caps.Workflow.Application.DTOs.Responses;
 /// </param>
 /// <param name="FixRequest">The errors the client listed and the expert's answers; null when never requested.</param>
 /// <param name="ExpertContractVersion">The version the expert signed when accepting (at AcceptedAt); null before.</param>
+/// <param name="DraftSavedAt">Each time the expert pressed "save draft"; only the case detail fills it.</param>
 public sealed record ReviewCaseResponse(
     string Id,
     string Status,
@@ -89,7 +90,8 @@ public sealed record ReviewCaseResponse(
     DateOnly? PeriodEnd = null,
     DateTimeOffset? NoticeDeadline = null,
     bool? CanOpenFiles = null,
-    bool? ExpertFieldRevoked = null
+    bool? ExpertFieldRevoked = null,
+    IReadOnlyList<DateTimeOffset>? DraftSavedAt = null
 )
 {
     /// <summary>
@@ -199,7 +201,21 @@ public sealed record ReviewCaseResponse(
             Json(sourceFields),
             sourceTemplateVersionId?.ToString(),
             c.AgreedContractVersion,
-            c.Dossier,
+            // Before signing the expert sees which rows are filled, not the client's file names (2026-12-23)
+            forExpert && c.AcceptedAt is null && c.Dossier is { } d
+                ? d with
+                {
+                    Rows =
+                    [
+                        .. d.Rows.Select(r =>
+                            r with
+                            {
+                                Files = [.. r.Files.Select(f => f with { FileName = "" })],
+                            }
+                        ),
+                    ],
+                }
+                : c.Dossier,
             c.ExpertContractVersion,
             c.DocumentType ?? c.Dossier?.DocumentType,
             c.FixAvailable,

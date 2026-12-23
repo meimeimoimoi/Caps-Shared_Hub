@@ -97,6 +97,9 @@ public sealed class GetReviewCaseHandler(
                 && evidence is not null
                 && ReviewCase.StoppableWhenFieldRevoked.Contains(reviewCase.Status)
                 && await StopForRevokedFieldHandler.WasRecordedAsync(evidence, reviewCase.Id, ct),
+            DraftSavedAt = evidence is null
+                ? null
+                : await evidence.ListDraftSavesAsync(reviewCase.Id, ct),
         };
         // The revision holds the client's figures too
         return mayOpen ? response : response with { RevisedContent = null };

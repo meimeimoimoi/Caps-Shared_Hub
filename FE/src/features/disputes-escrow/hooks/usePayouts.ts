@@ -87,8 +87,13 @@ export function usePayouts() {
     hold: (id: string, reason: string, days: number, ground?: string) =>
       reload(holdPayout(id, reason, days, ground)),
     release: (id: string, note: string) => reload(releasePayout(id, note)),
-    confirmManual: (id: string, bankRef: string, amount: number, at: string) =>
-      reload(confirmManualPayout(id, bankRef, amount, at)),
+    confirmManual: (
+      id: string,
+      bankRef: string,
+      amount: number,
+      at: string,
+      bankAccountId?: string
+    ) => reload(confirmManualPayout(id, bankRef, amount, at, bankAccountId)),
     failManual: (id: string, reason: string) =>
       reload(failManualPayout(id, reason)),
   }

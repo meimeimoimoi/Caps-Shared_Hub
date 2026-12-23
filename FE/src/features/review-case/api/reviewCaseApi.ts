@@ -114,8 +114,12 @@ export const reviewCaseActions = {
   // Client stops a running case after the expert lost a field it needs: full refund
   stopForRevokedField: (id: string) => act(id, 'stop-field-revoked'),
   /** Saves the expert's revised draft; the client sees it only after delivery */
-  saveRevision: (id: string, revisedContent: Record<string, unknown> | null) =>
-    act(id, 'revisions', { revisedContent }),
+  /** manual: the expert pressed "Lưu nháp", which the case log records; the autosave does not */
+  saveRevision: (
+    id: string,
+    revisedContent: Record<string, unknown> | null,
+    manual = false
+  ) => act(id, 'revisions', { revisedContent, manual }),
 }
 
 export const getCaseDispute = (id: string, signal?: AbortSignal) =>

@@ -29,7 +29,6 @@ public sealed record PayoutResponse(
     long? TransferFee,
     PayoutHistoryResponse[] History,
     bool IsExtra,
-    bool UnderReview = false,
     int HoldDaysLeft = PayoutTransaction.MaxHoldReviewDays
 )
 {
@@ -71,7 +70,6 @@ public sealed record PayoutResponse(
                     )),
             ],
             x.IsExtra,
-            x.UnderReview,
             x.HoldDaysLeft
         );
 }
