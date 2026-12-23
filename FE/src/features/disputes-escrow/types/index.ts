@@ -26,6 +26,8 @@ export interface Escrow {
   refundRef?: string
   /** Chỉ có khi PAYOUT_FAILED / REFUND_FAILED. retryable = false: thử lại vô ích tới khi sửa thông tin nhận tiền */
   failure?: { reason: string; retryable: boolean }
+  /** Billing's settled split (VND); null while the fee is held. Absent in demo data, which estimates it */
+  split?: { client: number; expert: number; platform: number } | null
   history: HistoryEntry[]
 }
 

@@ -487,6 +487,11 @@ public sealed class TopupStatusTests
             CancellationToken ct
         ) => throw new NotSupportedException();
 
+        public Task<IReadOnlyList<Settlement>> SettlementsAsync(
+            IReadOnlyCollection<Guid> reviewCaseIds,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
         public Task AcquireAsync(Guid userId, CancellationToken ct) => Task.CompletedTask;
 
         public Task<ITransaction> BeginTransactionAsync(CancellationToken ct) =>

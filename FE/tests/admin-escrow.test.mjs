@@ -26,6 +26,17 @@ test('billing states map to the escrow page states', () => {
   assert.equal(e.paidAt, '2026-11-06T01:00:00Z')
 })
 
+test('the escrow shows billing’s settled split, and none while held', () => {
+  assert.equal(toEscrow(dto('HELD')).split, null)
+  const settled = toEscrow({
+    ...dto('RELEASED'),
+    userRefundAmount: 100_000,
+    expertPayoutAmount: 630_001,
+    platformFeeAmount: 270_000,
+  })
+  assert.deepEqual(settled.split, { client: 100_000, expert: 630_001, platform: 270_000 })
+})
+
 test('a released case reads as paid out only once every transfer went through', () => {
   const released = (extra) => toEscrow({ ...dto('RELEASED'), ...extra })
   assert.equal(released({ payoutStatus: 'PENDING' }).status, 'PAYOUT_SCHEDULED')

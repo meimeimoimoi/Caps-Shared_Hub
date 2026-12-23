@@ -45,4 +45,13 @@ public sealed class EscrowRepository(BillingDbContext db) : IEscrowRepository
                 x.CompletedAt
             ))
             .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Settlement>> SettlementsAsync(
+        IReadOnlyCollection<Guid> reviewCaseIds,
+        CancellationToken ct
+    ) =>
+        await db
+            .Settlements.AsNoTracking()
+            .Where(x => reviewCaseIds.Contains(x.ReviewCaseId))
+            .ToListAsync(ct);
 }

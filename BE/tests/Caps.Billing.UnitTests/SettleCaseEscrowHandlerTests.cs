@@ -32,6 +32,34 @@ public sealed class SettleCaseEscrowHandlerTests
         Assert.Equal("INVALID_PAGING", e.Code);
     }
 
+    // Staff see the split billing really made (fee of the case, late refund), not one guessed from a fixed fee
+    [Fact]
+    public async Task The_escrow_list_shows_the_settled_split_and_none_while_held()
+    {
+        var escrow = Escrow.Hold(Guid.NewGuid(), Guid.NewGuid(), Price, Now);
+        var held = Assert.Single(
+            (
+                await new ListEscrowsHandler(new Escrows(escrow)).HandleAsync(new(1, 20), default)
+            ).Items
+        );
+        var split = Settlement.ForSplit(escrow, 100_000, 270_000, 630_000, Now);
+
+        var item = Assert.Single(
+            (
+                await new ListEscrowsHandler(new Escrows(escrow) { Split = split }).HandleAsync(
+                    new(1, 20),
+                    default
+                )
+            ).Items
+        );
+
+        Assert.Null(held.ExpertPayoutAmount);
+        Assert.Equal(
+            (100_000L, 630_000L, 270_000L),
+            (item.UserRefundAmount, item.ExpertPayoutAmount, item.PlatformFeeAmount)
+        );
+    }
+
     // The escrow list says a case is paid out only once every transfer out of it went through
     [Fact]
     public async Task The_escrow_list_shows_the_expert_payout_and_when_the_money_left()
@@ -387,6 +415,13 @@ public sealed class SettleCaseEscrowHandlerTests
             IReadOnlyCollection<Guid> reviewCaseIds,
             CancellationToken ct
         ) => Task.FromResult<IReadOnlyList<CaseTransfer>>(transfers);
+
+        public Settlement? Split { get; init; }
+
+        public Task<IReadOnlyList<Settlement>> SettlementsAsync(
+            IReadOnlyCollection<Guid> reviewCaseIds,
+            CancellationToken ct
+        ) => Task.FromResult<IReadOnlyList<Settlement>>(Split is { } s ? [s] : []);
     }
 
     private sealed class Wallets(CreditWallet wallet) : ICreditWalletRepository

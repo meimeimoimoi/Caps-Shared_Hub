@@ -15,6 +15,10 @@ export interface EscrowDto {
   payoutStatus?: string | null
   /** When the last transfer out of the case went through, once they all have */
   transferredAt?: string | null
+  /** The settled split; all three are null while the fee is held */
+  userRefundAmount?: number | null
+  expertPayoutAmount?: number | null
+  platformFeeAmount?: number | null
 }
 
 // Released credits wait in a PENDING payout, so they read as a scheduled payout here.
@@ -51,6 +55,14 @@ export function toEscrow(e: EscrowDto): Escrow {
     paidAt: e.createdAt,
     payosRef: '—',
     payoutAccount: '—',
+    split:
+      e.expertPayoutAmount == null
+        ? null
+        : {
+            client: e.userRefundAmount ?? 0,
+            expert: e.expertPayoutAmount,
+            platform: e.platformFeeAmount ?? 0,
+          },
     history: [],
   }
 }

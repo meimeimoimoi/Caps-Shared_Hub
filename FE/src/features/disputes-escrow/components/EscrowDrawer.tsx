@@ -169,10 +169,12 @@ export function EscrowDrawer({
               <h2 className="font-serif text-xl font-semibold">
                 {t('escrow.drawer.split')}
               </h2>
-              <StatusBadge
-                showIndicator={false}
-                status={{ label: t('escrow.drawer.expected'), tone: 'neutral' }}
-              />
+              {e.split === undefined && (
+                <StatusBadge
+                  showIndicator={false}
+                  status={{ label: t('escrow.drawer.expected'), tone: 'neutral' }}
+                />
+              )}
               <HelpTip label={t('escrow.drawer.split')}>
                 {t('payouts.ui.splitHelp')}
               </HelpTip>
@@ -180,9 +182,9 @@ export function EscrowDrawer({
             <dl className="divide-border-subtle mt-4 divide-y text-sm">
               {[
                 [t('escrow.drawer.total'), e.amount],
-                [t('escrow.drawer.toClient'), split.client],
-                [t('escrow.drawer.toExpert'), split.expert],
-                [t('escrow.drawer.toPlatform'), split.platform],
+                [t('escrow.drawer.toClient'), split?.client],
+                [t('escrow.drawer.toExpert'), split?.expert],
+                [t('escrow.drawer.toPlatform'), split?.platform],
               ].map(([label, amount]) => (
                 <div
                   key={label}
@@ -190,7 +192,8 @@ export function EscrowDrawer({
                 >
                   <dt className="text-fg-muted">{label}</dt>
                   <dd className="text-fg-strong font-semibold whitespace-nowrap tabular-nums">
-                    {formatVnd(Number(amount))}
+                    {/* A held fee is not split yet */}
+                    {amount == null ? '—' : formatVnd(Number(amount))}
                   </dd>
                 </div>
               ))}
@@ -318,7 +321,7 @@ export function EscrowDrawer({
       {retryConfirm && (
         <Modal
           title={t('escrow.retryConfirm.title', {
-            amount: formatVnd(split.expert),
+            amount: formatVnd(split?.expert ?? 0),
           })}
           description={t('escrow.retryConfirm.body', {
             id: caseCode(e.caseId),
@@ -351,7 +354,9 @@ export function EscrowDrawer({
       {/* Marking a refund records money already sent: same confirm pattern as every other money action */}
       {confirming && (
         <Modal
-          title={t('escrow.refund.title', { amount: formatVnd(split.client) })}
+          title={t('escrow.refund.title', {
+            amount: formatVnd(split?.client ?? 0),
+          })}
           description={t('escrow.refund.body', {
             account: e.refundAccount ?? '',
           })}
