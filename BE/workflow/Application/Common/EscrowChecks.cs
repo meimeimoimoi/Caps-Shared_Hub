@@ -30,7 +30,8 @@ public static class EscrowChecks
         }
         catch (AppException e) when (e.Type == ErrorType.Unavailable)
         {
-            // Billing is down: nobody loses a deadline for it, and billing refuses a second, different split later
+            // Billing is down: nobody loses a deadline for it. If the fee was already settled, billing replaces the
+            // unsent split of a released fee later (AUD-006) and refuses a split of a refunded one
         }
     }
 }

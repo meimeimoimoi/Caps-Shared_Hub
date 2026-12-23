@@ -243,6 +243,19 @@ public sealed class ReviewCaseTests
         );
 
     [Fact]
+    public void Decline_after_the_response_deadline_is_refused()
+    {
+        var reviewCase = Paid();
+
+        Assert.Equal(
+            "CASE_DEADLINE_PASSED",
+            Errors.CodeOf(() =>
+                reviewCase.Decline(Expert, ExpertUser, "Too late", reviewCase.ResponseDeadline)
+            )
+        );
+    }
+
+    [Fact]
     public void Decline_keeps_the_reason()
     {
         var reviewCase = Paid();

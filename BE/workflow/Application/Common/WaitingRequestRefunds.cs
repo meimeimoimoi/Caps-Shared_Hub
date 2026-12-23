@@ -7,8 +7,8 @@ namespace Caps.Workflow.Application.Common;
 
 /// <summary>
 /// Refunds paid requests the expert can no longer answer and closes them as declined by the system. Best effort,
-/// each case in its own transaction: one left waiting (billing down) is refunded by the expiry job at its
-/// response deadline.
+/// each case in its own transaction: one left waiting (billing down) keeps the reason, so the expiry job refunds
+/// it and closes it as declined, without a NO_RESPONSE point, at its response deadline.
 /// </summary>
 public sealed class WaitingRequestRefunds(
     IReviewCaseRepository cases,
@@ -35,7 +35,17 @@ public sealed class WaitingRequestRefunds(
                     continue;
                 }
                 // Refund before closing: a failure leaves the request waiting, never closed with the money held
-                await escrows.RefundAsync(id, ct);
+                waiting.KeepCloseReason(reason);
+                await unitOfWork.SaveChangesAsync(ct);
+                try
+                {
+                    await escrows.RefundAsync(id, ct);
+                }
+                catch (AppException) when (!ct.IsCancellationRequested)
+                {
+                    await tx.CommitAsync(ct);
+                    continue;
+                }
                 var closed = waiting.CloseUnanswered(reason, clock.GetUtcNow());
                 cases.AddHistory(closed);
                 await events.StatusChangedAsync(waiting, closed, ct);
@@ -44,7 +54,7 @@ public sealed class WaitingRequestRefunds(
             }
             catch (AppException) when (!ct.IsCancellationRequested)
             {
-                // Left waiting: the expiry job refunds it at the response deadline
+                // Left waiting without the reason: the expiry job treats it as unanswered
             }
         }
     }

@@ -18,6 +18,8 @@ public sealed partial class ReviewCase
     {
         EnsureExpert(expertProfileId);
         EnsureStep(ReviewCaseStatus.PendingExpertResponse, ResponseDeadline, now);
+        // A decline or close kept while billing was down no longer applies
+        DeclineReason = null;
         AcceptedAt = now;
         StartedAt = now;
         DeliveryDeadline = (calendar ?? WorkCalendar.WeekendsOnly).AddWorkingDays(
@@ -35,10 +37,20 @@ public sealed partial class ReviewCase
         DateTimeOffset now
     )
     {
-        EnsureExpert(expertProfileId);
-        EnsureStatus(ReviewCaseStatus.PendingExpertResponse);
-        DeclineReason = RequiredText(reason, "Decline reason");
+        KeepDeclineReason(expertProfileId, reason, now);
         return MoveTo(ReviewCaseStatus.ExpertDeclined, actorUserId, DeclineReason, now);
+    }
+
+    /// <summary>
+    /// Checks the expert may still decline (before the response deadline, like accepting) and keeps the reason while
+    /// the request waits. The handler saves it before the refund: if billing fails, the expiry job closes the request
+    /// as declined at its response deadline instead of as unanswered.
+    /// </summary>
+    public void KeepDeclineReason(Guid expertProfileId, string? reason, DateTimeOffset now)
+    {
+        EnsureExpert(expertProfileId);
+        EnsureStep(ReviewCaseStatus.PendingExpertResponse, ResponseDeadline, now);
+        DeclineReason = RequiredText(reason, "Decline reason");
     }
 
     /// <summary>
@@ -198,9 +210,15 @@ public sealed partial class ReviewCase
     /// </summary>
     public ReviewStatusHistory CloseUnanswered(string reason, DateTimeOffset now)
     {
+        KeepCloseReason(reason);
+        return MoveTo(ReviewCaseStatus.ExpertDeclined, null, reason, now);
+    }
+
+    /// <summary>The system's reason for closing a waiting request, kept before its refund like KeepDeclineReason.</summary>
+    public void KeepCloseReason(string reason)
+    {
         EnsureStatus(ReviewCaseStatus.PendingExpertResponse);
         DeclineReason = reason;
-        return MoveTo(ReviewCaseStatus.ExpertDeclined, null, reason, now);
     }
 
     /// <summary>Throws unless the case still waits for payment and its payment deadline has not passed.</summary>

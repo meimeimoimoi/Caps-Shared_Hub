@@ -122,7 +122,10 @@ public sealed record ReviewCaseResponse(
                         : c.RevisedContent
                 )
                 : null,
-            c.DeclineReason,
+            // A reason kept while the refund waits is not a decline yet
+            c.Status == ReviewCaseStatus.PendingExpertResponse
+                ? null
+                : c.DeclineReason,
             c.DocumentId.ToString(),
             c.SourceVersionId.ToString(),
             c.ExpertProfileId.ToString(),

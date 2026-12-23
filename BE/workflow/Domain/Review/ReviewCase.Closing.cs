@@ -135,9 +135,12 @@ public sealed partial class ReviewCase
         {
             ReviewCaseStatus.AwaitingPayment when now >= PaymentDeadline =>
                 ReviewCaseStatus.CancelledUnpaid,
-            // Paid but never accepted: the caller refunds the client in full
-            ReviewCaseStatus.PendingExpertResponse when now >= ResponseDeadline =>
-                ReviewCaseStatus.ExpertTimeout,
+            // Paid but never accepted: the caller refunds the client in full. A decline or system close whose
+            // refund failed (reason kept) closes as declined, not as unanswered
+            ReviewCaseStatus.PendingExpertResponse when now >= ResponseDeadline => DeclineReason
+                is null
+                ? ReviewCaseStatus.ExpertTimeout
+                : ReviewCaseStatus.ExpertDeclined,
             ReviewCaseStatus.AwaitingAcceptance when now >= AcceptanceDeadline =>
                 ReviewCaseStatus.AutoConfirmed,
             // Not delivered by the last late hour: the caller settles the frozen no-delivery split
@@ -153,7 +156,8 @@ public sealed partial class ReviewCase
         {
             CompletedAt = now;
         }
-        return MoveTo(status, null, null, now);
+        var note = status == ReviewCaseStatus.ExpertDeclined ? DeclineReason : null;
+        return MoveTo(status, null, note, now);
     }
 
     /// <summary>Ends the case when the requester did not answer in time; null when not overdue.</summary>

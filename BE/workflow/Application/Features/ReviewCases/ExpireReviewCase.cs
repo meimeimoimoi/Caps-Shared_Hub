@@ -67,7 +67,7 @@ public sealed class ExpireReviewCaseHandler(
                     // The usual case: the client never paid
                 }
                 break;
-            case ReviewCaseStatus.ExpertTimeout:
+            case ReviewCaseStatus.ExpertTimeout or ReviewCaseStatus.ExpertDeclined:
                 await escrows.RefundAsync(reviewCase.Id, ct);
                 break;
             case ReviewCaseStatus.DeliveryOverdue
