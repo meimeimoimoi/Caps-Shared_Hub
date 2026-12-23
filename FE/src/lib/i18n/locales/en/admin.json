@@ -2354,7 +2354,7 @@
       "noAccountClient": "The client has not added a refund account yet.",
       "notVerifiedClient": "The client's refund account is not verified yet. Review it under Refund accounts first.",
       "amountMismatch": "The amount does not match the payout.",
-      "manualInvalid": "The transfer time cannot be in the future.",
+      "manualInvalid": "The transfer time must be between when the payout was ordered and now.",
       "bankRefUsed": "This bank transaction ID already confirms another payout.",
       "channelAvailable": "The payOS payout channel is active; send it through payOS."
     },

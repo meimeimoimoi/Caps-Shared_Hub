@@ -228,7 +228,7 @@ public sealed class AdminPayoutsController(ICurrentUser currentUser) : Controlle
     /// <response code="200">The paid payout.</response>
     /// <response code="404">PAYOUT_NOT_FOUND.</response>
     /// <response code="409">PAYOUT_BANK_REF_USED, PAYOUT_CHANNEL_AVAILABLE, PAYOUT_NOT_TRANSFERABLE, PAYOUT_ON_HOLD, PAYOUT_HELD, PAYOUT_ATTEMPTS_EXHAUSTED or an account error.</response>
-    /// <response code="400">PAYOUT_AMOUNT_MISMATCH or PAYOUT_MANUAL_INVALID (time in the future).</response>
+    /// <response code="400">PAYOUT_AMOUNT_MISMATCH or PAYOUT_MANUAL_INVALID (time missing, before the payout was ordered, or in the future).</response>
     [HttpPost("{payoutId:guid}/manual/confirm"), RequireStaffAction]
     public async Task<IActionResult> ConfirmManual(
         Guid payoutId,

@@ -454,6 +454,17 @@ public sealed class PayoutTransferTests
             "PAYOUT_MANUAL_INVALID",
             await Code(() => store.ConfirmManual("FT1", 450_000, Now.AddHours(1)))
         );
+        // Before the payout was ordered, or left empty (year 0001)
+        Assert.Equal(
+            "PAYOUT_MANUAL_INVALID",
+            await Code(() =>
+                store.ConfirmManual("FT1", 450_000, store.Payout.CreatedAt.AddMinutes(-1))
+            )
+        );
+        Assert.Equal(
+            "PAYOUT_MANUAL_INVALID",
+            await Code(() => store.ConfirmManual("FT1", 450_000, default))
+        );
         store.Gateway.Available = true;
         Assert.Equal(
             "PAYOUT_CHANNEL_AVAILABLE",

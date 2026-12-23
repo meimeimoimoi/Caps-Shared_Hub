@@ -204,7 +204,7 @@ public static class BillingErrors
         new(
             ErrorType.Validation,
             "PAYOUT_MANUAL_INVALID",
-            "The transfer time cannot be in the future."
+            "The transfer time must be between when the payout was ordered and now."
         );
 
     public static AppException PayoutBankRefUsed() =>

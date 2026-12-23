@@ -344,7 +344,8 @@ public sealed class PayoutTransaction
     {
         if (amount != Amount)
             throw BillingErrors.PayoutAmountMismatch(Amount);
-        if (transferredAt > now)
+        // A missing time binds as year 0001, so the lower bound also catches it
+        if (transferredAt < CreatedAt || transferredAt > now)
             throw BillingErrors.PayoutManualInvalid();
         StartAttempt(staffId, now, newAccount);
         ProviderRef = bankRef.Trim();
