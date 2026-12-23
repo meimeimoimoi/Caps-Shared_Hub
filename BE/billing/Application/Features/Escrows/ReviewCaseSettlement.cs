@@ -61,6 +61,15 @@ public sealed class EndCaseReviewHandler(
         var settlement =
             await settlements.LockWithPayoutsAsync(command.ReviewCaseId, ct)
             ?? throw BillingErrors.EscrowNotFound();
+        // A review changes the split, never who the expert is
+        if (
+            settlement.PayoutTransactions.Any(x =>
+                x.PayoutType == PayoutType.ExpertPayout && x.RecipientUserId != command.ExpertUserId
+            )
+        )
+        {
+            throw BillingErrors.SettlementExpertMismatch();
+        }
         var now = clock.GetUtcNow();
         var before = settlement.PayoutTransactions.ToDictionary(x => x.Id, x => x.Amount);
         var (client, expert) = settlement.EndReview(
@@ -72,7 +81,7 @@ public sealed class EndCaseReviewHandler(
         // The recipient of an order whose amount changed hears the new one
         foreach (
             var changed in settlement.PayoutTransactions.Where(x =>
-                x.Status == PayoutStatus.Pending && x.Amount != before[x.Id]
+                x.CanTransfer && x.Amount != before[x.Id]
             )
         )
         {

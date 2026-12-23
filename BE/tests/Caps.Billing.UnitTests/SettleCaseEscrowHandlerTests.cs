@@ -239,6 +239,33 @@ public sealed class SettleCaseEscrowHandlerTests
         Assert.Equal(0, run.UnitOfWork.Commits);
     }
 
+    // A wrong expert id in the admin's final split must not order money for someone else
+    [Fact]
+    public async Task A_reviewed_split_naming_another_expert_is_refused()
+    {
+        var run = new Run();
+        await run.SettleAsync(0, 400_000, 600_000);
+        var commits = run.UnitOfWork.Commits;
+        var end = new EndCaseReviewHandler(
+            new Escrows(run.Escrow),
+            run.Settlements,
+            null!,
+            run.BankAccounts,
+            run.Outbox,
+            run.Suspended.Payouts,
+            run.UnitOfWork,
+            new FixedClock()
+        );
+
+        var error = await Assert.ThrowsAsync<AppException>(() =>
+            end.HandleAsync(new(run.CaseId, Guid.NewGuid(), 0, 300_000, 700_000), default)
+        );
+
+        Assert.Equal("SETTLEMENT_EXPERT_MISMATCH", error.Code);
+        Assert.Equal(commits, run.UnitOfWork.Commits);
+        Assert.Equal(600_000, Assert.Single(run.Settlements.Added).ExpertPayoutAmount);
+    }
+
     private static BankAccount Account(Guid owner, bool isDefault, string last4) =>
         BankAccount.Register(
             owner,

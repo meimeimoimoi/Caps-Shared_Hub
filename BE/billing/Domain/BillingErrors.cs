@@ -112,6 +112,13 @@ public static class BillingErrors
             "Refund, platform fee and payout must be non-negative and add up to the held amount."
         );
 
+    public static AppException SettlementExpertMismatch() =>
+        new(
+            ErrorType.Conflict,
+            "SETTLEMENT_EXPERT_MISMATCH",
+            "The expert does not match the one this case already pays."
+        );
+
     public static AppException InvalidPlatformFee() =>
         new(
             ErrorType.Validation,

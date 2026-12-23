@@ -118,7 +118,7 @@ public sealed class InternalEscrowsController : ControllerBase
     /// <response code="400">SETTLEMENT_MISMATCH: the parts do not add up to the fee.</response>
     /// <response code="401">INTERNAL_KEY_INVALID.</response>
     /// <response code="404">ESCROW_NOT_FOUND: the case is not settled.</response>
-    /// <response code="409">PAYOUT_NOT_TRANSFERABLE: a party was already sent more than the new share.</response>
+    /// <response code="409">PAYOUT_NOT_TRANSFERABLE: a party was already sent more than the new share; SETTLEMENT_EXPERT_MISMATCH: another expert than the case pays.</response>
     [HttpPost("review/decision")]
     public async Task<IActionResult> EndReview(
         Guid reviewCaseId,
