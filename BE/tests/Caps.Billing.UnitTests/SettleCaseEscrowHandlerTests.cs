@@ -130,7 +130,12 @@ public sealed class SettleCaseEscrowHandlerTests
         await run.SettleAsync(0, 400_000, 600_000);
         await run.SettleAsync(0, 400_000, 600_000);
 
-        await run.SettleAsync(500_000, 500_000, 0);
+        // Closed by the deadline: the client's refund waits while the expert may contest it
+        var refundFrom = Now.AddDays(2);
+        await run.Handler.HandleAsync(
+            new(run.CaseId, run.Expert, 500_000, 500_000, 0, RefundFrom: refundFrom),
+            default
+        );
 
         var settlement = Assert.Single(run.Settlements.Added);
         Assert.Equal(
@@ -142,7 +147,22 @@ public sealed class SettleCaseEscrowHandlerTests
             )
         );
         Assert.Equal(PayoutStatus.Cancelled, Assert.Single(settlement.PayoutTransactions).Status);
-        Assert.Equal(500_000, Assert.Single(run.Payouts.Added).Amount);
+        var refund = Assert.Single(run.Payouts.Added);
+        Assert.Equal((500_000L, refundFrom), (refund.Amount, refund.TransferableFrom));
+    }
+
+    // Refunded, but the workflow failed to save it and the client later accepts: the refund stays a refund
+    [Fact]
+    public async Task A_refunded_fee_is_never_split_again()
+    {
+        var run = new Run();
+        run.Escrow.Refund(Now);
+        run.Settlements.Add(Settlement.ForRefund(run.Escrow, Now));
+
+        var e = await Assert.ThrowsAsync<AppException>(() => run.SettleAsync(0, 400_000, 600_000));
+
+        Assert.Equal("ESCROW_NOT_HELD", e.Code);
+        Assert.Empty(run.Payouts.Added);
     }
 
     // Once an admin reviews how the case ended, only the admin's decision changes the split

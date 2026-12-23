@@ -34,7 +34,8 @@ public sealed record EndCaseReviewCommand(
     long UserRefund,
     long PlatformFee,
     long ExpertPayout,
-    string? ExpertEmail = null
+    string? ExpertEmail = null,
+    DateTimeOffset? RefundFrom = null
 );
 
 /// <summary>
@@ -95,7 +96,8 @@ public sealed class EndCaseReviewHandler(
                     escrow.UserId,
                     await DefaultAccountAsync(escrow.UserId, ct),
                     now,
-                    amount: client
+                    command.RefundFrom,
+                    client
                 )
             );
         }

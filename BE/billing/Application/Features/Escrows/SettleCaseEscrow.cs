@@ -51,7 +51,8 @@ public sealed class SettleCaseEscrowHandler(
                 command.UserRefund,
                 command.PlatformFee,
                 command.ExpertPayout,
-                command.ExpertEmail
+                command.ExpertEmail,
+                command.RefundFrom
             ),
             ct
         );
@@ -68,13 +69,18 @@ public sealed class SettleCaseEscrowHandler(
         if (escrow.Status != EscrowStatus.Held)
         {
             var done = await settlements.LockWithPayoutsAsync(command.ReviewCaseId, ct);
-            // Refunded without a split, or an admin is reviewing the outcome: not the workflow's to change
+            // An admin is reviewing the outcome: only the admin's decision changes it
             if (done?.PayoutTransactions.Any(x => x.UnderReview) != false)
                 throw BillingErrors.EscrowNotHeld();
             // A retry of the same split is done
-            return done.UserRefundAmount == command.UserRefund
+            var same =
+                done.UserRefundAmount == command.UserRefund
                 && done.PlatformFeeAmount == command.PlatformFee
                 && done.ExpertPayoutAmount == command.ExpertPayout;
+            // A refunded fee is never turned into a payout here; only a released one is split again
+            if (!same && escrow.Status != EscrowStatus.Released)
+                throw BillingErrors.EscrowNotHeld();
+            return same;
         }
         var now = clock.GetUtcNow();
         var settlement = Settlement.ForSplit(
