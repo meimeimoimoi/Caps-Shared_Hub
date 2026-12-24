@@ -83,6 +83,22 @@ test('an indicator table names each row by its code and indicator, grouped by se
   assert.deepEqual(fields[2].anchor, { block: 1, cell: [3, 3] })
 })
 
+test('bracketed indicator codes in a Word table bind the printed formula to its fields', async () => {
+  const { docxSuggestions, templateFieldId } = await import('../src/features/knowledgeAdmin-templates/utils/docxSuggestions.ts')
+  const rows = [
+    ['STT', 'Chỉ tiêu', 'Mã chỉ tiêu', 'Số tiền'],
+    ['1', 'Doanh thu', '[04]', ''],
+    ['2', 'Chi phí', '[05]', ''],
+    ['3', 'Thu nhập ([12]=[04]-[05])', '[12]', ''],
+  ]
+  const blocks = [rows.map(row => row.map(cell => [cell]))]
+  const fields = fieldsFromDocx(blocks)
+  assert.deepEqual(fields.map(field => field.label), [
+    '[04] Doanh thu', '[05] Chi phí', '[12] Thu nhập ([12]=[04]-[05])',
+  ])
+  assert.equal(docxSuggestions(blocks, fields).get(fields[2].label).formula,
+    fields.slice(0, 2).map(field => templateFieldId(field.label)).join(' - '))
+})
 test('a two-row header names columns from its sub-header; a tax-code column is input, not row codes', () => {
   // 03-8/TNDN cut down: "Địa bàn" spans two columns, so the top row has one cell fewer than the rows below
   const table = [
@@ -120,7 +136,7 @@ test('a two-row header names columns from its sub-header; a tax-code column is i
   })
 })
 
-test('the tax allocation total row detects its monetary cells by their columns', () => {
+test('the tax allocation total row detects its monetary cells by their columns', async () => {
   const table = [
     ['STT', 'Chỉ tiêu', 'Mã số thuế', 'Địa bàn hoạt động', 'Cơ quan thuế', 'Xác định tỷ lệ phân bổ',
       'Số thuế TNDN phải nộp', 'Số thuế TNDN nộp thừa kỳ trước', 'Số thuế TNDN đã tạm nộp',
@@ -139,8 +155,32 @@ test('the tax allocation total row detects its monetary cells by their columns',
     ['Tổng cộng - Chênh lệch giữa số thuế phải nộp và số thuế đã tạm nộp', { block: 0, cell: [3, 11] }],
     ['Tổng cộng - Số thuế TNDN còn phải nộp', { block: 0, cell: [3, 12] }],
   ])
+  const { docxSuggestions } = await import('../src/features/knowledgeAdmin-templates/utils/docxSuggestions.ts')
+  const data = Array.from({ length: 13 }, (_, column) => [column === 0 ? '1' : ''])
+  const withDetails = [[...table.slice(0, 3), data, table[3]]]
+  const suggestions = docxSuggestions(withDetails, fieldsFromDocx(withDetails))
+  for (const target of totals) {
+    const suggestion = suggestions.get(target.label)
+    assert.equal(suggestion.kind, 'formula', target.label)
+    assert.deepEqual(suggestion.sourceLabels, [fieldsFromDocx(withDetails).find(field =>
+      field.anchor.cell[0] === 3 && field.anchor.cell[1] === target.anchor.cell[1]).label])
+  }
 })
 
+test('upload derives each allocation total from its own column before or after the detail rows', async () => {
+  const { docxSuggestions } = await import('../src/features/knowledgeAdmin-templates/utils/docxSuggestions.ts')
+  const header = ['STT', 'Chỉ tiêu', 'Chi phí', 'Số thuế TNDN đã tạm nộp', 'Tỷ lệ (%)']
+  const details = [['1', 'Cơ sở A', '', '', ''], ['2', 'Cơ sở B', '', '', '']]
+  const total = ['', 'Tổng cộng', '', '[07]', '']
+  for (const body of [[total, ...details], [...details, total]]) {
+    const blocks = [[header, ...body].map(row => row.map(value => [value]))]
+    const suggestions = docxSuggestions(blocks, fieldsFromDocx(blocks))
+    assert.equal(suggestions.get('Tổng cộng - Chi phí').formula, 'chi_phi_dong_1 + chi_phi_dong_2')
+    assert.equal(suggestions.get('[07] Tổng cộng').formula,
+      'so_thue_tndn_da_tam_nop_dong_1 + so_thue_tndn_da_tam_nop_dong_2')
+    assert.equal(suggestions.size, 2)
+  }
+})
 test('found fields survive the round trip through the quick-entry text', () => {
   const fields = fieldsFromDocx(form).map(({ anchor: _anchor, ...f }) => f)
   assert.deepEqual(parseQuickFields(toQuickText(fields)), fields)

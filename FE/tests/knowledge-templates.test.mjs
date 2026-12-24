@@ -253,6 +253,50 @@ test('a printed Word formula has known fields and a sample result before it is a
   assert.equal(docxSuggestions(['[12] = [04] - [05] + [06]'], fields).has(labels[2]), false)
 })
 
+test('indicator tables import equations from names and codes, including rate products', async () => {
+  const { fieldsFromDocx } = await import('../src/features/knowledgeAdmin-templates/utils/docxFields.ts')
+  const { docxSuggestions } = await import('../src/features/knowledgeAdmin-templates/utils/docxSuggestions.ts')
+  const rows = [
+    ['STT', 'Chỉ tiêu', 'Mã chỉ tiêu', 'Số tiền'],
+    ['1', 'Cơ sở', 'C7', ''], ['2', 'Thuế suất (%)', 'C7a', ''],
+    ['3', 'Thuế (C9 = (C7 x C7a))', 'C9', ''],
+    ['4', 'Tổng', 'I1=C9+C7-C7', ''], ['5', 'Khác (I2=Z9)', 'I2', ''],
+  ]
+  const blocks = [rows.map(row => row.map(cell => [cell]))]
+  const suggestions = docxSuggestions(blocks, fieldsFromDocx(blocks))
+  const tax = [...suggestions.values()][0]
+  assert.equal(tax.formula, '( c7 * (c7a / 100) )')
+  assert.equal(tax.sample, 100000)
+  assert.equal(suggestions.get('[I1] Tổng').formula, 'c9 + c7 - c7')
+  assert.equal(suggestions.get('[I2] Khác (I2=Z9)').kind, 'review')
+})
+test('loss carryforward totals use only the current-period column in their own section', async () => {
+  const { fieldsFromDocx } = await import('../src/features/knowledgeAdmin-templates/utils/docxFields.ts')
+  const { docxSuggestions, templateFieldId } = await import('../src/features/knowledgeAdmin-templates/utils/docxSuggestions.ts')
+  const current = 'Số lỗ được chuyển trong kỳ tính thuế này'
+  const rows = [
+    ['STT', 'Năm phát sinh lỗ', 'Số lỗ phát sinh', 'Số lỗ đã chuyển', current, 'Số lỗ còn lại'],
+    ['(1)', '(2)', '(3)', '(4)', '(5)', '(6)'],
+    ['I', 'Hoạt động sản xuất kinh doanh'],
+    ['', 'Năm…', '', '', '', ''],
+    ['', 'Năm…', '', '', '', ''],
+    ['', '…', '', '', '', ''],
+    ['', 'Tổng cộng', '[04]', ''],
+    ['II', 'Chuyển nhượng bất động sản'],
+    ['', 'Năm…', '', '', '', ''],
+    ['', 'Tổng cộng', '[05]', ''],
+  ]
+  const blocks = [rows.map((row) => row.map((cell) => [cell]))]
+  const suggestions = docxSuggestions(blocks, fieldsFromDocx(blocks))
+  assert.equal(suggestions.get('[04] Tổng cộng').formula,
+    [`${current} (I, năm 1)`, `${current} (I, năm 2)`].map(templateFieldId).join(' + '))
+  assert.equal(suggestions.get('[05] Tổng cộng').formula, templateFieldId(`${current} (II, năm 1)`))
+
+  rows[0][4] = 'Số tiền'
+  const unknown = [rows.map((row) => row.map((cell) => [cell]))]
+  assert.equal(docxSuggestions(unknown, fieldsFromDocx(unknown)).get('[04] Tổng cộng').kind, 'review')
+})
+
 test('an expert-review trigger without "condition | message" blocks saving', async () => {
   const { templateIssues } = await import('../src/features/knowledgeAdmin-templates/utils/validation.ts')
   const base = {

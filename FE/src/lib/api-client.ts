@@ -8,11 +8,13 @@ import { i18n } from './i18n'
 export class ApiError extends Error {
   readonly status?: number
   readonly code?: string
-  constructor(message: string, status?: number, code?: string) {
+  readonly details?: unknown
+  constructor(message: string, status?: number, code?: string, details?: unknown) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    this.details = details
   }
 }
 
@@ -194,7 +196,7 @@ apiClient.interceptors.response.use(
     }
     const backendMessage =
       (typeof data === 'object' && data && (data.message || data.detail)) || error.message
-    return Promise.reject(new ApiError(backendMessage, status, data?.code))
+    return Promise.reject(new ApiError(backendMessage, status, data?.code, data?.errors))
   },
 )
 
