@@ -92,6 +92,13 @@ const PERIOD_PRESETS: readonly PeriodPreset[] = [
 ]
 
 const FULL_YEAR_RE = /^(\d{4})-01-01$/
+const PERIOD_PRESET_GROUPS = [
+  { type: 'year', gridClassName: 'grid-cols-3' },
+  { type: 'quarter', gridClassName: 'grid-cols-4' },
+] as const
+const taxPopoverClassName = 'border-border rounded-2xl p-3 sm:p-4'
+const dateTriggerClassName =
+  'border-border bg-surface hover:border-border-strong hover:bg-surface-muted focus:border-accent focus:shadow-[0_0_0_2px_var(--color-accent-soft)] focus-visible:outline-hidden aria-expanded:border-accent aria-expanded:bg-accent-soft/30 gap-2 rounded-lg px-2.5 py-2 text-sm tabular-nums [&>span]:whitespace-nowrap'
 
 /** Compact quick-selector bar for default business tax period, per-question override, and revenue tier. */
 export function TaxContextBar({
@@ -459,12 +466,16 @@ export function TaxContextBar({
           />
         }
         triggerClassName={cn(
-          'w-auto max-w-56 rounded-full px-3 text-xs font-medium',
+          'w-auto max-w-56 gap-1.5 rounded-full px-3 text-xs font-medium [&>svg:last-child]:size-3.5',
           taxProfile?.revenueTier
             ? 'border-border-control text-text-strong'
             : 'border-border text-text-muted hover:border-border-control hover:text-text-strong'
         )}
-        menuClassName="!w-56 !rounded-xl !p-1.5"
+        menuClassName={cn(
+          taxPopoverClassName,
+          'w-64! flex flex-col gap-1.5',
+          '[&>li]:border-border [&>li]:min-h-10 [&>li]:rounded-lg [&>li]:border [&>li]:px-2.5 [&>li[aria-selected=true]]:border-accent'
+        )}
       />
 
       <HelpTip label={t('taxProfile.helpLabel')}>
@@ -478,13 +489,19 @@ export function TaxContextBar({
           popover="manual"
           role="dialog"
           aria-label={t('taxProfile.periodLabel')}
-          className="border-border bg-surface text-text shadow-overlay fixed inset-auto z-50 m-0 w-[348px] max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl border p-3.5"
+          className={cn(
+            'bg-surface text-text shadow-overlay fixed inset-auto z-50 m-0 w-96 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain border',
+            taxPopoverClassName
+          )}
         >
-          <fieldset disabled={isDisabled} className="flex flex-col gap-3 border-0 p-0 m-0">
+          <fieldset
+            disabled={isDisabled}
+            className="m-0 flex min-w-0 flex-col gap-3.5 border-0 p-0"
+          >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-text-strong text-xs font-semibold">
+              <h2 className="text-text-strong font-sans text-sm font-semibold">
                 {t('taxProfile.presetsLabel')}
-              </span>
+              </h2>
               {hasSavedDefault && (
                 <button
                   type="button"
@@ -498,34 +515,40 @@ export function TaxContextBar({
               )}
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              {PERIOD_PRESETS.map((preset) => {
-                const selected =
-                  draftStart === preset.start && draftEnd === preset.end
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => handleSelectPreset(preset)}
-                    className={cn(
-                      'motion-interactive focus-visible:ring-accent cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
-                      selected
-                        ? 'border-accent bg-accent-soft text-accent-text'
-                        : 'border-border bg-surface text-text hover:border-border-control hover:text-text-strong'
-                    )}
-                  >
-                    {formatPresetLabel(preset)}
-                  </button>
-                )
-              })}
+            <div className="flex flex-col gap-2">
+              {PERIOD_PRESET_GROUPS.map(({ type, gridClassName }) => (
+                <div key={type} className={cn('grid gap-1.5', gridClassName)}>
+                  {PERIOD_PRESETS.filter((preset) => preset.type === type).map(
+                    (preset) => {
+                      const selected =
+                        draftStart === preset.start && draftEnd === preset.end
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => handleSelectPreset(preset)}
+                          className={cn(
+                            'motion-interactive focus-visible:outline-accent min-h-9 cursor-pointer rounded-lg border px-1 py-1.5 text-xs font-semibold whitespace-nowrap tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+                            selected
+                              ? 'border-accent bg-accent-soft text-accent-text'
+                              : 'border-border bg-surface text-text hover:border-border-control hover:bg-surface-muted'
+                          )}
+                        >
+                          {formatPresetLabel(preset)}
+                        </button>
+                      )
+                    }
+                  )}
+                </div>
+              ))}
             </div>
 
-            <div className="border-border-subtle flex flex-col gap-2 border-t pt-3">
-              <span className="text-text-strong text-xs font-semibold">
+            <div className="border-border-subtle flex flex-col gap-2.5 border-t pt-3.5">
+              <h2 className="text-text-strong font-sans text-sm font-semibold">
                 {t('taxProfile.customRangeLabel')}
-              </span>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              </h2>
+              <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
                 <div className="flex flex-col gap-1">
                   <label
                     htmlFor={fromDateId}
@@ -543,6 +566,7 @@ export function TaxContextBar({
                     }}
                     max={null}
                     floating
+                    triggerClassName={dateTriggerClassName}
                     initialDate={draftStart || '2026-01-01'}
                     error={rangeError ? ' ' : undefined}
                     errorId={rangeErrorId}
@@ -565,6 +589,7 @@ export function TaxContextBar({
                     }}
                     max={null}
                     floating
+                    triggerClassName={dateTriggerClassName}
                     initialDate={draftEnd || draftStart || '2026-12-31'}
                     error={rangeError ? ' ' : undefined}
                     errorId={rangeErrorId}
@@ -582,11 +607,12 @@ export function TaxContextBar({
               )}
             </div>
 
-            <div className="border-border-subtle flex flex-wrap items-center justify-end gap-2 border-t pt-3">
+            <div className="border-border-subtle grid gap-2 border-t pt-3.5 min-[400px]:grid-cols-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
+                className="min-h-10"
                 disabled={isDisabled}
                 onClick={handleApplyOnce}
               >
@@ -596,6 +622,7 @@ export function TaxContextBar({
                 type="button"
                 variant="default"
                 size="sm"
+                className="min-h-10"
                 disabled={isDisabled}
                 onClick={() => {
                   void handleSaveDefault()

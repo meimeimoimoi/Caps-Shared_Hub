@@ -29,7 +29,7 @@ export function AssistantWelcome({
       >
         <h1
           id="assistant-welcome-title"
-          className="text-text-strong font-serif text-3xl leading-tight tracking-tight text-balance md:text-4xl"
+          className="text-text-strong font-sans text-3xl leading-tight font-semibold tracking-tight text-balance md:text-4xl"
         >
           {t('welcome.title')}
         </h1>
