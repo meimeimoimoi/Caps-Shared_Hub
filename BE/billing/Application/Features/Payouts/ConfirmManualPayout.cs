@@ -55,7 +55,9 @@ public sealed class ConfirmManualPayoutHandler(
         var account = command.BankAccountId is { } shown
             ? await bankAccounts.FindAsync(shown, ct) is { } seen
             && seen.UserId == payout.RecipientUserId
-                ? seen
+                ? seen.IsVerified
+                    ? seen
+                    : throw BillingErrors.PayoutAccountNotVerified()
                 : throw BillingErrors.PayoutNoBankAccount()
             : await PayoutAccounts.PickAsync(bankAccounts, payout, ct);
         var newAccount = PayoutAccounts.Use(payout, account, now);

@@ -704,6 +704,21 @@ public sealed class PayoutTransferTests
         Assert.Equal(("SUCCEEDED", "1111"), (paid.Status, store.Payout.SnapAccountLast4));
     }
 
+    [Fact]
+    public async Task A_manual_payout_never_records_an_account_staff_have_not_verified()
+    {
+        var unverified = Account(isDefault: false, last4: "2222", verified: false);
+        var store = new Store(Account(isDefault: true, last4: "1111"), unverified)
+        {
+            Gateway = { Available = false },
+        };
+
+        Assert.Equal(
+            "PAYOUT_ACCOUNT_NOT_VERIFIED",
+            await CodeOf(() => store.ConfirmManual("FT1", 450_000, Now, unverified.Id))
+        );
+    }
+
     private sealed class Store
         : IPayoutRepository,
             IBankAccountRepository,
