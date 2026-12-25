@@ -332,8 +332,7 @@ public sealed partial class ReviewCase
             {
                 throw WorkflowErrors.RevisedContentInvalid();
             }
-            // The replacement has no quote or backslash, so the JSON stays valid
-            revisedContent = ContactText.Hide(revisedContent);
+            revisedContent = HideContactsInJson(revisedContent);
             if (Status == ReviewCaseStatus.AwaitingFix)
             {
                 FixDraft = revisedContent;
@@ -406,7 +405,7 @@ public sealed partial class ReviewCase
         {
             throw WorkflowErrors.RevisedContentInvalid();
         }
-        revisedContent = ContactText.Hide(revisedContent);
+        revisedContent = revisedContent is null ? null : HideContactsInJson(revisedContent);
         var content = revisedContent ?? FixDraft ?? RevisedContent;
         if (fixing)
         {

@@ -284,6 +284,23 @@ public sealed class FixRoundTests
     }
 
     [Fact]
+    public void A_phone_in_the_form_text_is_hidden_but_an_amount_keeps_its_number()
+    {
+        var reviewCase = ReviewCaseInReview();
+
+        reviewCase.SaveRevision(
+            Profile,
+            """{"revenue":84500000000,"note":"Gọi 0912345678","rows":["0912345678",84912345678]}""",
+            Now
+        );
+
+        Assert.Equal(
+            """{"revenue":84500000000,"note":"Gọi [đã ẩn liên hệ]","rows":["[đã ẩn liên hệ]",84912345678]}""",
+            reviewCase.RevisedContent
+        );
+    }
+
+    [Fact]
     public void The_fix_goes_in_the_form_not_in_files()
     {
         var reviewCase = ReviewCaseInReview();
