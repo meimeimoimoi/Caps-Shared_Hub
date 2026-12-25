@@ -290,7 +290,7 @@
       "grace": "Hết gia hạn bàn giao",
       "progress": "Tiến độ thẩm định",
       "cancel": "Yêu cầu hủy hồ sơ",
-      "lateTerms": "Chuyên gia bàn giao trễ trong {{hours}} giờ (không tính thứ Bảy, Chủ nhật, ngày lễ) thì bạn được hoàn {{late}}; quá thời gian đó chưa bàn giao thì bạn được hoàn {{none}}."
+      "lateTerms": "Chuyên gia bàn giao trễ trong {{hours}} giờ (không tính thứ Bảy, Chủ nhật) thì bạn được hoàn {{late}}; quá thời gian đó chưa bàn giao thì bạn được hoàn {{none}}."
     },
     "AWAITING_USER_INFORMATION": {
       "title": "Chuyên gia cần bạn bổ sung thông tin",
@@ -680,8 +680,11 @@
     "draftRequired": "Chọn tài liệu có sẵn hoặc tải tệp lên.",
     "noDrafts": "Bạn chưa có hồ sơ AI nào sẵn sàng thẩm định.",
     "noDraftsCta": "Tạo hồ sơ",
-    "scope": "Ghi chú phạm vi cho chuyên gia",
-    "scopeHint": "Không bắt buộc. Nêu điểm bạn muốn chuyên gia tập trung, tối đa 1.000 ký tự.",
+    "scope": "Bạn muốn chuyên gia xem kỹ điều gì?",
+    "scopeHint": "Nêu điểm bạn muốn chuyên gia tập trung, tối đa 1.000 ký tự.",
+    "scopePlaceholder": "Ví dụ: kiểm tra chi phí lãi vay và khoản lỗ chuyển từ năm trước",
+    "scopeMissing": "nội dung cần chuyên gia xem kỹ",
+    "missing": "Còn thiếu:",
     "files": "Tài liệu bổ sung",
     "filesHint": "Không bắt buộc. PDF, Excel hoặc ảnh chụp, tối đa 20 MB mỗi tệp.",
     "consent": "Tôi đã đọc và đồng ý <contract>Hợp đồng cung cấp dịch vụ</contract>, gồm thanh toán và <b>điều khoản hoàn tiền</b>.",
@@ -721,6 +724,10 @@
       "refund": "Hoàn {{amount}}",
       "noRefund": "Không hoàn"
     },
+    "due": {
+      "line": "Kết quả chậm nhất <b>{{at}}</b> nếu thanh toán ngay; chỉ muộn hơn khi bạn trả lời chậm, đồng ý gia hạn hoặc yêu cầu sửa.",
+      "help": "Thời hạn: muộn nhất {{latest}} nếu bạn trả lời câu hỏi chậm hoặc đồng ý gia hạn; nếu bạn yêu cầu sửa, chuyên gia sửa trong 1 ngày làm việc. Hạn nộp của bạn sớm hơn các mốc này thì việc nộp trễ không phải lỗi của chuyên gia."
+    },
     "upload": {
       "title": "Hoặc tải lên tài liệu bạn có sẵn",
       "template": "Mẫu bản nháp (bắt buộc)",
@@ -753,7 +760,7 @@
       "templateNone": "Không gắn mẫu (chỉ trích xuất tự động)"
     },
     "workingDaysLabel": "Về ngày làm việc",
-    "workingDays": "Ngày làm việc không tính thứ Bảy, Chủ nhật và các ngày lễ dương lịch. Hạn rơi vào ngày nghỉ được dời sang ngày làm việc kế tiếp, cùng giờ.",
+    "workingDays": "Ngày làm việc không tính thứ Bảy, Chủ nhật. Hạn rơi vào cuối tuần được dời sang thứ Hai, cùng giờ.",
     "caseScope": "Mỗi yêu cầu rà soát 1 văn bản của 1 kỳ tính thuế. Chuyên gia xem mô tả của bạn trước khi nhận và có thể từ chối nếu khối lượng vượt sức trong 1 ngày làm việc. Muốn chuyên gia xem lại bản bạn đã sửa sau khi có kết quả thì gửi yêu cầu mới và trả phí mới.",
     "noVersion": "Tài liệu này chưa có phiên bản nào để gửi thẩm định. Hãy chọn tài liệu khác hoặc tải tệp lên.",
     "erasure": {
@@ -801,10 +808,24 @@
         "Confirmed": "Đã xác nhận xóa ({{count}})"
       }
     },
+    "period": {
+      "title": "Kỳ tính thuế",
+      "help": "Năm dương lịch, từ ngày 01/01 đến 31/12.",
+      "year": "Năm"
+    },
+    "filing": {
+      "title": "Tờ khai này nộp",
+      "help": "Theo ô [02] và [03] trên tờ khai. Chọn Bổ sung khi nộp lại tờ khai đã nộp vì có sai, sót; chuyên gia sẽ so với bản đã nộp trước đó.",
+      "first": "Lần đầu",
+      "supplement": "Bổ sung",
+      "number": "Bổ sung lần thứ",
+      "supplementNo": "Bổ sung lần {{n}}"
+    },
     "myDocs": {
       "title": "Tài liệu của bạn",
       "help": "Bản nháp AI bạn đã tạo và tệp bạn từng tải lên. Chọn một để gửi chuyên gia thẩm định.",
       "search": "Tìm theo tên tài liệu",
+      "choose": "Chọn tài liệu có sẵn",
       "clearSelection": "Bỏ chọn",
       "ai": "Bản nháp AI",
       "upload": "Tệp tải lên",
@@ -818,29 +839,42 @@
       "deleteTitle": "Xóa tài liệu này?",
       "deleteBody": "“{{name}}” và mọi phiên bản của nó sẽ bị xóa vĩnh viễn, không khôi phục được.",
       "deleteConfirm": "Xóa tài liệu",
-      "deleted": "Đã xóa “{{name}}”.",
-      "choose": "Chọn tài liệu có sẵn"
+      "deleted": "Đã xóa “{{name}}”."
     },
     "retryLoadError": "Không tải được yêu cầu cũ. Vui lòng thử lại để giữ đúng nội dung đã gửi.",
     "retryHint": "Hồ sơ và nội dung cũ đã được điền sẵn. Kiểm tra lại phí dịch vụ và điều khoản hiện tại trước khi gửi yêu cầu mới.",
     "retryOutcome": "Kết quả mong muốn",
     "paymentTotal": "Cần thanh toán",
-    "submitPayment": "Tiếp tục thanh toán",
+    "submitPayment": "Xác nhận và thanh toán",
+    "review": {
+      "title": "Xác nhận thông tin",
+      "expert": "Chuyên gia",
+      "type": "Loại hồ sơ",
+      "document": "Bản chính",
+      "files_one": "{{count}} tệp",
+      "files_other": "{{count}} tệp",
+      "none": "Không nộp",
+      "scope": "Phạm vi",
+      "fee": "Phí dịch vụ",
+      "back": "Quay lại sửa"
+    },
     "stepsCompact": {
       "payment": "Thanh toán trong <keyword>15 phút</keyword>",
       "review": "<keyword>Chuyên gia</keyword> nhận hồ sơ",
       "result": "Nhận <keyword>kết quả</keyword> và <keyword>nghiệm thu</keyword>"
     },
     "dossier": {
-      "title": "Thành phần hồ sơ",
-      "progress": "Bắt buộc: đã xong {{done}}/{{total}}",
-      "help": "Dòng đầu là tài liệu cần thẩm định. Các dòng sau là giấy tờ để chuyên gia đối chiếu. Mục có dấu * bắt buộc phải có tệp. Các mục khác có thì nộp, không có thì bỏ qua. Nhận PDF, ảnh, Word (.docx) và Excel (.xlsx), tối đa 50 MB mỗi tệp. Hãy che số CCCD, số tài khoản và thông tin cá nhân của người khác trước khi tải lên.",
+      "title": "Giấy tờ kèm theo để tham khảo",
+      "progress": "Đã có {{done}} trên {{total}} bắt buộc",
+      "remove": "Gỡ",
+      "help": "Chuyên gia chỉ dùng các giấy tờ này để tra cứu và so số liệu với tài liệu cần thẩm định, không lập hay thẩm định chúng. Mục có dấu * bắt buộc phải có tệp. Các mục khác có thì nộp, không có thì bỏ qua. Nhận PDF, ảnh, Word (.docx) và Excel (.xlsx), tối đa 50 MB mỗi tệp. Hãy che số CCCD, số tài khoản và thông tin cá nhân của người khác trước khi tải lên.",
       "type": "Loại tài liệu cần thẩm định",
       "done": "Đã xong",
       "typeHelp": "Chọn mẫu văn bản đúng với tài liệu bạn cần chuyên gia kiểm tra. Mỗi mẫu cần những giấy tờ khác nhau.",
+      "noTypes": "Chuyên gia này chưa nhận loại tài liệu nào đang mở. Hãy chọn chuyên gia khác hoặc quay lại sau.",
+      "typeClosed": "Loại văn bản {{name}} đang tạm đóng đặt chuyên gia. Văn bản của bạn vẫn giữ nguyên; hãy quay lại khi loại này mở lại.",
       "typeRequired": "Chọn loại tài liệu để biết cần nộp giấy tờ gì.",
       "purpose": "Dùng để kiểm tra: {{text}}",
-      "mainSource": "Bản nháp bạn soạn trên Shared Hub, hoặc tệp có sẵn trên máy của bạn.",
       "required": "(bắt buộc)",
       "basis": "Căn cứ: {{text}}",
       "add": "Tải tệp",
@@ -1168,6 +1202,8 @@
     "ATTACHMENT_NOT_REMOVABLE": "Chỉ gỡ được tệp của chính bạn: chuyên gia gỡ được trước khi bàn giao, còn lại trong 15 phút sau khi tải lên; không gỡ được khi đang có khiếu nại.",
     "DOSSIER_INVALID": "Giấy tờ kèm theo chưa đủ, hoặc loại tài liệu không khớp với tài liệu đã chọn. Kiểm tra lại rồi gửi lại.",
     "CHECKLIST_CHANGED": "Danh mục giấy tờ vừa được cập nhật. Kiểm tra lại các mục rồi gửi lại.",
+    "FILING_INVALID": "Chọn tờ khai nộp lần đầu hay bổ sung lần thứ mấy rồi gửi lại.",
+    "WORKFLOW_DOCUMENT_INVALID_PERIOD": "Kỳ tính thuế phải là một năm dương lịch, từ ngày 01/01 đến 31/12.",
     "CLAIM_EXISTS": "Hồ sơ này đã có yêu cầu bồi thường.",
     "CLAIM_AMOUNT_INVALID": "Nhập ít nhất một khoản lớn hơn 0, mỗi khoản tối đa 1.000 tỷ đồng.",
     "CLAIM_STATUS_INVALID": "Yêu cầu bồi thường đã chuyển sang bước khác. Tải lại trang.",
@@ -1406,7 +1442,7 @@
       "deliveredOnTime": "Bàn giao lúc {{time}} · đúng hạn",
       "deliveredLate": "Bàn giao lúc {{time}} · trễ {{hours}} giờ",
       "netPayout": "Bạn thực nhận {{amount}} khi hoàn tất.",
-      "lateRule": "Bàn giao trễ trong {{hours}} giờ: bạn nhận {{payout}} và bị cộng 1 điểm vi phạm. Quá {{cancel}} giờ chưa bàn giao: hồ sơ bị hủy, bạn không nhận khoản nào và bị cộng 3 điểm. Số giờ trễ không tính thứ Bảy, Chủ nhật, ngày lễ.",
+      "lateRule": "Bàn giao trễ trong {{hours}} giờ: bạn nhận {{payout}} và bị cộng 1 điểm vi phạm. Quá {{cancel}} giờ chưa bàn giao: hồ sơ bị hủy, bạn không nhận khoản nào và bị cộng 3 điểm. Số giờ trễ không tính thứ Bảy, Chủ nhật.",
       "actionFailed": "Thao tác chưa thực hiện được.",
       "dismissError": "Đóng",
       "confirmDeliver": {
@@ -1431,7 +1467,10 @@
       "bookedType": "Loại tài liệu khách đã đặt: {{type}}",
       "taxPeriod": "Kỳ tính thuế: {{period}}",
       "filesAfterSigning": "Tài liệu và giấy tờ của khách chỉ mở được sau khi bạn ký hợp đồng và nhận hồ sơ.",
-      "return": "Trả lại hồ sơ"
+      "return": "Trả lại hồ sơ",
+      "mainAfterSigning": "Mở sau khi ký",
+      "booked": "Khách đặt",
+      "wrongType": "Bản chính không đúng loại hoặc kỳ này? Trả hồ sơ không bị tính lỗi trước {{until}}."
     },
     "notConnected": "Chưa có dữ liệu.",
     "openCases": "Các hồ sơ đang mở của bạn.",

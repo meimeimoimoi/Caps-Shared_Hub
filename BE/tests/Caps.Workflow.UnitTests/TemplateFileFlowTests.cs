@@ -232,14 +232,19 @@ public sealed class TemplateFileFlowTests
         store.Files[draft.FileKey!] = "DUMMY_UNCHECKED_DRAFT"u8.ToArray();
         store.Template.SetActive(false);
         var inspector = new RecordingTemplateInspector();
-        await new SetTemplateActiveHandler(store, store, store, inspector).HandleAsync(
-            new(store.Template.Id, true),
-            default
-        );
+        await new SetTemplateActiveHandler(
+            store,
+            store,
+            store,
+            inspector,
+            store,
+            TimeProvider.System
+        ).HandleAsync(new(store.Template.Id, true), default);
         Assert.Equal(new[] { expectedKey }, store.OpenedKeys);
         Assert.Equal(store.Files[expectedKey], inspector.LastContent);
         Assert.Equal(TemplateVersionStatus.Draft, draft.Status);
         Assert.True(store.Template.IsActive);
+        Assert.Equal([true], store.ActiveChanges);
     }
 
     [Fact]
@@ -248,27 +253,36 @@ public sealed class TemplateFileFlowTests
         var store = new TemplateFlowStore();
         var inspector = new RecordingTemplateInspector { Unavailable = true };
         store.Latest.Publish(null);
-        await new SetTemplateActiveHandler(store, store, store, inspector).HandleAsync(
-            new(store.Template.Id, false),
-            default
-        );
+        await new SetTemplateActiveHandler(
+            store,
+            store,
+            store,
+            inspector,
+            store,
+            TimeProvider.System
+        ).HandleAsync(new(store.Template.Id, false), default);
         Assert.False(store.Template.IsActive);
         Assert.Equal(0, inspector.Calls);
         Assert.Equal(0, store.Opens);
         Assert.Equal(1, store.Saves);
+        Assert.Equal([false], store.ActiveChanges);
     }
 
-    [Theory]
-    [InlineData("publish")]
-    [InlineData("activate")]
-    public async Task Schema_only_templates_remain_usable_without_file_inspection(string flow)
+    [Fact]
+    public async Task A_template_without_a_word_layout_is_not_released_or_bookable()
     {
         var store = new TemplateFlowStore(withFile: false);
-        var inspector = new RecordingTemplateInspector { Unavailable = true };
-        await Run(flow, store, inspector);
-        Assert.Equal(TemplateVersionStatus.Published, store.Latest.Status);
-        Assert.Equal(0, inspector.Calls);
-        Assert.Equal(0, store.Opens);
+        var error = await Assert.ThrowsAsync<AppException>(() =>
+            Run("publish", store, new RecordingTemplateInspector())
+        );
+        Assert.Equal("TEMPLATE_FILE_NOT_FOUND", error.Code);
+        Assert.Equal(TemplateVersionStatus.Draft, store.Latest.Status);
+
+        // A version approved before the layout became required keeps its row but opens no year
+        store.Latest.Publish(null);
+        Assert.Equal([2026], store.Template.OpenTaxYears([]));
+        typeof(TemplateVersion).GetProperty("FileKey")!.SetValue(store.Latest, null);
+        Assert.Empty(store.Template.OpenTaxYears([]));
     }
 
     [Theory]
@@ -376,10 +390,14 @@ public sealed class TemplateFileFlowTests
                 // Only an approved version can be shown again; activation never releases a draft
                 if (store.Latest.Status == TemplateVersionStatus.Draft)
                     store.Latest.Publish(null);
-                await new SetTemplateActiveHandler(store, store, store, inspector).HandleAsync(
-                    new(store.Template.Id, true),
-                    ct
-                );
+                await new SetTemplateActiveHandler(
+                    store,
+                    store,
+                    store,
+                    inspector,
+                    store,
+                    TimeProvider.System
+                ).HandleAsync(new(store.Template.Id, true), ct);
                 break;
             case "public":
                 var file = await new OpenTemplateFileHandler(store, store, inspector).HandleAsync(
@@ -492,6 +510,11 @@ internal sealed class TemplateFlowStore
     public Task LockAsync(Guid id, CancellationToken ct) => Task.CompletedTask;
 
     public void Record(TemplateVersion version, Guid actor, DateTimeOffset now) { }
+
+    public List<bool> ActiveChanges { get; } = [];
+
+    public void ActiveChanged(TemplateVersion published, DateTimeOffset now) =>
+        ActiveChanges.Add(published.Template.IsActive);
 
     public Task PutAsync(string key, byte[] content, string contentType, CancellationToken ct)
     {

@@ -19,6 +19,13 @@ public static class WorkflowErrors
             "A maker cannot decide their own submission."
         );
 
+    public static AppException FilingInvalid() =>
+        new(
+            ErrorType.Validation,
+            "FILING_INVALID",
+            "Say whether this is the first filing or which supplement it is, only when the form asks."
+        );
+
     public static AppException DossierInvalid(string reason) =>
         new(
             ErrorType.Validation,

@@ -76,6 +76,7 @@ export async function saveConfiguration(input: {
   items:
     | import('@/features/review-checklists/api/reviewChecklistApi').ChecklistItem[]
     | null
+  asksFiling: boolean
 }) {
   await api.post(ADMIN, { ...input, keepFile: true })
 }
@@ -166,6 +167,7 @@ export async function createTemplate(
     expertFields: input.expertFields,
     requiresChecklist: input.requiresChecklist,
     items: input.items,
+    asksFiling: input.asksFiling,
     name: input.title,
     description: input.description,
     fieldSchema: input.fields,

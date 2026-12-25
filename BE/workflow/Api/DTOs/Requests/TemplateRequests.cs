@@ -22,7 +22,8 @@ public sealed record SaveTemplateDraftRequest(
     string[]? ExpertFields = null,
     bool? RequiresChecklist = null,
     ChecklistItem[]? Items = null,
-    bool KeepFile = false
+    bool KeepFile = false,
+    bool? AsksFiling = null
 )
 {
     public SaveTemplateDraftCommand ToCommand(Guid userId) =>
@@ -38,7 +39,8 @@ public sealed record SaveTemplateDraftRequest(
             ExpertFields,
             RequiresChecklist,
             Items,
-            KeepFile
+            KeepFile,
+            AsksFiling
         );
 }
 

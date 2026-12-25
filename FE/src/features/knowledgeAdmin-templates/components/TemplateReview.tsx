@@ -36,7 +36,7 @@ export function TemplateReview({
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const requirements = useReviewRequirements(p)
-  const { fields, required, items } = requirements
+  const { fields, required, items, asksFiling } = requirements
   const [name, setName] = useState(p?.name ?? template.title)
   const [description, setDescription] = useState(
     p ? (p.description ?? '') : template.description
@@ -58,6 +58,7 @@ export function TemplateReview({
         expertFields: fields,
         requiresChecklist: required,
         items: required ? items : null,
+        asksFiling,
       })
       onSaved?.()
       onEditing?.(false)
@@ -173,6 +174,8 @@ export function useReviewRequirements(p?: ManagedTemplateVersion['proposal']) {
   const [fields, setFields] = useState(p?.expertFields ?? [])
   const [required, setRequired] = useState(p?.requiresChecklist ?? null)
   const [items, setItems] = useState(p?.items ?? [])
+  // Versions saved before the choice existed ask, as the backend reads them
+  const [asksFiling, setAsksFiling] = useState(p?.asksFiling ?? true)
 
   return {
     fields,
@@ -181,6 +184,8 @@ export function useReviewRequirements(p?: ManagedTemplateVersion['proposal']) {
     setRequired,
     items,
     setItems,
+    asksFiling,
+    setAsksFiling,
   }
 }
 
@@ -205,10 +210,34 @@ export function ReviewRequirements({
     setRequired,
     items,
     setItems,
+    asksFiling,
+    setAsksFiling,
   } = value
   const requiredCount = items.filter((i) => i.level === 'REQUIRED').length
   return (
     <div>
+      <SettingRow
+        title={t('templateApproval.filing')}
+        help={t('templateApproval.filingHelp')}
+      >
+        {editing ? (
+          <Choice
+            label={t('templateApproval.filing')}
+            value={asksFiling}
+            onChange={setAsksFiling}
+            yes={t('templateApproval.filingYes')}
+            no={t('templateApproval.filingNo')}
+          />
+        ) : (
+          <p>
+            {t(
+              asksFiling
+                ? 'templateApproval.filingYes'
+                : 'templateApproval.filingNo'
+            )}
+          </p>
+        )}
+      </SettingRow>
       <SettingRow
         title={t('reviewChecklists.expertFields.title')}
         help={t('reviewChecklists.expertFields.help')}

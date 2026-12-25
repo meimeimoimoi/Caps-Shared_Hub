@@ -164,8 +164,24 @@ public sealed class TemplateTests
             Errors.CodeOf(() => draft.AttachFile([.. "%PDF-1.7 test"u8]))
         );
         draft.Publish(null);
+        var released = draft.FileKey;
         Assert.Equal("TEMPLATE_NO_DRAFT", Errors.CodeOf(() => draft.AttachFile(Docx())));
-        Assert.Null(draft.FileKey);
+        Assert.Equal(released, draft.FileKey);
+    }
+
+    [Fact]
+    public void A_version_without_a_word_layout_cannot_be_sent_for_approval()
+    {
+        var draft = TemplateVersion.SaveDraft(NewTemplate(), null, Fields, Admin, Now, 2026);
+        draft.Configure("Tax return", null, ["AUDIT"], false, null, Admin, Now);
+
+        Assert.Equal(
+            "TEMPLATE_FILE_NOT_FOUND",
+            Errors.CodeOf(() => draft.Submit(Admin, draft.Revision, Now))
+        );
+        draft.AttachFile(Docx());
+        draft.Submit(Admin, draft.Revision, Now);
+        Assert.Equal(TemplateVersionStatus.PendingApproval, draft.Status);
     }
 
     [Fact]
@@ -175,6 +191,7 @@ public sealed class TemplateTests
         var first = TemplateVersion.SaveDraft(template, null, Fields, Admin, Now, 2026);
         first.Publish(null);
         var draft = TemplateVersion.SaveDraft(template, first, Fields, Admin, Now);
+        draft.AttachFile(Docx());
         var checker = Guid.NewGuid();
         draft.Configure("Update", null, ["AUDIT"], null, null, Admin, Now);
         Assert.Equal(
@@ -222,7 +239,7 @@ public sealed class TemplateTests
         );
     }
 
-    private static byte[] Docx()
+    internal static byte[] Docx()
     {
         using var buffer = new MemoryStream();
         using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
@@ -242,6 +259,9 @@ internal static class TemplateFixtures
         ReviewChecklist? checklist = null
     )
     {
+        // Every released version has a Word layout
+        if (version.FileKey == null)
+            version.AttachFile(TemplateTests.Docx());
         var t = version.Template;
         var fields = t.ExpertFields.Length > 0 ? t.ExpertFields : ["CORPORATE_INCOME_TAX"];
         version.Configure(

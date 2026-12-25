@@ -301,6 +301,8 @@ function RequestPanel({
         const request = new URLSearchParams(params)
         request.set('expert', bio.expertId)
         request.set('service', selected.serviceId)
+        // A draft already names its type and year, so it opens on the papers step
+        if (params.get('document')) request.set('step', 'papers')
         navigate(`/cases/new?${request}`)
       }}
     >

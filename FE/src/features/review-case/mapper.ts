@@ -47,7 +47,6 @@ export const claimable = (d: ReviewCaseDto) =>
     Boolean(d.acceptedAt) &&
     !returnOf(d.declineReason))
 
-
 export const caseCode = (id: string) => `RC-${id.slice(-8).toUpperCase()}`
 
 /** The client's description is the only title a case has until the documents API exists. */
@@ -255,10 +254,9 @@ export function toReviewCase(
       draftVersion: d.sourceVersionId,
     },
     due: {
-      payment:
-        ['AWAITING_PAYMENT', 'CANCELLED_UNPAID'].includes(d.status)
-          ? (d.paymentDeadline ?? undefined)
-          : undefined,
+      payment: ['AWAITING_PAYMENT', 'CANCELLED_UNPAID'].includes(d.status)
+        ? (d.paymentDeadline ?? undefined)
+        : undefined,
       response:
         d.status === 'PENDING_EXPERT_RESPONSE'
           ? (d.responseDeadline ?? undefined)
@@ -325,3 +323,13 @@ export const taxPeriod = (from: string, to: string) =>
   to.slice(5) === '12-31'
     ? from.slice(0, 4)
     : `${dayOf(from)} – ${dayOf(to)}`
+
+/** "Lần đầu", "Bổ sung lần 2": which filing is booked; nothing when the form does not ask. */
+export const filingParts = (supplementNo: number | null | undefined) => {
+  const opts = { ns: 'reviewCase' } as const
+  return [
+    supplementNo === 0 && i18n.t('request.filing.first', opts),
+    !!supplementNo &&
+      i18n.t('request.filing.supplementNo', { ...opts, n: supplementNo }),
+  ].filter((x): x is string => typeof x === 'string')
+}

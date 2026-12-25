@@ -20,7 +20,8 @@ public sealed record SaveTemplateDraftCommand(
     string[]? ExpertFields = null,
     bool? RequiresChecklist = null,
     ChecklistItem[]? Items = null,
-    bool KeepFile = false
+    bool KeepFile = false,
+    bool? AsksFiling = null
 );
 
 /// <summary>Creates the template on first use, then saves the schema into its draft version.</summary>
@@ -70,7 +71,8 @@ public sealed class SaveTemplateDraftHandler(
             command.RequiresChecklist ?? previous?.RequiresChecklist,
             command.RequiresChecklist is null ? previous?.Items : command.Items,
             command.UserId,
-            now
+            now,
+            command.AsksFiling ?? previous?.AsksFiling
         );
         if (version != latest)
             templates.Add(version);

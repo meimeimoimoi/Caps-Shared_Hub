@@ -60,6 +60,10 @@ export interface ClientTerms {
   /** Back if the client accepts the delivery as it stands: the late refund, or 0 */
   acceptRefund: number
   disputeRefund: number
+  /** Before booking only: the latest result time on the normal path, if paid now */
+  dueBy?: string | null
+  /** Before booking only: dueBy plus every delay the client causes or agrees to */
+  latestBy?: string | null
 }
 
 /** What the expert receives in each case, in VND (GET /review-cases/{id} → expertTerms; the client gets null). */
@@ -241,11 +245,7 @@ export interface CaseEvidenceDto {
 }
 
 export type ClaimStatus =
-  | 'SUBMITTED'
-  | 'REJECTED'
-  | 'AWAITING_EXPERT'
-  | 'NEGOTIATING'
-  | 'CLOSED'
+  'SUBMITTED' | 'REJECTED' | 'AWAITING_EXPERT' | 'NEGOTIATING' | 'CLOSED'
 
 /** A compensation claim of a case that ended; amounts in VND. */
 export interface ClaimDto {
@@ -394,6 +394,8 @@ export interface ReviewCaseDto {
   /** Tax period of the document under review (yyyy-MM-dd); only the case detail has it */
   periodStart?: string | null
   periodEnd?: string | null
+  /** 0 the first filing, N the Nth supplement; null when the form does not ask */
+  supplementNo?: number | null
   /**
    * Reporting that the case cannot be completed after this counts as not delivered; only the case detail has it,
    * null under contracts older than 1.3

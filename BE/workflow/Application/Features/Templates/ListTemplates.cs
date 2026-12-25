@@ -31,9 +31,11 @@ public sealed class ListTemplatesHandler(
             from template in all
             from version in template.Versions
             where version.Status == TemplateVersionStatus.Published
+            let open = template.OpenTaxYears(lists)
             select TemplateSummaryResponse.From(template, version) with
             {
-                OpenTaxYears = template.OpenTaxYears(lists),
+                OpenTaxYears = open,
+                FilingYears = open.Where(template.AsksFiling).ToArray(),
             }
         ).ToArray();
     }

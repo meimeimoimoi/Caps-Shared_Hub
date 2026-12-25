@@ -27,6 +27,7 @@ namespace Caps.Workflow.Application.DTOs.Responses;
 /// before accepting. Only the case detail fills it.
 /// </param>
 /// <param name="PeriodEnd">Last day of that tax period.</param>
+/// <param name="SupplementNo">0 the first filing, N the Nth supplement; null when the form does not ask.</param>
 /// <param name="NoticeDeadline">
 /// Reporting that the case cannot be completed after this counts as not delivering; null for contracts older than
 /// 1.3. Only the case detail fills it.
@@ -88,6 +89,7 @@ public sealed record ReviewCaseResponse(
     FixRequestResponse? FixRequest = null,
     DateOnly? PeriodStart = null,
     DateOnly? PeriodEnd = null,
+    int? SupplementNo = null,
     DateTimeOffset? NoticeDeadline = null,
     bool? CanOpenFiles = null,
     bool? ExpertFieldRevoked = null,
@@ -249,6 +251,8 @@ public sealed record ReviewCaseResponse(
     /// <param name="NoResponseRefund">Back if the client leaves a question unanswered for NoResponseDays.</param>
     /// <param name="AcceptRefund">Back if the client accepts the delivery as it stands: the late refund, or 0.</param>
     /// <param name="DisputeRefund">Back if the admin upholds a dispute.</param>
+    /// <param name="DueBy">Before booking only: the latest result time on the normal path, if paid now.</param>
+    /// <param name="LatestBy">Before booking only: DueBy plus every delay the client causes or agrees to.</param>
     public sealed record ClientTermsResponse(
         int LatePenaltyHours,
         int LateCancelHours,
@@ -257,7 +261,9 @@ public sealed record ReviewCaseResponse(
         long NoDeliveryRefund,
         long NoResponseRefund,
         long AcceptRefund,
-        long DisputeRefund
+        long DisputeRefund,
+        DateTimeOffset? DueBy = null,
+        DateTimeOffset? LatestBy = null
     );
 
     /// <summary>What the expert receives in each case, in VND, from the rules frozen at booking.</summary>

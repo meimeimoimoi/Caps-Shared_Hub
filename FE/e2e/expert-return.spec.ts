@@ -19,7 +19,10 @@ test('the expert signs the contract to accept, then hands back a case of another
     (account) =>
       localStorage.setItem(
         'caps-auth',
-        JSON.stringify({ state: { user: account, isAuthenticated: true }, version: 1 })
+        JSON.stringify({
+          state: { user: account, isAuthenticated: true },
+          version: 1,
+        })
       ),
     user
   )
@@ -28,7 +31,11 @@ test('the expert signs the contract to accept, then hands back a case of another
   )
   const answer = (url: string, data: unknown) =>
     page.route(url, (route) => route.fulfill({ json: { success: true, data } }))
-  await answer('**/api/v1/auth/refresh-token', { accessToken: 'test-token', expiresIn: 3600, user: backend })
+  await answer('**/api/v1/auth/refresh-token', {
+    accessToken: 'test-token',
+    expiresIn: 3600,
+    user: backend,
+  })
   await answer('**/api/v1/users/me', backend)
   await answer('**/api/v1/experts/me/context', {
     expertId: 'e1',
@@ -43,11 +50,18 @@ test('the expert signs the contract to accept, then hands back a case of another
     services: [],
   })
   await answer('**/api/v1/templates?includeSuspended=true', [
-    { id: 't2', code: 'GIAI_TRINH', name: 'Công văn giải trình', expertFields: ['CIT'], openTaxYears: [2026] },
+    {
+      id: 't2',
+      code: 'GIAI_TRINH',
+      name: 'Công văn giải trình',
+      expertFields: ['CIT'],
+      openTaxYears: [2026],
+    },
   ])
   await answer(`**/api/v1/review-cases/${id}/attachments`, [])
   await answer('**/api/v1/review-cases/messages/unread', [])
-  const at = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString()
+  const at = (hours: number) =>
+    new Date(Date.now() + hours * 3_600_000).toISOString()
   let reviewCase: Record<string, unknown> = {
     id,
     status: 'PENDING_EXPERT_RESPONSE',
@@ -101,16 +115,22 @@ test('the expert signs the contract to accept, then hands back a case of another
   })
   await page.route(`**/api/v1/review-cases/${id}/return`, (route) => {
     sent.return = route.request().postDataJSON()
-    reviewCase = { ...reviewCase, status: 'EXPERT_DECLINED', declineReason: 'WRONG_DOCUMENT_TYPE: Tờ khai 03/TNDN' }
+    reviewCase = {
+      ...reviewCase,
+      status: 'EXPERT_DECLINED',
+      declineReason: 'WRONG_DOCUMENT_TYPE: Tờ khai 03/TNDN',
+    }
     return route.fulfill({ json: { success: true, data: reviewCase } })
   })
 
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(`/expert/cases/${id}`)
   // Before signing: the booked type and no file of the client
-  await expect(page.getByText('Loại tài liệu khách đã đặt: Công văn giải trình')).toBeVisible()
-  await expect(page.getByText('Kỳ tính thuế: 2025')).toBeVisible()
-  await expect(page.getByText(/chỉ mở được sau khi bạn ký hợp đồng/)).toBeVisible()
+  // The booked type and period sit on one line of the decision card
+  await expect(page.getByText('Công văn giải trình · Kỳ 2025')).toBeVisible()
+  await expect(
+    page.getByText(/chỉ mở được sau khi bạn ký hợp đồng/)
+  ).toBeVisible()
 
   await page.getByRole('button', { name: 'Nhận hồ sơ', exact: true }).click()
   const dialog = page.getByRole('dialog')
@@ -123,8 +143,14 @@ test('the expert signs the contract to accept, then hands back a case of another
   expect(sent.accept).toEqual({ contractVersion: '1.2' })
 
   // After 2 hours only the report is left; before that its dialog points to the hand-back
-  const withdraw = page.getByRole('button', { name: 'Báo không thể hoàn thành', exact: true })
-  const handBack = page.getByRole('button', { name: 'Trả lại hồ sơ', exact: true })
+  const withdraw = page.getByRole('button', {
+    name: 'Báo không thể hoàn thành',
+    exact: true,
+  })
+  // The files block has a second one that picks "wrong document type" first
+  const handBack = page
+    .getByRole('button', { name: 'Trả lại hồ sơ', exact: true })
+    .first()
   const accepted = reviewCase
   reviewCase = { ...accepted, acceptedAt: at(-2.1) }
   await page.reload()
@@ -136,7 +162,21 @@ test('the expert signs the contract to accept, then hands back a case of another
     [at(1), [], 2],
     [at(-1), [], 3],
     // A question stopped the clock before the mark
-    [at(-1), [{ id: 'q', message: 'Sổ cái?', status: 'OPEN', dueAt: at(20), createdAt: at(-1.5), response: null, respondedAt: null }], 2],
+    [
+      at(-1),
+      [
+        {
+          id: 'q',
+          message: 'Sổ cái?',
+          status: 'OPEN',
+          dueAt: at(20),
+          createdAt: at(-1.5),
+          response: null,
+          respondedAt: null,
+        },
+      ],
+      2,
+    ],
   ] as const) {
     reviewCase = {
       ...reviewCase,
@@ -147,17 +187,26 @@ test('the expert signs the contract to accept, then hands back a case of another
     await page.reload()
     await withdraw.click()
     await expect(
-      page.getByRole('dialog').getByText(new RegExp(`bị cộng ${points} điểm vi phạm`))
+      page
+        .getByRole('dialog')
+        .getByText(new RegExp(`bị cộng ${points} điểm vi phạm`))
     ).toBeVisible()
     if (points === 3)
-      await page.screenshot({ path: 'test-results/expert-cannot-complete-late.png' })
+      await page.screenshot({
+        path: 'test-results/expert-cannot-complete-late.png',
+      })
   }
   reviewCase = {
     ...reviewCase,
     status: 'EXPERT_DECLINED',
     declineReason: 'Ốm',
     infoRequests: [],
-    settlement: { clientRefund: null, expertAmount: 0, refundReason: 'EXPERT_WITHDREW', settledAt: at(0) },
+    settlement: {
+      clientRefund: null,
+      expertAmount: 0,
+      refundReason: 'EXPERT_WITHDREW',
+      settledAt: at(0),
+    },
   }
   await page.reload()
   await expect(page.getByText('+3 điểm vi phạm')).toBeVisible()
@@ -171,9 +220,18 @@ test('the expert signs the contract to accept, then hands back a case of another
   const confirm = back.getByRole('button', { name: 'Xác nhận trả lại' })
   await back.getByRole('textbox').fill('Khách gửi tờ khai 03/TNDN')
   await expect(confirm).toBeDisabled()
-  await back.getByRole('radio', { name: 'Tài liệu khác loại hoặc khác kỳ tính thuế khách đã đặt' }).check()
+  await back
+    .getByRole('radio', {
+      name: 'Tài liệu khác loại hoặc khác kỳ tính thuế khách đã đặt',
+    })
+    .check()
   await page.screenshot({ path: 'test-results/expert-return.png' })
   await confirm.click()
-  expect(sent.return).toEqual({ reasonCode: 'WRONG_DOCUMENT_TYPE', detail: 'Khách gửi tờ khai 03/TNDN' })
-  await expect(page.getByText('Bạn đã trả lại hồ sơ trong 2 giờ đầu, không tính vi phạm')).toBeVisible()
+  expect(sent.return).toEqual({
+    reasonCode: 'WRONG_DOCUMENT_TYPE',
+    detail: 'Khách gửi tờ khai 03/TNDN',
+  })
+  await expect(
+    page.getByText('Bạn đã trả lại hồ sơ trong 2 giờ đầu, không tính vi phạm')
+  ).toBeVisible()
 })

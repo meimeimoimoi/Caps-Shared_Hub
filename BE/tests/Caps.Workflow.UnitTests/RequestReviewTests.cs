@@ -1,3 +1,4 @@
+using System.Globalization;
 using Caps.Common.Application;
 using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions;
@@ -132,7 +133,6 @@ public sealed class RequestReviewTests
     [InlineData(true)]
     public async Task The_booking_keeps_the_supporting_files_and_locks_them(bool fromDraft)
     {
-        Listed.SetActive(false);
         var (cases, checklist, file) = (new FakeCases(), Checklist(), SupportingFile(Client));
 
         await Handler(
@@ -211,7 +211,6 @@ public sealed class RequestReviewTests
     )
     {
         var cases = new FakeCases();
-        Unlisted.SetActive(false);
         Guid? madeFrom = source switch
         {
             "upload" => null,
@@ -229,6 +228,22 @@ public sealed class RequestReviewTests
         {
             Assert.Null(Assert.Single(cases.Added).Dossier);
         }
+    }
+
+    // Pausing closes booking too: the client's own file is no way around it
+    [Fact]
+    public async Task A_paused_template_takes_no_new_booking()
+    {
+        var cases = new FakeCases();
+        Unlisted.SetActive(false);
+
+        var e = await Assert.ThrowsAsync<AppException>(() =>
+            Handler(cases, new FakeUnitOfWork(), checklist: Checklist())
+                .HandleAsync(Command() with { DocumentType = Unlisted.Code }, default)
+        );
+
+        Assert.Equal("DOCUMENT_TYPE_NOT_OPEN", e.Code);
+        Assert.Empty(cases.Added);
     }
 
     // A year opens with both a form and a paper list, and it is the year the period starts in
@@ -262,8 +277,7 @@ public sealed class RequestReviewTests
                     new FakeUnitOfWork(),
                     checklist: list,
                     onlyTemplate: template,
-                    // A fiscal year from April: it ends in the following year
-                    periodStart: new(startYear, 4, 1)
+                    periodStart: new(startYear, 1, 1)
                 )
                 .HandleAsync(Command() with { DocumentType = type }, default)
         );
@@ -273,7 +287,8 @@ public sealed class RequestReviewTests
     }
 
     [Theory]
-    [InlineData(15, null)]
+    [InlineData(12, null)]
+    [InlineData(15, "WORKFLOW_DOCUMENT_INVALID_PERIOD")]
     [InlineData(24, "WORKFLOW_DOCUMENT_INVALID_PERIOD")]
     public async Task Two_years_are_never_booked_as_one_document(int months, string? code)
     {
@@ -420,8 +435,42 @@ public sealed class RequestReviewTests
             "Check my CIT return",
             null,
             ReviewCase.ContractVersion,
-            DocumentType: Listed.Code
+            DocumentType: Listed.Code,
+            SupplementNo: 0
         );
+
+    [Theory]
+    [InlineData("2026-01-01", "2026-12-31", 0, true, null)]
+    [InlineData("2026-01-01", "2026-12-31", 2, true, null)]
+    [InlineData("2026-01-01", "2026-12-31", null, false, null)]
+    // A fiscal year, part of a year or a first period is not booked
+    [InlineData("2026-04-01", "2027-03-31", 0, true, "WORKFLOW_DOCUMENT_INVALID_PERIOD")]
+    [InlineData("2026-01-01", "2026-06-30", 0, true, "WORKFLOW_DOCUMENT_INVALID_PERIOD")]
+    [InlineData("2026-03-05", "2027-03-31", 0, true, "WORKFLOW_DOCUMENT_INVALID_PERIOD")]
+    // The form asks, or it does not
+    [InlineData("2026-01-01", "2026-12-31", null, true, "FILING_INVALID")]
+    [InlineData("2026-01-01", "2026-12-31", 0, false, "FILING_INVALID")]
+    [InlineData("2026-01-01", "2026-12-31", -1, true, "FILING_INVALID")]
+    public void A_booked_return_is_one_calendar_year_and_says_which_filing_it_is(
+        string start,
+        string end,
+        int? supplementNo,
+        bool asks,
+        string? code
+    )
+    {
+        var document = new Document
+        {
+            PeriodStart = DateOnly.Parse(start, CultureInfo.InvariantCulture),
+            PeriodEnd = DateOnly.Parse(end, CultureInfo.InvariantCulture),
+        };
+
+        var e = Record.Exception(() => document.DescribeFiling(supplementNo, asks));
+
+        Assert.Equal(code, (e as AppException)?.Code);
+        if (code is null)
+            Assert.Equal(supplementNo, document.SupplementNo);
+    }
 
     private RequestReviewCommand WithFile(ReviewChecklist checklist, Document file) =>
         Command() with

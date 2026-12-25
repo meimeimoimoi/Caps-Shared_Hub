@@ -290,7 +290,7 @@
       "grace": "Grace period ends",
       "progress": "Review progress",
       "cancel": "Request cancellation",
-      "lateTerms": "If the expert delivers up to {{hours}} hours late (weekends and public holidays not counted) you get {{late}} back; if nothing is delivered after that you get {{none}} back."
+      "lateTerms": "If the expert delivers up to {{hours}} hours late (weekends not counted) you get {{late}} back; if nothing is delivered after that you get {{none}} back."
     },
     "AWAITING_USER_INFORMATION": {
       "title": "The expert needs more information",
@@ -680,8 +680,11 @@
     "draftRequired": "Choose a document you already have or upload a file.",
     "noDrafts": "You don't have an AI file ready for review yet.",
     "noDraftsCta": "Create a file",
-    "scope": "Scope notes for the expert",
-    "scopeHint": "Optional. Point out what you want the expert to focus on, up to 1,000 characters.",
+    "scope": "What should the expert look at closely?",
+    "scopeHint": "Point out what you want the expert to focus on, up to 1,000 characters.",
+    "scopePlaceholder": "For example: check interest expenses and the loss carried forward from last year",
+    "scopeMissing": "what the expert should look at",
+    "missing": "Still missing:",
     "files": "Additional documents",
     "filesHint": "Optional. PDF, Excel or images, up to 20 MB each.",
     "consent": "I have read and agree to the <contract>service contract</contract>, including payment and the <b>refund terms</b>.",
@@ -721,6 +724,10 @@
       "refund": "{{amount}} back",
       "noRefund": "No refund"
     },
+    "due": {
+      "line": "Result by <b>{{at}}</b> at the latest if you pay now; later only if you answer slowly, agree to an extension or ask for a fix.",
+      "help": "Times: {{latest}} at the latest if you answer questions slowly or agree to an extension; a fix you ask for takes 1 working day. If your filing deadline is earlier than these, filing late is not the expert's fault."
+    },
     "upload": {
       "title": "Or upload a document you already have",
       "template": "Draft template (required)",
@@ -753,7 +760,7 @@
       "templateNone": "No template (automatic extraction only)"
     },
     "workingDaysLabel": "About working days",
-    "workingDays": "Working days leave out Saturdays, Sundays and solar-calendar public holidays. A deadline that falls on a day off moves to the next working day, same time.",
+    "workingDays": "Working days leave out Saturdays and Sundays. A deadline that falls on a weekend moves to Monday, same time.",
     "caseScope": "Each request covers 1 document for 1 tax period. The expert reads your description before accepting and may decline if the work does not fit in 1 working day. To have the expert check your corrected version after the result, send a new request and pay a new fee.",
     "noVersion": "This document has no version to send for review yet. Choose another document or upload a file.",
     "erasure": {
@@ -801,10 +808,24 @@
         "Confirmed": "Erasure confirmed ({{count}})"
       }
     },
+    "period": {
+      "title": "Tax period",
+      "help": "A calendar year, from 01/01 to 31/12.",
+      "year": "Year"
+    },
+    "filing": {
+      "title": "This return is filed",
+      "help": "As boxes [02] and [03] of the return. Choose Supplement when filing again a return that had errors; the expert compares it with the one filed before.",
+      "first": "First time",
+      "supplement": "Supplement",
+      "number": "Supplement no.",
+      "supplementNo": "Supplement {{n}}"
+    },
     "myDocs": {
       "title": "Your documents",
       "help": "AI drafts you created and files you uploaded before. Pick one to send for review.",
       "search": "Search by document name",
+      "choose": "Choose an existing document",
       "clearSelection": "Clear selection",
       "ai": "AI draft",
       "upload": "Uploaded file",
@@ -818,29 +839,42 @@
       "deleteTitle": "Delete this document?",
       "deleteBody": "“{{name}}” and all its versions will be deleted for good and cannot be restored.",
       "deleteConfirm": "Delete document",
-      "deleted": "Deleted “{{name}}”.",
-      "choose": "Choose an existing document"
+      "deleted": "Deleted “{{name}}”."
     },
     "retryLoadError": "Unable to load the previous request. Try again to restore its contents.",
     "retryHint": "Your original document and request are prefilled. Review the current fee and terms before submitting a new request.",
     "retryOutcome": "Expected outcome",
     "paymentTotal": "Amount due",
-    "submitPayment": "Continue to payment",
+    "submitPayment": "Confirm and pay",
+    "review": {
+      "title": "Check your request",
+      "expert": "Expert",
+      "type": "Document type",
+      "document": "Main document",
+      "files_one": "{{count}} file",
+      "files_other": "{{count}} files",
+      "none": "Not sent",
+      "scope": "Scope",
+      "fee": "Service fee",
+      "back": "Back to edit"
+    },
     "stepsCompact": {
       "payment": "Pay within <keyword>15 minutes</keyword>",
       "review": "<keyword>Expert</keyword> accepts the request",
       "result": "Receive and <keyword>accept the result</keyword>"
     },
     "dossier": {
-      "title": "Papers to submit",
-      "progress": "Required: {{done}} of {{total}} done",
-      "help": "The first row is the document to review. The expert checks it against the papers in the other rows. An item marked * needs a file. The others are optional. PDF, images, Word (.docx) and Excel (.xlsx) are accepted, up to 50 MB each. Cover ID numbers, bank account numbers and other people's personal details before uploading.",
+      "title": "Reference papers",
+      "progress": "{{done}} of {{total}} required added",
+      "remove": "Remove",
+      "help": "The expert only looks these papers up to check the figures in the document to review. They are not prepared or reviewed themselves. An item marked * needs a file. The others are optional. PDF, images, Word (.docx) and Excel (.xlsx) are accepted, up to 50 MB each. Cover ID numbers, bank account numbers and other people's personal details before uploading.",
       "type": "Type of document to review",
       "done": "Done",
       "typeHelp": "Choose the template that matches the document you want checked. Each template needs different papers.",
+      "noTypes": "This expert takes no open document type yet. Choose another expert or come back later.",
+      "typeClosed": "{{name}} is closed for booking for now. Your document stays as it is; come back once it reopens.",
       "typeRequired": "Choose the document type to see what is needed.",
       "purpose": "Used to check: {{text}}",
-      "mainSource": "A draft you made on Shared Hub, or a file on your device.",
       "required": "(required)",
       "basis": "Basis: {{text}}",
       "add": "Upload",
@@ -1169,6 +1203,8 @@
     "ATTACHMENT_NOT_REMOVABLE": "You can only remove your own file: the expert before delivery, otherwise within 15 minutes of uploading; never during a dispute.",
     "DOSSIER_INVALID": "The supporting documents are incomplete, or the document type does not match the chosen document. Check them, then send again.",
     "CHECKLIST_CHANGED": "The document list was just updated. Check the items, then send again.",
+    "FILING_INVALID": "Choose whether this return is filed the first time or which supplement it is, then send again.",
+    "WORKFLOW_DOCUMENT_INVALID_PERIOD": "The tax period must be one calendar year, from 01/01 to 31/12.",
     "CLAIM_EXISTS": "This case already has a compensation claim.",
     "CLAIM_AMOUNT_INVALID": "Enter at least one amount above 0, each up to 1,000 billion VND.",
     "CLAIM_STATUS_INVALID": "The claim has moved on. Reload the page.",
@@ -1407,7 +1443,7 @@
       "deliveredOnTime": "Delivered {{time}} · on time",
       "deliveredLate": "Delivered {{time}} · {{hours}} h late",
       "netPayout": "You receive {{amount}} when it completes.",
-      "lateRule": "Delivered up to {{hours}} hours late: you receive {{payout}} and get 1 violation point. Not delivered within {{cancel}} hours: the case is cancelled, you receive nothing and get 3 points. Weekends and public holidays are not counted.",
+      "lateRule": "Delivered up to {{hours}} hours late: you receive {{payout}} and get 1 violation point. Not delivered within {{cancel}} hours: the case is cancelled, you receive nothing and get 3 points. Weekends are not counted.",
       "actionFailed": "The action did not go through.",
       "dismissError": "Dismiss",
       "confirmDeliver": {
@@ -1432,7 +1468,10 @@
       "bookedType": "Document type the client booked: {{type}}",
       "taxPeriod": "Tax period: {{period}}",
       "filesAfterSigning": "The client's documents open only after you sign the contract and accept the case.",
-      "return": "Hand the case back"
+      "return": "Hand the case back",
+      "mainAfterSigning": "Opens after signing",
+      "booked": "Client booked",
+      "wrongType": "Main document of another type or period? Hand the case back without fault before {{until}}."
     },
     "notConnected": "No data yet.",
     "openCases": "Your open cases.",

@@ -89,18 +89,27 @@ public sealed class Template
             )
             .MaxBy(x => x.VersionNo);
 
+    /// <summary>Whether a booking of the year says first filing or Nth supplement; versions older than the choice ask.</summary>
+    public bool AsksFiling(int taxYear) => ReleasedFor(taxYear)?.Proposal?.AsksFiling != false;
+
     /// <summary>
-    /// Tax years a review can be booked for, newest first: an approved version exists for the year, and the list of
-    /// papers it asks for is still published. One approved without papers asks for the document only.
+    /// Tax years a review can be booked for, newest first: an approved version with its Word layout exists for the
+    /// year (the client's file is checked against it), and the list of papers it asks for is still published.
+    /// One approved without papers asks for the document only. A paused template has none: no new booking,
+    /// whatever file the client brings.
     /// </summary>
     public int[] OpenTaxYears(IEnumerable<ReviewChecklist> published)
     {
+        if (!IsActive)
+        {
+            return [];
+        }
         var listed = published.Where(x => x.DocumentType == Code).Select(x => x.Id).ToHashSet();
         return Versions
             .Select(x => x.TaxYear)
             .Distinct()
             .Where(year =>
-                ReleasedFor(year)?.Proposal is { } p
+                ReleasedFor(year) is { FileKey: not null, Proposal: { } p }
                 && (
                     p.RequiresChecklist == false || (p.ChecklistId is { } id && listed.Contains(id))
                 )

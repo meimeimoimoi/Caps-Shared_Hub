@@ -42,6 +42,8 @@ export interface NewReviewCase {
   documentType?: string
   checklistId?: string
   answers?: BookingAnswer[]
+  /** 0 the first filing, N the Nth supplement; only when the form asks */
+  supplementNo?: number | null
 }
 
 export const listReviewCases = (signal?: AbortSignal) =>
@@ -199,14 +201,16 @@ export const getDocumentVersions = (documentId: string, signal?: AbortSignal) =>
   ).then((versions) => [...versions].sort((a, b) => b.versionNo - a.versionNo))
 
 /** A version of the caller's own document as a file: a draft filled into its Word template, an uploaded file as stored. */
-export const downloadDocumentVersion = (documentId: string, versionId: string) =>
-  api
-    .get<Blob>(`/api/v1/documents/${documentId}/versions/${versionId}/file`, {
-      // Word, not PDF: the filled template needs no LibreOffice on the server, and the viewer renders .docx
-      params: { format: 'docx' },
-      responseType: 'blob',
-      timeout: 60_000,
-    })
+export const downloadDocumentVersion = (
+  documentId: string,
+  versionId: string
+) =>
+  api.get<Blob>(`/api/v1/documents/${documentId}/versions/${versionId}/file`, {
+    // Word, not PDF: the filled template needs no LibreOffice on the server, and the viewer renders .docx
+    params: { format: 'docx' },
+    responseType: 'blob',
+    timeout: 60_000,
+  })
 
 export interface UploadTemplateOption {
   id: string
@@ -214,17 +218,18 @@ export interface UploadTemplateOption {
   name: string
   versionId: string
   fields: import('@/features/drafting/types').SchemaField[]
+  /** Has a .docx layout file, so an upload without the form code can still be matched by its title */
+  hasFile: boolean
 }
 
-/** Published templates that have a .docx layout file, so uploaded PDFs/DOCX can be mapped into them. */
+/** Published templates; uploaded PDFs/DOCX are mapped into the chosen one. */
 export async function listTemplates(
   signal?: AbortSignal
 ): Promise<UploadTemplateOption[]> {
   const list = await unwrap(
-    api.get<Envelope<{ id: string; code: string; name: string; versionId: string }[]>>(
-      '/api/v1/templates',
-      { signal }
-    )
+    api.get<
+      Envelope<{ id: string; code: string; name: string; versionId: string }[]>
+    >('/api/v1/templates', { signal })
   )
   const details = await Promise.all(
     list.map((item) =>
@@ -249,7 +254,7 @@ export async function listTemplates(
       }))
     )
   )
-  return details.filter((t) => t.hasFile)
+  return details
 }
 
 /**
@@ -289,7 +294,14 @@ export function uploadDocument(
 export const deleteDocument = (documentId: string) =>
   api.del(`/api/v1/documents/${documentId}`)
 
-export type ErasureCopyStatus = 'Pending' | 'Held' | 'NeedsRetry' | 'ManualReview' | 'Confirmed' | 'AwaitingDispute' | 'Retained'
+export type ErasureCopyStatus =
+  | 'Pending'
+  | 'Held'
+  | 'NeedsRetry'
+  | 'ManualReview'
+  | 'Confirmed'
+  | 'AwaitingDispute'
+  | 'Retained'
 
 export interface DocumentErasureRequest {
   id: string
@@ -297,15 +309,19 @@ export interface DocumentErasureRequest {
   isComplete: boolean
   workflowComplete?: boolean
   externalScopeComplete?: boolean
-  externalCopies?: {
-    location: 'Chatbox' | 'Backup' | 'Recipient' | 'Download'
-    state: 'Pending' | 'Confirmed' | 'NotPresent' | 'Retained' | 'OutsideControl'
-  }[] | null
+  externalCopies?:
+    | {
+        location: 'Chatbox' | 'Backup' | 'Recipient' | 'Download'
+        state:
+          'Pending' | 'Confirmed' | 'NotPresent' | 'Retained' | 'OutsideControl'
+      }[]
+    | null
   inventoryVerified?: boolean
   copies: { versionId: string; status: ErasureCopyStatus }[]
 }
 
-const erasureUrl = (documentId: string) => `/api/v1/documents/${documentId}/erasure`
+const erasureUrl = (documentId: string) =>
+  `/api/v1/documents/${documentId}/erasure`
 
 export const getDocumentErasure = (documentId: string, signal?: AbortSignal) =>
   api.get<DocumentErasureRequest>(erasureUrl(documentId), { signal })

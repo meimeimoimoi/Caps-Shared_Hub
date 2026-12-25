@@ -12,7 +12,8 @@ export interface ManagedTemplateVersion {
   id: string
   version: number
   /** Only set by the API, which also returns drafts and replaced versions */
-  status?: 'PENDING_APPROVAL' | 'REJECTED' | 'DRAFT' | 'PUBLISHED' | 'DEPRECATED'
+  status?:
+    'PENDING_APPROVAL' | 'REJECTED' | 'DRAFT' | 'PUBLISHED' | 'DEPRECATED'
   publishedAt: string
   publishedBy: string
   changelog: string
@@ -50,7 +51,11 @@ export interface TemplateProposal {
   description: string | null
   expertFields: string[]
   requiresChecklist: boolean | null
-  items: import('@/features/review-checklists/api/reviewChecklistApi').ChecklistItem[] | null
+  items:
+    | import('@/features/review-checklists/api/reviewChecklistApi').ChecklistItem[]
+    | null
+  /** A booking says first filing or Nth supplement; null on versions saved before the choice (they ask) */
+  asksFiling?: boolean | null
   rejectionReason?: string | null
   submittedAt?: string
   submittedBy?: string
@@ -61,6 +66,7 @@ export interface NewTemplateInput {
   expertFields?: string[]
   requiresChecklist?: boolean | null
   items?: TemplateProposal['items']
+  asksFiling?: boolean
   /** Tên file mẫu; file gửi riêng qua multipart */
   fileName: string
   /** Saving again with the same code adds a version to that template */

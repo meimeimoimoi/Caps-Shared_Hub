@@ -23,7 +23,8 @@ public sealed record RequestReviewCommand(
     long? ExpectedFee = null,
     string? DocumentType = null,
     Guid? ChecklistId = null,
-    IReadOnlyList<BookingAnswer>? Answers = null
+    IReadOnlyList<BookingAnswer>? Answers = null,
+    int? SupplementNo = null
 );
 
 /// <summary>The client's answer to one checklist row.</summary>
@@ -108,7 +109,7 @@ public sealed class RequestReviewHandler(
             throw WorkflowErrors.DossierInvalid("the document was made from another template");
         }
 
-        // The same lock serializes approval decisions. Suspension only disables new drafting.
+        // The same lock serializes approval decisions; a paused template has no open year below
         await templates.LockAsync(id, ct);
         var template =
             await templates.FindWithVersionsAsync(id, ct)
@@ -127,12 +128,12 @@ public sealed class RequestReviewHandler(
         {
             throw WorkflowErrors.DocumentTypeNotOpen();
         }
-        // Again here: older uploads and documents created without a template were never checked
-        Document.EnsurePeriod(document.PeriodStart, document.PeriodEnd);
         if (!openYears.Contains(document.TaxYear))
         {
             throw WorkflowErrors.TaxYearNotOpen(openYears);
         }
+        // Uploads only cap the length: a booked return must be one calendar year
+        document.DescribeFiling(command.SupplementNo, template.AsksFiling(document.TaxYear));
         if (!template.CanBeReviewedBy(offer.ExpertFields ?? []))
             throw WorkflowErrors.ExpertFieldMissing();
         // The expert may not take this type, or price it on its own; the client must have seen that price

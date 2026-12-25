@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Caps.Common.Domain;
 using Caps.Workflow.Domain.Review;
 
@@ -18,7 +17,9 @@ public sealed record TemplateProposal(
     Guid? DecidedBy = null,
     DateTimeOffset? DecidedAt = null,
     string? RejectionReason = null,
-    Guid[]? Editors = null
+    Guid[]? Editors = null,
+    // Whether a booking says first filing or Nth supplement (the form's boxes [02]/[03]); null on older versions asks
+    bool? AsksFiling = null
 );
 
 /// <summary>One version of a template's fields (JSON schema); drafts can still change, published ones cannot.</summary>
@@ -147,7 +148,8 @@ public sealed class TemplateVersion
         bool? requiresChecklist,
         ChecklistItem[]? items,
         Guid maker,
-        DateTimeOffset now
+        DateTimeOffset now,
+        bool? asksFiling = null
     )
     {
         if (Status != TemplateVersionStatus.Draft)
@@ -169,7 +171,8 @@ public sealed class TemplateVersion
             requiresChecklist,
             rows,
             UuidV7.NewGuid(),
-            Editors: EditorsWith(maker)
+            Editors: EditorsWith(maker),
+            AsksFiling: asksFiling
         );
     }
 
@@ -187,19 +190,9 @@ public sealed class TemplateVersion
         {
             throw WorkflowErrors.ChecklistInvalid("at least one row must be REQUIRED");
         }
-        using var schema = JsonDocument.Parse(FieldSchema);
-        if (
-            FileKey == null
-            && schema
-                .RootElement.EnumerateArray()
-                .Any(f =>
-                    f.TryGetProperty("anchor", out var anchor)
-                    && anchor.ValueKind == JsonValueKind.Object
-                )
-        )
-        {
+        // A booked client file is checked against this Word layout, so no type goes out without one
+        if (FileKey == null)
             throw WorkflowErrors.TemplateFileNotFound();
-        }
         Proposal = p with { SubmittedBy = maker, SubmittedAt = now, Revision = UuidV7.NewGuid() };
         Status = TemplateVersionStatus.PendingApproval;
     }
@@ -239,6 +232,9 @@ public sealed class TemplateVersion
         {
             if (p.RequiresChecklist is null || p.ExpertFields.Length == 0)
                 throw WorkflowErrors.TemplateInvalid("Proposal");
+            // Sent before the Word layout became required
+            if (FileKey == null)
+                throw WorkflowErrors.TemplateFileNotFound();
             // Drafts saved before a policy change must meet the current AI source rules
             TemplateFields.Parse(FieldSchema);
             Template.Describe(p.Name, p.Description);

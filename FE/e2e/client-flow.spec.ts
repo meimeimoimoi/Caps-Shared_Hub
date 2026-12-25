@@ -50,14 +50,23 @@ test('Bước 1 · gửi yêu cầu từ Sàn tới hồ sơ chờ chuyên gia n
     page.getByRole('heading', { name: 'Gửi yêu cầu thẩm định', level: 1 })
   ).toBeVisible()
 
-  const submit = page.getByRole('button', { name: 'Tiếp tục thanh toán', exact: true })
+  const submit = page.getByRole('button', {
+    name: 'Xác nhận và thanh toán',
+    exact: true,
+  })
+  await page
+    .getByRole('button', { name: 'Chọn tài liệu có sẵn', exact: true })
+    .click()
+  await page.locator('[id$="-document-options"] button').first().click()
+  await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click()
+  // Nothing is created before the review step's confirmation
+  await expect(
+    page.getByRole('heading', { name: 'Xác nhận thông tin' })
+  ).toBeVisible()
   await submit.click()
   await expect(
     page.getByText('Xác nhận điều khoản để gửi yêu cầu.')
   ).toBeVisible()
-
-  await page.getByRole('button', { name: 'Chọn tài liệu có sẵn', exact: true }).click()
-  await page.locator('[id$="-document-options"] button').first().click()
   await page.getByRole('checkbox').check()
   await submit.click()
   await expect(page).toHaveURL(/\/cases\/RC-2026-0419$/)
@@ -193,7 +202,10 @@ test('Workspace · tổng quan → hồ sơ → lọc → thanh toán → logo v
   await expect(heading(page, 'Tổng quan')).toBeVisible()
   await expect(heading(page, /Việc cần bạn xử lý 3/)).toBeVisible()
 
-  await page.getByRole('region', { name: /Việc cần bạn xử lý/ }).locator('a[href="/cases/RC-2026-0418"]').click()
+  await page
+    .getByRole('region', { name: /Việc cần bạn xử lý/ })
+    .locator('a[href="/cases/RC-2026-0418"]')
+    .click()
   await expect(page).toHaveURL(/\/cases\/RC-2026-0418$/)
 
   await page

@@ -1443,6 +1443,10 @@ namespace Caps.Workflow.Infrastructure.Persistence.Migrations
                         .HasDefaultValue("DRAFT")
                         .HasColumnName("status");
 
+                    b.Property<int?>("SupplementNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("supplement_no");
+
                     b.Property<Guid?>("TemplateId")
                         .HasColumnType("uuid")
                         .HasColumnName("template_id");

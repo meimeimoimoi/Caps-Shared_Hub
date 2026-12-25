@@ -80,6 +80,7 @@ public sealed class AdminTemplatesController(ICurrentUser currentUser) : Control
     /// <remarks>Locks the submitted revision until the checker decides.</remarks>
     /// <response code="200">Submitted version.</response>
     /// <response code="400">Incomplete configuration.</response>
+    /// <response code="404">TEMPLATE_FILE_NOT_FOUND: no Word layout uploaded yet.</response>
     /// <response code="409">Stale revision or no editable draft.</response>
     [HttpPost("{id:guid}/submit"), RequireSessionCheck]
     public async Task<IActionResult> Submit(

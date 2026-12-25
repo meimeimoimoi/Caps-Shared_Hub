@@ -337,6 +337,7 @@ public sealed class WorkflowDbContext(
                 .IsRequired();
             e.Property(x => x.PeriodStart).HasColumnName("period_start").IsRequired();
             e.Property(x => x.PeriodEnd).HasColumnName("period_end").IsRequired();
+            e.Property(x => x.SupplementNo).HasColumnName("supplement_no");
             e.Property(x => x.Status).HasColumnName("status").HasDefaultValue("DRAFT").IsRequired();
             e.Property(x => x.VerifiedVersionId).HasColumnName("verified_version_id");
             e.Property(x => x.Metadata)

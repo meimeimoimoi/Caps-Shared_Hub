@@ -36,6 +36,7 @@ import {
   claimable,
   RETURN_REASONS,
   returnOf,
+  filingParts,
   taxPeriod,
 } from '../mapper'
 import { caseText, evidenceOpen, fieldClass, useCaseFormat } from '../ui'
@@ -528,81 +529,79 @@ function DeliverForm({
             />
           )}
           {/* The field list is only for a draft with no template layout to type into */}
-          {!layoutTemplate && groups.map(([group, keys]) => (
-            <div key={group} className="space-y-3">
-              {groups.length > 1 && (
-                <h4 className="text-fg-muted border-border-subtle border-b pb-1 text-xs font-semibold tracking-wide uppercase">
-                  {group}
-                </h4>
-              )}
-              {keys.map((key, keyIndex) => {
-                const fieldDomId = `${id}-f-${keyIndex}`
-                const original = key in source ? fieldText(source[key]) : ''
-                const edited =
-                  !removed.includes(key) && fields[key] !== original
-                return (
-                  <div key={key} className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-x-2">
-                      <label
-                        htmlFor={fieldDomId}
-                        className="text-fg text-sm"
-                      >
-                        {labelOf(key)}
-                      </label>
-                      {edited && (
-                        <>
-                          <span className="text-accent-text text-caption font-semibold">
-                            {t('live.expert.fieldChanged')}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setFields({ ...fields, [key]: original })
+          {!layoutTemplate &&
+            groups.map(([group, keys]) => (
+              <div key={group} className="space-y-3">
+                {groups.length > 1 && (
+                  <h4 className="text-fg-muted border-border-subtle border-b pb-1 text-xs font-semibold tracking-wide uppercase">
+                    {group}
+                  </h4>
+                )}
+                {keys.map((key, keyIndex) => {
+                  const fieldDomId = `${id}-f-${keyIndex}`
+                  const original = key in source ? fieldText(source[key]) : ''
+                  const edited =
+                    !removed.includes(key) && fields[key] !== original
+                  return (
+                    <div key={key} className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-x-2">
+                        <label htmlFor={fieldDomId} className="text-fg text-sm">
+                          {labelOf(key)}
+                        </label>
+                        {edited && (
+                          <>
+                            <span className="text-accent-text text-caption font-semibold">
+                              {t('live.expert.fieldChanged')}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setFields({ ...fields, [key]: original })
+                              }
+                              className="text-fg-muted hover:text-fg-strong text-caption underline underline-offset-2"
+                            >
+                              {t('live.expert.undo')}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                      <textarea
+                        id={fieldDomId}
+                        rows={1}
+                        disabled={removed.includes(key)}
+                        value={fields[key]}
+                        onChange={(e) =>
+                          setFields({ ...fields, [key]: e.target.value })
+                        }
+                        className={cn(
+                          expertFieldClass,
+                          'field-sizing-content min-h-11 resize-y disabled:line-through disabled:opacity-60',
+                          edited && 'border-accent'
+                        )}
+                      />
+                      {/* Only a field the draft had can be removed; a blank template field is just left empty */}
+                      {key in source && (
+                        <label className="text-fg-muted flex items-center gap-2 text-sm">
+                          <input
+                            type="checkbox"
+                            checked={removed.includes(key)}
+                            onChange={(e) =>
+                              setRemoved(
+                                e.target.checked
+                                  ? [...removed, key]
+                                  : removed.filter((r) => r !== key)
+                              )
                             }
-                            className="text-fg-muted hover:text-fg-strong text-caption underline underline-offset-2"
-                          >
-                            {t('live.expert.undo')}
-                          </button>
-                        </>
+                            className="accent-ink size-4"
+                          />
+                          {t('live.expert.removeField')}
+                        </label>
                       )}
                     </div>
-                    <textarea
-                      id={fieldDomId}
-                      rows={1}
-                      disabled={removed.includes(key)}
-                      value={fields[key]}
-                      onChange={(e) =>
-                        setFields({ ...fields, [key]: e.target.value })
-                      }
-                      className={cn(
-                        expertFieldClass,
-                        'field-sizing-content min-h-11 resize-y disabled:line-through disabled:opacity-60',
-                        edited && 'border-accent'
-                      )}
-                    />
-                    {/* Only a field the draft had can be removed; a blank template field is just left empty */}
-                    {key in source && (
-                      <label className="text-fg-muted flex items-center gap-2 text-sm">
-                        <input
-                          type="checkbox"
-                          checked={removed.includes(key)}
-                          onChange={(e) =>
-                            setRemoved(
-                              e.target.checked
-                                ? [...removed, key]
-                                : removed.filter((r) => r !== key)
-                            )
-                          }
-                          className="accent-ink size-4"
-                        />
-                        {t('live.expert.removeField')}
-                      </label>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          ))}
+                  )
+                })}
+              </div>
+            ))}
           <p
             role="status"
             className={cn(
@@ -1067,14 +1066,26 @@ export function ExpertLiveCase({
     ? (documentTypes?.find((x) => x.code === dto.documentType)?.name ??
       dto.documentType)
     : null
-  const period = dto.periodStart &&
-    dto.periodEnd && (
-      <p className="text-fg-strong text-sm">
-        {t('live.expert.taxPeriod', {
-          period: taxPeriod(dto.periodStart, dto.periodEnd),
-        })}
-      </p>
-    )
+  // Fiscal or special period, first filing or Nth supplement: what the expert compares the file against
+  const bookedPeriod =
+    dto.periodStart &&
+    dto.periodEnd &&
+    [
+      taxPeriod(dto.periodStart, dto.periodEnd),
+      ...filingParts(dto.supplementNo),
+    ].join(' · ')
+  // What the client booked, kept beside the files so a main document of another type or period stands out
+  const bookedLine = [
+    bookedType,
+    bookedPeriod && t('request.myDocs.period', { period: bookedPeriod }),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  const period = bookedPeriod && (
+    <p className="text-fg-strong text-sm">
+      {t('live.expert.taxPeriod', { period: bookedPeriod })}
+    </p>
+  )
 
   const lateRule =
     dto.expertTerms &&
@@ -1120,15 +1131,15 @@ export function ExpertLiveCase({
         ? 'returned'
         : dto.declineReason === 'EXPERT_LOCKED'
           ? 'locked'
-        : dto.declineReason === 'EXPERT_FIELD_REVOKED'
-          ? 'fieldRevoked'
-        : dto.acceptedAt
-          ? 'withdrawnExpert'
-          : dto.declineReason === 'EXPERT_FULL'
-            ? 'full'
-            : dto.declineReason === 'SERVICE_SUSPENDED'
-              ? 'suspended'
-              : 'declined'
+          : dto.declineReason === 'EXPERT_FIELD_REVOKED'
+            ? 'fieldRevoked'
+            : dto.acceptedAt
+              ? 'withdrawnExpert'
+              : dto.declineReason === 'EXPERT_FULL'
+                ? 'full'
+                : dto.declineReason === 'SERVICE_SUSPENDED'
+                  ? 'suspended'
+                  : 'declined'
       : dto.status === 'EXPERT_TIMEOUT'
         ? 'timeout'
         : dto.status === 'WITHDRAWN'
@@ -1339,12 +1350,35 @@ export function ExpertLiveCase({
               >
                 <CaseReviewLinks links={reviewLinks} />
               </CaseStatusLayout>
-              {bookedType && (
-                <p className="text-fg-strong text-sm">
-                  {t('live.expert.bookedType', { type: bookedType })}
-                </p>
-              )}
-              {period}
+              {/* The same summary the client confirmed; the dossier comes without file names before signing */}
+              <dl className="divide-border-subtle divide-y text-sm">
+                {[
+                  [t('request.review.type'), bookedLine],
+                  [
+                    t('request.review.document'),
+                    t('live.expert.mainAfterSigning'),
+                  ],
+                  ...(dto.dossier?.rows.map((row) => [
+                    row.name,
+                    row.files.length
+                      ? t('request.review.files', { count: row.files.length })
+                      : t('request.review.none'),
+                  ]) ?? []),
+                  [t('request.review.scope'), requestBody],
+                ]
+                  .filter(([, value]) => value)
+                  .map(([label, value]) => (
+                    <div
+                      key={label}
+                      className="grid gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4"
+                    >
+                      <dt className="text-fg-muted">{label}</dt>
+                      <dd className="text-fg-strong wrap-break-word whitespace-pre-wrap">
+                        {value}
+                      </dd>
+                    </div>
+                  ))}
+              </dl>
               <CaseStatusNotice>
                 {t('live.expert.filesAfterSigning')}
               </CaseStatusNotice>
@@ -1778,7 +1812,9 @@ export function ExpertLiveCase({
                 <div id="expert-statement" className="scroll-mt-24 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <h3 className="text-fg-strong text-base font-semibold">{t('live.expert.statement')}</h3>
+                      <h3 className="text-fg-strong text-base font-semibold">
+                        {t('live.expert.statement')}
+                      </h3>
                       <HelpTip label={t('live.expert.statement')}>
                         {t('expertDetail.dispute.statementHelp')}
                       </HelpTip>
@@ -1854,7 +1890,9 @@ export function ExpertLiveCase({
                   className="border-border-subtle scroll-mt-24 space-y-4 border-t pt-5"
                 >
                   <div className="flex items-center gap-2">
-                    <h3 className="text-fg-strong text-base font-semibold">{t('expertDetail.dispute.evidenceTitle')}</h3>
+                    <h3 className="text-fg-strong text-base font-semibold">
+                      {t('expertDetail.dispute.evidenceTitle')}
+                    </h3>
                     <HelpTip label={t('expertDetail.dispute.evidenceTitle')}>
                       {t('expertDetail.dispute.evidenceHelp')}
                     </HelpTip>
@@ -2253,7 +2291,10 @@ export function ExpertLiveCase({
 
         {/* A short column: keep it in view beside the long work column instead of leaving empty space */}
         <aside className="min-w-0 space-y-6 lg:sticky lg:top-24">
-          <CaseDisclosure id="expert-original-request" title={t('live.expert.request')}>
+          <CaseDisclosure
+            id="expert-original-request"
+            title={t('live.expert.request')}
+          >
             <div className="mt-4 space-y-4">
               <p className="text-fg-strong max-w-[65ch] break-words whitespace-pre-wrap">
                 {requestBody}
@@ -2276,6 +2317,41 @@ export function ExpertLiveCase({
             id="expert-case-files"
             className="scroll-mt-24 [&_h2]:text-[17px] [&_h2]:font-semibold"
           >
+            {bookedLine && dto.status !== 'PENDING_EXPERT_RESPONSE' && (
+              <div className="paper mb-4 space-y-3 p-5 text-sm">
+                <p>
+                  <span className="text-fg-muted block">
+                    {t('live.expert.booked')}
+                  </span>
+                  <span className="text-fg-strong font-medium">
+                    {bookedLine}
+                  </span>
+                </p>
+                {/* Within the no-fault window a wrong main document is handed back with the reason picked */}
+                {canReturn && (
+                  <>
+                    <p className="text-fg">
+                      {t('live.expert.wrongType', {
+                        until: f.at(returnUntil!.toISOString()),
+                      })}
+                    </p>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className="btn btn-secondary"
+                      onClick={() => {
+                        setExitError(null)
+                        setExitReason('')
+                        setReturnCode('WRONG_DOCUMENT_TYPE')
+                        setExitMode('return')
+                      }}
+                    >
+                      {t('live.expert.return')}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
             {dto.status === 'PENDING_EXPERT_RESPONSE' ? null : (
               <CaseAttachments
                 presentation="review"
