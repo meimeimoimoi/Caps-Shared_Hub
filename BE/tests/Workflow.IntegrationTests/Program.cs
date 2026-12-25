@@ -375,10 +375,14 @@ await using (var scope = services.CreateAsyncScope())
     db.ChangeTracker.Clear();
     try
     {
-        await new SetTemplateActiveHandler(repo, unit, noFiles, inspector).HandleAsync(
-            new(id, true),
-            default
-        );
+        await new SetTemplateActiveHandler(
+            repo,
+            unit,
+            noFiles,
+            inspector,
+            new TemplateApprovalEvents(db),
+            TimeProvider.System
+        ).HandleAsync(new(id, true), default);
         throw new Exception("Activation bypassed review");
     }
     catch (AppException ex) when (ex.Code == "TEMPLATE_CHANGED")
@@ -447,10 +451,14 @@ await using (var scope = services.CreateAsyncScope())
             && (await repo.FindPublishedAsync(id, default))!.Proposal!.RequiresChecklist == false,
         "explicit checklist removal retires old papers on approval"
     );
-    await new SetTemplateActiveHandler(repo, unit, noFiles, inspector).HandleAsync(
-        new(id, false),
-        default
-    );
+    await new SetTemplateActiveHandler(
+        repo,
+        unit,
+        noFiles,
+        inspector,
+        new TemplateApprovalEvents(db),
+        TimeProvider.System
+    ).HandleAsync(new(id, false), default);
     var afterApproval = await db
         .ReviewCases.AsNoTracking()
         .OrderBy(c => c.Id)
