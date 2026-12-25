@@ -11,7 +11,7 @@ import {
 import { Trans, useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Award, Info, RotateCw, SearchX, Star } from 'lucide-react'
+import { Award, Info, RotateCcw, RotateCw, SearchX, Star } from 'lucide-react'
 import { useFormatters } from '@/hooks/useFormatters'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { isExpertDemo } from '@/lib/expert-data-source'
@@ -92,7 +92,6 @@ function ExpertRow({
   return (
     <li
       className="mk-row"
-      data-open={open}
       data-mk-reveal=""
       style={{ viewTransitionName: `mk-row-${e.id}` } as CSSProperties}
     >
@@ -107,6 +106,8 @@ function ExpertRow({
               eligibleSince={e.eligibleSince}
               approvedAt={offer.approvedAt}
             />
+            {/* Next to the real rating, never instead of it (all reviews stay visible) */}
+            {e.isNew && <span className="mk-new">{t('row.new')}</span>}
           </div>
           {e.headline && <p className="mk-headline">{e.headline}</p>}
           {e.credential && (
@@ -115,62 +116,57 @@ function ExpertRow({
               {e.credential}
             </p>
           )}
-          <p className="mk-meta">
-            {/* Next to the real rating, never instead of it (all reviews stay visible) */}
-            {e.isNew && <span>{t('row.new')}</span>}
-            {booked > 0 && (
-              <span>{t('row.bookedBefore', { count: booked })}</span>
-            )}
-            {e.reviews > 0 ? (
-              <>
-                <span className="mk-rating">
-                  <Star size={14} aria-hidden="true" />
-                  <b>{format.number(e.rating, { minimumFractionDigits: 2 })}</b>
-                  <span className="sr-only">
-                    {t('row.rating', { rating: e.rating })}
-                  </span>
-                </span>
-                <span>{t('row.reviews', { count: e.reviews })}</span>
-              </>
-            ) : (
-              <span>{t('row.noReviews')}</span>
-            )}
-            {e.completedCases != null && (
-              <span>{t('row.cases', { count: e.completedCases })}</span>
-            )}
-            {e.years != null && (
-              <span>{t('row.years', { count: e.years })}</span>
-            )}
-          </p>
-          {e.topics.length > 0 && (
-            <ul className="mk-topics" aria-label={t('row.topics')}>
-              {e.topics.map((topic) => (
-                <li key={topic}>{fieldLabel(topic)}</li>
-              ))}
-            </ul>
-          )}
         </div>
       </div>
 
       <dl className="mk-cells">
-        <div className="mk-cell mk-cell-fee">
+        <div className="mk-cell">
           <dt>{t('row.fee')}</dt>
-          <dd className="mk-num-lg">{format.money(offer.price)}</dd>
-          {offer.maxPrice != null && offer.maxPrice > offer.price && (
-            <dd className="text-fg-muted text-sm">
-              {t('row.feeUpTo', { price: format.money(offer.maxPrice) })}
+          <dd className="mk-fee">
+            <b className="mk-num-lg">{format.money(offer.price)}</b>
+            {offer.maxPrice != null && offer.maxPrice > offer.price && (
+              <span>
+                {t('row.feeUpTo', { price: format.money(offer.maxPrice) })}
+              </span>
+            )}
+          </dd>
+        </div>
+        <div className="mk-cell">
+          <dt>{t('row.ratingLabel')}</dt>
+          {e.reviews > 0 ? (
+            <dd className="mk-rating">
+              <Star size={15} aria-hidden="true" />
+              <b>{format.number(e.rating, { minimumFractionDigits: 2 })}</b>
+              <span className="sr-only">
+                {t('row.rating', { rating: e.rating })}
+              </span>
+              <span>{t('row.reviews', { count: e.reviews })}</span>
             </dd>
+          ) : (
+            <dd>{t('row.noReviews')}</dd>
           )}
         </div>
+        <div className="mk-cell">
+          <dt>{t('row.experience')}</dt>
+          <dd>
+            {[
+              e.years != null && t('row.years', { count: e.years }),
+              e.completedCases != null &&
+                t('row.cases', { count: e.completedCases }),
+            ]
+              .filter(Boolean)
+              .join(', ') || '—'}
+          </dd>
+        </div>
         {showSla && (
-          <div className="mk-cell mk-cell-sla">
+          <div className="mk-cell">
             <dt>{t('row.delivery')}</dt>
             <dd className="mk-num-lg">
               {offer.slaHours == null ? '—' : sla(offer.slaHours)}
             </dd>
           </div>
         )}
-        <div className="mk-cell mk-cell-avail">
+        <div className="mk-cell">
           <dt>{t('row.status')}</dt>
           <dd>
             <AvailabilityTag availability={e.availability} detailed />
@@ -178,7 +174,27 @@ function ExpertRow({
         </div>
       </dl>
 
+      {(booked > 0 || e.topics.length > 0) && (
+        <div className="mk-notes">
+          {booked > 0 && (
+            <span className="mk-booked">
+              <RotateCcw size={15} aria-hidden="true" />
+              {t('row.bookedBefore', { count: booked })}
+            </span>
+          )}
+          {e.topics.length > 0 && (
+            <p>
+              <span className="sr-only">{t('row.topics')}: </span>
+              {e.topics.map(fieldLabel).join(', ')}
+            </p>
+          )}
+        </div>
+      )}
+
       <div className="mk-actions">
+        <Link className="mk-btn mk-btn-line" to={profile}>
+          {t('row.profile')}
+        </Link>
         {open && (
           <Link
             className="mk-btn mk-btn-accent"
@@ -188,9 +204,6 @@ function ExpertRow({
             {t('row.request')}
           </Link>
         )}
-        <Link className="mk-btn mk-btn-line" to={profile}>
-          {t('row.profile')}
-        </Link>
       </div>
     </li>
   )
@@ -723,13 +736,7 @@ export default function MarketplacePage() {
               </button>
             </div>
           ) : shown.length > 0 ? (
-            <div className="mk-sheet" data-sla={showSla}>
-              <div className="mk-list-head" aria-hidden="true">
-                <span>{t('row.expert')}</span>
-                <span>{t('row.fee')}</span>
-                {showSla && <span>{t('row.delivery')}</span>}
-                <span>{t('row.status')}</span>
-              </div>
+            <div>
               <ol className="mk-list" key={service} ref={list}>
                 {paged.rows.map((listing) => (
                   <ExpertRow

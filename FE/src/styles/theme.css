@@ -209,7 +209,8 @@
   --ui-public-shadow-panel-hover: rgba(18, 32, 48, 0.35);
   --ui-public-avatar-neutral: #b9c4ce;
   --ui-public-shadow-floating: rgba(18, 32, 48, 0.3);
-  --ui-public-row-hover: rgba(18, 32, 48, 0.025);
+  --ui-public-info-soft: #dbe7f3;
+  --ui-public-info: #1d4468;
   --ui-public-success-soft: rgba(31, 122, 85, 0.1);
   --ui-public-avatar-overlay: rgba(5, 9, 14, 0.6);
   --ui-public-success-muted: rgba(31, 122, 85, 0.16);
