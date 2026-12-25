@@ -124,13 +124,58 @@ public sealed class BookingRealCaseTests
         var world = new World(Booked(DateTimeOffset.UtcNow)) { Bookable = false };
 
         var e = await Assert.ThrowsAsync<AppException>(() =>
-            new CreateCasePaymentHandler(world, world, world, TimeProvider.System).HandleAsync(
-                new(Client, world.Case.Id),
-                default
-            )
+            new CreateCasePaymentHandler(
+                world,
+                world,
+                world,
+                TimeProvider.System,
+                new AdminTemplateQueryTests.FakeTemplates()
+            ).HandleAsync(new(Client, world.Case.Id), default)
         );
 
         Assert.Equal("EXPERT_SERVICE_UNAVAILABLE", e.Code);
+        Assert.Empty(world.Calls);
+    }
+
+    [Fact]
+    public async Task No_payment_code_is_shown_once_the_document_type_is_paused()
+    {
+        var booked = ReviewCase
+            .Request(
+                Client,
+                null,
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                Offers.Sample(Profile, Expert) with
+                {
+                    DocumentType = "03/TNDN",
+                },
+                "Check my CIT return",
+                null,
+                ReviewCase.ContractVersion,
+                DateTimeOffset.UtcNow
+            )
+            .Case;
+        var paused = Caps.Workflow.Domain.Workspace.Template.Create(
+            "03/TNDN",
+            "CIT return",
+            null,
+            DateTimeOffset.UtcNow
+        );
+        paused.SetActive(false);
+        var world = new World(booked);
+
+        var e = await Assert.ThrowsAsync<AppException>(() =>
+            new CreateCasePaymentHandler(
+                world,
+                world,
+                world,
+                TimeProvider.System,
+                new AdminTemplateQueryTests.FakeTemplates(paused)
+            ).HandleAsync(new(Client, world.Case.Id), default)
+        );
+
+        Assert.Equal("DOCUMENT_TYPE_NOT_OPEN", e.Code);
         Assert.Empty(world.Calls);
     }
 

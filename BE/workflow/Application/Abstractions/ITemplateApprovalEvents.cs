@@ -6,4 +6,7 @@ namespace Caps.Workflow.Application.Abstractions;
 public interface ITemplateApprovalEvents
 {
     void Record(TemplateVersion version, Guid actor, DateTimeOffset now);
+
+    /// <summary>The template was paused or reopened: experts who take its type are told.</summary>
+    void ActiveChanged(TemplateVersion published, DateTimeOffset now);
 }

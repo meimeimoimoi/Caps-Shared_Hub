@@ -187,3 +187,18 @@ public sealed record ExpertApplicationSupplementedEvent(
     string? ReviewerEmail,
     Guid? QualificationId = null
 );
+
+/// <summary>
+/// A document type the expert takes was paused (no new bookings, the price stays saved) or reopened. Published by the
+/// expert service; the notification service shows it in the bell and emails the expert.
+/// </summary>
+public sealed record ExpertDocumentTypeActiveChangedEvent(
+    Guid Id,
+    Guid UserId,
+    string Email,
+    string ServiceCode,
+    string DocumentType,
+    string DocumentTypeName,
+    bool Active,
+    DateTimeOffset OccurredAt
+);

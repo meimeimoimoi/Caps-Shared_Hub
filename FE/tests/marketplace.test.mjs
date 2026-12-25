@@ -158,16 +158,18 @@ test('the price range covers only the open types the expert takes', () => {
     { documentType: 'A', fee: 3000000, accepting: true },
     { documentType: 'B', fee: 900000, accepting: true },
     { documentType: 'C', fee: 600000, accepting: false },
+    { documentType: 'E', fee: 500000, accepting: true },
   ]
   const catalog = [
     { code: 'A', name: 'A', expertFields: ['CIT'] },
     { code: 'B', name: 'B', expertFields: ['AUDIT'] },
     { code: 'C', name: 'C', expertFields: ['CIT'] },
     { code: 'D', name: 'D', expertFields: ['CIT'] },
+    { code: 'E', name: 'E', expertFields: ['CIT'], openTaxYears: [] },
   ]
-  // B needs a field the expert lacks, C is turned off, D is not priced
+  // B needs a field the expert lacks, C is turned off, D is not priced, E is paused
   assert.deepEqual(priceRange(types, ['CIT'], catalog), { min: 3000000, max: 3000000 })
   assert.equal(priceRange(types, ['VAT'], catalog), null)
   // Until the catalog is loaded every priced type stands in
-  assert.deepEqual(priceRange(types, [], undefined), { min: 900000, max: 3000000 })
+  assert.deepEqual(priceRange(types, [], undefined), { min: 500000, max: 3000000 })
 })

@@ -263,8 +263,13 @@ public sealed class DocumentHandlerTests
 
         public void Add(TemplateVersion version) => throw new NotSupportedException();
 
+        // Like the real one: a paused template has no published version here, only in FindPublishedVersionAsync
         public Task<TemplateVersion?> FindPublishedAsync(Guid templateId, CancellationToken ct) =>
-            Task.FromResult(published?.TemplateId == templateId ? published : null);
+            Task.FromResult(
+                published?.TemplateId == templateId && published.Template.IsActive
+                    ? published
+                    : null
+            );
 
         public Task<IReadOnlyList<TemplateVersion>> ListPublishedAsync(CancellationToken ct) =>
             throw new NotSupportedException();
@@ -285,7 +290,7 @@ public sealed class DocumentHandlerTests
         public Task<TemplateVersion?> FindPublishedVersionAsync(
             Guid templateId,
             CancellationToken ct
-        ) => throw new NotSupportedException();
+        ) => Task.FromResult(published?.TemplateId == templateId ? published : null);
 
         public Task<IReadOnlyList<Template>> ListWithVersionsAsync(CancellationToken ct) =>
             throw new NotSupportedException();

@@ -31,6 +31,7 @@ builder.Services.AddCapsMessaging(
         x.AddConsumer<ExpertServiceAccessChangedConsumer>();
         x.AddConsumer<PlatformFeeChangeAnnouncedConsumer>();
         x.AddConsumer<ExpertPriceOutOfRangeConsumer>();
+        x.AddConsumer<ExpertDocumentTypeActiveChangedConsumer>();
         x.AddConsumer<ExpertPayoutNoticeConsumer>();
         x.AddConsumer<PayoutDigestConsumer>();
         x.AddConsumer<ExpertBankAccountRejectedConsumer>();

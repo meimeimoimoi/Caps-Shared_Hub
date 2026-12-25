@@ -18,3 +18,16 @@ public sealed record TemplateSubmittedEvent(
     int TaxYear,
     DateTimeOffset OccurredAt
 );
+
+/// <summary>
+/// A knowledge admin paused or reopened a template. The expert service tells the experts who take its document type
+/// that bookings stopped or started again.
+/// </summary>
+public sealed record TemplateActiveChangedEvent(
+    Guid Id,
+    Guid TemplateId,
+    string Code,
+    string Name,
+    bool Active,
+    DateTimeOffset OccurredAt
+);

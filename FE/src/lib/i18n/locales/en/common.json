@@ -163,6 +163,8 @@
       "ACCOUNT_MISSING": "{{amount}} VND is ready to send but you have no verified bank account. Please add one in your name."
     },
     "priceOutOfRange": "Your {{service}} price is outside the new {{min}}–{{max}} VND range, so it is hidden from the marketplace. Please reprice.",
+    "documentTypePaused": "{{name}} is paused: clients cannot book it for now, your price stays saved.",
+    "documentTypeReopened": "{{name}} is open again: clients can book it at the price you saved.",
     "platformFee": {
       "announced": "The platform fee for {{service}} changes from {{from}}% to {{to}}% on {{date}}. Check what you keep and adjust your price if needed.",
       "cancelled": "The platform fee change for {{service}} was cancelled; the fee stays at {{from}}%."

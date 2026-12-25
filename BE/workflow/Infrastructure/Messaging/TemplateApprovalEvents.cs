@@ -78,6 +78,23 @@ public sealed class TemplateApprovalEvents(WorkflowDbContext db) : ITemplateAppr
         );
     }
 
+    public void ActiveChanged(TemplateVersion published, DateTimeOffset now)
+    {
+        var id = Guid.NewGuid();
+        Add(
+            id,
+            new TemplateActiveChangedEvent(
+                id,
+                published.TemplateId,
+                published.Template.Code,
+                published.Proposal?.Name ?? published.Template.Name,
+                published.Template.IsActive,
+                now
+            ),
+            now
+        );
+    }
+
     private void Add<T>(Guid id, T message, DateTimeOffset now) =>
         db.EventOutbox.Add(
             new EventOutboxEntry

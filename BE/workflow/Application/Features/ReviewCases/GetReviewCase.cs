@@ -60,12 +60,12 @@ public sealed class GetReviewCaseHandler(
             : await documents.GetByIdAsync(reviewCase.DocumentId, ct);
         var draftTitle = draft is null ? null : document?.Title;
         // A draft saved before any generation has no template version: its document's published one stands in,
-        // the same fallback the export uses, so the expert can still fill the form
+        // the same fallback the export uses, so the expert can still fill the form, also once the template is paused
         var published =
             draft is { TemplateVersionId: null }
             && document?.TemplateId is { } templateId
             && templates is not null
-                ? await templates.FindPublishedAsync(templateId, ct)
+                ? await templates.FindPublishedVersionAsync(templateId, ct)
                 : null;
         var fields = draft?.TemplateVersionId is { } templateVersionId
             ? await documents!.GetTemplateFieldSchemaAsync(templateVersionId, ct)
@@ -91,6 +91,7 @@ public sealed class GetReviewCaseHandler(
             // Shown before signing too: the expert must know which period they would answer for
             PeriodStart = document?.PeriodStart,
             PeriodEnd = document?.PeriodEnd,
+            SupplementNo = document?.SupplementNo,
             NoticeDeadline = reviewCase.NoticeDeadline(calendar),
             ExpertFieldRevoked =
                 query.UserId == reviewCase.RequesterUserId

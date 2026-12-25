@@ -29,6 +29,10 @@ import {
 } from '../../features/knowledgeAdmin-templates/constants'
 import { useManagedTemplate } from '../../features/knowledgeAdmin-templates/hooks/useTemplates'
 import { TemplatePreview } from '../../features/knowledgeAdmin-templates/components/TemplatePreview'
+import {
+  SubmissionParts,
+  submissionParts,
+} from '../../features/knowledgeAdmin-templates/components/SubmissionParts'
 
 /* Template details with versioned fields and publishing controls. */
 export default function KnowledgeTemplatePage() {
@@ -125,6 +129,11 @@ export default function KnowledgeTemplatePage() {
     v.fields.some((f) => f.anchor) && !v.hasFile
   // Fields point at blanks in a file that is not there: users would get no form layout
   const missingFile = draft && anchored(current)
+  const parts = submissionParts(current)
+  const missing = (Object.keys(parts) as (keyof typeof parts)[])
+    .filter((key) => !parts[key])
+    .map((key) => t(`templateApproval.parts.${key}`))
+  const ready = !missing.length
   const publishedNoFile =
     !draft && current.status === 'PUBLISHED' && anchored(current)
   const pickFile = (file: File | undefined) => {
@@ -197,6 +206,38 @@ export default function KnowledgeTemplatePage() {
         </button>
       </div>
 
+      {draft && selected === current && (
+        <SubmissionParts
+          version={current}
+          title={t('templateApproval.parts.title', { version: current.version })}
+          action={
+            !editing && (
+              <div className="flex flex-col items-end gap-1">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={uploading || submitting || !ready}
+                  aria-describedby={ready ? undefined : 'submit-missing'}
+                  onClick={() => {
+                    setSubmitting(true)
+                    submit(current.revision!)
+                      .then(() => setToast(t('templateApproval.submitted')))
+                      .catch((e: Error) => setToast(errorToast(e.message)))
+                      .finally(() => setSubmitting(false))
+                  }}
+                >
+                  {t('templateApproval.parts.submit', { version: current.version })}
+                </button>
+                {!ready && (
+                  <span id="submit-missing" className="text-danger text-sm font-medium">
+                    {t('templateApproval.parts.missing', { parts: missing.join(', ') })}
+                  </span>
+                )}
+              </div>
+            )
+          }
+        />
+      )}
       {selected.revision && (
         <TemplateReview
           key={selected.revision + '-' + reset}
@@ -217,32 +258,6 @@ export default function KnowledgeTemplatePage() {
           onError={(message) => setToast(errorToast(message))}
           onSaved={() => setToast(t('reviewChecklists.saved'))}
         />
-      )}
-      {draft && selected === current && !editing && (
-        <div className="mt-4 flex justify-end">
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={
-              uploading ||
-              submitting ||
-              missingFile ||
-              !current.proposal?.expertFields.length ||
-              current.proposal.requiresChecklist == null ||
-              (current.proposal.requiresChecklist &&
-                !current.proposal.items?.some((x) => x.level === 'REQUIRED'))
-            }
-            onClick={() => {
-              setSubmitting(true)
-              submit(current.revision!)
-                .then(() => setToast(t('templateApproval.submitted')))
-                .catch((e: Error) => setToast(errorToast(e.message)))
-                .finally(() => setSubmitting(false))
-            }}
-          >
-            {t('templateApproval.submit')}
-          </button>
-        </div>
       )}
 
       {/* The side column pins at the spot where it starts, so it stays put while the field list scrolls */}
@@ -563,8 +578,8 @@ export default function KnowledgeTemplatePage() {
           title={active ? 'Tạm ngưng mẫu?' : `${activateLabel} mẫu?`}
           description={
             active
-              ? `Người dùng sẽ không tạo được bản nháp mới từ "${template.title}". ${totalWorkspaces} bản nháp đang dùng vẫn tiếp tục bình thường.`
-              : `Người dùng chọn được lại "${template.title}" khi soạn nháp, với phiên bản ${published?.version ?? current.version}.`
+              ? `Khách sẽ không tạo bản nháp mới và không đặt chuyên gia rà soát mới cho "${template.title}". Loại này tạm ẩn khỏi sàn, chuyên gia đang nhận loại này được báo qua chuông và email. ${totalWorkspaces} bản nháp đang dùng và các hồ sơ đã thanh toán vẫn tiếp tục bình thường.`
+              : `Người dùng chọn được lại "${template.title}" khi soạn nháp, với phiên bản ${published?.version ?? current.version}. Khách đặt chuyên gia lại được; chuyên gia nhận loại này được báo qua chuông và email.`
           }
           onClose={() => setConfirming(false)}
           footer={

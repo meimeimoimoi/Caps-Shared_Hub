@@ -163,6 +163,8 @@
       "ACCOUNT_MISSING": "Khoản {{amount}} đ đã chuyển được nhưng bạn chưa có tài khoản ngân hàng đã xác minh. Hãy thêm tài khoản đứng tên bạn."
     },
     "priceOutOfRange": "Giá dịch vụ {{service}} nằm ngoài khoảng mới {{min}}–{{max}} đ nên đang bị ẩn khỏi sàn. Hãy chỉnh giá.",
+    "documentTypePaused": "Loại văn bản {{name}} đang tạm dừng: khách chưa đặt mới được, giá của bạn vẫn được giữ.",
+    "documentTypeReopened": "Loại văn bản {{name}} đã mở lại: khách đặt được với giá bạn đã lưu.",
     "platformFee": {
       "announced": "Phí nền tảng dịch vụ {{service}} đổi từ {{from}}% thành {{to}}% từ ngày {{date}}. Xem số tiền bạn nhận và điều chỉnh giá nếu cần.",
       "cancelled": "Thay đổi phí nền tảng dịch vụ {{service}} đã được hủy; phí giữ nguyên {{from}}%."

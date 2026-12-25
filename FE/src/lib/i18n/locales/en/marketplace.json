@@ -79,7 +79,8 @@
     "count_other": "{{count}} experts offer this service",
     "filtered_one": "{{count}} of {{total}} experts match your filters",
     "filtered_other": "{{count}} of {{total}} experts match your filters",
-    "forTemplate": "Showing only experts who review the {{name}} template of your draft."
+    "forTemplate": "Showing only experts who review the {{name}} template of your draft.",
+    "typeClosed": "The {{name}} template of your draft is paused for new expert bookings."
   },
   "row": {
     "fee": "Fee",

@@ -530,6 +530,24 @@ export function useNotifications({
         read: n.readAt != null,
       }
     }
+    if (n.type === 'EXPERT_DOCUMENT_TYPE_ACTIVE_CHANGED')
+      return {
+        id: n.id,
+        text: t(
+          n.data.active === true
+            ? 'notifications.documentTypeReopened'
+            : 'notifications.documentTypePaused',
+          {
+            name:
+              typeof n.data.documentTypeName === 'string'
+                ? n.data.documentTypeName
+                : '',
+          }
+        ),
+        to: typeof n.data.link === 'string' ? n.data.link : '/expert/services',
+        tone: n.data.active === true ? undefined : 'warning',
+        read: n.readAt != null,
+      }
     if (n.type === 'EXPERT_PRICE_OUT_OF_RANGE')
       return {
         id: n.id,

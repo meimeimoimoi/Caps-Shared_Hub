@@ -132,11 +132,17 @@ public sealed class CaseDetailsTests
         Assert.Null(forUpload.SourceFields);
     }
 
-    [Fact]
-    public async Task An_empty_draft_without_a_template_version_gets_its_documents_published_fields()
+    // Pausing the template later must not take the form from a case already running
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_empty_draft_without_a_template_version_gets_its_documents_published_fields(
+        bool paused
+    )
     {
         var reviewCase = InReview();
         var template = Template.Create("03/TNDN", "Tax return", null, Now);
+        template.SetActive(!paused);
         var published = TemplateVersion.SaveDraft(
             template,
             null,

@@ -14,7 +14,7 @@ public sealed class WorkflowDocumentTypes(HttpClient http, ILogger<WorkflowDocum
         TemplateList? list;
         try
         {
-            // Suspended templates stay bookable (suspension only stops new drafting), so they can be priced
+            // A paused template keeps its prices: the expert may still set them, clients cannot book until it reopens
             list = await http.GetFromJsonAsync<TemplateList>(
                 "api/v1/templates?includeSuspended=true",
                 ct

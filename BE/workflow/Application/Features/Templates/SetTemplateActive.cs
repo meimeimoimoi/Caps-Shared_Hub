@@ -14,7 +14,9 @@ public sealed class SetTemplateActiveHandler(
     ITemplateRepository templates,
     IUnitOfWork unitOfWork,
     IObjectStorage storage,
-    ITemplateFileInspector inspector
+    ITemplateFileInspector inspector,
+    ITemplateApprovalEvents events,
+    TimeProvider clock
 ) : ICommandHandler<SetTemplateActiveCommand>
 {
     public async Task HandleAsync(SetTemplateActiveCommand command, CancellationToken ct)
@@ -36,7 +38,13 @@ public sealed class SetTemplateActiveHandler(
                 );
             }
         }
+        var changed = published.Template.IsActive != command.Active;
         published.Template.SetActive(command.Active);
+        // Experts who take the type hear that bookings stopped or started again, once per real change
+        if (changed)
+        {
+            events.ActiveChanged(published, clock.GetUtcNow());
+        }
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }

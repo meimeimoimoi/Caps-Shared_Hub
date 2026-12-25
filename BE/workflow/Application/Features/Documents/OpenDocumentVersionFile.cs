@@ -79,7 +79,11 @@ public static class OpenDocumentVersionFile
                 }
                 else if (document.TemplateId is { } templateId)
                 {
-                    templateVersion = await templateRepository.FindPublishedAsync(templateId, ct);
+                    // Pausing the template must not take the form away from a document already made
+                    templateVersion = await templateRepository.FindPublishedVersionAsync(
+                        templateId,
+                        ct
+                    );
                 }
 
                 fieldSchema = templateVersion?.FieldSchema;

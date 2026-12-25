@@ -42,6 +42,7 @@ import {
 import {
   canRequest,
   hasDeliverySla,
+  isBookable,
   listingsFor,
   priceForType,
   priceRange,
@@ -88,6 +89,8 @@ function ExpertRow({
   const requestParams = new URLSearchParams(profileParams)
   requestParams.delete('listing')
   requestParams.set('expert', e.id)
+  // A draft already names its type and year, so it opens on the papers step
+  if (context.get('document')) requestParams.set('step', 'papers')
   const request = `/cases/new?${requestParams}`
   return (
     <li
@@ -254,7 +257,9 @@ export default function MarketplacePage() {
   const draftTemplate = draftTemplateId
     ? documentTypes?.find((x) => x.id === draftTemplateId)
     : undefined
-  const openTypes = (documentTypes ?? []).filter((x) => x.expertFields?.length)
+  const openTypes = (documentTypes ?? []).filter(
+    (x) => x.expertFields?.length && isBookable(x)
+  )
   const pickedType = openTypes.find((x) => x.code === typeCode)
   // Delivery SLA is hidden until the service catalog carries it (none in API mode yet)
   const showSla = useMemo(() => hasDeliverySla(data.experts), [data])
@@ -331,7 +336,9 @@ export default function MarketplacePage() {
     const type =
       (draftTemplateId &&
         documentTypes?.find((x) => x.id === draftTemplateId)) ||
-      documentTypes?.find((x) => x.code === typeCode && x.expertFields?.length)
+      documentTypes?.find(
+        (x) => x.code === typeCode && x.expertFields?.length && isBookable(x)
+      )
     // No type chosen yet: show what the client may pay over the types the expert takes, so the fee
     // filter and the price sort compare the lowest; an expert who takes no open type cannot be booked.
     // Demo listings carry no per-type prices and keep their single price.
@@ -348,6 +355,8 @@ export default function MarketplacePage() {
             ]
           : []
       })
+    // The draft's template is paused: nobody can be booked for it now
+    if (!isBookable(type)) return []
     // A template without fields is not open yet, so nobody can take it; an expert takes a type only at
     // the price they set for it
     const needed = type.expertFields
@@ -688,7 +697,14 @@ export default function MarketplacePage() {
           {(filtered || isExpertDemo || draftTemplate) && (
             <div className="mk-summary">
               {draftTemplate && (
-                <p>{t('results.forTemplate', { name: draftTemplate.name })}</p>
+                <p>
+                  {t(
+                    isBookable(draftTemplate)
+                      ? 'results.forTemplate'
+                      : 'results.typeClosed',
+                    { name: draftTemplate.name }
+                  )}
+                </p>
               )}
               {filtered && (
                 <>

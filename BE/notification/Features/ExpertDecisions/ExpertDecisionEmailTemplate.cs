@@ -778,6 +778,25 @@ public static class ExpertDecisionEmailTemplate
         return Render(copy, "bạn", m.Email, m.OccurredAt, link, []);
     }
 
+    public static Content Build(ExpertDocumentTypeActiveChangedEvent m, string link)
+    {
+        var type = $"{m.DocumentTypeName} ({m.DocumentType})";
+        var copy = m.Active
+            ? new Copy(
+                $"Mẫu {m.DocumentType} đã mở lại – {Brand}",
+                "Khách đã đặt lại được loại văn bản này",
+                $"Loại văn bản {type} đã mở lại. Khách đặt được với giá bạn đã lưu, bạn không cần nhập lại.",
+                "Xem bảng giá"
+            )
+            : new Copy(
+                $"Mẫu {m.DocumentType} tạm dừng nhận đặt mới – {Brand}",
+                "Loại văn bản này đang tạm dừng",
+                $"Loại văn bản {type} đang tạm dừng. Khách chưa đặt mới được và loại này tạm ẩn khỏi sàn. Giá của bạn vẫn được giữ và tự áp dụng lại khi mẫu mở. Yêu cầu đang chờ và hồ sơ đang làm vẫn tiếp tục bình thường.",
+                "Xem bảng giá"
+            );
+        return Render(copy, "bạn", m.Email, m.OccurredAt, link, []);
+    }
+
     public static Content Build(ExpertPayoutNoticeEvent m, string link)
     {
         var amount = Vnd(m.Amount);

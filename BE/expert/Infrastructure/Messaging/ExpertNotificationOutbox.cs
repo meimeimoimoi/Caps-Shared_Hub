@@ -62,6 +62,14 @@ public sealed class ExpertNotificationOutbox(ExpertDbContext db) : IExpertNotifi
     public void Enqueue(ExpertPriceOutOfRangeEvent message, DateTimeOffset now) =>
         Add(message.Id, nameof(ExpertPriceOutOfRangeEvent), JsonSerializer.Serialize(message), now);
 
+    public void Enqueue(ExpertDocumentTypeActiveChangedEvent message, DateTimeOffset now) =>
+        Add(
+            message.Id,
+            nameof(ExpertDocumentTypeActiveChangedEvent),
+            JsonSerializer.Serialize(message),
+            now
+        );
+
     private void Add(Guid id, string type, string payload, DateTimeOffset now) =>
         db.NotificationOutbox.Add(
             new NotificationOutboxEntry

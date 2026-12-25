@@ -1,8 +1,10 @@
+using Caps.Common.Application;
 using Caps.Common.Domain;
 using Caps.Contracts;
 using Caps.Expert.Application.Abstractions;
 using Caps.Expert.Application.Features.PlatformFees;
 using Caps.Expert.Application.Features.Policies;
+using Caps.Expert.Application.Features.Services;
 using Caps.Expert.Domain.Applications;
 using Caps.Expert.Domain.Catalog;
 using Caps.Expert.Domain.Policies;
@@ -454,6 +456,39 @@ public sealed class PricingTests
         Assert.False(sent.Cancelled);
     }
 
+    // A paused template tells each expert who takes its type once; a redelivered event makes the same message
+    [Fact]
+    public async Task A_paused_document_type_tells_each_expert_who_takes_it_once()
+    {
+        var mai = ExpertProfile.Create(Guid.NewGuid(), "Mai", Now);
+        mai.RecordContactEmail("mai@example.test");
+        var taken = DocumentTypeOffer.Create(mai.Id, "HUMAN_VERIFICATION", "03/TNDN");
+        taken.Set(Approved(), 2_000_000, true, Policy, Expert, Now);
+        var other = DocumentTypeOffer.Create(mai.Id, "HUMAN_VERIFICATION", "05/QTT");
+        var repo = new FakeOfferings([]);
+        repo.Taking.AddRange([(taken, mai), (taken, mai), (other, mai)]);
+        var outbox = new FakeOutbox();
+        var handler = new NotifyDocumentTypeStatusHandler(repo, outbox, new NoUnitOfWork());
+        var paused = new NotifyDocumentTypeStatusCommand(
+            Guid.NewGuid(),
+            "03/TNDN",
+            "CIT return",
+            false,
+            Now
+        );
+
+        await handler.HandleAsync(paused, default);
+        await handler.HandleAsync(paused, default);
+
+        Assert.Equal(2, outbox.TypeStatus.Count);
+        Assert.Equal(outbox.TypeStatus[0].Id, outbox.TypeStatus[1].Id);
+        var sent = outbox.TypeStatus[0];
+        Assert.Equal(
+            (mai.UserId, "mai@example.test", "HUMAN_VERIFICATION", "03/TNDN", false),
+            (sent.UserId, sent.Email, sent.ServiceCode, sent.DocumentType, sent.Active)
+        );
+    }
+
     // Only experts the narrower range has just pushed out hear of it; a wider range tells nobody
     [Fact]
     public async Task A_narrower_price_range_tells_only_the_experts_it_pushes_out()
@@ -556,6 +591,23 @@ public sealed class PricingTests
 
         public void AddTypeChange(DocumentTypeOfferChange change) =>
             throw new NotSupportedException();
+
+        public List<(DocumentTypeOffer Type, ExpertProfile Expert)> Taking { get; } = [];
+
+        public Task<
+            IReadOnlyList<(DocumentTypeOffer Type, ExpertProfile Expert)>
+        > ListTakingTypeAsync(string documentType, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<(DocumentTypeOffer, ExpertProfile)>>([
+                .. Taking.Where(x => x.Type.DocumentType == documentType),
+            ]);
+    }
+
+    private sealed class NoUnitOfWork : IUnitOfWork
+    {
+        public Task<ITransaction> BeginTransactionAsync(CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task SaveChangesAsync(CancellationToken ct) => Task.CompletedTask;
     }
 
     private sealed class FakeOutbox : IExpertNotificationOutbox
@@ -581,5 +633,10 @@ public sealed class PricingTests
         public void Enqueue(ExpertExcuseRequestedEvent message, DateTimeOffset now) { }
 
         public void Enqueue(ExpertApplicationSupplementedEvent message, DateTimeOffset now) { }
+
+        public List<ExpertDocumentTypeActiveChangedEvent> TypeStatus { get; } = [];
+
+        public void Enqueue(ExpertDocumentTypeActiveChangedEvent message, DateTimeOffset now) =>
+            TypeStatus.Add(message);
     }
 }

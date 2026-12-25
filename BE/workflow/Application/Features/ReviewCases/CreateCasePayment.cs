@@ -16,7 +16,8 @@ public sealed class CreateCasePaymentHandler(
     IReviewCaseRepository cases,
     IExpertOfferings offerings,
     ICaseFeePayments payments,
-    TimeProvider clock
+    TimeProvider clock,
+    ITemplateRepository templates
 ) : ICommandHandler<CreateCasePaymentCommand, CasePaymentResponse>
 {
     public async Task<CasePaymentResponse> HandleAsync(
@@ -36,6 +37,14 @@ public sealed class CreateCasePaymentHandler(
         )
         {
             throw WorkflowErrors.ExpertServiceUnavailable();
+        }
+        // Paused since booking: nothing is paid yet, so no new money goes into it. Money already sent still counts
+        if (
+            reviewCase.DocumentType is { } code
+            && await templates.FindByCodeAsync(code, ct) is { IsActive: false }
+        )
+        {
+            throw WorkflowErrors.DocumentTypeNotOpen();
         }
         return await payments.CreateAsync(
             command.UserId,

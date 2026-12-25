@@ -10,8 +10,17 @@ import type {
 
 /* Pure Marketplace rules shared by the demo fixtures and the expert service API. */
 
-/** The document types clients can book, with the expert fields each one needs */
-type TypeCatalog = { code: string; name: string; expertFields: string[] }[]
+/** The document types clients can book, with the expert fields each one needs; no open year means closed (paused) */
+type TypeCatalog = {
+  code: string
+  name: string
+  expertFields: string[]
+  openTaxYears?: number[]
+}[]
+
+/** A type with no open tax year (its template is paused, or no year is published) takes no booking */
+export const isBookable = (c: { openTaxYears?: number[] }) =>
+  c.openTaxYears?.length !== 0
 
 export type Listing = { expert: Expert; offer: ServiceOffer }
 
@@ -147,9 +156,10 @@ export function typePrices(
   catalog: TypeCatalog
 ) {
   return catalog.flatMap((c) => {
-    const price = c.expertFields.some((f) => topics.includes(f))
-      ? priceForType(types, c.code)
-      : null
+    const price =
+      isBookable(c) && c.expertFields.some((f) => topics.includes(f))
+        ? priceForType(types, c.code)
+        : null
     return price == null ? [] : [{ code: c.code, name: c.name, price }]
   })
 }

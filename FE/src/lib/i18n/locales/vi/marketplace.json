@@ -77,7 +77,8 @@
   "results": {
     "count_other": "{{count}} chuyên gia cung cấp dịch vụ này",
     "filtered_other": "{{count}} trên {{total}} chuyên gia khớp bộ lọc",
-    "forTemplate": "Chỉ hiện chuyên gia nhận rà soát mẫu {{name}} của bản nháp."
+    "forTemplate": "Chỉ hiện chuyên gia nhận rà soát mẫu {{name}} của bản nháp.",
+    "typeClosed": "Mẫu {{name}} của bản nháp đang tạm dừng nhận đặt chuyên gia mới."
   },
   "row": {
     "fee": "Phí dịch vụ",

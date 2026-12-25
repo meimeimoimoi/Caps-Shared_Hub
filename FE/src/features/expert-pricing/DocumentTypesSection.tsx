@@ -222,6 +222,12 @@ function TypeRow({
         >
           {type.name}
         </span>
+        {/* Paused template: the price stays saved and applies again once it reopens */}
+        {type.openTaxYears?.length === 0 && (
+          <span className="bg-warning-soft text-warning rounded-full px-2.5 py-0.5 text-sm">
+            {t('pricing.types.closed')}
+          </span>
+        )}
         <span
           className={cn(
             'num text-lg font-semibold',

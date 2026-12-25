@@ -584,6 +584,19 @@ public sealed class ServiceOfferingRepository(ExpertDbContext db) : IServiceOffe
 
     public void AddType(DocumentTypeOffer type) => db.DocumentTypeOffers.Add(type);
 
+    public async Task<
+        IReadOnlyList<(DocumentTypeOffer Type, ExpertProfile Expert)>
+    > ListTakingTypeAsync(string documentType, CancellationToken ct)
+    {
+        var rows = await db
+            .DocumentTypeOffers.AsNoTracking()
+            .Where(x => x.DocumentType == documentType && x.Accepting && x.Fee != null)
+            .Join(db.ExpertProfiles, o => o.ExpertProfileId, p => p.Id, (o, p) => new { o, p })
+            .Where(x => x.p.ContactEmail != null)
+            .ToListAsync(ct);
+        return rows.ConvertAll(x => (x.o, x.p));
+    }
+
     public async Task<IReadOnlyList<DocumentTypeOfferChange>> ListTypeChangesAsync(
         Guid profileId,
         string serviceCode,

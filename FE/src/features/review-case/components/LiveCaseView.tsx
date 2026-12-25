@@ -26,6 +26,7 @@ import {
   reviewCaseActions,
 } from '../api/reviewCaseApi'
 import { TopupDialog } from '@/features/credits/components/TopupDialog'
+import { ApiError } from '@/lib/api-client'
 import { useCaseError, useCaseRun, useLiveCase } from '../hooks/useReviewCases'
 import { ExtensionStatus } from './CaseExtension'
 import { claimable } from '../mapper'
@@ -675,7 +676,13 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
           onClose={() => setDialog(null)}
           casePayment={{
             caseId,
-            create: () => createCasePayment(caseId),
+            // Show the case's own wording; the code stays so a paid-meanwhile link still counts
+            create: () =>
+              createCasePayment(caseId).catch((e: unknown) => {
+                throw e instanceof ApiError
+                  ? new ApiError(toMessage(e), e.status, e.code)
+                  : e
+              }),
             // The fee is already held in escrow; pay only moves the case to the expert
             onPaid: () => perform(() => reviewCaseActions.pay(caseId), 'paid'),
           }}
