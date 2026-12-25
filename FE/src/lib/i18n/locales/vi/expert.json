@@ -735,16 +735,25 @@
   "pricing": {
     "types": {
       "title": "Loại văn bản nhận làm",
-      "help": "Giá đặt riêng cho từng loại văn bản; loại chưa đặt giá thì khách không đặt được. Bạn nhận được loại văn bản khi có ít nhất một trong các lĩnh vực quản trị viên đã gán cho loại đó. Bỏ chọn để ngừng nhận. Thay đổi áp dụng cho yêu cầu mới; yêu cầu đã gửi giữ nguyên giá.",
+      "help": "Giá đặt riêng cho từng loại văn bản; loại chưa đặt giá thì khách không đặt được. Bạn nhận được loại văn bản khi có ít nhất một trong các lĩnh vực quản trị viên đã gán cho loại đó. Tắt công tắc để ngừng nhận. Thay đổi áp dụng cho yêu cầu mới; yêu cầu đã gửi giữ nguyên giá.",
       "none": "Chưa có loại văn bản nào mở cho khách.",
-      "accept": "Nhận làm",
       "save": "Lưu",
       "saved": "Đã lưu.",
       "missing": "Cần có một trong các lĩnh vực: {{fields}}.",
       "editFields": "Cập nhật lĩnh vực",
-      "type": "Loại văn bản",
-      "on": "Nhận",
-      "off": "Không nhận"
+      "clientPays": "Giá khách trả",
+      "platformFee": "Phí nền tảng {{percent}}%",
+      "net": "Bạn thực nhận",
+      "unpriced": "Chưa đặt giá",
+      "edit": "Sửa giá",
+      "editNamed": "Sửa giá {{name}}",
+      "close": "Đóng",
+      "closeNamed": "Đóng {{name}}",
+      "cancel": "Hủy",
+      "acceptNamed": "Nhận làm {{name}}",
+      "started": "Bắt đầu nhận",
+      "stopped": "Ngừng nhận",
+      "priceChange": "Giá {{fee}}"
     },
     "help": "Hướng dẫn: {{label}}",
     "title": "Phí dịch vụ",
@@ -757,7 +766,6 @@
     "loadFailed": "Không thể tải cấu hình giá",
     "retry": "Thử lại",
     "demo": "Demo tương tác · Mức phí và hồ sơ duyệt là dữ liệu minh họa. Thay đổi chỉ lưu trong bộ nhớ, đặt lại khi tải lại trang và không gửi đến quản trị viên.",
-    "amount": "Giá",
     "saving": "Đang lưu…",
     "saveFailed": "Không thể lưu giá. Nội dung bạn nhập được giữ lại; hãy thử lại.",
     "snapshotHelp": "Các yêu cầu khách đã gửi giữ nguyên Giá và Phí nền tảng lúc gửi.",
@@ -775,7 +783,6 @@
     },
     "turnaround": "Thời gian trả kết quả",
     "turnaroundHelp": "Tính từ lúc bạn nhận yêu cầu đến lúc giao kết quả, từ {{min}} đến {{max}} ngày.",
-    "youReceive": "Bạn thực nhận {{amount}}",
     "platformFeeHelp": "Nền tảng giữ {{percent}}% Giá (Phí nền tảng); phần còn lại là Thực nhận của bạn.",
     "notOpen": "Dịch vụ chưa mở đặt giá",
     "notOpenHelp": "Quản trị viên chưa đặt phí nền tảng cho dịch vụ này. Bạn có thể đặt giá ngay khi phí được thiết lập.",
@@ -785,8 +792,7 @@
     "dayCount_one": "{{count}} ngày",
     "dayCount_other": "{{count}} ngày",
     "pendingFee": "Có hiệu lực từ ngày {{date}}, Phí nền tảng đổi từ {{from}}% thành {{to}}%.",
-    "historyTitle": "Lịch sử giá",
-    "historyTime": "Thời điểm"
+    "historyTitle": "Lịch sử giá"
   },
   "qualifications": {
     "title": "Đánh giá năng lực theo dịch vụ",

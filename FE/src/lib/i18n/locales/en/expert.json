@@ -737,16 +737,25 @@
   "pricing": {
     "types": {
       "title": "Document types you take",
-      "help": "Prices are set per document type; clients cannot book a type you have not priced. You can take a document type when you hold at least one of the fields the admin assigned to it. Untick to stop taking it. Changes apply to new requests; sent requests keep their price.",
+      "help": "Prices are set per document type; clients cannot book a type you have not priced. You can take a document type when you hold at least one of the fields the admin assigned to it. Turn the switch off to stop taking it. Changes apply to new requests; sent requests keep their price.",
       "none": "No document type is open to clients yet.",
-      "accept": "Take it",
       "save": "Save",
       "saved": "Saved.",
       "missing": "Needs one of the fields: {{fields}}.",
       "editFields": "Update fields",
-      "type": "Document type",
-      "on": "Taken",
-      "off": "Not taken"
+      "clientPays": "Client pays",
+      "platformFee": "Platform fee {{percent}}%",
+      "net": "You receive",
+      "unpriced": "No price yet",
+      "edit": "Edit price",
+      "editNamed": "Edit price of {{name}}",
+      "close": "Close",
+      "closeNamed": "Close {{name}}",
+      "cancel": "Cancel",
+      "acceptNamed": "Take {{name}}",
+      "started": "Started taking",
+      "stopped": "Stopped taking",
+      "priceChange": "Price {{fee}}"
     },
     "help": "Help: {{label}}",
     "title": "Service fee",
@@ -759,7 +768,6 @@
     "loadFailed": "Pricing could not be loaded",
     "retry": "Try again",
     "demo": "Interactive demo · Fees and review records are illustrative. Changes stay in memory, reset on page reload, and are not sent to an administrator.",
-    "amount": "Price",
     "saving": "Saving…",
     "saveFailed": "Could not save the price. Your input is preserved; please try again.",
     "snapshotHelp": "Requests clients already sent keep the price and platform fee they were sent with.",
@@ -777,7 +785,6 @@
     },
     "turnaround": "Delivery time",
     "turnaroundHelp": "From accepting a request to delivering the result, {{min}} to {{max}} days.",
-    "youReceive": "You receive {{amount}}",
     "platformFeeHelp": "The platform keeps {{percent}}% of the price (platform fee); the rest is what you receive.",
     "notOpen": "Service not open for pricing",
     "notOpenHelp": "An administrator has not set the platform fee for this service yet. You can price it once the fee is set.",
@@ -787,8 +794,7 @@
     "dayCount_one": "{{count}} day",
     "dayCount_other": "{{count}} days",
     "pendingFee": "From {{date}}, the platform fee changes from {{from}}% to {{to}}%.",
-    "historyTitle": "Price history",
-    "historyTime": "Time"
+    "historyTitle": "Price history"
   },
   "qualifications": {
     "title": "Competency review by service",
