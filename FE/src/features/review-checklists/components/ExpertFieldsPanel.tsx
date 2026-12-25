@@ -1,7 +1,6 @@
-import { useId } from 'react'
+import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { HelpTip } from '@/components/ui/feedback/help-tip'
-import { CustomMultiSelect } from '@/components/ui/forms/custom-multi-select'
+import { CustomSelect } from '@/components/ui/forms/custom-select'
 import {
   FIELD_CODES,
   useFieldLabel,
@@ -16,30 +15,46 @@ export function ExpertFieldsPanel({
 }) {
   const { t } = useTranslation('admin')
   const fieldLabel = useFieldLabel()
-  const id = useId()
+  const available = FIELD_CODES.filter((code) => !fields.includes(code))
   return (
-    <section className="paper mt-6 p-5" aria-labelledby={id}>
-      <div className="flex items-center gap-2">
-        <h2 id={id} className="text-h3">
-          {t('reviewChecklists.expertFields.title')}
-        </h2>
-        <HelpTip label={t('reviewChecklists.expertFields.title')}>
-          {t('reviewChecklists.expertFields.help')}
-        </HelpTip>
-      </div>
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <CustomMultiSelect
-          className="min-w-0 flex-1 sm:max-w-xl"
+    <div className="flex flex-wrap items-center gap-2">
+      {fields.map((code) => (
+        <span
+          key={code}
+          className="rounded-control bg-surface-muted text-fg-strong inline-flex min-h-11 items-center pl-3 text-sm font-medium"
+        >
+          {fieldLabel(code)}
+          <button
+            type="button"
+            className="text-fg-muted hover:text-fg-strong inline-flex size-11 cursor-pointer items-center justify-center"
+            aria-label={t('reviewChecklists.removeNamed', {
+              name: fieldLabel(code),
+            })}
+            onClick={() => setFields(fields.filter((x) => x !== code))}
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </span>
+      ))}
+      {available.length > 0 && (
+        <CustomSelect
+          className="w-full sm:w-64 [&>span]:sr-only"
+          triggerClassName="border-dashed"
           label={t('reviewChecklists.expertFields.title')}
-          placeholder={t('reviewChecklists.expertFields.any')}
-          value={fields}
-          onChange={setFields}
-          options={FIELD_CODES.map((code) => ({
+          placeholder={t('reviewChecklists.expertFields.add')}
+          value=""
+          onChange={(code) => setFields([...fields, code])}
+          options={available.map((code) => ({
             value: code,
             label: fieldLabel(code),
           }))}
         />
-      </div>
-    </section>
+      )}
+      {!fields.length && (
+        <p className="text-warning w-full text-sm">
+          {t('reviewChecklists.expertFields.any')}
+        </p>
+      )}
+    </div>
   )
 }

@@ -1732,6 +1732,9 @@
     "editNamed": "Edit {{name}}",
     "remove": "Remove document",
     "removeNamed": "Remove {{name}}",
+    "removedNamed": "Removed {{name}}.",
+    "undo": "Undo",
+    "itemCount": "Documents: {{total}} ({{required}} required)",
     "removeBody": "This document leaves the draft. Earlier versions stay as they are.",
     "saveItem": "Save changes",
     "saved": "Saved to the draft.",
@@ -1759,6 +1762,7 @@
       "TEMPLATE_NOT_FOUND": "This document template was not found."
     },
     "expertFields": {
+      "add": "Add field",
       "title": "Expert fields",
       "help": "Experts need at least one of the selected fields. Changes apply to new requests after approval.",
       "any": "Not open to clients, pick at least one field",

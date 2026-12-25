@@ -118,7 +118,7 @@ for (const reject of [true, false]) {
       await page.getByRole('button', { name: /T-1 · Mẫu đề xuất/ }).click()
       await expect(
         page.getByText(
-          reject ? 'Không yêu cầu tài liệu đi kèm' : 'Sổ kế toán · Bắt buộc',
+          reject ? 'Không yêu cầu tài liệu đi kèm' : 'Sổ kế toán',
           { exact: true }
         )
       ).toBeVisible()
@@ -171,11 +171,16 @@ test('maker sets fields and optional papers while creating a template', async ({
   await dialog.getByRole('textbox', { name: /Căn cứ/ }).fill('Quy định')
   await dialog.getByRole('textbox', { name: /Khách lấy/ }).fill('Phòng kế toán')
   await dialog.getByRole('button', { name: 'Thêm tài liệu' }).click()
-  await expect(page.getByText('Sổ kế toán · Bắt buộc')).toBeVisible()
+  const paper = page.getByText('Sổ kế toán', { exact: true })
+  await expect(paper).toBeVisible()
+  await page.getByRole('button', { name: 'Bỏ Sổ kế toán' }).click()
+  await expect(paper).toHaveCount(0)
+  await page.getByRole('button', { name: 'Hoàn tác' }).click()
+  await expect(paper).toBeVisible()
   await page
     .getByRole('radio', { name: 'Không yêu cầu tài liệu đi kèm' })
     .check()
-  await expect(page.getByText('Sổ kế toán · Bắt buộc')).toHaveCount(0)
+  await expect(paper).toHaveCount(0)
 })
 
 test('maker revises a rejected proposal and resubmits the saved revision', async ({

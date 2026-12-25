@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
+import { ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useFieldLabel } from '@/features/expert-vetting/hooks/useLabels'
 import { ExpertFieldsPanel } from '@/features/review-checklists/components/ExpertFieldsPanel'
@@ -7,6 +8,8 @@ import {
   MAX_ITEMS,
   type ChecklistItem,
 } from '@/features/review-checklists/api/reviewChecklistApi'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
+import { cn } from '@/lib/utils'
 import type { ManagedTemplate, ManagedTemplateVersion } from '../types'
 import type { saveConfiguration } from '../api/templatesApi'
 
@@ -171,7 +174,14 @@ export function useReviewRequirements(p?: ManagedTemplateVersion['proposal']) {
   const [required, setRequired] = useState(p?.requiresChecklist ?? null)
   const [items, setItems] = useState(p?.items ?? [])
 
-  return { fields, setFields, required, setRequired, items, setItems }
+  return {
+    fields,
+    setFields,
+    required,
+    setRequired,
+    items,
+    setItems,
+  }
 }
 
 export function ReviewRequirements({
@@ -184,38 +194,43 @@ export function ReviewRequirements({
   const { t } = useTranslation('admin')
   const fieldLabel = useFieldLabel()
   const [row, setRow] = useState<ChecklistItem | 'new' | null>(null)
-  const { fields, setFields, required, setRequired, items, setItems } = value
+  const [removed, setRemoved] = useState<{
+    name: string
+    before: ChecklistItem[]
+  } | null>(null)
+  const {
+    fields,
+    setFields,
+    required,
+    setRequired,
+    items,
+    setItems,
+  } = value
+  const requiredCount = items.filter((i) => i.level === 'REQUIRED').length
   return (
-    <>
-      {editing ? (
-        <ExpertFieldsPanel fields={fields} setFields={setFields} />
-      ) : (
-        <div>
-          <h3 className="text-h3">
-            {t('reviewChecklists.expertFields.title')}
-          </h3>
-          <p className="mt-2">
+    <div>
+      <SettingRow
+        title={t('reviewChecklists.expertFields.title')}
+        help={t('reviewChecklists.expertFields.help')}
+      >
+        {editing ? (
+          <ExpertFieldsPanel fields={fields} setFields={setFields} />
+        ) : (
+          <p>
             {fields.map((f) => fieldLabel(f)).join(' · ') ||
               t('reviewChecklists.expertFields.any')}
           </p>
-        </div>
-      )}
-      <fieldset className="space-y-3">
-        <legend className="text-h3">{t('templateApproval.choice')}</legend>
+        )}
+      </SettingRow>
+      <SettingRow title={t('templateApproval.choice')}>
         {editing ? (
-          <div className="flex flex-wrap gap-4">
-            {[true, false].map((value) => (
-              <label key={String(value)} className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  name="checklist"
-                  checked={required === value}
-                  onChange={() => setRequired(value)}
-                />
-                {t(value ? 'templateApproval.yes' : 'templateApproval.no')}
-              </label>
-            ))}
-          </div>
+          <Choice
+            label={t('templateApproval.choice')}
+            value={required}
+            onChange={setRequired}
+            yes={t('templateApproval.yes')}
+            no={t('templateApproval.no')}
+          />
         ) : (
           <p>
             {t(
@@ -227,61 +242,131 @@ export function ReviewRequirements({
             )}
           </p>
         )}
-        {required && (
-          <>
-            {items.map((item) => (
-              <article
-                key={item.code}
-                className="border-border-subtle space-y-1 border-t pt-3 text-sm break-words"
-              >
-                <strong>
-                  {item.name} · {t(`reviewChecklists.level.${item.level}`)}
-                </strong>
-                {(['purpose', 'basis', 'source'] as const).map(
-                  (key) =>
-                    item[key] && (
-                      <p key={key}>
-                        {t(`reviewChecklists.form.${key}`)} · {item[key]}
-                      </p>
-                    )
-                )}
-                {editing && (
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      className="btn btn-ghost"
-                      onClick={() => setRow(item)}
-                    >
-                      {t('reviewChecklists.editNamed', { name: item.name })}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost text-danger"
-                      onClick={() => setItems(items.filter((x) => x !== item))}
-                    >
-                      {t('reviewChecklists.removeNamed', { name: item.name })}
-                    </button>
-                  </div>
-                )}
-              </article>
-            ))}
-            {!items.some((i) => i.level === 'REQUIRED') && (
-              <p className="text-warning">
-                {t('reviewChecklists.needRequired')}
-              </p>
-            )}
+      </SettingRow>
+      {required && (
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
+            <p className="text-fg-strong font-semibold">
+              {t('reviewChecklists.itemCount', {
+                total: items.length,
+                required: requiredCount,
+              })}
+            </p>
             {editing && items.length < MAX_ITEMS && (
               <button
                 type="button"
                 className="btn btn-secondary"
                 onClick={() => setRow('new')}
               >
+                <Plus size={18} aria-hidden="true" />
                 {t('reviewChecklists.addItem')}
               </button>
             )}
-          </>
-        )}
-      </fieldset>
+          </div>
+          {items.map((item) => (
+            <div
+              key={item.code}
+              className="border-border-subtle flex items-start gap-1 border-t py-1"
+            >
+              {/* Read-only opens every row so an approver never misses the details */}
+              <details
+                className="motion-details group min-w-0 flex-1"
+                open={!editing}
+              >
+                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 py-2 [&::-webkit-details-marker]:hidden">
+                  <ChevronRight
+                    size={18}
+                    aria-hidden="true"
+                    className="shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+                  />
+                  <span className="text-fg-strong min-w-0 flex-1 font-semibold break-words">
+                    {item.name}
+                  </span>
+                  <span className="text-fg-muted hidden min-w-0 flex-1 truncate text-sm group-open:invisible md:block">
+                    {item.basis}
+                  </span>
+                  <span
+                    className={cn(
+                      'rounded-surface min-w-20 shrink-0 px-2 py-0.5 text-center text-sm font-semibold',
+                      item.level === 'REQUIRED'
+                        ? 'bg-accent-soft text-accent-text'
+                        : 'bg-surface-muted text-fg-muted'
+                    )}
+                  >
+                    {t(`reviewChecklists.level.${item.level}`)}
+                  </span>
+                </summary>
+                <dl className="grid gap-x-6 gap-y-1 pb-4 pl-[30px] break-words sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-y-2">
+                  {(['purpose', 'basis', 'source'] as const).map(
+                    (key) =>
+                      item[key] && (
+                        <div key={key} className="contents">
+                          <dt className="text-fg-muted text-sm">
+                            {t(`reviewChecklists.form.${key}`)}
+                          </dt>
+                          <dd className="max-w-[68ch] min-w-0 text-sm">
+                            {item[key]}
+                          </dd>
+                        </div>
+                      )
+                  )}
+                </dl>
+              </details>
+              {editing && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-ghost w-11 shrink-0 px-0"
+                    aria-label={t('reviewChecklists.editNamed', {
+                      name: item.name,
+                    })}
+                    onClick={() => setRow(item)}
+                  >
+                    <Pencil size={18} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost text-danger w-11 shrink-0 px-0"
+                    aria-label={t('reviewChecklists.removeNamed', {
+                      name: item.name,
+                    })}
+                    onClick={() => {
+                      setRemoved({ name: item.name, before: items })
+                      setItems(items.filter((x) => x !== item))
+                    }}
+                  >
+                    <Trash2 size={18} aria-hidden="true" />
+                  </button>
+                </>
+              )}
+            </div>
+          ))}
+          {editing && removed && (
+            <p
+              role="status"
+              className="border-border-subtle flex flex-wrap items-center gap-2 border-t py-1"
+            >
+              {t('reviewChecklists.removedNamed', { name: removed.name })}
+              {/* The pressed button is gone with its row; keep keyboard focus here */}
+              <button
+                key={removed.name}
+                type="button"
+                autoFocus
+                className="btn btn-ghost text-accent-text"
+                onClick={() => {
+                  setItems(removed.before)
+                  setRemoved(null)
+                }}
+              >
+                {t('reviewChecklists.undo')}
+              </button>
+            </p>
+          )}
+          {!requiredCount && (
+            <p className="text-warning">{t('reviewChecklists.needRequired')}</p>
+          )}
+        </div>
+      )}
 
       {row && (
         <ChecklistItemDialog
@@ -295,10 +380,70 @@ export function ReviewRequirements({
                 ? [...items, item]
                 : items.map((x) => (x === row ? item : x))
             )
+            setRemoved(null)
             setRow(null)
           }}
         />
       )}
-    </>
+    </div>
+  )
+}
+
+function SettingRow({
+  title,
+  help,
+  children,
+}: {
+  title: string
+  help?: string
+  children: ReactNode
+}) {
+  return (
+    <div className="border-border grid items-center gap-x-6 gap-y-2 border-t py-4 first:border-t-0 first:pt-0 md:grid-cols-[260px_minmax(0,1fr)]">
+      <h3 className="text-fg-strong flex items-center gap-2 font-semibold">
+        {title}
+        {help && <HelpTip label={title}>{help}</HelpTip>}
+      </h3>
+      {children}
+    </div>
+  )
+}
+
+function Choice({
+  label,
+  value,
+  onChange,
+  yes,
+  no,
+}: {
+  label: string
+  value: boolean | null
+  onChange: (value: boolean) => void
+  yes: string
+  no: string
+}) {
+  const name = useId()
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="border-border bg-surface-muted rounded-control flex w-fit flex-wrap gap-1 border p-1"
+    >
+      {[true, false].map((option) => (
+        <label
+          key={String(option)}
+          className="has-checked:bg-selected has-checked:text-on-selected has-focus-visible:outline-accent-text relative flex min-h-9 items-center rounded-md px-4 text-sm font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
+        >
+          <input
+            type="radio"
+            name={name}
+            className="absolute inset-0 cursor-pointer opacity-0"
+            checked={value === option}
+            onChange={() => onChange(option)}
+          />
+          {option ? yes : no}
+        </label>
+      ))}
+    </div>
   )
 }

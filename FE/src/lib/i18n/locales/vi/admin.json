@@ -1723,6 +1723,9 @@
     "editNamed": "Sửa {{name}}",
     "remove": "Bỏ tài liệu",
     "removeNamed": "Bỏ {{name}}",
+    "removedNamed": "Đã bỏ {{name}}.",
+    "undo": "Hoàn tác",
+    "itemCount": "{{total}} tài liệu, {{required}} bắt buộc",
     "removeBody": "Tài liệu này sẽ không còn trong bản nháp. Các phiên bản trước giữ nguyên.",
     "saveItem": "Lưu thay đổi",
     "saved": "Đã lưu vào bản nháp.",
@@ -1750,6 +1753,7 @@
       "TEMPLATE_NOT_FOUND": "Không tìm thấy mẫu văn bản này."
     },
     "expertFields": {
+      "add": "Thêm lĩnh vực",
       "title": "Lĩnh vực chuyên gia",
       "help": "Chuyên gia cần trùng ít nhất một lĩnh vực. Thay đổi áp dụng cho yêu cầu mới sau khi được duyệt.",
       "any": "Chưa mở cho khách, chọn ít nhất một lĩnh vực",
