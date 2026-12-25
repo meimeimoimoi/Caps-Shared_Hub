@@ -229,10 +229,10 @@ export function ConversationHistory({
                         aria-current={active ? 'page' : undefined}
                         title={titleOf(conversation)}
                         className={cn(
-                          'group motion-interactive focus-visible:ring-accent flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
+                          'group motion-interactive focus-visible:outline-accent flex h-9 w-full items-center gap-2.5 rounded-lg border px-3 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
                           active
-                            ? 'bg-surface text-text-strong font-semibold shadow-xs'
-                            : 'text-text-strong hover:bg-surface hover:shadow-xs'
+                            ? 'border-accent/20 bg-accent-soft/70 text-text-strong font-semibold'
+                            : 'text-text-strong hover:bg-surface border-transparent'
                         )}
                       >
                         <MessageSquareText

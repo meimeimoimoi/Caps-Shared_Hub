@@ -24,18 +24,87 @@ const MESSAGES: Record<string, string> = {
   INVALID_EFFECTIVE_PERIOD: 'Ngày hết hiệu lực phải sau ngày bắt đầu.',
   AI_SERVICE_UNAVAILABLE:
     'Dịch vụ AI hiện chưa sẵn sàng. Vui lòng thử lại sau.',
-  TEMPLATE_FILE_INVALID: 'File mẫu phải là file Word (.docx).',
   TEMPLATE_FILE_NOT_FOUND: 'Phiên bản này chưa có file mẫu.',
   TEMPLATE_NO_DRAFT: 'Mẫu không có bản nháp nào để phát hành.',
   TEMPLATE_TAX_YEAR_INVALID: 'Nhập năm tính thuế từ 2000 đến 2100.',
 }
 
+type UploadGuidance = { reason: string; action: string; detail: string }
+
+const uploadMessages: Record<string, UploadGuidance> = {
+  TEMPLATE_FILE_INVALID: {
+    reason: 'Tệp mẫu cần ở định dạng Word.',
+    action: 'Lưu thành bản .docx mới',
+    detail: 'trong Word, rồi tải lại.',
+  },
+  WORKFLOW_TEMPLATE_FORMAT_INVALID: {
+    reason: 'Không đọc được định dạng Word của tệp.',
+    action: 'Lưu thành bản .docx mới',
+    detail: 'trong Word, rồi tải lại.',
+  },
+  WORKFLOW_TEMPLATE_LEGACY_DRAWING: {
+    reason: 'Tệp có đồ họa Word kiểu cũ.',
+    action: 'Lưu thành bản .docx mới',
+    detail: 'trong Word, rồi kiểm tra lại bố cục trước khi tải lên.',
+  },
+  WORKFLOW_TEMPLATE_EMBEDDED_FONT: {
+    reason: 'Tệp có phông chữ nhúng chưa được hỗ trợ.',
+    action: 'Tắt Nhúng phông chữ vào tệp',
+    detail: 'trong Tệp → Tùy chọn → Lưu của Word, rồi lưu bản .docx mới.',
+  },
+  WORKFLOW_TEMPLATE_UNSAFE: {
+    reason: 'Tệp có cấu trúc Word chưa được hỗ trợ.',
+    action: 'Lưu thành bản .docx mới',
+    detail: 'trong Word rồi thử lại.',
+  },
+  WORKFLOW_EXPORT_UNAVAILABLE: {
+    reason: 'Bộ kiểm tra tệp Word đang tạm thời không hoạt động.',
+    action: 'Thử lưu bản nháp lại',
+    detail: 'sau ít phút.',
+  },
+  FILE_SCAN_UNAVAILABLE: {
+    reason: 'Dịch vụ quét tệp đang tạm thời không hoạt động.',
+    action: 'Thử lưu bản nháp lại',
+    detail: 'sau ít phút.',
+  },
+  FILE_SCAN_REJECTED: {
+    reason: 'Tệp Word không qua bước quét an toàn.',
+    action: 'Dùng một tệp Word khác.',
+    detail: '',
+  },
+}
+
+export function knowledgeUploadGuidance(
+  code?: string,
+  details?: unknown,
+  status?: number,
+): UploadGuidance | undefined {
+  if (code === 'WORKFLOW_TEMPLATE_TOO_LARGE' || status === 413) {
+    const values = details && typeof details === 'object'
+      ? (details as Record<string, unknown>).maxFileBytes
+      : undefined
+    const value = Array.isArray(values) ? values[0] : undefined
+    const bytes = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : 0
+    const limit = Number.isSafeInteger(bytes) && bytes > 0
+      ? new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(bytes / 1024 ** 2) + ' MB'
+      : undefined
+    return {
+      reason: limit ? `Tệp vượt giới hạn ${limit}.` : 'Tệp vượt giới hạn dung lượng.',
+      action: 'Nén ảnh hoặc tách riêng trang biểu mẫu',
+      detail: 'rồi tải lại.',
+    }
+  }
+  return code && Object.hasOwn(uploadMessages, code) ? uploadMessages[code] : undefined
+}
 /** The Vietnamese text of a failed knowledge request; never the raw English or axios message */
 export function knowledgeErrorText(
   message: string,
   status?: number,
-  code?: string
+  code?: string,
+  details?: unknown,
 ): string {
+  const guidance = knowledgeUploadGuidance(code, details, status)
+  if (guidance) return [guidance.reason, guidance.action, guidance.detail].filter(Boolean).join(' ')
   if (code && MESSAGES[code]) return MESSAGES[code]
   if (status === undefined)
     return 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'

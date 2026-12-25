@@ -26,7 +26,7 @@ const CONTRACT_DATE = /ngày\s*(?:\.{2,}|…)+(?!\s*tháng)/i
 const ROMAN = /^[IVX]+\.?$/
 const CELL_CODE = /^\[\d+[a-z]?\]$/i
 const NUMBERING = /^\(\d+\)$/
-const TAX_TOTAL_COLUMN = /^(chi phí|số (?:thuế|tiền)|chênh lệch)(?:\s|$)/i
+const additiveColumn = (label: string) => typeOf(label) === 'money' && !/tỷ lệ|tỉ lệ|%|đơn giá|bình quân/i.test(label)
 const TOTAL_CODE = /^(\[\d+[a-z]?\])\s*(?:\.{2,}|…)*$/i
 // An unticked box as Word stores it: the Unicode one, or a Wingdings symbol in the private-use area
 export const BOXES = /[☐□❏❐❑❒\uF06F-\uF072\uF0A8]/g
@@ -39,13 +39,13 @@ export const NEXT_CODE = /\[\d+[a-z]?\]/i
 /** Guesses the input type from a Vietnamese tax-form label */
 export const typeOf = (label: string): SchemaField['type'] =>
   // Names a business line, not an amount, though it mentions "doanh thu"
-  /ngành nghề/i.test(label)
+  /ngành nghề|mã số thuế/i.test(label)
     ? 'text'
     : /ngày/i.test(label)
       ? 'date'
       : /^(\[\w+\]\s*)?(năm|kỳ tính thuế)/i.test(label)
         ? 'year'
-        : /số tiền|s[ốỗ] lỗ|doanh thu|thu nhập|chi phí|tiền thuế|thuế phải nộp|tổng cộng/i.test(
+        : /số tiền|s[ốỗ] lỗ|doanh thu|thu nhập|chi phí|chênh lệch|số thuế|tiền thuế|thuế phải nộp|tổng cộng/i.test(
               label
             )
           ? 'money'
@@ -146,7 +146,7 @@ export function fieldsFromDocx(blocks: DocxBlock[]): FoundField[] {
       if (r.some((c) => NUMBERING.test(c))) return
       if (codeCol > 0) {
         // "I1=E1+E5-G1-G2": the code is before the formula; rows without a code are notes ("Trong đó:")
-        const code = (r[codeCol] ?? '').split('=')[0].trim()
+        const code = (r[codeCol] ?? '').split('=')[0].trim().replace(/^\[\s*([a-z0-9]+)\s*\]$/i, '$1')
         if (!code) return
         const name = r[codeCol - 1]
         if (/^[A-Z]$/.test(code)) group = `${code}. ${name}`
@@ -165,13 +165,13 @@ export function fieldsFromDocx(blocks: DocxBlock[]): FoundField[] {
         n = 0
         return
       }
-      if (/^tổng cộng$/i.test(r[1] ?? '') && cols.some((col) => /^số thuế/i.test(col))) {
+      if (r.length === cols.length && r.some((cell) => /^tổng cộng$/i.test(cell))) {
         r.forEach((cell, ci) => {
           const column = cols[ci] ?? ''
           const code = TOTAL_CODE.exec(cell)?.[1]
           if (code) {
             add(group, `${code} Tổng cộng`, { block: b, cell: [ri, ci], find: code }, 'money')
-          } else if (TAX_TOTAL_COLUMN.test(column) && (!cell || DOTS.test(cell))) {
+          } else if (additiveColumn(column) && (!cell || DOTS.test(cell))) {
             add(group, `Tổng cộng - ${column}`, { block: b, cell: [ri, ci] }, 'money')
           }
         })

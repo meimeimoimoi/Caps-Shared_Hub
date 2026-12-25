@@ -103,6 +103,7 @@ function AssistantSession() {
 
   const navDrawer = useRef<HTMLDialogElement>(null)
   const navTrigger = useRef<HTMLButtonElement>(null)
+  const historyAside = useRef<HTMLElement>(null)
   const historyTrigger = useRef<HTMLButtonElement>(null)
   const focusTriggerOnCollapse = useRef(false)
   const composer = useRef<HTMLTextAreaElement>(null)
@@ -277,6 +278,9 @@ function AssistantSession() {
   function openHistory() {
     if (window.matchMedia('(min-width: 1024px)').matches) {
       setHistoryPanel(true)
+      requestAnimationFrame(() =>
+        historyAside.current?.focus({ preventScroll: true })
+      )
       return
     }
     setHistoryOpen(true)
@@ -352,19 +356,22 @@ function AssistantSession() {
         />
 
         <div className="flex min-h-0 flex-1">
-          {/* Cột lịch sử luôn gắn trong DOM để co/giãn chiều rộng mượt; khi thu gọn thì inert */}
+          {/* Keep the history mounted so its width can animate while it becomes inert. */}
           <aside
             id="assistant-history"
+            ref={historyAside}
+            tabIndex={-1}
+            aria-label={t('aiAssistant:history.title')}
             inert={!historyPanel}
             aria-hidden={!historyPanel}
             className={cn(
-              'bg-sunken hidden min-w-0 shrink-0 overflow-hidden border-r transition-[width,border-color] duration-300 ease-[var(--motion-ease-enter)] motion-reduce:transition-none lg:flex',
+              'bg-sunken hidden min-w-0 shrink-0 overflow-hidden border-r transition-[width,border-color] duration-450 ease-in-out focus:outline-none motion-reduce:transition-none lg:flex',
               historyPanel ? 'border-border w-72' : 'w-0 border-r-0'
             )}
           >
             <div
               className={cn(
-                'flex w-72 shrink-0 flex-col px-3 pt-3 transition-[opacity,translate] duration-300 ease-[var(--motion-ease-enter)] motion-reduce:transition-none',
+                'flex w-72 shrink-0 flex-col px-3 pt-3 transition-[opacity,translate] duration-450 ease-in-out motion-reduce:transition-none',
                 historyPanel
                   ? 'translate-x-0 opacity-100'
                   : '-translate-x-4 opacity-0'
@@ -405,7 +412,7 @@ function AssistantSession() {
               <MotionReveal
                 preset="reveal"
                 replayKey={String(historyPanel)}
-                className="bg-surface border-border inline-flex items-center gap-1 rounded-lg border p-1"
+                className="inline-flex items-center gap-2"
               >
                 <button
                   ref={historyTrigger}
@@ -413,15 +420,14 @@ function AssistantSession() {
                   onClick={openHistory}
                   aria-controls="assistant-history"
                   aria-expanded={historyOpen}
-                  aria-label={t('aiAssistant:history.open')}
-                  title={t('aiAssistant:history.open')}
-                  className="group motion-interactive text-text-muted hover:bg-sunken hover:text-text-strong focus-visible:ring-accent flex size-11 items-center justify-center rounded-lg focus-visible:ring-2 focus-visible:outline-none"
+                  className="motion-interactive bg-surface border-border text-text-strong hover:border-accent hover:bg-accent-soft focus-visible:outline-accent inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
                   <PanelLeftOpen
                     size={17}
                     aria-hidden="true"
-                    className="transition-transform duration-200 group-hover:translate-x-0.5"
+                    className="text-accent-text shrink-0"
                   />
+                  {t('aiAssistant:history.open')}
                 </button>
                 {messages.length > 0 && (
                   <button
@@ -430,7 +436,7 @@ function AssistantSession() {
                     disabled={isSending}
                     aria-label={t('aiAssistant:history.newQuestion')}
                     title={t('aiAssistant:history.newQuestion')}
-                    className="group motion-interactive text-text-muted hover:bg-sunken hover:text-text-strong focus-visible:ring-accent flex size-11 items-center justify-center rounded-lg focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
+                    className="group motion-interactive bg-surface border-border text-text-muted hover:bg-sunken hover:text-text-strong focus-visible:outline-accent flex size-11 items-center justify-center rounded-lg border focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
                   >
                     <SquarePen
                       size={16}
@@ -455,8 +461,9 @@ function AssistantSession() {
             )}
             <div
               ref={scrollArea}
+              data-assistant-scroll
               className={cn(
-                'min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 md:px-10',
+                'min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 [overflow-anchor:none] md:px-10 motion-safe:scroll-smooth',
                 isEmpty && 'flex flex-col'
               )}
             >

@@ -127,6 +127,7 @@ internal static class DocumentExportSandbox
         var result = Array.Empty<byte>();
         var failed = false;
         var rejected = false;
+        var rejection = TemplateRejection.Unsupported;
         Task<byte[]>[] drains = [];
         try
         {
@@ -150,8 +151,19 @@ internal static class DocumentExportSandbox
             process.StandardInput.Close();
             await process.WaitForExitAsync(deadline.Token);
             result = await output;
-            _ = await errors;
+            var diagnostic = await errors;
             rejected = process.ExitCode == 2 && result.Length == 0;
+            if (rejected)
+            {
+                rejection = System.Text.Encoding.ASCII.GetString(diagnostic).Trim() switch
+                {
+                    nameof(TemplateRejection.InvalidFormat) => TemplateRejection.InvalidFormat,
+                    nameof(TemplateRejection.SizeLimit) => TemplateRejection.SizeLimit,
+                    nameof(TemplateRejection.EmbeddedFont) => TemplateRejection.EmbeddedFont,
+                    nameof(TemplateRejection.LegacyDrawing) => TemplateRejection.LegacyDrawing,
+                    _ => TemplateRejection.Unsupported,
+                };
+            }
             if (
                 !rejected
                 && (
@@ -217,7 +229,14 @@ internal static class DocumentExportSandbox
         }
         if (rejected)
         {
-            throw WorkflowErrors.TemplatePackageUnsafe();
+            throw rejection switch
+            {
+                TemplateRejection.InvalidFormat => WorkflowErrors.TemplateFormatInvalid(),
+                TemplateRejection.SizeLimit => WorkflowErrors.TemplateTooLarge(),
+                TemplateRejection.EmbeddedFont => WorkflowErrors.TemplateEmbeddedFont(),
+                TemplateRejection.LegacyDrawing => WorkflowErrors.TemplateLegacyDrawing(),
+                _ => WorkflowErrors.TemplatePackageUnsafe(),
+            };
         }
         return result.AsSpan(DocumentExportRequest.ResponseHeader.Length).ToArray();
     }

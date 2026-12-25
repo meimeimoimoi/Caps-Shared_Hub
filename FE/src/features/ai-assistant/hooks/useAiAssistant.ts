@@ -560,13 +560,11 @@ export function useAiAssistant() {
         attachments:
           attachmentPayload.length > 0 ? attachmentPayload : undefined,
       })
-      if (
-        result.aiMessage.answerStatus === 'NEED_CLARIFICATION' &&
-        useAuthStore.getState().sessionScope === session
-      ) {
+      if (useAuthStore.getState().sessionScope !== session) return
+      if (result.aiMessage.answerStatus === 'NEED_CLARIFICATION') {
         setAttachments(pendingAttachments)
         setSelected(reusable)
-      } else if (useAuthStore.getState().sessionScope === session) {
+      } else {
         setSelected([])
         if (localContext) {
           refreshFiles(n => n + 1)

@@ -43,8 +43,9 @@ export function messageFor(e: unknown): RegistrationMessage {
       case 'REAPPLY_TOO_EARLY':
         return { key: 'gate1.reapplyTooEarly' }
       case 'EVIDENCE_INVALID_TYPE':
+        return { key: 'validation.fileFormat' }
       case 'EVIDENCE_TOO_LARGE':
-        return { key: 'validation.file' }
+        return { key: 'validation.fileSize' }
       case 'EVIDENCE_DUPLICATE':
         return { key: 'validation.duplicateCv' }
       case 'EVIDENCE_INVALID_URL':

@@ -9,7 +9,16 @@ import {
   type Ref,
 } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowUp, CircleAlert, Coins, FileText, Paperclip, X } from 'lucide-react'
+import {
+  ArrowUp,
+  CircleAlert,
+  Coins,
+  FileImage,
+  FileText,
+  LoaderCircle,
+  Paperclip,
+  X,
+} from 'lucide-react'
 import { Button } from '@/components/ui/actions/button'
 import { mergeRefs } from '@/lib/merge-refs'
 import { cn } from '@/lib/utils'
@@ -114,6 +123,8 @@ export function ChatComposer({
   const { t } = useTranslation('aiAssistant')
   const textarea = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const attachButtonRef = useRef<HTMLButtonElement>(null)
+  const latestAttachments = useRef<PendingChatAttachment[] | null>(null)
   const inputId = useId()
   const hintId = useId()
   const errorId = useId()
@@ -121,11 +132,20 @@ export function ChatComposer({
     PendingChatAttachment[]
   >([])
   const [attachmentError, setAttachmentError] = useState<string | null>(null)
+  const [isReadingAttachments, setIsReadingAttachments] = useState(false)
   const currentAttachments = attachments ?? internalAttachments
   const updateAttachments = onAttachmentsChange ?? setInternalAttachments
   const displayError = attachmentError ?? error ?? null
-  const canSend = value.trim().length > 0 && !isSending
+  const canSend =
+    value.trim().length > 0 && !isSending && !isReadingAttachments
   const [overflowing, setOverflowing] = useState(false)
+
+  useLayoutEffect(() => {
+    latestAttachments.current = currentAttachments
+    return () => {
+      latestAttachments.current = null
+    }
+  }, [currentAttachments])
 
   // Grow with content up to the cap; above the cap allow scrolling with edge fade masks.
   useLayoutEffect(() => {
@@ -154,7 +174,7 @@ export function ChatComposer({
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? [])
     event.target.value = ''
-    if (files.length === 0) return
+    if (files.length === 0 || isSending || isReadingAttachments) return
 
     if (currentAttachments.length + files.length > MAX_ATTACHMENT_FILES) {
       setAttachmentError(
@@ -199,6 +219,8 @@ export function ChatComposer({
       }
     }
 
+    setAttachmentError(null)
+    setIsReadingAttachments(true)
     try {
       const encoded = await Promise.all(
         files.map(async (file) => {
@@ -215,10 +237,15 @@ export function ChatComposer({
           } satisfies PendingChatAttachment
         })
       )
-      setAttachmentError(null)
-      updateAttachments([...currentAttachments, ...encoded])
+      if (latestAttachments.current === currentAttachments) {
+        updateAttachments([...currentAttachments, ...encoded])
+      }
     } catch {
-      setAttachmentError(t('composer.attachments.readFailed'))
+      if (latestAttachments.current === currentAttachments) {
+        setAttachmentError(t('composer.attachments.readFailed'))
+      }
+    } finally {
+      if (latestAttachments.current) setIsReadingAttachments(false)
     }
   }
 
@@ -228,7 +255,7 @@ export function ChatComposer({
   }
 
   function handleOpenFilePicker() {
-    if (isSending) return
+    if (isSending || isReadingAttachments) return
     if (currentAttachments.length >= MAX_ATTACHMENT_FILES) {
       setAttachmentError(
         t('composer.attachments.tooMany', { max: MAX_ATTACHMENT_FILES })
@@ -288,39 +315,67 @@ export function ChatComposer({
         {currentAttachments.length > 0 && (
           <ul
             aria-label={t('composer.attachments.listLabel')}
-            className="flex flex-wrap gap-1.5 px-2 pt-1.5"
+            className="flex flex-wrap gap-2 px-2 pt-1.5"
           >
-            {currentAttachments.map((item) => (
-              <li
-                key={item.id}
-                className="border-border bg-sunken text-text-strong inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium"
-              >
-                <FileText
-                  size={13}
-                  aria-hidden="true"
-                  className="text-text-muted shrink-0"
-                />
-                <span className="max-w-44 truncate">{item.fileName}</span>
-                <span className="font-num text-text-muted shrink-0 text-[0.6875rem]">
-                  {formatFileSize(item.sizeBytes)}
-                </span>
-                <button
-                  type="button"
-                  disabled={isSending}
-                  onClick={() => handleRemoveAttachment(item.id)}
-                  aria-label={t('composer.attachments.remove', {
-                    fileName: item.fileName,
-                  })}
-                  title={t('composer.attachments.remove', {
-                    fileName: item.fileName,
-                  })}
-                  className="text-text-muted hover:text-danger focus-visible:ring-accent ml-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
+            {currentAttachments.map((item) => {
+              const FileIcon = item.contentType?.startsWith('image/')
+                ? FileImage
+                : FileText
+              return (
+                <li
+                  key={item.id}
+                  className="border-border bg-sunken/60 text-text-strong flex w-full min-w-0 items-center gap-2 rounded-xl border py-1 pr-1 pl-2 min-[480px]:max-w-56"
                 >
-                  <X size={12} aria-hidden="true" />
-                </button>
-              </li>
-            ))}
+                  <span className="bg-accent-soft text-accent-text grid size-8 shrink-0 place-items-center rounded-lg">
+                    <FileIcon size={16} aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className="truncate text-xs font-semibold"
+                      title={item.fileName}
+                    >
+                      {item.fileName}
+                    </p>
+                    <p className="font-num text-text-muted mt-0.5 text-xs tabular-nums">
+                      {formatFileSize(item.sizeBytes)}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    disabled={isSending || isReadingAttachments}
+                    onClick={(event) => {
+                      handleRemoveAttachment(item.id)
+                      if (event.detail === 0) attachButtonRef.current?.focus()
+                    }}
+                    aria-label={t('composer.attachments.remove', {
+                      fileName: item.fileName,
+                    })}
+                    title={t('composer.attachments.remove', {
+                      fileName: item.fileName,
+                    })}
+                    className="text-text-muted hover:bg-danger-soft hover:text-danger size-9 shrink-0 rounded-lg"
+                  >
+                    <X size={16} aria-hidden="true" />
+                  </Button>
+                </li>
+              )
+            })}
           </ul>
+        )}
+        {isReadingAttachments && (
+          <p
+            role="status"
+            className="text-text-muted flex items-center gap-2 px-2 pt-1.5 text-xs"
+          >
+            <LoaderCircle
+              size={14}
+              aria-hidden="true"
+              className="motion-safe:animate-spin"
+            />
+            {t('composer.attachments.reading')}
+          </p>
         )}
         <div
           className={cn('flex', prominent ? 'flex-col' : 'items-end gap-2')}
@@ -341,7 +396,7 @@ export function ChatComposer({
             className={cn(
               'text-text placeholder:text-text-muted min-h-11 resize-none bg-transparent px-3 py-2.5 text-base leading-relaxed [overflow-wrap:anywhere] outline-none',
               // Stacked layout: flex-1 would shrink height to 0 and ignore auto-resize.
-              prominent ? 'min-h-24 w-full flex-none' : 'flex-1',
+              prominent ? 'min-h-24 w-full flex-none' : 'min-w-0 flex-1',
               overflowing
                 ? 'overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_12px,black_calc(100%-12px),transparent)]'
                 : 'overflow-y-hidden'
@@ -356,16 +411,25 @@ export function ChatComposer({
           >
             <div className="flex min-w-0 items-center gap-2">
               <Button
+                ref={attachButtonRef}
                 type="button"
-                variant="ghost"
-                size="icon"
-                disabled={isSending}
+                variant="outline"
+                disabled={isSending || isReadingAttachments}
                 onClick={handleOpenFilePicker}
                 aria-label={t('composer.attachments.add')}
                 title={t('composer.attachments.add')}
-                className="text-text-muted hover:text-text-strong size-9 shrink-0 rounded-full"
+                className="border-border text-text-strong h-10 min-w-10 shrink-0 gap-1.5 rounded-lg px-2.5 text-xs font-semibold hover:border-border-strong"
               >
-                <Paperclip size={17} aria-hidden="true" />
+                <Paperclip
+                  size={16}
+                  aria-hidden="true"
+                  className="text-accent-text"
+                />
+                <span
+                  className={cn('hidden', prominent ? 'min-[360px]:inline' : 'sm:inline')}
+                >
+                  {t('composer.attachments.button')}
+                </span>
               </Button>
               {prominent && (
                 <p

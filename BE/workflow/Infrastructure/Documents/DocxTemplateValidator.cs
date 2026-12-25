@@ -66,10 +66,10 @@ internal sealed class DocxTemplateValidator
 
     private void Inspect(byte[] data)
     {
-        if (!data.AsSpan().StartsWith("PK\u0003\u0004"u8) || data.LongLength > limits.ArchiveBytes)
-        {
-            throw new TemplatePackageException();
-        }
+        if (!data.AsSpan().StartsWith("PK\u0003\u0004"u8))
+            throw new TemplatePackageException(TemplateRejection.InvalidFormat);
+        if (data.LongLength > limits.ArchiveBytes)
+            throw new TemplatePackageException(TemplateRejection.SizeLimit);
         using var archive = new ZipArchive(
             new MemoryStream(data, writable: false),
             ZipArchiveMode.Read
@@ -279,7 +279,13 @@ internal sealed class DocxTemplateValidator
                     is not null
             )
             {
-                throw new TemplatePackageException();
+                throw new TemplatePackageException(
+                    reader.NamespaceURI
+                        is "urn:schemas-microsoft-com:vml"
+                            or "urn:schemas-microsoft-com:office:office"
+                        ? TemplateRejection.LegacyDrawing
+                        : TemplateRejection.Unsupported
+                );
             }
             if (!root)
             {
@@ -330,6 +336,8 @@ internal sealed class DocxTemplateValidator
                         "jpg" or "jpeg" => "image/jpeg",
                         _ => null,
                     };
+                    if (allowed != type && ext.ToLowerInvariant() is "ttf" or "otf" or "odttf")
+                        throw new TemplatePackageException(TemplateRejection.EmbeddedFont);
                     if (allowed != type || !defaults.TryAdd(ext, type))
                     {
                         throw new TemplatePackageException();
@@ -598,7 +606,7 @@ internal sealed class DocxTemplateValidator
         return string.Join('/', parts);
     }
 
-    private static bool ValidName(string name) =>
+    internal static bool ValidName(string name) =>
         name.Length is > 0 and <= 1024
         && !name.StartsWith('/')
         && !name.EndsWith('/')

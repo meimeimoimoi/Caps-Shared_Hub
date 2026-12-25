@@ -3583,22 +3583,26 @@ html:has(dialog:modal) { overflow: hidden; }
   border-color: var(--ui-accent) !important;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-accent) 22%, transparent) !important;
 }
-:is(.client-portal, .expert-portal) details:not([data-help-tip]) {
+:is(.client-portal, .expert-portal) details:not([data-help-tip]),
+.ai-citation-disclosure {
   interpolate-size: allow-keywords;
 }
-:is(.client-portal, .expert-portal) details:not([data-help-tip])::details-content {
+:is(.client-portal, .expert-portal) details:not([data-help-tip])::details-content,
+.ai-citation-disclosure::details-content {
   height: 0;
   opacity: 0;
   overflow: clip;
   transition: height 260ms ease-out, opacity 200ms ease-out, content-visibility 260ms allow-discrete;
 }
-:is(.client-portal, .expert-portal) details[open]:not([data-help-tip])::details-content {
+:is(.client-portal, .expert-portal) details[open]:not([data-help-tip])::details-content,
+.ai-citation-disclosure[open]::details-content {
   height: auto;
   opacity: 1;
 }
 @media (prefers-reduced-motion: reduce) {
   [data-popup-open],
-  :is(.client-portal, .expert-portal) details:not([data-help-tip])::details-content {
+  :is(.client-portal, .expert-portal) details:not([data-help-tip])::details-content,
+  .ai-citation-disclosure::details-content {
     transition: none;
   }
 }

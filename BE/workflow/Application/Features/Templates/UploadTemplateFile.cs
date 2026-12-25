@@ -31,7 +31,7 @@ public sealed class UploadTemplateFileHandler(
         {
             throw WorkflowErrors.TemplateNoDraft();
         }
-        var content = await inspector.InspectAsync(_ => Task.FromResult(command.Content), ct);
+        var content = await inspector.PrepareUploadAsync(command.Content, ct);
         var previous = draft.AttachFile(content);
 
         await storage.PutAsync(draft.FileKey!, content, ReviewAttachment.Docx, ct);

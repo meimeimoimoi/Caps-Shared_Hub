@@ -1,4 +1,6 @@
 import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
+import { Pagination } from '@/components/ui/navigation/pagination'
+import { usePagination } from '@/hooks/usePagination'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useTableSort } from '@/hooks/useTableSort'
 import { useState } from 'react'
@@ -14,6 +16,7 @@ import {
   TEMPLATE_STATUS,
 } from '../../features/knowledgeAdmin-templates/constants'
 import { useTemplates } from '../../features/knowledgeAdmin-templates/hooks/useTemplates'
+import type { ManagedTemplate } from '../../features/knowledgeAdmin-templates/types'
 
 // Filter selects sit in the search row, so their visible label is hidden (the label stays for screen readers)
 const filterCls = 'w-48 [&>span:first-child]:sr-only'
@@ -21,6 +24,17 @@ const rowCls = 'border-border-subtle border-t [&>td]:px-4 [&>td]:py-3'
 const headCls = 'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold'
 
 
+
+const listStatus = {
+  ...TEMPLATE_STATUS,
+  INACTIVE: { label: 'Tạm ngưng', tone: 'warning' },
+  DRAFT: { label: 'Bản nháp', tone: 'info' },
+} as const
+
+const statusOf = (template: ManagedTemplate) =>
+  template.status === 'INACTIVE' && template.versions[0]?.status === 'DRAFT' && !template.draftPending
+    ? 'DRAFT'
+    : template.status
 
 /* Danh sách mẫu soạn nháp: mỗi dòng là một mẫu với phiên bản đang phát hành */
 export default function KnowledgeTemplatesPage() {
@@ -34,18 +48,23 @@ export default function KnowledgeTemplatesPage() {
   const rows = data.filter(
     (tpl) =>
       (!category || tpl.category === category) &&
-      (!status || tpl.status === status) &&
+      (!status || statusOf(tpl) === status) &&
       (!needle ||
         tpl.title.toLowerCase().includes(needle) ||
         (tpl.code ?? '').toLowerCase().includes(needle))
   )
 
   const sorting = useTableSort(rows, {
+    code: (template) => template.code,
     name: (template) => template.title,
     version: (template) => template.versions[0]?.version,
-    status: (template) => TEMPLATE_STATUS[template.status].label,
+    status: (template) => listStatus[statusOf(template)].label,
     published: (template) => template.versions[0]?.publishedAt,
   })
+  const paged = usePagination(
+    sorting.rows,
+    JSON.stringify([needle, category, status, sorting.sort]),
+  )
   return (
     <KnowledgeLayout {...nav} section="templates" breadcrumb="Mẫu văn bản">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -91,7 +110,7 @@ export default function KnowledgeTemplatesPage() {
           onChange={setStatus}
           options={[
             { value: '', label: 'Tất cả trạng thái' },
-            ...Object.entries(TEMPLATE_STATUS).map(([value, { label }]) => ({
+            ...Object.entries(listStatus).map(([value, { label }]) => ({
               value,
               label,
             })),
@@ -100,77 +119,88 @@ export default function KnowledgeTemplatesPage() {
         />
       </ListToolbar>
 
-      <section className="paper mt-4 overflow-x-auto">
-        <table className="w-full min-w-200 text-sm">
-          <thead>
-            <tr className={headCls}>
-              <SortableTh column="name" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Mẫu</SortableTh>
-              <SortableTh column="version" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Phiên bản</SortableTh>
-              <SortableTh column="status" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Trạng thái</SortableTh>
-              <th className="text-right">Bản nháp đang dùng</th>
-              <SortableTh column="published" sort={sorting.sort} onSort={sorting.onSort} className="text-right">Phát hành</SortableTh>
-              <th className="w-12">
-                <span className="sr-only">Mở</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {sorting.rows.map((tpl) => {
-              const cur = tpl.versions[0]
-              return (
-                // The whole row opens the template: the title link stretches over it
-                <tr
-                  key={tpl.id}
-                  className={cn(
-                    rowCls,
-                    'hover:bg-sunken/60 relative transition-colors'
-                  )}
-                >
-                  <td>
-                    <Link
-                      to={`/knowledge/templates/${tpl.id}`}
-                      className="text-fg-strong after:focus-visible:outline-accent font-semibold no-underline after:absolute after:inset-0 focus-visible:outline-none after:focus-visible:outline-2 after:focus-visible:-outline-offset-2"
-                    >
-                      {tpl.title}
-                    </Link>
-                    <p className="text-fg-muted text-caption">
-                      {TEMPLATE_CATEGORY[tpl.category] ?? tpl.category}
-                    </p>
-                  </td>
-                  <td className="num">{cur.version}</td>
-                  <td>
-                    <StatusBadge status={TEMPLATE_STATUS[tpl.status]} />
-                  </td>
-                  <td className="num text-right">
-                    {tpl.versions.reduce((s, v) => s + v.workspaces, 0)}
-                  </td>
-                  <td className="num text-fg-muted text-right">
-                    {formatDate(cur.publishedAt)}
-                  </td>
-                  <td className="text-fg-muted text-right">
-                    <ChevronRight
-                      size={18}
-                      aria-hidden="true"
-                      className="inline-block"
-                    />
+      <section className="paper mt-4 overflow-hidden" aria-label="Danh sách mẫu văn bản">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[52rem] text-[13px]">
+            <thead>
+              <tr className={headCls}>
+                <SortableTh column="code" sort={sorting.sort} onSort={sorting.onSort} className="w-[22%] text-left">Mã mẫu</SortableTh>
+                <SortableTh column="name" sort={sorting.sort} onSort={sorting.onSort} className="w-[30%] text-left">Tên mẫu</SortableTh>
+                <SortableTh column="version" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Phiên bản</SortableTh>
+                <SortableTh column="status" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Trạng thái</SortableTh>
+                <th className="text-right">Bản nháp đang dùng</th>
+                <SortableTh column="published" sort={sorting.sort} onSort={sorting.onSort} className="text-right">Cập nhật</SortableTh>
+                <th className="w-12">
+                  <span className="sr-only">Mở</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {paged.rows.map((tpl) => {
+                const cur = tpl.versions[0]
+                return (
+                  // The whole row opens the template: the title link stretches over it
+                  <tr
+                    key={tpl.id}
+                    className={cn(
+                      rowCls,
+                      'hover:bg-sunken/60 relative transition-colors'
+                    )}
+                  >
+                    <td className="text-fg-muted wrap-anywhere">{tpl.code || '—'}</td>
+                    <td>
+                      <Link
+                        to={`/knowledge/templates/${tpl.id}`}
+                        className="text-fg-strong after:focus-visible:outline-accent font-semibold no-underline after:absolute after:inset-0 focus-visible:outline-none after:focus-visible:outline-2 after:focus-visible:-outline-offset-2"
+                      >
+                        {tpl.title}
+                      </Link>
+                    </td>
+                    <td className="num">{cur?.version ?? '—'}</td>
+                    <td>
+                      <StatusBadge status={listStatus[statusOf(tpl)]} showIndicator={false} className="rounded px-2.5 py-1.5 text-xs font-medium" />
+                    </td>
+                    <td className="num text-right">
+                      {tpl.versions.reduce((s, v) => s + v.workspaces, 0)}
+                    </td>
+                    <td className="num text-fg-muted text-right">
+                      {cur?.publishedAt ? formatDate(cur.publishedAt) : '—'}
+                    </td>
+                    <td className="text-fg-muted text-right">
+                      <ChevronRight
+                        size={18}
+                        aria-hidden="true"
+                        className="inline-block"
+                      />
+                    </td>
+                  </tr>
+                )
+              })}
+              {rows.length === 0 && (
+                <tr className="border-border-subtle border-t">
+                  <td
+                    colSpan={7}
+                    className="text-fg-muted px-4 py-10 text-center"
+                  >
+                    {isLoading
+                      ? 'Đang tải…'
+                      : (error?.message ?? 'Không có mẫu nào khớp bộ lọc.')}
                   </td>
                 </tr>
-              )
-            })}
-            {rows.length === 0 && (
-              <tr className="border-border-subtle border-t">
-                <td
-                  colSpan={6}
-                  className="text-fg-muted px-4 py-10 text-center"
-                >
-                  {isLoading
-                    ? 'Đang tải…'
-                    : (error?.message ?? 'Không có mẫu nào khớp bộ lọc.')}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+              )}
+            </tbody>
+          </table>
+        </div>
+        {paged.total > 0 && (
+          <Pagination
+            page={paged.page}
+            pageSize={paged.pageSize}
+            total={paged.total}
+            onPageChange={paged.setPage}
+            onPageSizeChange={paged.setPageSize}
+            label="Phân trang danh sách mẫu văn bản"
+          />
+        )}
       </section>
     </KnowledgeLayout>
   )

@@ -7,9 +7,10 @@ const translated = <F extends (...args: never[]) => Promise<unknown>>(call: F) =
     call(...args).catch((e: unknown) => {
       throw e instanceof ApiError
         ? new ApiError(
-            knowledgeErrorText(e.message, e.status, e.code),
+            knowledgeErrorText(e.message, e.status, e.code, e.details),
             e.status,
-            e.code
+            e.code,
+            e.details
           )
         : e
     })) as F
