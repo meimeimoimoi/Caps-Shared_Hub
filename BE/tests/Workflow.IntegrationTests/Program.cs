@@ -354,9 +354,9 @@ await using (var scope = services.CreateAsyncScope())
         TimeProvider.System
     );
     var checker = Guid.NewGuid();
-    // Schema-only templates: no file is ever read, so storage stays unset and the real inspector is idle
+    // Submitting needs a Word layout, but these checks are about locks and the outbox: the file is never read back
     IObjectStorage noFiles = null!;
-    var inspector = new Caps.Workflow.Infrastructure.Documents.TemplateFileInspector();
+    var inspector = new UnreadFileInspector();
     var code = $"T-{Guid.NewGuid():N}"[..16];
     const string schema = """[{"id":"taxYear","type":"year","label":"Year"}]""";
     var create = new SaveTemplateDraftCommand(
@@ -372,6 +372,10 @@ await using (var scope = services.CreateAsyncScope())
     );
     var draft = await save.HandleAsync(create, default);
     var id = Guid.Parse(draft.TemplateId);
+    var layout = (await repo.FindLatestVersionAsync(id, default))!;
+    layout.AttachFile(MinimalDocx(), client);
+    await unit.SaveChangesAsync(default);
+    var draftRevision = layout.Revision;
     db.ChangeTracker.Clear();
     try
     {
@@ -389,7 +393,7 @@ await using (var scope = services.CreateAsyncScope())
     {
         Check(true, "activation cannot release a draft");
     }
-    var pending = await submit.HandleAsync(new(client, id, draft.Revision), default);
+    var pending = await submit.HandleAsync(new(client, id, draftRevision), default);
     db.ChangeTracker.Clear();
     async Task<bool> Approve(Guid revision)
     {
@@ -431,6 +435,7 @@ await using (var scope = services.CreateAsyncScope())
         create with
         {
             ExpectedRevision = released.Revision,
+            KeepFile = true,
             Name = "Updated",
             RequiresChecklist = false,
             Items = null,
@@ -850,6 +855,32 @@ await using (var scope = services.CreateAsyncScope())
 }
 
 Console.WriteLine($"{passed} checks passed.");
+
+// The smallest package the attachment check calls Word: a zip with word/document.xml
+static byte[] MinimalDocx()
+{
+    using var buffer = new MemoryStream();
+    using (
+        var zip = new System.IO.Compression.ZipArchive(
+            buffer,
+            System.IO.Compression.ZipArchiveMode.Create
+        )
+    )
+    {
+        zip.CreateEntry("word/document.xml");
+    }
+    return buffer.ToArray();
+}
+
+// Approval inspects the stored layout; these checks never store one, so nothing is read
+sealed class UnreadFileInspector
+    : Caps.Workflow.Application.Abstractions.Documents.ITemplateFileInspector
+{
+    public Task<byte[]> InspectAsync(
+        Func<CancellationToken, Task<byte[]>> readContent,
+        CancellationToken ct
+    ) => Task.FromResult(Array.Empty<byte>());
+}
 
 /// <summary>Records the reminders the job asks for; the other events are not under test.</summary>
 sealed class RecordingEvents : IReviewCaseEvents
