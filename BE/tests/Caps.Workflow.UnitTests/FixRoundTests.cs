@@ -284,20 +284,15 @@ public sealed class FixRoundTests
     }
 
     [Fact]
-    public void A_phone_in_the_form_text_is_hidden_but_an_amount_keeps_its_number()
+    public void The_form_is_kept_as_typed_so_a_tax_code_is_never_taken_for_a_phone()
     {
         var reviewCase = ReviewCaseInReview();
+        // A tax form has no phone field; its tax codes (03…) and amounts look like phone numbers (2026-12-25)
+        const string form = """{"f_07_ma_so_thue":"0319876546","revenue":84500000000}""";
 
-        reviewCase.SaveRevision(
-            Profile,
-            """{"revenue":84500000000,"note":"Gọi 0912345678","rows":["0912345678",84912345678]}""",
-            Now
-        );
+        reviewCase.SaveRevision(Profile, form, Now);
 
-        Assert.Equal(
-            """{"revenue":84500000000,"note":"Gọi [đã ẩn liên hệ]","rows":["[đã ẩn liên hệ]",84912345678]}""",
-            reviewCase.RevisedContent
-        );
+        Assert.Equal(form, reviewCase.RevisedContent);
     }
 
     [Fact]

@@ -1,6 +1,4 @@
-using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Caps.Common.Domain;
 
 namespace Caps.Workflow.Domain.Review;
@@ -481,53 +479,5 @@ public sealed partial class ReviewCase
         {
             return false;
         }
-    }
-
-    // Only text values: hiding inside the raw JSON broke it on an amount like 84500000000 (2026-12-23)
-    private static string HideContactsInJson(string json)
-    {
-        var root = JsonNode.Parse(json);
-        return HideContactsIn(root) ? root!.ToJsonString(RelaxedJson) : json;
-    }
-
-    private static readonly JsonSerializerOptions RelaxedJson = new()
-    {
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
-
-    private static bool HideContactsIn(JsonNode? node)
-    {
-        var changed = false;
-        if (node is JsonObject obj)
-        {
-            foreach (var (key, child) in obj.ToList())
-            {
-                changed |= HideContactsIn(child, hidden => obj[key] = hidden);
-            }
-        }
-        else if (node is JsonArray array)
-        {
-            for (var i = 0; i < array.Count; i++)
-            {
-                var at = i;
-                changed |= HideContactsIn(array[i], hidden => array[at] = hidden);
-            }
-        }
-        return changed;
-    }
-
-    private static bool HideContactsIn(JsonNode? child, Action<string> replace)
-    {
-        if (child is not JsonValue value || !value.TryGetValue(out string? text))
-        {
-            return HideContactsIn(child);
-        }
-        var hidden = ContactText.Hide(text);
-        if (hidden == text)
-        {
-            return false;
-        }
-        replace(hidden);
-        return true;
     }
 }
