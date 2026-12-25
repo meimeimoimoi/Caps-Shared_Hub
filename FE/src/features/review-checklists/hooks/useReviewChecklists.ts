@@ -19,6 +19,30 @@ export function usePendingTemplates(enabled: boolean) {
   })
 }
 
+/** A version a system admin approved; PUBLISHED is the one users draft from, DEPRECATED a replaced one */
+export interface ApprovedTemplateDto {
+  templateId: string
+  code: string
+  name: string
+  versionNo: number
+  taxYear: number
+  status: 'PUBLISHED' | 'DEPRECATED'
+  decidedAt: string
+}
+
+export function useApprovedTemplates(enabled: boolean) {
+  return useQuery({
+    queryKey: [...KEY, 'approved'],
+    queryFn: async ({ signal }) =>
+      (
+        await api.get<{ data: ApprovedTemplateDto[] }>(`${BASE}/approved`, {
+          signal,
+        })
+      ).data,
+    enabled,
+  })
+}
+
 export function useTemplateApprovals(id: string) {
   const qc = useQueryClient()
   const queue = usePendingTemplates(!id)

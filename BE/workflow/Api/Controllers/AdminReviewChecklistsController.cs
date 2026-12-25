@@ -30,6 +30,21 @@ public sealed class AdminReviewChecklistsController(ICurrentUser currentUser) : 
         return Ok(ApiResponse<AdminTemplateSummaryResponse[]>.Ok(queue));
     }
 
+    /// <summary>Lists versions already approved.</summary>
+    /// <remarks>Newest decision first; the version users draft from is PUBLISHED, replaced ones DEPRECATED.</remarks>
+    /// <response code="200">The approved versions.</response>
+    /// <response code="403">Missing TemplateApprove.</response>
+    [HttpGet("approved")]
+    public async Task<IActionResult> ListApproved(
+        [FromServices]
+            IQueryHandler<ListApprovedTemplatesQuery, ApprovedTemplateResponse[]> handler,
+        CancellationToken ct
+    )
+    {
+        var approved = await handler.HandleAsync(new(), ct);
+        return Ok(ApiResponse<ApprovedTemplateResponse[]>.Ok(approved));
+    }
+
     /// <summary>Views the exact submission including schema, fields and checklist.</summary>
     /// <remarks>Send its revision back with the decision.</remarks>
     /// <response code="200">The pending version.</response>
@@ -70,6 +85,7 @@ public sealed class AdminReviewChecklistsController(ICurrentUser currentUser) : 
     /// <response code="200">Decided version.</response>
     /// <response code="400">Invalid decision or missing rejection reason.</response>
     /// <response code="403">Missing TemplateApprove or self-approval.</response>
+    /// <response code="404">TEMPLATE_FILE_NOT_FOUND: a submission sent before the Word layout was required.</response>
     /// <response code="409">Stale or already decided submission.</response>
     [HttpPost("{id:guid}/decision"), RequireSessionCheck]
     public async Task<IActionResult> Decide(

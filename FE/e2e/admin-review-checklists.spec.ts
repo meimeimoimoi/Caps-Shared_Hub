@@ -55,6 +55,8 @@ const version = {
   revision: 'rev1',
   taxYear: 2026,
   fieldSchema: [{ id: 'year', type: 'year', label: 'Year' }],
+  // The server refuses to submit or approve a version without its Word file
+  hasFile: true,
   legalMetadata: { purpose: 'Kiểm tra hồ sơ' },
   createdAt: template.createdAt,
   proposal: {
@@ -117,10 +119,12 @@ for (const reject of [true, false]) {
       await page.goto('/admin/review-checklists')
       await page.getByRole('button', { name: /T-1 · Mẫu đề xuất/ }).click()
       await expect(
-        page.getByText(
-          reject ? 'Không yêu cầu tài liệu đi kèm' : 'Sổ kế toán',
-          { exact: true }
-        )
+        page
+          .getByText(reject ? 'Không yêu cầu tài liệu đi kèm' : 'Sổ kế toán', {
+            exact: true,
+          })
+          // The 4-part summary repeats "no papers"; check the papers block itself
+          .last()
       ).toBeVisible()
       await expect(
         page.getByRole('button', { name: 'Thêm tài liệu' })
@@ -241,11 +245,11 @@ test('maker revises a rejected proposal and resubmits the saved revision', async
     .getByRole('textbox', { name: 'Mô tả', exact: true })
     .fill('Mô tả mới')
   await page.getByRole('button', { name: 'Lưu nháp', exact: true }).click()
-  await page.getByRole('button', { name: 'Gửi xét duyệt', exact: true }).click()
+  await page.getByRole('button', { name: 'Gửi phiên bản 1 đi duyệt' }).click()
   await expect(
     page.getByRole('heading', { name: /Chờ xét duyệt/ })
   ).toBeVisible()
   await expect(
-    page.getByRole('button', { name: /Chỉnh sửa|Gửi xét duyệt|Kích hoạt/ })
+    page.getByRole('button', { name: /Chỉnh sửa|đi duyệt|Kích hoạt/ })
   ).toHaveCount(0)
 })

@@ -5,6 +5,7 @@ namespace Caps.Workflow.Application.DTOs.Responses;
 
 /// <summary>A template users can draft from, with the published version they would use.</summary>
 /// <param name="OpenTaxYears">Tax years a review can be booked for, newest first; null outside the booking list.</param>
+/// <param name="FilingYears">Those of them whose form asks first filing or Nth supplement; null outside the booking list.</param>
 public sealed record TemplateSummaryResponse(
     string Id,
     string Code,
@@ -17,7 +18,8 @@ public sealed record TemplateSummaryResponse(
     string[] ExpertFields,
     bool? RequiresChecklist,
     Guid? ChecklistId,
-    int[]? OpenTaxYears = null
+    int[]? OpenTaxYears = null,
+    int[]? FilingYears = null
 )
 {
     public static TemplateSummaryResponse From(Template t, TemplateVersion v) =>
@@ -114,6 +116,29 @@ public sealed record AdminTemplateSummaryResponse(
             latest?.Revision
         );
     }
+}
+
+/// <summary>A version a system admin approved; Status says whether users still draft from it.</summary>
+public sealed record ApprovedTemplateResponse(
+    string TemplateId,
+    string Code,
+    string Name,
+    int VersionNo,
+    int TaxYear,
+    string Status,
+    DateTimeOffset DecidedAt
+)
+{
+    public static ApprovedTemplateResponse From(Template t, TemplateVersion v) =>
+        new(
+            t.Id.ToString(),
+            t.Code,
+            v.Proposal!.Name,
+            v.VersionNo,
+            v.TaxYear,
+            v.Status,
+            v.Proposal.DecidedAt!.Value
+        );
 }
 
 /// <summary>One version of a template as admins see it, drafts included.</summary>

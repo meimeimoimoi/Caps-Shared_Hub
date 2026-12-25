@@ -1669,6 +1669,10 @@
     "title": "Template approvals",
     "empty": "No templates awaiting approval.",
     "choice": "Supporting documents",
+    "filing": "Ask whether it is the first filing or a supplement",
+    "filingHelp": "Turn on when the form has boxes [02] First time and [03] Supplement no. (e.g. 03/TNDN). Turn off for documents that are not returns, such as an explanation letter.",
+    "filingYes": "Ask",
+    "filingNo": "Do not ask",
     "yes": "Require supporting documents",
     "no": "No supporting documents required",
     "unknown": "Supporting document requirements unconfirmed",
@@ -1680,7 +1684,7 @@
     "submit": "Submit for approval",
     "submitted": "Submitted for approval",
     "reason": "Reason for rejection",
-    "approve": "Approve and publish",
+    "approve": "Approve and publish all 4 parts",
     "reject": "Reject",
     "approved": "Approved and published",
     "rejected": "Template rejected",
@@ -1697,6 +1701,36 @@
       "REJECTED": "Rejected",
       "PUBLISHED": "Published",
       "DEPRECATED": "Deprecated"
+    },
+    "approvedEmpty": "No version has been approved yet.",
+    "tabs": {
+      "label": "Filter by status",
+      "pending": "Waiting",
+      "approved": "Approved"
+    },
+    "columns": {
+      "template": "Template",
+      "version": "Version",
+      "status": "Status",
+      "decidedAt": "Approved on"
+    },
+    "parts": {
+      "title": "Version {{version}} is sent with",
+      "approveTitle": "Approving publishes all 4 parts of version {{version}} at once",
+      "submit": "Send version {{version}} for approval",
+      "missing": "Missing: {{parts}}",
+      "ready": "Done",
+      "missingOne": "Missing",
+      "file": "Word template file",
+      "fields": "Field structure",
+      "expertFields": "Expert fields",
+      "papers": "Supporting documents",
+      "fileOk": "Uploaded and passed the safety check",
+      "fileMissing": "No Word template file yet",
+      "fieldsCount": "{{count}} fields · {{groups}} groups",
+      "expertFieldsMissing": "No field chosen",
+      "papersCount": "{{count}} documents · {{required}} required",
+      "papersNoRequired": "At least 1 required document is needed"
     }
   },
   "reviewChecklists": {
@@ -1819,7 +1853,7 @@
     },
     "noResponse": "Client silence",
     "noResponseValue": "After {{days}} working days: {{refundPercent}}% back · expert {{expertPercent}}% · platform {{platformPercent}}%",
-    "noResponseHelp": "When the expert asks for more information and the client does not answer within these working days, the request closes and the fee splits: the refund percent goes back to the client, the expert percent to the expert, and the platform keeps the rest. Days from 1 to {{maxDays}}, not counting weekends and public holidays; refund plus expert at most 100%. Requests already sent keep the rule they were sent with.",
+    "noResponseHelp": "When the expert asks for more information and the client does not answer within these working days, the request closes and the fee splits: the refund percent goes back to the client, the expert percent to the expert, and the platform keeps the rest. Days from 1 to {{maxDays}}, not counting weekends; refund plus expert at most 100%. Requests already sent keep the rule they were sent with.",
     "noResponseFields": {
       "days": "Working days to wait",
       "refundPercent": "Client refund %",
@@ -1857,9 +1891,9 @@
     "setFor": "Set fee · {{name}}",
     "cancelFor": "Cancel pending change · {{name}}",
     "lateSteps": {
-      "penalty": "Late by {{hours}}h or less (excluding weekends and holidays): {{percent}}% back",
-      "full": "Late by more than {{from}}h, up to {{to}}h (excluding weekends and holidays): 100% back",
-      "cancel": "Not delivered after {{hours}}h (excluding weekends and holidays): cancelled, {{percent}}% refunded"
+      "penalty": "Late by {{hours}}h or less (excluding weekends): {{percent}}% back",
+      "full": "Late by more than {{from}}h, up to {{to}}h (excluding weekends): 100% back",
+      "cancel": "Not delivered after {{hours}}h (excluding weekends): cancelled, {{percent}}% refunded"
     },
     "dialogPart": "{{part}} · {{name}}",
     "isDefault": "Default level",
@@ -1874,9 +1908,9 @@
     },
     "cases": {
       "onTime": "On time",
-      "late": "Late by {{hours}}h or less (excluding weekends and holidays)",
-      "lateMore": "Late by more than {{from}}h, up to {{to}}h (excluding weekends and holidays)",
-      "cancel": "Undelivered after {{hours}}h (excluding weekends and holidays)",
+      "late": "Late by {{hours}}h or less (excluding weekends)",
+      "lateMore": "Late by more than {{from}}h, up to {{to}}h (excluding weekends)",
+      "cancel": "Undelivered after {{hours}}h (excluding weekends)",
       "silence": "Client silent for {{days}} working days",
       "preview": "View proposed split",
       "silenceIndependent": "Set on its own; does not follow the platform fee",

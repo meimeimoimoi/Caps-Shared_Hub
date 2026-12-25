@@ -1660,6 +1660,10 @@
     "title": "Duyệt mẫu văn bản",
     "empty": "Không có mẫu nào chờ xét duyệt.",
     "choice": "Hồ sơ đi kèm",
+    "filing": "Hỏi khách nộp lần đầu hay bổ sung",
+    "filingHelp": "Bật khi mẫu tờ khai có ô [02] Lần đầu và [03] Bổ sung lần thứ (ví dụ 03/TNDN). Tắt với văn bản không phải tờ khai, ví dụ văn bản giải trình.",
+    "filingYes": "Có hỏi",
+    "filingNo": "Không hỏi",
     "yes": "Yêu cầu tài liệu đi kèm",
     "no": "Không yêu cầu tài liệu đi kèm",
     "unknown": "Chưa xác nhận yêu cầu tài liệu",
@@ -1671,7 +1675,7 @@
     "submit": "Gửi xét duyệt",
     "submitted": "Đã gửi xét duyệt",
     "reason": "Lý do từ chối",
-    "approve": "Phê duyệt và công bố",
+    "approve": "Phê duyệt và công bố cả 4 phần",
     "reject": "Từ chối",
     "approved": "Đã duyệt và công bố",
     "rejected": "Đã từ chối mẫu",
@@ -1688,6 +1692,36 @@
       "REJECTED": "Đã từ chối",
       "PUBLISHED": "Đã công bố",
       "DEPRECATED": "Đã thay thế"
+    },
+    "approvedEmpty": "Chưa có phiên bản nào được duyệt.",
+    "tabs": {
+      "label": "Lọc theo trạng thái",
+      "pending": "Chờ duyệt",
+      "approved": "Đã duyệt"
+    },
+    "columns": {
+      "template": "Mẫu",
+      "version": "Phiên bản",
+      "status": "Trạng thái",
+      "decidedAt": "Ngày duyệt"
+    },
+    "parts": {
+      "title": "Phiên bản {{version}} gửi đi gồm",
+      "approveTitle": "Duyệt là công bố cả 4 phần của phiên bản {{version}} cùng lúc",
+      "submit": "Gửi phiên bản {{version}} đi duyệt",
+      "missing": "Còn thiếu: {{parts}}",
+      "ready": "Đã có",
+      "missingOne": "Còn thiếu",
+      "file": "File Word mẫu",
+      "fields": "Cấu trúc trường",
+      "expertFields": "Lĩnh vực chuyên gia",
+      "papers": "Hồ sơ đi kèm",
+      "fileOk": "Đã tải lên và qua kiểm tra an toàn",
+      "fileMissing": "Chưa có file Word mẫu",
+      "fieldsCount": "{{count}} trường · {{groups}} nhóm",
+      "expertFieldsMissing": "Chưa chọn lĩnh vực",
+      "papersCount": "{{count}} tài liệu · {{required}} bắt buộc",
+      "papersNoRequired": "Cần ít nhất 1 tài liệu bắt buộc"
     }
   },
   "reviewChecklists": {
@@ -1810,7 +1844,7 @@
     },
     "noResponse": "Khách không trả lời",
     "noResponseValue": "Sau {{days}} ngày làm việc: hoàn {{refundPercent}}% · chuyên gia {{expertPercent}}% · nền tảng {{platformPercent}}%",
-    "noResponseHelp": "Khi chuyên gia hỏi thêm thông tin mà khách không trả lời trong số ngày làm việc này, yêu cầu được đóng và phí chia theo tỉ lệ: % hoàn cho khách, % trả cho chuyên gia, nền tảng giữ phần còn lại. Số ngày từ 1 đến {{maxDays}}, không tính thứ Bảy, Chủ nhật và ngày lễ; % hoàn cộng % chuyên gia không quá 100%. Yêu cầu đã gửi giữ nguyên quy định lúc gửi.",
+    "noResponseHelp": "Khi chuyên gia hỏi thêm thông tin mà khách không trả lời trong số ngày làm việc này, yêu cầu được đóng và phí chia theo tỉ lệ: % hoàn cho khách, % trả cho chuyên gia, nền tảng giữ phần còn lại. Số ngày từ 1 đến {{maxDays}}, không tính thứ Bảy, Chủ nhật; % hoàn cộng % chuyên gia không quá 100%. Yêu cầu đã gửi giữ nguyên quy định lúc gửi.",
     "noResponseFields": {
       "days": "Số ngày làm việc chờ",
       "refundPercent": "% hoàn cho khách",
@@ -1848,9 +1882,9 @@
     "setFor": "Đặt phí · {{name}}",
     "cancelFor": "Hủy thay đổi đang chờ · {{name}}",
     "lateSteps": {
-      "penalty": "Trễ không quá {{hours}} giờ (không tính cuối tuần, ngày lễ): hoàn {{percent}}%",
-      "full": "Trễ hơn {{from}} giờ, không quá {{to}} giờ (không tính cuối tuần, ngày lễ): hoàn 100%",
-      "cancel": "Quá {{hours}} giờ (không tính cuối tuần, ngày lễ) chưa giao: hủy, hoàn {{percent}}%"
+      "penalty": "Trễ không quá {{hours}} giờ (không tính cuối tuần): hoàn {{percent}}%",
+      "full": "Trễ hơn {{from}} giờ, không quá {{to}} giờ (không tính cuối tuần): hoàn 100%",
+      "cancel": "Quá {{hours}} giờ (không tính cuối tuần) chưa giao: hủy, hoàn {{percent}}%"
     },
     "dialogPart": "{{part}} · {{name}}",
     "isDefault": "Mức mặc định",
@@ -1865,9 +1899,9 @@
     },
     "cases": {
       "onTime": "Đúng hạn",
-      "late": "Trễ không quá {{hours}} giờ (không tính cuối tuần, ngày lễ)",
-      "lateMore": "Trễ hơn {{from}} giờ, không quá {{to}} giờ (không tính cuối tuần, ngày lễ)",
-      "cancel": "Quá {{hours}} giờ (không tính cuối tuần, ngày lễ) chưa giao",
+      "late": "Trễ không quá {{hours}} giờ (không tính cuối tuần)",
+      "lateMore": "Trễ hơn {{from}} giờ, không quá {{to}} giờ (không tính cuối tuần)",
+      "cancel": "Quá {{hours}} giờ (không tính cuối tuần) chưa giao",
       "silence": "Khách không trả lời {{days}} ngày làm việc",
       "preview": "Xem phân bổ dự kiến",
       "silenceIndependent": "Đặt riêng, không đổi theo phí nền tảng",

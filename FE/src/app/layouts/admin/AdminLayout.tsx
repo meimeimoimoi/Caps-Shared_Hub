@@ -123,6 +123,8 @@ interface AdminLayoutProps extends ShellPageProps {
   payoutFailedCount?: number
   /** Expert bank accounts waiting for verification */
   bankAccountCount?: number
+  /** Template versions waiting for approval */
+  templateApprovalCount?: number
   /** The disputes queue is not open to this account */
   disputesUnavailable?: boolean
 }
@@ -140,6 +142,7 @@ export function AdminLayout({
   usersUnavailable,
   payoutFailedCount,
   bankAccountCount,
+  templateApprovalCount,
   disputesUnavailable,
   ...page
 }: AdminLayoutProps) {
@@ -295,6 +298,7 @@ export function AdminLayout({
           icon: ListChecks,
           to: '/admin/review-checklists',
           active: section === 'reviewChecklists',
+          badge: templateApprovalCount,
         },
         {
           label: t('navigation.expertPolicy'),

@@ -53,9 +53,11 @@ export interface DocumentType {
   expertFields: string[]
   /** Tax years a review can be booked for, newest first; empty while nothing is published */
   openTaxYears: number[]
+  /** Those of them whose form asks first filing or Nth supplement */
+  filingYears?: number[] | null
 }
 
-/** The document types of a booking and of its checklist. A suspended template only stops new drafts, so it stays here */
+/** The document types of a booking and of its checklist. A paused template stays here with no open year, so it shows as closed */
 export async function getDocumentTypes(signal?: AbortSignal) {
   const res = await api.get<{ data: DocumentType[] }>(
     '/api/v1/templates?includeSuspended=true',

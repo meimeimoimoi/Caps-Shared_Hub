@@ -10,7 +10,12 @@ import {
 } from '@/components/ui/feedback/toast-content'
 import { TemplateReview } from '@/features/knowledgeAdmin-templates/components/TemplateReview'
 import { TemplatePreview } from '@/features/knowledgeAdmin-templates/components/TemplatePreview'
-import { useTemplateApprovals } from '@/features/review-checklists/hooks/useReviewChecklists'
+import { SubmissionParts } from '@/features/knowledgeAdmin-templates/components/SubmissionParts'
+import {
+  useApprovedTemplates,
+  useTemplateApprovals,
+} from '@/features/review-checklists/hooks/useReviewChecklists'
+import { cn, formatDate } from '@/lib/utils'
 
 export default function AdminReviewChecklistsPage() {
   const nav = useAdminNav()
@@ -18,6 +23,8 @@ export default function AdminReviewChecklistsPage() {
   const [params, setParams] = useSearchParams()
   const id = params.get('id') ?? ''
   const { queue, detail, decision } = useTemplateApprovals(id)
+  const showApproved = !id && params.get('tab') === 'approved'
+  const approved = useApprovedTemplates(showApproved)
   const [toast, setToast] = useState<ToastContent | null>(null)
   const [preview, setPreview] = useState(false)
   const [reason, setReason] = useState({ revision: '', text: '' })
@@ -64,7 +71,7 @@ export default function AdminReviewChecklistsPage() {
       }
     )
   }
-  const query = id ? detail : queue
+  const query = id ? detail : showApproved ? approved : queue
   return (
     <AdminLayout
       {...nav}
@@ -92,7 +99,78 @@ export default function AdminReviewChecklistsPage() {
           {t('templateApproval.loadError')}
         </p>
       )}
-      {!id && queue.data && (
+      {!id && (
+        <div
+          className="mt-5 flex gap-2"
+          role="group"
+          aria-label={t('templateApproval.tabs.label')}
+        >
+          {(['pending', 'approved'] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={showApproved === (key === 'approved')}
+              onClick={() => setParams(key === 'approved' ? { tab: key } : {})}
+              className={cn(
+                'btn',
+                showApproved === (key === 'approved')
+                  ? 'btn-primary'
+                  : 'btn-secondary'
+              )}
+            >
+              {t(`templateApproval.tabs.${key}`)}
+              {key === 'pending' && queue.data && ` · ${queue.data.length}`}
+            </button>
+          ))}
+        </div>
+      )}
+      {showApproved && approved.data && (
+        <section className="paper mt-5 overflow-x-auto">
+          {!approved.data.length ? (
+            <p className="p-5">{t('templateApproval.approvedEmpty')}</p>
+          ) : (
+            <table className="w-full min-w-[36rem] text-left text-sm">
+              <thead className="text-fg-muted">
+                <tr>
+                  <th scope="col" className="p-4">
+                    {t('templateApproval.columns.template')}
+                  </th>
+                  <th scope="col" className="p-4">
+                    {t('templateApproval.columns.version')}
+                  </th>
+                  <th scope="col" className="p-4">
+                    {t('templateApproval.columns.status')}
+                  </th>
+                  <th scope="col" className="p-4">
+                    {t('templateApproval.columns.decidedAt')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-border-subtle divide-y">
+                {approved.data.map((row) => (
+                  <tr key={`${row.templateId}-${row.versionNo}`}>
+                    <td className="p-4">
+                      <div className="font-semibold">{row.name}</div>
+                      <div className="text-fg-muted">{row.code}</div>
+                    </td>
+                    <td className="num p-4">
+                      {t('reviewChecklists.versionNo', {
+                        version: row.versionNo,
+                      })}{' '}
+                      · {row.taxYear}
+                    </td>
+                    <td className="p-4">
+                      {t(`templateApproval.status.${row.status}`)}
+                    </td>
+                    <td className="num p-4">{formatDate(row.decidedAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
+      {!id && !showApproved && queue.data && (
         <section className="paper divide-border-subtle mt-5 divide-y">
           {!queue.data.length && (
             <p className="p-5">{t('templateApproval.empty')}</p>
@@ -124,6 +202,12 @@ export default function AdminReviewChecklistsPage() {
       )}
       {id && template && version && revision && !stale && !detail.isError && (
         <>
+          <SubmissionParts
+            version={version}
+            title={t('templateApproval.parts.approveTitle', {
+              version: version.version,
+            })}
+          />
           <TemplateReview
             key={revision}
             template={template}
