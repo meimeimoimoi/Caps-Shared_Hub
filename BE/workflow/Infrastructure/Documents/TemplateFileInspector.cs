@@ -1,6 +1,8 @@
 using System.Text.Json;
+using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions.Documents;
 using Caps.Workflow.Domain.Exceptions;
+using Caps.Workflow.Domain.Review;
 
 namespace Caps.Workflow.Infrastructure.Documents;
 
@@ -17,7 +19,7 @@ public sealed class TemplateFileInspector : ITemplateFileInspector
             async token =>
             {
                 var content = await readContent(token);
-                if (content.Length == 0 || content.Length > 50 * 1024 * 1024)
+                if (content.Length == 0 || content.Length > ReviewAttachment.MaxBytes)
                     throw WorkflowErrors.TemplatePackageUnsafe();
                 inspected = content.ToArray();
                 return JsonSerializer.SerializeToUtf8Bytes(
@@ -31,5 +33,34 @@ public sealed class TemplateFileInspector : ITemplateFileInspector
         )
             throw WorkflowErrors.DocumentExportUnavailable();
         return inspected!;
+    }
+
+    public async Task<byte[]> PrepareUploadAsync(byte[] content, CancellationToken ct)
+    {
+        if (content.Length == 0)
+            throw WorkflowErrors.TemplateFormatInvalid();
+        if (content.Length > ReviewAttachment.MaxBytes)
+            throw WorkflowErrors.TemplateTooLarge();
+        byte[] prepared;
+        try
+        {
+            prepared = await DocumentExportSandbox.RunAsync(
+                _ =>
+                    Task.FromResult(
+                        JsonSerializer.SerializeToUtf8Bytes(
+                            new { Operation = "prepare-upload", TemplateDocxBytes = content }
+                        )
+                    ),
+                ct
+            );
+        }
+        catch (AppException error) when (error.Code == "WORKFLOW_EXPORT_UNAVAILABLE")
+        {
+            // Older worker images can still admit files that pass strict inspection as-is.
+            return await InspectAsync(_ => Task.FromResult(content), ct);
+        }
+        if (!prepared.AsSpan().StartsWith("PK\u0003\u0004"u8))
+            throw WorkflowErrors.DocumentExportUnavailable();
+        return prepared;
     }
 }

@@ -8,4 +8,8 @@ public interface ITemplateFileInspector
         Func<CancellationToken, Task<byte[]>> readContent,
         CancellationToken ct
     );
+
+    /// <summary>Prepares upload bytes and checks the resulting package in the isolated worker.</summary>
+    Task<byte[]> PrepareUploadAsync(byte[] content, CancellationToken ct) =>
+        InspectAsync(_ => Task.FromResult(content), ct);
 }

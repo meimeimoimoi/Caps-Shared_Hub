@@ -171,7 +171,8 @@
     "expertise": "Chọn ít nhất một lĩnh vực chuyên môn.",
     "cv": "Tải tệp CV để tiếp tục.",
     "duplicateCv": "File hoặc liên kết này đã có trong hồ sơ. Vui lòng chọn tài liệu có nội dung khác.",
-    "file": "Không thể thêm các file đã chọn. Chọn file PDF, JPG hoặc PNG, mỗi file không quá 10 MB.",
+    "fileFormat": "Tệp sai định dạng. Hãy chọn tệp PDF, JPG hoặc PNG.",
+    "fileSize": "Tệp vượt quá 10 MB. Hãy chọn tệp nhỏ hơn.",
     "confirmed": "Xác nhận thông tin hồ sơ là chính xác trước khi tiếp tục.",
     "supplement": "Thêm tài liệu hoặc nội dung giải thích."
   },

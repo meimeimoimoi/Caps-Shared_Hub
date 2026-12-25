@@ -191,8 +191,8 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
                 {"period_start": "2025-01-01", "period_end": "2025-12-31"},
             )
 
-    def test_scenario_2_mid_conversation_tax_year_change_overrides_to_2026(self):
-        """Scenario 2: Turn 1 uses 2025; Turn 2 explicitly changes to 2026 via question or user_tax_period."""
+    def test_scenario_2_mid_conversation_tax_year_change_checks_the_selected_period(self):
+        """Distinguish a follow-up from a standalone question conflicting with the selected year."""
         history_2025 = [
             {
                 "role": "user",
@@ -210,6 +210,15 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
         hit_2026 = _hit(1, _K1_GENERAL, effective_from="2025-10-01T00:00:00Z")
 
         cases = [
+            (
+                "conflicting_explicit_year",
+                {
+                    "question": "Thuế suất thuế TNDN phổ thông năm 2026 là bao nhiêu?",
+                    "user_tax_period": "2025",
+                    "history": history_2025,
+                },
+                '{"is_follow_up":false,"standalone_question":null}',
+            ),
             (
                 "change_via_question",
                 {
@@ -258,6 +267,14 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
 
                 body, sse_result = self._post_both(payload)
 
+                if label == "conflicting_explicit_year":
+                    mock_retrieve.assert_not_called()
+                    mock_gen_llm.invoke.assert_not_called()
+                    for result in (body, sse_result):
+                        self.assertEqual(result["answer_status"], AnswerStatus.NEED_CLARIFICATION.value)
+                    continue
+
+                self.assertEqual(mock_retrieve.call_count, 2)
                 for call in mock_retrieve.call_args_list:
                     self.assertEqual(call[0][1], "2026-01-01")
                     self.assertEqual(call[0][2], "2026-12-31")

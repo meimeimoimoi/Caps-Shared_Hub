@@ -4,6 +4,7 @@ using Caps.Common.Security;
 using Caps.Workflow.Api.DTOs.Requests;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Application.Features.Templates;
+using Caps.Workflow.Domain.Exceptions;
 using Caps.Workflow.Domain.Review;
 using Microsoft.AspNetCore.Mvc;
 
@@ -147,7 +148,25 @@ public sealed class AdminTemplatesController(ICurrentUser currentUser) : Control
         CancellationToken ct
     )
     {
-        // Size and format are checked by the domain from the bytes themselves
+        if (file?.Length > ReviewAttachment.MaxBytes)
+        {
+            var error = WorkflowErrors.TemplateTooLarge();
+            throw new ValidationException(
+                error.Message,
+                new Dictionary<string, string[]>
+                {
+                    ["maxFileBytes"] =
+                    [
+                        ReviewAttachment.MaxBytes.ToString(
+                            System.Globalization.CultureInfo.InvariantCulture
+                        ),
+                    ],
+                },
+                error.Code
+            );
+        }
+
+        // The worker still checks the bytes actually read.
         await using var buffer = new MemoryStream();
         if (file != null)
         {

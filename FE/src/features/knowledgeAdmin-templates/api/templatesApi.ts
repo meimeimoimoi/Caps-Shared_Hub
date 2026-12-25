@@ -1,4 +1,6 @@
 import { api } from '@/lib/knowledge-api'
+import { ApiError } from '@/lib/api-client'
+import { knowledgeUploadGuidance } from '@/lib/knowledge-errors'
 import { isKnowledgeDemo } from '@/lib/knowledge-data-source'
 import type { ManagedTemplate, NewTemplateInput } from '../types'
 import {
@@ -117,6 +119,17 @@ export async function uploadTemplateFile(
   })
 }
 
+export class TemplateDraftUploadError extends Error {
+  readonly guidance: ReturnType<typeof knowledgeUploadGuidance>
+
+  constructor(error: unknown) {
+    const detail = error instanceof Error ? error.message : 'Vui lòng thử tải tệp lại.'
+    super('Đã lưu thông tin bản nháp. Tệp Word chưa được tải lên. ' + detail, { cause: error })
+    this.guidance = error instanceof ApiError
+      ? knowledgeUploadGuidance(error.code, error.details, error.status)
+      : undefined
+  }
+}
 /** Saves the fields as the template's draft, then uploads the sample .docx to that draft; users see it once published */
 export async function createTemplate(
   file: File | null,
@@ -177,10 +190,8 @@ export async function createTemplate(
   const id = res.data.templateId
   if (file) {
     await uploadTemplateFile(id, file, res.data.revision).catch(
-      (err: Error) => {
-        throw new Error(
-          `Đã lưu các trường nhưng chưa tải được file mẫu. ${err.message} Mở bản nháp để tải lại tệp.`
-        )
+      (error: unknown) => {
+        throw new TemplateDraftUploadError(error)
       }
     )
   }

@@ -70,18 +70,22 @@ public sealed class AuditLogsController(
         );
     }
 
-    /// <summary>Lists the access history of a specific record, or the activity of a specific account.</summary>
+    /// <summary>Lists access events for cases within the caller's current dispute audit scope.</summary>
+    /// <remarks>Record, actor and alert filters further narrow the authorized case scope.</remarks>
+    /// <response code="403">The caller has no applicable audit scope or the case is outside that scope.</response>
+    /// <response code="503">Workflow could not confirm the current scope.</response>
     [HttpGet("sensitive")]
     [RequirePermission(Permission.SensitiveAuditRead), RequireSessionCheck]
     [RequireStaffAction(RequireEnabledPolicy = true)]
     public async Task<IActionResult> Sensitive(
-        CancellationToken ct,
+        [FromServices] DisputeAuditScope disputeScope,
         [FromQuery] Guid? entityId = null,
         [FromQuery] Guid? actorUserId = null,
         [FromQuery] Guid? alertId = null,
         [FromQuery] DateTimeOffset? from = null,
         [FromQuery] DateTimeOffset? to = null,
-        [FromQuery, Range(1, 1000000)] int page = 1
+        [FromQuery, Range(1, 1000000)] int page = 1,
+        CancellationToken ct = default
     )
     {
         var investigator = currentUser.RequireUserId();
@@ -95,17 +99,41 @@ public sealed class AuditLogsController(
             return BadRequest();
         }
 
+        Response.Headers.CacheControl = "private, no-store";
+        var caseIds = await disputeScope.GetAsync(
+            investigator,
+            Request.Headers.Authorization.ToString(),
+            ct
+        );
+        if (caseIds is null)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+        if (
+            caseIds.Length == 0
+            || (entityId is Guid requestedCase && !caseIds.Contains(requestedCase))
+        )
+        {
+            return Forbid();
+        }
+
         var query = db
             .AuditLogs.AsNoTracking()
             .Where(x =>
                 x.Action == SensitiveAuditPolicy.Access
-                || x.Action == SensitiveAuditPolicy.DownloadAlert
+                && x.Service == "workflow"
+                && x.EntityType == "REVIEW_CASE"
+                && caseIds.Contains(x.EntityId)
             );
         if (alertId is Guid alert)
         {
-            query = query.Where(x =>
-                x.Id == alert && x.Action == SensitiveAuditPolicy.DownloadAlert
-            );
+            var record = await db
+                .AuditLogs.AsNoTracking()
+                .SingleOrDefaultAsync(
+                    x => x.Id == alert && x.Action == SensitiveAuditPolicy.DownloadAlert,
+                    ct
+                );
+            query = RestrictToAlert(query, record);
         }
         var result = await ListAsync(
             query,
@@ -143,8 +171,36 @@ public sealed class AuditLogsController(
             )
         );
         await db.SaveChangesAsync(ct);
-        Response.Headers.CacheControl = "private, no-store";
         return result;
+    }
+
+    private static IQueryable<AuditLog> RestrictToAlert(IQueryable<AuditLog> query, AuditLog? alert)
+    {
+        if (alert is not { ActorUserId: Guid actor, Detail: { } detail })
+        {
+            return query.Where(_ => false);
+        }
+
+        // Older alerts do not identify their delivery window. Do not guess one from the alert creation time.
+        using var document = JsonDocument.Parse(detail);
+        var data = document.RootElement;
+        if (
+            data.ValueKind != JsonValueKind.Object
+            || !data.TryGetProperty("windowStart", out var start)
+            || !data.TryGetProperty("windowEnd", out var end)
+            || start.ValueKind != JsonValueKind.String
+            || end.ValueKind != JsonValueKind.String
+            || !start.TryGetDateTimeOffset(out var from)
+            || !end.TryGetDateTimeOffset(out var to)
+            || from > to
+        )
+        {
+            return query.Where(_ => false);
+        }
+
+        return query.Where(row =>
+            row.ActorUserId == actor && row.CreatedAt >= from && row.CreatedAt <= to
+        );
     }
 
     private async Task<IActionResult> ListAsync(

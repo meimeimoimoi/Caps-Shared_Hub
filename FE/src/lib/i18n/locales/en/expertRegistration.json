@@ -171,7 +171,8 @@
     "expertise": "Select at least one area of expertise.",
     "cv": "Upload your CV file to continue.",
     "duplicateCv": "This file or link is already in your application. Please choose a document with different content.",
-    "file": "This file selection could not be added. Choose PDF, JPG or PNG files, each no larger than 10 MB.",
+    "fileFormat": "Unsupported file format. Choose a PDF, JPG or PNG file.",
+    "fileSize": "The file is larger than 10 MB. Choose a smaller file.",
     "confirmed": "Confirm that your application is accurate before continuing.",
     "supplement": "Add a document or an explanation."
   },

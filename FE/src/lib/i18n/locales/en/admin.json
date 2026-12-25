@@ -20,6 +20,7 @@
       "SUMMARY": "Preview summary",
       "DETAIL": "Record details",
       "ORIGINAL": "Original file",
+      "REDACTED": "Redacted copy",
       "PREPARED": "Server prepared the data",
       "DENIED": "Denied",
       "CANCELLED": "Cancelled",

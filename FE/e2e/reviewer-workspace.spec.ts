@@ -103,7 +103,13 @@ test('general filters survive navigation while the reviewer search stays out of 
   const href = '/reviewer/gate-1?claim=MINE&sort=submittedAt%3Adesc&page=2&size=5'
   await page.goto(href)
   const search = page.getByRole('searchbox', { name: 'Tìm hồ sơ', exact: true })
+  const searched = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname.endsWith('/review-queue') && url.searchParams.get('q') === 'Minh'
+  })
   await search.fill('Minh')
+  await searched
+  expect(await page.evaluate(() => sessionStorage.getItem('reviewer.queueContext'))).toBeNull()
   await expect(page).not.toHaveURL(/q=Minh/)
   await expect(page.getByRole('combobox', { name: /Người xử lý/ })).toContainText('Của tôi')
   await page.goto(href)

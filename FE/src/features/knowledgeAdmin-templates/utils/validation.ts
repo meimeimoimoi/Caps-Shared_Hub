@@ -29,6 +29,7 @@ export type TemplateIssue = {
     | 'formula'
     | 'options'
     | 'triggers'
+  trigger?: number
   field?: number
 }
 
@@ -99,6 +100,7 @@ export function templateIssues(input: NewTemplateInput): TemplateIssue[] {
       issues.push({
         message: `Điều kiện cần chuyên gia ${i + 1}: chọn trường, nhập giá trị và thông báo (giá trị chữ chỉ dùng “bằng” hoặc “khác”).`,
         target: 'triggers',
+        trigger: i,
       })
   })
   // Two fields on one blank would write over each other in the file

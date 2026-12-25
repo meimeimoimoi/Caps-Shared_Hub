@@ -324,12 +324,12 @@ export function useRegistrationForm({
   async function chooseFiles(key: string, incoming: FileList | null) {
     if (!incoming || actionInFlight.current) return
     const selected = Array.from(incoming)
-    if (
-      selected.some(
-        (f) => !/\.(pdf|png|jpe?g)$/i.test(f.name) || f.size > 10 * 1024 * 1024
-      )
-    ) {
-      setFormErrors((p) => ({ ...p, [key]: { key: 'validation.file' } }))
+    if (selected.some((file) => !/\.(pdf|png|jpe?g)$/i.test(file.name))) {
+      setFormErrors((p) => ({ ...p, [key]: { key: 'validation.fileFormat' } }))
+      return
+    }
+    if (selected.some((file) => file.size > 10 * 1024 * 1024)) {
+      setFormErrors((p) => ({ ...p, [key]: { key: 'validation.fileSize' } }))
       return
     }
     clearFormError(key)
@@ -351,7 +351,11 @@ export function useRegistrationForm({
         edited.current = true
         setApplication(await applicationApi.upload(evidenceCode(key), file))
       } catch (e) {
-        setFormErrors((p) => ({ ...p, [key]: messageFor(e) }))
+        const message: RegistrationMessage =
+          e instanceof ApiError && e.status === 413
+            ? { key: 'validation.fileSize' }
+            : messageFor(e)
+        setFormErrors((p) => ({ ...p, [key]: message }))
       } finally {
         pendingUploads.current -= 1
         setUploadCount(pendingUploads.current)

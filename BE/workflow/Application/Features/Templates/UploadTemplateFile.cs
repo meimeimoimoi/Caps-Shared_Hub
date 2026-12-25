@@ -36,8 +36,7 @@ public sealed class UploadTemplateFileHandler(
         draft.CheckRevision(command.ExpectedRevision);
         if (draft.Proposal == null)
             throw WorkflowErrors.TemplateChanged();
-        // Prod 22/12: the file is inspected before it is stored
-        var content = await inspector.InspectAsync(_ => Task.FromResult(command.Content), ct);
+        var content = await inspector.PrepareUploadAsync(command.Content, ct);
         var previous = draft.AttachFile(content, command.UserId);
 
         await storage.PutAsync(draft.FileKey!, content, ReviewAttachment.Docx, ct);

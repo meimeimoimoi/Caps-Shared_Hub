@@ -10,6 +10,7 @@ import { useFloatingControl } from '@/hooks/useFloatingControl'
 import { formControlClassName } from './form-control'
 import { useTranslation } from 'react-i18next'
 import { isLanguage, locales } from '@/lib/i18n/language'
+import { cn } from '@/lib/utils'
 import { useFormatters } from '@/hooks/useFormatters'
 import { useMotion } from '@/components/ui/motion'
 
@@ -29,6 +30,7 @@ export function DatePicker({
   inline = false,
   initialDate,
   floating = false,
+  triggerClassName,
 }: {
   value: string
   onChange: (value: string) => void
@@ -41,6 +43,7 @@ export function DatePicker({
   floating?: boolean
   initialDate?: string
   inline?: boolean
+  triggerClassName?: string
 }) {
   const { t, i18n } = useTranslation('common')
   const locale = locales[isLanguage(i18n.language) ? i18n.language : 'vi']
@@ -164,7 +167,12 @@ export function DatePicker({
         aria-controls={open ? popupId : undefined}
         aria-invalid={!!error}
         aria-describedby={error ? errorId : undefined}
-        className={`${formControlClassName} flex items-center justify-between gap-3 text-left ${error ? '!border-ex-error-text' : ''}`}
+        className={cn(
+          formControlClassName,
+          'flex items-center justify-between gap-3 text-left',
+          triggerClassName,
+          error && '!border-ex-error-text'
+        )}
         onClick={() => {
           if (open) {
             setOpen(false)

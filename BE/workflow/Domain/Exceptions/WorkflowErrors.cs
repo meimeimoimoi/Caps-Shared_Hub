@@ -12,6 +12,34 @@ public static class WorkflowErrors
             "The Word template does not meet the supported safety policy."
         );
 
+    public static AppException TemplateFormatInvalid() =>
+        new(
+            ErrorType.Validation,
+            "WORKFLOW_TEMPLATE_FORMAT_INVALID",
+            "The file is not a valid Word document."
+        );
+
+    public static AppException TemplateTooLarge() =>
+        new(
+            ErrorType.Validation,
+            "WORKFLOW_TEMPLATE_TOO_LARGE",
+            "The Word template exceeds the size limit."
+        );
+
+    public static AppException TemplateEmbeddedFont() =>
+        new(
+            ErrorType.Validation,
+            "WORKFLOW_TEMPLATE_EMBEDDED_FONT",
+            "The Word template contains an unsupported embedded font."
+        );
+
+    public static AppException TemplateLegacyDrawing() =>
+        new(
+            ErrorType.Validation,
+            "WORKFLOW_TEMPLATE_LEGACY_DRAWING",
+            "The Word template contains an unsupported legacy drawing."
+        );
+
     public static AppException DocumentExportUnavailable() =>
         new(
             ErrorType.Unavailable,

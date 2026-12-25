@@ -20,6 +20,7 @@
       "SUMMARY": "Bản tóm tắt",
       "DETAIL": "Chi tiết hồ sơ",
       "ORIGINAL": "File gốc",
+      "REDACTED": "Bản đã che",
       "PREPARED": "Máy chủ đã chuẩn bị dữ liệu",
       "DENIED": "Bị từ chối",
       "CANCELLED": "Đã hủy",

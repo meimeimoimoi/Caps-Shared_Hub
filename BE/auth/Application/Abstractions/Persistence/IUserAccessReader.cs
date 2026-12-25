@@ -4,4 +4,10 @@ namespace Caps.Auth.Application.Abstractions.Persistence;
 public interface IUserAccessReader
 {
     Task<string[]> GetRoleCodesAsync(Guid userId, CancellationToken ct);
+
+    Task<Guid[]> FilterActiveAccountsByRoleAsync(
+        Guid[] userIds,
+        string roleCode,
+        CancellationToken ct
+    );
 }

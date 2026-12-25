@@ -1063,7 +1063,7 @@
 .expert-file-item-meta svg { flex-shrink: 0; }
 .expert-file-item[aria-busy='true'] .expert-file-item-meta svg { color: var(--ui-text-muted); }
 .expert-file-item-meta svg { color: var(--ui-success); }
-.expert-file-item-remove {
+.expert-file-item-action {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1078,7 +1078,8 @@
   flex-shrink: 0;
 }
 .expert-file-item-remove:hover { background: var(--ui-danger-soft); color: var(--ui-danger); }
-.expert-file-item-remove:focus-visible { outline: 2px solid var(--ui-accent-text); outline-offset: 2px; }
+.expert-file-item-preview:hover:not(:disabled) { background: var(--ui-surface-muted); color: var(--ui-accent-text); }
+.expert-file-item-action:focus-visible { outline: 2px solid var(--ui-accent-text); outline-offset: 2px; }
 
 /* ── Wizard footer (premium) ── */
 .expert-wizard-footer {
@@ -1130,7 +1131,7 @@
   .expert-pro-chip,
   .expert-file-dropzone,
   .expert-file-item,
-  .expert-file-item-remove,
+  .expert-file-item-action,
   .expert-footer-btn,
   .expert-footer-continue,
   .expert-stepper-bubble,
@@ -1141,7 +1142,7 @@
 
 /* Maintain the same control scale throughout steps 2–4. */
 .expert-wizard-body legend { font-size: 14px; font-weight: 600; color: var(--ui-text-strong); }
-.expert-wizard-body button:not(.expert-password-toggle):not(.expert-footer-btn):not(.expert-file-item-remove):not(:where([data-date-picker-panel] button)) { min-height: 48px; font-size: 14px; border-radius: 8px; }
+.expert-wizard-body button:not(.expert-password-toggle):not(.expert-footer-btn):not(.expert-file-item-action):not(:where([data-date-picker-panel] button)) { min-height: 48px; font-size: 14px; border-radius: 8px; }
 .expert-wizard .expert-file-uploader > label { border-radius: 12px; }
 .expert-wizard .expert-file-uploader strong { font-size: 14px; }
 .expert-wizard .expert-file-uploader > label > span { font-size: 13px; }
@@ -3582,22 +3583,26 @@ html:has(dialog:modal) { overflow: hidden; }
   border-color: var(--ui-accent) !important;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-accent) 22%, transparent) !important;
 }
-:is(.client-portal, .expert-portal) details:not([data-help-tip]) {
+:is(.client-portal, .expert-portal) details:not([data-help-tip]),
+.ai-citation-disclosure {
   interpolate-size: allow-keywords;
 }
-:is(.client-portal, .expert-portal) details:not([data-help-tip])::details-content {
+:is(.client-portal, .expert-portal) details:not([data-help-tip])::details-content,
+.ai-citation-disclosure::details-content {
   height: 0;
   opacity: 0;
   overflow: clip;
   transition: height 260ms ease-out, opacity 200ms ease-out, content-visibility 260ms allow-discrete;
 }
-:is(.client-portal, .expert-portal) details[open]:not([data-help-tip])::details-content {
+:is(.client-portal, .expert-portal) details[open]:not([data-help-tip])::details-content,
+.ai-citation-disclosure[open]::details-content {
   height: auto;
   opacity: 1;
 }
 @media (prefers-reduced-motion: reduce) {
   [data-popup-open],
-  :is(.client-portal, .expert-portal) details:not([data-help-tip])::details-content {
+  :is(.client-portal, .expert-portal) details:not([data-help-tip])::details-content,
+  .ai-citation-disclosure::details-content {
     transition: none;
   }
 }

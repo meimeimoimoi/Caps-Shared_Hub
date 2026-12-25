@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
-import { applicationApi, evidenceCode } from '../../api/applicationApi'
+import { evidenceCode } from '../../api/applicationApi'
+import { useEvidencePreview } from '../../hooks/useEvidencePreview'
 import { formatVietnamPhone } from '@/lib/validation/vietnamPhone'
 import { formControlClassName as inputCls } from '@/components/ui/forms/form-control'
 import {
@@ -51,13 +52,9 @@ export function RegistrationSummary({
 }: RegistrationSummaryProps) {
   const { t } = useTranslation('expertRegistration')
   const format = useFormatters()
-  const [openingId, setOpeningId] = useState<string | null>(null)
+  const { fileError, openingId, openFile } = useEvidencePreview()
   const [editing, setEditing] = useState<InlineSection | null>(null)
   const inline = !!onUpdate
-  const [fileError, setFileError] = useState<{
-    id: string
-    message: string
-  } | null>(null)
 
   const groupLabel = (category: string) =>
     category === 'CV'
@@ -86,36 +83,6 @@ export function RegistrationSummary({
       ([c, list]) => !order.includes(c) && list.length > 0
     ),
   ]
-
-  async function openFile(file: EvidenceFile) {
-    if (file.sourceUrl && /^https?:\/\//i.test(file.sourceUrl)) {
-      window.open(file.sourceUrl, '_blank', 'noopener,noreferrer')
-      return
-    }
-    setFileError(null)
-    const preview = window.open('about:blank', '_blank')
-    if (!preview) {
-      setFileError({ id: file.id, message: t('files.popupBlocked') })
-      return
-    }
-    preview.opener = null
-    preview.document.title = file.name
-    preview.document.body.textContent = t('files.opening')
-    setOpeningId(file.id)
-    try {
-      const blob = await applicationApi.file(file.id)
-      if (!preview.closed) {
-        const url = URL.createObjectURL(blob)
-        preview.location.replace(url)
-        window.setTimeout(() => URL.revokeObjectURL(url), 300_000)
-      }
-    } catch {
-      preview.close()
-      setFileError({ id: file.id, message: t('files.openError') })
-    } finally {
-      setOpeningId(null)
-    }
-  }
 
   // Personal and experience details are edited right here (auto-saved); documents still open their step
   const editButton = (target: number, section: string, inlineSection?: InlineSection) => {

@@ -17,7 +17,7 @@ export function useKnowledgeNav() {
   // Notifications are derived from the counts; the bell is the only place for urgent work: failures first,
   // then overdue reviews, then ordinary work
   const notifications: ShellNotification[] = [
-    ...bell.notifications.filter(item=>item.to.startsWith('/knowledge/templates/')),
+    ...bell.notifications.filter(item=>item.to?.startsWith('/knowledge/templates/')),
     ...(failed
       ? [
           {

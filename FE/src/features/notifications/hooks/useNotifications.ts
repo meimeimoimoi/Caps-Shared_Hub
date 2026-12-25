@@ -292,7 +292,24 @@ export function useNotifications({
 
   const toShell = (n: AppNotification): ShellNotification | null => {
     switch (n.type) {
-      case 'SENSITIVE_DOWNLOAD_ALERT':
+      case 'SENSITIVE_DOWNLOAD_ALERT': {
+        const { accountName, occurredAt, recordCount } = n.data
+        if (typeof occurredAt === 'string'
+          && Number.isFinite(Date.parse(occurredAt)) && typeof recordCount === 'number') {
+          return {
+            id: n.id,
+            text: t('notifications.sensitiveDownloadAlertSummary', {
+              account: typeof accountName === 'string' && accountName.trim()
+                ? accountName
+                : t('notifications.sensitiveDownloadAlertUnknownAccount'),
+              count: recordCount,
+              at: new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' })
+                .format(new Date(occurredAt)),
+            }),
+            tone: 'warning',
+            read: n.readAt != null,
+          }
+        }
         if (!includeSensitiveAuditAlerts) return null
         return {
           id: n.id,
@@ -303,6 +320,7 @@ export function useNotifications({
           tone: 'warning',
           read: n.readAt != null,
         }
+      }
       case 'STAFF_PASSKEY_RECOVERY_REQUESTED':
       case 'STAFF_PASSKEY_RECOVERY_APPROVED':
         return {

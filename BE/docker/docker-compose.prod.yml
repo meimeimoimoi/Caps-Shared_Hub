@@ -418,6 +418,7 @@ services:
       Jwt__RequireHttpsMetadata: "false"
       App__WebBaseUrl: https://${APP_DOMAIN}
       Notifications__DisputeEmail: ${DISPUTE_EMAIL:-}
+      SensitiveAudit__WorkflowUrl: http://workflow:8080/
       Notifications__PayoutEmail: ${PAYOUT_EMAIL:-}
       Smtp__Host: ${SMTP_HOST:?set SMTP_HOST in .env}
       Smtp__Port: ${SMTP_PORT:-587}

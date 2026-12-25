@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Caps.Workflow.Infrastructure.Documents;
 
+var preparingUpload = false;
 try
 {
     using var input = Console.OpenStandardInput();
@@ -18,6 +19,7 @@ try
     var request = JsonSerializer.Deserialize<DocumentExportRequest>(buffer.ToArray());
     if (request is null)
         return 1;
+    preparingUpload = request.Operation == "prepare-upload";
     byte[] result;
     if (request.Operation == "inspect")
     {
@@ -25,6 +27,12 @@ try
             throw new TemplatePackageException();
         DocxTemplateValidator.Validate(request.TemplateDocxBytes);
         result = DocumentExportRequest.InspectionAcknowledgement.ToArray();
+    }
+    else if (request.Operation == "prepare-upload")
+    {
+        if (request.TemplateDocxBytes is null)
+            throw new TemplatePackageException();
+        result = DocxUploadNormalizer.Prepare(request.TemplateDocxBytes);
     }
     else if (request.Operation == "export" && request.Format is "docx" or "pdf")
     {
@@ -43,8 +51,10 @@ try
     output.Write(result);
     return 0;
 }
-catch (TemplatePackageException)
+catch (TemplatePackageException error)
 {
+    if (preparingUpload)
+        Console.Error.WriteLine(error.Reason);
     return 2;
 }
 catch (Exception error)
