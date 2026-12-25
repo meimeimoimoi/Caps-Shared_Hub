@@ -46,6 +46,7 @@ public static class PermissionMatrix
             Permission.UserManage
             or Permission.PayoutManage
             or Permission.ExpertApprove
+            or Permission.TemplateApprove
             or Permission.PricingManage
             or Permission.DisputeResolve
             or Permission.SensitiveAuditRead => SystemAdmin,

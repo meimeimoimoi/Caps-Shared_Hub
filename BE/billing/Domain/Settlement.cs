@@ -15,6 +15,12 @@ public sealed class Settlement
     public long PlatformFeeAmount { get; private set; }
     public DateTimeOffset SettledAt { get; private set; }
 
+    /// <summary>The service booked, as the workflow reports it after the case closes; null until then. Written only by the report (ExecuteUpdate).</summary>
+    public string? ServiceCode { get; }
+
+    /// <summary>The workflow's rule behind the split (COMPLETED for a normal completion); null until reported.</summary>
+    public string? Outcome { get; }
+
     public ICollection<PayoutTransaction> PayoutTransactions { get; } = [];
 
     /// <summary>
@@ -75,6 +81,54 @@ public sealed class Settlement
             PlatformFeeAmount = platformFee,
             SettledAt = now,
         };
+    }
+
+    /// <summary>
+    /// The admin's final split, the same one or another (2026-12-21). Unsent payouts get their new amount; money
+    /// already sent counts, and a recipient never owes any back. Returns what still needs a new payout: the client's
+    /// and the expert's part.
+    /// </summary>
+    public (long Client, long Expert) EndReview(
+        long userRefund,
+        long platformFee,
+        long expertPayout,
+        DateTimeOffset now
+    )
+    {
+        if (
+            userRefund < 0
+            || platformFee < 0
+            || expertPayout < 0
+            || checked(userRefund + platformFee + expertPayout)
+                != UserRefundAmount + PlatformFeeAmount + ExpertPayoutAmount
+        )
+        {
+            throw BillingErrors.SettlementMismatch();
+        }
+        if (userRefund == UserRefundAmount && expertPayout == ExpertPayoutAmount)
+            return (0, 0);
+        UserRefundAmount = userRefund;
+        PlatformFeeAmount = platformFee;
+        ExpertPayoutAmount = expertPayout;
+        return (Owe(PayoutType.UserRefund, userRefund), Owe(PayoutType.ExpertPayout, expertPayout));
+
+        long Owe(string type, long share)
+        {
+            var orders = PayoutTransactions
+                .Where(x => x.PayoutType == type && x.Status != PayoutStatus.Cancelled)
+                .ToList();
+            // Its outcome is unknown yet: the admin decides again once PayOS answered
+            if (orders.Any(x => x.Status == PayoutStatus.Processing))
+                throw BillingErrors.PayoutNotTransferable();
+            var rest = share - orders.Where(x => !x.CanTransfer).Sum(x => x.Amount);
+            if (rest < 0)
+                throw BillingErrors.PayoutAlreadySent();
+            if (orders.SingleOrDefault(x => x.CanTransfer) is not { } unsent)
+                return rest;
+            if (unsent.Amount != rest)
+                unsent.ChangeAmount(rest, now);
+            return 0;
+        }
     }
 }
 

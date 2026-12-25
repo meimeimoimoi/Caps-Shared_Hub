@@ -11,6 +11,7 @@ import {
   SearchX,
 } from 'lucide-react'
 import { Toast } from '@/components/ui/feedback/toast'
+import { Modal } from '@/components/ui/feedback/modal'
 import { StatusRail } from '@/components/ui/navigation/status-rail'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { StatusBadge } from '@/components/ui/display/status-badge'
@@ -20,17 +21,28 @@ import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/features/auth'
 import {
   createCasePayment,
+  downloadDocumentVersion,
   openCaseDispute,
   reportCaseExpert,
   reviewCaseActions,
 } from '../api/reviewCaseApi'
 import { TopupDialog } from '@/features/credits/components/TopupDialog'
+import { ApiError } from '@/lib/api-client'
 import { useCaseError, useCaseRun, useLiveCase } from '../hooks/useReviewCases'
 import { ExtensionStatus } from './CaseExtension'
+import { claimable } from '../mapper'
 import type { CaseStatus } from '../types'
-import { CLOSED_STATUSES, fundsOf, useCaseFormat } from '../ui'
+import {
+  CLOSED_STATUSES,
+  fundsOf,
+  RAIL,
+  RAIL_STEP,
+  useCaseFormat,
+} from '../ui'
 import { CaseAside } from './CaseAside'
-import { CaseAttachments } from './CaseAttachments'
+import { CaseAttachments, save } from './CaseAttachments'
+import { CaseEvidence } from './CaseEvidence'
+import { CompensationClaim } from './CompensationClaim'
 import { RevisedContentView } from './RevisedContentView'
 import { fieldText } from './fieldText'
 import { TemplateLayout } from '@/features/drafting/components/TemplateLayout'
@@ -40,28 +52,12 @@ import {
   ChallengeDialog,
   EarlyCancelDialog,
   ReportDialog,
+  RequestFixDialog,
 } from './CaseDialogs'
 import { CasePanel, type PanelActions } from './CasePanel'
 import { ReviewResultView } from './ReviewResultView'
 import { SettlementReceipt } from './SettlementReceipt'
 
-// The client pays first, then the expert answers: the reverse of the demo's order
-const RAIL = ['payment', 'accept', 'review', 'acceptance'] as const
-const RAIL_STEP: Partial<Record<CaseStatus, number>> = {
-  AWAITING_PAYMENT: 0,
-  CANCELLED_UNPAID: 0,
-  PENDING_EXPERT_RESPONSE: 1,
-  DECLINED_BY_EXPERT: 1,
-  EXPERT_RESPONSE_TIMEOUT: 1,
-  WITHDRAWN: 1,
-  IN_REVIEW: 2,
-  AWAITING_USER_INFORMATION: 2,
-  TERMINATED: 2,
-  AWAITING_ACCEPTANCE: 3,
-  DISPUTED: 3,
-  COMPLETED: 4,
-  RESOLVED: 4,
-}
 // Closed without finishing: the rail marks where the case stopped
 const STOPPED: CaseStatus[] = CLOSED_STATUSES.filter(
   (s) => s !== 'COMPLETED' && s !== 'RESOLVED'
@@ -70,8 +66,12 @@ const CHAT_STATUSES: CaseStatus[] = [
   'IN_REVIEW',
   'AWAITING_USER_INFORMATION',
   'AWAITING_ACCEPTANCE',
+  'AWAITING_FIX',
 ]
-const UPLOAD_STATUSES: CaseStatus[] = [...CHAT_STATUSES, 'DISPUTED']
+// The client sends no new documents while the expert fixes the result
+const REMOVE_STATUSES: CaseStatus[] = CHAT_STATUSES.filter(
+  (s) => s !== 'AWAITING_FIX'
+)
 // Before payment no expert has worked on the case, so there is nobody to report
 const REPORT_HIDDEN: CaseStatus[] = ['AWAITING_PAYMENT', 'CANCELLED_UNPAID']
 
@@ -104,9 +104,11 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
     | 'accept'
     | 'earlyCancel'
     | 'report'
+    | 'requestFix'
     | 'reportExpert'
     | 'pay'
     | 'withdrawDispute'
+    | 'stopFieldRevoked'
     | null
   >(openPay ? 'pay' : null)
   const [toast, setToast] = useState<string | null>(null)
@@ -123,6 +125,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
   const [reportError, setReportError] = useState<string | null>(null)
   const [acceptError, setAcceptError] = useState<string | null>(null)
   const [disputeError, setDisputeError] = useState<string | null>(null)
+  const [fixError, setFixError] = useState<string | null>(null)
   const [withdrawError, setWithdrawError] = useState<string | null>(null)
   const expire = useCallback(() => {
     void refetch()
@@ -198,6 +201,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
       | 'extensionAccepted'
       | 'extensionDeclined'
       | 'expertReported'
+      | 'stoppedFieldRevoked'
   ) =>
     run(action, {
       onSuccess: () => {
@@ -210,7 +214,18 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
       },
     })
 
+  const openReport = () => {
+    setDisputeError(null)
+    setDialog('report')
+  }
   const actions: PanelActions = {
+    requestFix: c.fixAvailable
+      ? () => {
+          setFixError(null)
+          setDialog('requestFix')
+        }
+      : undefined,
+    report: c.fixRequest ? openReport : undefined,
     accept: () => {
       setAcceptError(null)
       setDialog('accept')
@@ -265,13 +280,9 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
             !REPORT_HIDDEN.includes(c.status) ? (
               <CaseReportMenu
                 onReportIssue={
-                  c.status === 'AWAITING_ACCEPTANCE'
-                    ? () => {
-                        setDisputeError(null)
-                        setDialog('report')
-                      }
-                    : undefined
+                  c.status === 'AWAITING_ACCEPTANCE' ? openReport : undefined
                 }
+                serious={c.fixAvailable}
                 busy={busy}
                 onReport={() => {
                   setReportError(null)
@@ -376,6 +387,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
                 'IN_REVIEW',
                 'AWAITING_USER_INFORMATION',
                 'AWAITING_ACCEPTANCE',
+                'AWAITING_FIX',
                 'DISPUTED',
               ].includes(c.status)}
             />
@@ -388,7 +400,25 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
           {c.status === 'AWAITING_ACCEPTANCE' && (
             <CasePanel c={c} actions={actions} />
           )}
-          {dto.extension && dto.status === 'IN_REVIEW' && (
+          {dto.expertFieldRevoked && (
+            <section role="status" className="paper bg-warning-soft p-5 md:p-6">
+              <h2 className="text-fg-strong text-base font-semibold">
+                {t('fieldRevoked.title')}
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed">
+                {t('fieldRevoked.body')}
+              </p>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setDialog('stopFieldRevoked')}
+                className="btn btn-press btn-danger mt-4 disabled:opacity-60"
+              >
+                {t('fieldRevoked.stop')}
+              </button>
+            </section>
+          )}
+          {dto.extension && ['IN_REVIEW', 'AWAITING_USER_INFORMATION'].includes(dto.status) && (
             <ExtensionStatus
               deliveryDeadline={dto.deliveryDeadline}
               extension={dto.extension}
@@ -499,18 +529,27 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
                     schema={dto.sourceFields}
                   />
                 )}
-              <div id="expert-delivery-files" className="scroll-mt-24">
-                <CaseAttachments
-                  caseId={caseId}
-                  presentation="review"
-                  party="expert"
-                  title={t('live.delivery.files')}
-                  sourceFileName={null}
-                  requesterUserId={dto.requesterUserId}
-                  until={c.dispute?.openedAt}
-                />
-              </div>
+              <CaseAttachments
+                caseId={caseId}
+                presentation="review"
+                party="expert"
+                title={t('live.delivery.files')}
+                sourceFileName={null}
+                requesterUserId={dto.requesterUserId}
+                until={c.dispute?.openedAt}
+              />
             </DeliveryContainer>
+          )}
+          {['DISPUTED', 'RESOLVED'].includes(c.status) && (
+            <CaseEvidence caseId={caseId} />
+          )}
+          {/* Once the case ended, damage the tax authority finds is claimed here, apart from a dispute */}
+          {claimable(dto) && (
+            <CompensationClaim
+              caseId={caseId}
+              role="client"
+              withEvidence={c.status !== 'RESOLVED'}
+            />
           )}
           {!c.result &&
             dto.sourceContent &&
@@ -540,9 +579,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
               presentation="review"
               caseId={caseId}
               until={c.dispute?.openedAt}
-              canRemove={
-                UPLOAD_STATUSES.includes(c.status) && c.status !== 'DISPUTED'
-              }
+              canRemove={REMOVE_STATUSES.includes(c.status)}
               requesterUserId={dto.requesterUserId}
               // A draft written in the app comes back filled into its Word template
               sourceFileName={
@@ -616,6 +653,22 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
               disabled
               focusId={focusedField}
               changedIds={changedIds}
+              // The expert's revision downloads once the client accepted; until then it is read here only
+              onDownload={
+                !dto.revisedContent
+                  ? undefined
+                  : dto.resultVersionId
+                    ? () =>
+                        downloadDocumentVersion(dto.documentId, dto.resultVersionId!)
+                          .then((blob) =>
+                            save(
+                              blob,
+                              `${(dto.sourceFileName ?? c.title).replace(/\.[^.]+$/, '')} (${t('live.delivery.revisedSuffix')}).docx`
+                            )
+                          )
+                          .catch((e: unknown) => setToast(toMessage(e)))
+                    : null
+              }
             />
           </div>
           {dto.revisedContent && (
@@ -638,15 +691,56 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
           onClose={() => setDialog(null)}
           casePayment={{
             caseId,
-            create: () => createCasePayment(caseId),
+            // Show the case's own wording; the code stays so a paid-meanwhile link still counts
+            create: () =>
+              createCasePayment(caseId).catch((e: unknown) => {
+                throw e instanceof ApiError
+                  ? new ApiError(toMessage(e), e.status, e.code)
+                  : e
+              }),
             // The fee is already held in escrow; pay only moves the case to the expert
             onPaid: () => perform(() => reviewCaseActions.pay(caseId), 'paid'),
           }}
         />
       )}
+      {dialog === 'stopFieldRevoked' && dto.expertFieldRevoked && (
+        <Modal
+          title={t('fieldRevoked.confirmTitle')}
+          description={t('fieldRevoked.confirmBody')}
+          preventClose={busy}
+          onClose={() => setDialog(null)}
+          footer={
+            <>
+              <button
+                type="button"
+                autoFocus
+                disabled={busy}
+                onClick={() => setDialog(null)}
+                className="btn btn-press btn-secondary"
+              >
+                {t('fieldRevoked.keep')}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  perform(
+                    () => reviewCaseActions.stopForRevokedField(caseId),
+                    'stoppedFieldRevoked'
+                  )
+                }
+                className="btn btn-press btn-danger disabled:opacity-60"
+              >
+                {t('fieldRevoked.stop')}
+              </button>
+            </>
+          }
+        />
+      )}
       {dialog === 'withdrawDispute' && c.status === 'DISPUTED' && (
         <AcceptDialog
           withdrawDispute
+          fixIgnored={c.dispute?.issue === 'FIX_NOT_DELIVERED'}
           busy={busy}
           error={withdrawError}
           refund={c.clientTerms?.acceptRefund}
@@ -698,8 +792,26 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
             }
           />
         )}
+      {dialog === 'requestFix' && (
+        <RequestFixDialog
+          busy={busy}
+          error={fixError}
+          onClose={() => setDialog(null)}
+          onSubmit={(errors) => {
+            setFixError(null)
+            run(() => reviewCaseActions.requestFix(caseId, errors), {
+              onSuccess: () => {
+                setDialog(null)
+                setToast(t('fix.requested'))
+              },
+              onError: (error) => setFixError(toMessage(error)),
+            })
+          }}
+        />
+      )}
       {dialog === 'report' && (
         <ReportDialog
+          seriousOnly={c.fixAvailable}
           busy={busy}
           error={disputeError}
           disputeRefund={c.clientTerms?.disputeRefund}
@@ -744,10 +856,13 @@ function CaseReportMenu({
   busy,
   onReport,
   onReportIssue,
+  serious = false,
 }: {
   busy: boolean
   onReport: () => void
   onReportIssue?: () => void
+  /** The fix round is still open, so only a serious breach goes straight to an admin */
+  serious?: boolean
 }) {
   const { t } = useTranslation('reviewCase')
   const [open, setOpen] = useState(false)
@@ -817,7 +932,7 @@ function CaseReportMenu({
               className="text-fg-strong hover:bg-sunken focus-visible:outline-accent flex min-h-11 w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium focus-visible:outline-2 disabled:opacity-60"
             >
               <CircleAlert size={16} aria-hidden="true" />
-              {t('live.reportDelivery')}
+              {t(serious ? 'fix.reportSerious' : 'live.reportDelivery')}
             </button>
           )}
           <button

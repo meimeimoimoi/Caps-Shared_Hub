@@ -154,6 +154,8 @@ public sealed class ListPayoutsTests
 
     private sealed class Payouts(IReadOnlyList<PayoutTransaction>? rows = null) : IPayoutRepository
     {
+        void IPayoutRepository.Add(PayoutTransaction payout) => throw new NotSupportedException();
+
         public PayoutFilter? Filter { get; private set; }
         public int Skip { get; private set; }
         public int Take { get; private set; }

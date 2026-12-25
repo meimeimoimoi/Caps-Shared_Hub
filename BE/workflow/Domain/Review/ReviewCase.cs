@@ -22,7 +22,7 @@ public sealed partial class ReviewCase
     /// Service contract a client agrees to when booking (FE page /contract). Bump it together with the FE's
     /// SERVICE_CONTRACT_VERSION whenever the contract text changes, so a client on an old page reloads first.
     /// </summary>
-    public const string ContractVersion = "1.0";
+    public const string ContractVersion = "1.3";
 
     public const int MaxTurnaroundHours = 720;
     public const int MaxNoResponseDays = 30;
@@ -33,6 +33,21 @@ public sealed partial class ReviewCase
 
     /// <summary>How long before the response deadline the expert is reminded of a waiting request.</summary>
     public const int ReminderHours = 3;
+
+    /// <summary>
+    /// How long before the deadline to answer a question or fix its owner is reminded: longer, as each is real work
+    /// and missing it costs money.
+    /// </summary>
+    public const int WorkReminderHours = 12;
+
+    /// <summary>
+    /// An expert who cannot deliver must say so at least this many working hours before the deadline, so the client
+    /// still has time to find someone else; later counts as not delivering (2026-12-20).
+    /// </summary>
+    public const int NoticeHours = 12;
+
+    /// <summary>The delivery reminder, in working hours before the deadline: 2 hours before the notice ends.</summary>
+    public const int DeliveryReminderHours = NoticeHours + 2;
     public const string Verified = "VERIFIED";
     public const string CannotVerify = "CANNOT_VERIFY";
     public const string AttestationNote =
@@ -46,6 +61,31 @@ public sealed partial class ReviewCase
     public const string ServiceSuspended = "SERVICE_SUSPENDED";
     public const string ClientWithdrew = "CLIENT_WITHDREW";
     public const string ExpertWithdrew = "EXPERT_WITHDREW";
+
+    /// <summary>History note of a case the expert handed back without fault (U27, 2026-12-17).</summary>
+    public const string ExpertReturned = "EXPERT_RETURNED";
+
+    /// <summary>How long after accepting the expert may hand a case back without a violation.</summary>
+    public static readonly TimeSpan ReturnWindow = TimeSpan.FromHours(2);
+
+    /// <summary>Why an expert may hand a case back: the files differ from the booking (a pricier document type), cannot be read, or reveal a conflict of interest. Each code has the words staff read in a system report.</summary>
+    public static readonly IReadOnlyDictionary<string, string> ReturnReasons = new Dictionary<
+        string,
+        string
+    >
+    {
+        ["WRONG_DOCUMENT_TYPE"] = "tài liệu khác loại hoặc khác kỳ tính thuế khách đã đặt",
+        ["FILES_UNREADABLE"] = "không đọc được tệp của khách",
+        ["CONFLICT_OF_INTEREST"] = "có xung đột lợi ích",
+    };
+
+    /// <summary>From this many returns within ReturnAbuseDays, each one files a system report for staff.</summary>
+    public const int ReturnAbuseCount = 4;
+    public const int ReturnAbuseDays = 90;
+
+    /// <summary>From this many cases of one EasyPayKind within EasyPayDays, each one files a system report for staff.</summary>
+    public const int EasyPayCount = 3;
+    public const int EasyPayDays = 90;
 
     /// <summary>The client has not paid: the expert never sees these, and no response deadline runs yet.</summary>
     public static readonly string[] UnpaidStatuses =
@@ -62,6 +102,7 @@ public sealed partial class ReviewCase
         ReviewCaseStatus.InReview,
         ReviewCaseStatus.AwaitingUserInformation,
         ReviewCaseStatus.AwaitingAcceptance,
+        ReviewCaseStatus.AwaitingFix,
         ReviewCaseStatus.Disputed,
     ];
 
@@ -137,6 +178,7 @@ public sealed partial class ReviewCase
             ReviewCaseStatus.PendingExpertResponse => ResponseDeadline,
             ReviewCaseStatus.InReview => DeliveryDeadline,
             ReviewCaseStatus.AwaitingAcceptance => AcceptanceDeadline,
+            ReviewCaseStatus.AwaitingFix => FixDeadline,
             _ => null,
         };
 
@@ -148,6 +190,15 @@ public sealed partial class ReviewCase
     /// the client. Null for cases booked before the agreement was recorded.
     /// </summary>
     public string? AgreedContractVersion { get; private set; }
+
+    /// <summary>
+    /// The document type the client booked and paid for (its price); the expert checks the files against it and
+    /// may hand the case back when they are a different type. Null for cases booked before it was recorded.
+    /// </summary>
+    public string? DocumentType { get; private set; }
+
+    /// <summary>Contract version the expert signed when accepting, i.e. at AcceptedAt; null before acceptance or for older cases.</summary>
+    public string? ExpertContractVersion { get; private set; }
 
     /// <summary>Supporting documents frozen at booking; null when no checklist was published for the document.</summary>
     public ReviewDossier? Dossier { get; private set; }
@@ -267,6 +318,7 @@ public sealed partial class ReviewCase
             ProblemDescription = RequiredText(problemDescription, "Problem description"),
             ExpectedOutcome = OptionalText(expectedOutcome, "Expected outcome"),
             AgreedContractVersion = contractVersion,
+            DocumentType = offer.DocumentType,
             Dossier = dossier,
             PaymentDeadline = now + PaymentWindow,
             // The column is NOT NULL: latest possible deadline until payment sets the real one
@@ -341,6 +393,7 @@ public sealed partial class ReviewCase
                 ReviewCaseStatus.InReview
                 or ReviewCaseStatus.AwaitingUserInformation
                 or ReviewCaseStatus.AwaitingAcceptance
+                or ReviewCaseStatus.AwaitingFix
             )
         )
         {
@@ -373,14 +426,26 @@ public sealed partial class ReviewCase
     )
     {
         var history = ReviewStatusHistory.Record(Id, Status, status, actorUserId, note, now);
+        // A question cannot outlive its case: withdrawn, handed back or stopped closes it, with no one at fault
+        if (
+            Status == ReviewCaseStatus.AwaitingUserInformation
+            && status != ReviewCaseStatus.InReview
+        )
+        {
+            foreach (var request in InfoRequests)
+            {
+                request.Close();
+            }
+        }
         Status = status;
         UpdatedAt = now;
         return history;
     }
 
-    private static string RequiredText(string? value, string field)
+    // Hides contact details, so the parties cannot move the case off the platform; staff may give a hotline
+    private static string RequiredText(string? value, string field, bool fromStaff = false)
     {
-        var text = value?.Trim();
+        var text = fromStaff ? value?.Trim() : ContactText.Hide(value?.Trim());
         if (string.IsNullOrEmpty(text) || text.Length > MaxTextLength)
         {
             throw WorkflowErrors.TextRequired(field, MaxTextLength);
@@ -388,9 +453,9 @@ public sealed partial class ReviewCase
         return text;
     }
 
-    private static string? OptionalText(string? value, string field)
+    private static string? OptionalText(string? value, string field, bool fromStaff = false)
     {
-        var text = value?.Trim();
+        var text = fromStaff ? value?.Trim() : ContactText.Hide(value?.Trim());
         if (text?.Length > MaxTextLength)
         {
             throw WorkflowErrors.TextTooLong(field, MaxTextLength);

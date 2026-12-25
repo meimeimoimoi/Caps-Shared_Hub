@@ -14,8 +14,10 @@ public sealed record CreateCasePaymentCommand(Guid UserId, Guid ReviewCaseId);
 /// </summary>
 public sealed class CreateCasePaymentHandler(
     IReviewCaseRepository cases,
+    IExpertOfferings offerings,
     ICaseFeePayments payments,
-    TimeProvider clock
+    TimeProvider clock,
+    ITemplateRepository templates
 ) : ICommandHandler<CreateCasePaymentCommand, CasePaymentResponse>
 {
     public async Task<CasePaymentResponse> HandleAsync(
@@ -28,11 +30,28 @@ public sealed class CreateCasePaymentHandler(
             ?? throw WorkflowErrors.ReviewCaseNotFound();
         reviewCase.EnsureRequester(command.UserId);
         reviewCase.EnsureCanPay(clock.GetUtcNow());
+        // Suspended, unpriced or full since booking: money sent now would only come back as a manual refund
+        if (
+            reviewCase.ServiceCode is { } serviceCode
+            && await offerings.FindAsync(reviewCase.ExpertProfileId, serviceCode, ct) is null
+        )
+        {
+            throw WorkflowErrors.ExpertServiceUnavailable();
+        }
+        // Paused since booking: nothing is paid yet, so no new money goes into it. Money already sent still counts
+        if (
+            reviewCase.DocumentType is { } code
+            && await templates.FindByCodeAsync(code, ct) is { IsActive: false }
+        )
+        {
+            throw WorkflowErrors.DocumentTypeNotOpen();
+        }
         return await payments.CreateAsync(
             command.UserId,
             reviewCase.Id,
             reviewCase.Fee,
             reviewCase.PaymentDeadline,
+            reviewCase.RequesterEmail,
             ct
         );
     }

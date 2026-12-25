@@ -36,10 +36,8 @@ public static class ExpertPolicySetup
                 "ExpertPolicy defaults must be within the ranges an admin can set."
             )
             .Validate(
-                x =>
-                    x.PricingMinFee <= x.PricingMaxFee
-                    && x.TurnaroundMinDays <= x.TurnaroundMaxDays,
-                "ExpertPolicy price and turnaround minimums cannot exceed their maximums."
+                x => x.PricingMinFee <= x.PricingMaxFee,
+                "ExpertPolicy minimum price cannot exceed the maximum price."
             )
             .Validate(
                 x =>

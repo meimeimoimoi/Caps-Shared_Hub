@@ -409,6 +409,8 @@ export interface Expert {
   name: string
   email: string
   fields: string[]
+  /** Field codes in the same order as fields (labels); absent in demo fixtures */
+  fieldCodes?: string[]
   serviceStatus: keyof typeof SERVICE_STATUS
   /** Phí rà soát (VND); null = chưa thiết lập dịch vụ */
   fee: number | null
@@ -426,7 +428,13 @@ export interface Expert {
 /** One review case that counted against the expert */
 export interface ExpertViolation {
   reviewCaseId: string
-  kind: 'LATE' | 'WITHDREW' | 'DISPUTE_UPHELD' | 'NO_DELIVERY'
+  kind:
+    | 'NO_RESPONSE'
+    | 'LATE'
+    | 'FIX_IGNORED'
+    | 'WITHDREW'
+    | 'DISPUTE_UPHELD'
+    | 'NO_DELIVERY'
   points: number
   occurredAt: string
   /** Still counts: within the window and not excused */

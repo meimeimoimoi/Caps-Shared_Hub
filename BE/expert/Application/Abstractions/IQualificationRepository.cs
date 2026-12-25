@@ -40,6 +40,9 @@ public interface IQualificationRepository
         CancellationToken ct
     );
 
+    /// <summary>When the service was last approved or reinstated; null when it never was.</summary>
+    Task<DateTimeOffset?> ApprovedAtAsync(Guid qualificationId, CancellationToken ct);
+
     Task<IReadOnlyList<QualificationEvent>> ListEventsAsync(
         Guid qualificationId,
         CancellationToken ct

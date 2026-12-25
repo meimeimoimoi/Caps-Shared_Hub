@@ -26,6 +26,7 @@ import { DISPUTE_SLA_DAYS } from '@/features/disputes-escrow/constants'
 import { cn } from '@/lib/utils'
 import type { ReviewCase, TaskCode } from '../types'
 import { Deadline, FilePicker } from './CaseUi'
+import { FixRequestList } from './FixRequestList'
 import { CaseAttachments, EvidenceUpload } from './CaseAttachments'
 import { useAuthStore } from '@/features/auth'
 import { CaseRefundStatus } from '@/features/payouts/components/MyRefundsSection'
@@ -46,6 +47,10 @@ export interface PanelActions {
   requestChallenge?: () => void
   rate: (stars: number, comment: string) => void
   withdrawDispute?: () => void
+  /** Only while the signed contract still gives the client a fix round */
+  requestFix?: () => void
+  /** After the fix round: the result goes to a system admin */
+  report?: () => void
 }
 
 const Body = ({
@@ -170,7 +175,18 @@ export function CasePanel({
     case 'WITHDRAWN':
     case 'CANCELLED_UNPAID': {
       const k = c.status
-      const expired = k === 'CANCELLED_UNPAID' && !c.expertWithdrew
+      const expired =
+        k === 'CANCELLED_UNPAID' && !c.expertWithdrew && !c.expertReturned
+      // The expert's step after accepting has its own copy: handed back without fault, or withdrew
+      const ended = c.expertReturned
+        ? 'EXPERT_RETURNED'
+        : c.expertLocked
+          ? 'EXPERT_LOCKED'
+        : c.fieldRevoked
+          ? 'EXPERT_FIELD_REVOKED'
+        : c.expertWithdrew
+          ? 'EXPERT_WITHDREW'
+          : k
       const rebookParams = c.rebook
         ? new URLSearchParams({
             // Same service and document, so only the expert and the payment are left to choose
@@ -184,12 +200,7 @@ export function CasePanel({
           who={who.closed}
           expired={expired}
           icon={<CircleSlash size={14} aria-hidden="true" />}
-          title={copy(
-            c.expertWithdrew ? 'EXPERT_WITHDREW.title' : `${k}.title`,
-            {
-              name,
-            }
-          )}
+          title={copy(`${ended}.title`, { name })}
         >
           <div
             className={
@@ -213,7 +224,7 @@ export function CasePanel({
                     }}
                   />
                 ) : (
-                  copy(c.expertWithdrew ? 'EXPERT_WITHDREW.body' : `${k}.body`)
+                  copy(`${ended}.body`)
                 )}
               </Body>
             )}
@@ -264,6 +275,13 @@ export function CasePanel({
           {c.declineReason && (
             <Body className="text-fg-muted text-sm">
               {t('live.declineReason', { reason: c.declineReason })}
+            </Body>
+          )}
+          {c.expertReturned && (
+            <Body className="text-fg-muted text-sm">
+              {t('live.declineReason', {
+                reason: `${tr(`live.returnReasons.${c.expertReturned.code}`)}: ${c.expertReturned.detail}`,
+              })}
             </Body>
           )}
           {c.live && !c.settlement && <CaseRefundStatus caseId={c.id} />}
@@ -572,22 +590,29 @@ export function CasePanel({
                   target: '#result-title',
                   label: t('panel.AWAITING_ACCEPTANCE.readConclusion'),
                 },
-                ...(c.live
-                  ? [
-                      {
-                        target: '#expert-delivery-files',
-                        label: t('panel.AWAITING_ACCEPTANCE.checkFiles'),
-                      },
-                    ]
-                  : []),
               ]}
             />
           </CaseStatusLayout>
           <CaseStatusNotice tone="warning">
             {t('panel.AWAITING_ACCEPTANCE.autoAccept')}
           </CaseStatusNotice>
+          {c.fixRequest && <FixRequestList fix={c.fixRequest} />}
           {actions.accept && (
             <CaseStatusActions>
+              {(actions.requestFix ?? actions.report) && (
+                <button
+                  type="button"
+                  onClick={actions.requestFix ?? actions.report}
+                  disabled={actions.busy}
+                  className="btn btn-secondary disabled:opacity-60 max-sm:w-full"
+                >
+                  {t(
+                    actions.requestFix
+                      ? 'fix.request'
+                      : 'fix.sendToAdmin'
+                  )}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={actions.accept}
@@ -599,6 +624,30 @@ export function CasePanel({
               </button>
             </CaseStatusActions>
           )}
+        </Frame>
+      )
+
+    case 'AWAITING_FIX':
+      return (
+        <Frame
+          who={who.expert}
+          title={t('fix.waitingTitle')}
+          help={t('fix.waitingHelp')}
+        >
+          <CaseStatusLayout
+            aside={
+              c.due?.fix && (
+                <Deadline
+                  presentation="clock"
+                  label={t('fix.due')}
+                  dueAt={c.due.fix}
+                  onExpire={actions.expire}
+                />
+              )
+            }
+          >
+            {c.fixRequest && <FixRequestList fix={c.fixRequest} />}
+          </CaseStatusLayout>
         </Frame>
       )
 
@@ -688,6 +737,13 @@ export function CasePanel({
                 )}
               </span>
             </div>
+          )}
+          {dispute?.extensionReason && open && (
+            <p className="text-fg text-sm break-words">
+              {t('panel.DISPUTED.extensionReason', {
+                reason: dispute.extensionReason,
+              })}
+            </p>
           )}
           {dispute?.decisionLate && (
             <p
@@ -1056,10 +1112,13 @@ function InfoResponseForm({
   const [text, setText] = useState('')
   const [files, setFiles] = useState(0)
   const [error, setError] = useState(false)
+  // A file sent for this question is an answer too; the text becomes optional (2026-12-23)
+  const [sent, setSent] = useState(false)
+  const textRequired = live && !sent
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (!text.trim() && (live || files === 0)) return setError(true)
+    if (!text.trim() && (live ? !sent : files === 0)) return setError(true)
     onSubmit(text.trim())
   }
 
@@ -1075,13 +1134,17 @@ function InfoResponseForm({
             caseId={caseId}
             presentation="panel"
             label={t('live.files.evidence.attachAnswer')}
+            onUploaded={() => {
+              setSent(true)
+              setError(false)
+            }}
           />
         </div>
       )}
       <FormField
         label={t('panel.AWAITING_USER_INFORMATION.response')}
         className={
-          live
+          textRequired
             ? "[&_label>span]:after:text-danger [&_label>span]:after:ml-1 [&_label>span]:after:content-['*']"
             : undefined
         }
@@ -1099,8 +1162,8 @@ function InfoResponseForm({
         <textarea
           id={`${id}-text`}
           rows={3}
-          required={live}
-          aria-required={live}
+          required={textRequired}
+          aria-required={textRequired}
           maxLength={2000}
           value={text}
           aria-invalid={error}
@@ -1115,6 +1178,25 @@ function InfoResponseForm({
           )}
         />
       </FormField>
+      {/* Fills the answer instead of sending it: only one answer is allowed, so a stray tap must not use it up */}
+      <div className="flex flex-wrap gap-2">
+        {(['notHave', 'alreadySent'] as const).map((key) => (
+          <button
+            key={key}
+            type="button"
+            className="btn btn-secondary max-sm:w-full"
+            onClick={() => {
+              const quick = t(`panel.AWAITING_USER_INFORMATION.${key}Text`)
+              if (!text.includes(quick))
+                setText([text.trim(), quick].filter(Boolean).join('\n'))
+              setError(false)
+              document.getElementById(`${id}-text`)?.focus()
+            }}
+          >
+            {t(`panel.AWAITING_USER_INFORMATION.${key}`)}
+          </button>
+        ))}
+      </div>
       {!live && (
         <FormField
           label={t('panel.AWAITING_USER_INFORMATION.files')}

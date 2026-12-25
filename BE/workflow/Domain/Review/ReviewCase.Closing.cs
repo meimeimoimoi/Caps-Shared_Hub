@@ -5,7 +5,9 @@ namespace Caps.Workflow.Domain.Review;
 // How a case ends without a user action, and how its fee splits
 public sealed partial class ReviewCase
 {
+    public const string NoResponseViolation = "NO_RESPONSE";
     public const string LateViolation = "LATE";
+    public const string FixIgnoredViolation = "FIX_IGNORED";
     public const string WithdrewViolation = "WITHDREW";
     public const string NoDeliveryViolation = "NO_DELIVERY";
     public const string DisputeUpheldViolation = "DISPUTE_UPHELD";
@@ -17,10 +19,19 @@ public sealed partial class ReviewCase
     public string? ViolationOf(ReviewStatusHistory change) =>
         change.ToStatus switch
         {
+            // Let a paid request expire unanswered; declining it is free (2026-12-19)
+            ReviewCaseStatus.ExpertTimeout => NoResponseViolation,
             ReviewCaseStatus.DeliveryOverdue => NoDeliveryViolation,
-            ReviewCaseStatus.ExpertDeclined when change.Note == ExpertWithdrew => WithdrewViolation,
-            ReviewCaseStatus.AwaitingAcceptance when DeliveredAt > DeliveryDeadline =>
-                LateViolation,
+            ReviewCaseStatus.ExpertDeclined when change.Note == ExpertWithdrew => noticeTooLate
+                ? NoDeliveryViolation
+                : WithdrewViolation,
+            // The fixed delivery is not a second late delivery
+            ReviewCaseStatus.AwaitingAcceptance
+                when change.FromStatus == ReviewCaseStatus.InReview
+                    && DeliveredAt > DeliveryDeadline => LateViolation,
+            // The fix round is part of the signed contract; the client withdrawing later does not undo it (2026-12-20)
+            ReviewCaseStatus.Disputed when change.Note == ReviewDispute.FixNotDelivered =>
+                FixIgnoredViolation,
             // An upheld dispute counts like Amazon's lost A-to-z claims; a rejected or withdrawn one does not
             ReviewCaseStatus.Resolved when DisputeRefundPct > 0 => DisputeUpheldViolation,
             _ => null,
@@ -87,8 +98,12 @@ public sealed partial class ReviewCase
         Status switch
         {
             ReviewCaseStatus.Withdrawn => "CLIENT_WITHDREW",
+            ReviewCaseStatus.ExpertDeclined when DeclineReason == ExpertLocked => ExpertLocked,
+            ReviewCaseStatus.ExpertDeclined when DeclineReason == FieldRevoked => FieldRevoked,
             ReviewCaseStatus.ExpertTimeout => "EXPERT_TIMEOUT",
-            // Accepted first, then given up: the expert withdrew (2 violation points)
+            // Handed back within the return window: no violation
+            ReviewCaseStatus.ExpertDeclined when WasReturned => ExpertReturned,
+            // Accepted first, then reported as impossible to complete
             ReviewCaseStatus.ExpertDeclined when AcceptedAt is not null => "EXPERT_WITHDREW",
             // Closed by the system before an answer: the expert filled up or the service was suspended
             ReviewCaseStatus.ExpertDeclined when DeclineReason == ExpertFull => "EXPERT_FULL",
@@ -115,9 +130,12 @@ public sealed partial class ReviewCase
         {
             ReviewCaseStatus.AwaitingPayment when now >= PaymentDeadline =>
                 ReviewCaseStatus.CancelledUnpaid,
-            // Paid but never accepted: the caller refunds the client in full
-            ReviewCaseStatus.PendingExpertResponse when now >= ResponseDeadline =>
-                ReviewCaseStatus.ExpertTimeout,
+            // Paid but never accepted: the caller refunds the client in full. A decline or system close whose
+            // refund failed (reason kept) closes as declined, not as unanswered
+            ReviewCaseStatus.PendingExpertResponse when now >= ResponseDeadline => DeclineReason
+                is null
+                ? ReviewCaseStatus.ExpertTimeout
+                : ReviewCaseStatus.ExpertDeclined,
             ReviewCaseStatus.AwaitingAcceptance when now >= AcceptanceDeadline =>
                 ReviewCaseStatus.AutoConfirmed,
             // Not delivered by the last late hour: the caller settles the frozen no-delivery split
@@ -133,7 +151,8 @@ public sealed partial class ReviewCase
         {
             CompletedAt = now;
         }
-        return MoveTo(status, null, null, now);
+        var note = status == ReviewCaseStatus.ExpertDeclined ? DeclineReason : null;
+        return MoveTo(status, null, note, now);
     }
 
     /// <summary>Ends the case when the requester did not answer in time; null when not overdue.</summary>
@@ -152,11 +171,43 @@ public sealed partial class ReviewCase
         return MoveTo(ReviewCaseStatus.Terminated, null, UserNonResponse, now);
     }
 
-    /// <summary>The client kept a VERIFIED result: accepted, auto-confirmed, or a dispute that did not refund it all.</summary>
+    /// <summary>
+    /// How the expert was paid without giving a result: USER_NON_RESPONSE (the client went silent on a question),
+    /// CANNOT_VERIFY (the client kept that result), or null. A dispute is left out: an admin already judged it.
+    /// </summary>
+    public string? EasyPayKind =>
+        TerminationReason == UserNonResponse ? UserNonResponse
+        : Result == CannotVerify
+        && Status is ReviewCaseStatus.Completed or ReviewCaseStatus.AutoConfirmed
+            ? CannotVerify
+        : null;
+
+    /// <summary>The system report for staff about this case and the earlier ones of the same kind.</summary>
+    public ExpertReport ReportEasyPay(IReadOnlyList<Guid> earlier, DateTimeOffset now)
+    {
+        var what =
+            EasyPayKind == UserNonResponse
+                ? "kết thúc vì khách hàng không trả lời câu hỏi của chuyên gia"
+                : "có kết quả \"chưa thể xác minh\"";
+        // The same short code the pages show, so staff can look the cases up
+        var codes = string.Join(
+            ", ",
+            earlier.Take(20).Select(x => $"RC-{x.ToString()[^8..].ToUpperInvariant()}")
+        );
+        return ExpertReport.Create(
+            Id,
+            ExpertUserId,
+            Guid.Empty,
+            $"Hệ thống: {earlier.Count + 1} hồ sơ của chuyên gia trong {EasyPayDays} ngày {what} mà chuyên gia vẫn được trả phí. Hãy xem có cố ý hay không. Các hồ sơ trước: {codes}",
+            now
+        );
+    }
+
+    /// <summary>The client kept a VERIFIED result: accepted, auto-confirmed, or kept after a rejected dispute.</summary>
     public bool VerifiedOutcome =>
         Result == Verified
         && (
             Status is ReviewCaseStatus.Completed or ReviewCaseStatus.AutoConfirmed
-            || (Status == ReviewCaseStatus.Resolved && DisputeRefundPct < 100)
+            || (Status == ReviewCaseStatus.Resolved && DisputeRefundPct == 0)
         );
 }

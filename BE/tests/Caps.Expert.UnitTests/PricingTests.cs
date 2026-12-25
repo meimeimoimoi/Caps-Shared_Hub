@@ -1,8 +1,10 @@
+using Caps.Common.Application;
 using Caps.Common.Domain;
 using Caps.Contracts;
 using Caps.Expert.Application.Abstractions;
 using Caps.Expert.Application.Features.PlatformFees;
 using Caps.Expert.Application.Features.Policies;
+using Caps.Expert.Application.Features.Services;
 using Caps.Expert.Domain.Applications;
 using Caps.Expert.Domain.Catalog;
 using Caps.Expert.Domain.Policies;
@@ -28,8 +30,8 @@ public sealed class PricingTests
         Now
     );
 
-    // Default admin policy: 500,000 to 30,000,000 VND, 1 to 7 days, 7 days notice, warning above 50%
-    private static readonly PricingPolicy Policy = new(500_000, 30_000_000, 1, 7, 7, 50);
+    // Default admin policy: 500,000 to 30,000,000 VND, 7 days notice, warning above 50%
+    private static readonly PricingPolicy Policy = new(500_000, 30_000_000, 7, 50);
 
     // BR-E18: a price outside the current range is hidden from the marketplace until the expert fixes it
     [Fact]
@@ -39,6 +41,23 @@ public sealed class PricingTests
         Assert.False(Policy.Allows(490_000));
         Assert.False(Policy.Allows(30_010_000));
         Assert.False(Policy.Allows(1_005_000));
+    }
+
+    // A type is taken only when it is open for review and the expert holds one of its fields
+    [Fact]
+    public void A_type_is_taken_only_when_open_and_one_of_its_fields_is_held()
+    {
+        DocumentTypeOffer.EnsureCanTake(["CIT", "VAT"], ["VAT"]);
+        Assert.Equal(
+            "DOCUMENT_TYPE_NOT_OPEN",
+            Assert.Throws<AppException>(() => DocumentTypeOffer.EnsureCanTake(null, ["CIT"])).Code
+        );
+        Assert.Equal(
+            "EXPERT_FIELD_MISSING",
+            Assert
+                .Throws<AppException>(() => DocumentTypeOffer.EnsureCanTake(["PIT"], ["CIT"]))
+                .Code
+        );
     }
 
     // First rate of the service: takes effect at once
@@ -65,8 +84,8 @@ public sealed class PricingTests
             Now
         );
 
-    private static ServiceOffering Offer(ExpertServiceQualification? q, long fee, int hours) =>
-        ServiceOffering.Create(q, Rate(), fee, hours, Policy, Expert, Now).Offering;
+    private static ServiceOffering Offer(ExpertServiceQualification? q, long fee) =>
+        ServiceOffering.Create(q, Rate(), fee, Policy, Expert, Now).Offering;
 
     // Gate 1 passed and Gate 2 registered for the service, competency not decided yet
     private static ExpertServiceQualification Registered()
@@ -338,23 +357,20 @@ public sealed class PricingTests
     {
         var q = Approved();
 
-        var offering = Offer(q, 1_500_000, 48);
+        var offering = Offer(q, 1_500_000);
 
         Assert.Equal(q.ExpertProfileId, offering.ExpertProfileId);
         Assert.Equal("HUMAN_VERIFICATION", offering.ServiceCode);
-        Assert.Equal((1_500_000L, 48), (offering.Fee, offering.TurnaroundHours));
+        Assert.Equal((1_500_000L, 24), (offering.Fee, offering.TurnaroundHours));
     }
 
     [Fact]
     public void Expert_not_approved_for_the_service_cannot_price_it() =>
-        Assert.Equal(
-            "PRICING_NOT_ALLOWED",
-            Errors.CodeOf(() => Offer(Registered(), 1_000_000, 48))
-        );
+        Assert.Equal("PRICING_NOT_ALLOWED", Errors.CodeOf(() => Offer(Registered(), 1_000_000)));
 
     [Fact]
     public void Expert_never_registered_for_the_service_cannot_price_it() =>
-        Assert.Equal("PRICING_NOT_ALLOWED", Errors.CodeOf(() => Offer(null, 1_000_000, 48)));
+        Assert.Equal("PRICING_NOT_ALLOWED", Errors.CodeOf(() => Offer(null, 1_000_000)));
 
     [Theory]
     [InlineData(490_000)]
@@ -362,31 +378,20 @@ public sealed class PricingTests
     [InlineData(30_010_000)]
     [InlineData(0)]
     public void Fee_outside_the_range_or_step_is_rejected(long fee) =>
-        Assert.Equal("FEE_INVALID", Errors.CodeOf(() => Offer(Approved(), fee, 48)));
+        Assert.Equal("FEE_INVALID", Errors.CodeOf(() => Offer(Approved(), fee)));
 
     [Theory]
     [InlineData(500_000)]
     [InlineData(30_000_000)]
-    public void Fee_limits_are_allowed(long fee) =>
-        Assert.Equal(fee, Offer(Approved(), fee, 48).Fee);
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(12)]
-    [InlineData(192)]
-    public void Turnaround_outside_whole_days_1_to_7_is_rejected(int hours) =>
-        Assert.Equal(
-            "TURNAROUND_INVALID",
-            Errors.CodeOf(() => Offer(Approved(), 1_000_000, hours))
-        );
+    public void Fee_limits_are_allowed(long fee) => Assert.Equal(fee, Offer(Approved(), fee).Fee);
 
     [Fact]
-    public void Repricing_changes_price_and_time()
+    public void Repricing_changes_the_price_and_keeps_the_fixed_time()
     {
         var q = Approved();
-        var offering = Offer(q, 1_000_000, 48);
+        var offering = Offer(q, 1_000_000);
 
-        offering.Reprice(q, 2_000_000, 24, Policy, Expert, Now.AddDays(1));
+        offering.Reprice(q, 2_000_000, Policy, Expert, Now.AddDays(1));
 
         Assert.Equal((2_000_000L, 24), (offering.Fee, offering.TurnaroundHours));
         Assert.Equal(Now.AddDays(1), offering.UpdatedAt);
@@ -396,12 +401,12 @@ public sealed class PricingTests
     public void Suspended_service_cannot_be_repriced()
     {
         var q = Approved();
-        var offering = Offer(q, 1_000_000, 48);
+        var offering = Offer(q, 1_000_000);
         q.ChangeServiceAccess(Admin, ServiceAccessAction.Suspend, "Complaints under review", Now);
 
         Assert.Equal(
             "PRICING_NOT_ALLOWED",
-            Errors.CodeOf(() => offering.Reprice(q, 2_000_000, 24, Policy, Expert, Now))
+            Errors.CodeOf(() => offering.Reprice(q, 2_000_000, Policy, Expert, Now))
         );
     }
 
@@ -409,7 +414,7 @@ public sealed class PricingTests
     [Fact]
     public async Task A_fee_change_tells_each_pricing_expert_what_they_keep_now_and_after()
     {
-        var offering = Offer(Approved(), 1_000_000, 48);
+        var offering = Offer(Approved(), 1_000_000);
         var expert = ExpertProfile.Create(Guid.NewGuid(), "Mai", Now);
         expert.RecordContactEmail("mai@example.test");
         var current = Rate(20);
@@ -451,15 +456,48 @@ public sealed class PricingTests
         Assert.False(sent.Cancelled);
     }
 
+    // A paused template tells each expert who takes its type once; a redelivered event makes the same message
+    [Fact]
+    public async Task A_paused_document_type_tells_each_expert_who_takes_it_once()
+    {
+        var mai = ExpertProfile.Create(Guid.NewGuid(), "Mai", Now);
+        mai.RecordContactEmail("mai@example.test");
+        var taken = DocumentTypeOffer.Create(mai.Id, "HUMAN_VERIFICATION", "03/TNDN");
+        taken.Set(Approved(), 2_000_000, true, Policy, Expert, Now);
+        var other = DocumentTypeOffer.Create(mai.Id, "HUMAN_VERIFICATION", "05/QTT");
+        var repo = new FakeOfferings([]);
+        repo.Taking.AddRange([(taken, mai), (taken, mai), (other, mai)]);
+        var outbox = new FakeOutbox();
+        var handler = new NotifyDocumentTypeStatusHandler(repo, outbox, new NoUnitOfWork());
+        var paused = new NotifyDocumentTypeStatusCommand(
+            Guid.NewGuid(),
+            "03/TNDN",
+            "CIT return",
+            false,
+            Now
+        );
+
+        await handler.HandleAsync(paused, default);
+        await handler.HandleAsync(paused, default);
+
+        Assert.Equal(2, outbox.TypeStatus.Count);
+        Assert.Equal(outbox.TypeStatus[0].Id, outbox.TypeStatus[1].Id);
+        var sent = outbox.TypeStatus[0];
+        Assert.Equal(
+            (mai.UserId, "mai@example.test", "HUMAN_VERIFICATION", "03/TNDN", false),
+            (sent.UserId, sent.Email, sent.ServiceCode, sent.DocumentType, sent.Active)
+        );
+    }
+
     // Only experts the narrower range has just pushed out hear of it; a wider range tells nobody
     [Fact]
     public async Task A_narrower_price_range_tells_only_the_experts_it_pushes_out()
     {
         var expert = ExpertProfile.Create(Guid.NewGuid(), "Mai", Now);
         expert.RecordContactEmail("mai@example.test");
-        var pushedOut = Offer(Approved(), 800_000, 48);
-        var alreadyOut = Offer(Approved(), 600_000, 48);
-        var inside = Offer(Approved(), 2_000_000, 48);
+        var pushedOut = Offer(Approved(), 800_000);
+        var alreadyOut = Offer(Approved(), 600_000);
+        var inside = Offer(Approved(), 2_000_000);
         var repo = new FakeOfferings([(pushedOut, expert), (alreadyOut, expert), (inside, expert)]);
         var before = Range(700_000, 30_000_000);
         var outbox = new FakeOutbox();
@@ -553,6 +591,23 @@ public sealed class PricingTests
 
         public void AddTypeChange(DocumentTypeOfferChange change) =>
             throw new NotSupportedException();
+
+        public List<(DocumentTypeOffer Type, ExpertProfile Expert)> Taking { get; } = [];
+
+        public Task<
+            IReadOnlyList<(DocumentTypeOffer Type, ExpertProfile Expert)>
+        > ListTakingTypeAsync(string documentType, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<(DocumentTypeOffer, ExpertProfile)>>([
+                .. Taking.Where(x => x.Type.DocumentType == documentType),
+            ]);
+    }
+
+    private sealed class NoUnitOfWork : IUnitOfWork
+    {
+        public Task<ITransaction> BeginTransactionAsync(CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task SaveChangesAsync(CancellationToken ct) => Task.CompletedTask;
     }
 
     private sealed class FakeOutbox : IExpertNotificationOutbox
@@ -571,10 +626,17 @@ public sealed class PricingTests
 
         public void Enqueue(ExpertCompetencyDecidedEvent message, DateTimeOffset now) { }
 
+        public void Enqueue(ExpertFieldChangeDecidedEvent message, DateTimeOffset now) { }
+
         public void Enqueue(ExpertServiceAccessChangedEvent message, DateTimeOffset now) { }
 
         public void Enqueue(ExpertExcuseRequestedEvent message, DateTimeOffset now) { }
 
         public void Enqueue(ExpertApplicationSupplementedEvent message, DateTimeOffset now) { }
+
+        public List<ExpertDocumentTypeActiveChangedEvent> TypeStatus { get; } = [];
+
+        public void Enqueue(ExpertDocumentTypeActiveChangedEvent message, DateTimeOffset now) =>
+            TypeStatus.Add(message);
     }
 }

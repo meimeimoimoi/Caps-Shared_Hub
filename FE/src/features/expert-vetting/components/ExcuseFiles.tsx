@@ -1,18 +1,15 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FileText } from 'lucide-react'
-import { getExcuseFile } from '../api/adminApi'
 import type { ExcuseFile } from '../types'
 
-/** Evidence files of an excuse request; each opens in a new tab through the admin API (files are private). */
+/** Evidence files of an excuse or field request; each opens in a new tab through the API (files are private). */
 export function ExcuseFiles({
-  expertId,
-  reviewCaseId,
   files,
+  load,
 }: {
-  expertId: string
-  reviewCaseId: string
   files: ExcuseFile[]
+  load: (fileId: string) => Promise<Blob>
 }) {
   const { t } = useTranslation('admin')
   const [failed, setFailed] = useState(false)
@@ -24,7 +21,7 @@ export function ExcuseFiles({
     // Open the tab first: a window opened after an await is blocked as a popup
     const tab = window.open('', '_blank')
     try {
-      const blob = await getExcuseFile(expertId, reviewCaseId, file.id)
+      const blob = await load(file.id)
       const url = URL.createObjectURL(blob)
       if (tab) tab.location.href = url
       setTimeout(() => URL.revokeObjectURL(url), 60_000)

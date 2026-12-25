@@ -5,6 +5,7 @@ namespace Caps.Workflow.Application.DTOs.Responses;
 /// <summary>A client's complaint about a delivery, as both parties see it.</summary>
 /// <param name="DecideBy">When the admin should have decided.</param>
 /// <param name="RefundPct">Share of the fee returned to the client, once decided.</param>
+/// <param name="ExtensionReason">Why the admin needs more time; both parties read it (2026-12-21).</param>
 /// <param name="StatementDueBy">The expert explains before then; the admin waits for it unless the statement came earlier.</param>
 public sealed record DisputeResponse(
     string Id,
@@ -19,7 +20,8 @@ public sealed record DisputeResponse(
     DateTimeOffset StatementDueBy,
     short? RefundPct,
     string? ResolutionNote,
-    DateTimeOffset? ClosedAt
+    DateTimeOffset? ClosedAt,
+    string? ExtensionReason = null
 )
 {
     public static DisputeResponse From(ReviewDispute d) =>
@@ -36,7 +38,8 @@ public sealed record DisputeResponse(
             d.StatementDueBy,
             d.RefundPct,
             d.ResolutionNote,
-            d.ClosedAt
+            d.ClosedAt,
+            d.ExtensionReason
         );
 }
 

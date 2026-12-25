@@ -243,6 +243,19 @@ public sealed class ReviewCaseTests
         );
 
     [Fact]
+    public void Decline_after_the_response_deadline_is_refused()
+    {
+        var reviewCase = Paid();
+
+        Assert.Equal(
+            "CASE_DEADLINE_PASSED",
+            Errors.CodeOf(() =>
+                reviewCase.Decline(Expert, ExpertUser, "Too late", reviewCase.ResponseDeadline)
+            )
+        );
+    }
+
+    [Fact]
     public void Decline_keeps_the_reason()
     {
         var reviewCase = Paid();
@@ -442,6 +455,28 @@ public sealed class ReviewCaseTests
         Assert.Equal(new ReviewSettlement(500_000, 500_000, 0), reviewCase.Outcome());
     }
 
+    [Theory]
+    [InlineData(null, "The books differ")]
+    [InlineData("  ", "The books differ")]
+    [InlineData("The Q3 invoices", null)]
+    [InlineData("The Q3 invoices", " ")]
+    public void A_question_needs_what_is_missing_and_why(string? needed, string? reason) =>
+        Assert.Equal("TEXT_REQUIRED", Errors.CodeOf(() => InfoRequest.Question(needed, reason)));
+
+    [Fact]
+    public void The_client_reads_both_parts_of_the_question()
+    {
+        var (request, _) = InReview()
+            .RequestInformation(
+                Expert,
+                ExpertUser,
+                InfoRequest.Question(" The Q3 invoices ", "The books differ"),
+                Now
+            );
+
+        Assert.Equal("The Q3 invoices\n\nVì sao cần: The books differ", request.Message);
+    }
+
     [Fact]
     public void Answer_in_time_resumes_review_and_pushes_the_delivery_deadline()
     {
@@ -458,6 +493,33 @@ public sealed class ReviewCaseTests
         Assert.Equal(ReviewCaseStatus.InReview, reviewCase.Status);
         Assert.Equal(Now.AddHours(34), reviewCase.DeliveryDeadline);
         Assert.Equal(InfoRequest.Answered, request.Status);
+    }
+
+    [Fact]
+    public void Files_alone_answer_a_question_but_an_empty_answer_does_not()
+    {
+        var reviewCase = InReview();
+        var (request, _) = reviewCase.RequestInformation(Expert, ExpertUser, "The ledger", Now);
+
+        Assert.Equal(
+            "TEXT_REQUIRED",
+            Errors.CodeOf(() => reviewCase.ProvideInformation(request, Client, " ", Now))
+        );
+        reviewCase.ProvideInformation(request, Client, null, Now, sentFiles: true);
+
+        Assert.Equal(InfoRequest.Answered, request.Status);
+        Assert.Null(request.ResponseMessage);
+    }
+
+    [Fact]
+    public void An_open_question_closes_when_the_case_stops_waiting_for_the_client()
+    {
+        var reviewCase = InReview();
+        var (request, _) = reviewCase.RequestInformation(Expert, ExpertUser, "The ledger", Now);
+
+        reviewCase.WithdrawAccepted(Expert, ExpertUser, "Cannot finish", Now.AddHours(1));
+
+        Assert.Equal(InfoRequest.Closed, request.Status);
     }
 
     [Fact]
@@ -683,6 +745,58 @@ public sealed class ReviewCaseTests
         Assert.Equal(ReviewCase.WithdrewViolation, reviewCase.ViolationOf(withdrawn));
     }
 
+    // Rule of 2026-12-20: accepted Tuesday 15:00, due Wednesday 15:00, so the notice ends Wednesday 03:00
+    [Theory]
+    [InlineData(12, ReviewCase.WithdrewViolation)] // exactly 12 working hours before the deadline
+    [InlineData(13, ReviewCase.NoDeliveryViolation)]
+    [InlineData(40, ReviewCase.NoDeliveryViolation)] // already overdue
+    public void Reporting_too_late_counts_as_not_delivering(int reportedAfterHours, string kind)
+    {
+        var reviewCase = InReview();
+        var reported = reviewCase.WithdrawAccepted(
+            Expert,
+            ExpertUser,
+            "Taken ill",
+            Now.AddHours(reportedAfterHours)
+        );
+
+        Assert.Equal(kind, reviewCase.ViolationOf(reported));
+        // The client is refunded in full either way
+        Assert.Equal(new ReviewSettlement(1_000_000, 0, 0), reviewCase.Outcome());
+    }
+
+    [Theory]
+    [InlineData(11, ReviewCase.WithdrewViolation)]
+    [InlineData(23, ReviewCase.NoDeliveryViolation)] // a last-minute question does not reopen the notice
+    public void Waiting_for_the_client_stops_the_notice_clock(int askedAfterHours, string kind)
+    {
+        var reviewCase = InReview();
+        var asked = Now.AddHours(askedAfterHours);
+        reviewCase.RequestInformation(Expert, ExpertUser, "Which year?", asked);
+        var reported = reviewCase.WithdrawAccepted(
+            Expert,
+            ExpertUser,
+            "Taken ill",
+            Now.AddHours(30),
+            pausedAt: asked
+        );
+
+        Assert.Equal(kind, reviewCase.ViolationOf(reported));
+    }
+
+    [Fact]
+    public void A_case_signed_under_contract_1_2_has_no_notice_deadline()
+    {
+        var reviewCase = InReview();
+        typeof(ReviewCase)
+            .GetProperty(nameof(ReviewCase.AgreedContractVersion))!
+            .SetValue(reviewCase, "1.2");
+
+        Assert.Null(reviewCase.NoticeDeadline());
+        var reported = reviewCase.WithdrawAccepted(Expert, ExpertUser, "Ill", Now.AddHours(40));
+        Assert.Equal(ReviewCase.WithdrewViolation, reviewCase.ViolationOf(reported));
+    }
+
     [Fact]
     public void Never_delivering_counts_as_a_violation()
     {
@@ -692,6 +806,19 @@ public sealed class ReviewCaseTests
 
         Assert.Equal(ReviewCaseStatus.DeliveryOverdue, overdue.ToStatus);
         Assert.Equal(ReviewCase.NoDeliveryViolation, reviewCase.ViolationOf(overdue));
+    }
+
+    [Fact]
+    public void Letting_a_request_expire_is_a_violation_but_declining_is_not()
+    {
+        var silent = Paid();
+        var expired = silent.ExpireIfOverdue(silent.ResponseDeadline)!;
+        Assert.Equal(ReviewCaseStatus.ExpertTimeout, expired.ToStatus);
+        Assert.Equal(ReviewCase.NoResponseViolation, silent.ViolationOf(expired));
+
+        var answered = Paid();
+        var declined = answered.Decline(Expert, ExpertUser, "Out of my field", Now);
+        Assert.Null(answered.ViolationOf(declined));
     }
 
     [Fact]
@@ -766,20 +893,37 @@ public sealed class ReviewCaseTests
         );
 
     [Fact]
-    public void An_extension_cannot_be_asked_or_accepted_after_the_deadline()
+    public void An_extension_is_asked_before_the_deadline_and_answered_until_the_case_would_be_cancelled()
     {
         Assert.Equal(
             "CASE_DEADLINE_PASSED",
             Errors.CodeOf(() => InReview().RequestExtension(Expert, 1, "Late", Now.AddHours(24)))
         );
+        // Asked a minute before the deadline: the client still answers after it
+        var late = InReview();
+        late.RequestExtension(Expert, 1, "Need one more day", Now.AddHours(24).AddMinutes(-1));
+        late.DecideExtension(Client, true, Now.AddHours(25));
+        Assert.Equal(Now.AddHours(48), late.DeliveryDeadline);
+
         var reviewCase = InReview();
         reviewCase.RequestExtension(Expert, 1, "Need one more day", Now.AddHours(2));
-
         Assert.Equal(
             "CASE_DEADLINE_PASSED",
-            Errors.CodeOf(() => reviewCase.DecideExtension(Client, true, Now.AddHours(24)))
+            Errors.CodeOf(() => reviewCase.DecideExtension(Client, true, Now.AddDays(30)))
         );
         Assert.Equal(Now.AddHours(24), reviewCase.DeliveryDeadline);
+    }
+
+    [Fact]
+    public void The_client_answers_an_extension_while_answering_a_question()
+    {
+        var reviewCase = InReview();
+        reviewCase.RequestExtension(Expert, 1, "Need one more day", Now.AddHours(1));
+        reviewCase.RequestInformation(Expert, ExpertUser, "Send the ledger", Now.AddHours(2));
+
+        reviewCase.DecideExtension(Client, true, Now.AddHours(3));
+
+        Assert.Equal(Now.AddHours(48), reviewCase.DeliveryDeadline);
     }
 
     [Fact]

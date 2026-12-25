@@ -33,17 +33,18 @@ public sealed class MyViolationsController(ICurrentUser currentUser) : Controlle
 
     /// <summary>Asks the admin to excuse one violation for force majeure, with evidence files.</summary>
     /// <remarks>
-    /// multipart/form-data: reason (required) and up to 5 files (PDF, JPEG or PNG, 10 MB each). Once per
+    /// Kind: which violation of the case; an upheld complaint cannot be excused. multipart/form-data: reason (required) and up to 5 files (PDF, JPEG or PNG, 10 MB each). Once per
     /// violation, within 2 days of it. The operations inbox is emailed.
     /// </remarks>
     /// <response code="200">The violations after the request.</response>
     /// <response code="400">VIOLATION_EXCUSE_REASON_REQUIRED, VIOLATION_EXCUSE_FILE_LIMIT, EVIDENCE_TOO_LARGE or EVIDENCE_INVALID_TYPE.</response>
     /// <response code="404">VIOLATION_NOT_FOUND.</response>
-    /// <response code="409">VIOLATION_ALREADY_EXCUSED, VIOLATION_EXCUSE_ALREADY_REQUESTED, VIOLATION_EXCUSE_REQUEST_CLOSED or VIOLATION_EXCUSE_LIMIT.</response>
+    /// <response code="409">VIOLATION_ALREADY_EXCUSED, VIOLATION_NOT_EXCUSABLE, VIOLATION_EXCUSE_ALREADY_REQUESTED, VIOLATION_EXCUSE_REQUEST_CLOSED or VIOLATION_EXCUSE_LIMIT.</response>
     [HttpPost("{reviewCaseId:guid}/excuse-request")]
     [RequestSizeLimit(UploadLimit), RequestFormLimits(MultipartBodyLengthLimit = UploadLimit)]
     public async Task<IActionResult> RequestExcuse(
         Guid reviewCaseId,
+        [FromQuery] string kind,
         [FromForm] string? reason,
         [FromForm] List<IFormFile>? files,
         [FromServices] ICommandHandler<RequestExcuseCommand> request,
@@ -58,7 +59,7 @@ public sealed class MyViolationsController(ICurrentUser currentUser) : Controlle
             await file.CopyToAsync(buffer, ct);
             uploads.Add((file.FileName, buffer.ToArray()));
         }
-        await request.HandleAsync(new(UserId, reviewCaseId, reason, uploads), ct);
+        await request.HandleAsync(new(UserId, reviewCaseId, kind, reason, uploads), ct);
         var violations = await list.HandleAsync(new(UserId), ct);
         return Ok(ApiResponse<ExpertViolationsResponse>.Ok(violations));
     }

@@ -3,9 +3,12 @@ import type { Topup } from '@/features/credits/types'
 import type { BookingAnswer } from '@/features/review-checklists/dossier'
 import type {
   AttachmentDto,
+  CaseEvidenceDto,
   ClientTerms,
   DisputeDto,
   ReviewCaseDto,
+  AdminClaimDto,
+  ClaimDto,
 } from '../types'
 
 const base = '/api/v1/review-cases'
@@ -22,7 +25,7 @@ const act = (id: string, path: string, body?: unknown) =>
  * Version of the service contract shown at /contract. Bump it with ReviewCase.ContractVersion in the backend
  * whenever the contract text changes; a booking with any other version is refused with CONTRACT_NOT_AGREED.
  */
-export const SERVICE_CONTRACT_VERSION = '1.0'
+export const SERVICE_CONTRACT_VERSION = '1.3'
 
 export interface NewReviewCase {
   documentId: string
@@ -39,6 +42,8 @@ export interface NewReviewCase {
   documentType?: string
   checklistId?: string
   answers?: BookingAnswer[]
+  /** 0 the first filing, N the Nth supplement; only when the form asks */
+  supplementNo?: number | null
 }
 
 export const listReviewCases = (signal?: AbortSignal) =>
@@ -72,12 +77,17 @@ export const reviewCaseActions = {
   pay: (id: string) => act(id, 'pay'),
   withdraw: (id: string) => act(id, 'withdraw'),
   confirm: (id: string) => act(id, 'confirm'),
-  accept: (id: string) => act(id, 'accept'),
+  /** The expert signs the contract version the client agreed to, then takes the case */
+  accept: (id: string, contractVersion: string) =>
+    act(id, 'accept', { contractVersion }),
   decline: (id: string, reason: string) => act(id, 'decline', { reason }),
   expertWithdraw: (id: string, reason: string) =>
     act(id, 'expert-withdraw', { reason }),
-  requestInformation: (id: string, message: string) =>
-    act(id, 'request-information', { message }),
+  /** Hands an accepted case back without fault, within 2 hours of accepting */
+  returnCase: (id: string, reasonCode: string, detail: string) =>
+    act(id, 'return', { reasonCode, detail }),
+  requestInformation: (id: string, message: string, reason: string) =>
+    act(id, 'request-information', { message, reason }),
   provideInformation: (id: string, message: string) =>
     act(id, 'provide-information', { message }),
   requestExtension: (id: string, days: number, reason: string) =>
@@ -93,14 +103,25 @@ export const reviewCaseActions = {
       citations: string[]
       attested: boolean
       revisedContent: Record<string, unknown> | null
+      /** One answer per error the client listed, in their order; only for the fix round */
+      fixReplies: { fixed: boolean; reply: string }[] | null
     }
   ) => act(id, 'deliver', body),
   rate: (id: string, stars: number, comment: string) =>
     act(id, 'rating', { stars, comment: comment || null }),
+  /** Sends the result back to the expert, once per case, listing every error */
+  requestFix: (id: string, errors: string[]) =>
+    act(id, 'request-fix', { errors }),
   withdrawDispute: (id: string) => act(id, 'dispute/withdraw'),
+  // Client stops a running case after the expert lost a field it needs: full refund
+  stopForRevokedField: (id: string) => act(id, 'stop-field-revoked'),
   /** Saves the expert's revised draft; the client sees it only after delivery */
-  saveRevision: (id: string, revisedContent: Record<string, unknown> | null) =>
-    act(id, 'revisions', { revisedContent }),
+  /** manual: the expert pressed "Lưu nháp", which the case log records; the autosave does not */
+  saveRevision: (
+    id: string,
+    revisedContent: Record<string, unknown> | null,
+    manual = false
+  ) => act(id, 'revisions', { revisedContent, manual }),
 }
 
 export const getCaseDispute = (id: string, signal?: AbortSignal) =>
@@ -180,14 +201,16 @@ export const getDocumentVersions = (documentId: string, signal?: AbortSignal) =>
   ).then((versions) => [...versions].sort((a, b) => b.versionNo - a.versionNo))
 
 /** A version of the caller's own document as a file: a draft filled into its Word template, an uploaded file as stored. */
-export const downloadDocumentVersion = (documentId: string, versionId: string) =>
-  api
-    .get<Blob>(`/api/v1/documents/${documentId}/versions/${versionId}/file`, {
-      // Word, not PDF: the filled template needs no LibreOffice on the server, and the viewer renders .docx
-      params: { format: 'docx' },
-      responseType: 'blob',
-      timeout: 60_000,
-    })
+export const downloadDocumentVersion = (
+  documentId: string,
+  versionId: string
+) =>
+  api.get<Blob>(`/api/v1/documents/${documentId}/versions/${versionId}/file`, {
+    // Word, not PDF: the filled template needs no LibreOffice on the server, and the viewer renders .docx
+    params: { format: 'docx' },
+    responseType: 'blob',
+    timeout: 60_000,
+  })
 
 export interface UploadTemplateOption {
   id: string
@@ -195,17 +218,18 @@ export interface UploadTemplateOption {
   name: string
   versionId: string
   fields: import('@/features/drafting/types').SchemaField[]
+  /** Has a .docx layout file, so an upload without the form code can still be matched by its title */
+  hasFile: boolean
 }
 
-/** Published templates that have a .docx layout file, so uploaded PDFs/DOCX can be mapped into them. */
+/** Published templates; uploaded PDFs/DOCX are mapped into the chosen one. */
 export async function listTemplates(
   signal?: AbortSignal
 ): Promise<UploadTemplateOption[]> {
   const list = await unwrap(
-    api.get<Envelope<{ id: string; code: string; name: string; versionId: string }[]>>(
-      '/api/v1/templates',
-      { signal }
-    )
+    api.get<
+      Envelope<{ id: string; code: string; name: string; versionId: string }[]>
+    >('/api/v1/templates', { signal })
   )
   const details = await Promise.all(
     list.map((item) =>
@@ -230,7 +254,7 @@ export async function listTemplates(
       }))
     )
   )
-  return details.filter((t) => t.hasFile)
+  return details
 }
 
 /**
@@ -270,7 +294,14 @@ export function uploadDocument(
 export const deleteDocument = (documentId: string) =>
   api.del(`/api/v1/documents/${documentId}`)
 
-export type ErasureCopyStatus = 'Pending' | 'Held' | 'NeedsRetry' | 'ManualReview' | 'Confirmed' | 'AwaitingDispute' | 'Retained'
+export type ErasureCopyStatus =
+  | 'Pending'
+  | 'Held'
+  | 'NeedsRetry'
+  | 'ManualReview'
+  | 'Confirmed'
+  | 'AwaitingDispute'
+  | 'Retained'
 
 export interface DocumentErasureRequest {
   id: string
@@ -278,15 +309,19 @@ export interface DocumentErasureRequest {
   isComplete: boolean
   workflowComplete?: boolean
   externalScopeComplete?: boolean
-  externalCopies?: {
-    location: 'Chatbox' | 'Backup' | 'Recipient' | 'Download'
-    state: 'Pending' | 'Confirmed' | 'NotPresent' | 'Retained' | 'OutsideControl'
-  }[] | null
+  externalCopies?:
+    | {
+        location: 'Chatbox' | 'Backup' | 'Recipient' | 'Download'
+        state:
+          'Pending' | 'Confirmed' | 'NotPresent' | 'Retained' | 'OutsideControl'
+      }[]
+    | null
   inventoryVerified?: boolean
   copies: { versionId: string; status: ErasureCopyStatus }[]
 }
 
-const erasureUrl = (documentId: string) => `/api/v1/documents/${documentId}/erasure`
+const erasureUrl = (documentId: string) =>
+  `/api/v1/documents/${documentId}/erasure`
 
 export const getDocumentErasure = (documentId: string, signal?: AbortSignal) =>
   api.get<DocumentErasureRequest>(erasureUrl(documentId), { signal })
@@ -301,6 +336,59 @@ export const retryDocumentErasure = (documentId: string) =>
 export type AttachmentScope = 'party' | 'admin'
 const attachmentsUrl = (id: string, scope: AttachmentScope) =>
   `${scope === 'admin' ? adminBase : base}/${id}/attachments`
+
+/** The locked versions a dispute is decided on; an admin also gets the steps and the file openings. */
+export const getCaseEvidence = (
+  id: string,
+  scope: AttachmentScope,
+  signal?: AbortSignal
+) =>
+  unwrap(
+    api.get<Envelope<CaseEvidenceDto>>(
+      `${scope === 'admin' ? adminBase : base}/${id}/evidence`,
+      { signal }
+    )
+  )
+
+/** The case's compensation claim after acceptance, or null; an admin also gets the client's other claims. */
+export const getCaseClaim = (
+  id: string,
+  scope: AttachmentScope,
+  signal?: AbortSignal
+): Promise<ClaimDto | null> =>
+  scope === 'admin'
+    ? unwrap(
+        api.get<Envelope<AdminClaimDto | null>>(`${adminBase}/${id}/claim`, {
+          signal,
+        })
+      ).then((x) => x && { ...x.claim, others: x.others })
+    : unwrap(
+        api.get<Envelope<ClaimDto | null>>(`${base}/${id}/claim`, { signal })
+      )
+
+/** The admin queue: running claims, or the refused and ended ones. */
+export const listClaims = (closed: boolean, signal?: AbortSignal) =>
+  unwrap(
+    api.get<Envelope<AdminClaimDto[]>>(`${adminBase}/claims`, {
+      params: { closed },
+      signal,
+    })
+  )
+
+export const claimActions = {
+  /** Multipart: the amounts, the description and the tax authority's document */
+  submit: (id: string, form: FormData) =>
+    api.post(`${base}/${id}/claim`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: FILE_TIMEOUT,
+    }),
+  reply: (id: string, reply: string) =>
+    api.post(`${base}/${id}/claim/reply`, { reply }),
+  check: (id: string, accepted: boolean, note: string) =>
+    api.post(`${adminBase}/${id}/claim/check`, { accepted, note }),
+  close: (id: string, agreed: boolean, note: string) =>
+    api.post(`${adminBase}/${id}/claim/close`, { agreed, note }),
+}
 
 export const listCaseAttachments = (
   id: string,

@@ -17,11 +17,11 @@ public sealed class OpenExcuseFileHandler(IExpertViolations violations, IObjectS
         CancellationToken ct
     )
     {
-        var violation =
-            await violations.FindAsync(query.ExpertProfileId, query.ReviewCaseId, ct)
-            ?? throw ExpertErrors.ViolationNotFound();
+        var all = await violations.ListAsync(query.ExpertProfileId, ct);
         var file =
-            violation.ExcuseFiles.FirstOrDefault(f => f.Id == query.FileId)
+            all.Where(v => v.ReviewCaseId == query.ReviewCaseId)
+                .SelectMany(v => v.ExcuseFiles)
+                .FirstOrDefault(f => f.Id == query.FileId)
             ?? throw ExpertErrors.ViolationFileNotFound();
         return new(await storage.OpenAsync(file.StorageKey, ct), file.ContentType, file.FileName);
     }

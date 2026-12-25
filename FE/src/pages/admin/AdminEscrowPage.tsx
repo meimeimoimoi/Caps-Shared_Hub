@@ -1,8 +1,12 @@
-import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
+import {
+  ListSearchInput,
+  ListFilter,
+  ListToolbar,
+} from '@/components/ui/forms/list-toolbar'
 import { useCallback, useState } from 'react'
 import { useQueryClient, useIsFetching } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ArrowRight, Download, FilterX, RefreshCw, } from 'lucide-react'
+import { ArrowRight, Download, FilterX, RefreshCw } from 'lucide-react'
 import { ESCROW_STATUS } from '@/lib/constants'
 import { formatVnd } from '@/lib/format-money'
 import { StatusBadge } from '@/components/ui/display/status-badge'
@@ -79,9 +83,9 @@ export default function AdminEscrowPage() {
         expert: e.expert,
         amount: e.amount,
         status: t(`escrow.status.${e.status}`),
-        toClient: s.client,
-        toExpert: s.expert,
-        toPlatform: s.platform,
+        toClient: s?.client ?? '',
+        toExpert: s?.expert ?? '',
+        toPlatform: s?.platform ?? '',
         paidAt: e.paidAt,
         payosRef: e.payosRef,
         refundRef: e.refundRef ?? '',
@@ -237,11 +241,13 @@ export default function AdminEscrowPage() {
             </dl>
           )}
           <ListToolbar className="mt-6">
-            <ListSearchInput label={t('escrow.searchLabel')} className="min-w-0 flex-1 basis-72"
-                value={escrows.query}
-                onChange={(e) => escrows.setQuery(e.target.value)}
-                placeholder={t('escrow.searchLabel')}
-               />
+            <ListSearchInput
+              label={t('escrow.searchLabel')}
+              className="min-w-0 flex-1 basis-72"
+              value={escrows.query}
+              onChange={(e) => escrows.setQuery(e.target.value)}
+              placeholder={t('escrow.searchLabel')}
+            />
             <ListFilter
               label={t('payouts.filter')}
               value={escrows.status}

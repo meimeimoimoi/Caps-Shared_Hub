@@ -56,6 +56,15 @@ public interface IServiceOfferingRepository
 
     void AddType(DocumentTypeOffer type);
 
+    /// <summary>
+    /// Experts taking the document type (accepting it at a price), with their choice, untracked, limited to experts
+    /// who have a contact email.
+    /// </summary>
+    Task<IReadOnlyList<(DocumentTypeOffer Type, ExpertProfile Expert)>> ListTakingTypeAsync(
+        string documentType,
+        CancellationToken ct
+    );
+
     /// <summary>Saved document type choices of the expert's offering for the service, most recent first.</summary>
     Task<IReadOnlyList<DocumentTypeOfferChange>> ListTypeChangesAsync(
         Guid profileId,

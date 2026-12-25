@@ -50,6 +50,7 @@ public sealed class InternalEscrowsController : ControllerBase
     /// <summary>Creates a PayOS payment link for the case fee; once paid, billing holds it in escrow itself.</summary>
     /// <response code="200">The payment link (checkoutUrl, qrCode).</response>
     /// <response code="401">INTERNAL_KEY_INVALID.</response>
+    /// <response code="409">PAYMENT_ALREADY_SUCCEEDED: an earlier link of this case was paid meanwhile.</response>
     /// <response code="503">PAYMENT_UNAVAILABLE.</response>
     [HttpPost("payment")]
     public async Task<IActionResult> CreatePayment(
@@ -80,11 +81,15 @@ public sealed class InternalEscrowsController : ControllerBase
     }
 
     /// <summary>Settles a completed case with the workflow's split; repeating succeeds.</summary>
+    /// <remarks>
+    /// Another split for a case settled before (the workflow failed to save the first outcome) replaces it like
+    /// an admin's reviewed split: unsent payouts change, money already sent is never taken back.
+    /// </remarks>
     /// <response code="204">Refund returned, expert payout pending, platform fee recorded.</response>
     /// <response code="400">SETTLEMENT_MISMATCH: the parts do not add up to the held fee.</response>
     /// <response code="401">INTERNAL_KEY_INVALID.</response>
     /// <response code="404">ESCROW_NOT_FOUND.</response>
-    /// <response code="409">ESCROW_NOT_HELD: already refunded.</response>
+    /// <response code="409">ESCROW_NOT_HELD: already refunded, or an admin reviews the outcome; PAYOUT_ALREADY_SENT, PAYOUT_NOT_TRANSFERABLE or SETTLEMENT_EXPERT_MISMATCH for another split.</response>
     [HttpPost("settle")]
     public async Task<IActionResult> Settle(
         Guid reviewCaseId,

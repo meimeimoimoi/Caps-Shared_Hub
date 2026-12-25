@@ -1,6 +1,7 @@
 using Caps.Common.Messaging;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Infrastructure.Messaging;
+using MassTransit;
 
 namespace Caps.Workflow.Api.Configuration;
 
@@ -14,6 +15,7 @@ public static class WorkflowNotificationSetup
         IHostEnvironment env
     )
     {
+        services.AddScoped<ITemplateApprovalEvents, TemplateApprovalEvents>();
         if (config.GetValue("Workflow:NotificationPublisherEnabled", true))
         {
             services.AddCapsMessaging(
@@ -21,7 +23,9 @@ public static class WorkflowNotificationSetup
                 x =>
                 {
                     x.AddConsumer<RefundOnServiceSuspendedConsumer>();
+                    x.AddConsumer<ReportCasesOnAccountSuspendedConsumer>();
                     x.AddConsumer<ConfirmPaymentOnCaseFeePaidConsumer>();
+                    x.AddConsumer<SettleCasesOnFieldRevokedConsumer>();
                 }
             );
             services.AddScoped<IReviewCaseEvents, OutboxReviewCaseEvents>();

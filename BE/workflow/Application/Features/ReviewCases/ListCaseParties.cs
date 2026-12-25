@@ -24,7 +24,8 @@ public sealed class ListCasePartiesHandler(IReviewCaseLookup cases)
                 c.RequesterEmail,
                 c.ExpertProfileId.ToString(),
                 c.Status,
-                c.NextDeadline
+                c.NextDeadline,
+                c.DocumentType ?? c.Dossier?.DocumentType
             )),
         ];
     }

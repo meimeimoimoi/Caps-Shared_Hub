@@ -162,11 +162,15 @@ public sealed class AdminPayoutsController(ICurrentUser currentUser) : Controlle
         return Ok(ApiResponse<PayoutResponse>.Ok(payout));
     }
 
-    /// <summary>Holds an unsent payout for review: a reason (10+ characters) and a review deadline (1–30 days).</summary>
+    /// <summary>Holds an unsent payout for review: a reason (10+ characters) and a review deadline.</summary>
+    /// <remarks>
+    /// All holds of one payout last 30 days together. Holding on, also while it is held, needs ground:
+    /// AUTHORITY_REQUEST or BOTH_AGREED. Nothing is ever sent by itself when a hold runs out.
+    /// </remarks>
     /// <response code="200">Held; it cannot be sent and its deadline waits.</response>
     /// <response code="409">PAYOUT_NOT_TRANSFERABLE (being sent or paid).</response>
     /// <response code="422">PAYOUT_HOLD_INVALID.</response>
-    [HttpPost("{payoutId:guid}/hold")]
+    [HttpPost("{payoutId:guid}/hold"), RequireStaffAction]
     public async Task<IActionResult> Hold(
         Guid payoutId,
         HoldPayoutRequest r,
@@ -175,7 +179,7 @@ public sealed class AdminPayoutsController(ICurrentUser currentUser) : Controlle
     )
     {
         var payout = await handler.HandleAsync(
-            new(payoutId, UserId, false, r.Reason, r.ReviewDays),
+            new(payoutId, UserId, false, r.Reason, r.ReviewDays, r.Ground),
             ct
         );
         return Ok(ApiResponse<PayoutResponse>.Ok(payout));
@@ -224,7 +228,7 @@ public sealed class AdminPayoutsController(ICurrentUser currentUser) : Controlle
     /// <response code="200">The paid payout.</response>
     /// <response code="404">PAYOUT_NOT_FOUND.</response>
     /// <response code="409">PAYOUT_BANK_REF_USED, PAYOUT_CHANNEL_AVAILABLE, PAYOUT_NOT_TRANSFERABLE, PAYOUT_ON_HOLD, PAYOUT_HELD, PAYOUT_ATTEMPTS_EXHAUSTED or an account error.</response>
-    /// <response code="400">PAYOUT_AMOUNT_MISMATCH or PAYOUT_MANUAL_INVALID (time in the future).</response>
+    /// <response code="400">PAYOUT_AMOUNT_MISMATCH or PAYOUT_MANUAL_INVALID (time missing, before the payout was ordered, or in the future).</response>
     [HttpPost("{payoutId:guid}/manual/confirm"), RequireStaffAction]
     public async Task<IActionResult> ConfirmManual(
         Guid payoutId,
@@ -234,7 +238,7 @@ public sealed class AdminPayoutsController(ICurrentUser currentUser) : Controlle
     )
     {
         var payout = await handler.HandleAsync(
-            new(payoutId, UserId, r.BankRef, r.Amount, r.TransferredAt),
+            new(payoutId, UserId, r.BankRef, r.Amount, r.TransferredAt, r.BankAccountId),
             ct
         );
         return Ok(ApiResponse<PayoutResponse>.Ok(payout));
@@ -244,7 +248,7 @@ public sealed class AdminPayoutsController(ICurrentUser currentUser) : Controlle
     /// <response code="200">The FAILED payout; the expert is told.</response>
     /// <response code="404">PAYOUT_NOT_FOUND.</response>
     /// <response code="409">PAYOUT_CHANNEL_AVAILABLE, PAYOUT_NOT_TRANSFERABLE, PAYOUT_ON_HOLD, PAYOUT_HELD, PAYOUT_ATTEMPTS_EXHAUSTED or an account error.</response>
-    [HttpPost("{payoutId:guid}/manual/fail")]
+    [HttpPost("{payoutId:guid}/manual/fail"), RequireStaffAction]
     public async Task<IActionResult> FailManual(
         Guid payoutId,
         FailManualPayoutRequest r,

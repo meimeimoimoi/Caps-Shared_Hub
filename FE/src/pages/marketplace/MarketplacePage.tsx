@@ -11,7 +11,7 @@ import {
 import { Trans, useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Award, Info, RotateCw, SearchX, Star } from 'lucide-react'
+import { Award, Info, RotateCcw, RotateCw, SearchX, Star } from 'lucide-react'
 import { useFormatters } from '@/hooks/useFormatters'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { isExpertDemo } from '@/lib/expert-data-source'
@@ -42,6 +42,7 @@ import {
 import {
   canRequest,
   hasDeliverySla,
+  isBookable,
   listingsFor,
   priceForType,
   priceRange,
@@ -88,11 +89,12 @@ function ExpertRow({
   const requestParams = new URLSearchParams(profileParams)
   requestParams.delete('listing')
   requestParams.set('expert', e.id)
+  // A draft already names its type and year, so it opens on the papers step
+  if (context.get('document')) requestParams.set('step', 'papers')
   const request = `/cases/new?${requestParams}`
   return (
     <li
       className="mk-row"
-      data-open={open}
       data-mk-reveal=""
       style={{ viewTransitionName: `mk-row-${e.id}` } as CSSProperties}
     >
@@ -107,6 +109,8 @@ function ExpertRow({
               eligibleSince={e.eligibleSince}
               approvedAt={offer.approvedAt}
             />
+            {/* Next to the real rating, never instead of it (all reviews stay visible) */}
+            {e.isNew && <span className="mk-new">{t('row.new')}</span>}
           </div>
           {e.headline && <p className="mk-headline">{e.headline}</p>}
           {e.credential && (
@@ -115,62 +119,57 @@ function ExpertRow({
               {e.credential}
             </p>
           )}
-          <p className="mk-meta">
-            {/* Next to the real rating, never instead of it (all reviews stay visible) */}
-            {e.isNew && <span>{t('row.new')}</span>}
-            {booked > 0 && (
-              <span>{t('row.bookedBefore', { count: booked })}</span>
-            )}
-            {e.reviews > 0 ? (
-              <>
-                <span className="mk-rating">
-                  <Star size={14} aria-hidden="true" />
-                  <b>{format.number(e.rating, { minimumFractionDigits: 2 })}</b>
-                  <span className="sr-only">
-                    {t('row.rating', { rating: e.rating })}
-                  </span>
-                </span>
-                <span>{t('row.reviews', { count: e.reviews })}</span>
-              </>
-            ) : (
-              <span>{t('row.noReviews')}</span>
-            )}
-            {e.completedCases != null && (
-              <span>{t('row.cases', { count: e.completedCases })}</span>
-            )}
-            {e.years != null && (
-              <span>{t('row.years', { count: e.years })}</span>
-            )}
-          </p>
-          {e.topics.length > 0 && (
-            <ul className="mk-topics" aria-label={t('row.topics')}>
-              {e.topics.map((topic) => (
-                <li key={topic}>{fieldLabel(topic)}</li>
-              ))}
-            </ul>
-          )}
         </div>
       </div>
 
       <dl className="mk-cells">
-        <div className="mk-cell mk-cell-fee">
+        <div className="mk-cell">
           <dt>{t('row.fee')}</dt>
-          <dd className="mk-num-lg">{format.money(offer.price)}</dd>
-          {offer.maxPrice != null && offer.maxPrice > offer.price && (
-            <dd className="text-fg-muted text-sm">
-              {t('row.feeUpTo', { price: format.money(offer.maxPrice) })}
+          <dd className="mk-fee">
+            <b className="mk-num-lg">{format.money(offer.price)}</b>
+            {offer.maxPrice != null && offer.maxPrice > offer.price && (
+              <span>
+                {t('row.feeUpTo', { price: format.money(offer.maxPrice) })}
+              </span>
+            )}
+          </dd>
+        </div>
+        <div className="mk-cell">
+          <dt>{t('row.ratingLabel')}</dt>
+          {e.reviews > 0 ? (
+            <dd className="mk-rating">
+              <Star size={15} aria-hidden="true" />
+              <b>{format.number(e.rating, { minimumFractionDigits: 2 })}</b>
+              <span className="sr-only">
+                {t('row.rating', { rating: e.rating })}
+              </span>
+              <span>{t('row.reviews', { count: e.reviews })}</span>
             </dd>
+          ) : (
+            <dd>{t('row.noReviews')}</dd>
           )}
         </div>
+        <div className="mk-cell">
+          <dt>{t('row.experience')}</dt>
+          <dd>
+            {[
+              e.years != null && t('row.years', { count: e.years }),
+              e.completedCases != null &&
+                t('row.cases', { count: e.completedCases }),
+            ]
+              .filter(Boolean)
+              .join(', ') || '—'}
+          </dd>
+        </div>
         {showSla && (
-          <div className="mk-cell mk-cell-sla">
+          <div className="mk-cell">
             <dt>{t('row.delivery')}</dt>
             <dd className="mk-num-lg">
               {offer.slaHours == null ? '—' : sla(offer.slaHours)}
             </dd>
           </div>
         )}
-        <div className="mk-cell mk-cell-avail">
+        <div className="mk-cell">
           <dt>{t('row.status')}</dt>
           <dd>
             <AvailabilityTag availability={e.availability} detailed />
@@ -178,7 +177,27 @@ function ExpertRow({
         </div>
       </dl>
 
+      {(booked > 0 || e.topics.length > 0) && (
+        <div className="mk-notes">
+          {booked > 0 && (
+            <span className="mk-booked">
+              <RotateCcw size={15} aria-hidden="true" />
+              {t('row.bookedBefore', { count: booked })}
+            </span>
+          )}
+          {e.topics.length > 0 && (
+            <p>
+              <span className="sr-only">{t('row.topics')}: </span>
+              {e.topics.map(fieldLabel).join(', ')}
+            </p>
+          )}
+        </div>
+      )}
+
       <div className="mk-actions">
+        <Link className="mk-btn mk-btn-line" to={profile}>
+          {t('row.profile')}
+        </Link>
         {open && (
           <Link
             className="mk-btn mk-btn-accent"
@@ -188,9 +207,6 @@ function ExpertRow({
             {t('row.request')}
           </Link>
         )}
-        <Link className="mk-btn mk-btn-line" to={profile}>
-          {t('row.profile')}
-        </Link>
       </div>
     </li>
   )
@@ -211,8 +227,7 @@ export default function MarketplacePage() {
     data.services[0]?.id ??
     ''
   // Only experts who cover the document type can be booked (BR-M61), so only they are listed. The type comes
-  // from the draft the client arrived with, or from the type filter. The template library needs a session,
-  // so a guest sees every expert and the request page narrows the types instead.
+  // from the draft the client arrived with, or from the type filter.
   const signedIn = useAuthStore((s) => s.isAuthenticated)
   const documentTypes = useDocumentTypes()
   const documentId = params.get('document')
@@ -242,7 +257,9 @@ export default function MarketplacePage() {
   const draftTemplate = draftTemplateId
     ? documentTypes?.find((x) => x.id === draftTemplateId)
     : undefined
-  const openTypes = (documentTypes ?? []).filter((x) => x.expertFields?.length)
+  const openTypes = (documentTypes ?? []).filter(
+    (x) => x.expertFields?.length && isBookable(x)
+  )
   const pickedType = openTypes.find((x) => x.code === typeCode)
   // Delivery SLA is hidden until the service catalog carries it (none in API mode yet)
   const showSla = useMemo(() => hasDeliverySla(data.experts), [data])
@@ -319,7 +336,9 @@ export default function MarketplacePage() {
     const type =
       (draftTemplateId &&
         documentTypes?.find((x) => x.id === draftTemplateId)) ||
-      documentTypes?.find((x) => x.code === typeCode && x.expertFields?.length)
+      documentTypes?.find(
+        (x) => x.code === typeCode && x.expertFields?.length && isBookable(x)
+      )
     // No type chosen yet: show what the client may pay over the types the expert takes, so the fee
     // filter and the price sort compare the lowest; an expert who takes no open type cannot be booked.
     // Demo listings carry no per-type prices and keep their single price.
@@ -336,6 +355,8 @@ export default function MarketplacePage() {
             ]
           : []
       })
+    // The draft's template is paused: nobody can be booked for it now
+    if (!isBookable(type)) return []
     // A template without fields is not open yet, so nobody can take it; an expert takes a type only at
     // the price they set for it
     const needed = type.expertFields
@@ -676,7 +697,14 @@ export default function MarketplacePage() {
           {(filtered || isExpertDemo || draftTemplate) && (
             <div className="mk-summary">
               {draftTemplate && (
-                <p>{t('results.forTemplate', { name: draftTemplate.name })}</p>
+                <p>
+                  {t(
+                    isBookable(draftTemplate)
+                      ? 'results.forTemplate'
+                      : 'results.typeClosed',
+                    { name: draftTemplate.name }
+                  )}
+                </p>
               )}
               {filtered && (
                 <>
@@ -724,13 +752,7 @@ export default function MarketplacePage() {
               </button>
             </div>
           ) : shown.length > 0 ? (
-            <div className="mk-sheet" data-sla={showSla}>
-              <div className="mk-list-head" aria-hidden="true">
-                <span>{t('row.expert')}</span>
-                <span>{t('row.fee')}</span>
-                {showSla && <span>{t('row.delivery')}</span>}
-                <span>{t('row.status')}</span>
-              </div>
+            <div>
               <ol className="mk-list" key={service} ref={list}>
                 {paged.rows.map((listing) => (
                   <ExpertRow

@@ -10,8 +10,10 @@ namespace Caps.Workflow.Application.Features.Templates;
 public sealed record ListTemplatesQuery(bool IncludeSuspended = false);
 
 /// <summary>Lists templates that have a published version; suspended ones only when asked for.</summary>
-public sealed class ListTemplatesHandler(ITemplateRepository templates)
-    : IQueryHandler<ListTemplatesQuery, TemplateSummaryResponse[]>
+public sealed class ListTemplatesHandler(
+    ITemplateRepository templates,
+    IReviewChecklistRepository checklists
+) : IQueryHandler<ListTemplatesQuery, TemplateSummaryResponse[]>
 {
     public async Task<TemplateSummaryResponse[]> HandleAsync(
         ListTemplatesQuery query,
@@ -24,11 +26,17 @@ public sealed class ListTemplatesHandler(ITemplateRepository templates)
             return versions.Select(x => TemplateSummaryResponse.From(x.Template, x)).ToArray();
         }
         var all = await templates.ListWithVersionsAsync(ct);
+        var lists = await checklists.ListAsync(publishedOnly: true, ct);
         return (
             from template in all
             from version in template.Versions
             where version.Status == TemplateVersionStatus.Published
-            select TemplateSummaryResponse.From(template, version)
+            let open = template.OpenTaxYears(lists)
+            select TemplateSummaryResponse.From(template, version) with
+            {
+                OpenTaxYears = open,
+                FilingYears = open.Where(template.AsksFiling).ToArray(),
+            }
         ).ToArray();
     }
 }

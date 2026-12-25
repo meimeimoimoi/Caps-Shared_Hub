@@ -21,4 +21,10 @@ public interface IEscrowRepository
         IReadOnlyCollection<Guid> reviewCaseIds,
         CancellationToken ct
     );
+
+    /// <summary>How these cases' escrows were split, untracked; a held one has none.</summary>
+    Task<IReadOnlyList<Settlement>> SettlementsAsync(
+        IReadOnlyCollection<Guid> reviewCaseIds,
+        CancellationToken ct
+    );
 }

@@ -1,4 +1,5 @@
 using Caps.Billing.Application.Abstractions;
+using Caps.Billing.Application.DTOs.Responses;
 using Caps.Billing.Application.Features.Escrows;
 using Caps.Billing.Domain;
 using Caps.Common.Application;
@@ -29,6 +30,34 @@ public sealed class SettleCaseEscrowHandlerTests
             handler.HandleAsync(new(1, ListEscrowsHandler.MaxPageSize + 1), default)
         );
         Assert.Equal("INVALID_PAGING", e.Code);
+    }
+
+    // Staff see the split billing really made (fee of the case, late refund), not one guessed from a fixed fee
+    [Fact]
+    public async Task The_escrow_list_shows_the_settled_split_and_none_while_held()
+    {
+        var escrow = Escrow.Hold(Guid.NewGuid(), Guid.NewGuid(), Price, Now);
+        var held = Assert.Single(
+            (
+                await new ListEscrowsHandler(new Escrows(escrow)).HandleAsync(new(1, 20), default)
+            ).Items
+        );
+        var split = Settlement.ForSplit(escrow, 100_000, 270_000, 630_000, Now);
+
+        var item = Assert.Single(
+            (
+                await new ListEscrowsHandler(new Escrows(escrow) { Split = split }).HandleAsync(
+                    new(1, 20),
+                    default
+                )
+            ).Items
+        );
+
+        Assert.Null(held.ExpertPayoutAmount);
+        Assert.Equal(
+            (100_000L, 630_000L, 270_000L),
+            (item.UserRefundAmount, item.ExpertPayoutAmount, item.PlatformFeeAmount)
+        );
     }
 
     // The escrow list says a case is paid out only once every transfer out of it went through
@@ -75,6 +104,27 @@ public sealed class SettleCaseEscrowHandlerTests
         Assert.Equal(Now.AddDays(PayoutTransaction.HoldDays), notice.TransferableFrom);
     }
 
+    // Locked on the 10th, a case accepted on the 12th: that income must wait for the admin too (2026-12-19)
+    [Fact]
+    public async Task Income_settled_while_the_expert_is_locked_is_held()
+    {
+        var run = new Run();
+        var admin = Guid.NewGuid();
+        await run.Suspended.SaveAsync(
+            SuspendedAccount.Of(run.Expert, "gian lận", admin, Now.AddDays(-2)),
+            default
+        );
+
+        await run.SettleAsync(100_000, 300_000, 600_000);
+
+        var payouts = Assert.Single(run.Settlements.Added).PayoutTransactions;
+        var income = payouts.Single(x => x.PayoutType == PayoutType.ExpertPayout);
+        Assert.Equal((admin, "Tài khoản bị khóa: gian lận"), (income.HeldBy, income.HoldReason));
+        // The client is not locked: their refund goes out as usual
+        Assert.False(payouts.Single(x => x.PayoutType == PayoutType.UserRefund).IsHeld);
+        Assert.Equal(["RECORDED", "HELD"], run.Outbox.Sent.Select(x => x.Change));
+    }
+
     [Fact]
     public async Task An_on_time_case_pays_the_expert_and_empties_the_held_credits()
     {
@@ -97,6 +147,50 @@ public sealed class SettleCaseEscrowHandlerTests
         Assert.Single(run.Ledger.Added);
         Assert.Equal(1, run.UnitOfWork.Saves);
         Assert.Equal(1, run.UnitOfWork.Commits);
+    }
+
+    // The accept reached billing but the workflow failed to save it; the client then disputes and wins 50%:
+    // the dispute's split replaces the unsent one instead of leaving the case stuck (AUD-006)
+    [Fact]
+    public async Task A_different_split_before_any_money_left_replaces_the_old_one()
+    {
+        var run = new Run();
+        await run.SettleAsync(0, 400_000, 600_000);
+        await run.SettleAsync(0, 400_000, 600_000);
+
+        // Closed by the deadline: the client's refund waits while the expert may contest it
+        var refundFrom = Now.AddDays(2);
+        await run.Handler.HandleAsync(
+            new(run.CaseId, run.Expert, 500_000, 500_000, 0, RefundFrom: refundFrom),
+            default
+        );
+
+        var settlement = Assert.Single(run.Settlements.Added);
+        Assert.Equal(
+            (500_000L, 500_000L, 0L),
+            (
+                settlement.UserRefundAmount,
+                settlement.PlatformFeeAmount,
+                settlement.ExpertPayoutAmount
+            )
+        );
+        Assert.Equal(PayoutStatus.Cancelled, Assert.Single(settlement.PayoutTransactions).Status);
+        var refund = Assert.Single(run.Payouts.Added);
+        Assert.Equal((500_000L, refundFrom), (refund.Amount, refund.TransferableFrom));
+    }
+
+    // Refunded, but the workflow failed to save it and the client later accepts: the refund stays a refund
+    [Fact]
+    public async Task A_refunded_fee_is_never_split_again()
+    {
+        var run = new Run();
+        run.Escrow.Refund(Now);
+        run.Settlements.Add(Settlement.ForRefund(run.Escrow, Now));
+
+        var e = await Assert.ThrowsAsync<AppException>(() => run.SettleAsync(0, 400_000, 600_000));
+
+        Assert.Equal("ESCROW_NOT_HELD", e.Code);
+        Assert.Empty(run.Payouts.Added);
     }
 
     [Fact]
@@ -204,6 +298,23 @@ public sealed class SettleCaseEscrowHandlerTests
         Assert.Equal(0, run.UnitOfWork.Commits);
     }
 
+    // A wrong expert id in the admin's final split must not order money for someone else
+    [Fact]
+    public async Task A_reviewed_split_naming_another_expert_is_refused()
+    {
+        var run = new Run();
+        await run.SettleAsync(0, 400_000, 600_000);
+        var commits = run.UnitOfWork.Commits;
+
+        var error = await Assert.ThrowsAsync<AppException>(() =>
+            run.EndReview.HandleAsync(new(run.CaseId, Guid.NewGuid(), 0, 300_000, 700_000), default)
+        );
+
+        Assert.Equal("SETTLEMENT_EXPERT_MISMATCH", error.Code);
+        Assert.Equal(commits, run.UnitOfWork.Commits);
+        Assert.Equal(600_000, Assert.Single(run.Settlements.Added).ExpertPayoutAmount);
+    }
+
     private static BankAccount Account(Guid owner, bool isDefault, string last4) =>
         BankAccount.Register(
             owner,
@@ -225,6 +336,9 @@ public sealed class SettleCaseEscrowHandlerTests
         public BankAccounts BankAccounts { get; } = new();
         public UnitOfWork UnitOfWork { get; } = new();
         public FakeNotificationOutbox Outbox { get; } = new();
+        public FakeSuspendedAccounts Suspended { get; } = new();
+        public Payouts Payouts { get; } = new();
+        public EndCaseReviewHandler EndReview { get; }
         public SettleCaseEscrowHandler Handler { get; }
 
         public Run()
@@ -234,6 +348,16 @@ public sealed class SettleCaseEscrowHandlerTests
             Wallet.Credit(Price, Now);
             Wallet.Hold(Price, Now);
             Escrow = Escrow.Hold(client, CaseId, Price, Now);
+            EndReview = new EndCaseReviewHandler(
+                new Escrows(Escrow),
+                Settlements,
+                Payouts,
+                BankAccounts,
+                Outbox,
+                Suspended.Payouts,
+                UnitOfWork,
+                new FixedClock()
+            );
             Handler = new SettleCaseEscrowHandler(
                 new Escrows(Escrow),
                 new Wallets(Wallet),
@@ -243,7 +367,9 @@ public sealed class SettleCaseEscrowHandlerTests
                 new UserLock(),
                 UnitOfWork,
                 new FixedClock(),
-                Outbox
+                Outbox,
+                Suspended.Payouts,
+                EndReview
             );
         }
 
@@ -275,6 +401,13 @@ public sealed class SettleCaseEscrowHandlerTests
             IReadOnlyCollection<Guid> reviewCaseIds,
             CancellationToken ct
         ) => Task.FromResult<IReadOnlyList<CaseTransfer>>(transfers);
+
+        public Settlement? Split { get; init; }
+
+        public Task<IReadOnlyList<Settlement>> SettlementsAsync(
+            IReadOnlyCollection<Guid> reviewCaseIds,
+            CancellationToken ct
+        ) => Task.FromResult<IReadOnlyList<Settlement>>(Split is { } s ? [s] : []);
     }
 
     private sealed class Wallets(CreditWallet wallet) : ICreditWalletRepository
@@ -315,6 +448,12 @@ public sealed class SettleCaseEscrowHandlerTests
         public List<Settlement> Added { get; } = [];
 
         public void Add(Settlement settlement) => Added.Add(settlement);
+
+        public Task<Settlement?> FindByReviewCaseAsync(Guid reviewCaseId, CancellationToken ct) =>
+            Task.FromResult(Added.SingleOrDefault(x => x.ReviewCaseId == reviewCaseId));
+
+        public Task<Settlement?> LockWithPayoutsAsync(Guid reviewCaseId, CancellationToken ct) =>
+            FindByReviewCaseAsync(reviewCaseId, ct);
     }
 
     private sealed class BankAccounts : IBankAccountRepository
@@ -347,6 +486,63 @@ public sealed class SettleCaseEscrowHandlerTests
         public Task<int> CountByStatusAsync(
             string? status,
             string? ownerKind,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+    }
+
+    /// <summary>Only new orders are kept; nothing else is read in these tests.</summary>
+    private sealed class Payouts : IPayoutRepository
+    {
+        public List<PayoutTransaction> Added { get; } = [];
+
+        public void Add(PayoutTransaction payout) => Added.Add(payout);
+
+        public Task<IReadOnlyList<PayoutTransaction>> ListAsync(
+            PayoutFilter filter,
+            int skip,
+            int take,
+            CancellationToken ct,
+            string sortBy = "due",
+            bool descending = true
+        ) => throw new NotSupportedException();
+
+        public Task<int> CountAsync(PayoutFilter filter, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyDictionary<string, long>> SumByStatusForAsync(
+            Guid recipientUserId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
+        public Task<PayoutTransaction?> LockAsync(Guid id, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<PayoutTransaction?> GetAsync(Guid id, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<bool> ProviderRefExistsAsync(string providerRef, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<PayoutTransaction>> ListPaidAsync(
+            DateTimeOffset paidFrom,
+            DateTimeOffset paidTo,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<PayoutTransaction>> ListUnsentAsync(CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<PayoutTransaction>> ListUnsentForAsync(
+            Guid recipientUserId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<Guid>> ListUnsentIdsForAsync(
+            Guid recipientUserId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<PayoutRecipientResponse>> ListRecipientsAsync(
             CancellationToken ct
         ) => throw new NotSupportedException();
     }

@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Security.Cryptography;
 using Caps.Common.Domain;
 
 namespace Caps.Workflow.Domain.Review;
@@ -33,6 +34,9 @@ public sealed class ReviewAttachment
     public string FileName { get; private set; } = default!;
     public string ContentType { get; private set; } = default!;
     public long SizeBytes { get; private set; }
+
+    /// <summary>SHA-256 of the bytes as uploaded, so a file used as evidence can be shown unchanged; null for older files.</summary>
+    public string? ContentHash { get; private set; }
     public Guid UploadedBy { get; private set; }
     public DateTimeOffset UploadedAt { get; private set; }
 
@@ -50,8 +54,10 @@ public sealed class ReviewAttachment
             ReviewCaseId = reviewCaseId,
             UploadedBy = uploadedBy,
             ContentType = DetectType(content, allowExcel: true),
-            FileName = NameOf(fileName),
+            // A file name is shown to the other party too, so it is no way around the contact check (2026-12-23)
+            FileName = ContactText.Hide(NameOf(fileName)),
             SizeBytes = content.Length,
+            ContentHash = Convert.ToHexStringLower(SHA256.HashData(content)),
             UploadedAt = now,
         };
         attachment.FileUrl = $"review-cases/{reviewCaseId}/{attachment.Id}";

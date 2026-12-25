@@ -282,6 +282,27 @@ public static class ExpertErrors
             "Document type code is required, at most 64 characters."
         );
 
+    public static AppException DocumentTypeNotOpen() =>
+        new(
+            ErrorType.Conflict,
+            "DOCUMENT_TYPE_NOT_OPEN",
+            "This document type does not exist or is not open for review yet."
+        );
+
+    public static AppException ExpertFieldMissing() =>
+        new(
+            ErrorType.Conflict,
+            "EXPERT_FIELD_MISSING",
+            "You do not cover the fields this document type needs."
+        );
+
+    public static AppException DocumentTypesUnavailable() =>
+        new(
+            ErrorType.Unavailable,
+            "DOCUMENT_TYPES_UNAVAILABLE",
+            "The document types cannot be read right now; try again later."
+        );
+
     public static AppException PlatformFeeInvalid(int max) =>
         new(
             ErrorType.Validation,
@@ -322,13 +343,6 @@ public static class ExpertErrors
             ErrorType.Validation,
             "FEE_INVALID",
             $"Fee must be between {min} and {max} VND, in steps of {step}."
-        );
-
-    public static AppException TurnaroundInvalid(int minDays, int maxDays) =>
-        new(
-            ErrorType.Validation,
-            "TURNAROUND_INVALID",
-            $"Turnaround must be whole days between {minDays} and {maxDays}."
         );
 
     public static AppException PlatformFeeTooSoon(int noticeDays, DateOnly earliest) =>
@@ -596,6 +610,13 @@ public static class ExpertErrors
     public static AppException ViolationAlreadyExcused() =>
         new(ErrorType.Conflict, "VIOLATION_ALREADY_EXCUSED", "The violation is already excused.");
 
+    public static AppException ViolationNotExcusable() =>
+        new(
+            ErrorType.Conflict,
+            "VIOLATION_NOT_EXCUSABLE",
+            "An upheld complaint cannot be excused."
+        );
+
     public static AppException ViolationExcuseReasonRequired() =>
         new(
             ErrorType.Validation,
@@ -636,4 +657,88 @@ public static class ExpertErrors
 
     public static AppException ViolationFileNotFound() =>
         new(ErrorType.NotFound, "VIOLATION_FILE_NOT_FOUND", "The file was not found.");
+
+    public static AppException FieldNotInRegistration(string required) =>
+        new(
+            ErrorType.Validation,
+            "FIELD_NOT_IN_REGISTRATION",
+            $"The application only takes the field {required}; add other fields after approval."
+        );
+
+    public static AppException FieldChangeNotAllowed() =>
+        new(
+            ErrorType.Conflict,
+            "FIELD_CHANGE_NOT_ALLOWED",
+            "Fields can be changed once a service is approved."
+        );
+
+    public static AppException FieldAlreadyHeld(string field) =>
+        new(ErrorType.Conflict, "FIELD_ALREADY_HELD", $"{field} is already on the profile.");
+
+    public static AppException FieldRevokeReasonRequired() =>
+        new(
+            ErrorType.Validation,
+            "FIELD_REVOKE_REASON_REQUIRED",
+            "Say why the field is taken back."
+        );
+
+    public static AppException LastField() =>
+        new(ErrorType.Conflict, "FIELD_LAST", "The profile keeps at least one field.");
+
+    public static AppException FieldInUse(string field) =>
+        new(ErrorType.Conflict, "FIELD_IN_USE", $"An approved service needs {field}.");
+
+    public static AppException FieldChangePending(string field) =>
+        new(ErrorType.Conflict, "FIELD_CHANGE_PENDING", $"{field} is part of an open request.");
+
+    public static AppException FieldLimit(int max) =>
+        new(
+            ErrorType.Conflict,
+            "FIELD_LIMIT",
+            $"At most {max} fields, counting those under review; replace one instead."
+        );
+
+    public static AppException FieldChangeExplanationRequired() =>
+        new(
+            ErrorType.Validation,
+            "FIELD_CHANGE_EXPLANATION_REQUIRED",
+            "Describe the experience in this field."
+        );
+
+    public static AppException FieldChangeFileLimit(int max) =>
+        new(ErrorType.Validation, "FIELD_CHANGE_FILE_LIMIT", $"Attach at most {max} files.");
+
+    public static AppException FieldChangeNotFound() =>
+        new(ErrorType.NotFound, "FIELD_CHANGE_NOT_FOUND", "The field request was not found.");
+
+    public static AppException FieldChangeFileNotFound() =>
+        new(ErrorType.NotFound, "FIELD_CHANGE_FILE_NOT_FOUND", "The file was not found.");
+
+    public static AppException FieldChangeLocked(string status) =>
+        new(
+            ErrorType.Conflict,
+            "FIELD_CHANGE_LOCKED",
+            $"The field request is {status} and cannot take this action."
+        );
+
+    public static AppException FieldChangeUpdated() =>
+        new(
+            ErrorType.Conflict,
+            "FIELD_CHANGE_UPDATED",
+            "The expert sent more since you opened this request; read it again before deciding."
+        );
+
+    public static AppException FieldChangeOnHold() =>
+        new(
+            ErrorType.Conflict,
+            "FIELD_CHANGE_ON_HOLD",
+            "The expert is suspended; the request can be decided once they are active again."
+        );
+
+    public static AppException FieldChangeCriteriaInvalid(string codes) =>
+        new(
+            ErrorType.Validation,
+            "FIELD_CHANGE_CRITERIA_INVALID",
+            $"Give exactly one result for each of {codes}."
+        );
 }

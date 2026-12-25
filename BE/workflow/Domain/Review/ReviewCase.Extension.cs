@@ -35,8 +35,10 @@ public sealed partial class ReviewCase
     }
 
     /// <summary>
-    /// The client accepts or declines before the delivery deadline. Accepting adds the days to the deadline as it
-    /// stands now (an answered question may have moved it), so the late window and auto-cancel follow.
+    /// The client accepts or declines until the case would be cancelled for no delivery, also while answering a
+    /// question: the expert may ask up to the deadline, so the deadline alone could leave the client no time.
+    /// Accepting adds the days to the deadline as it stands now (an answered question may have moved it), so the
+    /// late window and auto-cancel follow, and a delivery in the new time is not late.
     /// </summary>
     public void DecideExtension(
         Guid requesterUserId,
@@ -50,7 +52,14 @@ public sealed partial class ReviewCase
         {
             throw WorkflowErrors.ExtensionNotPending();
         }
-        EnsureStep(ReviewCaseStatus.InReview, DeliveryDeadline, now);
+        if (Status is not (ReviewCaseStatus.InReview or ReviewCaseStatus.AwaitingUserInformation))
+        {
+            throw WorkflowErrors.CaseStatusInvalid(Status);
+        }
+        if (now >= CancelAt(calendar))
+        {
+            throw WorkflowErrors.DeadlinePassed();
+        }
         if (accept)
         {
             DeliveryDeadline = (calendar ?? WorkCalendar.WeekendsOnly).AddWorkingDays(

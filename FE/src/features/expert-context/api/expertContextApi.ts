@@ -61,13 +61,16 @@ export async function updateExpertContact(body: {
 }
 
 /**
- * Whether the signed-in account has an expert profile or application. Used right after sign-in, so an
- * applicant who has not verified the email goes back to the application instead of the verification wall.
+ * Whether the signed-in account belongs in the expert area: an expert profile or an application that was
+ * sent. A draft never sent stays a customer (24/12), who resumes it from "Trở thành chuyên gia".
  * Failures propagate so a temporary outage cannot misclassify an applicant as a customer.
  */
 export async function hasExpertApplication(): Promise<boolean> {
-  const response = await api.get<{ data: ExpertContext }>(
-    '/api/v1/experts/me/context'
+  const { expertId, applicationStatus } = (
+    await api.get<{ data: ExpertContext }>('/api/v1/experts/me/context')
+  ).data
+  return (
+    (expertId != null || applicationStatus != null) &&
+    applicationStatus !== 'DRAFT'
   )
-  return response.data.expertId != null || response.data.applicationStatus != null
 }

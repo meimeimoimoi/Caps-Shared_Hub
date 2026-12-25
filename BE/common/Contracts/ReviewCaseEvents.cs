@@ -41,6 +41,10 @@ public sealed record ReviewCaseInfoRequestedEvent(
 /// </summary>
 /// <param name="Note">The step's note when it has one: decline reason, dispute reason or the admin's decision.</param>
 /// <param name="RequesterEmail">Only to email the client themselves; null for older cases.</param>
+/// <param name="ExpertEmail">Only to email the expert themselves; null for older cases.</param>
+/// <param name="ServiceCode">The service booked, so billing can say where a settled case's money came from.</param>
+/// <param name="RefundReason">The rule behind the case's split as it stands (ReviewCase.RefundReason codes); null for
+/// a normal completion or a case not settled yet.</param>
 public sealed record ReviewCaseStatusChangedEvent(
     Guid Id,
     Guid ReviewCaseId,
@@ -50,7 +54,10 @@ public sealed record ReviewCaseStatusChangedEvent(
     Guid RequesterUserId,
     string? RequesterEmail,
     Guid ExpertUserId,
-    DateTimeOffset OccurredAt
+    DateTimeOffset OccurredAt,
+    string? ExpertEmail = null,
+    string? ServiceCode = null,
+    string? RefundReason = null
 );
 
 /// <summary>
@@ -77,6 +84,24 @@ public sealed record ReviewCaseAcceptanceDueEvent(
     Guid RequesterUserId,
     string? RequesterEmail,
     DateTimeOffset AcceptanceDeadline,
+    DateTimeOffset OccurredAt
+);
+
+/// <summary>
+/// A case still waits for one party's work a few hours before the deadline: the client's answer
+/// (AWAITING_USER_INFORMATION), the expert's delivery (IN_REVIEW) or fix (AWAITING_FIX). Published once per
+/// deadline by the workflow service; the notification service reminds that party in the app and by email.
+/// </summary>
+/// <param name="Status">The case status, which tells what is awaited and from whom.</param>
+/// <param name="UserId">The party to remind.</param>
+/// <param name="Email">Only to email that party themselves; null for older cases.</param>
+public sealed record ReviewCaseWorkDueEvent(
+    Guid Id,
+    Guid ReviewCaseId,
+    string Status,
+    Guid UserId,
+    string? Email,
+    DateTimeOffset DueAt,
     DateTimeOffset OccurredAt
 );
 

@@ -21,7 +21,10 @@ const ISSUES: IssueCode[] = [
   'DELIVERABLE_INCOMPLETE',
   'OBLIGATION_NOT_MET',
   'PROFESSIONAL_JUDGMENT',
+  'SERIOUS_BREACH',
 ]
+// Mirrors ReviewCase.MaxFixItems in the workflow service
+const MAX_FIX_ITEMS = 20
 
 export function AcceptDialog({
   onConfirm,
@@ -30,6 +33,7 @@ export function AcceptDialog({
   busy = false,
   error,
   withdrawDispute = false,
+  fixIgnored = false,
 }: {
   onConfirm: () => void
   onClose: () => void
@@ -38,6 +42,8 @@ export function AcceptDialog({
   busy?: boolean
   error?: string | null
   withdrawDispute?: boolean
+  /** The dispute is there because the expert never answered the fix request: withdrawing gives that up */
+  fixIgnored?: boolean
 }) {
   const { t } = useTranslation(['reviewCase', 'common'])
   const f = useCaseFormat()
@@ -162,7 +168,16 @@ export function AcceptDialog({
             aria-hidden="true"
             className="mt-0.5 shrink-0"
           />
-          <p>{t(withdrawDispute ? 'dialogs.withdrawDispute.warningShort' : 'dialogs.accept.finalWarning')}</p>
+          <div className="space-y-1">
+            {fixIgnored && <p>{t('dialogs.withdrawDispute.fixIgnored')}</p>}
+            <p>
+              {t(
+                withdrawDispute
+                  ? 'dialogs.withdrawDispute.warningShort'
+                  : 'dialogs.accept.finalWarning'
+              )}
+            </p>
+          </div>
         </div>
         {error && (
           <p role="alert" className="text-danger text-sm">
@@ -447,10 +462,131 @@ export function ChallengeDialog({
   )
 }
 
+/** Sends the result back to the same expert, once per case: one box per error, no new demands or documents. */
+export function RequestFixDialog({
+  onSubmit,
+  onClose,
+  busy = false,
+  error,
+}: {
+  onSubmit: (errors: string[]) => void
+  onClose: () => void
+  busy?: boolean
+  error?: string | null
+}) {
+  const { t } = useTranslation(['reviewCase', 'common'])
+  const id = useId()
+  const [items, setItems] = useState([''])
+  const [submitted, setSubmitted] = useState(false)
+  const listed = items.map((x) => x.trim()).filter(Boolean)
+  return (
+    <Modal
+      title={t('fix.dialogTitle')}
+      bodyClassName="[&_h2]:font-sans [&_h2]:text-xl"
+      titleAddon={
+        <HelpTip label={t('fix.dialogTitle')}>{t('fix.dialogHelp')}</HelpTip>
+      }
+      preventClose={busy}
+      onClose={onClose}
+      onSubmit={() => {
+        if (busy) return
+        setSubmitted(true)
+        if (listed.length) onSubmit(listed)
+      }}
+      footer={
+        <>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+            className="btn btn-secondary max-sm:w-full"
+          >
+            {t('dialogs.accept.back')}
+          </button>
+          <button
+            type="submit"
+            disabled={busy}
+            aria-busy={busy}
+            className="btn btn-press btn-primary min-w-40 disabled:opacity-60 max-sm:w-full"
+          >
+            {busy ? (
+              <LoaderCircle
+                size={17}
+                aria-hidden="true"
+                className="animate-spin motion-reduce:animate-none"
+              />
+            ) : (
+              <Send size={17} aria-hidden="true" />
+            )}
+            {t('fix.send')}
+          </button>
+        </>
+      }
+    >
+      <div className="mt-5 space-y-4">
+        <p className="bg-warning-soft text-warning rounded-lg p-3 text-sm leading-relaxed">
+          {t('fix.once')}
+        </p>
+        {items.map((value, i) => (
+          <div key={i} className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor={`${id}-${i}`}
+                className="text-fg-strong text-sm font-semibold"
+              >
+                {t('fix.error', { n: i + 1 })}
+              </label>
+              {items.length > 1 && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-label={t('fix.removeError', { n: i + 1 })}
+                  onClick={() => setItems(items.filter((_, at) => at !== i))}
+                  className="text-fg-muted hover:text-danger text-sm underline underline-offset-2"
+                >
+                  {t('fix.remove')}
+                </button>
+              )}
+            </div>
+            <textarea
+              id={`${id}-${i}`}
+              rows={2}
+              maxLength={2000}
+              placeholder={t('fix.placeholder')}
+              value={value}
+              aria-invalid={submitted && listed.length === 0}
+              onChange={(e) =>
+                setItems(items.map((x, at) => (at === i ? e.target.value : x)))
+              }
+              className={cn(fieldClass, 'resize-y rounded-lg')}
+            />
+          </div>
+        ))}
+        {items.length < MAX_FIX_ITEMS && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setItems([...items, ''])}
+            className="btn btn-secondary"
+          >
+            {t('fix.addError')}
+          </button>
+        )}
+        {(error || (submitted && listed.length === 0)) && (
+          <p role="alert" className="text-danger text-sm">
+            {error ?? t('fix.required')}
+          </p>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
 export function ReportDialog({
   onSubmit,
   onClose,
   disputeRefund,
+  seriousOnly = false,
   busy = false,
   error,
 }: {
@@ -458,13 +594,18 @@ export function ReportDialog({
   onClose: () => void
   /** What an upheld dispute returns to the client, in VND; omitted for the demo */
   disputeRefund?: number
+  /** The expert still has a fix round, so only a serious breach can be reported */
+  seriousOnly?: boolean
   busy?: boolean
   error?: string | null
 }) {
   const { t } = useTranslation(['reviewCase', 'common'])
   const id = useId()
   const f = useCaseFormat()
-  const [issue, setIssue] = useState<IssueCode | ''>('')
+  const issues: IssueCode[] = seriousOnly ? ['SERIOUS_BREACH'] : ISSUES
+  const [issue, setIssue] = useState<IssueCode | ''>(
+    seriousOnly ? 'SERIOUS_BREACH' : ''
+  )
   const [text, setText] = useState('')
   const [submitted, setSubmitted] = useState(false)
   const issueError = submitted && !issue
@@ -549,7 +690,7 @@ export function ReportDialog({
           label={t('dialogs.report.issue')}
           placeholder={t('dialogs.report.issuePlaceholder')}
           value={issue}
-          options={ISSUES.map((v) => ({
+          options={issues.map((v) => ({
             value: v,
             label: t(`dialogs.report.issues.${v}`),
           }))}

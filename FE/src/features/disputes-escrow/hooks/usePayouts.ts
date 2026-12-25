@@ -84,11 +84,16 @@ export function usePayouts() {
     setPageSize: (size: number) => {setPageSize(size);setPage(1)},
     transfer: (id: string) => reload(transferPayout(id)),
     refresh: (id: string) => reload(refreshPayout(id)),
-    hold: (id: string, reason: string, days: number) =>
-      reload(holdPayout(id, reason, days)),
+    hold: (id: string, reason: string, days: number, ground?: string) =>
+      reload(holdPayout(id, reason, days, ground)),
     release: (id: string, note: string) => reload(releasePayout(id, note)),
-    confirmManual: (id: string, bankRef: string, amount: number, at: string) =>
-      reload(confirmManualPayout(id, bankRef, amount, at)),
+    confirmManual: (
+      id: string,
+      bankRef: string,
+      amount: number,
+      at: string,
+      bankAccountId?: string
+    ) => reload(confirmManualPayout(id, bankRef, amount, at, bankAccountId)),
     failManual: (id: string, reason: string) =>
       reload(failManualPayout(id, reason)),
   }

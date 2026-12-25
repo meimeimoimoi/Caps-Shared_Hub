@@ -59,6 +59,11 @@ export function ExpertReports() {
     names.data?.get(report.expertUserId) ?? null
   const reporterOf = (report: ExpertReport) =>
     users.data?.find((person) => person.id === report.reporterUserId) ?? null
+  // Reports the system files itself carry an empty reporter id
+  const reporterName = (report: ExpertReport) =>
+    report.reporterUserId === '00000000-0000-0000-0000-000000000000'
+      ? t('reports.system')
+      : (reporterOf(report)?.name ?? '—')
   const expertName = (report: ExpertReport) =>
     expertOf(report)?.name ??
     users.data?.find((person) => person.id === report.expertUserId)?.name ??
@@ -70,7 +75,7 @@ export function ExpertReports() {
       foldVietnamese(
         [
           caseCode(report.reviewCaseId),
-          reporterOf(report)?.name,
+          reporterName(report),
           expertName(report),
           report.reason,
         ]
@@ -82,7 +87,7 @@ export function ExpertReports() {
     matching,
     {
       case: (report) => caseCode(report.reviewCaseId),
-      reporter: (report) => reporterOf(report)?.name ?? '',
+      reporter: reporterName,
       expert: expertName,
       created: (report) => Date.parse(report.createdAt),
     },
@@ -167,6 +172,7 @@ export function ExpertReports() {
           expert={expertOf(selected)}
           expertName={expertName(selected)}
           reporter={reporterOf(selected)}
+          reporterName={reporterName(selected)}
           onBack={back}
           onRefresh={() => void refresh()}
           refreshing={fetching}
@@ -357,9 +363,9 @@ export function ExpertReports() {
                       <td>
                         <span
                           className="block truncate"
-                          title={reporterOf(report)?.name}
+                          title={reporterName(report)}
                         >
-                          {reporterOf(report)?.name ?? '—'}
+                          {reporterName(report)}
                         </span>
                       </td>
                       <td>

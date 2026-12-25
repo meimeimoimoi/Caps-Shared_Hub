@@ -48,6 +48,25 @@ export const CLOSED_STATUSES: CaseStatus[] = [
   'EXPERT_RESPONSE_TIMEOUT',
   'WITHDRAWN',
 ]
+// The client pays first, then the expert answers: the reverse of the demo's order
+export const RAIL = ['payment', 'accept', 'review', 'acceptance'] as const
+export const RAIL_STEP: Partial<Record<CaseStatus, number>> = {
+  AWAITING_PAYMENT: 0,
+  CANCELLED_UNPAID: 0,
+  PENDING_EXPERT_RESPONSE: 1,
+  DECLINED_BY_EXPERT: 1,
+  EXPERT_RESPONSE_TIMEOUT: 1,
+  WITHDRAWN: 1,
+  IN_REVIEW: 2,
+  AWAITING_USER_INFORMATION: 2,
+  TERMINATED: 2,
+  AWAITING_ACCEPTANCE: 3,
+  AWAITING_FIX: 3,
+  DISPUTED: 3,
+  COMPLETED: 4,
+  RESOLVED: 4,
+}
+
 // CANCELLED without a settlement means the client cancelled before paying
 const UNPAID: CaseStatus[] = [
   'PENDING_EXPERT_RESPONSE',
@@ -70,6 +89,13 @@ export const fundsOf = (c: ReviewCase) =>
       : (c.live ? LIVE_UNPAID : UNPAID).includes(c.status)
         ? 'none'
         : 'held'
+
+export const FUNDS_TONE = {
+  none: 'neutral',
+  held: 'info',
+  locked: 'warning',
+  settled: 'success',
+} as const
 
 /**
  * Both parties add evidence until the statement window ends; an extension reopens it until the new decision

@@ -25,6 +25,7 @@ import { useDispute } from '../../features/disputes-escrow/hooks/useDispute'
 import { OperationsUnavailable } from '@/features/disputes-escrow/components/OperationsUnavailable'
 import { LoadError } from '@/components/ui/feedback/load-error'
 import { DisputeFilesPanel } from '@/features/disputes-escrow/components/DisputeFilesPanel'
+import { CaseEvidence } from '@/features/review-case/components/CaseEvidence'
 
 export default function AdminDisputeDetailPage() {
   const id = useParams().id!
@@ -334,6 +335,10 @@ export default function AdminDisputeDetailPage() {
               )}
             </section>
 
+            {/* A real case: the locked versions side by side, the errors listed and who did what */}
+            {dispute.decideBy && (
+              <CaseEvidence caseId={dispute.id} scope="admin" />
+            )}
             {dispute.decideBy && !dispute.resolvedAt && (
               <DisputeFilesPanel
                 caseId={dispute.id}

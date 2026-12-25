@@ -82,6 +82,53 @@ public sealed class PayOsClient(HttpClient http, PayOsOptions options, ILogger<P
         }
     }
 
+    /// <summary>POST v2/payment-requests/{orderCode}/cancel (payos.vn/docs/api).</summary>
+    public async Task CancelLinkAsync(long orderCode, CancellationToken ct)
+    {
+        if (!options.CanCreateLinks)
+            throw BillingErrors.PaymentUnavailable();
+
+        using var message = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"v2/payment-requests/{orderCode.ToString(System.Globalization.CultureInfo.InvariantCulture)}/cancel"
+        )
+        {
+            Content = JsonContent.Create(
+                new { cancellationReason = "Replaced by a newer QR code" }
+            ),
+        };
+        message.Headers.Add("x-client-id", options.ClientId);
+        message.Headers.Add("x-api-key", options.ApiKey);
+        try
+        {
+            using var response = await http.SendAsync(message, ct);
+            using var json = await JsonDocument.ParseAsync(
+                await response.Content.ReadAsStreamAsync(ct),
+                cancellationToken: ct
+            );
+            var code = json.RootElement.TryGetProperty("code", out var c) ? c.GetString() : null;
+            if (response.IsSuccessStatusCode && code == SuccessCode)
+                return;
+            logger.LogWarning(
+                "PayOS did not cancel order {OrderCode}: HTTP {Status}, code {Code}",
+                orderCode,
+                (int)response.StatusCode,
+                code
+            );
+        }
+        catch (Exception e)
+            when (e
+                    is HttpRequestException
+                        or TaskCanceledException
+                        or JsonException
+                        or InvalidOperationException
+            )
+        {
+            logger.LogWarning(e, "PayOS cancel failed for order {OrderCode}", orderCode);
+        }
+        throw BillingErrors.PaymentUnavailable();
+    }
+
     public async Task<PaymentLink> CreateLinkAsync(PaymentLinkRequest request, CancellationToken ct)
     {
         if (!options.CanCreateLinks)

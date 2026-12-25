@@ -19,6 +19,9 @@ public sealed class PaymentTransaction
     /// <summary>The provider's numeric order code, stored as text (unique).</summary>
     public string OrderCode { get; private set; } = default!;
     public string Status { get; private set; } = PaymentStatus.Pending;
+
+    /// <summary>The client's email from the review case, for the notice about money that comes back; null when unknown.</summary>
+    public string? PayerEmail { get; private set; }
     public DateTimeOffset? PaidAt { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public string? CheckoutUrl { get; private set; }
@@ -77,7 +80,8 @@ public sealed class PaymentTransaction
         Guid reviewCaseId,
         long amount,
         long orderCode,
-        DateTimeOffset now
+        DateTimeOffset now,
+        string? payerEmail = null
     )
     {
         if (amount <= 0)
@@ -87,6 +91,7 @@ public sealed class PaymentTransaction
             UserId = userId,
             ReviewCaseId = reviewCaseId,
             Purpose = PaymentPurpose.CaseFee,
+            PayerEmail = payerEmail,
             Amount = amount,
             OrderCode = orderCode.ToString(System.Globalization.CultureInfo.InvariantCulture),
             CreatedAt = now,
@@ -95,20 +100,28 @@ public sealed class PaymentTransaction
 
     /// <summary>
     /// The provider confirmed the money arrived. A FAILED payment can still succeed: the link may have been
-    /// created even though its response was lost. The caller skips payments that already succeeded.
+    /// created even though its response was lost. The caller skips payments that already succeeded, and sends back
+    /// what was paid on top of the amount.
     /// </summary>
     public void MarkSucceeded(long paidAmount, DateTimeOffset now)
     {
         if (IsSucceeded)
             throw BillingErrors.PaymentAlreadySucceeded();
-        if (paidAmount != Amount)
+        if (paidAmount < Amount)
             throw BillingErrors.PaymentAmountMismatch();
         Status = PaymentStatus.Succeeded;
         CheckoutUrl = null;
         PaidAt = now;
     }
 
-    /// <summary>The payment link could not be created; nothing was charged.</summary>
+    /// <summary>The link ended without the full amount; what did arrive, even later, goes back to the client.</summary>
+    public void MarkRefunded()
+    {
+        if (!IsSucceeded)
+            Status = PaymentStatus.Refunded;
+    }
+
+    /// <summary>The payment link could not be created, or ended unpaid; nothing was charged.</summary>
     public void MarkFailed()
     {
         if (Status == PaymentStatus.Pending)
@@ -134,6 +147,9 @@ public static class PaymentStatus
     public const string Failed = "FAILED";
     public const string Expired = "EXPIRED";
     public const string Cancelled = "CANCELLED";
+
+    /// <summary>Only part of the amount arrived and it goes back by bank; final, so it is never credited too.</summary>
+    public const string Refunded = "REFUNDED";
 }
 
 /// <summary>Payment providers.</summary>

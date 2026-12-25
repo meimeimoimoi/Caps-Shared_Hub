@@ -29,8 +29,8 @@ public sealed class AttachmentTests
     [Fact]
     public void A_word_document_is_accepted()
     {
-        var attachment = InReview()
-            .AddAttachment(Expert, "to-khai.docx", Zip("word/document.xml"), [], Now);
+        var attachment = AwaitingInfo()
+            .AddAttachment(Client, "to-khai.docx", Zip("word/document.xml"), [], Now);
 
         Assert.Equal(ReviewAttachment.Docx, attachment.ContentType);
     }
@@ -120,7 +120,17 @@ public sealed class AttachmentTests
             "ATTACHMENTS_CLOSED",
             Errors.CodeOf(() => reviewCase.AddAttachment(Client, "a.pdf", Pdf, [], Now))
         );
-        Assert.Equal(Expert, reviewCase.AddAttachment(Expert, "a.pdf", Pdf, [], Now).UploadedBy);
+    }
+
+    [Fact]
+    public void The_expert_adds_no_files_the_result_goes_in_the_form()
+    {
+        var reviewCase = AwaitingInfo();
+
+        Assert.Equal(
+            "ATTACHMENTS_CLOSED",
+            Errors.CodeOf(() => reviewCase.AddAttachment(Expert, "a.pdf", Pdf, [], Now))
+        );
     }
 
     [Fact]
@@ -137,7 +147,7 @@ public sealed class AttachmentTests
             true,
             Now
         );
-        reviewCase.OpenDispute(Client, "DELIVERABLE_INCOMPLETE", "VAT missing", Now);
+        reviewCase.OpenDispute(Client, ReviewDispute.SeriousBreach, "VAT missing", Now);
 
         var attachment = reviewCase.AddAttachment(Client, "vat.pdf", Pdf, [], Now);
 
@@ -145,21 +155,17 @@ public sealed class AttachmentTests
     }
 
     [Fact]
-    public void Each_party_adds_at_most_10_files_and_one_full_side_does_not_block_the_other()
+    public void The_client_adds_at_most_10_files()
     {
         var reviewCase = AwaitingInfo();
         var clientFiles = Enumerable
             .Range(0, ReviewAttachment.MaxPerParty)
-            .Select(i => reviewCase.AddAttachment(Client, $"f{i}.pdf", Pdf, [], Now))
+            .Select(i => reviewCase.AddAttachment(Client, $"f{i}.pdf", [.. Pdf, (byte)i], [], Now))
             .ToList();
 
         Assert.Equal(
             "ATTACHMENT_LIMIT",
             Errors.CodeOf(() => reviewCase.AddAttachment(Client, "a.pdf", Pdf, clientFiles, Now))
-        );
-        Assert.Equal(
-            Expert,
-            reviewCase.AddAttachment(Expert, "a.pdf", Pdf, clientFiles, Now).UploadedBy
         );
     }
 
@@ -180,40 +186,14 @@ public sealed class AttachmentTests
     }
 
     [Fact]
-    public void The_expert_takes_a_file_back_any_time_before_delivery()
+    public void The_expert_cannot_take_back_the_clients_file()
     {
-        var reviewCase = InReview();
-        var attachment = reviewCase.AddAttachment(Expert, "working-notes.pdf", Pdf, [], Now);
-
-        reviewCase.EnsureAttachmentRemovable(Expert, attachment, Now.AddHours(5));
-
-        reviewCase.Deliver(
-            ExpertProfile,
-            Expert,
-            ReviewCase.Verified,
-            "Done",
-            null,
-            ["Article 9, CIT Law"],
-            true,
-            Now.AddHours(5)
-        );
-        Assert.Equal(
-            "ATTACHMENT_NOT_REMOVABLE",
-            Errors.CodeOf(() =>
-                reviewCase.EnsureAttachmentRemovable(Expert, attachment, Now.AddHours(5))
-            )
-        );
-    }
-
-    [Fact]
-    public void A_party_cannot_take_back_the_other_sides_file()
-    {
-        var reviewCase = InReview();
-        var attachment = reviewCase.AddAttachment(Expert, "draft.pdf", Pdf, [], Now);
+        var reviewCase = AwaitingInfo();
+        var attachment = reviewCase.AddAttachment(Client, "ledger.pdf", Pdf, [], Now);
 
         Assert.Equal(
             "ATTACHMENT_NOT_REMOVABLE",
-            Errors.CodeOf(() => reviewCase.EnsureAttachmentRemovable(Client, attachment, Now))
+            Errors.CodeOf(() => reviewCase.EnsureAttachmentRemovable(Expert, attachment, Now))
         );
     }
 
@@ -231,7 +211,7 @@ public sealed class AttachmentTests
             true,
             Now
         );
-        reviewCase.OpenDispute(Client, "DELIVERABLE_INCOMPLETE", "VAT missing", Now);
+        reviewCase.OpenDispute(Client, ReviewDispute.SeriousBreach, "VAT missing", Now);
         var attachment = reviewCase.AddAttachment(Client, "vat.pdf", Pdf, [], Now);
 
         Assert.Equal(

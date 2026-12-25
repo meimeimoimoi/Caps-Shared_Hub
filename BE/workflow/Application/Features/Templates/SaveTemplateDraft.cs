@@ -1,6 +1,8 @@
 using Caps.Common.Application;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.DTOs.Responses;
+using Caps.Workflow.Domain;
+using Caps.Workflow.Domain.Review;
 using Caps.Workflow.Domain.Workspace;
 
 namespace Caps.Workflow.Application.Features.Templates;
@@ -13,7 +15,13 @@ public sealed record SaveTemplateDraftCommand(
     string? Description,
     string? FieldSchema,
     int? TaxYear = null,
-    string? LegalMetadata = null
+    string? LegalMetadata = null,
+    Guid? ExpectedRevision = null,
+    string[]? ExpertFields = null,
+    bool? RequiresChecklist = null,
+    ChecklistItem[]? Items = null,
+    bool KeepFile = false,
+    bool? AsksFiling = null
 );
 
 /// <summary>Creates the template on first use, then saves the schema into its draft version.</summary>
@@ -29,7 +37,7 @@ public sealed class SaveTemplateDraftHandler(
     )
     {
         var now = clock.GetUtcNow();
-        // shortcut: two admins creating the same new code at once hit the unique index (500), add a lock if that happens
+        await using var tx = await unitOfWork.BeginTransactionAsync(ct);
         var template = await templates.FindByCodeAsync(command.Code?.Trim() ?? "", ct);
         if (template == null)
         {
@@ -38,10 +46,14 @@ public sealed class SaveTemplateDraftHandler(
         }
         else
         {
-            template.Describe(command.Name, command.Description);
+            await templates.LockAsync(template.Id, ct);
         }
 
         var latest = await templates.FindLatestVersionAsync(template.Id, ct);
+        if (latest == null && command.ExpectedRevision != null)
+            throw WorkflowErrors.TemplateChanged();
+        latest?.CheckRevision(command.ExpectedRevision);
+        var previous = latest?.Proposal;
         var version = TemplateVersion.SaveDraft(
             template,
             latest,
@@ -49,11 +61,30 @@ public sealed class SaveTemplateDraftHandler(
             command.UserId,
             now,
             command.TaxYear,
-            command.LegalMetadata
+            command.LegalMetadata,
+            command.KeepFile
+        );
+        version.Configure(
+            command.Name,
+            command.Description,
+            command.ExpertFields ?? previous?.ExpertFields ?? template.ExpertFields,
+            command.RequiresChecklist ?? previous?.RequiresChecklist,
+            command.RequiresChecklist is null ? previous?.Items : command.Items,
+            command.UserId,
+            now,
+            command.AsksFiling ?? previous?.AsksFiling
         );
         if (version != latest)
             templates.Add(version);
-        await unitOfWork.SaveChangesAsync(ct);
+        try
+        {
+            await unitOfWork.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+        catch (UniqueConstraintException)
+        {
+            throw WorkflowErrors.TemplateChanged();
+        }
         return TemplateVersionResponse.From(version);
     }
 }

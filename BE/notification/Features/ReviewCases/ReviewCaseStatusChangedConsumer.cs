@@ -13,8 +13,8 @@ namespace Caps.Notification.Features.ReviewCases;
 
 /// <summary>
 /// A review case moved on: keeps an in-app notification for each party who should hear about it, emails the
-/// client when money moves or they must act, and alerts the operations inbox about a new dispute. Contact
-/// details never cross between the parties.
+/// client when money moves or they must act, emails the expert about a fix request or a dispute (one working day
+/// to answer), and alerts the operations inbox about a new dispute. Contact details never cross between the parties.
 /// </summary>
 public sealed class ReviewCaseStatusChangedConsumer(
     NotificationDbContext db,
@@ -33,11 +33,20 @@ public sealed class ReviewCaseStatusChangedConsumer(
             "IN_REVIEW" when from == "AWAITING_USER_INFORMATION" => (false, false, true),
             "IN_REVIEW" => (true, false, false),
             "EXPERT_DECLINED" or "EXPERT_TIMEOUT" or "AWAITING_ACCEPTANCE" => (true, true, false),
-            "COMPLETED" or "DISPUTED" => (false, false, true),
+            // The expert left the fix request unanswered, so the system opened the dispute: both hear it
+            "DISPUTED" when from == "AWAITING_FIX" => (true, true, true),
+            "COMPLETED" or "DISPUTED" or "AWAITING_FIX" => (false, false, true),
             "AUTO_CONFIRMED" => (true, true, true),
             "DELIVERY_OVERDUE" or "RESOLVED" or "TERMINATED" => (true, true, true),
             // A paid request the client withdrew: the refund is confirmed to them by email (01 Flow 5 Step 8)
             "WITHDRAWN" => (true, true, true),
+            // A compensation claim moved on; the case's own status did not change
+            "CLAIM_REJECTED" => (true, true, false),
+            "CLAIM_ACCEPTED" => (true, false, true),
+            "CLAIM_REPLIED" => (true, false, false),
+            "CLAIM_NEGOTIATING" or "CLAIM_CLOSED" => (true, true, true),
+            // An admin took back the field the case needs: the client may stop it with a full refund
+            "EXPERT_FIELD_REVOKED" => (true, true, false),
             _ => (false, false, false),
         };
 
@@ -48,23 +57,36 @@ public sealed class ReviewCaseStatusChangedConsumer(
         var (client, emailClient, expert) = Audience(m.FromStatus, m.ToStatus);
         if (expert)
         {
-            await NotifyAsync(m, m.ExpertUserId, $"/expert/cases/{m.ReviewCaseId}", ct);
+            var path = $"/expert/cases/{m.ReviewCaseId}";
+            var notification = await NotifyAsync(m, m.ExpertUserId, path, ct);
+            // The steps the expert must answer within one working day, and a case lost for no delivery
+            if (m.ToStatus is "AWAITING_FIX" or "DISPUTED" or "DELIVERY_OVERDUE")
+            {
+                await EmailOnceAsync(
+                    notification,
+                    m.ExpertEmail,
+                    email =>
+                        ExpertDecisionEmailTemplate.BuildForExpert(
+                            m,
+                            email,
+                            links.Value.Link(path)
+                        ),
+                    ct
+                );
+            }
         }
         if (client)
         {
             var path = $"/cases/{m.ReviewCaseId}";
             var notification = await NotifyAsync(m, m.RequesterUserId, path, ct);
-            // Cases booked before the email was kept have none: in-app only
-            if (emailClient && m.RequesterEmail is not null && notification.EmailSentAt == null)
+            if (emailClient)
             {
-                var content = ExpertDecisionEmailTemplate.Build(
-                    m,
+                await EmailOnceAsync(
+                    notification,
                     m.RequesterEmail,
-                    links.Value.Link(path)
+                    email => ExpertDecisionEmailTemplate.Build(m, email, links.Value.Link(path)),
+                    ct
                 );
-                await SendAsync(m.RequesterEmail, content, ct);
-                notification.MarkEmailSent(clock.GetUtcNow());
-                await db.SaveChangesAsync(ct);
             }
         }
         if (
@@ -79,6 +101,19 @@ public sealed class ReviewCaseStatusChangedConsumer(
                 links.Value.Link($"/admin/disputes/{m.ReviewCaseId}")
             );
             await SendAsync(inbox, content, ct);
+        }
+        // The papers wait for an admin
+        if (
+            m.ToStatus == "CLAIM_SUBMITTED"
+            && config["Notifications:DisputeEmail"] is { Length: > 0 } claimInbox
+        )
+        {
+            var content = ExpertDecisionEmailTemplate.BuildClaimAlert(
+                m,
+                claimInbox,
+                links.Value.Link($"/admin/claims/{m.ReviewCaseId}")
+            );
+            await SendAsync(claimInbox, content, ct);
         }
     }
 
@@ -114,6 +149,23 @@ public sealed class ReviewCaseStatusChangedConsumer(
         await db.SaveChangesAsync(ct);
         await push.CreatedAsync(notification, ct);
         return notification;
+    }
+
+    // Cases booked before the email was kept have none: in-app only
+    private async Task EmailOnceAsync(
+        UserNotification notification,
+        string? email,
+        Func<string, ExpertDecisionEmailTemplate.Content> build,
+        CancellationToken ct
+    )
+    {
+        if (email is null || notification.EmailSentAt != null)
+        {
+            return;
+        }
+        await SendAsync(email, build(email), ct);
+        notification.MarkEmailSent(clock.GetUtcNow());
+        await db.SaveChangesAsync(ct);
     }
 
     internal static Guid SourceId(Guid eventId, Guid userId)

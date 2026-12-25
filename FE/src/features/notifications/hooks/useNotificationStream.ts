@@ -19,6 +19,7 @@ const notificationParts = [
 
 // Query key parts each topic of RealtimeChangedEvent refetches (BE: <Service>RealtimeTopics)
 const topicParts: Record<string, string[]> = {
+  'workflow.templates': ['templates','template-approvals','published-checklists','notifications'],
   'expert.applications': [
     'queue',
     'expert-application',
@@ -34,6 +35,8 @@ const topicParts: Record<string, string[]> = {
     'qualification',
     'expert-context',
     'experts',
+    'expert-fields',
+    'expert-bio',
   ],
   'expert.pricing': [
     'expert-pricing',

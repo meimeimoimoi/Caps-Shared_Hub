@@ -7,6 +7,7 @@ import {
   featuredExperts,
   hasDeliverySla,
   initialsOf,
+  lowestFee,
   listingsFor,
   marketplaceFromDtos,
   priceForType,
@@ -114,6 +115,33 @@ test('featured experts are best rated and exclude the current one', () => {
   assert.equal(initialsOf('LS. Vũ Trọng Nghĩa'), 'VN')
 })
 
+test('the "from" price leaves out a type whose field the expert has lost', () => {
+  const services = [
+    {
+      ...dto().services[0],
+      price: 1000000,
+      types: [
+        { documentType: 'CIT', fee: 2000000, accepting: true },
+        { documentType: 'AUDIT', fee: 1000000, accepting: true },
+      ],
+    },
+  ]
+  const catalog = [
+    { code: 'CIT', name: 'CIT', expertFields: ['CORPORATE_INCOME_TAX'] },
+    { code: 'AUDIT', name: 'Audit', expertFields: ['AUDIT'] },
+  ]
+  const data = marketplaceFromDtos([
+    dto({ expertId: 'a', fields: ['CORPORATE_INCOME_TAX'], services }),
+    dto({ expertId: 'b', fields: ['TAX_ADVISORY'], services }),
+  ])
+  assert.equal(lowestFee(data.experts[0], catalog), 2000000)
+  assert.equal(serviceFacts(data, catalog)[0].from, 2000000)
+  assert.deepEqual(
+    featuredExperts(data.experts, 3, undefined, catalog).map((e) => e.id),
+    ['a']
+  )
+})
+
 test('a document type is booked only at the price the expert set for it', () => {
   const types = [
     { documentType: 'TT80_03TNDN', fee: 3000000, accepting: true },
@@ -130,16 +158,18 @@ test('the price range covers only the open types the expert takes', () => {
     { documentType: 'A', fee: 3000000, accepting: true },
     { documentType: 'B', fee: 900000, accepting: true },
     { documentType: 'C', fee: 600000, accepting: false },
+    { documentType: 'E', fee: 500000, accepting: true },
   ]
   const catalog = [
     { code: 'A', name: 'A', expertFields: ['CIT'] },
     { code: 'B', name: 'B', expertFields: ['AUDIT'] },
     { code: 'C', name: 'C', expertFields: ['CIT'] },
     { code: 'D', name: 'D', expertFields: ['CIT'] },
+    { code: 'E', name: 'E', expertFields: ['CIT'], openTaxYears: [] },
   ]
-  // B needs a field the expert lacks, C is turned off, D is not priced
+  // B needs a field the expert lacks, C is turned off, D is not priced, E is paused
   assert.deepEqual(priceRange(types, ['CIT'], catalog), { min: 3000000, max: 3000000 })
   assert.equal(priceRange(types, ['VAT'], catalog), null)
-  // A guest has no catalog: every priced type stands in
-  assert.deepEqual(priceRange(types, [], undefined), { min: 900000, max: 3000000 })
+  // Until the catalog is loaded every priced type stands in
+  assert.deepEqual(priceRange(types, [], undefined), { min: 500000, max: 3000000 })
 })

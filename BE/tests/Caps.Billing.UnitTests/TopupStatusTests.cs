@@ -1,3 +1,4 @@
+using System.Reflection;
 using Caps.Billing.Application.Abstractions;
 using Caps.Billing.Application.Common;
 using Caps.Billing.Application.DTOs.Responses;
@@ -142,9 +143,180 @@ public sealed class TopupStatusTests
         Assert.Equal(1, store.Gateway.Lookups);
     }
 
+    // The client scans an old QR code again (sapo.vn describes it): the same case is paid twice
+    [Fact]
+    public async Task A_second_payment_of_a_case_goes_back_by_bank_and_never_into_the_wallet()
+    {
+        var caseId = Guid.NewGuid();
+        var store = new Store(CaseFee(caseId));
+        store.Escrows.Add(Escrow.Hold(Buyer, caseId, 50_000, Now));
+        store.Gateway.Report = new(OrderCode, 50_000, Paid: true);
+
+        Assert.Equal(PaymentStatus.Succeeded, (await store.Status(Buyer)).Status);
+
+        Assert.Null(store.Wallet);
+        Assert.Empty(store.Ledger);
+        Assert.Empty(store.Outbox.CaseFees);
+        var refund = Assert.Single(store.Payouts.Added);
+        Assert.Equal((50_000, PayoutType.UserRefund), (refund.Amount, refund.PayoutType));
+        Assert.Equal((caseId, true), (refund.ReviewCaseId, refund.IsExtra));
+        var notice = Assert.Single(store.Outbox.Sent);
+        Assert.Equal(("EXTRA_RECORDED", "client@caps.test"), (notice.Change, notice.Email));
+    }
+
+    [Fact]
+    public async Task Too_much_pays_the_case_and_the_rest_goes_back()
+    {
+        var caseId = Guid.NewGuid();
+        var store = new Store(CaseFee(caseId));
+        store.Gateway.Report = new(OrderCode, 60_000, Paid: true);
+
+        await store.CheckPending();
+
+        Assert.Equal(50_000, Assert.Single(store.Escrows).Amount);
+        Assert.Equal(0, store.Wallet!.Balance);
+        Assert.Equal(10_000, Assert.Single(store.Payouts.Added).Amount);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Too_little_waits_for_the_rest_then_goes_back_once_the_link_ended(bool paid)
+    {
+        var store = new Store(CaseFee(Guid.NewGuid()));
+        store.Gateway.Report = new(OrderCode, 20_000, paid);
+
+        await store.CheckPending();
+        Assert.Empty(store.Payouts.Added);
+
+        store.Clock.Time = Now.AddMinutes(21);
+        await store.CheckPending();
+        // Closed for good: neither another run nor a late notice pays it again
+        await store.CheckPending();
+        store.Gateway.Report = new(OrderCode, 50_000, Paid: true);
+        Assert.Equal(PaymentStatus.Refunded, (await store.Status(Buyer)).Status);
+
+        Assert.Equal(20_000, Assert.Single(store.Payouts.Added).Amount);
+        Assert.Empty(store.Escrows);
+
+        // The hourly check sends back only what came on top, once
+        await store.CheckPending(closed: true);
+        await store.CheckPending(closed: true);
+        Assert.Equal([20_000, 30_000], store.Payouts.Added.Select(x => x.Amount));
+        Assert.Empty(store.Escrows);
+    }
+
+    [Fact]
+    public async Task Part_of_the_fee_arriving_after_the_link_closed_unpaid_goes_back_once()
+    {
+        var store = new Store(CaseFee(Guid.NewGuid()));
+        store.Clock.Time = Now.AddMinutes(21);
+        await store.CheckPending();
+
+        store.Gateway.Report = new(OrderCode, 20_000, Paid: false);
+        await store.CheckPending(closed: true);
+        await store.CheckPending(closed: true);
+
+        Assert.Equal(20_000, Assert.Single(store.Payouts.Added).Amount);
+        Assert.Equal(PaymentStatus.Refunded, (await store.Status(Buyer)).Status);
+    }
+
+    [Fact]
+    public async Task The_full_fee_arriving_after_the_link_closed_still_pays_the_case()
+    {
+        var store = new Store(CaseFee(Guid.NewGuid()));
+        store.Clock.Time = Now.AddMinutes(21);
+        await store.CheckPending();
+
+        store.Gateway.Report = new(OrderCode, 50_000, Paid: true);
+        await store.CheckPending(closed: true);
+
+        Assert.Single(store.Escrows);
+        Assert.Empty(store.Payouts.Added);
+    }
+
+    [Fact]
+    public async Task One_qr_code_paid_twice_sends_the_second_payment_back_and_a_normal_one_nothing()
+    {
+        var store = new Store(CaseFee(Guid.NewGuid()));
+        store.Gateway.Report = new(OrderCode, 50_000, Paid: true);
+        await store.CheckPending();
+        store.Clock.Time = Now.AddMinutes(21);
+        await store.CheckPending(closed: true);
+        Assert.Empty(store.Payouts.Added);
+
+        store.Gateway.Report = new(OrderCode, 100_000, Paid: true);
+        await store.CheckPending(closed: true);
+        await store.CheckPending(closed: true);
+
+        Assert.Equal(50_000, Assert.Single(store.Payouts.Added).Amount);
+        Assert.Single(store.Escrows);
+    }
+
+    [Fact]
+    public async Task An_unpaid_link_is_closed_so_payos_is_not_asked_forever()
+    {
+        var store = new Store();
+        store.Clock.Time = Now.AddMinutes(21);
+
+        await store.CheckPending();
+        await store.CheckPending();
+
+        Assert.Equal(1, store.Gateway.Lookups);
+        Assert.Empty(store.Payouts.Added);
+    }
+
+    [Fact]
+    public async Task A_new_qr_code_ends_the_older_one_of_the_case()
+    {
+        var caseId = Guid.NewGuid();
+        var store = new Store(CaseFee(caseId));
+
+        await store.PayAgain(caseId);
+
+        Assert.Equal([$"cancel {OrderCode}", "create"], store.Gateway.Links);
+    }
+
+    [Fact]
+    public async Task No_new_qr_code_when_the_older_one_was_just_paid()
+    {
+        var caseId = Guid.NewGuid();
+        var store = new Store(CaseFee(caseId));
+        store.Gateway.Report = new(OrderCode, 50_000, Paid: true);
+
+        var e = await Assert.ThrowsAsync<AppException>(() => store.PayAgain(caseId));
+
+        Assert.Equal("PAYMENT_ALREADY_SUCCEEDED", e.Code);
+        Assert.Empty(store.Gateway.Links);
+        Assert.Single(store.Escrows);
+    }
+
+    private static PaymentTransaction CaseFee(Guid caseId) =>
+        PaymentTransaction.StartCaseFee(Buyer, caseId, 50_000, OrderCode, Now, "client@caps.test");
+
     private sealed class Clock : TimeProvider
     {
-        public override DateTimeOffset GetUtcNow() => Now;
+        public DateTimeOffset Time { get; set; } = Now;
+
+        public override DateTimeOffset GetUtcNow() => Time;
+    }
+
+    /// <summary>Records the orders added; every other call answers an empty list.</summary>
+    public class Payouts : DispatchProxy
+    {
+        public List<PayoutTransaction> Added { get; } = [];
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            if (targetMethod!.Name == "Add")
+            {
+                Added.Add((PayoutTransaction)args![0]!);
+                return null;
+            }
+            return targetMethod.Name == "ListAsync"
+                ? Task.FromResult<IReadOnlyList<BankAccount>>([])
+                : throw new NotSupportedException(targetMethod.Name);
+        }
     }
 
     private sealed class Gateway : IPaymentGateway
@@ -158,10 +330,19 @@ public sealed class TopupStatusTests
             return Report is { } r ? Task.FromResult(r) : throw BillingErrors.PaymentUnavailable();
         }
 
-        public Task<PaymentLink> CreateLinkAsync(
-            PaymentLinkRequest request,
-            CancellationToken ct
-        ) => throw new NotSupportedException();
+        public List<string> Links { get; } = [];
+
+        public Task CancelLinkAsync(long orderCode, CancellationToken ct)
+        {
+            Links.Add($"cancel {orderCode}");
+            return Task.CompletedTask;
+        }
+
+        public Task<PaymentLink> CreateLinkAsync(PaymentLinkRequest request, CancellationToken ct)
+        {
+            Links.Add("create");
+            return Task.FromResult(new PaymentLink("https://pay.test", "qr", "link", null));
+        }
 
         public PaymentNotice ReadNotice(string body) => throw new NotSupportedException();
     }
@@ -180,6 +361,12 @@ public sealed class TopupStatusTests
         public Store(PaymentTransaction? start = null) => payment = start ?? DefaultTopup();
 
         public List<Escrow> Escrows { get; } = [];
+        public Clock Clock { get; } = new();
+        private readonly IPayoutRepository payoutRepository = DispatchProxy.Create<
+            IPayoutRepository,
+            Payouts
+        >();
+        public Payouts Payouts => (Payouts)(object)payoutRepository;
 
         private static PaymentTransaction DefaultTopup() =>
             PaymentTransaction.StartTopup(Buyer, 50_000, OrderCode, Now);
@@ -191,37 +378,48 @@ public sealed class TopupStatusTests
 
         public Task<TopupStatusResponse> Status(Guid userId)
         {
-            var crediting = new TopupCrediting(
-                this,
-                this,
-                this,
-                this,
-                this,
-                this,
-                new Clock(),
-                Outbox
-            );
-            return new GetTopupStatusHandler(this, Gateway, crediting, new Clock()).HandleAsync(
+            return new GetTopupStatusHandler(this, Gateway, Crediting(), Clock).HandleAsync(
                 new(userId, payment.Id),
                 CancellationToken.None
             );
         }
 
-        public Task CheckPending() =>
-            new CheckPendingPaymentsHandler(this, Gateway, Crediting(), new Clock()).HandleAsync(
-                new(),
+        public Task CheckPending(bool closed = false) =>
+            new CheckPendingPaymentsHandler(this, Gateway, Crediting(), Clock).HandleAsync(
+                new(closed),
                 CancellationToken.None
             );
 
         private TopupCrediting Crediting() =>
-            new(this, this, this, this, this, this, new Clock(), Outbox);
+            new(
+                this,
+                this,
+                this,
+                this,
+                this,
+                this,
+                Clock,
+                Outbox,
+                payoutRepository,
+                DispatchProxy.Create<IBankAccountRepository, Payouts>(),
+                new FakeSuspendedAccounts().Payouts
+            );
 
-        public Task<IReadOnlyList<PaymentTransaction>> ListPendingSinceAsync(
+        public Task<TopupResponse> PayAgain(Guid caseId) =>
+            new CreateTopupHandler(this, Gateway, Crediting(), this, Clock).HandleAsync(
+                new(Buyer, 50_000, caseId),
+                CancellationToken.None
+            );
+
+        public Task<IReadOnlyList<PaymentTransaction>> ListSinceAsync(
             DateTimeOffset since,
+            bool closed,
             CancellationToken ct
         ) =>
             Task.FromResult<IReadOnlyList<PaymentTransaction>>(
-                payment.IsSucceeded || payment.CreatedAt < since ? [] : [payment]
+                (payment.Status != PaymentStatus.Pending) != closed || payment.CreatedAt < since
+                    ? []
+                    : [payment]
             );
 
         public Task ClearCheckoutAsync(Guid id, CancellationToken ct)
@@ -239,7 +437,15 @@ public sealed class TopupStatusTests
             CancellationToken ct
         ) => Task.FromResult(orderCode == payment.OrderCode ? payment : null);
 
-        public void Add(PaymentTransaction p) => throw new NotSupportedException();
+        public Task<IReadOnlyList<PaymentTransaction>> ListPendingForCaseAsync(
+            Guid reviewCaseId,
+            CancellationToken ct
+        ) => ListSinceAsync(DateTimeOffset.MinValue, closed: false, ct);
+
+        public Task<long> SentBackAsync(Guid paymentId, CancellationToken ct) =>
+            Task.FromResult(Payouts.Added.Where(x => x.PaymentId == paymentId).Sum(x => x.Amount));
+
+        public void Add(PaymentTransaction p) { }
 
         Task<CreditWallet?> ICreditWalletRepository.FindAsync(Guid userId, CancellationToken ct) =>
             Task.FromResult(Wallet);
@@ -277,6 +483,11 @@ public sealed class TopupStatusTests
             throw new NotSupportedException();
 
         public Task<IReadOnlyList<CaseTransfer>> TransfersAsync(
+            IReadOnlyCollection<Guid> reviewCaseIds,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<Settlement>> SettlementsAsync(
             IReadOnlyCollection<Guid> reviewCaseIds,
             CancellationToken ct
         ) => throw new NotSupportedException();

@@ -67,6 +67,21 @@ public sealed class DocumentTypeOffer
         return DocumentTypeOfferChange.Record(this, oldFee, oldAccepting, actorUserId, now);
     }
 
+    /// <summary>
+    /// A type can be taken only when it is open for review (<paramref name="neededFields"/> not null) and the
+    /// expert holds one of its fields. Prices kept after a field was lost stay saved; clients never see them.
+    /// </summary>
+    public static void EnsureCanTake(
+        string[]? neededFields,
+        IReadOnlyCollection<string> expertFields
+    )
+    {
+        if (neededFields is null)
+            throw ExpertErrors.DocumentTypeNotOpen();
+        if (!neededFields.Any(expertFields.Contains))
+            throw ExpertErrors.ExpertFieldMissing();
+    }
+
     /// <summary>Taken at a price the admin's range still allows; one left outside a narrowed range is closed.</summary>
     public bool IsOpen(PricingPolicy policy) => Accepting && Fee is { } fee && policy.Allows(fee);
 }

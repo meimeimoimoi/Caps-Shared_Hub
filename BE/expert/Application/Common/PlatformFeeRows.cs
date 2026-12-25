@@ -35,14 +35,7 @@ public static class PlatformFeeRows
         );
 
     public static PricingLimitsResponse Limits(PricingPolicy policy) =>
-        new(
-            policy.MinFee,
-            policy.MaxFee,
-            PricingPolicy.FeeStep,
-            policy.MinTurnaroundDays,
-            policy.MaxTurnaroundDays,
-            policy.ChangeWarningPercent
-        );
+        new(policy.MinFee, policy.MaxFee, PricingPolicy.FeeStep, policy.ChangeWarningPercent);
 
     public static LateRuleResponse LateOf(PlatformFee fee) =>
         new(

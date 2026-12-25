@@ -155,7 +155,7 @@ public static class WorkflowErrors
         new(
             ErrorType.Validation,
             "WORKFLOW_DOCUMENT_INVALID_PERIOD",
-            "Document period end date must be greater than or equal to period start date."
+            "A booked period must be one calendar year, 01/01 to 31/12; a document period may last at most 15 months."
         );
 
     public static AppException DocumentInUse() =>

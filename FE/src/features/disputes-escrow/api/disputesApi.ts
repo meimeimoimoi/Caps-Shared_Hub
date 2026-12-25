@@ -38,7 +38,8 @@ async function settle(call: Promise<unknown>) {
   try {
     await call
   } catch (e) {
-    const key = e instanceof ApiError && e.code ? SETTLE_ERRORS[e.code] : undefined
+    const key =
+      e instanceof ApiError && e.code ? SETTLE_ERRORS[e.code] : undefined
     if (!key || !(e instanceof ApiError)) throw e
     throw new ApiError(String(i18n.t(key, { ns: 'admin' })), e.status, e.code)
   }
@@ -91,6 +92,8 @@ const REASON_KEY = {
   DELIVERABLE_INCOMPLETE: 'disputes.reason.DELIVERABLE_INCOMPLETE',
   OBLIGATION_NOT_MET: 'disputes.reason.OBLIGATION_NOT_MET',
   PROFESSIONAL_JUDGMENT: 'disputes.reason.PROFESSIONAL_JUDGMENT',
+  SERIOUS_BREACH: 'disputes.reason.SERIOUS_BREACH',
+  FIX_NOT_DELIVERED: 'disputes.reason.FIX_NOT_DELIVERED',
   // No longer accepted (the late rule refunds lateness); kept so older disputes still read
   SLA_BREACH: 'disputes.reason.SLA_BREACH',
 } as const
@@ -196,6 +199,8 @@ interface CasePartiesDto {
   status: string
   /** When the case's current step runs out; null when nothing runs out */
   nextDeadline: string | null
+  /** The document type code the client booked; null for cases booked before types were kept */
+  documentType?: string | null
 }
 
 // What a held fee waits for, by case status; awaiting acceptance keeps the HELD label (auto-confirm)
@@ -205,7 +210,7 @@ const HELD_NEXT_LABEL: Record<string, Escrow['nextLabel']> = {
 }
 
 // The client's email and the expert of each case on one escrow page; empty until the endpoint exists
-const caseParties = (ids: string[], signal?: AbortSignal) =>
+export const caseParties = (ids: string[], signal?: AbortSignal) =>
   api
     .get<Envelope<CasePartiesDto[]>>(`${CASES}/parties`, {
       params: { ids },
@@ -277,10 +282,13 @@ export async function getEscrows(signal?: AbortSignal): Promise<Escrow[]> {
   let page = 1
   let total = 0
   do {
-    const res = await api.get<Envelope<{ items: EscrowDto[]; total: number }>>(ESCROWS, {
-      params: { page, pageSize: 100 },
-      signal,
-    })
+    const res = await api.get<Envelope<{ items: EscrowDto[]; total: number }>>(
+      ESCROWS,
+      {
+        params: { page, pageSize: 100 },
+        signal,
+      }
+    )
     for (const row of res.data.items) rows.set(row.id, row)
     // At most 100 escrows a page, the parties endpoint's limit: no chunking needed
     const parties = await caseParties(
@@ -377,7 +385,7 @@ export async function markRefunded(caseId: string, ref: string, actor: string) {
   throw notConnected()
 }
 
-/** A client's report about the expert of their case; staff close it with what they did */
+/** A client's or the system's report about the expert of a case; staff close it with what they did */
 export interface ExpertReport {
   id: string
   reviewCaseId: string
@@ -388,6 +396,8 @@ export interface ExpertReport {
   closedBy: string | null
   closedAt: string | null
   outcome: string | null
+  /** The expert was locked during this case: staff may close it with a full refund */
+  canRefundCase?: boolean
 }
 
 /** Open reports newest first, or the closed ones most recently closed first */
@@ -403,6 +413,14 @@ export async function getExpertReports(
   return res.data
 }
 
-export async function closeExpertReport(caseId: string, outcome: string) {
-  await api.post(`${CASES}/${caseId}/report/close`, { outcome })
+/** Closes the report; with refund it also ends the locked expert's case and orders the client's full refund */
+export async function closeExpertReport(
+  report: ExpertReport,
+  outcome: string,
+  refund = false
+) {
+  await api.post(
+    `${CASES}/${report.reviewCaseId}/report/${refund ? 'refund' : 'close'}`,
+    { reportId: report.id, outcome }
+  )
 }

@@ -1,5 +1,6 @@
 using Caps.Common.Application;
 using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Application.Common;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Domain;
 
@@ -16,6 +17,7 @@ public sealed class ConfirmReviewHandler(
     IReviewCaseRepository cases,
     IEscrows escrows,
     IExpertSlots slots,
+    EasyPayReports easyPay,
     IReviewCaseEvents events,
     IUnitOfWork unitOfWork,
     TimeProvider clock
@@ -32,7 +34,9 @@ public sealed class ConfirmReviewHandler(
             ?? throw WorkflowErrors.ReviewCaseNotFound();
         var completed = reviewCase.Confirm(command.UserId, clock.GetUtcNow());
 
-        // Release before saving: if billing fails the case stays awaiting acceptance and can be retried
+        // The slot first: if it fails no money moved, so the client may still ask for a fix or dispute. Then the
+        // money before saving: if billing fails the case stays awaiting acceptance. Both calls are idempotent
+        await slots.ReleaseAsync(reviewCase.ExpertProfileId, reviewCase.Id, ct);
         await escrows.ReleaseAsync(
             reviewCase.Id,
             reviewCase.ExpertUserId,
@@ -40,9 +44,7 @@ public sealed class ConfirmReviewHandler(
             reviewCase.Settle(),
             ct
         );
-        // Both calls are idempotent, so a retry after a failure here settles and frees nothing twice
-        await slots.ReleaseAsync(reviewCase.ExpertProfileId, reviewCase.Id, ct);
-
+        await easyPay.ReportIfRepeatedAsync(reviewCase, ct);
         cases.AddHistory(completed);
         await events.StatusChangedAsync(reviewCase, completed, ct);
         await unitOfWork.SaveChangesAsync(ct);

@@ -80,7 +80,8 @@ test('expert reports support filters, detail investigation and audited closure',
     id: `report-${n}`,
     reviewCaseId: `e6a00000-0000-4000-8000-00000000000${n}`,
     expertUserId: 'expert',
-    reporterUserId: 'client',
+    // The second one was filed by the system
+    reporterUserId: n === 2 ? '00000000-0000-0000-0000-000000000000' : 'client',
     reason:
       n === 1
         ? 'Chuyên gia đề nghị chuyển khoản và trao đổi ngoài nền tảng.'
@@ -127,8 +128,9 @@ test('expert reports support filters, detail investigation and audited closure',
       await new Promise((resolve) => setTimeout(resolve, 200))
       if (failClose)
         return route.fulfill({ status: 503, json: { message: 'Unavailable' } })
-      const record = rows.find((row) =>
-        route.request().url().includes(row.reviewCaseId)
+      // A case can hold the client's report and the system's: the body says which one to close
+      const record = rows.find(
+        (row) => row.id === route.request().postDataJSON().reportId
       )!
       record.closedAt = '2026-12-08T09:00:00Z'
       record.closedBy = user.id
@@ -146,6 +148,7 @@ test('expert reports support filters, detail investigation and audited closure',
   await page.getByRole('button', { name: 'Làm mới', exact: true }).click()
   const tableRows = page.locator('main table tbody tr')
   await expect(tableRows).toHaveCount(2)
+  await expect(tableRows.getByText('Hệ thống', { exact: true })).toBeVisible()
   await expect(page.locator('main table th')).toHaveCount(6)
   for (const width of [1920, 1536, 1440, 1280]) {
     await page.setViewportSize({ width, height: 1080 })

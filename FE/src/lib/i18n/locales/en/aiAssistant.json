@@ -163,7 +163,7 @@
   },
   "errors": {
     "sendFailed": "No answer was received. Your question is still in the box — try sending again.",
-    "insufficientCredits": "Insufficient wallet credits for this AI lookup. Please top up your wallet to continue.",
+    "insufficientCredits": "You have used all your AI questions.",
     "transferFailed": "Could not transfer this research context to drafting right now.",
     "deleteFailed": "Couldn't delete the lookup. Please try again.",
     "deleteAllFailed": "Couldn't delete the history. Please try again.",

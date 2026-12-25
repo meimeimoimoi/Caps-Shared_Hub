@@ -15,6 +15,7 @@ public sealed class BillingDbContext(DbContextOptions<BillingDbContext> options)
     public DbSet<Settlement> Settlements => Set<Settlement>();
     public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
     public DbSet<PayoutTransaction> PayoutTransactions => Set<PayoutTransaction>();
+    public DbSet<SuspendedAccount> SuspendedAccounts => Set<SuspendedAccount>();
     public DbSet<Dispute> Disputes => Set<Dispute>();
     public DbSet<NotificationOutboxEntry> NotificationOutbox => Set<NotificationOutboxEntry>();
 
@@ -62,6 +63,7 @@ public sealed class BillingDbContext(DbContextOptions<BillingDbContext> options)
             e.Property(x => x.PaidAt).HasColumnName("paid_at");
             e.Property(x => x.CheckoutUrl).HasColumnName("checkout_url");
             e.Property(x => x.CheckoutExpiresAt).HasColumnName("checkout_expires_at");
+            e.Property(x => x.PayerEmail).HasColumnName("payer_email").HasMaxLength(256);
             e.Property(x => x.CreatedAt)
                 .HasColumnName("created_at")
                 .HasDefaultValueSql("now()")
@@ -144,6 +146,10 @@ public sealed class BillingDbContext(DbContextOptions<BillingDbContext> options)
                 .HasColumnName("settled_at")
                 .HasDefaultValueSql("now()")
                 .IsRequired();
+            e.Property(x => x.ServiceCode).HasColumnName("service_code").HasMaxLength(64);
+            e.Property(x => x.Outcome).HasColumnName("outcome").HasMaxLength(40);
+            // The revenue page reads a date range newest first, a page at a time (keyset on settled_at, id)
+            e.HasIndex(x => new { x.SettledAt, x.Id });
         });
 
         // BankAccount
@@ -196,6 +202,19 @@ public sealed class BillingDbContext(DbContextOptions<BillingDbContext> options)
                 .IsRequired();
         });
 
+        // SuspendedAccount
+        modelBuilder.Entity<SuspendedAccount>(e =>
+        {
+            e.ToTable("suspended_account");
+            e.HasKey(x => x.UserId);
+            e.Property(x => x.UserId).HasColumnName("user_id").ValueGeneratedNever();
+            e.Property(x => x.Reason).HasColumnName("reason");
+            e.Property(x => x.SuspendedBy).HasColumnName("suspended_by");
+            e.Property(x => x.SuspendedAt).HasColumnName("suspended_at");
+            e.Property(x => x.LiftedAt).HasColumnName("lifted_at");
+            e.Ignore(x => x.HoldReason);
+        });
+
         // PayoutTransaction
         modelBuilder.Entity<PayoutTransaction>(e =>
         {
@@ -204,7 +223,13 @@ public sealed class BillingDbContext(DbContextOptions<BillingDbContext> options)
             e.Property(x => x.Id).HasColumnName("id");
             e.Property(x => x.SettlementId).HasColumnName("settlement_id");
             e.Property(x => x.PayoutType).HasColumnName("payout_type").IsRequired();
-            e.HasIndex(x => new { x.SettlementId, x.PayoutType }).IsUnique();
+            // One order to send per party; a part already sent, or a cancelled one, stays beside it
+            e.HasIndex(x => new { x.SettlementId, x.PayoutType })
+                .IsUnique()
+                .HasFilter("status IN ('PENDING', 'PROCESSING', 'FAILED')");
+            e.Property(x => x.PaymentId).HasColumnName("payment_id");
+            // Not unique: more money may arrive on a link after the first part went back
+            e.HasIndex(x => x.PaymentId);
             e.Property(x => x.RecipientUserId).HasColumnName("recipient_user_id");
             e.Property(x => x.RecipientEmail).HasColumnName("recipient_email");
             e.HasIndex(x => x.RecipientUserId);
@@ -240,6 +265,8 @@ public sealed class BillingDbContext(DbContextOptions<BillingDbContext> options)
             e.Property(x => x.HeldAt).HasColumnName("held_at");
             e.Property(x => x.HoldReviewBy).HasColumnName("hold_review_by");
             e.Property(x => x.ReleasedAt).HasColumnName("released_at");
+            e.Property(x => x.SendFrom).HasColumnName("send_from");
+            e.Property(x => x.HeldDays).HasColumnName("held_days").HasDefaultValue(0);
             e.Property(x => x.TransferFee).HasColumnName("transfer_fee");
 
             e.HasIndex(x => new { x.Status, x.CreatedAt })
@@ -248,7 +275,14 @@ public sealed class BillingDbContext(DbContextOptions<BillingDbContext> options)
             e.HasOne(x => x.Settlement)
                 .WithMany(s => s.PayoutTransactions)
                 .HasForeignKey(x => x.SettlementId)
+                .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("fk_payout_transaction_60");
+
+            e.HasOne(x => x.Payment)
+                .WithMany()
+                .HasForeignKey(x => x.PaymentId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_payout_transaction_payment");
 
             e.HasOne(x => x.BankAccount)
                 .WithMany()

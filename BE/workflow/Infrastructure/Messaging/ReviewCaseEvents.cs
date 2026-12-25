@@ -61,12 +61,15 @@ public sealed class OutboxReviewCaseEvents(WorkflowDbContext db, TimeProvider cl
                 reviewCase.RequesterUserId,
                 reviewCase.RequesterEmail,
                 reviewCase.ExpertUserId,
-                clock.GetUtcNow()
+                clock.GetUtcNow(),
+                reviewCase.ExpertEmail,
+                reviewCase.ServiceCode,
+                reviewCase.RefundReason()
             ),
             reviewCase.Id,
             ct
         );
-        // Delivered late, withdrew or never delivered: the expert service conunts the points
+        // Never answered, delivered late, withdrew or never delivered: the expert service counts the points
         if (reviewCase.ViolationOf(history) is { } kind)
         {
             await PublishAsync(
@@ -135,6 +138,28 @@ public sealed class OutboxReviewCaseEvents(WorkflowDbContext db, TimeProvider cl
                 requesterUserId,
                 requesterEmail,
                 acceptanceDeadline,
+                clock.GetUtcNow()
+            ),
+            reviewCaseId,
+            ct
+        );
+
+    public Task WorkDueAsync(
+        Guid reviewCaseId,
+        string status,
+        Guid userId,
+        string? email,
+        DateTimeOffset dueAt,
+        CancellationToken ct
+    ) =>
+        PublishAsync(
+            new ReviewCaseWorkDueEvent(
+                Guid.NewGuid(),
+                reviewCaseId,
+                status,
+                userId,
+                email,
+                dueAt,
                 clock.GetUtcNow()
             ),
             reviewCaseId,

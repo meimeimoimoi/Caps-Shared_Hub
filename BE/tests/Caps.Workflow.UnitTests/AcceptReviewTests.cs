@@ -22,11 +22,29 @@ public sealed class AcceptReviewTests
         var slots = new FakeSlots(unitOfWork);
 
         await Handler(slots, unitOfWork, new FakeEscrows(), reviewCase)
-            .HandleAsync(new(Expert, reviewCase.Id), default);
+            .HandleAsync(new(Expert, reviewCase.Id, ReviewCase.ContractVersion), default);
 
         Assert.Equal([(ExpertProfile, reviewCase.Id)], slots.Taken);
         Assert.True(slots.TakenBeforeSave);
         Assert.True(unitOfWork.Committed);
+    }
+
+    [Fact]
+    public async Task Accepting_signs_the_contract_the_client_agreed_to()
+    {
+        var reviewCase = Paid();
+        var unitOfWork = new FakeUnitOfWork();
+
+        var e = await Assert.ThrowsAsync<AppException>(() =>
+            Handler(new FakeSlots(unitOfWork), unitOfWork, new FakeEscrows(), reviewCase)
+                .HandleAsync(new(Expert, reviewCase.Id, "0.9"), default)
+        );
+        Assert.Equal("CONTRACT_NOT_AGREED", e.Code);
+        Assert.False(unitOfWork.Saved);
+
+        await Handler(new FakeSlots(unitOfWork), unitOfWork, new FakeEscrows(), reviewCase)
+            .HandleAsync(new(Expert, reviewCase.Id, ReviewCase.ContractVersion), default);
+        Assert.Equal(ReviewCase.ContractVersion, reviewCase.ExpertContractVersion);
     }
 
     [Fact]
@@ -38,7 +56,7 @@ public sealed class AcceptReviewTests
 
         var e = await Assert.ThrowsAsync<AppException>(() =>
             Handler(slots, unitOfWork, new FakeEscrows(), reviewCase)
-                .HandleAsync(new(Expert, reviewCase.Id), default)
+                .HandleAsync(new(Expert, reviewCase.Id, ReviewCase.ContractVersion), default)
         );
 
         Assert.Equal("EXPERT_FULL", e.Code);
@@ -61,7 +79,7 @@ public sealed class AcceptReviewTests
                 accepted,
                 waiting
             )
-            .HandleAsync(new(Expert, accepted.Id), default);
+            .HandleAsync(new(Expert, accepted.Id, ReviewCase.ContractVersion), default);
 
         Assert.Equal(ReviewCaseStatus.InReview, accepted.Status);
         Assert.Equal(ReviewCaseStatus.ExpertDeclined, waiting.Status);
@@ -84,7 +102,7 @@ public sealed class AcceptReviewTests
                 accepted,
                 waiting
             )
-            .HandleAsync(new(Expert, accepted.Id), default);
+            .HandleAsync(new(Expert, accepted.Id, ReviewCase.ContractVersion), default);
 
         Assert.Equal(ReviewCaseStatus.PendingExpertResponse, waiting.Status);
         Assert.Empty(escrows.Refunded);
@@ -104,7 +122,7 @@ public sealed class AcceptReviewTests
                 accepted,
                 waiting
             )
-            .HandleAsync(new(Expert, accepted.Id), default);
+            .HandleAsync(new(Expert, accepted.Id, ReviewCase.ContractVersion), default);
 
         Assert.Equal(ReviewCaseStatus.InReview, response.Status);
         // Still waiting, so the expiry job refunds it at the response deadline
@@ -140,6 +158,7 @@ public sealed class AcceptReviewTests
         var fakeCases = new FakeCases(cases);
         return new(
             fakeCases,
+            escrows,
             slots,
             new WaitingRequestRefunds(
                 fakeCases,
@@ -172,7 +191,7 @@ public sealed class AcceptReviewTests
         }
 
         public Task ReleaseAsync(Guid expertProfileId, Guid reviewCaseId, CancellationToken ct) =>
-            throw new NotSupportedException();
+            Task.CompletedTask;
     }
 
     private sealed class FakeEscrows(bool down = false) : IEscrows
@@ -180,7 +199,7 @@ public sealed class AcceptReviewTests
         public List<Guid> Refunded { get; } = [];
 
         public Task HoldAsync(Guid userId, Guid reviewCaseId, long amount, CancellationToken ct) =>
-            throw new NotSupportedException();
+            Task.CompletedTask;
 
         public Task RefundAsync(Guid reviewCaseId, CancellationToken ct)
         {

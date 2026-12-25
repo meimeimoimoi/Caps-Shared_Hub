@@ -16,6 +16,9 @@ public static class PayoutNotices
     {
         change ??= payout.Status switch
         {
+            // Created for a locked account: the expert hears it is held, not when it will be sent
+            PayoutStatus.Pending
+                when payout is { IsHeld: true, PayoutType: PayoutType.ExpertPayout } => "HELD",
             PayoutStatus.Pending => "RECORDED",
             PayoutStatus.Succeeded => "SUCCEEDED",
             PayoutStatus.Failed when payout.AttemptsExhausted => "ACCOUNT_NEEDED",

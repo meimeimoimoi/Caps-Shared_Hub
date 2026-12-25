@@ -81,7 +81,8 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// <response code="404">DOCUMENT_NOT_FOUND or EXPERT_SERVICE_UNAVAILABLE.</response>
     /// <response code="409">
     /// REVIEW_CASE_ALREADY_OPEN: the document already has an open case, whatever the version or the expert;
-    /// DOCUMENT_TYPE_NOT_OPEN: no system administrator has named the expert fields of this document type yet;
+    /// DOCUMENT_TYPE_NOT_OPEN: the type was never published, or no system administrator has named its expert fields yet;
+    /// TAX_YEAR_NOT_OPEN: the form or its paper list is not published for the year the document's period starts in;
     /// EXPERT_FIELD_MISSING: the expert holds none of the fields the document type's template names;
     /// DOCUMENT_TYPE_NOT_TAKEN: the expert turned this document type off.
     /// </response>
@@ -133,18 +134,21 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
         return Ok(ApiResponse<CasePaymentResponse>.Ok(payment));
     }
 
-    /// <summary>The expert accepts a paid request; the delivery deadline starts now.</summary>
+    /// <summary>The expert signs the service contract and accepts a paid request; the delivery deadline starts now.</summary>
+    /// <remarks>`contractVersion` must be the version the client agreed to at booking (agreedContractVersion, or the current one for older cases); it is stored as expertContractVersion and AcceptedAt is the signing time.</remarks>
     /// <response code="200">The case, IN_REVIEW.</response>
+    /// <response code="400">CONTRACT_NOT_AGREED.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND (also when the caller is not the case's expert).</response>
     /// <response code="409">CASE_STATUS_INVALID or CASE_DEADLINE_PASSED.</response>
     [HttpPost("{caseId:guid}/accept")]
     public async Task<IActionResult> Accept(
         Guid caseId,
+        AcceptReviewRequest r,
         [FromServices] ICommandHandler<AcceptReviewCommand, ReviewCaseResponse> handler,
         CancellationToken ct
     )
     {
-        var reviewCase = await handler.HandleAsync(new(UserId, caseId), ct);
+        var reviewCase = await handler.HandleAsync(new(UserId, caseId, r.ContractVersion), ct);
         return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
     }
 
@@ -166,8 +170,8 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
         return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
     }
 
-    /// <summary>The expert gives up a case they accepted but have not delivered; the client is refunded in full.</summary>
-    /// <remarks>Allowed in IN_REVIEW and AWAITING_USER_INFORMATION. The case ends EXPERT_DECLINED with the note EXPERT_WITHDREW and the expert's slot is freed.</remarks>
+    /// <summary>The expert reports that they cannot complete a case they accepted; the client is refunded in full.</summary>
+    /// <remarks>Allowed in IN_REVIEW and AWAITING_USER_INFORMATION. The case ends EXPERT_DECLINED with the note EXPERT_WITHDREW and the expert's slot is freed. Records 2 violation points, or 3 (counted as not delivered) less than 12 working hours before the delivery deadline or after it.</remarks>
     /// <response code="200">The case, EXPERT_DECLINED.</response>
     /// <response code="400">TEXT_REQUIRED or TEXT_TOO_LONG (reason).</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
@@ -182,6 +186,42 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     )
     {
         var reviewCase = await handler.HandleAsync(new(UserId, caseId, r.Reason), ct);
+        return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
+    }
+
+    /// <summary>The expert hands an accepted case back without fault; the client is refunded in full.</summary>
+    /// <remarks>Within 2 hours of accepting, in IN_REVIEW or AWAITING_USER_INFORMATION, when the files are not what the booking said. The case ends EXPERT_DECLINED with the note EXPERT_RETURNED, no violation is recorded and the slot is freed; the 4th return within 90 days files a system report for staff.</remarks>
+    /// <response code="200">The case, EXPERT_DECLINED.</response>
+    /// <response code="400">RETURN_REASON_INVALID, TEXT_REQUIRED or TEXT_TOO_LONG (detail).</response>
+    /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
+    /// <response code="409">CASE_STATUS_INVALID or RETURN_WINDOW_CLOSED.</response>
+    /// <response code="503">SERVICE_LINK_UNAVAILABLE or SESSION_CHECK_UNAVAILABLE.</response>
+    [HttpPost("{caseId:guid}/return"), RequireSessionCheck]
+    public async Task<IActionResult> Return(
+        Guid caseId,
+        ReturnReviewRequest r,
+        [FromServices] ICommandHandler<ReturnReviewCommand, ReviewCaseResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var reviewCase = await handler.HandleAsync(new(UserId, caseId, r.ReasonCode, r.Detail), ct);
+        return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
+    }
+
+    /// <summary>The client stops a running case whose expert lost the field it needs; refunded in full.</summary>
+    /// <remarks>Only after an admin took the field back (expertFieldRevoked on the case), in IN_REVIEW or AWAITING_USER_INFORMATION. The case ends EXPERT_DECLINED with the note EXPERT_FIELD_REVOKED, no violation is recorded and the expert's slot is freed. Doing nothing lets the case go on.</remarks>
+    /// <response code="200">The case, EXPERT_DECLINED.</response>
+    /// <response code="404">REVIEW_CASE_NOT_FOUND (also for the expert).</response>
+    /// <response code="409">CASE_STATUS_INVALID: no field was taken back, or the case is delivered or over.</response>
+    /// <response code="503">SERVICE_LINK_UNAVAILABLE or SESSION_CHECK_UNAVAILABLE.</response>
+    [HttpPost("{caseId:guid}/stop-field-revoked"), RequireSessionCheck]
+    public async Task<IActionResult> StopForRevokedField(
+        Guid caseId,
+        [FromServices] ICommandHandler<StopForRevokedFieldCommand, ReviewCaseResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var reviewCase = await handler.HandleAsync(new(UserId, caseId), ct);
         return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
     }
 
@@ -210,12 +250,12 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     [HttpPost("{caseId:guid}/request-information")]
     public async Task<IActionResult> RequestInformation(
         Guid caseId,
-        CaseTextRequest r,
+        RequestInformationRequest r,
         [FromServices] ICommandHandler<RequestInformationCommand, ReviewCaseResponse> handler,
         CancellationToken ct
     )
     {
-        var reviewCase = await handler.HandleAsync(new(UserId, caseId, r.Message), ct);
+        var reviewCase = await handler.HandleAsync(new(UserId, caseId, r.Message, r.Reason), ct);
         return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
     }
 
@@ -289,7 +329,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// <response code="200">The case with the saved draft.</response>
     /// <response code="400">REVISED_CONTENT_INVALID.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
-    /// <response code="409">CASE_STATUS_INVALID (only IN_REVIEW or AWAITING_USER_INFORMATION).</response>
+    /// <response code="409">CASE_STATUS_INVALID (only IN_REVIEW, AWAITING_USER_INFORMATION or AWAITING_FIX).</response>
     [HttpPost("{caseId:guid}/revisions")]
     public async Task<IActionResult> SaveRevision(
         Guid caseId,
@@ -299,15 +339,16 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     )
     {
         var reviewCase = await handler.HandleAsync(
-            new(UserId, caseId, r.RevisedContent?.GetRawText()),
+            new(UserId, caseId, r.RevisedContent?.GetRawText(), r.Manual),
             ct
         );
         return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
     }
 
     /// <summary>The expert delivers the result; the client has 1 working day to confirm, then it auto-confirms.</summary>
+    /// <remarks>While AWAITING_FIX this answers the fix request and needs one fixReplies entry per listed error.</remarks>
     /// <response code="200">The case, AWAITING_ACCEPTANCE.</response>
-    /// <response code="400">RESULT_INVALID, TEXT_REQUIRED, TEXT_TOO_LONG or REVISED_CONTENT_INVALID or ATTESTATION_REQUIRED or CITATIONS_INVALID.</response>
+    /// <response code="400">RESULT_INVALID, TEXT_REQUIRED, TEXT_TOO_LONG or REVISED_CONTENT_INVALID or ATTESTATION_REQUIRED or CITATIONS_INVALID or FIX_REPLIES_INVALID or FIX_UNCHANGED (an error marked fixed, the result identical).</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
     /// <response code="409">CASE_STATUS_INVALID or CASE_DEADLINE_PASSED (past the late cancel hours).</response>
     [HttpPost("{caseId:guid}/deliver")]
@@ -327,10 +368,32 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
                 r.CannotVerifyReason,
                 r.Citations,
                 r.Attested,
-                r.RevisedContent?.GetRawText()
+                r.RevisedContent?.GetRawText(),
+                r.FixReplies
             ),
             ct
         );
+        return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
+    }
+
+    /// <summary>The client sends the result back to the expert once, listing every error to fix.</summary>
+    /// <remarks>
+    /// The fee stays held. The expert answers each error within 1 working day through deliver; without an answer a
+    /// system admin takes the case as a dispute. Cases under contract 1.1 or older have no fix round.
+    /// </remarks>
+    /// <response code="200">The case, AWAITING_FIX.</response>
+    /// <response code="400">FIX_ITEMS_INVALID or TEXT_REQUIRED.</response>
+    /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
+    /// <response code="409">CASE_STATUS_INVALID, CASE_DEADLINE_PASSED or FIX_NOT_AVAILABLE.</response>
+    [HttpPost("{caseId:guid}/request-fix")]
+    public async Task<IActionResult> RequestFix(
+        Guid caseId,
+        RequestFixRequest r,
+        [FromServices] ICommandHandler<RequestFixCommand, ReviewCaseResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var reviewCase = await handler.HandleAsync(new(UserId, caseId, r.Errors), ct);
         return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
     }
 

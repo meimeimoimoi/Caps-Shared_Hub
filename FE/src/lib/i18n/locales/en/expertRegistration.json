@@ -137,7 +137,7 @@
     "cvSource": "CV source",
     "uploadCv": "Upload CV",
     "linkCv": "Use a link",
-    "expertiseHelp": "Corporate income tax is required for verification on this platform and stays selected. Other fields are optional.",
+    "expertiseHelp": "The application only declares the field the service needs. Once the service is approved, add other fields from your public profile page with evidence.",
     "requiredTitle": "Application information",
     "requiredHint": "Required information",
     "optional": "Optional",
@@ -410,7 +410,6 @@
   "experience": {
     "heading": "Professional experience",
     "guidance": "Help reviewers understand your tax and accounting experience.",
-    "expertisePlaceholder": "Choose one or more fields",
     "overview": "Experience overview",
     "years": "Years of experience",
     "taxYears": "Years of tax and accounting experience *",
@@ -432,8 +431,7 @@
     "cvRequired": "Curriculum vitae (CV) *",
     "issueCount": "{{count}} details to complete",
     "yearsHelp": "Total years you have worked directly in tax or accounting, in whole years. Shared Hub's current policy requires at least {{min}} years.",
-    "cvHelp": "Your CV is self-declared and helps the reviewer check your experience. Professional evidence is uploaded in the next step.",
-    "requiredExpertise": "Required"
+    "cvHelp": "Your CV is self-declared and helps the reviewer check your experience. Professional evidence is uploaded in the next step."
   },
   "documents": {
     "dropHere": "Drop supporting files here",

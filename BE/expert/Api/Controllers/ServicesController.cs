@@ -57,15 +57,18 @@ public sealed class ServicesController(ICurrentUser currentUser) : ControllerBas
     /// <remarks>
     /// Prices are set per document type only: taking a type needs a fee in the admin's range, and a type with no
     /// saved choice is not taken. The first priced type opens the service; the lowest open price becomes its
-    /// "from" price. Applies to new requests; booked cases keep their price. The workflow service still refuses a
-    /// type whose expert fields the expert lacks (EXPERT_FIELD_MISSING).
+    /// "from" price. Applies to new requests; booked cases keep their price. Taking a type reads the workflow
+    /// service's catalog: the type must be open for review and the expert must hold one of its fields. Stopping
+    /// a type is never checked.
     /// </remarks>
     /// <response code="200">The saved choice.</response>
     /// <response code="400">FEE_INVALID (missing when taken, or outside the admin's range) or DOCUMENT_TYPE_INVALID.</response>
     /// <response code="403">PRICING_NOT_ALLOWED: not approved for the service, or suspended.</response>
-    /// <response code="409">OFFERING_CONFLICT: saved twice at the same time.</response>
+    /// <response code="409">OFFERING_CONFLICT: saved twice at the same time. DOCUMENT_TYPE_NOT_OPEN: no such
+    /// type open for review. EXPERT_FIELD_MISSING: the expert holds none of the type's fields.</response>
     /// <response code="422">PLATFORM_FEE_NOT_SET: the service is not open for pricing yet.</response>
-    /// <response code="503">SESSION_CHECK_UNAVAILABLE: the session could not be checked.</response>
+    /// <response code="503">SESSION_CHECK_UNAVAILABLE: the session could not be checked. DOCUMENT_TYPES_UNAVAILABLE:
+    /// the workflow service could not be reached.</response>
     [HttpPut("{serviceCode}/types/{documentType}"), RequireSessionCheck]
     public async Task<IActionResult> SetType(
         string serviceCode,

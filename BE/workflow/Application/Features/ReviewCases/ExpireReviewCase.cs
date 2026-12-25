@@ -1,6 +1,7 @@
 using Caps.Common.Application;
 using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Application.Common;
 using Caps.Workflow.Domain.Review;
 
 namespace Caps.Workflow.Application.Features.ReviewCases;
@@ -10,14 +11,17 @@ public sealed record ExpireReviewCaseCommand(Guid ReviewCaseId);
 
 /// <summary>
 /// Moves an overdue case to its timeout status and settles the money: an expert who never answered refunds the
-/// client; no delivery, an unconfirmed delivery or a silent client splits the fee by the frozen rules.
+/// client; no delivery, an unconfirmed delivery or a silent client splits the fee by the frozen rules. An
+/// unanswered fix request becomes a dispute for a system admin and moves no money.
 /// A case that is no longer overdue (already handled, or moved by a user meanwhile) is left alone.
 /// </summary>
 public sealed class ExpireReviewCaseHandler(
     IReviewCaseRepository cases,
     IInfoRequestRepository infoRequests,
+    IReviewDisputeRepository disputes,
     IEscrows escrows,
     IExpertSlots slots,
+    EasyPayReports easyPay,
     IReviewCaseEvents events,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
@@ -39,6 +43,11 @@ public sealed class ExpireReviewCaseHandler(
             var request = await infoRequests.FindOpenForUpdateAsync(reviewCase.Id, ct);
             history = request is null ? null : reviewCase.TerminateForNoResponse(request, now);
         }
+        if (reviewCase.EscalateUnansweredFix(now, calendar) is { } escalated)
+        {
+            disputes.Add(escalated.Dispute);
+            history = escalated.History;
+        }
         if (history is null)
         {
             return;
@@ -58,12 +67,14 @@ public sealed class ExpireReviewCaseHandler(
                     // The usual case: the client never paid
                 }
                 break;
-            case ReviewCaseStatus.ExpertTimeout:
+            case ReviewCaseStatus.ExpertTimeout or ReviewCaseStatus.ExpertDeclined:
                 await escrows.RefundAsync(reviewCase.Id, ct);
                 break;
             case ReviewCaseStatus.DeliveryOverdue
             or ReviewCaseStatus.AutoConfirmed
             or ReviewCaseStatus.Terminated:
+                // The slot first, so a failure there leaves the fee held
+                await slots.ReleaseAsync(reviewCase.ExpertProfileId, reviewCase.Id, ct);
                 await escrows.ReleaseAsync(
                     reviewCase.Id,
                     reviewCase.ExpertUserId,
@@ -71,9 +82,9 @@ public sealed class ExpireReviewCaseHandler(
                     reviewCase.Settle(),
                     ct
                 );
-                await slots.ReleaseAsync(reviewCase.ExpertProfileId, reviewCase.Id, ct);
                 break;
         }
+        await easyPay.ReportIfRepeatedAsync(reviewCase, ct);
         cases.AddHistory(history);
         await events.StatusChangedAsync(reviewCase, history, ct);
         await unitOfWork.SaveChangesAsync(ct);

@@ -5,6 +5,7 @@ import { ArrowRight, Info } from 'lucide-react'
 import { useFormatters } from '@/hooks/useFormatters'
 import { isExpertDemo } from '@/lib/expert-data-source'
 import { useSlaLabel } from '@/features/marketplace/hooks/useSlaLabel'
+import { useDocumentTypes } from '@/features/marketplace/hooks/useDocumentTypes'
 import { useMarketplace } from '@/features/marketplace/hooks/useMarketplace'
 import { useServiceText } from '@/features/marketplace/hooks/useServiceText'
 import { FeaturedExperts } from '@/features/marketplace/components/FeaturedExperts'
@@ -23,11 +24,15 @@ export function MarketplacePreview() {
   const sla = useSlaLabel()
   const text = useServiceText()
   const { data, isPending, isError } = useMarketplace()
+  const documentTypes = useDocumentTypes()
 
-  const services = useMemo(() => (data ? serviceFacts(data) : []), [data])
+  const services = useMemo(
+    () => (data ? serviceFacts(data, documentTypes) : []),
+    [data, documentTypes]
+  )
   const featured = useMemo(
-    () => featuredExperts(data?.experts ?? [], 3),
-    [data]
+    () => featuredExperts(data?.experts ?? [], 3, undefined, documentTypes),
+    [data, documentTypes]
   )
 
   return (

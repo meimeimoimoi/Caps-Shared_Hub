@@ -32,11 +32,16 @@ import {
 import { Pagination } from '@/components/ui/navigation/pagination'
 import {
   downloadPaidPayoutsCsv,
+  HOLD_GROUNDS,
   type Payout,
   type PayoutStatus,
 } from '../api/payoutsApi'
 import { usePayouts } from '../hooks/usePayouts'
-import { ManualPayoutPanel, type ManualMode } from './ManualPayoutPanel'
+import {
+  ManualPayoutPanel,
+  type ManualMode,
+  type ShownAccount,
+} from './ManualPayoutPanel'
 import { caseCode } from '@/features/review-case/mapper'
 
 // Filter labels sit above their control, like the app's selects
@@ -50,12 +55,14 @@ const STATUSES: PayoutStatus[] = [
   'PROCESSING',
   'SUCCEEDED',
   'FAILED',
+  'CANCELLED',
 ]
 const TONES = {
   PENDING: 'warning',
   PROCESSING: 'info',
   SUCCEEDED: 'success',
   FAILED: 'danger',
+  CANCELLED: 'neutral',
 } as const
 
 // Where an unsent payout stands against its hold and deadline (advisor 2026-11-28)
@@ -103,6 +110,8 @@ export function PayoutsTable({
   // Opened for one expert from another page: scroll past the escrows to the payouts
   const [params] = useSearchParams()
   const sectionRef = useRef<HTMLElement>(null)
+  // The account each manual transfer screen showed, so its confirm records that account
+  const shownRef = useRef(new Map<string, ShownAccount>())
   useEffect(() => {
     if (params.get('recipient'))
       sectionRef.current?.scrollIntoView({ block: 'start' })
@@ -116,6 +125,9 @@ export function PayoutsTable({
   const [recipientText, setRecipientText] = useState<string | null>(null)
   const [holdText, setHoldText] = useState('')
   const [holdDays, setHoldDays] = useState(7)
+  // Holding longer than the first hold, or past 30 days in all, needs one of HOLD_GROUNDS
+  const [extending, setExtending] = useState(false)
+  const [ground, setGround] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
   // The payout whose manual transfer panel is open, and which part of it
   const [manual, setManual] = useState<{ id: string; mode: ManualMode } | null>(
@@ -332,14 +344,21 @@ export function PayoutsTable({
 
   const submitHold = (p: Payout) => {
     setBusyId(p.id)
-    const call = p.holdReason
+    const releasing = p.holdReason && !extending
+    const call = releasing
       ? payouts.release(p.id, holdText)
-      : payouts.hold(p.id, holdText, holdDays)
+      : payouts.hold(p.id, holdText, holdDays, ground || undefined)
     call
       .then(() => {
         setHoldId(null)
         setToast(
-          t(p.holdReason ? 'payouts.hold.released' : 'payouts.hold.held')
+          t(
+            releasing
+              ? 'payouts.hold.released'
+              : extending
+                ? 'payouts.hold.extended'
+                : 'payouts.hold.held'
+          )
         )
       })
       .catch((e: Error) =>
@@ -349,56 +368,97 @@ export function PayoutsTable({
   }
 
   // Advisor 2026-11-28: a hold needs a reason and a review date; lifting it keeps a note
-  const holdForm = (p: Payout) => (
-    <div className="flex w-full flex-col gap-2 text-left">
-      <textarea
-        value={holdText}
-        onChange={(e) => setHoldText(e.target.value)}
-        maxLength={1000}
-        rows={3}
-        placeholder={t(
-          p.holdReason
-            ? 'payouts.hold.notePlaceholder'
-            : 'payouts.hold.reasonPlaceholder'
+  const holdForm = (p: Payout) => {
+    const releasing = Boolean(p.holdReason) && !extending
+    const daysLeft = p.holdDaysLeft ?? 30
+    const needsGround = !releasing && (extending || daysLeft === 0)
+    const maxDays = needsGround ? 30 : daysLeft
+    return (
+      <div className="flex w-full flex-col gap-2 text-left">
+        {!releasing && daysLeft === 0 && (
+          <p role="note" className="text-warning text-sm">
+            {t('payouts.hold.limitReached')}
+          </p>
         )}
-        aria-label={t(
-          p.holdReason ? 'payouts.hold.note' : 'payouts.hold.reason'
+        {needsGround && (
+          <label className="flex flex-col gap-1.5 text-sm">
+            {t('payouts.hold.ground')}
+            <select
+              value={ground}
+              onChange={(e) => setGround(e.target.value)}
+              className={inputCls}
+            >
+              <option value="">{t('payouts.hold.groundPick')}</option>
+              {HOLD_GROUNDS.map((x) => (
+                <option key={x} value={x}>
+                  {t(`payouts.hold.grounds.${x}`)}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
-        className={`${inputCls} !h-auto resize-none py-3`}
-      />
-      {!p.holdReason && (
-        <label className="flex items-center gap-2 text-sm">
-          {t('payouts.hold.reviewDays')}
-          <input
-            type="number"
-            min={1}
-            max={30}
-            value={holdDays}
-            onChange={(e) => setHoldDays(Number(e.target.value) || 7)}
-            className={`${inputCls} w-20`}
-          />
-        </label>
-      )}
-      <div className="flex justify-end gap-2">
-        <Button
-          size="sm"
-          disabled={!p.holdReason && holdText.trim().length < 10}
-          onClick={() => submitHold(p)}
-        >
-          {t(p.holdReason ? 'payouts.hold.release' : 'payouts.hold.submit')}
-        </Button>
-        <Button size="sm" variant="outline" onClick={() => setHoldId(null)}>
-          {t('payouts.cancel')}
-        </Button>
+        <textarea
+          value={holdText}
+          onChange={(e) => setHoldText(e.target.value)}
+          maxLength={1000}
+          rows={3}
+          placeholder={t(
+            releasing
+              ? 'payouts.hold.notePlaceholder'
+              : 'payouts.hold.reasonPlaceholder'
+          )}
+          aria-label={t(
+            releasing ? 'payouts.hold.note' : 'payouts.hold.reason'
+          )}
+          className={`${inputCls} !h-auto resize-none py-3`}
+        />
+        {!releasing && (
+          <label className="flex flex-wrap items-center gap-2 text-sm">
+            {t('payouts.hold.reviewDays')}
+            <input
+              type="number"
+              min={1}
+              max={maxDays}
+              value={holdDays}
+              onChange={(e) => setHoldDays(Number(e.target.value) || 1)}
+              className={`${inputCls} w-20`}
+            />
+            {!needsGround && (
+              <span className="text-fg-muted">
+                {t('payouts.hold.daysLeft', { count: daysLeft })}
+              </span>
+            )}
+          </label>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button
+            size="sm"
+            disabled={
+              !releasing &&
+              (holdText.trim().length < 10 ||
+                holdDays < 1 ||
+                holdDays > maxDays ||
+                (needsGround && !ground))
+            }
+            onClick={() => submitHold(p)}
+          >
+            {t(releasing ? 'payouts.hold.release' : 'payouts.hold.submit')}
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setHoldId(null)}>
+            {t('payouts.cancel')}
+          </Button>
+        </div>
       </div>
-    </div>
-  )
+    )
+  }
 
-  const openHold = (p: Payout) => {
+  const openHold = (p: Payout, longer = false) => {
     setConfirmId(null)
     setManual(null)
     setHoldText('')
-    setHoldDays(7)
+    setExtending(longer)
+    setGround('')
+    setHoldDays(longer ? 7 : Math.min(7, p.holdDaysLeft || 7))
     setHoldId(p.id)
   }
 
@@ -413,8 +473,18 @@ export function PayoutsTable({
             payout={p}
             mode={manual.mode}
             onConfirm={(ref, amount, at) =>
-              run(p, (id) => payouts.confirmManual(id, ref, amount, at))
+              run(p, (id) =>
+                payouts.confirmManual(
+                  id,
+                  ref,
+                  amount,
+                  at,
+                  shownRef.current.get(id)?.bankAccountId
+                )
+              )
             }
+            onShown={(a) => shownRef.current.set(p.id, a)}
+            shown={shownRef.current.get(p.id)}
             onFail={(reason) => run(p, (id) => payouts.failManual(id, reason))}
             onClose={() => setManual(null)}
           />
@@ -422,14 +492,24 @@ export function PayoutsTable({
       )
     if (p.holdReason)
       return (
-        <Button
-          className="w-full"
-          variant="outline"
-          disabled={busy}
-          onClick={() => openHold(p)}
-        >
-          {t('payouts.hold.release')}
-        </Button>
+        <div className="flex w-full flex-col gap-2">
+          <Button
+            className="w-full"
+            variant="outline"
+            disabled={busy}
+            onClick={() => openHold(p)}
+          >
+            {t('payouts.hold.release')}
+          </Button>
+          <Button
+            className="w-full"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => openHold(p, true)}
+          >
+            {t('payouts.hold.extend')}
+          </Button>
+        </div>
       )
     if (p.status === 'PROCESSING' && !manualChannel)
       return (
@@ -941,7 +1021,9 @@ export function PayoutsTable({
                         showIndicator={false}
                         status={{
                           label: t(
-                            isRefund(p)
+                            p.isExtra
+                              ? 'payouts.kind.clientExtra'
+                              : isRefund(p)
                               ? 'payouts.kind.clientRefund'
                               : 'payouts.kind.expertPayout'
                           ),

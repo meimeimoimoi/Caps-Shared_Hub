@@ -3,7 +3,7 @@ import type { DashboardDto, WorkItem } from '../types/index.ts'
 export const statusLabels: Record<WorkItem['status'], string> = {
   PENDING_EXPERT_RESPONSE: 'Response needed', PAYMENT_CONFIRMED: 'Ready to start',
   IN_REVIEW: 'In review', AWAITING_USER_INFORMATION: 'Waiting for information',
-  AWAITING_ACCEPTANCE: 'Awaiting acceptance', DISPUTED: 'Dispute response',
+  AWAITING_ACCEPTANCE: 'Awaiting acceptance', AWAITING_FIX: 'Fix requested', DISPUTED: 'Dispute response',
 }
 
 export const activityTypeLabels: Record<string, string> = {

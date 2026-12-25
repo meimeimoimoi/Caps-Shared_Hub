@@ -61,7 +61,7 @@ public sealed class HoldPayoutsOfSuspendedAccountTests
         var store = new Store();
         var pending = store.Add(Payout());
 
-        var held = await store.Run(new(Expert, status, "lý do", withAdmin ? Admin : null));
+        var held = await store.Run(new(Expert, status, "lý do", withAdmin ? Admin : null, Now));
 
         Assert.Equal(0, held);
         Assert.False(pending.IsHeld);
@@ -82,8 +82,23 @@ public sealed class HoldPayoutsOfSuspendedAccountTests
         Assert.Single(store.Outbox.Sent);
     }
 
+    // Unlocked since: the same event delivered again must not lock the account back
+    [Fact]
+    public async Task A_lock_event_delivered_again_after_the_unlock_holds_nothing()
+    {
+        var store = new Store();
+        await store.Run(Suspend("gian lận"));
+        await store.Run(new(Expert, "ACTIVE", null, null, Now.AddDays(1)));
+        var payout = store.Add(Payout());
+
+        await store.Run(Suspend("gian lận"));
+
+        Assert.False(payout.IsHeld);
+        Assert.Null(await store.Accounts.FindAsync(Expert, default));
+    }
+
     private static HoldPayoutsOfSuspendedAccountCommand Suspend(string? reason) =>
-        new(Expert, "SUSPENDED", reason, Admin);
+        new(Expert, "SUSPENDED", reason, Admin, Now);
 
     // PENDING by default; with a change, the attempt is started first (PROCESSING) unless start is false
     private static PayoutTransaction Payout(
@@ -118,9 +133,12 @@ public sealed class HoldPayoutsOfSuspendedAccountTests
 
     private sealed class Store : IPayoutRepository, IUnitOfWork, ITransaction
     {
+        void IPayoutRepository.Add(PayoutTransaction payout) => throw new NotSupportedException();
+
         private readonly List<PayoutTransaction> payouts = [];
 
         public FakeNotificationOutbox Outbox { get; } = new();
+        public FakeSuspendedAccounts Accounts { get; } = new();
 
         public PayoutTransaction Add(PayoutTransaction payout)
         {
@@ -129,10 +147,14 @@ public sealed class HoldPayoutsOfSuspendedAccountTests
         }
 
         public Task<int> Run(HoldPayoutsOfSuspendedAccountCommand command) =>
-            new HoldPayoutsOfSuspendedAccountHandler(this, Outbox, this, new Clock()).HandleAsync(
-                command,
-                default
-            );
+            new HoldPayoutsOfSuspendedAccountHandler(
+                this,
+                Accounts,
+                Accounts,
+                Outbox,
+                this,
+                new Clock()
+            ).HandleAsync(command, default);
 
         // Every id regardless of status, as if staff changed them after the list was read
         public Task<IReadOnlyList<PayoutRecipientResponse>> ListRecipientsAsync(

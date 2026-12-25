@@ -163,7 +163,7 @@
   },
   "errors": {
     "sendFailed": "Không nhận được câu trả lời. Câu hỏi của bạn vẫn còn trong ô nhập, hãy thử gửi lại.",
-    "insufficientCredits": "Số dư điểm trong ví không đủ cho lượt hỏi AI này. Vui lòng nạp thêm điểm để tiếp tục.",
+    "insufficientCredits": "Bạn đã dùng hết lượt hỏi AI.",
     "transferFailed": "Không thể chuyển nội dung tra cứu sang soạn thảo lúc này.",
     "deleteFailed": "Không xóa được cuộc tra cứu. Vui lòng thử lại.",
     "deleteAllFailed": "Không xóa được lịch sử tra cứu. Vui lòng thử lại.",

@@ -22,11 +22,15 @@ public sealed class DisputeHandlerTests
 
         var response = await new OpenDisputeHandler(
             run.Cases,
+            run.Escrows,
             run.Disputes,
             new RecordedEvents(),
             run.UnitOfWork,
             TimeProvider.System
-        ).HandleAsync(new(Client, run.Case.Id, "OBLIGATION_NOT_MET", "Delivered late"), default);
+        ).HandleAsync(
+            new(Client, run.Case.Id, ReviewDispute.SeriousBreach, "Delivered late"),
+            default
+        );
 
         Assert.Equal(ReviewDispute.Open, response.Status);
         Assert.Single(run.Disputes.Added);
@@ -105,7 +109,7 @@ public sealed class DisputeHandlerTests
             handler.HandleAsync(new(Stranger, run.Case.Id), default)
         );
 
-        Assert.Equal("OBLIGATION_NOT_MET", seen.Reason);
+        Assert.Equal(ReviewDispute.SeriousBreach, seen.Reason);
         Assert.Equal("REVIEW_CASE_NOT_FOUND", e.Code);
     }
 
@@ -168,7 +172,7 @@ public sealed class DisputeHandlerTests
             {
                 var (opened, _) = reviewCase.OpenDispute(
                     Client,
-                    "OBLIGATION_NOT_MET",
+                    ReviewDispute.SeriousBreach,
                     "Delivered late",
                     TimeProvider.System.GetUtcNow()
                 );
@@ -222,7 +226,7 @@ public sealed class DisputeHandlerTests
         public bool SettledBeforeSave { get; private set; }
 
         public Task HoldAsync(Guid userId, Guid reviewCaseId, long amount, CancellationToken ct) =>
-            throw new NotSupportedException();
+            Task.CompletedTask;
 
         public Task RefundAsync(Guid reviewCaseId, CancellationToken ct) =>
             throw new NotSupportedException();

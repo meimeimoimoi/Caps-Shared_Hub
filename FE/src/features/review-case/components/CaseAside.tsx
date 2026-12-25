@@ -4,7 +4,7 @@ import { FileText, Lock } from 'lucide-react'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { cn } from '@/lib/utils'
 import type { ReviewCase } from '../types'
-import { CLOSED_STATUSES, fundsOf, useCaseFormat } from '../ui'
+import { CLOSED_STATUSES, FUNDS_TONE, fundsOf, useCaseFormat } from '../ui'
 
 export function CaseAside({
   c,
@@ -107,14 +107,7 @@ export function CaseAside({
             <StatusBadge
               status={{
                 label: t(`funds.${funds}`),
-                tone: (
-                  {
-                    none: 'neutral',
-                    held: 'info',
-                    locked: 'warning',
-                    settled: 'success',
-                  } as const
-                )[funds],
+                tone: FUNDS_TONE[funds],
               }}
               showIndicator={false}
               className={cn('rounded text-xs', !compact && 'mt-3')}

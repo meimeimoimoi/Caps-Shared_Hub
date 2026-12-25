@@ -89,11 +89,12 @@
     "manageExperts": "Quản lý chuyên gia",
     "operations": "Vận hành",
     "complaints": "Khiếu nại",
+    "revenue": "Doanh thu",
     "payouts": "Hoàn tiền và chi trả",
     "bankAccounts": "Xác minh tài khoản",
     "refundAccounts": "Tài khoản hoàn tiền",
     "pricing": "Khung giá dịch vụ",
-    "reviewChecklists": "Danh mục hồ sơ",
+    "reviewChecklists": "Duyệt mẫu văn bản",
     "system": "Hệ thống",
     "accounts": "Tài khoản",
     "settings": "Cấu hình",
@@ -105,6 +106,7 @@
     "soonGroup": "Sắp có",
     "excuseRequests": "Đơn miễn vi phạm",
     "lockedAccounts": "Tài khoản bị khóa",
+    "claims": "Yêu cầu bồi thường",
     "expertReports": "Báo cáo chuyên gia"
 ,
     "chatReports": "Báo cáo câu trả lời AI"
@@ -132,7 +134,11 @@
     "keepLock": "Giữ khóa và trả lời",
     "kept": "Đã giữ khóa và gửi trả lời cho {{email}}.",
     "unlock": "Mở khóa",
-    "unlocked": "Đã mở khóa {{email}}."
+    "unlocked": "Đã mở khóa {{email}}.",
+    "decision": "Quyết định",
+    "chooseDecision": "Chọn giữ khóa hoặc mở khóa.",
+    "minChars": "Ít nhất {{count}} ký tự",
+    "confirm": "Xác nhận quyết định"
   },
   "dashboard": {
     "ui": {
@@ -239,6 +245,8 @@
     "refundFailed": "{{count}} khoản hoàn tiền cho khách bị lỗi",
     "appeals_one": "{{count}} giải trình khóa tài khoản đang chờ xem",
     "appeals_other": "{{count}} giải trình khóa tài khoản đang chờ xem",
+    "claims_one": "{{count}} yêu cầu bồi thường cần xử lý",
+    "claims_other": "{{count}} yêu cầu bồi thường cần xử lý",
     "expertReports_one": "{{count}} báo cáo chuyên gia đang chờ xử lý",
     "expertReports_other": "{{count}} báo cáo chuyên gia đang chờ xử lý",
     "excuseRequests_one": "{{count}} đơn xin miễn vi phạm đang chờ xét",
@@ -306,7 +314,22 @@
     },
     "toast": {
       "suspended": "Đã tạm ngưng dịch vụ",
-      "reinstated": "Đã mở lại dịch vụ"
+      "reinstated": "Đã mở lại dịch vụ",
+      "fieldRevoked": "Đã rút lĩnh vực"
+    },
+    "revoke": {
+      "open": "Rút lĩnh vực {{field}}",
+      "title": "Rút lĩnh vực {{field}}?",
+      "body": "{{name}} sẽ mất lĩnh vực {{field}} trên hồ sơ. Yêu cầu đang chờ cần lĩnh vực này được hoàn 100% cho khách; hồ sơ đang làm vẫn tiếp tục, khách được chọn dừng và hoàn 100%; hồ sơ đã giao giữ nguyên. Chuyên gia nhận email kèm lý do.",
+      "reason": "Lý do (gửi cho chuyên gia)",
+      "reasonMissing": "Nhập lý do rút lĩnh vực.",
+      "confirm": "Rút lĩnh vực",
+      "errors": {
+        "FIELD_IN_USE": "Dịch vụ đã duyệt của chuyên gia cần lĩnh vực này. Hãy tạm ngưng dịch vụ đó thay vì rút lĩnh vực.",
+        "FIELD_LAST": "Đây là lĩnh vực cuối cùng của chuyên gia, không thể rút.",
+        "FIELD_CHANGE_PENDING": "Chuyên gia đang có yêu cầu đổi lĩnh vực chờ duyệt. Hãy xử lý yêu cầu đó trước.",
+        "FIELD_CHANGE_NOT_ALLOWED": "Hồ sơ chuyên gia hiện không cho đổi lĩnh vực."
+      }
     },
     "actor": {
       "system": "Hệ thống",
@@ -315,15 +338,17 @@
     "expertCount_other": "{{count}} chuyên gia",
     "violations": {
       "title": "Vi phạm",
-      "help": "Giao trễ +1, nhận rồi tự hủy +2, không bàn giao +3. Điểm tính trong {{days}} ngày gần nhất: đủ 6 điểm thì chuyên gia bị ẩn khỏi Sàn, đủ 9 điểm thì mọi dịch vụ tự tạm ngưng (chỉ admin mở lại). Miễn vi phạm chỉ cho bất khả kháng có bằng chứng; tiền của Case không đổi.",
+      "help": "Để yêu cầu quá hạn mà không nhận hay từ chối +1, giao trễ +1, không trả lời yêu cầu sửa +1, báo không thể hoàn thành +2 (báo khi còn dưới 12 giờ làm việc trước hạn giao +3), khiếu nại được chấp nhận +2, không bàn giao +3. Một hồ sơ cộng lỗi bàn giao với lỗi khiếu nại, mỗi loại lấy lỗi nặng nhất. Điểm tính trong {{days}} ngày gần nhất: đủ 6 điểm thì chuyên gia bị ẩn khỏi Sàn, đủ 9 điểm thì mọi dịch vụ tự tạm ngưng (chỉ admin mở lại). Chuyên gia được báo ngay khi đủ điểm, 5 ngày sau mới áp dụng. Miễn vi phạm chỉ khi có bằng chứng về bất khả kháng, khách gian dối hoặc yêu cầu trái luật, không áp dụng cho khiếu nại được chấp nhận; tiền của Case không đổi.",
       "points_one": "{{count}} điểm / {{days}} ngày",
       "points_other": "{{count}} điểm / {{days}} ngày",
       "excusesLeft_one": "còn miễn được {{count}} lần",
       "excusesLeft_other": "còn miễn được {{count}} lần",
       "none": "Chưa có vi phạm.",
       "kind": {
+        "NO_RESPONSE": "Không trả lời yêu cầu",
         "LATE": "Giao trễ",
-        "WITHDREW": "Nhận rồi tự hủy",
+        "FIX_IGNORED": "Không trả lời yêu cầu sửa",
+        "WITHDREW": "Báo không thể hoàn thành",
         "DISPUTE_UPHELD": "Khiếu nại được chấp nhận",
         "NO_DELIVERY": "Không bàn giao"
       },
@@ -334,7 +359,7 @@
       "expired": "Đã quá hạn tính",
       "excused": "Đã miễn: {{reason}}",
       "excuse": "Miễn vi phạm",
-      "excuseTitle": "Miễn vi phạm do bất khả kháng?",
+      "excuseTitle": "Miễn vi phạm này?",
       "excuseBody": "{{kind}} ở Case {{id}} sẽ không còn tính điểm. Cách chia tiền của Case không đổi; dịch vụ đã bị tạm ngưng vẫn phải mở lại thủ công.",
       "reason": "Lý do và bằng chứng đã kiểm tra (bắt buộc)",
       "reasonMissing": "Nhập lý do miễn vi phạm.",
@@ -342,6 +367,7 @@
       "failed": "Chưa miễn được. Hãy thử lại.",
       "errors": {
         "VIOLATION_EXCUSE_LIMIT": "Chuyên gia đã được miễn đủ 2 lần trong 90 ngày.",
+        "VIOLATION_NOT_EXCUSABLE": "Khiếu nại đã được chấp nhận thì không được miễn.",
         "VIOLATION_ALREADY_EXCUSED": "Vi phạm này đã được miễn.",
         "VIOLATION_NOT_FOUND": "Không tìm thấy vi phạm.",
         "VIOLATION_EXCUSE_REASON_REQUIRED": "Nhập lý do miễn vi phạm."
@@ -628,6 +654,7 @@
     "noneClosed": "Chưa có báo cáo nào được đóng.",
     "expert": "Chuyên gia",
     "reporter": "Người báo cáo",
+    "system": "Hệ thống",
     "at": "Thời điểm báo cáo",
     "reason": "Nội dung",
     "outcome": "Kết quả xử lý",
@@ -658,6 +685,9 @@
       "confirmTitle": "Xác nhận đóng báo cáo",
       "confirmBody": "Kết quả xử lý được lưu cùng báo cáo để phục vụ tra cứu và đối soát.",
       "closeFailed": "Chưa đóng được báo cáo. Vui lòng thử lại.",
+      "refund": "Đóng hồ sơ và hoàn 100%",
+      "refundConfirmTitle": "Đóng hồ sơ và hoàn 100% cho khách?",
+      "refundConfirmBody": "Hồ sơ kết thúc, toàn bộ phí được ghi nhận hoàn cho khách hàng và chuyên gia không nhận tiền. Không thể hoàn tác. Bạn vẫn chuyển khoản hoàn tiền ở trang Hoàn tiền và chi trả.",
       "noMatches": "Không có báo cáo phù hợp với bộ lọc",
       "notFound": "Không tìm thấy báo cáo này",
       "refreshing": "Đang cập nhật báo cáo…"
@@ -853,6 +883,8 @@
       "DELIVERABLE_INCOMPLETE": "Kết quả bàn giao chưa đủ",
       "OBLIGATION_NOT_MET": "Chuyên gia chưa làm đúng nghĩa vụ",
       "PROFESSIONAL_JUDGMENT": "Không đồng ý với nhận định chuyên môn",
+      "SERIOUS_BREACH": "Gian lận, lộ thông tin hoặc vi phạm nghiêm trọng",
+      "FIX_NOT_DELIVERED": "Không trả lời yêu cầu sửa đúng hạn",
       "SLA_BREACH": "Bàn giao trễ hạn (lý do cũ)"
     },
     "expertSide": {
@@ -1625,6 +1657,74 @@
       "search": "Tìm theo tên hoặc email người đăng ký"
     }
   },
+  "templateApproval": {
+    "title": "Duyệt mẫu văn bản",
+    "empty": "Không có mẫu nào chờ xét duyệt.",
+    "choice": "Hồ sơ đi kèm",
+    "filing": "Hỏi khách nộp lần đầu hay bổ sung",
+    "filingHelp": "Bật khi mẫu tờ khai có ô [02] Lần đầu và [03] Bổ sung lần thứ (ví dụ 03/TNDN). Tắt với văn bản không phải tờ khai, ví dụ văn bản giải trình.",
+    "filingYes": "Có hỏi",
+    "filingNo": "Không hỏi",
+    "yes": "Yêu cầu tài liệu đi kèm",
+    "no": "Không yêu cầu tài liệu đi kèm",
+    "unknown": "Chưa xác nhận yêu cầu tài liệu",
+    "edit": "Chỉnh sửa bản nháp",
+    "revise": "Chỉnh sửa và lưu nháp",
+    "next": "Sửa lĩnh vực và hồ sơ đi kèm",
+    "save": "Lưu nháp",
+    "cancel": "Hủy",
+    "submit": "Gửi xét duyệt",
+    "submitted": "Đã gửi xét duyệt",
+    "reason": "Lý do từ chối",
+    "approve": "Phê duyệt và công bố cả 4 phần",
+    "reject": "Từ chối",
+    "approved": "Đã duyệt và công bố",
+    "rejected": "Đã từ chối mẫu",
+    "name": "Tên mẫu",
+    "description": "Mô tả",
+    "preview": "Xem trước",
+    "noFile": "Không có tệp mẫu",
+    "back": "Danh sách chờ duyệt",
+    "loadError": "Không tải được đề xuất. Hãy mở lại danh sách chờ duyệt.",
+    "submittedBy": "Người gửi",
+    "status": {
+      "DRAFT": "Bản nháp",
+      "PENDING_APPROVAL": "Chờ xét duyệt",
+      "REJECTED": "Đã từ chối",
+      "PUBLISHED": "Đã công bố",
+      "DEPRECATED": "Đã thay thế"
+    },
+    "approvedEmpty": "Chưa có phiên bản nào được duyệt.",
+    "tabs": {
+      "label": "Lọc theo trạng thái",
+      "pending": "Chờ duyệt",
+      "approved": "Đã duyệt"
+    },
+    "columns": {
+      "template": "Mẫu",
+      "version": "Phiên bản",
+      "status": "Trạng thái",
+      "decidedAt": "Ngày duyệt"
+    },
+    "parts": {
+      "title": "Phiên bản {{version}} gửi đi gồm",
+      "approveTitle": "Duyệt là công bố cả 4 phần của phiên bản {{version}} cùng lúc",
+      "submit": "Gửi phiên bản {{version}} đi duyệt",
+      "missing": "Còn thiếu: {{parts}}",
+      "ready": "Đã có",
+      "missingOne": "Còn thiếu",
+      "file": "File Word mẫu",
+      "fields": "Cấu trúc trường",
+      "expertFields": "Lĩnh vực chuyên gia",
+      "papers": "Hồ sơ đi kèm",
+      "fileOk": "Đã tải lên và qua kiểm tra an toàn",
+      "fileMissing": "Chưa có file Word mẫu",
+      "fieldsCount": "{{count}} trường · {{groups}} nhóm",
+      "expertFieldsMissing": "Chưa chọn lĩnh vực",
+      "papersCount": "{{count}} tài liệu · {{required}} bắt buộc",
+      "papersNoRequired": "Cần ít nhất 1 tài liệu bắt buộc"
+    }
+  },
   "reviewChecklists": {
     "title": "Danh mục hồ sơ",
     "help": "Các tài liệu khách cần nộp khi đặt chuyên gia kiểm tra, theo loại tài liệu và năm thuế. Mỗi lần sửa được lưu thành bản nháp; khách chỉ thấy bản đã công bố. Bản đã công bố không sửa được: sửa tiếp sẽ tạo phiên bản mới.",
@@ -1658,6 +1758,9 @@
     "editNamed": "Sửa {{name}}",
     "remove": "Bỏ tài liệu",
     "removeNamed": "Bỏ {{name}}",
+    "removedNamed": "Đã bỏ {{name}}.",
+    "undo": "Hoàn tác",
+    "itemCount": "{{total}} tài liệu, {{required}} bắt buộc",
     "removeBody": "Tài liệu này sẽ không còn trong bản nháp. Các phiên bản trước giữ nguyên.",
     "saveItem": "Lưu thay đổi",
     "saved": "Đã lưu vào bản nháp.",
@@ -1685,8 +1788,9 @@
       "TEMPLATE_NOT_FOUND": "Không tìm thấy mẫu văn bản này."
     },
     "expertFields": {
+      "add": "Thêm lĩnh vực",
       "title": "Lĩnh vực chuyên gia",
-      "help": "Chuyên gia có ít nhất một trong các lĩnh vực đã chọn thì nhận rà soát được loại văn bản này. Chưa chọn lĩnh vực nào thì khách chưa đặt được loại này. Áp dụng cho yêu cầu gửi từ lúc lưu, không đổi các yêu cầu đang chạy.",
+      "help": "Chuyên gia cần trùng ít nhất một lĩnh vực. Thay đổi áp dụng cho yêu cầu mới sau khi được duyệt.",
       "any": "Chưa mở cho khách, chọn ít nhất một lĩnh vực",
       "save": "Lưu lĩnh vực",
       "saved": "Đã lưu lĩnh vực chuyên gia."
@@ -1741,7 +1845,7 @@
     },
     "noResponse": "Khách không trả lời",
     "noResponseValue": "Sau {{days}} ngày làm việc: hoàn {{refundPercent}}% · chuyên gia {{expertPercent}}% · nền tảng {{platformPercent}}%",
-    "noResponseHelp": "Khi chuyên gia hỏi thêm thông tin mà khách không trả lời trong số ngày làm việc này, yêu cầu được đóng và phí chia theo tỉ lệ: % hoàn cho khách, % trả cho chuyên gia, nền tảng giữ phần còn lại. Số ngày từ 1 đến {{maxDays}}, không tính thứ Bảy, Chủ nhật và ngày lễ; % hoàn cộng % chuyên gia không quá 100%. Yêu cầu đã gửi giữ nguyên quy định lúc gửi.",
+    "noResponseHelp": "Khi chuyên gia hỏi thêm thông tin mà khách không trả lời trong số ngày làm việc này, yêu cầu được đóng và phí chia theo tỉ lệ: % hoàn cho khách, % trả cho chuyên gia, nền tảng giữ phần còn lại. Số ngày từ 1 đến {{maxDays}}, không tính thứ Bảy, Chủ nhật; % hoàn cộng % chuyên gia không quá 100%. Yêu cầu đã gửi giữ nguyên quy định lúc gửi.",
     "noResponseFields": {
       "days": "Số ngày làm việc chờ",
       "refundPercent": "% hoàn cho khách",
@@ -1779,9 +1883,9 @@
     "setFor": "Đặt phí · {{name}}",
     "cancelFor": "Hủy thay đổi đang chờ · {{name}}",
     "lateSteps": {
-      "penalty": "Trễ không quá {{hours}} giờ (không tính cuối tuần, ngày lễ): hoàn {{percent}}%",
-      "full": "Trễ hơn {{from}} giờ, không quá {{to}} giờ (không tính cuối tuần, ngày lễ): hoàn 100%",
-      "cancel": "Quá {{hours}} giờ (không tính cuối tuần, ngày lễ) chưa giao: hủy, hoàn {{percent}}%"
+      "penalty": "Trễ không quá {{hours}} giờ (không tính cuối tuần): hoàn {{percent}}%",
+      "full": "Trễ hơn {{from}} giờ, không quá {{to}} giờ (không tính cuối tuần): hoàn 100%",
+      "cancel": "Quá {{hours}} giờ (không tính cuối tuần) chưa giao: hủy, hoàn {{percent}}%"
     },
     "dialogPart": "{{part}} · {{name}}",
     "isDefault": "Mức mặc định",
@@ -1796,9 +1900,9 @@
     },
     "cases": {
       "onTime": "Đúng hạn",
-      "late": "Trễ không quá {{hours}} giờ (không tính cuối tuần, ngày lễ)",
-      "lateMore": "Trễ hơn {{from}} giờ, không quá {{to}} giờ (không tính cuối tuần, ngày lễ)",
-      "cancel": "Quá {{hours}} giờ (không tính cuối tuần, ngày lễ) chưa giao",
+      "late": "Trễ không quá {{hours}} giờ (không tính cuối tuần)",
+      "lateMore": "Trễ hơn {{from}} giờ, không quá {{to}} giờ (không tính cuối tuần)",
+      "cancel": "Quá {{hours}} giờ (không tính cuối tuần) chưa giao",
       "silence": "Khách không trả lời {{days}} ngày làm việc",
       "preview": "Xem phân bổ dự kiến",
       "silenceIndependent": "Đặt riêng, không đổi theo phí nền tảng",
@@ -1895,16 +1999,6 @@
         "label": "Giá tối đa",
         "help": "Giá cao nhất chuyên gia được đặt cho mỗi yêu cầu, không được thấp hơn Giá tối thiểu. Thay đổi áp dụng cho lần lưu giá tiếp theo. Mặc định {{defaultValue}} đ; cho phép {{min}}–{{max}}.",
         "unit": "đ"
-      },
-      "TurnaroundMinDays": {
-        "label": "Thời gian trả kết quả ngắn nhất",
-        "help": "Số ngày ít nhất chuyên gia được hứa trả kết quả. Mặc định {{defaultValue}} ngày; cho phép {{min}}–{{max}}.",
-        "unit": "ngày"
-      },
-      "TurnaroundMaxDays": {
-        "label": "Thời gian trả kết quả dài nhất",
-        "help": "Số ngày nhiều nhất chuyên gia được hứa trả kết quả, không được ngắn hơn mức ngắn nhất. Mặc định {{defaultValue}} ngày; cho phép {{min}}–{{max}}.",
-        "unit": "ngày"
       },
       "PlatformFeeNoticeDays": {
         "label": "Báo trước khi đổi phí nền tảng",
@@ -2157,7 +2251,7 @@
   },
   "excuseRequests": {
     "title": "Đơn xin miễn vi phạm",
-    "help": "Chuyên gia xin miễn điểm vi phạm do bất khả kháng (ốm đau, tang, thiên tai, sự cố hệ thống), kèm lý do và tệp bằng chứng. Miễn thì vi phạm không còn tính điểm; cách chia tiền của hồ sơ không đổi. Mỗi chuyên gia được miễn tối đa 2 lần trong 90 ngày.",
+    "help": "Chuyên gia xin miễn điểm vi phạm do bất khả kháng (ốm đau, tang, thiên tai, sự cố hệ thống), hoặc do khách gian dối hay yêu cầu trái luật, kèm lý do và tệp bằng chứng. Miễn thì vi phạm không còn tính điểm; cách chia tiền của hồ sơ không đổi. Mỗi chuyên gia được miễn tối đa 2 lần trong 90 ngày.",
     "count_one": "{{count}} đơn đang chờ",
     "count_other": "{{count}} đơn đang chờ",
     "expert": "Chuyên gia",
@@ -2168,7 +2262,10 @@
     "search": "Tìm theo chuyên gia, email hoặc mã hồ sơ",
     "noResults": "Không có đơn khớp với từ khóa.",
     "limitReached": "Đã miễn 2/2 lần trong 90 ngày",
-    "limitReachedHint": "Chuyên gia đã dùng hết 2 lượt miễn trong 90 ngày, chỉ có thể từ chối đơn này."
+    "limitReachedHint": "Chuyên gia đã dùng hết 2 lượt miễn trong 90 ngày, chỉ có thể từ chối đơn này.",
+    "bookedType": "Mẫu khách đã đặt: {{type}}",
+    "sourceFile": "Xem văn bản khách nộp",
+    "sourceFailed": "Không mở được văn bản. Hồ sơ soạn trong ứng dụng không có tệp."
   },
   "payouts": {
     "title": "Lệnh chi trả cho chuyên gia và hoàn tiền cho khách",
@@ -2188,7 +2285,8 @@
       "PENDING": "Chờ chuyển khoản",
       "PROCESSING": "Đang chuyển",
       "SUCCEEDED": "Đã chuyển",
-      "FAILED": "Chuyển lỗi"
+      "FAILED": "Chuyển lỗi",
+      "CANCELLED": "Đã hủy"
     },
     "transfer": "Chuyển khoản",
     "retry": "Chuyển lại",
@@ -2215,7 +2313,18 @@
       "held": "Đã tạm giữ lệnh chi; chuyên gia được báo khoản tiền đang được rà soát.",
       "released": "Đã bỏ tạm giữ; hạn chót tính lại từ bây giờ.",
       "historyHeld": "Tạm giữ",
-      "historyReleased": "Bỏ tạm giữ"
+      "historyReleased": "Bỏ tạm giữ",
+      "extend": "Giữ tiếp",
+      "daysLeft": "Còn giữ được {{count}} ngày",
+      "limitReached": "Lệnh chi này đã giữ đủ 30 ngày. Chỉ giữ tiếp khi có căn cứ bên dưới; nếu không, hãy chuyển tiền.",
+      "ground": "Căn cứ giữ quá 30 ngày",
+      "groundPick": "Chọn căn cứ",
+      "grounds": {
+        "AUTHORITY_REQUEST": "Tòa án hoặc cơ quan có thẩm quyền yêu cầu",
+        "BOTH_AGREED": "Hai bên cùng đồng ý"
+      },
+      "extended": "Đã gia hạn tạm giữ.",
+      "historyAdjusted": "Đổi số tiền theo quyết định xem lại"
     },
     "filters": {
       "from": "Từ ngày",
@@ -2269,7 +2378,8 @@
       "PENDING": "Lệnh chi chưa được gửi.",
       "PROCESSING": "Đã gửi lệnh chi qua PayOS, đang chờ ngân hàng xử lý.",
       "SUCCEEDED": "Đã chuyển tiền cho chuyên gia.",
-      "FAILED": "Lệnh chi bị từ chối, xem lý do trong bảng."
+      "FAILED": "Lệnh chi bị từ chối, xem lý do trong bảng.",
+      "CANCELLED": "Lệnh chi đã hủy."
     },
     "errors": {
       "notTransferable": "Lệnh chi đang được chuyển hoặc đã chuyển xong.",
@@ -2277,7 +2387,8 @@
       "notFound": "Không tìm thấy lệnh chi.",
       "onHold": "Lệnh chi còn trong thời gian giữ 7 ngày sau quyết toán, chưa được chuyển.",
       "held": "Lệnh chi đang tạm giữ; bỏ tạm giữ trước khi chuyển.",
-      "holdInvalid": "Cần lý do ít nhất 10 ký tự và hạn rà soát từ 1 đến 30 ngày.",
+      "holdInvalid": "Cần lý do ít nhất 10 ký tự. Tổng thời gian giữ tối đa 30 ngày; giữ lâu hơn cần yêu cầu của cơ quan có thẩm quyền hoặc hai bên đồng ý.",
+      "selfTransfer": "Bạn không thể chuyển hoặc ghi nhận khoản trả vào chính tài khoản của mình.",
       "notHeld": "Lệnh chi không còn bị tạm giữ.",
       "insufficientBalance": "Số dư chi hộ payOS không đủ cho lệnh này. Lệnh chưa bị tính là một lần chuyển; nạp thêm rồi chuyển lại.",
       "attemptsExhausted": "Lệnh chi đã hết lượt chuyển lại. Cần chuyên gia thêm tài khoản khác và được xác minh.",
@@ -2287,7 +2398,7 @@
       "noAccountClient": "Khách hàng chưa thêm tài khoản nhận hoàn tiền.",
       "notVerifiedClient": "Tài khoản nhận hoàn tiền của khách hàng chưa được xác minh. Duyệt tài khoản ở mục Tài khoản nhận hoàn tiền trước.",
       "amountMismatch": "Số tiền nhập lại không khớp với lệnh chi.",
-      "manualInvalid": "Thời điểm chuyển không được ở tương lai.",
+      "manualInvalid": "Thời điểm chuyển phải nằm từ lúc tạo lệnh chi đến hiện tại.",
       "bankRefUsed": "Mã giao dịch này đã được dùng để xác nhận một lệnh chi khác.",
       "channelAvailable": "Kênh chi hộ payOS đang hoạt động, hãy chuyển qua payOS."
     },
@@ -2306,6 +2417,7 @@
       "bankRef": "Mã giao dịch ngân hàng",
       "amountAgain": "Nhập lại số tiền đã chuyển ({{amount}})",
       "transferredAt": "Thời điểm chuyển",
+      "recordedTo": "Ghi nhận vào tài khoản {{bank}} đuôi {{last4}}, đúng tài khoản đã hiện ở màn hình chuyển tiền.",
       "reason": "Lý do chuyển lỗi",
       "reasonPlaceholder": "Ví dụ: ngân hàng báo sai tên chủ tài khoản"
     },
@@ -2320,6 +2432,7 @@
     "noAccountClient": "Khách hàng chưa có tài khoản mặc định",
     "kind": {
       "expertPayout": "Chi trả chuyên gia",
+      "clientExtra": "Hoàn khoản chuyển dư",
       "clientRefund": "Hoàn phí khách hàng"
     },
     "ui": {
@@ -2406,6 +2519,56 @@
       "confirmVerify": "Xác nhận xác minh",
       "verifyNotice": "Chỉ xác nhận khi tên chủ tài khoản thực tế tại ngân hàng khớp với người đăng ký. Tài khoản được duyệt sẽ có thể nhận tiền.",
       "noMatches": "Không có tài khoản phù hợp trong trang này."
+    }
+  },
+  "revenue": {
+    "title": "Doanh thu",
+    "help": "Doanh thu của nền tảng chỉ là phí nền tảng. Tiền trả chuyên gia và tiền hoàn cho khách đi qua nền tảng nhưng không thuộc về nền tảng, nên được tách riêng thành tiền thu hộ (VAS 14). Mọi số bên dưới là tổng của các ca trong bảng; bấm một ca để xem chi tiết.",
+    "period": "Kỳ xem",
+    "presets": {
+      "month": "Tháng này",
+      "quarter": "Quý này",
+      "year": "Năm nay"
+    },
+    "from": "Từ ngày",
+    "to": "Đến ngày",
+    "invalidRange": "Ngày bắt đầu phải trước ngày kết thúc, và kỳ xem dài tối đa {{max}} ngày.",
+    "unknown": "Chưa rõ",
+    "empty": "Chưa có ca nào kết toán trong kỳ này.",
+    "casesCount_other": "{{count}} ca",
+    "platform": {
+      "title": "Doanh thu nền tảng",
+      "fee": "Phí nền tảng thu được",
+      "cases": "Số ca đã kết toán",
+      "versus": "so với {{from}} – {{to}}",
+      "firstPeriod": "Kỳ đầu có dữ liệu",
+      "byService": "Theo dịch vụ",
+      "byOutcome": "Theo kết quả ca"
+    },
+    "passThrough": {
+      "title": "Tiền thu hộ (không phải doanh thu)",
+      "paid": "Khách đã thanh toán",
+      "refund": "Hoàn lại cho khách",
+      "expert": "Trả cho chuyên gia",
+      "fee": "Còn lại: doanh thu nền tảng",
+      "held": "Đang giữ cho ca chưa xong (chưa phải doanh thu)"
+    },
+    "table": "Từng ca đã kết toán",
+    "col": {
+      "case": "Mã hồ sơ",
+      "settledAt": "Ngày kết toán",
+      "service": "Dịch vụ",
+      "documentType": "Loại hồ sơ",
+      "outcome": "Kết quả ca",
+      "paid": "Khách trả",
+      "refund": "Hoàn khách",
+      "expert": "Chuyên gia",
+      "fee": "Nền tảng"
+    },
+    "total_other": "Tổng cả kỳ · {{count}} ca",
+    "detail": {
+      "open": "Chi tiết",
+      "money": "Tiền của ca này đi đâu"
     }
   }
 }

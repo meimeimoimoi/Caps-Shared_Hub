@@ -10,6 +10,7 @@ export const workStatusKeys = {
   IN_REVIEW: 'inReview',
   AWAITING_USER_INFORMATION: 'waitingForInformation',
   AWAITING_ACCEPTANCE: 'awaitingAcceptance',
+  AWAITING_FIX: 'awaitingFix',
   DISPUTED: 'disputeResponse',
 } as const satisfies Record<WorkStatus, ParseKeys<'expert'>>
 const activityKeys = {
@@ -64,6 +65,7 @@ const deadlineKeys = {
   'Admin decision due': 'adminDecisionDue',
   'Delivery due': 'deliveryDue',
   'Expert response due': 'expertResponseDue',
+  'Fix due': 'fixDue',
   'Review start due': 'reviewStartDue',
   'User information due': 'userInformationDue',
   'User acceptance due': 'userAcceptanceDue',

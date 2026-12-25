@@ -28,7 +28,16 @@ public sealed class TemplateFileFlowTests
         var error = await Assert.ThrowsAsync<AppException>(() => Run(flow, store, inspector));
         Assert.Equal("WORKFLOW_TEMPLATE_UNSAFE", error.Code);
         Assert.Equal(key, store.Latest.FileKey);
-        Assert.Equal(status, store.Latest.Status);
+        // A refused approval leaves the submission waiting, never released
+        Assert.Equal(
+            flow switch
+            {
+                "publish" => TemplateVersionStatus.PendingApproval,
+                "activate" => TemplateVersionStatus.Published,
+                _ => status,
+            },
+            store.Latest.Status
+        );
         Assert.False(store.Template.IsActive);
         Assert.Equal(0, store.Saves);
         Assert.Equal(0, store.Puts);
@@ -65,8 +74,9 @@ public sealed class TemplateFileFlowTests
         {
             AfterRead = () => original.AsSpan().Clear(),
         };
+        Configured(store);
         await new UploadTemplateFileHandler(store, store, store, inspector).HandleAsync(
-            new(store.Template.Id, original),
+            new(store.Template.Id, original, Guid.Empty, store.Latest.Revision),
             default
         );
         Assert.NotEqual(previous, store.Latest.FileKey);
@@ -149,7 +159,7 @@ public sealed class TemplateFileFlowTests
         if (flow != "activate")
             Assert.Equal(TemplateVersionStatus.Published, original.Status);
         if (flow != "reactivate")
-            Assert.Equal(TemplateVersionStatus.Draft, store.Latest.Status);
+            Assert.NotEqual(TemplateVersionStatus.Published, store.Latest.Status);
     }
 
     [Fact]
@@ -162,7 +172,17 @@ public sealed class TemplateFileFlowTests
              {"id":"note","fillMode":"ai_narrative","sourceFields":["cost"]}]
             """;
         await new SaveTemplateDraftHandler(store, store, TimeProvider.System).HandleAsync(
-            new(Guid.NewGuid(), store.Template.Code, store.Template.Name, null, schema, 2026),
+            new(
+                Guid.NewGuid(),
+                store.Template.Code,
+                store.Template.Name,
+                null,
+                schema,
+                2026,
+                ExpectedRevision: store.Latest.Revision,
+                ExpertFields: ["CORPORATE_INCOME_TAX"],
+                RequiresChecklist: false
+            ),
             default
         );
         await Run("upload", store, inspector);
@@ -191,19 +211,11 @@ public sealed class TemplateFileFlowTests
         old.Publish(null);
         var draft = store.AddVersion();
         var inspector = new RecordingTemplateInspector { Reject = true };
-        await Assert.ThrowsAsync<AppException>(() =>
-            new PublishTemplateHandler(store, store, store, inspector).HandleAsync(
-                new(store.Template.Id),
-                default
-            )
-        );
+        await Assert.ThrowsAsync<AppException>(() => Run("publish", store, inspector));
         Assert.Equal(TemplateVersionStatus.Published, old.Status);
-        Assert.Equal(TemplateVersionStatus.Draft, draft.Status);
+        Assert.Equal(TemplateVersionStatus.PendingApproval, draft.Status);
         inspector.Reject = false;
-        await new PublishTemplateHandler(store, store, store, inspector).HandleAsync(
-            new(store.Template.Id),
-            default
-        );
+        await Run("publish", store, inspector);
         Assert.Equal(TemplateVersionStatus.Deprecated, old.Status);
         Assert.Equal(TemplateVersionStatus.Published, draft.Status);
         Assert.Equal(1, store.Saves);
@@ -220,14 +232,19 @@ public sealed class TemplateFileFlowTests
         store.Files[draft.FileKey!] = "DUMMY_UNCHECKED_DRAFT"u8.ToArray();
         store.Template.SetActive(false);
         var inspector = new RecordingTemplateInspector();
-        await new SetTemplateActiveHandler(store, store, store, inspector).HandleAsync(
-            new(store.Template.Id, true),
-            default
-        );
+        await new SetTemplateActiveHandler(
+            store,
+            store,
+            store,
+            inspector,
+            store,
+            TimeProvider.System
+        ).HandleAsync(new(store.Template.Id, true), default);
         Assert.Equal(new[] { expectedKey }, store.OpenedKeys);
         Assert.Equal(store.Files[expectedKey], inspector.LastContent);
         Assert.Equal(TemplateVersionStatus.Draft, draft.Status);
         Assert.True(store.Template.IsActive);
+        Assert.Equal([true], store.ActiveChanges);
     }
 
     [Fact]
@@ -235,27 +252,37 @@ public sealed class TemplateFileFlowTests
     {
         var store = new TemplateFlowStore();
         var inspector = new RecordingTemplateInspector { Unavailable = true };
-        await new SetTemplateActiveHandler(store, store, store, inspector).HandleAsync(
-            new(store.Template.Id, false),
-            default
-        );
+        store.Latest.Publish(null);
+        await new SetTemplateActiveHandler(
+            store,
+            store,
+            store,
+            inspector,
+            store,
+            TimeProvider.System
+        ).HandleAsync(new(store.Template.Id, false), default);
         Assert.False(store.Template.IsActive);
         Assert.Equal(0, inspector.Calls);
         Assert.Equal(0, store.Opens);
         Assert.Equal(1, store.Saves);
+        Assert.Equal([false], store.ActiveChanges);
     }
 
-    [Theory]
-    [InlineData("publish")]
-    [InlineData("activate")]
-    public async Task Schema_only_templates_remain_usable_without_file_inspection(string flow)
+    [Fact]
+    public async Task A_template_without_a_word_layout_is_not_released_or_bookable()
     {
         var store = new TemplateFlowStore(withFile: false);
-        var inspector = new RecordingTemplateInspector { Unavailable = true };
-        await Run(flow, store, inspector);
-        Assert.Equal(TemplateVersionStatus.Published, store.Latest.Status);
-        Assert.Equal(0, inspector.Calls);
-        Assert.Equal(0, store.Opens);
+        var error = await Assert.ThrowsAsync<AppException>(() =>
+            Run("publish", store, new RecordingTemplateInspector())
+        );
+        Assert.Equal("TEMPLATE_FILE_NOT_FOUND", error.Code);
+        Assert.Equal(TemplateVersionStatus.Draft, store.Latest.Status);
+
+        // A version approved before the layout became required keeps its row but opens no year
+        store.Latest.Publish(null);
+        Assert.Equal([2026], store.Template.OpenTaxYears([]));
+        typeof(TemplateVersion).GetProperty("FileKey")!.SetValue(store.Latest, null);
+        Assert.Empty(store.Template.OpenTaxYears([]));
     }
 
     [Theory]
@@ -297,6 +324,23 @@ public sealed class TemplateFileFlowTests
         Assert.Equal(0, store.Opens);
     }
 
+    /// <summary>A draft needs its fields and checklist choice before a file or a submission.</summary>
+    internal static void Configured(TemplateFlowStore store)
+    {
+        if (store.Latest is { Proposal: null, Status: TemplateVersionStatus.Draft } draft)
+        {
+            draft.Configure(
+                store.Template.Name,
+                null,
+                ["CORPORATE_INCOME_TAX"],
+                false,
+                null,
+                Guid.Empty,
+                DateTimeOffset.UnixEpoch
+            );
+        }
+    }
+
     internal static async Task Run(
         string flow,
         TemplateFlowStore store,
@@ -307,22 +351,53 @@ public sealed class TemplateFileFlowTests
         switch (flow)
         {
             case "upload":
+                Configured(store);
                 await new UploadTemplateFileHandler(store, store, store, inspector).HandleAsync(
-                    new(store.Template.Id, DocumentExportTests.CreateSampleTemplateDocx()),
+                    new(
+                        store.Template.Id,
+                        DocumentExportTests.CreateSampleTemplateDocx(),
+                        Guid.Empty,
+                        store.Latest.Revision
+                    ),
                     ct
                 );
                 break;
             case "publish":
-                await new PublishTemplateHandler(store, store, store, inspector).HandleAsync(
-                    new(store.Template.Id),
+                // Releasing is now a knowledge admin's submission approved by a system admin
+                if (store.Latest.Status == TemplateVersionStatus.Draft)
+                {
+                    Configured(store);
+                    store.Latest.Submit(
+                        Guid.Empty,
+                        store.Latest.Revision,
+                        DateTimeOffset.UnixEpoch
+                    );
+                }
+                await new DecideTemplateHandler(
+                    store,
+                    new RequestReviewTests.FakeChecklists(null),
+                    store,
+                    store,
+                    TimeProvider.System,
+                    store,
+                    inspector
+                ).HandleAsync(
+                    new(Guid.NewGuid(), store.Template.Id, store.Latest.Revision, "APPROVE", null),
                     ct
                 );
                 break;
             case "activate":
-                await new SetTemplateActiveHandler(store, store, store, inspector).HandleAsync(
-                    new(store.Template.Id, true),
-                    ct
-                );
+                // Only an approved version can be shown again; activation never releases a draft
+                if (store.Latest.Status == TemplateVersionStatus.Draft)
+                    store.Latest.Publish(null);
+                await new SetTemplateActiveHandler(
+                    store,
+                    store,
+                    store,
+                    inspector,
+                    store,
+                    TimeProvider.System
+                ).HandleAsync(new(store.Template.Id, true), ct);
                 break;
             case "public":
                 var file = await new OpenTemplateFileHandler(store, store, inspector).HandleAsync(
@@ -371,7 +446,12 @@ internal sealed class RecordingTemplateInspector : ITemplateFileInspector
     }
 }
 
-internal sealed class TemplateFlowStore : ITemplateRepository, IObjectStorage, IUnitOfWork
+internal sealed class TemplateFlowStore
+    : ITemplateRepository,
+        IObjectStorage,
+        IUnitOfWork,
+        ITransaction,
+        ITemplateApprovalEvents
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.UnixEpoch;
     public Template Template { get; } = Template.Create("DUMMY", "Dummy template", null, Now);
@@ -421,7 +501,20 @@ internal sealed class TemplateFlowStore : ITemplateRepository, IObjectStorage, I
     }
 
     public Task<ITransaction> BeginTransactionAsync(CancellationToken ct) =>
-        throw new NotSupportedException();
+        Task.FromResult<ITransaction>(this);
+
+    public Task CommitAsync(CancellationToken ct) => Task.CompletedTask;
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+    public Task LockAsync(Guid id, CancellationToken ct) => Task.CompletedTask;
+
+    public void Record(TemplateVersion version, Guid actor, DateTimeOffset now) { }
+
+    public List<bool> ActiveChanges { get; } = [];
+
+    public void ActiveChanged(TemplateVersion published, DateTimeOffset now) =>
+        ActiveChanges.Add(published.Template.IsActive);
 
     public Task PutAsync(string key, byte[] content, string contentType, CancellationToken ct)
     {

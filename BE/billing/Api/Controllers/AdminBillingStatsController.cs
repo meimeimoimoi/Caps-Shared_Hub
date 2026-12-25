@@ -34,4 +34,54 @@ public sealed class AdminBillingStatsController : ControllerBase
         var stats = await handler.HandleAsync(new(months), ct);
         return Ok(ApiResponse<BillingStatsResponse>.Ok(stats));
     }
+
+    /// <summary>The cases settled in a date range and where their money went, a page at a time.</summary>
+    /// <remarks>
+    /// from and to are days (yyyy-MM-dd) in Vietnam time, both included, at most 366 days apart. Each row is one
+    /// case, newest first, 50 per page: paid = userRefund + expertPayout + platformFee. Only platformFee is the
+    /// platform's revenue; the refund and the expert's share are money passed through. For the next page pass the
+    /// previous answer's nextAt as beforeAt and nextId as beforeId; both are null on the last page.
+    /// </remarks>
+    /// <response code="200">One page of settled cases.</response>
+    /// <response code="400">INVALID_DATE_RANGE: to is before from, or the range is longer than 366 days.</response>
+    /// <response code="401">Missing, invalid or revoked access token.</response>
+    /// <response code="403">The account lacks the PayoutManage permission.</response>
+    /// <response code="503">SESSION_CHECK_UNAVAILABLE: the session could not be checked.</response>
+    [HttpGet("revenue")]
+    public async Task<IActionResult> Revenue(
+        [FromQuery, Required] DateOnly from,
+        [FromQuery, Required] DateOnly to,
+        [FromServices] IQueryHandler<ListRevenueQuery, RevenuePageResponse> handler,
+        CancellationToken ct,
+        [FromQuery] DateTimeOffset? beforeAt = null,
+        [FromQuery] Guid? beforeId = null
+    )
+    {
+        var before =
+            beforeAt is { } at && beforeId is { } id ? (at, id) : ((DateTimeOffset, Guid)?)null;
+        var page = await handler.HandleAsync(new(from, to, before), ct);
+        return Ok(ApiResponse<RevenuePageResponse>.Ok(page));
+    }
+
+    /// <summary>Platform revenue and the money passed through in a date range, per service and per outcome.</summary>
+    /// <remarks>
+    /// Same range rules as GET revenue. Counted in the database: paid = userRefund + expertPayout + platformFee, and
+    /// each list (byService, byOutcome) adds up to the totals. A null key is a case whose source is not known yet.
+    /// </remarks>
+    /// <response code="200">The totals of the range.</response>
+    /// <response code="400">INVALID_DATE_RANGE: to is before from, or the range is longer than 366 days.</response>
+    /// <response code="401">Missing, invalid or revoked access token.</response>
+    /// <response code="403">The account lacks the PayoutManage permission.</response>
+    /// <response code="503">SESSION_CHECK_UNAVAILABLE: the session could not be checked.</response>
+    [HttpGet("revenue/summary")]
+    public async Task<IActionResult> RevenueSummary(
+        [FromQuery, Required] DateOnly from,
+        [FromQuery, Required] DateOnly to,
+        [FromServices] IQueryHandler<GetRevenueSummaryQuery, RevenueSummaryResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var summary = await handler.HandleAsync(new(from, to), ct);
+        return Ok(ApiResponse<RevenueSummaryResponse>.Ok(summary));
+    }
 }

@@ -32,11 +32,25 @@ public sealed class ReviewCaseDisputesController(ICurrentUser currentUser) : Con
         return Ok(ApiResponse<DisputeResponse>.Ok(dispute));
     }
 
+    /// <summary>Returns the case's locked versions: the client's original, the delivery and the fixed delivery.</summary>
+    /// <response code="200">The versions with the fix request; steps and file openings stay empty for the parties.</response>
+    /// <response code="404">REVIEW_CASE_NOT_FOUND or ATTACHMENT_NOT_FOUND (the caller may not open the case's files).</response>
+    [HttpGet("/api/v1/review-cases/{caseId:guid}/evidence")]
+    public async Task<IActionResult> Evidence(
+        Guid caseId,
+        [FromServices] IQueryHandler<GetCaseEvidenceQuery, CaseEvidenceResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var evidence = await handler.HandleAsync(new(UserId, caseId), ct);
+        return Ok(ApiResponse<CaseEvidenceResponse>.Ok(evidence));
+    }
+
     /// <summary>The client disputes the delivery instead of accepting it.</summary>
     /// <response code="200">The dispute, OPEN; the case is DISPUTED.</response>
     /// <response code="400">DISPUTE_REASON_INVALID or TEXT_REQUIRED.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
-    /// <response code="409">CASE_STATUS_INVALID (not awaiting acceptance, or already disputed) or CASE_DEADLINE_PASSED.</response>
+    /// <response code="409">CASE_STATUS_INVALID (not awaiting acceptance, or already disputed), CASE_DEADLINE_PASSED or FIX_FIRST (the one fix request was not used).</response>
     [HttpPost]
     public async Task<IActionResult> Open(
         Guid caseId,

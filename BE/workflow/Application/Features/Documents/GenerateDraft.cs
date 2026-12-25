@@ -136,7 +136,7 @@ public static class GenerateDraft
                         ct
                     );
                     if (
-                        templateVersion is null
+                        templateVersion?.Template.IsActive != true
                         || templateVersion.TemplateId != document.TemplateId
                     )
                     {

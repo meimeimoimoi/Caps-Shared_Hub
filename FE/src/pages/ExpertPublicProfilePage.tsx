@@ -301,6 +301,8 @@ function RequestPanel({
         const request = new URLSearchParams(params)
         request.set('expert', bio.expertId)
         request.set('service', selected.serviceId)
+        // A draft already names its type and year, so it opens on the papers step
+        if (params.get('document')) request.set('step', 'papers')
         navigate(`/cases/new?${request}`)
       }}
     >
@@ -484,7 +486,12 @@ function ProfileMissing({
   const listing = params.get('listing')
   const marketplaceHref = listing ? `/marketplace?${listing}` : '/marketplace'
   const market = useMarketplace()
-  const suggestions = featuredExperts(market.data?.experts ?? [], 3, expertId)
+  const suggestions = featuredExperts(
+    market.data?.experts ?? [],
+    3,
+    expertId,
+    useDocumentTypes()
+  )
   return (
     <>
       <header className="mk-head mk-head-profile mk-head-missing">

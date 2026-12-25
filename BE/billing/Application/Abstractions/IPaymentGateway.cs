@@ -13,6 +13,12 @@ public interface IPaymentGateway
     Task<PaymentLink> CreateLinkAsync(PaymentLinkRequest request, CancellationToken ct);
 
     /// <summary>
+    /// Ends an unpaid link so its QR code can no longer be used. Throws PAYMENT_UNAVAILABLE when the provider is
+    /// down or refuses (already paid, cancelled or expired).
+    /// </summary>
+    Task CancelLinkAsync(long orderCode, CancellationToken ct);
+
+    /// <summary>
     /// Verifies the signature of a raw notification body and reads it; throws INVALID_WEBHOOK_SIGNATURE when the
     /// body is malformed or not signed by the provider.
     /// </summary>

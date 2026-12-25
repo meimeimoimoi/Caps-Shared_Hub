@@ -25,6 +25,9 @@ test('reload restores the profile from a single refresh under StrictMode', async
 test('expert draft survives logout and login', async ({ page }) => {
   const { calls } = await gateway(page, true, true)
   await login(page)
+  // An application never sent keeps the account a customer; the draft is resumed from "Trở thành chuyên gia"
+  await expect(page).toHaveURL(/\/ai-assistant$/)
+  await page.goto('/expert')
   await expect(page).toHaveURL(/\/expert\/application$/)
   await expect(page.locator('input[name="phone"]')).toHaveValue('+84 912 345 678')
   await page.goto('/account')
@@ -34,6 +37,9 @@ test('expert draft survives logout and login', async ({ page }) => {
   await expect(page).toHaveURL(/\/login$/)
   calls.length = 0
   await login(page)
+  // An application never sent keeps the account a customer; the draft is resumed from "Trở thành chuyên gia"
+  await expect(page).toHaveURL(/\/ai-assistant$/)
+  await page.goto('/expert')
   await expect(page).toHaveURL(/\/expert\/application$/)
   await expect(page.locator('input[name="phone"]')).toHaveValue('+84 912 345 678')
   expect(calls.filter((call) => call === 'GET /api/v1/experts/me/application')).toHaveLength(1)
@@ -60,6 +66,9 @@ test('expert reload shares a slow application read across StrictMode mounts', as
     await route.fallback()
   })
   await login(page)
+  // An application never sent keeps the account a customer; the draft is resumed from "Trở thành chuyên gia"
+  await expect(page).toHaveURL(/\/ai-assistant$/)
+  await page.goto('/expert')
   await expect(page).toHaveURL(/\/expert\/application$/)
   await expect(page.locator('input[name="phone"]')).toHaveValue('+84 912 345 678')
   calls.length = 0

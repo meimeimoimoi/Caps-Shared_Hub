@@ -73,7 +73,7 @@ public sealed class RatingTests
         );
         var (dispute, _) = reviewCase.OpenDispute(
             Client,
-            "DELIVERABLE_INCOMPLETE",
+            ReviewDispute.SeriousBreach,
             "VAT missing",
             Now
         );

@@ -285,6 +285,14 @@ public sealed class QualificationRepository(ExpertDbContext db) : IQualification
             .OrderBy(x => x.SubmittedAt)
             .ToListAsync(ct);
 
+    public Task<DateTimeOffset?> ApprovedAtAsync(Guid qualificationId, CancellationToken ct) =>
+        db
+            .QualificationEvents.Where(x =>
+                x.QualificationId == qualificationId
+                && x.ToStatus == QualificationStatus.ApprovedForService
+            )
+            .MaxAsync(x => (DateTimeOffset?)x.CreatedAt, ct);
+
     public async Task<IReadOnlyList<QualificationEvent>> ListEventsAsync(
         Guid qualificationId,
         CancellationToken ct
@@ -575,6 +583,19 @@ public sealed class ServiceOfferingRepository(ExpertDbContext db) : IServiceOffe
             .ToListAsync(ct);
 
     public void AddType(DocumentTypeOffer type) => db.DocumentTypeOffers.Add(type);
+
+    public async Task<
+        IReadOnlyList<(DocumentTypeOffer Type, ExpertProfile Expert)>
+    > ListTakingTypeAsync(string documentType, CancellationToken ct)
+    {
+        var rows = await db
+            .DocumentTypeOffers.AsNoTracking()
+            .Where(x => x.DocumentType == documentType && x.Accepting && x.Fee != null)
+            .Join(db.ExpertProfiles, o => o.ExpertProfileId, p => p.Id, (o, p) => new { o, p })
+            .Where(x => x.p.ContactEmail != null)
+            .ToListAsync(ct);
+        return rows.ConvertAll(x => (x.o, x.p));
+    }
 
     public async Task<IReadOnlyList<DocumentTypeOfferChange>> ListTypeChangesAsync(
         Guid profileId,

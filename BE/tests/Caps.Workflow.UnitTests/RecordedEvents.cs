@@ -8,6 +8,9 @@ internal sealed class RecordedEvents : IReviewCaseEvents
 {
     public List<string> StatusChanges { get; } = [];
 
+    /// <summary>The violation each step records, when it records one.</summary>
+    public List<string> Violations { get; } = [];
+
     /// <summary>Cases whose dispute deadline was extended, in order.</summary>
     public List<Guid> DisputesExtended { get; } = [];
 
@@ -44,6 +47,10 @@ internal sealed class RecordedEvents : IReviewCaseEvents
     )
     {
         StatusChanges.Add(history.ToStatus);
+        if (reviewCase.ViolationOf(history) is { } kind)
+        {
+            Violations.Add(kind);
+        }
         return Task.CompletedTask;
     }
 }
