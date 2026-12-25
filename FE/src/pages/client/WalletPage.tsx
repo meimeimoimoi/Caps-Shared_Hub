@@ -7,14 +7,23 @@ import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { Pagination } from '@/components/ui/navigation/pagination'
 import { useCreditOverview } from '@/features/credits/hooks/useCreditOverview'
-import { MyRefundsSection } from '@/features/payouts/components/MyRefundsSection'
+import { BankAccountsSection } from '@/features/bank-accounts/components/BankAccountsSection'
+import type { BankAccount } from '@/features/bank-accounts/types'
+import {
+  MyRefundsTable,
+  RefundAccountAlert,
+} from '@/features/payouts/components/MyRefundsSection'
+import { useMyPayouts } from '@/features/payouts/hooks/useMyPayouts'
 import { useClientCases } from '@/features/review-case/hooks/useReviewCases'
 import { FUNDS_TONE, fundsOf, useCaseFormat } from '@/features/review-case/ui'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { isExpertDemo } from '@/lib/expert-data-source'
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/lib/pagination'
 
-/** Payments and refunds: the case fees the client paid, then the money coming back and the account it goes to. */
+// The demo has no billing: only the fees show there
+const TABS = isExpertDemo ? (['fees'] as const) : (['refunds', 'fees'] as const)
+
+/** Payments and refunds: the totals, then refunds and paid fees in two tabs next to the account refunds go to. */
 export default function WalletPage() {
   const { t } = useTranslation('reviewCase')
   const f = useCaseFormat()
@@ -49,6 +58,24 @@ export default function WalletPage() {
     }))
     .sort((a, b) => (b.paidAt ?? '').localeCompare(a.paidAt ?? ''))
 
+  const refunds = useMyPayouts(!isExpertDemo).data
+  const [tab, setTab] = useState<(typeof TABS)[number]>(TABS[0])
+  const bankForm = useState<BankAccount | 'new' | null>(null)
+  const totals = [
+    [
+      'held',
+      query.isPending || query.isError
+        ? undefined
+        : fees.reduce(
+            (sum, c) => sum + (c.funds === 'settled' ? 0 : c.amount),
+            0
+          ),
+    ],
+    ['unsent', refunds?.unsentAmount],
+    ['paid', refunds?.paidAmount],
+  ] as const
+  const counts = { refunds: refunds?.total, fees: fees.length }
+
   usePageTitle(t('nav.wallet'))
 
   return (
@@ -67,97 +94,191 @@ export default function WalletPage() {
         </div>
       )}
 
-      <section aria-labelledby="w-fees" className="mt-6">
-        <div className="flex items-center gap-1.5">
-          <h2
-            id="w-fees"
-            className="text-fg-strong font-sans text-lg font-semibold"
-          >
-            {t('wallet.fees')}
-          </h2>
-          <HelpTip label={t('wallet.fees')}>
-            <Trans ns="reviewCase" i18nKey="wallet.escrowNote" />
-          </HelpTip>
-        </div>
-        <ul className="border-border-subtle bg-paper divide-border-subtle mt-3 divide-y rounded-xl border">
-          {fees.length === 0 && (
-            <li>
-              <EmptyState
-                tone={query.isError ? 'error' : 'empty'}
-                title={
-                  query.isPending
-                    ? t('live.loading')
-                    : query.isError
-                      ? t('errors.failed')
-                      : t('wallet.feesEmpty')
-                }
-                actions={
-                  query.isError && (
-                    <button
-                      type="button"
-                      onClick={() => void query.refetch()}
-                      className="btn btn-secondary"
-                    >
-                      {t('retry')}
-                    </button>
-                  )
-                }
-              />
-            </li>
-          )}
-          {fees.slice((page - 1) * pageSize, page * pageSize).map((c) => (
-            <li key={c.id}>
-              <Link
-                to={`/cases/${c.id}`}
-                className="hover:bg-sunken focus-visible:outline-accent flex flex-wrap items-center justify-between gap-3 p-4 focus-visible:outline-2"
-              >
-                <span className="min-w-0 flex-1 basis-56">
-                  <span className="text-fg-strong block truncate font-semibold">
-                    {c.title}
-                  </span>
-                  <span className="num text-fg-muted mt-0.5 block text-sm">
-                    {[c.code, c.paidAt && f.at(c.paidAt)]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                </span>
-                <StatusBadge
-                  showIndicator={false}
-                  status={{
-                    label: t(`funds.${c.funds}`),
-                    tone: FUNDS_TONE[c.funds],
-                  }}
-                />
-                <span className="num text-fg-strong shrink-0 font-semibold sm:min-w-28 sm:text-right">
-                  {f.money(c.amount)}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-        {fees.length > 0 && (
-          <div className="mt-3">
-            <Pagination
-              page={page}
-              pageSize={pageSize}
-              total={fees.length}
-              onPageChange={setPage}
-              onPageSizeChange={(size) => {
-                setPageSize(size)
-                setPage(1)
-              }}
-              pageSizeOptions={PAGE_SIZE_OPTIONS}
-              label={t('wallet.fees')}
-            />
-          </div>
-        )}
-      </section>
-
       {!isExpertDemo && (
-        <div className="mt-10">
-          <MyRefundsSection />
-        </div>
+        <>
+          <RefundAccountAlert onFix={bankForm[1]} />
+          <dl className="border-border-subtle bg-paper mt-5 grid gap-x-8 gap-y-4 rounded-xl border px-6 py-5 sm:grid-cols-3">
+            {totals.map(([key, amount]) => (
+              <div
+                key={key}
+                className="max-sm:flex max-sm:items-center max-sm:justify-between"
+              >
+                <dt className="text-fg-muted flex min-h-8 items-center gap-1.5 text-sm">
+                  {t(`wallet.totals.${key}`)}
+                  {key === 'held' && (
+                    <HelpTip label={t('wallet.totals.held')}>
+                      <Trans ns="reviewCase" i18nKey="wallet.escrowNote" />
+                    </HelpTip>
+                  )}
+                </dt>
+                <dd
+                  className={`num text-xl font-semibold sm:text-2xl ${key === 'unsent' && amount ? 'text-accent-text' : 'text-fg-strong'}`}
+                >
+                  {amount === undefined ? '–' : f.money(amount)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </>
       )}
+
+      <div
+        className={
+          isExpertDemo
+            ? 'mt-5'
+            : 'mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_23rem]'
+        }
+      >
+        <div className="border-border-subtle bg-paper min-w-0 rounded-xl border px-5 pt-1 pb-4">
+          <div
+            role="tablist"
+            aria-label={t('nav.wallet')}
+            className="border-border-subtle flex gap-7 border-b"
+            onKeyDown={(event) => {
+              if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return
+              const next = TABS.find((x) => x !== tab)
+              if (!next) return
+              event.preventDefault()
+              setTab(next)
+              document.getElementById(`w-${next}-tab`)?.focus()
+            }}
+          >
+            {TABS.map((x) => (
+              <button
+                key={x}
+                type="button"
+                role="tab"
+                id={`w-${x}-tab`}
+                aria-controls="w-panel"
+                aria-selected={tab === x}
+                tabIndex={tab === x ? 0 : -1}
+                onClick={() => setTab(x)}
+                className={`min-h-12 cursor-pointer border-b-[3px] font-semibold ${tab === x ? 'border-accent text-fg-strong' : 'text-fg-muted hover:text-fg-strong border-transparent'}`}
+              >
+                {t(`wallet.tabs.${x}`)}{' '}
+                <span className="num font-normal">{counts[x]}</span>
+              </button>
+            ))}
+          </div>
+          <div role="tabpanel" id="w-panel" aria-labelledby={`w-${tab}-tab`}>
+            {tab === 'refunds' ? (
+              <MyRefundsTable />
+            ) : (
+              <>
+                <h2 className="sr-only">{t('wallet.fees')}</h2>
+                {fees.length === 0 ? (
+                  <EmptyState
+                    tone={query.isError ? 'error' : 'empty'}
+                    title={
+                      query.isPending
+                        ? t('live.loading')
+                        : query.isError
+                          ? t('errors.failed')
+                          : t('wallet.feesEmpty')
+                    }
+                    actions={
+                      query.isError && (
+                        <button
+                          type="button"
+                          onClick={() => void query.refetch()}
+                          className="btn btn-secondary"
+                        >
+                          {t('retry')}
+                        </button>
+                      )
+                    }
+                  />
+                ) : (
+                  <>
+                    <table className="w-full text-left text-sm">
+                      <thead className="text-fg-muted">
+                        <tr>
+                          <th scope="col" className="py-3 pr-4 font-semibold">
+                            {t('wallet.refunds.case')}
+                          </th>
+                          <th
+                            scope="col"
+                            className="py-3 pr-4 font-semibold max-sm:hidden"
+                          >
+                            {t('wallet.paidAt')}
+                          </th>
+                          <th scope="col" className="py-3 pr-4 font-semibold">
+                            {t('wallet.status')}
+                          </th>
+                          <th
+                            scope="col"
+                            className="py-3 text-right font-semibold"
+                          >
+                            {t('wallet.amount')}
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {fees
+                          .slice((page - 1) * pageSize, page * pageSize)
+                          .map((c) => (
+                            <tr
+                              key={c.id}
+                              className="border-border-subtle border-t"
+                            >
+                              <td className="py-3 pr-4">
+                                <Link
+                                  to={`/cases/${c.id}`}
+                                  className="text-fg-strong hover:text-accent-text line-clamp-2 font-semibold break-words"
+                                >
+                                  {c.title}
+                                </Link>
+                                <span className="num text-fg-muted">
+                                  {c.code}
+                                </span>
+                                {c.paidAt && (
+                                  <span className="num text-fg-muted block sm:hidden">
+                                    {f.at(c.paidAt)}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="num text-fg-muted py-3 pr-4 whitespace-nowrap max-sm:hidden">
+                                {c.paidAt && f.at(c.paidAt)}
+                              </td>
+                              <td className="py-3 pr-4">
+                                <StatusBadge
+                                  showIndicator={false}
+                                  className="whitespace-normal"
+                                  status={{
+                                    label: t(`funds.${c.funds}`),
+                                    tone: FUNDS_TONE[c.funds],
+                                  }}
+                                />
+                              </td>
+                              <td className="num text-fg-strong py-3 text-right font-semibold whitespace-nowrap">
+                                {f.money(c.amount)}
+                              </td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                    <Pagination
+                      page={page}
+                      pageSize={pageSize}
+                      total={fees.length}
+                      onPageChange={setPage}
+                      onPageSizeChange={(size) => {
+                        setPageSize(size)
+                        setPage(1)
+                      }}
+                      pageSizeOptions={PAGE_SIZE_OPTIONS}
+                      label={t('wallet.fees')}
+                    />
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+        {!isExpertDemo && (
+          <BankAccountsSection ownerKind="CLIENT" form={bankForm} />
+        )}
+      </div>
     </>
   )
 }

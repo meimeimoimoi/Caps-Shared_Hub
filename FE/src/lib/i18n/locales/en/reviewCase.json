@@ -979,6 +979,28 @@
     "lead": "Fees you paid for each review case, refunds and the account they go to. AI questions and drafting are free.",
     "fees": "Case fees paid",
     "feesEmpty": "You have not paid for a case yet.",
+    "status": "Status",
+    "amount": "Amount",
+    "paidAt": "Paid on",
+    "tabs": {
+      "refunds": "Refunds",
+      "fees": "Fees paid"
+    },
+    "totals": {
+      "held": "Held for you",
+      "unsent": "Waiting to be refunded",
+      "paid": "Refunded"
+    },
+    "account": {
+      "add": "Add",
+      "edit": "Edit",
+      "remove": "Remove",
+      "waiting": "Your refund is waiting for an account",
+      "rejected": "Your default account {{account}} was rejected",
+      "missing": "Add a bank account so Shared Hub can send your refund.",
+      "fix": "Edit account",
+      "addFirst": "Add account"
+    },
     "escrowNote": "Shared Hub <strong>holds review fees</strong> until you accept the result or a dispute is decided.",
     "topup": {
       "closeSummary": "Closing does not cancel the payment or refund transferred money.",
@@ -1022,6 +1044,25 @@
       "close": "Close"
     },
     "refunds": {
+      "badge": {
+        "sent": "Transferred",
+        "cancelled": "Cancelled",
+        "paused": "Paused",
+        "needAccount": "Waiting for an account",
+        "failed": "Transfer failed",
+        "processingBy": "On its way",
+        "processing": "In progress"
+      },
+      "detail": {
+        "sent": "{{date}}",
+        "cancelled": "",
+        "paused": "Waiting for an administrator's decision",
+        "needAccount": "",
+        "failed": "Check and re-enter the account number",
+        "processingBy": "By {{date}}",
+        "processing": "2 working days after your account is verified",
+        "ref": "reference {{ref}}"
+      },
       "empty": "No refunds yet.",
       "title": "Refunds",
       "case": "Case",

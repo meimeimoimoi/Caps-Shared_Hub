@@ -978,6 +978,28 @@
     "lead": "Phí bạn đã trả cho từng hồ sơ thẩm định, khoản hoàn và tài khoản nhận tiền hoàn. Hỏi trợ lý AI và soạn nháp miễn phí.",
     "fees": "Phí hồ sơ đã thanh toán",
     "feesEmpty": "Bạn chưa thanh toán hồ sơ nào.",
+    "status": "Tình trạng",
+    "amount": "Số tiền",
+    "paidAt": "Ngày trả",
+    "tabs": {
+      "refunds": "Khoản hoàn",
+      "fees": "Phí đã trả"
+    },
+    "totals": {
+      "held": "Đang giữ hộ",
+      "unsent": "Chờ hoàn cho bạn",
+      "paid": "Đã hoàn"
+    },
+    "account": {
+      "add": "Thêm",
+      "edit": "Sửa",
+      "remove": "Xóa",
+      "waiting": "Khoản hoàn đang chờ tài khoản nhận tiền",
+      "rejected": "Tài khoản mặc định {{account}} bị từ chối",
+      "missing": "Thêm tài khoản ngân hàng để Shared Hub chuyển tiền hoàn cho bạn.",
+      "fix": "Sửa tài khoản",
+      "addFirst": "Thêm tài khoản"
+    },
     "escrowNote": "Shared Hub <strong>giữ hộ phí thẩm định</strong> tới khi bạn nghiệm thu hoặc có quyết định tranh chấp.",
     "topup": {
       "closeSummary": "Đóng cửa sổ không hủy giao dịch hoặc hoàn lại tiền đã chuyển.",
@@ -1021,6 +1043,25 @@
       "close": "Đóng"
     },
     "refunds": {
+      "badge": {
+        "sent": "Đã chuyển",
+        "cancelled": "Đã hủy",
+        "paused": "Tạm dừng",
+        "needAccount": "Chờ tài khoản nhận tiền",
+        "failed": "Chuyển chưa thành công",
+        "processingBy": "Đang chuyển",
+        "processing": "Đang xử lý"
+      },
+      "detail": {
+        "sent": "{{date}}",
+        "cancelled": "",
+        "paused": "Chờ quản trị viên quyết định",
+        "needAccount": "",
+        "failed": "Kiểm tra và nhập lại số tài khoản",
+        "processingBy": "Trước {{date}}",
+        "processing": "2 ngày làm việc sau khi tài khoản được xác minh",
+        "ref": "mã giao dịch {{ref}}"
+      },
       "empty": "Chưa có khoản hoàn tiền.",
       "title": "Khoản hoàn tiền",
       "case": "Hồ sơ",
