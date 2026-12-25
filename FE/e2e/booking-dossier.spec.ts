@@ -187,7 +187,7 @@ test('a client sends the documents the published checklist asks for', async ({
   })
 
   await page.goto('/cases/new?expert=e1&service=HUMAN_VERIFICATION')
-  const section = page.getByRole('region', { name: 'Giấy tờ kèm theo để tham khảo' })
+  const section = page.getByRole('region', { name: 'Giấy tờ để đối chiếu số liệu' })
   // Without a checklist the second step asks for this document only
   const main = page.getByRole('region', { name: 'Tài liệu cần thẩm định' })
   const type = page.getByRole('combobox', { name: /Loại tài liệu/ })

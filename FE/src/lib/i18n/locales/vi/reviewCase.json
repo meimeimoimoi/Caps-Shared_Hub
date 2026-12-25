@@ -864,10 +864,10 @@
       "result": "Nhận <keyword>kết quả</keyword> và <keyword>nghiệm thu</keyword>"
     },
     "dossier": {
-      "title": "Giấy tờ kèm theo để tham khảo",
+      "title": "Giấy tờ để đối chiếu số liệu",
       "progress": "Đã có {{done}} trên {{total}} bắt buộc",
       "remove": "Gỡ",
-      "help": "Chuyên gia chỉ dùng các giấy tờ này để tra cứu và so số liệu với tài liệu cần thẩm định, không lập hay thẩm định chúng. Mục có dấu * bắt buộc phải có tệp. Các mục khác có thì nộp, không có thì bỏ qua. Nhận PDF, ảnh, Word (.docx) và Excel (.xlsx), tối đa 50 MB mỗi tệp. Hãy che số CCCD, số tài khoản và thông tin cá nhân của người khác trước khi tải lên.",
+      "help": "Chuyên gia dùng các giấy tờ này để đối chiếu số liệu trong tài liệu cần thẩm định, ví dụ so doanh thu trên tờ khai với báo cáo tài chính. Chuyên gia không lập hay thẩm định các giấy tờ này. Mục có dấu * bắt buộc phải có tệp. Các mục khác có thì nộp, không có thì bỏ qua. Nhận PDF, ảnh JPG, PNG, WebP, Word (.docx) và Excel (.xlsx), tối đa 50 MB mỗi tệp. Hãy che số CCCD, số tài khoản và thông tin cá nhân của người khác trước khi tải lên.",
       "type": "Loại tài liệu cần thẩm định",
       "done": "Đã xong",
       "typeHelp": "Chọn mẫu văn bản đúng với tài liệu bạn cần chuyên gia kiểm tra. Mỗi mẫu cần những giấy tờ khác nhau.",
