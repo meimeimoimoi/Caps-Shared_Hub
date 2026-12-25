@@ -590,14 +590,6 @@ export function CasePanel({
                   target: '#result-title',
                   label: t('panel.AWAITING_ACCEPTANCE.readConclusion'),
                 },
-                ...(c.live
-                  ? [
-                      {
-                        target: '#expert-delivery-files',
-                        label: t('panel.AWAITING_ACCEPTANCE.checkFiles'),
-                      },
-                    ]
-                  : []),
               ]}
             />
           </CaseStatusLayout>

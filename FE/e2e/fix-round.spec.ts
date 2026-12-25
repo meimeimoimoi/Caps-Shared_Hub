@@ -190,7 +190,7 @@ test('the expert answers every listed error before sending the fixed result', as
   await page.goto(`/expert/cases/${id}`)
   for (const name of [
     'Rà soát thông tin và chứng từ',
-    'Rà soát AI Draft',
+    'Rà soát tài liệu khách gửi',
     'Đối chiếu căn cứ pháp lý',
   ])
     await page.getByRole('checkbox', { name }).check()

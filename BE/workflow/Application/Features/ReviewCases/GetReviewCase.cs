@@ -7,6 +7,7 @@ using Caps.Workflow.Application.Features.Attachments;
 using Caps.Workflow.Application.Features.Documents;
 using Caps.Workflow.Domain;
 using Caps.Workflow.Domain.Review;
+using Caps.Workflow.Domain.Workspace;
 
 namespace Caps.Workflow.Application.Features.ReviewCases;
 
@@ -101,6 +102,16 @@ public sealed class GetReviewCaseHandler(
             DraftSavedAt = evidence is null
                 ? null
                 : await evidence.ListDraftSavesAsync(reviewCase.Id, ct),
+            // The file comes only once the client accepted (or the case ended otherwise); a fix replaces the first
+            ResultVersionId =
+                query.UserId == reviewCase.RequesterUserId
+                && !ReviewCase.OpenStatuses.Contains(reviewCase.Status)
+                && document is { Status: not Document.InReview }
+                && evidence is not null
+                    ? (await evidence.ListVersionsAsync(reviewCase, ct))
+                        .LastOrDefault(v => v.VersionType == DocumentVersion.ExpertReviewed)
+                        ?.Id
+                    : null,
         };
         // The revision holds the client's figures too
         return mayOpen ? response : response with { RevisedContent = null };

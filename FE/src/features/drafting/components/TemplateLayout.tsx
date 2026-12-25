@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Maximize2, Minimize2, Printer, ZoomIn, ZoomOut } from 'lucide-react'
+import {
+  Download,
+  Maximize2,
+  Minimize2,
+  Printer,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { DocxPreview } from '@/features/knowledgeAdmin-templates/components/DocxPreview'
 import { useDraftPresentation } from '../hooks/useDraftPresentation'
@@ -25,6 +32,7 @@ export function TemplateLayout({
   focusId,
   changedIds,
   fileOverride,
+  onDownload,
 }: {
   template: TemplateVersion
   input: InputValues
@@ -36,6 +44,8 @@ export function TemplateLayout({
   focusId?: string
   changedIds?: ReadonlySet<string>
   fileOverride?: File
+  /** A download button: null shows it locked and keeps the layout from printing (the client before accepting) */
+  onDownload?: (() => void) | null
 }) {
   const { t } = useTranslation('drafting')
   const display = useDraftPresentation()
@@ -56,6 +66,7 @@ export function TemplateLayout({
     if (document.fullscreenElement) void document.exitFullscreen()
     else void frame.current?.requestFullscreen()
   }
+  const locked = onDownload === null
   const Container = embedded ? 'div' : Paper
   return (
     <Container
@@ -115,16 +126,35 @@ export function TemplateLayout({
               <ZoomIn size={16} aria-hidden="true" />
             </button>
             <span aria-hidden="true" className="bg-border mx-0.5 h-5 w-px" />
-            <button
-              type="button"
-              className={iconButton}
-              disabled={!file.data}
-              onClick={() => window.print()}
-              aria-label={t('printTemplateLayout')}
-              title={t('printTemplateLayout')}
-            >
-              <Printer size={16} aria-hidden="true" />
-            </button>
+            {!locked && (
+              <button
+                type="button"
+                className={iconButton}
+                disabled={!file.data}
+                onClick={() => window.print()}
+                aria-label={t('printTemplateLayout')}
+                title={t('printTemplateLayout')}
+              >
+                <Printer size={16} aria-hidden="true" />
+              </button>
+            )}
+            {onDownload !== undefined && (
+              // aria-disabled, not disabled: the locked button keeps its tooltip saying when it opens
+              <button
+                type="button"
+                className={`${iconButton} aria-disabled:cursor-not-allowed aria-disabled:opacity-40`}
+                aria-disabled={locked || undefined}
+                onClick={onDownload ?? undefined}
+                aria-label={t(
+                  locked ? 'downloadAfterAcceptance' : 'downloadRevised'
+                )}
+                title={t(
+                  locked ? 'downloadAfterAcceptance' : 'downloadRevised'
+                )}
+              >
+                <Download size={16} aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               className={iconButton}
@@ -157,12 +187,12 @@ export function TemplateLayout({
             </button>
           </div>
         ) : file.data ? (
-          // .print-sheet: printing the page prints this layout alone (globals.css)
+          // .print-sheet: printing the page prints this layout alone (globals.css); locked, it is left out
           <div
             role="region"
             aria-label={t('templateLayout')}
             tabIndex={scroll || fullscreen ? 0 : undefined}
-            className={`print-sheet focus-visible:outline-accent mt-4 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 [:fullscreen_&]:min-h-0 [:fullscreen_&]:flex-1 [:fullscreen_&]:overflow-auto [:fullscreen_&]:overscroll-contain ${embedded ? 'min-h-0 flex-1 overflow-auto overscroll-contain print:overflow-visible' : scroll ? 'max-h-[75vh] overflow-auto overscroll-contain print:max-h-none print:overflow-visible [:fullscreen_&]:max-h-none' : ''}`}
+            className={`${locked ? 'print:hidden' : 'print-sheet'} focus-visible:outline-accent mt-4 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 [:fullscreen_&]:min-h-0 [:fullscreen_&]:flex-1 [:fullscreen_&]:overflow-auto [:fullscreen_&]:overscroll-contain ${embedded ? 'min-h-0 flex-1 overflow-auto overscroll-contain print:overflow-visible' : scroll ? 'max-h-[75vh] overflow-auto overscroll-contain print:max-h-none print:overflow-visible [:fullscreen_&]:max-h-none' : ''}`}
           >
             {/* A disabled fieldset also locks the inputs placed inside the rendered file */}
             {/* Screen-only zoom: printing always uses the real page size */}

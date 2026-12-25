@@ -41,6 +41,10 @@ namespace Caps.Workflow.Application.DTOs.Responses;
 /// </param>
 /// <param name="FixRequest">The errors the client listed and the expert's answers; null when never requested.</param>
 /// <param name="ExpertContractVersion">The version the expert signed when accepting (at AcceptedAt); null before.</param>
+/// <param name="ResultVersionId">
+/// The expert's revised version the client may download as a Word file: only to the client, once the case is
+/// closed and the document no longer under review (the same rule the download checks); null otherwise.
+/// </param>
 /// <param name="DraftSavedAt">Each time the expert pressed "save draft"; only the case detail fills it.</param>
 public sealed record ReviewCaseResponse(
     string Id,
@@ -93,7 +97,8 @@ public sealed record ReviewCaseResponse(
     DateTimeOffset? NoticeDeadline = null,
     bool? CanOpenFiles = null,
     bool? ExpertFieldRevoked = null,
-    IReadOnlyList<DateTimeOffset>? DraftSavedAt = null
+    IReadOnlyList<DateTimeOffset>? DraftSavedAt = null,
+    Guid? ResultVersionId = null
 )
 {
     /// <summary>

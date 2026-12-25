@@ -353,6 +353,8 @@ export interface ReviewCaseDto {
   expertFieldRevoked?: boolean | null
   /** Each time the expert pressed "Lưu nháp" */
   draftSavedAt?: string[] | null
+  /** Only for the client, once the case closed: the expert's revised version, downloadable as a Word file */
+  resultVersionId?: string | null
   documentId: string
   sourceVersionId: string
   expertProfileId: string

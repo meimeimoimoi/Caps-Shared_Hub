@@ -26,6 +26,7 @@ import { Toast } from '@/components/ui/feedback/toast'
 import { Modal } from '@/components/ui/feedback/modal'
 import {
   addDisputeStatement,
+  downloadSourceFile,
   reviewCaseActions,
   SERVICE_CONTRACT_VERSION,
 } from '../api/reviewCaseApi'
@@ -52,6 +53,7 @@ import {
   CaseStatusNotice,
   CaseReviewLinks,
 } from './CaseStatusCard'
+import { FileView, type PreviewFile } from './FilePreview'
 import { FixRequestList } from './FixRequestList'
 import { RevisedContentView } from './RevisedContentView'
 import { SettlementStatement } from './SettlementStatement'
@@ -205,6 +207,7 @@ function DeliverForm({
   canDeliver,
   schema,
   templateVersionId,
+  sourceFile,
   fixItems = null,
   delivered,
   onSaveDraft,
@@ -217,6 +220,8 @@ function DeliverForm({
   schema: DraftField[] | null
   /** With the schema, the expert types straight into the template's Word layout */
   templateVersionId: string | null
+  /** The document as the client sent it (their upload, or the AI draft in its Word template), view-only */
+  sourceFile: PreviewFile | null
   /** False while waiting for the client's information: the draft can be saved but not delivered */
   canDeliver: boolean
   /** The errors the client listed: each one needs an answer before the result goes back */
@@ -294,8 +299,8 @@ function DeliverForm({
       (draft ? Object.keys(source ?? {}).filter((k) => !(k in draft)) : [])
   )
   const cannot = result === 'CANNOT_VERIFY'
-  // A file the client uploaded has no AI draft (the server sends no source content), so T2 does not apply
-  const tasks = ATTESTED_TASKS.filter((k) => k !== 'T2' || source)
+  // T2 is reviewing what the client sent, an AI draft or their own file, so every case has it
+  const tasks = ATTESTED_TASKS
   // What still blocks delivery, named by the field labels the expert sees
   const missing = [
     replies.some((r) => r.fixed === null || !r.reply.trim()) &&
@@ -397,6 +402,9 @@ function DeliverForm({
   const appendixLabels: Record<string, string> = t('live.expert.fieldLabels', {
     returnObjects: true,
   })
+  const [copyShown, setCopyShown] = useState<'edited' | 'source'>('edited')
+  const setField = (fieldId: string, value: string) =>
+    setFields((current) => ({ ...current, [fieldId]: value }))
   const labelOf = (key: string) =>
     schema?.find((f) => f.id === key)?.label ?? appendixLabels[key] ?? key
   // The draft's template as the drafting layout expects it: only its id (for the sample .docx) and fields matter
@@ -515,18 +523,44 @@ function DeliverForm({
       </fieldset>
       {/* An empty source ({}) has nothing to edit: no heading without fields */}
       {source && groups.length > 0 && (
-        <fieldset className="space-y-3">
+        // min-w-0: a fieldset is otherwise as wide as the Word page and pushes past the card
+        <fieldset className="min-w-0 space-y-3">
           <legend className="text-fg-strong text-sm font-semibold">
             {t('live.expert.editFields')}
           </legend>
+          {/* The expert types straight into the Word layout, the client's copy one click away */}
           {layoutTemplate && (
-            <TemplateLayout
-              template={layoutTemplate}
-              input={fields}
-              setValue={(fieldId, value) =>
-                setFields((current) => ({ ...current, [fieldId]: value }))
-              }
-            />
+            <div className="space-y-2">
+              {sourceFile && (
+                <div className="flex gap-2">
+                  {(['edited', 'source'] as const).map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      aria-pressed={copyShown === v}
+                      onClick={() => setCopyShown(v)}
+                      className={cn(
+                        'btn',
+                        copyShown === v ? 'btn-primary' : 'btn-secondary'
+                      )}
+                    >
+                      {t(`live.expert.copy.${v}`)}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {/* Hidden, not unmounted, so the Word layout keeps its zoom and scroll */}
+              <div hidden={copyShown === 'source'}>
+                <TemplateLayout
+                  template={layoutTemplate}
+                  input={fields}
+                  setValue={setField}
+                />
+              </div>
+              {copyShown === 'source' && sourceFile && (
+                <FileView file={sourceFile} downloadable={false} />
+              )}
+            </div>
           )}
           {/* The field list is only for a draft with no template layout to type into */}
           {!layoutTemplate &&
@@ -623,6 +657,15 @@ function DeliverForm({
                 : saveState?.error}
           </p>
         </fieldset>
+      )}
+      {/* An upload the system could not read has no fields: the expert reads the file itself */}
+      {!source && sourceFile && (
+        <section className="space-y-2">
+          <p role="note" className="text-fg text-sm">
+            {t('live.expert.unreadable')}
+          </p>
+          <FileView file={sourceFile} downloadable={false} />
+        </section>
       )}
       <div className="space-y-2">
         <div className="flex items-center gap-1">
@@ -2043,6 +2086,17 @@ export function ExpertLiveCase({
                 canDeliver={dto.status !== 'AWAITING_USER_INFORMATION'}
                 schema={dto.sourceFields ?? null}
                 templateVersionId={dto.sourceTemplateVersionId ?? null}
+                sourceFile={
+                  dto.canOpenFiles === false
+                    ? null
+                    : {
+                        key: 'source',
+                        name:
+                          dto.sourceFileName ??
+                          `${t('live.files.sourceName')}.docx`,
+                        load: () => downloadSourceFile(caseId, 'party'),
+                      }
+                }
                 onSaveDraft={(revisedContent) =>
                   a.saveRevision(caseId, revisedContent)
                 }

@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/features/auth'
 import {
   createCasePayment,
+  downloadDocumentVersion,
   openCaseDispute,
   reportCaseExpert,
   reviewCaseActions,
@@ -39,7 +40,7 @@ import {
   useCaseFormat,
 } from '../ui'
 import { CaseAside } from './CaseAside'
-import { CaseAttachments } from './CaseAttachments'
+import { CaseAttachments, save } from './CaseAttachments'
 import { CaseEvidence } from './CaseEvidence'
 import { CompensationClaim } from './CompensationClaim'
 import { RevisedContentView } from './RevisedContentView'
@@ -528,17 +529,15 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
                     schema={dto.sourceFields}
                   />
                 )}
-              <div id="expert-delivery-files" className="scroll-mt-24">
-                <CaseAttachments
-                  caseId={caseId}
-                  presentation="review"
-                  party="expert"
-                  title={t('live.delivery.files')}
-                  sourceFileName={null}
-                  requesterUserId={dto.requesterUserId}
-                  until={c.dispute?.openedAt}
-                />
-              </div>
+              <CaseAttachments
+                caseId={caseId}
+                presentation="review"
+                party="expert"
+                title={t('live.delivery.files')}
+                sourceFileName={null}
+                requesterUserId={dto.requesterUserId}
+                until={c.dispute?.openedAt}
+              />
             </DeliveryContainer>
           )}
           {['DISPUTED', 'RESOLVED'].includes(c.status) && (
@@ -654,6 +653,22 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
               disabled
               focusId={focusedField}
               changedIds={changedIds}
+              // The expert's revision downloads once the client accepted; until then it is read here only
+              onDownload={
+                !dto.revisedContent
+                  ? undefined
+                  : dto.resultVersionId
+                    ? () =>
+                        downloadDocumentVersion(dto.documentId, dto.resultVersionId!)
+                          .then((blob) =>
+                            save(
+                              blob,
+                              `${(dto.sourceFileName ?? c.title).replace(/\.[^.]+$/, '')} (${t('live.delivery.revisedSuffix')}).docx`
+                            )
+                          )
+                          .catch((e: unknown) => setToast(toMessage(e)))
+                    : null
+              }
             />
           </div>
           {dto.revisedContent && (

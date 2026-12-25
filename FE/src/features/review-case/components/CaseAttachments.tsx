@@ -243,10 +243,7 @@ export function CaseAttachments({
         list(shown)
       ) : presentation === 'review' && sourceFileName !== null ? null : (
         <p className="text-fg mt-3 text-sm leading-relaxed">
-          {emptyMessage ??
-            t(
-              party === 'expert' ? 'live.delivery.noFiles' : 'live.files.empty'
-            )}
+          {emptyMessage ?? t('live.files.empty')}
         </p>
       )}
       {canUpload && (
@@ -281,6 +278,9 @@ export function CaseAttachments({
     </>
   )
   if (bare) return <div>{body}</div>
+  // Experts no longer send files (23/12); a case without any gets no empty card, older cases still list theirs
+  if (party === 'expert' && files.isSuccess && !shown?.length && !canUpload)
+    return null
 
   return (
     <section

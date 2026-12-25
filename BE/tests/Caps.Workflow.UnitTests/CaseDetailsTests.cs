@@ -1,5 +1,6 @@
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.Abstractions.Documents;
+using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Application.Features.ReviewCases;
 using Caps.Workflow.Domain.Review;
 using Caps.Workflow.Domain.Workspace;
@@ -244,6 +245,41 @@ public sealed class CaseDetailsTests
             TimeProvider.System,
             new TitledDocuments("Phụ lục chuyển lỗ")
         ).HandleAsync(new(viewer ?? Client, reviewCase.Id), default);
+
+    [Fact]
+    public async Task Only_the_client_gets_the_experts_file_and_only_once_the_case_closed()
+    {
+        var reviewCase = InReview();
+        reviewCase.Deliver(
+            ExpertProfile,
+            Expert,
+            ReviewCase.Verified,
+            "Done",
+            null,
+            ["Article 9, CIT Law"],
+            true,
+            Now
+        );
+        var evidence = new FakeEvidence();
+        evidence.Versions.Add(DocumentVersion.ExpertReview(reviewCase, 2, Now));
+        // A fix delivers again: the later version is the one the client keeps
+        var fixedResult = DocumentVersion.ExpertReview(reviewCase, 3, Now);
+        evidence.Versions.Add(fixedResult);
+        Task<ReviewCaseResponse> Read(Guid viewer) =>
+            new GetReviewCaseHandler(
+                new FakeCases(reviewCase),
+                new FakeInfoRequests(null),
+                new FakeSources(null),
+                TimeProvider.System,
+                new TitledDocuments("03."),
+                evidence: evidence
+            ).HandleAsync(new(viewer, reviewCase.Id), default);
+
+        Assert.Null((await Read(Client)).ResultVersionId);
+        reviewCase.Confirm(Client, Now);
+        Assert.Equal(fixedResult.Id, (await Read(Client)).ResultVersionId);
+        Assert.Null((await Read(Expert)).ResultVersionId);
+    }
 
     private sealed class TitledDocuments(string title, Guid? templateId = null)
         : IDocumentRepository

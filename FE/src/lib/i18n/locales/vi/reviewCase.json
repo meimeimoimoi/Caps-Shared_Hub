@@ -323,7 +323,6 @@
       "reviewFirst": "Kiểm tra kết luận chuyên môn, căn cứ và tệp bàn giao trước khi nghiệm thu hoặc báo cáo vấn đề.",
       "reviewTitle": "Kiểm tra và nghiệm thu kết quả",
       "readConclusion": "Đọc kết luận và căn cứ thẩm định",
-      "checkFiles": "Kiểm tra tệp bàn giao",
       "autoAccept": "Hết hạn mà bạn chưa phản hồi, hệ thống tự nghiệm thu và quyết toán theo điều khoản hồ sơ."
     },
     "COMPLETED": {
@@ -406,7 +405,7 @@
   },
   "tasks": {
     "T1": "Rà soát thông tin và chứng từ",
-    "T2": "Rà soát AI Draft",
+    "T2": "Rà soát tài liệu khách gửi",
     "T3": "Đối chiếu căn cứ pháp lý",
     "T4": "Yêu cầu bổ sung khi cần",
     "T5": "Tạo bản hiệu chỉnh chuyên gia",
@@ -1222,7 +1221,7 @@
       "title": "Chuyên gia đã bàn giao",
       "files": "Tệp chuyên gia gửi",
       "originalFiles": "Hồ sơ và tệp bạn gửi",
-      "noFiles": "Chuyên gia không đính kèm tệp riêng. Nội dung bàn giao được thể hiện trong kết quả thẩm định ở trên."
+      "revisedSuffix": "đã sửa"
     },
     "reviewScope": "Nội dung cần thẩm định",
     "reportExpert": "Báo cáo chuyên gia",
@@ -1399,7 +1398,12 @@
       "summary": "Nội dung kết luận",
       "summaryHelpLabel": "Hướng dẫn nội dung kết luận",
       "summaryHelp": "Nếu bạn chỉnh sửa hồ sơ, hãy bật Track Changes trong Word khi sửa rồi đính kèm tệp đã sửa, và tóm tắt các thay đổi chính ở đây để khách hàng thấy bạn đã sửa ở đâu và vì sao.",
-      "editFields": "Chỉnh sửa nội dung bản nháp",
+      "editFields": "Chỉnh sửa số liệu tài liệu khách gửi",
+      "copy": {
+        "edited": "Bản đã sửa",
+        "source": "Bản khách gửi"
+      },
+      "unreadable": "Hệ thống không đọc được số liệu trong file này. Bạn xem file gốc bên dưới và ghi nhận xét vào Nội dung kết luận.",
       "removeField": "Bỏ mục này",
       "otherFields": "Mục khác",
       "fieldLabels": {

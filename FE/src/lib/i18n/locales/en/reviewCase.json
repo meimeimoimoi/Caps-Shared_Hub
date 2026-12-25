@@ -317,7 +317,6 @@
       "reviewFirst": "Review the conclusion, supporting references and delivered files before accepting or reporting an issue.",
       "reviewTitle": "Review and accept the result",
       "readConclusion": "Read the conclusion and supporting references",
-      "checkFiles": "Check delivered files",
       "autoAccept": "If you do not respond before the deadline, the system automatically accepts and settles the case under its terms.",
       "title": "Result delivered: please review and accept",
       "body": "Review the result below, then accept it or report an issue. If you take no action before the deadline, the case is confirmed automatically.",
@@ -406,7 +405,7 @@
   },
   "tasks": {
     "T1": "Review information and evidence",
-    "T2": "Review AI draft",
+    "T2": "Review the client's document",
     "T3": "Verify legal basis",
     "T4": "Request information if needed",
     "T5": "Create expert revision",
@@ -1223,7 +1222,7 @@
       "title": "Expert delivery",
       "files": "Files sent by the expert",
       "originalFiles": "Your source documents and files",
-      "noFiles": "The expert did not attach separate files. The delivered content is shown in the review result above."
+      "revisedSuffix": "revised"
     },
     "reviewScope": "Review scope",
     "reportExpert": "Report the expert",
@@ -1400,7 +1399,12 @@
       "summary": "Conclusion",
       "summaryHelpLabel": "What to write in the conclusion",
       "summaryHelp": "If you edit the document, turn on Track Changes in Word, attach the edited file, and summarise the main changes here so the client sees where and why you changed it.",
-      "editFields": "Edit the draft",
+      "editFields": "Edit the figures of the client's document",
+      "copy": {
+        "edited": "Edited copy",
+        "source": "Client's copy"
+      },
+      "unreadable": "The system could not read the figures in this file. Read the original below and write your findings in the conclusion.",
       "removeField": "Remove this field",
       "otherFields": "Other fields",
       "fieldLabels": {
