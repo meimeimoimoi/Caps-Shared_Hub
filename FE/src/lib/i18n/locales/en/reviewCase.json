@@ -875,6 +875,18 @@
     "todo": "Waiting on you",
     "todoEmpty": "Nothing needs your action right now.",
     "recent": "Recent cases",
+    "updated": "updated {{at}}",
+    "step": "Step {{step}} of {{total}}",
+    "next": {
+      "payment": "Pay before {{at}}",
+      "response": "Expert answers before {{at}}",
+      "delivery": "Result due before {{at}}",
+      "info": "Send the information before {{at}}",
+      "acceptance": "Accept before {{at}}",
+      "fix": "Expert fixes it before {{at}}",
+      "dispute": "Waiting for the admin's decision",
+      "late": "Overdue since {{at}}"
+    },
     "viewAll": "View all",
     "quick": "Quick start",
     "newDraft": "Create an AI file",

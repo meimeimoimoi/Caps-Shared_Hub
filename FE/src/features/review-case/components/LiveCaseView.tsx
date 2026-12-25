@@ -30,7 +30,13 @@ import { useCaseError, useCaseRun, useLiveCase } from '../hooks/useReviewCases'
 import { ExtensionStatus } from './CaseExtension'
 import { claimable } from '../mapper'
 import type { CaseStatus } from '../types'
-import { CLOSED_STATUSES, fundsOf, useCaseFormat } from '../ui'
+import {
+  CLOSED_STATUSES,
+  fundsOf,
+  RAIL,
+  RAIL_STEP,
+  useCaseFormat,
+} from '../ui'
 import { CaseAside } from './CaseAside'
 import { CaseAttachments } from './CaseAttachments'
 import { CaseEvidence } from './CaseEvidence'
@@ -50,24 +56,6 @@ import { CasePanel, type PanelActions } from './CasePanel'
 import { ReviewResultView } from './ReviewResultView'
 import { SettlementReceipt } from './SettlementReceipt'
 
-// The client pays first, then the expert answers: the reverse of the demo's order
-const RAIL = ['payment', 'accept', 'review', 'acceptance'] as const
-const RAIL_STEP: Partial<Record<CaseStatus, number>> = {
-  AWAITING_PAYMENT: 0,
-  CANCELLED_UNPAID: 0,
-  PENDING_EXPERT_RESPONSE: 1,
-  DECLINED_BY_EXPERT: 1,
-  EXPERT_RESPONSE_TIMEOUT: 1,
-  WITHDRAWN: 1,
-  IN_REVIEW: 2,
-  AWAITING_USER_INFORMATION: 2,
-  TERMINATED: 2,
-  AWAITING_ACCEPTANCE: 3,
-  AWAITING_FIX: 3,
-  DISPUTED: 3,
-  COMPLETED: 4,
-  RESOLVED: 4,
-}
 // Closed without finishing: the rail marks where the case stopped
 const STOPPED: CaseStatus[] = CLOSED_STATUSES.filter(
   (s) => s !== 'COMPLETED' && s !== 'RESOLVED'

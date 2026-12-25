@@ -17,6 +17,7 @@ import { Countdown } from '@/features/review-case/components/CaseUi'
 import { useClientCases } from '@/features/review-case/hooks/useReviewCases'
 import { ACTION_STATUSES, fundsOf, useCaseFormat } from '@/features/review-case/ui'
 import { CaseStatusSummary } from '@/features/review-case/components/CaseStatusSummary'
+import { RecentCases } from '@/features/review-case/components/RecentCases'
 import { useFormatters } from '@/hooks/useFormatters'
 import { CASE_STATUS } from '@/lib/constants'
 
@@ -240,35 +241,7 @@ export default function DashboardPage() {
                 {t('dashboard.viewAll')}
               </Link>
             </div>
-            <ul className="border-border mt-3 border-t">
-              {recent.map((c) => (
-                <li key={c.id} className="border-border-subtle border-b">
-                  <Link
-                    to={`/cases/${c.id}`}
-                    className="group flex flex-col items-start gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-                  >
-                    <span className="w-full min-w-0 sm:w-auto sm:flex-1">
-                      <span className="text-fg-strong group-hover:text-accent-text block truncate font-semibold">
-                        {c.title}
-                      </span>
-                      <span className="text-fg-muted num block text-sm">
-                        {c.code && <>{c.code} · </>}
-                        {c.timeline[0] && f.at(c.timeline[0].at)}
-                      </span>
-                    </span>
-                    <span className="shrink-0">
-                      <StatusBadge
-                        showIndicator={false}
-                        status={{
-                          label: t(`status.${c.status}`),
-                          tone: CASE_STATUS[c.status].tone,
-                        }}
-                      />
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <RecentCases cases={recent} />
             {recent.length === 0 && (
               <EmptyState
                 title={t(

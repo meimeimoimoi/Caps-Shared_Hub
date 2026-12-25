@@ -875,6 +875,18 @@
     "todo": "Việc cần bạn xử lý",
     "todoEmpty": "Không có việc nào cần bạn xử lý lúc này.",
     "recent": "Hồ sơ gần đây",
+    "updated": "cập nhật {{at}}",
+    "step": "Bước {{step}} trên {{total}}",
+    "next": {
+      "payment": "Thanh toán trước {{at}}",
+      "response": "Chuyên gia trả lời trước {{at}}",
+      "delivery": "Có kết quả trước {{at}}",
+      "info": "Bổ sung trước {{at}}",
+      "acceptance": "Nghiệm thu trước {{at}}",
+      "fix": "Chuyên gia sửa xong trước {{at}}",
+      "dispute": "Chờ quản trị viên kết luận",
+      "late": "Đã quá hạn từ {{at}}"
+    },
     "viewAll": "Xem tất cả",
     "quick": "Bắt đầu nhanh",
     "newDraft": "Tạo hồ sơ AI",
