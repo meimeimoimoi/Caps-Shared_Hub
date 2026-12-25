@@ -141,6 +141,11 @@ function putInput(
   input.className =
     'bg-accent-soft text-fg-strong focus:outline-accent field-sizing-content max-w-full rounded-sm border-b border-dotted border-current px-0.5 focus:outline-2 disabled:opacity-70 print:bg-transparent'
   dots.replaceWith(input)
+  // max-w-full does not hold in a table cell: the cell widens to the value instead, and a long one pushes the
+  // next column off the page. Cap it at the width its block has in the file, but leave a narrow amount cell
+  // room for a whole amount (2.620.000.000); anything longer scrolls inside the input
+  if (el.clientWidth)
+    input.style.maxWidth = `${Math.max(el.clientWidth, 160)}px`
 }
 
 /**

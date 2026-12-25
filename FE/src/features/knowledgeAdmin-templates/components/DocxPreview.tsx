@@ -102,10 +102,18 @@ export function DocxPreview({
     // On the page before filling: an input measures the dots it replaces
     box.replaceChildren(copy)
     fillDocx(copy, JSON.parse(layoutKey) as Fill[], editable)
-    // Word pages keep their real width; shrink the whole document so a page fits the panel
-    const page = copy.querySelector<HTMLElement>('section')
-    if (page?.offsetWidth)
-      copy.style.zoom = String(Math.min(1, box.clientWidth / page.offsetWidth))
+    // Word pages keep their real width; shrink the whole document so a page fits the panel,
+    // again whenever the panel changes width (window resized, a side panel opened, shown after being hidden)
+    const width = copy.querySelector<HTMLElement>('section')?.offsetWidth
+    if (!width) return
+    const fit = () => {
+      if (box.clientWidth)
+        copy.style.zoom = String(Math.min(1, box.clientWidth / width))
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(box)
+    return () => observer.disconnect()
   }, [doc, file, layoutKey, editable])
 
   useEffect(() => {
