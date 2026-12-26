@@ -2015,6 +2015,11 @@
         "help": "Số năm cộng thêm vào Số năm kinh nghiệm tối thiểu để tự động gắn điểm kiểm tra khi chuyên gia khai sát ngưỡng (mặc định {{defaultValue}} năm, cho phép {{min}}–{{max}}).",
         "unit": "năm"
       },
+      "SupplementDays": {
+        "label": "Hạn bổ sung hồ sơ",
+        "help": "Số ngày người nộp có để gửi thông tin bổ sung. Quá hạn, Reviewer được kết luận theo hồ sơ hiện có; hệ thống không tự kết luận. Mặc định {{defaultValue}} ngày; cho phép {{min}}–{{max}}.",
+        "unit": "ngày"
+      },
       "ScreeningAiTimeoutMinutes": {
         "label": "Thời gian chờ AI sàng lọc",
         "help": "Số phút tối đa cho mỗi lượt sàng lọc AI trước khi chuyển trạng thái lỗi để Reviewer tự kiểm tra hoặc chạy lại. Mặc định {{defaultValue}} phút; cho phép {{min}}–{{max}}.",
@@ -2207,7 +2212,9 @@
   "rounds": {
     "label": "Vòng bổ sung {{used}}/{{max}}",
     "last": "Đây là vòng bổ sung cuối",
-    "lastHelp": "Đã dùng hết {{max}} vòng yêu cầu bổ sung theo chính sách. Chọn Đạt hoặc Không đạt dựa trên minh chứng hiện có."
+    "lastHelp": "Đã dùng hết {{max}} vòng yêu cầu bổ sung theo chính sách. Chọn Đạt hoặc Không đạt dựa trên minh chứng hiện có.",
+    "due": "Hạn bổ sung: {{date}}",
+    "overdue": "Quá hạn bổ sung từ {{date}}: có thể kết luận theo hồ sơ hiện có"
   },
   "serviceAccess": {
     "thisService": "dịch vụ này",

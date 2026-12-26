@@ -45,7 +45,8 @@ public sealed class ExpertPolicyProvider(ExpertDbContext db, ExpertPolicyOptions
         var current = await LoadAsync(ct);
         return new(
             current[PolicySettingKeys.MaxInformationRequests],
-            current[PolicySettingKeys.ReviewSlaDays]
+            current[PolicySettingKeys.ReviewSlaDays],
+            current[PolicySettingKeys.SupplementDays]
         );
     }
 

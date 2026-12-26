@@ -21,7 +21,19 @@ public sealed class ApplicationsController(ICurrentUser currentUser) : Controlle
 {
     private const long UploadLimit = ApplicationRules.MaxFileBytes + (64 * 1024);
 
-    private Applicant Applicant => Applicant.From(currentUser);
+    private Applicant Applicant =>
+        Applicant.From(currentUser) with
+        {
+            IsStaff = StaffPermissions.Any(p => User.HasClaim("permission", p.ToString())),
+        };
+
+    // The same permissions the FE treats as staff (features/auth/utils/permissions.ts staffHomePath)
+    private static readonly Permission[] StaffPermissions =
+    [
+        Permission.UserManage,
+        Permission.KnowledgeManage,
+        Permission.ExpertReview,
+    ];
 
     private static OkObjectResult Result(ExpertApplicationResponse? data) =>
         new(ApiResponse<ExpertApplicationResponse?>.Ok(data));
@@ -42,8 +54,8 @@ public sealed class ApplicationsController(ICurrentUser currentUser) : Controlle
     /// <summary>Saves the application as a draft (creates it on first save). Every field may be empty.</summary>
     /// <remarks>Name and phone are kept with the application; they do not change the account profile.</remarks>
     /// <response code="200">The saved draft.</response>
-    /// <response code="400">INVALID_FIELD or INVALID_BIRTH_DATE.</response>
-    /// <response code="403">EMAIL_NOT_VERIFIED.</response>
+    /// <response code="400">INVALID_FIELD, INVALID_BIRTH_DATE or INVALID_PHONE (not a Vietnamese number).</response>
+    /// <response code="403">EMAIL_NOT_VERIFIED, or STAFF_CANNOT_APPLY (the account holds a staff permission).</response>
     /// <response code="409">APPLICATION_LOCKED (submitted and not waiting for more information) or REAPPLY_TOO_EARLY.</response>
     [HttpPut]
     public async Task<IActionResult> Save(
@@ -144,10 +156,11 @@ public sealed class ApplicationsController(ICurrentUser currentUser) : Controlle
     /// in its evidence group (EV-06: changed years); changesRequired in the application lists what is still missing.
     /// </remarks>
     /// <response code="200">The submitted application.</response>
-    /// <response code="400">APPLICATION_INCOMPLETE (missing items listed in the message) or DECLARATION_REQUIRED.</response>
-    /// <response code="403">EMAIL_NOT_VERIFIED.</response>
+    /// <response code="400">APPLICATION_INCOMPLETE (missing items listed in the message, "name" included) or DECLARATION_REQUIRED.</response>
+    /// <response code="403">EMAIL_NOT_VERIFIED or STAFF_CANNOT_APPLY.</response>
     /// <response code="404">APPLICATION_NOT_FOUND.</response>
-    /// <response code="409">APPLICATION_LOCKED, or MATERIAL_CHANGE_REQUIRED (failed criteria listed in the message).</response>
+    /// <response code="409">APPLICATION_LOCKED, MATERIAL_CHANGE_REQUIRED (failed criteria listed in the message), or APPLICANT_HAS_OPEN_CASES (reviews the account booked are still open).</response>
+    /// <response code="503">OPEN_CASES_UNAVAILABLE: the booked reviews could not be checked; try again later.</response>
     [HttpPost("submit")]
     public async Task<IActionResult> Submit(
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SubmitExpertApplicationRequest? r,

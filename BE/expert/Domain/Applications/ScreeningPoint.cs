@@ -21,6 +21,7 @@ public static class ScreeningPointCodes
     public const string SysUnreadableOrScan = "SYS_UNREADABLE_OR_SCAN";
     public const string SysExternalLink = "SYS_EXTERNAL_LINK";
     public const string SysNearMinExperience = "SYS_NEAR_MIN_EXPERIENCE";
+    public const string SysExperienceOverAge = "SYS_EXPERIENCE_OVER_AGE";
     public const string SysUnclassifiedSupplement = "SYS_UNCLASSIFIED_SUPPLEMENT";
     public const string SysAiScreeningFailed = "SYS_AI_SCREENING_FAILED";
 }

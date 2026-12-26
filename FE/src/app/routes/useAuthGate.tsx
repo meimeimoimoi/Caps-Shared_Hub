@@ -5,6 +5,9 @@ import { roleHomePath, staffHomePath } from '@/features/auth/utils/permissions'
 import { useApprovedExpert } from '@/features/expert-context'
 import { PATHS } from '@/lib/paths'
 
+// Pages an approved expert keeps from their client days: booked cases and refunds, never a new booking
+const OWN_BOOKINGS = /^\/(?:cases(?:\/(?!new\/?$)[^/]+)?|wallet)\/?$/
+
 /**
  * Shared sign-in gate for every signed-in area: signed out goes to /login and an unverified email
  * goes to /verify-email, both keeping the requested page and its state. Returns null when the
@@ -26,7 +29,8 @@ export function useAuthGate({
   if (isAuthenticated && !pending) {
     // Each role works only in its own area (separation of duties)
     const roleHome = customerArea && user ? roleHomePath(user, approvedExpert) : undefined
-    return roleHome ? <Navigate to={roleHome} replace /> : null
+    const ownBookings = roleHome === PATHS.expert && OWN_BOOKINGS.test(location.pathname)
+    return roleHome && !ownBookings ? <Navigate to={roleHome} replace /> : null
   }
   return (
     <Navigate

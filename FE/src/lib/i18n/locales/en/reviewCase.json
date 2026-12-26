@@ -1156,6 +1156,7 @@
     "REVIEW_CASE_NOT_FOUND": "Case not found.",
     "REVIEW_CASE_ALREADY_OPEN": "This document already has a review in progress. Wait for it to finish or withdraw that request.",
     "CASE_SELF_REVIEW": "You cannot review your own document.",
+    "EXPERT_ACCOUNT_CANNOT_BOOK": "An expert account, or one applying to be an expert, cannot book a new review.",
     "DOCUMENT_NOT_FOUND": "That document version was not found.",
     "DRAFT_EMPTY": "This draft has no data for an expert to review yet. Fill it in and generate the draft before sending it.",
     "EXPERT_SERVICE_UNAVAILABLE": "The expert is not taking this service right now.",

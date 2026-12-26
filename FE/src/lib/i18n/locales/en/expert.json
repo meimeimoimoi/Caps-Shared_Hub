@@ -882,7 +882,8 @@
       "INVALID_COMPETENCY_CODE": "Unknown competency; reload the page.",
       "COMPETENCY_DESCRIPTION_TOO_LONG": "The description can be at most 1000 characters.",
       "COMPETENCY_EVIDENCE_MISSING": "Add at least one piece of evidence before submitting.",
-      "COMPETENCY_NEW_EVIDENCE_REQUIRED": "Each competency not passed last time needs at least one new piece of evidence."
+      "COMPETENCY_NEW_EVIDENCE_REQUIRED": "Each competency not passed last time needs at least one new piece of evidence.",
+      "APPLICANT_HAS_OPEN_CASES": "You still have booked cases that are not closed. Send for review after they close."
     },
     "newEvidenceRequired": "This is a re-registration after a failed review. Upload new or updated competency evidence for the competencies not met, then send it for review.",
     "titleSingle": "Competency assessment",

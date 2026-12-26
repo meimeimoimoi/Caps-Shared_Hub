@@ -12,6 +12,7 @@ export type PolicySettingKey =
   | 'ReapplyCompetencyFailDays'
   | 'ReviewClaimHours'
   | 'MaxInformationRequests'
+  | 'SupplementDays'
   | 'ReviewSlaDays'
   | 'FinalApprovalDays'
   | 'PricingMinFee'

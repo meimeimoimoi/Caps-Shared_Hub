@@ -88,7 +88,52 @@ public static class ScreeningEvaluator
             );
         }
 
+        if (ExperienceOverAge(snapshot, now) is { } overAge)
+        {
+            points.Add(
+                ScreeningPoint.Create(
+                    run.Id,
+                    run.ApplicationId,
+                    null,
+                    ScreeningPointSources.System,
+                    ScreeningPointCodes.SysExperienceOverAge,
+                    EligibilityCriteria.ExperienceCode,
+                    "Số năm kinh nghiệm nhiều hơn số năm có thể đi làm",
+                    $"Chuyên gia khai {overAge.Years} năm kinh nghiệm nhưng mới {overAge.Age} tuổi (tối đa {overAge.MaxYears} năm nếu đi làm từ {WorkingAgeStart} tuổi).",
+                    "Số năm kinh nghiệm bạn khai dài hơn khoảng thời gian từ năm 18 tuổi đến nay. Vui lòng kiểm tra lại số năm hoặc ghi rõ thời gian bắt đầu và kết thúc của từng công việc trong CV.",
+                    JsonSerializer.Serialize(
+                        new
+                        {
+                            declaredYears = overAge.Years,
+                            age = overAge.Age,
+                            maxYears = overAge.MaxYears,
+                        },
+                        Json
+                    ),
+                    now
+                )
+            );
+        }
+
         return points;
+    }
+
+    // ponytail: 18 is a chosen working-age start, not a legal rule; the reviewer decides, nothing fails on it
+    private const int WorkingAgeStart = 18;
+
+    /// <summary>Declared years that could not fit since the applicant turned 18; null without a birth date.</summary>
+    private static (int Years, int Age, int MaxYears)? ExperienceOverAge(
+        ProfileSnapshot snapshot,
+        DateTimeOffset now
+    )
+    {
+        if (snapshot is not { YearsExperience: int years, BirthDate: { } birth })
+            return null;
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var age =
+            today.Year - birth.Year - (today < birth.AddYears(today.Year - birth.Year) ? 1 : 0);
+        var maxYears = Math.Max(0, age - WorkingAgeStart);
+        return years > maxYears ? (years, age, maxYears) : null;
     }
 
     /// <summary>

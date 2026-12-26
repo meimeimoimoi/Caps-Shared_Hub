@@ -20,6 +20,7 @@ builder.Services.AddExpertPolicy(config);
 builder.Services.AddExpertNotifications(config, env);
 builder.Services.AddExpertScreening(config);
 builder.Services.AddExpertDocumentTypes(config);
+builder.Services.AddExpertClientCases(config);
 builder.Services.AddExpertApplication();
 builder.Services.AddExpertInfrastructure(postgres);
 

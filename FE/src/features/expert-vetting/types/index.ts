@@ -191,6 +191,8 @@ export interface InformationRounds {
   used: number
   max: number
   canRequestMore: boolean
+  /** While information is awaited: when the reviewer may decide without it */
+  supplementDueAt?: string | null
 }
 
 /** What the expert sent for one competency: a short description and the files tied to it */

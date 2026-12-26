@@ -245,6 +245,10 @@ public sealed class ExpertApplication
     /// </summary>
     /// <param name="applicantUserId">Owner of the application; reviewers cannot decide their own.</param>
     /// <param name="yearsExperience">Declared years, the basis of EV-06.</param>
+    /// <param name="supplementDueAt">
+    /// Deadline of the information asked for; once passed, the reviewer may conclude while the application
+    /// still waits for the applicant, on the evidence already sent.
+    /// </param>
     public EligibilityDecision DecideEligibility(
         Guid reviewerUserId,
         Guid applicantUserId,
@@ -252,10 +256,11 @@ public sealed class ExpertApplication
         IReadOnlyCollection<CriterionResult> results,
         string? note,
         EligibilityPolicy policy,
-        DateTimeOffset now
+        DateTimeOffset now,
+        DateTimeOffset? supplementDueAt = null
     )
     {
-        if (Status != ExpertApplicationStatus.Submitted)
+        if (!CanDecide(supplementDueAt, now))
             throw ExpertErrors.ApplicationNotInReview(Status);
         if (reviewerUserId == applicantUserId)
             throw ExpertErrors.SelfReviewNotAllowed();
@@ -282,6 +287,11 @@ public sealed class ExpertApplication
             .ToArray();
         return new(decided, checks);
     }
+
+    /// <summary>Waiting for Gate 1, or the applicant let the deadline for the information asked for pass.</summary>
+    public bool CanDecide(DateTimeOffset? supplementDueAt, DateTimeOffset now) =>
+        Status == ExpertApplicationStatus.Submitted
+        || (NeedsInformation && supplementDueAt is { } due && due <= now);
 
     private ExpertApplicationEvent MoveTo(
         string status,

@@ -52,6 +52,12 @@ export function messageFor(e: unknown): RegistrationMessage {
         return { key: 'links.invalid' }
       case 'EVIDENCE_LIMIT':
         return { key: 'messages.fileLimit' }
+      case 'INVALID_PHONE':
+        return { key: 'messages.invalidPhone' }
+      case 'STAFF_CANNOT_APPLY':
+        return { key: 'messages.staffCannotApply' }
+      case 'APPLICANT_HAS_OPEN_CASES':
+        return { key: 'messages.openCases' }
     }
   }
   return { key: 'messages.failed' }
@@ -126,6 +132,9 @@ export function useApplicationLifecycle({
   const reapplyAt = application?.earliestReapplyAt
     ? format.timestamp(application.earliestReapplyAt, 'Asia/Ho_Chi_Minh')
     : null
+  const supplementDueAt = application?.rounds?.supplementDueAt
+    ? format.timestamp(application.rounds.supplementDueAt, 'Asia/Ho_Chi_Minh')
+    : null
   const decidedAt = application?.decidedAt
     ? format.timestamp(application.decidedAt, 'Asia/Ho_Chi_Minh')
     : null
@@ -160,6 +169,7 @@ export function useApplicationLifecycle({
     history,
     eligibilityIssues,
     reapplyAt,
+    supplementDueAt,
     decidedAt,
     decisionNote: application?.decisionNote ?? null,
     supplement,

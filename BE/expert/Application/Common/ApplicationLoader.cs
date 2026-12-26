@@ -17,12 +17,13 @@ public sealed class ApplicationLoader(
         CancellationToken ct
     )
     {
+        applicant.EnsureNotStaff();
         var now = clock.GetUtcNow();
         var profile = await profiles.FindByUserAsync(applicant.UserId, ct);
         ExpertApplication? latest = null;
         if (profile == null)
         {
-            profile = ExpertProfile.Create(applicant.UserId, applicant.DefaultName, now);
+            profile = ExpertProfile.Create(applicant.UserId, null, now);
             profiles.Add(profile);
         }
         else

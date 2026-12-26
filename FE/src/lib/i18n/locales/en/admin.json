@@ -2024,6 +2024,11 @@
         "help": "Extra years above Minimum years of experience that still raise a screening check for manual verification. Default {{defaultValue}} year(s); allowed {{min}}–{{max}}.",
         "unit": "years"
       },
+      "SupplementDays": {
+        "label": "Information deadline",
+        "help": "Days an applicant has to send requested information. Once it passes, the reviewer may decide on the application as it stands; nothing is decided automatically. Default {{defaultValue}} days; allowed {{min}}–{{max}}.",
+        "unit": "days"
+      },
       "ScreeningAiTimeoutMinutes": {
         "label": "AI screening timeout",
         "help": "Maximum minutes an AI screening run may wait before marking as failed for manual review or retry. Default {{defaultValue}} minutes; allowed {{min}}–{{max}}.",
@@ -2217,7 +2222,9 @@
   "rounds": {
     "label": "Information round {{used}}/{{max}}",
     "last": "This is the last information round",
-    "lastHelp": "All {{max}} information rounds allowed by the policy were used. Pass or fail on the evidence at hand."
+    "lastHelp": "All {{max}} information rounds allowed by the policy were used. Pass or fail on the evidence at hand.",
+    "due": "Information due by {{date}}",
+    "overdue": "Information overdue since {{date}}: you may decide on the application as it stands"
   },
   "serviceAccess": {
     "thisService": "this service",

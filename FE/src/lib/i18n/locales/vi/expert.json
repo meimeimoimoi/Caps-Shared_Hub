@@ -880,7 +880,8 @@
       "INVALID_COMPETENCY_CODE": "Năng lực không hợp lệ; tải lại trang.",
       "COMPETENCY_DESCRIPTION_TOO_LONG": "Mô tả tối đa 1000 ký tự.",
       "COMPETENCY_EVIDENCE_MISSING": "Thêm ít nhất một minh chứng trước khi nộp.",
-      "COMPETENCY_NEW_EVIDENCE_REQUIRED": "Mỗi năng lực chưa đạt lần trước cần ít nhất một minh chứng mới."
+      "COMPETENCY_NEW_EVIDENCE_REQUIRED": "Mỗi năng lực chưa đạt lần trước cần ít nhất một minh chứng mới.",
+      "APPLICANT_HAS_OPEN_CASES": "Bạn còn case đã đặt chưa kết thúc. Hãy chờ các case này đóng rồi gửi đánh giá."
     },
     "newEvidenceRequired": "Đây là lần đăng ký lại sau khi chưa đạt. Tải lên bằng chứng năng lực mới hoặc đã cập nhật cho các năng lực chưa đạt, rồi gửi để được đánh giá lại.",
     "titleSingle": "Đánh giá năng lực",

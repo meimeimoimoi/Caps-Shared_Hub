@@ -72,6 +72,7 @@ const GROUPS: Group[] = [
     rows: [
       { single: 'MinYearsExperience' },
       { single: 'MaxInformationRequests' },
+      { single: 'SupplementDays' },
       { single: 'ReviewClaimHours' },
       { single: 'ReviewSlaDays' },
       { single: 'FinalApprovalDays' },

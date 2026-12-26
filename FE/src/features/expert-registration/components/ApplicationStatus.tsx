@@ -46,6 +46,8 @@ export interface ApplicationStatusProps {
   decisionNote?: string | null
   /** Rounds of more information asked for so far and the policy limit */
   rounds?: { used: number; max: number }
+  /** Formatted time after which the reviewer may decide without the supplement */
+  supplementDueAt?: string | null
   supplement: boolean
   terminal: boolean
   history: string[]
@@ -119,6 +121,7 @@ export function ApplicationStatus({
   decidedAt = null,
   decisionNote = null,
   rounds,
+  supplementDueAt = null,
   supplement,
   terminal,
   history,
@@ -305,7 +308,11 @@ export function ApplicationStatus({
                   <p>{t('status.clarify')}</p>
                 </>
               )}
-              <small>{t('status.noDeadline')}</small>
+              <small>
+                {supplementDueAt
+                  ? t('dynamic.supplementDue', { date: supplementDueAt })
+                  : t('status.noDeadline')}
+              </small>
             </div>
             <button className={btnPrimary} onClick={onRequestSupplement}>
               {t('status.provide')}

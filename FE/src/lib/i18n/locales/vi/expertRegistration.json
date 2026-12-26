@@ -193,6 +193,9 @@
     "emailDisposable": "Không nhận email dùng một lần. Kết quả xét duyệt sẽ gửi qua email, hãy dùng email bạn kiểm tra thường xuyên.",
     "emailDomain": "Tên miền email này không nhận được thư. Kiểm tra lại địa chỉ email.",
     "alreadyEligible": "Điều kiện tham gia của bạn đã được xác nhận; không cần nộp hồ sơ mới.",
+    "invalidPhone": "Số điện thoại chưa đúng định dạng Việt Nam, ví dụ 0912 345 678.",
+    "staffCannotApply": "Tài khoản nhân viên nền tảng không đăng ký làm chuyên gia.",
+    "openCases": "Bạn còn case đã đặt chưa kết thúc. Hãy chờ các case này đóng rồi nộp hồ sơ.",
     "experienceBelowMinimum": "Số năm kinh nghiệm chưa đạt mức tối thiểu để nộp hồ sơ. Xem yêu cầu ở bước Hồ sơ chuyên gia.",
     "materialChange": "Hồ sơ nộp lại cần cập nhật thông tin hoặc bổ sung minh chứng mới. Xem mục cần cập nhật ở đầu trang."
   },
@@ -275,6 +278,7 @@
     "hideConfirmation": "Ẩn mật khẩu xác nhận",
     "showConfirmation": "Hiện mật khẩu xác nhận",
     "reapplyFrom": "Bạn có thể nộp hồ sơ mới từ {{date}}, kèm minh chứng mới hoặc cập nhật có liên quan.",
+    "supplementDue": "Hạn bổ sung: {{date}}. Sau hạn này người duyệt có thể kết luận theo hồ sơ hiện có.",
     "decidedAt": "Ngày quyết định: {{date}}.",
     "changeBeforeReapply": "Khi nộp lại cần cập nhật thông tin hoặc bổ sung minh chứng cho: {{criteria}}."
   },
@@ -568,6 +572,7 @@
   },
   "rail": {
     "missingEmphasis": {
+      "name": "<strong>Họ và tên</strong>",
       "fields": "<strong>Lĩnh vực chuyên môn</strong>",
       "phone": "<strong>Số điện thoại</strong>",
       "yearsExperience": "Số năm <strong>kinh nghiệm</strong>",

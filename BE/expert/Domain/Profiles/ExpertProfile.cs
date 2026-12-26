@@ -84,12 +84,12 @@ public sealed class ExpertProfile
     public ICollection<ExpertApplication> Applications { get; } = [];
 
     /// <summary>A new profile for the account, created on its first application.</summary>
-    /// <param name="defaultName">Shown until the applicant saves a name (e.g. the email's local part).</param>
-    public static ExpertProfile Create(Guid userId, string defaultName, DateTimeOffset now) =>
+    /// <param name="displayName">Null until the applicant types one; submission requires it.</param>
+    public static ExpertProfile Create(Guid userId, string? displayName, DateTimeOffset now) =>
         new()
         {
             UserId = userId,
-            DisplayName = defaultName,
+            DisplayName = displayName,
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -99,7 +99,7 @@ public sealed class ExpertProfile
     {
         if (!string.IsNullOrWhiteSpace(details.DisplayName))
             DisplayName = details.DisplayName.Trim();
-        Phone = Clean(details.Phone);
+        Phone = ApplicationRules.NormalizePhone(details.Phone);
         BirthDate = details.BirthDate;
         Title = Clean(details.Title);
         Company = Clean(details.Company);
@@ -127,7 +127,8 @@ public sealed class ExpertProfile
     public void UpdateContact(string? displayName, string? phone, DateTimeOffset now)
     {
         var name = Clean(displayName) ?? throw ExpertErrors.ContactRequired("displayName");
-        var contactPhone = Clean(phone) ?? throw ExpertErrors.ContactRequired("phone");
+        var contactPhone =
+            ApplicationRules.NormalizePhone(phone) ?? throw ExpertErrors.ContactRequired("phone");
         DisplayName = name;
         Phone = contactPhone;
         UpdatedAt = now;
@@ -253,6 +254,8 @@ public sealed class ExpertProfile
     )
     {
         var missing = new List<string>();
+        if (string.IsNullOrWhiteSpace(DisplayName))
+            missing.Add("name");
         if (string.IsNullOrWhiteSpace(Phone))
             missing.Add("phone");
         if (YearsExperience == null)

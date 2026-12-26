@@ -34,6 +34,8 @@ try {
     # Expert and gateway verify tokens with the public keys auth publishes
     $env:Jwt__JwksUrl = "http://127.0.0.1:55194/.well-known/jwks.json"
     $env:ASPNETCORE_URLS = "http://127.0.0.1:55198"
+    # The test program answers for workflow (open cases) on this port
+    $env:Workflow__Url = "http://127.0.0.1:55197"
     $expertDll = Join-Path $repoRoot "BE/expert/Api/bin/Debug/net9.0/Caps.Expert.Api.dll"
     $services += Start-Process -FilePath $Dotnet -ArgumentList ('"' + $expertDll + '"') -WorkingDirectory (Join-Path $repoRoot "BE/expert/Api") @hidden -PassThru -RedirectStandardOutput (Join-Path $testArtifacts "expert.log") -RedirectStandardError (Join-Path $testArtifacts "expert-error.log")
     $env:ASPNETCORE_URLS = "http://127.0.0.1:55190"

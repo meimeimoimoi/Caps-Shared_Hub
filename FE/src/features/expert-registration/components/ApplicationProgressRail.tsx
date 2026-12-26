@@ -7,6 +7,7 @@ import type { steps as wizardSteps } from '../constants'
 
 /** Server codes of what is still missing before submitting (ExpertProfile.MissingRequirements). */
 const MISSING_LABEL = {
+  name: 'rail.missingEmphasis.name',
   phone: 'rail.missingEmphasis.phone',
   yearsExperience: 'rail.missingEmphasis.yearsExperience',
   fields: 'rail.missingEmphasis.fields',

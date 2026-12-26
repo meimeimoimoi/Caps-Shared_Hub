@@ -95,7 +95,12 @@ public sealed class DecideEligibilityHandler(
             criteria,
             command.Note,
             policy,
-            now
+            now,
+            InformationRequestRules.SupplementDueAt(
+                history.Select(x => (x.FromStatus, x.ToStatus, x.CreatedAt)),
+                ExpertApplicationStatus.NeedMoreInformation,
+                work.SupplementDays
+            )
         );
         applications.AddEvent(decision.Event);
         eligibility.AddRange(decision.Checks);

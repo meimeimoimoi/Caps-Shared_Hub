@@ -18,4 +18,11 @@ public static class ExpertApplicationStatus
     /// <summary>Closed application: applying again requires a new Application (BR-E23).</summary>
     public static bool IsClosed(string status) =>
         status is Eligible or NotEligible or Rejected or Approved;
+
+    /// <summary>
+    /// While Gate 1 is under way the applicant cannot book other experts, so nobody hands a client's case to
+    /// another expert. After Gate 1 the qualifications decide (ExpertServiceQualification.KeepsFromBooking).
+    /// </summary>
+    public static bool KeepsFromBooking(string status) =>
+        status is Submitted or AiScreening or NeedMoreInformation;
 }

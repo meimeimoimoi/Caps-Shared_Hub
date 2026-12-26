@@ -17,6 +17,12 @@ public sealed record Applicant(Guid UserId, string Email, bool EmailVerified)
     /// <summary>The token's account status, recorded on the profile for the Marketplace filter.</summary>
     public string AccountStatus => EmailVerified ? ActiveStatus : "PENDING_VERIFICATION";
 
+    /// <summary>
+    /// Holds a staff permission (user, knowledge or expert-review management); set by the application
+    /// controller from the token. Staff review experts, so they never become one.
+    /// </summary>
+    public bool IsStaff { get; init; }
+
     /// <summary>Name shown until the applicant saves one: the local part of the email.</summary>
     public string DefaultName => Email.Split('@')[0];
 
@@ -25,5 +31,11 @@ public sealed record Applicant(Guid UserId, string Email, bool EmailVerified)
     {
         if (!EmailVerified)
             throw ExpertErrors.EmailNotVerified();
+    }
+
+    public void EnsureNotStaff()
+    {
+        if (IsStaff)
+            throw ExpertErrors.StaffCannotApply();
     }
 }

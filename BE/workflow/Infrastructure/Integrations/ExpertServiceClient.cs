@@ -19,9 +19,11 @@ public sealed class ExpertServiceClient(HttpClient http, ILogger<ExpertServiceCl
     public async Task<ReviewOffer?> FindAsync(
         Guid expertProfileId,
         string serviceCode,
-        CancellationToken ct
+        CancellationToken ct,
+        Guid? requesterUserId = null
     )
     {
+        var query = requesterUserId is { } requester ? $"?requesterUserId={requester}" : "";
         OfferData offer;
         try
         {
@@ -29,7 +31,7 @@ public sealed class ExpertServiceClient(HttpClient http, ILogger<ExpertServiceCl
                 http,
                 new(
                     HttpMethod.Get,
-                    $"internal/experts/{expertProfileId}/offers/{Uri.EscapeDataString(serviceCode)}"
+                    $"internal/experts/{expertProfileId}/offers/{Uri.EscapeDataString(serviceCode)}{query}"
                 ),
                 Service,
                 logger,

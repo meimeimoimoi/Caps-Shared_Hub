@@ -87,8 +87,12 @@ public sealed class RequestReviewHandler(
         }
 
         var offer =
-            await offerings.FindAsync(command.ExpertProfileId, command.ServiceCode, ct)
-            ?? throw WorkflowErrors.ExpertServiceUnavailable();
+            await offerings.FindAsync(
+                command.ExpertProfileId,
+                command.ServiceCode,
+                ct,
+                command.UserId
+            ) ?? throw WorkflowErrors.ExpertServiceUnavailable();
 
         // The template names the fields its reviewer needs and the expert's price for it
         var bookedId = string.IsNullOrWhiteSpace(command.DocumentType)

@@ -240,6 +240,7 @@ services:
       AiService__BaseUrl: http://ai-service:8000
       AiService__InternalKey: ${INTERNAL_KEY_AI:?set INTERNAL_KEY_AI in .env}
       Workflow__Url: http://workflow:8080
+      Workflow__InternalKey: ${INTERNAL_KEY_WORKFLOW}
       Storage__ServiceUrl: http://seaweedfs:8333
       Storage__AccessKey: ${SEAWEEDFS_EXPERT_ACCESS_KEY:?set SEAWEEDFS_EXPERT_ACCESS_KEY}
       Storage__SecretKey: ${SEAWEEDFS_EXPERT_SECRET_KEY:?set SEAWEEDFS_EXPERT_SECRET_KEY}
@@ -311,6 +312,7 @@ services:
       ConnectionStrings__RabbitMq: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672
       Jwt__JwksUrl: http://auth:8080/.well-known/jwks.json
       Jwt__RequireHttpsMetadata: "false"
+      InternalApi__Key: ${INTERNAL_KEY_WORKFLOW}
       Expert__Url: http://expert:8080
       Expert__InternalKey: ${INTERNAL_KEY_EXPERT}
       Billing__Url: http://billing:8080

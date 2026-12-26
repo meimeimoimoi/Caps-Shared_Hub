@@ -132,6 +132,8 @@ export function DecisionCard({
       {attention.length > 0 && <div className="mt-4 border-t border-border-subtle pt-2">{renderRows(attention)}</div>}
       {passed.length > 0 && <details className="motion-details mt-4 border-t border-border-subtle pt-1"><summary className="!flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 !border-0 !bg-transparent !px-0 text-sm font-medium !shadow-none !outline-none hover:!text-accent-text [&::-webkit-details-marker]:hidden">{t('reviewer:passedCriteria', { count: passed.length })}<ChevronDown size={16} aria-hidden="true" /></summary>{renderRows(passed)}</details>}
       {detail.earliestReapplyAt && <p className="!mb-0 !mt-4 flex items-center gap-2 text-sm text-fg-muted"><CalendarClock size={16} aria-hidden="true" />{t('eligibility.reapplyAt', { date: formatDate(detail.earliestReapplyAt) })}</p>}
+      {/* Waiting for the applicant; once this passes the review form opens again (EligibilityReview) */}
+      {detail.rounds?.supplementDueAt && <p className="!mb-0 !mt-4 flex items-center gap-2 text-sm text-fg-muted"><CalendarClock size={16} aria-hidden="true" />{t('rounds.due', { date: formatDateTime(detail.rounds.supplementDueAt) })}</p>}
     </section>
   }
 
@@ -240,6 +242,12 @@ export function DecisionCard({
           {t('eligibility.reapplyAt', {
             date: formatDate(detail.earliestReapplyAt),
           })}
+        </p>
+      )}
+      {detail.rounds?.supplementDueAt && (
+        <p className="text-fg-muted mt-3 inline-flex items-center gap-1.5 text-sm">
+          <CalendarClock size={14} aria-hidden="true" />
+          {t('rounds.due', { date: formatDateTime(detail.rounds.supplementDueAt) })}
         </p>
       )}
     </section>

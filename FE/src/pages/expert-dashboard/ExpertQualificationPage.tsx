@@ -44,6 +44,7 @@ const ACTION_ERRORS = [
   'COMPETENCY_NEW_EVIDENCE_REQUIRED',
   'EVIDENCE_DUPLICATE',
   'COMPETENCY_NOT_REQUESTED',
+  'APPLICANT_HAS_OPEN_CASES',
 ] as const
 type ActionError = (typeof ACTION_ERRORS)[number]
 const isActionError = (code?: string): code is ActionError =>

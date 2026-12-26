@@ -718,23 +718,27 @@ public sealed class RequestReviewTests
         public Task<ReviewOffer?> FindAsync(
             Guid expertProfileId,
             string serviceCode,
-            CancellationToken ct
+            CancellationToken ct,
+            Guid? requesterUserId = null
         ) =>
-            Task.FromResult<ReviewOffer?>(
-                Offers.Sample(expertProfileId, Expert) with
-                {
-                    ExpertFields = expertFields ?? ["CORPORATE_INCOME_TAX"],
-                    // Every type these tests book is taken at the sample price unless a test says otherwise
-                    DocumentTypes =
-                        types
-                        ??
-                        [
-                            .. new[] { "03/TNDN", "LETTER", "03-2/TNDN", "03-8/TNDN" }.Select(
-                                code => new DocumentTypePrice(code, 1_000_000, true)
-                            ),
-                        ],
-                }
-            );
+            // A new booking must name the requester so the expert service can refuse expert accounts
+            requesterUserId is null
+                ? throw new InvalidOperationException("The booking did not name the requester.")
+                : Task.FromResult<ReviewOffer?>(
+                    Offers.Sample(expertProfileId, Expert) with
+                    {
+                        ExpertFields = expertFields ?? ["CORPORATE_INCOME_TAX"],
+                        // Every type these tests book is taken at the sample price unless a test says otherwise
+                        DocumentTypes =
+                            types
+                            ??
+                            [
+                                .. new[] { "03/TNDN", "LETTER", "03-2/TNDN", "03-8/TNDN" }.Select(
+                                    code => new DocumentTypePrice(code, 1_000_000, true)
+                                ),
+                            ],
+                    }
+                );
     }
 
     private sealed class FakeUnitOfWork(bool duplicate = false) : IUnitOfWork

@@ -86,7 +86,8 @@ public sealed class BookingTermsTests
         public Task<ReviewOffer?> FindAsync(
             Guid expertProfileId,
             string serviceCode,
-            CancellationToken ct
+            CancellationToken ct,
+            Guid? requesterUserId = null
         ) => Task.FromResult(offer);
     }
 }

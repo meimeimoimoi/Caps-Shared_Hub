@@ -28,6 +28,7 @@ public sealed class SubmitApplicationHandler(
     IScreeningWakeup wakeup,
     ExpertPolicyOptions policy,
     IExpertPolicyProvider policies,
+    IClientCases clientCases,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     IRealtimeNotifier realtime
@@ -39,11 +40,18 @@ public sealed class SubmitApplicationHandler(
     )
     {
         var applicant = command.Applicant;
+        // A client with a running case cannot become an expert (2026-12-26); once sent, booking is refused
+        // (GetReviewOffer), so no case can start between here and the review.
+        // ponytail: a booking sent in the same second as this check slips through; lock across services if it ever matters
+        var openCases = await clientCases.CountOpenAsync(applicant.UserId, ct);
+        if (openCases > 0)
+            throw ExpertErrors.ApplicantHasOpenCases(openCases);
         await using var tx = await unitOfWork.BeginTransactionAsync(ct);
         await locks.AcquireAsync(applicant.UserId, ct);
         var (profile, application) = await loader.GetCurrentAsync(applicant.UserId, ct);
         application.EnsureEditable();
         applicant.EnsureVerified();
+        applicant.EnsureNotStaff();
         var submission = policy.Submission;
         var files = await evidences.ListTrackedAsync(application.Id, ct);
         var evidenceCodes = files.Select(x => x.EvidenceType).Distinct().ToArray();

@@ -35,6 +35,14 @@ public sealed class ReviewDescriber(
         var hold = (await policies.GetReviewClaimAsync(ct)).Hold;
         var work = await policies.GetReviewWorkAsync(ct);
         var now = clock.GetUtcNow();
+        // Gate 1 deadline for the information asked for (2026-12-26); past it the reviewer may conclude
+        var supplementDueAt = application.NeedsInformation
+            ? InformationRequestRules.SupplementDueAt(
+                history.Select(x => (x.FromStatus, x.ToStatus, x.CreatedAt)),
+                ExpertApplicationStatus.NeedMoreInformation,
+                work.SupplementDays
+            )
+            : null;
         var claim = await claims.DescribeAsync(
             ReviewGate.Eligibility,
             application.Id,
@@ -90,7 +98,7 @@ public sealed class ReviewDescriber(
                 .ToArray(),
             policy.MinYearsExperience,
             EligibilityRules.SuggestExperience(years, policy),
-            application.Status == ExpertApplicationStatus.Submitted,
+            application.CanDecide(supplementDueAt, now),
             SnapshotProfiles.Submissions(history),
             policy.NotApplicableCriteria ?? [],
             CriterionDeclarations(history, options.Submission),
@@ -100,7 +108,10 @@ public sealed class ReviewDescriber(
                 history.Select(x => (x.FromStatus, x.ToStatus)),
                 work.MaxInformationRequests,
                 ExpertApplicationStatus.NeedMoreInformation
-            ),
+            ) with
+            {
+                SupplementDueAt = supplementDueAt,
+            },
             screening
         );
     }

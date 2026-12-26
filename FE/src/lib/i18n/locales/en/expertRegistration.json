@@ -193,6 +193,9 @@
     "emailDisposable": "Temporary email addresses aren't accepted. Review results are sent by email, so use one you check regularly.",
     "emailDomain": "This email domain can't receive email. Check the address.",
     "alreadyEligible": "Your eligibility has already been confirmed; no new application is needed.",
+    "invalidPhone": "The phone number is not a valid Vietnamese number, for example 0912 345 678.",
+    "staffCannotApply": "Platform staff accounts cannot apply as experts.",
+    "openCases": "You still have booked cases that are not closed. Submit after they close.",
     "experienceBelowMinimum": "Your years of experience are below the minimum to submit. See the requirement in the expert profile step.",
     "materialChange": "A new application needs updated information or new evidence first. See what to update at the top of the page."
   },
@@ -277,6 +280,7 @@
     "hideConfirmation": "Hide confirmation password",
     "showConfirmation": "Show confirmation password",
     "reapplyFrom": "You can submit a new application from {{date}}, with new or updated relevant evidence.",
+    "supplementDue": "Supplement by {{date}}. After that the reviewer may decide on the application as it stands.",
     "decidedAt": "Decision date: {{date}}.",
     "changeBeforeReapply": "When you reapply, update your details or add evidence for: {{criteria}}."
   },
@@ -570,6 +574,7 @@
   },
   "rail": {
     "missingEmphasis": {
+      "name": "<strong>Full name</strong>",
       "fields": "<strong>Areas of expertise</strong>",
       "phone": "<strong>Phone number</strong>",
       "yearsExperience": "Years of <strong>experience</strong>",

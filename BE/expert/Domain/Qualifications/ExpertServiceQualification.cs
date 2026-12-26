@@ -73,6 +73,12 @@ public sealed class ExpertServiceQualification
     public bool AwaitsNewEvidence => PreviousQualificationId != null && SubmittedAt == CreatedAt;
 
     /// <summary>
+    /// Sent for review at least once and not failed: from then on the expert books no review of another expert.
+    /// A service still being prepared, or a re-registration not sent yet, leaves booking open.
+    /// </summary>
+    public bool KeepsFromBooking => Status != QualificationStatus.Fail && SubmittedAt != CreatedAt;
+
+    /// <summary>
     /// Registers the expert for a service. The first registration opens in PREPARING, where the expert submits
     /// competency evidence (E1); a re-registration after FAIL waits for new evidence in NEED_MORE_INFORMATION.
     /// Requires an ELIGIBLE Gate 1 application (BR-E07) and, after FAIL, the policy interval (BR-E22).
