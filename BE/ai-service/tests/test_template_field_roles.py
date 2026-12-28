@@ -97,3 +97,9 @@ def test_a_request_without_template_context_is_still_accepted():
     assert GenerateDraftRequest(**base).template_context is None
     req = GenerateDraftRequest(**base, template_context={"name": "x", "topics": ["a"], "anchor_documents": ["b"], "tax_year": 2026})
     assert req.template_context.anchor_documents == ["b"]
+
+
+def test_retrieval_prefers_declared_revenue_over_similar_field_names():
+    from app.modules.drafting.draft_query import draft_rate_revenue
+    template = [{"id": "custom", "semanticRole": "revenue"}, {"id": "rate", "semanticRole": "tax_rate"}]
+    assert draft_rate_revenue({"doanhthu": 100, "custom": 500}, template) == 500

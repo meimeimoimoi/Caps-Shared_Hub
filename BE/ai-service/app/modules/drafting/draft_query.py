@@ -17,6 +17,7 @@ from app.modules.drafting.tax_calculator import (
     is_non_empty_value,
     lookup_field_value,
     lookup_numeric_by_keys,
+    with_role_keys,
 )
 from app.modules.drafting.validators import is_instruction_text
 
@@ -100,7 +101,7 @@ def draft_rate_revenue(snapshot_data: dict, template_schema: Any) -> float | Non
     """Annual revenue that selects the tax rate, when the draft states a tax amount or rate."""
     if not isinstance(snapshot_data, dict) or not draft_involves_tax_rate(snapshot_data, template_schema):
         return None
-    return lookup_numeric_by_keys(snapshot_data, REVENUE_KEYS)
+    return lookup_numeric_by_keys(with_role_keys(snapshot_data, template_schema), REVENUE_KEYS)
 
 
 def normalize_document_number(value: Any) -> str:
