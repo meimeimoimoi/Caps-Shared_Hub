@@ -29,7 +29,6 @@ from app.schemas.errors import ErrorMessage
 
 logger = logging.getLogger(__name__)
 
-_MAX_TEXT_CHARS = 24_000
 
 
 _CERT_LINE_KEYWORDS = (
@@ -55,14 +54,14 @@ _WORK_RANGE_MARKER_RE = re.compile(
 
 
 def _line_matches_certificate(line: str, cert: CertificateInfo) -> bool:
-    lowered = line.lower()
-    if any(kw in lowered for kw in _CERT_LINE_KEYWORDS):
+    words = set(re.findall(r"\w+", line.casefold()))
+    if any(set(kw.split()) <= words for kw in _CERT_LINE_KEYWORDS):
         return True
     for raw in (cert.name, cert.issuer):
         if not raw:
             continue
         tokens = [t for t in re.findall(r"\w+", raw.lower()) if len(t) >= 3]
-        if tokens and sum(1 for t in tokens if t in lowered) >= min(2, len(tokens)):
+        if tokens and len(set(tokens) & words) >= min(2, len(tokens)):
             return True
     return False
 
@@ -258,7 +257,7 @@ class CvExtractor:
         is_ocr: bool = False,
     ) -> CvExtractResponse:
         today = cls._current_date()
-        truncated_text = text[:_MAX_TEXT_CHARS]
+        truncated_text = text[:settings.CV_MAX_TEXT_CHARS]
         extracted = cls._call_ollama(
             settings.LLM_MODEL,
             build_text_extraction_prompt(
@@ -290,7 +289,7 @@ class CvExtractor:
             max_pages=settings.CV_MAX_PAGES,
             ocr_max_pages=settings.CV_OCR_MAX_PAGES,
             min_text_chars=settings.CV_MIN_TEXT_CHARS,
-            max_chars=_MAX_TEXT_CHARS,
+            max_chars=settings.CV_MAX_TEXT_CHARS,
             allow_docx=False,
         )
         if extracted.truncated:

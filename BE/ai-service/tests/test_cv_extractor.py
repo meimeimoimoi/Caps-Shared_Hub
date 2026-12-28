@@ -775,3 +775,11 @@ class CvExtractorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_certificate_keywords_do_not_match_substrings_of_unrelated_words():
+    from types import SimpleNamespace
+    from app.modules.cv_screening.extractor import _line_matches_certificate
+    cert = SimpleNamespace(name="ACCA", issuer=None)
+    assert not _line_matches_certificate("Capital planning experience", cert)
+    assert _line_matches_certificate("ACCA certificate issued", cert)
