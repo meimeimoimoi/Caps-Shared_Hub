@@ -18,16 +18,19 @@ public sealed class InternalCasesController : ControllerBase
     /// <summary>The offer a new review case freezes: price, turnaround, platform fee and late rule.</summary>
     /// <response code="200">The expert sells the service now.</response>
     /// <response code="401">INTERNAL_KEY_INVALID.</response>
+    /// <param name="requesterUserId">The client of a new booking; leave out when an existing case is paid.</param>
     /// <response code="404">EXPERT_NOT_BOOKABLE: not listed for this service (not approved, paused, unpriced).</response>
+    /// <response code="409">EXPERT_ACCOUNT_CANNOT_BOOK: the requester is an expert or has applied to be one.</response>
     [HttpGet("offers/{serviceCode}")]
     public async Task<IActionResult> GetOffer(
         Guid profileId,
         string serviceCode,
+        [FromQuery] Guid? requesterUserId,
         [FromServices] IQueryHandler<GetReviewOfferQuery, ReviewOfferResponse> handler,
         CancellationToken ct
     )
     {
-        var offer = await handler.HandleAsync(new(profileId, serviceCode), ct);
+        var offer = await handler.HandleAsync(new(profileId, serviceCode, requesterUserId), ct);
         return Ok(ApiResponse<ReviewOfferResponse>.Ok(offer));
     }
 

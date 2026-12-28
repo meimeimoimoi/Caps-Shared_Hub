@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using Caps.Common.Domain;
 
 namespace Caps.Expert.Domain.Applications;
@@ -147,6 +148,28 @@ public static class ApplicationRules
         return normalized.All(x => x == RequiredFieldCode)
             ? normalized
             : throw ExpertErrors.FieldNotInRegistration(RequiredFieldCode);
+    }
+
+    private static readonly Regex VietnamNationalNumber = new(@"^(?:[35789]\d{8}|2\d{9})$");
+
+    /// <summary>
+    /// A Vietnamese mobile or fixed-line number stored as +84..., the same rule as the FE form
+    /// (lib/validation/vietnamPhone.ts); blank stays null. Checks the shape only, not who owns it.
+    /// </summary>
+    public static string? NormalizePhone(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+        var compact = Regex.Replace(value.Trim(), @"[\s().-]", "");
+        var national =
+            compact.StartsWith("+84", StringComparison.Ordinal) ? compact[3..]
+            : compact.StartsWith("0084", StringComparison.Ordinal) ? compact[4..]
+            : compact.StartsWith("84", StringComparison.Ordinal) ? compact[2..]
+            : compact.StartsWith('0') ? compact[1..]
+            : compact;
+        return VietnamNationalNumber.IsMatch(national)
+            ? "+84" + national
+            : throw ExpertErrors.InvalidPhone();
     }
 
     public static void ValidateBirthDate(DateOnly? birthDate, DateTimeOffset now)

@@ -25,6 +25,9 @@ public sealed class ExpertPolicyOptions
     /// <summary>expert.max_information_requests: rounds of "more information needed" per review (M4).</summary>
     public int MaxInformationRequests { get; set; } = 2;
 
+    /// <summary>expert.supplement_days: days to send what a Gate 1 reviewer asked for (2026-12-26).</summary>
+    public int SupplementDays { get; set; } = 14;
+
     /// <summary>expert.review_sla_days: days a review may wait before the queue flags it (M5).</summary>
     public int ReviewSlaDays { get; set; } = 7;
 
@@ -134,6 +137,7 @@ public sealed class ExpertPolicyOptions
             [PolicySettingKeys.ReapplyCompetencyFailDays] = ReapplyCompetencyFailDays,
             [PolicySettingKeys.ReviewClaimHours] = ReviewClaimHours,
             [PolicySettingKeys.MaxInformationRequests] = MaxInformationRequests,
+            [PolicySettingKeys.SupplementDays] = SupplementDays,
             [PolicySettingKeys.ReviewSlaDays] = ReviewSlaDays,
             [PolicySettingKeys.FinalApprovalDays] = FinalApprovalDays,
             [PolicySettingKeys.PricingMinFee] = PricingMinFee,

@@ -22,6 +22,7 @@ import type { Tone } from '@/lib/constants'
 import { cn, foldVietnamese } from '@/lib/utils'
 import { useCaseUnread } from '@/features/review-case/hooks/useCaseChat'
 import { useClientCases } from '@/features/review-case/hooks/useReviewCases'
+import { useApprovedExpert } from '@/features/expert-context'
 import {
   ACTION_STATUSES,
   CLOSED_STATUSES,
@@ -90,6 +91,8 @@ const match = (f: Filter, c: ReviewCase) =>
 /** Client case history; URL filters preserve the selected view on shared links. */
 export default function CasesPage() {
   const { t } = useTranslation('reviewCase')
+  // An approved expert only follows the cases booked before; new bookings are closed to them
+  const approvedExpert = useApprovedExpert()
   const f = useCaseFormat()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
@@ -167,10 +170,12 @@ export default function CasesPage() {
         }
         actions={
           <>
-            <Link to="/marketplace" className="btn btn-primary">
-              <Store size={17} aria-hidden="true" />
-              {t('cases.new')}
-            </Link>
+            {!approvedExpert && (
+              <Link to="/marketplace" className="btn btn-primary">
+                <Store size={17} aria-hidden="true" />
+                {t('cases.new')}
+              </Link>
+            )}
             <button
               type="button"
               className="btn btn-secondary min-w-32"
@@ -367,7 +372,7 @@ export default function CasesPage() {
                   >
                     {t('cases.resetFilters')}
                   </button>
-                ) : (
+                ) : approvedExpert ? undefined : (
                   <Link to="/marketplace" className="btn btn-primary">
                     {t('cases.new')}
                   </Link>

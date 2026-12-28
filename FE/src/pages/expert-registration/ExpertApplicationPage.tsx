@@ -79,6 +79,7 @@ export default function ExpertApplicationPage() {
     history,
     eligibilityIssues,
     reapplyAt,
+    supplementDueAt,
     decidedAt,
     decisionNote,
     supplement,
@@ -313,6 +314,7 @@ export default function ExpertApplicationPage() {
                 decidedAt={decidedAt}
                 decisionNote={decisionNote}
                 rounds={application?.rounds}
+                supplementDueAt={supplementDueAt}
                 supplement={supplement}
                 terminal={terminal}
                 applicationStatus={application?.status}

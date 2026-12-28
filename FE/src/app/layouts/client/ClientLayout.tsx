@@ -1,13 +1,16 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useLocation } from 'react-router-dom'
+import { BriefcaseBusiness } from 'lucide-react'
 import { DemoBanner } from '@/components/ui/feedback/demo-banner'
 import { AppHeader } from '@/components/ui/layout/app-header'
-import { AppSidebar } from '@/components/ui/layout/app-sidebar'
+import { AppSidebar, type SidebarGroup } from '@/components/ui/layout/app-sidebar'
 import { useDialogMotion } from '@/components/ui/motion'
 import { useAccount } from '@/features/auth/hooks/useAccount'
 import { useNotifications } from '@/features/notifications'
 import { useAuthGate } from '@/app/routes/useAuthGate'
+import { useApprovedExpert } from '@/features/expert-context'
+import { PATHS } from '@/lib/paths'
 import {
   useUserNavigation,
   type UserNavId,
@@ -23,7 +26,10 @@ const SECTIONS: [string, UserNavId][] = [
 /** Customer workspace with authentication required in every environment. */
 export function ClientLayout() {
   const { t } = useTranslation('reviewCase')
+  const { t: nav } = useTranslation('navigation')
   const gate = useAuthGate({ customerArea: true })
+  // Same cached query as the gate; true only for an approved expert following their own bookings
+  const expert = useApprovedExpert({ enabled: !gate })
   const account = useAccount('client')
   // Case updates (questions, delivery, decisions) reach the client here too, not only by email
   // A client adds and fixes the refund account on the wallet page
@@ -35,7 +41,26 @@ export function ClientLayout() {
   const drawerTrigger = useRef<HTMLButtonElement>(null)
   useDialogMotion(drawer, 'drawer-left')
   const active = SECTIONS.find(([prefix]) => path.startsWith(prefix))?.[1]
-  const groups = useUserNavigation(active)
+  const clientGroups = useUserNavigation(active)
+  // The other client pages send an approved expert back to the portal, so only these links stay
+  const groups: SidebarGroup[] = expert
+    ? [
+        {
+          id: 'own-bookings',
+          items: [
+            ...clientGroups
+              .flatMap((g) => g.items)
+              .filter((i) => i.id === 'cases' || i.id === 'wallet'),
+            {
+              id: 'expert-portal',
+              to: PATHS.expert,
+              label: nav('expertPortal'),
+              icon: <BriefcaseBusiness size={18} />,
+            },
+          ],
+        },
+      ]
+    : clientGroups
 
   if (gate) return gate
 

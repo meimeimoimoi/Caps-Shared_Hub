@@ -49,7 +49,7 @@ public sealed record DeclarationResponse(string Code, string Language, string Te
 
 /// <summary>The applicant details shown in the application form.</summary>
 public sealed record ExpertApplicationProfile(
-    string DisplayName,
+    string? DisplayName,
     string Email,
     string? Phone,
     DateOnly? BirthDate,

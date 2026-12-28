@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Circle, CircleAlert, CircleSlash, FileCheck2, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
+import { useFormatters } from '@/hooks/useFormatters'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { ELIGIBILITY_RESULTS, EXPERIENCE_CODE, isEligibilityMet } from '../constants'
 import { needsNote } from '../hooks/useApplicationReview'
@@ -86,6 +87,7 @@ function CriterionRow({ item, label, active, byDeclaration, onSelect, number }: 
 export function EligibilityReview({ directOpen = false, detail, assessments, disabled, onResult, onNote, onShowDocument, onOpenAiTab, setAsideNote, onRestoreNote }: EligibilityReviewProps) {
   const { t } = useTranslation('admin')
   const label = useEligibilityLabel()
+  const format = useFormatters()
   // EV-04/EV-05 pass on the agreed statement; the reviewer only reads them, so they are listed apart
   const byDeclaration = (code: string) => (detail.declarationPassedCriteria ?? []).includes(code)
   const toAssess = assessments.filter((item) => !byDeclaration(item.code))
@@ -127,6 +129,10 @@ export function EligibilityReview({ directOpen = false, detail, assessments, dis
   // NOT_APPLICABLE is offered only where the server's policy allows it
   // M4: on the last allowed round the reviewer passes or fails; a result already chosen stays visible
   const lastRound = !!detail.rounds && !detail.rounds.canRequestMore
+  const dueAt = detail.rounds?.supplementDueAt
+  const due = dueAt ? format.timestamp(dueAt, 'Asia/Ho_Chi_Minh') : null
+  // While information is awaited the server allows a decision only once the deadline has passed
+  const overdue = !!dueAt && detail.canDecide
   const results = ELIGIBILITY_RESULTS.filter(
     (result) =>
       (result !== 'NOT_APPLICABLE' || (detail.notApplicableCriteria ?? []).includes(assessment.code)) &&
@@ -158,6 +164,11 @@ export function EligibilityReview({ directOpen = false, detail, assessments, dis
           <p role="note" className="text-warning mt-2 flex items-center gap-1.5 text-sm">
             {t('rounds.last')}
             <HelpTip label={t('rounds.last')}>{t('rounds.lastHelp', { max: detail.rounds?.max })}</HelpTip>
+          </p>
+        )}
+        {due && (
+          <p role="note" className={cn('mt-2 text-sm', overdue ? 'text-warning' : 'text-text-muted')}>
+            {t(overdue ? 'rounds.overdue' : 'rounds.due', { date: due })}
           </p>
         )}
         <progress value={completed} max={toAssess.length || 1} aria-label={t('reviewWorkspace.progress')} className="mt-3 block h-1 w-full overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-[var(--ui-surface-muted)] [&::-webkit-progress-value]:bg-[var(--ui-accent)] [&::-moz-progress-bar]:bg-[var(--ui-accent)]" />

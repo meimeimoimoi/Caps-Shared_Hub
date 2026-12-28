@@ -26,6 +26,7 @@ public sealed class SupplementQualificationHandler(
     IKnownReviewerRepository reviewers,
     IExpertNotificationOutbox outbox,
     IQualificationDescriber describer,
+    IClientCases clientCases,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     IRealtimeNotifier realtime
@@ -71,6 +72,14 @@ public sealed class SupplementQualificationHandler(
         }
         if (note == null && !addedFiles)
             throw ExpertErrors.SupplementEmpty();
+        // A re-registration after FAIL let the expert book meanwhile; sending it closes booking again
+        if (!qualification.KeepsFromBooking)
+        {
+            // ponytail: the call to workflow runs under the applicant lock (10 s timeout); rare, only on re-registration
+            var openCases = await clientCases.CountOpenAsync(applicant.UserId, ct);
+            if (openCases > 0)
+                throw ExpertErrors.ApplicantHasOpenCases(openCases);
+        }
         qualifications.AddEvent(qualification.Resubmit(applicant.UserId, note, clock.GetUtcNow()));
         // The reviewer who asked keeps the qualification (Resubmit), so tell them  it is back
         if (qualification.ClaimedByUserId is { } reviewer)

@@ -26,6 +26,12 @@ public static class PolicySettingKeys
     /// <summary>Rounds of "more information needed" a Gate 1 or Gate 2 review may ask for (M4).</summary>
     public const string MaxInformationRequests = "MaxInformationRequests";
 
+    /// <summary>
+    /// Days the applicant has to send what a Gate 1 reviewer asked for; after that the reviewer may conclude on
+    /// the evidence at hand. Nothing is decided automatically.
+    /// </summary>
+    public const string SupplementDays = "SupplementDays";
+
     /// <summary>Days a review may wait for a reviewer before the queue flags it (M5, warning only).</summary>
     public const string ReviewSlaDays = "ReviewSlaDays";
 
@@ -65,6 +71,7 @@ public static class PolicySettingKeys
         [ReapplyCompetencyFailDays] = new(90, 365),
         [ReviewClaimHours] = new(4, 336),
         [MaxInformationRequests] = new(1, 5),
+        [SupplementDays] = new(3, 60),
         [ReviewSlaDays] = new(1, 30),
         [FinalApprovalDays] = new(1, 30),
         // The outer limits of the price range are the technical bounds of ServiceOffering
@@ -89,6 +96,7 @@ public static class PolicySettingKeys
         ReapplyCompetencyFailDays,
         ReviewClaimHours,
         MaxInformationRequests,
+        SupplementDays,
         ReviewSlaDays,
         FinalApprovalDays,
         PricingMinFee,

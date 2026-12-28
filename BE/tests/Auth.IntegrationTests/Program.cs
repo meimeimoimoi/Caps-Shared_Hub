@@ -40,6 +40,30 @@ var options = new DbContextOptionsBuilder<AuthDbContext>().UseNpgsql(connection)
 var protector = DataProtectionProvider
     .Create(new DirectoryInfo(keyPath), x => x.SetApplicationName("caps-auth"))
     .CreateProtector("AuthEmailOutbox.v1");
+
+// Stands in for workflow: the expert service asks it for the applicant's open cases before an application is sent
+using var workflowStub = new HttpListener();
+workflowStub.Prefixes.Add(
+    Environment.GetEnvironmentVariable("AUTH_TEST_WORKFLOW_STUB") ?? "http://127.0.0.1:55197/"
+);
+workflowStub.Start();
+_ = Task.Run(async () =>
+{
+    while (workflowStub.IsListening)
+    {
+        var context = await workflowStub.GetContextAsync();
+        var openCases = context.Request.Url!.AbsolutePath.EndsWith("/open-cases");
+        context.Response.StatusCode = openCases ? 200 : 404;
+        if (openCases)
+        {
+            context.Response.ContentType = "application/json";
+            await context.Response.OutputStream.WriteAsync(
+                """{"data":{"asClient":0,"asExpert":0}}"""u8.ToArray()
+            );
+        }
+        context.Response.Close();
+    }
+});
 var passed = 0;
 void Check(bool condition, string description)
 {
@@ -547,6 +571,7 @@ var draft = await ExpertCall(
         expertBase,
         new
         {
+            displayName = "Integration Expert",
             phone = "0901234567",
             yearsExperience = 8,
             fields = new[] { "CORPORATE_INCOME_TAX" },

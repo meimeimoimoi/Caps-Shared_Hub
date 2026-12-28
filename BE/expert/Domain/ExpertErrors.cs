@@ -42,6 +42,30 @@ public static class ExpertErrors
             $"Agree to the {code} statement before submitting."
         );
 
+    public static AppException InvalidPhone() =>
+        new(ErrorType.Validation, "INVALID_PHONE", "Use a Vietnamese phone number.");
+
+    public static AppException ApplicantHasOpenCases(int count) =>
+        new(
+            ErrorType.Conflict,
+            "APPLICANT_HAS_OPEN_CASES",
+            $"{count} review case(s) you booked are still open; apply once they end."
+        );
+
+    public static AppException OpenCasesUnavailable() =>
+        new(
+            ErrorType.Unavailable,
+            "OPEN_CASES_UNAVAILABLE",
+            "Your review cases cannot be checked right now. Try again later."
+        );
+
+    public static AppException StaffCannotApply() =>
+        new(
+            ErrorType.Forbidden,
+            "STAFF_CANNOT_APPLY",
+            "Staff accounts cannot apply to become an expert."
+        );
+
     public static AppException ContactRequired(string field) =>
         new(ErrorType.Validation, "CONTACT_REQUIRED", $"{field} is required.");
 
@@ -371,6 +395,13 @@ public static class ExpertErrors
 
     public static AppException ExpertNotFound() =>
         new(ErrorType.NotFound, "EXPERT_NOT_FOUND", "Expert not found.");
+
+    public static AppException ExpertAccountCannotBook() =>
+        new(
+            ErrorType.Conflict,
+            "EXPERT_ACCOUNT_CANNOT_BOOK",
+            "An expert, or an account applying to be one, cannot book another expert."
+        );
 
     public static AppException ExpertNotBookable() =>
         new(

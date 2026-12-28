@@ -8,6 +8,7 @@ import {
   CreditCard,
   IdCard,
   FileText,
+  ClipboardList,
 } from 'lucide-react'
 import {
   AppSidebar,
@@ -170,6 +171,22 @@ export function ExpertSidebar({
         ),
       ],
     },
+    // An approved expert still follows the cases they booked as a client (no new bookings)
+    ...(customer
+      ? []
+      : [
+          {
+            id: 'own-bookings',
+            items: [
+              {
+                id: 'own-bookings',
+                to: '/cases',
+                label: t('ownBookings'),
+                icon: <ClipboardList size={18} />,
+              },
+            ],
+          },
+        ]),
   ]
   return (
     <AppSidebar

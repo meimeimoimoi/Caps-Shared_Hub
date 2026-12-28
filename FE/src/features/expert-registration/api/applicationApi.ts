@@ -28,7 +28,7 @@ export interface ExpertApplication {
   decisionNote: string | null
   earliestReapplyAt: string | null
   profile: {
-    displayName: string
+    displayName: string | null
     email: string
     phone: string | null
     birthDate: string | null
@@ -69,7 +69,12 @@ export interface ExpertApplication {
   /** Re-application after NOT_ELIGIBLE: failed criteria that still need updated details or new evidence */
   changesRequired?: string[]
   /** Rounds of more information asked for so far and the policy limit */
-  rounds?: { used: number; max: number; canRequestMore: boolean }
+  rounds?: {
+    used: number
+    max: number
+    canRequestMore: boolean
+    supplementDueAt?: string | null
+  }
   missingRequirements: string[]
   emailVerified: boolean
   canEdit: boolean
@@ -148,7 +153,7 @@ export function stageOf(status: ApplicationStatus): Stage {
 export function toProfile(app: ExpertApplication): Profile {
   const p = app.profile
   return {
-    name: p.displayName,
+    name: p.displayName ?? '',
     email: p.email,
     phone: p.phone ?? '',
     birth: p.birthDate ?? '',

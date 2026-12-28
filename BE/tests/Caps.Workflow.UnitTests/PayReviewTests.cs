@@ -178,7 +178,8 @@ public sealed class PayReviewTests
         public Task<ReviewOffer?> FindAsync(
             Guid expertProfileId,
             string serviceCode,
-            CancellationToken ct
+            CancellationToken ct,
+            Guid? requesterUserId = null
         ) =>
             Task.FromResult(
                 bookable ? Offers.Sample(expertProfileId, Guid.NewGuid()) : (ReviewOffer?)null
