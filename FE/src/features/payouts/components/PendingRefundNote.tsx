@@ -13,7 +13,9 @@ export function PendingRefundNote({ compact = false, iconOnly = false }: { compa
   const format = useFormatters()
   const { data } = useMyPayouts()
   // ponytail: reads the newest page only; unsent refunds are recent, so older pages hardly ever hold one
-  const unsent = (data?.items ?? []).filter((p) => p.status !== 'SUCCEEDED')
+  const unsent = (data?.items ?? []).filter(
+    (p) => p.status !== 'SUCCEEDED' && p.status !== 'CANCELLED'
+  )
   if (unsent.length === 0) return null
   const amount = format.money(unsent.reduce((sum, p) => sum + p.amount, 0))
   const only = unsent.length === 1 ? unsent[0] : null

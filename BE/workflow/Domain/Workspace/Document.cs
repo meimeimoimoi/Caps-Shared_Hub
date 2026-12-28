@@ -16,6 +16,12 @@ public sealed class Document
     public string Title { get; set; } = default!;
     public DateOnly PeriodStart { get; set; }
     public DateOnly PeriodEnd { get; set; }
+
+    /// <summary>Box [02]/[03] of the return: 0 the first filing, N the Nth supplement; null when the form has no such boxes.</summary>
+    public int? SupplementNo { get; set; }
+
+    /// <summary>The year the period starts in: decree 141/2026, art. 4.3 has tax year 2025 end after 01/01/2026.</summary>
+    public int TaxYear => PeriodStart.Year;
     public string Status { get; set; } = "DRAFT";
     public Guid? VerifiedVersionId { get; set; }
     public string Metadata { get; set; } = "{}"; // jsonb
@@ -26,6 +32,9 @@ public sealed class Document
     public ICollection<DocumentVersion> Versions { get; set; } = [];
 
     public const string ExternalFile = "EXTERNAL_FILE";
+
+    /// <summary>The longest an annual accounting period may be (law 56/2024, art. 2.4).</summary>
+    public const int MaxPeriodMonths = 15;
 
     /// <summary>A file sent along with a booking; it is not a document to review, so lists leave it out.</summary>
     public const string SupportingFile = "SUPPORTING_FILE";
@@ -50,10 +59,7 @@ public sealed class Document
         bool supporting = false
     )
     {
-        if (periodEnd < periodStart)
-        {
-            throw Exceptions.WorkflowErrors.DocumentInvalidPeriod();
-        }
+        EnsurePeriod(periodStart, periodEnd);
         // ponytail: reuses the attachment checks and error codes (ATTACHMENT_*); give document their own if the FE needs to tell them apart
         var contentType = ReviewAttachment.DetectType(content, allowExcel: supporting);
         var name = ReviewAttachment.NameOf(fileName);
@@ -165,6 +171,35 @@ public sealed class Document
                 element.WriteTo(writer);
                 break;
         }
+    }
+
+    /// <summary>One document is one tax period: a longer one would get several years reviewed for one fee.</summary>
+    public static void EnsurePeriod(DateOnly start, DateOnly end)
+    {
+        if (end < start || end >= start.AddMonths(MaxPeriodMonths))
+        {
+            throw Exceptions.WorkflowErrors.DocumentInvalidPeriod();
+        }
+    }
+
+    public const int MaxSupplementNo = 99;
+
+    /// <summary>
+    /// What is booked: one calendar year, 01/01 to 31/12 (the MVP books no fiscal or special period), and the first
+    /// filing or the Nth supplement when the form asks (circular 89/2026, form 03/TNDN boxes [02]/[03]).
+    /// </summary>
+    public void DescribeFiling(int? supplementNo, bool asksFiling)
+    {
+        if (
+            PeriodStart != new DateOnly(PeriodStart.Year, 1, 1)
+            || PeriodEnd != new DateOnly(PeriodStart.Year, 12, 31)
+        )
+        {
+            throw Exceptions.WorkflowErrors.DocumentInvalidPeriod();
+        }
+        if (asksFiling != supplementNo.HasValue || supplementNo is < 0 or > MaxSupplementNo)
+            throw WorkflowErrors.FilingInvalid();
+        SupplementNo = supplementNo;
     }
 
     /// <summary>

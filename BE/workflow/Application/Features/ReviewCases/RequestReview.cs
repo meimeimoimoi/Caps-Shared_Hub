@@ -23,7 +23,8 @@ public sealed record RequestReviewCommand(
     long? ExpectedFee = null,
     string? DocumentType = null,
     Guid? ChecklistId = null,
-    IReadOnlyList<BookingAnswer>? Answers = null
+    IReadOnlyList<BookingAnswer>? Answers = null,
+    int? SupplementNo = null
 );
 
 /// <summary>The client's answer to one checklist row.</summary>
@@ -71,10 +72,8 @@ public sealed class RequestReviewHandler(
             throw WorkflowErrors.DocumentNotFound();
         }
         // An empty draft without a template leaves an expert nothing to check; with one, the expert fills its form
-        if (
-            (await sources.FindSourceAsync(command.SourceVersionId, ct))?.IsEmptyDraft() == true
-            && document.TemplateId is null
-        )
+        var source = await sources.FindSourceAsync(command.SourceVersionId, ct);
+        if (source?.IsEmptyDraft() == true && document.TemplateId is null)
         {
             throw WorkflowErrors.DraftEmpty();
         }
@@ -92,35 +91,62 @@ public sealed class RequestReviewHandler(
             ?? throw WorkflowErrors.ExpertServiceUnavailable();
 
         // The template names the fields its reviewer needs and the expert's price for it
-        var template =
-            !string.IsNullOrWhiteSpace(command.DocumentType)
-                ? await templates.FindByCodeAsync(command.DocumentType, ct)
-                    ?? throw WorkflowErrors.DossierInvalid("unknown document type")
-            : document.TemplateId is { } templateId
-                ? await templates.FindWithVersionsAsync(templateId, ct)
-            : null;
+        var bookedId = string.IsNullOrWhiteSpace(command.DocumentType)
+            ? document.TemplateId
+            : (
+                await templates.FindByCodeAsync(command.DocumentType, ct)
+                ?? throw WorkflowErrors.DossierInvalid("unknown document type")
+            ).Id;
         // Prices are per document type, so a booking without one has no price
-        if (template is null)
+        if (bookedId is not { } id)
         {
             throw WorkflowErrors.DossierInvalid("choose a document type");
         }
-        if (template is { IsOpenForReview: false })
+        // A draft knows its template: booked as another type it would skip the papers or pay the price of that type.
+        // An uploaded file does not: there the expert sees what it is and may return it
+        if (document.TemplateId is { } madeFrom && madeFrom != id)
+        {
+            throw WorkflowErrors.DossierInvalid("the document was made from another template");
+        }
+
+        // The same lock serializes approval decisions; a paused template has no open year below
+        await templates.LockAsync(id, ct);
+        var template =
+            await templates.FindWithVersionsAsync(id, ct)
+            ?? throw WorkflowErrors.DocumentTypeNotOpen();
+        // Drafts made before 21/12 could carry a template their document does not: the draft's own one counts
+        if (
+            source?.TemplateVersionId is { } madeWith
+            && template.Versions.All(x => x.Id != madeWith)
+        )
+        {
+            throw WorkflowErrors.DossierInvalid("the document was made from another template");
+        }
+        var published = await checklists.ListAsync(publishedOnly: true, ct);
+        var openYears = template.OpenTaxYears(published);
+        if (!template.IsOpenForReview || openYears.Length == 0)
         {
             throw WorkflowErrors.DocumentTypeNotOpen();
         }
-        if (template?.CanBeReviewedBy(offer.ExpertFields ?? []) == false)
+        if (!openYears.Contains(document.TaxYear))
         {
-            throw WorkflowErrors.ExpertFieldMissing();
+            throw WorkflowErrors.TaxYearNotOpen(openYears);
         }
+        // Uploads only cap the length: a booked return must be one calendar year
+        document.DescribeFiling(command.SupplementNo, template.AsksFiling(document.TaxYear));
+        if (!template.CanBeReviewedBy(offer.ExpertFields ?? []))
+            throw WorkflowErrors.ExpertFieldMissing();
         // The expert may not take this type, or price it on its own; the client must have seen that price
-        offer = offer.ForDocumentType(template?.Code);
+        offer = offer.ForDocumentType(template.Code);
         // BR-M35: book the price the client saw; one changed meanwhile is never booked silently
         if (command.ExpectedFee is { } seen && seen != offer.Fee)
         {
             throw WorkflowErrors.PriceChanged(seen, offer.Fee);
         }
         var now = clock.GetUtcNow();
-        var dossier = await BuildDossierAsync(command, document, now, ct);
+        // The newest approved version of the document's tax year sets the papers it owes
+        var released = template.ReleasedFor(document.TaxYear)!;
+        var dossier = await BuildDossierAsync(command, template.Code, released, now, ct);
         var (reviewCase, opened) = ReviewCase.Request(
             command.UserId,
             command.UserEmail,
@@ -148,41 +174,38 @@ public sealed class RequestReviewHandler(
         return ReviewCaseResponse.From(reviewCase, command.UserId);
     }
 
-    /// <summary>Null when the chosen document type has no published checklist for the tax year: nothing more is asked.</summary>
     private async Task<ReviewDossier?> BuildDossierAsync(
         RequestReviewCommand command,
-        Document document,
+        string code,
+        TemplateVersion released,
         DateTimeOffset now,
         CancellationToken ct
     )
     {
-        var published = (await checklists.ListAsync(publishedOnly: true, ct))
-            .Where(x => x.TaxYear == document.PeriodEnd.Year)
-            .ToArray();
-        if (published.Length == 0)
+        var proposal = released.Proposal!;
+        var checklist = await checklists.FindPublishedAsync(code, released.TaxYear, ct);
+        if (
+            proposal.RequiresChecklist == false
+            && proposal.ChecklistId == null
+            && proposal.Items == null
+            && checklist == null
+            && command.ChecklistId == null
+            && command.Answers is null or { Count: 0 }
+        )
         {
             return null;
         }
-        var checklist = published.FirstOrDefault(x => x.DocumentType == command.DocumentType);
-        if (checklist is null)
-        {
-            var chosen =
-                await templates.FindByCodeAsync(command.DocumentType ?? "", ct)
-                ?? throw WorkflowErrors.DossierInvalid("unknown document type");
-            // A draft knows its template, so picking another type cannot skip that template's checklist.
-            // An uploaded file does not: there the expert sees what it is and asks for what is missing
-            if (
-                document.TemplateId is { } madeFrom
-                && madeFrom != chosen.Id
-                && await templates.FindWithVersionsAsync(madeFrom, ct) is { } own
-                && published.Any(x => x.DocumentType == own.Code)
-            )
-            {
-                throw WorkflowErrors.DossierInvalid("the document was made from another template");
-            }
-            return null;
-        }
-        if (command.ChecklistId != checklist.Id)
+        if (
+            proposal.RequiresChecklist != true
+            || checklist is null
+            || checklist.Id != proposal.ChecklistId
+            || checklist.Status != TemplateVersionStatus.Published
+            || checklist.DocumentType != code
+            || checklist.TaxYear != released.TaxYear
+            || proposal.Items is not { Length: > 0 }
+            || !proposal.Items.SequenceEqual(checklist.Items)
+            || command.ChecklistId != checklist.Id
+        )
         {
             throw WorkflowErrors.ChecklistChanged();
         }

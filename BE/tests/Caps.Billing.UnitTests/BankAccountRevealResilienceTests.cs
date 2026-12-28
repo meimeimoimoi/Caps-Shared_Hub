@@ -298,6 +298,8 @@ public sealed class BankAccountRevealResilienceTests
             IUnitOfWork,
             ITransaction
     {
+        void IPayoutRepository.Add(PayoutTransaction payout) => throw new NotSupportedException();
+
         private readonly List<BankAccount> bankAccounts;
 
         public Store(

@@ -1,7 +1,6 @@
 import {
   useCallback,
   useEffect,
-  useId,
   useRef,
   useState,
   type ReactNode,
@@ -21,18 +20,15 @@ import { QRCodeSVG } from 'qrcode.react'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Modal } from '@/components/ui/feedback/modal'
 import { useFormatters } from '@/hooks/useFormatters'
+import { ApiError } from '@/lib/api-client'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { Countdown } from '@/features/review-case/components/CaseUi'
-import { createTopup, TOPUP_MAX, TOPUP_MIN } from '../api/creditsApi'
 import { useTopupStatus } from '../hooks/useTopup'
 import {
   openPayment,
   forgetPayment,
 } from '../hooks/paymentSession'
 import type { Topup } from '../types'
-
-const inputCls =
-  'border-border-control focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/20 rounded-lg bg-paper num h-14 w-full border px-4 pr-12 text-2xl font-semibold'
 
 /* One transfer detail; copyable values get a copy button that confirms for a moment */
 function Row({
@@ -125,12 +121,10 @@ function Outcome({
   )
 }
 
-/* Top-up through PayOS: pick an amount, then pay on the PayOS page (its QR code) or by transfer before it expires.
- * Credits arrive when PayOS confirms the transfer; the dialog keeps asking billing until then. */
+/* Pays a review case fee through PayOS, by its QR code or by transfer before the link expires. The link is created
+ * on open; the dialog keeps asking billing until PayOS confirms the transfer, then runs onPaid. */
 interface TopupDialogProps {
-  initialAmount?: number
-  /** Pays a review case fee instead of topping up: the link is created on open, onPaid runs once PayOS confirms */
-  casePayment?: {
+  casePayment: {
     caseId: string
     create: () => Promise<Topup>
     onPaid: () => void
@@ -138,6 +132,7 @@ interface TopupDialogProps {
   onClose: () => void
 }
 
+// A payment opened by one session never stays on screen for the next one
 export function TopupDialog(props: TopupDialogProps) {
   const session = useAuthStore((state) => state.sessionScope)
   const [openedIn] = useState(session)
@@ -148,14 +143,10 @@ export function TopupDialog(props: TopupDialogProps) {
   return session === openedIn ? <PaymentDialog {...props} /> : null
 }
 
-function PaymentDialog({ initialAmount, casePayment, onClose }: TopupDialogProps) {
+function PaymentDialog({ casePayment, onClose }: TopupDialogProps) {
   const { t } = useTranslation('reviewCase')
-  const amountId = useId()
   const format = useFormatters()
-  const [amount, setAmount] = useState(
-    initialAmount ? String(initialAmount) : ''
-  )
-  const scope = casePayment ? `case:${casePayment.caseId}` : 'wallet'
+  const scope = `case:${casePayment.caseId}`
   const [topup, setTopup] = useState<Topup | null>(null)
   const [notTransferred, setNotTransferred] = useState(false)
   const creationLock = useRef(false)
@@ -169,9 +160,13 @@ function PaymentDialog({ initialAmount, casePayment, onClose }: TopupDialogProps
   const status = paymentQuery.data?.status
   // Keep an expired link visible so a late confirmation can still be observed.
   const expire = useCallback(() => setExpired(true), [])
-  const value = Number(amount)
   const paid = status === 'SUCCEEDED'
-  const ended = !paid && (expired || status === 'FAILED' || status === 'CANCELLED' || status === 'EXPIRED')
+  const ended =
+    !paid &&
+    (expired ||
+      status === 'FAILED' ||
+      status === 'CANCELLED' ||
+      status === 'EXPIRED')
   // A case payment cannot be dismissed while waiting for the transfer
   const locked = Boolean(topup) && !paid && !ended
   const [confirming, setConfirming] = useState(false)
@@ -181,12 +176,11 @@ function PaymentDialog({ initialAmount, casePayment, onClose }: TopupDialogProps
     // A nested dialog's Escape event can also reach this parent through React.
     if (confirming) return setConfirming(false)
     if (locked) return setConfirming(true)
-    if (paid && topup && !casePayment) forgetPayment(scope, topup.paymentId)
     onClose()
   }
 
   const startCase = useCallback(() => {
-    if (!casePayment || creationLock.current) return
+    if (creationLock.current) return
     creationLock.current = true
     setBusy(true)
     setError(null)
@@ -195,7 +189,12 @@ function PaymentDialog({ initialAmount, casePayment, onClose }: TopupDialogProps
         setExpired(Date.parse(created.expiresAt) <= Date.now())
         setTopup(created)
       })
-      .catch((e: Error) => setError(e.message))
+      .catch((e: Error) => {
+        // An older QR code of this case was paid meanwhile: nothing more to pay
+        if (e instanceof ApiError && e.code === 'PAYMENT_ALREADY_SUCCEEDED')
+          casePayment.onPaid()
+        else setError(e.message)
+      })
       .finally(() => {
         creationLock.current = false
         setBusy(false)
@@ -207,34 +206,10 @@ function PaymentDialog({ initialAmount, casePayment, onClose }: TopupDialogProps
   useEffect(() => {
     if (paid && topup && notifiedPayment.current !== topup.paymentId) {
       notifiedPayment.current = topup.paymentId
-      casePayment?.onPaid()
+      casePayment.onPaid()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fires once when the payment succeeds
   }, [paid])
-
-  const start = () => {
-    if (creationLock.current || busy) return
-    if (!Number.isInteger(value) || value < TOPUP_MIN || value > TOPUP_MAX)
-      return setError(
-        t('wallet.topup.range', {
-          min: format.money(TOPUP_MIN),
-          max: format.money(TOPUP_MAX),
-        })
-      )
-    creationLock.current = true
-    setBusy(true)
-    setError(null)
-    openPayment(scope, () => createTopup(value), value)
-      .then((created) => {
-        setExpired(Date.parse(created.expiresAt) <= Date.now())
-        setTopup(created)
-      })
-      .catch((e: Error) => setError(e.message))
-      .finally(() => {
-        creationLock.current = false
-        setBusy(false)
-      })
-  }
 
   const retryPayment = async () => {
     if (!topup || retryLock.current || busy || !notTransferred) return
@@ -258,14 +233,14 @@ function PaymentDialog({ initialAmount, casePayment, onClose }: TopupDialogProps
       forgetPayment(scope, topup.paymentId)
       setNotTransferred(false)
       setTopup(null)
-      if (casePayment) startCase()
+      startCase()
     } finally {
       retryLock.current = false
       if (!creationLock.current) setBusy(false)
     }
   }
 
-  if (!topup && casePayment)
+  if (!topup)
     return (
       <Modal
         showCloseButton={false}
@@ -303,121 +278,6 @@ function PaymentDialog({ initialAmount, casePayment, onClose }: TopupDialogProps
         ) : (
           <p className="text-fg-muted text-sm" aria-live="polite">
             {busy && t('wallet.topup.creating')}
-          </p>
-        )}
-      </Modal>
-    )
-
-  if (!topup)
-    return (
-      <Modal
-        showCloseButton={false}
-        bodyClassName="[&_h2]:font-sans [&_h2]:text-xl [&_h2]:font-semibold"
-        title={t('wallet.topup.title')}
-        onClose={onClose}
-        preventClose={busy}
-        titleAddon={
-          <HelpTip label={t('wallet.topup.title')}>
-            <p>
-              {t('wallet.topup.range', {
-                min: format.money(TOPUP_MIN),
-                max: format.money(TOPUP_MAX),
-              })}
-            </p>
-            <p className="mt-2">{t('wallet.topup.createHelp')}</p>
-          </HelpTip>
-        }
-        onSubmit={start}
-        footer={
-          <>
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={busy}
-              className="btn btn-press btn-secondary disabled:opacity-60"
-            >
-              {t('wallet.topup.cancel')}
-            </button>
-            <button
-              type="submit"
-              disabled={busy}
-              aria-busy={busy}
-              className="btn btn-press btn-primary min-w-44 disabled:opacity-60"
-            >
-              <Loader2
-                size={17}
-                aria-hidden="true"
-                className={
-                  busy ? 'animate-spin motion-reduce:animate-none' : 'invisible'
-                }
-              />
-              {t('wallet.topup.create')}
-            </button>
-          </>
-        }
-      >
-        <div className="mt-5 space-y-4">
-          <div>
-            <label
-              htmlFor={amountId}
-              className="text-fg-strong flex items-center gap-1 text-sm font-semibold"
-            >
-              {t('wallet.topup.amount')}{' '}
-              <span className="text-danger" aria-hidden="true">
-                *
-              </span>
-            </label>
-            <div className="relative mt-2">
-              <input
-                id={amountId}
-                required
-                inputMode="numeric"
-                autoComplete="off"
-                value={amount}
-                disabled={busy}
-                onChange={(event) => {
-                  setAmount(event.target.value.replace(/\D/g, ''))
-                  if (error) setError(null)
-                }}
-                aria-invalid={!!error}
-                aria-describedby={error ? `${amountId}-error` : undefined}
-                placeholder="100000"
-                className={inputCls}
-              />
-              <span className="text-fg-muted pointer-events-none absolute inset-y-0 right-4 flex items-center text-base">
-                ₫
-              </span>
-            </div>
-          </div>
-          <div
-            className="flex flex-wrap gap-2"
-            role="group"
-            aria-label={t('wallet.topup.suggested')}
-          >
-            {[100000, 500000, 1000000].map((suggested) => (
-              <button
-                key={suggested}
-                type="button"
-                disabled={busy}
-                aria-pressed={value === suggested}
-                onClick={() => {
-                  setAmount(String(suggested))
-                  setError(null)
-                }}
-                className="border-border-subtle text-fg hover:border-accent hover:text-accent-text aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-text focus-visible:outline-accent min-h-11 rounded-lg border px-4 text-sm font-medium focus-visible:outline-2 disabled:opacity-60"
-              >
-                {format.money(suggested)}
-              </button>
-            ))}
-          </div>
-        </div>
-        {error && (
-          <p
-            id={`${amountId}-error`}
-            role="alert"
-            className="text-danger mt-3 text-sm"
-          >
-            {error}
           </p>
         )}
       </Modal>
@@ -487,11 +347,7 @@ function PaymentDialog({ initialAmount, casePayment, onClose }: TopupDialogProps
       titleAddon={
         <HelpTip label={t('wallet.topup.paymentHelpLabel')}>
           {paid
-            ? t(
-                casePayment
-                  ? 'wallet.topup.successCaseNext'
-                  : 'wallet.topup.successWalletNext'
-              )
+            ? t('wallet.topup.successCaseNext')
             : ended
               ? t('wallet.topup.endedTransferred')
               : t('wallet.topup.paymentHelpShort')}
@@ -508,13 +364,7 @@ function PaymentDialog({ initialAmount, casePayment, onClose }: TopupDialogProps
             disabled={busy}
             className={`btn btn-press ${paid ? 'btn-primary' : ended ? 'btn-ghost border-0! text-fg' : 'btn-secondary'}`}
           >
-            {paid
-              ? t(
-                  casePayment
-                    ? 'wallet.topup.backCase'
-                    : 'wallet.topup.backWallet'
-                )
-              : t('wallet.topup.close')}
+            {t(paid ? 'wallet.topup.backCase' : 'wallet.topup.close')}
           </button>
           {!paid && !ended && topup.checkoutUrl && (
             <a
@@ -570,11 +420,7 @@ function PaymentDialog({ initialAmount, casePayment, onClose }: TopupDialogProps
             </strong>
           </div>
           <p>
-            {t(
-              casePayment
-                ? 'wallet.topup.casePaidShort'
-                : 'wallet.topup.walletPaidShort'
-            )}
+            {t('wallet.topup.casePaidShort')}
           </p>
         </Outcome>
       ) : ended ? (

@@ -49,6 +49,11 @@ export function WorkloadDistribution({
       color: 'var(--ui-chart-acceptance)',
     },
     {
+      status: 'AWAITING_FIX',
+      label: t('awaitingFix'),
+      color: 'var(--ui-accent)',
+    },
+    {
       status: 'DISPUTED',
       label: t('disputed'),
       color: 'var(--ui-chart-disputed)',

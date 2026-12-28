@@ -12,6 +12,7 @@ namespace Caps.Expert.Application.Features.Violations;
 public sealed record RequestExcuseCommand(
     Guid UserId,
     Guid ReviewCaseId,
+    string Kind,
     string? Reason,
     IReadOnlyList<(string FileName, byte[] Content)> Files
 );
@@ -41,7 +42,7 @@ public sealed class RequestExcuseHandler(
             await profiles.FindByUserAsync(command.UserId, ct)
             ?? throw ExpertErrors.ViolationNotFound();
         var violation =
-            await violations.FindAsync(profile.Id, command.ReviewCaseId, ct)
+            await violations.FindAsync(profile.Id, command.ReviewCaseId, command.Kind, ct)
             ?? throw ExpertErrors.ViolationNotFound();
         var files = uploads.ConvertAll(u =>
             ExcuseFile.Create(command.ReviewCaseId, u.FileName, u.Type, u.Content.Length)

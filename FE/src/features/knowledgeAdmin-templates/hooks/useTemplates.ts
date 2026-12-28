@@ -5,7 +5,8 @@ import {
   getTemplate,
   getTemplateFile,
   getTemplates,
-  publishTemplate,
+  submitTemplate,
+  saveConfiguration,
   uploadTemplateFile,
   setTemplateStatus,
 } from '../api/templatesApi'
@@ -39,14 +40,16 @@ export function useManagedTemplate(id: string) {
       // Danh sách và chi tiết cùng đổi
       await qc.invalidateQueries({ queryKey: templatesKeys.all })
     },
-    /** Publishes the draft waiting behind the published version (draftPending) */
-    publish: async () => {
-      await publishTemplate(id)
+    save: async (input: Parameters<typeof saveConfiguration>[0]) => {
+      await saveConfiguration(input)
       await qc.invalidateQueries({ queryKey: templatesKeys.all })
     },
-    /** Attaches or replaces the draft's sample .docx */
-    uploadFile: async (file: File) => {
-      await uploadTemplateFile(id, file)
+    submit: async (revision: string) => {
+      await submitTemplate(id, revision)
+      await qc.invalidateQueries({ queryKey: templatesKeys.all })
+    },
+    uploadFile: async (file: File, revision: string) => {
+      await uploadTemplateFile(id, file, revision)
       await qc.invalidateQueries({ queryKey: templatesKeys.all })
     },
   }
@@ -55,8 +58,21 @@ export function useManagedTemplate(id: string) {
 /** The sample .docx of a version, when the server holds one; uploads and publishes refresh it with the template */
 export function useTemplateFile(id: string, version: ManagedTemplateVersion) {
   return useQuery({
-    queryKey: [...templatesKeys.detail(id), 'file', version.id],
-    queryFn: ({ signal }) => getTemplateFile(id, version.id, signal),
+    queryKey: [
+      ...templatesKeys.detail(id),
+      'file',
+      version.id,
+      version.revision,
+      !!version.checking,
+    ],
+    queryFn: ({ signal }) =>
+      getTemplateFile(
+        id,
+        version.id,
+        !!version.checking,
+        version.revision,
+        signal
+      ),
     enabled: Boolean(version.hasFile),
   })
 }

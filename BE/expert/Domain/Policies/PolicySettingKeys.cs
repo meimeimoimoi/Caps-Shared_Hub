@@ -38,12 +38,6 @@ public static class PolicySettingKeys
     /// <summary>Highest price an expert may set for a service, in VND.</summary>
     public const string PricingMaxFee = "PricingMaxFee";
 
-    /// <summary>Shortest turnaround an expert may promise, in days.</summary>
-    public const string TurnaroundMinDays = "TurnaroundMinDays";
-
-    /// <summary>Longest turnaround an expert may promise, in days.</summary>
-    public const string TurnaroundMaxDays = "TurnaroundMaxDays";
-
     /// <summary>Days ahead a platform fee change must be announced before it takes effect.</summary>
     public const string PlatformFeeNoticeDays = "PlatformFeeNoticeDays";
 
@@ -73,11 +67,9 @@ public static class PolicySettingKeys
         [MaxInformationRequests] = new(1, 5),
         [ReviewSlaDays] = new(1, 30),
         [FinalApprovalDays] = new(1, 30),
-        // The outer limits of the price and turnaround ranges are the technical bounds of ServiceOffering
+        // The outer limits of the price range are the technical bounds of ServiceOffering
         [PricingMinFee] = new(ServiceOffering.TechnicalMinFee, ServiceOffering.TechnicalMaxFee),
         [PricingMaxFee] = new(ServiceOffering.TechnicalMinFee, ServiceOffering.TechnicalMaxFee),
-        [TurnaroundMinDays] = new(1, ServiceOffering.TechnicalMaxTurnaroundDays),
-        [TurnaroundMaxDays] = new(1, ServiceOffering.TechnicalMaxTurnaroundDays),
         [PlatformFeeNoticeDays] = new(1, 30),
         [PriceChangeWarningPercent] = new(10, 200),
         [NearThresholdExtraYears] = new(0, 10),
@@ -88,7 +80,6 @@ public static class PolicySettingKeys
     private static readonly (string Min, string Max)[] OrderedPairs =
     [
         (PricingMinFee, PricingMaxFee),
-        (TurnaroundMinDays, TurnaroundMaxDays),
     ];
 
     public static readonly string[] All =
@@ -102,8 +93,6 @@ public static class PolicySettingKeys
         FinalApprovalDays,
         PricingMinFee,
         PricingMaxFee,
-        TurnaroundMinDays,
-        TurnaroundMaxDays,
         PlatformFeeNoticeDays,
         PriceChangeWarningPercent,
         NearThresholdExtraYears,

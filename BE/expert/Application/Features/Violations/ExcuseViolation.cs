@@ -11,6 +11,7 @@ public sealed record ExcuseViolationCommand(
     Guid AdminUserId,
     Guid ExpertProfileId,
     Guid ReviewCaseId,
+    string Kind,
     string? Reason
 );
 
@@ -28,8 +29,12 @@ public sealed class ExcuseViolationHandler(
     public async Task HandleAsync(ExcuseViolationCommand command, CancellationToken ct)
     {
         var violation =
-            await violations.FindAsync(command.ExpertProfileId, command.ReviewCaseId, ct)
-            ?? throw ExpertErrors.ViolationNotFound();
+            await violations.FindAsync(
+                command.ExpertProfileId,
+                command.ReviewCaseId,
+                command.Kind,
+                ct
+            ) ?? throw ExpertErrors.ViolationNotFound();
         var now = clock.GetUtcNow();
         var excused = await violations.CountExcusedAsync(
             command.ExpertProfileId,

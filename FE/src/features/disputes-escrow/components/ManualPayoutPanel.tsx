@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { QRCodeSVG } from 'qrcode.react'
 import { useTranslation } from 'react-i18next'
@@ -25,6 +25,15 @@ interface Props {
   onConfirm: (bankRef: string, amount: number, at: string) => void
   onFail: (reason: string) => void
   onClose: () => void
+  // The account staff were shown, so the confirm records that one (2026-12-23)
+  onShown?: (a: ShownAccount) => void
+  shown?: ShownAccount
+}
+
+export interface ShownAccount {
+  bankAccountId: string
+  bankName: string
+  last4: string
 }
 
 /* Paying an expert by hand while no PayOS payout channel is configured */
@@ -34,6 +43,8 @@ export function ManualPayoutPanel({
   onConfirm,
   onFail,
   onClose,
+  onShown,
+  shown,
 }: Props) {
   const { t } = useTranslation(['admin', 'common'])
   const [bankRef, setBankRef] = useState('')
@@ -48,6 +59,15 @@ export function ManualPayoutPanel({
     // The full account number is not kept in the cache once the panel closes
     gcTime: 0,
   })
+  const d0 = info.data
+  useEffect(() => {
+    if (d0)
+      onShown?.({
+        bankAccountId: d0.bankAccountId,
+        bankName: d0.bankName,
+        last4: d0.accountNumber.slice(-4),
+      })
+  }, [d0, onShown])
 
   const copyRow = (label: string, value: string) => (
     <div className="flex items-center justify-between gap-2">
@@ -140,6 +160,14 @@ export function ManualPayoutPanel({
   const amountOk = Number(amount) === payout.amount
   return (
     <div className="flex w-full max-w-sm flex-col gap-2 text-left text-sm">
+      {shown && (
+        <p className="text-fg-muted">
+          {t('payouts.manual.recordedTo', {
+            bank: shown.bankName,
+            last4: shown.last4,
+          })}
+        </p>
+      )}
       <label className="flex flex-col gap-1 font-semibold">
         {t('payouts.manual.bankRef')}
         <input

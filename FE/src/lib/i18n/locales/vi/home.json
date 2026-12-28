@@ -118,21 +118,21 @@
   "escrow": {
     "label": "Ký quỹ an toàn",
     "title": "Tiền của bạn chỉ đi <em>khi việc đã xong.</em>",
-    "lead": "Credit được giữ ở giữa. Chuyên gia chỉ nhận khi bạn <b>nghiệm thu</b>.",
+    "lead": "Tiền được giữ ở giữa. Chuyên gia chỉ nhận khi bạn <b>nghiệm thu</b>.",
     "step": "Bước {{n}}",
     "book": {
       "title": "Bạn đặt lịch",
-      "desc": "Trả bằng <b>credit</b>, chưa chuyển cho ai."
+      "desc": "Trả bằng <b>chuyển khoản</b>, chưa chuyển cho ai."
     },
     "hold": {
-      "title": "Credit được giữ",
+      "title": "Tiền được giữ",
       "desc": "Shared Hub giữ suốt <b>thời gian rà soát</b>."
     },
     "accept": {
       "title": "Bạn nghiệm thu",
-      "desc": "Chuyên gia <b>chỉ nhận credit</b> khi bạn đồng ý."
+      "desc": "Chuyên gia <b>chỉ nhận tiền</b> khi bạn đồng ý."
     },
-    "note": "Chưa hài lòng? Mở <b>khiếu nại</b>, credit vẫn được giữ cho đến khi xử lý xong."
+    "note": "Chưa hài lòng? Mở <b>khiếu nại</b>, tiền vẫn được giữ cho đến khi xử lý xong."
   },
   "faq": {
     "label": "Hỏi đáp",
@@ -145,7 +145,7 @@
     },
     "unfinished": {
       "q": "Trả tiền rồi chuyên gia làm dở thì sao?",
-      "a": "<b>Ký quỹ an toàn</b> giữ credit. Chuyên gia chỉ nhận khi bạn nghiệm thu."
+      "a": "<b>Ký quỹ an toàn</b> giữ tiền. Chuyên gia chỉ nhận khi bạn nghiệm thu."
     },
     "who": {
       "q": "Chuyên gia là ai?",

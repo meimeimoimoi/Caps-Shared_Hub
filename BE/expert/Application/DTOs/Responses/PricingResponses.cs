@@ -19,13 +19,11 @@ public sealed record MyServiceResponse(
     DocumentTypeOfferResponse[]? Types = null
 );
 
-/// <summary>The price and turnaround ranges in force, and the change that shows a red warning.</summary>
+/// <summary>The price range in force, and the change that shows a red warning.</summary>
 public sealed record PricingLimitsResponse(
     long MinFee,
     long MaxFee,
     long FeeStep,
-    int MinTurnaroundDays,
-    int MaxTurnaroundDays,
     int ChangeWarningPercent
 );
 

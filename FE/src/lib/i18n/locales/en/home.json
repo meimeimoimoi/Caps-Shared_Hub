@@ -118,21 +118,21 @@
   "escrow": {
     "label": "Secure escrow",
     "title": "Your money moves only <em>when the work is done.</em>",
-    "lead": "Credits are held in escrow. The expert is paid only when you <b>accept the work</b>.",
+    "lead": "Your payment is held in escrow. The expert is paid only when you <b>accept the work</b>.",
     "step": "Step {{n}}",
     "book": {
       "title": "You book",
-      "desc": "Pay with <b>credits</b>; no one is paid yet."
+      "desc": "Pay by <b>bank transfer</b>; no one is paid yet."
     },
     "hold": {
-      "title": "Credits are held",
-      "desc": "Shared Hub holds them throughout <b>the review</b>."
+      "title": "The money is held",
+      "desc": "Shared Hub holds it throughout <b>the review</b>."
     },
     "accept": {
       "title": "You accept",
-      "desc": "The expert <b>receives credits</b> only when you agree."
+      "desc": "The expert <b>is paid</b> only when you agree."
     },
-    "note": "Not satisfied? Open a <b>dispute</b>. Credits remain held until it is resolved."
+    "note": "Not satisfied? Open a <b>dispute</b>. The money stays held until it is resolved."
   },
   "faq": {
     "label": "FAQ",
@@ -145,7 +145,7 @@
     },
     "unfinished": {
       "q": "What if I pay and the expert leaves the work unfinished?",
-      "a": "<b>Secure escrow</b> holds the credits. The expert is paid only when you accept the work."
+      "a": "<b>Secure escrow</b> holds the money. The expert is paid only when you accept the work."
     },
     "who": {
       "q": "Who are the experts?",

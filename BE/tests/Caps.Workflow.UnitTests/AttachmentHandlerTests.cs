@@ -69,7 +69,7 @@ public sealed class AttachmentHandlerTests
         var run = new Run();
         await run.Upload(Client);
 
-        var e = await Assert.ThrowsAsync<AppException>(() => run.Upload(Expert));
+        var e = await Assert.ThrowsAsync<AppException>(() => run.Upload(Client));
 
         Assert.Equal("ATTACHMENT_DUPLICATE", e.Code);
         Assert.Single(run.Storage.Files);
@@ -79,10 +79,10 @@ public sealed class AttachmentHandlerTests
     public async Task Parties_list_the_files_and_nobody_else()
     {
         var run = new Run();
-        await run.Upload(Expert);
+        await run.Upload(Client);
         var handler = new ListAttachmentsHandler(run.Cases, run.Attachments);
 
-        var forClient = await handler.HandleAsync(new(Client, run.Case.Id), default);
+        var forClient = await handler.HandleAsync(new(Expert, run.Case.Id), default);
         var e = await Assert.ThrowsAsync<AppException>(() =>
             handler.HandleAsync(new(Guid.NewGuid(), run.Case.Id), default)
         );
@@ -101,11 +101,14 @@ public sealed class AttachmentHandlerTests
             run.Cases,
             run.Attachments,
             run.Storage,
+            run.Evidence,
             TimeProvider.System
         ).HandleAsync(new(Expert, run.Case.Id, Guid.Parse(uploaded.Id)), default);
 
         Assert.Equal(FileSignature.Pdf, file.ContentType);
         Assert.Equal("tax.pdf", file.FileName);
+        var opened = Assert.Single(run.Evidence.Opens);
+        Assert.Equal((Expert, "tax.pdf"), (opened.UserId, opened.FileName));
         await using var reader = new MemoryStream();
         await file.Content.CopyToAsync(reader);
         Assert.Equal(Pdf, reader.ToArray());
@@ -140,11 +143,12 @@ public sealed class AttachmentHandlerTests
         );
         run.Attachments.Versions.Add(version);
         run.Storage.Files["documents/ledger"] = Pdf;
-        await run.Upload(Expert);
+        await run.Upload(Client);
         var open = new OpenAttachmentHandler(
             run.Cases,
             run.Attachments,
             run.Storage,
+            run.Evidence,
             TimeProvider.System
         );
 
@@ -179,6 +183,7 @@ public sealed class AttachmentHandlerTests
                 run.Cases,
                 run.Attachments,
                 run.Storage,
+                run.Evidence,
                 TimeProvider.System
             ).HandleAsync(new(Client, run.Case.Id, Guid.NewGuid()), default)
         );
@@ -195,6 +200,7 @@ public sealed class AttachmentHandlerTests
             run.Cases,
             run.Attachments,
             run.Storage,
+            run.Evidence,
             TimeProvider.System
         );
 
@@ -217,6 +223,7 @@ public sealed class AttachmentHandlerTests
             run.Cases,
             run.Attachments,
             run.Storage,
+            run.Evidence,
             TimeProvider.System
         ).HandleAsync(new(Client, run.Case.Id), default);
 
@@ -244,6 +251,7 @@ public sealed class AttachmentHandlerTests
                 run.Cases,
                 run.Attachments,
                 run.Storage,
+                run.Evidence,
                 TimeProvider.System
             ).HandleAsync(new(Expert, run.Case.Id), default)
         );
@@ -269,6 +277,7 @@ public sealed class AttachmentHandlerTests
             run.Cases,
             run.Attachments,
             run.Storage,
+            run.Evidence,
             TimeProvider.System,
             export
         ).HandleAsync(new(Expert, run.Case.Id), default);
@@ -313,6 +322,7 @@ public sealed class AttachmentHandlerTests
                 run.Cases,
                 run.Attachments,
                 run.Storage,
+                run.Evidence,
                 TimeProvider.System
             ).HandleAsync(new(Guid.NewGuid(), run.Case.Id), default)
         );
@@ -334,6 +344,7 @@ public sealed class AttachmentHandlerTests
             run.Cases,
             run.Attachments,
             run.Storage,
+            run.Evidence,
             TimeProvider.System
         );
 
@@ -413,7 +424,7 @@ public sealed class AttachmentHandlerTests
                 );
                 (Dispute, _) = Case.OpenDispute(
                     Client,
-                    "DELIVERABLE_INCOMPLETE",
+                    ReviewDispute.SeriousBreach,
                     "The VAT part is missing",
                     start.AddHours(2)
                 );
@@ -425,11 +436,17 @@ public sealed class AttachmentHandlerTests
             }
             Cases = new FakeCases(Case);
             Attachments = new FakeAttachments();
-            // Distinct names from the client, so only the client's limit applies
+            // Distinct files from the client, so only the client's limit applies
             for (var i = 0; i < existing; i++)
             {
                 Attachments.Stored.Add(
-                    Case.AddAttachment(Client, $"old-{i}.pdf", Pdf, Attachments.Stored, now)
+                    Case.AddAttachment(
+                        Client,
+                        $"old-{i}.pdf",
+                        [.. Pdf, (byte)i],
+                        Attachments.Stored,
+                        now
+                    )
                 );
             }
             UnitOfWork = new FakeUnitOfWork(saveFails);
@@ -440,6 +457,7 @@ public sealed class AttachmentHandlerTests
         public FakeCases Cases { get; }
         public FakeAttachments Attachments { get; }
         public FakeStorage Storage { get; } = new();
+        public FakeEvidence Evidence { get; } = new();
         public FakeUnitOfWork UnitOfWork { get; }
 
         public Task<AttachmentResponse> Upload(Guid userId) =>

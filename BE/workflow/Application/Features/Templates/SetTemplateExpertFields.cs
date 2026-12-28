@@ -1,24 +1,36 @@
 using Caps.Common.Application;
 using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Domain;
 
 namespace Caps.Workflow.Application.Features.Templates;
 
-/// <summary>The expert fields a reviewer of one document type must hold, set by a system administrator.</summary>
-public sealed record SetTemplateExpertFieldsCommand(string DocumentType, string[]? Fields);
+/// <summary>Submit exactly the configuration the maker previewed.</summary>
+public sealed record SubmitTemplateCommand(Guid UserId, Guid TemplateId, Guid ExpectedRevision);
 
-/// <summary>Replaces the template's fields; bookings sent from now on are checked against them.</summary>
-public sealed class SetTemplateExpertFieldsHandler(
+/// <summary>Freeze the entire version until a checker decides.</summary>
+public sealed class SubmitTemplateHandler(
     ITemplateRepository templates,
-    IUnitOfWork unitOfWork
-) : ICommandHandler<SetTemplateExpertFieldsCommand>
+    IUnitOfWork unitOfWork,
+    ITemplateApprovalEvents events,
+    TimeProvider clock
+) : ICommandHandler<SubmitTemplateCommand, TemplateVersionResponse>
 {
-    public async Task HandleAsync(SetTemplateExpertFieldsCommand command, CancellationToken ct)
+    public async Task<TemplateVersionResponse> HandleAsync(
+        SubmitTemplateCommand command,
+        CancellationToken ct
+    )
     {
-        var template =
-            await templates.FindByCodeAsync(command.DocumentType, ct)
+        await using var tx = await unitOfWork.BeginTransactionAsync(ct);
+        await templates.LockAsync(command.TemplateId, ct);
+        var version =
+            await templates.FindLatestVersionAsync(command.TemplateId, ct)
             ?? throw WorkflowErrors.TemplateNotFound();
-        template.SetExpertFields(command.Fields);
+        var now = clock.GetUtcNow();
+        version.Submit(command.UserId, command.ExpectedRevision, now);
+        events.Record(version, command.UserId, now);
         await unitOfWork.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return TemplateVersionResponse.From(version);
     }
 }

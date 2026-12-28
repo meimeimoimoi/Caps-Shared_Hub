@@ -4,6 +4,7 @@ using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.Abstractions.Documents;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Domain;
+using Caps.Workflow.Domain.Review;
 using Caps.Workflow.Domain.Workspace;
 using static Caps.Workflow.Application.Features.Documents.OpenDocumentVersionFile;
 
@@ -17,12 +18,14 @@ public sealed record OpenSourceFileQuery(Guid UserId, Guid ReviewCaseId)
 
 /// <summary>
 /// Streams the uploaded file the case reviews; a version built in the app is filled into its Word template
-/// (no PDF converter needed), exported as the client who owns it once the caller's case access is checked.
+/// (no PDF converter needed), exported as the client who owns it once the caller's case access is checked. Logs
+/// which party opened it.
 /// </summary>
 public sealed class OpenSourceFileHandler(
     IReviewCaseRepository cases,
     IReviewAttachmentRepository attachments,
     IObjectStorage storage,
+    ICaseEvidenceRepository evidence,
     TimeProvider clock,
     IQueryHandler<OpenDocumentVersionFileQuery, AttachmentFile>? exportVersion = null,
     ILocalPrivacyJournal? policy = null,
@@ -46,6 +49,19 @@ public sealed class OpenSourceFileHandler(
                 retention
             );
         }
+        var file = await OpenAsync(reviewCase, ct);
+        if (query.UserId is { } reader)
+        {
+            await evidence.LogFileOpenAsync(
+                new(reviewCase.Id, reader, file.FileName, clock.GetUtcNow()),
+                ct
+            );
+        }
+        return file;
+    }
+
+    private async Task<AttachmentFile> OpenAsync(ReviewCase reviewCase, CancellationToken ct)
+    {
         var version = await attachments.FindSourceAsync(reviewCase.SourceVersionId, ct);
         if (version is not null && version.FileUrl is null && exportVersion is not null)
         {

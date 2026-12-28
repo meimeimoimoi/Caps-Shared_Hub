@@ -4,6 +4,8 @@ using Caps.Workflow.Domain.Workspace;
 namespace Caps.Workflow.Application.DTOs.Responses;
 
 /// <summary>A template users can draft from, with the published version they would use.</summary>
+/// <param name="OpenTaxYears">Tax years a review can be booked for, newest first; null outside the booking list.</param>
+/// <param name="FilingYears">Those of them whose form asks first filing or Nth supplement; null outside the booking list.</param>
 public sealed record TemplateSummaryResponse(
     string Id,
     string Code,
@@ -13,20 +15,26 @@ public sealed record TemplateSummaryResponse(
     int VersionNo,
     DateTimeOffset UpdatedAt,
     int TaxYear,
-    string[] ExpertFields
+    string[] ExpertFields,
+    bool? RequiresChecklist,
+    Guid? ChecklistId,
+    int[]? OpenTaxYears = null,
+    int[]? FilingYears = null
 )
 {
     public static TemplateSummaryResponse From(Template t, TemplateVersion v) =>
         new(
             t.Id.ToString(),
             t.Code,
-            t.Name,
-            t.Description,
+            v.Proposal?.Name ?? t.Name,
+            v.Proposal is null ? t.Description : v.Proposal.Description,
             v.Id.ToString(),
             v.VersionNo,
             v.CreatedAt,
             v.TaxYear,
-            t.ExpertFields
+            v.Proposal?.ExpertFields ?? t.ExpertFields,
+            v.Proposal?.RequiresChecklist,
+            v.Proposal?.ChecklistId
         );
 }
 
@@ -57,21 +65,22 @@ public sealed record TemplateSchemaResponse(
 }
 
 /// <summary>The template version an admin just saved.</summary>
-/// <param name="Status">DRAFT, PUBLISHED or DEPRECATED.</param>
+/// <param name="Status">The version lifecycle state.</param>
 public sealed record TemplateVersionResponse(
     string TemplateId,
     string TemplateVersionId,
     int VersionNo,
     string Status,
-    int TaxYear
+    int TaxYear,
+    Guid Revision
 )
 {
     public static TemplateVersionResponse From(TemplateVersion v) =>
-        new(v.TemplateId.ToString(), v.Id.ToString(), v.VersionNo, v.Status, v.TaxYear);
+        new(v.TemplateId.ToString(), v.Id.ToString(), v.VersionNo, v.Status, v.TaxYear, v.Revision);
 }
 
 /// <summary>A template in the admin list: its newest version (often a draft) and the version users see.</summary>
-/// <param name="LatestStatus">DRAFT, PUBLISHED or DEPRECATED.</param>
+/// <param name="LatestStatus">The version lifecycle state.</param>
 /// <param name="PublishedVersionNo">The version users draft from; null while none is published.</param>
 /// <param name="UpdatedAt">When the newest version was started.</param>
 /// <param name="PublishedTaxYear">The tax year of the version users draft from; null while none is published.</param>
@@ -85,7 +94,8 @@ public sealed record AdminTemplateSummaryResponse(
     string LatestStatus,
     int? PublishedVersionNo,
     DateTimeOffset UpdatedAt,
-    int? PublishedTaxYear
+    int? PublishedTaxYear,
+    Guid? Revision
 )
 {
     public static AdminTemplateSummaryResponse From(Template t)
@@ -95,16 +105,40 @@ public sealed record AdminTemplateSummaryResponse(
         return new(
             t.Id.ToString(),
             t.Code,
-            t.Name,
-            t.Description,
+            latest?.Proposal?.Name ?? t.Name,
+            latest?.Proposal is null ? t.Description : latest.Proposal.Description,
             t.IsActive,
             latest?.VersionNo ?? 0,
             latest?.Status ?? TemplateVersionStatus.Draft,
             published?.VersionNo,
             latest?.CreatedAt ?? t.CreatedAt,
-            published?.TaxYear
+            published?.TaxYear,
+            latest?.Revision
         );
     }
+}
+
+/// <summary>A version a system admin approved; Status says whether users still draft from it.</summary>
+public sealed record ApprovedTemplateResponse(
+    string TemplateId,
+    string Code,
+    string Name,
+    int VersionNo,
+    int TaxYear,
+    string Status,
+    DateTimeOffset DecidedAt
+)
+{
+    public static ApprovedTemplateResponse From(Template t, TemplateVersion v) =>
+        new(
+            t.Id.ToString(),
+            t.Code,
+            v.Proposal!.Name,
+            v.VersionNo,
+            v.TaxYear,
+            v.Status,
+            v.Proposal.DecidedAt!.Value
+        );
 }
 
 /// <summary>One version of a template as admins see it, drafts included.</summary>
@@ -120,7 +154,9 @@ public sealed record AdminTemplateVersionResponse(
     JsonElement FieldSchema,
     bool HasFile,
     int TaxYear,
-    JsonElement LegalMetadata
+    JsonElement LegalMetadata,
+    TemplateProposal? Proposal,
+    Guid Revision
 )
 {
     public static AdminTemplateVersionResponse From(TemplateVersion v) =>
@@ -133,7 +169,9 @@ public sealed record AdminTemplateVersionResponse(
             JsonSerializer.Deserialize<JsonElement>(v.FieldSchema),
             v.FileKey != null,
             v.TaxYear,
-            JsonSerializer.Deserialize<JsonElement>(v.LegalMetadata)
+            JsonSerializer.Deserialize<JsonElement>(v.LegalMetadata),
+            v.Proposal,
+            v.Revision
         );
 }
 
@@ -152,8 +190,8 @@ public sealed record AdminTemplateResponse(
         new(
             t.Id.ToString(),
             t.Code,
-            t.Name,
-            t.Description,
+            t.Versions.MaxBy(v => v.VersionNo)?.Proposal?.Name ?? t.Name,
+            t.Versions.MaxBy(v => v.VersionNo)?.Proposal is { } p ? p.Description : t.Description,
             t.IsActive,
             t.CreatedAt,
             t.Versions.OrderByDescending(v => v.VersionNo)

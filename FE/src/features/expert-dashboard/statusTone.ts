@@ -10,6 +10,7 @@ export const STATUS_TONE: Record<WorkStatus, string> = {
   IN_REVIEW: 'ep-status-info',
   AWAITING_USER_INFORMATION: 'ep-status-paused',
   AWAITING_ACCEPTANCE: 'ep-status-ready',
+  AWAITING_FIX: 'ep-status-accent',
   DISPUTED: 'ep-status-danger',
 }
 

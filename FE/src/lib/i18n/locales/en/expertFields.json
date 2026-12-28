@@ -1,0 +1,116 @@
+{
+  "title": "Fields of expertise",
+  "help": "At most {{max}} fields, counting the ones being added. Removing a field takes effect at once. To add or replace one, send evidence for a reviewer to assess; meanwhile you keep taking cases with your current fields.",
+  "count": "{{count}}/{{max}} fields",
+  "none": "The profile has no field yet.",
+  "notYet": "You can change fields once your first service is approved.",
+  "lock": {
+    "inUse": "A service you offer needs this field",
+    "last": "Keep at least one field",
+    "replacing": "Waiting to be replaced"
+  },
+  "cancel": {
+    "title": "Cancel this request?",
+    "body": "To ask for the field again you must send the evidence again. The supplement rounds already used still count."
+  },
+  "remove": {
+    "action": "Remove",
+    "label": "Remove {{field}}",
+    "title": "Remove {{field}}?",
+    "body": "Clients will no longer see this field and you will stop taking document types that need it, unless they accept another field you hold. Requests clients already sent stay valid: accept or decline them before the deadline. To get it back you must send a request and have it approved.",
+    "confirm": "Remove field"
+  },
+  "form": {
+    "open": "Add or replace a field",
+    "field": "Field you want",
+    "choose": "Choose a field",
+    "replaces": "How",
+    "add": "Add it",
+    "replace": "In place of {{field}}",
+    "explanation": "Your experience in this field",
+    "explanationPlaceholder": "Work you did, for how long, and the rules you usually apply.",
+    "files": "Evidence (1 to 5 PDF, JPG or PNG files, 10 MB each)",
+    "send": "Send for review",
+    "full": "The profile already has {{max}} fields and none of them can be replaced right now."
+  },
+  "supplement": {
+    "note": "Additional information",
+    "files": "Additional files (up to 5 PDF, JPG or PNG files, 10 MB each)",
+    "send": "Send information"
+  },
+  "requests": {
+    "title": "Requests sent",
+    "add": "Add {{field}}",
+    "swap": "Replace {{from}} with {{field}}",
+    "sentAt": "Sent {{at}}",
+    "reapply": "You can ask again from {{at}}, with new evidence.",
+    "cancel": "Cancel request"
+  },
+  "status": {
+    "PENDING_REVIEW": "Waiting for review",
+    "NEED_MORE_INFORMATION": "More info needed",
+    "APPROVED": "Approved",
+    "REJECTED": "Not approved",
+    "CANCELLED": "Cancelled"
+  },
+  "criteria": {
+    "C1": "Knowledge of {{field}}",
+    "C4": "Analysing and applying the rules on {{field}}"
+  },
+  "results": {
+    "PASS": "Pass",
+    "NEED_MORE_INFORMATION": "More info",
+    "FAIL": "Fail"
+  },
+  "review": {
+    "title": "Field changes",
+    "help": "Experts with an approved service ask to add or replace a field. Assess only the two criteria that depend on the field. A pass takes effect at once, without a final approval step.",
+    "count_one": "{{count}} request",
+    "count_other": "{{count}} requests",
+    "empty": "No request is waiting.",
+    "expert": "Expert",
+    "request": "Request",
+    "evidence": "Experience and evidence",
+    "actions": "Actions",
+    "years_one": "{{count}} year of experience",
+    "years_other": "{{count}} years of experience",
+    "current": "Has: {{fields}}",
+    "none": "no field yet",
+    "lastRound": "No information round left",
+    "previous": "Not approved before ({{at}})",
+    "assess": "Assess",
+    "note": "Reasons",
+    "outcome": {
+      "PASS": "Outcome: pass. The field shows on the public profile at once.",
+      "NEED_MORE_INFORMATION": "Outcome: more information. The request goes back to the expert.",
+      "FAIL": "Outcome: fail. The expert keeps the current fields and must wait before asking again."
+    },
+    "submit": "Record decision",
+    "incomplete": "Choose a result and give reasons for both criteria."
+  },
+  "errors": {
+    "failed": "That did not work. Please try again.",
+    "EMAIL_NOT_VERIFIED": "Verify your email first.",
+    "INVALID_FIELD": "This field is not valid.",
+    "FIELD_CHANGE_NOT_ALLOWED": "You need an approved service to change fields.",
+    "FIELD_ALREADY_HELD": "This field is already on your profile.",
+    "FIELD_LAST": "Keep at least one field.",
+    "FIELD_IN_USE": "A service you offer needs this field.",
+    "FIELD_CHANGE_PENDING": "This field is part of a request waiting for review.",
+    "FIELD_LIMIT": "You reached the field limit, counting open requests. Choose a field to replace.",
+    "FIELD_CHANGE_EXPLANATION_REQUIRED": "Describe your experience in this field.",
+    "EVIDENCE_REQUIRED": "Attach at least one evidence file.",
+    "FIELD_CHANGE_FILE_LIMIT": "Attach at most 5 files at a time.",
+    "EVIDENCE_TOO_LARGE": "Each file is at most 10 MB.",
+    "EVIDENCE_INVALID_TYPE": "Only PDF, JPG or PNG files.",
+    "REAPPLY_TOO_EARLY": "It is too early to ask for this field again.",
+    "NEW_EVIDENCE_REQUIRED": "Attach at least one file that is new since last time.",
+    "SUPPLEMENT_EMPTY": "Write something or attach a file.",
+    "FIELD_CHANGE_LOCKED": "This request was already handled. Reload to see the result.",
+    "FIELD_CHANGE_NOT_FOUND": "The request was not found.",
+    "FIELD_CHANGE_UPDATED": "The expert has just sent more. Close this window and read the request again before deciding.",
+    "FIELD_CHANGE_ON_HOLD": "The expert is suspended. The request returns to the list once they are active again.",
+    "SELF_REVIEW_NOT_ALLOWED": "You cannot review your own request.",
+    "INFORMATION_REQUEST_LIMIT": "No information round left. Conclude pass or fail."
+  }
+}

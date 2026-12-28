@@ -153,6 +153,7 @@ function CaseChat({
   onMinimize,
   peerName,
   peerAvatar,
+  readOnly = false,
 }: {
   caseId: string
   role: CaseChatMessage['senderRole']
@@ -160,6 +161,7 @@ function CaseChat({
   onMinimize: () => void
   peerName?: string
   peerAvatar?: string
+  readOnly?: boolean
 }) {
   const { t } = useTranslation('reviewCase')
   const toMessage = useCaseError()
@@ -310,68 +312,74 @@ function CaseChat({
           </div>
         )}
       </div>
-      <form
-        onSubmit={submit}
-        className="border-border-subtle shrink-0 space-y-2 border-t p-3"
-      >
-        <label htmlFor={`${id}-text`} className="sr-only">
-          {t('live.chat.label')}
-        </label>
-        <div className="flex items-end gap-2">
-          <textarea
-            id={`${id}-text`}
-            ref={composer}
-            rows={1}
-            maxLength={MAX_LENGTH}
-            value={text}
-            onChange={(e) => {
-              setText(e.target.value)
-              activity.notifyTyping(Boolean(e.target.value.trim()))
-            }}
-            onBlur={activity.stopTyping}
-            onKeyDown={(event) => {
-              if (
-                event.key !== 'Enter' ||
-                event.shiftKey ||
-                event.nativeEvent.isComposing ||
-                event.nativeEvent.keyCode === 229
-              )
-                return
-              event.preventDefault()
-              event.currentTarget.form?.requestSubmit()
-            }}
-            placeholder={t('live.chat.placeholder')}
-            className={cn(
-              fieldClass,
-              'focus:!border-accent rounded-lg !shadow-none focus:!shadow-none',
-              'bg-sunken focus:!border-accent !m-0 !min-h-11 min-w-0 flex-1 !resize-none !rounded-3xl !border-transparent !px-4 !py-2.5 !text-sm !leading-6 focus:!outline-none'
-            )}
-          />
-          <button
-            type="submit"
-            disabled={!text.trim() || send.isPending}
-            aria-busy={send.isPending}
-            aria-label={t('live.chat.send')}
-            title={t('live.chat.send')}
-            className="text-accent-text hover:bg-accent-soft focus-visible:outline-accent disabled:text-fg-muted grid size-11 shrink-0 place-items-center rounded-full transition-colors focus-visible:outline-2 disabled:opacity-40 disabled:hover:bg-transparent"
-          >
-            {send.isPending ? (
-              <LoaderCircle
-                size={22}
-                aria-hidden="true"
-                className="animate-spin motion-reduce:animate-none"
-              />
-            ) : (
-              <Send size={22} aria-hidden="true" />
-            )}
-          </button>
-        </div>
-        {error && (
-          <p role="alert" className="text-danger text-sm">
-            {error}
-          </p>
-        )}
-      </form>
+      {readOnly ? (
+        <p className="border-border-subtle text-fg-muted shrink-0 border-t p-3 text-sm">
+          {t('live.chat.readOnly')}
+        </p>
+      ) : (
+        <form
+          onSubmit={submit}
+          className="border-border-subtle shrink-0 space-y-2 border-t p-3"
+        >
+          <label htmlFor={`${id}-text`} className="sr-only">
+            {t('live.chat.label')}
+          </label>
+          <div className="flex items-end gap-2">
+            <textarea
+              id={`${id}-text`}
+              ref={composer}
+              rows={1}
+              maxLength={MAX_LENGTH}
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value)
+                activity.notifyTyping(Boolean(e.target.value.trim()))
+              }}
+              onBlur={activity.stopTyping}
+              onKeyDown={(event) => {
+                if (
+                  event.key !== 'Enter' ||
+                  event.shiftKey ||
+                  event.nativeEvent.isComposing ||
+                  event.nativeEvent.keyCode === 229
+                )
+                  return
+                event.preventDefault()
+                event.currentTarget.form?.requestSubmit()
+              }}
+              placeholder={t('live.chat.placeholder')}
+              className={cn(
+                fieldClass,
+                'focus:!border-accent rounded-lg !shadow-none focus:!shadow-none',
+                'bg-sunken focus:!border-accent !m-0 !min-h-11 min-w-0 flex-1 !resize-none !rounded-3xl !border-transparent !px-4 !py-2.5 !text-sm !leading-6 focus:!outline-none'
+              )}
+            />
+            <button
+              type="submit"
+              disabled={!text.trim() || send.isPending}
+              aria-busy={send.isPending}
+              aria-label={t('live.chat.send')}
+              title={t('live.chat.send')}
+              className="text-accent-text hover:bg-accent-soft focus-visible:outline-accent disabled:text-fg-muted grid size-11 shrink-0 place-items-center rounded-full transition-colors focus-visible:outline-2 disabled:opacity-40 disabled:hover:bg-transparent"
+            >
+              {send.isPending ? (
+                <LoaderCircle
+                  size={22}
+                  aria-hidden="true"
+                  className="animate-spin motion-reduce:animate-none"
+                />
+              ) : (
+                <Send size={22} aria-hidden="true" />
+              )}
+            </button>
+          </div>
+          {error && (
+            <p role="alert" className="text-danger text-sm">
+              {error}
+            </p>
+          )}
+        </form>
+      )}
     </section>
   )
 }
@@ -382,11 +390,14 @@ export function FloatingCaseChat({
   role,
   peerName,
   peerAvatar,
+  readOnly,
 }: {
   caseId: string
   role: CaseChatMessage['senderRole']
   peerName?: string
   peerAvatar?: string
+  /** Messages show but none can be sent (the expert after delivery) */
+  readOnly?: boolean
 }) {
   const { t } = useTranslation('reviewCase')
   const [open, setOpen] = useState(false)
@@ -428,6 +439,7 @@ export function FloatingCaseChat({
           onMinimize={minimize}
           peerName={peerName}
           peerAvatar={peerAvatar}
+          readOnly={readOnly}
         />
       </div>
       <div className="absolute right-0 bottom-0">

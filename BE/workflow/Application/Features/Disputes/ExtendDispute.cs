@@ -35,6 +35,7 @@ public sealed class ExtendDisputeHandler(
         {
             throw WorkflowErrors.DisputeFileAccessDenied();
         }
+        reviewCase.EnsureNeutral(command.AdminUserId);
         dispute.Extend(command.AdminUserId, command.Reason, clock.GetUtcNow(), calendar);
         // Writen to the outbox in the same save, so the parties are told only if the extension holds
         await events.DisputeExtendedAsync(reviewCase, dispute, ct);

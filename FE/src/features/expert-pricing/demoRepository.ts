@@ -6,8 +6,6 @@ const DEMO_LIMITS: PricingLimits = {
   minFee: 500_000,
   maxFee: 30_000_000,
   feeStep: 10_000,
-  minTurnaroundDays: 1,
-  maxTurnaroundDays: 7,
   changeWarningPercent: 50,
 }
 const services = new Map<string, MyService[]>()

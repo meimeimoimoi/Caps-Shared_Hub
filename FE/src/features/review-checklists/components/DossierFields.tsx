@@ -1,5 +1,12 @@
-import { useState, type ReactNode } from 'react'
-import { CircleAlert, CircleCheck, FileText, LoaderCircle, Upload, X } from 'lucide-react'
+import { useState } from 'react'
+import {
+  CircleAlert,
+  CircleCheck,
+  File,
+  FileText,
+  LoaderCircle,
+  Upload,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import {
@@ -22,86 +29,8 @@ import {
 
 const NO_ANSWER: RowAnswer = { files: [] }
 
-/** One paper: what it is and where to get it on the left, what to do about it on the right; files go below. */
-export function PaperRow({
-  id,
-  no,
-  name,
-  help,
-  source,
-  required,
-  done,
-  action,
-  children,
-}: {
-  id: string
-  no: number
-  name: string
-  help: ReactNode
-  /** Where the client gets this paper */
-  source: string | null
-  required: boolean
-  /** The row has all it needs, so its number turns into a tick */
-  done: boolean
-  action?: ReactNode
-  children?: ReactNode
-}) {
-  const { t } = useTranslation('reviewCase')
-  return (
-    <li
-      id={id}
-      tabIndex={-1}
-      aria-labelledby={`${id}-name`}
-      className="grid grid-cols-[1.25rem_minmax(0,1fr)] items-start gap-3 py-5 outline-none @xl:grid-cols-[1.25rem_minmax(0,1fr)_auto]"
-    >
-      {/* As tall as the help button, so the number, the name and the button share one line */}
-      <span className="num text-fg-muted flex min-h-7 items-center text-sm">
-        {done ? (
-          <CircleCheck
-            size={18}
-            role="img"
-            aria-label={t('request.dossier.done')}
-            className="text-success"
-          />
-        ) : (
-          no
-        )}
-      </span>
-      <div className="min-w-0">
-        <div className="flex min-h-7 items-center gap-1">
-          <span
-            id={`${id}-name`}
-            className="text-fg-strong min-w-0 text-sm font-semibold break-words"
-          >
-            {name}
-            {required && (
-              <>
-                <span className="text-danger ml-1" aria-hidden="true">
-                  *
-                </span>
-                <span className="sr-only">{t('request.dossier.required')}</span>
-              </>
-            )}
-          </span>
-          <HelpTip label={name}>{help}</HelpTip>
-        </div>
-        {source && (
-          <p className="text-fg max-w-[60ch] text-sm leading-relaxed break-words">
-            {source}
-          </p>
-        )}
-      </div>
-      {action && (
-        <div className="col-start-2 flex items-center justify-between gap-4 text-sm @xl:col-start-auto @xl:-my-2">
-          {action}
-        </div>
-      )}
-      <div className="col-start-2 min-w-0 space-y-3 empty:hidden @xl:col-end-4">
-        {children}
-      </div>
-    </li>
-  )
-}
+const LINK =
+  'text-fg-strong min-h-11 cursor-pointer inline-flex items-center font-semibold underline underline-offset-4'
 
 /** One row per supporting document the chosen checklist asks for. */
 export function DossierFields({
@@ -125,12 +54,10 @@ export function DossierFields({
     (sum, item) => sum + (answers[item.code]?.files.length ?? 0),
     0
   )
-  return checklist.items.map((item, i) => (
+  return checklist.items.map((item) => (
     <DossierRow
       key={`${checklist.documentType}-${item.code}`}
       id={`${id}-${item.code}`}
-      // Row 1 is the document under review
-      no={i + 2}
       item={item}
       answer={answers[item.code] ?? NO_ANSWER}
       onAnswer={(change) => onAnswer(item.code, change)}
@@ -143,7 +70,6 @@ export function DossierFields({
 
 function DossierRow({
   id,
-  no,
   item,
   answer,
   onAnswer,
@@ -152,7 +78,6 @@ function DossierRow({
   submitted,
 }: {
   id: string
-  no: number
   item: ChecklistItem
   answer: RowAnswer
   onAnswer: (change: (answer: RowAnswer) => RowAnswer) => void
@@ -226,23 +151,100 @@ function DossierRow({
     }
   }
 
+  const removeButton = (file: DossierFile) => (
+    <button
+      type="button"
+      className={LINK}
+      aria-label={t('live.files.remove', { name: file.fileName })}
+      disabled={uploading}
+      onClick={() => void remove(file)}
+    >
+      {t('request.dossier.remove')}
+    </button>
+  )
+
   return (
-    <PaperRow
+    <li
       id={id}
-      no={no}
-      name={item.name}
-      source={item.source}
-      required={required}
-      done={done}
-      help={
-        <>
-          <p>{t('request.dossier.purpose', { text: item.purpose })}</p>
-          <p>{t('request.dossier.basis', { text: item.basis })}</p>
-        </>
-      }
-      action={
-        <>
-          <label className="btn btn-secondary has-[:focus-visible]:outline-ink relative ml-auto cursor-pointer !text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2">
+      tabIndex={-1}
+      aria-labelledby={`${id}-name`}
+      className="flex items-start gap-3.5 py-4 text-sm outline-none"
+    >
+      {done ? (
+        <CircleCheck
+          size={22}
+          role="img"
+          aria-label={t('request.dossier.done')}
+          className="text-success mt-0.5 shrink-0"
+        />
+      ) : (
+        <File
+          size={22}
+          aria-hidden="true"
+          className="text-fg-muted mt-0.5 shrink-0"
+        />
+      )}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
+        <div className="min-w-0 flex-1 basis-60">
+          <div className="flex min-h-7 items-center gap-1">
+            <span
+              id={`${id}-name`}
+              className="text-fg-strong min-w-0 text-base font-semibold break-words"
+            >
+              {item.name}
+              {required && (
+                <>
+                  <span className="text-danger ml-1" aria-hidden="true">
+                    *
+                  </span>
+                  <span className="sr-only">
+                    {t('request.dossier.required')}
+                  </span>
+                </>
+              )}
+            </span>
+            <HelpTip label={item.name}>
+              <p>{t('request.dossier.purpose', { text: item.purpose })}</p>
+              <p>{t('request.dossier.basis', { text: item.basis })}</p>
+            </HelpTip>
+          </div>
+          {files.length === 0 && item.source && (
+            <p className="text-fg-muted max-w-[60ch] break-words">
+              {item.source}
+            </p>
+          )}
+          {files.length > 0 && (
+            <ul>
+              {files.map((file) => (
+                <li
+                  key={file.versionId}
+                  className="text-fg-strong flex items-center gap-2"
+                >
+                  <FileText
+                    size={16}
+                    aria-hidden="true"
+                    className="text-fg-muted shrink-0"
+                  />
+                  <span className="min-w-0 break-words">{file.fileName}</span>
+                  {files.length > 1 && removeButton(file)}
+                </li>
+              ))}
+            </ul>
+          )}
+          {(error ?? unanswered) && (
+            <p
+              role="alert"
+              className="text-danger mt-1 flex items-center gap-1.5"
+            >
+              <CircleAlert size={15} aria-hidden="true" className="shrink-0" />
+              {error ?? unanswered}
+            </p>
+          )}
+        </div>
+        <div className="flex items-center gap-4">
+          <label
+            className={`${files.length && !uploading ? LINK : 'btn btn-secondary !text-sm'} has-[:focus-visible]:outline-accent relative cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2`}
+          >
             {uploading ? (
               <LoaderCircle
                 size={16}
@@ -250,7 +252,7 @@ function DossierRow({
                 className="animate-spin motion-reduce:animate-none"
               />
             ) : (
-              <Upload size={16} aria-hidden="true" />
+              files.length === 0 && <Upload size={16} aria-hidden="true" />
             )}
             <span aria-hidden="true">
               {t(
@@ -275,41 +277,9 @@ function DossierRow({
               className="sr-only"
             />
           </label>
-        </>
-      }
-    >
-      {files.length > 0 && (
-        <ul className="space-y-1">
-          {files.map((file) => (
-            <li
-              key={file.versionId}
-              className="bg-sunken flex items-center gap-2 rounded-lg pl-3 text-sm"
-            >
-              <FileText size={16} aria-hidden="true" className="shrink-0" />
-              <span className="min-w-0 flex-1 break-words">{file.fileName}</span>
-              <button
-                type="button"
-                className="btn btn-ghost !size-11 shrink-0 !p-0"
-                aria-label={t('live.files.remove', { name: file.fileName })}
-                disabled={uploading}
-                onClick={() => void remove(file)}
-              >
-                <X size={16} aria-hidden="true" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {(error ?? unanswered) && (
-        <p
-          role="alert"
-          className="text-danger flex items-center gap-1.5 text-sm"
-        >
-          <CircleAlert size={15} aria-hidden="true" className="shrink-0" />
-          {error ?? unanswered}
-        </p>
-      )}
-    </PaperRow>
+          {files.length === 1 && removeButton(files[0])}
+        </div>
+      </div>
+    </li>
   )
 }

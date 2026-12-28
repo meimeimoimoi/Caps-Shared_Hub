@@ -52,7 +52,8 @@ public sealed class ResolveDisputeHandler(
             clock.GetUtcNow()
         );
 
-        //Settle before saving: if billing fails the dispute stays open and the admin can retry
+        // Slot, then money, then save: if a call fails the dispute stays open and the admin can retry
+        await slots.ReleaseAsync(reviewcase.ExpertProfileId, reviewcase.Id, ct);
         await escrows.ReleaseAsync(
             reviewcase.Id,
             reviewcase.ExpertUserId,
@@ -60,7 +61,6 @@ public sealed class ResolveDisputeHandler(
             reviewcase.Settle(),
             ct
         );
-        await slots.ReleaseAsync(reviewcase.ExpertProfileId, reviewcase.Id, ct);
 
         cases.AddHistory(resolved);
         await events.StatusChangedAsync(reviewcase, resolved, ct);

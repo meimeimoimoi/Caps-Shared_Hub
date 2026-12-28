@@ -11,7 +11,7 @@ using Microsoft.Extensions.Options;
 namespace Caps.Notification.Features.ExpertDecisions;
 
 /// <summary>
-/// Final approval, return for review, suspension or reinstatement of a service: keeps an in-app notification,
+/// Final approval, return for review, suspension (or its notice) or reinstatement of a service: keeps an in-app notification,
 /// then emails the expert. A redelivered message reuses the stored row and only sends a missing email.
 /// </summary>
 public sealed class ExpertServiceAccessChangedConsumer(
@@ -28,7 +28,11 @@ public sealed class ExpertServiceAccessChangedConsumer(
     {
         var m = context.Message;
         var ct = context.CancellationToken;
-        var link = $"{ExpertCompetencyDecidedConsumer.QualificationsPath}/{m.QualificationId}";
+        // A notice leads to the violations page, where the expert can ask for an excuse
+        var notice = m.Change is "HIDE_NOTICE" or "SUSPEND_NOTICE";
+        var link = notice
+            ? "/expert/availability"
+            : $"{ExpertCompetencyDecidedConsumer.QualificationsPath}/{m.QualificationId}";
         var notification = await db.Notifications.FirstOrDefaultAsync(
             x => x.SourceEventId == m.Id,
             ct
@@ -42,6 +46,7 @@ public sealed class ExpertServiceAccessChangedConsumer(
                     serviceCode = m.ServiceCode,
                     serviceName = m.ServiceName,
                     change = m.Change,
+                    note = notice ? m.Note : null,
                     link,
                 }
             );

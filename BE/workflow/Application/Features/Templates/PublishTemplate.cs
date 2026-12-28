@@ -3,35 +3,44 @@ using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.Abstractions.Documents;
 using Caps.Workflow.Application.Common;
 using Caps.Workflow.Application.DTOs.Responses;
+using Caps.Workflow.Application.Features.Checklists;
 using Caps.Workflow.Domain;
+using Caps.Workflow.Domain.Workspace;
 
 namespace Caps.Workflow.Application.Features.Templates;
 
-/// <summary>Publishes a template's draft version.</summary>
-public sealed record PublishTemplateCommand(Guid TemplateId);
+/// <summary>One checker decision on a specific submission.</summary>
+public sealed record DecideTemplateCommand(
+    Guid UserId,
+    Guid TemplateId,
+    Guid ExpectedRevision,
+    string Decision,
+    string? Reason
+);
 
-/// <summary>Publishes the latest version (it must be a draft) and deprecates the one users saw before.</summary>
-public sealed class PublishTemplateHandler(
+/// <summary>Release the approved form and its papers together, or return it with a reason.</summary>
+public sealed class DecideTemplateHandler(
     ITemplateRepository templates,
+    IReviewChecklistRepository checklists,
     IUnitOfWork unitOfWork,
+    ITemplateApprovalEvents events,
+    TimeProvider clock,
     IObjectStorage storage,
     ITemplateFileInspector inspector
-) : ICommandHandler<PublishTemplateCommand, TemplateVersionResponse>
+) : ICommandHandler<DecideTemplateCommand, TemplateVersionResponse>
 {
     public async Task<TemplateVersionResponse> HandleAsync(
-        PublishTemplateCommand command,
+        DecideTemplateCommand command,
         CancellationToken ct
     )
     {
-        // Every template is saved with a version, so no version means no template
-        var draft =
+        await using var tx = await unitOfWork.BeginTransactionAsync(ct);
+        await templates.LockAsync(command.TemplateId, ct);
+        var version =
             await templates.FindLatestVersionAsync(command.TemplateId, ct)
             ?? throw WorkflowErrors.TemplateNotFound();
-        if (draft.Status != Domain.Workspace.TemplateVersionStatus.Draft)
-        {
-            throw WorkflowErrors.TemplateNoDraft();
-        }
-        if (draft.FileKey is { } fileKey)
+        // Prod 22/12: the stored file is inspected again before it is released
+        if (command.Decision == "APPROVE" && version.FileKey is { } fileKey)
         {
             _ = await inspector.InspectAsync(
                 token => TemplateFileReader.ReadAsync(storage, fileKey, token),
@@ -39,8 +48,20 @@ public sealed class PublishTemplateHandler(
             );
         }
         var current = await templates.FindPublishedVersionAsync(command.TemplateId, ct);
-        draft.Publish(current);
+        var now = clock.GetUtcNow();
+        version.Decide(
+            command.UserId,
+            command.ExpectedRevision,
+            command.Decision,
+            command.Reason,
+            current,
+            now
+        );
+        if (version.Status == TemplateVersionStatus.Published)
+            await PublishReviewChecklist.ApplyAsync(version, checklists, command.UserId, now, ct);
+        events.Record(version, command.UserId, now);
         await unitOfWork.SaveChangesAsync(ct);
-        return TemplateVersionResponse.From(draft);
+        await tx.CommitAsync(ct);
+        return TemplateVersionResponse.From(version);
     }
 }

@@ -48,18 +48,39 @@ export async function getTemplate(
 export async function getTemplateFile(
   id: string,
   versionId: string,
+  checking: boolean,
+  revision?: string,
   signal?: AbortSignal
 ) {
   const blob = await api.get<Blob>(
-    `${ADMIN}/${encodeURIComponent(id)}/versions/${encodeURIComponent(versionId)}/file`,
+    `${ADMIN}${checking ? '/approvals' : ''}/${encodeURIComponent(id)}/versions/${encodeURIComponent(versionId)}/file${checking ? `?revision=${revision}` : ''}`,
     { responseType: 'blob', signal, timeout: 60_000 }
   )
   return new File([blob], 'template.docx', { type: blob.type })
 }
 
-/** Publishes the newest draft; the version users saw before becomes DEPRECATED */
-export async function publishTemplate(id: string) {
-  await api.post(`${ADMIN}/${encodeURIComponent(id)}/publish`)
+export async function submitTemplate(id: string, expectedRevision: string) {
+  await api.post(`${ADMIN}/${encodeURIComponent(id)}/submit`, {
+    expectedRevision,
+  })
+}
+
+export async function saveConfiguration(input: {
+  code: string
+  expectedRevision: string
+  name: string
+  description: string
+  taxYear: number
+  fieldSchema: unknown
+  legalMetadata: unknown
+  expertFields: string[]
+  requiresChecklist: boolean | null
+  items:
+    | import('@/features/review-checklists/api/reviewChecklistApi').ChecklistItem[]
+    | null
+  asksFiling: boolean
+}) {
+  await api.post(ADMIN, { ...input, keepFile: true })
 }
 
 /** Deactivates / reactivates; drafts pinned to an older version are unaffected */
@@ -79,15 +100,19 @@ export async function setTemplateStatus(
     })
     return
   }
-  // Activating a never-published template also publishes its draft (server side)
   const action = status === 'ACTIVE' ? 'activate' : 'deactivate'
   await api.post(`${ADMIN}/${encodeURIComponent(id)}/${action}`)
 }
 
 /** Puts the sample .docx on the template's draft version; the server refuses when there is no draft */
-export async function uploadTemplateFile(id: string, file: File) {
+export async function uploadTemplateFile(
+  id: string,
+  file: File,
+  expectedRevision: string
+) {
   const form = new FormData()
   form.append('file', file)
+  form.append('expectedRevision', expectedRevision)
   await api.put(`${ADMIN}/${encodeURIComponent(id)}/file`, form, {
     headers: { 'Content-Type': 'multipart/form-data' },
     timeout: 60_000,
@@ -147,8 +172,15 @@ export async function createTemplate(
     })
     return id
   }
-  const res = await api.post<Envelope<{ templateId: string }>>(ADMIN, {
+  const res = await api.post<
+    Envelope<{ templateId: string; revision: string }>
+  >(ADMIN, {
     code: input.code,
+    expectedRevision: input.expectedRevision,
+    expertFields: input.expertFields,
+    requiresChecklist: input.requiresChecklist,
+    items: input.items,
+    asksFiling: input.asksFiling,
     name: input.title,
     description: input.description,
     fieldSchema: input.fields,
@@ -157,10 +189,11 @@ export async function createTemplate(
   })
   const id = res.data.templateId
   if (file) {
-    // Saving again overwrites the same draft, so a retry after a failed upload is safe
-    await uploadTemplateFile(id, file).catch((error: unknown) => {
-      throw new TemplateDraftUploadError(error)
-    })
+    await uploadTemplateFile(id, file, res.data.revision).catch(
+      (error: unknown) => {
+        throw new TemplateDraftUploadError(error)
+      }
+    )
   }
   return id
 }

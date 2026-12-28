@@ -29,6 +29,9 @@ const ReviewerQueuePage = lazy(
 const ReviewerAssessmentPage = lazy(
   () => import('@/pages/reviewer/ReviewerAssessmentPage')
 )
+const ReviewerFieldChangesPage = lazy(
+  () => import('@/pages/reviewer/ReviewerFieldChangesPage')
+)
 const ReviewerHistoryPage = lazy(
   () => import('@/pages/reviewer/ReviewerHistoryPage')
 )
@@ -127,6 +130,7 @@ const AdminDisputeDetailPage = lazy(
   () => import('@/pages/admin/AdminDisputeDetailPage')
 )
 const AdminEscrowPage = lazy(() => import('@/pages/admin/AdminEscrowPage'))
+const AdminRevenuePage = lazy(() => import('@/pages/admin/AdminRevenuePage'))
 const AdminBankAccountsPage = lazy(
   () => import('@/pages/admin/AdminBankAccountsPage')
 )
@@ -138,8 +142,11 @@ const AdminChatReportsPage = lazy(
   () => import('@/pages/admin/AdminChatReportsPage')
 )
 const AdminAccountPage = lazy(() => import('@/pages/admin/AdminAccountPage'))
-const SensitiveAuditPage = lazy(() => import('@/pages/admin/SensitiveAuditPage'))
+const SensitiveAuditPage = lazy(
+  () => import('@/pages/admin/SensitiveAuditPage')
+)
 const AdminUsersPage = lazy(() => import('@/pages/admin/AdminUsersPage'))
+const AdminClaimsPage = lazy(() => import('@/pages/admin/AdminClaimsPage'))
 const AdminExpertReportsPage = lazy(
   () => import('@/pages/admin/AdminExpertReportsPage')
 )
@@ -341,6 +348,7 @@ const router = createBrowserRouter(
             path="gate-2/:id"
             element={<ReviewerAssessmentPage gate="GATE_2" />}
           />
+          <Route path="field-changes" element={<ReviewerFieldChangesPage />} />
           <Route path="history" element={<ReviewerHistoryPage />} />
           <Route path="account" element={<AccountSettings role="reviewer" />} />
         </Route>
@@ -367,7 +375,9 @@ const router = createBrowserRouter(
       <Route element={<PermissionRoute anyOf={STAFF_ACCOUNT} />}>
         <Route path="/admin/account" element={<AdminAccountPage />} />
       </Route>
-      <Route element={<PermissionRoute anyOf={[Permission.SensitiveAuditRead]} />}>
+      <Route
+        element={<PermissionRoute anyOf={[Permission.SensitiveAuditRead]} />}
+      >
         <Route path="/admin/sensitive-audit" element={<SensitiveAuditPage />} />
       </Route>
       {/* Final approval of Gate 2 results and service suspension (System Admin, BR-E10) */}
@@ -409,7 +419,8 @@ const router = createBrowserRouter(
           path="/admin/experts/pricing"
           element={<Navigate to="/admin/platform-fees" replace />}
         />
-        {/* Documents a client is asked for when booking a review */}
+      </Route>
+      <Route element={<PermissionRoute anyOf={[Permission.TemplateApprove]} />}>
         <Route
           path="/admin/review-checklists"
           element={<AdminReviewChecklistsPage />}
@@ -423,7 +434,10 @@ const router = createBrowserRouter(
           path="/admin/disputes/:id"
           element={<AdminDisputeDetailPage />}
         />
+        <Route path="/admin/claims" element={<AdminClaimsPage />} />
+        <Route path="/admin/claims/:id" element={<AdminClaimsPage />} />
         <Route path="/admin/escrow" element={<AdminEscrowPage />} />
+        <Route path="/admin/revenue" element={<AdminRevenuePage />} />
         <Route
           path="/admin/bank-accounts"
           element={<AdminBankAccountsPage />}

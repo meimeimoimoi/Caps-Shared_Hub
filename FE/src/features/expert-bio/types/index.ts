@@ -5,12 +5,13 @@ export interface ExpertBioInput {
   location: string
   yearsOfExperience: number
   bio: string
-  expertise: string[]
   highlights: string[]
 }
 
 export interface ExpertBio extends ExpertBioInput {
   expertId: string
+  /** Changed through expert-fields, not with the bio */
+  expertise: string[]
   displayName: string
   avatarUrl: string | null
   /** Only services currently open for booking, with the approved fee in VND. */

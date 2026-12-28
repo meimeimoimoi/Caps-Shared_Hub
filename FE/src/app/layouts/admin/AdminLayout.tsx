@@ -1,15 +1,23 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import {
   BadgeCheck,
   Banknote,
   ClipboardCheck,
   CreditCard,
+  ChartColumn,
   FileText,
   Landmark,
   ListChecks,
   Lock,
   LayoutDashboard,
   Flag,
+  Scale,
   ShieldAlert,
   MessageSquareWarning,
   ShieldQuestion,
@@ -82,9 +90,11 @@ interface AdminLayoutProps extends ShellPageProps {
     | 'experts'
     | 'excuseRequests'
     | 'disputes'
+    | 'claims'
     | 'expertReports'
     | 'chatReports'
     | 'escrow'
+    | 'revenue'
     | 'bankAccounts'
     | 'refundAccounts'
     | 'pricing'
@@ -105,12 +115,16 @@ interface AdminLayoutProps extends ShellPageProps {
   appealCount?: number
   /** Clients' reports about experts waiting for staff */
   reportCount?: number
+  /** Compensation claims waiting for the admin's next step */
+  claimCount?: number
   /** The users endpoint is not on the server yet */
   usersUnavailable?: boolean
   /** Payouts and refunds that failed and need a retry */
   payoutFailedCount?: number
   /** Expert bank accounts waiting for verification */
   bankAccountCount?: number
+  /** Template versions waiting for approval */
+  templateApprovalCount?: number
   /** The disputes queue is not open to this account */
   disputesUnavailable?: boolean
 }
@@ -124,9 +138,11 @@ export function AdminLayout({
   excuseRequestCount,
   appealCount,
   reportCount,
+  claimCount,
   usersUnavailable,
   payoutFailedCount,
   bankAccountCount,
+  templateApprovalCount,
   disputesUnavailable,
   ...page
 }: AdminLayoutProps) {
@@ -208,6 +224,16 @@ export function AdminLayout({
           badge: disputeCount,
         },
         {
+          label: t('navigation.claims'),
+          icon: Scale,
+          to: '/admin/claims',
+          lockedHint: disputesUnavailable
+            ? t('navigation.notConnected')
+            : undefined,
+          active: section === 'claims',
+          badge: claimCount,
+        },
+        {
           label: t('navigation.expertReports'),
           icon: ShieldAlert,
           to: '/admin/expert-reports',
@@ -229,6 +255,12 @@ export function AdminLayout({
           to: '/admin/escrow',
           active: section === 'escrow',
           badge: payoutFailedCount,
+        },
+        {
+          label: t('navigation.revenue'),
+          icon: ChartColumn,
+          to: '/admin/revenue',
+          active: section === 'revenue',
         },
         {
           label: t('navigation.bankAccounts'),
@@ -266,6 +298,7 @@ export function AdminLayout({
           icon: ListChecks,
           to: '/admin/review-checklists',
           active: section === 'reviewChecklists',
+          badge: templateApprovalCount,
         },
         {
           label: t('navigation.expertPolicy'),
@@ -273,12 +306,16 @@ export function AdminLayout({
           to: '/admin/experts/policy',
           active: section === 'expertPolicy',
         },
-        ...(import.meta.env.DEV ? [{
-          label: 'Chính sách bảo vệ dữ liệu',
-          icon: SlidersHorizontal,
-          to: '/admin/data-policy',
-          active: section === 'dataPolicy',
-        }] : []),
+        ...(import.meta.env.DEV
+          ? [
+              {
+                label: 'Chính sách bảo vệ dữ liệu',
+                icon: SlidersHorizontal,
+                to: '/admin/data-policy',
+                active: section === 'dataPolicy',
+              },
+            ]
+          : []),
       ],
     },
     {
@@ -319,7 +356,7 @@ export function AdminLayout({
       ],
     },
   ]
-  const pricingRoutes = ['/admin/platform-fees', '/admin/review-checklists']
+  const pricingRoutes = ['/admin/platform-fees']
   const reviewerRoutes = ['/reviewer/gate-1', '/reviewer/gate-2']
   const approvalRoutes = [
     '/admin/experts/approvals',
@@ -332,9 +369,11 @@ export function AdminLayout({
     '/admin',
     '/admin/experts',
     '/admin/disputes',
+    '/admin/claims',
     '/admin/expert-reports',
     '/admin/chat-reports',
     '/admin/escrow',
+    '/admin/revenue',
     '/admin/bank-accounts',
     '/admin/refund-accounts',
     '/admin/pricing',
@@ -348,9 +387,12 @@ export function AdminLayout({
         if (!i.to) return false
         if (reviewerRoutes.includes(i.to)) return canReview
         if (approvalRoutes.includes(i.to)) return canApprove
+        if (i.to === '/admin/review-checklists')
+          return hasAnyPermission(user, [Permission.TemplateApprove])
         if (pricingRoutes.includes(i.to)) return canManagePricing
         if (i.to === '/admin/account') return isSystemAdmin || canReview
-        if (i.to === '/admin/sensitive-audit') return hasAnyPermission(user, [Permission.SensitiveAuditRead])
+        if (i.to === '/admin/sensitive-audit')
+          return hasAnyPermission(user, [Permission.SensitiveAuditRead])
         if (adminRoutes.includes(i.to)) return isSystemAdmin
         return false
       }),
@@ -458,7 +500,8 @@ export function RoleShell({
           homeHref="/admin"
           navigationRef={desktopNavigation}
           onNavigationScroll={({ currentTarget }) => {
-            if (currentTarget.clientHeight) sidebarScroll.desktop = currentTarget.scrollTop
+            if (currentTarget.clientHeight)
+              sidebarScroll.desktop = currentTarget.scrollTop
           }}
           collapsed={collapsed}
           onToggleCollapse={() => setCollapsed((value) => !value)}
@@ -476,7 +519,8 @@ export function RoleShell({
           homeHref="/admin"
           navigationRef={drawerNavigation}
           onNavigationScroll={({ currentTarget }) => {
-            if (currentTarget.clientHeight) sidebarScroll.drawer = currentTarget.scrollTop
+            if (currentTarget.clientHeight)
+              sidebarScroll.drawer = currentTarget.scrollTop
           }}
           onNavigate={closeDrawer}
           onClose={closeDrawer}
@@ -486,7 +530,13 @@ export function RoleShell({
         <AppHeader
           navigationButtonRef={drawerTrigger}
           onOpenNavigation={openDrawer}
-          context={breadcrumb ? <nav aria-label={t('common:navigation.breadcrumb')}>{breadcrumb}</nav> : null}
+          context={
+            breadcrumb ? (
+              <nav aria-label={t('common:navigation.breadcrumb')}>
+                {breadcrumb}
+              </nav>
+            ) : null
+          }
           search={
             onSearchChange
               ? {
@@ -526,7 +576,9 @@ export function RoleShell({
           className="animate-enter min-w-0 px-4 pt-6 pb-12 outline-none md:px-6 md:pt-8 lg:px-8"
         >
           {import.meta.env.VITE_STAFF_VERIFICATION === 'true' && (
-            <StaffPasskeyPanel systemAdmin={hasAnyPermission(user, [Permission.UserManage])} />
+            <StaffPasskeyPanel
+              systemAdmin={hasAnyPermission(user, [Permission.UserManage])}
+            />
           )}
           {children}
         </main>

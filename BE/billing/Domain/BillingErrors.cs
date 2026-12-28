@@ -12,6 +12,13 @@ public static class BillingErrors
             $"page must be at least 1 and pageSize between 1 and {maxPageSize}."
         );
 
+    public static AppException InvalidDateRange(int maxDays) =>
+        new(
+            ErrorType.Validation,
+            "INVALID_DATE_RANGE",
+            $"to must not be before from, and the range is at most {maxDays} days."
+        );
+
     public static AppException InvalidBankAccount(string field) =>
         new(ErrorType.Validation, "INVALID_BANK_ACCOUNT", $"Invalid bank account field: {field}.");
 
@@ -112,6 +119,13 @@ public static class BillingErrors
             "Refund, platform fee and payout must be non-negative and add up to the held amount."
         );
 
+    public static AppException SettlementExpertMismatch() =>
+        new(
+            ErrorType.Conflict,
+            "SETTLEMENT_EXPERT_MISMATCH",
+            "The expert does not match the one this case already pays."
+        );
+
     public static AppException InvalidPlatformFee() =>
         new(
             ErrorType.Validation,
@@ -134,6 +148,14 @@ public static class BillingErrors
             ErrorType.Conflict,
             "PAYOUT_NOT_TRANSFERABLE",
             "The payout is already being transferred or has been paid."
+        );
+
+    /// <summary>The new split gives someone less than was already sent to them; money sent is never taken back.</summary>
+    public static AppException PayoutAlreadySent() =>
+        new(
+            ErrorType.Conflict,
+            "PAYOUT_ALREADY_SENT",
+            "More than this share was already sent and money sent is never taken back; choose a split that gives at least that much."
         );
 
     public static AppException PayoutNoBankAccount() =>
@@ -178,6 +200,13 @@ public static class BillingErrors
             $"The payout is on hold for review until {reviewBy:O}."
         );
 
+    public static AppException PayoutSelfTransfer() =>
+        new(
+            ErrorType.Forbidden,
+            "PAYOUT_SELF_TRANSFER",
+            "An admin cannot send or record a payout to their own account."
+        );
+
     public static AppException PayoutAmountMismatch(long expected) =>
         new(
             ErrorType.Validation,
@@ -189,7 +218,7 @@ public static class BillingErrors
         new(
             ErrorType.Validation,
             "PAYOUT_MANUAL_INVALID",
-            "The transfer time cannot be in the future."
+            "The transfer time must be between when the payout was ordered and now."
         );
 
     public static AppException PayoutBankRefUsed() =>
@@ -220,7 +249,7 @@ public static class BillingErrors
         new(
             ErrorType.Validation,
             "PAYOUT_HOLD_INVALID",
-            $"A hold needs a reason of at least 10 characters and a review within 1 to {maxDays} days."
+            $"A hold needs a reason of at least 10 characters and a review within 1 to {maxDays} days; past 30 days in all it also needs a request from an authority or both parties' agreement."
         );
 
     public static AppException AiCreditHoldNotFound() =>

@@ -1,8 +1,8 @@
 namespace Caps.Workflow.Api.DTOs.Requests;
 
 /// <summary>
-/// Why the client disputes the delivery (DELIVERABLE_INCOMPLETE, OBLIGATION_NOT_MET or PROFESSIONAL_JUDGMENT;
-/// a late delivery is refunded by the late rule, not disputed) and what went wrong, up to 4000 characters.
+/// Why the client disputes the delivery (DELIVERABLE_INCOMPLETE, OBLIGATION_NOT_MET, PROFESSIONAL_JUDGMENT or
+/// SERIOUS_BREACH; a late delivery is refunded by the late rule, not disputed) and what went wrong, up to 4000 characters.
 /// </summary>
 public sealed record OpenDisputeRequest(string? Reason, string? Description);
 
@@ -15,5 +15,5 @@ public sealed record ExtendDisputeRequest(string? Reason);
 /// <summary>Why the client suspects the expert of fraud or abuse (20 to 2000 characters).</summary>
 public sealed record ReportExpertRequest(string? Reason);
 
-/// <summary>What staff did about the report (at least 10 characters).</summary>
-public sealed record CloseExpertReportRequest(string? Outcome);
+/// <summary>The report to close and what staff did about it (at least 10 characters).</summary>
+public sealed record CloseExpertReportRequest(Guid ReportId, string? Outcome);

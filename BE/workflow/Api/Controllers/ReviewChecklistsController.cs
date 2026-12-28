@@ -12,7 +12,7 @@ namespace Caps.Workflow.Api.Controllers;
 public sealed class ReviewChecklistsController : ControllerBase
 {
     /// <summary>Lists the published checklists, one per document type and tax year.</summary>
-    /// <remarks>A document type and tax year that is missing here asks for the document under review only.</remarks>
+    /// <remarks>Match the published template's checklist ID and tax year. Only an explicit opt-out allows no checklist.</remarks>
     /// <response code="200">The checklists (may be empty).</response>
     [HttpGet]
     public async Task<IActionResult> List(

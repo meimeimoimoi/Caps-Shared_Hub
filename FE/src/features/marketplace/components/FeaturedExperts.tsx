@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Award, ShieldCheck, Star } from 'lucide-react'
 import { useFormatters } from '@/hooks/useFormatters'
+import { useDocumentTypes } from '../hooks/useDocumentTypes'
 import { lowestFee } from '../model'
 import { Avatar } from './ListingParts'
 import type { Expert } from '../types'
@@ -19,6 +20,7 @@ export function FeaturedExperts({
 }) {
   const { t } = useTranslation('marketplace')
   const format = useFormatters()
+  const documentTypes = useDocumentTypes()
   return (
     <ul className="market-experts">
       {experts.map((e, i) => (
@@ -65,7 +67,7 @@ export function FeaturedExperts({
               </span>
               <span className="me-fee">
                 <small>{t('featured.from')}</small>
-                <b>{format.money(lowestFee(e))}</b>
+                <b>{format.money(lowestFee(e, documentTypes))}</b>
               </span>
             </span>
             <span className="me-more">

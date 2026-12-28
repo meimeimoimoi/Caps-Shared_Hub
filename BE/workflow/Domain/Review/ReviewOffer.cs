@@ -21,7 +21,8 @@ public sealed record ReviewOffer(
     short NoDeliveryRefundPct = 50,
     string? ExpertEmail = null,
     IReadOnlyList<string>? ExpertFields = null,
-    IReadOnlyList<DocumentTypePrice>? DocumentTypes = null
+    IReadOnlyList<DocumentTypePrice>? DocumentTypes = null,
+    string? DocumentType = null
 )
 {
     /// <summary>
@@ -39,6 +40,7 @@ public sealed record ReviewOffer(
             ? this with
             {
                 Fee = fee,
+                DocumentType = code,
             }
             : throw WorkflowErrors.DocumentTypeNotTaken();
     }

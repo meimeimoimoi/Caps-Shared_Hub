@@ -23,6 +23,7 @@ public sealed record DecideFinalApprovalCommand(
 public sealed class DecideFinalApprovalHandler(
     IApplicantLock locks,
     IQualificationRepository qualifications,
+    IFieldChangeRequests fieldChanges,
     IReviewClaimEventRepository claimEvents,
     IServiceAccessNotifier notifier,
     IAuditTrail audit,
@@ -90,7 +91,14 @@ public sealed class DecideFinalApprovalHandler(
             new { serviceCode = qualification.ServiceCode, note = decided.Note }
         );
         if (approved)
+        {
+            var profile = qualification.ExpertProfile;
+            profile.KeepReviewedFields(
+                [qualification.ServiceCode],
+                await fieldChanges.ListByProfileAsync(profile.Id, ct)
+            );
             await notifier.EnqueueAsync(qualification, decided, "APPROVED", ct);
+        }
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         await realtime.ChangedAsync(

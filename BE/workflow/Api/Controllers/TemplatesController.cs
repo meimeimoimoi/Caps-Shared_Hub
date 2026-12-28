@@ -12,10 +12,13 @@ namespace Caps.Workflow.Api.Controllers;
 public sealed class TemplatesController : ControllerBase
 {
     /// <summary>Lists the templates users can draft from.</summary>
-    /// <remarks>Each item carries the published version a new draft would use.</remarks>
+    /// <remarks>
+    /// Each item carries the published version a new draft would use. Public, names only: the marketplace needs each
+    /// type's expert fields to show a guest the right prices. The forms themselves need a session.
+    /// </remarks>
     /// <param name="includeSuspended">Also lists suspended templates, to name the kind of a document sent for review.</param>
     /// <response code="200">The templates (may be empty).</response>
-    [HttpGet]
+    [HttpGet, AllowAnonymous]
     public async Task<IActionResult> List(
         [FromServices] IQueryHandler<ListTemplatesQuery, TemplateSummaryResponse[]> handler,
         CancellationToken ct,

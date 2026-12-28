@@ -610,6 +610,224 @@ Check(
             == "ACTIVE",
     "verification code activates the account and returns an active session"
 );
+
+// Expertise fields after approval: added through a short review, removed at once. The service approval itself is
+// written straight to the test DB, and the applicant account becomes the reviewer.
+await using (var db = new AuthDbContext(options))
+{
+    await db.Database.ExecuteSqlAsync(
+        $"""
+        INSERT INTO expert.expert_service_qualification
+            (id, expert_profile_id, service_code, application_id, status, submitted_at, created_at, updated_at)
+        SELECT gen_random_uuid(), a.expert_profile_id, 'HUMAN_VERIFICATION', a.id, 'APPROVED_FOR_SERVICE', now(), now(), now()
+        FROM expert.expert_application a JOIN expert.expert_profile p ON p.id = a.expert_profile_id
+        WHERE p.user_id = {userId}
+        """
+    );
+    var reviewerId = Guid.Parse(
+        pendingReg.Json.GetProperty("data").GetProperty("user").GetProperty("userId").GetString()!
+    );
+    var reviewerRole = await db.Roles.SingleAsync(x => x.Code == "AUTHOR_REVIEWER");
+    await db.UserRoles.Where(x => x.UserId == reviewerId).ExecuteDeleteAsync();
+    db.UserRoles.Add(new() { UserId = reviewerId, RoleId = reviewerRole.Id });
+    await db.SaveChangesAsync();
+}
+var reviewerLogin = await Post(
+    applicant,
+    "/api/v1/auth/login",
+    new { email = applicantEmail, password }
+);
+Bearer(applicant, Access(reviewerLogin.Json));
+const string fieldsBase = "/api/v1/experts/me/fields";
+const string fieldQueue = "/api/v1/admin/experts/field-changes";
+Task<HttpResponseMessage> RequestField(string field, string? replaces, byte[] bytes)
+{
+    var form = new MultipartFormDataContent
+    {
+        { new StringContent(field), "field" },
+        { new StringContent("Ten years in this field"), "explanation" },
+        { new ByteArrayContent(bytes), "files", "certificate.pdf" },
+    };
+    if (replaces != null)
+        form.Add(new StringContent(replaces), "replaces");
+    return deviceA.PostAsync(fieldsBase + "/requests", form);
+}
+string? lastSubmittedAt = null;
+async Task<(HttpStatusCode Status, JsonElement Json)> FieldCall(Task<HttpResponseMessage> call)
+{
+    // Remembers the submission the reviewer is looking at: the newest request of the latest answer
+    var result = await ExpertCall(call);
+    lastSubmittedAt = result
+        .Json.GetProperty("data")
+        .GetProperty("requests")[0]
+        .GetProperty("submittedAt")
+        .GetString();
+    return result;
+}
+Task<(HttpStatusCode Status, JsonElement Json)> DecideField(
+    string id,
+    string result,
+    string? submittedAt = null
+) =>
+    ExpertCall(
+        applicant.PostAsJsonAsync(
+            $"{fieldQueue}/{id}/decision",
+            new
+            {
+                competencies = new[]
+                {
+                    new
+                    {
+                        code = "C1",
+                        result = "PASS",
+                        note = "Certificate covers it",
+                    },
+                    new
+                    {
+                        code = "C4",
+                        result,
+                        note = "Checked the sample work",
+                    },
+                },
+                submittedAt = submittedAt ?? lastSubmittedAt,
+            }
+        )
+    );
+string[] FieldsOf(JsonElement j) =>
+    j.GetProperty("data")
+        .GetProperty("fields")
+        .EnumerateArray()
+        .Select(x => x.GetString()!)
+        .ToArray();
+string RequestId(JsonElement j) =>
+    j.GetProperty("data").GetProperty("requests")[0].GetProperty("id").GetString()!;
+
+var audit = await FieldCall(RequestField("AUDIT", null, pdf));
+Check(
+    audit.Status == HttpStatusCode.OK
+        && FieldsOf(audit.Json).SequenceEqual(new[] { "CORPORATE_INCOME_TAX" }),
+    "a requested field does not show before the review"
+);
+var auditId = RequestId(audit.Json);
+var auditFile = audit
+    .Json.GetProperty("data")
+    .GetProperty("requests")[0]
+    .GetProperty("files")[0]
+    .GetProperty("id")
+    .GetString();
+Check(
+    (await ExpertCall(deviceA.GetAsync(fieldQueue))).Status == HttpStatusCode.Forbidden
+        && (
+            await applicant.GetAsync($"{fieldsBase}/requests/{auditId}/files/{auditFile}")
+        ).StatusCode == HttpStatusCode.NotFound,
+    "experts cannot open the field queue or another expert's evidence"
+);
+var queued = await ExpertCall(applicant.GetAsync(fieldQueue));
+Check(
+    queued.Status == HttpStatusCode.OK
+        && queued
+            .Json.GetProperty("data")
+            .EnumerateArray()
+            .Any(x => x.GetProperty("request").GetProperty("id").GetString() == auditId)
+        && (
+            await (
+                await applicant.GetAsync($"{fieldQueue}/{auditId}/files/{auditFile}")
+            ).Content.ReadAsByteArrayAsync()
+        ).SequenceEqual(pdf),
+    "the reviewer sees the field request and its evidence"
+);
+await DecideField(auditId, "NEED_MORE_INFORMATION");
+var supplement = new MultipartFormDataContent { { new StringContent("Two more clients"), "note" } };
+var firstSubmission = lastSubmittedAt;
+await FieldCall(deviceA.PostAsync($"{fieldsBase}/requests/{auditId}/supplement", supplement));
+var stale = await DecideField(auditId, "FAIL", firstSubmission);
+Check(
+    stale.Status == HttpStatusCode.Conflict && Code(stale.Json) == "FIELD_CHANGE_UPDATED",
+    "a reviewer who has not seen the latest supplement cannot decide"
+);
+await using var db2 = new AuthDbContext(options);
+Task SetService(string status) =>
+    db2.Database.ExecuteSqlAsync(
+        $"""
+        UPDATE expert.expert_service_qualification SET status = {status}
+        WHERE expert_profile_id = (SELECT id FROM expert.expert_profile WHERE user_id = {userId})
+        """
+    );
+await SetService("SUSPENDED");
+var onHold = await DecideField(auditId, "PASS");
+var held = await ExpertCall(applicant.GetAsync(fieldQueue));
+await SetService("APPROVED_FOR_SERVICE");
+Check(
+    onHold.Status == HttpStatusCode.Conflict
+        && Code(onHold.Json) == "FIELD_CHANGE_ON_HOLD"
+        && !held.Json.ToString().Contains(auditId),
+    "a suspended expert gets no new field, and the request waits outside the queue"
+);
+var malformed = await ExpertCall(
+    applicant.PostAsJsonAsync(
+        $"{fieldQueue}/{auditId}/decision",
+        new { competencies = new object?[] { null, null }, submittedAt = lastSubmittedAt }
+    )
+);
+Check(malformed.Status == HttpStatusCode.BadRequest, "empty criteria are refused, not a crash");
+var decisions = await Task.WhenAll(DecideField(auditId, "PASS"), DecideField(auditId, "PASS"));
+var afterPass = await ExpertCall(deviceA.GetAsync(fieldsBase));
+Check(
+    decisions
+        .Select(x => x.Status)
+        .Order()
+        .SequenceEqual(new[] { HttpStatusCode.NoContent, HttpStatusCode.Conflict })
+        && FieldsOf(afterPass.Json).SequenceEqual(new[] { "CORPORATE_INCOME_TAX", "AUDIT" }),
+    "of two concurrent field decisions one counts, and the field shows on the profile"
+);
+var races = await Task.WhenAll(
+    ExpertCall(RequestField("TAX_ADVISORY", null, pdf)),
+    ExpertCall(RequestField("TAX_FINALIZATION", null, pdf))
+);
+Check(
+    races.Count(x => x.Status == HttpStatusCode.OK) == 1
+        && races.Count(x => Code(x.Json) == "FIELD_LIMIT") == 1,
+    "concurrent field requests cannot pass the limit of 3"
+);
+var swap = await FieldCall(RequestField("FINANCIAL_REPORTING", "AUDIT", pdf));
+await DecideField(RequestId(swap.Json), "FAIL");
+await using (var db = new AuthDbContext(options))
+{
+    var payload = await db
+        .Database.SqlQuery<string>(
+            $"""
+            SELECT payload AS "Value" FROM expert.notification_outbox
+            WHERE message_type = 'ExpertFieldChangeDecidedEvent' ORDER BY created_at DESC LIMIT 1
+            """
+        )
+        .SingleAsync();
+    var decided = JsonSerializer.Deserialize<ExpertFieldChangeDecidedEvent>(payload)!;
+    var mail = Caps.Notification.Features.ExpertDecisions.ExpertDecisionEmailTemplate.Build(
+        decided,
+        "http://localhost/expert/bio"
+    );
+    Check(
+        decided.UserId == userId
+            && decided.Outcome == "REJECTED"
+            && mail.Subject.Contains("Báo cáo tài chính")
+            && mail.Text.Contains("Checked the sample work")
+            && !mail.Text.Contains("Certificate covers it"),
+        "a field decision is queued for the expert with only the unmet criterion in the email"
+    );
+}
+var again = await ExpertCall(RequestField("FINANCIAL_REPORTING", "AUDIT", pdf));
+var removed = await ExpertCall(deviceA.DeleteAsync(fieldsBase + "/AUDIT"));
+Check(
+    Code(again.Json) == "REAPPLY_TOO_EARLY"
+        && FieldsOf(removed.Json).SequenceEqual(new[] { "CORPORATE_INCOME_TAX" }),
+    "a failed swap keeps the old field, starts the waiting time, and the old field can be removed"
+);
+Check(
+    Code((await ExpertCall(deviceA.DeleteAsync(fieldsBase + "/CORPORATE_INCOME_TAX"))).Json)
+        == "FIELD_LAST",
+    "the last field stays"
+);
+
 var disposable = await Post(
     applicant,
     "/api/v1/auth/register",

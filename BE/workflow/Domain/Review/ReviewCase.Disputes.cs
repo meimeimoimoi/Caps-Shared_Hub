@@ -7,7 +7,8 @@ public sealed partial class ReviewCase
 {
     /// <summary>
     /// The client complains about the delivery before accepting it; auto-confirm stops until an admin decides.
-    /// Once per case: a case never returns to awaiting acceptance.
+    /// Once per case: a disputed case never returns to awaiting acceptance. The expert first gets one chance to
+    /// fix the result, except for a serious breach (fraud, confidentiality), which goes straight to the admin.
     /// </summary>
     public (ReviewDispute Dispute, ReviewStatusHistory History) OpenDispute(
         Guid requesterUserId,
@@ -22,6 +23,10 @@ public sealed partial class ReviewCase
         if (reason is null || !ReviewDispute.Reasons.Contains(reason))
         {
             throw WorkflowErrors.DisputeReasonInvalid();
+        }
+        if (FixAvailable && reason != ReviewDispute.SeriousBreach)
+        {
+            throw WorkflowErrors.FixFirst();
         }
         var dispute = ReviewDispute.Create(
             Id,
@@ -60,11 +65,12 @@ public sealed partial class ReviewCase
     )
     {
         EnsureDispute(dispute);
+        EnsureNeutral(adminUserId);
         if (refundPct is not (0 or DisputeUpheldRefundPct))
         {
             throw WorkflowErrors.DisputeRefundInvalid();
         }
-        var reason = RequiredText(note, "Decision note");
+        var reason = RequiredText(note, "Decision note", fromStaff: true);
         dispute.EnsureDecidable(now);
         dispute.Resolve(adminUserId, refundPct, reason, now);
         DisputeRefundPct = refundPct;
@@ -86,6 +92,15 @@ public sealed partial class ReviewCase
         return MoveTo(ReviewCaseStatus.Completed, requesterUserId, null, now);
     }
 
+    /// <summary>An admin whose own account is the client or the expert of the case leaves it to another admin.</summary>
+    public void EnsureNeutral(Guid adminUserId)
+    {
+        if (adminUserId == RequesterUserId || adminUserId == ExpertUserId)
+        {
+            throw WorkflowErrors.AdminIsParty();
+        }
+    }
+
     private void EnsureDispute(ReviewDispute dispute)
     {
         EnsureStatus(ReviewCaseStatus.Disputed);
@@ -99,6 +114,11 @@ public sealed partial class ReviewCase
     public ExpertReport ReportExpert(Guid requesterUserId, string? reason, DateTimeOffset now)
     {
         EnsureRequester(requesterUserId);
+        // An unpaid booking costs nothing and the expert never saw it: no ground to accuse them
+        if (UnpaidStatuses.Contains(Status))
+        {
+            throw WorkflowErrors.CaseStatusInvalid(Status);
+        }
         return ExpertReport.Create(Id, ExpertUserId, requesterUserId, reason, now);
     }
 }

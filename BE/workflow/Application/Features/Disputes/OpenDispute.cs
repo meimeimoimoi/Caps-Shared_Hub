@@ -1,6 +1,7 @@
 using Caps.Common.Application;
 using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Application.Common;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Domain;
 
@@ -17,6 +18,7 @@ public sealed record OpenDisputeCommand(
 /// <summary>Opens the dispute; the case waits for an admin's decision instead of auto-confirming.</summary>
 public sealed class OpenDisputeHandler(
     IReviewCaseRepository cases,
+    IEscrows escrows,
     IReviewDisputeRepository disputes,
     IReviewCaseEvents events,
     IUnitOfWork unitOfWork,
@@ -38,6 +40,7 @@ public sealed class OpenDisputeHandler(
             clock.GetUtcNow(),
             calendar
         );
+        await escrows.EnsureFeeHeldAsync(reviewCase, ct);
         disputes.Add(dispute);
         cases.AddHistory(opened);
         await events.StatusChangedAsync(reviewCase, opened, ct);

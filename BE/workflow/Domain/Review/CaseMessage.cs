@@ -33,6 +33,14 @@ public sealed class CaseMessage
     {
         var role = reviewCase.ParticipantRoleOf(senderUserId);
         reviewCase.EnsureChatOpen();
+        // Once delivered the expert only reads until the client accepts or asks for a fix (2026-12-23)
+        if (
+            role == CaseParticipant.Expert
+            && reviewCase.Status == ReviewCaseStatus.AwaitingAcceptance
+        )
+        {
+            throw WorkflowErrors.ChatClosed(reviewCase.Status);
+        }
         var text = content?.Trim() ?? "";
         if (text.Length == 0)
             throw WorkflowErrors.MessageEmpty();

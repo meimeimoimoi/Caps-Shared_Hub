@@ -38,7 +38,7 @@ public sealed class ListMyPayoutsHandler(IPayoutRepository payouts, WorkCalendar
         );
         var sums = await payouts.SumByStatusForAsync(query.UserId, ct);
         var paid = sums.GetValueOrDefault(PayoutStatus.Succeeded);
-        var unsent = sums.Values.Sum() - paid;
+        var unsent = sums.Values.Sum() - paid - sums.GetValueOrDefault(PayoutStatus.Cancelled);
         return new MyPayoutPageResponse(
             [.. page.Select(x => MyPayoutResponse.From(x, calendar))],
             query.Page,

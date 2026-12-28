@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, Pause, Play } from 'lucide-react'
+import { ChevronDown, Pause, Play, X } from 'lucide-react'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { useState, type ReactNode } from 'react'
 import { APPLICATION_STATUS, SERVICE_STATUS } from '@/lib/constants'
@@ -14,6 +14,8 @@ import { formatDate, formatDateTime } from '../utils/applications'
 import { ServiceAccessDialog } from './ServiceAccessDialog'
 import { ExpertViolationsSection } from './ExpertViolationsSection'
 import type { ServiceAccessAction } from '../types'
+import { ApiError } from '@/lib/api-client'
+import { i18n } from '@/lib/i18n'
 
 interface ExpertDrawerProps {
   expert: Expert
@@ -23,6 +25,8 @@ interface ExpertDrawerProps {
     status: Expert['serviceStatus'],
     note?: string
   ) => Promise<unknown> | void
+  /** Takes one field (code) off the expert's profile; rejects when the server refuses */
+  onRevokeField?: (field: string, reason: string) => Promise<unknown>
 }
 
 function Section({
@@ -70,10 +74,14 @@ export function ExpertDrawer({
   expert: e,
   onClose,
   onSetServiceStatus,
+  onRevokeField,
 }: ExpertDrawerProps) {
   const { t } = useTranslation(['admin', 'common'])
   // Suspend and reinstate go through the same confirmation as the approval panel
   const [access, setAccess] = useState<ServiceAccessAction | null>(null)
+  const [revoking, setRevoking] = useState<{ code: string; label: string } | null>(null)
+  // The last field cannot be taken back (the server refuses it too)
+  const canRevoke = Boolean(onRevokeField && e.fieldCodes) && e.fields.length > 1
   // Keep the service state separate from the expert name.
   const statusLabel = t(`serviceStatus.${e.serviceStatus}.label`)
   const statusNote =
@@ -123,6 +131,14 @@ export function ExpertDrawer({
         </>
       }
     >
+      {revoking && onRevokeField && (
+        <RevokeFieldDialog
+          expertName={e.name}
+          field={revoking.label}
+          onConfirm={(reason) => onRevokeField(revoking.code, reason)}
+          onClose={() => setRevoking(null)}
+        />
+      )}
       {access && (
         <ServiceAccessDialog
           action={access}
@@ -193,12 +209,23 @@ export function ExpertDrawer({
                 label: t('experts.drawer.fields'),
                 value: (
                   <ul className="flex flex-wrap gap-1.5">
-                    {e.fields.map((f) => (
+                    {e.fields.map((f, i) => (
                       <li
                         key={f}
-                        className="bg-info-soft text-info rounded-md px-2 py-1 text-xs font-medium"
+                        className="bg-info-soft text-info inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium"
                       >
                         {f}
+                        {canRevoke && e.fieldCodes?.[i] && (
+                          <button
+                            type="button"
+                            aria-label={t('experts.revoke.open', { field: f })}
+                            title={t('experts.revoke.open', { field: f })}
+                            onClick={() => setRevoking({ code: e.fieldCodes![i], label: f })}
+                            className="hover:text-danger focus-visible:outline-accent -mr-0.5 rounded p-0.5"
+                          >
+                            <X size={12} aria-hidden="true" />
+                          </button>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -288,6 +315,101 @@ export function ExpertDrawer({
             />
           )}
         </details>
+      )}
+    </Modal>
+  )
+}
+
+/** Admin takes one field back: the reason goes to the expert; waiting requests are refunded, running ones offered a stop */
+function RevokeFieldDialog({
+  expertName,
+  field,
+  onConfirm,
+  onClose,
+}: {
+  expertName: string
+  field: string
+  onConfirm: (reason: string) => Promise<unknown>
+  onClose: () => void
+}) {
+  const { t } = useTranslation(['admin', 'common'])
+  const [reason, setReason] = useState('')
+  const [tried, setTried] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const missing = !reason.trim()
+
+  const confirm = async () => {
+    setTried(true)
+    if (missing || pending) return
+    setPending(true)
+    setError(null)
+    try {
+      await onConfirm(reason.trim())
+      onClose()
+    } catch (err) {
+      // Stay open so the typed reason is not lost
+      const code = err instanceof ApiError ? err.code : undefined
+      const key = `experts.revoke.errors.${code}`
+      setError(
+        code && i18n.exists(key, { ns: 'admin' })
+          ? (i18n.t(key as never, { ns: 'admin' }) as string)
+          : t('common:states.actionFailed')
+      )
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <Modal
+      title={t('experts.revoke.title', { field })}
+      description={t('experts.revoke.body', { name: expertName, field })}
+      onClose={onClose}
+      preventClose={pending}
+      footer={
+        <>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={pending}
+            className="btn btn-press btn-secondary"
+          >
+            {t('common:actions.cancel')}
+          </button>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => void confirm()}
+            className="btn btn-press btn-danger"
+          >
+            {t('experts.revoke.confirm')}
+          </button>
+        </>
+      }
+    >
+      <label className="mt-4 flex flex-col gap-2 text-sm font-semibold">
+        {t('experts.revoke.reason')}
+        <textarea
+          rows={3}
+          maxLength={1000}
+          autoFocus
+          value={reason}
+          aria-invalid={tried && missing}
+          aria-describedby={tried && missing ? 'revoke-reason-error' : undefined}
+          onChange={(ev) => setReason(ev.target.value)}
+          className="border-border-control rounded-control shadow-control bg-paper aria-[invalid=true]:border-danger resize-y border px-3 py-2 text-base font-normal"
+        />
+        {tried && missing && (
+          <span id="revoke-reason-error" className="text-danger font-normal">
+            {t('experts.revoke.reasonMissing')}
+          </span>
+        )}
+      </label>
+      {error && (
+        <p role="alert" className="text-danger mt-3 text-sm">
+          {error}
+        </p>
       )}
     </Modal>
   )

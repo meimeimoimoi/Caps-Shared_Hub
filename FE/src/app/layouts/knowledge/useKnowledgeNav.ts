@@ -1,3 +1,4 @@
+import {useNotifications} from '@/features/notifications'
 import { REVIEW_SLA_DAYS } from '@/features/knowledgeAdmin-review-approval/constants'
 import { useKnowledgeStats } from '@/features/knowledgeAdmin-analytics/hooks/useKnowledgeStats'
 import type { ShellNotification } from '../NotificationBell'
@@ -5,7 +6,8 @@ import type { ShellNotification } from '../NotificationBell'
 /** Sidebar badge and bell notifications for Knowledge Admin; passed straight into KnowledgeLayout.
  * Same cached statistics as the dashboard, so both show the same numbers. */
 export function useKnowledgeNav() {
-  const { data } = useKnowledgeStats()
+  const {data}=useKnowledgeStats()
+  const bell=useNotifications()
   const pipeline = data?.pipeline
   const failed = pipeline ? pipeline.parseFailed + pipeline.indexFailed : 0
   const overdue = (data?.pendingAges ?? [])
@@ -15,6 +17,7 @@ export function useKnowledgeNav() {
   // Notifications are derived from the counts; the bell is the only place for urgent work: failures first,
   // then overdue reviews, then ordinary work
   const notifications: ShellNotification[] = [
+    ...bell.notifications.filter(item=>item.to?.startsWith('/knowledge/templates/')),
     ...(failed
       ? [
           {

@@ -15,7 +15,12 @@ public sealed class ReviewCaseRepository(WorkflowDbContext db)
 
     public Task<DateTimeOffset?> FindLastStatusAtAsync(Guid reviewCaseId, CancellationToken ct) =>
         db
-            .ReviewStatusHistories.Where(x => x.ReviewCaseId == reviewCaseId)
+            // The steps of a later claim do not move the date the case was settled
+            .ReviewStatusHistories.Where(x =>
+                x.ReviewCaseId == reviewCaseId
+                && !x.ToStatus.StartsWith(ReviewCase.ClaimStepPrefix)
+                && x.ToStatus != ReviewCase.FieldRevoked
+            )
             .MaxAsync(x => (DateTimeOffset?)x.CreatedAt, ct);
 
     public void Add(ReviewCase reviewCase) => db.ReviewCases.Add(reviewCase);
@@ -23,12 +28,24 @@ public sealed class ReviewCaseRepository(WorkflowDbContext db)
     public void AddHistory(ReviewStatusHistory history) => db.ReviewStatusHistories.Add(history);
 
     //Row clock until the transaction ends, so a user action the expiry job never both move the case
-    public Task<ReviewCase?> FindForUpdateAsync(Guid reviewCaseId, CancellationToken ct) =>
-        db
+    public async Task<ReviewCase?> FindForUpdateAsync(Guid reviewCaseId, CancellationToken ct)
+    {
+        var reviewCase = await db
             .ReviewCases.FromSqlInterpolated(
                 $"SELECT * FROM review.review_case WHERE id = {reviewCaseId} FOR UPDATE"
             )
             .SingleOrDefaultAsync(x => x.Id == reviewCaseId, ct);
+        // Its open question comes along, so a case that ends without an answer closes it (ReviewCase.MoveTo)
+        if (reviewCase?.Status == ReviewCaseStatus.AwaitingUserInformation)
+        {
+            await db
+                .InfoRequests.Where(x =>
+                    x.ReviewCaseId == reviewCaseId && x.Status == InfoRequest.Open
+                )
+                .LoadAsync(ct);
+        }
+        return reviewCase;
+    }
 
     //newest 100, no paging; add a cursor like the chat when use have more cases
     public async Task<IReadOnlyList<ReviewCase>> ListForUserAsync(Guid userId, CancellationToken ct)
@@ -128,23 +145,202 @@ public sealed class ReviewDisputeRepository(WorkflowDbContext db)
     }
 }
 
-/// <summary>EF Core store for client reports about experts.</summary>
-public sealed class ExpertReportRepository(WorkflowDbContext db) : IExpertReportRepository
+/// <summary>EF Core store for compensation claims.</summary>
+public sealed class CompensationClaimRepository(WorkflowDbContext db) : ICompensationClaimRepository
 {
-    public Task<ExpertReport?> FindByCaseAsync(Guid reviewCaseId, CancellationToken ct) =>
-        db.ExpertReports.SingleOrDefaultAsync(x => x.ReviewCaseId == reviewCaseId, ct);
+    public Task<CompensationClaim?> FindLatestAsync(Guid reviewCaseId, CancellationToken ct) =>
+        db
+            .CompensationClaims.Where(x => x.ReviewCaseId == reviewCaseId)
+            .OrderByDescending(x => x.SubmittedAt)
+            .FirstOrDefaultAsync(ct);
 
-    // ponytail: 200 rows, no paging; add a cursor when the queue grows
-    public async Task<IReadOnlyList<ExpertReport>> ListAsync(bool open, CancellationToken ct)
+    public async Task<IReadOnlyList<(CompensationClaim Claim, ReviewCase Case)>> ListOthersAsync(
+        ReviewCase reviewCase,
+        CancellationToken ct
+    )
     {
-        var query = db.ExpertReports.AsNoTracking();
-        query = open
-            ? query.Where(x => x.ClosedAt == null).OrderByDescending(x => x.CreatedAt)
-            : query.Where(x => x.ClosedAt != null).OrderByDescending(x => x.ClosedAt);
-        return await query.Take(200).ToListAsync(ct);
+        var rows = await (
+            from m in db.CompensationClaims.AsNoTracking()
+            join c in db.ReviewCases.AsNoTracking() on m.ReviewCaseId equals c.Id
+            where
+                c.RequesterUserId == reviewCase.RequesterUserId
+                && c.Id != reviewCase.Id
+                && m.Status != CompensationClaim.Rejected
+            orderby m.SubmittedAt descending
+            select new { m, c }
+        ).ToListAsync(ct);
+        return rows.ConvertAll(x => (x.m, x.c));
     }
 
+    public void Add(CompensationClaim claim) => db.CompensationClaims.Add(claim);
+
+    // ponytail: 200 rows, no paging; claims are rare, add a cursor if that ever changes
+    public async Task<IReadOnlyList<(CompensationClaim Claim, ReviewCase Case)>> ListAsync(
+        bool open,
+        CancellationToken ct
+    )
+    {
+        var joined =
+            from m in db.CompensationClaims.AsNoTracking()
+            join c in db.ReviewCases.AsNoTracking() on m.ReviewCaseId equals c.Id
+            where
+                (m.Status != CompensationClaim.Rejected && m.Status != CompensationClaim.Closed)
+                == open
+            select new { m, c };
+        var rows = await (
+            open
+                ? joined.OrderBy(x => x.m.SubmittedAt)
+                : joined.OrderByDescending(x => x.m.ClosedAt ?? x.m.CheckedAt)
+        )
+            .Take(200)
+            .ToListAsync(ct);
+        return rows.ConvertAll(x => (x.m, x.c));
+    }
+}
+
+/// <summary>EF Core reads of a case's evidence, and the log of opened files.</summary>
+public sealed class CaseEvidenceRepository(WorkflowDbContext db) : ICaseEvidenceRepository
+{
+    public async Task<IReadOnlyList<DocumentVersion>> ListVersionsAsync(
+        ReviewCase reviewCase,
+        CancellationToken ct
+    ) =>
+        await db
+            .DocumentVersions.AsNoTracking()
+            .Where(x =>
+                x.Id == reviewCase.SourceVersionId
+                || (
+                    x.ReviewCaseId == reviewCase.Id
+                    && x.VersionType == DocumentVersion.ExpertReviewed
+                )
+            )
+            .OrderBy(x => x.VersionNo)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<ReviewStatusHistory>> ListStepsAsync(
+        Guid reviewCaseId,
+        CancellationToken ct
+    ) =>
+        await db
+            .ReviewStatusHistories.AsNoTracking()
+            .Where(x => x.ReviewCaseId == reviewCaseId)
+            .OrderBy(x => x.CreatedAt)
+            .ToListAsync(ct);
+
+    // ponytail: the newest 200 openings; page them if an admin ever needs more
+    public async Task<IReadOnlyList<CaseFileOpen>> ListFileOpensAsync(
+        Guid reviewCaseId,
+        CancellationToken ct
+    ) =>
+        await db
+            .CaseFileOpens.AsNoTracking()
+            .Where(x => x.ReviewCaseId == reviewCaseId)
+            .OrderByDescending(x => x.OpenedAt)
+            .Take(200)
+            .ToListAsync(ct);
+
+    public async Task LogFileOpenAsync(CaseFileOpen opened, CancellationToken ct)
+    {
+        db.CaseFileOpens.Add(opened);
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<DateTimeOffset>> ListDraftSavesAsync(
+        Guid reviewCaseId,
+        CancellationToken ct
+    ) =>
+        await db
+            .DraftSaves.Where(x => x.ReviewCaseId == reviewCaseId)
+            .OrderBy(x => x.SavedAt)
+            .Select(x => x.SavedAt)
+            .ToListAsync(ct);
+
+    public void AddDraftSave(DraftSave save) => db.DraftSaves.Add(save);
+}
+
+/// <summary>EF Core store for reports about experts.</summary>
+public sealed class ExpertReportRepository(WorkflowDbContext db) : IExpertReportRepository
+{
+    public Task<ExpertReport?> FindAsync(Guid reviewCaseId, Guid reportId, CancellationToken ct) =>
+        db.ExpertReports.SingleOrDefaultAsync(
+            x => x.Id == reportId && x.ReviewCaseId == reviewCaseId,
+            ct
+        );
+
+    public Task<bool> ExistsAsync(Guid reviewCaseId, Guid reporterUserId, CancellationToken ct) =>
+        db.ExpertReports.AnyAsync(
+            x => x.ReviewCaseId == reviewCaseId && x.ReporterUserId == reporterUserId,
+            ct
+        );
+
+    // ponytail: 200 rows, no paging; add a cursor when the queue grows
+    public async Task<IReadOnlyList<(ExpertReport Report, ReviewCase Case)>> ListAsync(
+        bool open,
+        CancellationToken ct
+    )
+    {
+        var joined =
+            from r in db.ExpertReports.AsNoTracking()
+            join c in db.ReviewCases.AsNoTracking() on r.ReviewCaseId equals c.Id
+            where (r.ClosedAt == null) == open
+            select new { r, c };
+        var rows = await joined
+            .OrderByDescending(x => x.r.ClosedAt ?? x.r.CreatedAt)
+            .Take(200)
+            .ToListAsync(ct);
+        return rows.ConvertAll(x => (x.r, x.c));
+    }
+
+    public async Task<IReadOnlyList<ReviewCase>> ListStuckAsync(
+        Guid expertUserId,
+        CancellationToken ct
+    ) =>
+        await db
+            .ReviewCases.AsNoTracking()
+            .Where(x =>
+                x.ExpertUserId == expertUserId
+                && ReviewCase.StuckWhenExpertLocked.Contains(x.Status)
+            )
+            .ToListAsync(ct);
+
     public void Add(ExpertReport report) => db.ExpertReports.Add(report);
+
+    public Task<int> CountReturnsAsync(
+        Guid expertUserId,
+        DateTimeOffset since,
+        CancellationToken ct
+    ) =>
+        db.ReviewStatusHistories.CountAsync(
+            x =>
+                x.Note == ReviewCase.ExpertReturned
+                && x.ActorUserId == expertUserId
+                && x.CreatedAt >= since,
+            ct
+        );
+
+    public async Task<IReadOnlyList<Guid>> ListEasyPaidAsync(
+        Guid expertUserId,
+        string kind,
+        DateTimeOffset since,
+        CancellationToken ct
+    )
+    {
+        var closed = db.ReviewCases.Where(x =>
+            x.ExpertUserId == expertUserId && x.CompletedAt >= since
+        );
+        // The same rule as ReviewCase.EasyPayKind
+        closed =
+            kind == ReviewCase.UserNonResponse
+                ? closed.Where(x => x.TerminationReason == kind)
+                : closed.Where(x =>
+                    x.Result == kind
+                    && (
+                        x.Status == ReviewCaseStatus.Completed
+                        || x.Status == ReviewCaseStatus.AutoConfirmed
+                    )
+                );
+        return await closed.OrderByDescending(x => x.CompletedAt).Select(x => x.Id).ToListAsync(ct);
+    }
 }
 
 /// <summary>EF Core store for users' reports about wrong AI chat answers.</summary>
@@ -305,6 +501,12 @@ public sealed class ReviewAttachmentRepository(WorkflowDbContext db) : IReviewAt
 /// <summary>EF Core store for document templates and their versions.</summary>
 public sealed class TemplateRepository(WorkflowDbContext db) : ITemplateRepository
 {
+    public Task LockAsync(Guid id, CancellationToken ct) =>
+        db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM workspace.template WHERE id = {id} FOR UPDATE",
+            ct
+        );
+
     public async Task<IReadOnlyList<TemplateVersion>> ListPublishedAsync(CancellationToken ct) =>
         await Published().OrderBy(x => x.Template.Name).ToListAsync(ct);
 
@@ -328,10 +530,12 @@ public sealed class TemplateRepository(WorkflowDbContext db) : ITemplateReposito
         Guid templateId,
         CancellationToken ct
     ) =>
-        db.TemplateVersions.SingleOrDefaultAsync(
-            x => x.TemplateId == templateId && x.Status == TemplateVersionStatus.Published,
-            ct
-        );
+        db
+            .TemplateVersions.Include(x => x.Template)
+            .SingleOrDefaultAsync(
+                x => x.TemplateId == templateId && x.Status == TemplateVersionStatus.Published,
+                ct
+            );
 
     public Task<TemplateVersion?> FindReleasedVersionAsync(Guid versionId, CancellationToken ct) =>
         db

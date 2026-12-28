@@ -103,6 +103,16 @@ public sealed class CaseChatTests
         "Fee 2.000.000 for 2026, code 0101234567",
         "Fee 2.000.000 for 2026, code 0101234567"
     )]
+    // A real tax code of Ho Chi Minh City looks like a mobile number
+    [InlineData("Mã số thuế: 0300588569", "Mã số thuế: 0300588569")]
+    [InlineData("MST 0300588569-001", "MST 0300588569-001")]
+    [InlineData("Call 0300588569", "Call [đã ẩn liên hệ]")]
+    [InlineData("MST 0912345678", "MST [đã ẩn liên hệ]")]
+    // An amount and a legal citation stay as written (2026-12-23)
+    [InlineData("Phạt 84.912.345.678 đồng", "Phạt 84.912.345.678 đồng")]
+    [InlineData("Thu 0912345678 VND", "Thu 0912345678 VND")]
+    [InlineData("Theo Nghị định 125/2020/NĐ-CP", "Theo Nghị định 125/2020/NĐ-CP")]
+    [InlineData("Gọi 0912345678 đi", "Gọi [đã ẩn liên hệ] đi")]
     public void Contact_details_are_hidden(string sent, string stored) =>
         Assert.Equal(stored, CaseMessage.Post(Case(), Client, sent, Now).Content);
 
@@ -129,6 +139,28 @@ public sealed class CaseChatTests
             "CHAT_CLOSED",
             Errors.CodeOf(() => CaseMessage.Post(reviewCase, Client, "Hi", Now))
         );
+    }
+
+    [Fact]
+    public void After_delivery_the_expert_only_reads_until_the_client_answers()
+    {
+        var reviewCase = Case();
+        reviewCase.Deliver(
+            ExpertProfile,
+            Expert,
+            ReviewCase.Verified,
+            "Done",
+            null,
+            ["Article 9, CIT Law"],
+            true,
+            Now
+        );
+
+        Assert.Equal(
+            "CHAT_CLOSED",
+            Errors.CodeOf(() => CaseMessage.Post(reviewCase, Expert, "One more thing", Now))
+        );
+        Assert.Equal("Thanks", CaseMessage.Post(reviewCase, Client, "Thanks", Now).Content);
     }
 
     // Unpaid or not yet accepted: no free questions before the expert takes the case

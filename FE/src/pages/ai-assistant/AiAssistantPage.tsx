@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/motion'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { useAuth } from '@/features/auth/hooks/useAuth'
+import { useNotifications } from '@/features/notifications'
 import { AssistantWelcome } from '@/features/ai-assistant/components/AssistantWelcome'
 import { ChatComposer } from '@/features/ai-assistant/components/ChatComposer'
 import { ConversationHistory } from '@/features/ai-assistant/components/ConversationHistory'
@@ -84,6 +85,7 @@ function AssistantSession() {
   const user = useAuthStore((state) => state.user)
   // logout gọi API thu hồi refresh cookie rồi mới xoá phiên cục bộ
   const { logout } = useAuth()
+  const bell = useNotifications({ bankAccountsPath: '/wallet' })
   const reducedMotion = useReducedMotion()
 
   // Trang này có cột lịch sử riêng nên menu chính mặc định thu thành dải icon (kiểu Slack/Linear)
@@ -325,6 +327,9 @@ function AssistantSession() {
       <div className="flex min-w-0 flex-1 flex-col">
         <AppHeader
           navigationButtonRef={navTrigger}
+          notifications={bell.notifications}
+          onMarkNotificationsRead={bell.onMarkRead}
+          onMarkAllNotificationsRead={bell.onMarkAllRead}
           onOpenNavigation={() => navDrawer.current?.showModal()}
           context={
             <span

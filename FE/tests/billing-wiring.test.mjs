@@ -46,43 +46,16 @@ function billing(relative, api) {
   })
 }
 
-test('top-up posts the amount to PayOS and polls the status by payment id', async () => {
+test('a payment is polled by its payment id', async () => {
   const calls = []
-  const { createTopup, getTopupStatus } = billing(
-    'features/credits/api/creditsApi.ts',
-    {
-      post: async (url, body) => {
-        calls.push(['post', url, body])
-        return { data: { paymentId: 'p 1' } }
-      },
-      get: async (url) => {
-        calls.push(['get', url])
-        return { data: { status: 'SUCCEEDED' } }
-      },
-    }
-  )
-  assert.equal((await createTopup(100_000)).paymentId, 'p 1')
-  assert.equal((await getTopupStatus('p 1')).status, 'SUCCEEDED')
-  assert.deepEqual(calls, [
-    ['post', '/api/v1/billing/payos/create-topup', { amount: 100_000 }],
-    ['get', '/api/v1/billing/payos/topups/p%201'],
-  ])
-})
-
-test('top-up translates known billing errors and keeps unknown ones', async () => {
-  let error = new ApiError('busy', 409, 'PAYMENT_CONFLICT')
-  const { createTopup } = billing('features/credits/api/creditsApi.ts', {
-    post: async () => {
-      throw error
+  const { getTopupStatus } = billing('features/credits/api/creditsApi.ts', {
+    get: async (url) => {
+      calls.push(url)
+      return { data: { status: 'SUCCEEDED' } }
     },
   })
-  await assert.rejects(createTopup(100_000), {
-    message: 't:wallet.topup.conflict',
-    status: 409,
-    code: 'PAYMENT_CONFLICT',
-  })
-  error = new ApiError('server says no', 400, 'SOMETHING_ELSE')
-  await assert.rejects(createTopup(100_000), { message: 'server says no' })
+  assert.equal((await getTopupStatus('p 1')).status, 'SUCCEEDED')
+  assert.deepEqual(calls, ['/api/v1/billing/payos/topups/p%201'])
 })
 
 test('bank accounts list, add and remove through billing', async () => {

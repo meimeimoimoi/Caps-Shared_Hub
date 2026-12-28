@@ -3,8 +3,9 @@ using Caps.Common.Domain;
 namespace Caps.Workflow.Domain.Review;
 
 /// <summary>
-/// A client's report that the expert of their case may be committing fraud or abuse; one per case. Staff
-/// review it outside the case (hold the payout, lock the account); it never changes the case itself.
+/// A report that the expert of a case may be committing fraud or abuse: at most one from the client and one
+/// from the system (empty reporter) per case. Staff review it outside the case (hold the payout, lock the
+/// account); it never changes the case itself.
 /// </summary>
 public sealed class ExpertReport
 {

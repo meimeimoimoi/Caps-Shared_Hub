@@ -19,6 +19,7 @@ builder.Services.AddSingleton(ExpertEvidenceProtection.FromConfiguration(config,
 builder.Services.AddExpertPolicy(config);
 builder.Services.AddExpertNotifications(config, env);
 builder.Services.AddExpertScreening(config);
+builder.Services.AddExpertDocumentTypes(config);
 builder.Services.AddExpertApplication();
 builder.Services.AddExpertInfrastructure(postgres);
 

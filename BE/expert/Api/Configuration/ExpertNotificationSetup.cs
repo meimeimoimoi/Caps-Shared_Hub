@@ -23,6 +23,7 @@ public static class ExpertNotificationSetup
                 {
                     x.AddConsumer<AccountStatusChangedConsumer>();
                     x.AddConsumer<ExpertViolationConsumer>();
+                    x.AddConsumer<NotifyExpertsOnTemplateActiveChangedConsumer>();
                 }
             );
             services.AddHostedService<ExpertNotificationPublisher>();

@@ -137,6 +137,18 @@ public static class ApplicationRules
         return unknown == null ? normalized : throw ExpertErrors.InvalidField(unknown);
     }
 
+    /// <summary>
+    /// The application only declares the field its service needs; others are added after approval, each with
+    /// its own review.
+    /// </summary>
+    public static string[] NormalizeRegistrationFields(IEnumerable<string>? fields)
+    {
+        var normalized = NormalizeFields(fields);
+        return normalized.All(x => x == RequiredFieldCode)
+            ? normalized
+            : throw ExpertErrors.FieldNotInRegistration(RequiredFieldCode);
+    }
+
     public static void ValidateBirthDate(DateOnly? birthDate, DateTimeOffset now)
     {
         if (

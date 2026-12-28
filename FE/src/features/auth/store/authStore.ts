@@ -98,6 +98,11 @@ function clearAccountData() {
         sessionStorage.removeItem(key)
     }
     sessionStorage.removeItem('reviewer.queueContext')
+    // The expert's unsent result form holds the client's figures
+    for (let index = localStorage.length - 1; index >= 0; index--) {
+      const key = localStorage.key(index)
+      if (key?.startsWith('review-draft:')) localStorage.removeItem(key)
+    }
   } catch {
     // Storage may be unavailable.
   }

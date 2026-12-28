@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getExpertBio, saveExpertBio } from '../api/expertBioApi'
 import type { ExpertBioInput } from '../types'
 
-const bioKey = (expertId: string) => ['public', 'expert-bio', expertId] as const
+export const bioKey = (expertId: string) => ['public', 'expert-bio', expertId] as const
 
 export function useExpertBio(expertId: string | undefined) {
   return useQuery({

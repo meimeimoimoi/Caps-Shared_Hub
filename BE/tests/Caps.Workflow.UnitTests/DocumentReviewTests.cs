@@ -250,7 +250,7 @@ public sealed class DocumentReviewTests
             (version.VersionNo, version.VersionType, version.IsImmutable)
         );
         Assert.NotEqual(reviewCase.SourceVersionId, version.Id);
-        Assert.Equal(64, version.ContentHash.Length); // SHA-256 in hex
+        Assert.True(version.HashMatches());
 
         var content = JsonDocument.Parse(version.Content).RootElement;
         Assert.Equal(ReviewCase.Verified, content.GetProperty("result").GetString());

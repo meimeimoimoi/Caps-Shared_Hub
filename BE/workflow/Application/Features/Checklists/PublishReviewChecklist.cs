@@ -1,36 +1,44 @@
-using Caps.Common.Application;
 using Caps.Workflow.Application.Abstractions;
-using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Domain;
+using Caps.Workflow.Domain.Review;
+using Caps.Workflow.Domain.Workspace;
 
 namespace Caps.Workflow.Application.Features.Checklists;
 
-/// <summary>Publishes one draft version.</summary>
-public sealed record PublishReviewChecklistCommand(Guid UserId, Guid ChecklistId);
-
-/// <summary>Publishes the draft and retires the version clients filled in before.</summary>
-public sealed class PublishReviewChecklistHandler(
-    IReviewChecklistRepository checklists,
-    ITemplateRepository templates,
-    IUnitOfWork unitOfWork,
-    TimeProvider clock
-) : ICommandHandler<PublishReviewChecklistCommand, ReviewChecklistResponse>
+// Runs only inside the decision transaction, never as a standalone command.
+internal static class PublishReviewChecklist
 {
-    public async Task<ReviewChecklistResponse> HandleAsync(
-        PublishReviewChecklistCommand command,
+    internal static async Task ApplyAsync(
+        TemplateVersion version,
+        IReviewChecklistRepository checklists,
+        Guid checker,
+        DateTimeOffset now,
         CancellationToken ct
     )
     {
-        // The row lock makes a save that runs at the same time wait, then start the next version
-        await using var tx = await unitOfWork.BeginTransactionAsync(ct);
-        var draft =
-            await checklists.FindForUpdateAsync(command.ChecklistId, ct)
-            ?? throw WorkflowErrors.ChecklistNotFound();
-        var current = await checklists.FindPublishedAsync(draft.DocumentType, draft.TaxYear, ct);
-        draft.Publish(current, command.UserId, clock.GetUtcNow());
-        await unitOfWork.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        var template = await templates.FindByCodeAsync(draft.DocumentType, ct);
-        return ReviewChecklistResponse.From(draft, template?.Name);
+        var proposal = version.Proposal!;
+        var code = version.Template.Code;
+        var year = version.TaxYear;
+        var current = await checklists.FindPublishedAsync(code, year, ct);
+        if (proposal.RequiresChecklist == false)
+        {
+            current?.Retire();
+            return;
+        }
+        if (proposal.RequiresChecklist != true || proposal.Items == null)
+            throw WorkflowErrors.ChecklistChanged();
+        var latest = await checklists.FindLatestForUpdateAsync(code, year, ct);
+        var next = ReviewChecklist.SaveDraft(
+            latest,
+            code,
+            year,
+            proposal.Items,
+            proposal.SubmittedBy!.Value,
+            now,
+            newVersion: true
+        );
+        next.Publish(current, checker, now);
+        checklists.Add(next);
+        version.BindChecklist(next);
     }
 }

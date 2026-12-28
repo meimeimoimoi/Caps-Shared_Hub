@@ -9,7 +9,11 @@ using Caps.Workflow.Domain.Review;
 namespace Caps.Workflow.Application.Features.Templates;
 
 /// <summary>The sample Word file of any version of a template, drafts included, for admins checking it.</summary>
-public sealed record OpenAdminTemplateFileQuery(Guid TemplateId, Guid VersionId);
+public sealed record OpenAdminTemplateFileQuery(
+    Guid TemplateId,
+    Guid VersionId,
+    Guid? PendingRevision = null
+);
 
 /// <summary>Streams the file; a version of another template is not found.</summary>
 public sealed class OpenAdminTemplateFileHandler(
@@ -29,6 +33,16 @@ public sealed class OpenAdminTemplateFileHandler(
         var version =
             template.Versions.FirstOrDefault(v => v.Id == query.VersionId)
             ?? throw WorkflowErrors.TemplateNotFound();
+        if (
+            query.PendingRevision is { } revision
+            && (
+                version.Status != Domain.Workspace.TemplateVersionStatus.PendingApproval
+                || version.Revision != revision
+            )
+        )
+        {
+            throw WorkflowErrors.TemplateChanged();
+        }
         if (version.FileKey is null)
         {
             throw WorkflowErrors.TemplateFileNotFound();

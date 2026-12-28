@@ -34,19 +34,6 @@ export interface ReviewChecklist {
   publishedAt: string | null
 }
 
-export type ChecklistDraftInput = Pick<
-  ReviewChecklist,
-  'documentType' | 'taxYear' | 'items'
->
-
-const BASE = '/api/v1/admin/review-cases/checklists'
-
-/** Every version, newest first within a document type and tax year */
-export async function getReviewChecklists(signal?: AbortSignal) {
-  const res = await api.get<{ data: ReviewChecklist[] }>(BASE, { signal })
-  return res.data
-}
-
 /** The lists clients fill in: one published version per document type and tax year */
 export async function getPublishedChecklists(signal?: AbortSignal) {
   const res = await api.get<{ data: ReviewChecklist[] }>(
@@ -60,11 +47,17 @@ export interface DocumentType {
   id: string
   code: string
   name: string
-  /** Expert field codes a reviewer must hold; empty lets any approved expert review */
+  taxYear: number
+  requiresChecklist: boolean | null
+  checklistId: string | null
   expertFields: string[]
+  /** Tax years a review can be booked for, newest first; empty while nothing is published */
+  openTaxYears: number[]
+  /** Those of them whose form asks first filing or Nth supplement */
+  filingYears?: number[] | null
 }
 
-/** The document types of a booking and of its checklist. A suspended template only stops new drafts, so it stays here */
+/** The document types of a booking and of its checklist. A paused template stays here with no open year, so it shows as closed */
 export async function getDocumentTypes(signal?: AbortSignal) {
   const res = await api.get<{ data: DocumentType[] }>(
     '/api/v1/templates?includeSuspended=true',
@@ -72,19 +65,3 @@ export async function getDocumentTypes(signal?: AbortSignal) {
   )
   return res.data
 }
-
-/** Rewrites the newest version while it is a draft, otherwise starts the next one */
-export const saveChecklistDraft = (input: ChecklistDraftInput) =>
-  api.post(BASE, input)
-
-/** Replaces the fields a reviewer of the document type must hold; new bookings are checked against them */
-export const setExpertFields = (input: {
-  documentType: string
-  fields: string[]
-}) =>
-  api.put(
-    `${BASE}/types/${encodeURIComponent(input.documentType)}/expert-fields`,
-    { fields: input.fields }
-  )
-
-export const publishChecklist = (id: string) => api.post(`${BASE}/${id}/publish`)

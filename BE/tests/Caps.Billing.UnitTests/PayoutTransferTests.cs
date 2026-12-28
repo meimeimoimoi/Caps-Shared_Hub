@@ -454,6 +454,17 @@ public sealed class PayoutTransferTests
             "PAYOUT_MANUAL_INVALID",
             await Code(() => store.ConfirmManual("FT1", 450_000, Now.AddHours(1)))
         );
+        // Before the payout was ordered, or left empty (year 0001)
+        Assert.Equal(
+            "PAYOUT_MANUAL_INVALID",
+            await Code(() =>
+                store.ConfirmManual("FT1", 450_000, store.Payout.CreatedAt.AddMinutes(-1))
+            )
+        );
+        Assert.Equal(
+            "PAYOUT_MANUAL_INVALID",
+            await Code(() => store.ConfirmManual("FT1", 450_000, default))
+        );
         store.Gateway.Available = true;
         Assert.Equal(
             "PAYOUT_CHANNEL_AVAILABLE",
@@ -506,7 +517,7 @@ public sealed class PayoutTransferTests
         var lines = csv.Split(Crlf);
         var row = lines[1].Split(',');
         Assert.Equal(store.Payout.Id.ToString(), row[0]);
-        Assert.Equal(store.Payout.Settlement.ReviewCaseId.ToString(), row[1]);
+        Assert.Equal(store.Payout.ReviewCaseId.ToString(), row[1]);
         Assert.Equal(
             ("450000", "3300", "FT2611ABC", "2026-11-26 09:30:00", Staff.ToString()),
             (row[6], row[7], row[8], row[9], row[10])
@@ -657,6 +668,57 @@ public sealed class PayoutTransferTests
         Assert.Equal(PayoutTransaction.MaxAttempts + 1, paid.AttemptCount);
     }
 
+    [Fact]
+    public void The_admin_cannot_send_a_payout_to_their_own_account()
+    {
+        var store = new Store(Account(isDefault: true));
+
+        Assert.Equal(
+            "PAYOUT_SELF_TRANSFER",
+            Errors.CodeOf(() => store.Payout.StartAttempt(Expert, Now))
+        );
+    }
+
+    [Fact]
+    public async Task A_manual_payout_records_the_shown_account_and_never_another_persons()
+    {
+        var store = new Store(Account(isDefault: true, last4: "1111"))
+        {
+            Gateway = { Available = false },
+        };
+        var info = await store.ManualInfo();
+        var stranger = BankAccount.Register(
+            Guid.NewGuid(),
+            new("970422", "Vietcombank", "TRAN THI B"),
+            new("enc:9999", "hash-9999", "9999"),
+            true,
+            Now
+        );
+        store.Add(stranger);
+
+        Assert.Equal(
+            "PAYOUT_NO_BANK_ACCOUNT",
+            await CodeOf(() => store.ConfirmManual("FT1", 450_000, Now, stranger.Id))
+        );
+        var paid = await store.ConfirmManual("FT1", 450_000, Now, Guid.Parse(info.BankAccountId));
+        Assert.Equal(("SUCCEEDED", "1111"), (paid.Status, store.Payout.SnapAccountLast4));
+    }
+
+    [Fact]
+    public async Task A_manual_payout_never_records_an_account_staff_have_not_verified()
+    {
+        var unverified = Account(isDefault: false, last4: "2222", verified: false);
+        var store = new Store(Account(isDefault: true, last4: "1111"), unverified)
+        {
+            Gateway = { Available = false },
+        };
+
+        Assert.Equal(
+            "PAYOUT_ACCOUNT_NOT_VERIFIED",
+            await CodeOf(() => store.ConfirmManual("FT1", 450_000, Now, unverified.Id))
+        );
+    }
+
     private sealed class Store
         : IPayoutRepository,
             IBankAccountRepository,
@@ -664,6 +726,8 @@ public sealed class PayoutTransferTests
             IUnitOfWork,
             ITransaction
     {
+        void IPayoutRepository.Add(PayoutTransaction payout) => throw new NotSupportedException();
+
         private readonly List<BankAccount> accounts;
         private int commits;
 
@@ -720,7 +784,12 @@ public sealed class PayoutTransferTests
         public Task<PayoutTransferInfoResponse> ManualInfo() =>
             new GetPayoutTransferInfoHandler(this, this, this).HandleAsync(new(Payout.Id), default);
 
-        public Task<PayoutResponse> ConfirmManual(string bankRef, long amount, DateTimeOffset at) =>
+        public Task<PayoutResponse> ConfirmManual(
+            string bankRef,
+            long amount,
+            DateTimeOffset at,
+            Guid? bankAccountId = null
+        ) =>
             new ConfirmManualPayoutHandler(
                 this,
                 this,
@@ -730,7 +799,7 @@ public sealed class PayoutTransferTests
                 WorkCalendar.WeekendsOnly,
                 Outbox,
                 Fees
-            ).HandleAsync(new(Payout.Id, Staff, bankRef, amount, at), default);
+            ).HandleAsync(new(Payout.Id, Staff, bankRef, amount, at, bankAccountId), default);
 
         public Task<PayoutResponse> FailManual(string reason) =>
             new FailManualPayoutHandler(
@@ -831,7 +900,7 @@ public sealed class PayoutTransferTests
         public void Add(BankAccount account) => accounts.Add(account);
 
         public Task<BankAccount?> FindAsync(Guid id, CancellationToken ct) =>
-            throw new NotSupportedException();
+            Task.FromResult(accounts.FirstOrDefault(x => x.Id == id && x.DeletedAt == null));
 
         public Task<IReadOnlyList<BankAccount>> ListByStatusAsync(
             string? status,

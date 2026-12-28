@@ -31,6 +31,7 @@ public sealed class BillingServiceClient(HttpClient http, ILogger<BillingService
         Guid reviewCaseId,
         long amount,
         DateTimeOffset? payBy,
+        string? payerEmail,
         CancellationToken ct
     )
     {
@@ -44,6 +45,7 @@ public sealed class BillingServiceClient(HttpClient http, ILogger<BillingService
                         userId,
                         amount,
                         payBy,
+                        payerEmail,
                     }
                 ),
             },

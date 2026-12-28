@@ -36,6 +36,19 @@ public interface IReviewCaseEvents
         CancellationToken ct
     ) => Task.CompletedTask;
 
+    /// <summary>
+    /// The client's answer or the expert's delivery or fix, as status tells, is close to its deadline; called once
+    /// per deadline.
+    /// </summary>
+    Task WorkDueAsync(
+        Guid reviewCaseId,
+        string status,
+        Guid userId,
+        string? email,
+        DateTimeOffset dueAt,
+        CancellationToken ct
+    ) => Task.CompletedTask;
+
     /// <summary>An open dispute is close to the end of the expert's statement window; called once per dispute.</summary>
     Task StatementDueAsync(
         Guid reviewCaseId,

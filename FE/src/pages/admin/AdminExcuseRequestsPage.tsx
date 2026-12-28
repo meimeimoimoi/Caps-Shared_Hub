@@ -9,6 +9,7 @@ import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
 import {
   declineExcuse,
   excuseViolation,
+  getExcuseFile,
   getExcuseRequests,
 } from '@/features/expert-vetting/api/adminApi'
 import { adminKeys } from '@/features/expert-vetting/api/queryKeys'
@@ -22,6 +23,9 @@ import { foldVietnamese, formatDateTime } from '@/features/expert-vetting/utils/
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { ListSearchInput } from '@/components/ui/forms/list-toolbar'
 import { caseCode } from '@/features/review-case/mapper'
+import { caseParties } from '@/features/disputes-escrow/api/disputesApi'
+import { downloadSourceFile } from '@/features/review-case/api/reviewCaseApi'
+import { useDocumentTypes } from '@/features/marketplace/hooks/useDocumentTypes'
 
 /** Force-majeure excuse requests from experts, oldest first: read the reason and evidence, then excuse or decline. */
 export default function AdminExcuseRequestsPage() {
@@ -44,6 +48,18 @@ export default function AdminExcuseRequestsPage() {
     ])
 
   const all = requests.data ?? []
+  // The booked document type per case, so a withdrawal over a pricier file can be checked against the file sent
+  const caseIds = all.map((r) => r.violation.reviewCaseId)
+  const parties = useQuery({
+    queryKey: [...adminKeys.excuseRequests(), 'parties', caseIds],
+    queryFn: ({ signal }) => caseParties(caseIds, signal),
+    enabled: caseIds.length > 0,
+  })
+  const documentTypes = useDocumentTypes()
+  const bookedType = (caseId: string) => {
+    const code = parties.data?.find((p) => p.reviewCaseId === caseId)?.documentType
+    return code ? (documentTypes?.find((x) => x.code === code)?.name ?? code) : null
+  }
   // Short queue: filter here by expert name, email or case code (what the email and the drawer show)
   const q = foldVietnamese(query.trim())
   const rows = q
@@ -98,8 +114,10 @@ export default function AdminExcuseRequestsPage() {
               const v = r.violation
               // Used up: excusing would fail, so only declining is offered
               const usedUp = r.excusesLeft <= 0
+              // Asked before 2026-12-20, when an upheld complaint could still be excused
+              const refused = v.kind === 'DISPUTE_UPHELD'
               return (
-                <tr key={v.reviewCaseId} className="align-top">
+                <tr key={`${v.reviewCaseId}-${v.kind}`} className="align-top">
                   <td className="px-4 py-3">
                     <p className="text-fg-strong font-semibold">{r.expertName ?? '—'}</p>
                     <p className="text-fg-muted text-xs">{r.expertEmail}</p>
@@ -119,13 +137,13 @@ export default function AdminExcuseRequestsPage() {
                       {' · '}
                       {formatDateTime(v.occurredAt)}
                     </p>
+                    <BookedDocument caseId={v.reviewCaseId} type={bookedType(v.reviewCaseId)} />
                   </td>
                   <td className="max-w-md px-4 py-3">
                     <p className="text-fg break-words whitespace-pre-wrap">{v.excuseRequest}</p>
                     <ExcuseFiles
-                      expertId={r.expertProfileId}
-                      reviewCaseId={v.reviewCaseId}
                       files={v.excuseFiles}
+                      load={(id) => getExcuseFile(r.expertProfileId, v.reviewCaseId, id)}
                     />
                   </td>
                   <td className="text-fg-muted num px-4 py-3 text-xs whitespace-nowrap">
@@ -135,8 +153,16 @@ export default function AdminExcuseRequestsPage() {
                     <div className="flex justify-end gap-2">
                       <button
                         type="button"
-                        disabled={usedUp}
-                        title={usedUp ? t('excuseRequests.limitReachedHint') : undefined}
+                        disabled={usedUp || refused}
+                        title={
+                          refused
+                            ? t(
+                                'experts.violations.errors.VIOLATION_NOT_EXCUSABLE'
+                              )
+                            : usedUp
+                              ? t('excuseRequests.limitReachedHint')
+                              : undefined
+                        }
                         onClick={() => setExcusing(r)}
                         className="btn btn-press btn-primary disabled:cursor-not-allowed disabled:opacity-60"
                       >
@@ -176,7 +202,11 @@ export default function AdminExcuseRequestsPage() {
         <DeclineExcuseDialog
           expertName={declining.expertName ?? '—'}
           onConfirm={async () => {
-            await declineExcuse(declining.expertProfileId, declining.violation.reviewCaseId)
+            await declineExcuse(
+              declining.expertProfileId,
+              declining.violation.reviewCaseId,
+              declining.violation.kind
+            )
             await refresh(declining)
           }}
           onClose={() => setDeclining(null)}
@@ -186,12 +216,53 @@ export default function AdminExcuseRequestsPage() {
         <ExcuseDialog
           violation={excusing.violation}
           onConfirm={async (reason) => {
-            await excuseViolation(excusing.expertProfileId, excusing.violation.reviewCaseId, reason)
+            await excuseViolation(
+              excusing.expertProfileId,
+              excusing.violation.reviewCaseId,
+              excusing.violation.kind,
+              reason
+            )
             await refresh(excusing)
           }}
           onClose={() => setExcusing(null)}
         />
       )}
     </AdminLayout>
+  )
+}
+
+/** The type the client booked and the file they sent, side by side for the reviewer. */
+function BookedDocument({ caseId, type }: { caseId: string; type: string | null }) {
+  const { t } = useTranslation('admin')
+  const [failed, setFailed] = useState(false)
+  const open = async () => {
+    setFailed(false)
+    // Open the tab first: a window opened after an await is blocked as a popup
+    const tab = window.open('', '_blank')
+    try {
+      const url = URL.createObjectURL(await downloadSourceFile(caseId, 'admin'))
+      if (tab) tab.location.href = url
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch {
+      tab?.close()
+      setFailed(true)
+    }
+  }
+  return (
+    <div className="mt-2 text-xs">
+      {type && <p className="text-fg">{t('excuseRequests.bookedType', { type })}</p>}
+      <button
+        type="button"
+        onClick={() => void open()}
+        className="text-accent-text inline-flex items-center gap-1 underline underline-offset-4 hover:no-underline"
+      >
+        {t('excuseRequests.sourceFile')}
+      </button>
+      {failed && (
+        <p role="alert" className="text-danger mt-1">
+          {t('excuseRequests.sourceFailed')}
+        </p>
+      )}
+    </div>
   )
 }

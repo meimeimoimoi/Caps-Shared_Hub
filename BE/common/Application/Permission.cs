@@ -37,4 +37,7 @@ public enum Permission
 
     /// <summary>Eligibility to investigate access to sensitive records when explicitly assigned.</summary>
     SensitiveAuditRead,
+
+    /// <summary>Deciding submitted template versions.</summary>
+    TemplateApprove,
 }

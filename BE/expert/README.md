@@ -69,6 +69,17 @@ the expert uploads files and supplements the same qualification, all PASS → `P
 The Gate 2 reviewer is stored so final approval (not built yet) can require someone else (BR-E33).
 Each decision publishes an `ExpertCompetencyDecidedEvent` through the same outbox.
 
+## Expertise fields (after approval)
+
+- The application declares only the field its service needs (`CORPORATE_INCOME_TAX`); `PUT /experts/me/bio` no longer takes fields.
+- An expert with an approved service manages fields under `/api/v1/experts/me/fields`, at most 3 counting the ones being added.
+- Removing takes effect at once. The last field, a field an approved service needs and a field waiting to be replaced stay.
+- Adding or replacing opens a `field_change_request` with 1 to 5 evidence files. A reviewer (`ExpertReview`) decides it under `/api/v1/admin/experts/field-changes` on C1 and C4 only, with no final approval: all PASS changes the profile in the same transaction, NEED_MORE_INFORMATION goes back (policy limit, 2 by default), FAIL keeps the old fields and needs the Gate 2 waiting time plus a new file.
+- The decision carries the `submittedAt` the reviewer read: a newer supplement refuses it (`FIELD_CHANGE_UPDATED`). While the account or service is suspended the request leaves the queue and cannot be decided (`FIELD_CHANGE_ON_HOLD`).
+- Cancelling has no waiting time, but the next request for the same field keeps the information rounds already used and the last results.
+- Final approval drops fields that no review covered (old applications could declare any field).
+- Profiles that already had more than 3 fields keep them but cannot add. Each decision publishes an `ExpertFieldChangeDecidedEvent` through the outbox: the notification service emails the expert and adds a bell item linking to `/expert/bio`.
+
 ## Pricing, availability and the Marketplace
 
 - Platform fee (`/api/v1/experts/admin/platform-fees/{serviceCode}`, permission `PricingManage`): a System Admin sets

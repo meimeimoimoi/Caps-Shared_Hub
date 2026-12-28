@@ -25,6 +25,14 @@ export const reviewCaseKeys = {
   list: () => [...reviewCaseKeys.all, 'list'] as const,
   detail: (id: string) => [...reviewCaseKeys.all, 'detail', id] as const,
   dispute: (id: string) => [...reviewCaseKeys.all, 'dispute', id] as const,
+  evidence: (id: string, scope: string) =>
+    [...reviewCaseKeys.all, 'evidence', id, scope] as const,
+  claim: (id: string, scope: string) =>
+    [...reviewCaseKeys.all, 'claim', id, scope] as const,
+  claims: (closed: boolean) =>
+    [...reviewCaseKeys.all, 'claims', closed] as const,
+  outcome: (id: string, scope: string) =>
+    [...reviewCaseKeys.all, 'outcome', id, scope] as const,
   attachments: (id: string) =>
     [...reviewCaseKeys.all, 'attachments', id] as const,
 }

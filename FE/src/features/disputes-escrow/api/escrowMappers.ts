@@ -15,6 +15,10 @@ export interface EscrowDto {
   payoutStatus?: string | null
   /** When the last transfer out of the case went through, once they all have */
   transferredAt?: string | null
+  /** The settled split; all three are null while the fee is held */
+  userRefundAmount?: number | null
+  expertPayoutAmount?: number | null
+  platformFeeAmount?: number | null
 }
 
 // Released credits wait in a PENDING payout, so they read as a scheduled payout here.
@@ -27,7 +31,11 @@ const STATUS: Record<string, Escrow['status']> = {
 
 // A closed escrow follows its transfers: the money leaves only when staff send them
 function statusOf(e: EscrowDto): Escrow['status'] {
-  if (e.status === 'REFUNDED' && e.refundStatus && e.refundStatus !== 'SUCCEEDED')
+  if (
+    e.status === 'REFUNDED' &&
+    e.refundStatus &&
+    e.refundStatus !== 'SUCCEEDED'
+  )
     return e.refundStatus === 'FAILED' ? 'REFUND_FAILED' : 'REFUND_PENDING'
   if (e.status === 'RELEASED') {
     if (e.payoutStatus === 'FAILED') return 'PAYOUT_FAILED'
@@ -51,6 +59,14 @@ export function toEscrow(e: EscrowDto): Escrow {
     paidAt: e.createdAt,
     payosRef: '—',
     payoutAccount: '—',
+    split:
+      e.expertPayoutAmount == null
+        ? null
+        : {
+            client: e.userRefundAmount ?? 0,
+            expert: e.expertPayoutAmount,
+            platform: e.platformFeeAmount ?? 0,
+          },
     history: [],
   }
 }

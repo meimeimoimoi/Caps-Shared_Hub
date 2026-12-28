@@ -9,7 +9,8 @@ namespace Caps.Expert.Application.Features.Violations;
 public sealed record DeclineExcuseCommand(
     Guid AdminUserId,
     Guid ExpertProfileId,
-    Guid ReviewCaseId
+    Guid ReviewCaseId,
+    string Kind
 );
 
 /// <summary>The violation keeps counting; the decision is audited.</summary>
@@ -23,8 +24,12 @@ public sealed class DeclineExcuseHandler(
     public async Task HandleAsync(DeclineExcuseCommand command, CancellationToken ct)
     {
         var violation =
-            await violations.FindAsync(command.ExpertProfileId, command.ReviewCaseId, ct)
-            ?? throw ExpertErrors.ViolationNotFound();
+            await violations.FindAsync(
+                command.ExpertProfileId,
+                command.ReviewCaseId,
+                command.Kind,
+                ct
+            ) ?? throw ExpertErrors.ViolationNotFound();
         var now = clock.GetUtcNow();
         violation.DeclineExcuse(now);
         audit.Record(
@@ -33,7 +38,12 @@ public sealed class DeclineExcuseHandler(
             AuditActions.ViolationExcuseDeclined,
             command.AdminUserId,
             now,
-            new { expertProfileId = command.ExpertProfileId, request = violation.ExcuseRequest }
+            new
+            {
+                expertProfileId = command.ExpertProfileId,
+                kind = violation.Kind,
+                request = violation.ExcuseRequest,
+            }
         );
         await unitOfWork.SaveChangesAsync(ct);
     }

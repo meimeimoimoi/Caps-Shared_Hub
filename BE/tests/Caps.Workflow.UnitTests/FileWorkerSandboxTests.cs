@@ -63,12 +63,16 @@ public sealed class FileWorkerSandboxTests
             {
                 if (flow == "upload")
                 {
+                    TemplateFileFlowTests.Configured(store);
                     await new Application.Features.Templates.UploadTemplateFileHandler(
                         store,
                         store,
                         store,
                         inspector
-                    ).HandleAsync(new(store.Template.Id, unsafeTemplate), default);
+                    ).HandleAsync(
+                        new(store.Template.Id, unsafeTemplate, Guid.Empty, store.Latest.Revision),
+                        default
+                    );
                 }
                 else
                 {
@@ -76,7 +80,15 @@ public sealed class FileWorkerSandboxTests
                 }
             });
             Assert.Equal("WORKFLOW_TEMPLATE_UNSAFE", error.Code);
-            Assert.Equal(status, store.Latest.Status);
+            Assert.Equal(
+                flow switch
+                {
+                    "publish" => TemplateVersionStatus.PendingApproval,
+                    "activate" => TemplateVersionStatus.Published,
+                    _ => status,
+                },
+                store.Latest.Status
+            );
             Assert.Equal(key, store.Latest.FileKey);
             Assert.Equal(0, store.Saves);
             Assert.Equal(0, store.Puts);

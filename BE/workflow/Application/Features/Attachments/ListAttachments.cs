@@ -42,7 +42,12 @@ public sealed class ListAttachmentsHandler(
             return [];
         }
         var files = await attachments.ListAsync(reviewCase.Id, ct);
-        return [.. await ListPapersAsync(reviewCase, ct), .. files.Select(AttachmentResponse.From)];
+        var visible = files.Where(x => !reviewCase.HidesFrom(query.UserId, x));
+        return
+        [
+            .. await ListPapersAsync(reviewCase, ct),
+            .. visible.Select(AttachmentResponse.From),
+        ];
     }
 
     // ponytail: one query per file, at most 30 files; load them in one query if the list gets slow

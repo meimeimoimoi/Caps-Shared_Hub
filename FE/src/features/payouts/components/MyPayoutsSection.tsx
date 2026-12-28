@@ -10,6 +10,7 @@ import type { MyPayout } from '../types'
 import { caseCode } from '@/features/review-case/mapper'
 
 type PayoutState =
+  | 'cancelled'
   | 'paid'
   | 'processing'
   | 'failed'
@@ -23,6 +24,7 @@ type PayoutState =
 /** What the expert should understand from a payout, in the order billing decides it */
 function payoutState(payout: MyPayout, now: number): PayoutState {
   if (payout.status === 'SUCCEEDED') return 'paid'
+  if (payout.status === 'CANCELLED') return 'cancelled'
   if (payout.status === 'PROCESSING') return 'processing'
   if (payout.status === 'FAILED')
     return payout.attemptsExhausted ? 'accountNeeded' : 'failed'
@@ -34,6 +36,7 @@ function payoutState(payout: MyPayout, now: number): PayoutState {
 }
 
 const pillClass: Record<PayoutState, string> = {
+  cancelled: 'bg-sunken text-fg-muted',
   paid: 'bg-success-soft text-success',
   processing: 'bg-accent-soft text-accent-text',
   failed: 'bg-danger-soft text-danger',

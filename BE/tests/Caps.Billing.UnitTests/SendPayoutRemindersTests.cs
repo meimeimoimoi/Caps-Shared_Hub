@@ -154,6 +154,8 @@ public sealed class SendPayoutRemindersTests
             IUnitOfWork,
             IPayoutGateway
     {
+        void IPayoutRepository.Add(PayoutTransaction payout) => throw new NotSupportedException();
+
         public FakeNotificationOutbox Outbox { get; } = new();
         public int Saves { get; private set; }
         public long? Balance { get; set; } = 500_000;

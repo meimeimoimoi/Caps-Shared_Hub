@@ -10,6 +10,7 @@ export const Permission = {
   KnowledgeManage: 'KnowledgeManage',
   UserManage: 'UserManage',
   ExpertApprove: 'ExpertApprove',
+  TemplateApprove: 'TemplateApprove',
   PricingManage: 'PricingManage',
   PayoutManage: 'PayoutManage',
   DisputeResolve: 'DisputeResolve',

@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using Caps.Workflow.Domain.Review;
 using Caps.Workflow.Domain.Workspace;
 
 namespace Caps.Workflow.UnitTests;
@@ -163,11 +164,82 @@ public sealed class TemplateTests
             Errors.CodeOf(() => draft.AttachFile([.. "%PDF-1.7 test"u8]))
         );
         draft.Publish(null);
+        var released = draft.FileKey;
         Assert.Equal("TEMPLATE_NO_DRAFT", Errors.CodeOf(() => draft.AttachFile(Docx())));
-        Assert.Null(draft.FileKey);
+        Assert.Equal(released, draft.FileKey);
     }
 
-    private static byte[] Docx()
+    [Fact]
+    public void A_version_without_a_word_layout_cannot_be_sent_for_approval()
+    {
+        var draft = TemplateVersion.SaveDraft(NewTemplate(), null, Fields, Admin, Now, 2026);
+        draft.Configure("Tax return", null, ["AUDIT"], false, null, Admin, Now);
+
+        Assert.Equal(
+            "TEMPLATE_FILE_NOT_FOUND",
+            Errors.CodeOf(() => draft.Submit(Admin, draft.Revision, Now))
+        );
+        draft.AttachFile(Docx());
+        draft.Submit(Admin, draft.Revision, Now);
+        Assert.Equal(TemplateVersionStatus.PendingApproval, draft.Status);
+    }
+
+    [Fact]
+    public void Only_the_current_submission_can_be_approved_by_a_different_user()
+    {
+        var template = NewTemplate();
+        var first = TemplateVersion.SaveDraft(template, null, Fields, Admin, Now, 2026);
+        first.Publish(null);
+        var draft = TemplateVersion.SaveDraft(template, first, Fields, Admin, Now);
+        draft.AttachFile(Docx());
+        var checker = Guid.NewGuid();
+        draft.Configure("Update", null, ["AUDIT"], null, null, Admin, Now);
+        Assert.Equal(
+            "TEMPLATE_INVALID",
+            Errors.CodeOf(() => draft.Submit(Admin, draft.Revision, Now))
+        );
+        draft.Configure("Update", null, ["AUDIT"], false, null, Admin, Now);
+        var revision = draft.Revision;
+        draft.Submit(Admin, revision, Now);
+        var submitted = draft.Revision;
+        Assert.Equal("TEMPLATE_CHANGED", Errors.CodeOf(() => draft.Submit(Admin, revision, Now)));
+        Assert.Equal(
+            "TEMPLATE_CHANGED",
+            Errors.CodeOf(() => TemplateVersion.SaveDraft(template, draft, Fields, Admin, Now))
+        );
+        Assert.Equal(
+            "TEMPLATE_SELF_APPROVAL",
+            Errors.CodeOf(() => draft.Decide(Admin, submitted, "APPROVE", null, first, Now))
+        );
+        Assert.Equal(
+            "TEMPLATE_INVALID",
+            Errors.CodeOf(() => draft.Decide(checker, submitted, "REJECT", "   ", first, Now))
+        );
+        Assert.Equal("Tax return", template.Name);
+        draft.Decide(checker, submitted, "REJECT", "  Fix year  ", first, Now);
+        Assert.Equal("Fix year", draft.Proposal!.RejectionReason);
+        Assert.Equal(checker, draft.Proposal.DecidedBy);
+        Assert.Equal(TemplateVersionStatus.Published, first.Status);
+        Assert.DoesNotContain("AUDIT", template.ExpertFields);
+        var revised = TemplateVersion.SaveDraft(template, draft, Fields, Admin, Now, 2027);
+        revised.Configure("Update", null, ["AUDIT"], false, null, Admin, Now);
+        revised.Submit(Admin, revised.Revision, Now);
+        Assert.Equal(
+            "TEMPLATE_CHANGED",
+            Errors.CodeOf(() => revised.Decide(checker, submitted, "APPROVE", null, first, Now))
+        );
+        var pending = revised.Revision;
+        revised.Decide(checker, pending, "APPROVE", null, first, Now);
+        Assert.Equal(TemplateVersionStatus.Deprecated, first.Status);
+        Assert.Equal("Update", template.Name);
+        Assert.Equal("AUDIT", Assert.Single(template.ExpertFields));
+        Assert.Equal(
+            "TEMPLATE_CHANGED",
+            Errors.CodeOf(() => revised.Decide(checker, pending, "APPROVE", null, first, Now))
+        );
+    }
+
+    internal static byte[] Docx()
     {
         using var buffer = new MemoryStream();
         using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
@@ -176,5 +248,41 @@ public sealed class TemplateTests
             writer.Write("<xml/>");
         }
         return buffer.ToArray();
+    }
+}
+
+internal static class TemplateFixtures
+{
+    public static void Publish(
+        this TemplateVersion version,
+        TemplateVersion? current,
+        ReviewChecklist? checklist = null
+    )
+    {
+        // Every released version has a Word layout
+        if (version.FileKey == null)
+            version.AttachFile(TemplateTests.Docx());
+        var t = version.Template;
+        var fields = t.ExpertFields.Length > 0 ? t.ExpertFields : ["CORPORATE_INCOME_TAX"];
+        version.Configure(
+            t.Name,
+            t.Description,
+            fields,
+            checklist != null,
+            checklist?.Items.ToArray(),
+            version.CreatedBy,
+            version.CreatedAt
+        );
+        version.Submit(version.CreatedBy, version.Revision, version.CreatedAt);
+        version.Decide(
+            Guid.NewGuid(),
+            version.Revision,
+            "APPROVE",
+            null,
+            current,
+            version.CreatedAt
+        );
+        if (checklist != null)
+            version.BindChecklist(checklist);
     }
 }

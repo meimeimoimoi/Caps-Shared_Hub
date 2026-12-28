@@ -1,4 +1,5 @@
 using Caps.Common.Application;
+using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.Common;
 using Caps.Workflow.Application.Features.ReviewCases;
@@ -23,7 +24,7 @@ public sealed class RefundSuspendedServiceTests
         var events = new RecordedEvents();
 
         await Handler(escrows, events, waiting, otherService, running)
-            .HandleAsync(new(Expert, "HUMAN_VERIFICATION"), default);
+            .HandleAsync(new(Expert, "HUMAN_VERIFICATION", DateTimeOffset.MaxValue), default);
 
         Assert.Equal([waiting.Id], escrows.Refunded);
         Assert.Equal([ReviewCaseStatus.ExpertDeclined], events.StatusChanges);
@@ -41,10 +42,47 @@ public sealed class RefundSuspendedServiceTests
         var escrows = new FakeEscrows();
 
         await Handler(escrows, new RecordedEvents(), waiting)
-            .HandleAsync(new(Guid.NewGuid(), "HUMAN_VERIFICATION"), default);
+            .HandleAsync(
+                new(Guid.NewGuid(), "HUMAN_VERIFICATION", DateTimeOffset.MaxValue),
+                default
+            );
 
         Assert.Empty(escrows.Refunded);
         Assert.Equal(ReviewCaseStatus.PendingExpertResponse, waiting.Status);
+    }
+
+    [Fact]
+    public async Task A_late_event_leaves_requests_paid_after_the_suspension()
+    {
+        var waiting = Paid("HUMAN_VERIFICATION");
+        var escrows = new FakeEscrows();
+
+        // Suspended, reinstated, then this request was paid; the suspension event arrives only now
+        await Handler(escrows, new RecordedEvents(), waiting)
+            .HandleAsync(
+                new(Expert, "HUMAN_VERIFICATION", waiting.PaidAt!.Value.AddHours(-1)),
+                default
+            );
+
+        Assert.Empty(escrows.Refunded);
+        Assert.Equal(ReviewCaseStatus.PendingExpertResponse, waiting.Status);
+    }
+
+    [Fact]
+    public async Task A_failed_refund_keeps_the_reason_so_expiry_closes_it_as_declined()
+    {
+        var waiting = Paid("HUMAN_VERIFICATION");
+        var escrows = new FakeEscrows { Down = true };
+
+        await Handler(escrows, new RecordedEvents(), waiting)
+            .HandleAsync(new(Expert, "HUMAN_VERIFICATION", DateTimeOffset.MaxValue), default);
+
+        Assert.Equal(ReviewCaseStatus.PendingExpertResponse, waiting.Status);
+        var expired = waiting.ExpireIfOverdue(waiting.ResponseDeadline)!;
+        Assert.Equal(ReviewCaseStatus.ExpertDeclined, expired.ToStatus);
+        Assert.Equal(ReviewCase.ServiceSuspended, expired.Note);
+        // No NO_RESPONSE point: the system closed it, the expert did not ignore it
+        Assert.Null(waiting.ViolationOf(expired));
     }
 
     private static RefundSuspendedServiceHandler Handler(
@@ -84,12 +122,21 @@ public sealed class RefundSuspendedServiceTests
     private sealed class FakeEscrows : IEscrows
     {
         public List<Guid> Refunded { get; } = [];
+        public bool Down { get; init; }
 
         public Task HoldAsync(Guid userId, Guid reviewCaseId, long amount, CancellationToken ct) =>
             throw new NotSupportedException();
 
         public Task RefundAsync(Guid reviewCaseId, CancellationToken ct)
         {
+            if (Down)
+            {
+                throw new AppException(
+                    ErrorType.Unavailable,
+                    "BILLING_UNAVAILABLE",
+                    "Billing is down"
+                );
+            }
             Refunded.Add(reviewCaseId);
             return Task.CompletedTask;
         }
@@ -146,7 +193,7 @@ public sealed class RefundSuspendedServiceTests
         public void Add(ReviewCase reviewCase) => throw new NotSupportedException();
 
         public Task<ReviewCase?> FindAsync(Guid reviewCaseId, CancellationToken ct) =>
-            throw new NotSupportedException();
+            Task.FromResult(cases.SingleOrDefault(x => x.Id == reviewCaseId));
 
         public Task<IReadOnlyList<ReviewCase>> ListForUserAsync(
             Guid userId,

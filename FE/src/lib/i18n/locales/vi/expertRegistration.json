@@ -137,7 +137,7 @@
     "cvSource": "Cách cung cấp CV",
     "uploadCv": "Tải CV lên",
     "linkCv": "Dùng liên kết",
-    "expertiseHelp": "Thuế thu nhập doanh nghiệp là lĩnh vực bắt buộc để đăng ký xác minh trên nền tảng, nên luôn được chọn. Các lĩnh vực khác không bắt buộc.",
+    "expertiseHelp": "Đăng ký ban đầu chỉ khai lĩnh vực mà dịch vụ đang cần. Sau khi dịch vụ được duyệt, bạn thêm lĩnh vực khác trong trang Hồ sơ công khai, kèm minh chứng.",
     "requiredTitle": "Thông tin xét duyệt",
     "requiredHint": "Thông tin bắt buộc",
     "optional": "Không bắt buộc",
@@ -408,7 +408,6 @@
   "experience": {
     "heading": "Kinh nghiệm chuyên môn",
     "guidance": "Giúp người đánh giá hiểu kinh nghiệm thuế và kế toán của bạn.",
-    "expertisePlaceholder": "Chọn một hoặc nhiều lĩnh vực",
     "overview": "Tổng quan kinh nghiệm",
     "years": "Số năm kinh nghiệm",
     "taxYears": "Số năm kinh nghiệm thuế và kế toán *",
@@ -430,8 +429,7 @@
     "cvRequired": "Hồ sơ kinh nghiệm (CV) *",
     "issueCount": "{{count}} thông tin cần hoàn thiện",
     "yearsHelp": "Tổng số năm bạn trực tiếp làm công việc thuế hoặc kế toán, tính tròn năm. Chính sách hiện tại của Shared Hub yêu cầu tối thiểu {{min}} năm.",
-    "cvHelp": "CV là thông tin tự khai, giúp người đánh giá đối chiếu kinh nghiệm của bạn. Bằng chứng chuyên môn được nộp ở bước tiếp theo.",
-    "requiredExpertise": "Bắt buộc"
+    "cvHelp": "CV là thông tin tự khai, giúp người đánh giá đối chiếu kinh nghiệm của bạn. Bằng chứng chuyên môn được nộp ở bước tiếp theo."
   },
   "documents": {
     "dropHere": "Kéo thả minh chứng vào đây",

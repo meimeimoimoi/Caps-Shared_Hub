@@ -17,6 +17,9 @@ public sealed class ListExpertReportsHandler(IExpertReportRepository reports)
     )
     {
         var rows = await reports.ListAsync(!query.Closed, ct);
-        return [.. rows.Select(ExpertReportResponse.From)];
+        return
+        [
+            .. rows.Select(x => ExpertReportResponse.From(x.Report, x.Case.RefundableBy(x.Report))),
+        ];
     }
 }

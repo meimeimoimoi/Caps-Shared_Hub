@@ -32,6 +32,7 @@ public sealed class ExpertDbContext(DbContextOptions<ExpertDbContext> options) :
     public DbSet<ExpertCaseSlot> ExpertCaseSlots => Set<ExpertCaseSlot>();
     public DbSet<ExpertCaseRating> ExpertCaseRatings => Set<ExpertCaseRating>();
     public DbSet<ExpertViolation> ExpertViolations => Set<ExpertViolation>();
+    public DbSet<FieldChangeRequest> FieldChangeRequests => Set<FieldChangeRequest>();
     public DbSet<ServiceOffering> ServiceOfferings => Set<ServiceOffering>();
     public DbSet<DocumentTypeOffer> DocumentTypeOffers => Set<DocumentTypeOffer>();
     public DbSet<DocumentTypeOfferChange> DocumentTypeOfferChanges =>
@@ -145,8 +146,9 @@ public sealed class ExpertDbContext(DbContextOptions<ExpertDbContext> options) :
                 "expert_violation",
                 t => t.HasCheckConstraint("ck_expert_violation_points", "points BETWEEN 1 AND 3")
             );
-            e.HasKey(x => x.ReviewCaseId);
+            e.HasKey(x => new { x.ReviewCaseId, x.IsComplaint });
             e.Property(x => x.ReviewCaseId).HasColumnName("review_case_id");
+            e.Property(x => x.IsComplaint).HasColumnName("is_complaint");
             e.Property(x => x.ExpertProfileId).HasColumnName("expert_profile_id");
             e.Property(x => x.Kind).HasColumnName("kind").HasMaxLength(20).IsRequired();
             e.Property(x => x.Points).HasColumnName("points");
@@ -167,6 +169,39 @@ public sealed class ExpertDbContext(DbContextOptions<ExpertDbContext> options) :
                 .HasForeignKey(x => x.ExpertProfileId)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("fk_expert_violation_profile");
+        });
+
+        modelBuilder.Entity<FieldChangeRequest>(e =>
+        {
+            e.ToTable("field_change_request");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.ExpertProfileId).HasColumnName("expert_profile_id");
+            e.Property(x => x.Field).HasColumnName("field").HasMaxLength(64).IsRequired();
+            e.Property(x => x.ReplacesField).HasColumnName("replaces_field").HasMaxLength(64);
+            e.Property(x => x.Status).HasColumnName("status").HasMaxLength(32).IsRequired();
+            e.Property(x => x.Explanation).HasColumnName("explanation").IsRequired();
+            e.Property(x => x.InformationRounds).HasColumnName("information_rounds");
+            e.Property(x => x.ReviewerUserId).HasColumnName("reviewer_user_id");
+            e.Property(x => x.SubmittedAt).HasColumnName("submitted_at");
+            e.Property(x => x.DecidedAt).HasColumnName("decided_at");
+            e.Property(x => x.EarliestReapplyAt).HasColumnName("earliest_reapply_at");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Ignore(x => x.IsOpen);
+            // Read with the request only, so jsonb columns instead of tables
+            e.OwnsMany(x => x.Results, r => r.ToJson("results"));
+            e.OwnsMany(x => x.Files, f => f.ToJson("files"));
+            e.HasIndex(x => new { x.Status, x.SubmittedAt })
+                .HasDatabaseName("ix_field_change_request_queue");
+            e.HasIndex(x => new { x.ExpertProfileId, x.Field })
+                .IsUnique()
+                .HasFilter("status IN ('PENDING_REVIEW', 'NEED_MORE_INFORMATION')")
+                .HasDatabaseName("ux_field_change_request_open");
+            e.HasOne(x => x.ExpertProfile)
+                .WithMany()
+                .HasForeignKey(x => x.ExpertProfileId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_field_change_request_profile");
         });
 
         modelBuilder.Entity<ExpertApplication>(e =>

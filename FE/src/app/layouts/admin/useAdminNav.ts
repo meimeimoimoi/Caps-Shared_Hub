@@ -1,18 +1,27 @@
+import { usePendingTemplates } from '@/features/review-checklists/hooks/useReviewChecklists'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import type { ShellNotification } from '../NotificationBell'
-import { getApplications, getExcuseRequests } from '@/features/expert-vetting/api/adminApi'
+import {
+  getApplications,
+  getExcuseRequests,
+} from '@/features/expert-vetting/api/adminApi'
 import { getReviewQueueCounts } from '@/features/expert-vetting/api/reviewQueueApi'
 import { adminKeys } from '@/features/expert-vetting/api/queryKeys'
 import { PENDING_STATUS } from '@/features/expert-vetting/constants'
 import { waitedDays } from '@/features/expert-vetting/utils/applications'
-import { isOverdue, useReviewSlaDays } from '@/features/expert-vetting/hooks/useReviewSlaDays'
+import {
+  isOverdue,
+  useReviewSlaDays,
+} from '@/features/expert-vetting/hooks/useReviewSlaDays'
 import {
   getDisputes,
   getEscrows,
   getExpertReports,
 } from '@/features/disputes-escrow/api/disputesApi'
+import { listClaims } from '@/features/review-case/api/reviewCaseApi'
+import { reviewCaseKeys } from '@/features/review-case/hooks/useReviewCases'
 import { disputesKeys } from '@/features/disputes-escrow/api/queryKeys'
 import { disputeHoursLeft } from '@/features/disputes-escrow/utils/disputes'
 import { usePricingOverview } from '@/features/service-pricing/hooks/usePricingOverview'
@@ -30,16 +39,25 @@ export function useAdminNav(enabled = true) {
   const { t } = useTranslation('admin')
   const [now] = useState(() => Date.now())
   const user = useAuthStore((s) => s.user)
+  const pendingTemplates =
+    usePendingTemplates(
+      enabled && hasAnyPermission(user, [Permission.TemplateApprove])
+    ).data?.length ?? 0
   const canReview = enabled && hasAnyPermission(user, [Permission.ExpertReview])
-  const canApprove = enabled && hasAnyPermission(user, [Permission.ExpertApprove])
+  const canApprove =
+    enabled && hasAnyPermission(user, [Permission.ExpertApprove])
   // Disputes come from the workflow service, which checks DisputeResolve; the demo keeps its fixtures
   const canSeeDisputes =
     enabled &&
-    hasAnyPermission(user, [isExpertDemo ? Permission.UserManage : Permission.DisputeResolve])
+    hasAnyPermission(user, [
+      isExpertDemo ? Permission.UserManage : Permission.DisputeResolve,
+    ])
   // Escrows come from billing (PayoutManage) outside the demo, so failed payouts and refunds are always counted
   const canSeeEscrows =
     enabled &&
-    hasAnyPermission(user, [isExpertDemo ? Permission.UserManage : Permission.PayoutManage])
+    hasAnyPermission(user, [
+      isExpertDemo ? Permission.UserManage : Permission.PayoutManage,
+    ])
   // Waiting limit comes from the expert policy (System Admin setting), never a constant here
   const slaDays = useReviewSlaDays(canReview)
   const applications = useQuery({
@@ -53,7 +71,9 @@ export function useAdminNav(enabled = true) {
     queryFn: ({ signal }) => getReviewQueueCounts('approval', signal),
     enabled: canApprove,
   })
-  const approvalOverdue = canApprove ? approvalCounts.data?.finalApprovalOverdue ?? 0 : 0
+  const approvalOverdue = canApprove
+    ? (approvalCounts.data?.finalApprovalOverdue ?? 0)
+    : 0
   // The System Admin's own queue: everything waiting for final approval, not only what is overdue
   // The server omits statuses with no files, so a loaded response without the key means zero
   const approvalPending =
@@ -66,7 +86,7 @@ export function useAdminNav(enabled = true) {
     queryFn: ({ signal }) => getExcuseRequests(signal),
     enabled: canApprove,
   })
-  const excuseRequestCount = canApprove ? excuseRequests.data?.length ?? 0 : 0
+  const excuseRequestCount = canApprove ? (excuseRequests.data?.length ?? 0) : 0
   const disputes = useQuery({
     queryKey: disputesKeys.disputes(),
     queryFn: ({ signal }) => getDisputes(signal),
@@ -82,7 +102,19 @@ export function useAdminNav(enabled = true) {
     enabled: canSeeDisputes,
     refetchInterval: 60_000,
   })
-  const openReports = canSeeDisputes ? reports.data?.length ?? 0 : 0
+  const openReports = canSeeDisputes ? (reports.data?.length ?? 0) : 0
+  // Compensation claims after acceptance; only those waiting for the admin's next step count
+  const claims = useQuery({
+    queryKey: reviewCaseKeys.claims(false),
+    queryFn: ({ signal }) => listClaims(false, signal),
+    enabled: canSeeDisputes && !isExpertDemo,
+    refetchInterval: 60_000,
+  })
+  const openClaims = (canSeeDisputes ? (claims.data ?? []) : []).filter(
+    ({ claim }) =>
+      claim.status === 'SUBMITTED' ||
+      (claim.status === 'NEGOTIATING' && Date.parse(claim.negotiateBy!) <= now)
+  ).length
   const escrows = useQuery({
     queryKey: disputesKeys.escrows(),
     queryFn: ({ signal }) => getEscrows(signal),
@@ -90,8 +122,17 @@ export function useAdminNav(enabled = true) {
   })
   // Same key as the review page's default view, so a verify or reject there refreshes this count too
   const bankAccounts = useQuery({
-    queryKey: ['private', 'admin', 'disputes-escrow', 'bank-review', 'EXPERT', 'UNVERIFIED', 1],
-    queryFn: ({ signal }) => getBankAccountsForReview('UNVERIFIED', 'EXPERT', 1, signal),
+    queryKey: [
+      'private',
+      'admin',
+      'disputes-escrow',
+      'bank-review',
+      'EXPERT',
+      'UNVERIFIED',
+      1,
+    ],
+    queryFn: ({ signal }) =>
+      getBankAccountsForReview('UNVERIFIED', 'EXPERT', 1, signal),
     enabled: canSeeEscrows,
     refetchInterval: 60_000,
   })
@@ -105,7 +146,9 @@ export function useAdminNav(enabled = true) {
     refetchInterval: 60_000,
   })
   // Locked accounts whose owner explained and still wait for a decision
-  const appeals = (users.data ?? []).filter((u) => u.status === 'LOCKED' && u.appeal && !u.appealAnsweredAt).length
+  const appeals = (users.data ?? []).filter(
+    (u) => u.status === 'LOCKED' && u.appeal && !u.appealAnsweredAt
+  ).length
   // Pricing overview joins the expert policy range, platform fees and expert rows; same cache as the pricing page
   const pricingOverview = usePricingOverview(
     enabled &&
@@ -113,20 +156,26 @@ export function useAdminNav(enabled = true) {
       hasAnyPermission(user, [Permission.PricingManage])
   )
 
-  const pending = (canReview ? applications.data ?? [] : []).filter(
+  const pending = (canReview ? (applications.data ?? []) : []).filter(
     (a) => a.status === PENDING_STATUS
   )
   const overdue = pending.filter((a) =>
     isOverdue(waitedDays(a.submittedAt, now), slaDays)
   ).length
-  const open = (canSeeDisputes ? disputes.data ?? [] : []).filter((d) => !d.resolvedAt)
-  const overdueDisputes = open.filter((d) => disputeHoursLeft(d, now) === 0).length
+  const open = (canSeeDisputes ? (disputes.data ?? []) : []).filter(
+    (d) => !d.resolvedAt
+  )
+  const overdueDisputes = open.filter(
+    (d) => disputeHoursLeft(d, now) === 0
+  ).length
   // Overdue ones have their own line; this one counts down the rest, so it never says "0 hours left"
-  const pendingHours = open.map((d) => disputeHoursLeft(d, now)).filter((h) => h > 0)
-  const payoutFailed = (canSeeEscrows ? escrows.data ?? [] : []).filter(
+  const pendingHours = open
+    .map((d) => disputeHoursLeft(d, now))
+    .filter((h) => h > 0)
+  const payoutFailed = (canSeeEscrows ? (escrows.data ?? []) : []).filter(
     (e) => e.status === 'PAYOUT_FAILED'
   ).length
-  const refundFailed = (canSeeEscrows ? escrows.data ?? [] : []).filter(
+  const refundFailed = (canSeeEscrows ? (escrows.data ?? []) : []).filter(
     (e) => e.status === 'REFUND_FAILED'
   ).length
   const outsideRange = (pricingOverview.data?.services ?? []).reduce(
@@ -134,42 +183,71 @@ export function useAdminNav(enabled = true) {
     0
   )
 
-  const session = useAuthStore(s => s.sessionScope)
+  const session = useAuthStore((s) => s.sessionScope)
   const local = import.meta.env.DEV && canApprove && !!user?.id
-  const identityEnabled = local && import.meta.env.VITE_FIX06_IDENTITY === 'true'
-  const closureEnabled = local && import.meta.env.VITE_FIX06_CLOSURE === 'true'
-    && hasAnyPermission(user, [Permission.UserManage])
+  const identityEnabled =
+    local && import.meta.env.VITE_FIX06_IDENTITY === 'true'
+  const closureEnabled =
+    local &&
+    import.meta.env.VITE_FIX06_CLOSURE === 'true' &&
+    hasAnyPermission(user, [Permission.UserManage])
   const identity = useQuery({
     queryKey: ['private', 'identity-review', user?.id, session],
     queryFn: ({ signal }) => readIdentityQueue(signal),
-    enabled: identityEnabled, retry: false, gcTime: 0, refetchInterval: 30000,
+    enabled: identityEnabled,
+    retry: false,
+    gcTime: 0,
+    refetchInterval: 30000,
   })
   const closure = useQuery({
     queryKey: ['private', 'closure-inbox', user?.id, session],
     queryFn: ({ signal }) => closureQueue(signal),
-    enabled: closureEnabled, retry: false, gcTime: 0, refetchInterval: 30000,
+    enabled: closureEnabled,
+    retry: false,
+    gcTime: 0,
+    refetchInterval: 30000,
   })
-  const waiting = identityEnabled && !identity.isError
-    ? (identity.data ?? []).filter(item =>
-      item.stage === 'pending-warning' || item.stage === 'review-required'
-      || (item.stage === 'response-required' && item.canRecord)) : []
-  const progress = closureEnabled && !closure.isError ? closure.data?.progress : undefined
-  const left = progress?.pending.length ? Date.parse(progress.completeBy) - Date.now() : Infinity
+  const waiting =
+    identityEnabled && !identity.isError
+      ? (identity.data ?? []).filter(
+          (item) =>
+            item.stage === 'pending-warning' ||
+            item.stage === 'review-required' ||
+            (item.stage === 'response-required' && item.canRecord)
+        )
+      : []
+  const progress =
+    closureEnabled && !closure.isError ? closure.data?.progress : undefined
+  const left = progress?.pending.length
+    ? Date.parse(progress.completeBy) - Date.now()
+    : Infinity
   const requests = '/admin/data-policy?view=requests'
 
   // Derive notifications from accessible queues, ordered by urgency.
   const notifications = [
     left <= 2 * 86400000 && {
       id: 'closure-due-' + progress?.completeBy,
-      text: left <= 0 ? 'Đã quá hạn xử lý yêu cầu đóng tài khoản' : 'Sắp đến hạn xử lý yêu cầu đóng tài khoản',
+      text:
+        left <= 0
+          ? 'Đã quá hạn xử lý yêu cầu đóng tài khoản'
+          : 'Sắp đến hạn xử lý yêu cầu đóng tài khoản',
       to: requests,
       tone: 'warning' as const,
     },
     waiting.length > 0 && {
-      id: 'identity-due-' + waiting.length + '-' + waiting.filter(item => item.stage === 'review-required').length,
+      id:
+        'identity-due-' +
+        waiting.length +
+        '-' +
+        waiting.filter((item) => item.stage === 'review-required').length,
       text: waiting.length + ' giấy tờ định danh cần rà soát',
       to: requests,
       tone: 'warning' as const,
+    },
+    pendingTemplates > 0 && {
+      id: 'template-approvals',
+      text: `${t('templateApproval.title')} · ${pendingTemplates}`,
+      to: '/admin/review-checklists',
     },
     overdueDisputes > 0 && {
       id: 'disputes-overdue',
@@ -198,6 +276,12 @@ export function useAdminNav(enabled = true) {
       to: '/admin/expert-reports',
       tone: 'warning' as const,
     },
+    openClaims > 0 && {
+      id: 'claims',
+      text: t('notifications.claims', { count: openClaims }),
+      to: '/admin/claims',
+      tone: 'warning' as const,
+    },
     excuseRequestCount > 0 && {
       id: 'excuse-requests',
       text: t('notifications.excuseRequests', { count: excuseRequestCount }),
@@ -218,7 +302,9 @@ export function useAdminNav(enabled = true) {
     },
     approvalOverdue > 0 && {
       id: 'final-approval-overdue',
-      text: t('dashboard.attention.finalApprovalOverdue', { count: approvalOverdue }),
+      text: t('dashboard.attention.finalApprovalOverdue', {
+        count: approvalOverdue,
+      }),
       to: '/admin/experts/approvals',
       tone: 'warning' as const,
     },
@@ -262,6 +348,10 @@ export function useAdminNav(enabled = true) {
     appealCount: appeals,
     /** Clients' reports about experts that are not closed yet */
     reportCount: openReports,
+    /** Compensation claims waiting for the admin's next step */
+    claimCount: openClaims,
+    /** Template versions waiting for the System Admin's approval */
+    templateApprovalCount: pendingTemplates,
     // A failed badge query must not read as an empty queue
     queuesFailed:
       (canReview && applications.isError) ||
@@ -269,6 +359,7 @@ export function useAdminNav(enabled = true) {
       (canApprove && excuseRequests.isError) ||
       (canSeeDisputes && disputes.isError) ||
       (canSeeDisputes && reports.isError) ||
+      (canSeeDisputes && claims.isError) ||
       (canSeeEscrows && escrows.isError),
     payoutFailedCount: payoutFailed + refundFailed,
     bankAccountCount: canSeeEscrows ? bankAccounts.data?.total : undefined,

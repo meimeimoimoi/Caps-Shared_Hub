@@ -1,4 +1,5 @@
 using Caps.Common.Application;
+using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Domain;
@@ -32,14 +33,26 @@ public sealed class DeclineReviewHandler(
             throw WorkflowErrors.ReviewCaseNotFound();
         }
 
+        var now = clock.GetUtcNow();
+        reviewCase.KeepDeclineReason(reviewCase.ExpertProfileId, command.Reason, now);
+        await unitOfWork.SaveChangesAsync(ct);
+        try
+        {
+            await escrows.RefundAsync(reviewCase.Id, ct);
+        }
+        catch (AppException) when (!ct.IsCancellationRequested)
+        {
+            // Billing failed: the case stays pending with the reason kept, so the expert may retry, and the expiry
+            // job closes it as declined (refund, no NO_RESPONSE point) at the response deadline
+            await tx.CommitAsync(ct);
+            throw;
+        }
         var declined = reviewCase.Decline(
             reviewCase.ExpertProfileId,
             command.UserId,
             command.Reason,
-            clock.GetUtcNow()
+            now
         );
-        //Refund before saving: if billing fails the case stays pending and the expert can retry
-        await escrows.RefundAsync(reviewCase.Id, ct);
         cases.AddHistory(declined);
         await events.StatusChangedAsync(reviewCase, declined, ct);
         await unitOfWork.SaveChangesAsync(ct);

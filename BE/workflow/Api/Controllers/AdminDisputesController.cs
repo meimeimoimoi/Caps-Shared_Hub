@@ -12,7 +12,7 @@ namespace Caps.Workflow.Api.Controllers;
 /// System admins decide clients' disputes about deliveries: the open queue, a decision with the client's refund
 /// share, and one extension of the decision window by 2 working days.
 /// </summary>
-[ApiController, RequirePermission(Permission.DisputeResolve)]
+[ApiController, RequirePermission(Permission.DisputeResolve), RequireSessionCheck]
 [Route("api/v1/admin/review-cases")]
 public sealed class AdminDisputesController(ICurrentUser currentUser, DisputeFiles disputeFiles)
     : ControllerBase
@@ -58,7 +58,7 @@ public sealed class AdminDisputesController(ICurrentUser currentUser, DisputeFil
         return Ok(ApiResponse<AdminDisputeResponse[]>.Ok(queue));
     }
 
-    /// <summary>Returns the clients' reports about experts: open ones newest first, or the closed ones.</summary>
+    /// <summary>Returns the clients' and the system's reports about experts: open ones newest first, or the closed ones.</summary>
     /// <param name="closed">True for the closed reports; false (default) for the open queue.</param>
     /// <param name="handler">Query handler listing the reports.</param>
     /// <param name="ct">Cancellation token.</param>
@@ -76,7 +76,7 @@ public sealed class AdminDisputesController(ICurrentUser currentUser, DisputeFil
         return Ok(ApiResponse<ExpertReportResponse[]>.Ok(reports));
     }
 
-    /// <summary>Closes the case's report with what staff did.</summary>
+    /// <summary>Closes one report of the case with what staff did.</summary>
     /// <remarks>Holding the payout and locking the account are done on their own pages; this records the outcome.</remarks>
     /// <response code="200">The closed report.</response>
     /// <response code="400">REPORT_REASON_INVALID.</response>
@@ -91,7 +91,31 @@ public sealed class AdminDisputesController(ICurrentUser currentUser, DisputeFil
         CancellationToken ct
     )
     {
-        var report = await handler.HandleAsync(new(UserId, caseId, r.Outcome), ct);
+        var report = await handler.HandleAsync(new(UserId, caseId, r.ReportId, r.Outcome), ct);
+        return Ok(ApiResponse<ExpertReportResponse>.Ok(report));
+    }
+
+    /// <summary>Closes the running case of a locked expert with a full refund, and its report.</summary>
+    /// <remarks>
+    /// Only from the report filed when the expert was locked, while nothing is delivered (canRefundCase). The expert
+    /// gets no violation points; the refund is still sent by staff.
+    /// </remarks>
+    /// <response code="200">The closed report.</response>
+    /// <response code="400">REPORT_REASON_INVALID.</response>
+    /// <response code="403">Missing the DisputeResolve permission, or ADMIN_IS_PARTY.</response>
+    /// <response code="404">REVIEW_CASE_NOT_FOUND or EXPERT_REPORT_NOT_FOUND.</response>
+    /// <response code="409">CASE_STATUS_INVALID: the case moved on, or another kind of report.</response>
+    /// <response code="503">SERVICE_LINK_UNAVAILABLE or SESSION_CHECK_UNAVAILABLE.</response>
+    [HttpPost("{caseId:guid}/report/refund"), RequireSessionCheck]
+    public async Task<IActionResult> RefundCaseOfLockedExpert(
+        Guid caseId,
+        CloseExpertReportRequest r,
+        [FromServices]
+            ICommandHandler<RefundCaseOfLockedExpertCommand, ExpertReportResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var report = await handler.HandleAsync(new(UserId, caseId, r.ReportId, r.Outcome), ct);
         return Ok(ApiResponse<ExpertReportResponse>.Ok(report));
     }
 
@@ -136,6 +160,22 @@ public sealed class AdminDisputesController(ICurrentUser currentUser, DisputeFil
     {
         var dispute = await handler.HandleAsync(new(UserId, caseId, r.Reason), ct);
         return Ok(ApiResponse<DisputeResponse>.Ok(dispute));
+    }
+
+    /// <summary>Returns the case's evidence: its locked versions, the fix request, every step and who opened which file.</summary>
+    /// <response code="200">The evidence; hashMatches is false when stored content no longer matches its hash.</response>
+    /// <response code="403">Missing the DisputeResolve permission.</response>
+    /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
+    /// <response code="503">SESSION_CHECK_UNAVAILABLE: the session could not be checked.</response>
+    [HttpGet("{caseId:guid}/evidence"), RequireSessionCheck]
+    public async Task<IActionResult> Evidence(
+        Guid caseId,
+        [FromServices] IQueryHandler<GetCaseEvidenceQuery, CaseEvidenceResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var evidence = await handler.HandleAsync(new(null, caseId), ct);
+        return Ok(ApiResponse<CaseEvidenceResponse>.Ok(evidence));
     }
 
     /// <summary>Returns the case's files, to weigh a dispute.</summary>

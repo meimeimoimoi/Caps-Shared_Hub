@@ -35,7 +35,8 @@ public sealed class WithdrawDisputeHandler(
             ?? throw WorkflowErrors.DisputeNotFound();
         var completed = reviewCase.WithdrawDispute(dispute, command.UserId, clock.GetUtcNow());
 
-        // Release before saving: if billing fails the dispute stays open and the client can retry
+        // Slot, then money, then save: if a call fails the dispute stays open and the client can retry
+        await slots.ReleaseAsync(reviewCase.ExpertProfileId, reviewCase.Id, ct);
         await escrows.ReleaseAsync(
             reviewCase.Id,
             reviewCase.ExpertUserId,
@@ -43,7 +44,6 @@ public sealed class WithdrawDisputeHandler(
             reviewCase.Settle(),
             ct
         );
-        await slots.ReleaseAsync(reviewCase.ExpertProfileId, reviewCase.Id, ct);
 
         cases.AddHistory(completed);
         await events.StatusChangedAsync(reviewCase, completed, ct);

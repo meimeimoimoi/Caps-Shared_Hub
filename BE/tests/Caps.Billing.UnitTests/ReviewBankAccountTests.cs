@@ -106,6 +106,8 @@ public sealed class ReviewBankAccountTests
             IUnitOfWork,
             ITransaction
     {
+        void IPayoutRepository.Add(PayoutTransaction payout) => throw new NotSupportedException();
+
         public FakeNotificationOutbox Outbox { get; } = new();
 
         public Task<ReviewBankAccountResponse> ReviewAsync(

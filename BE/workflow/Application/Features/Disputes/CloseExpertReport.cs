@@ -6,9 +6,14 @@ using Caps.Workflow.Domain;
 namespace Caps.Workflow.Application.Features.Disputes;
 
 /// <summary>Staff close a report with what they did.</summary>
-public sealed record CloseExpertReportCommand(Guid StaffId, Guid ReviewCaseId, string? Outcome);
+public sealed record CloseExpertReportCommand(
+    Guid StaffId,
+    Guid ReviewCaseId,
+    Guid ReportId,
+    string? Outcome
+);
 
-/// <summary>Closes the case's report with the staff member's outcome; it can be closed once.</summary>
+/// <summary>Closes one report of the case with the staff member's outcome; it can be closed once.</summary>
 public sealed class CloseExpertReportHandler(
     IExpertReportRepository reports,
     IUnitOfWork unitOfWork,
@@ -21,7 +26,7 @@ public sealed class CloseExpertReportHandler(
     )
     {
         var report =
-            await reports.FindByCaseAsync(command.ReviewCaseId, ct)
+            await reports.FindAsync(command.ReviewCaseId, command.ReportId, ct)
             ?? throw WorkflowErrors.ExpertReportNotFound();
         report.Close(command.StaffId, command.Outcome, clock.GetUtcNow());
         await unitOfWork.SaveChangesAsync(ct);

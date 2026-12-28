@@ -1,6 +1,7 @@
 using Caps.Common.Persistence;
 using Caps.Expert.Application.Abstractions;
 using Caps.Expert.Infrastructure.Ai;
+using Caps.Expert.Infrastructure.Jobs;
 using Caps.Expert.Infrastructure.Messaging;
 using Caps.Expert.Infrastructure.Persistence;
 using Caps.Expert.Infrastructure.Storage;
@@ -31,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<IExpertCaseSlots, ExpertCaseSlots>();
         services.AddScoped<IExpertCaseRatings, ExpertCaseRatings>();
         services.AddScoped<IExpertViolations, ExpertViolations>();
+        services.AddScoped<IFieldChangeRequests, FieldChangeRequests>();
         services.AddScoped<IExpertApplicationRepository, ExpertApplicationRepository>();
         services.AddScoped<IReviewQueueReader, ReviewQueueReader>();
         services.AddScoped<IExpertStatsReader, ExpertStatsReader>();
@@ -55,6 +57,7 @@ public static class DependencyInjection
         services.AddSingleton<IScreeningWakeup>(sp =>
             sp.GetRequiredService<EvidenceScreeningWakeup>()
         );
+        services.AddHostedService<ViolationSuspensionJob>();
         services.AddSingleton(sp => new ManagedFileScan(
             sp.GetRequiredService<IConfiguration>(),
             "expert",

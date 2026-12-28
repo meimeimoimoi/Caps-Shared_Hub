@@ -37,7 +37,24 @@ public sealed class AdminTemplateQueryTests
     }
 
     [Fact]
-    public async Task A_suspended_template_is_still_a_document_type_but_an_unpublished_one_is_not()
+    public async Task Approved_versions_list_newest_decision_first_without_drafts()
+    {
+        var template = PublishedWithDraft();
+        var handler = new ListApprovedTemplatesHandler(new FakeTemplates(template));
+
+        var draftOpen = await handler.HandleAsync(new(), default);
+        template.Versions.Last().Publish(template.Versions.First());
+        var bothApproved = await handler.HandleAsync(new(), default);
+
+        Assert.Equal(1, Assert.Single(draftOpen).VersionNo);
+        Assert.Equal(
+            [(2, TemplateVersionStatus.Published), (1, TemplateVersionStatus.Deprecated)],
+            bothApproved.Select(x => (x.VersionNo, x.Status))
+        );
+    }
+
+    [Fact]
+    public async Task A_paused_template_is_still_a_document_type_with_no_open_year_but_an_unpublished_one_is_not()
     {
         var suspended = PublishedWithDraft();
         suspended.SetActive(false);
@@ -45,11 +62,15 @@ public sealed class AdminTemplateQueryTests
         unpublished.Versions.Add(
             TemplateVersion.SaveDraft(unpublished, null, Fields, Admin, Now, 2026)
         );
-        var handler = new ListTemplatesHandler(new FakeTemplates(suspended, unpublished));
+        var handler = new ListTemplatesHandler(
+            new FakeTemplates(suspended, unpublished),
+            new RequestReviewTests.FakeChecklists(null)
+        );
 
         var item = Assert.Single(await handler.HandleAsync(new(IncludeSuspended: true), default));
 
         Assert.Equal(("03/TNDN", 1), (item.Code, item.VersionNo));
+        Assert.Empty(item.OpenTaxYears!);
     }
 
     [Fact]
@@ -81,6 +102,8 @@ public sealed class AdminTemplateQueryTests
     {
         public Task<IReadOnlyList<Template>> ListWithVersionsAsync(CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<Template>>(all);
+
+        public Task LockAsync(Guid id, CancellationToken ct) => Task.CompletedTask;
 
         public Task<Template?> FindWithVersionsAsync(Guid templateId, CancellationToken ct) =>
             Task.FromResult(all.FirstOrDefault(x => x.Id == templateId));

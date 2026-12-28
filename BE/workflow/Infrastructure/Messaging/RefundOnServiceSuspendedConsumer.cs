@@ -17,7 +17,7 @@ public sealed class RefundOnServiceSuspendedConsumer(
     public Task Consume(ConsumeContext<ExpertServiceAccessChangedEvent> context) =>
         context.Message.Change == "SUSPENDED"
             ? handler.HandleAsync(
-                new(context.Message.UserId, context.Message.ServiceCode),
+                new(context.Message.UserId, context.Message.ServiceCode, context.Message.ChangedAt),
                 context.CancellationToken
             )
             : Task.CompletedTask;

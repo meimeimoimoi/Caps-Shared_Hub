@@ -38,7 +38,6 @@ export interface ReviewSubmitProps {
   onEditStep: (step: number) => void
   /** Personal and experience details edited in place on this step */
   onUpdate?: (key: keyof Profile, value: string) => void
-  onToggleField?: (field: string) => void
 }
 
 export function ReviewSubmit({
@@ -54,7 +53,6 @@ export function ReviewSubmit({
   onAgreedChange,
   onEditStep,
   onUpdate,
-  onToggleField,
   supplement,
   changesRequired = [],
 }: ReviewSubmitProps) {
@@ -123,7 +121,6 @@ export function ReviewSubmit({
         conductAgreed={agreed.includes('PROFESSIONAL_CONDUCT')}
         onEditStep={onEditStep}
         onUpdate={onUpdate}
-        onToggleField={onToggleField}
       />
 
       {/* What the reviewer asked for, and the applicant's explanation (supplement only) */}

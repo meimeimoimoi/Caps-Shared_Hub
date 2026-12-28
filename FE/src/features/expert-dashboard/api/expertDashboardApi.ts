@@ -7,7 +7,7 @@ import type { ReviewCaseDto } from '@/features/review-case/types'
 import type { ExpertContext } from '@/features/expert-context/types'
 import type { ActivityEvent, DashboardDto, PerformanceMetrics, Section, WorkItem, WorkStatus } from '../types'
 
-const WORK_STATUSES: WorkStatus[] = ['PENDING_EXPERT_RESPONSE', 'IN_REVIEW', 'AWAITING_USER_INFORMATION', 'AWAITING_ACCEPTANCE', 'DISPUTED']
+const WORK_STATUSES: WorkStatus[] = ['PENDING_EXPERT_RESPONSE', 'IN_REVIEW', 'AWAITING_USER_INFORMATION', 'AWAITING_ACCEPTANCE', 'AWAITING_FIX', 'DISPUTED']
 
 function deadlineOf(c: ReviewCaseDto, now: number): WorkItem['deadline'] {
   const paused = c.status === 'AWAITING_USER_INFORMATION'
@@ -15,6 +15,7 @@ function deadlineOf(c: ReviewCaseDto, now: number): WorkItem['deadline'] {
     c.status === 'PENDING_EXPERT_RESPONSE' ? ['Expert response due', c.responseDeadline, 'EXPERT']
     : c.status === 'IN_REVIEW' ? ['Delivery due', c.deliveryDeadline, 'EXPERT']
     : c.status === 'AWAITING_ACCEPTANCE' ? ['User acceptance due', c.acceptanceDeadline, 'USER']
+    : c.status === 'AWAITING_FIX' ? ['Fix due', c.fixRequest?.dueAt ?? null, 'EXPERT']
     : c.status === 'DISPUTED' ? ['Admin decision due', null, 'USER']
     : ['User information due', c.infoRequests?.find((r) => r.status === 'OPEN')?.dueAt ?? null, 'USER']
   return { kind, at, actor, paused, overdue: actor === 'EXPERT' && !!at && Date.parse(at) < now }

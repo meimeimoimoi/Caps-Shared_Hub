@@ -11,6 +11,9 @@ namespace Caps.Billing.Application.DTOs.Responses;
 /// </param>
 /// <param name="PayoutStatus">The released share's transfer to the expert, same states; null without one.</param>
 /// <param name="TransferredAt">When the last of the case's transfers went through, once they all have.</param>
+/// <param name="UserRefundAmount">The settled split: the client's refund; null while the fee is held.</param>
+/// <param name="ExpertPayoutAmount">The settled split: the expert's payout; null while held.</param>
+/// <param name="PlatformFeeAmount">The settled split: the platform fee; null while held.</param>
 public sealed record EscrowResponse(
     string Id,
     string ReviewCaseId,
@@ -21,10 +24,17 @@ public sealed record EscrowResponse(
     DateTimeOffset CreatedAt,
     string? RefundStatus = null,
     string? PayoutStatus = null,
-    DateTimeOffset? TransferredAt = null
+    DateTimeOffset? TransferredAt = null,
+    long? UserRefundAmount = null,
+    long? ExpertPayoutAmount = null,
+    long? PlatformFeeAmount = null
 )
 {
-    public static EscrowResponse From(Escrow x, IReadOnlyCollection<CaseTransfer>? transfers = null)
+    public static EscrowResponse From(
+        Escrow x,
+        IReadOnlyCollection<CaseTransfer>? transfers = null,
+        Settlement? split = null
+    )
     {
         transfers ??= [];
         var done =
@@ -37,10 +47,21 @@ public sealed record EscrowResponse(
             x.Status,
             x.UpdatedAt,
             x.CreatedAt,
-            transfers.FirstOrDefault(t => t.PayoutType == PayoutType.UserRefund)?.Status,
-            transfers.FirstOrDefault(t => t.PayoutType == PayoutType.ExpertPayout)?.Status,
-            done ? transfers.Max(t => t.CompletedAt) : null
+            StatusOf(PayoutType.UserRefund),
+            StatusOf(PayoutType.ExpertPayout),
+            done ? transfers.Max(t => t.CompletedAt) : null,
+            split?.UserRefundAmount,
+            split?.ExpertPayoutAmount,
+            split?.PlatformFeeAmount
         );
+
+        // A reviewed case may have a part sent before and a part still to send: the unsent one counts
+        string? StatusOf(string type) =>
+            transfers
+                .Where(t => t.PayoutType == type)
+                .OrderBy(t => t.Status == Domain.PayoutStatus.Succeeded)
+                .FirstOrDefault()
+                ?.Status;
     }
 }
 

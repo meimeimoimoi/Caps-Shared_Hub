@@ -3,6 +3,7 @@ import { useTableSort } from '@/hooks/useTableSort'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Landmark, Pencil, Plus, Trash2, Loader2, Check, ArrowRight } from 'lucide-react'
+import { StatusBadge } from '@/components/ui/display/status-badge'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Modal } from '@/components/ui/feedback/modal'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
@@ -24,13 +25,27 @@ const STATUS_CLASS: Record<BankAccount['status'], string> = {
   VERIFIED: 'ep-status-ready',
   REJECTED: 'ep-status-danger',
 }
+const STATUS_TONE = {
+  UNVERIFIED: 'warning',
+  VERIFIED: 'success',
+  REJECTED: 'danger',
+} as const
+
+/** What the add/edit dialog shows: a new account, the one being edited, or nothing */
+export type BankFormState = [
+  BankAccount | 'new' | null,
+  (form: BankAccount | 'new' | null) => void,
+]
 
 /* Accounts that receive payouts: billing stores the number encrypted and shows only its last 4 digits.
-   ownerKind says which page this is, so staff review it with the experts' or the clients' accounts */
+   ownerKind says which page this is, so staff review it with the experts' or the clients' accounts.
+   form lets the page open the add/edit dialog from elsewhere (the Wallet's alert) */
 export function BankAccountsSection({
   ownerKind,
+  form: pageForm,
 }: {
   ownerKind: BankAccountOwnerKind
+  form?: BankFormState
 }) {
   const { t } = useTranslation('expert')
   const { accounts, isLoading, error, add, remove } = useBankAccounts()
@@ -39,8 +54,8 @@ export function BankAccountsSection({
     holder: (account) => account.accountHolderName,
     status: (account) => t(`bankAccounts.status.${account.status}`),
   })
-  const [adding, setAdding] = useState(false)
-  const [editing, setEditing] = useState<BankAccount | null>(null)
+  const ownForm = useState<BankAccount | 'new' | null>(null)
+  const [form, setForm] = pageForm ?? ownForm
   const [removing, setRemoving] = useState<BankAccount | null>(null)
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
@@ -59,154 +74,165 @@ export function BankAccountsSection({
   }
 
   return (
-    <section className={ownerKind === 'CLIENT' ? 'mt-6 [&_h3]:font-sans [&_h3]:text-lg [&_h3]:font-semibold [&_.ep-cases-table-wrapper]:rounded-xl [&_.ep-cases-table-wrapper]:shadow-none [&_.ep-cases-table]:text-sm [&_.ep-cases-table_th]:whitespace-nowrap [&_.ep-status-paused]:before:hidden [&_.ep-status-ready]:before:hidden [&_.ep-status-danger]:before:hidden' : 'mt-8'} aria-labelledby="bank-accounts">
-      <div className="ep-cases-toolbar">
-        <div className="flex items-center gap-2"><h3 id="bank-accounts">{t('bankAccounts.title')}</h3><HelpTip label={t('bankAccounts.title')}>{t('bankUi.help')}</HelpTip></div>
-        <div className="ep-heading-actions">
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={full}
-            title={
-              full
-                ? t('bankAccounts.limit', { count: MAX_ACCOUNTS })
-                : undefined
-            }
-            onClick={() => setAdding(true)}
-          >
-            <Plus size={16} aria-hidden="true" />
-            {t('bankAccounts.add')}
-          </button>
-        </div>
-      </div>
-      <div className={ownerKind === 'CLIENT' ? 'ep-cases-table-wrapper max-md:hidden' : 'ep-cases-table-wrapper'}>
-        <table className="ep-cases-table">
-          <thead>
-            <tr>
-              <SortableTh column="bank" sort={sorting.sort} onSort={sorting.onSort}>{t('bankAccounts.bank')}</SortableTh>
-              <th>{t('bankAccounts.accountNumber')}</th>
-              <SortableTh column="holder" sort={sorting.sort} onSort={sorting.onSort}>{t('bankAccounts.holder')}</SortableTh>
-              <SortableTh column="status" sort={sorting.sort} onSort={sorting.onSort}>{t('status')}</SortableTh>
-              <th>
-                {t('bankAccounts.actions')}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {sorting.rows.map((a) => (
-              <tr key={a.id}>
-                <td data-label={t('bankAccounts.bank')} className="text-sm font-medium">
-                  {a.bankName}
-                  {a.isDefault && (
-                    <span className="ep-status ep-status-ready ml-2">
-                      {t('bankAccounts.default')}
-                    </span>
-                  )}
-                </td>
-                <td data-label={t('bankAccounts.accountNumber')} className="text-sm whitespace-nowrap tabular-nums">•••• {a.accountLast4}</td>
-                <td data-label={t('bankAccounts.holder')} className="text-sm">
-                  {a.accountHolderName}
-                </td>
-                <td data-label={t('status')} className="text-sm">
-                  <span
-                    className={`ep-status ${STATUS_CLASS[a.status] ?? 'ep-status-neutral'}`}
-                  >
-                    {a.status in STATUS_CLASS
-                      ? t(`bankAccounts.status.${a.status}`)
-                      : a.status}
-                  </span>
-                  {a.rejectionReason && (
-                    <p className="text-danger mt-1">{a.rejectionReason}</p>
-                  )}
-                </td>
-                <td className="text-right whitespace-nowrap">
-                  <button
-                    type="button"
-                    className="ep-button mr-2"
-                    onClick={() => setEditing(a)}
-                    aria-label={t('bankAccounts.editLabel', {
-                      account: `${a.bankName} ${a.accountLast4}`,
-                    })}
-                  >
-                    <Pencil size={14} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="ep-button"
-                    onClick={() => setRemoving(a)}
-                    aria-label={t('bankAccounts.removeLabel', {
-                      account: `${a.bankName} ${a.accountLast4}`,
-                    })}
-                  >
-                    <Trash2 size={14} aria-hidden="true" />
-                  </button>
-                </td>
-              </tr>
+    <section className={ownerKind === 'EXPERT' ? 'mt-8' : 'border-border-subtle bg-paper rounded-xl border px-5 pt-4 pb-2'} aria-labelledby="bank-accounts">
+      {ownerKind === 'CLIENT' ? (
+        <>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-1.5">
+              <h2 id="bank-accounts" className="text-fg-strong font-sans text-lg font-semibold">{t('bankAccounts.title')}</h2>
+              <HelpTip label={t('bankAccounts.title')}>{t('bankUi.help')}</HelpTip>
+            </div>
+            <button type="button" className="btn btn-secondary" disabled={full} title={full ? t('bankAccounts.limit', { count: MAX_ACCOUNTS }) : undefined} aria-label={t('bankAccounts.add')} onClick={() => setForm('new')}>
+              {t('wallet.account.add', { ns: 'reviewCase' })}
+            </button>
+          </div>
+          <ul className="divide-border-subtle mt-2 divide-y text-sm">
+            {accounts.map((a) => (
+              <li key={a.id} className="py-3">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <span className="text-fg-strong num text-base font-semibold">{a.bankName} •••• {a.accountLast4}</span>
+                  <StatusBadge showIndicator={false} status={{ label: t(`bankAccounts.status.${a.status}`), tone: STATUS_TONE[a.status] }} />
+                </div>
+                <p className="text-fg-muted mt-0.5 break-words">{a.accountHolderName}{a.isDefault && `, ${t('bankAccounts.default').toLowerCase()}`}</p>
+                {a.rejectionReason && <p className="text-danger mt-1">{a.rejectionReason}</p>}
+                <div className="flex gap-5">
+                  <button type="button" className="text-fg-strong min-h-11 cursor-pointer font-semibold underline underline-offset-4" onClick={() => setForm(a)} aria-label={t('bankAccounts.editLabel', { account: `${a.bankName} ${a.accountLast4}` })}>{t('wallet.account.edit', { ns: 'reviewCase' })}</button>
+                  <button type="button" className="text-fg-strong min-h-11 cursor-pointer font-semibold underline underline-offset-4" onClick={() => setRemoving(a)} aria-label={t('bankAccounts.removeLabel', { account: `${a.bankName} ${a.accountLast4}` })}>{t('wallet.account.remove', { ns: 'reviewCase' })}</button>
+                </div>
+              </li>
             ))}
-            {accounts.length === 0 && (
-              <tr>
-                <td colSpan={5} className="text-sm">
-                  <div className="flex min-h-28 flex-col items-center justify-center gap-3 px-4 py-5 text-center" role={error ? 'alert' : 'status'}>
-                    <span className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent-text"><Landmark size={20} aria-hidden="true" /></span>
-                    <span>{isLoading ? t('bankAccounts.loading') : error?.message ?? t('bankUi.empty')}</span>
-                  </div>
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {ownerKind === 'CLIENT' && (
-        <ul className="mt-3 space-y-3 md:hidden">
-          {accounts.map((account) => (
-            <li key={account.id} className="border-border-subtle bg-paper space-y-3 rounded-xl border p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-fg-strong font-semibold">{account.bankName}</span>
-                <span className={STATUS_CLASS[account.status]}>{t(`bankAccounts.status.${account.status}`)}</span>
-              </div>
-              <p className="text-fg-strong text-sm">•••• {account.accountLast4}</p>
-              <p className="text-fg text-sm break-words">{account.accountHolderName}</p>
-              {account.isDefault && <span className="bg-accent-soft text-accent-text inline-flex rounded px-2 py-1 text-xs font-medium">{t('bankAccounts.default')}</span>}
-              {account.rejectionReason && <p className="text-danger text-sm">{account.rejectionReason}</p>}
-              <div className="border-border-subtle flex justify-end gap-2 border-t pt-3">
-                <button type="button" className="ep-button !min-h-11 !min-w-11" onClick={() => setEditing(account)} aria-label={t('bankAccounts.editLabel', { account: `${account.bankName} ${account.accountLast4}` })}><Pencil size={17} aria-hidden="true" /></button>
-                <button type="button" className="ep-button !min-h-11 !min-w-11" onClick={() => setRemoving(account)} aria-label={t('bankAccounts.removeLabel', { account: `${account.bankName} ${account.accountLast4}` })}><Trash2 size={17} aria-hidden="true" /></button>
-              </div>
-            </li>
-          ))}
-          {accounts.length === 0 && <li className="border-border-subtle bg-paper rounded-xl border p-5 text-sm" role={error ? 'alert' : 'status'}>{isLoading ? t('bankAccounts.loading') : error?.message ?? t('bankUi.empty')}</li>}
-        </ul>
+            {accounts.length === 0 && <li className="py-4" role={error ? 'alert' : 'status'}>{isLoading ? t('bankAccounts.loading') : error?.message ?? t('bankUi.empty')}</li>}
+          </ul>
+        </>
+      ) : (
+        <>
+          <div className="ep-cases-toolbar">
+            <div className="flex items-center gap-2"><h3 id="bank-accounts">{t('bankAccounts.title')}</h3><HelpTip label={t('bankAccounts.title')}>{t('bankUi.help')}</HelpTip></div>
+            <div className="ep-heading-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={full}
+                title={
+                  full
+                    ? t('bankAccounts.limit', { count: MAX_ACCOUNTS })
+                    : undefined
+                }
+                onClick={() => setForm('new')}
+              >
+                <Plus size={16} aria-hidden="true" />
+                {t('bankAccounts.add')}
+              </button>
+            </div>
+          </div>
+          <div className="ep-cases-table-wrapper">
+            <table className="ep-cases-table">
+              <thead>
+                <tr>
+                  <SortableTh column="bank" sort={sorting.sort} onSort={sorting.onSort}>{t('bankAccounts.bank')}</SortableTh>
+                  <th>{t('bankAccounts.accountNumber')}</th>
+                  <SortableTh column="holder" sort={sorting.sort} onSort={sorting.onSort}>{t('bankAccounts.holder')}</SortableTh>
+                  <SortableTh column="status" sort={sorting.sort} onSort={sorting.onSort}>{t('status')}</SortableTh>
+                  <th>
+                    {t('bankAccounts.actions')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {sorting.rows.map((a) => (
+                  <tr key={a.id}>
+                    <td data-label={t('bankAccounts.bank')} className="text-sm font-medium">
+                      {a.bankName}
+                      {a.isDefault && (
+                        <span className="ep-status ep-status-ready ml-2">
+                          {t('bankAccounts.default')}
+                        </span>
+                      )}
+                    </td>
+                    <td data-label={t('bankAccounts.accountNumber')} className="text-sm whitespace-nowrap tabular-nums">•••• {a.accountLast4}</td>
+                    <td data-label={t('bankAccounts.holder')} className="text-sm">
+                      {a.accountHolderName}
+                    </td>
+                    <td data-label={t('status')} className="text-sm">
+                      <span
+                        className={`ep-status ${STATUS_CLASS[a.status] ?? 'ep-status-neutral'}`}
+                      >
+                        {a.status in STATUS_CLASS
+                          ? t(`bankAccounts.status.${a.status}`)
+                          : a.status}
+                      </span>
+                      {a.rejectionReason && (
+                        <p className="text-danger mt-1">{a.rejectionReason}</p>
+                      )}
+                    </td>
+                    <td className="text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        className="ep-button mr-2"
+                        onClick={() => setForm(a)}
+                        aria-label={t('bankAccounts.editLabel', {
+                          account: `${a.bankName} ${a.accountLast4}`,
+                        })}
+                      >
+                        <Pencil size={14} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className="ep-button"
+                        onClick={() => setRemoving(a)}
+                        aria-label={t('bankAccounts.removeLabel', {
+                          account: `${a.bankName} ${a.accountLast4}`,
+                        })}
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {accounts.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="text-sm">
+                      <div className="flex min-h-28 flex-col items-center justify-center gap-3 px-4 py-5 text-center" role={error ? 'alert' : 'status'}>
+                        <span className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent-text"><Landmark size={20} aria-hidden="true" /></span>
+                        <span>{isLoading ? t('bankAccounts.loading') : error?.message ?? t('bankUi.empty')}</span>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
-      {adding && (
+      {form === 'new' && (
         <AddBankAccountDialog
           first={accounts.length === 0}
-          onClose={() => setAdding(false)}
+          onClose={() => setForm(null)}
           onSave={(input) =>
             add({ ...input, ownerKind }).then(() => {
-              setAdding(false)
+              setForm(null)
               setToast(t('bankAccounts.added'))
             })
           }
         />
       )}
-      {editing && (
+      {form && form !== 'new' && (
         <AddBankAccountDialog
           first={false}
-          editing={editing}
-          onClose={() => setEditing(null)}
+          editing={form}
+          onClose={() => setForm(null)}
           // Billing has no update endpoint: link the new details, then unlink the old account.
           // Adding first means a failed save never loses the account that still receives payouts.
           onSave={(input) =>
             add({
               ...input,
               ownerKind,
-              isDefault: editing.isDefault || input.isDefault,
+              isDefault: form.isDefault || input.isDefault,
             })
-              .then(() => remove(editing.id))
+              .then(() => remove(form.id))
               .then(() => {
-                setEditing(null)
+                setForm(null)
                 setToast(t('bankAccounts.updated'))
               })
           }

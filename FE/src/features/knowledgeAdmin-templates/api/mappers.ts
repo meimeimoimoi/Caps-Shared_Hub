@@ -8,8 +8,9 @@ export interface AdminTemplateSummaryDto {
   name: string
   description: string | null
   isActive: boolean
+  revision?: string
   latestVersionNo: number
-  latestStatus: 'DRAFT' | 'PUBLISHED' | 'DEPRECATED'
+  latestStatus: NonNullable<ManagedTemplateVersion['status']>
   publishedVersionNo: number | null
   updatedAt: string
 }
@@ -25,9 +26,12 @@ export interface AdminTemplateDto {
   versions: {
     id: string
     versionNo: number
-    status: 'DRAFT' | 'PUBLISHED' | 'DEPRECATED'
+    status: NonNullable<ManagedTemplateVersion['status']>
     createdBy: string
     createdAt: string
+    revision?: string
+    proposal?: ManagedTemplateVersion['proposal']
+    legalMetadata?: ManagedTemplateVersion['legalMetadata']
     fieldSchema: unknown
     hasFile?: boolean
     taxYear?: number
@@ -36,6 +40,8 @@ export interface AdminTemplateDto {
 
 // The server keeps no changelog, so the line under each version says where it stands
 const STATUS_NOTE = {
+  PENDING_APPROVAL: 'Chờ xét duyệt',
+  REJECTED: 'Đã từ chối',
   DRAFT: 'Bản nháp, chưa phát hành',
   PUBLISHED: '',
   DEPRECATED: 'Đã thay bằng phiên bản mới',
@@ -61,6 +67,7 @@ export function fromAdminSummary(t: AdminTemplateSummaryDto): ManagedTemplate {
         id: `${t.id}-v${t.latestVersionNo}`,
         version: t.latestVersionNo,
         status: t.latestStatus,
+        revision: t.revision,
         publishedAt: t.updatedAt,
         publishedBy: '—',
         changelog: STATUS_NOTE[t.latestStatus],
@@ -80,6 +87,10 @@ export function fromAdminTemplate(t: AdminTemplateDto): ManagedTemplate {
       id: v.id,
       version: v.versionNo,
       status: v.status,
+      revision: v.revision,
+      proposal: v.proposal,
+      fieldSchema: v.fieldSchema,
+      legalMetadata: v.legalMetadata,
       publishedAt: v.createdAt,
       publishedBy: '—',
       changelog: STATUS_NOTE[v.status],

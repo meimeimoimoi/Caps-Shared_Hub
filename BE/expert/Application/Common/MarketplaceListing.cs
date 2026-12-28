@@ -40,10 +40,14 @@ public sealed class MarketplaceListing(
         var prices = await offerings.ListAsync(profileIds, ct);
         var policy = await policies.GetPricingAsync(ct);
         var types = await offerings.ListTypesAsync(profileIds, ct);
-        var points = await violations.PointsAsync(
+        var since = now.AddDays(-ViolationRules.WindowDays);
+        var points = await violations.PointsAsync(profileIds, since, ct);
+        // New points lower the rank at once; they hide the expert only after the notice
+        var hiding = await violations.PointsAsync(
             profileIds,
-            now.AddDays(-ViolationRules.WindowDays),
-            ct
+            since,
+            ct,
+            now.AddDays(-ViolationRules.NoticeDays)
         );
         var services = (await catalog.ListActiveAsync(ct)).ToDictionary(x => x.Code);
         var experts = candidates
@@ -74,7 +78,7 @@ public sealed class MarketplaceListing(
                                 price != null && open.Length > 0,
                                 q.AcceptingRequests,
                                 profile.Capacity > 0,
-                                points.GetValueOrDefault(profile.Id) < ViolationRules.HideAt
+                                hiding.GetValueOrDefault(profile.Id) < ViolationRules.HideAt
                             )
                         );
                         return listed

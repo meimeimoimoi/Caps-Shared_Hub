@@ -17,6 +17,7 @@ const BUCKETS: {
       'PENDING_EXPERT_RESPONSE',
       'PAYMENT_CONFIRMED',
       'IN_REVIEW',
+      'AWAITING_FIX',
       'DISPUTED',
     ],
   },

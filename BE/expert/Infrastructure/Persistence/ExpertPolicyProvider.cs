@@ -61,8 +61,6 @@ public sealed class ExpertPolicyProvider(ExpertDbContext db, ExpertPolicyOptions
         return new(
             current[PolicySettingKeys.PricingMinFee],
             current[PolicySettingKeys.PricingMaxFee],
-            current[PolicySettingKeys.TurnaroundMinDays],
-            current[PolicySettingKeys.TurnaroundMaxDays],
             current[PolicySettingKeys.PlatformFeeNoticeDays],
             current[PolicySettingKeys.PriceChangeWarningPercent]
         );

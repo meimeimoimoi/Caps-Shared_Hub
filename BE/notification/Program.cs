@@ -7,6 +7,7 @@ using Caps.Notification.Features.Accounts;
 using Caps.Notification.Features.AuditLogs;
 using Caps.Notification.Features.AuthEmails;
 using Caps.Notification.Features.ExpertDecisions;
+using Caps.Notification.Features.Notifications;
 using Caps.Notification.Features.Payouts;
 using Caps.Notification.Features.Realtime;
 using Caps.Notification.Features.ReviewCases;
@@ -91,9 +92,11 @@ builder.Services.AddCapsMessaging(
         x.AddConsumer<AuthEmailConsumer>();
         x.AddConsumer<ExpertEligibilityDecidedConsumer>();
         x.AddConsumer<ExpertCompetencyDecidedConsumer>();
+        x.AddConsumer<ExpertFieldChangeDecidedConsumer>();
         x.AddConsumer<ExpertServiceAccessChangedConsumer>();
         x.AddConsumer<PlatformFeeChangeAnnouncedConsumer>();
         x.AddConsumer<ExpertPriceOutOfRangeConsumer>();
+        x.AddConsumer<ExpertDocumentTypeActiveChangedConsumer>();
         x.AddConsumer<ExpertPayoutNoticeConsumer>();
         x.AddConsumer<PayoutDigestConsumer>();
         x.AddConsumer<ExpertBankAccountRejectedConsumer>();
@@ -102,6 +105,7 @@ builder.Services.AddCapsMessaging(
         x.AddConsumer<ReviewCaseRequestedConsumer>();
         x.AddConsumer<ReviewCaseInfoRequestedConsumer>();
         x.AddConsumer<ReviewCaseAcceptanceDueConsumer>();
+        x.AddConsumer<ReviewCaseWorkDueConsumer>();
         x.AddConsumer<ReviewCaseStatusChangedConsumer>();
         x.AddConsumer<ReviewCaseResponseDueConsumer>();
         x.AddConsumer<ReviewCaseStatementDueConsumer>();
@@ -118,6 +122,8 @@ builder.Services.AddCapsMessaging(
         x.AddConsumer<SuspensionAlertConsumer>();
         x.AddConsumer<AuditRecordedConsumer, AuditRecordedConsumerDefinition>();
         x.AddConsumer<StaffPasskeyRecoveryNoticeConsumer, StaffPasskeyRecoveryNoticeDefinition>();
+        x.AddConsumer<TemplateDecidedConsumer>();
+        x.AddConsumer<TemplateSubmittedConsumer>();
     }
 );
 builder.AddFixtureClosure<NotificationDbContext, NotificationClosureStep>();

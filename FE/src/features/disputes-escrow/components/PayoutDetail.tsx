@@ -23,6 +23,7 @@ const TONES = {
   PROCESSING: 'info',
   SUCCEEDED: 'success',
   FAILED: 'danger',
+  CANCELLED: 'neutral',
 } as const
 
 /** Read the recipient, account and audit trail before invoking the existing payment workflow. */
@@ -51,7 +52,9 @@ export function PayoutDetail({
 }) {
   const { t } = useTranslation(['admin', 'common'])
   const kind = t(
-    p.payoutType === 'USER_REFUND'
+    p.isExtra
+      ? 'payouts.kind.clientExtra'
+      : p.payoutType === 'USER_REFUND'
       ? 'payouts.kind.clientRefund'
       : 'payouts.kind.expertPayout'
   )
@@ -250,6 +253,8 @@ export function PayoutDetail({
                           ? t('payouts.hold.historyHeld')
                           : entry.status === 'RELEASED'
                             ? t('payouts.hold.historyReleased')
+                            : entry.status === 'ADJUSTED'
+                              ? t('payouts.hold.historyAdjusted')
                             : t(`payouts.status.${entry.status}`)}
                         {entry.attemptNo > 0 &&
                           ` · ${t('payouts.history.attempt', { n: entry.attemptNo })}`}

@@ -37,6 +37,7 @@ export default function ExpertCasesPage() {
     { value: 'IN_REVIEW', label: t('inReview') },
     { value: 'AWAITING_USER_INFORMATION', label: t('waitingForInfo') },
     { value: 'AWAITING_ACCEPTANCE', label: t('awaitingAcceptance') },
+    { value: 'AWAITING_FIX', label: t('awaitingFix') },
     { value: 'DISPUTED', label: t('disputed') },
   ]
 

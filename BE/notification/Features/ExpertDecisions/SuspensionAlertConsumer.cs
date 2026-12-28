@@ -6,7 +6,8 @@ using Microsoft.Extensions.Options;
 namespace Caps.Notification.Features.ExpertDecisions;
 
 /// <summary>
-/// A service was suspended (9 violation points, or by an admin): emails the operations inbox
+/// A service was suspended (9 violation points, or by an admin), or the expert was told it will be hidden or
+/// suspended (again for each violation while they wait, such as giving up running cases): emails the operations inbox
 /// (Notifications:DisputeEmail) so a System Admin knows and later decides whether to reinstate. No inbox
 /// configured, no email.
 /// </summary>
@@ -21,7 +22,7 @@ public sealed class SuspensionAlertConsumer(
     {
         var m = context.Message;
         if (
-            m.Change != "SUSPENDED"
+            m.Change is not ("SUSPENDED" or "HIDE_NOTICE" or "SUSPEND_NOTICE")
             || config["Notifications:DisputeEmail"] is not { Length: > 0 } inbox
         )
         {

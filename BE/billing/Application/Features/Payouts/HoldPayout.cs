@@ -13,7 +13,8 @@ public sealed record HoldPayoutCommand(
     Guid StaffId,
     bool Release,
     string? Reason,
-    int ReviewDays = 7
+    int ReviewDays = 7,
+    string? Ground = null
 );
 
 /// <summary>
@@ -40,7 +41,7 @@ public sealed class HoldPayoutHandler(
         }
         else
         {
-            payout.Hold(command.StaffId, command.Reason, command.ReviewDays, now);
+            payout.Hold(command.StaffId, command.Reason, command.ReviewDays, now, command.Ground);
         }
         PayoutNotices.Enqueue(outbox, payout, now, command.Release ? "RELEASED" : "HELD");
         BillingAudit.Record(
@@ -55,6 +56,7 @@ public sealed class HoldPayoutHandler(
                 payoutType = payout.PayoutType,
                 amount = payout.Amount,
                 reason = command.Reason,
+                ground = command.Ground,
                 reviewBy = payout.HoldReviewBy,
             }
         );

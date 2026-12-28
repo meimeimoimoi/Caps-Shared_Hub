@@ -17,6 +17,7 @@ public sealed class RefundEscrowHandler(
     ISettlementRepository settlements,
     IBankAccountRepository bankAccounts,
     IBillingNotificationOutbox outbox,
+    SuspendedPayouts suspended,
     IBillingUserLock userLock,
     IUnitOfWork unitOfWork,
     TimeProvider clock
@@ -51,6 +52,7 @@ public sealed class RefundEscrowHandler(
             now
         );
         settlement.PayoutTransactions.Add(refund);
+        await suspended.HoldIfSuspendedAsync(refund, now, ct);
         // The client hears it is recorded, and to add an account on the wallet page if they have none
         PayoutNotices.Enqueue(outbox, refund, now);
         settlements.Add(settlement);

@@ -31,6 +31,12 @@ public static class MessagingServiceCollectionExtensions
         services.AddMassTransit(x =>
         {
             configureConsumers?.Invoke(x);
+            // A dependency restarting (database, SMTP, another service) must not lose the event: about two minutes
+            // of retries, each in a new scope, then the message goes to the _error queue
+            x.AddConfigureEndpointsCallback(
+                (_, _, endpoint) =>
+                    endpoint.UseMessageRetry(r => r.Intervals(1_000, 5_000, 15_000, 30_000, 60_000))
+            );
             x.SetKebabCaseEndpointNameFormatter();
             x.UsingRabbitMq(
                 (ctx, cfg) =>

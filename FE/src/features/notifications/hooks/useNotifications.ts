@@ -26,9 +26,30 @@ const competencyOutcomes = {
   FAIL: 'notifications.competency.FAIL',
 } as const
 
+const fieldOutcomes = {
+  APPROVED: 'notifications.fieldChange.APPROVED',
+  NEED_MORE_INFORMATION: 'notifications.fieldChange.NEED_MORE_INFORMATION',
+  REJECTED: 'notifications.fieldChange.REJECTED',
+  // An admin took the field back
+  REVOKED: 'notifications.fieldChange.REVOKED',
+} as const
+
+// Kept in the common namespace: the bell is on every page, the registration wording is not
+const fieldNames = {
+  CORPORATE_INCOME_TAX: 'notifications.fieldNames.CORPORATE_INCOME_TAX',
+  TAX_FINALIZATION: 'notifications.fieldNames.TAX_FINALIZATION',
+  CORPORATE_ACCOUNTING: 'notifications.fieldNames.CORPORATE_ACCOUNTING',
+  FINANCIAL_REPORTING: 'notifications.fieldNames.FINANCIAL_REPORTING',
+  AUDIT: 'notifications.fieldNames.AUDIT',
+  TAX_ADVISORY: 'notifications.fieldNames.TAX_ADVISORY',
+} as const
+
 const accessChanges = {
   APPROVED: 'notifications.serviceAccess.APPROVED',
   RETURNED_FOR_REVIEW: 'notifications.serviceAccess.RETURNED_FOR_REVIEW',
+  // Told 5 days before violation points hide or suspend the service
+  HIDE_NOTICE: 'notifications.serviceAccess.HIDE_NOTICE',
+  SUSPEND_NOTICE: 'notifications.serviceAccess.SUSPEND_NOTICE',
   SUSPENDED: 'notifications.serviceAccess.SUSPENDED',
   REINSTATED: 'notifications.serviceAccess.REINSTATED',
 } as const
@@ -39,8 +60,11 @@ const caseSteps = {
   answered: 'notifications.reviewCase.status.answered',
   EXPERT_DECLINED: 'notifications.reviewCase.status.EXPERT_DECLINED',
   expertWithdrew: 'notifications.reviewCase.status.expertWithdrew',
+  expertReturned: 'notifications.reviewCase.status.expertReturned',
   EXPERT_TIMEOUT: 'notifications.reviewCase.status.EXPERT_TIMEOUT',
   AWAITING_ACCEPTANCE: 'notifications.reviewCase.status.AWAITING_ACCEPTANCE',
+  AWAITING_FIX: 'notifications.reviewCase.status.AWAITING_FIX',
+  fixNotDelivered: 'notifications.reviewCase.status.fixNotDelivered',
   COMPLETED: 'notifications.reviewCase.status.COMPLETED',
   AUTO_CONFIRMED: 'notifications.reviewCase.status.AUTO_CONFIRMED',
   DELIVERY_OVERDUE: 'notifications.reviewCase.status.DELIVERY_OVERDUE',
@@ -49,11 +73,27 @@ const caseSteps = {
   TERMINATED: 'notifications.reviewCase.status.TERMINATED',
   WITHDRAWN: 'notifications.reviewCase.status.WITHDRAWN',
   withdrawnClient: 'notifications.reviewCase.status.withdrawnClient',
+  expertLocked: 'notifications.reviewCase.status.expertLocked',
+  fieldRevoked: 'notifications.reviewCase.status.fieldRevoked',
+  fieldRevokedStopped: 'notifications.reviewCase.status.fieldRevokedStopped',
+  CLAIM_REJECTED: 'notifications.reviewCase.status.CLAIM_REJECTED',
+  CLAIM_ACCEPTED: 'notifications.reviewCase.status.CLAIM_ACCEPTED',
+  claimAgainstExpert: 'notifications.reviewCase.status.claimAgainstExpert',
+  CLAIM_REPLIED: 'notifications.reviewCase.status.CLAIM_REPLIED',
+  CLAIM_NEGOTIATING: 'notifications.reviewCase.status.CLAIM_NEGOTIATING',
+  CLAIM_CLOSED: 'notifications.reviewCase.status.CLAIM_CLOSED',
 } as const
 
 const warningSteps = new Set([
+  'AWAITING_FIX',
+  'fixNotDelivered',
+  'CLAIM_REJECTED',
+  'claimAgainstExpert',
   'EXPERT_DECLINED',
   'expertWithdrew',
+  'expertReturned',
+  'expertLocked',
+  'fieldRevoked',
   'EXPERT_TIMEOUT',
   'DELIVERY_OVERDUE',
   'DISPUTED',
@@ -77,6 +117,7 @@ export function useNotifications({
   includeSensitiveAuditAlerts?: boolean
 } = {}) {
   const { t } = useTranslation('common')
+  const {t:admin}=useTranslation('admin')
   const client = useQueryClient()
   const userId = useAuthStore((s) => s.user?.id)
   const token = useAuthStore((s) => s.token)
@@ -168,6 +209,20 @@ export function useNotifications({
     }
   }
 
+  // Decision on a request to add or replace a field of the public profile
+  const fieldItem = (n: AppNotification): ShellNotification | null => {
+    const outcome = n.data.outcome as keyof typeof fieldOutcomes
+    const field = n.data.field as keyof typeof fieldNames
+    if (!(outcome in fieldOutcomes) || !(field in fieldNames)) return null
+    return {
+      id: n.id,
+      text: t(fieldOutcomes[outcome], { field: t(fieldNames[field]) }),
+      to: '/expert/bio',
+      tone: outcome === 'APPROVED' ? undefined : 'warning',
+      read: n.readAt != null,
+    }
+  }
+
   // Final approval, return for review, suspension or reinstatement of one service
   const payoutChanges = {
     RECORDED: 'notifications.payout.RECORDED',
@@ -186,6 +241,7 @@ export function useNotifications({
       id: n.id,
       text: t(accessChanges[change], {
         service: typeof n.data.serviceName === 'string' ? n.data.serviceName : '',
+        note: typeof n.data.note === 'string' ? n.data.note : '',
       }),
       to:
         typeof n.data.link === 'string' ? n.data.link : '/expert/qualifications',
@@ -202,14 +258,28 @@ export function useNotifications({
         ? n.data.fromStatus === 'AWAITING_USER_INFORMATION'
           ? 'answered'
           : 'accepted'
-        : n.data.note === 'EXPERT_WITHDREW'
-          ? 'expertWithdrew'
-          : // The client gets their own copy of a withdrawal (their link is /cases/…, the expert's /expert/cases/…)
-            n.data.toStatus === 'WITHDRAWN' &&
+        : n.data.toStatus === 'DISPUTED' && n.data.fromStatus === 'AWAITING_FIX'
+          ? 'fixNotDelivered'
+          : n.data.toStatus === 'CLAIM_ACCEPTED' &&
               typeof n.data.link === 'string' &&
-              n.data.link.startsWith('/cases/')
-            ? 'withdrawnClient'
-            : (n.data.toStatus as keyof typeof caseSteps)
+              n.data.link.startsWith('/expert/')
+            ? 'claimAgainstExpert'
+            : n.data.toStatus === 'EXPERT_FIELD_REVOKED'
+              ? 'fieldRevoked'
+              : n.data.note === 'EXPERT_FIELD_REVOKED'
+                ? 'fieldRevokedStopped'
+                : n.data.note === 'EXPERT_LOCKED'
+              ? 'expertLocked'
+              : n.data.note === 'EXPERT_WITHDREW'
+                ? 'expertWithdrew'
+                : n.data.note === 'EXPERT_RETURNED'
+                  ? 'expertReturned'
+                  : // The client gets their own copy of a withdrawal (their link is /cases/…, the expert's /expert/cases/…)
+                    n.data.toStatus === 'WITHDRAWN' &&
+                      typeof n.data.link === 'string' &&
+                      n.data.link.startsWith('/cases/')
+                    ? 'withdrawnClient'
+                    : (n.data.toStatus as keyof typeof caseSteps)
     if (!(step in caseSteps)) return null
     return {
       id: n.id,
@@ -265,6 +335,11 @@ export function useNotifications({
       default:
         if (staffRecoveryOnly) return null
     }
+    if(n.type==='TEMPLATE_DECIDED' && typeof n.data.templateId==='string'){
+      const rejected=n.data.status==='REJECTED'
+      return {id:n.id, text:`${n.data.code} · ${admin(rejected?'templateApproval.rejected':'templateApproval.approved')}`,
+        to:`/knowledge/templates/${n.data.templateId}`, tone:rejected?'warning':undefined,read:n.readAt!=null}
+    }
     // The admin took the one extension: the decision is now due later
     if (n.type === 'REVIEW_CASE_DISPUTE_EXTENDED')
       return {
@@ -293,9 +368,11 @@ export function useNotifications({
         tone: 'warning',
         read: n.readAt != null,
       }
-    // A case counted against the expert; points by kind as in ViolationRules (late 1, withdrew or lost dispute 2, never delivered 3)
+    // A case counted against the expert; points by kind as in ViolationRules (unanswered request or fix, or late 1, withdrew or lost dispute 2, never delivered 3)
     if (n.type === 'EXPERT_VIOLATION_RECORDED') {
       const kind =
+        n.data.kind === 'NO_RESPONSE' ||
+        n.data.kind === 'FIX_IGNORED' ||
         n.data.kind === 'WITHDREW' ||
         n.data.kind === 'DISPUTE_UPHELD' ||
         n.data.kind === 'NO_DELIVERY'
@@ -319,6 +396,28 @@ export function useNotifications({
         to: typeof n.data.link === 'string' ? n.data.link : '/reviewer/gate-1',
         read: n.readAt != null,
       }
+    // The client's answer, or the expert's delivery or fix, is due in a few hours
+    if (n.type === 'REVIEW_CASE_WORK_DUE') {
+      const forClient = n.data.status === 'AWAITING_USER_INFORMATION'
+      return {
+        id: n.id,
+        text: t(
+          forClient
+            ? 'notifications.reviewCase.answerDue'
+            : n.data.status === 'AWAITING_FIX'
+              ? 'notifications.reviewCase.fixDue'
+              : 'notifications.reviewCase.deliveryDue'
+        ),
+        to:
+          typeof n.data.link === 'string'
+            ? n.data.link
+            : forClient
+              ? '/cases'
+              : '/expert/cases',
+        tone: 'warning',
+        read: n.readAt != null,
+      }
+    }
     // The expert's dispute statement window ends in a few hours
     if (n.type === 'REVIEW_CASE_STATEMENT_DUE')
       return {
@@ -388,6 +487,7 @@ export function useNotifications({
       }
     if (n.type === 'EXPERT_COMPETENCY_DECIDED') return competencyItem(n)
     if (n.type === 'EXPERT_SERVICE_ACCESS_CHANGED') return accessItem(n)
+    if (n.type === 'EXPERT_FIELD_CHANGE_DECIDED') return fieldItem(n)
     if (n.type === 'CLIENT_REFUND_ACCOUNT_REJECTED')
       return {
         id: n.id,
@@ -417,6 +517,7 @@ export function useNotifications({
         n.data.change === 'SUCCEEDED' ? 'SUCCEEDED'
         : n.data.change === 'FAILED' || n.data.change === 'ACCOUNT_NEEDED' ? 'FAILED'
         : n.data.change === 'ACCOUNT_MISSING' ? 'ACCOUNT_MISSING'
+        : n.data.change === 'EXTRA_RECORDED' ? 'EXTRA_RECORDED'
         : 'RECORDED'
       return {
         id: n.id,
@@ -447,6 +548,24 @@ export function useNotifications({
         read: n.readAt != null,
       }
     }
+    if (n.type === 'EXPERT_DOCUMENT_TYPE_ACTIVE_CHANGED')
+      return {
+        id: n.id,
+        text: t(
+          n.data.active === true
+            ? 'notifications.documentTypeReopened'
+            : 'notifications.documentTypePaused',
+          {
+            name:
+              typeof n.data.documentTypeName === 'string'
+                ? n.data.documentTypeName
+                : '',
+          }
+        ),
+        to: typeof n.data.link === 'string' ? n.data.link : '/expert/services',
+        tone: n.data.active === true ? undefined : 'warning',
+        read: n.readAt != null,
+      }
     if (n.type === 'EXPERT_PRICE_OUT_OF_RANGE')
       return {
         id: n.id,

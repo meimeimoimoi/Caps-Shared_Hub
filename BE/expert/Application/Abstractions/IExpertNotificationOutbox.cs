@@ -14,9 +14,13 @@ public interface IExpertNotificationOutbox
 
     void Enqueue(ExpertCompetencyDecidedEvent message, DateTimeOffset now);
 
+    void Enqueue(ExpertFieldChangeDecidedEvent message, DateTimeOffset now);
+
     void Enqueue(ExpertServiceAccessChangedEvent message, DateTimeOffset now);
     void Enqueue(ExpertExcuseRequestedEvent message, DateTimeOffset now);
 
     void Enqueue(PlatformFeeChangeAnnouncedEvent message, DateTimeOffset now);
     void Enqueue(ExpertApplicationSupplementedEvent message, DateTimeOffset now);
+
+    void Enqueue(ExpertDocumentTypeActiveChangedEvent message, DateTimeOffset now);
 }

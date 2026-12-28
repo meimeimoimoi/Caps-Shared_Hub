@@ -1,4 +1,5 @@
 using Caps.Common.Application;
+using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Domain;
@@ -31,9 +32,18 @@ public sealed class WithdrawReviewHandler(
             await cases.FindForUpdateAsync(command.ReviewCaseId, ct)
             ?? throw WorkflowErrors.ReviewCaseNotFound();
         var withdrawn = reviewCase.Withdraw(command.UserId, clock.GetUtcNow());
-        if (reviewCase.Status == ReviewCaseStatus.Withdrawn)
+        try
         {
+            // Paid: a full refund. Unpaid: PayOS money billing may hold after a refused pay step
+            // (the service closed since booking); the expiry job no longer looks at a cancelled case
             await escrows.RefundAsync(reviewCase.Id, ct);
+        }
+        catch (AppException e)
+            when (e.Code == "ESCROW_NOT_FOUND"
+                && reviewCase.Status == ReviewCaseStatus.CancelledUnpaid
+            )
+        {
+            // The usual unpaid cancel: nothing was paid
         }
         cases.AddHistory(withdrawn);
         await events.StatusChangedAsync(reviewCase, withdrawn, ct);

@@ -1,14 +1,18 @@
 namespace Caps.Expert.Domain.Profiles;
 
 /// <summary>
-/// One review case that counted against the expert. The key is the case, so a redelivered event counts once;
-/// an excused row (force majeure) counts nothing.
+/// One fault of a review case that counted against the expert. A case has at most two: one for the delivery, one for
+/// the complaint. That pair is the key, so a redelivered event counts once; an excused row (force majeure) counts
+/// nothing.
 /// </summary>
 public sealed class ExpertViolation
 {
     private ExpertViolation() { }
 
     public Guid ReviewCaseId { get; private set; }
+
+    /// <summary>ViolationRules.IsComplaint of the kind, stored because it is part of the key.</summary>
+    public bool IsComplaint { get; private set; }
     public Guid ExpertProfileId { get; private set; }
     public string Kind { get; private set; } = default!;
     public short Points { get; private set; }
@@ -29,6 +33,10 @@ public sealed class ExpertViolation
     public bool ExcusePending =>
         ExcuseRequestedAt != null && ExcuseDeclinedAt == null && ExcusedAt == null;
 
+    /// <summary>Its points still count: not excused and inside the rolling window.</summary>
+    public bool CountsAt(DateTimeOffset now) =>
+        ExcusedAt == null && OccurredAt > now.AddDays(-ViolationRules.WindowDays);
+
     public static ExpertViolation Record(
         Guid reviewCaseId,
         Guid expertProfileId,
@@ -38,6 +46,7 @@ public sealed class ExpertViolation
         new()
         {
             ReviewCaseId = reviewCaseId,
+            IsComplaint = ViolationRules.IsComplaint(kind),
             ExpertProfileId = expertProfileId,
             Kind = kind,
             Points = ViolationRules.PointsOf(kind),
@@ -54,6 +63,10 @@ public sealed class ExpertViolation
         if (ExcusedAt != null)
         {
             throw ExpertErrors.ViolationAlreadyExcused();
+        }
+        if (!ViolationRules.CanExcuse(Kind))
+        {
+            throw ExpertErrors.ViolationNotExcusable();
         }
         var why = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
         if (why == null)
@@ -86,6 +99,10 @@ public sealed class ExpertViolation
         if (ExcusedAt != null)
         {
             throw ExpertErrors.ViolationAlreadyExcused();
+        }
+        if (!ViolationRules.CanExcuse(Kind))
+        {
+            throw ExpertErrors.ViolationNotExcusable();
         }
         if (ExcuseRequestedAt != null)
         {

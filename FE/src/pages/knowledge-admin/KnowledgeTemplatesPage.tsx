@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
 import { Pagination } from '@/components/ui/navigation/pagination'
 import { usePagination } from '@/hooks/usePagination'
@@ -38,6 +39,7 @@ const statusOf = (template: ManagedTemplate) =>
 
 /* Danh sách mẫu soạn nháp: mỗi dòng là một mẫu với phiên bản đang phát hành */
 export default function KnowledgeTemplatesPage() {
+  const { t } = useTranslation('admin')
   const nav = useKnowledgeNav()
   const { data = [], isLoading, error } = useTemplates()
   const [query, setQuery] = useState('')
@@ -158,7 +160,16 @@ export default function KnowledgeTemplatesPage() {
                     </td>
                     <td className="num">{cur?.version ?? '—'}</td>
                     <td>
-                      <StatusBadge status={listStatus[statusOf(tpl)]} showIndicator={false} className="rounded px-2.5 py-1.5 text-xs font-medium" />
+                      <StatusBadge
+                        status={
+                          // A version waiting for or refused approval shows that instead of the template's state
+                          cur?.status === 'PENDING_APPROVAL' || cur?.status === 'REJECTED'
+                            ? { label: t(`templateApproval.status.${cur.status}`), tone: 'warning' }
+                            : listStatus[statusOf(tpl)]
+                        }
+                        showIndicator={false}
+                        className="rounded px-2.5 py-1.5 text-xs font-medium"
+                      />
                     </td>
                     <td className="num text-right">
                       {tpl.versions.reduce((s, v) => s + v.workspaces, 0)}

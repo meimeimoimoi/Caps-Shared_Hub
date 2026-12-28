@@ -52,7 +52,7 @@ export default function LegalPage({
               <h2 className="text-[20px] leading-7 font-semibold sm:text-[22px]">
                 {section.title}
               </h2>
-              <p className="text-text-muted mt-2 text-[16px] leading-[1.75] sm:text-[17px]">
+              <p className="text-text-muted mt-2 text-[16px] leading-[1.75] whitespace-pre-line sm:text-[17px]">
                 {section.body}
               </p>
             </section>

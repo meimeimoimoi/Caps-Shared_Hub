@@ -68,11 +68,24 @@ public sealed class WithdrawReviewTests
     [Fact]
     public async Task Withdrawing_an_unpaid_request_touches_no_money()
     {
-        var run = new Run(Booked());
+        var run = new Run(Booked(), held: false);
 
         await run.Withdraw();
 
         Assert.Empty(run.Escrows.Refunded);
+        Assert.True(run.UnitOfWork.Committed);
+    }
+
+    [Fact]
+    public async Task Cancelling_an_unpaid_request_sends_back_money_billing_already_holds()
+    {
+        // The client paid by QR but the pay step was refused (the service closed since booking)
+        var run = new Run(Booked());
+
+        var response = await run.Withdraw();
+
+        Assert.Equal(ReviewCaseStatus.CancelledUnpaid, response.Status);
+        Assert.Equal([run.Case.Id], run.Escrows.Refunded);
         Assert.True(run.UnitOfWork.Committed);
     }
 
@@ -110,7 +123,7 @@ public sealed class WithdrawReviewTests
         return reviewCase;
     }
 
-    private sealed class Run(ReviewCase reviewCase, bool billingDown = false)
+    private sealed class Run(ReviewCase reviewCase, bool billingDown = false, bool held = true)
     {
         public ReviewCase Case { get; } = reviewCase;
         public FakeUnitOfWork UnitOfWork { get; } = new();
@@ -119,7 +132,7 @@ public sealed class WithdrawReviewTests
 
         public Task<Caps.Workflow.Application.DTOs.Responses.ReviewCaseResponse> Withdraw()
         {
-            Escrows = new FakeEscrows(UnitOfWork, billingDown);
+            Escrows = new FakeEscrows(UnitOfWork, billingDown, held);
             return new WithdrawReviewHandler(
                 new FakeCases(Case),
                 Escrows,
@@ -130,7 +143,7 @@ public sealed class WithdrawReviewTests
         }
     }
 
-    private sealed class FakeEscrows(FakeUnitOfWork unitOfWork, bool down) : IEscrows
+    private sealed class FakeEscrows(FakeUnitOfWork unitOfWork, bool down, bool held) : IEscrows
     {
         public List<Guid> Refunded { get; } = [];
         public bool RefundedBeforeSave { get; private set; }
@@ -140,6 +153,10 @@ public sealed class WithdrawReviewTests
             if (down)
             {
                 throw WorkflowErrors.ServiceLinkUnavailable("billing");
+            }
+            if (!held)
+            {
+                throw new AppException(ErrorType.NotFound, "ESCROW_NOT_FOUND", "No escrow");
             }
             RefundedBeforeSave = !unitOfWork.Saved;
             Refunded.Add(reviewCaseId);

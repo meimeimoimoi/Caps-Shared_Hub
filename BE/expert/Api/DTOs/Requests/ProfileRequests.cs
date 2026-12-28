@@ -19,10 +19,9 @@ public sealed record UpdateMyBioRequest(
     [MaxLength(128)] string? Title,
     [MaxLength(128)] string? Location,
     [MaxLength(1000)] string? Bio,
-    [MaxLength(10)] string[]? Fields,
     [MaxLength(2000)] string? Highlights
 )
 {
     public UpdateMyBioCommand ToCommand(Applicant applicant) =>
-        new(applicant, Title, Location, Bio, Fields ?? [], Highlights);
+        new(applicant, Title, Location, Bio, Highlights);
 }

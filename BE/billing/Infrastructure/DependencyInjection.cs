@@ -30,6 +30,7 @@ public static class DependencyInjection
         services.AddScoped<IPaymentHistory, PaymentTransactionRepository>();
         services.AddScoped<IActiveCheckout, PaymentTransactionRepository>();
         services.AddScoped<IPayoutRepository, PayoutRepository>();
+        services.AddScoped<ISuspendedAccounts, SuspendedAccounts>();
         services.AddScoped<IBillingNotificationOutbox, BillingNotificationOutbox>();
         services.AddScoped<IEscrowRepository, EscrowRepository>();
         services.AddScoped<ISettlementRepository, SettlementRepository>();

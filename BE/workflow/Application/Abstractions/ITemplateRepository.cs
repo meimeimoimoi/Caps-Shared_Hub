@@ -5,6 +5,9 @@ namespace Caps.Workflow.Application.Abstractions;
 /// <summary>Document templates and their versions.</summary>
 public interface ITemplateRepository
 {
+    /// <summary>Serialize version changes and booking checks on the template row.</summary>
+    Task LockAsync(Guid id, CancellationToken ct);
+
     /// <summary>The published version of every active template, with its template, untracked.</summary>
     Task<IReadOnlyList<TemplateVersion>> ListPublishedAsync(CancellationToken ct);
 

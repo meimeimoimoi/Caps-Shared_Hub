@@ -340,6 +340,11 @@ export default function AdminExpertsPage() {
           key={`${experts.selected.id}-${experts.selected.serviceStatus}`}
           expert={experts.selected}
           onClose={() => experts.select(null)}
+          onRevokeField={(field, reason) =>
+            experts
+              .revokeField(experts.selected!.expertId!, field, reason)
+              .then(() => setToast(t('admin:experts.toast.fieldRevoked')))
+          }
           onSetServiceStatus={(status, note) =>
             experts
               .setServiceStatus(experts.selected!.id, status, note)

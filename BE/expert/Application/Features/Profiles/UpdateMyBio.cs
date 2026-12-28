@@ -6,13 +6,15 @@ using Caps.Expert.Domain;
 
 namespace Caps.Expert.Application.Features.Profiles;
 
-/// <summary>New public profile of the signed-in expert; years of experience are not part of it.</summary>
+/// <summary>
+/// New public profile of the signed-in expert; years of experience and fields are not part of it (fields
+/// change through a reviewed request, see RequestFieldChange).
+/// </summary>
 public sealed record UpdateMyBioCommand(
     Applicant Applicant,
     string? Title,
     string? Location,
     string? Bio,
-    string[] Fields,
     string? Highlights
 );
 
@@ -40,7 +42,6 @@ public sealed class UpdateMyBioHandler(
             command.Title,
             command.Location,
             command.Bio,
-            command.Fields,
             command.Highlights,
             clock.GetUtcNow()
         );

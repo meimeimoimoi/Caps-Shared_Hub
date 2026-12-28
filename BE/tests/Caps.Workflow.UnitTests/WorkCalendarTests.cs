@@ -1,4 +1,5 @@
 using Caps.Common.Domain;
+using Caps.Workflow.Domain.Review;
 
 namespace Caps.Workflow.UnitTests;
 
@@ -73,6 +74,45 @@ public sealed class WorkCalendarTests
         var due = calendar.AddWorkingHours(new(2026, 4, 29, 18, 0, 0, Vietnam), 24);
 
         Assert.Equal(new DateTimeOffset(2026, 5, 4, 18, 0, 0, Vietnam), due);
+    }
+
+    [Theory]
+    [InlineData(22, 10, 21, 22)] // Thursday 10:00: Wednesday 22:00
+    [InlineData(26, 10, 23, 22)] // Monday 10:00: Friday 22:00, the weekend gives no working time
+    public void Hours_before_a_deadline_count_only_working_days(
+        int day,
+        int hour,
+        int atDay,
+        int atHour
+    ) =>
+        Assert.Equal(
+            new DateTimeOffset(2026, 10, atDay, atHour, 30, 0, Vietnam),
+            ReviewCase.WorkingHoursBefore(
+                new(2026, 10, day, hour, 30, 0, Vietnam),
+                12,
+                WorkCalendar.WeekendsOnly
+            )
+        );
+
+    [Theory]
+    [InlineData(25, 8, 25, 20)] // accepted Sunday 08:00, due Monday 08:00: not Friday 20:00, before acceptance
+    [InlineData(24, 8, 25, 20)] // Saturday 08:00, due Monday 08:00
+    [InlineData(25, 18, 26, 6)] // Sunday 18:00, due Monday 18:00: working hours already fit
+    [InlineData(23, 10, 23, 22)] // Friday 10:00, due Monday 10:00: still Friday 22:00
+    public void The_mark_never_falls_before_acceptance(int day, int hour, int atDay, int atHour)
+    {
+        var accepted = new DateTimeOffset(2026, 10, day, hour, 0, 0, Vietnam);
+        var calendar = WorkCalendar.WeekendsOnly;
+
+        Assert.Equal(
+            new DateTimeOffset(2026, 10, atDay, atHour, 0, 0, Vietnam),
+            ReviewCase.WorkingHoursBefore(
+                calendar.AddWorkingDays(accepted, 1),
+                ReviewCase.NoticeHours,
+                calendar,
+                accepted
+            )
+        );
     }
 
     [Fact]

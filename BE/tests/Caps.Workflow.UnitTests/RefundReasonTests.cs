@@ -111,7 +111,7 @@ public sealed class RefundReasonTests
         var disputed = DeliveredAt(Now);
         var (dispute, _) = disputed.OpenDispute(
             Client,
-            "DELIVERABLE_INCOMPLETE",
+            ReviewDispute.SeriousBreach,
             "VAT missing",
             Now.AddHours(1)
         );

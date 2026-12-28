@@ -12,6 +12,24 @@ public interface IBillingStatsReader
         CancellationToken ct
     );
 
+    /// <summary>
+    /// Up to take settlements in [start, endBefore), newest first (then by id), strictly after the cursor when one
+    /// is given.
+    /// </summary>
+    Task<IReadOnlyList<RevenueCaseResponse>> ListRevenueAsync(
+        DateTimeOffset start,
+        DateTimeOffset endBefore,
+        (DateTimeOffset At, Guid Id)? before,
+        int take,
+        CancellationToken ct
+    );
+
+    /// <summary>Settlements in [start, endBefore) grouped by service and by outcome.</summary>
+    Task<(
+        IReadOnlyList<RevenueGroupResponse> ByService,
+        IReadOnlyList<RevenueGroupResponse> ByOutcome
+    )> SummarizeRevenueAsync(DateTimeOffset start, DateTimeOffset endBefore, CancellationToken ct);
+
     /// <summary>Escrows per status with their count and total amount, grouped in the database.</summary>
     Task<IReadOnlyList<StatusTotalResponse>> TotalEscrowsByStatusAsync(CancellationToken ct);
 

@@ -38,7 +38,7 @@ public sealed class SaveDraftHandler(
     {
         command.Applicant.EnsureVerified();
         var now = clock.GetUtcNow();
-        var fields = ApplicationRules.NormalizeFields(command.Fields);
+        var fields = ApplicationRules.NormalizeRegistrationFields(command.Fields);
         ApplicationRules.ValidateBirthDate(command.BirthDate, now);
 
         await using var tx = await unitOfWork.BeginTransactionAsync(ct);

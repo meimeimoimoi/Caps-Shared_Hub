@@ -25,11 +25,18 @@ public sealed class RequestInformationTests
             events,
             unitOfWork,
             TimeProvider.System
-        ).HandleAsync(new(Expert, reviewCase.Id, "Which year?"), default);
+        ).HandleAsync(
+            new(Expert, reviewCase.Id, "Which year?", "The return has no period"),
+            default
+        );
 
         var (told, question) = Assert.Single(events.InfoRequested);
         Assert.Equal(reviewCase.Id, told.Id);
         Assert.Same(requests.Added, question);
+        Assert.Equal(
+            InfoRequest.Question("Which year?", "The return has no period"),
+            question.Message
+        );
         Assert.Equal("client@caps.test", told.RequesterEmail);
         Assert.True(events.EnqueuedBeforeCommit);
     }
