@@ -362,3 +362,33 @@ def test_live_adjustment_cannot_become_deductible():
     turns = classify([text], time.monotonic() + 60)
     assert turns[0].action == "complex"
     assert replay([text], turns) is None
+
+
+def test_resume_calculation_preserves_source_period_after_a_different_topic(monkeypatch):
+    from app.api.chat_routes import _resolve_context
+    monkeypatch.setattr(settings, "CIT_CONVERSATION_MODE", "active")
+    req = ChatQueryRequest(
+        question="Quay lại bài tính trước, sửa chi phí thành 7 tỷ",
+        history=[
+            ChatHistoryTurn(role="user", content="Doanh thu 10 tỷ, chi phí 6 tỷ, thuế suất 17%, tính thuế TNDN"),
+            ChatHistoryTurn(role="assistant", content="Kết quả ước tính", period_start="2025-01-01", period_end="2025-12-31"),
+            ChatHistoryTurn(role="user", content="Hạn chuyển lỗ?", period_start="2026-01-01", period_end="2026-12-31"),
+        ])
+    turns = [Turn(action="new", labels=["revenue", "expenses"]), Turn(action="other", labels=[]),
+             Turn(action="resume", labels=["expenses"])]
+    with patch("app.modules.rag.query.cit_conversation.classify", return_value=turns):
+        context, case, _ = _resolve_context(req, time.monotonic() + 10)
+    assert context.effective_tax_period == "2025-01-01..2025-12-31"
+    assert (case.revenue, case.expenses, case.rate) == (10e9, 7e9, 17)
+
+
+def test_ambiguous_context_asks_for_subject_before_retrieval():
+    req = ChatQueryRequest(question="Khoản đó thì sao?", history=[
+        ChatHistoryTurn(role="user", content="Chi phí tiếp khách và chi phí vận tải cần giấy tờ gì?")])
+    response = SimpleNamespace(content='{"action":"ambiguous","sources":[],"subject":"","replaced":[],"standalone_question":""}')
+    with patch("app.modules.rag.query.query_rewriter.invoke_chat_ollama", return_value=response), \
+         patch.object(TemporalRetriever, "retrieve_for_chat") as retrieve:
+        result = _chat_query(req)
+    assert result.answer_status == "NEED_CLARIFICATION"
+    assert "khoản nào" in result.answer
+    retrieve.assert_not_called()

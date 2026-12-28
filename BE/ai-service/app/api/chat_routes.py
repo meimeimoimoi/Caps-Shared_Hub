@@ -18,7 +18,7 @@ from app.modules.rag.query.chat_privacy import attachment_prompt, filter_text, r
 from app.modules.rag.query.tax_intent import query_intent
 from app.schemas.ai_results import QueryIntent
 from app.modules.rag.query.cit_conversation import ExtractionUnavailable, extract_case
-from app.modules.rag.query.query_rewriter import _extract_last_history_period
+from app.modules.rag.query.query_rewriter import RewriteResult, source_period
 from app.modules.rag.query.period_parser import parse_tax_period
 from app.modules.rag.generation.cit_answer import answer_cit_case
 from app.schemas.ai_results import ScopeAnalysis
@@ -86,12 +86,12 @@ def _resolve_context(req: ChatQuestion, deadline: float):
     if case:
         period = req.user_tax_period or (str(case.year) if case.year else None)
         if not period and case.continued:
-            period = _extract_last_history_period(history or [])
+            period = source_period(history or [], case.started_at)
         span = parse_tax_period(period)
         if not period or (span and span == parse_tax_period(str(span[0].year))):
-            return question, period, case, None
+            return RewriteResult(question, period), case, None
     if not history:
-        return question, req.user_tax_period, None, intent
+        return RewriteResult(question, req.user_tax_period), None, intent
     result = _routes().QueryRewriter.rewrite(
         question, history, req.user_tax_period, deadline=deadline
     )
@@ -99,10 +99,19 @@ def _resolve_context(req: ChatQuestion, deadline: float):
         raise TimeoutError("Chat request deadline exceeded after query rewriting.")
     rewritten = filter_text(result.effective_question)
     record_rewritten_question(rewritten if result.was_rewritten else None)
-    return rewritten, result.effective_tax_period or req.user_tax_period, None, intent
+    return RewriteResult(
+        rewritten, result.effective_tax_period or req.user_tax_period, result.was_rewritten,
+        getattr(result, "clarification", None),
+    ), None, intent
 
 
-def _analyze(question, period, case, default_period, deadline):
+def _analyze(context: RewriteResult, case, default_period, deadline):
+    if context.clarification:
+        return ScopeAnalysis(
+            is_cit=True, period_start=None, period_end=None, needs_clarification=True,
+            intent_question=context.clarification,
+        )
+    question, period = context.effective_question, context.effective_tax_period
     analysis = _routes().ScopeRouter.analyze(
         question, period, default_tax_period=default_period, deadline=deadline,
         **({"verified_calculation": True} if case else {}),
@@ -121,10 +130,10 @@ def chat_scope(req: ChatQuestion):
     deadline = time.monotonic() + timeout
 
     def evaluate():
-        question, period, case, _ = _resolve_context(req, deadline)
-        analysis = _analyze(question, period, case, None, deadline)
+        context, case, _ = _resolve_context(req, deadline)
+        analysis = _analyze(context, case, None, deadline)
         outcome = _scope_outcome(analysis)
-        return ChatScopeResponse(answer=outcome, reader_question=question if outcome is None else None)
+        return ChatScopeResponse(answer=outcome, reader_question=context.effective_question if outcome is None else None)
 
     return _run_chat(evaluate, deadline)
 
@@ -230,7 +239,8 @@ def _chat_query(
     def _execute() -> ChatQueryResponse:
         _emit_stage("query_rewrite")
         with stage("query_rewrite"):
-            effective_question, period, case, intent = _resolve_context(req, deadline)
+            context, case, intent = _resolve_context(req, deadline)
+            effective_question = context.effective_question
         # Keep only typed period bounds and an enumerated tier, never a free-form profile.
         business_context = (
             req.business_context.model_copy(update={"business_sector": None})
@@ -244,11 +254,11 @@ def _chat_query(
 
         _emit_stage("scope_routing")
         with stage("scope_routing"):
-            if case and default_period and not period:
+            if case and default_period and not context.effective_tax_period:
                 span = parse_tax_period(default_period)
                 if not span or span != parse_tax_period(str(span[0].year)):
                     case = None
-            analysis = _analyze(effective_question, period, case, default_period, deadline)
+            analysis = _analyze(context, case, default_period, deadline)
         with query_intent(effective_question, intent or getattr(analysis, "intent", None)):
             return _answer(effective_question, case, analysis, business_context)
 

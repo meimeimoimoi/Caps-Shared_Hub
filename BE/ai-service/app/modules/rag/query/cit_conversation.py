@@ -38,7 +38,7 @@ class ClassifiedAbsence(Absence):
 
 class Turn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    action: Literal["new", "continue", "scenario", "previous", "restore", "revenue", "taxable", "complex", "deemed", "other"]
+    action: Literal["new", "continue", "scenario", "previous", "restore", "revenue", "taxable", "complex", "deemed", "resume", "other"]
     labels: list[Literal["revenue", "expenses", "taxable", "unknown", "other", "loss"]]
     absences: tuple[Absence, ...] = ()
 
@@ -89,6 +89,7 @@ class CitCase:
     loss: float | None = None
     evidence: dict[str, UserEvidence] = field(default_factory=dict, repr=False)
     scenario: bool = False
+    started_at: int = 0
 
     def record(self, name: str, value: float, index: int, quote: str) -> None:
         status = "scenario" if self.scenario else "stated"
@@ -291,6 +292,7 @@ def _apply(case: CitCase, line: str, turn: Turn, index: int) -> None:
 def replay(lines: list[str], turns: list[Turn]) -> CitCase | None:
     case = None
     scenarios: list[CitCase] = []
+    suspended = None
     for index, (line, turn) in enumerate(zip(lines, turns, strict=True), start=1):
         # Short numeric replies have no reliable semantic labels in small models.
         if case is not None:
@@ -300,12 +302,20 @@ def replay(lines: list[str], turns: list[Turn]) -> CitCase | None:
             elif parse_tax_period(value) or _PERCENT_VALUE_RE.fullmatch(value.removeprefix("thuế suất ")):
                 turn = Turn(action="continue", labels=[])
         if turn.action in ("other", "complex", "deemed"):
-            scenarios.clear()
+            if turn.action == "other" and case is not None:
+                suspended = (case, scenarios)
+            elif turn.action != "other":
+                suspended = None
+            scenarios = []
             case = None
             continue
+        if turn.action == "resume" and suspended:
+            case, scenarios = suspended
+            suspended = None
         if turn.action == "new":
+            suspended = None
             scenarios.clear()
-            case = CitCase()
+            case = CitCase(started_at=index)
         if case is None:
             continue
         case.continued = turn.action != "new"
@@ -331,14 +341,16 @@ def extract_case(question: str, history: list, deadline: float) -> CitCase | Que
     """Replay simple annual cases and pass specialist intent on to the document path."""
     if settings.CIT_CONVERSATION_MODE == "off":
         return None
-    lines = [turn.content for turn in history if turn.role == "user"]
+    user_turns = [turn for turn in history if turn.role == "user"]
+    lines = [turn.content for turn in user_turns]
     # A repeated answer can confirm a pending field. Only deduplicate the
     # original question embedded in a clarification request.
     parts = question.split("\nClarification:")
     if len(parts) > 1 and lines and lines[-1] == parts[0].strip():
         parts = parts[1:]
     lines.extend(part.strip() for part in parts if part.strip())
-    lines = lines[-12:]
+    offset = max(0, len(lines) - 12)
+    lines = lines[offset:]
     if not question or sum(map(len, lines)) > 4200 or not any(_DISPATCHER_MONEY_RE.search(s) for s in lines):
         return None
     if extract_document_numbers(question) or taxes_in(question) - {"TNDN"}:
@@ -368,4 +380,6 @@ def extract_case(question: str, history: list, deadline: float) -> CitCase | Que
         return None
     if not case.clarification and all(value is None for value in (case.unknown, case.taxable, case.revenue, case.expenses)):
         return None
+    if case.started_at:
+        case.started_at += offset
     return case

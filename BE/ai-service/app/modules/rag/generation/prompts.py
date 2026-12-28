@@ -170,6 +170,7 @@ CIT_TURN_PROMPT = """Phân loại từng lượt người dùng theo thứ tự.
 Trả đúng một phần tử cho mỗi lượt. Không sinh số. labels có một nhãn cho mỗi khoản trong amounts, đúng thứ tự.
 new: bài tính thuế TNDN đơn giản mới, kể cả doanh nghiệp hỏi số tiền thuế phải đóng.
 continue: hỏi tiếp số tiền, đổi năm, thêm hoặc sửa dữ kiện. scenario: giả định thay đổi. previous: lùi một kịch bản. restore: trở về kịch bản ban đầu.
+resume: quay lại bài tính sau một lượt other. Ưu tiên resume ngay cả khi đồng thời thay đổi số tiền. scenario chỉ dùng khi bài tính vẫn đang hoạt động.
 revenue hoặc taxable: xác nhận loại của số tiền mơ hồ trước đó, không phải bài mới.
 Ưu tiên complex cho bài tính có khoản không được trừ, thiếu chứng từ, ưu đãi, giảm thuế, điều chỉnh đặc biệt hoặc tiền phạt.
 deemed: doanh nghiệp không thể xác định chi phí để tính thuế theo doanh thu. Phân biệt với chưa cung cấp chi phí.
@@ -187,6 +188,7 @@ doanh thu X chi phí Y thuế suất Z% -> {"action":"new","labels":["revenue","
 thu nhập tính thuế X -> {"action":"new","labels":["taxable"],"percentages":[]}
 xác nhận là doanh thu -> {"action":"revenue","labels":[],"percentages":[]}
 đổi năm tính thuế -> {"action":"continue","labels":[],"percentages":[]}
+tiếp tục bài tính đã tạm dừng, thay số tiền X của chi phí -> {"action":"resume","labels":["expenses"],"percentages":[],"absences":[]}
 giả định thay đổi chi phí -> {"action":"scenario","labels":["expenses"],"percentages":[]}
 lùi một tình huống -> {"action":"previous","labels":[],"percentages":[]}
 trở về ban đầu -> {"action":"restore","labels":[],"percentages":[]}

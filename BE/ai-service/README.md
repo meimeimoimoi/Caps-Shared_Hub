@@ -3,6 +3,12 @@
 Service FastAPI dùng Qdrant để lưu vector và Ollama để embedding, sinh câu trả lời.
 Các lệnh dưới đây chạy bằng PowerShell tại `BE/ai-service`.
 
+## Ngữ cảnh hội thoại
+
+Với câu hỏi nối tiếp, bộ viết lại câu hỏi chọn các lượt người dùng liên quan trong tối đa 24 tin nhắn đã lọc. Mỗi lượt được ghép với phản hồi đi kèm để lấy đúng kỳ thuế. Khi người dùng quay lại chủ đề cũ, các số tiền từ chủ đề xen giữa hoặc từ ví dụ của trợ lý không được dùng làm dữ kiện. Nếu không xác định được đối tượng, chatbot hỏi làm rõ trước khi tra cứu.
+
+Bài tính theo năm có thể tạm dừng khi người dùng chuyển sang tra cứu và tiếp tục khi họ yêu cầu quay lại. Hệ thống chỉ giữ bài tính gần nhất trong lịch sử được gửi lên. Đổi công ty hoặc yêu cầu bỏ qua nội dung trước sẽ đặt lại ngữ cảnh. Không lưu trạng thái riêng trên máy chủ.
+
 ## Hội thoại tính thuế TNDN theo năm
 
 Biến môi trường `CIT_CONVERSATION_MODE` nhận ba giá trị. `active` là mặc định, `shadow` chạy phân loại và ghi log thời gian nhưng vẫn trả lời theo luồng cũ, `off` bỏ qua phân loại. Khi thay đổi biến, khởi động lại tiến trình với cấu hình mới.

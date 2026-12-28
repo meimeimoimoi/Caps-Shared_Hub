@@ -162,6 +162,47 @@ class QueryRewriterTests(unittest.TestCase):
                 self.assertEqual(QueryRewriter.rewrite(question, self.history, None).effective_question, question)
 
 
+    def _context(self, question, history, **fields):
+        import json
+        decision = dict(action="resume", sources=[1], subject="chi phí tiếp khách", replaced=[],
+                        standalone_question="Chi phí tiếp khách cần chứng từ nào?")
+        decision.update(fields)
+        with patch("app.modules.rag.query.query_rewriter.invoke_chat_ollama",
+                   return_value=SimpleNamespace(content=json.dumps(decision))) as model:
+            result = QueryRewriter.rewrite(question, history, None)
+            model.assert_called_once()
+            return result
+
+    def test_resume_uses_only_the_selected_topic_and_its_period(self):
+        history = self.history + [_turn("user", "Chuyển lỗ 50 triệu?", "2026-01-01", "2026-12-31")]
+        result = self._context("Quay lại khoản đầu, cần chứng từ gì?", history)
+        self.assertEqual(result.effective_tax_period, "2025-01-01..2025-12-31")
+        self.assertIn("tiếp khách", result.effective_question)
+        for invalid in (dict(sources=[0]), dict(sources=[3]), dict(subject="chuyển lỗ"),
+                        dict(standalone_question="Chi phí tiếp khách 50 triệu cần chứng từ nào?"),
+                        dict(action="ambiguous")):
+            with self.subTest(invalid=invalid):
+                self.assertTrue(self._context("Cần giấy tờ gì?", history, **invalid).clarification)
+
+    def test_rewrite_rejects_assistant_figures_and_changed_units(self):
+        history = [_turn("user", "Chi phí tiếp khách 20 triệu?"),
+                   _turn("assistant", "Ví dụ minh họa là 90 triệu.")]
+        for value in ("20 tỷ", "90 triệu"):
+            result = self._context("Cần chứng từ nào?", history,
+                                   standalone_question=f"Chi phí tiếp khách {value} cần chứng từ gì?")
+            self.assertTrue(result.clarification)
+
+    def test_correction_excludes_the_superseded_value(self):
+        history = [_turn("user", "Chi phí tiếp khách 20 triệu?")]
+        fields = dict(action="correct", replaced=["20 triệu"])
+        question = "Sửa thành 35 triệu thì sao?"
+        result = self._context(question, history, **fields,
+                               standalone_question="Chi phí tiếp khách 35 triệu có được trừ?")
+        self.assertIn("35 triệu", result.effective_question)
+        invalid = self._context(question, history, **fields,
+                                standalone_question="Chi phí tiếp khách 20 triệu và 35 triệu có được trừ?")
+        self.assertTrue(invalid.clarification)
+
     def test_medium_length_question_lacking_subject_and_period_invokes_llm(self):
         questions = [
             "Hạn nộp hồ sơ quyết toán là khi nào?",

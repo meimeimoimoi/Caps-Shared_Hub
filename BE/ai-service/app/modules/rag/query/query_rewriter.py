@@ -6,9 +6,13 @@ import json
 import logging
 import re
 import time
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, StrictInt, ValidationError
 
 from app.config import settings
 from app.core.ai_response import strip_think_blocks
+from app.core.cit_math import parse_numeric_scalar
 from app.core.concurrency import get_request_deadline
 from app.core.legal_refs import LEGAL_REF_RE, extract_document_numbers
 from app.core.models import (
@@ -25,6 +29,7 @@ from app.modules.rag.query.period_parser import (
 )
 from app.modules.rag.query.router import _EXPLICIT_CIT_TAX_KEYWORDS, _NON_CIT_KEYWORDS
 from app.modules.rag.query.tax_intent import folded, tax_treatment, taxes_in
+from app.modules.rag.tools.dispatcher import _DISPATCHER_MONEY_RE, _DISPATCHER_UNIT_SCALE
 from app.schemas.chat_dto import ChatHistoryTurn
 
 logger = logging.getLogger(__name__)
@@ -32,6 +37,18 @@ logger = logging.getLogger(__name__)
 _MIN_REMAINING_SECONDS_FOR_REWRITE = 5.0
 _MIN_STANDALONE_WORDS = 7
 _FIGURE_RE = re.compile(r"\d+(?:[.,]\d+)?%?")
+
+class ContextDecision(BaseModel):
+    """User indexes refer only to this request's filtered history."""
+    model_config = ConfigDict(extra="forbid")
+    action: Literal["continue", "resume", "correct", "new", "ambiguous"]
+    sources: list[StrictInt]
+    subject: str
+    replaced: list[str]
+    standalone_question: str
+
+
+extractor_llm_model = extractor_llm_model.bind(format=ContextDecision.model_json_schema())
 
 # Snapshot original model and bound method at import time to detect test patches on either target.
 _ORIG_EXTRACTOR_LLM_MODEL = extractor_llm_model
@@ -100,6 +117,45 @@ class RewriteResult:
     effective_question: str
     effective_tax_period: str | None
     was_rewritten: bool = False
+    clarification: str | None = None
+
+
+def _select_history(history: list[ChatHistoryTurn], decision: ContextDecision) -> list[ChatHistoryTurn]:
+    groups: list[list[ChatHistoryTurn]] = []
+    for turn in history:
+        if turn.role == "user":
+            groups.append([turn])
+        elif groups:
+            groups[-1].append(turn)
+    sources = set(decision.sources)
+    if not sources or min(sources) < 1 or max(sources) > len(groups):
+        return []
+    selected = [turn for n, group in enumerate(groups, 1) if n in sources for turn in group]
+    subject = folded(decision.subject)
+    if subject and not any(subject in folded(turn.content) for turn in selected):
+        return []
+    if decision.action != "correct":
+        return selected
+    for old in decision.replaced:
+        if not old.strip() or not any(old in t.content for t in selected if t.role == "user"):
+            return []
+        if folded(old) in folded(decision.standalone_question):
+            return []
+        selected = [t.model_copy(update={"content": t.content.replace(old, "")})
+                    if t.role == "user" else t for t in selected]
+    return selected
+
+
+def _money(text: str) -> set[float]:
+    return {amount * _DISPATCHER_UNIT_SCALE[unit.lower()]
+            for value, unit in _DISPATCHER_MONEY_RE.findall(text)
+            if (amount := parse_numeric_scalar(value)) is not None}
+
+
+def _unclear(question: str, period: str | None) -> RewriteResult:
+    return RewriteResult(question, period, clarification=(
+        "Bạn đang hỏi tiếp về khoản nào hoặc trường hợp nào trong cuộc trò chuyện?"
+    ))
 
 
 def _has_explicit_subject_or_ref(question: str, normalized: str) -> bool:
@@ -138,12 +194,37 @@ def _extract_last_history_period(history: list[ChatHistoryTurn]) -> str | None:
     return None
 
 
+def source_period(history: list[ChatHistoryTurn], user_index: int) -> str | None:
+    """Read the period only from one user turn and its paired response."""
+    for index, turn in enumerate(history):
+        if turn.role != "user":
+            continue
+        user_index -= 1
+        if user_index == 0:
+            return _paired_period(history, index)
+    return None
+
+
+def _paired_period(history: list[ChatHistoryTurn], index: int) -> str | None:
+    pair = history[index:index + 2]
+    if len(pair) > 1 and pair[1].role != "assistant":
+        pair = pair[:1]
+    if period := _extract_last_history_period(pair):
+        return period
+    if span := extract_unique_period_from_question(pair[0].content):
+        return _format_period_range(span)
+    return None
+
+
 def _preserves_facts(question: str, rewritten: str, history: list[ChatHistoryTurn], period: str | None) -> bool:
     """Reject dropped explicit facts and invented references, dates or figures."""
-    context = "\n".join([question, period or "", *(turn.content for turn in history),
+    # Assistant prose can explain a term but cannot supply a user's amounts.
+    users = [turn.content for turn in history if turn.role == "user"]
+    context = "\n".join([question, period or "", *users,
                          *(turn.period_start or "" for turn in history), *(turn.period_end or "" for turn in history)])
     return (
         taxes_in(question) <= taxes_in(rewritten)
+        and _money(question) <= _money(rewritten) <= _money("\n".join([question, *users]))
         and extract_document_numbers(question) <= extract_document_numbers(rewritten) <= extract_document_numbers(context)
         and set(_FIGURE_RE.findall(question)) <= set(_FIGURE_RE.findall(rewritten)) <= set(_FIGURE_RE.findall(context))
     )
@@ -159,12 +240,14 @@ def _build_rewrite_prompt(
     user_tax_period: str | None,
 ) -> str:
     history_lines: list[str] = []
+    index = 0
     for turn in history:
+        index += int(turn.role == "user")
         speaker = "User" if turn.role == "user" else "Assistant"
         p_start = (turn.period_start or "").strip()
         p_end = (turn.period_end or "").strip()
         period_tag = f" [{p_start}..{p_end}]" if p_start and p_end else ""
-        history_lines.append(f"{speaker}{period_tag}: {turn.content}")
+        history_lines.append(f"{speaker} #{index}{period_tag}: {turn.content}")
 
     history_block = "\n".join(history_lines)
     period_line = (
@@ -184,15 +267,18 @@ Câu hỏi mới của người dùng: "{question}"{period_line}
 
 CHỈ TRẢ VỀ DUY NHẤT MỘT ĐỐI TƯỢNG JSON HỢP LỆ (không giải thích thêm, không trả lời câu hỏi):
 {{
-  "is_follow_up": true,
+  "action": "continue|resume|correct|new|ambiguous",
+  "sources": [1],
+  "subject": "...",
+  "replaced": [],
   "standalone_question": "..."
 }}
 
 Quy tắc bắt buộc:
-1. "is_follow_up": đặt true nếu câu hỏi mới nối tiếp, tham chiếu ngầm hoặc cần ngữ cảnh từ lịch sử hội thoại; đặt false nếu câu hỏi mới chuyển sang một chủ đề độc lập khác.
-2. Nếu "is_follow_up" là true: viết lại "standalone_question" sao cho hoàn toàn tự đủ nghĩa để truy xuất pháp luật TNDN, giữ nguyên mọi con số, tỷ lệ phần trăm, ngưỡng tiền và số hiệu văn bản/điều/khoản (ví dụ: 320/2025/NĐ-CP, Điều ..., Khoản ...).
+1. continue = nối tiếp; resume = trở lại một chủ đề cũ sau khi đổi chủ đề; correct = sửa dữ kiện; new = độc lập; ambiguous = có nhiều đối tượng hợp lý, không thể xác định.
+2. sources là số thứ tự User # liên quan trực tiếp, bỏ qua chủ đề xen giữa. Chép nguyên văn cụm chỉ đối tượng vào subject. Khi sửa, chép riêng từng giá trị cũ bị thay vào replaced (gồm đơn vị), còn lại để []. Viết câu độc lập giữ đúng đối tượng, dữ kiện còn hiệu lực, yêu cầu mới. Không lấy số liệu từ Assistant.
 3. KHÔNG tự ý chèn năm hoặc kỳ tính thuế từ lịch sử vào "standalone_question" khi user_tax_period đã được cung cấp hoặc khi câu hỏi mới đã nêu rõ năm/kỳ tính thuế.
-4. Nếu "is_follow_up" là false (đổi chủ đề): đặt "standalone_question" bằng nguyên văn câu hỏi mới của người dùng.
+4. Nếu action=new hoặc ambiguous, để sources=[], subject rỗng và đặt "standalone_question" bằng nguyên văn câu hỏi mới của người dùng.
 5. Tuyệt đối KHÔNG trả lời nội dung câu hỏi pháp lý.
 6. Tách dữ kiện thực và giả định. Chỉ dùng giả định khi câu hỏi tiếp tục kịch bản đó. Nếu người hỏi sửa số liệu, dùng số mới nhất của đúng đối tượng.
 7. Không mang số liệu, kỳ thuế hay tài liệu của công ty cũ sang đối tượng mới. Nếu tham chiếu mơ hồ, giữ nguyên điểm chưa rõ để bước sau hỏi lại.
@@ -253,7 +339,8 @@ class QueryRewriter:
         treatment = tax_treatment(question)
         if treatment:
             # Keep the current request verbatim when switching facets. Never import a previous article.
-            for turn in reversed(history):
+            for turn_index in range(len(history) - 1, -1, -1):
+                turn = history[turn_index]
                 if turn.role != "user":
                     continue
                 subjects = taxes_in(turn.content)
@@ -263,7 +350,7 @@ class QueryRewriter:
                     break
                 period = user_tax_period
                 if not period and not extract_unique_period_from_question(question):
-                    period = _extract_last_history_period(history)
+                    period = _paired_period(history, turn_index)
                 resolved = question
                 if treatment.tax not in taxes_in(question):
                     resolved += f" (thuế {treatment.tax})"
@@ -304,7 +391,21 @@ class QueryRewriter:
             logger.warning("Query rewriter returned malformed JSON; falling back to original question.")
             return RewriteResult(question, user_tax_period, was_rewritten=False)
 
-        is_follow_up = payload.get("is_follow_up")
+        # Older providers may still return the two-field rewrite format.
+        decision = None
+        if "action" in payload:
+            try:
+                decision = ContextDecision.model_validate(payload)
+            except ValidationError:
+                return RewriteResult(question, user_tax_period)
+            if decision.action == "new":
+                return RewriteResult(question, user_tax_period)
+            if decision.action == "ambiguous":
+                return _unclear(question, user_tax_period)
+            history = _select_history(history, decision)
+            if not history:
+                return _unclear(question, user_tax_period)
+        is_follow_up = True if decision else payload.get("is_follow_up")
         if not isinstance(is_follow_up, bool):
             logger.warning("Query rewriter returned non-bool is_follow_up; falling back to original question.")
             return RewriteResult(question, user_tax_period, was_rewritten=False)
@@ -326,9 +427,17 @@ class QueryRewriter:
                 logger.warning("Query rewriter returned invalid standalone_question length; falling back.")
                 return RewriteResult(question, user_tax_period, was_rewritten=False)
 
+            if (decision and decision.action != "correct" and not _money(question)
+                    and _money(decision.subject) - _money(standalone)
+                    and any(t.role == "user" and folded(decision.subject) in folded(t.content) for t in history)):
+                standalone = f"{decision.subject.strip()}. {standalone}"
+                if len(standalone) > settings.CHAT_MAX_QUESTION_CHARS:
+                    return _unclear(question, user_tax_period)
             rewritten_period = extract_unique_period_from_question(standalone)
             if not _preserves_facts(question, standalone, history, user_tax_period):
                 logger.info("Discarding a rewrite that changed an explicit tax, reference or figure.")
+                if decision:
+                    return _unclear(question, user_tax_period)
                 return RewriteResult(question, user_tax_period, was_rewritten=False)
             if (
                 parsed_user_period is not None
@@ -366,6 +475,11 @@ class QueryRewriter:
                 effective_tax_period = _format_period_range(rewritten_period)
             else:
                 effective_tax_period = _extract_last_history_period(history)
+                if not effective_tax_period:
+                    for turn in reversed(history):
+                        if turn.role == "user" and (span := extract_unique_period_from_question(turn.content)):
+                            effective_tax_period = _format_period_range(span)
+                            break
         else:
             effective_tax_period = None
 
