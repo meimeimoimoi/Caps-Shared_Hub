@@ -222,15 +222,11 @@ function DocumentView({
               Ngừng sử dụng phiên bản
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setDeleting(true)}
-            aria-label={`Xóa văn bản ${doc.number}`}
-            className="text-danger hover:bg-danger-soft focus-visible:outline-danger rounded-control inline-flex min-h-11 items-center gap-2 px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            <Trash2 size={16} aria-hidden="true" />
-            Xóa văn bản
-          </button>
+          {doc.status === 'PENDING' && doc.chapters.length > 0 && (
+            <Link to={`/knowledge/documents/${doc.id}/review`} className="btn btn-primary no-underline">
+              Rà soát văn bản
+            </Link>
+          )}
           {doc.hasFile && (
             <button
               type="button"
@@ -438,7 +434,7 @@ function DocumentView({
                       <th className="text-right">Thu thập</th>
                       <th className="text-left">Nguồn</th>
                       <th className="text-left">Người duyệt</th>
-                      <th className="text-left">Trạng thái</th>
+                      <th className="text-left">Trạng thái xử lý</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -461,7 +457,7 @@ function DocumentView({
                             </span>
                             {v.no === doc.currentVersion && (
                               <span className="bg-accent-soft text-accent-text rounded px-2 py-0.5 text-xs font-medium">
-                                Hiện hành
+                                Phiên bản hiện tại
                               </span>
                             )}
                           </div>
@@ -541,15 +537,15 @@ function DocumentView({
                 Thông tin văn bản
               </h2>
               <HelpTip label="Về thông tin văn bản">
-                Thông tin nhận diện và hiệu lực của phiên bản hiện hành. Xem
-                quan hệ sửa đổi, bổ sung tại Văn bản pháp luật.
+                Thông tin nhận diện và hiệu lực của phiên bản hiện tại trong kho.
+                Xem quan hệ sửa đổi, bổ sung tại Văn bản pháp luật.
               </HelpTip>
             </div>
             <dl className="border-border-subtle mt-4 grid gap-x-6 gap-y-4 border-t pt-4 text-sm sm:grid-cols-2">
               {[
                 ['Loại văn bản', doc.docType],
                 ['Cơ quan ban hành', doc.issuer],
-                ['Phiên bản hiện hành', String(doc.currentVersion)],
+                ['Phiên bản hiện tại trong kho', String(doc.currentVersion)],
                 [
                   'Hiệu lực từ',
                   doc.effectiveFrom
@@ -570,7 +566,7 @@ function DocumentView({
                 to={`/knowledge/legal-sources/${doc.legalSourceId}`}
                 className="text-accent-text border-border-subtle mt-4 inline-flex min-h-11 w-full items-center gap-2 border-t pt-3 text-sm font-semibold no-underline"
               >
-                Xem hiệu lực và quan hệ sửa đổi{' '}
+                Xem văn bản pháp luật và quan hệ sửa đổi{' '}
                 <ArrowUpRight size={16} aria-hidden="true" />
               </Link>
             )}
@@ -598,6 +594,15 @@ function DocumentView({
             indexError={doc.indexError}
             onRetry={onRetry}
           />
+          <button
+            type="button"
+            onClick={() => setDeleting(true)}
+            aria-label={`Xóa văn bản ${doc.number}`}
+            className="text-danger hover:bg-danger-soft focus-visible:outline-danger rounded-control inline-flex min-h-11 items-center gap-2 px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            <Trash2 size={16} aria-hidden="true" />
+            Xóa văn bản
+          </button>
         </aside>
       </div>
       {retiring && (

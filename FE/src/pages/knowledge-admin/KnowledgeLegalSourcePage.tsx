@@ -63,17 +63,19 @@ export default function KnowledgeLegalSourcePage() {
           <header className="border-border-subtle flex flex-wrap items-start justify-between gap-4 border-b pb-6">
             <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
               <h1 className="text-fg-strong max-w-4xl font-sans text-2xl leading-tight font-semibold break-words sm:text-[28px]">
-                {current.title || current.documentNumber}
-              </h1>
-              <p className="text-fg-muted num mt-2 text-sm font-medium break-words">
                 {current.documentNumber}
-              </p>
+              </h1>
+              {current.title && current.title !== current.documentNumber && (
+                <p className="text-fg mt-2 max-w-4xl text-base leading-relaxed break-words">
+                  {current.title}
+                </p>
+              )}
             </div>
             <Link
               to={`/knowledge/documents?q=${encodeURIComponent(current.documentNumber)}`}
               className="btn btn-secondary gap-2 rounded-lg text-sm no-underline shadow-none"
             >
-              <FileText size={16} aria-hidden="true" /> Phiên bản trong kho
+              <FileText size={16} aria-hidden="true" /> Xem phiên bản trong kho
               <ArrowUpRight size={15} aria-hidden="true" />
             </Link>
           </header>
@@ -99,14 +101,15 @@ export default function KnowledgeLegalSourcePage() {
                 chọn số hiệu để mở văn bản liên quan.
               </HelpTip>
             </div>
-            <ul
-              className="space-y-3 p-4 sm:p-6"
-              aria-label="Quan hệ sửa đổi văn bản"
-            >
-              <AmendmentTree node={tree.data} currentId={id} />
-            </ul>
-            {tree.data.children.length === 0 && (
-              <div className="border-border-subtle text-fg-muted flex items-start gap-2 border-t px-5 py-4 text-sm sm:px-6">
+            {tree.data.children.length > 0 ? (
+              <ul
+                className="space-y-3 p-4 sm:p-6"
+                aria-label="Quan hệ sửa đổi văn bản"
+              >
+                <AmendmentTree node={tree.data} currentId={id} />
+              </ul>
+            ) : (
+              <div className="text-fg-muted flex items-start gap-2 px-5 py-5 text-sm sm:px-6">
                 <GitBranch
                   size={16}
                   aria-hidden="true"
