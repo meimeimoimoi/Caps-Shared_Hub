@@ -52,8 +52,8 @@ public sealed partial class ReviewCase
     }
 
     /// <summary>
-    /// The admin's decision: rejected (0) or upheld (DisputeUpheldRefundPct back to the client, the platform keeps
-    /// the rest); the caller settles the escrow.
+    /// The admin's decision: rejected (0) or upheld (DisputeUpheldRefundPct back to the client, the rest split
+    /// as Settle says); the caller settles the escrow.
     /// The admin waits for the expert's statement, or for its window to end.
     /// </summary>
     public ReviewStatusHistory ResolveDispute(

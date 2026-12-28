@@ -283,6 +283,27 @@ public sealed class DisputeTests
         );
     }
 
+    [Fact]
+    public void From_contract_1_4_the_rest_of_an_upheld_dispute_splits_as_booked()
+    {
+        var (reviewCase, dispute) = Disputed();
+        typeof(ReviewCase)
+            .GetProperty(nameof(ReviewCase.AgreedContractVersion))!
+            .SetValue(reviewCase, "1.4");
+        reviewCase.AddExpertStatement(dispute, Expert, "VAT was out of scope", Now.AddHours(2));
+
+        reviewCase.ResolveDispute(
+            dispute,
+            Admin,
+            ReviewCase.DisputeUpheldRefundPct,
+            "Partly delivered",
+            Now.AddHours(5)
+        );
+
+        // Half back to the client; the platform takes its 20% of the other half, the expert the rest
+        Assert.Equal(new ReviewSettlement(500_000, 100_000, 400_000), reviewCase.Settle());
+    }
+
     [Theory]
     [InlineData(-1)]
     [InlineData(40)]

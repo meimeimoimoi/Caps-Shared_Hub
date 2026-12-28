@@ -40,7 +40,7 @@ public sealed partial class ReviewCase
     /// <summary>
     /// The split of the held fee. A client who went silent gets the shares frozen at booking. An upheld dispute
     /// or no delivery at all refunds one share to the client, the platform keeps the rest and the expert gets
-    /// nothing. A late delivery (2026-11-20) refunds the client out of the platform's share and the expert keeps
+    /// nothing; from contract 1.4 the rest of an upheld dispute splits as booked instead. A late delivery (2026-11-20) refunds the client out of the platform's share and the expert keeps
     /// theirs; otherwise the platform fee splits as booked.
     /// </summary>
     public ReviewSettlement Settle()
@@ -59,11 +59,22 @@ public sealed partial class ReviewCase
                     ? NoDeliveryRefundPct
                     : Math.Max(LateRefundPct, DisputeRefundPct!.Value);
             var refund = Fee * incident / 100;
+            // Contract 1.4 (Trí 26/12, option A): an upheld dispute is a price cut (BLDS art. 519(4)), so the
+            // platform takes its booked share of what is left and the expert the rest
+            if (Status != ReviewCaseStatus.DeliveryOverdue && UpheldDisputeKeepsExpertShare)
+            {
+                var platform = (Fee - refund) * PlatformFeePct / 100;
+                return new(refund, platform, Fee - refund - platform);
+            }
             return new(refund, Fee - refund, 0);
         }
         // Late but delivered (2026-11-20): the refund comes out of the platform's share, the expert keeps theirs
         return DeliveredSplit(LateRefundPct);
     }
+
+    /// <summary>Signed under contract 1.4 or later, which pays the expert their share of an upheld dispute.</summary>
+    private bool UpheldDisputeKeepsExpertShare =>
+        Version.TryParse(AgreedContractVersion, out var agreed) && agreed >= new Version(1, 4);
 
     /// <summary>The split of this case if delivered with latePct back to the client (0 when on time).</summary>
     public ReviewSettlement DeliveredSplit(short latePct) =>
