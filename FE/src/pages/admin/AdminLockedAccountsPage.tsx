@@ -2,7 +2,14 @@ import {
   ListSearchInput,
   ListToolbar,
 } from '@/components/ui/forms/list-toolbar'
-import { ChevronDown, FilterX, RefreshCw, LoaderCircle } from 'lucide-react'
+import {
+  ChevronDown,
+  Download,
+  FilterX,
+  RefreshCw,
+  LoaderCircle,
+} from 'lucide-react'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { foldVietnamese, formatDateTime } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { useId, useState, type FormEvent } from 'react'
@@ -17,6 +24,7 @@ import { Toast } from '@/components/ui/feedback/toast'
 import { useFormatters } from '@/hooks/useFormatters'
 import { useAccount } from '@/features/auth'
 import {
+  downloadExpertContractData,
   getUsers,
   keepLock,
   setUserLocked,
@@ -234,6 +242,10 @@ function LockedItem({
       onDone(t(keep ? 'locked.kept' : 'locked.unlocked', { email: u.email }))
     },
   })
+  // A locked expert cannot sign in to download their contracts, so the admin sends the file (Decree 248)
+  const contracts = useMutation({
+    mutationFn: () => downloadExpertContractData(u.id, u.email),
+  })
   const tooShort = message.trim().length < MIN_MESSAGE
   const problem = !tried
     ? null
@@ -304,10 +316,40 @@ function LockedItem({
       </h2>
       {open && (
         <div id={`${id}-panel`} className="space-y-4 px-5 pb-6 md:px-6">
-          <p className="text-sm">
-            <span className="text-fg-muted">{t('users.role.label')}: </span>
-            {(u.roles ?? [u.role]).map((r) => t(`users.role.${r}`)).join(', ')}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm">
+              <span className="text-fg-muted">{t('users.role.label')}: </span>
+              {(u.roles ?? [u.role]).map((r) => t(`users.role.${r}`)).join(', ')}
+            </p>
+            <span className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => contracts.mutate()}
+                disabled={contracts.isPending}
+                aria-busy={contracts.isPending}
+                className="btn btn-press btn-secondary"
+              >
+                {contracts.isPending ? (
+                  <LoaderCircle
+                    size={16}
+                    className="animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Download size={16} aria-hidden="true" />
+                )}
+                {t('locked.contractData')}
+              </button>
+              <HelpTip label={t('locked.contractData')}>
+                {t('locked.contractDataHint')}
+              </HelpTip>
+            </span>
+          </div>
+          {contracts.isError && (
+            <p role="alert" className="text-danger text-sm">
+              {t('locked.contractDataFailed')}
+            </p>
+          )}
           {/* The charge and the answer side by side, so they can be weighed against each other */}
           <div className="grid gap-3 md:grid-cols-2">
             <Statement

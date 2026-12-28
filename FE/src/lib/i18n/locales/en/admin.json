@@ -112,6 +112,9 @@
     "chatReports": "AI answer reports"
   },
   "locked": {
+    "contractData": "Download contract data",
+    "contractDataHint": "A locked expert cannot sign in. When they ask, download this file and send it only to the email registered on the account; this right lasts at least 3 years from the lock. The file has no client details.",
+    "contractDataFailed": "Could not download the contract data.",
     "title": "Locked accounts",
     "help": "Accounts that are locked, with the lock reason and the owner's explanation. Explained ones come first. Unlock with a reason if you agree; to keep the lock, reply to the user by email.",
     "filter": "Show",

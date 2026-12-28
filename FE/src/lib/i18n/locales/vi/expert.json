@@ -139,6 +139,9 @@
     "availabilityAction": "Lịch tiếp nhận"
   },
   "caseList": {
+    "contractData": "Tải dữ liệu hợp đồng",
+    "contractDataHint": "Mỗi hồ sơ bạn đã nhận là một dòng: điều khoản, các mốc ngày và số tiền được chia. File không có thông tin khách hàng.",
+    "contractDataFailed": "Không tải được dữ liệu hợp đồng. Vui lòng thử lại.",
     "actions": "Thao tác",
     "warning": "Cảnh báo",
     "code": "Mã hồ sơ",

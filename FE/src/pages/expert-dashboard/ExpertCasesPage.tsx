@@ -13,7 +13,9 @@ import {
   DashboardSkeleton,
 } from '../../features/expert-dashboard/components/DashboardSectionState'
 import { Link, useLocation, useSearchParams, useNavigate } from 'react-router-dom'
-import { FilterX, ArrowRight, RefreshCw } from 'lucide-react'
+import { FilterX, ArrowRight, RefreshCw, Download, LoaderCircle } from 'lucide-react'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
+import { downloadMyContractData } from '@/features/review-case/api/reviewCaseApi'
 import { isExpertDemo } from '@/lib/expert-data-source'
 import { Pagination } from '@/components/ui/navigation/pagination'
 import { usePagination } from '@/hooks/usePagination'
@@ -64,6 +66,15 @@ export default function ExpertCasesPage() {
   const refresh = () => {
     void context.refetch()
     void dashboard.refetch()
+  }
+  // E-commerce Law art. 17(2)(đ): the expert downloads the data of every contract they signed
+  const [contracts, setContracts] = useState<'idle' | 'busy' | 'failed'>('idle')
+  const downloadContracts = () => {
+    setContracts('busy')
+    downloadMyContractData().then(
+      () => setContracts('idle'),
+      () => setContracts('failed')
+    )
   }
   const model =
     dashboard.data && context.data
@@ -120,11 +131,23 @@ export default function ExpertCasesPage() {
   return (
     <div className="ep-client-cases mx-auto max-w-[1360px] tabular-nums [&_h1]:font-sans [&_h1]:text-[30px]! max-sm:[&_h1]:text-[27px]!">
       <PageHeader title={heading} badge={model?.consistent && model.queue.status === 'available' ? <span className="rounded-lg bg-sunken px-2.5 py-1 text-xs font-medium text-fg-muted" title={model.queue.data.hasMore ? t('partialDataset') : undefined}>{t('caseList.count', { count: visibleItems.length })}</span> : undefined} help={t('casesHelp')} className="mb-6" actions={
-        <button type="button" className="btn btn-press btn-secondary min-w-[144px]" onClick={refresh} disabled={refreshing} aria-busy={refreshing}>
-          <RefreshCw size={16} aria-hidden="true" className={refreshing ? 'ep-spin' : ''} />
-          {t(refreshing ? 'refreshingOverview' : 'refresh')}
-        </button>
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="flex items-center gap-1">
+            <button type="button" className="btn btn-press btn-secondary" onClick={downloadContracts} disabled={isExpertDemo || contracts === 'busy'} aria-busy={contracts === 'busy'}>
+              {contracts === 'busy' ? <LoaderCircle size={16} aria-hidden="true" className="animate-spin" /> : <Download size={16} aria-hidden="true" />}
+              {t('caseList.contractData')}
+            </button>
+            <HelpTip label={t('caseList.contractData')}>{t('caseList.contractDataHint')}</HelpTip>
+          </span>
+          <button type="button" className="btn btn-press btn-secondary min-w-[144px]" onClick={refresh} disabled={refreshing} aria-busy={refreshing}>
+            <RefreshCw size={16} aria-hidden="true" className={refreshing ? 'ep-spin' : ''} />
+            {t(refreshing ? 'refreshingOverview' : 'refresh')}
+          </button>
+        </span>
       } />
+      {contracts === 'failed' && (
+        <p role="alert" className="bg-danger-soft text-danger mb-4 rounded-lg px-4 py-3 text-sm">{t('caseList.contractDataFailed')}</p>
+      )}
       {dashboard.isPending || context.isPending ? (
         <DashboardSkeleton />
       ) : !model ? (

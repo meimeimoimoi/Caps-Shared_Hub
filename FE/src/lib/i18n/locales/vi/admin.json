@@ -112,6 +112,9 @@
     "chatReports": "Báo cáo câu trả lời AI"
   },
   "locked": {
+    "contractData": "Tải dữ liệu hợp đồng",
+    "contractDataHint": "Chuyên gia bị khóa không đăng nhập được. Khi họ yêu cầu, tải file này và chỉ gửi đến email đã đăng ký của tài khoản; quyền này kéo dài ít nhất 3 năm kể từ khi khóa. File không có thông tin khách hàng.",
+    "contractDataFailed": "Không tải được dữ liệu hợp đồng.",
     "title": "Tài khoản bị khóa",
     "help": "Các tài khoản đang bị khóa, kèm lý do khóa và giải trình của chủ tài khoản. Tài khoản đã gửi giải trình được xếp lên đầu. Đồng ý thì mở khóa kèm lý do; giữ khóa thì trả lời người dùng qua email.",
     "filter": "Hiển thị",

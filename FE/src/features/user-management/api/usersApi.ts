@@ -95,6 +95,21 @@ export async function getOpenCases(id: string, signal?: AbortSignal) {
   return data
 }
 
+/** A locked expert cannot sign in, so support exports their contract data for them (Decree 248 art. 18(2)(đ)). */
+export async function downloadExpertContractData(id: string, email: string) {
+  const blob = await api.get<Blob>('/api/v1/admin/review-cases/contract-data', {
+    params: { userId: id },
+    responseType: 'blob',
+    timeout: 60_000,
+  })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `du-lieu-hop-dong_${email}.csv`
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
 /** Lock or unlock an account; both need a reason, kept in the audit trail. */
 export async function setUserLocked(
   id: string,

@@ -32,6 +32,24 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
         return Ok(ApiResponse<ReviewCaseResponse[]>.Ok(cases));
     }
 
+    /// <summary>Downloads the data of every contract the caller signed as the expert, as CSV.</summary>
+    /// <remarks>
+    /// E-commerce Law art. 17(2)(đ): one row per accepted case with the frozen terms, dates and fee split; no
+    /// client identity. A locked expert asks support instead (admin export).
+    /// </remarks>
+    /// <response code="200">The CSV file (UTF-8 with BOM); only the header when the caller has no contract.</response>
+    [RequireSessionCheck]
+    [HttpGet("expert/contract-data")]
+    public async Task<IActionResult> ContractData(
+        [FromServices] IQueryHandler<ExportContractDataQuery, ContractDataFile> handler,
+        CancellationToken ct
+    )
+    {
+        var file = await handler.HandleAsync(new(UserId), ct);
+        Response.Headers.CacheControl = "private, no-store";
+        return File(file.Content, "text/csv; charset=utf-8", file.FileName);
+    }
+
     /// <summary>Returns one case.</summary>
     /// <response code="200">The case.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND (also when the caller is not a party).</response>

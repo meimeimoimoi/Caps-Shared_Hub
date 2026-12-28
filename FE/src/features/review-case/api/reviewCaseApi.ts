@@ -434,3 +434,17 @@ export const downloadCaseAttachment = (
       timeout: FILE_TIMEOUT,
     })
     .then((r) => r.data)
+
+/** Saves the CSV of every contract the signed-in expert accepted (E-commerce Law art. 17(2)(đ)) */
+export async function downloadMyContractData() {
+  const blob = await api.get<Blob>(`${base}/expert/contract-data`, {
+    responseType: 'blob',
+    timeout: 60_000,
+  })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'du-lieu-hop-dong.csv'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
