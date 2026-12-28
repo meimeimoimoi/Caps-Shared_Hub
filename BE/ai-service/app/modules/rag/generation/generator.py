@@ -14,6 +14,9 @@ from app.core.legal_refs import extract_document_numbers
 from app.core.models import invoke_chat_ollama, llm_model
 from app.modules.rag.calculation import formula_calculator
 from app.modules.rag.query.chat_privacy import sanitize_attachment_text
+from app.modules.rag.query.tax_intent import normalize_terms, tax_treatment
+from app.modules.rag.retrieval.reranker import rerank_score
+from app.modules.rag.retrieval.rate_selector import _is_rate_definition_chunk
 from app.modules.rag.calculation.cap_calculator import compute_cap_excess_hint
 from app.modules.rag.calculation.cit_calculator import (
     GENERAL_RATE_MARKERS,
@@ -49,13 +52,20 @@ from app.modules.rag.guardrails import (
     drops_critical_condition,
     missing_correct_rate,
     premise_figure_hint,
+    shares_question_topic,
     strip_unknown_article_refs,
 )
 from app.modules.rag.generation.prompts import (
     _has_multi_year_period_str,
     build_grounded_answer_prompt,
 )
-from app.modules.rag.generation.validation import validate_and_backfill_attempt
+from app.modules.rag.generation.validation import (
+    missing_answer_parts,
+    missing_payroll_exception,
+    missing_treatment_topics,
+    only_listed_term,
+    validate_and_backfill_attempt,
+)
 from app.schemas.answers import (
     INSUFFICIENT_KNOWLEDGE_ANSWER,
     UNSUPPORTED_QUESTION_ANSWER,
@@ -198,9 +208,23 @@ class GroundedGenerator:
         attachment_context_block: str | None = None,
         attachment_text: str | None = None,
     ) -> dict:
+        treatment = tax_treatment(question)
+        if treatment and (missing := missing_treatment_topics(treatment, retrieved_chunks)):
+            record_refusal("missing_direct_tax_provision")
+            return _outcome(
+                AnswerStatus.REJECTED,
+                f"Chưa đủ căn cứ đã duyệt để kết luận về thuế {treatment.tax} trong "
+                f"{' và '.join(missing)} khi tính thuế TNDN cho kỳ này.",
+            )
         if not retrieved_chunks:
             record_refusal("no_retrieved_chunks")
             return _outcome(AnswerStatus.REJECTED, INSUFFICIENT_KNOWLEDGE_ANSWER)
+        if only_listed_term(question, retrieved_chunks):
+            record_refusal("term_listed_without_definition")
+            return _outcome(
+                AnswerStatus.REJECTED,
+                "Các căn cứ tìm được chỉ liệt kê thuật ngữ này, chưa đủ để giải thích chính xác nghĩa của nó.",
+            )
 
         if clarification_msg := detect_missing_case_clarification(
             question, retrieved_chunks, business_context=business_context
@@ -340,7 +364,7 @@ class GroundedGenerator:
                 raise TimeoutError("Chat generation deadline exceeded.")
 
             prompt = build_grounded_answer_prompt(
-                question=question,
+                question=normalize_terms(question) if treatment else question,
                 context=context,
                 period_str=period_str,
                 retry_note=retry_note,
@@ -390,7 +414,18 @@ class GroundedGenerator:
                     if answer is None
                     else "Model set answerable=false",
                 )
-                top = max((s for s in scores if s), default=0.0)
+                # Dense similarity alone is not a reason to overrule an abstention.
+                has_rerank = any(rerank_score(hit) is not None for hit in retrieved_chunks)
+                top = max(
+                    ((rerank_score(hit) or 0.0) if has_rerank else score
+                     for score, hit in zip(scores, retrieved_chunks) if shares_question_topic(question, hit)),
+                    default=0.0,
+                )
+                general_rate = (
+                    "thuế suất" in question.lower()
+                    and any(marker in question.lower() for marker in GENERAL_RATE_MARKERS)
+                    and any(_is_rate_definition_chunk(hit)[0] for hit in retrieved_chunks)
+                )
                 question_docs = extract_document_numbers(question)
                 missing_named_doc = bool(
                     question_docs
@@ -402,7 +437,7 @@ class GroundedGenerator:
                 if (
                     attempt == 0
                     and answer is not None
-                    and top >= _RELEVANT_SOURCE_SCORE
+                    and (general_rate or top >= _RELEVANT_SOURCE_SCORE)
                     and not missing_named_doc
                 ):
                     logger.info(
@@ -410,14 +445,11 @@ class GroundedGenerator:
                         top,
                     )
                     retry_note = (
-                        f"Lần trước bạn đặt answerable = false, nhưng các đoạn căn cứ [1]–[{source_count}] có thể liên quan. "
-                        "Đọc lại từng đoạn: nếu có đoạn quy định trực tiếp về vấn đề được hỏi thì đặt answerable = true và trả lời; "
-                        'với câu hỏi đúng/sai mà con số khác căn cứ thì mở đầu bằng "Sai." và nêu con số đúng trong căn cứ. '
-                        "Chỉ giữ answerable = false khi không đoạn nào nói về vấn đề này."
+                        "Đối chiếu đúng đối tượng và từng ý trong câu hỏi với căn cứ. "
+                        "Nếu không có quy định trực tiếp hoặc chỉ có định nghĩa chung, giữ answerable = false."
                     )
                     if hint := premise_figure_hint(question, retrieved_chunks):
                         retry_note += " " + hint
-                    max_attempts = 3
                     attempt += 1
                     continue
                 if answer is not None and (
@@ -505,6 +537,16 @@ class GroundedGenerator:
             used_indexes = sorted(used)
             used_chunks = [retrieved_chunks[idx - 1] for idx in used_indexes]
 
+            if treatment and (completion := missing_payroll_exception(treatment, conclusion_text, used_chunks)):
+                index, exception = completion
+                addition = f" Ngoại lệ áp dụng khi {exception} [{used_indexes[index]}]."
+                if answer.plain_text is not None:
+                    answer.plain_text += addition
+                else:
+                    answer.conclusion += addition
+                conclusion_text = answer.body_text()
+                record_verdict(attempt + 1, "cited_exception", "Restored the cited exception", passed=True)
+
             validated = validate_and_backfill_attempt(
                 question=question,
                 answer=answer,
@@ -528,6 +570,14 @@ class GroundedGenerator:
             issues = validated.issues
 
             if issues:
+                if missing := missing_answer_parts(question, conclusion_text):
+                    evidence = "\n".join(hit.payload.get("text_content", "") for hit in retrieved_chunks)
+                    if attempt + 1 >= max_attempts or missing_answer_parts(question, evidence):
+                        record_refusal("missing_answer_parts")
+                        return _outcome(
+                            AnswerStatus.REJECTED,
+                            f"Chưa đủ căn cứ để trả lời đầy đủ phần về {' và '.join(missing)} trong câu hỏi.",
+                        )
                 logger.info("Retry attempt %d with %d issues", attempt + 1, len(issues))
                 last_conclusion = conclusion_text
                 retry_note = "\n".join(f"- {msg}" for msg in issues)

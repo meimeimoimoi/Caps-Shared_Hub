@@ -4,6 +4,8 @@ from collections.abc import Sequence
 import logging
 
 from app.core.legal_refs import extract_document_numbers
+from app.modules.rag.query.tax_intent import tax_treatment
+from app.modules.rag.generation.validation import missing_answer_parts
 from app.modules.rag.generation.formatting import (
     _ModelAnswer,
     _format_three_part_answer,
@@ -57,6 +59,9 @@ def _quote_top_source(
     states the rule directly. Evasion requests and questions naming a document that was not retrieved
     are still refused.
     """
+    # A verbatim quote cannot resolve whether the user's item is included or deductible.
+    if tax_treatment(question):
+        return None
     asked_form_codes = {
         _normalize_form_code(m) for m in _FORM_CODE_RE.findall(question or "")
     }
@@ -101,7 +106,7 @@ def _quote_top_source(
     ):
         return None
     body = _chunk_body(top)
-    if not body:
+    if not body or missing_answer_parts(question, body):
         return None
     logger.info(
         "Chat answer quoted the top source instead of refusing (reason=%s, rerank=%.3f)",
