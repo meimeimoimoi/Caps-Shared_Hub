@@ -20,6 +20,31 @@ from app.schemas.answers import TAX_PERIOD_CLARIFICATION_ANSWER  # noqa: E402
 class ScopeRouterTests(unittest.TestCase):
     """Unit tests for deterministic tax-period parsing, non-CIT guardrails, and ScopeRouter behavior."""
 
+    def test_mixed_tax_questions_classify_the_purpose_and_preserve_period_rules(self):
+        with patch("app.modules.rag.query.router.invoke_chat_ollama") as model:
+            for question in (
+                "thue tncn cua nhan vien co duoc tru khi tinh loi nhuan chiu thue khong",
+                "PIT có tính vào revenue để tính CIT không?",
+                "Is PIT deductible for CIT?",
+                "Thuế GTGT có ảnh hưởng đến doanh thu tính thuế TNDN không?",
+            ):
+                with self.subTest(question=question):
+                    result = ScopeRouter.analyze(question, default_tax_period="2026")
+                    self.assertTrue(result.is_cit)
+                    self.assertTrue(result.used_default_period)
+                    self.assertEqual(result.period_start, date(2026, 1, 1))
+                    self.assertIsNone(result.intent_question)
+                    conflict = ScopeRouter.analyze(question + " năm 2025", "2026")
+                    self.assertTrue(conflict.needs_clarification)
+                    self.assertIn("2025", conflict.clarification_msg)
+            for question in (
+                "Công ty khấu trừ thuế TNCN cho nhân viên thế nào?",
+                "Cách tính PIT cho nhân viên?",
+                "Hoàn thuế GTGT như thế nào?",
+            ):
+                self.assertFalse(ScopeRouter.analyze(question, "2026").is_cit)
+            model.assert_not_called()
+
     def test_parse_tax_period_valid_formats(self):
         cases = [
             ("2025", (date(2025, 1, 1), date(2025, 12, 31))),

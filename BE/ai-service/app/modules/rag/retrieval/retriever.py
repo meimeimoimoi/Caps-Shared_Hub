@@ -6,7 +6,7 @@ import threading
 import weakref
 from collections import OrderedDict
 
-from qdrant_client.models import Filter
+from qdrant_client.models import FieldCondition, Filter, MatchText
 
 from app.config import settings
 from app.core.legal_refs import extract_document_numbers
@@ -46,8 +46,11 @@ from app.modules.rag.retrieval.multi_period import (
     protect_multi_year_selection,
 )
 from app.modules.rag.query.period_parser import is_multi_year_period
+from app.modules.rag.query.tax_intent import TaxTreatment, normalize_terms, tax_treatment
+from app.modules.rag.retrieval.context_budget import _apply_prompt_budget
 from app.modules.rag.retrieval.reranker import (
     _CrossEncoderReranker,
+    _is_appendix_chunk,
     _cap_hits_per_document,
     _prepare_rerank_query,
     _prepare_search_query,
@@ -352,8 +355,20 @@ class TemporalRetriever:
         use_canonical = bool(
             (canonical_query or "").strip()
         ) and not _VI_ACCENT_RE.search(question or "")
-        search_query = canonical_query.strip() if use_canonical else question
+        treatment = tax_treatment(question)
+        search_query = normalize_terms(canonical_query.strip() if use_canonical and not treatment else question)
 
+        if (treatment and not is_multi_year_period(period_start, period_end)
+                and not extract_document_numbers(question) and not _EXPLICIT_ARTICLE_RE.search(question)):
+            # Merge both candidate pools before scoring. Don't spend the prompt budget on
+            # unrelated expenses just because they mention an employee.
+            candidates = TemporalRetriever._search(
+                _prepare_search_query(search_query), period_start, period_end, max(limit * 6, 40),
+                raw_query=search_query,
+            )
+            ranked = TemporalRetriever._treatment_hits(treatment, candidates, period_start, period_end)
+            parts = _fetch_split_part_siblings(ranked, period_start, period_end) if ranked else []
+            return _apply_prompt_budget(_dedup_hits(ranked + parts))
         ranked = drop_personal_tax_articles(
             search_query,
             TemporalRetriever.retrieve(search_query, period_start, period_end, limit),
@@ -418,6 +433,33 @@ class TemporalRetriever:
         )
         selected = ensure_applicable_reduction_clause(search_query, selected, hits)
         return _protect_multi_year_selection(selected, hits, period_start, period_end)
+
+    @staticmethod
+    def _treatment_hits(treatment: TaxTreatment, primary: list, period_start: str, period_end: str) -> list:
+        """Find direct provisions even when generic salary/expense chunks dominate the vector search."""
+        query = treatment.search_terms()
+        temporal = _build_temporal_filter(period_start, period_end)
+        tax_filter = Filter(should=[
+            FieldCondition(key="text_content", match=MatchText(text=term))
+            for term in (treatment.full_name, treatment.tax)
+        ])
+        candidates = TemporalRetriever._query(
+            _embed_query_cached(query), Filter(must=[temporal, tax_filter]), 24, score_threshold=None,
+        )
+        direct = [
+            hit for hit in _dedup_hits(primary + candidates)
+            if not _is_appendix_chunk(hit)
+            and treatment.supported_topics((hit.payload or {}).get("text_content") or "")
+        ]
+        if not direct:
+            return []
+        ranked = _rerank_hits(query, direct, 3, period_end=period_end)
+        # A rule and its exception can occur beyond the cross-encoder's token window.
+        specific = [
+            hit for hit in direct
+            if treatment.payroll_exception(hit.payload.get("text_content", ""))
+        ]
+        return _dedup_hits(specific + ranked)[:3]
 
     @staticmethod
     def add_applicable_rate_clause(
