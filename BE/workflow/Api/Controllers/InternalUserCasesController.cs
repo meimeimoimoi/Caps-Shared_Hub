@@ -12,7 +12,8 @@ namespace Caps.Workflow.Api.Controllers;
 public sealed class InternalUserCasesController : ControllerBase
 {
     /// <summary>Counts the user's open review cases, as the client and as the expert.</summary>
-    /// <remarks>Open = from booking until the case ends, disputes included (the same count staff read before a lock).</remarks>
+    /// <remarks>Open = from booking until the case ends, disputes included (the same count staff read before a lock);
+    /// as the client, a case with a running compensation claim also counts.</remarks>
     /// <param name="userId">The account.</param>
     /// <param name="handler">Query handler counting the cases.</param>
     /// <param name="ct">Cancellation token.</param>
