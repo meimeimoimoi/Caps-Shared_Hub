@@ -35,6 +35,8 @@ public sealed partial class ReviewCase
     /// the case's files whatever their number.
     /// </summary>
     /// <param name="latest">The case's latest claim; only a refused one lets the client send another.</param>
+    /// <param name="endedAt">When the case ended; the client claims within <see cref="CompensationClaim.YearsToClaim"/>
+    /// years of it.</param>
     public (
         CompensationClaim Claim,
         ReviewAttachment Document,
@@ -46,13 +48,18 @@ public sealed partial class ReviewCase
         string? fileName,
         byte[] content,
         CompensationClaim? latest,
-        DateTimeOffset now
+        DateTimeOffset now,
+        DateTimeOffset? endedAt = null
     )
     {
         EnsureRequester(requesterUserId);
         if (!Claimable)
         {
             throw WorkflowErrors.CaseStatusInvalid(Status);
+        }
+        if (endedAt?.AddYears(CompensationClaim.YearsToClaim) <= now)
+        {
+            throw WorkflowErrors.ClaimWindowClosed(CompensationClaim.YearsToClaim);
         }
         if (latest is not null && latest.Status != CompensationClaim.Rejected)
         {

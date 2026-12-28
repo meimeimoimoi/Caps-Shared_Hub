@@ -498,6 +498,13 @@ public static class WorkflowErrors
     public static AppException ClaimExists() =>
         new(ErrorType.Conflict, "CLAIM_EXISTS", "This case already has a compensation claim.");
 
+    public static AppException ClaimWindowClosed(int years) =>
+        new(
+            ErrorType.Conflict,
+            "CLAIM_WINDOW_CLOSED",
+            $"A compensation claim is sent within {years} years of the case's end."
+        );
+
     public static AppException ClaimAmountInvalid(long max) =>
         new(
             ErrorType.Validation,

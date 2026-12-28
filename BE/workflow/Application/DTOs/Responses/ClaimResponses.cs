@@ -1,3 +1,4 @@
+using Caps.Common.Domain;
 using Caps.Workflow.Domain.Review;
 
 namespace Caps.Workflow.Application.DTOs.Responses;
@@ -6,6 +7,7 @@ namespace Caps.Workflow.Application.DTOs.Responses;
 /// <param name="ReplyDueBy">When the expert should have answered; a later answer counts until the admin goes on.</param>
 /// <param name="NegotiateBy">End of the 30 days the parties have to agree.</param>
 /// <param name="Agreed">Once closed: true when the parties settled, false when they go to mediation or court.</param>
+/// <param name="CheckDueBy">While the papers wait: when the admin should have checked them (2 working days).</param>
 public sealed record ClaimResponse(
     string Id,
     string Status,
@@ -26,10 +28,11 @@ public sealed record ClaimResponse(
     DateTimeOffset? NegotiateBy,
     bool? Agreed,
     string? OutcomeNote,
-    DateTimeOffset? ClosedAt
+    DateTimeOffset? ClosedAt,
+    DateTimeOffset? CheckDueBy = null
 )
 {
-    public static ClaimResponse From(CompensationClaim c) =>
+    public static ClaimResponse From(CompensationClaim c, WorkCalendar? calendar = null) =>
         new(
             c.Id.ToString(),
             c.Status,
@@ -50,7 +53,8 @@ public sealed record ClaimResponse(
             c.NegotiateBy,
             c.Agreed,
             c.OutcomeNote,
-            c.ClosedAt
+            c.ClosedAt,
+            c.CheckDueBy(calendar ?? WorkCalendar.WeekendsOnly)
         );
 }
 

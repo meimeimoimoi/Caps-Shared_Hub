@@ -1,4 +1,5 @@
 using Caps.Common.Application;
+using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Domain;
@@ -12,7 +13,8 @@ public sealed record GetClaimQuery(Guid? UserId, Guid ReviewCaseId);
 /// <summary>Returns the latest claim, or null; the expert sees it only once an admin has accepted its papers.</summary>
 public sealed class GetClaimHandler(
     IReviewCaseRepository cases,
-    ICompensationClaimRepository claims
+    ICompensationClaimRepository claims,
+    WorkCalendar? calendar = null
 ) : IQueryHandler<GetClaimQuery, AdminClaimResponse?>
 {
     public async Task<AdminClaimResponse?> HandleAsync(GetClaimQuery query, CancellationToken ct)
@@ -32,7 +34,7 @@ public sealed class GetClaimHandler(
         {
             return null;
         }
-        var response = ListClaimsHandler.ToResponse(claim, reviewCase);
+        var response = ListClaimsHandler.ToResponse(claim, reviewCase, calendar);
         if (query.UserId is not null)
         {
             return response;
@@ -40,7 +42,10 @@ public sealed class GetClaimHandler(
         var others = await claims.ListOthersAsync(reviewCase, ct);
         return response with
         {
-            Others = [.. others.Select(x => ListClaimsHandler.ToResponse(x.Claim, x.Case))],
+            Others =
+            [
+                .. others.Select(x => ListClaimsHandler.ToResponse(x.Claim, x.Case, calendar)),
+            ],
         };
     }
 }

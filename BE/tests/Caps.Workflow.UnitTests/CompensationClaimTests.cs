@@ -224,4 +224,34 @@ public sealed class CompensationClaimTests
         // A claim is settled by contract, so it adds no violation points by itself
         Assert.Null(reviewCase.ViolationOf(closed));
     }
+
+    [Fact]
+    public void A_claim_is_sent_within_10_years_of_the_case_end()
+    {
+        var reviewCase = Delivered();
+        reviewCase.Confirm(Client, Now);
+        var send = (DateTimeOffset at) =>
+            reviewCase.SubmitClaim(Client, "Late interest", Damage, "d.pdf", Pdf, null, at, Now);
+
+        // Tax and late interest are collected up to 10 years back, so year 7 is still in time
+        Assert.Equal(CompensationClaim.Submitted, send(Now.AddYears(7)).Claim.Status);
+        var late = Assert.Throws<AppException>(() => send(Now.AddYears(10)));
+        Assert.Equal("CLAIM_WINDOW_CLOSED", late.Code);
+    }
+
+    [Fact]
+    public void The_admin_has_2_working_days_to_check_the_papers()
+    {
+        var reviewCase = Delivered();
+        reviewCase.Confirm(Client, Now);
+        // Friday 09:00 Vietnam time: the weekend does not count, so the check is due Tuesday 09:00
+        var friday = Now.AddDays(3);
+        var claim = reviewCase
+            .SubmitClaim(Client, "Fined", Damage, "d.pdf", Pdf, null, friday, Now)
+            .Claim;
+
+        Assert.Equal(friday.AddDays(4), claim.CheckDueBy(WorkCalendar.WeekendsOnly));
+        reviewCase.CheckClaim(claim, Admin, true, null, friday.AddDays(1));
+        Assert.Null(claim.CheckDueBy(WorkCalendar.WeekendsOnly));
+    }
 }

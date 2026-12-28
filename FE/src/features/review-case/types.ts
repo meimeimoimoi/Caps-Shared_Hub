@@ -258,6 +258,8 @@ export interface ClaimDto {
   documentId: string
   documentName: string
   submittedAt: string
+  /** While the papers wait: when the admin should have checked them (2 working days) */
+  checkDueBy?: string | null
   checkNote: string | null
   replyDueBy: string | null
   expertReply: string | null

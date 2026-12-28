@@ -360,7 +360,7 @@ public static class ExpertDecisionEmailTemplate
             "CLAIM_NEGOTIATING" => new(
                 $"Bắt đầu thương lượng bồi thường – {Brand}",
                 "Hai bên bắt đầu thương lượng",
-                "Chuyên gia đã trả lời, hoặc đã hết hạn trả lời; xem trong hồ sơ. Hai bên có 30 ngày để thương lượng; nếu không thỏa thuận được, bạn có thể chọn hòa giải hoặc khởi kiện.",
+                "Chuyên gia đã trả lời, hoặc đã hết hạn trả lời; xem trong hồ sơ. Hai bên có 30 ngày để thương lượng; nếu không thỏa thuận được, bạn có thể chọn hòa giải hoặc khởi kiện. Thương lượng trên Shared Hub không làm dừng thời hiệu khởi kiện (2 năm theo Luật Thương mại hoặc 3 năm theo Bộ luật Dân sự); nếu định khởi kiện, đừng chờ hết thời gian thương lượng.",
                 "Xem hồ sơ"
             ),
             "CLAIM_CLOSED" => new(

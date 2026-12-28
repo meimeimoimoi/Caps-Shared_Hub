@@ -93,6 +93,8 @@ function ClaimList() {
   const { t } = useTranslation('reviewCase')
   const f = useCaseFormat()
   const [status, setStatus] = useState('open')
+  // Read once per mount: a check deadline a minute stale is fine for a flag
+  const [now] = useState(Date.now)
   const closed = status === 'closed'
   const claims = useQuery({
     queryKey: reviewCaseKeys.claims(closed),
@@ -170,6 +172,17 @@ function ClaimList() {
                         tone: claimTone[claim.status],
                       }}
                     />
+                    {claim.checkDueBy &&
+                      Date.parse(claim.checkDueBy) <= now && (
+                        <StatusBadge
+                          showIndicator={false}
+                          className="ml-2"
+                          status={{
+                            label: t('claim.admin.checkOverdue'),
+                            tone: 'danger',
+                          }}
+                        />
+                      )}
                   </td>
                 </tr>
               ))}
