@@ -16,7 +16,9 @@ if str(AI_SERVICE_ROOT) not in sys.path:
 from app.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
 from app.modules.rag.calculation.cit_calculator import compute_chat_cit_hint  # noqa: E402
-from app.modules.rag.query.clarification import detect_missing_case_clarification  # noqa: E402
+from app.modules.rag.query.clarification import (  # noqa: E402
+    detect_missing_case_clarification,
+)
 from app.modules.rag.retrieval.context_expander import (  # noqa: E402
     MAX_PROMPT_CHUNKS,
     ensure_applicable_rate_clause,
@@ -200,6 +202,53 @@ class BusinessContextPeriodPrecedenceTests(unittest.TestCase):
 
 
 class BusinessContextClarificationAndRateTests(unittest.TestCase):
+    def test_unqualified_income_requires_a_label_before_calculation(self):
+        question = "doanh nghiệp tôi thu nhập 11ty thì phải nộp bao nhiêu tiền thuế"
+        from app.modules.rag.query.cit_conversation import Turn, replay
+        from app.modules.rag.generation.cit_answer import answer_cit_case
+        first = Turn(action="new", labels=["unknown"])
+        self.assertIn("11 tỷ đồng", replay([question], [first]).missing())
+        for answer, action, labels, expected in (
+            ("đó là thu nhập tính thuế, thuế suất áp dụng 17%", "taxable", [], "1,87 tỷ đồng"),
+            ("doanh thu, chi phí được trừ 6 tỷ, thuế suất là 17%", "revenue", ["expenses"], "850 triệu đồng"),
+            ("thu nhập tính thuế 10 tỷ, thuế suất 17%", "taxable", ["taxable"], "1,7 tỷ đồng"),
+        ):
+            case = replay([question, answer], [first, Turn(action=action, labels=labels)])
+            self.assertIsNone(case.missing())
+            self.assertIn(expected, answer_cit_case(case, [], "2026")["answer"])
+
+    def test_explicit_rate_with_no_other_income(self):
+        question = (
+            "Năm 2026, doanh nghiệp có doanh thu 10 tỷ đồng, chi phí được trừ 6 tỷ đồng, "
+            "thuế suất áp dụng 17%, không có thu nhập khác và lỗ kết chuyển. "
+            "Tính thuế TNDN phải nộp và giải thích từng bước."
+        )
+        hint = compute_chat_cit_hint(question, [])
+        self.assertEqual(hint.expected_tax_label, "680 triệu đồng")
+        self.assertIn("4 tỷ đồng", hint.prompt_block)
+        self.assertIn("680", hint.authorized_numbers)
+        with (
+            patch.object(settings, "CALC_TOOL_CALLING_ENABLED", True),
+            patch("app.modules.rag.generation.generator.dispatch_tax_tools") as dispatch,
+            patch("app.modules.rag.generation.generator.llm_model") as llm,
+        ):
+            llm.invoke.return_value = SimpleNamespace(content=json.dumps({
+                "answerable": True,
+                "used_sources": [1],
+                "conclusion": "Với thuế suất 17%, thuế TNDN phải nộp là 680 triệu đồng [1].",
+            }))
+            result = GroundedGenerator.generate_answer(
+                question, [_hit(3, _K3_3B_TO_50B, clause="Khoản 3")], "2026-01-01 đến 2026-12-31",
+            )
+        dispatch.assert_not_called()
+        self.assertEqual(result["answer_status"], "ANSWERED")
+        self.assertIn("680 triệu đồng", result["answer"])
+        self.assertIn("10 tỷ đồng - 6 tỷ đồng = 4 tỷ đồng", result["answer"])
+        self.assertIn("4 tỷ đồng × 17% = 680 triệu đồng", result["answer"])
+        self.assertTrue(compute_chat_cit_hint(
+            question.replace("không có thu nhập khác", "có thu nhập khác 1 tỷ"), []
+        ).formula_only)
+
     """NEED_CLARIFICATION reduction, rate clause fallback, calculator, and assumption surfacing."""
 
     def setUp(self):

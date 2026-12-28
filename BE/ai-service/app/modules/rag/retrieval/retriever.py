@@ -46,6 +46,7 @@ from app.modules.rag.retrieval.multi_period import (
     protect_multi_year_selection,
 )
 from app.modules.rag.query.period_parser import is_multi_year_period
+from app.modules.rag.calculation.cit_calculator import CALC_INTENT_KEYWORDS, EXPLICIT_CIT_RATE_RE
 from app.modules.rag.query.tax_intent import TaxTreatment, normalize_terms, tax_treatment
 from app.modules.rag.retrieval.context_budget import _apply_prompt_budget
 from app.modules.rag.retrieval.reranker import (
@@ -432,7 +433,39 @@ class TemporalRetriever:
             search_query, selected, hits, revenue_tier=revenue_tier
         )
         selected = ensure_applicable_reduction_clause(search_query, selected, hits)
+        # A rate clause alone does not substantiate the calculation method.
+        if (EXPLICIT_CIT_RATE_RE.search(question)
+                and any(kw in question.lower() for kw in CALC_INTENT_KEYWORDS)
+                and not is_multi_year_period(period_start, period_end)
+                and not extract_document_numbers(question) and not _EXPLICIT_ARTICLE_RE.search(question)):
+            method = next(filter(is_cit_method, hits), None) or next(filter(
+                is_cit_method, TemporalRetriever._search(_METHOD_QUERY, period_start, period_end, 20)
+            ), None)
+            if method:
+                rates = [hit for hit in selected if any(_is_rate_definition_chunk(hit))]
+                selected = _apply_prompt_budget(_dedup_hits([method, *rates, *selected]))
         return _protect_multi_year_selection(selected, hits, period_start, period_end)
+
+    @staticmethod
+    def retrieve_cit_evidence(period_start: str, period_end: str, *, needs_base: bool) -> list:
+        """Retrieve each calculation dependency separately under the same temporal filter."""
+        plan = [(_METHOD_QUERY, is_cit_method), (_RATE_CLAUSE_QUERY, _is_cit_rate)]
+        if needs_base:
+            plan.append((_BASE_QUERY, is_cit_base))
+        pool = []
+        for query, supports in plan:
+            if supports is not _is_cit_rate and any(supports(h) for h in pool):
+                continue
+            for hit in TemporalRetriever._search(query, period_start, period_end, settings.CIT_RETRIEVAL_CANDIDATES):
+                p = hit.payload or {}
+                if not p.get("legal_source_id") or not p.get("document_number"):
+                    continue
+                if (str(p.get("effective_from") or "")[:10] > period_end
+                        or str(p.get("effective_to") or "9999-12-31")[:10] < period_end):
+                    continue
+                if any(check(hit) for _, check in plan):
+                    pool.append(hit)
+        return _dedup_hits(pool)
 
     @staticmethod
     def _treatment_hits(treatment: TaxTreatment, primary: list, period_start: str, period_end: str) -> list:
@@ -573,6 +606,33 @@ class TemporalRetriever:
             candidate_limit,
         )
         return _dedup_hits(merged + broad_hits)[:max_merged]
+
+
+_BASE_QUERY = "Xác định thu nhập chịu thuế TNDN doanh thu trừ chi phí được trừ cộng thu nhập khác"
+_METHOD_QUERY = "Phương pháp tính số thuế thu nhập doanh nghiệp phải nộp trong kỳ theo thu nhập tính thuế và thuế suất"
+
+
+def _cit_body(hit) -> str:
+    text = " ".join(str(hit.payload.get("text_content") or "").lower().split())
+    if "thu nhập doanh nghiệp" not in text and "tndn" not in text:
+        return ""
+    return text.split("nội dung:")[-1]
+
+
+def _is_cit_rate(hit) -> bool:
+    return any(_is_rate_definition_chunk(hit))
+
+
+def is_cit_method(hit) -> bool:
+    text = _cit_body(hit)
+    return all(token in text for token in ("thu nhập tính thuế", "thuế suất", "phải nộp")) and any(
+        op in text for op in ("nhân với", "nhân thuế suất", "nhân (", "×", " x ")
+    )
+
+
+def is_cit_base(hit) -> bool:
+    text = _cit_body(hit)
+    return all(token in text for token in ("thu nhập chịu thuế", "doanh thu", "chi phí được trừ", "thu nhập khác"))
 
 
 __all__ = [

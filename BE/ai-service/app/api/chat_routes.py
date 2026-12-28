@@ -15,6 +15,10 @@ from app.api.dependencies import is_debug_trace_requested
 from app.core.concurrency import run_with_total_timeout
 from app.core.debug_trace import record_chunks, record_refusal, record_rewritten_question, request_trace, stage
 from app.modules.rag.query.chat_privacy import attachment_prompt, filter_text, relevant_history
+from app.modules.rag.query.cit_conversation import ExtractionUnavailable, extract_case
+from app.modules.rag.query.query_rewriter import _extract_last_history_period
+from app.modules.rag.query.period_parser import parse_tax_period
+from app.modules.rag.generation.cit_answer import answer_cit_case
 from app.schemas.ai_results import ScopeAnalysis
 from app.schemas.answers import INSUFFICIENT_KNOWLEDGE_ANSWER, OUT_OF_SCOPE_ANSWER, TAX_PERIOD_CLARIFICATION_ANSWER
 from app.schemas.chat_dto import ChatQueryRequest, ChatQueryResponse, ChatQuestion, ChatScopeResponse
@@ -68,8 +72,21 @@ def _scope_outcome(analysis: ScopeAnalysis) -> ChatQueryResponse | None:
 def _resolve_context(req: ChatQuestion, deadline: float):
     question = filter_text(req.question)
     history = relevant_history(question, req.history, limit=24)
+    case = None
+    if not getattr(req, "has_attachments", False) and not getattr(req, "attachment_excerpt", None):
+        try:
+            case = extract_case(question, history or [], deadline)
+        except ExtractionUnavailable as exc:
+            raise HTTPException(status_code=503, detail="Chưa thể phân tích dữ kiện. Vui lòng thử lại.") from exc
+    if case:
+        period = req.user_tax_period or (str(case.year) if case.year else None)
+        if not period and case.continued:
+            period = _extract_last_history_period(history or [])
+        span = parse_tax_period(period)
+        if not period or (span and span == parse_tax_period(str(span[0].year))):
+            return question, period, case
     if not history:
-        return question, req.user_tax_period
+        return question, req.user_tax_period, None
     result = _routes().QueryRewriter.rewrite(
         question, history, req.user_tax_period, deadline=deadline
     )
@@ -77,7 +94,18 @@ def _resolve_context(req: ChatQuestion, deadline: float):
         raise TimeoutError("Chat request deadline exceeded after query rewriting.")
     rewritten = filter_text(result.effective_question)
     record_rewritten_question(rewritten if result.was_rewritten else None)
-    return rewritten, result.effective_tax_period or req.user_tax_period
+    return rewritten, result.effective_tax_period or req.user_tax_period, None
+
+
+def _analyze(question, period, case, default_period, deadline):
+    analysis = _routes().ScopeRouter.analyze(
+        question, period, default_tax_period=default_period, deadline=deadline,
+        **({"verified_calculation": True} if case else {}),
+    )
+    if case and analysis.is_cit and not analysis.clarification_msg:
+        if missing := case.missing():
+            return analysis.model_copy(update={"intent_question": missing})
+    return analysis
 
 
 @router.post("/chat/scope", response_model=ChatScopeResponse)
@@ -88,10 +116,8 @@ def chat_scope(req: ChatQuestion):
     deadline = time.monotonic() + timeout
 
     def evaluate():
-        question, period = _resolve_context(req, deadline)
-        analysis = r.ScopeRouter.analyze(
-            question, period, default_tax_period=None, deadline=deadline,
-        )
+        question, period, case = _resolve_context(req, deadline)
+        analysis = _analyze(question, period, case, None, deadline)
         outcome = _scope_outcome(analysis)
         return ChatScopeResponse(answer=outcome, reader_question=question if outcome is None else None)
 
@@ -199,7 +225,7 @@ def _chat_query(
     def _execute() -> ChatQueryResponse:
         _emit_stage("query_rewrite")
         with stage("query_rewrite"):
-            effective_question, period = _resolve_context(req, deadline)
+            effective_question, period, case = _resolve_context(req, deadline)
         # Keep only typed period bounds and an enumerated tier, never a free-form profile.
         business_context = (
             req.business_context.model_copy(update={"business_sector": None})
@@ -213,12 +239,11 @@ def _chat_query(
 
         _emit_stage("scope_routing")
         with stage("scope_routing"):
-            analysis = r.ScopeRouter.analyze(
-                effective_question,
-                period,
-                default_tax_period=default_period,
-                deadline=deadline,
-            )
+            if case and default_period and not period:
+                span = parse_tax_period(default_period)
+                if not span or span != parse_tax_period(str(span[0].year)):
+                    case = None
+            analysis = _analyze(effective_question, period, case, default_period, deadline)
         outcome = _scope_outcome(analysis)
         if outcome is not None:
             return outcome
@@ -242,7 +267,9 @@ def _chat_query(
         p_start, p_end = analysis.period_start.isoformat(), analysis.period_end.isoformat()
         _emit_stage("retrieval")
         with stage("retrieval"):
-            retrieved = r.TemporalRetriever.retrieve_for_chat(
+            retrieved = r.TemporalRetriever.retrieve_cit_evidence(
+                p_start, p_end, needs_base=case.taxable is None,
+            ) if case else r.TemporalRetriever.retrieve_for_chat(
                 effective_question,
                 p_start,
                 p_end,
@@ -272,7 +299,7 @@ def _chat_query(
 
         _emit_stage("generation")
         with stage("generation"):
-            res = r.GroundedGenerator.generate_answer(
+            res = answer_cit_case(case, retrieved, f"{p_start} đến {p_end}") if case else r.GroundedGenerator.generate_answer(
                 effective_question,
                 retrieved,
                 f"{p_start} đến {p_end}",

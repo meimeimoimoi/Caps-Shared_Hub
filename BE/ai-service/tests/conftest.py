@@ -13,6 +13,7 @@ def _disable_live_hf_reranker_in_unit_tests(monkeypatch):
 def _disable_live_calc_tool_calling_in_unit_tests(monkeypatch):
     """Keep existing unit tests deterministic without live Ollama tool-calling unless explicitly enabled."""
     monkeypatch.setattr(settings, "CALC_TOOL_CALLING_ENABLED", False)
+    monkeypatch.setattr(settings, "CIT_CONVERSATION_MODE", "off")
 
 
 @pytest.fixture(autouse=True)

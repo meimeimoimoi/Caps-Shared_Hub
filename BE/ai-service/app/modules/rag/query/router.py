@@ -138,7 +138,7 @@ def _is_investment_incentive_question(question: str) -> bool:
         for p in _DIRECT_INVESTMENT_INCENTIVE_PHRASES
     ):
         return True
-    if any(k in normalized for k in ("co tuc", "doanh thu", "giam 30%", "chuyen lo")):
+    if any(k in normalized for k in ("co tuc", "doanh thu", "chuyen lo")):
         return False
     has_project_or_zone = any(
         strip_vietnamese_accents(k) in normalized
@@ -282,6 +282,7 @@ class ScopeRouter:
         default_tax_period: str | None = None,
         *,
         deadline: float | None = None,
+        verified_calculation: bool = False,
     ) -> ScopeAnalysis:
         effective_deadline = deadline if deadline is not None else get_request_deadline()
         if effective_deadline is not None and time.monotonic() >= effective_deadline:
@@ -309,7 +310,7 @@ class ScopeRouter:
             )
 
         treatment = tax_treatment(question)
-        if treatment and has_clear_request(question):
+        if verified_calculation or (treatment and has_clear_request(question)):
             # Reuse the normal period/conflict rules without letting the model rename the tax.
             analysis = ScopeAnalysis(
                 is_cit=True, period_start=None, period_end=None, needs_clarification=True,
