@@ -58,6 +58,8 @@ export function messageFor(e: unknown): RegistrationMessage {
         return { key: 'messages.staffCannotApply' }
       case 'APPLICANT_HAS_OPEN_CASES':
         return { key: 'messages.openCases' }
+      case 'OPEN_CASES_UNAVAILABLE':
+        return { key: 'messages.openCasesUnavailable' }
     }
   }
   return { key: 'messages.failed' }

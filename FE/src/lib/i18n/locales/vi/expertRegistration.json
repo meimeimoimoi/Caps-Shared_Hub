@@ -196,6 +196,7 @@
     "invalidPhone": "Số điện thoại chưa đúng định dạng Việt Nam, ví dụ 0912 345 678.",
     "staffCannotApply": "Tài khoản nhân viên nền tảng không đăng ký làm chuyên gia.",
     "openCases": "Bạn còn case đã đặt chưa kết thúc. Hãy chờ các case này đóng rồi nộp hồ sơ.",
+    "openCasesUnavailable": "Chưa kiểm tra được các case bạn đã đặt. Vui lòng thử lại sau ít phút.",
     "experienceBelowMinimum": "Số năm kinh nghiệm chưa đạt mức tối thiểu để nộp hồ sơ. Xem yêu cầu ở bước Hồ sơ chuyên gia.",
     "materialChange": "Hồ sơ nộp lại cần cập nhật thông tin hoặc bổ sung minh chứng mới. Xem mục cần cập nhật ở đầu trang."
   },

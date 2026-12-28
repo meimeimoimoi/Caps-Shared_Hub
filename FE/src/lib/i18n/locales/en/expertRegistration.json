@@ -196,6 +196,7 @@
     "invalidPhone": "The phone number is not a valid Vietnamese number, for example 0912 345 678.",
     "staffCannotApply": "Platform staff accounts cannot apply as experts.",
     "openCases": "You still have booked cases that are not closed. Submit after they close.",
+    "openCasesUnavailable": "Your booked cases cannot be checked right now. Try again in a few minutes.",
     "experienceBelowMinimum": "Your years of experience are below the minimum to submit. See the requirement in the expert profile step.",
     "materialChange": "A new application needs updated information or new evidence first. See what to update at the top of the page."
   },
