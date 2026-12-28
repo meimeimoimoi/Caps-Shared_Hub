@@ -259,6 +259,7 @@ test('maker revises a rejected proposal and resubmits the saved revision', async
   })
   await page.goto('/knowledge/templates/t1')
   await expect(page.getByText(/Sai mô tả/)).toBeVisible()
+  await expect(page.getByText(/Chỉnh sửa và lưu nháp.*thay file mẫu/)).toBeVisible()
   await expect(
     page.getByRole('button', { name: /Kích hoạt|Phê duyệt/ })
   ).toHaveCount(0)
@@ -267,6 +268,7 @@ test('maker revises a rejected proposal and resubmits the saved revision', async
     .getByRole('textbox', { name: 'Mô tả', exact: true })
     .fill('Mô tả mới')
   await page.getByRole('button', { name: 'Lưu nháp', exact: true }).click()
+  await expect(page.getByText('Thay file mẫu', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Gửi phiên bản 1 đi duyệt' }).click()
   await expect(
     page.getByRole('heading', { name: /Chờ xét duyệt/ })
