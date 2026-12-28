@@ -11,6 +11,7 @@ import {
 import { TemplateReview } from '@/features/knowledgeAdmin-templates/components/TemplateReview'
 import { TemplatePreview } from '@/features/knowledgeAdmin-templates/components/TemplatePreview'
 import { SubmissionParts } from '@/features/knowledgeAdmin-templates/components/SubmissionParts'
+import { ApiError } from '@/lib/api-client'
 import {
   useApprovedTemplates,
   useTemplateApprovals,
@@ -65,7 +66,11 @@ export default function AdminReviewChecklistsPage() {
           )
         },
         onError: (e) => {
-          setToast(errorToast(e.message))
+          setToast(errorToast(
+            e instanceof ApiError && e.code === 'WORKFLOW_EXPORT_UNAVAILABLE'
+              ? t('templateApproval.fileUnavailable')
+              : e.message
+          ))
           void detail.refetch()
         },
       }

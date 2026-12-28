@@ -1689,6 +1689,7 @@
     "reject": "Reject",
     "approved": "Approved and published",
     "rejected": "Template rejected",
+    "fileUnavailable": "The template file cannot be checked right now. Please try again later.",
     "name": "Template name",
     "description": "Description",
     "preview": "Preview",

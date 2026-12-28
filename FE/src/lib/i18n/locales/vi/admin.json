@@ -1680,6 +1680,7 @@
     "reject": "Từ chối",
     "approved": "Đã duyệt và công bố",
     "rejected": "Đã từ chối mẫu",
+    "fileUnavailable": "Không thể kiểm tra file mẫu lúc này. Vui lòng thử lại sau.",
     "name": "Tên mẫu",
     "description": "Mô tả",
     "preview": "Xem trước",
