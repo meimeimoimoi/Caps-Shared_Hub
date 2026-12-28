@@ -3,11 +3,23 @@
 Service FastAPI dùng Qdrant để lưu vector và Ollama để embedding, sinh câu trả lời.
 Các lệnh dưới đây chạy bằng PowerShell tại `BE/ai-service`.
 
+## Hội thoại tính thuế TNDN theo năm
+
+Biến môi trường `CIT_CONVERSATION_MODE` nhận ba giá trị. `active` là mặc định, `shadow` chạy phân loại và ghi log thời gian nhưng vẫn trả lời theo luồng cũ, `off` bỏ qua phân loại. Khi thay đổi biến, khởi động lại tiến trình với cấu hình mới.
+
+Luồng mới xử lý bài tính đơn giản có số tiền. Qwen phân loại các lượt và gắn nhãn, Python đọc số tiền, phần trăm và kỳ thuế từ nội dung gốc. Trạng thái được dựng lại từ tối đa 12 lượt người dùng trong lịch sử đã lọc. Không có bộ nhớ riêng ngoài lịch sử do client gửi. Câu hỏi có tệp, nhiều kỳ, ưu đãi hoặc điều chỉnh phức tạp dùng luồng hiện có.
+
+Kiểm thử bằng `python -m pytest tests/eval/test_cit_conversation.py -q`. Đặt thêm biến môi trường `RUN_CIT_OLLAMA_EVAL=1` để chạy các ca dùng model thật trên Ollama đã cấu hình. Các ca này dùng hội thoại mẫu và không cần dữ liệu doanh nghiệp thật.
+
+Khi mô hình không trả được cấu trúc hợp lệ ở chế độ active, API báo 503 để client thử lại. Nếu dữ kiện mâu thuẫn, chatbot yêu cầu xác nhận. Các phần trăm không có căn cứ là thuế suất không được dùng làm thuế suất. Các ví dụ trong prompt minh họa cấu trúc, không chứa kết quả tính thuế.
+
+Các biến tùy chỉnh trong .env.example được đọc khi khởi động. CIT_RETRIEVAL_CANDIDATES kiểm soát số kết quả của từng truy vấn. RAG_MAX_PROMPT_CHUNKS, RAG_MAX_PROMPT_CHARS và RAG_QUOTE_MIN_SCORE kiểm soát ngân sách ngữ cảnh và ngưỡng trích dẫn. CV_MAX_TEXT_CHARS giới hạn văn bản CV. INGESTION_BATCH_SIZE điều chỉnh số điểm cho mỗi lần ghi Qdrant.
+
 ## Chuẩn bị
 
 - Python 3.11 và môi trường `.venv` có các dependency trong `requirements.txt`.
 - Docker Desktop đang chạy với Linux containers để chạy Qdrant.
-- Ollama đang chạy tại `http://localhost:11434`, có model `bge-m3:latest` và `qwen2.5:7b`.
+- Ollama đang chạy tại `http://localhost:11434`, có model `bge-m3:latest` và model theo cấu hình `LLM_MODEL` (mặc định là `qwen3:8b`).
 - Nếu xử lý CV dạng ảnh (`PNG`/`JPEG`) hoặc PDF scan: cài **Tesseract OCR** kèm gói ngôn ngữ `vie` (tiếng Việt) và `eng`; có thể trỏ thư mục `tessdata` qua `OCR_TESSDATA_DIR` trong `.env`.
 - Nếu chưa có `.env`, sao chép `.env.example` thành `.env`. Giữ nguyên `.env` hiện có.
 - Khi mở `ai-service` ra ngoài máy local (ví dụ qua `ngrok` hoặc môi trường dùng chung), **bắt buộc** đặt `INTERNAL_API_KEY` đủ mạnh và `REQUIRE_INTERNAL_API_KEY=true` trong `.env`, đồng thời cấu hình cùng giá trị đó cho các service `.NET` (`AiService:InternalKey` ở `rag-query`, `ingestion`, `expert` và `Services:AiServiceInternalKey` ở `workflow`).
