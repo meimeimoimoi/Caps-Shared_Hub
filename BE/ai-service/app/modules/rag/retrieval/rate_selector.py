@@ -1,6 +1,7 @@
 import re
 from typing import Callable
 
+from app.modules.rag.query.tax_intent import asks_payable
 from app.core.legal_params import (
     REDUCTION_PERCENT_RE,
     parse_rate_schedule,
@@ -8,7 +9,6 @@ from app.core.legal_params import (
 )
 from app.modules.rag.calculation.cit_calculator import (
     EXPLICIT_CIT_RATE_RE as _STATED_RATE_RE,
-    CALC_INTENT_KEYWORDS,
     CALCULATION_QUESTION_RE,
     GENERAL_RATE_MARKERS,
     _extract_labeled_vnd,
@@ -24,11 +24,6 @@ _RATE_CLAUSE_QUERY = (
 _RATE_QUESTION_RE = re.compile(r"\bthuế\s+suất\b|\bthue\s+suat\b", re.IGNORECASE)
 _PREFERENTIAL_RATE_RE = re.compile(
     r"\bưu\s+đãi\b|\buu\s+dai\b|\bmiễn\s+giảm\b|\bmien\s+giam\b", re.IGNORECASE
-)
-_DEDUCTIBILITY_ONLY_RE = re.compile(r"\bđược\s+trừ\b|\bduoc\s+tru\b", re.IGNORECASE)
-_EXPLICIT_PAYABLE_RE = re.compile(
-    r"\bphải\s+nộp\b|\bnộp\s+bao\s+nhiêu\b|\bsố\s+thuế\s+tndn\b|\bsố\s+thuế\s+thu\s+nhập\b",
-    re.IGNORECASE,
 )
 _MAX_RATE_CLAUSES = 3
 
@@ -108,15 +103,7 @@ def needs_rate_clauses(question: str, hits: list) -> bool:
     if _PREFERENTIAL_RATE_RE.search(q_norm):
         return False
     asks_rate = bool(_RATE_QUESTION_RE.search(q_norm))
-    if (
-        not asks_rate
-        and _DEDUCTIBILITY_ONLY_RE.search(q_norm)
-        and not _EXPLICIT_PAYABLE_RE.search(q_norm)
-    ):
-        return False
-    asks_amount = bool(CALCULATION_QUESTION_RE.search(q_norm)) and any(
-        kw in q_norm for kw in CALC_INTENT_KEYWORDS
-    )
+    asks_amount = bool(CALCULATION_QUESTION_RE.search(q_norm)) and asks_payable(q_norm)
     return (asks_rate or asks_amount) and not _has_complete_rate_clauses(hits)
 
 
@@ -225,7 +212,7 @@ def fetch_reduction_clauses(
     """Attach active CIT reduction clauses when a payable-tax calculation has revenue and lacks them."""
     if not (
         CALCULATION_QUESTION_RE.search(question or "")
-        and any(k in (question or "").lower() for k in CALC_INTENT_KEYWORDS)
+        and asks_payable(question or "")
     ):
         return []
     if not _has_revenue_for_reduction_lookup(question):
@@ -285,7 +272,7 @@ def ensure_applicable_rate_clause(
     q_norm = " ".join((question or "").lower().split())
     is_calc = bool(
         CALCULATION_QUESTION_RE.search(q_norm)
-        and any(kw in q_norm for kw in CALC_INTENT_KEYWORDS)
+        and asks_payable(q_norm)
     )
     is_rate_q = bool(_RATE_QUESTION_RE.search(q_norm) or "cit rate" in q_norm)
     if not (is_calc or is_rate_q):
@@ -365,7 +352,7 @@ def ensure_applicable_reduction_clause(
     q_norm = " ".join((question or "").lower().split())
     if not (
         CALCULATION_QUESTION_RE.search(q_norm)
-        and any(k in q_norm for k in CALC_INTENT_KEYWORDS)
+        and asks_payable(q_norm)
     ):
         return selected
     if not _has_revenue_for_reduction_lookup(question):

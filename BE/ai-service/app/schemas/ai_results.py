@@ -1,7 +1,15 @@
 from datetime import date
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, RootModel, StrictBool, model_validator
+
+
+class QueryIntent(BaseModel):
+    goal: Literal["rule", "payable", "complex", "deemed", "rate", "other"]
+    missing: Literal["none", "base", "revenue", "sector", "expense", "loss", "incentive"]
+    tax_item: Literal["none", "TNCN", "GTGT"]
+    treatment: Literal["none", "expense", "revenue", "both"]
+    employee: StrictBool
 
 
 class ScopeAnalysis(BaseModel):
@@ -15,6 +23,7 @@ class ScopeAnalysis(BaseModel):
     out_of_scope_msg: str | None = None
     canonical_query: str | None = None
     used_default_period: bool = False
+    intent: QueryIntent | None = None
 
     @model_validator(mode="after")
     def validate_period(self):

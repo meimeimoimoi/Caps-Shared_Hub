@@ -12,8 +12,6 @@ from app.modules.rag.retrieval.context_budget import (
 )
 from app.modules.rag.retrieval.rate_selector import (
     _DEBT_CONTEXT_RE,
-    _DEDUCTIBILITY_ONLY_RE,
-    _EXPLICIT_PAYABLE_RE,
     _MAX_RATE_CLAUSES,
     _PREFERENTIAL_RATE_RE,
     _RATE_CLAUSE_QUERY,

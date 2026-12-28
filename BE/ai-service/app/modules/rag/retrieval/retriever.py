@@ -46,8 +46,8 @@ from app.modules.rag.retrieval.multi_period import (
     protect_multi_year_selection,
 )
 from app.modules.rag.query.period_parser import is_multi_year_period
-from app.modules.rag.calculation.cit_calculator import CALC_INTENT_KEYWORDS, EXPLICIT_CIT_RATE_RE
-from app.modules.rag.query.tax_intent import TaxTreatment, normalize_terms, tax_treatment
+from app.modules.rag.calculation.cit_calculator import EXPLICIT_CIT_RATE_RE
+from app.modules.rag.query.tax_intent import TaxTreatment, asks_payable, normalize_terms, tax_treatment
 from app.modules.rag.retrieval.context_budget import _apply_prompt_budget
 from app.modules.rag.retrieval.reranker import (
     _CrossEncoderReranker,
@@ -435,7 +435,7 @@ class TemporalRetriever:
         selected = ensure_applicable_reduction_clause(search_query, selected, hits)
         # A rate clause alone does not substantiate the calculation method.
         if (EXPLICIT_CIT_RATE_RE.search(question)
-                and any(kw in question.lower() for kw in CALC_INTENT_KEYWORDS)
+                and asks_payable(question)
                 and not is_multi_year_period(period_start, period_end)
                 and not extract_document_numbers(question) and not _EXPLICIT_ARTICLE_RE.search(question)):
             method = next(filter(is_cit_method, hits), None) or next(filter(

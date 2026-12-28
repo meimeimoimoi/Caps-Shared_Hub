@@ -18,8 +18,16 @@ from app.modules.rag.query.period_parser import (
 )
 from app.modules.rag.generation.prompts import build_scope_prompt
 from app.modules.rag.query.tax_intent import has_clear_request, normalize_terms, tax_treatment, taxes_in
-from app.schemas.ai_results import ScopeAnalysis
+from app.schemas.ai_results import QueryIntent, ScopeAnalysis
 from app.schemas.answers import INVESTMENT_INCENTIVE_OUT_OF_SCOPE_ANSWER
+
+# Constrain the existing scope call, excluding server-owned fields.
+_scope_format = ScopeAnalysis.model_json_schema()
+for key in ("out_of_scope_msg", "used_default_period"):
+    del _scope_format["properties"][key]
+_scope_format["properties"]["intent"] = QueryIntent.model_json_schema()
+_scope_format["required"] = list(_scope_format["properties"])
+scope_llm_model = scope_llm_model.bind(format=_scope_format)
 
 # Snapshot original model references so unit tests patching router.llm_model or router.scope_llm_model remain compatible.
 _ORIG_LLM_MODEL = llm_model
@@ -187,6 +195,10 @@ def _try_fast_in_scope(
     if not settings.SCOPE_ROUTER_FAST_PATH_ENABLED:
         return None
     if not question or not question.strip():
+        return None
+    # A reference to another tax requires a semantic scope decision unless
+    # already resolved as an explicit CIT treatment by the caller.
+    if taxes_in(question) - {"TNDN"}:
         return None
     if "?" not in question:
         return None

@@ -56,7 +56,7 @@ def _render_estimate(case: CitCase, estimate: CitEstimate, period: str, method, 
             used.append(hit)
         return f" [{used.index(hit) + 1}]"
 
-    rows = []
+    rows = ["Kết quả theo kịch bản giả định của bạn."] if case.scenario else []
     money = format_vnd_human
     if case.taxable is None:
         expression = f"{money(case.revenue)} − {money(case.expenses)}"
@@ -66,7 +66,11 @@ def _render_estimate(case: CitCase, estimate: CitEstimate, period: str, method, 
             expression += f" − {money(case.loss)}"
         if case.expenses + (case.loss or 0) > case.revenue + (case.other or 0):
             expression = f"max(0, {expression})"
-        rows.append("Tạm tính với các khoản điều chỉnh chưa nêu bằng 0.")
+        missing = [label for label, value in (
+            ("thu nhập khác", case.other), ("lỗ kết chuyển", case.loss),
+            ("thu nhập được miễn thuế", None),
+        ) if value is None]
+        rows.append("Tạm tính các khoản chưa cung cấp sau bằng 0 đồng: " + ", ".join(missing) + ".")
         rows.append(f"Thu nhập tính thuế tạm tính = {expression} = {money(base)}{cite(base_source)}.")
         if not base_source:
             rows.append("Chưa tìm thấy căn cứ trực tiếp cho bước xác định thu nhập này.")
@@ -80,9 +84,11 @@ def _render_estimate(case: CitCase, estimate: CitEstimate, period: str, method, 
     else:
         pct = f"{rate:g}".replace(".", ",") + "%"
         if case.rate is not None:
-            rows.append(f"Dùng mức {pct} bạn cung cấp. Chưa xác minh điều kiện áp dụng cho doanh nghiệp.")
+            rows.append(f"Tạm tính theo thuế suất {pct} bạn cung cấp. Chưa xác minh điều kiện áp dụng cho doanh nghiệp.")
             if rate_source:
                 rows.append(f"Văn bản có quy định mức {pct}{cite(rate_source)}.")
+            else:
+                rows.append("Chưa tìm thấy căn cứ trực tiếp cho mức thuế suất này trong kỳ.")
         else:
             rows.append(f"Tạm dùng mức {pct}{cite(rate_source)}, với giả định doanh thu trên là doanh thu làm căn cứ và doanh nghiệp đủ điều kiện áp dụng.")
         if method or case.rate is not None:

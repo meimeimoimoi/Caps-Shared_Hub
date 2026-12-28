@@ -9,6 +9,10 @@ Biến môi trường `CIT_CONVERSATION_MODE` nhận ba giá trị. `active` là
 
 Luồng mới xử lý bài tính đơn giản có số tiền. Qwen phân loại các lượt và gắn nhãn, Python đọc số tiền, phần trăm và kỳ thuế từ nội dung gốc. Trạng thái được dựng lại từ tối đa 12 lượt người dùng trong lịch sử đã lọc. Không có bộ nhớ riêng ngoài lịch sử do client gửi. Câu hỏi có tệp, nhiều kỳ, ưu đãi hoặc điều chỉnh phức tạp dùng luồng hiện có.
 
+Mỗi dữ kiện được gắn với lượt người dùng trong lịch sử đã lọc. Khi thử nhiều kịch bản liên tiếp, bạn có thể lùi một bước hoặc quay lại dữ kiện ban đầu. Qwen trích dẫn phần xác nhận khoản không phát sinh để Python kiểm tra trước khi ghi nhận giá trị 0. Câu trả lời liệt kê riêng các khoản tạm giả định bằng 0 và phân biệt thuế suất do người dùng cung cấp với mức tra được từ văn bản.
+
+Khi gọi Qwen để phân loại phạm vi, hệ thống dùng chung kết quả về mục tiêu, dữ kiện thiếu và quan hệ giữa các sắc thuế cho bước truy xuất, hỏi lại và tính toán trong cùng yêu cầu. Luồng tính theo năm chuyển các trường hợp điều chỉnh phức tạp hoặc không xác định được chi phí sang luồng tra cứu. Các bước xử lý nhanh không gọi model vẫn dùng quy tắc dự phòng. Python kiểm tra riêng bằng chứng phủ định vì model có thể nhầm chi phí chưa biết với chi phí bằng 0.
+
 Kiểm thử bằng `python -m pytest tests/eval/test_cit_conversation.py -q`. Đặt thêm biến môi trường `RUN_CIT_OLLAMA_EVAL=1` để chạy các ca dùng model thật trên Ollama đã cấu hình. Các ca này dùng hội thoại mẫu và không cần dữ liệu doanh nghiệp thật.
 
 Khi mô hình không trả được cấu trúc hợp lệ ở chế độ active, API báo 503 để client thử lại. Nếu dữ kiện mâu thuẫn, chatbot yêu cầu xác nhận. Các phần trăm không có căn cứ là thuế suất không được dùng làm thuế suất. Các ví dụ trong prompt minh họa cấu trúc, không chứa kết quả tính thuế.

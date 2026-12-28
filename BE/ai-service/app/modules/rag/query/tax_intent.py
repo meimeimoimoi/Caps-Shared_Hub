@@ -1,9 +1,12 @@
 """Shared tax terms and the distinction between a tax and its treatment for CIT."""
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 import re
 
 from app.core.text_utils import strip_vietnamese_accents
+from app.schemas.ai_results import QueryIntent
 
 _TERMS = {
     "revenue": "doanh thu",
@@ -46,6 +49,56 @@ def normalize_terms(text: str) -> str:
 
 def folded(text: str) -> str:
     return " ".join(strip_vietnamese_accents(normalize_terms(text)).lower().split())
+
+
+_intent: ContextVar[tuple[str, QueryIntent] | None] = ContextVar("cit_query_intent", default=None)
+
+
+@contextmanager
+def query_intent(question: str, intent: QueryIntent | None):
+    """Share scope output only for the current question, including nested retrieval."""
+    token = _intent.set((folded(question), intent) if intent else None)
+    try:
+        yield
+    finally:
+        _intent.reset(token)
+
+
+def intent_for(question: str) -> QueryIntent | None:
+    current = _intent.get()
+    return current[1] if current and current[0] == folded(question) else None
+
+
+def asks_payable(question: str) -> bool:
+    intent = intent_for(question)
+    if intent:
+        return intent.goal in {"payable", "complex", "deemed"}
+    # Offline callers and the scope fast path have no model output.
+    text = normalize_terms(question).lower().strip(" .?!")
+    words = set(text.split())
+    if "nộp" in words and words & {"phải", "bao"}:
+        return True
+    if "thuế" not in words:
+        return False
+    if "số thuế" in text:
+        return True
+    return "tính thuế" in text and not (_EXPENSE.search(folded(text)) and text.endswith(" không"))
+
+
+def costs_unavailable(question: str) -> bool:
+    intent = intent_for(question)
+    if intent:
+        return intent.goal == "deemed"
+    # Legacy callers without a classifier must not infer a zero expense.
+    return "không xác định được chi phí" in normalize_terms(question).lower()
+
+
+def directly_negated(text: str, subject: str) -> bool:
+    """Check adjacency so the negation of a different fact cannot zero this subject."""
+    return any(f" {marker} {subject}" in f" {text}" for marker in (
+        "không", "không có", "không phát sinh", "chưa từng phát sinh",
+        "chưa từng ghi nhận", "no", "zero",
+    ))
 
 
 def has_clear_request(question: str) -> bool:
@@ -120,6 +173,10 @@ class TaxTreatment:
 
 def tax_treatment(question: str) -> TaxTreatment | None:
     """Identify a tax as an item of CIT revenue or expense, never a payroll withholding request."""
+    intent = intent_for(question)
+    if intent and intent.tax_item in taxes_in(question) and intent.treatment != "none":
+        return TaxTreatment(intent.tax_item, intent.treatment in {"expense", "both"},
+                            intent.treatment in {"revenue", "both"}, intent.employee)
     text = folded(question)
     if not (_CIT.search(text) or _PROFIT.search(text) or "chi phi duoc tru" in text
             or "chi phi khong duoc tru" in text):

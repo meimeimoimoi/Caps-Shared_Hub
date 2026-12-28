@@ -10,6 +10,7 @@ from app.core.cit_math import (
     parse_numeric_scalar,
     resolve_statutory_cit_rate,
 )
+from app.modules.rag.query.tax_intent import asks_payable, costs_unavailable, directly_negated, intent_for
 from app.core.legal_params import (
     REDUCTION_PERCENT_RE,
     RevenueReduction,
@@ -23,16 +24,6 @@ CALCULATION_QUESTION_RE = re.compile(
 EXPLICIT_CIT_RATE_RE = re.compile(
     r"\b(?:thuế\s+suất|tax\s+rate)\s*(?:áp\s+dụng\s+)?(?:là\s+|ở\s+mức\s+)?(\d+(?:[.,]\d+)?)\s*%",
     re.IGNORECASE,
-)
-CALC_INTENT_KEYWORDS = (
-    "tính thuế",
-    "thuế phải nộp",
-    "thuế tndn phải nộp",
-    "số thuế phải nộp",
-    "số thuế tndn",
-    "nộp bao nhiêu",
-    "phải nộp là bao nhiêu",
-    "thuế tndn là bao nhiêu",
 )
 _AMBIGUOUS_CALC_MARKERS = (
     "chi phí không được trừ",
@@ -156,17 +147,20 @@ def compute_chat_cit_hint(
 ) -> CitCalcHint | None:
     """Deterministically compute CIT payable in Python for calculation queries."""
     q_norm = " ".join((question or "").lower().split())
-    if not CALCULATION_QUESTION_RE.search(q_norm) or not any(
-        kw in q_norm for kw in CALC_INTENT_KEYWORDS
-    ):
+    if not CALCULATION_QUESTION_RE.search(q_norm) or not asks_payable(q_norm):
         return None
-    if "không xác định được chi phí" in q_norm:
+    if costs_unavailable(q_norm):
         return None
-    q_norm = re.sub(
-        r"\bkhông (?:có |phát sinh )?thu nhập khác(?: và lỗ kết chuyển)?(?=\s*[,.;!?]|$)",
-        "", q_norm,
+    intent = intent_for(q_norm)
+    guarded = any(
+        marker in q_norm and not (
+            marker == "thu nhập khác" and q_norm.count(marker) == 1
+            and directly_negated(q_norm, marker)
+            and not CALCULATION_QUESTION_RE.search(q_norm.split(marker, 1)[1].split(",")[0])
+        )
+        for marker in _AMBIGUOUS_CALC_MARKERS
     )
-    if any(m in q_norm for m in _AMBIGUOUS_CALC_MARKERS):
+    if (intent and intent.goal == "complex") or guarded:
         return CitCalcHint(
             prompt_block=(
                 "HƯỚNG DẪN TÍNH THUẾ: Bài toán có nhiều khoản điều chỉnh chi tiết; "

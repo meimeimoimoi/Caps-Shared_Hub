@@ -10,9 +10,13 @@ from app.api.chat_routes import _chat_query
 from app.config import settings
 from app.modules.rag.generation.cit_answer import answer_cit_case
 from app.modules.rag.query.cit_conversation import (
-    CitCase, ClassifiedTurn, ExtractionUnavailable, Turn, classify, extract_case, replay,
+    Absence, CitCase, ClassifiedAbsence, ClassifiedTurn, ExtractionUnavailable, Turn, classify, extract_case, replay,
 )
+from app.modules.rag.query.clarification import detect_missing_case_clarification
+from app.modules.rag.query.router import ScopeRouter
+from app.modules.rag.query.tax_intent import asks_payable, intent_for, query_intent, tax_treatment
 from app.modules.rag.retrieval.retriever import TemporalRetriever
+from app.schemas.ai_results import QueryIntent
 from app.schemas.chat_dto import ChatHistoryTurn, ChatQueryRequest
 
 CASES = [
@@ -37,11 +41,17 @@ def test_amounts_come_from_users_and_scenarios_restore():
     case = replay(lines, turns)
     assert (case.revenue, case.expenses, case.rate) == (11_000_000_000, 6_000_000_000, 17)
     assert case.year == 2026
+    assert case.evidence["revenue"].turn == 1
+    assert case.evidence["revenue"].confirmed_at == 3
+    assert case.evidence["expenses"].turn == 4
+    assert case.evidence["rate"].status == "assumed"
+    assert "unknown" not in case.evidence
     assert case.loss is None and case.other is None
 
 @pytest.mark.parametrize("text,labels", CASES)
 def test_verified_inputs(text,labels):
-    case = replay([text], [Turn(action="new", labels=labels)])
+    absent = (Absence(fields=["other", "loss"], quote="không có thu nhập khác và lỗ kết chuyển"),)
+    case = replay([text], [Turn(action="new", labels=labels, absences=absent)])
     if labels == ["unknown"]:
         assert case.unknown and case.taxable is None
     elif labels == ["taxable"]:
@@ -163,7 +173,7 @@ def test_live_topic_change():
 @pytest.mark.parametrize("role", ["other", "cit_rate", "uncertain"])
 def test_profit_margin_is_never_a_tax_rate(role):
     question = "Doanh thu 10 tỷ, chi phí 6 tỷ, biên lợi nhuận 40%, tính thuế TNDN"
-    turn = ClassifiedTurn(action="new", labels=["revenue", "expenses"], percentages=[role])
+    turn = ClassifiedTurn(absences=(), action="new", labels=["revenue", "expenses"], percentages=[role])
     case = replay([question], [turn])
     assert case.rate is None
     assert role == "other" or case.missing()
@@ -171,7 +181,7 @@ def test_profit_margin_is_never_a_tax_rate(role):
 
 def test_mixed_percentages_and_tax_rate_evidence():
     question = "Biên lợi nhuận 40%, doanh thu 10 tỷ, chi phí 6 tỷ, thuế suất 17%"
-    turn = ClassifiedTurn(action="new", labels=["revenue", "expenses"], percentages=["other", "cit_rate"])
+    turn = ClassifiedTurn(absences=(), action="new", labels=["revenue", "expenses"], percentages=["other", "cit_rate"])
     case = replay([question], [turn])
     assert case.rate == 17
     assert "680 triệu đồng" in answer_cit_case(case, [_method()], "2026")["answer"]
@@ -198,3 +208,157 @@ def test_dispatcher_cannot_reuse_margin_for_explicit_cit_rate():
     inv = _build_numeric_inventory("Tỷ suất lợi nhuận 40%, thuế suất áp dụng 17%", "", "")
     assert not _is_scalar_grounded(40, "calc_cit_payable", "explicit_rate_pct", inv)
     assert _is_scalar_grounded(17, "calc_cit_payable", "explicit_rate_pct", inv)
+
+
+def test_pending_rate_is_resolved_by_a_bare_percentage():
+    turns = [Turn(action="new", labels=["revenue", "expenses"]), Turn(action="continue", labels=[])]
+    lines = [CASES[4][0], "15%"]
+    assert replay(lines, turns).pending == "rate"
+    case = replay(lines + ["15%"], turns + turns[-1:])
+    assert case.rate == 15 and not case.missing()
+    assert case.revenue == 10e9 and case.expenses == 6e9
+
+
+def test_nested_previous_and_original_are_distinct():
+    lines = [CASES[4][0], "Chi phí 7 tỷ", "Chi phí 8 tỷ"]
+    turns = [Turn(action="new", labels=["revenue", "expenses"])] + [
+        Turn(action="scenario", labels=["expenses"]) for _ in range(2)
+    ]
+    previous = Turn(action="previous", labels=[])
+    assert replay(lines + ["trước"], turns + [previous]).expenses == 7e9
+    assert replay(lines + ["trước"] * 2, turns + [previous] * 2).expenses == 6e9
+    assert replay(lines + ["ban đầu"], turns + [Turn(action="restore", labels=[])]).expenses == 6e9
+
+@pytest.mark.parametrize("quote", ["Không phát sinh khoản thu nào khác", "không có nguồn thu bổ sung"])
+def test_absent_adjustments_require_matching_evidence(quote):
+    turn = Turn(action="new", labels=["revenue"], absences=[
+        Absence(fields=["other","loss"], quote=quote),
+        Absence(fields=["expenses"], quote="không có chi phí"),
+    ])
+    case = replay(["Doanh thu 10 tỷ. " + quote], [turn])
+    assert case.other == 0 and case.loss is None and case.expenses is None
+
+
+def test_repeated_percentage_survives_history_filter(monkeypatch):
+    monkeypatch.setattr(settings, "CIT_CONVERSATION_MODE", "active")
+    history = [ChatHistoryTurn(role="user", content=line) for line in (CASES[4][0], "15%")]
+    turns = [Turn(action="new", labels=["revenue", "expenses"])] + [Turn(action="continue", labels=[])] * 2
+    with patch("app.modules.rag.query.cit_conversation.classify", return_value=turns) as model:
+        case = extract_case("15%", history, time.monotonic() + 5)
+    assert model.call_args.args[0] == [CASES[4][0], "15%", "15%"]
+    assert case.rate == 15 and case.evidence["rate"].turn == 3 and not case.missing()
+
+
+def test_estimate_distinguishes_missing_from_explicit_zero():
+    quote = "không có thu nhập khác và lỗ kết chuyển"
+    turn = Turn(action="new", labels=["revenue", "expenses"],
+                absences=[Absence(fields=["other", "loss"], quote=quote)])
+    case = replay([CASES[4][0]], [turn])
+    assert case.evidence["loss"].quote == quote
+    result = answer_cit_case(case, [_method()], "2026")["answer"]
+    assert "680 triệu đồng" in result and "bạn cung cấp" in result
+    assert "bằng 0 đồng: thu nhập được miễn thuế." in result
+    case = CitCase(revenue=10e9, expenses=6e9, rate=17)
+    result = answer_cit_case(case, [_method()], "2026")["answer"]
+    assert "bằng 0 đồng: thu nhập khác, lỗ kết chuyển" in result
+    assert case.other is None and case.loss is None
+
+
+def test_scenario_evidence_is_scoped_to_snapshot():
+    turns = [Turn(action="new", labels=["revenue", "expenses"]), Turn(action="scenario", labels=["expenses"])]
+    lines = [CASES[4][0], "Nếu chi phí là 7 tỷ?"]
+    case = replay(lines, turns)
+    assert case.evidence["expenses"].status == "scenario"
+    assert case.evidence["expenses"].turn == 2
+    original = replay(lines + ["ban đầu"], turns + [Turn(action="restore", labels=[])])
+    assert not original.scenario and original.evidence["expenses"].turn == 1
+
+
+def _intent(goal, missing="none", tax="none", treatment="none"):
+    return QueryIntent(goal=goal, missing=missing, tax_item=tax, treatment=treatment, employee=False)
+
+
+def test_semantic_goal_is_question_scoped_and_restored():
+    text = "Bên em cần dành ra bao nhiêu tiền cho nghĩa vụ TNDN?"
+    with query_intent(text, _intent("payable")):
+        assert asks_payable(text)
+        assert intent_for("Câu hỏi khác") is None
+        assert "thu nhập tính thuế" in detect_missing_case_clarification(text, [])
+        with query_intent(text, _intent("rule", "loss")):
+            assert not asks_payable(text)
+            assert detect_missing_case_clarification(text, []) is None
+        assert asks_payable(text)
+    assert intent_for(text) is None
+
+
+def test_scope_cannot_invent_another_tax_or_override_explicit_amounts():
+    text = "PIT có làm tăng khoản thu bán hàng khi quyết toán TNDN?"
+    with query_intent(text, _intent("rule", tax="TNCN", treatment="revenue")):
+        assert tax_treatment(text).topics == ["doanh thu"]
+    with query_intent(text, _intent("rule", tax="GTGT", treatment="expense")):
+        assert tax_treatment(text) is None
+    with query_intent(CASES[4][0], _intent("payable", "base")):
+        assert detect_missing_case_clarification(CASES[4][0], []) is None
+
+
+@pytest.mark.parametrize("action", ["complex", "deemed"])
+def test_specialist_intent_is_forwarded_without_simple_calculation(monkeypatch, action):
+    monkeypatch.setattr(settings, "CIT_CONVERSATION_MODE", "active")
+    text = "Bán được 2 tỷ, không thể bóc tách chi phí, xác định nghĩa vụ TNDN."
+    with patch("app.modules.rag.query.cit_conversation.classify",
+               return_value=[Turn(action=action, labels=["revenue"])]) as model:
+        intent = extract_case(text, [], time.monotonic() + 5)
+    assert intent.goal == action
+    model.assert_called_once()
+    if action == "deemed":
+        with query_intent(text, intent):
+            assert "ngành nghề" in detect_missing_case_clarification(text, [])
+
+
+@pytest.mark.parametrize("negation,meaning,expected", [
+    ("chưa biết", "absent", None),
+    ("không phát sinh", "unknown", None),
+    ("không phát sinh", "absent", 0),
+])
+def test_model_cannot_use_unknown_expenses_as_zero(negation, meaning, expected):
+    quote = f"{negation} chi phí"
+    proof = ClassifiedAbsence(fields=["expenses"], quote=quote, meaning=meaning, negation=negation)
+    turn = ClassifiedTurn(action="new", labels=["revenue"], percentages=[], absences=[proof])
+    case = replay([f"Doanh thu 7 tỷ, {quote}"], [turn])
+    assert case.expenses == expected
+
+
+@pytest.mark.skipif(not os.getenv("RUN_CIT_OLLAMA_EVAL"), reason="opt-in local Ollama")
+@pytest.mark.parametrize("text", [
+    "Chi phí tiếp khách có cần hóa đơn không?",
+    "Công ty có thể chuyển lỗ trong bao lâu?",
+])
+def test_live_legal_questions_are_not_amount_requests(monkeypatch, text):
+    monkeypatch.setattr(settings, "SCOPE_ROUTER_FAST_PATH_ENABLED", False)
+    start = time.monotonic()
+    result = ScopeRouter.analyze(text, "2026", deadline=start + 60)
+    print("scope latency", round(time.monotonic() - start, 2))
+    assert result.is_cit and result.intent.goal == "rule"
+    with query_intent(text, result.intent):
+        assert not asks_payable(text)
+        assert detect_missing_case_clarification(text, []) is None
+
+
+def test_expense_question_with_amount_is_not_a_payment_request():
+    assert not asks_payable("Khoản chi phí 2 triệu có được trừ khi tính thuế TNDN không?")
+
+
+@pytest.mark.skipif(not os.getenv("RUN_CIT_OLLAMA_EVAL"), reason="opt-in local Ollama")
+def test_live_unknown_expense_cannot_create_zero():
+    text = "Doanh thu 7 tỷ, chưa biết chi phí, tính thuế TNDN"
+    turns = classify([text], time.monotonic() + 60)
+    case = replay([text], turns)
+    assert case is not None and case.expenses is None and case.pending == "expenses"
+
+
+@pytest.mark.skipif(not os.getenv("RUN_CIT_OLLAMA_EVAL"), reason="opt-in local Ollama")
+def test_live_adjustment_cannot_become_deductible():
+    text = "Doanh thu 2 tỷ, chi phí không được trừ 1 tỷ, tính thuế TNDN"
+    turns = classify([text], time.monotonic() + 60)
+    assert turns[0].action == "complex"
+    assert replay([text], turns) is None
