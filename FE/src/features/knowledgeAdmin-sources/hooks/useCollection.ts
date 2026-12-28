@@ -22,6 +22,7 @@ export function useCollection() {
 
   return {
     data: query.data,
+    refetch: query.refetch,
     isLoading: query.isLoading,
     error: query.error,
     saveSchedule: (f: Frequency) => saveSchedule(f).then(refresh),

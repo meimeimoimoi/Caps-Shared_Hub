@@ -18,6 +18,7 @@ import { activateTableRow } from '@/components/ui/navigation/row-navigation'
 import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
 import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
 import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
+import { useCollection } from '../../features/knowledgeAdmin-sources/hooks/useCollection'
 import { RUN_TRIGGER } from '../../features/knowledgeAdmin-sources/constants'
 import { REVIEW_SLA_DAYS } from '../../features/knowledgeAdmin-review-approval/constants'
 import { KnowledgeGrowth } from '../../features/knowledgeAdmin-analytics/components/KnowledgeGrowth'
@@ -30,6 +31,7 @@ export default function KnowledgeDashboardPage() {
   const navigate = useNavigate()
   const f = useFormatters()
   const stats = useKnowledgeStats()
+  const collection = useCollection()
   const [slow, setSlow] = useState(false)
   const data = stats.data
   const fetching = stats.isFetching
@@ -59,6 +61,11 @@ export default function KnowledgeDashboardPage() {
   const thisMonth = data?.months.at(-1)
   const lastClosed = data?.months.filter((period) => !period.partial).at(-1)
   const runs = data?.recentRuns ?? []
+  const unchangedById = new Map(
+    collection.data?.runs
+      .filter((run) => run.id && run.status === 'SUCCEEDED')
+      .map((run) => [run.id, run.unchanged])
+  )
   const waiting = (min: number, max: number) =>
     ages
       .filter((item) => item.days >= min && item.days <= max)
@@ -73,6 +80,7 @@ export default function KnowledgeDashboardPage() {
     : null
   const refresh = () => {
     void stats.refetch()
+    void collection.refetch()
   }
   const statusText = paused
     ? 'Đang ngoại tuyến · sẽ cập nhật khi có kết nối'
@@ -392,67 +400,74 @@ export default function KnowledgeDashboardPage() {
                         <th className="text-left">Thời điểm</th>
                         <th className="text-left">Kiểu chạy</th>
                         <th className="text-left">Trạng thái</th>
-                        <th className="text-left">Kết quả</th>
+                        <th scope="col" className="text-right">Văn bản mới</th>
+                        <th scope="col" className="text-right">Phiên bản mới</th>
+                        <th scope="col" className="text-right">Không đổi</th>
                         <th>
                           <span className="sr-only">Thao tác</span>
                         </th>
                       </tr>
                     </thead>
                     <tbody>
-                      {runs.map((run) => (
-                        <tr
-                          key={run.id}
-                          onClick={(event) =>
-                            activateTableRow(event, () =>
-                              navigate(`/knowledge/sources/runs/${run.id}`)
-                            )
-                          }
-                          className="border-border-subtle hover:bg-sunken/60 focus-within:bg-sunken/60 cursor-pointer border-t transition-colors [&>td]:px-5 [&>td]:py-4"
-                        >
-                          <td className="num whitespace-nowrap">
-                            {timestamp(run.startedAt)}
-                          </td>
-                          <td>
-                            {RUN_TRIGGER[
-                              run.triggerType as keyof typeof RUN_TRIGGER
-                            ] ?? 'Chưa xác định'}
-                          </td>
-                          <td>
-                            <StatusBadge
-                              status={
-                                run.status === 'RUNNING'
-                                  ? { label: 'Đang chạy', tone: 'info' }
-                                  : run.status === 'FAILED'
-                                    ? { label: 'Thất bại', tone: 'danger' }
-                                    : run.status === 'SUCCEEDED'
-                                      ? { label: 'Thành công', tone: 'success' }
-                                      : {
-                                          label: 'Chưa xác định',
-                                          tone: 'neutral',
-                                        }
-                              }
-                              className="text-xs"
-                            />
-                          </td>
-                          <td className="text-fg-muted">
-                            {run.status === 'RUNNING'
-                              ? 'Đang thu thập, chưa có kết quả cuối cùng'
-                              : run.status === 'FAILED'
-                                ? 'Mở chi tiết để kiểm tra nguyên nhân'
-                                : `${f.number(run.newDocuments)} văn bản mới · ${f.number(run.newVersions)} phiên bản mới`}
-                          </td>
-                          <td className="text-right whitespace-nowrap">
-                            <Link
-                              to={`/knowledge/sources/runs/${run.id}`}
-                              aria-label={`Xem lượt thu thập ${timestamp(run.startedAt)}`}
-                              className="text-accent-text hover:bg-accent/10 rounded-control inline-flex min-h-11 items-center gap-2 px-3 font-semibold no-underline"
-                            >
-                              Xem chi tiết{' '}
-                              <ArrowRight size={16} aria-hidden="true" />
-                            </Link>
-                          </td>
-                        </tr>
-                      ))}
+                      {runs.map((run) => {
+                        const unchanged = run.unchanged ?? unchangedById.get(run.id)
+                        return (
+                          <tr
+                            key={run.id}
+                            onClick={(event) =>
+                              activateTableRow(event, () =>
+                                navigate(`/knowledge/sources/runs/${run.id}`)
+                              )
+                            }
+                            className="border-border-subtle hover:bg-sunken/60 focus-within:bg-sunken/60 cursor-pointer border-t transition-colors [&>td]:px-5 [&>td]:py-4"
+                          >
+                            <td className="num whitespace-nowrap">
+                              {timestamp(run.startedAt)}
+                            </td>
+                            <td>
+                              {RUN_TRIGGER[
+                                run.triggerType as keyof typeof RUN_TRIGGER
+                              ] ?? 'Chưa xác định'}
+                            </td>
+                            <td>
+                              <StatusBadge
+                                status={
+                                  run.status === 'RUNNING'
+                                    ? { label: 'Đang chạy', tone: 'info' }
+                                    : run.status === 'FAILED'
+                                      ? { label: 'Thất bại', tone: 'danger' }
+                                      : run.status === 'SUCCEEDED'
+                                        ? { label: 'Thành công', tone: 'success' }
+                                        : {
+                                            label: 'Chưa xác định',
+                                            tone: 'neutral',
+                                          }
+                                }
+                                className="text-xs"
+                              />
+                            </td>
+                            <td className="num text-right">
+                              {run.status === 'SUCCEEDED' ? f.number(run.newDocuments) : '—'}
+                            </td>
+                            <td className="num text-right">
+                              {run.status === 'SUCCEEDED' ? f.number(run.newVersions) : '—'}
+                            </td>
+                            <td className="num text-right">
+                              {run.status === 'SUCCEEDED' && unchanged != null ? f.number(unchanged) : '—'}
+                            </td>
+                            <td className="text-right whitespace-nowrap">
+                              <Link
+                                to={`/knowledge/sources/runs/${run.id}`}
+                                aria-label={`Xem lượt thu thập ${timestamp(run.startedAt)}`}
+                                className="text-accent-text hover:bg-accent/10 rounded-control inline-flex min-h-11 items-center gap-2 px-3 font-semibold no-underline"
+                              >
+                                Xem chi tiết{' '}
+                                <ArrowRight size={16} aria-hidden="true" />
+                              </Link>
+                            </td>
+                          </tr>
+                        )
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -536,7 +551,7 @@ function DashboardSkeleton() {
         <div className="overflow-hidden" aria-hidden="true">
           <table className="mt-3 w-full text-sm">
             <tbody>
-              <SkeletonRows cols={4} rows={3} />
+              <SkeletonRows cols={7} rows={3} />
             </tbody>
           </table>
         </div>

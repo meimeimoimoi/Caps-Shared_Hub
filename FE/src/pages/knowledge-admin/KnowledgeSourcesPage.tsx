@@ -54,6 +54,12 @@ const rowCls =
 
 const triggerIcon = { MANUAL: Hand, SCHEDULED: CalendarClock } as const
 
+const resultColumns = [
+  { key: 'newDocs', label: 'Văn bản mới' },
+  { key: 'newVersions', label: 'Phiên bản mới' },
+  { key: 'unchanged', label: 'Không đổi' },
+] as const
+
 export default function KnowledgeSourcesPage() {
   const { t } = useTranslation('knowledge')
   const nav = useKnowledgeNav()
@@ -76,6 +82,8 @@ export default function KnowledgeSourcesPage() {
             .join(' ')
         ).includes(needle))
   )
+  const hasVersionCounts = data?.runs.some((run) => run.newVersions !== undefined)
+  const countColumns = resultColumns.filter(({ key }) => key !== 'newVersions' || hasVersionCounts)
   const sorting = useTableSort(runs, {
     at: (run) => run.at,
     trigger: (run) => run.trigger,
@@ -346,14 +354,16 @@ export default function KnowledgeSourcesPage() {
                   />
                 </div>
               ) : (
-                <table className="w-full min-w-240 table-fixed text-sm">
+                <table className={`w-full table-fixed text-sm ${hasVersionCounts ? 'min-w-[84rem]' : 'min-w-[76rem]'}`}>
                   <caption className="sr-only">
                     Lịch sử thu thập và kết quả từng lượt chạy
                   </caption>
                   <colgroup>
                     <col className="w-44" />
-                    <col className="w-40" />
-                    <col className="w-56" />
+                    <col className="w-28" />
+                    <col className="w-36" />
+                    <col className="w-32" />
+                    {countColumns.map(({ key }) => <col key={key} className={key === 'newVersions' ? 'w-32' : 'w-28'} />)}
                     <col />
                     <col className="w-44" />
                   </colgroup>
@@ -375,14 +385,18 @@ export default function KnowledgeSourcesPage() {
                       >
                         Kiểu chạy
                       </SortableTh>
+                      <th className="text-left">Người chạy</th>
                       <SortableTh
                         column="status"
                         sort={sorting.sort}
                         onSort={sorting.onSort}
                         className="text-left"
                       >
-                        Kết quả
+                        Trạng thái
                       </SortableTh>
+                      {countColumns.map(({ key, label }) => (
+                        <th key={key} scope="col" className="text-right">{label}</th>
+                      ))}
                       <th className="text-left">Thông báo</th>
                       <th className="bg-sunken sticky right-0 z-10 text-right">
                         Thao tác
@@ -404,36 +418,22 @@ export default function KnowledgeSourcesPage() {
                         <td className="num text-fg-strong font-medium">
                           {formatDateTime(run.at)}
                         </td>
-                        <td className="break-words">
-                          <RunTrigger trigger={run.trigger} actor={run.actor} />
+                        <td>
+                          <RunTrigger trigger={run.trigger} />
+                        </td>
+                        <td className="truncate" title={run.actor}>
+                          {run.actor || '—'}
                         </td>
                         <td>
-                          <RunResult run={run} />
+                          <RunStatus run={run} />
                         </td>
-                        <td className="break-words">
-                          {run.status === 'FAILED' ? (
-                            <p
-                              title={run.note || 'Chưa có thông tin lỗi.'}
-                              className="text-fg-muted line-clamp-2"
-                            >
-                              {run.note || 'Chưa có thông tin lỗi.'}
-                            </p>
-                          ) : run.errors > 0 ? (
-                            <span className="text-warning inline-flex items-center gap-1.5">
-                              <TriangleAlert
-                                size={14}
-                                aria-hidden="true"
-                                className="shrink-0"
-                              />
-                              {run.errors} lỗi trích xuất
-                            </span>
-                          ) : (
-                            <span className="text-fg-muted">
-                              {run.status === 'RUNNING'
-                                ? 'Đang xử lý…'
-                                : 'Không có lỗi'}
-                            </span>
-                          )}
+                        {countColumns.map(({ key }) => (
+                          <td key={key} className="num text-right">
+                            {run.status === 'FAILED' || run.status === 'RUNNING' ? '—' : run[key] ?? '—'}
+                          </td>
+                        ))}
+                        <td>
+                          <RunMessage run={run} />
                         </td>
                         <td className="bg-paper sticky right-0 z-10 text-right whitespace-nowrap transition-colors group-focus-within:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))] group-hover:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))]">
                           {run.id && (
@@ -481,43 +481,43 @@ export default function KnowledgeSourcesPage() {
   )
 }
 
-function RunTrigger({
-  trigger,
-  actor,
-}: {
-  trigger: CollectionRun['trigger']
-  actor?: string
-}) {
+function RunTrigger({ trigger }: Pick<CollectionRun, 'trigger'>) {
   const Icon = triggerIcon[trigger]
   return (
-    <span className="text-fg-muted inline-flex max-w-full min-w-0 items-start gap-1.5">
-      <Icon size={14} aria-hidden="true" className="shrink-0" />
-      <span className="text-fg min-w-0 break-words">
-        {RUN_TRIGGER[trigger]}
-        {actor && ` · ${actor}`}
-      </span>
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+      <Icon size={14} aria-hidden="true" className="text-fg-muted shrink-0" />
+      {RUN_TRIGGER[trigger]}
     </span>
   )
 }
 
-function RunResult({ run }: { run: CollectionRun }) {
-  const status = run.status ?? 'SUCCEEDED'
+function RunMessage({ run }: { run: CollectionRun }) {
+  const hasErrors = run.errors > 0 && run.status !== 'FAILED' && run.status !== 'RUNNING'
+  const message =
+    run.status === 'FAILED' ? run.note || 'Chưa có thông tin lỗi.'
+    : run.status === 'RUNNING' ? run.note || 'Đang xử lý…'
+    : hasErrors ? `${run.errors} lỗi trích xuất`
+    : 'Không có lỗi'
   return (
-    <div className="space-y-1.5">
-      <StatusBadge
-        status={
-          status === 'RUNNING'
-            ? { label: 'Đang chạy', tone: 'info' }
-            : status === 'FAILED'
-              ? { label: 'Thất bại', tone: 'danger' }
-              : { label: 'Thành công', tone: 'success' }
-        }
-        showIndicator={false}
-        className="text-xs"
-      />
-      {status !== 'FAILED' && (
-        <p className="text-fg-muted num text-xs">{runResult(run)}</p>
-      )}
+    <div className={hasErrors ? 'text-warning flex items-center gap-1.5' : 'text-fg-muted'}>
+      {hasErrors && <TriangleAlert size={14} aria-hidden="true" className="shrink-0" />}
+      <span title={message} className="block truncate">{message}</span>
     </div>
+  )
+}
+
+function RunStatus({ run }: { run: CollectionRun }) {
+  return (
+    <StatusBadge
+      status={
+        run.status === 'RUNNING'
+          ? { label: 'Đang chạy', tone: 'info' }
+          : run.status === 'FAILED'
+            ? { label: 'Thất bại', tone: 'danger' }
+            : { label: 'Thành công', tone: 'success' }
+      }
+      showIndicator={false}
+      className="text-xs"
+    />
   )
 }

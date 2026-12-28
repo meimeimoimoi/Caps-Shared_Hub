@@ -29,6 +29,7 @@ export interface CrawlRunSummary {
   status: string
   startedAt: string
   finishedAt: string | null
+  unchanged?: number
   documentsFound: number
   newDocuments: number
   newVersions: number
